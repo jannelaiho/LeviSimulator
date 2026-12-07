@@ -328,9 +328,9 @@ export class Graphics {
     L.position.copy(f).addScaledVector(this.sunDir, 450);
     this.lastSet.copy(L.position);
     L.shadow.intensity = 0.85;
-    // medium: refresh the shadow map every other frame
+    // A 2048 px shadow pass is useful at 30 Hz; dynamic casters do not need it every display frame.
     this.frameN++;
-    L.shadow.autoUpdate = s.shadow >= 2048 || this.frameN % 2 === 0;
+    L.shadow.autoUpdate = this.frameN % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
   }
 

@@ -8,7 +8,21 @@ import { GPU_ARGS, SLACK, neutralQuery, realErrors, skipIntro, startNew, until, 
 
 const args = process.argv.slice(2);
 const pos = [];
-const opt = { at: [], flags: "", weather: "", time: "", yaw: null, dist: null, pitch: null, shot: "", perf: 0, settle: 30, low: false, phone: false };
+const opt = {
+  at: [],
+  flags: "",
+  weather: "",
+  time: "",
+  yaw: null,
+  dist: null,
+  pitch: null,
+  shot: "",
+  perf: 0,
+  settle: 30,
+  low: false,
+  phone: false,
+  roots: false,
+};
 const WITH_VALUE = new Set(["at", "flags", "weather", "time", "yaw", "dist", "pitch", "shot", "perf", "settle"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
@@ -25,7 +39,9 @@ for (let i = 0; i < args.length; i++) {
 const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
-  console.error("       [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--shot name] [--perf seconds] [--settle frames]");
+  console.error(
+    "       [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--shot name] [--perf seconds] [--settle frames] [--roots]",
+  );
   process.exit(2);
 }
 if (!opt.at.length) opt.at.push("square");
@@ -174,6 +190,55 @@ try {
             }),
           Number(opt.perf) * 1000,
         ),
+      );
+    }
+    if (opt.roots) {
+      line.roots = await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const { renderer, scene } = window.__levi;
+            const roots = scene.children.filter((root) => root.visible);
+            const result = [];
+            let visible = false;
+            const count = () => {
+              const r = renderer.info.render;
+              return { calls: r.calls, triangles: r.triangles };
+            };
+            const afterFrames = (n, fn) => {
+              const frame = () => (--n > 0 ? requestAnimationFrame(frame) : fn());
+              requestAnimationFrame(frame);
+            };
+            let all = null;
+            const next = () => {
+              const root = roots.shift();
+              if (!root) {
+                resolve(result);
+                return;
+              }
+              visible = root.visible;
+              root.visible = false;
+              afterFrames(2, () => {
+                let meshes = 0;
+                root.traverse((o) => {
+                  if (o.isMesh) meshes++;
+                });
+                const hidden = count();
+                result.push({
+                  name: root.name || `${root.type}#${result.length}`,
+                  meshes,
+                  calls: Math.max(0, all.calls - hidden.calls),
+                  triangles: Math.max(0, all.triangles - hidden.triangles),
+                });
+                root.visible = visible;
+                afterFrames(2, next);
+              });
+            };
+            afterFrames(2, () => {
+              all = count();
+              result.push({ name: "all", meshes: 0, ...all });
+              next();
+            });
+          }),
       );
     }
     console.log(JSON.stringify(line));

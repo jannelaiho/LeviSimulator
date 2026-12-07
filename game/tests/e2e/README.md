@@ -125,13 +125,14 @@ frame measurements at each. It is not a test: it prints one line of JSON per sto
 Run it through the gate, against a frozen build and your own server (the `look` skill has the details):
 
 ```sh
-sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --at square --shot square --perf 5
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --at square --shot square --perf 5 --roots
 ```
 
 Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
 `frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
 `--weather clear|snow|overcast`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
-`VITE_FLAGS`), `--shot <name>`, `--perf <seconds>` and `--settle <frames>`.
+`VITE_FLAGS`), `--shot <name>`, `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
+triangles each top-level scene root contributes.
 
 ## Run one test
 

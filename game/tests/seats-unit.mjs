@@ -69,11 +69,13 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
-export { seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
+export { isHotTubSeat, seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
 export { standSpot } from "./src/sim/sit.ts";
 export { kindOf } from "./src/npc/sitSchedule.ts";
 export { newPose, HIP_H, THIGH, SHIN } from "./src/npc/rig.ts";
+export { bareLook, playerLook } from "./src/npc/look.ts";
+export { F, MODES, validState } from "./src/net/protocol.ts";
 export * as THREE from "three";
 `,
     resolveDir: ROOT,
@@ -104,6 +106,18 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
+
+{
+  const dressed = M.playerLook();
+  const bathing = M.bareLook(dressed);
+  ok(M.isHotTubSeat("y:hotTubs:oy:0:0") && !M.isHotTubSeat("y:picnic:oy:0"), "only stable hot-tub seat ids select the bathing outfit");
+  ok(
+    bathing.bare && bathing.jacket.equals(dressed.skin) && bathing.pants !== dressed.pants && !dressed.bare,
+    "the bathing outfit is cached skin-and-towel state without changing the outfit underneath",
+  );
+  const state = [0, 0, 0, 0, M.MODES.indexOf("walk"), 0, 0, M.F.seated | M.F.bathing, 0, 0, 0, ""];
+  ok(M.validState(state)?.[7] === (M.F.seated | M.F.bathing), "the wire keeps the hot-tub bathing bit");
+}
 
 // ---- the seated legs: hips on the seat, feet on the ground and never below it
 {

@@ -751,7 +751,7 @@ class Dresser {
    * ground its height above the ground differs from place to place (seats.ts slotHeight). */
   private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, prop: Proto, px = x, pz = z): void {
     // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
-    const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : "y:hideBenches";
+    const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : name === "tub" ? "y:hotTubs" : "y:hideBenches";
     const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
     addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, y, yaw, h, w, true);
   }
@@ -806,6 +806,11 @@ class Dresser {
         k.put(Q.tub, x, z, yaw);
         this.circle(x, z, 1.12, 0.95);
         this.box(...this.at(x, z, yaw, 0, 1.35), 0.45, 0.25, yaw, 0.3);
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          const [sx, sz] = this.at(x, z, yaw, Math.sin(a) * 0.62, Math.cos(a) * 0.62);
+          this.seat("tub", sx, sz, yaw + a, 0.55, 0.5, Q.tub, x, z);
+        }
         // steam: a chimney-smoke emitter just above the water
         const gy = this.y(x, z);
         k.chimneys.push(x, gy + 0.9, z);

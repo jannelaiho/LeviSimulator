@@ -1,7 +1,7 @@
 /**
  * (sit) Sit on outdoor benches and chairs: street / square / venue benches, bus-shelter benches, yard hide benches,
- * picnic tables, swings, the XC kota logs (src/world/seats.ts) and the terrace chairs by bars (the ones you can
- * also pick up: src/player/crimeSpots.ts).
+ * picnic tables, swings, hot tubs, the XC kota logs (src/world/seats.ts) and the terrace chairs by bars (the ones
+ * you can also pick up: src/player/crimeSpots.ts).
  *
  *   E            sit on the free seat nearest to you (a bench takes as many as it is wide)
  *   Hold E       at a terrace chair: pick it up instead (the minor pick-up is the hold variant, src/player/actions.ts)
@@ -49,6 +49,8 @@ interface Cand {
   h: number;
   chair: boolean;
 }
+
+const hotTubSeat = (key: string): boolean => key.startsWith("y:hotTubs:");
 
 /** hip joint above the seat surface (m, at scale 1) */
 export const HIP_ON_SEAT = 0.1;
@@ -198,7 +200,7 @@ export function initSitting(o: SitOpts): void {
         if (!canSit(s)) return null;
         const c = find(s);
         if (!c || (close && Math.hypot(c.x - s.player.x, c.z - s.player.z) > CLOSE)) return null;
-        return c.chair ? "Sit on the chair" : "Sit down";
+        return c.chair ? "Sit on the chair" : hotTubSeat(c.key) ? "Get in the hot tub" : "Sit down";
       },
       at: (s) => {
         // (touch3) world tag over the seat
@@ -240,7 +242,7 @@ export function initSitting(o: SitOpts): void {
     id: "sit:stand",
     priority: PRIORITY.seat, // like getting out of a car
     focus: "static",
-    label: (s) => (s.player.bench && s.player.mode === "walk" && !s.interior ? "Stand up" : null),
+    label: (s) => (s.player.bench && s.player.mode === "walk" && !s.interior ? (hotTubSeat(s.player.bench.key) ? "Get out of the hot tub" : "Stand up") : null),
     run: (s, commands) => {
       if (!s.player.bench) return false;
       commands.push({ type: "benchSit", seat: null });

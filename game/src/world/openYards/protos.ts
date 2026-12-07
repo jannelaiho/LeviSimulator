@@ -95,6 +95,17 @@ export function hotTubProto(): Proto {
     );
   }
   for (const y of [0.2, 0.75]) p.push(pt(new THREE.TorusGeometry(1.07, 0.025, 3, 16).rotateX(Math.PI / 2).translate(0, y, 0), DARK));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    p.push(
+      pt(
+        box(0.52, 0.08, 0.42)
+          .rotateY(a)
+          .translate(Math.sin(a) * 0.62, 0.51, Math.cos(a) * 0.62),
+        WOOD_D,
+      ),
+    );
+  }
   p.push(pt(cyl(1.0, 1.0, 0.04, 16, 0, 0.82, 0), C("#2e6f7a"))); // water (bright teal so it reads at night too)
   p.push(pt(cyl(0.13, 0.13, 1.6, 6, 0.72, 1.3, -0.72), DARK)); // stove pipe
   p.push(pt(cyl(0.16, 0.16, 0.06, 6, 0.72, 2.12, -0.72), SNOW));

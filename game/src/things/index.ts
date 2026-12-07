@@ -450,7 +450,7 @@ export class ThingsGlue {
           }
         : { head: "LOST & FOUND", text: "One mitten (left). One mitten (also left). A dignity, unclaimed since Friday." },
     );
-    lines.push({ head: "WARM UP", text: "Fire baskets on the square and by the bar doors. Hand warmers at the Automaatti. Hot tubs: ask nicely." });
+    lines.push({ head: "WARM UP", text: "Fire baskets on the square and by the bar doors. Hand warmers at the Automaatti. Hot tubs: step in and thaw." });
     return { title: "LEVI · ILMOITUKSET / NOTICES", lines, foot: "Kylätoimikunta (the village committee)" };
   }
 

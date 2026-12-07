@@ -29,6 +29,7 @@ export default defineConfig({
             { name: "drive", test: dir("drive"), priority: 17 },
             { name: "audio", test: dir("audio"), priority: 16 },
             { name: "features", test: dir("events", "interiors", "quests", "minigames", "net", "ui"), priority: 10 },
+            { name: "app", test: /[\\/]src[\\/]/, priority: 0 },
           ],
         },
       },

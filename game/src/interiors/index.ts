@@ -1193,16 +1193,18 @@ export class InteriorSystem {
     }
     for (const r of this.remotes()) {
       if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
-      const pos = new THREE.Vector3(r.cur.x, r.cur.y + 2.1, r.cur.z);
+      const figure = this.remotePoses.get(id);
+      if (!figure) continue;
+      const pos = figure.tag.position.clone();
       this.bubbles.say(text, pos, {
         who: nick,
         seconds: 5,
         worldBubble: true,
         follow: () => {
           if (this.roomGeneration !== roomGeneration || this.cur !== room || this.remoteById(id) !== r || !r.cur || r.cur.interior !== room) return null;
-          const figure = this.remotePoses.get(id);
-          if (!figure) return null;
-          return pos.copy(figure.tag.position);
+          const currentFigure = this.remotePoses.get(id);
+          if (currentFigure !== figure) return null;
+          return pos.copy(currentFigure.tag.position);
         },
       });
     }

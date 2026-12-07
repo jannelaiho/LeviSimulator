@@ -340,6 +340,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     check(sat?.key === `${tub.key}:0`, `E gets the player into the water (${sat?.key})`);
     const out = await until(A, () => (document.querySelector(".hud-prompt")?.innerText.includes("Get out of the hot tub") ? true : null), null, 3000);
     check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await prompt(A))})`);
+    await shot(A, "hot_tub");
     await A.keyboard.press("KeyE");
     check(!!(await until(A, () => !window.__levi.state.player.bench, null, 4000)), "E gets the player out of the hot tub");
     const npc = await plantOn(A, tub, 0, "rest");

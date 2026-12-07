@@ -24,10 +24,13 @@ moves its tag to the new `main` commit and regenerates GitHub's release notes fr
 release. Review and edit the draft notes before publishing; the generated notes are a starting point, not a
 replacement for the release notes and screenshot checklist below.
 
-Use `sh tools/release.sh --notes-file <file>` for the local preflight. It runs T0 and the affected e2e selection
-on a worktree of `origin/main`. With the owner's explicit go-ahead, run
-`sh tools/release.sh --publish --notes-file <file>` to publish the existing draft, or create a release if no
-draft exists. It never deploys directly; publishing triggers the deploy workflow.
+Use `sh tools/release.sh` for the local preflight. It runs T0 and the affected e2e selection
+on a worktree of `origin/main`, and always runs the smoke set when no tests are selected. If `test:affected` prints
+`FULL`, choose the tests covering the changed files and pass them with `--e2e-selection <regex>`; the smoke set is
+added automatically. Enable **Settings → Releases → Enable release immutability** before the first release; this
+is what makes GitHub reject tag movement if a draft is published concurrently with an update. The setting applies
+to releases published after it is enabled. The script runs checks but never publishes. After the merge's draft
+update workflow succeeds, review the notes and click **Publish release** in GitHub; that triggers the deploy workflow.
 
 ### Before
 
@@ -73,12 +76,8 @@ draft exists. It never deploys directly; publishing triggers the deploy workflow
 ### Publish
 
 The main-branch workflow has already created or updated a draft tag `vYYYY.MM.DD.N` for the latest main
-commit. With the owner's explicit go-ahead, publish the reviewed notes and run the release preflight in one
-command:
-
-```sh
-tools/release.sh --publish --notes-file notes.md
-```
+commit. After the preflight passes and the draft update workflow succeeds, review the notes and publish the draft in
+GitHub:
 
 Publishing triggers the deploy workflow. Watch that run, not an earlier one:
 

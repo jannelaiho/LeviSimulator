@@ -1,27 +1,22 @@
 #!/bin/sh
-# Run the local release preflight, or publish an already-reviewed release with --publish.
-# Publishing creates or updates a GitHub Release. The release workflow deploys it.
+# Run the local release preflight against the latest origin/main.
 set -e
 
 usage() {
   cat >&2 <<'EOF'
-usage: tools/release.sh [--publish --notes-file <file>]
+usage: tools/release.sh [--e2e-selection <regex>]
 
 Default: run the release preflight against origin/main.
---publish: preflight, then publish the current draft release or create a release for origin/main.
+--e2e-selection: tests whose files changed when test:affected prints FULL; smoke tests are added automatically.
 EOF
 }
 
-publish=false
-notes=
+e2e_selection=
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --publish)
-      publish=true
-      ;;
-    --notes-file)
+    --e2e-selection)
       [ "$#" -ge 2 ] || usage
-      notes=$2
+      e2e_selection=$2
       shift
       ;;
     -h|--help)
@@ -35,16 +30,6 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-
-if [ "$publish" = true ] && [ -z "$notes" ]; then
-  echo "release: --publish requires --notes-file <file>" >&2
-  exit 2
-fi
-if [ -n "$notes" ] && [ -f "$notes" ]; then
-  notes_dir=$(dirname "$notes")
-  notes_base=$(basename "$notes")
-  notes=$(cd "$notes_dir" && pwd)/$notes_base
-fi
 
 root=$(git rev-parse --show-toplevel)
 git -C "$root" fetch origin --prune
@@ -84,9 +69,14 @@ cd "$wt"
 release_data=$(gh api "repos/jannelaiho/LeviSimulator/releases?per_page=100")
 last_tag=$(printf '%s\n' "$release_data" |
   jq -r '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name // empty')
+if [ -n "$last_tag" ]; then
+  affected_base=$last_tag
+else
+  affected_base=$(git -C "$wt" rev-list --max-parents=0 origin/main | head -n 1)
+fi
 affected_output=$(
   cd "$wt/game"
-  npm run test:affected -- ${last_tag:-origin/main}
+  npm run test:affected -- "$affected_base"
 )
 printf '%s\n' "$affected_output"
 
@@ -94,9 +84,16 @@ selection=$(printf '%s\n' "$affected_output" | sed -n 's/^ONLY="\([^"]*\)".*/\1/
 last_line=$(printf '%s\n' "$affected_output" | tail -n 1)
 
 if [ "$last_line" = "FULL" ]; then
-  selection="sanity|ios|touch|feed|social"
+  if [ -z "$e2e_selection" ]; then
+    echo "release: test:affected returned FULL; choose tests covering the changed files and rerun with --e2e-selection <regex>" >&2
+    exit 1
+  fi
+  selection="$e2e_selection|sanity|ios|touch|feed|social"
+elif [ -n "$e2e_selection" ]; then
+  echo "release: --e2e-selection is only valid when test:affected returns FULL" >&2
+  exit 2
 elif [ "$last_line" = "NONE" ] || [ -z "$selection" ]; then
-  selection=
+  selection="sanity|ios|touch|feed|social"
 fi
 
 if [ -n "$selection" ]; then
@@ -124,42 +121,11 @@ if [ -n "$selection" ]; then
 fi
 
 sha=$(git -C "$wt" rev-parse origin/main)
-
-if [ "$publish" = true ]; then
-  [ -f "$notes" ] || {
-    echo "release: notes file not found: $notes" >&2
-    exit 1
-  }
-  current_main=$(git -C "$root" ls-remote origin refs/heads/main | cut -f1)
-  if [ "$current_main" != "$sha" ]; then
-    echo "release: origin/main moved during preflight; run the preflight again" >&2
-    exit 1
-  fi
-
-  draft_tag=$(printf '%s\n' "$release_data" |
-    jq -r '[.[] | select(.draft == true) | select(.tag_name | test("^v[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+$"))] | sort_by(.created_at) | last | .tag_name // empty')
-  if [ -n "$draft_tag" ]; then
-    tag=$draft_tag
-    still_draft=$(gh api "repos/jannelaiho/LeviSimulator/releases/tags/$tag" --jq .draft)
-    if [ "$still_draft" != true ]; then
-      echo "release: $tag was published while the checks were running" >&2
-      exit 1
-    fi
-    git -C "$wt" push --force origin "$sha:refs/tags/$tag"
-    gh release edit "$tag" --repo jannelaiho/LeviSimulator --draft=false --target "$sha" --title "$tag" --notes-file "$notes"
-  else
-    date_tag=$(date -u +%Y.%m.%d)
-    number=1
-    while git -C "$root" ls-remote --tags origin "refs/tags/v${date_tag}.${number}" | grep -q .; do
-      number=$((number + 1))
-    done
-    tag="v${date_tag}.${number}"
-    gh release create "$tag" --repo jannelaiho/LeviSimulator --target "$sha" --title "$tag" --notes-file "$notes"
-  fi
-  echo "release: published $tag at $sha"
-  echo "release: deploy workflow run will be listed as a release event"
-else
-  echo "release: preflight passed for $sha"
-  echo "release: to publish, run:"
-  echo "  tools/release.sh --publish --notes-file <notes-file>"
+current_main=$(git -C "$root" ls-remote origin refs/heads/main | cut -f1)
+if [ "$current_main" != "$sha" ]; then
+  echo "release: origin/main moved during preflight; run the preflight again" >&2
+  exit 1
 fi
+
+echo "release: preflight passed for $sha"
+echo "release: after the draft update workflow succeeds, review the notes and publish the draft on GitHub"

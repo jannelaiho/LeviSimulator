@@ -28,6 +28,7 @@ export default defineFeature(
         xc: guide("Cross-country", row("W", "Stride") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Double-pole")),
         lift: guide("Lift", row("Space", "Hold to fast-forward")),
       };
+      const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump"));
       const style = document.createElement("style");
       style.textContent = CSS;
       document.head.append(style);
@@ -49,7 +50,7 @@ export default defineFeature(
       const interiors = ctx.get("interiors");
       const brawl = ctx.get("brawl");
       const cards = ctx.get("cards");
-      let rendered: HintMode | null = null;
+      let rendered: HintMode | "board" | null = null;
       let shown = false;
       ctx.onFrame("afterRemotes", (frame) => {
         const blocked =
@@ -70,9 +71,10 @@ export default defineFeature(
           brawl.guarding;
         const mode = hintMode(frame.state, XC_ENABLED);
         const visible = timer.visible(frame.active ? mode : null, frame.clock) && !blocked;
-        if (visible && mode && mode !== rendered) {
-          root.innerHTML = guides[mode];
-          rendered = mode;
+        const renderedMode = mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode;
+        if (visible && renderedMode && renderedMode !== rendered) {
+          root.innerHTML = renderedMode === "board" ? boardGuide : guides[renderedMode];
+          rendered = renderedMode;
         }
         if (visible !== shown) {
           root.style.opacity = visible ? ".68" : "0";

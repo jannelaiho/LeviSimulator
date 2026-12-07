@@ -862,13 +862,13 @@ export class Wheels {
     const skisDown: EquipSlot =
       ground && ground.kind === "skis"
         ? {
-            icon: "⛷️",
+            icon: ground.stolen?.kind === "board" ? "🏂" : "⛷️",
             label: ground.stolen?.kind === "board" ? "Pick up snowboard" : "Pick up skis",
             sub: "right here",
             run: push({ type: "carry", cmd: { a: "drop" } }),
           }
         : stash && stash.type === "skiHire" && stash.a === "stash"
-          ? { icon: "⛷️", label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
+          ? { icon: gearIcon, label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
           : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
             ? { icon: gearIcon, label: `${gear} in the snow`, sub: "not here (road / indoors)", disabled: true }
             : walk && hasSkis

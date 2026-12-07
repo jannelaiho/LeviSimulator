@@ -1231,6 +1231,7 @@ export const ICON = {
   drink: svg('<path d="M6 3h12l-1.6 17.5H7.6zM6.5 8.5h11"/>'),
   smoke: svg('<path d="M2.5 15h15v3h-15zM20 15v3M19.5 12c0-2-2-2-2-4s2-2 2-4"/>'),
   ski: svg('<path d="M5 21L18 3M10 21L21 6"/><path d="M3.5 18.5l3 1M8.5 18.5l3 1"/>'),
+  board: svg('<path d="M8 3l3-1 5 2-1 17-6 1-3-3 1-14z"/><path d="M8.5 9h5M8.5 14h5"/>'),
   gun: svg('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
   weapon: svg('<path d="M4.5 19.5l9.5-9.5M14 10l4.5-6.5 2 2L14 10M3 21l2-2"/>'),
   phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>'),
@@ -1268,6 +1269,7 @@ export function slotIcon(label: string): IconName {
   if (/snowball/.test(l)) return "ball";
   if (/phone/.test(l)) return "phone";
   if (/butt|get up/.test(l)) return "sled";
+  if (/snowboard/.test(l)) return "board";
   if (/skis in the snow|pick up skis/.test(l)) return "down";
   if (/skis?/.test(l)) return "ski";
   if (/hands free/.test(l)) return "hand";

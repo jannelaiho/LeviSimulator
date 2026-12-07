@@ -21,7 +21,7 @@ import { smooth } from "./camera";
 export interface IntroGfx {
   render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void;
   setHour(h: number): void;
-  update(dt: number, focus: THREE.Vector3): void;
+  update(dt: number, focus: THREE.Vector3, probeQuality?: boolean): void;
 }
 
 export interface PlayIntroOptions {

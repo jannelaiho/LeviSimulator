@@ -983,7 +983,9 @@ export class RemotePlayer {
       if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) poseYaw += Math.PI / 2;
     }
-    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod); // (crash) upside down: the driver hangs inside, out of sight
+    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+    // A flipped driver is not drawn; keep tags and chat markers on the cabin rather than a stale pose.
+    else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;
     this.held.y = cy;
@@ -992,8 +994,6 @@ export class RemotePlayer {
     this.held.aimYaw = s.yaw;
 
     // ---- nametag: roughly constant screen size, fades with distance
-    const headY = cy + (mounted != null ? this.pose.rootY : 0) + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0); // (ride) the tag above the rider
-    this.head.set(bx, headY, bz);
     const sp = this.tag.sprite;
     sp.position.copy(this.head);
     const h = Math.max(0.4, Math.min(14, dist * 0.055));

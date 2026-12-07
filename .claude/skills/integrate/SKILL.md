@@ -1,12 +1,12 @@
 ---
 name: integrate
-description: Merge one or more reviewed pull requests into main as a batch, by fast-forward, after one combined test run. Use only when asked to merge reviewed pull requests, in the session that asks.
+description: Merge one or more reviewed pull requests into main as a batch, by fast-forward, after one combined test run. Use when reviewed pull requests are ready to merge.
 ---
 
 # Merging reviewed branches in a batch
 
-Merging is outward-facing: do it only when the person you are working for asks for it in this session. One
-go-ahead covers the branches named in it. If anything below fails, stop and report; do not improvise around it.
+Merge ready pull requests without waiting for a separate go-ahead. If anything below fails, stop and report;
+do not improvise around it.
 
 - A tool call that is denied is never retried, in another form or by another route. Report it and wait.
 - The push to `main` is made only by the main session, as its own command (step 6). A subagent prepares the

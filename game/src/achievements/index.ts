@@ -250,7 +250,7 @@ export class Achievements {
       this.pending = [];
       if (names.length) {
         this.lastToast = performance.now();
-        this.o.hud.toast({ text: `★ ${names.slice(0, 2).join(" · ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`, kind: "good" });
+        this.o.hud.toast({ text: `★ ${names.slice(0, 2).join(" · ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`, kind: "good", after: true });
         audio.play("ding", null, { bus: "ui", gain: 0.35 });
       }
     }

@@ -2,6 +2,7 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
+sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"
 
 npm run format

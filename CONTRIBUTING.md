@@ -44,6 +44,8 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
 4. Follow the [coding conventions](CONVENTIONS.md).
 5. Before opening the pull request, run `tools/check.sh`. It formats and checks the code, type-checks the client and
    Worker, builds the game, runs unit tests and tests the contributor helpers.
+   The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
+   in fresh worktrees; this requires network access.
 6. While the branch is in review, run only the end-to-end test(s) of the feature it changes:
    `tools/run-e2e.sh --tests 'TEST_NAME_REGEX'`. For a reviewed batch, run
    `tools/run-e2e.sh --affected` once on the combined head; if it reports `FULL`, pass `--full-selection` for the

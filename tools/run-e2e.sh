@@ -127,6 +127,7 @@ if ! node -e 'const net = require("node:net"); const server = net.createServer()
   fail "port $port is already in use; choose another with --port"
 fi
 
+sh "$root/tools/ensure-game-deps.sh"
 npx tsc --noEmit -p .
 npx tsc -p worker --noEmit
 npm run build

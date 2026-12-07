@@ -80,6 +80,12 @@ test -f "$tmp/pr-2/one.txt"
 test -f "$tmp/pr-2/two.txt"
 grep -Fq 'tools/check.sh' <<<"$output"
 grep -Fq 'tools/run-e2e.sh --affected' <<<"$output"
+pr2_path=$(cd "$tmp/pr-2" && pwd -P)
+grep -Fq "(cd $pr2_path && tools/check.sh)" <<<"$output"
+if grep -Fq '(cd  &&' <<<"$output"; then
+  printf '%s\n' 'FAIL prepare printed an empty combined-head path' >&2
+  exit 1
+fi
 grep -Fq -- "--reviewed-sha $pr1 --rebased-after-review" <<<"$output"
 grep -Fq -- "--reviewed-sha $pr2 --rebased-after-review" <<<"$output"
 common_dir=$(cd "$tmp/repo" && cd "$(git rev-parse --git-common-dir)" && pwd -P)

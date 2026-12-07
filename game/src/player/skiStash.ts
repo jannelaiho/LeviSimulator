@@ -100,7 +100,8 @@ export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rac
 export function stashLabel(s: SimState): string | null {
   const sp = stashSpot(s);
   if (!sp) return null;
-  return sp.rack ? "put your skis in the rack" : "plant your skis in the snow";
+  const gear = s.drive?.skis?.kind === "board" ? "snowboard" : "skis";
+  return sp.rack ? `put your ${gear} in the rack` : `plant your ${gear} in the snow`;
 }
 
 /** The command for stashing here, or null. */

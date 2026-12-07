@@ -65,8 +65,9 @@ const pose = () => ({
 let p = pose();
 boardOnShoulder(p);
 ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "a carried snowboard is attached to the shoulder, not the feet");
+p.poles = true;
 skisOnShoulder(p);
-ok(!p.board && !p.boardCarry && p.skis === 2, "switching to skis clears the snowboard carry state");
+ok(!p.board && !p.boardCarry && p.skis === 2 && !p.poles, "switching to skis clears the snowboard and pole carry states");
 
 p = pose();
 equipmentPose(p, false, true, 0.1);

@@ -7,6 +7,7 @@ const smooth = (v: number) => v * v * (3 - 2 * v);
 /** Skis carried on the right shoulder: the right hand comes up and holds them. */
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;
+  p.poles = false;
   p.board = false;
   p.boardCarry = false;
   p.shR = 0.55;

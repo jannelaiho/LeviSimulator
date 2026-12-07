@@ -4,6 +4,10 @@ These rules apply to every AI coding agent working in this repository, whoever r
 code: change them with a pull request. People should read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [README](README.md) first; this file adds what an agent needs to be told explicitly.
 
+## Goal
+
+A task is done only after it has gone through this workflow and its changes are merged to `main`.
+
 ## The project
 
 A comedic multiplayer browser game set in the real village of Sirkka and the Levi fell in Finnish Lapland.
@@ -70,7 +74,10 @@ Things to know before changing code:
 ## How work flows
 
 1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue.
-   Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. Work in a git worktree when other work
+   Before starting, fetch the canonical repository's `main`: use `origin` when it points to this repository, or
+   `upstream` when `origin` points to your fork. Create the task branch from that remote's latest `main`, not a
+   potentially stale local `main`; rebase an existing task branch onto that latest commit before making changes.
+   Use branch names `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. Work in a git worktree when other work
    is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
    working tree. Before starting work on a tracked issue, follow the start-work checkpoint in
    [CONTRIBUTING.md](CONTRIBUTING.md); report any failure to update its project status.
@@ -91,8 +98,10 @@ Things to know before changing code:
    squash or merge button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
-   review on the pull request: findings on the lines they concern, and a short verdict. Blocking findings are fixed and the fix is reviewed again. Pull requests that
-   change only documentation or agent rules are exempt.
+   review on the pull request: findings on the lines they concern, and a short verdict. An agent that authored
+   the change must delegate this review to an independent review agent; it must not review its own work or stop
+   at saying another reviewer is needed. Blocking findings are fixed and the fix is reviewed again. Pull requests
+   that change only documentation or agent rules are exempt.
    **Keep pull requests moving:** follow through on checks and review, fix findings, resolve addressed threads,
    and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
    report the concrete blocker; do not leave actionable work idle.

@@ -46,6 +46,7 @@
     "^\\.gitignore$"
   ],
   "flags": {
+    "context_hints": ["control-hints"],
     "things": ["things"],
     "marks": ["marks"],
     "join": ["bus-line", "bus-torch"],
@@ -68,6 +69,10 @@
     "yards": ["yards", "sit", "molkky", "things"]
   },
   "tests": {
+    "control-hints": {
+      "script": "control-hints.mjs",
+      "covers": ["game/src/controlHints/"]
+    },
     "sledhill-run": {
       "script": "sledhill-run.mjs",
       "covers": ["game/src/sledhill/"]

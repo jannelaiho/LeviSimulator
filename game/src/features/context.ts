@@ -36,6 +36,8 @@ import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
 import type { ReindeerRide } from "../player/reindeerRide";
 import type { SledHill } from "../sledhill";
+import type { CongaGlue } from "../player/conga";
+import type { mountJoin } from "../events/join";
 
 /**
  * Systems published by name. main.ts publishes the ones it still builds itself; a feature that returns a value
@@ -67,6 +69,8 @@ export interface Handles {
   tours: ToursGlue | null;
   ride: ReindeerRide | null;
   sledHill: SledHill | null;
+  conga: CongaGlue;
+  join: ReturnType<typeof mountJoin> | null;
 }
 
 /**

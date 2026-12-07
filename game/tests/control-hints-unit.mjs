@@ -1,0 +1,55 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export { newState } from "./src/sim/state.ts"; export { hintMode, HintTimer } from "./src/controlHints/mode.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const { newState, hintMode, HintTimer } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (condition, name) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${name}`);
+  if (!condition) failures++;
+};
+const s = newState(0, 0, 1);
+check(hintMode(s, true) === "walk", "on-foot hints include jumping while the player has energy");
+s.stats.energy = 3;
+check(hintMode(s, true) === "walkTired", "jump is omitted when the player is too tired");
+s.player.mode = "inside";
+check(hintMode(s, true) === "inside", "interior movement does not promise an outdoor jump");
+s.interior = { id: "bar", x: 0, y: 0, z: 0, yaw: 0, seat: 0 };
+check(hintMode(s, true) === null, "seated players do not receive movement hints");
+s.interior = null;
+s.player.mode = "ski";
+s.stats.hasSkis = true;
+s.stats.xcSkis = "classic";
+check(hintMode(s, true) === "xc", "XC skis show the double-pole guide");
+check(hintMode(s, false) === "ski", "the XC guide is not used when XC is disabled");
+s.player.butt = true;
+check(hintMode(s, true) === null, "butt sliding does not show ski controls");
+s.player.butt = false;
+s.player.mode = "lift";
+check(hintMode(s, true) === "lift", "a lift shows the fast-forward guide");
+s.player.liftDrop = {};
+check(hintMode(s, true) === null, "dropping from a lift suppresses the guide");
+s.player.liftDrop = null;
+s.blackout = { t: 0, applied: false };
+check(hintMode(s, true) === null, "blackout suppresses the guide");
+s.blackout = null;
+s.player.mode = "walk";
+s.happenings = { sled: {} };
+check(hintMode(s, true) === null, "the derby does not show walking controls");
+delete s.happenings;
+const timer = new HintTimer();
+check(timer.visible("walk", 10) && !timer.visible("walk", 16), "a guide expires after six seconds");
+check(timer.visible("ski", 17) && !timer.visible("ski", 23), "changing mode shows a fresh guide");
+check(!timer.visible(null, 24) && timer.visible("walk", 25), "returning to a mode shows its guide again");
+console.log(failures ? "SOME FAILED" : "ALL OK");
+process.exit(failures ? 1 : 0);

@@ -99,6 +99,16 @@ check(
   controlGuide.visible && ["W/S", "A/D", "Space", "Q", "E", "K", "V"].every((key) => controlGuide.keys.includes(key)),
   `desktop driving guide shows available car controls (${controlGuide.keys.join(", ")})`,
 );
+const redundantPromptHidden = await until(
+  page,
+  () => {
+    const prompt = window.__leviPromptAll?.();
+    return typeof prompt === "string" && !/(Get out|Horn|max wipers)/.test(prompt);
+  },
+  true,
+  5000,
+);
+check(redundantPromptHidden, "desktop driving prompt omits controls already shown in the side guide");
 const vkmh = () =>
   page.evaluate(() => {
     const d = window.__levi.state.drive;

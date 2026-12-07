@@ -457,6 +457,9 @@ export class Bubbles {
     if (!sub && opts.worldBubble)
       for (const b of this.list)
         if (b.world && b.key === key) {
+          if (b.follow && !b.follow()) continue;
+          b.follow = opts.follow ?? b.follow;
+          b.pos.copy(pos);
           b.ttl = Math.max(b.ttl, bubbleLife);
           b.life = Math.max(b.life, bubbleLife);
           return;
@@ -529,7 +532,12 @@ export class Bubbles {
       if (b.follow) {
         const p = b.follow();
         if (p) b.pos.copy(p);
-        else {
+        else if (b.world) {
+          b.el.remove();
+          if (b.subLive && s) subtitles.drop(s);
+          this.list.splice(i, 1);
+          continue;
+        } else {
           b.el.style.display = "none";
           continue;
         }

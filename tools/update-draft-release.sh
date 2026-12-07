@@ -47,7 +47,12 @@ if [ -n "$draft_tag" ]; then
     echo "release: $tag was published while the draft was being updated" >&2
     exit 1
   fi
-  git push --force origin "$sha:refs/tags/$tag"
+  current_tag_sha=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+  if [ -z "$current_tag_sha" ]; then
+    echo "release: draft tag $tag disappeared while it was being updated" >&2
+    exit 1
+  fi
+  git push --force-with-lease="refs/tags/$tag:$current_tag_sha" origin "$sha:refs/tags/$tag"
   gh release edit "$tag" --repo "$repo" --draft --target "$sha" --title "$tag" --notes-file "$notes_file"
   echo "Updated draft release $tag for $sha"
 else

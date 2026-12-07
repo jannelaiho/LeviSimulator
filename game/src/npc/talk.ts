@@ -364,13 +364,14 @@ export function ambientLine(rng: Rng): string {
   return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
 }
 
-// (subtitles) Speech no longer floats over heads in big bubbles: Bubbles.say() checks hearing range and offers the
-// line to the GTA-style subtitle strip at the bottom of the screen (src/ui/subtitles.ts). While a line shows, the
-// speaker gets a tiny "…" cue over the head in the speaker's colour. The API (say / clear / update) is unchanged.
+// (subtitles) Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
+// of the screen (src/ui/subtitles.ts). Most speakers get a tiny "…" cue; player chat opts into a full world bubble.
 
 interface Bubble {
-  /** the tiny "…" cue over the speaker */
+  /** The cue or chat bubble projected over the speaker. */
   el: HTMLDivElement;
+  width: number;
+  height: number;
   sub: Sub;
   pos: THREE.Vector3;
   /** follow this getter while alive (NPC may move) */
@@ -389,6 +390,8 @@ export interface SayOpts {
   prio?: number;
   /** (subtitles) hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
+  /** Show the full line above the speaker as well as in the subtitle strip. */
+  worldBubble?: boolean;
 }
 
 const v = new THREE.Vector3();
@@ -443,11 +446,23 @@ export class Bubbles {
     // one cue per speaker position: retire the older line from (almost) the same spot
     for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1 && b.sub.ttl > 0.25) b.sub.ttl = 0.25;
     const el = document.createElement("div");
-    el.className = "sub-cue";
-    el.style.color = sub.color;
-    el.textContent = "…";
+    el.className = opts.worldBubble ? "chat-bubble" : "sub-cue";
+    if (opts.worldBubble && who) {
+      const name = document.createElement("b");
+      name.style.color = sub.color;
+      name.textContent = `${who}:`;
+      el.append(name);
+    } else el.style.color = sub.color;
+    el.append(document.createTextNode(opts.worldBubble ? text : "…"));
     this.root.append(el);
-    this.list.push({ el, sub, pos: pos.clone(), follow: opts.follow ?? null });
+    this.list.push({
+      el,
+      width: opts.worldBubble ? el.offsetWidth : 0,
+      height: opts.worldBubble ? el.offsetHeight : 0,
+      sub,
+      pos: pos.clone(),
+      follow: opts.follow ?? null,
+    });
   }
 
   clear(): void {
@@ -486,9 +501,15 @@ export class Bubbles {
         continue;
       }
       b.el.style.display = "";
-      const x = (v.x * 0.5 + 0.5) * w;
-      const y = (-v.y * 0.5 + 0.5) * h;
+      let x = (v.x * 0.5 + 0.5) * w;
+      let y = (-v.y * 0.5 + 0.5) * h;
       const k = Math.max(0.6, Math.min(1, 14 / Math.max(1, dist)));
+      if (b.width) {
+        const half = (b.width * k) / 2;
+        const height = b.height * k;
+        x = Math.max(8 + half, Math.min(w - 8 - half, x));
+        y = Math.max(8 + height, Math.min(h - 8, y));
+      }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
       b.el.style.opacity = String(a);
     }

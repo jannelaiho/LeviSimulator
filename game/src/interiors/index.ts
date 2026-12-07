@@ -1176,6 +1176,7 @@ export class InteriorSystem {
       this.bubbles.say(text, pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z), {
         who: nick,
         seconds: 5,
+        worldBubble: true,
         follow: () => pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z),
       });
       return true;
@@ -1186,6 +1187,7 @@ export class InteriorSystem {
       this.bubbles.say(text, pos, {
         who: nick,
         seconds: 5,
+        worldBubble: true,
         follow: () => (r.cur && r.cur.interior === this.cur ? pos.set(r.cur.x, r.cur.y + 2.1, r.cur.z) : null),
       });
     }

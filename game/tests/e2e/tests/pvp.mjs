@@ -35,7 +35,50 @@ const placed = await until(
   sp,
   15000,
 );
-check(!!placed, "B is 1.2 m in front of A (as A sees it)");
+const mutual = await until(
+  B,
+  ({ x, z }) => {
+    const r = [...window.__leviNet.remotes.map.values()][0];
+    return !!r?.cur && r.visible && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.35;
+  },
+  sp,
+  15000,
+);
+check(!!placed && !!mutual, "A and B see each other 1.2 m apart");
+const chatMessage = "Kippis from the front of the queue!";
+await A.evaluate((text) => window.__leviNet.client.send(["c", text]), chatMessage);
+const bubbleResults = await Promise.all(
+  [A, B].map((P) =>
+    until(
+      P,
+      (text) => {
+        const bubbles = [...document.querySelectorAll(".chat-bubble")];
+        const bubble = bubbles.find((b) => b.textContent?.endsWith(text));
+        if (!bubble) return null;
+        const box = bubble.getBoundingClientRect();
+        const display = getComputedStyle(bubble).display;
+        const inside = box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+        if (display === "none" || !inside) return null;
+        return {
+          text: bubble.textContent,
+          display,
+          inside,
+        };
+      },
+      chatMessage,
+      8000,
+    ),
+  ),
+);
+check(
+  bubbleResults[0]?.text?.endsWith(chatMessage) && bubbleResults[0]?.display !== "none" && bubbleResults[0]?.inside,
+  "A sees their own chat in an on-screen world speech bubble",
+);
+check(
+  bubbleResults[1]?.text?.endsWith(chatMessage) && bubbleResults[1]?.display !== "none" && bubbleResults[1]?.inside,
+  "B sees A's chat in an on-screen world speech bubble",
+);
+await Promise.all([shot(A, "chat-A"), shot(B, "chat-B")]);
 const face = () =>
   A.evaluate(() => {
     const p = window.__levi.state.player;

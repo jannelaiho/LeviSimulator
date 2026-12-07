@@ -222,11 +222,17 @@ export class Net {
             this.o.bubbles.say(text, pos.copy(root.position).setY(root.position.y + 2.1), {
               who: nick,
               seconds: 5,
+              worldBubble: true,
               follow: () => (root.visible ? pos.copy(root.position).setY(root.position.y + 2.1) : null),
             });
           } else if (r?.visible) {
             const pos = r.head.clone().setY(r.head.y + 0.15);
-            this.o.bubbles.say(text, pos, { who: nick, seconds: 5, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
+            this.o.bubbles.say(text, pos, {
+              who: nick,
+              seconds: 5,
+              worldBubble: true,
+              follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null),
+            });
           }
         },
         look: (id, look) => {

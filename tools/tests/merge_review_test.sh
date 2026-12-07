@@ -58,4 +58,11 @@ check_gate 2 --same-account-agent-review
 REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 41 --same-account-agent-review
 REVIEWER=other check_gate 41
 COMMIT_AUTHOR='' REVIEWER=other check_gate 2
+mkdir "$tmp/worktree/subdir"
+if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --batch-e2e-passed --confirm) >"$tmp/output" 2>&1; then
+  printf '%s\n' 'FAIL merge accepted a subdirectory instead of a worktree root' >&2
+  exit 1
+fi
+grep -Fq -- '--worktree must be a worktree root' "$tmp/output"
 printf '%s\n' 'PASS independent review gate and explicit same-account agent attestation'
+printf '%s\n' 'PASS merge rejects a worktree subdirectory before any GitHub writes'

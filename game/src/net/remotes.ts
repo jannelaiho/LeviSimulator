@@ -973,7 +973,7 @@ export class RemotePlayer {
     this.held.x = bx;
     this.held.y = cy;
     this.held.z = bz;
-    this.held.yaw = s.yaw;
+    this.held.yaw = poseYaw;
 
     // ---- nametag: roughly constant screen size, fades with distance
     const headY = cy + (mounted != null ? this.pose.rootY : 0) + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0); // (ride) the tag above the rider

@@ -77,6 +77,19 @@ export interface VPart {
   /** steering group pivot (snowmobile skis/bar) */
   pivot?: [number, number, number];
 }
+
+const PARKED_PART_MIN_VOLUME_M3 = 0.04;
+const PARKED_VISIBLE_ROLES = new Set<Role>(["paint", "tint", "head", "tail", "snow"]);
+
+/** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
+export function keepParkedPart(p: VPart, lowEnd: boolean): boolean {
+  p.geo.computeBoundingBox();
+  const b = p.geo.boundingBox!;
+  const volume = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
+  if (lowEnd) return p.role === "tyre" || volume > 0.15;
+  return p.role === "tyre" || p.role === "rim" || !!p.tag || PARKED_VISIBLE_ROLES.has(p.role) || volume >= PARKED_PART_MIN_VOLUME_M3;
+}
+
 export interface WheelSpec {
   x: number;
   z: number;

@@ -379,6 +379,7 @@ async function main(): Promise<void> {
   simWorld.interior = (id) => interiors.interiorWorld(id);
   interiors.connectNet(
     () => net.remotes.map.values(),
+    (id) => net.remotes.map.get(id),
     () => net.selfId,
   );
   net.interiorFlags = () => interiors.wireFlags();

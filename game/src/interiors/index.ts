@@ -290,6 +290,7 @@ export class InteriorSystem {
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
+  private remoteById: (id: number) => RemoteLike | undefined = () => undefined;
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private lastLocal = { x: 0, y: 0, z: 0 };
@@ -339,8 +340,9 @@ export class InteriorSystem {
   }
 
   /** Connect multiplayer: remotes in the same interior are drawn inside. */
-  connectNet(remotes: () => Iterable<RemoteLike>, selfId: () => number): void {
+  connectNet(remotes: () => Iterable<RemoteLike>, remoteById: (id: number) => RemoteLike | undefined, selfId: () => number): void {
     this.remotes = remotes;
+    this.remoteById = remoteById;
     this.selfId = selfId;
   }
 
@@ -1188,7 +1190,10 @@ export class InteriorSystem {
         who: nick,
         seconds: 5,
         worldBubble: true,
-        follow: () => (r.cur && r.cur.interior === this.cur ? pos.set(r.cur.x, r.cur.y + 2.1, r.cur.z) : null),
+        follow: () => {
+          if (this.remoteById(id) !== r || !r.cur || r.cur.interior !== this.cur) return null;
+          return pos.set(r.cur.x, r.cur.y + 2.1, r.cur.z);
+        },
       });
     }
     return true;

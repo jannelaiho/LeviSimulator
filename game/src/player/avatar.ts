@@ -139,6 +139,7 @@ export class Avatar {
   private pose: Pose = newPose();
   private lean = 0;
   private tuckAmt = 0;
+  private drawYaw = 0;
   private prevMode = "";
   private equipmentT = 1;
   private equipmentOn = false;
@@ -214,6 +215,11 @@ export class Avatar {
   /** Current rendered snow equipment for the debug handle / browser tests. */
   get equipment(): { skis: 0 | 1 | 2 | 3; poles: boolean; board: boolean; boardCarry: boolean } {
     return { skis: this.pose.skis, poles: this.pose.poles, board: this.pose.board, boardCarry: this.pose.boardCarry };
+  }
+
+  /** World yaw of the rendered body, including the sideways snowboard stance. */
+  get renderedYaw(): number {
+    return this.drawYaw;
   }
 
   /** Raise in the dark so the player stays readable (0..1). */
@@ -532,6 +538,7 @@ export class Avatar {
       if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) yaw += Math.PI / 2;
     }
+    this.drawYaw = yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);

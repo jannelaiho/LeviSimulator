@@ -497,7 +497,7 @@ export class CrimeGlue implements StrikeHooks {
   private throwNow(w: WeaponId, s: SimState): void {
     const p = s.player;
     this.cmd({ a: "throw" });
-    const from = this.view.handPos(new THREE.Vector3(), p.yaw);
+    const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
     from.y = Math.max(from.y, p.y + 1.5);
     if (w === "snowball" && this.snowballThrow?.(s, from, p.yaw)) return; // (snowball)
     const best = this.aimAssist(p.x, p.z, p.yaw, null);
@@ -1205,7 +1205,7 @@ export class CrimeGlue implements StrikeHooks {
         !s.interior &&
         (p.mode === "walk" || p.mode === "ski")
       ) {
-        const from = this.view.handPos(new THREE.Vector3(), p.yaw);
+        const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
         from.y = Math.max(from.y, p.y + 1.5);
         this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
       } else this.arc.hide();
@@ -1230,7 +1230,7 @@ export class CrimeGlue implements StrikeHooks {
       propPhysicsRegistry.current?.giveBack(id);
       this.signsTaken.delete(id);
     }
-    this.view.updateHeld(wid, outdoors, p.yaw);
+    this.view.updateHeld(wid, outdoors, this.o.avatar.renderedYaw);
     this.o.avatar.hold.weapon = !!wid && outdoors;
     this.o.avatar.hold.busk = c?.busk ? 1 : 0;
     // sounds / popups from sim counters
@@ -1241,7 +1241,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       if (c.breakSeq !== this.seen.brk) {
         this.seen.brk = c.breakSeq;
-        const hp = this.view.handPos(V, p.yaw);
+        const hp = this.view.handPos(V, this.o.avatar.renderedYaw);
         audio.play(c.weapon ? "clatter" : "glass", { x: hp.x, y: hp.y, z: hp.z }, { gain: 0.9 });
         this.o.npcs.pow("KLIRR!", hp.x, hp.y + 0.3, hp.z, false);
       }

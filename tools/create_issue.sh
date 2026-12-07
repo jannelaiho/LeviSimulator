@@ -6,10 +6,10 @@ usage() {
 Create a typed issue in the current repository.
 
 Usage:
-  tools/create_issue.sh --type Bug|Feature|Task --title TITLE [--body TEXT | --body-file PATH]
+  tools/create_issue.sh --confirm --type Bug|Feature|Task --title TITLE [--body TEXT | --body-file PATH]
                         [--project OWNER/NUMBER]
 
---project adds the issue to that GitHub Project and sets its Status to Todo.
+--project adds the issue to that GitHub Project; its configured workflows manage Status.
 EOF
 }
 
@@ -23,9 +23,14 @@ title=""
 body=""
 body_file=""
 project=""
+confirm=false
 
 while (($#)); do
   case "$1" in
+    --confirm)
+      confirm=true
+      shift
+      ;;
     --type)
       (($# >= 2)) || fail "--type requires a value"
       issue_type=$2
@@ -67,6 +72,7 @@ case "$issue_type" in
   *) fail "--type must be Bug, Feature, or Task" ;;
 esac
 [[ -z "$body_file" || -z "$body" ]] || fail "use either --body or --body-file, not both"
+[[ "$confirm" == true ]] || fail "creating an issue requires --confirm"
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 if [[ -n "$body_file" && "$body_file" != /* ]]; then
   body_file="$(pwd)/$body_file"
@@ -88,21 +94,9 @@ command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required"
 cd "$repo_root"
 gh auth status >/dev/null
 
-project_id=""
-status_field_id=""
-todo_option_id=""
 if [[ -n "$project" ]]; then
   project_id=$(gh project view "$project_number" --owner "$project_owner" --format json --jq .id)
-  status_field_id=$(
-    gh project field-list "$project_number" --owner "$project_owner" --format json \
-      --jq '.fields[] | select(.name == "Status") | .id'
-  )
-  todo_option_id=$(
-    gh project field-list "$project_number" --owner "$project_owner" --format json \
-      --jq '.fields[] | select(.name == "Status") | .options[] | select(.name == "Todo") | .id'
-  )
-  [[ -n "$project_id" ]] || fail "could not find project $project"
-  [[ -n "$status_field_id" && -n "$todo_option_id" ]] || fail "project $project must have a Status field with a Todo option"
+  [[ -n "$project_id" && "$project_id" != null ]] || fail "could not find project $project"
 fi
 
 if [[ -n "$body_file" ]]; then
@@ -114,11 +108,6 @@ fi
 printf 'Created %s issue: %s\n' "$issue_type" "$issue_url"
 
 if [[ -n "$project" ]]; then
-  item_id=$(gh project item-add "$project_number" --owner "$project_owner" --url "$issue_url" --format json --jq .id)
-  gh project item-edit \
-    --project-id "$project_id" \
-    --id "$item_id" \
-    --field-id "$status_field_id" \
-    --single-select-option-id "$todo_option_id"
-  printf 'Added to project %s as Todo\n' "$project"
+  gh project item-add "$project_number" --owner "$project_owner" --url "$issue_url" >/dev/null
+  printf 'Added to project %s; configured workflows manage its status\n' "$project"
 fi

@@ -1,0 +1,169 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Run browser tests against a fresh local Worker through the shared browser gate.
+
+Usage:
+  tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--workers N] [--port PORT] [--out DIR]
+
+--tests runs the feature tests selected by the contributor.
+--affected runs test:affected and its smoke-set selection. When it returns FULL,
+  --full-selection must name the tests for changed files; the smoke set is added.
+EOF
+}
+
+fail() {
+  printf 'e2e: %s\n' "$*" >&2
+  exit 2
+}
+
+mode=
+selection=
+base=
+full_selection=
+workers=2
+port=8798
+output=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --tests)
+      [ "$#" -ge 2 ] || fail "--tests requires a regular expression"
+      [ -z "$mode" ] || fail "choose either --tests or --affected"
+      mode=tests
+      selection=$2
+      shift 2
+      ;;
+    --affected)
+      [ -z "$mode" ] || fail "choose either --tests or --affected"
+      mode=affected
+      shift
+      ;;
+    --base)
+      [ "$#" -ge 2 ] || fail "--base requires a ref"
+      base=$2
+      shift 2
+      ;;
+    --full-selection)
+      [ "$#" -ge 2 ] || fail "--full-selection requires a regular expression"
+      full_selection=$2
+      shift 2
+      ;;
+    --workers)
+      [ "$#" -ge 2 ] || fail "--workers requires a number"
+      workers=$2
+      shift 2
+      ;;
+    --port)
+      [ "$#" -ge 2 ] || fail "--port requires a number"
+      port=$2
+      shift 2
+      ;;
+    --out)
+      [ "$#" -ge 2 ] || fail "--out requires a directory"
+      output=$2
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      fail "unknown option: $1"
+      ;;
+  esac
+done
+
+[ -n "$mode" ] || fail "choose --tests or --affected"
+[ -n "$selection" ] || [ "$mode" = affected ] || fail "--tests requires a regular expression"
+[ -z "$base" ] || [ "$mode" = affected ] || fail "--base requires --affected"
+[ -z "$full_selection" ] || [ "$mode" = affected ] || fail "--full-selection requires --affected"
+case "$workers" in
+  ''|*[!0-9]*) fail "--workers must be a positive integer" ;;
+esac
+[ "$workers" -gt 0 ] || fail "--workers must be a positive integer"
+case "$port" in
+  ''|*[!0-9]*) fail "--port must be a port number" ;;
+esac
+[ "$port" -gt 0 ] && [ "$port" -le 65535 ] || fail "--port must be between 1 and 65535"
+
+start_dir=$PWD
+if [ -n "$output" ] && [ "${output#/}" = "$output" ]; then
+  output="$start_dir/$output"
+fi
+
+root=$(git rev-parse --show-toplevel)
+cd "$root/game"
+if [ "$mode" = affected ]; then
+  if [ -n "$base" ]; then
+    affected_output=$(npm run test:affected -- "$base")
+  else
+    affected_output=$(npm run test:affected)
+  fi
+  printf '%s\n' "$affected_output"
+  last_line=$(printf '%s\n' "$affected_output" | tail -n 1)
+  case "$last_line" in
+    ONLY=\"*\")
+      selection=${last_line#ONLY=\"}
+      selection=${selection%\"}
+      ;;
+    FULL)
+      [ -n "$full_selection" ] || fail "test:affected returned FULL; pass --full-selection for changed files"
+      selection="$full_selection|sanity|ios|touch|feed|social"
+      ;;
+    NONE)
+      selection="sanity|ios|touch|feed|social"
+      ;;
+    *)
+      fail "could not parse test:affected result: $last_line"
+      ;;
+  esac
+fi
+
+[ -n "$selection" ] || fail "no e2e tests were selected"
+if ! node -e 'const net = require("node:net"); const server = net.createServer(); server.once("error", () => process.exit(1)); server.listen(Number(process.argv[1]), "127.0.0.1", () => server.close());' "$port"; then
+  fail "port $port is already in use; choose another with --port"
+fi
+
+npx tsc --noEmit -p .
+npx tsc -p worker --noEmit
+npm run build
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/levi-e2e.XXXXXX")
+pid=
+cleanup() {
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    kill "$pid"
+    wait "$pid" 2>/dev/null || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
+pid=$!
+ready=false
+i=0
+while [ "$i" -lt 30 ]; do
+  if curl --fail --silent --max-time 2 "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  if ! kill -0 "$pid" 2>/dev/null; then
+    break
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+[ "$ready" = true ] || fail "local Worker did not become ready on port $port"
+
+node tests/headers.mjs "http://127.0.0.1:$port"
+if [ -n "$output" ]; then
+  ONLY="$selection" E2E_OUT="$output" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers"
+else
+  ONLY="$selection" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers"
+fi

@@ -50,7 +50,7 @@ const BOOTH_HALF_M = 1.25;
 const CHUNK = 300;
 /** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
  * the NEAR_RANGE chunk key (k * 4 + 1) below, so both must use the same size. */
-const NEAR_CHUNK = 150;
+const NEAR_CHUNK = 75;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
 const BANK_RANGE = 850;

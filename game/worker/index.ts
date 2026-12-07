@@ -79,7 +79,7 @@ export default {
     }
     // (stats) owner dashboard: key-checked, no-store, noindex (worker/stats.ts)
     if (url.pathname === "/stats" || url.pathname === "/api/stats") {
-      const r = await statsRoute(req, env as unknown as StatsEnv, url.pathname);
+      const r = await statsRoute(req, env as StatsEnv, url.pathname);
       if (r) return r;
     }
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });

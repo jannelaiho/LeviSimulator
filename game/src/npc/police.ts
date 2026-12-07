@@ -1406,7 +1406,7 @@ export class PoliceForce {
   /** (police) a bare stand-in van following the sim's drive-pursuit van, for the roadside-stop officer */
   private standInVan(x: number, z: number, yaw: number): Van {
     if (!this.stopVan) {
-      const v = { x, y: this.world.heightAt(x, z), z, yaw, v: 0 } as unknown as VanV;
+      const v = { x, y: this.world.heightAt(x, z), z, yaw, v: 0 } as VanV;
       this.stopVan = { v, state: "parked", t: 0, stuckT: 0, lastD: 0, officers: [], sirenT: 0, path: [], wp: 0, routeT: 0, gx: x, gz: z };
     }
     const v = this.stopVan.v;

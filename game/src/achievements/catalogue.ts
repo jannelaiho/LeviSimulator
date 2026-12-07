@@ -66,7 +66,7 @@ export interface AchDef {
   /** metric key (metrics.ts) */
   m: string;
   /** threshold(s): one = a single achievement, two or three = tiers */
-  n: (number | string)[];
+  n: (number | keyof Targets)[];
   /** points per tier (the achievement-points leaderboard) */
   pts: number[];
   /** reward per tier */
@@ -918,7 +918,7 @@ export const ACH_BY_ID = new Map(ACHIEVEMENTS.map((d) => [d.id, d]));
 export function need(d: AchDef, tier: number, t: Targets): number {
   const v = d.n[tier];
   if (typeof v === "number") return v;
-  const x = (t as unknown as Record<string, number>)[v];
+  const x = t[v];
   return Number.isFinite(x) && x > 0 ? x : Infinity;
 }
 

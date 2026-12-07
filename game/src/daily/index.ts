@@ -90,7 +90,7 @@ export interface DailyOptions {
 
 function mayEarn(): boolean {
   const q = location.search;
-  const dev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+  const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   if (!dev && !/[?&]debug\b/.test(q)) return true;
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   return local && /[?&](dailytest|achvtest)\b/.test(q);
@@ -183,7 +183,7 @@ export class Daily {
       const tile = o.tile;
       Object.defineProperty(tile, "sub", { configurable: true, get: () => this.tileSub() });
     }
-    if (/[?&](debug|dailytest)\b/.test(location.search)) (window as unknown as Record<string, unknown>).__leviDaily = this;
+    if (/[?&](debug|dailytest)\b/.test(location.search)) Object.assign(window, { __leviDaily: this });
   }
 
   // ------------------------------------------------------------------ clock
@@ -258,7 +258,7 @@ export class Daily {
     const fresh = state !== this.st;
     this.st = state;
     this.allowance(state, step, fresh); // (dailycash)
-    const quiet = !this.live || (fresh && !(state as unknown as { daily?: unknown }).daily);
+    const quiet = !this.live || (fresh && !(state as { daily?: unknown }).daily);
     const env = this.env;
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
@@ -358,7 +358,7 @@ export class Daily {
     this.calmT = calm ? this.calmT + step : 0;
     if (this.calmT < CASH_CALM) return;
     const day = this.data.cur?.day ?? dayOf(this.now());
-    const sx = state as unknown as { dailyCash?: unknown };
+    const sx = state as { dailyCash?: unknown };
     const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;
     if (!cashDue(day, this.cash, mine)) return;
     const streak = this.book.streakNow(day);

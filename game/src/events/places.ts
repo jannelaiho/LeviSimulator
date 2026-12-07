@@ -102,7 +102,7 @@ function nearPiste(w: World, id: string, x: number, z: number, minLen: number): 
 
 export function buildPlaces(w: World): Places {
   const f = w.features;
-  const sq = ((w as unknown as { stats?: { square?: Pt } }).stats?.square ?? [VILLAGE_SQUARE[0], VILLAGE_SQUARE[1]]) as Pt;
+  const sq = ((w as { stats?: { square?: Pt } }).stats?.square ?? [VILLAGE_SQUARE[0], VILLAGE_SQUARE[1]]) as Pt;
   const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
   const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
   const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;

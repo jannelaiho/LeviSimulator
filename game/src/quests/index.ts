@@ -362,7 +362,7 @@ export class QuestSystem {
     this.group.add(this.boot);
     this.group.name = "quests";
     o.scene.add(this.group);
-    (o.npcs as unknown as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
+    (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.actors.brawl = o.npcs.brawl;
     this.tracker = new QuestTracker(o.hudRoot);
     this.tracker.onClick = () => this.cycle();
@@ -370,7 +370,13 @@ export class QuestSystem {
 
     const self = this;
     this.ctx = {
-      s: null as unknown as SimState,
+      get s() {
+        if (!self.state) throw new Error("quest context used before a state is attached");
+        return self.state;
+      },
+      set s(state) {
+        self.state = state;
+      },
       dt: 0,
       world: w,
       places: this.places,
@@ -411,7 +417,7 @@ export class QuestSystem {
       },
     });
     registerAction({ id: "quest", priority: PRIORITY.quest, label: (s) => this.label(s), run: (s) => this.interact(s) });
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviQuests = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviQuests: this });
   }
 
   /** x, z pairs of the giver marks drawn now into `out`; returns how many (the interaction marks skip these spots) */

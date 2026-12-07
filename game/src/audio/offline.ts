@@ -20,8 +20,6 @@ interface Scenario {
 }
 
 const venueOf = (w: World, kind: string) => w.features.venues.find((v) => v.kind === kind)!;
-const priv = (ga: GameAudio) => ga as unknown as Record<string, number>;
-
 function place(s: SimState, w: World, x: number, z: number): void {
   s.player.x = x;
   s.player.z = z;
@@ -109,7 +107,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       s.time = 22 * 60;
       s.player.mode = "inside";
       s.player.venueId = v.id;
-      priv(ga).wallBase = 172 * 10000 - 0.4; // just before a song starts (band.ts: 150 s songs + 22 s breaks)
+      ga.setScenarioTimers({ wallBase: 172 * 10000 - 0.4 }); // just before a song starts (band.ts: 150 s songs + 22 s breaks)
     },
   },
   // (audio polish) outside the arena door at a song's end: the big ending, the crowd, then the break
@@ -120,7 +118,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       place(s, w, v.door[0] + 10, v.door[1] + 4);
       s.time = 22 * 60;
       s.player.mode = "walk";
-      priv(ga).wallBase = 172 * 10000 + 138;
+      ga.setScenarioTimers({ wallBase: 172 * 10000 + 138 });
     },
   },
   walk_road_night: {
@@ -258,7 +256,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       place(s, w, v.door[0], v.door[1]);
       s.player.mode = "inside";
       s.player.venueId = v.id;
-      priv(ga).loylyT = 1;
+      ga.setScenarioTimers({ loylyT: 1 });
     },
   },
   chairlift: {
@@ -314,8 +312,8 @@ export const SCENARIOS: Record<string, Scenario> = {
       place(s, w, 1500, -1500);
       s.time = 22 * 60;
       s.player.mode = "walk";
-      priv(ga).forestT = 1;
-      priv(ga).dogT = 5;
+      ga.setScenarioTimers({ forestT: 1 });
+      ga.setScenarioTimers({ dogT: 5 });
     },
   },
   fell_top_wind: {
@@ -381,11 +379,11 @@ export async function renderScenario(name: string, world: World, base: SimState,
   ga.e!.setDuck(1, 0.01);
   const info: AudioFrameInfo = { playing: true };
   sc.setup(s, world, ga, info);
-  const cam = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } } as unknown as import("three").Camera;
+  const cam = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } } as import("three").Camera;
   const dt = 1 / 30;
   const tick = (t: number) => {
     sc.step?.(t, s, ga, info);
-    const m = (cam as unknown as { matrixWorld: { elements: number[] } }).matrixWorld.elements;
+    const m = (cam as { matrixWorld: { elements: number[] } }).matrixWorld.elements;
     // camera 4 m behind (south of) and 2 m above the player, looking north
     m[12] = s.player.x;
     m[13] = s.player.y + 2;

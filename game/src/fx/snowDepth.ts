@@ -33,7 +33,7 @@ type Ground = {
 let D: { data: Uint8Array; res: number; detailR: { value: number } } | null = null;
 
 const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | null => {
-  const img = (t as unknown as { image?: { data?: unknown; width?: number } } | null)?.image;
+  const img = (t as { image?: { data?: unknown; width?: number } } | null)?.image;
   return img && img.data instanceof Uint8Array && img.width ? { data: img.data, width: img.width } : null;
 };
 

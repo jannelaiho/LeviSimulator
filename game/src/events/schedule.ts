@@ -145,7 +145,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       "Tour bus from Kittilä airport",
       "on the village main road",
       late(h) ? "running 45 min late (blizzard on the airport road)" : "brace for suitcases",
-      P.bus.path.at(P.bus.stop) as unknown as Pt,
+      P.bus.path.at(P.bus.stop) as Pt,
       h + late(h) + Math.floor(r(day, "bus", salt) * 3) * 0.25,
       h + late(h) + 1.75 + Math.floor(r(day, "bus", salt) * 3) * 0.25,
       30,

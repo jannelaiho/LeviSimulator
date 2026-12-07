@@ -29,6 +29,7 @@ export interface SlopeMapView {
   /** px per metre horizontally */
   S: number;
   az: number;
+  readonly _: Internals;
 }
 
 interface ViewOpts {
@@ -87,7 +88,7 @@ export function slopeMapView(hf: Heightfield, f: WorldFeatures, o: ViewOpts = {}
     az,
     // internals for the renderer
     ...{ _: { fx, fz, rx, rz, se, ce, h0, ox, oy } },
-  } as SlopeMapView;
+  };
 }
 
 interface Internals {
@@ -161,7 +162,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   let paused = 0,
     tp = 0; // time spent between slices is not work
   const { hf, f, view, scale } = inp;
-  const V = (view as unknown as { _: Internals })._;
+  const V = view._;
   const cw = Math.round(SM_W * scale),
     ch = Math.round(SM_H * scale);
   if (canvas.width !== cw || canvas.height !== ch) {

@@ -129,7 +129,7 @@ export class NpcSocial {
   }
 
   private get peds(): Pedestrians {
-    return (this.d.npcs as unknown as { peds: Pedestrians }).peds;
+    return this.d.npcs.pedestrians;
   }
   private roll(): number {
     return this.force ?? this.rng();

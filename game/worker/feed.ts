@@ -119,7 +119,7 @@ export class Feed extends DurableObject<Env> {
 
   /** The worker's vars beyond the generated Env type: FEED_DEBUG is set only on a local test worker (feedLimits.ts). */
   private get vars(): { FEED_DEBUG?: unknown } {
-    return this.env as unknown as { FEED_DEBUG?: unknown };
+    return this.env as { FEED_DEBUG?: unknown };
   }
 
   async fetch(req: Request): Promise<Response> {

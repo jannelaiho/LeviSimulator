@@ -212,7 +212,7 @@ export class SnowballGlue {
     o.scene.add(this.arcDots);
     this.signs = this.makeSigns();
     o.scene.add(this.signs);
-    (o.npcs as unknown as { extras: ((c: import("../npc/common").Ctx) => void)[] }).extras.push((c) => this.fight.draw(c));
+    (o.npcs as { extras: ((c: import("../npc/common").Ctx) => void)[] }).extras.push((c) => this.fight.draw(c));
     this.hook();
     this.registerActions();
   }
@@ -1276,7 +1276,7 @@ export class SnowballGlue {
       }
     }
     // big snowball in hand: a bigger ball
-    const held = (this.o.crime.view as unknown as { held: { id: string; holder: THREE.Group } | null }).held;
+    const held = this.o.crime.view.heldItem;
     if (held?.id === "snowball")
       for (const c of held.holder.children) {
         c.userData.sbBase ??= c.scale.x;

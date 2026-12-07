@@ -777,7 +777,7 @@ export class Impacts {
 
   /** last pose per remote driver (their cars carry no velocity on the wire: it comes from the pose change) */
   private remoteCarPose = new Map<number, { x: number; z: number; vx: number; vz: number }>();
-  private static readonly NOT_LOOSE = { loose: false } as unknown as VehicleState;
+  private static readonly NOT_LOOSE = { loose: false } as VehicleState;
 
   /**
    * (remotehit) Crowds are simulated per client, so the driver's own impacts only ever touch the driver's NPCs. Here every

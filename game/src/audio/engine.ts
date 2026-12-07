@@ -327,8 +327,8 @@ export class Engine {
       l.upZ.value = uz;
     } else {
       // Firefox: no AudioParams on the listener
-      (l as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z);
-      (l as unknown as { setOrientation(...a: number[]): void }).setOrientation(fx, fy, fz, ux, uy, uz);
+      (l as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z);
+      (l as { setOrientation(...a: number[]): void }).setOrientation(fx, fy, fz, ux, uy, uz);
     }
   }
 }
@@ -339,7 +339,7 @@ export function setPos(p: PannerNode, x: number, y: number, z: number): void {
     p.positionX.value = x;
     p.positionY.value = y;
     p.positionZ.value = z;
-  } else (p as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z);
+  } else (p as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z);
 }
 
 export function noiseBuffer(c: BaseAudioContext, seconds: number, kind: "white" | "brown"): AudioBuffer {

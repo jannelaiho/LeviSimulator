@@ -14,9 +14,9 @@
  * swings reach attack() through src/player/brawl.ts (IndoorBrawl).
  */
 import * as THREE from "three";
-import { Brawl, type AttackKind, type AttackResult, type PlayerHit } from "../npc/fight";
+import { Brawl, type AttackKind, type AttackResult, type FightCtx, type PlayerHit } from "../npc/fight";
 import { FallAnim, type FallInput } from "../npc/ragdoll";
-import type { Body, Ctx } from "../npc/common";
+import type { Body } from "../npc/common";
 import { resetPose, type Look, type Pose } from "../npc/rig";
 import { crashPose, stridePhase, walkPose } from "../npc/anim";
 import { angDiff } from "../npc/rng";
@@ -158,7 +158,7 @@ export class BarFight implements IndoorBrawl {
     heightAt: (x: number, z: number) => this.col?.floorAt(x, z) ?? 0,
     normalAt: (_x: number, _z: number, out: THREE.Vector3) => out.set(0, 1, 0),
   };
-  private ctx = {
+  private ctx: FightCtx = {
     world: this.world,
     bodies: [] as Body[],
     time: 0,
@@ -228,8 +228,8 @@ export class BarFight implements IndoorBrawl {
     return best;
   }
 
-  private get c(): Ctx {
-    return this.ctx as unknown as Ctx;
+  private get c(): FightCtx {
+    return this.ctx;
   }
 
   /** A new room (or none): forget everything. */

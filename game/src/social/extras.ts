@@ -15,7 +15,7 @@ export class SocialExtras {
   constructor(d: SocialExtrasDeps) {
     this.npc = new NpcSocial(d);
     this.players = new PlayerGive(d);
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSocial = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviSocial: this });
   }
   update(dt: number, s: SimState, paused: boolean): void {
     this.npc.update(dt, s, paused);

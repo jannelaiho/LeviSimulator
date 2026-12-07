@@ -2,7 +2,6 @@
  * Radio Poronkusema (src/radio): the station in cars, huts and bars. Loaded as its own chunk after startup.
  */
 import { defineFeature } from "../features/context";
-import type { Look } from "../npc/rig";
 
 export default defineFeature("radio", {
   after: ["net", "events"],
@@ -16,7 +15,7 @@ export default defineFeature("radio", {
           net: net as never,
           events: events as never,
           npcs: ctx.npcs as never,
-          jacket: () => (ctx.avatar as unknown as { look?: Look }).look?.jacket?.getHex() ?? null,
+          jacket: () => ctx.avatar.look.jacket.getHex(),
         }),
       )
       .catch((e) => console.warn("[radio] failed to load", e));

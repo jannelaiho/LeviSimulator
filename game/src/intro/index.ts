@@ -88,13 +88,17 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     }
   }
   const dbg = location.search.includes("debug") || import.meta.env.DEV;
-  const W = window as unknown as { __introT?: number; __introSeek?: number };
+  const introAudioLog: [number, number, number][] = [];
+  const W = window as { __introT?: number; __introSeek?: number };
   if (dbg) {
     // (intro2) offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
     const cues = stage.cues.map((c) => ({ ...c })),
       segs = stage.music.slice(),
       list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
-    (window as unknown as Record<string, unknown>).__introLevels = () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score));
+    Object.assign(window, {
+      __introAudioLog: introAudioLog,
+      __introLevels: () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score)),
+    });
   }
   // (intro3) the drunk screen (the look of src/player/effects.ts: a CSS filter on the canvas + a double-vision ghost)
   const gl = renderer.domElement;
@@ -254,7 +258,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       overlay.update(T, Math.max(fadeIn, fadeOut, exitFade), fx);
       audio?.update(T);
       if (dbg && audio) {
-        const L = ((window as unknown as Record<string, unknown>).__introAudioLog ??= []) as [number, number, number][];
+        const L = introAudioLog;
         L.push([Math.round(T * 1000) / 1000, Math.round(audio.drift * 1000) / 1000, audio.anchors]);
       }
     };
@@ -288,11 +292,11 @@ const CARD_FINISH = 2; // golden (src/cards/odds.ts FINISHES)
  */
 async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Promise<void> {
   try {
-    const [album, cat] = await Promise.all([import("../cards/album"), import("../cards/catalogue.json")]);
+    const album = await import("../cards/album");
     if (gone()) return;
     // createAlbum only injects the card CSS (once, by id) until something is rendered into it
     album.createAlbum({ data: () => null, touch: () => {}, save: () => {}, gameDay: () => 0, report: () => {}, maxPacks: 0 });
-    const C = (cat.default ?? cat) as unknown as { cards: [string, number, number, number][]; names: Record<string, string> };
+    const C = album.CARD_CATALOGUE;
     let i = C.cards.findIndex((c) => c[0] === CARD_ID);
     if (i < 0) i = C.cards.findIndex((c) => c[2] === 4 && !(c[3] & 2));
     if (i < 0) return;

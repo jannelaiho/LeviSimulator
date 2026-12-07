@@ -142,7 +142,7 @@ function money(s: SimState, amount: number): void {
   c.pop = { seq: c.pop.seq + 1, amount };
 }
 
-export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): void {
+export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | null): void {
   const c = crimeOf(s);
   const p = s.player;
   const st = s.stats;
@@ -358,6 +358,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
       buskCoin(s, cmd.generous);
       return;
     case "police":
+      if (!w) return;
       if (cmd.choice === "bribe")
         policeBribe(s, cmd.amount ?? 0, cmd.officer ?? NaN, w, cmd.tired); // (social)
       else policeTalk(s, cmd.choice, w);
@@ -476,8 +477,7 @@ export function tickCrime(s: SimState, dt: number): void {
   if (c.busk) {
     c.busk.t += dt;
     const moved = Math.hypot(p.x - (c.busk.x ?? p.x), p.z - (c.busk.z ?? p.z)) > 2.5;
-    if (p.mode !== "walk" || p.speed > 0.6 || moved || (s.brawl?.downT ?? 0) > 0 || c.busk.t > 90)
-      applyCrimeCommand(s, { a: "busk", on: false }, null as unknown as SimWorld);
+    if (p.mode !== "walk" || p.speed > 0.6 || moved || (s.brawl?.downT ?? 0) > 0 || c.busk.t > 90) applyCrimeCommand(s, { a: "busk", on: false }, null);
   }
   // (throw) the staff tidy up whatever you threw around in a room once you've left it
   if (c.ground.length && c.ground.some((g) => g.interior && g.interior !== s.interior?.id))

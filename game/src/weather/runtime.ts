@@ -47,7 +47,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** World game minutes: the shared world clock online, the trip clock offline (= the happenings' clock). */
 export function worldNow(s: SimState, wallMs: number): number {
   if (s.clockShared) {
-    const dbg = typeof window !== "undefined" ? ((window as unknown as Record<string, { debugOffsetMs?: number }>).__leviClock?.debugOffsetMs ?? 0) : 0;
+    const clock = typeof window !== "undefined" ? (window as { __leviClock?: { debugOffsetMs?: number } }) : null;
+    const dbg = clock?.__leviClock?.debugOffsetMs ?? 0;
     // s.time is locked to the world's time of day: take its fraction, the world's day
     const w = worldMinutes(wallMs + dbg);
     const k = Math.round((w - s.time) / 1440);
@@ -93,30 +94,32 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   }
   if (!debugMounted && typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) {
     debugMounted = true;
-    (window as unknown as Record<string, unknown>).__leviWx = {
-      wx,
-      force: (k: WxKind | "powder" | null, lead?: number) => {
-        calm = false;
-        forceWx(k, wx.now, lead);
+    Object.assign(window, {
+      __leviWx: {
+        wx,
+        force: (k: WxKind | "powder" | null, lead?: number) => {
+          calm = false;
+          forceWx(k, wx.now, lead);
+        },
+        get calm() {
+          return calm;
+        },
+        set calm(v: boolean) {
+          calm = v;
+        },
+        get forced() {
+          return forcedKind;
+        },
+        /** the next scheduled event of `kind` from world day `from` (default today): { day, warn, start, end } */
+        next: (kind: WxKind, from = Math.floor(wx.now / 1440) + 1) => {
+          for (let d = from; d < from + 400; d++) {
+            const e = eventOfDay(d, wx.season.id);
+            if (e && e.kind === kind) return e;
+          }
+          return null;
+        },
       },
-      get calm() {
-        return calm;
-      },
-      set calm(v: boolean) {
-        calm = v;
-      },
-      get forced() {
-        return forcedKind;
-      },
-      /** the next scheduled event of `kind` from world day `from` (default today): { day, warn, start, end } */
-      next: (kind: WxKind, from = Math.floor(wx.now / 1440) + 1) => {
-        for (let d = from; d < from + 400; d++) {
-          const e = eventOfDay(d, wx.season.id);
-          if (e && e.kind === kind) return e;
-        }
-        return null;
-      },
-    };
+    });
   }
   const day = Math.floor(now / 1440) + 1;
   if (day !== lastDay) {

@@ -102,7 +102,7 @@ function helloInfo(): [number, number, number, string] {
 
 function serverUrl(room: string): string {
   const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
   const base = q || env || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
   return `${base}${base.includes("?") ? "&" : "?"}room=${encodeURIComponent(room)}`;
 }

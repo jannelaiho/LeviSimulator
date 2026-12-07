@@ -38,7 +38,7 @@ function idleLoop() {
 idleLoop();
 
 let fixedT = Number(params.get("t") ?? 0);
-(window as unknown as { __introSetTime: (s: number) => void }).__introSetTime = (s: number) => (fixedT = s);
+Object.assign(window, { __introSetTime: (s: number) => (fixedT = s) });
 
 async function run() {
   ui.style.display = "none";
@@ -68,5 +68,5 @@ ui.appendChild(btn);
 const hint = document.createElement("small");
 hint.textContent = "?t=SECONDS to start later · &freeze=1 to hold a frame · &mute=1";
 ui.appendChild(hint);
-(window as unknown as { __introReady: boolean }).__introReady = true;
+Object.assign(window, { __introReady: true });
 if (params.get("autoplay")) void run();

@@ -85,6 +85,9 @@ export class NpcSystem {
   get sitters(): Pedestrians["sit"] {
     return this.peds.sit;
   }
+  get collisionBodies() {
+    return this.ctx.bodies;
+  }
   private skiers: Skiers;
   private riders: LiftRiders;
   private vehicles: Vehicles;

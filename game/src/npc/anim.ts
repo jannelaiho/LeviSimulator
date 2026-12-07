@@ -1,5 +1,5 @@
 /** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
-import { HIP_H as HIP_H_, newPose, resetPose, type Pose } from "./rig"; // (gait) newPose: locoPose scratch
+import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig"; // (gait) newPose: locoPose scratch
 export { boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 /** Thigh / shin lengths of the rig (src/npc/rig.ts THIGH, SHIN) and hip height above the ankle. */
@@ -346,9 +346,9 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
 
 /** Blend pose b into a by w (numeric fields only). */
 export function mixPose(a: Pose, b: Pose, w: number): Pose {
-  const A = a as unknown as Record<string, unknown>,
-    B = b as unknown as Record<string, unknown>;
-  for (const k in A) {
+  const A = a as BlendPose,
+    B = b as BlendPose;
+  for (const k of NUMERIC_POSE_KEYS) {
     const x = A[k],
       y = B[k];
     if (typeof x === "number" && typeof y === "number") A[k] = x + (y - x) * w;

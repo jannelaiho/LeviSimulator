@@ -139,9 +139,14 @@ interface Stamp {
   /** venues drunk at in the party night g (06:00 to 06:00) */
   night?: { g: number; bars: string[] };
 }
-type SS = SimState & { achv?: Stamp };
-// biome-ignore lint/suspicious/noExplicitAny: a loose view of state objects whose metric fields are looked up by name
-type Any = Record<string, unknown> & { [k: string]: any };
+type SS = SimState & { achv?: Stamp; daily?: Stamp };
+type ExtendedState = SimState & {
+  style?: { best: number };
+  prog?: { xp?: Record<string, number> };
+  wanted?: { arrests: number; level: number; phase?: string };
+  happenings?: { ach?: string[]; kinds?: string[] };
+  quests?: { total: number; done?: Record<string, number> };
+};
 
 const BY_METRIC = new Map<string, AchDef[]>();
 for (const d of ACHIEVEMENTS) {
@@ -170,12 +175,12 @@ export class AchEngine {
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
   /** (daily) metric keys this engine keeps (default: the catalogue's) and the SimState field its snapshot lives in */
   private keys: ReadonlySet<string> = METRICS;
-  private stampKey = "achv";
+  private stampKey: "achv" | "daily" = "achv";
 
   constructor(
     readonly c: CharAch,
     public targets: Targets,
-    opt?: { keys?: ReadonlySet<string>; stamp?: string }, // (daily) src/daily runs its own engine: its own keys, its own snapshot (s.daily)
+    opt?: { keys?: ReadonlySet<string>; stamp?: "achv" | "daily" }, // (daily) src/daily runs its own engine: its own keys, its own snapshot (s.daily)
   ) {
     if (opt?.keys) this.keys = opt.keys; // (daily)
     if (opt?.stamp) this.stampKey = opt.stamp; // (daily)
@@ -220,13 +225,13 @@ export class AchEngine {
     this.on = count;
     const x = s as SS;
     const fresh = s !== this.st;
-    const sx = x as unknown as Record<string, Stamp | undefined>; // (daily) the snapshot's field: s.achv, or s.daily for src/daily
+    const sx = x;
     const st0 = sx[this.stampKey];
     const stamp: Stamp = st0 && st0.v === 1 && st0.seen ? st0 : (sx[this.stampKey] = { v: 1, seen: {} });
     const seen = stamp.seen;
     const p = s.player;
     const st = s.stats;
-    const a = s as unknown as Any;
+    const a: ExtendedState = s;
     const delta = (k: string, cur: unknown): number => {
       const v = typeof cur === "number" && Number.isFinite(cur) ? cur : 0;
       const was = seen[k] ?? 0;
@@ -383,7 +388,7 @@ export class AchEngine {
       if (dv.tow) this.flag("v_tow");
       if (dv.taxi?.phase === "riding") this.flag("taxi");
       if (dv.ride) this.flag("ride");
-      const v = p.mode === "drive" && dv.current >= 0 ? ((dv.vehicles ?? []) as Any[]).find((q) => q.id === dv.current) : null;
+      const v = p.mode === "drive" && dv.current >= 0 ? dv.vehicles?.find((q) => q.id === dv.current) : null;
       if (v) {
         this.flag("drove");
         this.put("v_kinds", v.kind);
@@ -414,7 +419,7 @@ export class AchEngine {
   /** first evaluation of a character: what can be derived from elsewhere (venues the card store saw, bars drunk at) */
   seed(s: SimState, env: Env): void {
     for (const v of env.cards?.ven ?? []) if (env.venues.has(v)) this.put("venues", v);
-    for (const v of Object.keys(((s as unknown as Any).party?.regular ?? {}) as Record<string, number>)) if (env.venues.has(v)) this.put("venues", v);
+    for (const v of Object.keys(s.party?.regular ?? {})) if (env.venues.has(v)) this.put("venues", v);
   }
 
   private fishCaught(sp: string, kg: number): void {
@@ -428,7 +433,7 @@ export class AchEngine {
 
   /** a command going onto the sim queue (s = the state it will run on) */
   command(c: Command, s: SimState): void {
-    const x = c as unknown as Any;
+    const x = c;
     const inside = s.player.mode === "inside";
     if (x.type === "act" && inside) {
       if (x.action === "sauna" || x.action === "avanto" || x.action === "karaoke") this.add(x.action, 1);

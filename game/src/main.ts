@@ -72,7 +72,6 @@ import { MEET_ID } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + 
 import { MEETUP_ENABLED } from "./flags";
 import { SpawnNear } from "./social/spawnNear"; // (spawnsel) start where you left off / near players
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
-import type { Look } from "./npc/rig";
 import { coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
@@ -365,7 +364,7 @@ async function main(): Promise<void> {
     outdoor: scene,
     parent: app,
     outdoorBubbles: npcs.bubbles,
-    playerLook: () => coatLook((avatar as unknown as { look?: Look }).look), // (coat) jacketless while it's in the narikka
+    playerLook: () => coatLook(avatar.look), // (coat) jacketless while it's in the narikka
     hooks: {
       push: (c) => commands.push(c),
       toast: (text, kind = "info") => hud.toast({ text, kind }),
@@ -626,9 +625,10 @@ async function main(): Promise<void> {
     fightHintAt = -1e9; // (fighthint) last moment of fighting, when the hint last began
   if (import.meta.env.DEV || location.search.includes("debug")) {
     // (prompt2) tests: the full line (faded parts included) and the competing-target costs
-    const w = window as unknown as Record<string, unknown>;
-    w.__leviPromptAll = () => promptAll.replace(/<[^>]+>/g, "");
-    w.__leviTargets = () => debugTargets(state);
+    Object.assign(window, {
+      __leviPromptAll: () => promptAll.replace(/<[^>]+>/g, ""),
+      __leviTargets: () => debugTargets(state),
+    });
   }
   registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
   host.provide("keys", keys);
@@ -801,7 +801,7 @@ async function main(): Promise<void> {
   phone.homeExtra = (scr) => notifier.fillHome(scr); // (notif)
   phone.notifKey = () => notifier.openKey(); // (notif)
   phone.onShow = (app) => notifier.seen(app); // (notif)
-  if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviNotif = notifier; // (notif)
+  if (location.search.includes("debug")) Object.assign(window, { __leviNotif: notifier }); // (notif)
   host.provide("notifier", notifier);
   phone.inFrame = () => npcs.forest.animalInFrame(30); // (frosta) Frostagram achievements: a reindeer / animal in the posted snap (the forest's selfie check)
   // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
@@ -1125,7 +1125,7 @@ async function main(): Promise<void> {
         molkky: () => minigames.molkky.site,
         fightSpot: () => snowball?.fight.spots[0] ?? null,
         fireworks: () => {
-          const sp = (host.get("season") as unknown as { standPos?: [number, number] }).standPos;
+          const sp = host.get("season").standPos;
           return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
         },
         meet: () => {
@@ -1160,7 +1160,7 @@ async function main(): Promise<void> {
     playing = false;
     controls.unlock();
     controls.enabled = true;
-    (brawl as unknown as { seq: number }).seq = -1; // the next character's state starts its own swing counter
+    brawl.resetSequence(); // the next character's state starts its own swing counter
     hud.root.classList.add("pregame");
     profiles.toTitle();
     title.show();
@@ -1624,11 +1624,11 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => frame(performance.now() + virtMs, true)); // (bgtick) keep the world going in a hidden tab
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviThrow: throws }); // (throw) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSkis: skiHire }); // (skis) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSnow: snowball }); // (snowball) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviKnock: footKnock }); // (knock) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviClock: worldClock }); // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
   const levi =
     import.meta.env.DEV || location.search.includes("debug")
       ? ({
@@ -1669,7 +1669,7 @@ async function main(): Promise<void> {
           },
         } as Record<string, unknown>)
       : null;
-  if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
+  if (levi) Object.assign(window, { __levi: levi });
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)
 }

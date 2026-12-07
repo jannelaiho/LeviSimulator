@@ -27,7 +27,7 @@ const QID = "npcsit";
 export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => SimState }): void {
   const sit = o.npcs.sitters;
   const online = () => o.net.client.isOnline && o.getState().clockShared;
-  const dbgOffset = () => (window as unknown as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
+  const dbgOffset = () => (window as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
   // online: straight from the server clock (what worldNow follows), so two clients agree to the frame; offline the trip clock
   sit.clock = () => (online() ? worldMinutes(o.net.remotes.serverNow() + dbgOffset()) : worldNow(o.getState(), 0));
   sit.wxAt = (t: number): WxSample | null => {

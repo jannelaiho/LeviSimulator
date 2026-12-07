@@ -740,7 +740,7 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
       // same dyed-fabric grade as the crowd shader (npc/rig.ts)
       const l = cr.color.r * 0.299 + cr.color.g * 0.587 + cr.color.b * 0.114;
       mat.color.setRGB((l + (cr.color.r - l) * 0.9) * 0.96, (l + (cr.color.g - l) * 0.9) * 0.96, (l + (cr.color.b - l) * 0.9) * 0.96);
-      const c = new Cloth(8, 5, 0.48, 0.32, 0.01, 0, 0.15, null, mat as unknown as THREE.MeshLambertMaterial, { kind: "carried", key: cr.key });
+      const c = new Cloth(8, 5, 0.48, 0.32, 0.01, 0, 0.15, null, mat, { kind: "carried", key: cr.key });
       c.ph = (cr.key * 7.31) % 1;
       carriedPins(c, cr.m, c.pin1);
       // start hanging down from the hoist (it settles within a few frames, flags this small barely show it)
@@ -854,5 +854,5 @@ export function flagSimStats(): { pole: number; carried: number; registered: num
   return { pole, carried: slots.length - pole, registered: poleFlags.length, carriers: carried.size, ms: +simMs.toFixed(3) };
 }
 if (typeof window !== "undefined" && (import.meta.env?.DEV || location.search.includes("debug"))) {
-  (window as unknown as Record<string, unknown>).__leviFlags = { stats: flagSimStats, group: flagSimGroup, tune: CLOTH_TUNE };
+  Object.assign(window, { __leviFlags: { stats: flagSimStats, group: flagSimGroup, tune: CLOTH_TUNE } });
 }

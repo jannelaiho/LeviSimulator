@@ -46,34 +46,36 @@ function urlDate(wallMs: number): void {
     cur = seasonAt(wallMs + offsetMs);
   }
   if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
-    (window as unknown as Record<string, unknown>).__leviSeason = {
-      get season() {
-        return season();
-      },
-      get neutral() {
-        return neutral;
-      },
-      set neutral(v: boolean) {
-        neutral = v;
-        checkT = 99;
-      },
-      setDate(s: string) {
-        neutral = false;
-        const t = parseDebugDate(s, lastWall);
-        if (t !== null) {
-          offsetMs = t - lastWall;
+    Object.assign(window, {
+      __leviSeason: {
+        get season() {
+          return season();
+        },
+        get neutral() {
+          return neutral;
+        },
+        set neutral(v: boolean) {
+          neutral = v;
           checkT = 99;
-        }
-        return t !== null;
+        },
+        setDate(s: string) {
+          neutral = false;
+          const t = parseDebugDate(s, lastWall);
+          if (t !== null) {
+            offsetMs = t - lastWall;
+            checkT = 99;
+          }
+          return t !== null;
+        },
+        clear() {
+          offsetMs = 0;
+          checkT = 99;
+        },
+        get offsetMs() {
+          return offsetMs;
+        },
       },
-      clear() {
-        offsetMs = 0;
-        checkT = 99;
-      },
-      get offsetMs() {
-        return offsetMs;
-      },
-    };
+    });
 }
 /** Wall clock (ms) the season is computed from, debug offset included. */
 export function seasonWallMs(): number {

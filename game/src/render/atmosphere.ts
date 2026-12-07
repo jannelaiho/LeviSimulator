@@ -12,7 +12,7 @@ export const FOG_A = new Float32Array(4);
 /** xy: glow direction (xz, unit), z: haze base height (m), w: haze scale height (m) */
 export const FOG_B = new Float32Array([0, 1, 200, 60]);
 
-const C = THREE.ShaderChunk as unknown as Record<string, string>;
+const C = THREE.ShaderChunk as Record<string, string>;
 
 C.fog_pars_vertex = /* glsl */ `
 #ifdef USE_FOG

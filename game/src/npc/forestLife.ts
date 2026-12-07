@@ -571,6 +571,7 @@ export class ForestLife {
       };
     });
     for (let i = 0; i < MAX_PEOPLE; i++) {
+      const body: Body = { x: 0, y: 0, z: 0, yaw: 0, r: 0.4, h: 1.75, role: "hunter", fight: null, friends: null };
       const p: Person = {
         active: false,
         x: 0,
@@ -584,7 +585,7 @@ export class ForestLife {
         look: makeLook(this.rng, "local"),
         pose: newPose(),
         gait: newGait(i),
-        body: null as unknown as Body,
+        body,
         seed: i * 0.61,
         prop: 0,
         px: 0,
@@ -595,8 +596,7 @@ export class ForestLife {
         slot: 0,
         lookUp: 0,
       };
-      p.body = { x: 0, y: 0, z: 0, yaw: 0, r: 0.4, h: 1.75, role: "hunter", fight: null, friends: null };
-      p.body.onTalk = (px, pz) => this.talked(p, px, pz);
+      body.onTalk = (px, pz) => this.talked(p, px, pz);
       this.people.push(p);
     }
     for (let i = 0; i < MAX_DEER; i++) this.deer.push({ active: false, x: 0, y: 0, z: 0, yaw: 0, v: 0, phase: i, ox: 0, oz: 0, tint: TINTS[0], scale: 1 });

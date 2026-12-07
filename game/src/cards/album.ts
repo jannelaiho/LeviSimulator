@@ -34,12 +34,35 @@ export interface Album {
 
 // ------------------------------------------------------------------ the catalogue
 
-interface Cat {
+export interface CardCatalogue {
   sets: [string, string][];
   cards: [string, number, number, number][];
   names: Record<string, string>;
 }
-const CAT = catalogue as unknown as Cat;
+export const CARD_CATALOGUE: CardCatalogue = {
+  sets: catalogue.sets.map((row): [string, string] => {
+    const [id, name] = row;
+    if (row.length !== 2 || typeof id !== "string" || typeof name !== "string") throw new Error("invalid card set");
+    return [id, name];
+  }),
+  cards: catalogue.cards.map((row): [string, number, number, number] => {
+    const [id, set, rarity, flags] = row;
+    if (
+      row.length !== 4 ||
+      typeof id !== "string" ||
+      typeof set !== "number" ||
+      !Number.isFinite(set) ||
+      typeof rarity !== "number" ||
+      !Number.isFinite(rarity) ||
+      typeof flags !== "number" ||
+      !Number.isFinite(flags)
+    )
+      throw new Error("invalid card");
+    return [id, set, rarity, flags];
+  }),
+  names: catalogue.names,
+};
+const CAT = CARD_CATALOGUE;
 const N = CAT.cards.length;
 const ID = CAT.cards.map((c) => c[0]);
 const SET = CAT.cards.map((c) => c[1]);
@@ -60,7 +83,7 @@ const nameOf = (i: number) =>
     .filter(Boolean)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(" ");
-const BASE = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 const imgOf = (i: number) => `${BASE}cards/i/${ID[i]}.${FLAGS[i] & 2 ? "gif" : "webp"}`;
 const numOf = (i: number) => String(i + 1).padStart(4, "0");
 const RNAME = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];

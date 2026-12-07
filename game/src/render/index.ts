@@ -119,7 +119,7 @@ export class Graphics {
     });
     stylePrefs.listeners.push(() => this.applyStyle()); // (style) settings toggles
     addEventListener("resize", () => this.resize());
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__gfx = this;
+    if (location.search.includes("debug")) Object.assign(window, { __gfx: this });
   }
 
   private applyTier(): void {

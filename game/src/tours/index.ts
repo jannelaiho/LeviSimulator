@@ -1366,7 +1366,7 @@ export class ToursGlue {
       else if (a?.kind === "safari" && a.run.phase === "break" && !a.run.ate && p.mode === "walk")
         target = { x: t.safari.fire[0], z: t.safari.fire[1], label: "Sausage break", icon: "🔥" };
     }
-    (this.o.events as unknown as { tourTarget?: typeof target }).tourTarget = target;
+    (this.o.events as { tourTarget?: typeof target }).tourTarget = target;
     this.syncRoom(dt);
     this.remotes.update(dt, t.safari.loop, t.safari.stopS, t.safari.loop.len, (id) => this.o.net.remotes.map.has(id));
 

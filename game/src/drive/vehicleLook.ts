@@ -188,7 +188,7 @@ let lowDetail = false;
 /** Extrude a (z, y) side profile across x (centred), bevelled edges. */
 function extrude(pts: P2[], width: number, bevel: number, holes: P2[][] = [], segs = 2): THREE.BufferGeometry {
   const s = shapeOf(pts);
-  for (const h of holes) s.holes.push(shapeOf(h) as unknown as THREE.Path);
+  for (const h of holes) s.holes.push(shapeOf(h) as THREE.Path);
   const b = Math.min(bevel, width * 0.45);
   const depth = Math.max(0.001, width - 2 * b);
   const g = new THREE.ExtrudeGeometry(s, {

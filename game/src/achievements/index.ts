@@ -60,7 +60,7 @@ const QID = "achv";
 /** May this session earn achievements? Not with ?debug or a dev build (console / debug commands); tests: &achvtest on localhost. */
 function mayEarn(): boolean {
   const q = location.search;
-  const dev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+  const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   if (!dev && !/[?&]debug\b/.test(q)) return true;
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   return local && /[?&]achvtest\b/.test(q);
@@ -119,7 +119,7 @@ export class Achievements {
       lookName: (id) => REWARDS.find((r) => r.id === id)?.name ?? id,
       live: this.live,
     });
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviAchv = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviAchv: this });
   }
 
   phoneApp(): PhoneScoresApp {

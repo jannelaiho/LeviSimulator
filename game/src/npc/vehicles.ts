@@ -294,7 +294,24 @@ export interface TrafficCar {
   readonly type: number;
 }
 
-interface Vehicle extends Body {
+export interface NpcTrafficCar {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  v: number;
+  r: number;
+  type: number;
+  style?: number;
+  color?: { getHexString(): string };
+  wreck?: NpcWreck | null;
+  look?: unknown;
+  fixed?: boolean;
+  box?: [number, number, number];
+}
+
+interface Vehicle extends Body, NpcTrafficCar {
   active: boolean;
   type: VType;
   cur: Cursor;
@@ -315,6 +332,9 @@ interface Vehicle extends Body {
   s: number;
   /** (crash) hit by the player: sliding / spinning to a stop, hazard lights on (src/drive/crash.ts) */
   wreck?: NpcWreck | null;
+}
+function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
+  return "cur" in car;
 }
 
 /** (crash) A traffic car after a collision. `hold` s parked with hazards, then it drives on (or, `towed`, waits to vanish unseen). */
@@ -369,6 +389,20 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
+  activeTrafficCars(): NpcTrafficCar[] {
+    const out: NpcTrafficCar[] = [];
+    for (const car of this.list) if (car.active) out.push(car);
+    for (const car of this.groomers) if (car.active) out.push(car);
+    if (this.police) out.push(this.police);
+    for (const car of this.props) if (car.active) out.push(car);
+    return out;
+  }
+
+  crashTrafficCar(car: NpcTrafficCar, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): boolean {
+    if (!isNpcVehicle(car)) return false;
+    this.crashCar(car, vx, vz, spin, hold, towed, dmg);
+    return true;
+  }
   readonly group = new THREE.Group();
   readonly net: RoadNet;
   private snowNet: RoadNet;

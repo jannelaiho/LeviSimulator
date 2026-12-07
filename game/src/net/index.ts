@@ -266,7 +266,7 @@ export class Net {
     );
     this.applyLook();
     if (o.titleSlot) this.mountTitle(o.titleSlot);
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviNet = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviNet: this });
   }
 
   /** Call once the player is in the game (after the intro). */
@@ -826,7 +826,7 @@ export class Net {
 
   /** Paint the local avatar in the chosen outfit (Avatar keeps its Look in a private field). */
   private applyLook(): void {
-    const av = this.o.avatar as unknown as { look?: Look } | undefined;
+    const av = this.o.avatar as { look?: Look } | undefined;
     if (!av?.look) return;
     const l = toLook(this.id.look);
     for (const k of ["jacket", "pants", "hat", "scarf", "skin", "gear"] as const) av.look[k] = l[k];

@@ -324,8 +324,8 @@ export class Hud {
     const due = performance.now() + ms;
     if (c.outT && due >= c.outT) return;
     c.outT = due;
-    window.clearTimeout((c.e as unknown as { _t?: number })._t);
-    (c.e as unknown as { _t?: number })._t = window.setTimeout(() => {
+    window.clearTimeout((c.e as { _t?: number })._t);
+    (c.e as { _t?: number })._t = window.setTimeout(() => {
       c.e.classList.add("out");
       if (this.cur === c) this.cur = null;
       window.setTimeout(() => c.e.remove(), 450);

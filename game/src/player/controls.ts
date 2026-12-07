@@ -87,7 +87,7 @@ export class Controls {
     if (!this.locked) {
       // requestPointerLock returns a promise in modern browsers; ignore failures (no user gesture)
       try {
-        const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        const r = this.canvas.requestPointerLock() as Promise<void> | undefined;
         r?.catch?.(() => {});
       } catch {
         /* (mobile) unsupported / not allowed */

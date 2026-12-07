@@ -87,7 +87,7 @@ export class Scores extends DurableObject<Env> {
   }
 
   private get debug(): boolean {
-    return (this.env as unknown as { SCORES_DEBUG?: string }).SCORES_DEBUG === "1";
+    return (this.env as { SCORES_DEBUG?: string }).SCORES_DEBUG === "1";
   }
 
   async fetch(req: Request): Promise<Response> {

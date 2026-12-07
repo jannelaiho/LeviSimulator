@@ -369,7 +369,7 @@ export function mountJoin(o: JoinOpts) {
   const view = new JoinView({
     scene: o.scene,
     avatar: o.avatar,
-    net: o.net as unknown as { joinBits?: () => number } | null,
+    net: o.net as { joinBits?: () => number } | null,
     local: () => bus.riding ?? ev.local(),
   });
   const api = {

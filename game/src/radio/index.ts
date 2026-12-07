@@ -229,7 +229,7 @@ export class RadioSystem {
       cut,
       stat: new Smooth(c, statIn.gain, 0.05),
       statSrc: null,
-      statIn: statBp as unknown as GainNode,
+      statIn: statBp as GainNode,
       bleed,
       bleedG: new Smooth(c, bleedG.gain, 0.4),
       bleedOn: false,
@@ -654,7 +654,6 @@ export function installRadio(w: RadioWiring): RadioSystem {
   radio.wire(w);
   audio.radio = radio;
   setRadioCtl({ toggle: () => radio.toggle(), inCab: (s) => radio.inCab(s as SimState) });
-  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
-    (window as unknown as Record<string, unknown>).__leviRadio = radio;
+  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) Object.assign(window, { __leviRadio: radio });
   return radio;
 }

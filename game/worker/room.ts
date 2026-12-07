@@ -245,7 +245,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.st = new StatsPend(env as unknown as StatsEnv, ctx); // (stats)
+    this.st = new StatsPend(env as StatsEnv, ctx); // (stats)
     this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     // Rebuild the roster after waking from hibernation.
@@ -293,13 +293,13 @@ export class Room extends DurableObject<Env> {
       return new Response(JSON.stringify(nicks), { headers: { "content-type": "application/json" } });
     }
     // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
-    if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as unknown as VoiceEnv, req);
+    if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as VoiceEnv, req);
     // (stats) the "~stats" ledger instance and the voice ledger read (DO-to-DO only, like the two above)
     {
       const p = new URL(req.url).pathname;
       if (req.method === "POST" && p === "/stats-add") return statsAdd(this.ctx.storage, req);
       if (req.method === "GET" && p === "/stats-get") return statsGet(this.ctx.storage);
-      if (req.method === "GET" && p === "/stats-voice") return statsVoice(this.ctx.storage, this.env as unknown as StatsEnv);
+      if (req.method === "GET" && p === "/stats-voice") return statsVoice(this.ctx.storage, this.env as StatsEnv);
     }
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
     const room = cleanRoom(new URL(req.url).searchParams.get("room")) || DEFAULT_ROOM;
@@ -669,7 +669,7 @@ export class Room extends DurableObject<Env> {
   private voiceRoom(): VoiceRoom {
     return {
       conns: this.conns,
-      env: this.env as unknown as VoiceEnv,
+      env: this.env as VoiceEnv,
       send: (w, m) => this.send(w, m),
       save: (w, c) => w.serializeAttachment((c as Conn).a),
       strike: (w, c, n) => this.strike(w, c as Conn, n),

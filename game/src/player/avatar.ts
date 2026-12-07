@@ -135,9 +135,9 @@ function gondolaProp(): THREE.Group {
 export class Avatar {
   readonly root = new THREE.Group();
   private batch = new CharacterBatch(1, "player");
-  private look = playerLook();
+  look = playerLook();
   private target: Pose = newPose();
-  private pose: Pose = newPose();
+  pose: Pose = newPose();
   /** Current outdoor hot-tub state, exposed for the debug handle's rendered avatar. */
   private bathing = false;
   private lean = 0;
@@ -524,8 +524,8 @@ export class Avatar {
     }
 
     // smooth towards the target pose (snaps on mode change)
-    const cur = this.pose as unknown as Record<string, number>;
-    const tgt = t as unknown as Record<string, number>;
+    const cur = this.pose;
+    const tgt = t;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key]; // the ragdoll smooths its own body frame

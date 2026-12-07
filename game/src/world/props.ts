@@ -963,7 +963,7 @@ export class Props {
     t.hidden = hidden;
     if (t.obs >= 0) {
       // WorldQueries keeps obstacles private; a negative half-size makes collide() skip it.
-      const o = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles[t.obs];
+      const o = this.q.obstacleAt(t.obs);
       if (o) {
         if (hidden) {
           o.hw0 = o.hw;
@@ -1110,9 +1110,8 @@ export class Props {
       }
     }
     if (!parts.length) return null;
-    const obstacles = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles;
     for (const i of k.obs) {
-      const o = obstacles[i];
+      const o = this.q.obstacleAt(i);
       if (o && o.hw > -50) {
         o.hw0 = o.hw;
         o.hd0 = o.hd;
@@ -1159,9 +1158,8 @@ export class Props {
         this.setTakeableHidden(t.id, true);
       }
     }
-    const obstacles = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles;
     for (const i of k.obs) {
-      const o = obstacles[i];
+      const o = this.q.obstacleAt(i);
       if (o && o.hw0 !== undefined && o.hw < -50) {
         o.hw = o.hw0;
         o.hd = o.hd0 ?? 0;
@@ -1357,7 +1355,7 @@ export class Props {
     const xc = XC_ENABLED ? xcNet(this.f).trails : [];
     drawSlopeMapSliced(this.sm.canvas, { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1 }, (ms) => {
       this.sm.texture.needsUpdate = true;
-      (window as unknown as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms }; // (slopemap) debug handle
+      (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms }; // (slopemap) debug handle
       console.info("[world] slope map board texture", Math.round(ms), "ms main-thread work (time-sliced)");
     });
   }

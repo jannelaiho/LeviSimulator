@@ -5,7 +5,7 @@
  */
 import { wx } from "../weather/state"; // (wx) (season)
 import * as THREE from "three";
-import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
+import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { clearHeld } from "../hands/pose";
 import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
@@ -517,6 +517,9 @@ export class InteriorLife {
   readonly playerBatch = new CharacterBatch(1, "interior-player");
   private lay: InteriorLayout | null = null;
   private npcs: Npc[] = [];
+  lookForRole(role: string): Look | null {
+    return this.npcs.find((n) => n.spot.role === role)?.look ?? null;
+  }
   private active: Npc[] = [];
   private occ = -1;
   // (crowd) Hour changes (gig over at 01, closing at 03:30, après filling up) used to swap the whole crowd in one
@@ -1241,14 +1244,29 @@ export class InteriorLife {
       ryaw = d.yaw;
     }
     // smooth
-    const cur = this.pPose as unknown as Record<string, number | boolean>;
-    const tgt = p as unknown as Record<string, number | boolean>;
-    for (const k of Object.keys(tgt)) {
-      const v = tgt[k];
+    const cur = this.pPose;
+    const tgt = p;
+    const curPose = cur as BlendPose,
+      targetPose = tgt as BlendPose;
+    for (const k of NUMERIC_POSE_KEYS) {
+      const v = targetPose[k];
+      const current = curPose[k];
       // held = which thing is in the hand (a code, not a quantity): never blended
-      if (typeof v === "number" && k !== "held") cur[k] = snap ? v : (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
-      else cur[k] = v;
+      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * 0.35;
     }
+    curPose.held = targetPose.held;
+    cur.poles = tgt.poles;
+    cur.board = tgt.board;
+    cur.sled = tgt.sled;
+    cur.cup = tgt.cup;
+    cur.badge = tgt.badge;
+    cur.akja = tgt.akja;
+    cur.shovel = tgt.shovel;
+    cur.phone = tgt.phone;
+    cur.flag = tgt.flag;
+    cur.counter = tgt.counter;
+    cur.xc = tgt.xc;
+    curPose.heldL = targetPose.heldL;
     this.pDrawn.x = rx;
     this.pDrawn.y = ry;
     this.pDrawn.z = rz;

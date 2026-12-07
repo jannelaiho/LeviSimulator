@@ -91,8 +91,7 @@ export class ArmWrestle implements BarGame {
 
   /** The wrestler's look (InteriorLife keeps its NPCs private; read-only peek). */
   private look(): Look | null {
-    const npcs = (this.ctx.life as unknown as { npcs?: { spot: { role: string }; look: Look }[] }).npcs;
-    return npcs?.find((n) => n.spot.role === "arm wrestler")?.look ?? null;
+    return this.ctx.life.lookForRole("arm wrestler");
   }
 
   /** 0 (wiry) .. 1 (a wardrobe in a flannel shirt), from the figure's proportions. */

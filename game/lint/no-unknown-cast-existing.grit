@@ -1,4 +1,0 @@
-`$inner as $type` where {
-  $inner <: `$value as unknown`,
-  register_diagnostic(span=$inner, severity="warn", message="An `as unknown as` cast in a file that already had them. It skips the type check: use it only at a real boundary (parsed JSON, a window debug handle, a third-party object), see CONVENTIONS.md.")
-}

@@ -17,10 +17,22 @@ function keycaps(k: string): string {
 export class LoadingScreen {
   private o: HTMLDivElement;
   constructor(parent: HTMLElement) {
-    this.o = overlay(parent, "loading show", `<div class="msg">Flying to Kittilä…</div><div class="plane"></div><div class="err"></div>`);
+    this.o = overlay(
+      parent,
+      "loading show",
+      `<div class="msg">Flying to Kittilä…</div>
+       <div class="status" role="status" aria-live="polite">Preparing your trip…</div>
+       <div class="plane" role="progressbar" aria-label="Loading Levi Simulator"></div>
+       <div class="err" role="alert"></div>`,
+    );
+  }
+  progress(message: string): void {
+    this.o.querySelector(".status")!.textContent = message;
   }
   error(msg: string): void {
+    this.o.classList.add("failed");
     this.o.querySelector(".msg")!.textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
+    this.o.querySelector(".status")!.textContent = "The trip could not be prepared.";
     this.o.querySelector(".err")!.textContent = msg;
   }
   hide(): void {

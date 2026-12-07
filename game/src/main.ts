@@ -138,7 +138,7 @@ async function main(): Promise<void> {
   const loading = new LoadingScreen(app);
   let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
-    world = await loadWorld(scene, renderer);
+    world = await loadWorld(scene, renderer, (message) => loading.progress(message));
   } catch (e) {
     loading.error(e instanceof Error ? e.message : String(e));
     throw e;

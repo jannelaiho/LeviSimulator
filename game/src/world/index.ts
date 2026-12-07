@@ -44,6 +44,8 @@ import type { RoofInfo } from "./roofs";
 
 const BASE = "/world/";
 
+export type WorldLoadProgress = (message: string) => void;
+
 /** Solids a feature adds once the world has loaded (src/roofstairs): World.collide and World.climbShapes ask them too. */
 export interface ExtraSolids {
   /** Push pos out, as World.collide (feetY: on foot; minPost > 0: the camera's probe). True if it moved. */
@@ -109,8 +111,15 @@ export interface WorldInternals {
   };
 }
 
-export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<World & WorldInternals> {
+async function reportLoad(message: string, onProgress?: WorldLoadProgress): Promise<void> {
+  if (!onProgress) return;
+  onProgress(message);
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
   const t0 = performance.now();
+  await reportLoad("Downloading the map and terrain…", onProgress);
   const meta = await fetchJson<WorldMeta>("meta.json");
   const [features, heightBuf, terrainImg, forestBuf] = await Promise.all([
     fetchJson<WorldFeatures>("features.json"),
@@ -124,6 +133,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return r.arrayBuffer();
     }),
   ]);
+  await reportLoad("Preparing the forest…", onProgress);
   // one download: the trees read the mask from an image, the open-area dressing from the bytes (grayPng.ts)
   const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
   const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));
@@ -143,6 +153,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  await reportLoad("Building the fell…", onProgress);
   const root = new THREE.Group();
   root.name = "world";
   scene.add(root);
@@ -172,6 +183,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   setSolidSink((x, z, r) => queries.addCircle(x, z, r)); // (solid2) addThinPole(…, all) posts are World.collide circles
   const glow = new GlowMap(half);
   const lightSources: LightSource[] = [];
+  await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null; // (tuikku) the panorama restaurant: before the props / forest so they keep clear of its deck
   const lifts = new Lifts(hf, features, glow, lightSources);
@@ -184,6 +196,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   if (forestGray) setOpenYardForest(forestGray, half); // (yards) the open-area dressing skips woodland
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
+  await reportLoad("Placing village details…", onProgress);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
@@ -211,6 +224,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     glow.add(f.x, f.z, 9, 0.6);
     lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
   }
+  await reportLoad("Planting the forest…", onProgress);
   const forest = new Forest(hf, features, forestImg, props.avoid);
   props.drawSlopeMap(forest.densityAt); // (slopemap) board texture, time-sliced after load
   tuikku?.setForest(forest.densityAt, hf, features); // (tuikku) the window view inside
@@ -229,6 +243,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
   terrain.uniforms.uGlowMap.value = glow.build();
 
+  await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
   if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z))); // (tours)
   const pool = new LightPool(scene, lightSources, 8);

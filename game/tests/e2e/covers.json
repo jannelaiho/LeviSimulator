@@ -20,7 +20,7 @@
     "game/src/net/index.ts": ["pvp", "sledhill-mp"],
     "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
     "game/src/sim/types.ts": [],
-    "game/src/ui/screens.ts": [],
+    "game/src/ui/screens.ts": ["loading"],
     "game/worker/room.ts": ["pvp", "sledhill-mp"],
     "game/worker/index.ts": [],
     "game/src/flags.ts": [],
@@ -79,6 +79,10 @@
         "game/src/player/yardSale.ts",
         "game/src/player/skiStash.ts"
       ]
+    },
+    "loading": {
+      "script": "loading.mjs",
+      "covers": ["game/src/ui/style.css"]
     },
     "control-hints": {
       "script": "control-hints.mjs",

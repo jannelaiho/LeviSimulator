@@ -168,6 +168,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
+| `loading` | `loading.mjs` | Loading: visible real stages, desktop and phone layout, animation and reduced-motion mode |
 | `title-intro` | `title-intro.mjs` | Watch the intro from the title, full graphics: I starts it, Space skips it, back on the title with storage, sim state, clock and connection unchanged; a click replays it, a stretch plays unskipped and it ends by itself; then the same by tap on a phone in landscape |
 | `title-hotel` | `title-hotel.mjs` | Start at the hotel from the title, full graphics: a trip saved far away resumes at the hotel's door with K (money, quests, items as saved), the other player in the room only sees the arrival there; refused with its reason while wanted and from a vehicle; then by tap on a phone in landscape |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |

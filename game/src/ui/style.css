@@ -525,10 +525,12 @@ html.touch .ui .toast.act {
   padding-left: 8vw;
   box-sizing: border-box;
   background: var(--ink);
+  color: var(--paper);
 }
 .loading .plane {
-  width: 220px;
-  height: 4px;
+  width: min(360px, 84vw);
+  height: 6px;
+  margin-top: 16px;
   background: var(--rule);
   position: relative;
   overflow: hidden;
@@ -538,14 +540,21 @@ html.touch .ui .toast.act {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 60px;
+  width: 96px;
   background: var(--sign);
   animation: fly 1.4s ease-in-out infinite;
 }
 .loading .msg {
-  font: 700 40px / 1 var(--f-display);
+  max-width: 84vw;
+  font: 700 clamp(30px, 6vw, 48px) / 1 var(--f-display);
   text-transform: uppercase;
   margin-top: 16px;
+}
+.loading .status {
+  min-height: 1.4em;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 15px;
 }
 .loading .err {
   color: var(--bad);
@@ -554,12 +563,25 @@ html.touch .ui .toast.act {
   max-width: 600px;
   white-space: pre-wrap;
 }
+.loading.failed .plane::after {
+  left: 0;
+  width: 100%;
+  background: var(--bad);
+  animation: none;
+}
 @keyframes fly {
   from {
-    left: -60px;
+    left: -96px;
   }
   to {
-    left: 220px;
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading .plane::after {
+    left: 0;
+    width: 100%;
+    animation: none;
   }
 }
 

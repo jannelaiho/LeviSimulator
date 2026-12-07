@@ -1,27 +1,33 @@
 import { defineConfig } from "vite";
 import { flagsOverride } from "./flagsOverride.ts";
 
-// (perf) Build chunking. Everything except the intro cinematic (dynamic import in main.ts) is needed at
-// start-up, so the split is mainly for parallel download + long-term caching: three.js changes rarely,
-// the game code daily. Groups are layered bottom-up (higher priority = captured first, and each group
-// pulls in its own dependencies), so chunks never import each other in a cycle.
+// Everything except the intro cinematic is needed at start-up, so the split is mainly for parallel
+// downloads and long-term caching. Higher-priority groups claim their modules before lower-priority
+// groups, keeping related code together without creating dependency cycles.
 const dir = (...d: string[]) => new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\\\/.]`);
 
 export default defineConfig({
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
   plugins: [flagsOverride()],
   build: {
-    // three.js core is a single ~600 kB module that cannot be split further; everything else stays below 500 kB
+    // three.js core is a single ~600 kB module that cannot be split further.
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       output: {
         codeSplitting: {
+          maxSize: 600 * 1024,
           groups: [
             { name: "three", test: /node_modules[\\/]three[\\/]build[\\/]/, priority: 30 },
             { name: "three-addons", test: /node_modules[\\/]three[\\/]examples[\\/]/, priority: 29 },
-            { name: "core", test: dir("sim", "world", "render", "types"), priority: 20 },
-            { name: "npc", test: dir("npc", "fx", "combat"), priority: 16 },
-            { name: "player", test: dir("player", "drive", "audio"), priority: 15 },
+            { name: "sim", test: dir("sim", "types"), priority: 24 },
+            { name: "world", test: dir("world"), priority: 23 },
+            { name: "render", test: dir("render"), priority: 22 },
+            { name: "npc", test: dir("npc"), priority: 21 },
+            { name: "fx", test: dir("fx"), priority: 20 },
+            { name: "combat", test: dir("combat"), priority: 19 },
+            { name: "player", test: dir("player"), priority: 18 },
+            { name: "drive", test: dir("drive"), priority: 17 },
+            { name: "audio", test: dir("audio"), priority: 16 },
             { name: "features", test: dir("events", "interiors", "quests", "minigames", "net", "ui"), priority: 10 },
           ],
         },

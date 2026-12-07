@@ -11,6 +11,8 @@ import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/mode
 import { audio } from "../audio";
 import type { World } from "../types";
 
+const SOAKED_STEAM_DURATION_S = 10;
+
 function radialTexture(inner: string, outer: string): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
@@ -69,7 +71,13 @@ function crackTexture(seed: number): THREE.Texture {
   return t;
 }
 
-const DECAL = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const;
+const DECAL = {
+  transparent: true,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+} as const;
 
 interface HoleView {
   hole: IceHole;
@@ -107,7 +115,15 @@ class Particles {
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
     this.points = new THREE.Points(
       g,
-      new THREE.PointsMaterial({ color, size, map: tex, transparent: true, opacity, depthWrite: false, sizeAttenuation: true }),
+      new THREE.PointsMaterial({
+        color,
+        size,
+        map: tex,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        sizeAttenuation: true,
+      }),
     );
     this.points.frustumCulled = false;
   }
@@ -149,11 +165,19 @@ export class IceView {
   private seen = { crack: -1, plunge: -1, climb: -1 };
   private spray: Particles;
   private steam: Particles;
-  private waterMat = new THREE.MeshLambertMaterial({ color: 0x0a1822, emissive: 0x050d14 });
+  private waterMat = new THREE.MeshLambertMaterial({
+    color: 0x0a1822,
+    emissive: 0x050d14,
+  });
   private rimMat = new THREE.MeshLambertMaterial({ color: 0xdfeaf2 });
-  private chunkMat = new THREE.MeshLambertMaterial({ color: 0xcfe2ee, transparent: true, opacity: 0.92 });
+  private chunkMat = new THREE.MeshLambertMaterial({
+    color: 0xcfe2ee,
+    transparent: true,
+    opacity: 0.92,
+  });
   private chunkGeo = new THREE.BoxGeometry(1, 0.14, 1);
   private steamT = 0;
+  private steamRemainingS = 0;
   private creakT = 0;
 
   /** debug / tests */
@@ -174,7 +198,14 @@ export class IceView {
     // crack decal pool
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < 28; i++) {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: crackTexture(1000 + i * 7919), ...DECAL, opacity: 0 }));
+      const m = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({
+          map: crackTexture(1000 + i * 7919),
+          ...DECAL,
+          opacity: 0,
+        }),
+      );
       m.visible = false;
       m.renderOrder = 3;
       this.group.add(m);
@@ -188,7 +219,11 @@ export class IceView {
     const field = iceField(this.world.features);
     const spots = field.lakes.flatMap((L) => L.spots.map((s) => ({ s, level: L.lake.level, base: L.base })));
     if (spots.length) {
-      const mat = new THREE.MeshBasicMaterial({ map: radialTexture("rgba(255,255,255,0.55)", "rgba(255,255,255,0)"), ...DECAL, opacity: 0.75 });
+      const mat = new THREE.MeshBasicMaterial({
+        map: radialTexture("rgba(255,255,255,0.55)", "rgba(255,255,255,0)"),
+        ...DECAL,
+        opacity: 0.75,
+      });
       const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, spots.length);
       const m4 = new THREE.Matrix4(),
         c = new THREE.Color();
@@ -342,14 +377,31 @@ export class IceView {
     const level = this.levelAt(s);
 
     // events -> sounds and effects
-    if (this.seen.crack < 0) this.seen = { crack: ice.crackSeq, plunge: ice.plungeSeq, climb: ice.climbSeq };
+    if (this.seen.crack < 0) {
+      this.seen = {
+        crack: ice.crackSeq,
+        plunge: ice.plungeSeq,
+        climb: ice.climbSeq,
+      };
+      if (ice.wet > 0) this.steamRemainingS = SOAKED_STEAM_DURATION_S;
+    }
     if (ice.crackSeq !== this.seen.crack) {
       this.seen.crack = ice.crackSeq;
       this.crack(ice.crackX, ice.crackZ, ice.crackHard, level);
       const pos = { x: ice.crackX, y: level + 0.2, z: ice.crackZ };
       const g = (0.45 + ice.crackHard * 0.7) * (drunk ? 0.5 : 1);
-      audio.play("treeCrack", pos, { pitch: 1.5 + Math.random() * 0.9, gain: g, ref: 10 });
-      if (Math.random() < 0.35) audio.play("creak", pos, { pitch: 0.45 + Math.random() * 0.2, gain: g * 0.8, ref: 10, delay: 0.1 });
+      audio.play("treeCrack", pos, {
+        pitch: 1.5 + Math.random() * 0.9,
+        gain: g,
+        ref: 10,
+      });
+      if (Math.random() < 0.35)
+        audio.play("creak", pos, {
+          pitch: 0.45 + Math.random() * 0.2,
+          gain: g * 0.8,
+          ref: 10,
+          delay: 0.1,
+        });
     }
     if (ice.plungeSeq !== this.seen.plunge) {
       this.seen.plunge = ice.plungeSeq;
@@ -358,16 +410,25 @@ export class IceView {
         z = sw?.z ?? p.z;
       this.splash(x, level, z, ice.plungeHeavy ? 140 : 70, ice.plungeHeavy ? 4.5 : 3);
       audio.play("treeCrack", { x, y: level, z }, { pitch: 0.8, gain: 1.1 });
-      audio.play("splash", null, { gain: 1.3, pitch: ice.plungeHeavy ? 0.6 : 0.9 });
+      audio.play("splash", null, {
+        gain: 1.3,
+        pitch: ice.plungeHeavy ? 0.6 : 0.9,
+      });
       audio.play("groan", null, { delay: 0.3, pitch: 1.9, gain: 0.8 }); // the yelp
       if (ice.plungeHeavy) audio.play("thump", null, { delay: 0.1, gain: 0.9, pitch: 0.6 });
     }
     if (ice.climbSeq !== this.seen.climb) {
       this.seen.climb = ice.climbSeq;
+      if (ice.wet > 0) this.steamRemainingS = SOAKED_STEAM_DURATION_S;
       this.splash(p.x, level, p.z, ice.climbOk ? 30 : 25, 2);
       audio.play("splash", null, { gain: 0.7, pitch: 1.2 });
-      audio.play("groan", null, { delay: 0.2, pitch: ice.climbOk ? 1.0 : 1.5, gain: 0.7 });
+      audio.play("groan", null, {
+        delay: 0.2,
+        pitch: ice.climbOk ? 1.0 : 1.5,
+        gain: 0.7,
+      });
     }
+    this.steamRemainingS = Math.max(0, this.steamRemainingS - dt);
     // swimming: constant little splashes, a wobbly body, an occasional creak of the ice edge
     if (ice.swim) {
       if (Math.random() < dt * 14) this.splash(p.x, level, p.z, 2, 1.2);
@@ -398,15 +459,17 @@ export class IceView {
       this.steamT -= dt;
       if (this.steamT <= 0) {
         this.steamT = 0.08;
-        this.steam.emit(
-          p.x + (Math.random() - 0.5) * 0.4,
-          p.y + 0.9 + Math.random() * 0.8,
-          p.z + (Math.random() - 0.5) * 0.4,
-          (Math.random() - 0.5) * 0.3,
-          0.4,
-          (Math.random() - 0.5) * 0.3,
-          2.2,
-        );
+        if (this.steamRemainingS > 0) {
+          this.steam.emit(
+            p.x + (Math.random() - 0.5) * 0.4,
+            p.y + 0.9 + Math.random() * 0.8,
+            p.z + (Math.random() - 0.5) * 0.4,
+            (Math.random() - 0.5) * 0.3,
+            0.4,
+            (Math.random() - 0.5) * 0.3,
+            2.2,
+          );
+        }
         if (Math.random() < 0.5) this.spray.emit(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.6, p.z + (Math.random() - 0.5) * 0.3, 0, -0.5, 0, 0.5);
       }
     }

@@ -10,8 +10,12 @@ import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "..
 import type { GateIn } from "../hands/timing";
 import {
   buttPose,
+  boardOnShoulder,
+  boardPose,
   crashPose,
   drunkOverlay,
+  equipmentBoardYaw,
+  equipmentPose,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -368,6 +372,9 @@ export class RemotePlayer {
   private gY = NaN;
   private gVy = 0;
   private prevMode = "";
+  private equipmentT = 1;
+  private equipmentOn = false;
+  private prevButt = false;
   /** fall / knockdown ragdoll (same animation as the local player's), fed by the wire state */
   private fall: FallAnim | null = null;
   private fallKey = "";
@@ -604,11 +611,20 @@ export class RemotePlayer {
       this.lastZ = s.z;
     }
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
-    const snap = mode !== this.prevMode && !(soft(mode) && soft(this.prevMode));
+    const butt = mode === "ski" && (flags & F.seated) !== 0;
+    const hasSkis = (flags & F.hasSkis) !== 0;
+    const previousMode = this.prevMode;
+    const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
+    const equipmentChange = hasSkis && ((mode === "ski" && !butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
+    if (equipmentChange) {
+      this.equipmentT = 0;
+      this.equipmentOn = mode === "ski";
+    }
+    if (!hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
+    this.prevButt = butt;
     const tp = this.target;
     let rate = 14;
-    const hasSkis = (flags & F.hasSkis) !== 0;
     const seated = mode === "lift" && (flags & F.seated) !== 0;
     const gondola = seated && (flags & F.gondola) !== 0;
     if (mode !== "walk") {
@@ -627,7 +643,10 @@ export class RemotePlayer {
       gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
       jumpPose(tp, this.gt);
       this.gY = y;
-      if (hasSkis) skisOnShoulder(tp);
+      if (hasSkis) {
+        if (flags & F.board) boardOnShoulder(tp);
+        else skisOnShoulder(tp);
+      }
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
       // (runanim) the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running
       // stride (~25% less swing) and lag it so the planted feet skate. Keep 22 only around the idle switch.
@@ -665,8 +684,9 @@ export class RemotePlayer {
       const fx = -Math.sin(s.yaw),
         fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-      skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
-      if (flags & F.pole && grounded) {
+      if (flags & F.board) boardPose(tp, this.lean, pitch, time, this.seed);
+      else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+      if (!(flags & F.board) && flags & F.pole && grounded) {
         // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
         this.polePhase = (this.polePhase + dt * 1.45) % 1;
         poleStroke(tp, this.polePhase);
@@ -678,13 +698,17 @@ export class RemotePlayer {
       crashPose(tp, 0, time, 0.15); // replaced by the ragdoll below
     } else if (mode === "lift") {
       if (seated) {
-        seatedPose(tp, time, this.seed, hasSkis && !gondola);
+        seatedPose(tp, time, this.seed, hasSkis && !gondola && !(flags & F.board));
+        if (hasSkis && flags & F.board && !gondola) tp.board = true;
         tp.crouch = gondola ? 1.15 : 0.85;
       } else {
-        skiPose(tp, 0, 0, 0, 0, time, this.seed);
+        if (flags & F.board && hasSkis) boardPose(tp, 0, 0, time, this.seed);
+        else skiPose(tp, 0, 0, 0, 0, time, this.seed);
         if (!hasSkis) {
           tp.skis = 0;
           tp.poles = false;
+          tp.board = false;
+          tp.boardCarry = false;
         }
         tp.rootPitch = 0.12;
         tp.shR = 2.6;
@@ -793,7 +817,9 @@ export class RemotePlayer {
       else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
-      tp.skis = hasSkis && (mode === "crashed" || mode === "ski") ? 3 : 0;
+      tp.skis = hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski") ? 3 : 0;
+      tp.board = hasSkis && (flags & F.board) !== 0;
+      tp.boardCarry = false;
       tp.poles = false;
       rate = 16;
     } else {
@@ -858,6 +884,11 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) rate = Math.max(rate, hr);
     }
+    const equipmentActive = this.equipmentT < 1;
+    if (equipmentActive && !fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
+      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT);
+      this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
+    }
 
     const cur = this.pose as unknown as Record<string, number>;
     const tgt = tp as unknown as Record<string, number>;
@@ -867,6 +898,7 @@ export class RemotePlayer {
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;
+    this.pose.boardCarry = tp.boardCarry;
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
     this.pose.xc = tp.xc; // (xc)
@@ -930,7 +962,13 @@ export class RemotePlayer {
       onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
       dt,
     ); // (banks) no extra sink in a bank
-    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
+    let poseYaw = s.yaw;
+    if (flags & F.board && !butt) {
+      const boardRiding = mode === "ski" || (mode === "lift" && !seated);
+      if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
+      else if (boardRiding) poseYaw += Math.PI / 2;
+    }
+    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;
     this.held.y = cy;

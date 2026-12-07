@@ -120,6 +120,8 @@ export interface Pose {
   skis: 0 | 1 | 2 | 3;
   poles: boolean;
   board: boolean;
+  /** a snowboard carried upright from the right shoulder */
+  boardCarry: boolean;
   sled: boolean;
   cup: boolean;
   /** ski-patrol cross on the back */
@@ -191,6 +193,7 @@ export function newPose(): Pose {
     skis: 0,
     poles: false,
     board: false,
+    boardCarry: false,
     sled: false,
     cup: false,
     badge: false,
@@ -1790,6 +1793,7 @@ export class CharacterBatch {
     if (skiless.has(look)) {
       pose.skis = 0;
       pose.board = false;
+      pose.boardCarry = false;
       pose.poles = false;
     }
     this.drawn++;
@@ -1858,6 +1862,10 @@ export class CharacterBatch {
         this.put(PART.Akja, Xm, look.gear);
       }
       if (pose.board) this.put(PART.Board, R, look.gear);
+      else if (pose.boardCarry) {
+        loc(Xm, R, 0.2, 0.9, 0.05, 0, 0, 1.25, "XYZ");
+        this.put(PART.Board, Xm, look.gear);
+      }
       return;
     }
 
@@ -1975,6 +1983,9 @@ export class CharacterBatch {
     }
     if (pose.board) {
       loc(Xm, R, 0, 0.0, 0, 0, 0, 0, "XYZ");
+      this.put(PART.Board, Xm, look.gear);
+    } else if (pose.boardCarry) {
+      loc(Xm, Tm, 0.15 * look.bulk, 0.57, 0.04, 0.08, 0.05, 1.25, "XYZ");
       this.put(PART.Board, Xm, look.gear);
     }
     if (pose.sled) {

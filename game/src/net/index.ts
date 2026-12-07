@@ -701,7 +701,10 @@ export class Net {
     // a jump being charged on skis is a tuck to everyone else too
     if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
-    if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) flags |= F.hasSkis; // (skistash) put away: on foot others see no skis on the shoulder (on skis / lifts as before)
+    if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) {
+      flags |= F.hasSkis; // (skistash) put away: on foot others see no skis on the shoulder (on skis / lifts as before)
+      if (s.drive?.skis?.kind === "board") flags |= F.board;
+    }
     if (s.carry?.hand) flags |= F.cup; // carried drink (sim/carry.ts), shown outdoors too
     if (p.mode === "lift" && p.liftId) {
       const lt = this.liftTypes.get(p.liftId) ?? "chair_lift";

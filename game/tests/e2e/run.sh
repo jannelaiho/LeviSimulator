@@ -101,6 +101,7 @@ celeb          low  celeb-arrive.mjs
 things         low  things.mjs
 spots          low  spots.mjs
 skirob         low  skirob.mjs
+equipment      low  equipment.mjs
 wheels         low  wheels.mjs
 timescale      low  timescale.mjs
 tabwheel       low  tabwheel.mjs

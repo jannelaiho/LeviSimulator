@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
-import { boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim"; // (skiers) walk off the run-out
+import { boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim"; // (skiers) walk off the run-out
 import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -1512,8 +1512,8 @@ export class Skiers {
         sk.fa = null;
         if (sk.out === 3 && sk.v > 0.1) walkPose(pose, sk.wph, sk.v / (sk.look.scale || 1));
         else idlePose(pose, c.time, 3, sk.seed);
-        pose.skis = sk.board ? 0 : 2;
-        pose.board = false;
+        if (sk.board) boardOnShoulder(pose);
+        else pose.skis = 2;
       } else if (sk.board) {
         sk.fa = null;
         boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
@@ -1574,7 +1574,7 @@ export class Skiers {
         }
         if (m.board) {
           idlePose(pose, c.time, 2, m.seed);
-          pose.board = true;
+          boardOnShoulder(pose);
           pose.rootY = 0.05;
           c.batch.add(m.x, m.y, m.z, m.yaw + 0.9, pose, m.look, lod);
           continue;

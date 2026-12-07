@@ -1,0 +1,92 @@
+// Node unit checks for ski / snowboard carrying and equip / unequip poses.
+import { boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "../src/npc/equipment.ts";
+import { F, validState } from "../src/net/protocol.ts";
+
+let bad = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) bad++;
+};
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+const pose = () => ({
+  rootPitch: 0,
+  rootRoll: 0,
+  rootY: 0,
+  rootYaw: 0,
+  rootX: 0,
+  rootZ: 0,
+  crouch: 0,
+  pelvisYaw: 0,
+  torsoPitch: 0,
+  torsoRoll: 0,
+  torsoYaw: 0,
+  headPitch: 0,
+  headYaw: 0,
+  hipL: 0,
+  hipR: 0,
+  legOutL: 0,
+  legOutR: 0,
+  kneeL: 0,
+  kneeR: 0,
+  footPitch: 0,
+  footL: 0,
+  footR: 0,
+  shL: 0,
+  shR: 0,
+  armOutL: 0,
+  armOutR: 0,
+  elbowL: 0,
+  elbowR: 0,
+  twistL: 0,
+  twistR: 0,
+  poleL: 0,
+  poleR: 0,
+  skiYawL: 0,
+  skiYawR: 0,
+  skis: 0,
+  poles: false,
+  board: false,
+  boardCarry: false,
+  sled: false,
+  cup: false,
+  badge: false,
+  akja: false,
+  shovel: false,
+  phone: false,
+  flag: false,
+  counter: false,
+  expr: 0,
+  xc: false,
+  xcSkiL: 0,
+  xcSkiR: 0,
+});
+
+let p = pose();
+boardOnShoulder(p);
+ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "a carried snowboard is attached to the shoulder, not the feet");
+skisOnShoulder(p);
+ok(!p.board && !p.boardCarry && p.skis === 2, "switching to skis clears the snowboard carry state");
+
+p = pose();
+equipmentPose(p, false, true, 0.1);
+ok(p.skis === 2 && !p.board, "putting skis on starts with the pair on the shoulder");
+equipmentPose(p, false, true, 0.8);
+ok(p.skis === 1 && p.poles, "putting skis on ends with the pair and poles on the feet");
+p = pose();
+equipmentPose(p, true, false, 0.1);
+ok(p.board && !p.boardCarry, "taking a snowboard off starts with it on the feet");
+equipmentPose(p, true, false, 0.8);
+ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "taking a snowboard off ends with it on the shoulder");
+
+ok(near(equipmentBoardYaw(true, 0), 0) && near(equipmentBoardYaw(true, 1), Math.PI / 2), "snowboard equip turns from travel to riding stance");
+ok(near(equipmentBoardYaw(false, 0), Math.PI / 2) && near(equipmentBoardYaw(false, 1), 0), "snowboard unequip turns back out of riding stance");
+
+const wire = validState([0, 0, 0, 0, 1, 0, 0, F.hasSkis | F.board, 0, 0, 0, ""]);
+ok(wire && (wire[7] & F.board) !== 0 && (wire[7] & F.hasSkis) !== 0, "the snowboard capability bit survives state validation");
+
+if (bad) {
+  console.log(`SOME FAILED (${bad})`);
+  process.exit(1);
+}
+console.log("ALL OK");

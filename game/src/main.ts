@@ -1507,6 +1507,7 @@ async function main(): Promise<void> {
     sledHill?.frame(avatar.root, pos, paused ? 0 : dt); // (sled) the sled under you / on its rope; hill lights, carpet
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state); // (skistash) put-away skis: not on the shoulder
+    avatar.board = state.drive?.skis?.kind === "board";
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);

@@ -856,11 +856,19 @@ export class Wheels {
 
     const ground = !hasSkis && walk ? reachable(s) : null;
     const stash = stashCommand(s); // (skistash) a rack here / snow underfoot: stash them (touch: the HANDS fan)
+    const board = s.drive?.skis?.kind === "board";
+    const gear = board ? "Snowboard" : "Skis";
+    const gearIcon = board ? "🏂" : "🎿";
     const skisDown: EquipSlot =
       ground && ground.kind === "skis"
-        ? { icon: "⛷️", label: "Pick up skis", sub: "right here", run: push({ type: "carry", cmd: { a: "drop" } }) }
+        ? {
+            icon: "⛷️",
+            label: ground.stolen?.kind === "board" ? "Pick up snowboard" : "Pick up skis",
+            sub: "right here",
+            run: push({ type: "carry", cmd: { a: "drop" } }),
+          }
         : stash && stash.type === "skiHire" && stash.a === "stash"
-          ? { icon: "⛷️", label: stash.rack ? "Skis in the rack" : "Skis in the snow", sub: "stash them", run: push(stash) }
+          ? { icon: "⛷️", label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
           : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
             ? { icon: "⛷️", label: "Skis in the snow", sub: "not here (road / indoors)", disabled: true }
             : walk && hasSkis
@@ -872,11 +880,11 @@ export class Wheels {
     if (hasSkis) skisDown.what = s.drive?.skis ? "skis" : "skis:own";
     const skis: EquipSlot = ski
       ? p.butt
-        ? { icon: "🎿", label: "Skis", sub: "get up first", disabled: true }
-        : { icon: "🎿", label: "Skis off", sub: p.speed > 0.5 ? "stop first" : "click-clack", disabled: p.speed > 0.5, run: push({ type: "toggleSkis" }) }
+        ? { icon: gearIcon, label: gear, sub: "get up first", disabled: true }
+        : { icon: gearIcon, label: `${gear} off`, sub: p.speed > 0.5 ? "stop first" : "clip out", disabled: p.speed > 0.5, run: push({ type: "toggleSkis" }) }
       : walk && hasSkis
-        ? { icon: "🎿", label: "Skis on", sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
-        : { icon: "🎿", label: hasSkis ? "Skis" : "No skis", sub: hasSkis ? (inside ? "cloakroom has them" : "not now") : "phone → SkiBuddy", disabled: true }; // (skis)
+        ? { icon: gearIcon, label: `${gear} on`, sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
+        : { icon: gearIcon, label: hasSkis ? gear : "No skis", sub: hasSkis ? (inside ? "cloakroom has it" : "not now") : "phone → SkiBuddy", disabled: true }; // (skis)
 
     // clockwise from the top
     // (skistash) put your own pair away (owned, not on the shoulder; Q still puts them on) / carry them again

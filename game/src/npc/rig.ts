@@ -1885,7 +1885,7 @@ export class CharacterBatch {
       // far: one low-poly figure
       loc(Xm, R, 0, Math.min(0, HIP_H * 0.4 - pose.crouch * 0.6), 0, -pose.torsoPitch * 0.5, 0, 0, "XYZ");
       this.put(PART.LowFull, Xm, look.jacket);
-      if (head) head.set(0, 1.73, 0).applyMatrix4(R);
+      if (head) head.set(0, 1.73, 0).applyMatrix4(Xm);
       if (pose.akja) {
         loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
         this.put(PART.Akja, Xm, look.gear);
@@ -1901,7 +1901,7 @@ export class CharacterBatch {
       this.put(PART.LowBody, Xm, look.jacket);
       loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
       this.put(PART.LowHead, Hm, look.skin, look.hat);
-      if (head) head.setFromMatrixPosition(Hm).setY(head.y + 0.18);
+      if (head) head.set(0, 0.18, 0).applyMatrix4(Hm);
       for (let s = -1; s <= 1; s += 2) {
         const L = s < 0;
         const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
@@ -1934,7 +1934,7 @@ export class CharacterBatch {
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    if (head) head.setFromMatrixPosition(Hm).setY(head.y + 0.18);
+    if (head) head.set(0, 0.18, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
     else if ((look.feat ?? DEFAULT_FEAT) & FEAT.HAIR) {
       // (coat) hat in the sleeve: the beanie shape, flattened and in the hair colour = hair on top (+ a little bun)

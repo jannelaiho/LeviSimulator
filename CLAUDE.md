@@ -94,6 +94,9 @@ Things to know before changing code:
    **Keep pull requests moving:** follow through on checks and review, fix findings, resolve addressed threads,
    and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
    report the concrete blocker; do not leave actionable work idle.
+   **An open pull request always has active work:** checks running, a review in progress, a fix underway, or a
+   named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
+   reply, list the open pull requests (`gh pr list`) and act on any that has none of these.
 7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
    so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
    for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the

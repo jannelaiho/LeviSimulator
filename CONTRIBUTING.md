@@ -76,6 +76,12 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.
 
+## Open pull requests keep moving
+
+An open pull request always has active work: checks running, a review in progress, a fix underway, or a named
+blocker written in the pull request. Opening it is not the end of the task. Author or reviewer, if you see an open
+pull request with none of these, take the next step or say what blocks it.
+
 ## Ground rules for content
 
 - **Parody names only.** Bars, brands, songs, artists and characters must be made up. Don't use real celebrities, real songs or real business names.

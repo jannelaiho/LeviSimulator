@@ -37,6 +37,8 @@ const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 
 export interface Ped extends Body {
+  /** Debug: bare state of the look last submitted to the character batch. */
+  renderedLookBare?: boolean;
   // (npcsit) exported for src/npc/sitters.ts
   active: boolean;
   /** (npcsit) seat being walked to / sat on (src/npc/sitters.ts), the next look round for one, the jump-up blend */
@@ -1532,9 +1534,9 @@ export class Pedestrians {
     }
     return best ? this.sit.plant(c, best, seat, i, act, dur) : null;
   }
-  /** Debug / tests: the look selected by the same render path as a sitter. */
-  sitterLookBare(slot: string): boolean {
-    for (const p of this.peds) if (p.st?.slot === slot) return this.sitterLook(p).bare === true;
+  /** Debug / tests: the look most recently submitted to the character batch for this sitter. */
+  renderedSitterBare(slot: string): boolean {
+    for (const p of this.peds) if (p.st?.slot === slot) return p.renderedLookBare === true;
     return false;
   }
   private sitterLook(p: Ped): Look {
@@ -1638,7 +1640,9 @@ export class Pedestrians {
         if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
         this.sit.pose(p, pose, c, lod);
         const hand = npcHandPose(p, pose); // handing the player something / taking it (src/hands)
-        c.batch.add(p.x, p.y, p.z, p.yaw, pose, this.sitterLook(p), lod);
+        const look = this.sitterLook(p);
+        p.renderedLookBare = look.bare === true;
+        c.batch.add(p.x, p.y, p.z, p.yaw, pose, look, lod);
         if (hand) clearHeld(pose);
         continue;
       }

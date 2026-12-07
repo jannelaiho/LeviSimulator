@@ -20,9 +20,11 @@ fast-forwards `main`. Follow it.
 ## Publishing a release
 
 Every push to `main` creates or updates the next draft release. If a draft is still unpublished, the workflow
-moves its tag to the new `main` commit and regenerates GitHub's release notes from the latest published
-release. Review and edit the draft notes before publishing; the generated notes are a starting point, not a
-replacement for the release notes and screenshot checklist below.
+moves its tag to the new `main` commit and compiles the merged PRs' **Release notes** and **Screenshots**
+sections. Images linked from `pr-assets` are included automatically. GitHub may not create a tag ref for a draft
+until it is published; the workflow checks the draft by release ID and creates a missing tag without force before
+later retargeting it with a lease. PR authors provide the notes and screenshots before merging; no one edits the
+release notes after the draft is created.
 
 Use `sh tools/release.sh` for the local preflight. It runs T0 and the affected e2e selection
 on a worktree of `origin/main`, and always runs the smoke set when no tests are selected. If `test:affected` prints
@@ -30,7 +32,7 @@ on a worktree of `origin/main`, and always runs the smoke set when no tests are 
 added automatically. Enable **Settings → Releases → Enable release immutability** before the first release; this
 is what makes GitHub reject tag movement if a draft is published concurrently with an update. The setting applies
 to releases published after it is enabled. The script runs checks but never publishes. After the merge's draft
-update workflow succeeds, review the notes and click **Publish release** in GitHub; that triggers the deploy workflow.
+update workflow succeeds, click **Publish release** in GitHub; that triggers the deploy workflow.
 
 ### Before
 
@@ -53,9 +55,7 @@ update workflow succeeds, review the notes and click **Publish release** in GitH
    run the tests whose files changed plus the smoke set. A test that failed in the
    pool and passed when the runner ran it again alone is listed as `flaky:`: tell the person, with its first
    run's output (`<test>.try1.log`), and do not run it again.
-3. Use the draft's generated notes as a starting point, then write the final notes to a file. One line per
-   player-visible change, in plain language, no file names, under these headings in this order, leaving out
-   any that are empty:
+3. Each PR supplies its release-note lines under these headings, leaving out any that are empty:
 
    ```markdown
    ## Features
@@ -64,20 +64,17 @@ update workflow succeeds, review the notes and click **Publish release** in GitH
    ## Known issues
    ```
 
-   Known issues are honest: include what was found and not fixed, and what was not tested on real devices.
+   The workflow combines these lines automatically. Known issues should include what was found and not fixed,
+   and what was not tested on real devices.
 
-   Show the visible changes. Under a feature or fix that changed what a player sees, put one screenshot, or
-   a before and after pair for a changed look, directly below its line. Use the images the pull requests
-   already put on the `pr-assets` branch, with the same link form
-   (`https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`); take a new one only when
-   none of them shows the change well. A few good images, not every one: at most one per line, and none for
-   changes with nothing to see. Give each a short alt text that says what it shows.
+   Put screenshots in the PR's **Screenshots** section using the `pr-assets` branch. The workflow includes
+   those images in the draft automatically.
 
 ### Publish
 
-The main-branch workflow has already created or updated a draft tag `vYYYY.MM.DD.N` for the latest main
-commit. After the preflight passes and the draft update workflow succeeds, review the notes and publish the draft in
-GitHub:
+The main-branch workflow has already created or updated a draft tag `vYYYY.MM.DD.N` with the PR notes and
+screenshots for the latest main commit. After the preflight passes and the draft update workflow succeeds, publish
+the draft in GitHub:
 
 Publishing triggers the deploy workflow. Watch that run, not an earlier one:
 

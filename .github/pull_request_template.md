@@ -26,6 +26,7 @@
 ## Release notes
 
 <!-- One line per player-visible change under the heading it belongs to. Delete empty headings. Write "None" for internal changes. -->
+<!-- This section and screenshots above are copied into the next draft release automatically; no release-note edits are needed after merging. -->
 
 **Features**
 

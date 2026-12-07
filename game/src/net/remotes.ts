@@ -361,6 +361,8 @@ export class RemotePlayer {
   cur: Sample | null = null;
   visible = false;
   readonly head = new THREE.Vector3();
+  sceneGeneration = 0;
+  private outsideScene = true;
   readonly group = new THREE.Group();
   private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
   private target: Pose = newPose();
@@ -577,6 +579,11 @@ export class RemotePlayer {
     if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
     this.cur = s;
     const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
+    const outsideScene = !hidden;
+    if (outsideScene !== this.outsideScene) {
+      this.outsideScene = outsideScene;
+      this.sceneGeneration++;
+    }
     this.visible = !hidden;
     this.group.visible = !hidden;
     if (hidden || !s) return;

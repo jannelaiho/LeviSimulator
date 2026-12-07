@@ -229,6 +229,7 @@ export class Net {
               follow: () => (root.visible && o.avatar?.headAt ? o.avatar.headAt(pos) : pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1)),
             });
           } else if (r?.cur && !r.cur.interior && r.cur.mode !== "inside") {
+            const sceneGeneration = r.sceneGeneration;
             const pos = r.head.clone();
             if (!r.visible) pos.set(r.cur.x, r.cur.y, r.cur.z);
             pos.y += 0.15;
@@ -237,7 +238,7 @@ export class Net {
               seconds: 5,
               worldBubble: true,
               follow: () => {
-                if (this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
+                if (r.sceneGeneration !== sceneGeneration || this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
                 return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);
               },
             });

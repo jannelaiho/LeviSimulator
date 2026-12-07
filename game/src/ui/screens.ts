@@ -21,8 +21,8 @@ export class LoadingScreen {
       parent,
       "loading show",
       `<div class="msg">Flying to Kittilä…</div>
-       <div class="status" role="status" aria-live="polite">Preparing your trip…</div>
-       <div class="plane" role="progressbar" aria-label="Loading Levi Simulator"></div>
+       <div class="status" role="status" aria-live="polite">Downloading the map and terrain…</div>
+       <div class="plane" aria-hidden="true"></div>
        <div class="err" role="alert"></div>`,
     );
   }

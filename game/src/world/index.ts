@@ -114,6 +114,7 @@ export interface WorldInternals {
 async function reportLoad(message: string, onProgress?: WorldLoadProgress): Promise<void> {
   if (!onProgress) return;
   onProgress(message);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 

@@ -257,7 +257,16 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const freed = await A.evaluate((keys) => keys.filter((k) => !window.__seats.claims.has(k)).length, full);
   check(!!scared && freed > 0, `a gunshot gets sitters up and running (${freed} slot(s) freed)`);
   // a knocked-over bench tips its sitter
-  await A.waitForTimeout(2500);
+  const walker = await until(
+    A,
+    () => {
+      const p = window.__levi.state.player;
+      return window.__levi.npcs.pedestrians.nearestWalker(p.x, p.z) ? true : null;
+    },
+    null,
+    8000,
+  );
+  check(!!walker, "a fleeing walker becomes available to plant on the bench");
   await A.evaluate(() => window.__npcsit.clear());
   const kb = await plantOn(A, bench2, 0, "rest");
   const knocked = await A.evaluate((kid) => {

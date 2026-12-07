@@ -14,6 +14,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       output: {
+        strictExecutionOrder: true,
         codeSplitting: {
           maxSize: 600 * 1024,
           groups: [

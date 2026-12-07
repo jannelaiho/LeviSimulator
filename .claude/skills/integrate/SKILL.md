@@ -54,23 +54,25 @@ every heading of `.github/pull_request_template.md`.
 ## 3. Stack the batch
 
 Stack the approved branches on `main`'s tip: the first onto `origin/main`, each next onto the previous head.
+Use the helper so the order and stop-on-conflict behavior cannot drift between batches:
 
 ```sh
-git fetch origin
-git rebase origin/main                      # the first branch, in its worktree
-git rebase <previous branch>                # each next one
+tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm \
+  PR1:/path/to/worktree-1 PR2:/path/to/worktree-2
 ```
 
 Conflicts:
 
-- In `game/tests/e2e/covers.json`, `game/tests/e2e/run.sh` and `game/src/flags.ts`, keep both sides.
-- In any other file: `git rebase --abort`, leave that branch out of the batch and hand it back to its author.
+- Leave the branch out of the batch and hand it back to its author. Do not solve feature conflicts during
+  integration; the author can preserve intent and request a delta review.
 
-After each rebase, in `game/`:
+The helper aborts a conflicting rebase itself. Do not continue a batch that needed semantic conflict resolution;
+that branch needs its author's fix and a delta review.
+
+Run T0 once on the combined head, from the batch's top worktree:
 
 ```sh
-npx tsc --noEmit -p . && npx tsc -p worker --noEmit
-npm run test:unit
+tools/check.sh
 ```
 
 ## 4. One combined end-to-end run
@@ -78,11 +80,7 @@ npm run test:unit
 On the top of the stack, once (the `e2e` skill has the detail):
 
 ```sh
-cd game
-npx vite build --outDir <your own directory>        # a frozen build
-npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh directory> --var FEED_DEBUG:1 &
-npm run test:affected                                # versus origin/main; ends with ONLY=, FULL or NONE
-ONLY="<value>" sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:<port> 3
+tools/run-e2e.sh --affected
 ```
 
 - The server serves `dist` of the checkout it starts in, so start it in the worktree of the stack's top.

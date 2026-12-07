@@ -29,6 +29,7 @@ expect_no_confirmation tools/open-pr.sh --repo owner/repo --issue 1 --title titl
 expect_no_confirmation tools/update-pr.sh 1 --repo owner/repo --push
 expect_no_confirmation tools/review-pr.sh post 1 --review-file review.json
 expect_no_confirmation tools/merge-pr.sh 1 --worktree wt --reviewed-sha abc --batch-e2e-passed
+expect_no_confirmation tools/prepare-merge-batch.sh --repo owner/repo 1:wt
 
 expect_issue_required() {
   local script=$1

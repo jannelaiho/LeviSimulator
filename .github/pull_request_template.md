@@ -19,6 +19,7 @@
 ## Review
 
 <!-- Code changes: an independent review is posted as a comment before merging. Documentation only: write "Exempt". -->
+<!-- Write "Full PR" for the first review, or "Delta from <reviewed full SHA>" for a follow-up. -->
 
 ## Not verified
 

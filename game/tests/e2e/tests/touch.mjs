@@ -130,6 +130,13 @@ try {
   check(await until(page, () => window.__levi.state.player.mode === "drive", null, 8000), "in the car");
   await sleep(500);
   check((await layoutOk("driving")) === "drive", "driving layout (pedals)");
+  check(
+    await page.evaluate(() => {
+      const el = document.querySelector(".drv-controls");
+      return !el || getComputedStyle(el).display === "none";
+    }),
+    "desktop driving guide stays hidden on touch",
+  );
   await shot(page, "drive");
   const vs = () =>
     page.evaluate(() => {

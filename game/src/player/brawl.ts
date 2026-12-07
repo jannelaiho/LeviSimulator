@@ -50,6 +50,8 @@ export interface StrikeHooks {
   swing(kind: SwingKind): boolean;
   /** the weapon for this strike: NPC modifier, wire index, reach */
   weapon(kind: SwingKind): { mod: AttackMod | null; wi: number; reach: number };
+  /** yaw of the rendered attack frame (travel yaw except for a sideways snowboard stance) */
+  attackYaw(): number;
   struck(info: StrikeInfo): void;
   /** the local player got hit (blood) */
   playerHit(strength: number, dx: number, dz: number): void;
@@ -237,7 +239,7 @@ export class BrawlGlue {
                 : `${nick} sends you into the snow.`;
     // what the sim will make of it (same state, same rules: src/sim/brawl.ts getHit) for the effects
     const b = st.brawl;
-    const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : p.yaw;
+    const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : (this.hooks?.attackYaw() ?? p.yaw);
     const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
     const slipped = !!md && !!b?.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && strength < 3;
     const blocked = !!md && !slipped && (b?.guard ?? 0) > 0.6 && front && !md.breaksGuard && strength < 3;
@@ -558,8 +560,9 @@ export class BrawlGlue {
    * (distance, lying down); downed = prefer someone lying on the ground (a stomp).
    */
   private target(p: { x: number; z: number; yaw: number }, downed = false): { x: number; z: number; d: number; down: boolean } | null {
-    const fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
+    const yaw = this.hooks?.attackYaw() ?? p.yaw;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     let best: { x: number; z: number; d: number; down: boolean } | null = null,
       bd = 2.6;
     const consider = (x: number, z: number, down: boolean) => {
@@ -789,15 +792,16 @@ export class BrawlGlue {
         if (s.interior && this.indoor) this.strikeIndoor(s, wpn);
         return;
       }
-      const fx = -Math.sin(p.yaw),
-        fz = -Math.cos(p.yaw);
+      const yaw = this.hooks?.attackYaw() ?? p.yaw;
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
       // the run-up carries into the blow (momentum-based knockback, src/npc/fight.ts); minus the lunge itself
       const lunge = (b.strikeMove ? MOVES[b.strikeMove].lunge : b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1) - punchBonus(s); // (profiles) Brawling: a bit more weight behind it
       this.npcs.brawl.attackerVx = Number.isFinite(p.vx) ? p.vx - fx * lunge : 0;
       this.npcs.brawl.attackerVz = Number.isFinite(p.vz) ? p.vz - fz * lunge : 0;
       if (!wpn.mod) {
         // (fight2) fists and feet: the swept limb decides
-        const h = b.strikeMiss ? null : this.sweepNow(s, move, p.x, p.y, p.z, p.yaw, this.npcs.bodies, null);
+        const h = b.strikeMiss ? null : this.sweepNow(s, move, p.x, p.y, p.z, yaw, this.npcs.bodies, null);
         const rem = h ? (h.ref as { remote?: number }).remote : undefined;
         if (h && rem !== undefined) {
           this.npcs.pow("", h.x, h.y, h.z, b.strikeKind === "haymaker");
@@ -808,7 +812,7 @@ export class BrawlGlue {
           const run = Math.max(0, (Number.isFinite(p.vx) ? p.vx : 0) * fx + (Number.isFinite(p.vz) ? p.vz : 0) * fz);
           if (this.knock.meleeHitProps(p, { x: fx, z: fz }, reachOf(move), MOVES[move].push + run * 0.5, move)) this.stats.props++;
         }
-        const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss, null, { move, sweep: h });
+        const r = this.npcs.attack(b.strikeKind, p.x, p.z, yaw, b.strikeMiss, null, { move, sweep: h });
         if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
         // blood only from the face (and never on kids): other blows report as a shove (src/player/crime.ts)
         const face = r.zone === "head" && r.victim?.kind !== "kid" && !r.blocked;
@@ -843,7 +847,7 @@ export class BrawlGlue {
         });
         return;
       }
-      const pvp = !b.strikeMiss ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw, wpn.wi, wpn.reach) : null;
+      const pvp = !b.strikeMiss ? this.net?.strike(b.strikeKind, p.x, p.z, yaw, wpn.wi, wpn.reach) : null;
       if (pvp) {
         this.npcs.pow("", pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
         this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
@@ -855,7 +859,7 @@ export class BrawlGlue {
           cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
         });
       } else {
-        const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss, wpn.mod);
+        const r = this.npcs.attack(b.strikeKind, p.x, p.z, yaw, b.strikeMiss, wpn.mod);
         this.hooks?.struck({ kind: b.strikeKind, hit: r.hit, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
         const deer = r.victim?.kind === "deer";
         const v = r.hit && !deer ? this.world.venueNear(p.x, p.z, 28) : null;

@@ -372,6 +372,8 @@ interface Bubble {
   el: HTMLDivElement;
   width: number;
   height: number;
+  world: boolean;
+  measure: boolean;
   sub: Sub;
   pos: THREE.Vector3;
   /** follow this getter while alive (NPC may move) */
@@ -461,6 +463,8 @@ export class Bubbles {
       el,
       width: opts.worldBubble ? el.offsetWidth : 0,
       height: opts.worldBubble ? el.offsetHeight : 0,
+      world: !!opts.worldBubble,
+      measure: false,
       sub,
       pos: pos.clone(),
       follow: opts.follow ?? null,
@@ -483,11 +487,7 @@ export class Bubbles {
     if (w !== this.viewportW || h !== this.viewportH) {
       this.viewportW = w;
       this.viewportH = h;
-      for (const b of this.list)
-        if (b.width) {
-          b.width = b.el.offsetWidth;
-          b.height = b.el.offsetHeight;
-        }
+      for (const b of this.list) b.measure = b.world;
     }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
@@ -505,6 +505,15 @@ export class Bubbles {
         else {
           b.el.style.display = "none";
           continue;
+        }
+      }
+      if (b.measure) {
+        b.el.style.display = "";
+        const width = b.el.offsetWidth;
+        if (width > 0) {
+          b.width = width;
+          b.height = b.el.offsetHeight;
+          b.measure = false;
         }
       }
       const a = Math.min(1, s.ttl * 2.5, (s.life - s.ttl) * 8);

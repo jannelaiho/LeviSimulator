@@ -43,6 +43,7 @@ import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
 
 const BASE = "/world/";
+const LOAD_PAINT_TIMEOUT_MS = 50;
 
 export type WorldLoadProgress = (message: string) => void;
 
@@ -114,7 +115,16 @@ export interface WorldInternals {
 async function reportLoad(message: string, onProgress?: WorldLoadProgress): Promise<void> {
   if (!onProgress) return;
   onProgress(message);
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise<void>((resolve) => {
+    const frame = requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    const timer = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      resolve();
+    }, LOAD_PAINT_TIMEOUT_MS);
+  });
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 

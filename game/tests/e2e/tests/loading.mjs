@@ -14,6 +14,11 @@ await page.route("**/world/meta.json", async (route) => {
 });
 await page.addInitScript(() => {
   window.__loadingStatuses = [];
+  const animate = window.requestAnimationFrame.bind(window);
+  window.__restoreAnimationFrames = () => {
+    window.requestAnimationFrame = animate;
+  };
+  window.requestAnimationFrame = () => 0;
   let last = "";
   const collect = () => {
     const status = document.querySelector(".loading .status")?.textContent?.trim();
@@ -55,6 +60,7 @@ check(reduced.animation === "none" && reduced.fillWidth === reduced.barWidth, "r
 
 releaseMeta();
 await waitTitle(page);
+await page.evaluate(() => window.__restoreAnimationFrames());
 const statuses = await page.evaluate(() => window.__loadingStatuses);
 const expected = [
   "Downloading the map and terrain…",

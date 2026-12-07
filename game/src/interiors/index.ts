@@ -1371,7 +1371,7 @@ export class InteriorSystem {
   }
 
   private flushRemoteChat(): void {
-    for (let i = this.pendingRemoteChat.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.pendingRemoteChat.length; i++) {
       const pending = this.pendingRemoteChat[i];
       const figure = this.remotePoses.get(pending.id);
       if (
@@ -1382,10 +1382,12 @@ export class InteriorSystem {
         pending.remote.cur.interior !== pending.room
       ) {
         this.pendingRemoteChat.splice(i, 1);
+        i--;
         continue;
       }
       if (!figure) continue;
       this.pendingRemoteChat.splice(i, 1);
+      i--;
       const pos = figure.tag.position.clone();
       this.bubbles.say(pending.text, pos, {
         who: pending.nick,

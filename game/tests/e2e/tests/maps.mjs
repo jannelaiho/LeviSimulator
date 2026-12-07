@@ -44,6 +44,28 @@ try {
   check(await until(page, () => window.__levi.maps.big.debugState().hits > 5), "places you can use have icons");
   check(await until(page, () => !window.__levi.maps.mini.debugState().shown), "the minimap is hidden under the big map");
   await shot(page, "open");
+  const preview = await page.evaluate(() => {
+    window.__levi.maps.big.pan(40, 20);
+    return document.querySelector(".map2-stage canvas").style.transform;
+  });
+  check(preview.includes("translate") && preview.includes("scale"), `pan moves the canvas as a compositor preview (${preview})`);
+  await page.evaluate(() => window.__levi.maps.big.centre());
+  await until(page, () => window.__levi.maps.big.debugState().settled);
+  const raster = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const big = window.__levi.maps.big;
+        const before = big.debugState().baseDraws;
+        let frames = 0;
+        const pan = () => {
+          big.pan(1, 0);
+          if (++frames < 60) return requestAnimationFrame(pan);
+          resolve({ draws: big.debugState().baseDraws - before, frames });
+        };
+        requestAnimationFrame(pan);
+      }),
+  );
+  check(raster.draws <= raster.frames * 0.6, `pan limits full map redraws to about 30 Hz (${raster.draws} redraws in ${raster.frames} frames)`);
 
   // ---- pan with a mouse drag
   const mx = stage.x + stage.width / 2,
@@ -280,6 +302,11 @@ try {
   if (mapBtn) await tap(mapBtn);
   check(await until(ph, () => window.__levi.maps.big.debugState().open), "phone: Map opens the big map");
   const st = await ph.evaluate(() => document.querySelector(".map2-stage").getBoundingClientRect().toJSON());
+  const px = await ph.evaluate(() => {
+    const canvas = document.querySelector(".map2-stage canvas");
+    return canvas.width / canvas.getBoundingClientRect().width;
+  });
+  check(px <= 1.51, `phone: the big map backing ratio is capped (${px.toFixed(2)}x)`);
   const c0 = { x: st.x + st.width / 2, y: st.y + st.height / 2 };
   let pv = await ph.evaluate(view);
   check(pv.w > 700, `phone: the map has the screen (${pv.w} × ${pv.h} px)`);

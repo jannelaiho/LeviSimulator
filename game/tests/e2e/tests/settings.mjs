@@ -1,5 +1,5 @@
 // The Sound & settings panel and Help on a desktop window of 1280×720: the panel fits on the screen, Esc, the
-// speaker button and a click outside each close it, the game's keys work again afterwards (Space does not reopen
+// settings button and a click outside each close it, the game's keys work again afterwards (Space does not reopen
 // it, H opens Help), Help closes by key and by click, and every text in both reads at WCAG AA contrast.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -62,6 +62,13 @@ try {
   const focusInPanel = () => page.evaluate(() => !!document.activeElement?.closest(".snd-panel, .snd-btn"));
 
   // ---- the speaker button opens it, and all of it is on the screen
+  check(
+    await page.evaluate(() => {
+      const btn = document.querySelector(".snd-btn");
+      return btn?.getAttribute("aria-label") === "Sound & settings" && !!btn.querySelector('[data-icon="settings"]');
+    }),
+    "the settings button uses a labelled settings icon",
+  );
   await page.click(".snd-btn");
   check(await open(), "the speaker button opens Sound & settings");
   const box = await page.evaluate(() => {
@@ -92,6 +99,15 @@ try {
   check(lowHelp.length === 0, `every text in Help reads at AA contrast (${lowHelp.length} below)`);
   await page.keyboard.press("Escape");
   check(!(await helpOpen()), "Esc closes Help");
+
+  // ---- opening another menu closes Settings instead of stacking two menus
+  await page.click(".snd-btn");
+  await page.keyboard.press("KeyH");
+  check(
+    !!(await until(page, () => document.querySelector(".overlay.help.show") && !document.querySelector(".snd-panel.show"), null, 3000)),
+    "opening Help closes Sound & settings",
+  );
+  await page.keyboard.press("Escape");
 
   // ---- the speaker button closes it, and Space then jumps instead of reopening it
   await page.click(".snd-btn");

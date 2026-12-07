@@ -47,7 +47,7 @@ import { Net } from "./net";
 import { WorldClock } from "./net/worldClock"; // (clock) shared world time online
 import { audio } from "./audio";
 import { radioAvailable } from "./radio/api"; // (touch3)
-import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
+import { addSettingSlider, addSettingToggle, closeAudioSettings, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
@@ -1332,6 +1332,7 @@ async function main(): Promise<void> {
   let saveT = 0;
   let clock = 0;
   let wasInside = false;
+  let menuWasOpen = false;
   const pos = new THREE.Vector3();
   const frameInfo: FrameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state, pos };
   const tickInfo: TickInfo = { dt: TICK, state, input };
@@ -1357,6 +1358,9 @@ async function main(): Promise<void> {
       last = now;
       return; // the intro runs its own render loop
     }
+    const menuOpen = overlayOpen() || wheels.isOpen;
+    if (menuOpen && !menuWasOpen) closeAudioSettings();
+    menuWasOpen = menuOpen;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     clock += dt;

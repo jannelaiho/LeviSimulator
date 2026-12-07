@@ -1,6 +1,7 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
 import { brawlState } from "./brawl";
 import { stepFall } from "./fall";
+import { skisAway } from "./skiStash";
 import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
@@ -91,6 +92,9 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
 
 export function crash(s: SimState, line?: string): void {
   const p = s.player;
+  if (p.mode !== "crashed") {
+    p.fallWearingSkis = s.stats.hasSkis && (p.mode === "ski" ? !p.butt : p.mode === "lift" || !skisAway(s));
+  }
   p.mode = "crashed";
   p.crashT = 3.5; // baseline; callers raise it for harder hits (sim/fall.ts reads it as extra severity)
   p.fall = null; // sim/fall.ts starts the slide from the current velocity on the next tick

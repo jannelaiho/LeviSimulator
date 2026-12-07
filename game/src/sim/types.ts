@@ -116,6 +116,8 @@ export interface PlayerState {
   buttMoved?: boolean;
   /** falls (sim/fall.ts): the "crashed" slide / lie / get-up state (null / absent when not crashed) */
   fall?: import("./fall").FallState | null;
+  /** Whether skis were worn when the current fall started; absent on older saves. */
+  fallWearingSkis?: boolean;
   /** drunk trip on foot: a stumble step in direction ang (math angle in x/z) lasting dur s (render hint) */
   trip?: { t: number; dur: number; ang: number } | null;
   /** seconds of arm-waving balance after a sketchy landing (render hint) */

@@ -264,6 +264,7 @@ export function exitLift(s: SimState, w: SimWorld): void {
   p.grounded = false;
   p.airTime = 0;
   p.wobble = 0;
+  if (kind !== 0) p.fallWearingSkis = st.hasSkis;
   p.mode = kind === 0 ? (st.hasSkis ? "ski" : "walk") : "crashed";
   if (p.mode === "crashed") p.crashT = 9; // still up: no get-up yet (avatar reads crashT while fall is null)
   p.liftDrop = { h, kind, t: 0, landed: false, lt: 0, impact: 0, deep: false, liftId, liftType: type, liftS: leftS };
@@ -340,7 +341,6 @@ export function stepLiftDrop(s: SimState, w: SimWorld, dt: number): boolean {
   if (d.kind === 0 && d.h >= LIFT_HOP_H && !d.deep) {
     // a hop that needed powder and found piste
     d.kind = 1;
-    if (p.mode !== "crashed") p.mode = "crashed";
   }
   if (d.kind === 0) {
     p.vy = 0;

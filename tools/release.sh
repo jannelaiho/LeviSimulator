@@ -54,6 +54,7 @@ trap cleanup EXIT INT TERM
 git -C "$root" worktree add --detach "$wt" origin/main
 cd "$wt/game"
 
+sh "$wt/tools/ensure-game-deps.sh"
 npm run format
 git -C "$wt" diff --quiet || {
   echo "release: format made changes" >&2

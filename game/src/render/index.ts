@@ -304,9 +304,9 @@ export class Graphics {
   }
 
   /** Call once per frame before render(): moves the shadow box with the focus point (the player). */
-  update(dt: number, focus: THREE.Vector3): void {
+  update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
     this.time += dt;
-    quality.probe(dt * 1000, true);
+    if (probeQuality) quality.probe(dt * 1000, true);
     const s = this.spec;
     const L = this.findLight();
     if (!L || s.shadow <= 0) return;

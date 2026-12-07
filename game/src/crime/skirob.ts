@@ -562,7 +562,7 @@ export function initSkiRob(d: SkiRobDeps): void {
     }
   });
 
-  (window as unknown as { __leviSkirob?: unknown }).__leviSkirob = {
+  (window as { __leviSkirob?: unknown }).__leviSkirob = {
     api,
     /** NPCs within r m that still have skis (tests): [x, z, owner, role, fightMode, fallen] */
     carriers: (r = 40) => {

@@ -118,7 +118,7 @@ export class Cards {
     };
     this.pickups = placePickups(o.world);
     this.nudge = o.hudRoot ? new PackNudge(o.hudRoot) : null; // (fix3)
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviCards = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviCards: this });
   }
 
   private mine(): CharCards | null {
@@ -179,7 +179,7 @@ export class Cards {
   }
 
   private onCommand(c: Command): void {
-    const x = c as unknown as { type?: string; game?: string; outcome?: string; cmd?: { a?: string; quit?: boolean } };
+    const x = c as { type?: string; game?: string; outcome?: string; cmd?: { a?: string; quit?: boolean } };
     if (x.type === "bargame" && x.outcome) this.give(`done:bar.${x.game ?? "game"}`, COOLDOWN_MS);
     else if (x.type === "minigame" && x.cmd?.a === "molkkyEnd" && !x.cmd.quit) this.give("done:molkky", COOLDOWN_MS);
     else if (x.type === "crime" && x.cmd) this.onCrime(x.cmd as CrimeLike);

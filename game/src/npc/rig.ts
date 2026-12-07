@@ -153,6 +153,55 @@ export type SmokePose = Pose & { cig?: number; cigPuff?: number };
  * the face (rad). Outside Pose for the same reason as SmokePose; newPose() / resetPose() clear them.
  */
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
+type AnimatedPose = SmokePose & HandPose;
+export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
+type NumericPoseKey = {
+  [K in keyof BlendPose]-?: NonNullable<BlendPose[K]> extends number ? K : never;
+}[keyof BlendPose];
+export const NUMERIC_POSE_KEYS = [
+  "rootPitch",
+  "rootRoll",
+  "rootY",
+  "rootYaw",
+  "rootX",
+  "rootZ",
+  "crouch",
+  "pelvisYaw",
+  "torsoPitch",
+  "torsoRoll",
+  "torsoYaw",
+  "headPitch",
+  "headYaw",
+  "hipL",
+  "hipR",
+  "legOutL",
+  "legOutR",
+  "kneeL",
+  "kneeR",
+  "footPitch",
+  "footL",
+  "footR",
+  "shL",
+  "shR",
+  "armOutL",
+  "armOutR",
+  "elbowL",
+  "elbowR",
+  "twistL",
+  "twistR",
+  "poleL",
+  "poleR",
+  "skiYawL",
+  "skiYawR",
+  "skis",
+  "expr",
+  "xcSkiL",
+  "xcSkiR",
+  "cig",
+  "cigPuff",
+  "held",
+  "heldTilt",
+] as const satisfies readonly NumericPoseKey[];
 
 export function newPose(): Pose {
   const p: Pose = {

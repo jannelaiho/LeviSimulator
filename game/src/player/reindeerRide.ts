@@ -252,7 +252,7 @@ export class ReindeerRide {
     o.avatar.emote = (t, mode, time) => {
       const r = this.ride;
       if (r && mode === "walk") {
-        const look = (o.avatar as unknown as { look?: Look }).look;
+        const look = (o.avatar as { look?: Look }).look;
         const root = o.avatar.root.position;
         return astridePose(t, {
           sc: look?.scale ?? 1,

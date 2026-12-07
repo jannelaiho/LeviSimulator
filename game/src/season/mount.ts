@@ -168,7 +168,7 @@ export class SeasonWx {
   private stallRoof: THREE.InstancedMesh;
   private stallSpots: [number, number, number][] = [];
   private stand: THREE.Group;
-  private standPos: [number, number] = [0, 0];
+  readonly standPos: [number, number] = [0, 0];
   private chairs: THREE.InstancedMesh;
   private chairSpots: [number, number, number][] = [];
   private sign: THREE.Sprite;
@@ -501,8 +501,7 @@ export class SeasonWx {
       run: (s) => this.takeGift(s),
       at: () => (this.elfNear ? { x: this.elfNear.x, z: this.elfNear.z } : null),
     });
-    if (import.meta.env.DEV || (typeof location !== "undefined" && location.search.includes("debug")))
-      (window as unknown as Record<string, unknown>).__leviSeasonFx = this;
+    if (import.meta.env.DEV || (typeof location !== "undefined" && location.search.includes("debug"))) Object.assign(window, { __leviSeasonFx: this });
   }
 
   // ------------------------------------------------------------------ outfits

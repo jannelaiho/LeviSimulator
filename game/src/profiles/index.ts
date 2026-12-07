@@ -25,7 +25,6 @@ import { styleOf } from "../sim/tricks";
 import { saveIdentity } from "../net/identity";
 import type { Net } from "../net";
 import type { Avatar } from "../player/avatar";
-import type { Look } from "../npc/rig";
 import { effectiveLook, toRigLook, toWire, type CharLook } from "./look";
 import { CharStore, MAX_CHARS, type CharMeta } from "./store";
 import { LookPreview } from "./preview";
@@ -83,7 +82,7 @@ export class Profiles {
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title"); // (titleui) mounted by Net before us
     this.wireTitleKeys(); // (titleui)
     this.render();
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviProfiles = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
 
   /** Save JSON for the active character (null = never played / no character). */
@@ -134,7 +133,7 @@ export class Profiles {
     const c = this.playing ?? this.store.active;
     if (!c) return;
     const eff = effectiveLook(c.look, state ? progOf(state).unlocked : undefined);
-    (this.o.avatar as unknown as { look: Look }).look = toRigLook(eff);
+    this.o.avatar.look = toRigLook(eff);
     const net = this.o.net;
     if (net.id.nick !== c.name) net.sendNick(c.name); // switched character while online: rename in the room
     const wire = toWire(eff);

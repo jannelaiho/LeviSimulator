@@ -20,9 +20,9 @@ export default defineFeature("season", {
       scene: ctx.scene,
       world: ctx.world,
       places: events.rules.P,
-      extras: ctx.npcs.extras as unknown as ((c: unknown) => void)[],
+      extras: ctx.npcs.extras as ((c: unknown) => void)[],
       achieve: (s, k) => events.rules.achieve(s, k),
-      replan: () => (events.rules as unknown as { plans: Map<number, unknown> }).plans.clear(),
+      replan: () => events.rules.clearPlans(),
     });
     const canvas = ctx.renderer.domElement;
     // after the sky set its light: firework flashes add to it

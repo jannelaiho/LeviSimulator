@@ -65,7 +65,7 @@ const REAL = 0.005;
  */
 function mayUpload(): boolean {
   const q = location.search;
-  const dev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+  const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   if (!dev && !/[?&]debug\b/.test(q)) return true;
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   return local && /[?&]scoretest\b/.test(q);
@@ -82,7 +82,7 @@ interface Note {
 /** HTTP base: same origin as the game socket (?server= / VITE_NET_URL), else this origin (like the Frostagram feed). */
 function apiBase(): string {
   const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
   const ws = q || env;
   if (ws && /^wss?:\/\//.test(ws)) {
     const u = new URL(ws);
@@ -124,7 +124,7 @@ export class Scores {
       board: (id, p) => this.board(id, p),
       news: (s) => this.news(s),
     });
-    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviScores = this;
+    if (location.search.includes("debug")) Object.assign(window, { __leviScores: this });
   }
 
   phoneApp(): PhoneScoresApp {

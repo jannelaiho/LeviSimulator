@@ -1397,8 +1397,14 @@ export class SongPlayer {
     this.out.gain.value = 1.4; // make-up
     const self = this;
     const b: Bar = {
-      song: null as unknown as Song,
-      sec: null as unknown as Section,
+      get song() {
+        if (!self.song) throw new Error("song bar used without a song");
+        return self.song;
+      },
+      get sec() {
+        if (!self.curSec) throw new Error("song bar used without a section");
+        return self.curSec;
+      },
       k: 0,
       len: 0,
       abs: 0,
@@ -1559,8 +1565,6 @@ export class SongPlayer {
       this.curSec = sec;
     }
     const b = this.bar;
-    b.song = s;
-    b.sec = sec;
     b.k = i - sec.at;
     b.len = sec.bars;
     b.abs = i;

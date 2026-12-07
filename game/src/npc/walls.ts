@@ -16,6 +16,7 @@ const CELL = 4;
 const MAXR = 1.5;
 const OFF = 32768;
 const key = (ix: number, iz: number) => (ix + OFF) * 65536 + (iz + OFF);
+export type WallWorld = { features?: Pick<World["features"], "buildings"> };
 
 /** results of the last call (no allocation) */
 export const OUT = { x: 0, z: 0, nx: 0, nz: 0 };
@@ -34,7 +35,7 @@ export class Walls {
   /** stats for tests: push-outs done (window.__levi.npcs.walls.hits) */
   hits = 0;
 
-  constructor(world: World) {
+  constructor(world: WallWorld) {
     const B = world.features?.buildings ?? []; // (fight2) an interior's brawl world has no town footprints
     const n = B.length;
     this.x0 = new Float64Array(n);
@@ -250,9 +251,9 @@ export class Walls {
   }
 }
 
-const cache = new WeakMap<World, Walls>();
+const cache = new WeakMap<object, Walls>();
 /** The shared Walls of a world (built on first use, ~700 footprints: a couple of ms). */
-export function wallsOf(world: World): Walls {
+export function wallsOf(world: WallWorld): Walls {
   let w = cache.get(world);
   if (!w) {
     w = new Walls(world);

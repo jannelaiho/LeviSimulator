@@ -38,8 +38,8 @@ import type { Brawl } from "./fight";
 import type { Ped } from "./pedestrians";
 import type { RoadNet } from "./roads";
 import type { TrafficCar } from "./vehicles";
-import type { Pose } from "./rig";
-import { HIP_H, newPose, SHIN, THIGH } from "./rig";
+import type { BlendPose, Pose } from "./rig";
+import { HIP_H, newPose, NUMERIC_POSE_KEYS, SHIN, THIGH } from "./rig";
 import { idlePose } from "./anim";
 import { angDiff, clamp, hash01, type Rng } from "./rng";
 import { slideMove, type Walls } from "./walls";
@@ -139,12 +139,15 @@ function pulse(t: number, seed: number, per: number, salt: number, dur: number, 
   return f < dur ? Math.sin((Math.PI * f) / dur) : 0;
 }
 
-const KEYS = Object.keys(newPose()).filter((k) => typeof (newPose() as unknown as Record<string, unknown>)[k] === "number") as (keyof Pose)[];
 /** a = a + (b - a) * k for the numeric joints (booleans / props switch at the half way) */
 function mixPose(a: Pose, b: Pose, k: number): void {
-  const A = a as unknown as Record<string, number | boolean>,
-    B = b as unknown as Record<string, number | boolean>;
-  for (const key of KEYS) A[key] = (A[key] as number) + ((B[key] as number) - (A[key] as number)) * k;
+  const A = a as BlendPose,
+    B = b as BlendPose;
+  for (const key of NUMERIC_POSE_KEYS) {
+    const from = A[key];
+    const to = B[key];
+    if (typeof from === "number" && typeof to === "number") A[key] = from + (to - from) * k;
+  }
   if (k > 0.5) {
     a.cup = b.cup;
     a.phone = b.phone;
@@ -271,7 +274,7 @@ export class Sitters {
   private stormy(): boolean {
     const s = weather.snow,
       wind = Math.hypot(weather.windX, weather.windZ);
-    const w = weather as unknown as { wxKind?: string | null; wxK?: number };
+    const w = weather as { wxKind?: string | null; wxK?: number };
     if (w.wxKind === "blizzard" && (w.wxK ?? 1) > 0.4) return true;
     return (s > 0.7 && wind > 5) || s > 0.85;
   }
@@ -891,7 +894,7 @@ export class Sitters {
 
   /** the live weather as a schedule sample (offline / no glue: one player, the weather they see) */
   private liveWx = (): WxSample => {
-    const w = weather as unknown as { wxKind?: string | null; wxK?: number; tempC?: number };
+    const w = weather as { wxKind?: string | null; wxK?: number; tempC?: number };
     return { snow: weather.snow, wind: Math.hypot(weather.windX, weather.windZ), kind: w.wxKind ?? null, k: w.wxK ?? 1, tempC: w.tempC };
   };
   /** compact relay id of a visit: [seat hash, slot, window mod 1e6] (the relay takes numbers up to 1e7) */

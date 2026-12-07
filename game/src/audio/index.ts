@@ -153,6 +153,12 @@ export interface RadioHook {
 }
 
 export class GameAudio {
+  setScenarioTimers(v: { wallBase?: number; loylyT?: number; forestT?: number; dogT?: number }): void {
+    if (v.wallBase !== undefined) this.wallBase = v.wallBase;
+    if (v.loylyT !== undefined) this.loylyT = v.loylyT;
+    if (v.forestT !== undefined) this.forestT = v.forestT;
+    if (v.dogT !== undefined) this.dogT = v.dogT;
+  }
   e: Engine | null = null;
   private ctx: AudioContext | null = null;
   private settings: AudioSettings = loadSettings();
@@ -1783,5 +1789,4 @@ export class GameAudio {
 /** The game's audio singleton. */
 export const audio = new GameAudio();
 
-if (typeof location !== "undefined" && (location.search.includes("debug") || import.meta.env?.DEV))
-  (window as unknown as Record<string, unknown>).__leviAudio = audio;
+if (typeof location !== "undefined" && (location.search.includes("debug") || import.meta.env?.DEV)) Object.assign(window, { __leviAudio: audio });

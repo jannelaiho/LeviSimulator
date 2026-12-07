@@ -11,7 +11,7 @@ import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
 import { angDiff, Rng } from "./rng";
-import { OUT as WALL, slideMove, wallsOf, type WallMem } from "./walls"; // (navcol) fleeing / angry NPCs round building corners
+import { OUT as WALL, slideMove, wallsOf, type WallMem, type WallWorld } from "./walls"; // (navcol) fleeing / angry NPCs round building corners
 import type { AttackMod } from "../combat/weapons";
 import { MOVES, isKick, type MoveId, type Zone } from "../combat/moves"; // (fight2)
 import { guardArms, movePose, reactPose } from "../combat/poses"; // (fight2)
@@ -19,6 +19,13 @@ import type { SweepHit } from "../combat/hit"; // (fight2)
 import { propPhysicsRegistry } from "../world/propPhysics"; // (fight2) bodies sliding into street furniture
 
 export type AttackKind = "punch" | "haymaker" | "shove";
+export interface FightWorld extends WallWorld {
+  collide(pos: THREE.Vector3, radius: number): boolean;
+  heightAt(x: number, z: number): number;
+  normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
+  venueNear?: Ctx["world"]["venueNear"];
+}
+export type FightCtx = Pick<Ctx, "bodies" | "dt" | "hour" | "pmode" | "px" | "py" | "pyaw" | "pz" | "say" | "time"> & { world: FightWorld };
 
 export interface AttackResult {
   hit: boolean;
@@ -132,7 +139,7 @@ export class Brawl {
   }
 
   /** Recruit friends / bouncers / ski patrol near a fight. */
-  private escalate(c: Ctx, b: Body): void {
+  private escalate(c: FightCtx, b: Body): void {
     if (b.friends)
       for (const f of b.friends) {
         if (f === b || f.fight) continue;
@@ -150,7 +157,7 @@ export class Brawl {
     }
   }
 
-  private say(c: Ctx, b: Body, text: string): void {
+  private say(c: FightCtx, b: Body, text: string): void {
     c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // (subtitles) who
   }
 
@@ -158,7 +165,7 @@ export class Brawl {
    * Launch a body (hit by a car / a skier): it flies along (vx, vy, vz) m/s tumbling, lands, lies down
    * with stars for `downFor` seconds, then gets up angry or flees. Returns false if it is already flying.
    */
-  launch(c: Ctx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
+  launch(c: FightCtx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
     if (b.react) return b.react.launch(vx, vy, vz); // (bear) own reactions, no fight state
     if (b.fight && b.fight.mode === "air") return false;
     const was = b.fight?.mode;
@@ -191,7 +198,7 @@ export class Brawl {
   }
 
   /** A low-speed bump: a short stagger with a push. */
-  bump(c: Ctx, b: Body, vx: number, vz: number): void {
+  bump(c: FightCtx, b: Body, vx: number, vz: number): void {
     if (b.react) return; // (bear)
     if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
     if (!Number.isFinite(vx + vz)) return;
@@ -204,7 +211,7 @@ export class Brawl {
   }
 
   /** Caught pickpocketing / robbing: b shouts and either goes for the player or runs. */
-  provoke(c: Ctx, b: Body, text: string, fightBack = 0.6): void {
+  provoke(c: FightCtx, b: Body, text: string, fightBack = 0.6): void {
     if (b.react) return; // (bear)
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return;
     const m: FightMode =
@@ -227,7 +234,7 @@ export class Brawl {
    * wider); nothing is hit through a wall or across a parked car. mod = an improvised weapon (src/combat/weapons.ts).
    */
   attack(
-    c: Ctx,
+    c: FightCtx,
     kind: AttackKind,
     px: number,
     pz: number,
@@ -321,7 +328,7 @@ export class Brawl {
   }
 
   /** Nothing solid between (ax, az) and (bx, bz): no building footprint, no parked / moving car. */
-  clearLine(c: Ctx, ax: number, az: number, bx: number, bz: number, skip: Body | null): boolean {
+  clearLine(c: FightCtx, ax: number, az: number, bx: number, bz: number, skip: Body | null): boolean {
     const dx = bx - ax,
       dz = bz - az;
     const L = Math.hypot(dx, dz);
@@ -340,7 +347,7 @@ export class Brawl {
   }
 
   /** A thrown thing (snowball, bottle) hits body b travelling along (fx, fz). */
-  hitBody(c: Ctx, b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {
+  hitBody(c: FightCtx, b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
     const res: AttackResult = { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
     return this.strikeBody(c, b, "punch", fx, fz, mod, res);
@@ -352,7 +359,7 @@ export class Brawl {
    * the victim on the ground even with hp left (off balance); a drunk one goes down easier.
    */
   private strikeBody(
-    c: Ctx,
+    c: FightCtx,
     b: Body,
     kind: AttackKind,
     fx: number,
@@ -439,7 +446,7 @@ export class Brawl {
   }
 
   /** (fight2) A boot-prod at somebody already on the ground: a roll in the snow, a longer lie, an outraged line. */
-  private nudgeDowned(c: Ctx, b: Body, h: SweepHit, res: AttackResult): AttackResult {
+  private nudgeDowned(c: FightCtx, b: Body, h: SweepHit, res: AttackResult): AttackResult {
     const f = b.fight;
     if (!f || (f.mode !== "down" && f.mode !== "air") || b.kind === "kid") return res; // (fight2) never a downed kid
     this.lastFight = c.time;
@@ -461,7 +468,7 @@ export class Brawl {
   }
 
   /** Put b on the ground sliding with (vx, vz); it lies for `lie` seconds then gets up. */
-  private knockDown(c: Ctx, b: Body, vx: number, vz: number, lie: number): void {
+  private knockDown(c: FightCtx, b: Body, vx: number, vz: number, lie: number): void {
     const was = b.fight?.mode;
     const f = this.start(b, "down", lie + GET_UP);
     if (!Number.isFinite(vx + vz)) vx = vz = 0;
@@ -477,7 +484,7 @@ export class Brawl {
     if (f.after === undefined) f.after = null;
   }
 
-  update(c: Ctx): void {
+  update(c: FightCtx): void {
     const dt = c.dt;
     const world = c.world;
     this.heightAt ??= (x, z) => world.heightAt(x, z);
@@ -771,7 +778,7 @@ export class Brawl {
    * (fight2) A body sent flying / sliding / staggering into street furniture (bins, benches, fences, signs,
    * terrace heaters, market racks: src/world/propPhysics.ts) knocks it over and loses some of its momentum.
    */
-  private knockProps(c: Ctx, b: Body, f: FightState): void {
+  private knockProps(c: FightCtx, b: Body, f: FightState): void {
     if (f.mode !== "air" && f.mode !== "down" && f.mode !== "stagger") return;
     const v = Math.hypot(f.vx, f.vz);
     if (v < 1.6) return;
@@ -793,7 +800,7 @@ export class Brawl {
   }
 
   /** A body moving at (f.vx, f.vz) met a wall with outward normal (nx, nz). */
-  private wallHit(c: Ctx, b: Body, nx: number, nz: number): void {
+  private wallHit(c: FightCtx, b: Body, nx: number, nz: number): void {
     const f = b.fight;
     if (!f) return;
     const vn = f.vx * nx + f.vz * nz;
@@ -822,7 +829,7 @@ export class Brawl {
    * (masses, restitution ~0.2), the two are separated, and a big enough bump makes the other one stagger
    * or go down as well (a falling body taking out a bystander). Cars count as solid.
    */
-  private bodyContacts(c: Ctx, b: Body, f: FightState): void {
+  private bodyContacts(c: FightCtx, b: Body, f: FightState): void {
     if ((f.hy ?? 0) > 1) return;
     const v = Math.hypot(f.vx, f.vz);
     const lying = f.mode === "down" || f.mode === "air";

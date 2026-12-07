@@ -238,7 +238,7 @@ export class EventSystem {
       chant: (k, l, x, y, z, e) => this.chant(k, l, x, y, z, e),
       say: (t, x, y, z) => this.say(t, x, y, z, false),
     });
-    (o.npcs as unknown as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
+    (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
     // racing line through the gates (inside of the turning poles)
     const sl = this.P.slalom;
@@ -984,7 +984,7 @@ export class EventSystem {
     tweak?: (l: Look, r: Rng) => void,
   ): void {
     const w = this.o.world;
-    const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as unknown as { stats(): { budget: number } }).stats?.().budget ?? 1)));
+    const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as { stats(): { budget: number } }).stats?.().budget ?? 1)));
     for (let i = 0; i < k; i++) {
       const a = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
       const ang = (i / k) * Math.PI * 2 + a.seed;

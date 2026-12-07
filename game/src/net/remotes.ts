@@ -905,8 +905,8 @@ export class RemotePlayer {
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 
-    const cur = this.pose as unknown as Record<string, number>;
-    const tgt = tp as unknown as Record<string, number>;
+    const cur = this.pose;
+    const tgt = tp;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];

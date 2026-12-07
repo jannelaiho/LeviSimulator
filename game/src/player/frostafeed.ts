@@ -133,7 +133,7 @@ function loadStore(): Store {
 /** HTTP base of the feed: same origin as the game socket (?server= / VITE_NET_URL), else this origin. */
 function feedBase(): string {
   const q = new URLSearchParams(location.search).get("server");
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
   const ws = q || env;
   if (ws && /^wss?:\/\//.test(ws)) {
     const u = new URL(ws);

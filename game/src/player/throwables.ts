@@ -718,7 +718,7 @@ export class ThrowGlue {
     const id = s.interior.id;
     if (this.inEnv?.room === id) return this.inEnv;
     const lay = this.o.interiors.layout(id);
-    const col = (this.o.interiors as unknown as { entries: Map<string, { col: Collider }> }).entries.get(id)?.col;
+    const col = this.o.interiors.collider(id);
     if (!lay || !col) return null;
     this.inEnv = indoorEnv(id, lay, col, this.o.interiors.scene);
     return this.inEnv;

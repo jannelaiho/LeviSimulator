@@ -476,7 +476,7 @@ export class VoiceSystem {
     if (this.mic) return true;
     try {
       // (iOS) say up front that we play and record, so the session does not flip mid-game
-      const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      const as = (navigator as { audioSession?: { type: string } }).audioSession;
       if (as) as.type = "play-and-record";
       const dev = this.settings.deviceId;
       this.mic = await navigator.mediaDevices.getUserMedia({
@@ -513,7 +513,7 @@ export class VoiceSystem {
     if (this.mic) for (const t of this.mic.getTracks()) t.stop();
     this.mic = null;
     this.talkingNow = false;
-    const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    const as = (navigator as { audioSession?: { type: string } }).audioSession;
     if (as) as.type = "auto";
   }
 
@@ -1098,6 +1098,6 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) }; // (meetroom)
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviVoice = v;
+  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviVoice: v });
   return v;
 }

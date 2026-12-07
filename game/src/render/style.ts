@@ -19,7 +19,7 @@ export const STYLE_L = new Float32Array([0, 0, 0, 0]);
 /** rgb: rim colour (linear), w: unused */
 export const STYLE_RIM = new Float32Array([0.45, 0.6, 1.0, 0]);
 
-const C = THREE.ShaderChunk as unknown as Record<string, string>;
+const C = THREE.ShaderChunk as Record<string, string>;
 
 // ---- painterly ramp: replaces the clamped N.L of the direct lights
 C.lights_pars_begin += /* glsl */ `

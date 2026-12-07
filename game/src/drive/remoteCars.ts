@@ -73,7 +73,7 @@ export class RemoteCars {
       const hex = "#" + (color & 0xffffff).toString(16).padStart(6, "0");
       const m = makeVehicleModel(kind, hex); // same colour string -> same body style (carVariant) as the driver sees
       this.group.add(m.root);
-      const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as unknown as VehicleState;
+      const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as VehicleState;
       e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0 };
       this.cars.set(id, e);
     }
@@ -107,7 +107,7 @@ export class RemoteCars {
     const tier = (flags & F.carDmgA ? 1 : 0) | (flags & F.carDmgB ? 2 : 0);
     const flipped = (flags & F.carFlip) !== 0;
     e.roll += Math.max(-dt * 5, Math.min(dt * 5, (flipped ? Math.PI : 0) - e.roll));
-    const v = e.v as unknown as {
+    const v = e.v as {
       dent: number[] | null;
       bumper: number[] | null;
       cracked: boolean;

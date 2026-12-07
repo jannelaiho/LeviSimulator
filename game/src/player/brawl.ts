@@ -98,6 +98,9 @@ const PROPS: Knockable[] = [];
 
 export class BrawlGlue {
   private seq = -1;
+  resetSequence(): void {
+    this.seq = -1;
+  }
   /** set once multiplayer is up: swings can land on other players */
   net: Net | null = null;
   /** weapons / blood (src/player/crime.ts) */
@@ -307,7 +310,7 @@ export class BrawlGlue {
       if (fight) impactSfx(null, h.zone ?? "head", h.strength);
       if (h.by !== "deer" && h.by !== "bear" && h.by !== "moose" && (h.zone ?? "head") === "head") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore; (fight2) blood only from the face
     };
-    if (typeof location !== "undefined" && location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviBrawl = this; // (fight2) tests
+    if (typeof location !== "undefined" && location.search.includes("debug")) Object.assign(window, { __leviBrawl: this }); // (fight2) tests
     npcs.onArrest = (x, z) => {
       const s = this.getState();
       // only an officer holding on to you out in the open (src/npc/police.ts grab) gets here

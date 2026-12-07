@@ -246,6 +246,9 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
 
 export class Rules {
   private plans = new Map<number, Happening[]>();
+  clearPlans(): void {
+    this.plans.clear();
+  }
   private lastNow = -1;
 
   /** derby sled controls (set by EventSystem from the keyboard each frame): f = W/S, r = D/A */

@@ -30,6 +30,22 @@ import {
 import type { LookPreview } from "./preview";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const LOOK_NUMBER_KEYS = [
+  "height",
+  "build",
+  "skin",
+  "hair",
+  "hairStyle",
+  "face",
+  "jacket",
+  "jacketStyle",
+  "accent",
+  "pants",
+  "pantsStyle",
+  "hat",
+  "scarf",
+  "gear",
+] as const;
 
 /** keep clicks / keys inside an overlay away from the title screen and the game controls */
 export function guard(el: HTMLElement): void {
@@ -180,14 +196,18 @@ export class Creator {
     });
     form.querySelectorAll<HTMLInputElement>("input[data-r]").forEach((r) =>
       r.addEventListener("input", () => {
-        (L as unknown as Record<string, number>)[r.dataset.r!] = Number(r.value);
+        const key = LOOK_NUMBER_KEYS.find((k) => k === r.dataset.r);
+        if (!key) return;
+        L[key] = Number(r.value);
         this.refreshPreview();
       }),
     );
     form.querySelectorAll<HTMLElement>("[data-sw]").forEach((g) =>
       g.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         b.onclick = () => {
-          (L as unknown as Record<string, number>)[g.dataset.sw!] = Number(b.dataset.v);
+          const key = LOOK_NUMBER_KEYS.find((k) => k === g.dataset.sw);
+          if (!key) return;
+          L[key] = Number(b.dataset.v);
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();
         };
@@ -196,7 +216,15 @@ export class Creator {
     form.querySelectorAll<HTMLElement>("[data-seg]").forEach((g) =>
       g.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         b.onclick = () => {
-          (L as unknown as Record<string, number>)[g.dataset.seg!] = Number(b.dataset.v);
+          const value = Number(b.dataset.v);
+          if (g.dataset.seg === "hatType") {
+            if (value !== 0 && value !== 1 && value !== 2) return;
+            L.hatType = value;
+          } else {
+            const key = LOOK_NUMBER_KEYS.find((k) => k === g.dataset.seg);
+            if (!key) return;
+            L[key] = value;
+          }
           if (g.dataset.seg === "hatType") return this.rerender(); // goggles row comes and goes
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();
@@ -206,7 +234,8 @@ export class Creator {
     form.querySelectorAll<HTMLElement>("[data-bool]").forEach((g) =>
       g.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         b.onclick = () => {
-          (L as unknown as Record<string, boolean>)[g.dataset.bool!] = b.dataset.v === "1";
+          if (g.dataset.bool !== "goggles") return;
+          L.goggles = b.dataset.v === "1";
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();
         };

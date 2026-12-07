@@ -91,10 +91,9 @@ export class FeatureHost {
       throw new Error(`features could not mount: ${diagnose(stuck, known)}`);
     }
     if (!this.core.debugOn) return;
-    const w = window as unknown as Record<string, unknown>;
-    for (const [k, v] of this.debugGlobals) w[k] = v;
+    Object.assign(window, Object.fromEntries(this.debugGlobals));
     if (levi) for (const [k, v] of this.debugProps) levi[k] = v;
-    w.__leviFeatures = this.log;
+    Object.assign(window, { __leviFeatures: this.log });
   }
 
   frame(phase: FramePhase, info: FrameInfo): void {

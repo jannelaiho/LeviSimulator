@@ -396,6 +396,9 @@ interface Holder {
 }
 
 export class WeaponView {
+  get heldItem(): Holder | null {
+    return this.held;
+  }
   readonly group = new THREE.Group();
   private held: Holder | null = null;
   /** weapons in other players' hands, by player id */
@@ -430,7 +433,7 @@ export class WeaponView {
     h.visible = visible && this.avatar.root.visible;
     if (!h.visible) return;
     this.rightHand(yaw);
-    const av = this.avatar as unknown as { pose: Pose; look: Look };
+    const av = this.avatar;
     placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK); // (shoot) aimAt / aimK
   }
 
@@ -468,7 +471,7 @@ export class WeaponView {
   }
 
   private rightHand(yaw: number): void {
-    const av = this.avatar as unknown as { pose: Pose; look: Look; root: THREE.Group };
+    const av = this.avatar;
     handFrame(av.root.position.x, av.root.position.y, av.root.position.z, yaw, av.pose, av.look);
   }
 

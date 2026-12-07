@@ -228,6 +228,9 @@ const INDOOR_GATE: RemoteHandGate = {
 };
 
 export class InteriorSystem {
+  collider(id: string): Collider | null {
+    return this.entries.get(id)?.col ?? null;
+  }
   readonly scene = new THREE.Scene();
   private entries = new Map<string, Entry>();
   private built = new Map<string, BuiltInterior>();

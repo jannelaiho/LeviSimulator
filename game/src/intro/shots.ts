@@ -202,7 +202,7 @@ export class Stage {
       drag: 1.2,
       grow: 3,
     });
-    const raw = world as unknown as { ground?: { hf?: { heightAt(x: number, z: number): number } } };
+    const raw = world as { ground?: { hf?: { heightAt(x: number, z: number): number } } };
     this.hf = raw.ground?.hf ?? null;
     this.build();
   }

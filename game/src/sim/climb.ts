@@ -160,7 +160,7 @@ function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): numb
       if (q.flip && !q.flip.rest) continue;
       put(q.id, q.x, Number.isFinite(q.y) ? q.y : w.heightAt(q.x, q.z), q.z, q.yaw, q.kind);
     }
-    const pc = d.police as unknown as { x?: number; z?: number; yaw?: number } | null | undefined;
+    const pc = d.police as { x?: number; z?: number; yaw?: number } | null | undefined;
     if (pc && typeof pc.x === "number" && typeof pc.z === "number" && typeof pc.yaw === "number")
       put(99999, pc.x, w.heightAt(pc.x, pc.z), pc.z, pc.yaw, "police", true);
   }

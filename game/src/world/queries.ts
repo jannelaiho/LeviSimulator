@@ -53,6 +53,8 @@ interface Obstacle {
   z: number;
   hw: number;
   hd: number; // half extents (box) or radius in hw (circle)
+  hw0?: number;
+  hd0?: number;
   c: number;
   s: number; // cos/sin of yaw (box local x axis = (c, -s))
   circle: boolean;
@@ -84,6 +86,9 @@ function segmentsOf(points: Pt[], owner: number, r: number, out: Seg[], grid: Gr
 }
 
 export class WorldQueries {
+  obstacleAt(index: number): Obstacle | undefined {
+    return this.obstacles[index];
+  }
   private buildingGrid: Grid;
   private roadGrid: Grid;
   private pisteGrid: Grid;

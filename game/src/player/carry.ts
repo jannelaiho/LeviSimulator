@@ -6,7 +6,6 @@
 import * as THREE from "three";
 import type { Command, GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
-import type { Look, Pose } from "../npc/rig";
 import { HIP_H } from "../npc/rig";
 import { audio } from "../audio";
 import { drinkModel, skiModel } from "./propModels"; // (vehicles/props)
@@ -243,7 +242,7 @@ export class CarryView {
 
   /** Torso / head / left forearm frames of the avatar (same chain as CharacterBatch.add, LOD 0). */
   private limbs(yaw: number): void {
-    const av = this.avatar as unknown as { pose: Pose; look: Look; root: THREE.Group };
+    const av = this.avatar;
     const pose = av.pose,
       look = av.look;
     const sc = look.scale ?? 1,

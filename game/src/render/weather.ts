@@ -186,7 +186,7 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
 
   if (!debugMounted && typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) {
     debugMounted = true;
-    (window as unknown as Record<string, unknown>).__leviWeather = weather;
+    Object.assign(window, { __leviWeather: weather });
   }
 
   // once per game night (evening of day N through the morning of N+1)

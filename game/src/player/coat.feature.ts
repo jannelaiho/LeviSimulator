@@ -3,7 +3,6 @@
  * the jacketless look on the wire, jackets on the rack and the ticket / freezing lines on the HUD.
  */
 import { defineFeature } from "../features/context";
-import type { Look } from "../npc/rig";
 import { CoatGlue } from "./coatCheck";
 
 export default defineFeature("coat", {
@@ -16,7 +15,7 @@ export default defineFeature("coat", {
       hudRoot: ctx.hud.root,
       getState: ctx.state,
       push: ctx.push,
-      avatarLook: () => (ctx.avatar as unknown as { look?: Look }).look,
+      avatarLook: () => ctx.avatar.look,
     });
     ctx.onFrame("afterRemotes", (f) => coat.update(f.paused ? 0 : f.dt), { after: ["pee"] });
     ctx.debug("coat", coat);

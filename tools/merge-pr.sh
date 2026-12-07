@@ -1,0 +1,139 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Fast-forward merge a reviewed pull request and remove its branch and worktree.
+
+Usage:
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
+
+Use only after the combined batch e2e run and an independent no-blocking-findings review.
+--docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and CI checks.
+EOF
+}
+
+fail() {
+  printf 'merge-pr: %s\n' "$*" >&2
+  exit 2
+}
+
+pr=
+worktree=
+reviewed_sha=
+confirm=false
+batch_e2e_passed=false
+docs_only=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --worktree)
+      [ "$#" -ge 2 ] || fail "--worktree requires a path"
+      worktree=$2
+      shift 2
+      ;;
+    --reviewed-sha)
+      [ "$#" -ge 2 ] || fail "--reviewed-sha requires a commit hash"
+      reviewed_sha=$2
+      shift 2
+      ;;
+    --batch-e2e-passed)
+      batch_e2e_passed=true
+      shift
+      ;;
+    --docs-only)
+      docs_only=true
+      shift
+      ;;
+    --confirm)
+      confirm=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      fail "unknown option: $1"
+      ;;
+    *)
+      [ -z "$pr" ] || fail "only one pull request may be merged at a time"
+      pr=$1
+      shift
+      ;;
+  esac
+done
+
+[ "$confirm" = true ] || fail "merging and deleting branches requires --confirm"
+[ -n "$pr" ] || fail "pull request number is required"
+[ -n "$worktree" ] || fail "--worktree is required"
+[ -n "$reviewed_sha" ] || fail "--reviewed-sha is required"
+if [ "${worktree#/}" = "$worktree" ]; then
+  worktree="$PWD/$worktree"
+fi
+[ -d "$worktree" ] || fail "worktree not found: $worktree"
+
+root=$(git rev-parse --show-toplevel)
+[ "$root" != "$worktree" ] || fail "run this command outside the PR worktree"
+worktree_root=$(git -C "$worktree" rev-parse --show-toplevel)
+[ "$worktree_root" = "$root" ] || fail "worktree must belong to this repository"
+[ -z "$(git -C "$worktree" status --porcelain)" ] || fail "PR worktree must be clean"
+
+pr_json=$(gh pr view "$pr" --json state,baseRefName,headRefName,headRefOid)
+state=$(printf '%s\n' "$pr_json" | jq -r .state)
+base=$(printf '%s\n' "$pr_json" | jq -r .baseRefName)
+branch=$(printf '%s\n' "$pr_json" | jq -r .headRefName)
+head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
+[ "$state" = OPEN ] || fail "pull request is not open"
+[ "$base" = main ] || fail "pull request base must be main"
+[ "$head_sha" = "$reviewed_sha" ] || fail "reviewed SHA does not match the current PR head"
+
+pr_files=$(gh pr view "$pr" --json files --jq '.files[].path')
+if [ "$docs_only" = true ]; then
+  printf '%s\n' "$pr_files" | while IFS= read -r file; do
+    case "$file" in
+      *.md|.claude/*|docs/*) ;;
+      *)
+        printf 'merge-pr: --docs-only does not match changed file: %s\n' "$file" >&2
+        exit 2
+        ;;
+    esac
+  done
+else
+  [ "$batch_e2e_passed" = true ] || fail "run the batch e2e tests first and pass --batch-e2e-passed"
+fi
+
+local_sha=$(git -C "$worktree" rev-parse HEAD)
+[ "$local_sha" = "$head_sha" ] || fail "worktree HEAD does not match the PR head"
+git -C "$worktree" fetch origin
+main_sha=$(git -C "$worktree" rev-parse origin/main)
+git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" ||
+  fail "PR branch is behind origin/main; rebase and rerun checks"
+remote_sha=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+[ "$remote_sha" = "$head_sha" ] || fail "remote PR branch does not match the reviewed head"
+
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+if [ "$docs_only" != true ]; then
+  reviews=$(gh api "repos/$repo/pulls/$pr/reviews")
+  review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$head_sha" \
+    '[.[] | select(.commit_id == $sha and .state == "COMMENTED" and ((.body // "") | contains("Verdict: no blocking findings")))] | length')
+  [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $head_sha"
+  gh pr checks "$pr" --watch
+fi
+
+current_main=$(git -C "$worktree" ls-remote origin refs/heads/main | cut -f1)
+[ "$current_main" = "$main_sha" ] || fail "origin/main moved while checks were running; rebase and rerun the batch"
+
+git -C "$worktree" push origin "$branch:main"
+merged_state=$(gh pr view "$pr" --json state --jq .state)
+[ "$merged_state" = MERGED ] || fail "the fast-forward push completed but GitHub did not mark the PR merged"
+
+remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+if [ -n "$remote_branch" ]; then
+  git -C "$worktree" push origin --delete "$branch"
+else
+  printf 'merge-pr: remote branch %s was already removed\n' "$branch"
+fi
+git -C "$root" worktree remove "$worktree"
+git -C "$root" branch -D "$branch"
+printf 'Merged PR #%s by fast-forward and cleaned up %s\n' "$pr" "$branch"

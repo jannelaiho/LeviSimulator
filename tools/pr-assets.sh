@@ -1,10 +1,23 @@
 #!/bin/sh
-# usage: tools/pr-assets.sh <branch> <file>...
+# usage: tools/pr-assets.sh --confirm <branch> <file>...
 # Puts screenshots on the pr-assets branch under pr/<branch>/ and pushes that branch (never the code branch).
 # Link them as https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true
 set -e
+usage() {
+  echo "usage: $0 --confirm <branch> <file>..." >&2
+}
+if [ "${1-}" = "-h" ] || [ "${1-}" = "--help" ]; then
+  usage
+  exit 0
+fi
+if [ "${1-}" != "--confirm" ]; then
+  echo "pr-assets: pushing screenshots requires --confirm" >&2
+  usage
+  exit 2
+fi
+shift
 if [ "$#" -lt 2 ]; then
-  echo "usage: $0 <branch> <file>..." >&2
+  usage
   exit 2
 fi
 branch=$1
@@ -16,6 +29,10 @@ for f in "$@"; do
   }
 done
 root=$(git rev-parse --show-toplevel)
+git -C "$root" check-ref-format --branch "$branch" >/dev/null || {
+  echo "pr-assets: invalid branch name: $branch" >&2
+  exit 2
+}
 tmp=$(mktemp -d)
 cleanup() { git -C "$root" worktree remove --force "$tmp/wt" 2>/dev/null || true; rm -rf "$tmp"; }
 trap cleanup EXIT

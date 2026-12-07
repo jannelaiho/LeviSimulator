@@ -15,21 +15,26 @@ Open an issue with:
 Use `tools/create_issue.sh` to create a repository issue with one of its required types:
 
 ```sh
-tools/create_issue.sh --type Feature --title "Add a feature" --body "Describe what players should be able to do."
+tools/create_issue.sh --confirm --type Feature --title "Add a feature" --body "Describe what players should be able to do."
 ```
 
-Types are `Bug`, `Feature`, and `Task`. To also add the issue to a GitHub Project as Todo, pass its owner and
-project number. This is optional because contributors may not have access to the maintainers' project:
+Types are `Bug`, `Feature`, and `Task`. To also add the issue to a GitHub Project, pass its owner and project number.
+Project workflows manage its status automatically. Project placement is optional because contributors may not have
+access to the maintainers' project:
 
 ```sh
-tools/create_issue.sh --type Task --title "Update the guide" --project OWNER/1
+tools/create_issue.sh --confirm --type Task --title "Update the guide" --project OWNER/1
 ```
+
+The Levi Simulator project has enabled built-in workflows including `Item added to project`, `Item closed`,
+`Pull request linked to issue`, and `Pull request merged`. Let those workflows manage the `Status` field; scripts
+should not set it manually.
 
 The script requires an authenticated GitHub CLI (`gh auth login`). Project placement also requires access to
 that project and the `project` scope (`gh auth refresh --hostname github.com --scopes project`). Use
 `--body-file PATH` instead of `--body` for a longer description.
 
-Run `bash tools/tests/create_issue_test.sh` to test the helper without making GitHub changes.
+Run `tools/tests/run.sh` to test the contributor helpers without making GitHub changes.
 
 ## Making a change
 
@@ -37,18 +42,25 @@ Run `bash tools/tests/create_issue_test.sh` to test the helper without making Gi
 2. Run the game locally (see the [README](README.md#running-locally)).
 3. Keep the change focused: one fix or feature per pull request.
 4. Follow the [coding conventions](CONVENTIONS.md).
-5. Before opening the pull request, run:
-   ```sh
-   cd game
-   npm run format      # Biome: formats the code in place
-   npm run check       # Biome: formatting and lint, as CI runs it
-   npm run typecheck
-   npx tsc -p worker
-   npm run build
-   npm run test:unit
-   ```
-6. While the branch is in review, run only the end-to-end test(s) of the feature it changes (see `game/tests/e2e/README.md`). The affected tests and the smoke set run once per batch of reviewed branches, by whoever merges.
-7. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
+5. Before opening the pull request, run `tools/check.sh`. It formats and checks the code, type-checks the client and
+   Worker, builds the game, runs unit tests and tests the contributor helpers.
+6. While the branch is in review, run only the end-to-end test(s) of the feature it changes:
+   `tools/run-e2e.sh --tests 'TEST_NAME_REGEX'`. For a reviewed batch, run
+   `tools/run-e2e.sh --affected` once on the combined head; if it reports `FULL`, pass `--full-selection` for the
+   changed files' tests. The script adds the smoke set, starts an isolated local Worker and uses the browser gate.
+7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
+   then use
+   `tools/open-pr.sh --confirm --title TITLE --body-file PATH` to push the clean branch and open it.
+8. Request independent review with `tools/review-pr.sh handoff PR`. The reviewer inspects the exact head and makes
+   the judgment; to post their completed COMMENT review JSON, they use
+   `tools/review-pr.sh post PR --review-file PATH --confirm`.
+9. After the review has no blocking findings and the combined batch e2e tests pass, merge with
+   `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm`. For a Markdown-only,
+   `.claude/` or `docs/` pull request, use `--docs-only` instead of `--batch-e2e-passed`. It fast-forwards `main`
+   and removes the remote branch, worktree and local branch. Do not use it without the owner’s go-ahead.
+10. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
+    `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
+    repository workflow.
 
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.

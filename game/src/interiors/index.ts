@@ -294,6 +294,7 @@ export class InteriorSystem {
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private roomGeneration = 0;
+  private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; room: string; generation: number }[] = [];
   private lastLocal = { x: 0, y: 0, z: 0 };
   private lastLocalHead = new THREE.Vector3();
   /** (bargames) darts (interiors/bargames.ts) */
@@ -1194,7 +1195,11 @@ export class InteriorSystem {
     for (const r of this.remotes()) {
       if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
-      if (!figure) continue;
+      if (!figure) {
+        this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
+        if (this.pendingRemoteChat.length > 8) this.pendingRemoteChat.shift();
+        continue;
+      }
       const pos = figure.tag.position.clone();
       this.bubbles.say(text, pos, {
         who: nick,
@@ -1345,6 +1350,7 @@ export class InteriorSystem {
     this.lastLocal.z = fp.z;
     this.lastLocalHead.copy(this.life.pHead);
     this.updateRemotes(dt, clock, beat, e.lay);
+    this.flushRemoteChat();
     if (this.afterDraw) {
       // hand-held props: local figure + remotes in this room
       const f = this.figs;
@@ -1362,6 +1368,32 @@ export class InteriorSystem {
     this.life.see(camera, e.col); // (crowd) this frame's view: hour changes move people in / out of the room out of it (life.ts churn)
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
+  }
+
+  private flushRemoteChat(): void {
+    for (let i = this.pendingRemoteChat.length - 1; i >= 0; i--) {
+      const pending = this.pendingRemoteChat[i];
+      const figure = this.remotePoses.get(pending.id);
+      if (
+        this.cur !== pending.room ||
+        this.roomGeneration !== pending.generation ||
+        this.remoteById(pending.id) !== pending.remote ||
+        !pending.remote.cur ||
+        pending.remote.cur.interior !== pending.room
+      ) {
+        this.pendingRemoteChat.splice(i, 1);
+        continue;
+      }
+      if (!figure) continue;
+      this.pendingRemoteChat.splice(i, 1);
+      const pos = figure.tag.position.clone();
+      this.bubbles.say(pending.text, pos, {
+        who: pending.nick,
+        seconds: 5,
+        worldBubble: true,
+        follow: () => (this.remotePoses.get(pending.id) === figure && this.roomGeneration === pending.generation ? pos.copy(figure.tag.position) : null),
+      });
+    }
   }
 
   private placeCamera(dt: number, rig: CameraRig, camera: THREE.PerspectiveCamera, e: Entry, eyeY: number, intox: number, time: number): void {

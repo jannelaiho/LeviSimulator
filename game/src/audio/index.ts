@@ -112,13 +112,30 @@ interface Station {
   type: LiftType;
 }
 
-type VLike = { active?: boolean; type?: number; x: number; y: number; z: number; v?: number; honkT?: number };
+type VLike = {
+  active?: boolean;
+  type?: number;
+  x: number;
+  y: number;
+  z: number;
+  v?: number;
+  honkT?: number;
+};
 type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 
 /** length of one band song (interiors/band.ts SONG_S) */
 const BAND_SONG_S = 150;
 const BAND_STYLES = /^(bandrock|boogie|humppa|tango|schlager|metal)$/;
-const CHATTER: Partial<Record<VenueKind, number>> = { bar: 0.5, club: 0.35, restaurant: 0.3, cafe: 0.25, hotel: 0.12, shop: 0.1, rental: 0.12, sauna: 0.06 };
+const CHATTER: Partial<Record<VenueKind, number>> = {
+  bar: 0.5,
+  club: 0.35,
+  restaurant: 0.3,
+  cafe: 0.25,
+  hotel: 0.12,
+  shop: 0.1,
+  rental: 0.12,
+  sauna: 0.06,
+};
 
 const UI_KEYS = ["menu", "map", "help"] as const;
 const inHours = (h: number, [a, b]: [number, number]) => (a <= b ? h >= a && h < b : h >= a || h < b);
@@ -146,7 +163,14 @@ export class GameAudio {
   bank: Bank | null = null;
   private playlists = new Map<string, Playlist>();
   /** interior music override (interiors/audio.ts: jukebox, DJ, cabin stereo, the arena band) */
-  private override: { style: string; genre: GenreId; vol: number; seed: number; song: Song | null; t0: number } | null = null;
+  private override: {
+    style: string;
+    genre: GenreId;
+    vol: number;
+    seed: number;
+    song: Song | null;
+    t0: number;
+  } | null = null;
   private wantKey = ["", ""];
   private wantV: (VenueEmitter | null)[] = [null, null];
   private wallBase = NaN;
@@ -205,6 +229,7 @@ export class GameAudio {
   private clock = 0;
   private slowT = 0;
   private lastMode = "";
+  private lastDriveKind: string | null = null;
   private lastStep = 0;
   private airT = 0;
   private whooshed = false;
@@ -226,7 +251,16 @@ export class GameAudio {
   private heartT = 0;
   private sirenT = 0;
   private sirenHi = false;
-  private prev = { money: NaN, drinks: 0, pass: false, fun: 0, warmth: 100, time: 0, crashes: 0, venueLine: "" };
+  private prev = {
+    money: NaN,
+    drinks: 0,
+    pass: false,
+    fun: 0,
+    warmth: 100,
+    time: 0,
+    crashes: 0,
+    venueLine: "",
+  };
   private ui = { menu: false, map: false, help: false };
   private village = 0;
   private nearBar = 0;
@@ -282,7 +316,11 @@ export class GameAudio {
     this.build();
     this.ready = true; // noise beds and music run right away; babble joins when rendered
     const [babble, babble2] = await Promise.all([renderBabble(ctx, 7, 8, 7), renderBabble(ctx, 5, 7, 99)]);
-    Object.assign(this.buffers, { babble, babble2, crackle: crackleBuffer(ctx) });
+    Object.assign(this.buffers, {
+      babble,
+      babble2,
+      crackle: crackleBuffer(ctx),
+    });
     this.startBeds();
   }
 
@@ -515,7 +553,17 @@ export class GameAudio {
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
       player.out.connect(lp);
-      const slot: MusicSlot = { player, key: "", songKey: "", v: null, inside: false, lp, lpS: S(lp.frequency, 0.25), g: S(g.gain, 0.3), pan };
+      const slot: MusicSlot = {
+        player,
+        key: "",
+        songKey: "",
+        v: null,
+        inside: false,
+        lp,
+        lpS: S(lp.frequency, 0.25),
+        g: S(g.gain, 0.3),
+        pan,
+      };
       player.onEnd = (song, t) => this.songEnded(slot, song, t);
       this.music.push(slot);
     }
@@ -601,7 +649,12 @@ export class GameAudio {
       this.liftType.set(l.id, l.type);
       if (l.type === "magic_carpet" || l.points.length < 2) continue;
       for (const pt of [l.points[0], l.points[l.points.length - 1]])
-        this.stations.push({ x: pt[0], z: pt[1], y: world.heightAt(pt[0], pt[1]) + 3, type: l.type });
+        this.stations.push({
+          x: pt[0],
+          z: pt[1],
+          y: world.heightAt(pt[0], pt[1]) + 3,
+          type: l.type,
+        });
     }
   }
 
@@ -657,7 +710,10 @@ export class GameAudio {
       if (this.heartT <= 0) {
         const bpm = b ? 60 : 72 + (intox - 68) * 2;
         this.heartT = 60 / bpm;
-        this.play("heartbeat", null, { bus: "ui", gain: 0.3 + clamp01((intox - 68) / 30) * 0.5 });
+        this.play("heartbeat", null, {
+          bus: "ui",
+          gain: 0.3 + clamp01((intox - 68) / 30) * 0.5,
+        });
       }
     }
 
@@ -751,9 +807,26 @@ export class GameAudio {
         if (forest > 0.4 && mode !== "drive") {
           const a = Math.random() * Math.PI * 2;
           const r = Math.random();
-          if (r < 0.4) this.play("raven", this.around(p, a, rnd(60, 180), 30), { gain: 0.8, ref: 30, reverb: 0.5, bus: "amb" });
-          else if (r < 0.7) this.play("treeCrack", this.around(p, a, rnd(30, 120), 4), { gain: 0.6, ref: 15, reverb: 0.6, bus: "amb" });
-          else this.play("creak", this.around(p, a, rnd(10, 30), 6), { gain: 0.4, ref: 8, bus: "amb" });
+          if (r < 0.4)
+            this.play("raven", this.around(p, a, rnd(60, 180), 30), {
+              gain: 0.8,
+              ref: 30,
+              reverb: 0.5,
+              bus: "amb",
+            });
+          else if (r < 0.7)
+            this.play("treeCrack", this.around(p, a, rnd(30, 120), 4), {
+              gain: 0.6,
+              ref: 15,
+              reverb: 0.6,
+              bus: "amb",
+            });
+          else
+            this.play("creak", this.around(p, a, rnd(10, 30), 6), {
+              gain: 0.4,
+              ref: 8,
+              bus: "amb",
+            });
         }
       }
       // (audio polish) a snowmobile somewhere out on the fell (daytime / evening, away from the village)
@@ -791,7 +864,11 @@ export class GameAudio {
   private around(p: Vec3Like, a: number, r: number, dy: number): Vec3Like {
     const x = p.x + Math.cos(a) * r;
     const z = p.z + Math.sin(a) * r;
-    return { x, y: (this.worldRef ? this.worldRef.heightAt(x, z) : p.y) + dy, z };
+    return {
+      x,
+      y: (this.worldRef ? this.worldRef.heightAt(x, z) : p.y) + dy,
+      z,
+    };
   }
 
   private slowScan(px: number, pz: number, npcs: unknown): void {
@@ -911,17 +988,27 @@ export class GameAudio {
     const p = s.player;
     const mode = p.mode;
     const prev = this.lastMode;
+    const vehicleKind = mode === "drive" ? (this.playerVehicle(s)?.kind ?? null) : null;
+    const kicksled = vehicleKind === "kicksled";
+    const leavingKicksled = prev === "drive" && this.lastDriveKind === "kicksled";
 
     // mode transitions
     if (prev && prev !== mode) {
       if (mode === "crashed") {
         this.play("tumble", null, { gain: 0.9 });
         this.play("clatter", null, { delay: 0.35, gain: 0.8 });
-        this.play("groan", null, { delay: 1.1, gain: 0.8, pitch: rnd(0.9, 1.15) });
+        this.play("groan", null, {
+          delay: 1.1,
+          gain: 0.8,
+          pitch: rnd(0.9, 1.15),
+        });
       }
       if (mode === "inside" || prev === "inside") {
         const kind = mode === "inside" ? this.venueById(p.venueId ?? s.interior?.id)?.v.kind : undefined;
-        this.play("door", null, { variant: kind === "shop" || kind === "rental" ? 1 : 0, gain: 0.8 });
+        this.play("door", null, {
+          variant: kind === "shop" || kind === "rental" ? 1 : 0,
+          gain: 0.8,
+        });
       }
       if (mode === "lift") {
         this.play("beep", null, { bus: "ui", gain: 0.7 });
@@ -933,17 +1020,18 @@ export class GameAudio {
         if (this.lastLiftType === "gondola") this.play("gondolaDoor");
         else this.play("clunk", null, { gain: 0.7 });
       }
-      if (mode === "drive") {
+      if (mode === "drive" && !kicksled) {
         this.play("door", null, { gain: 0.7 });
         this.play("engine", null, { delay: 0.5, gain: 0.8 });
       }
-      if (prev === "drive") this.play("door", null, { gain: 0.7 });
+      if (prev === "drive" && !leavingKicksled) this.play("door", null, { gain: 0.7 });
     }
+    if (mode === "drive") this.lastDriveKind = vehicleKind;
+    else if (prev === "drive") this.lastDriveKind = null;
     if (mode === "lift") this.lastLiftType = lt;
 
     // ---- skiing
     const skiing = mode === "ski" || (mode === "lift" && !!lt && lt !== "gondola" && lt !== "chair_lift");
-    const kicksled = mode === "drive" && this.playerVehicle(s)?.kind === "kicksled";
     let hiss = 0,
       hissF = 1500,
       scrape = 0,
@@ -1002,7 +1090,10 @@ export class GameAudio {
           if (this.poleT <= 0) {
             this.poleT = 0.75;
             this.poleSide ^= 1;
-            this.play("pole", null, { gain: 0.6, pitch: this.poleSide ? 1 : 0.92 });
+            this.play("pole", null, {
+              gain: 0.6,
+              pitch: this.poleSide ? 1 : 0.92,
+            });
           }
         } else this.poleT = 0.2;
       }
@@ -1034,7 +1125,12 @@ export class GameAudio {
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
         const wade = inside ? 0 : (p.wade ?? 0); // (banks) wading a snowbank: deep crunchy steps
         const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1; // (wx) −30: every step squeaks
-        this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3, pitch: rnd(0.92, 1.08), speed: spd });
+        this.play("step", null, {
+          variant,
+          gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3,
+          pitch: rnd(0.92, 1.08),
+          speed: spd,
+        });
       }
       this.lastStep = step;
       if (spd > 4.2 && !rideNow.me)
@@ -1045,7 +1141,10 @@ export class GameAudio {
         if (this.breathT <= 0) {
           this.breathT = 0.5;
           this.breathIn ^= 1;
-          this.play("breath", null, { variant: this.breathIn, gain: Math.min(1, (this.runT - 2) / 4) });
+          this.play("breath", null, {
+            variant: this.breathIn,
+            gain: Math.min(1, (this.runT - 2) / 4),
+          });
         }
       }
     } else this.lastStep = Math.floor(p.walkPhase / Math.PI);
@@ -1067,7 +1166,15 @@ export class GameAudio {
     return this.venueHit;
   }
 
-  private playerVehicle(s: SimState): { kind: string; speed: number; x: number; y: number; z: number; wspin?: number; drift?: number } | null {
+  private playerVehicle(s: SimState): {
+    kind: string;
+    speed: number;
+    x: number;
+    y: number;
+    z: number;
+    wspin?: number;
+    drift?: number;
+  } | null {
     // (snowcar) wspin / drift
     const dr = s.drive;
     if (!dr || dr.current < 0) return null;
@@ -1192,15 +1299,34 @@ export class GameAudio {
       this.insideT -= dt;
       if (this.insideT <= 0) {
         this.insideT = rnd(1.5, 5) / (0.4 + occ);
-        const pos = { x: m[0] + rnd(-7, 7), y: m[1] + rnd(-0.6, 0.2), z: m[2] + rnd(-7, 7) };
+        const pos = {
+          x: m[0] + rnd(-7, 7),
+          y: m[1] + rnd(-0.6, 0.2),
+          z: m[2] + rnd(-7, 7),
+        };
         const r = Math.random();
         if (kind === "bar" || kind === "club" || kind === "restaurant") {
-          if (r < 0.45) this.play("glass", pos, { gain: 0.3, ref: 3, variant: kind === "restaurant" ? 1 : 0 });
-          else if (r < 0.7) this.play("laugh", pos, { gain: 0.32, ref: 3, pitch: rnd(0.8, 1.25) });
+          if (r < 0.45)
+            this.play("glass", pos, {
+              gain: 0.3,
+              ref: 3,
+              variant: kind === "restaurant" ? 1 : 0,
+            });
+          else if (r < 0.7)
+            this.play("laugh", pos, {
+              gain: 0.32,
+              ref: 3,
+              pitch: rnd(0.8, 1.25),
+            });
           else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.28, ref: 3 });
           else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.3, ref: 3 });
         } else if ((kind === "cafe" || kind === "hotel") && r < 0.5)
-          this.play(r < 0.25 ? "cutlery" : "glass", pos, { gain: 0.2, pitch: 0.7, ref: 3, variant: 1 });
+          this.play(r < 0.25 ? "cutlery" : "glass", pos, {
+            gain: 0.2,
+            pitch: 0.7,
+            ref: 3,
+            variant: 1,
+          });
       }
       if (kind === "sauna") {
         this.loylyT -= dt;
@@ -1277,7 +1403,12 @@ export class GameAudio {
     if (slot.inside) {
       if (song.live) return; // interiors/index.ts cheers for the band inside
       this.play("applause", null, { delay, gain: 0.35 * amt, bus: "amb" });
-      if (Math.random() < amt) this.play("cheer", null, { delay: delay + 0.2, gain: 0.3 * amt, bus: "amb" });
+      if (Math.random() < amt)
+        this.play("cheer", null, {
+          delay: delay + 0.2,
+          gain: 0.3 * amt,
+          bus: "amb",
+        });
       return;
     }
     if (!v) return;
@@ -1285,7 +1416,12 @@ export class GameAudio {
     if (d > 45) return;
     const pos = { x: v.x, y: v.y, z: v.z };
     this.play("applause", pos, { delay, gain: 0.6 * amt, ref: 6, bus: "amb" });
-    this.play("cheer", pos, { delay: delay + 0.15, gain: 0.7 * amt, ref: 6, bus: "amb" });
+    this.play("cheer", pos, {
+      delay: delay + 0.15,
+      gain: 0.7 * amt,
+      ref: 6,
+      bus: "amb",
+    });
   }
 
   /** Wall-clock seconds on the audio timeline (playlists and the band are scheduled on the wall clock). */
@@ -1315,7 +1451,14 @@ export class GameAudio {
       this.override.vol = vol;
       return;
     }
-    this.override = { style, genre: STYLE_GENRE[style] ?? "schlager", vol, seed: Math.floor(Math.random() * 1e6), song: null, t0: 0 };
+    this.override = {
+      style,
+      genre: STYLE_GENRE[style] ?? "schlager",
+      vol,
+      seed: Math.floor(Math.random() * 1e6),
+      song: null,
+      t0: 0,
+    };
     for (const sl of this.music) if (sl.key === "jb") sl.songKey = "";
   }
 
@@ -1425,21 +1568,33 @@ export class GameAudio {
       this.machT -= dt;
       if (this.machT <= 0) {
         this.machT = big ? rnd(2.2, 4) : rnd(4, 8);
-        if (bd < 50 * 50) this.play(big ? "clunk" : "creak", best, { gain: big ? 0.6 : 0.3, ref: 8, bus: "amb" });
+        if (bd < 50 * 50)
+          this.play(big ? "clunk" : "creak", best, {
+            gain: big ? 0.6 : 0.3,
+            ref: 8,
+            bus: "amb",
+          });
       }
     } else L.mach.set(0);
 
     if (p.mode === "lift") {
       const idx = Math.floor(p.liftS / 60);
       if (this.towerIdx >= 0 && idx !== this.towerIdx && (lt === "chair_lift" || lt === "gondola")) {
-        this.play("clack", null, { gain: lt === "gondola" ? 0.35 : 0.6, pitch: rnd(0.95, 1.05) });
+        this.play("clack", null, {
+          gain: lt === "gondola" ? 0.35 : 0.6,
+          pitch: rnd(0.95, 1.05),
+        });
         if (lt === "chair_lift") this.play("creak", null, { delay: 0.4, gain: 0.35 });
       }
       this.towerIdx = idx;
       this.creakT -= dt;
       if (this.creakT <= 0) {
         this.creakT = rnd(3, 7);
-        if (lt === "chair_lift" || lt === "gondola") this.play("creak", null, { gain: lt === "gondola" ? 0.2 : 0.3, pitch: rnd(0.8, 1.3) });
+        if (lt === "chair_lift" || lt === "gondola")
+          this.play("creak", null, {
+            gain: lt === "gondola" ? 0.2 : 0.3,
+            pitch: rnd(0.8, 1.3),
+          });
       }
     }
   }
@@ -1449,7 +1604,16 @@ export class GameAudio {
     const p = s.player;
     const lx = p.x,
       lz = p.z;
-    const vs = npcs as { vehicles?: { list?: VLike[]; groomers?: VLike[]; police?: VLike | null; props?: VLike[] } } | undefined; // (busfix) props
+    const vs = npcs as
+      | {
+          vehicles?: {
+            list?: VLike[];
+            groomers?: VLike[];
+            police?: VLike | null;
+            props?: VLike[];
+          };
+        }
+      | undefined; // (busfix) props
     const list = vs?.vehicles?.list;
     const groomers = vs?.vehicles?.groomers;
     const police = vs?.vehicles?.police ?? null;
@@ -1470,7 +1634,15 @@ export class GameAudio {
       if (typeof v.honkT === "number") {
         const last = this.honks.get(v) ?? v.honkT;
         if (v.honkT > last + 1 && d2 < 90 * 90)
-          this.play("horn", { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7, ref: 8, variant: v.type === 2 || v.type === 4 ? 2 : 0 });
+          this.play(
+            "horn",
+            { x: v.x, y: v.y + 1, z: v.z },
+            {
+              gain: 0.7,
+              ref: 8,
+              variant: v.type === 2 || v.type === 4 ? 2 : 0,
+            },
+          );
         this.honks.set(v, v.honkT);
       }
       for (let i = first; i < 3; i++)
@@ -1523,7 +1695,11 @@ export class GameAudio {
   }
 
   private want: (VLike | null)[] = [null, null, null];
-  private waves: { car: PeriodicWave; diesel: PeriodicWave; twostroke: PeriodicWave } | null = null;
+  private waves: {
+    car: PeriodicWave;
+    diesel: PeriodicWave;
+    twostroke: PeriodicWave;
+  } | null = null;
   private sledT = 30;
   private wd = [0, 0, 0];
 

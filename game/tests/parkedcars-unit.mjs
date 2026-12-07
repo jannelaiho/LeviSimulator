@@ -32,6 +32,7 @@ for (const [kind, variant] of variants) {
   const shape = M.vehicleShape(kind, variant, true);
   const parts = [...shape.parts, ...M.placedWheelParts(shape, 0)];
   const kept = parts.filter((p) => M.keepParkedPart(p, false));
+  const low = parts.filter((p) => M.keepParkedPart(p, true));
   const tris = triangles(kept);
   fullTriangles += triangles(parts);
   parkedTriangles += tris;
@@ -42,8 +43,13 @@ for (const [kind, variant] of variants) {
   const expectedTyres = parts.filter((p) => p.role === "tyre").length;
   const expectedRims = parts.filter((p) => p.role === "rim").length;
   check(tyres === expectedTyres && rims === expectedRims, `${kind} ${variant}: all tyres and rims remain`);
+  check(triangles(low) <= 650, `${kind} ${variant}: low parked geometry stays under 650 triangles`);
+  check(
+    kept.some((p) => p.role === "plate") && kept.some((p) => p.role === "head") && kept.some((p) => p.role === "tail"),
+    `${kind} ${variant}: plates and lights remain`,
+  );
 }
-check(worst <= 1400, `full parked vehicles stay under 1400 triangles (worst ${worst})`);
+check(worst <= 1400, `simplified parked vehicles stay under 1400 triangles (worst ${worst})`);
 const saved = Math.round((fullTriangles - parkedTriangles) / variants.length);
 check(saved >= 200, `parked filtering saves at least 200 triangles per vehicle (average ${saved})`);
 console.log(failed ? "SOME FAILED" : "ALL OK");

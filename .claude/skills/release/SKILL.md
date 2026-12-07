@@ -19,10 +19,26 @@ fast-forwards `main`. Follow it.
 
 ## Publishing a release
 
+Every push to `main` creates or updates the next draft release. If a draft is still unpublished, the workflow
+moves its tag to the new `main` commit and regenerates GitHub's release notes from the latest published
+release. Review and edit the draft notes before publishing; the generated notes are a starting point, not a
+replacement for the release notes and screenshot checklist below.
+
+Use `sh tools/release.sh --notes-file <file>` for the local preflight. It runs T0 and the affected e2e selection
+on a worktree of `origin/main`. With the owner's explicit go-ahead, run
+`sh tools/release.sh --publish --notes-file <file>` to publish the existing draft, or create a release if no
+draft exists. It never deploys directly; publishing triggers the deploy workflow.
+
 ### Before
 
 1. `main` contains what is meant to ship and nothing unfinished that is not behind a flag. List the commits
-   since the last release: `git log --oneline $(gh release view --json tagName -q .tagName)..origin/main`.
+   since the last published release:
+
+   ```sh
+   last_tag=$(gh api 'repos/jannelaiho/LeviSimulator/releases?per_page=100' \
+     --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name')
+   git log --oneline "$last_tag"..origin/main
+   ```
 2. The checks in `CLAUDE.md` have been run on that commit, once. CI does not run on `main`, and its head may
    be a documents-only merge or a Dependabot squash commit that nothing built, so run T0 yourself on the exact
    release commit, in a worktree of it: `npm run check`, both type-checks, `npm run build` and
@@ -34,8 +50,9 @@ fast-forwards `main`. Follow it.
    run the tests whose files changed plus the smoke set. A test that failed in the
    pool and passed when the runner ran it again alone is listed as `flaky:`: tell the person, with its first
    run's output (`<test>.try1.log`), and do not run it again.
-3. Write the notes to a file. One line per player-visible change, in plain language, no file names, under
-   these headings in this order, leaving out any that are empty:
+3. Use the draft's generated notes as a starting point, then write the final notes to a file. One line per
+   player-visible change, in plain language, no file names, under these headings in this order, leaving out
+   any that are empty:
 
    ```markdown
    ## Features
@@ -55,11 +72,12 @@ fast-forwards `main`. Follow it.
 
 ### Publish
 
-The tag is `vYYYY.MM.DD.N`: today's date and the next free number for the day, starting at 1.
+The main-branch workflow has already created or updated a draft tag `vYYYY.MM.DD.N` for the latest main
+commit. With the owner's explicit go-ahead, publish the reviewed notes and run the release preflight in one
+command:
 
 ```sh
-SHA=$(git rev-parse origin/main)             # the full 40-character hash; a short one is rejected
-gh release create vYYYY.MM.DD.N --target "$SHA" --title vYYYY.MM.DD.N --notes-file notes.md
+tools/release.sh --publish --notes-file notes.md
 ```
 
 Publishing triggers the deploy workflow. Watch that run, not an earlier one:

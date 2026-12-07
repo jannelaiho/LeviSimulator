@@ -493,15 +493,19 @@ export class Bubbles {
       const b = this.list[i];
       const s = b.sub;
       s.ttl -= dt;
-      if (b.follow) {
-        const p = b.follow();
-        if (p) b.pos.copy(p);
-      }
       if (s.ttl <= 0) {
         b.el.remove();
         subtitles.drop(s);
         this.list.splice(i, 1);
         continue;
+      }
+      if (b.follow) {
+        const p = b.follow();
+        if (p) b.pos.copy(p);
+        else {
+          b.el.style.display = "none";
+          continue;
+        }
       }
       const a = Math.min(1, s.ttl * 2.5, (s.life - s.ttl) * 8);
       s.el.style.opacity = String(a * (s.el.classList.contains("old") ? 0.8 : 1));

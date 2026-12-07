@@ -92,6 +92,9 @@ Things to know before changing code:
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
    review on the pull request: findings on the lines they concern, and a short verdict. Blocking findings are fixed and the fix is reviewed again. Pull requests that
    change only documentation or agent rules are exempt.
+   **Keep pull requests moving:** follow through on checks and review, fix findings, resolve addressed threads,
+   and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
+   report the concrete blocker; do not leave actionable work idle.
 7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
    so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
    for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the

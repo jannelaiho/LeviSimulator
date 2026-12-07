@@ -19,8 +19,6 @@
  */
 // ---- Held back: off in production until the feature is finished
 
-/** Contextual movement guides outside vehicles. */
-export const CONTEXT_HINTS_ENABLED: boolean = false;
 /** Open-area dressing (src/world/openYards): seeded furniture and life in courtyards, squares, car parks and village gaps. */
 export const YARDS_ENABLED: boolean = true;
 /** Worn winter street surfaces (src/world/streets.ts: wear map and road shader layer). */
@@ -44,6 +42,8 @@ export const DROPS_ENABLED: boolean = true;
 
 // ---- Live: on in production
 
+/** Contextual movement guides outside vehicles. */
+export const CONTEXT_HINTS_ENABLED: boolean = true;
 /** Interaction marks (src/marks): a small quiet sign over nearby counters, machines, lift gates, games, boards and doors. */
 export const MARKS_ENABLED: boolean = true;
 /** Proximity voice chat (src/voice, lazy chunk; players opt in). Also the Worker's switch (worker/voice.ts VOICE_SERVER_ON). */

@@ -90,6 +90,7 @@ jump           low  jump.mjs
 sledhill-mp    low  sledhill-mp.mjs
 shotski        full shotski.mjs
 flow           full flow.mjs
+loading        full loading.mjs
 wxseason       low  weather-season.mjs
 conga          low  conga.mjs
 music          low  conga-music.mjs

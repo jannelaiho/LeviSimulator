@@ -57,8 +57,13 @@ ok(
   `a sled hill file picks the sled hill tests and the smoke set (${names(r)})`,
 );
 ok(!r.tests.has("pvp"), "and not unrelated tests");
-r = pick(["game/src/sim/types.ts", "game/src/ui/screens.ts"]);
+r = pick(["game/src/sim/types.ts"]);
 ok(r.full.length === 0 && names(r) === smoke, `shared files with no additions pick the smoke set only (${names(r)})`);
+r = pick(["game/src/ui/screens.ts"]);
+ok(
+  r.full.length === 0 && names(r) === [...map.smoke, "loading"].sort().join(" "),
+  `the loading screen picks its dedicated test and the smoke set (${names(r)})`,
+);
 r = pick(["game/src/main.ts"]);
 ok(r.full.length === 0 && names(r) === [...map.smoke, "flow", "timescale"].sort().join(" "), `main.ts picks the smoke set, flow and timescale (${names(r)})`);
 r = pick(["game/worker/room.ts"]);

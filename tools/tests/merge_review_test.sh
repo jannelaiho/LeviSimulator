@@ -16,8 +16,9 @@ cat >"$tmp/bin/git" <<'EOF'
 #!/bin/sh
 case "$*" in
   *' fetch origin') exit 0 ;;
+  *' ls-remote origin refs/heads/feature') [ ! -f "${PUSH_MARKER:-/dev/null}" ] || exit 0; printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
   *' ls-remote origin '*) printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
-  *' push '*) echo 'unexpected push' >&2; exit 1 ;;
+  *' push '*) if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; exit 0; fi; echo 'unexpected push' >&2; exit 1 ;;
   *) exec "$REAL_GIT" "$@" ;;
 esac
 EOF
@@ -34,11 +35,19 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_SHA" --arg login "$REVIEWER" --arg body "$REVIEW_BODY" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:$login},body:$body}]]' ;;
-  'pr checks 42 --repo upstream/project --watch') exit 41 ;;
+  'pr checks 42 --repo upstream/project --watch') [ "${ALLOW_PUSH:-false}" = true ] && exit 0; exit 41 ;;
+  'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo "$TEST_SHA" ;;
+  'pr view 42 --repo upstream/project --json state --jq .state')
+    count=$(cat "$STATE_COUNT")
+    count=$((count + 1))
+    echo "$count" > "$STATE_COUNT"
+    if [ "$count" -le "$OPEN_CHECKS" ]; then echo OPEN; else echo MERGED; fi ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
+printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin/sleep"
 export PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
 
 check_gate() {
@@ -64,5 +73,22 @@ if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/sub
   exit 1
 fi
 grep -Fq -- '--worktree must be a worktree root' "$tmp/output"
+
+export ALLOW_PUSH=true REVIEWER=other STATE_COUNT="$tmp/state-count" PUSH_MARKER="$tmp/pushed"
+echo 0 >"$STATE_COUNT"
+export OPEN_CHECKS=30
+check_gate 2
+grep -Fq -- 'did not mark the PR merged within 30 checks' "$tmp/output"
+[[ -d "$tmp/worktree" ]] || { echo 'FAIL timeout removed the worktree' >&2; exit 1; }
+
+echo 0 >"$STATE_COUNT"
+rm "$PUSH_MARKER"
+export OPEN_CHECKS=2
+check_gate 0
+[[ $(cat "$STATE_COUNT") = 3 && ! -d "$tmp/worktree" ]] || {
+  echo 'FAIL delayed merge did not clean up after GitHub reported it merged' >&2
+  exit 1
+}
 printf '%s\n' 'PASS independent review gate and explicit same-account agent attestation'
 printf '%s\n' 'PASS merge rejects a worktree subdirectory before any GitHub writes'
+printf '%s\n' 'PASS merge cleanup waits for GitHub and preserves the worktree on timeout'

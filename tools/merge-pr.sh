@@ -152,8 +152,15 @@ remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
   fail "PR head moved while checks were running; review and rerun checks"
 
 git -C "$worktree" push origin "$branch:main"
-merged_state=$(gh pr view "$pr" --repo "$repo" --json state --jq .state)
-[ "$merged_state" = MERGED ] || fail "the fast-forward push completed but GitHub did not mark the PR merged"
+attempt=0
+while :; do
+  merged_state=$(gh pr view "$pr" --repo "$repo" --json state --jq .state)
+  [ "$merged_state" = MERGED ] && break
+  [ "$merged_state" = OPEN ] || fail "the fast-forward push completed but the PR is $merged_state, not merged"
+  attempt=$((attempt + 1))
+  [ "$attempt" -lt 30 ] || fail "the fast-forward push completed but GitHub did not mark the PR merged within 30 checks; verify the merge before cleaning up"
+  sleep 1
+done
 
 if [ "$head_repo" = "$repo" ]; then
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)

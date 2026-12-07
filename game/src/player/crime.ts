@@ -416,6 +416,10 @@ export class CrimeGlue implements StrikeHooks {
 
   // ------------------------------------------------------------------ StrikeHooks (src/player/brawl.ts)
 
+  attackYaw(): number {
+    return this.o.avatar.renderedYaw;
+  }
+
   swing(kind: SwingKind): boolean {
     const s = this.o.getState();
     if ((s.brawl?.downT ?? 0) > 0 || s.brawl?.swing) return false;

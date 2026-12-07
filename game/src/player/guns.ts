@@ -1253,7 +1253,11 @@ export class GunGlue {
     if (!isGun(gun) || !this.net) return;
     const r = this.net.remotes.map.get(id);
     const def = GUNS[gun];
-    r && ((r.aimUntil = performance.now() / 1000 + 1.6), (r.aimPitch = pitch));
+    if (r) {
+      r.aimUntil = performance.now() / 1000 + 1.6;
+      r.aimPitch = pitch;
+      r.aimYaw = yaw;
+    }
     const s = this.o.getState();
     const y0 = r?.visible ? r.held.y : this.o.world.heightAt(ax, az);
     const m = (r && this.o.view.otherMuzzle(id, new THREE.Vector3())) ?? new THREE.Vector3(ax - Math.sin(yaw) * 0.8, y0 + 1.4, az - Math.cos(yaw) * 0.8);

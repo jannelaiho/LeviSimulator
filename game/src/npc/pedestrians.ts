@@ -10,7 +10,7 @@ import type { RoadKind, VenueData, World } from "../types";
 import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
 import type { Brawl } from "./fight";
-import { makeLook, type Outfit } from "./look";
+import { bareLook, makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
@@ -21,6 +21,7 @@ import { Sitters, type SitState } from "./sitters"; // (npcsit) walkers sit on t
 import type { Visit } from "./sitSchedule"; // (npcsit2)
 import { smokeOverlay } from "./smoking"; // (bum2)
 import { clearHeld, npcHandPose } from "../hands/npcActs";
+import { isHotTubSeat } from "../world/seats";
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -1531,6 +1532,14 @@ export class Pedestrians {
     }
     return best ? this.sit.plant(c, best, seat, i, act, dur) : null;
   }
+  /** Debug / tests: the look selected by the same render path as a sitter. */
+  sitterLookBare(slot: string): boolean {
+    for (const p of this.peds) if (p.st?.slot === slot) return this.sitterLook(p).bare === true;
+    return false;
+  }
+  private sitterLook(p: Ped): Look {
+    return p.st?.phase === 2 && isHotTubSeat(p.st.seat) ? bareLook(p.look) : p.look;
+  }
 
   // ------------------------------------------------------------ render + bodies
   /**
@@ -1629,7 +1638,7 @@ export class Pedestrians {
         if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
         this.sit.pose(p, pose, c, lod);
         const hand = npcHandPose(p, pose); // handing the player something / taking it (src/hands)
-        c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+        c.batch.add(p.x, p.y, p.z, p.yaw, pose, this.sitterLook(p), lod);
         if (hand) clearHeld(pose);
         continue;
       }

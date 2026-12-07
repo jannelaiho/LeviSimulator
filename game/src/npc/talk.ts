@@ -520,7 +520,7 @@ export class Bubbles {
       s.el.style.opacity = String(a * (s.el.classList.contains("old") ? 0.8 : 1));
       v.copy(b.pos).project(camera);
       const dist = this.cam.distanceTo(b.pos);
-      if (v.z > 1 || v.z < -1 || dist > 60 || s.dying || s.el.offsetParent === null) {
+      if (v.z > 1 || v.z < -1 || dist > 60 || s.dying || (!b.world && s.el.offsetParent === null)) {
         b.el.style.display = "none";
         continue;
       }

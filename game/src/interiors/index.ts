@@ -294,6 +294,7 @@ export class InteriorSystem {
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private lastLocal = { x: 0, y: 0, z: 0 };
+  private lastLocalHead = { x: 0, y: 0, z: 0 };
   /** (bargames) darts (interiors/bargames.ts) */
   readonly bar: BarGames;
   /** (barfight) bar fights (interiors/fight.ts) */
@@ -1175,11 +1176,12 @@ export class InteriorSystem {
     if (!this.cur) return false;
     if (self) {
       const pos = new THREE.Vector3();
-      this.bubbles.say(text, pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z), {
+      pos.set(this.lastLocalHead.x, this.lastLocalHead.y + 0.15, this.lastLocalHead.z);
+      this.bubbles.say(text, pos, {
         who: nick,
         seconds: 5,
         worldBubble: true,
-        follow: () => pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z),
+        follow: () => (this.cur ? pos.set(this.lastLocalHead.x, this.lastLocalHead.y + 0.15, this.lastLocalHead.z) : null),
       });
       return true;
     }
@@ -1192,7 +1194,9 @@ export class InteriorSystem {
         worldBubble: true,
         follow: () => {
           if (this.remoteById(id) !== r || !r.cur || r.cur.interior !== this.cur) return null;
-          return pos.set(r.cur.x, r.cur.y + 2.1, r.cur.z);
+          const figure = this.remotePoses.get(id);
+          if (!figure) return null;
+          return pos.copy(figure.tag.position).setY(figure.tag.position.y + 0.15);
         },
       });
     }
@@ -1331,6 +1335,10 @@ export class InteriorSystem {
     this.lastLocal.x = fp.x;
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
+    const localDraw = this.life.pDrawn;
+    this.lastLocalHead.x = localDraw.x;
+    this.lastLocalHead.y = localDraw.y + (seat ? seat.y + 1.2 : s.brawl && s.brawl.downT > 0 ? 0.9 : 2.0);
+    this.lastLocalHead.z = localDraw.z;
     this.updateRemotes(dt, clock, beat, e.lay);
     if (this.afterDraw) {
       // hand-held props: local figure + remotes in this room

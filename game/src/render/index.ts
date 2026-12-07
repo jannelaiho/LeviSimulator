@@ -9,6 +9,7 @@ import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style"; // (style)
+import { ShadowCadence } from "./shadowCadence";
 
 export { quality, mountQualitySetting } from "./quality";
 
@@ -100,7 +101,7 @@ export class Graphics {
   private sunDir = new THREE.Vector3(0, 1, 0);
   private flagT = 0;
   private time = 0;
-  private frameN = 0;
+  private shadowCadence = new ShadowCadence();
   /** 0 day .. 1 night (set by main from the world clock) */
   night = 0;
   spec: TierSpec;
@@ -182,6 +183,8 @@ export class Graphics {
         L.shadow.bias = -0.0004;
         L.shadow.normalBias = 0.05;
         L.shadow.radius = 2.5;
+        L.shadow.needsUpdate = true;
+        this.shadowCadence.reset();
       }
     }
     if (was !== r.shadowMap.enabled)
@@ -328,9 +331,7 @@ export class Graphics {
     L.position.copy(f).addScaledVector(this.sunDir, 450);
     this.lastSet.copy(L.position);
     L.shadow.intensity = 0.85;
-    // A 2048 px shadow pass is useful at 30 Hz; dynamic casters do not need it every display frame.
-    this.frameN++;
-    L.shadow.autoUpdate = this.frameN % 2 === 0;
+    L.shadow.autoUpdate = this.shadowCadence.due(dt);
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
   }
 

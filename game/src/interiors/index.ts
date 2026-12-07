@@ -293,6 +293,7 @@ export class InteriorSystem {
   private remoteById: (id: number) => RemoteLike | undefined = () => undefined;
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
+  private roomGeneration = 0;
   private lastLocal = { x: 0, y: 0, z: 0 };
   private lastLocalHead = new THREE.Vector3();
   /** (bargames) darts (interiors/bargames.ts) */
@@ -567,6 +568,7 @@ export class InteriorSystem {
     const b = this.ensureBuilt(id)!;
     for (const [k, v] of this.built) v.root.visible = k === id;
     this.cur = id;
+    this.roomGeneration++;
     this.scene.background = new THREE.Color(e.lay.background);
     this.fog.color.set(e.lay.background);
     this.fog.near = 500;
@@ -608,6 +610,7 @@ export class InteriorSystem {
       if (b) b.root.visible = false;
     }
     this.cur = null;
+    this.roomGeneration++;
     this.bar.abort(); // (bargames)
     this.fight.reset(null, null); // (barfight)
     this.music.stop();
@@ -1175,6 +1178,7 @@ export class InteriorSystem {
   chatBubble(id: number, nick: string, text: string, self: boolean): boolean {
     if (!this.cur) return false;
     const room = this.cur;
+    const roomGeneration = this.roomGeneration;
     if (self) {
       const pos = new THREE.Vector3();
       pos.copy(this.lastLocalHead);
@@ -1182,7 +1186,7 @@ export class InteriorSystem {
         who: nick,
         seconds: 5,
         worldBubble: true,
-        follow: () => (this.cur === room ? pos.copy(this.lastLocalHead) : null),
+        follow: () => (this.cur === room && this.roomGeneration === roomGeneration ? pos.copy(this.lastLocalHead) : null),
       });
       return true;
     }
@@ -1194,7 +1198,7 @@ export class InteriorSystem {
         seconds: 5,
         worldBubble: true,
         follow: () => {
-          if (this.cur !== room || this.remoteById(id) !== r || !r.cur || r.cur.interior !== room) return null;
+          if (this.roomGeneration !== roomGeneration || this.cur !== room || this.remoteById(id) !== r || !r.cur || r.cur.interior !== room) return null;
           const figure = this.remotePoses.get(id);
           if (!figure) return null;
           return pos.copy(figure.tag.position);

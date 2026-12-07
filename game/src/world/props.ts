@@ -15,7 +15,17 @@ import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform
 import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns"; // (audit)
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
-import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
+import {
+  carVariant,
+  keepParkedPart,
+  N_CAR_STYLES,
+  N_CAR_VARIANTS,
+  paintForVariant,
+  placedWheelParts,
+  ROLE_HEX,
+  vehicleShape,
+  type ShapeKind,
+} from "../drive/vehicleLook"; // (vehicles)
 import { type SnowFoot, snowFoot, snowLook, snowShell } from "../drive/snowShell";
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // (flagfix) near flags as simulated cloth
@@ -91,19 +101,12 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 // low-detail, turned to face +z. The variant (roof box, rims) follows the paint colour so a taken car looks the same.
 function shapeProto(kind: ShapeKind, variant = 1): Proto {
   const sh = vehicleShape(kind, variant, true);
-  let src = [...sh.parts, ...placedWheelParts(sh, 0)];
-  if (BUDGET.on) src = src.filter((p) => p.role === "tyre" || bigPart(p.geo)); // (mobile) ~3x fewer triangles: body, glass, tyres
+  const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => keepParkedPart(p, BUDGET.on));
   const parts: Part[] = src.map((p) => ({
     geo: p.geo.clone().rotateY(Math.PI),
     color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
   }));
   return new Proto(parts);
-}
-/** (mobile) parts big enough to matter from a few metres away (bounding box > 0.15 m³) */
-function bigPart(g: THREE.BufferGeometry): boolean {
-  if (!g.boundingBox) g.computeBoundingBox();
-  const b = g.boundingBox!;
-  return (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 0.15;
 }
 const carProtos = new Map<string, Proto>();
 /** (vehicles) parked car / van / pickup; a car's body style + extras follow its paint (carVariant) like the drivable model */

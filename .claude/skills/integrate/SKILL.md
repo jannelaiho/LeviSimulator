@@ -21,8 +21,10 @@ All commands run in a worktree of the branch, from `game/` where they name `npm`
 A branch joins the batch only when all of these hold:
 
 1. **An independent review is posted** for the head commit, with the verdict **no blocking findings** (the
-   `review` skill). A rebase that changed nothing but the base needs no new review; any other change does. A
-   pull request made only of documents and agent rules (`*.md`, `.claude/`, `docs/`) needs none.
+   `review` skill). A new head caused only by commit metadata or ancestry changing, including a base-only
+   rebase with the same patch, keeps the existing review; verify that the patch is unchanged and do not launch
+   another reviewer. Any actual patch change needs a delta review. A pull request made only of documents and
+   agent rules (`*.md`, `.claude/`, `docs/`) needs none.
 2. **Authorship:**
 
    ```sh

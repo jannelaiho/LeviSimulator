@@ -74,7 +74,9 @@ instead of silently leaving the board unchanged. Project access and the `project
    `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
 8. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
    the judgment. On a follow-up, the handoff automatically names the prior reviewed commit and scopes the
-   review to that delta while rechecking unresolved blocking findings. To post their completed COMMENT review JSON, they use
+   review to that delta while rechecking unresolved blocking findings. A new head SHA alone does not need
+   another reviewer: when commit metadata or ancestry changed but the reviewed patch did not, keep the existing
+   review. To post their completed COMMENT review JSON, they use
    `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
 9. Stack one to three reviewed PR worktrees once with
    `tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm PR:WORKTREE ...`.

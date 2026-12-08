@@ -110,6 +110,8 @@ export const F = {
   taxiRide: 4,
 } as const;
 
+export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): boolean => kind === "taxi" && (flags & F.taxiRide) !== 0;
+
 /**
  * Emotes (src/player/emotes.ts): emote id 1..EMOTE_MAX in flags bits 20..23 (0 = none). Bits 16..19: held
  * improvised weapon (src/combat/weapons.ts weaponToBits: 1..13 carried (11..13 guns), 14..15 mid-throw, 0 = none). Old servers clamp flags to 16 bits (the emote is simply not shown); old clients

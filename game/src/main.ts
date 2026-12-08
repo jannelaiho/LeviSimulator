@@ -1276,13 +1276,19 @@ async function main(): Promise<void> {
     const info = drive.info(state);
     if (info?.only) return info.text;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
-    const parts = [sideDrivingGuide ? "" : promptFor("E", state), sideDrivingGuide ? "" : promptFor("Q", state), info?.text ?? ""];
+    const ePrompt = sideDrivingGuide ? "" : promptFor("E", state);
+    const qPrompt = sideDrivingGuide ? "" : promptFor("Q", state);
+    const parts = [ePrompt, qPrompt, info?.text ?? ""];
     if (p.mode === "lift" && (!CONTEXT_HINTS_ENABLED || TOUCH)) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return parts.filter(Boolean).join(" · ");
-    // (prompt2) desktop: standing controls (at the wheel, on a lift, seated, Q for what is in your hand…) show when the
-    // state begins, then fade; contextual targets stay while relevant (src/player/promptFade.ts)
+    // (prompt2) desktop: standing controls move to the side guide while it is visible; the bottom line is their fallback.
+    // Contextual targets stay while relevant (src/player/promptFade.ts).
     promptAll = parts.filter(Boolean).join(" · "); // debug / tests: the line before fading
     const eId = focusE()?.id ?? "E";
+    const standingE = isStandingE(eId, ePrompt) || isAmbientE(eId);
+    const covered = host.maybe("controlHints")?.showActions(standingE, ePrompt, qPrompt);
+    if (covered?.e) parts[0] = "";
+    if (covered?.q) parts[1] = "";
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") stillSince = now;
     // (fighthint) a new fight (none for FIGHT_OVER_S before): show the fight keys once, unless riding / driving / in a menu
@@ -1302,7 +1308,7 @@ async function main(): Promise<void> {
     const fightHint = fightOk && now - fightHintAt < FIGHT_HINT_S ? FIGHT_HINT : ""; // (fighthint)
     return promptFade.compose(
       [
-        { id: eId, html: parts[0], standing: isStandingE(eId, parts[0]) || isAmbientE(eId), ambient: isAmbientE(eId) },
+        { id: eId, html: parts[0], standing: standingE, ambient: isAmbientE(eId) },
         { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
         { id: "info", html: parts[2], standing: /^riding with/.test(parts[2]) },
         { id: "lift:ff", html: parts[3] ?? "", standing: true },

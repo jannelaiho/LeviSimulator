@@ -158,7 +158,7 @@ export class Brawl {
   }
 
   private say(c: FightCtx, b: Body, text: string): void {
-    c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // (subtitles) who
+    c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role), b); // (subtitles) who
   }
 
   /**

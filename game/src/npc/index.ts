@@ -177,7 +177,15 @@ export class NpcSystem {
       bodies: [],
       obstacles: [],
       budget: 1,
-      say: (text, x, y, z, small, who) => this.bubbles.say(text, v.set(x, y, z), { small, seconds: 2.4, who, prio: small ? 1 : 2 }), // (subtitles) who / prio
+      say: (text, x, y, z, small, who, speaker) =>
+        this.bubbles.say(text, v.set(x, y, z), {
+          small,
+          seconds: 2.4,
+          who,
+          prio: small ? 1 : 2,
+          speaker,
+          follow: speaker ? () => v.set(speaker.x, speaker.y + speaker.h + 0.3, speaker.z) : undefined,
+        }),
     };
     this.peds.onAmbient = (x, y, z, role) => {
       if (role === "reindeer") return;

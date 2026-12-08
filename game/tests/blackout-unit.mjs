@@ -24,7 +24,10 @@ const ok = (condition, message) => {
 };
 const venue = (id, kind, x) => ({ id, name: id, kind, x: x - 6, z: -x + 8, door: [x, -x] });
 const drinking = [venue("bar", "bar", 10), venue("club", "club", 20), venue("restaurant", "restaurant", 30)];
-const other = [venue("hotel", "hotel", 40), venue("shop", "shop", 50), venue("rental", "rental", 60), venue("sauna", "sauna", 70)];
+const noDirection = venue("bar-no-direction", "bar", 80);
+noDirection.x = noDirection.door[0];
+noDirection.z = noDirection.door[1];
+const other = [venue("hotel", "hotel", 40), venue("shop", "shop", 50), venue("rental", "rental", 60), venue("sauna", "sauna", 70), noDirection];
 const world = (venues) => ({
   features: {
     lifts: [],
@@ -65,7 +68,10 @@ ok(first.player.y === world([]).heightAt(first.player.x, first.player.z), "the p
 ok(first.player.mode === "walk" && first.player.liftId === null && first.player.venueId === null, "the player wakes on foot outside");
 
 const fallback = wake(7, other);
-ok(fallback.player.x === -100 && fallback.player.z === 100, "without drinking venues the village spawn is used instead of a non-drinking venue");
+ok(
+  fallback.player.x === -100 && fallback.player.z === 100,
+  "without directed drinking venues the village spawn is used instead of a venue with no outward direction",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

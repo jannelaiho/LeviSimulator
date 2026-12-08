@@ -19,7 +19,17 @@ fi
 releases=$(gh api "repos/$repo/releases?per_page=100")
 
 draft_release=$(printf '%s\n' "$releases" |
-  jq -c '[.[] | select(.draft == true)] | sort_by(.created_at) | last // empty')
+  jq -c '
+    [.[] |
+      select(.draft == true) |
+      select(
+        .tag_name |
+        test("^v((0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)|[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+)$")
+      )
+    ] |
+    sort_by(.created_at) |
+    last // empty
+  ')
 draft_release_id=$(printf '%s\n' "$draft_release" | jq -r '.id // empty')
 draft_tag=$(printf '%s\n' "$draft_release" | jq -r '.tag_name // empty')
 published_release=$(printf '%s\n' "$releases" |
@@ -36,52 +46,62 @@ latest_published=$(printf '%s\n' "$releases" |
 published_tag=$(printf '%s\n' "$latest_published" | jq -r '.tag_name // empty')
 published_at=$(printf '%s\n' "$latest_published" | jq -r '.published_at // empty')
 
+package_version=$(
+  node -e '
+    const version = require(process.argv[1]).version
+    if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) process.exit(1)
+    console.log(version)
+  ' ./game/package.json
+) || {
+  echo "release: game/package.json has an invalid semantic version" >&2
+  exit 1
+}
+version=$(
+  node -e '
+    const parse = (value) => value.split(".").map(Number)
+    const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+    const packageVersion = parse(process.argv[1])
+    const published = process.argv[2]
+    if (!published) {
+      console.log(process.argv[1])
+      process.exit()
+    }
+    const current = parse(published)
+    if (compare(packageVersion, current) > 0) {
+      console.log(process.argv[1])
+    } else {
+      current[2]++
+      console.log(current.join("."))
+    }
+  ' "$package_version" "$published_semver"
+)
 if printf '%s\n' "$draft_tag" |
   grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 then
-  tag=$draft_tag
-else
-  package_version=$(
-    node -e '
-      const version = require(process.argv[1]).version
-      if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) process.exit(1)
-      console.log(version)
-    ' ./game/package.json
-  ) || {
-    echo "release: game/package.json has an invalid semantic version" >&2
-    exit 1
-  }
+  draft_version=${draft_tag#v}
   version=$(
     node -e '
-      const parse = (value) => value.split(".").map(Number)
       const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
-      const packageVersion = parse(process.argv[1])
-      const published = process.argv[2]
-      if (!published) {
-        console.log(process.argv[1])
-        process.exit()
-      }
-      const current = parse(published)
-      if (compare(packageVersion, current) > 0) {
-        console.log(process.argv[1])
-      } else {
-        current[2]++
-        console.log(current.join("."))
-      }
-    ' "$package_version" "$published_semver"
+      const draft = process.argv[1].split(".").map(Number)
+      const calculated = process.argv[2].split(".").map(Number)
+      console.log(compare(draft, calculated) >= 0 ? process.argv[1] : process.argv[2])
+    ' "$draft_version" "$version"
+  )
+fi
+tag="v$version"
+while git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1; do
+  if [ "$tag" = "$draft_tag" ]; then
+    break
+  fi
+  version=$(
+    node -e '
+      const parts = process.argv[1].split(".").map(Number)
+      parts[2]++
+      console.log(parts.join("."))
+    ' "$version"
   )
   tag="v$version"
-  while git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1; do
-    version=$(
-      node -e '
-        const parts = process.argv[1].split(".").map(Number)
-        parts[2]++
-        console.log(parts.join("."))
-      ' "$version"
-    )
-    tag="v$version"
-  done
-fi
+done
 
 commits_file=$(mktemp)
 pull_requests_file=$(mktemp)

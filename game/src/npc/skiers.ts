@@ -26,7 +26,7 @@ export interface SkierHit {
   vx: number;
   vz: number;
 }
-const SKICOL_CRASH = 4.2;
+const SKICOL_CRASH = 7;
 const AV_MAX = 9;
 const GRID = 1024;
 const CELL = 6;

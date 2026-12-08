@@ -7,6 +7,7 @@ const out = await build({
       `export { fallRecovery, stepFall } from "./src/sim/fall.ts";`,
       `export { knockdownDuration } from "./src/sim/brawl.ts";`,
       `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
+      `export { seriousCollision } from "./src/sim/impacts.ts";`,
       `export { crash } from "./src/sim/physics.ts";`,
       `export { applySkiStashCommand } from "./src/sim/skiStash.ts";`,
       `export { xcBalanceLimit } from "./src/sim/xc.ts";`,
@@ -21,7 +22,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { newState, stepFall, crash, applySkiStashCommand, fallRecovery, knockdownDuration, xcBalanceLimit, walkCollisionDownTime } = M;
+const { newState, stepFall, crash, applySkiStashCommand, fallRecovery, knockdownDuration, xcBalanceLimit, walkCollisionDownTime, seriousCollision } = M;
 
 let failed = 0;
 const check = (condition, name) => {
@@ -97,6 +98,8 @@ const flatLimit = xcBalanceLimit(false, 0, 0);
 check(xcBalanceLimit(false, 0, -0.25) > flatLimit && xcBalanceLimit(true, 0, 0) > flatLimit, "XC skis tolerate downhill corners and an active plough");
 check(xcBalanceLimit(false, 0.5, 0) < flatLimit, "intoxication still reduces XC balance margin");
 check(walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) > 0, "ordinary walking impacts stagger while sprint impacts can knock you down");
+check(!seriousCollision("ski", 6.9) && seriousCollision("ski", 7), "slow ski bumps stay soft below the crash threshold");
+check(!seriousCollision("vehicle", 4.9) && seriousCollision("vehicle", 5), "a slow vehicle brush is not a run-over");
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

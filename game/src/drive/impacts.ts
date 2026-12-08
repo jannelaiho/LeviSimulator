@@ -29,6 +29,7 @@ import {
   hitDeer,
   rideInto,
   runOver,
+  seriousCollision,
   skiCrash as skiCrashSim,
   smashProp,
   type DeerOutcome,
@@ -142,14 +143,14 @@ const HIT_BY_SKIER = [
   "Hit by a skier! Skis, poles and apologies everywhere.",
   "A snowboarder cleans you up like a bowling pin.",
 ];
-const PEOPLE_SKI = 4.2;
-const CAR_HIT = 2.2;
+const PEOPLE_SKI = 7;
+const CAR_HIT = 5;
 
 export interface RideHitter {
   rideBody(): { x: number; z: number; yaw: number; v: number; ds: number; air: number } | null;
   struck(tier: 0 | 1 | 2): void;
 }
-const RIDE_TROT = 2.6,
+const RIDE_TROT = 4.2,
   RIDE_GALLOP = 7;
 const RIDE_POW = ["PORO!", "BOINK!", "TÖMPS!", "*SNORT*", "STRIKE!"];
 const DEER_SKIP = (b: Body): boolean => b.kind === "deer" || b.kind === "moose" || b.kind === "bear" || b.kind === "wild";
@@ -273,7 +274,7 @@ export class Impacts {
     const rel = Number.isFinite(h.rel) ? h.rel : 0;
     const ux = h.ux,
       uz = h.uz;
-    if (rel >= PEOPLE_SKI) {
+    if (seriousCollision("ski", rel)) {
       audio.play("thump", p, { gain: 0.9 });
       this.d.npcs.pow(pick(SKI_POW), p.x, p.y + 1.4, p.z, rel > 8);
       const line = pick(HIT_BY_SKIER);
@@ -471,7 +472,7 @@ export class Impacts {
       const halfW = sp.wid / 2 + b.r;
       const inBox = Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW;
       if (inBox) {
-        if (aspd >= CAR_HIT && !this.recently(b, 1.5)) {
+        if (seriousCollision("vehicle", aspd) && !this.recently(b, 1.5)) {
           if (b.kind === "deer") this.carDeer(s, v, b);
           else this.runOverNpc(s, v, b);
           continue;
@@ -1120,7 +1121,7 @@ export class Impacts {
       if (this.recently(b, 2)) continue;
       this.hitT.set(b, this.time);
       const deer = b.kind === "deer" || b.kind === "bear" || b.kind === "moose";
-      if (spd >= PEOPLE_SKI) {
+      if (seriousCollision("ski", spd)) {
         const f = deer ? 0.15 : 0.65;
         this.d.npcs.launch(b, p.vx * f, deer ? 0.8 : 2.2 + spd * 0.18, p.vz * f, deer ? 1 : 4 + Math.random() * 2);
         this.d.npcs.pow(deer ? pick(DEER_POW) : pick(SKI_POW), b.x, b.y + 1.4, b.z, spd > 9);

@@ -15,6 +15,15 @@ import type { SimState, SimWorld } from "./types";
 
 export type HitWhat = "person" | "kid" | "deer" | "patrol" | "player";
 
+export type CollisionMode = "ski" | "vehicle" | "ride";
+
+export function seriousCollision(mode: CollisionMode, speed: number): boolean {
+  if (!Number.isFinite(speed) || speed <= 0) return false;
+  if (mode === "ski") return speed >= 7;
+  if (mode === "ride") return speed >= 7;
+  return speed >= 5;
+}
+
 const RUN_OVER = [
   "Human bowling: STRIKE! Somebody is already dialling 112.",
   "You hit a pedestrian. They bounce surprisingly well. Witnesses are filming.",

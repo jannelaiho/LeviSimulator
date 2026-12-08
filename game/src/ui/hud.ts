@@ -160,7 +160,11 @@ export class Hud {
       // (prompt2) fade out (standing controls going quiet), then out of the layout
       const t = performance.now();
       if (!this.promptOff) (this.promptOff = t), (this.prompt.style.opacity = "0");
-      else if (t - this.promptOff > 380) (this.prompt.style.display = "none"), (this.promptOff = 0);
+      else if (t - this.promptOff > 380) {
+        this.prompt.style.display = "none";
+        setHTML(this.prompt, "");
+        this.promptOff = 0;
+      }
     }
     // "click to grab the mouse": a few seconds, then it gets out of the way (keyboard-only works fine)
     const now = performance.now();

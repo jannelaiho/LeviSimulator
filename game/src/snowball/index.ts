@@ -433,7 +433,7 @@ export class SnowballGlue {
     if (!sc) return;
     const p = s.player;
     // knocked over / went in / mode change: lose it
-    if (s.interior || (s.brawl?.downT ?? 0) > 0 || (p.mode !== "walk" && p.mode !== "ski") || s.crime?.weapon || s.carry?.hand) {
+    if (ladderClimbing(s) || s.interior || (s.brawl?.downT ?? 0) > 0 || (p.mode !== "walk" && p.mode !== "ski") || s.crime?.weapon || s.carry?.hand) {
       this.scoop = null;
       return;
     }

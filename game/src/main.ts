@@ -1201,11 +1201,12 @@ async function main(): Promise<void> {
     if (code === "Backspace") return quests.quitFocused(); // quit the tracked quest (press twice)
     if (code === "KeyM") return toggleMap(true);
     // old keys J (events panel) · Shift+J (arrow target) · P (join) · L (ping) still work, unlisted
-    if (events.onKey(code, e, state, commands)) return;
+    if (!ladderClimbing(state) && events.onKey(code, e, state, commands)) return;
     const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
+    const onLadder = ladderClimbing(state);
     // E = interact with what's here, Q = your own stuff (prompts and behaviour both come from the action registry)
     if (code === "KeyE" || code === "KeyQ") {
-      if (code === "KeyQ" && shift && !state.interior && buttSlide(state, commands)) return;
+      if (code === "KeyQ" && shift && !state.interior && !onLadder && buttSlide(state, commands)) return;
       if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke(); // (prompt2) nothing happened: show the controls again
       return;
     }
@@ -1225,7 +1226,7 @@ async function main(): Promise<void> {
     }
     if (state.interior) return;
     if (audio.radio?.onKey(code, state)) return; // (radio) K in a car / taxi: radio low / loud / off
-    if (drive.onKey(code, state, commands)) return; // old aliases at the wheel (V hood cam, R horn, B brush)
+    if (!onLadder && drive.onKey(code, state, commands)) return; // old aliases at the wheel (V hood cam, R horn, B brush)
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)

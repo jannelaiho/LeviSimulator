@@ -134,6 +134,19 @@ try {
     "closing and related issue links are included once per note, including across categories",
   );
 
+  const escapedNewlines = buildReleaseNotes(
+    [
+      {
+        number: 191,
+        mergeCommit: { oid: "escaped" },
+        body: "## Checks\\n\\n- Passed\\n\\n## Release notes\\r\\n\\r\\n**Fixes**\\n\\n- A fix with escaped separators.",
+      },
+    ],
+    ["escaped"],
+    "owner/repo",
+  );
+  check(escapedNewlines.includes("- A fix with escaped separators."), "literal newline escapes in pull request bodies do not hide release notes");
+
   const missingTag = run();
   check(missingTag.status === 0, `an untagged draft is updated successfully${resultDetail(missingTag)}`);
   check(missingTag.calls.includes("git push origin deadbeef:refs/tags/v2026.12.07.1"), "a missing draft tag is created without force");

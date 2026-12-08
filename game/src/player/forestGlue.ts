@@ -10,7 +10,6 @@ import { ANIMAL_KINDS, SCENE_KINDS } from "../npc/forestLife";
 import type { SimState, ToastKind } from "../sim/types";
 import type { DriveSystem } from "../drive";
 
-/** emotes loud enough to scare wildlife (Moi!, Humppa, Jee!, Kippis!), as for the bear */
 const LOUD_EMOTES = new Set([1, 3, 4, 7]);
 
 const LINES: Partial<Record<ForestEvent, [string, ToastKind]>> = {
@@ -30,7 +29,6 @@ const LINES: Partial<Record<ForestEvent, [string, ToastKind]>> = {
   photographers: ["Aurora photographers with tripods, staring at the cloud. Keep your head torch off.", "info"],
   dogVisit: ["The hunters' spitz runs up, barks at you twice and goes back to work. You've been inspected.", "info"],
 };
-/** shown once per session per event (the rest once per encounter, rate-limited) */
 const ONCE = new Set<ForestEvent>(["pounce", "owl", "chase", "ptarmigan", "huntersNear", "herder", "photographers", "dogVisit", "wolverine"]);
 
 const SELFIE: Record<string, string> = {
@@ -61,9 +59,7 @@ export class ForestGlue {
       getState: () => SimState;
       emote: () => number;
       toast: (text: string, kind: ToastKind) => void;
-      /** paw / hoof prints (src/fx/tracks.ts), optional */
       print?: (x: number, z: number, fx: number, fz: number, size: number) => void;
-      /** Frostagram's last snapshot (src/player/phone.ts lastShot) */
       lastShot?: () => string | null;
     },
   ) {
@@ -89,7 +85,6 @@ export class ForestGlue {
     o.vz = v ? v.vz : Number.isFinite(p.vz) ? p.vz : 0;
     o.vehicle = !!v;
     o.sprint = !v && p.mode === "walk" && Math.hypot(o.vx, o.vz) > 4.2;
-    // Frostagram: an animal in the shot?
     const shot = this.o.lastShot?.() ?? null;
     if (shot && shot !== this.lastShot) {
       const k = this.o.npcs.forest.animalInFrame(30);
@@ -122,14 +117,10 @@ export class ForestGlue {
     this.o.toast(line[0], line[1]);
   }
 
-  // ---------------------------------------------------------------- debug (window.__levi.forest)
-
-  /** A small animal (or a flock) right in front of you. */
   spawnNear(kind: AnimalKind = "hare", dist = 0): string {
     if (!ANIMAL_KINDS.includes(kind)) return "kinds: " + ANIMAL_KINDS.join(", ");
     return this.o.npcs.forestSpawn(kind, dist) ? kind : "no room";
   }
-  /** A scene right in front of you. */
   scene(kind: SceneKind = "chase"): string {
     if (!SCENE_KINDS.includes(kind)) return "scenes: " + SCENE_KINDS.join(", ");
     return this.o.npcs.forestScene(kind) ? kind : "failed (no spot / budget)";
@@ -147,7 +138,6 @@ export class ForestGlue {
   get sites() {
     return this.o.npcs.forest.siteList;
   }
-  /** hide everything and stop spawning (screenshots) */
   pause(on = true): void {
     this.o.npcs.forest.paused = on;
     if (on) this.o.npcs.forest.clear();
@@ -155,11 +145,9 @@ export class ForestGlue {
   clear(): void {
     this.o.npcs.forest.clear();
   }
-  /** debug: most open view direction from (x, z) */
   openYaw(x: number, z: number): number {
     return this.o.npcs.forest.openYaw(x, z);
   }
-  /** fast-forward the spawn clocks */
   soon(): void {
     const f = this.o.npcs.forest;
     f.animalT = f.nextAnimal;

@@ -6,14 +6,12 @@
  * first time the player tries to speak.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
-import { TOUCH } from "../ui/device"; // touch talks with the TALK pill (src/ui/touchModes.ts)
+import { TOUCH } from "../ui/device";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
 export interface VoiceUi {
   refresh(): void;
-  /** the HUD chip: shown while voice is on in a trip, `on` = transmitting right now */
   live(show: boolean, on: boolean): void;
-  /** a short one-time line next to the chip (e.g. the microphone was refused) */
   hint(text: string): void;
 }
 
@@ -77,7 +75,6 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     if (extra && box.parentElement !== extra) extra.append(box);
   };
   mount();
-  // re-sync when the panel opens (device names, nearby list)
   document.querySelector(".snd-btn")?.addEventListener("click", () => (mount(), render(true)));
   for (const t of ["click", "keydown"]) box.addEventListener(t, (e) => e.stopPropagation());
 
@@ -98,7 +95,6 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
           .map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.deviceId ? "selected" : ""}>${esc(d.label || `Microphone ${i + 1}`)}</option>`)
           .join("")}</select></label>`;
       if (v.inMeet && s.mode !== "listen")
-        // only while inside the meeting room
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
       const list = v.roster();
       if (list.length)
@@ -140,14 +136,13 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     kindNow: MicChip | "" = "";
   return {
     hint(text) {
-      if (hinted) return; // one line per session is enough
+      if (hinted) return;
       hinted = true;
       hintEl.textContent = text;
       hintEl.classList.add("show");
       setTimeout(() => hintEl.classList.remove("show"), 6000);
     },
     refresh: () => {
-      // not while the player is using a control in it (a re-render would close an open dropdown) or it is hidden
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
     },

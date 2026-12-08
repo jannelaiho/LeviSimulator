@@ -17,13 +17,8 @@ import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
 
 export type SkiKind = "downhill" | "classic" | "skate";
-export type SkiHireCommand =
-  | { type: "skiHire"; a: "reissue" }
-  /** the courier is standing next to you: pay and take the bag (fee = delivery fee, clamped here) */
-  | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number }
-  | SkiStashCommand; // stash / fetch your skis, put them away / carry them (sim/skiStash.ts)
+export type SkiHireCommand = { type: "skiHire"; a: "reissue" } | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number } | SkiStashCommand;
 
-/** fresh pair on an existing contract */
 export const REISSUE_FEE = 8;
 export const DELIVERY_MIN = 9;
 export const DELIVERY_MAX = 29;
@@ -31,7 +26,6 @@ export const DELIVERY_MAX = 29;
 const RENT_ITEM = { downhill: "rental", classic: "xcclassic", skate: "xcskate" } as const;
 export const SKI_LABEL: Record<SkiKind, string> = { downhill: "downhill skis", classic: "XC classic skis", skate: "XC skate skis" };
 
-/** What a delivery of `kind` (+ a lift pass) costs this player right now: skis part, pass part, delivery fee. */
 export function deliveryQuote(
   s: SimState,
   kind: SkiKind,
@@ -47,16 +41,14 @@ export function deliveryQuote(
   return { skis, pass: lp, fee: f, total: skis + lp + f, nothing: have && !lp };
 }
 
-/** Called by buy() after a rental: the contract follows the pair you walked out with. */
 export function noteRental(s: SimState, kind: SkiKind): void {
   s.stats.skiRental = kind;
 }
 
-/** Entries for a rental hut / hotel ski storage (menus open through main.ts; "skihire:*" actions come back to SkiHire.onPick). */
 export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } = {}): MenuEntry[] {
   const st = s.stats;
   const out: MenuEntry[] = [];
-  const stash = stashOf(s); // a stashed own pair: the counter fetches it instead of a re-issue
+  const stash = stashOf(s);
   if (stash && !stash.stolen && !st.hasSkis)
     out.push({
       kind: "action",
@@ -91,14 +83,13 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
     give(s, st.skiRental);
     return toast(s, `"Lost them? Happens every day." A fresh pair of ${SKI_LABEL[st.skiRental]}, same contract, €${REISSUE_FEE}. Q to put them on.`, "good");
   }
-  // deliver
   const q = deliveryQuote(s, c.kind, c.pass, c.fee);
   if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier sighs, zips the bag shut and leaves.`, "bad");
   st.money -= q.total;
   const bits: string[] = [];
   if (q.skis > 0 || !st.hasSkis) {
     if (s.drive?.skis) {
-      s.drive.skis = null; // the courier "returns" the borrowed pair. No questions asked.
+      s.drive.skis = null;
       s.drive.chaser = null;
     }
     give(s, c.kind);

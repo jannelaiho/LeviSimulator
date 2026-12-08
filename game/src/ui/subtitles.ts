@@ -15,14 +15,11 @@ export interface Sub {
   prio: number;
   ttl: number;
   life: number;
-  /** speaker colour (the cue over the head uses it too) */
   color: string;
-  /** being pushed out by a newer line (fades quickly, no longer counts as showing) */
   dying: boolean;
 }
 
 const MAX = 3;
-/** per-speaker name colours: signal yellow first (the theme accent), then a few that read on snow and night */
 const NAME_COLORS = ["#ffc400", "#7fd3ff", "#ff9ec7", "#9be38a", "#ffb070", "#c79bff"];
 const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw);display:flex;flex-direction:column;align-items:center;
@@ -75,18 +72,15 @@ class Strip {
     return this.root;
   }
 
-  /** Colour for a speaker name (stable per name). */
   colorFor(who: string): string {
     return NAME_COLORS[hash(who) % NAME_COLORS.length];
   }
 
-  /** Offer a line; returns the shown line, or null when it was dropped (duplicate / rate limit / full). */
   offer(text: string, who: string | undefined, prio: number, seconds: number): Sub | null {
     const now = performance.now() / 1000;
     const key = (who ?? "") + "|" + text;
     const same = this.live.find((s) => s.key === key && !s.dying);
     if (same) {
-      // repeat of a line still on screen: just keep it up a bit longer
       same.ttl = Math.max(same.ttl, Math.min(same.life, 2));
       return null;
     }
@@ -143,7 +137,6 @@ class Strip {
     if (!this.ui || !this.ui.isConnected) this.ui = document.querySelector(".ui");
     if (!this.prompt || !this.prompt.isConnected) this.prompt = document.querySelector<HTMLElement>(".hud-prompt");
     if (!this.photo || !this.photo.isConnected) this.photo = document.querySelector<HTMLElement>(".ph-sf");
-    // hidden on the title screen and in photo mode (the viewfinder has its own bottom bar)
     root.classList.toggle("off", !!this.ui?.classList.contains("pregame") || !!this.photo?.classList.contains("show"));
     root.classList.toggle("cap2", !!this.prompt && this.prompt.style.display === "block");
     if (document.documentElement.classList.contains("touch")) {
@@ -169,14 +162,11 @@ class Strip {
     const obs: DOMRect[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(".tc.on .b, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow")) {
       const r = el.getBoundingClientRect();
-      // (only the bottom half matters: the top button row is not in the way)
       if (r.width < 1 || r.height < 1 || r.bottom < H * 0.5 || getComputedStyle(el).visibility === "hidden") continue;
       obs.push(r);
     }
-    // the strip's own height (2 lines, maybe wrapped), at least two short lines
     const band = Math.max(44, Math.min(110, root.offsetHeight || 0));
     const score = (g: [number, number]): number => g[1] - g[0] - Math.abs((g[0] + g[1]) / 2 - W / 2) * 0.8;
-    // lowest bottom offset with a wide enough free gap (between the stick and the buttons, under or over the prompt)
     for (let bottom = 12; bottom <= H * 0.45; bottom += 14) {
       const lo = H - bottom - band,
         hi = H - bottom;
@@ -201,11 +191,9 @@ class Strip {
       st.bottom = bottom === 12 ? "calc(12px + env(safe-area-inset-bottom))" : bottom + "px";
       return;
     }
-    // nothing free in the lower half (tiny screen): centred, just under the middle
     const w = Math.min(560, W * 0.6);
     Object.assign(root.style, { left: (W / 2 - w / 2).toFixed(0) + "px", width: w.toFixed(0) + "px", bottom: (H * 0.45).toFixed(0) + "px" });
   }
 }
 
-/** The one subtitle strip (shared by the outdoor, interior and shotski Bubbles). */
 export const subtitles = new Strip();

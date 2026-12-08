@@ -1,19 +1,16 @@
 // climb2, part 1 of 3: a bench. Space beside it hops (no vault unless the keys point into it); facing it
 // standing still hops too; W + Space into it vaults / steps onto it; a drunk vault can fail but never gets stuck.
-// (The parts of the old tests/climb2.mjs: climb2-hop, climb2-car, climb2-top; shared setup in helpers/climb2.mjs.)
 import { check, finish, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findBench } from "../helpers/climb2.mjs";
 
 const { browser, A, tp, rec, stopRec, pstate } = await openClimb();
 
-// ---- 2. a bench: beside it Space hops; facing it standing still hops; W + Space into it vaults / steps onto it
 const bench = await findBench(A);
 if (check(!!bench, "a bench to stand beside")) {
   const b = bench;
   const bx = b.x + b.nx * b.d,
     bz = b.z + b.nz * b.d;
-  // beside it, facing along it
   await tp(bx, bz, Math.atan2(-b.c, b.s));
   await simWait(A, 0.7);
   await rec();
@@ -22,7 +19,6 @@ if (check(!!bench, "a bench to stand beside")) {
   let r = await stopRec();
   console.log(`bench beside: acts ${r.kinds} maxUp ${r.maxUp.toFixed(2)}`);
   check(!r.kinds.length && r.maxUp > 0.2, `beside a bench Space is a plain hop (acts [${r.kinds}], up ${r.maxUp.toFixed(2)})`);
-  // facing it, no keys
   await tp(bx, bz, Math.atan2(b.nx, b.nz));
   await simWait(A, 0.7);
   await rec();
@@ -31,7 +27,6 @@ if (check(!!bench, "a bench to stand beside")) {
   r = await stopRec();
   console.log(`bench facing still: acts ${r.kinds} maxUp ${r.maxUp.toFixed(2)}`);
   check(!r.kinds.length && r.maxUp > 0.2, `facing it standing still, Space is a hop too (acts [${r.kinds}])`);
-  // W held into it
   await tp(bx, bz, Math.atan2(b.nx, b.nz));
   await simWait(A, 0.7);
   await rec();
@@ -46,8 +41,6 @@ if (check(!!bench, "a bench to stand beside")) {
   check(r.kinds.includes(0) || r.kinds.includes(1), `W + Space into it vaults / steps onto it (acts [${r.kinds}])`);
 }
 
-// ---- 1. drunk vault: some fail (a stumble / fall), none get stuck. Every wait and key hold is in sim time: on a busy
-// machine 1.6 s of wall time can be a fraction of that in the sim, and an act still running then is not stuck
 if (bench) {
   let fails = 0,
     stuck = 0;
@@ -102,5 +95,5 @@ if (bench) {
   });
 }
 
-errorsOk("A", A, true); // the old climb2's one console-error check (the other parts guard it with a FAIL-only line)
+errorsOk("A", A, true);
 await finish(browser);

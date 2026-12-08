@@ -1,8 +1,4 @@
 // Frostagram feed: A snaps + posts, B gets the "new posts" pill, sees / likes / reports the post; the
-// 30 s rate limit; own-post menu; reported post hidden for B only; offline feed + private snap; A deletes.
-// The feed is ONE global store for all rooms (worker/feed.ts) and a dev server keeps its state between runs,
-// so the test follows its own post by id (older posts may be listed too) and deletes it at the end.
-// Server limits to keep in mind: one post per 30 s per player (tested here) and one per 10 s per IP.
 import { chromium } from "playwright";
 import { GPU_ARGS, SLACK, check, finish, until, shot, watchErrors, realErrors, boot } from "../lib.mjs";
 const CAPTION = "Kaamos vibes <script>alert(1)</script> at the fell";
@@ -18,9 +14,6 @@ async function player() {
   await boot(page, { online: true });
   await page.evaluate(() => {
     window.__levi.phone.download = false;
-    // every toast the phone / the feed raises, the moment it raises it: the HUD shows toasts one at a time behind
-    // its queue of boot hints / ambient lines, which held "Posted", the like, "Kept private" and "Snapped!" back by
-    // 7-40 s each
     window.__feedToasts = [];
     for (const o of [window.__levi.phone.o, window.__levi.phone.feed.o]) {
       const raise = o.toast;
@@ -33,7 +26,6 @@ async function player() {
   return page;
 }
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent));
-/** a toast with this text is on screen, or the feed raised it (it waits in the HUD's queue) */
 const hasToast = (p, re, ms = 10000) =>
   until(
     p,
@@ -46,12 +38,10 @@ const hasToast = (p, re, ms = 10000) =>
     ms,
   );
 const app = (p, name, ms = 8000) => until(p, (n) => window.__levi.phone.app === n, name, ms);
-/** phone keys: press, then wait for the screen it leads to */
 const key = async (p, code, screen) => {
   await p.keyboard.press(code);
   return app(p, screen);
 };
-/** the feed screen finished loading its first page */
 const feedLoaded = (p) =>
   until(
     p,
@@ -65,19 +55,17 @@ const feedLoaded = (p) =>
 const openFeed = async (p) => {
   if ((await p.evaluate(() => window.__levi.phone.app)) !== "feed") await key(p, "KeyG", "feed");
   return feedLoaded(p);
-}; // online, Frostagram opens on the feed
+};
 const postIds = (p) => p.evaluate(() => [...document.querySelectorAll(".fg-post")].map((e) => Number(e.dataset.id)));
 const sheetOpen = (p) => p.evaluate(() => window.__levi.phone.feed.sheetOpen);
 
 const [A, B] = await Promise.all([player(), player()]);
-// B opens the feed first (posts of earlier suite runs may be there)
 check((await key(B, "KeyO", "home")) && (await key(B, "Digit3", "feed")) && (await openFeed(B)), "B: phone → Frostagram → feed loaded");
 await shot(B, "1_B_feed_empty");
 const before = await postIds(B);
 console.log("B feed before:", before.length, "older post(s);", await B.evaluate(() => document.querySelector(".fg-end")?.textContent));
-// A snaps + posts
-check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "feed")) && (await key(A, "KeyC", "selfie")), "A: phone → Frostagram feed → C: selfie camera"); // feed first
-await A.keyboard.press("Digit2"); // emote 2 for the photo
+check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "feed")) && (await key(A, "KeyC", "selfie")), "A: phone → Frostagram feed → C: selfie camera");
+await A.keyboard.press("Digit2");
 await A.waitForTimeout(500);
 await A.keyboard.press("Space");
 const jpg = await until(A, () => window.__levi.phone.lastFeedShot, null, 10000);
@@ -106,7 +94,6 @@ console.log(
   await A.evaluate(() => window.__levi.phone.feed.lastError),
 );
 check(!!posted && !(await sheetOpen(A)) && id > 0, `A posted (post #${id}), sheet closed`);
-// B: live "new posts" pill, then the post itself
 const pill = await until(B, () => document.querySelector(".fg-pill")?.classList.contains("show"), null, 10000);
 console.log("B pill shown:", !!pill);
 check(!!pill, "B got the 'New posts' pill");
@@ -140,7 +127,6 @@ await shot(B, "4_B_feed_post");
 check(!!shown && post?.img === 560 && post.first, `B sees A's post on top with its photo (${post?.img} px)`);
 check(post?.cap === CAPTION && post.tags === 0 && A.dialogs + B.dialogs === 0, "caption shown as plain text (the <script> is escaped)");
 check(/Day \d+ · \d\d:\d\d/.test(post?.meta ?? ""), `place + game time on the post (${post?.meta})`);
-// B likes -> A toast
 await B.click(`${card} .fg-like`);
 const liked = await until(
   B,
@@ -155,7 +141,6 @@ console.log(
   "B like:",
   await B.evaluate((sel) => document.querySelector(sel + " .fg-like").className + " " + document.querySelector(sel + " .fg-like span").textContent, card),
 );
-// the like is a phone notification now ("<nick> liked your photo"); the old toast only with notifications off
 const likeToast = await until(
   A,
   () =>
@@ -171,7 +156,6 @@ console.log("A notifications after like:", await A.evaluate(() => (window.__levi
 await shot(A, "5_A_like_notification");
 check(!!liked, "B's like is on (1)");
 check(!!likeToast, "A got the like (phone notification)");
-// A: rate limit (second post right away)
 await A.keyboard.press("Space");
 check(!!(await until(A, () => window.__levi.phone.feed.sheetOpen, null, 8000)), "A snapped again: post sheet open");
 await A.keyboard.press("Enter");
@@ -191,14 +175,12 @@ await A.keyboard.press("Escape");
 const kept = await hasToast(A, /Kept private/);
 console.log("A after Esc keep private:", await sheetOpen(A), (await toasts(A)).slice(-1));
 check(!!kept && !(await sheetOpen(A)), "Esc keeps the second snap private");
-// A views the feed: own post (delete menu)
 check(!!(await openFeed(A)), "A: feed loaded");
 await A.click(`${card} .fg-more`);
 const menu = await until(A, (sel) => document.querySelector(sel + " .fg-menu.show")?.textContent, card, 5000);
 await shot(A, "7_A_feed_own_menu");
 console.log("A menu:", menu);
 check(menu === "Delete", "A's own post offers Delete");
-// B reports
 await B.click(`${card} .fg-more`);
 await until(B, (sel) => !!document.querySelector(sel + " .fg-menu.show"), card, 5000);
 await shot(B, "8_B_menu");
@@ -210,7 +192,6 @@ await B.click(`${card} .fg-menu [data-m=report]`);
 const reported = await until(B, () => [...document.querySelectorAll(".fg-gone")].some((e) => /Reported\. Hidden for you/.test(e.textContent)), null, 5000);
 console.log("B after report:", await B.evaluate(() => document.querySelector(".fg-gone")?.textContent), "server said", await flagged);
 check(!!reported && (await flagged) === 200, "B reported the post: hidden at once, server took the report");
-// B reopens: reported post stays hidden for B, still visible for A
 await key(B, "Escape", "home");
 await key(B, "Digit3", "feed");
 check(!!(await openFeed(B)), "B: feed reloaded");
@@ -223,7 +204,6 @@ check(!!(await openFeed(A)), "A: feed reloaded");
 const aIds = await postIds(A);
 console.log("A posts after B's report:", aIds.length);
 check(aIds.includes(id), "A still sees the post after B's report");
-// offline: B drops the connection
 await key(B, "Escape", "home");
 await B.evaluate(() => window.__leviNet.client.stop());
 await until(B, () => window.__leviNet.client.status === "offline", null, 5000);
@@ -247,13 +227,11 @@ await B.keyboard.press("Space");
 const snapped = await until(B, () => !!window.__levi.phone.lastShot, null, 10000);
 console.log("B offline snap: postcard", !!snapped, "sheet", await sheetOpen(B), (await toasts(B)).slice(-1));
 check(!!snapped && !(await sheetOpen(B)) && !!(await hasToast(B, /Snapped!/)), "offline: the snap is a private postcard, no post sheet");
-// A deletes its post (also keeps the server's feed from growing run after run)
 await A.click(`${card} .fg-more`);
 await A.click(`${card} .fg-menu [data-m=del]`);
-await A.click(`${card} .fg-menu [data-m=del]`); // "Delete? Tap again"
+await A.click(`${card} .fg-menu [data-m=del]`);
 const deleted = await until(A, () => [...document.querySelectorAll(".fg-gone")].some((e) => /Deleted/.test(e.textContent)), null, 10000);
 check(!!deleted, "A deleted its post");
-// errors: the refused second post is a 429 the browser logs; anything else is a failure
 console.log("errors A", A.errors, "B", B.errors);
 const aErr = realErrors(A, /status of 429/),
   bErr = realErrors(B);

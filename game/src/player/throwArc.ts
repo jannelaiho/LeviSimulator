@@ -10,9 +10,8 @@ import { LOOT_THROW_DRAG, LOOT_THROW_SPEED } from "../loot/defs";
 
 export const PROJ_G = 9.81;
 export const THROW_DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009, ...LOOT_THROW_DRAG };
-export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : ((LOOT_THROW_SPEED as Partial<Record<WeaponId, number>>)[w] ?? 14)); // pebbles fly fast
+export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : ((LOOT_THROW_SPEED as Partial<Record<WeaponId, number>>)[w] ?? 14));
 
-/** Launch velocity for a throw of `w` from `from` facing `yaw`, aimed at `target` (aim assist) if any. */
 export function throwVelocity(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, out: THREE.Vector3): THREE.Vector3 {
   const speed = throwSpeed(w);
   const k = THROW_DRAG[w] ?? 0.01;
@@ -20,7 +19,6 @@ export function throwVelocity(w: WeaponId, from: THREE.Vector3, yaw: number, tar
     const dx = target.x - from.x,
       dz = target.z - from.z;
     const d = Math.hypot(dx, dz) || 1;
-    // flight time with drag slowing the horizontal speed: d = ln(1 + k v t) / k
     const t = Math.max(0.15, (Math.exp(k * d) - 1) / (k * speed));
     return out.set((dx / d) * speed, (target.y - from.y + 0.5 * PROJ_G * t * t) / t, (dz / d) * speed);
   }
@@ -58,7 +56,6 @@ export class ThrowArc {
     this.group.visible = false;
   }
 
-  /** Show the arc for a throw of `w` from `from` (facing yaw, aim-assist target or null). */
   show(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, time: number): void {
     throwVelocity(w, from, yaw, target, V);
     const k = THROW_DRAG[w] ?? 0.01;
@@ -67,7 +64,6 @@ export class ThrowArc {
     let n = 0,
       t = 0,
       landed = false;
-    // a dot every ~0.06 s of flight, marching slowly along the arc so it reads as a path
     const spacing = 0.06,
       offset = (time * 0.12) % spacing;
     let next = offset;

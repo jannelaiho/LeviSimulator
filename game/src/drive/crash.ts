@@ -41,7 +41,6 @@ export interface CrashDeps {
 }
 
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-/** car-ish NPC types whose driver gets out (car, taxi) */
 const DRIVER_OUT = new Set([0, 1]);
 const DRIVER_LINES = [
   "Perkele… my car!",
@@ -57,8 +56,6 @@ const DRIVER_LINES = [
 const DRIVER_TO_REMOTE = ["Hey! HEY! Watch where you're going!"];
 const BYSTANDERS = ["Oh no!", "Is everyone OK?", "Soitan 112. (Calling 112.)", "Did you see that?", "Voi ei… (Oh no…)", "That was loud."];
 
-// ---------------------------------------------------------------- particles
-
 const MAX_DEB = 280;
 const MAX_SPK = 140;
 const M4 = new THREE.Matrix4();
@@ -71,7 +68,6 @@ const ZAX = new THREE.Vector3(0, 0, 1);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const COL = new THREE.Color();
 
-/** debris kinds: 0 plastic / paint, 1 glass, 2 snow spray (vanishes on landing), 3 smoke (rises), 4 bumper */
 class Debris {
   readonly mesh: THREE.InstancedMesh;
   private px = new Float32Array(MAX_DEB);
@@ -86,7 +82,6 @@ class Debris {
   private age = new Float32Array(MAX_DEB);
   private life = new Float32Array(MAX_DEB);
   private kind = new Uint8Array(MAX_DEB);
-  /** 0 dead, 1 flying, 2 resting */
   private st = new Uint8Array(MAX_DEB);
   private next = 0;
   alive = 0;
@@ -164,7 +159,7 @@ class Debris {
           this.vz[i] *= d;
         } else {
           this.vy[i] -= (k === 2 ? 5 : 9.81) * dt;
-          const d = Math.exp(-(k === 2 ? 1.6 : 0.25) * dt); // air drag
+          const d = Math.exp(-(k === 2 ? 1.6 : 0.25) * dt);
           this.vx[i] *= d;
           this.vz[i] *= d;
         }
@@ -182,14 +177,12 @@ class Debris {
               continue;
             }
             if (this.vy[i] < -2.2 && k !== 1) {
-              // a small bounce, then it lies there
               this.vy[i] = -this.vy[i] * 0.22;
               this.vx[i] *= 0.5;
               this.vz[i] *= 0.5;
               for (let j = 0; j < 3; j++) this.wa[i * 3 + j] *= 0.4;
               this.py[i] = g + half;
             } else {
-              // settles into the snow (glass bits sink a little, flat side down)
               this.st[i] = 2;
               this.py[i] = g + half * (k === 1 ? 0.1 : 0.5);
               this.ra[i * 3] = 0;
@@ -263,7 +256,6 @@ class Sparks {
       S.set(0.025, 0.025, Math.min(0.35, 0.04 + sp * 0.02) * k);
       M4.compose(V, Q, S);
       this.mesh.setMatrixAt(i, M4);
-      // white-hot -> orange as it cools
       this.mesh.setColorAt(i, COL.setRGB(3, 1.2 + 1.6 * k, 0.3 + 0.9 * k * k));
     }
     this.alive = n;
@@ -271,8 +263,6 @@ class Sparks {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
-
-// ---------------------------------------------------------------- NPC drivers
 
 interface Driver {
   c: NpcCar;
@@ -282,13 +272,10 @@ interface Driver {
   honked: boolean;
   x: number;
   z: number;
-  /** the player's car position at the crash (the driver walks over there) */
   tx: number;
   tz: number;
   angry: number;
 }
-
-// ---------------------------------------------------------------- the system
 
 export class CrashFx {
   readonly group = new THREE.Group();
@@ -301,7 +288,6 @@ export class CrashFx {
   private remoteHitT = new Map<number, number>();
   private remoteSeen = new Map<number, { dmg: number; speed: number; t: number; roll: number; tint: number; base: number }>();
   private smokeT = 0;
-  /** counters (tests / debug) */
   readonly stats = { events: 0, npcHits: 0, remoteHits: 0, drivers: 0 };
 
   constructor(private d: CrashDeps) {
@@ -315,16 +301,14 @@ export class CrashFx {
   connectNet(net: Net): void {
     this.net = net;
     net.crashBits = () => this.wireBits();
-    this.parked = new ParkedSync(net, this.d.world, this.d.drive); // knocked parked cars shared in the room
+    this.parked = new ParkedSync(net, this.d.world, this.d.drive);
   }
-  /** parked-car sync (null offline-only builds / before connectNet) */
   parked: ParkedSync | null = null;
 
   get particles(): { debris: number; sparks: number } {
     return { debris: this.debris.alive, sparks: this.sparks.alive };
   }
 
-  /** WireState flag bits for our car (mode drive). */
   private wireBits(): number {
     const s = this.state;
     if (!s) return 0;
@@ -335,13 +319,11 @@ export class CrashFx {
   }
   private state: SimState | null = null;
 
-  /** Per render frame (from Impacts.update). */
   update(s: SimState, dt: number, paused: boolean): void {
     this.state = s;
     if (paused || dt <= 0) return;
     this.time += dt;
     const w = this.d.world;
-    // sim events -> sounds / particles / shake
     while (crashEvents.length) this.onEvent(s, crashEvents.shift()!);
     const p = s.player;
     const v = p.mode === "drive" ? currentVehicle(s) : null;
@@ -358,8 +340,6 @@ export class CrashFx {
     this.debris.update(dt, (x, z) => w.heightAt(x, z));
     this.sparks.update(dt);
   }
-
-  // ---------------------------------------------------------------- effects
 
   private contactPoint(e: CrashEvent, v: VehicleState | undefined, out: THREE.Vector3): THREE.Vector3 {
     const kind = v?.kind ?? "car";
@@ -397,7 +377,6 @@ export class CrashFx {
         if (e.kind === "land") audio.play("thump", at, { gain: Math.min(1.2, 0.5 + sp * 0.08), pitch: 0.7 });
         if (e.glass) audio.play("shatter", at, { gain: 0.9, delay: 0.04 });
         if (e.airbag) audio.play("airbag", at, { gain: 0.9, delay: 0.03 });
-        // sparks: metal on metal / walls / ice (not soft snow landings)
         const nx = e.nx,
           nz = e.nz;
         const nSp = e.kind === "hit" ? Math.min(40, Math.round(sp * 2)) : e.kind === "roll" ? Math.round(sp) : 0;
@@ -413,7 +392,6 @@ export class CrashFx {
             nz * k + Math.sin(a) * k * 0.7 + (v?.vz ?? 0) * 0.4,
           );
         }
-        // plastic / paint chips
         const nDeb = Math.min(26, Math.round(sp * (e.kind === "hit" ? 1.1 : 0.7)));
         for (let i = 0; i < nDeb; i++) {
           const k = 1 + Math.random() * sp * 0.25;
@@ -435,7 +413,6 @@ export class CrashFx {
         }
         if (e.glass || (e.kind === "hit" && sp > 9 && Math.random() < 0.6)) this.glass(at, v, 24);
         if (e.bumperOff && v) this.lostBumper(at, v, e.zone);
-        // snow kicked up
         this.spray(at.x, at.y - 0.4, at.z, Math.min(30, Math.round(sp * (e.kind === "hit" ? 0.8 : 1.6))), sp, v);
         if (mine) this.d.drive.shake = Math.max(this.d.drive.shake, Math.min(0.55, sp / 26));
         break;
@@ -483,7 +460,6 @@ export class CrashFx {
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
     const dir = zone === 0 ? 1 : -1;
-    // a long bar: box scaled (width, height, depth), yawed like the car via a random-ish start rotation
     this.debris.spawn(4, at.x, at.y - 0.2, at.z, fx * dir * 2.5 + v.vx * 0.6, 1.8, fz * dir * 2.5 + v.vz * 0.6, sp.wid + 0.04, 0.2, 0.16, 0x1c2026, 120);
   }
 
@@ -509,16 +485,9 @@ export class CrashFx {
     }
   }
 
-  // ---------------------------------------------------------------- parked cars: wake decor props, alarms
-
   private woken = new Set<number>();
   private alarmT = new Map<number, number>();
 
-  /**
-   * Parked cars in the parking bays are static props (src/world/props.ts). Just before a moving car can reach
-   * one, ask the sim to turn it into a real parked vehicle (unentered, keys in it as always) so the OBB
-   * collision can shove, spin and dent it; it then stays where it was knocked to.
-   */
   private wakeProps(s: SimState): void {
     const d = driveOf(s);
     const movers: VehicleState[] = [];
@@ -531,7 +500,7 @@ export class CrashFx {
     for (const m of movers) {
       const reach = Math.hypot(m.vx, m.vz) * 0.6 + 8;
       for (const it of list) {
-        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue; // + parked pickups
+        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue;
         if (Math.abs(it.x - m.x) > reach || Math.abs(it.z - m.z) > reach) continue;
         if (taken.has(it.id) || this.woken.has(it.id)) continue;
         this.woken.add(it.id);
@@ -540,7 +509,6 @@ export class CrashFx {
     }
   }
 
-  /** A knocked parked car's alarm: a horn pulse every ~0.6 s (the tail lights blink in DriveSystem). */
   private alarms(s: SimState): void {
     const p = s.player;
     for (const q of driveOf(s).vehicles) {
@@ -555,17 +523,14 @@ export class CrashFx {
     }
   }
 
-  // ---------------------------------------------------------------- traffic: two-way collisions
-
   private traffic(s: SimState, v: VehicleState): void {
-    // oriented box vs oriented box (sim/carPhysics.ts), impulses with mass + inertia; moving or standing still
     const A = bodyOf(v, TA);
     for (const c of npcCars(this.d.npcs)) {
       const cdx = c.x - v.x,
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;
       // groomers and the traffic poliisi van don't get knocked about (no wreck state); a missing speed = parked prop
-      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed; // fixed: scripted (the tour bus)
+      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed;
       const w0 = c.wreck;
       const cfx = -Math.sin(c.yaw),
         cfz = -Math.cos(c.yaw);
@@ -586,7 +551,7 @@ export class CrashFx {
         bvx = B.vx,
         bvz = B.vz,
         bw = B.w;
-      const imp = resolve(A, B, ct, 0.2, 0.35); // closing speed
+      const imp = resolve(A, B, ct, 0.2, 0.35);
       v.x = A.x;
       v.z = A.z;
       v.vx = A.vx;
@@ -608,8 +573,6 @@ export class CrashFx {
       const fresh = last === undefined || this.time - last > 0.6;
       this.hitT.set(c, this.time);
       if (!solid) {
-        // knocked: it slides + spins with what the impulse gave it (deltas onto an existing wreck)
-        // a hard hit throws a snowmobile rider off; the empty sled waits to be towed (no riderless driving off)
         const sledThrow = c.type === 3 && kmh > 12 && !!c.look;
         crashNpcCar(
           this.d.npcs,
@@ -624,7 +587,7 @@ export class CrashFx {
         if (sledThrow) this.d.drive.throwSledRider(c);
       }
       if (imp < 1.2) continue;
-      if (fresh && !solid) npcCarCrash(s, kmh); // before registerImpact: its toast wins the message slot
+      if (fresh && !solid) npcCarCrash(s, kmh);
       registerImpact(s, v, Math.max(dv1, imp * 0.55), bnx, bnz, cx, cz);
       if (!solid && imp > 2) this.npcEffects(c, cx, cz, imp, bnx, bnz);
       if (fresh) {
@@ -640,7 +603,6 @@ export class CrashFx {
     }
   }
 
-  /** Effects on the other car (paint + chips from it, its glass). */
   private npcEffects(c: NpcCar, x: number, z: number, sp: number, nx: number, nz: number): void {
     const y = (Number.isFinite(c.y) ? c.y : this.d.world.heightAt(x, z)) + 0.6;
     const col = c.color ? parseInt(c.color.getHexString(), 16) : 0x888888;
@@ -687,7 +649,6 @@ export class CrashFx {
         rz = -Math.sin(c.yaw);
       const doorX = c.x - rx * 1.25,
         doorZ = c.z - rz * 1.25;
-      // get out once the car has stopped
       if (!q.r && !gone && q.t > 1.6 && Math.hypot(c.wreck!.vx, c.wreck!.vz) < 0.3) {
         q.r = new Runner(pick(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222", "#4a5a70"]));
         this.group.add(q.r.root);
@@ -699,7 +660,6 @@ export class CrashFx {
         if (gone) this.drivers.splice(i, 1);
         continue;
       }
-      // walk to the damage / the other car; back to the door before driving off
       const back = gone || (!c.wreck!.towed && c.wreck!.hold < 2.5);
       const talkTo = p.mode === "drive" || p.mode === "walk" || p.mode === "ski" ? [p.x, p.z] : [q.tx, q.tz];
       let gx: number, gz: number;
@@ -742,8 +702,6 @@ export class CrashFx {
     }
   }
 
-  // ---------------------------------------------------------------- other players' cars
-
   private remoteCars(s: SimState, v: VehicleState): void {
     const net = this.net;
     if (!net) return;
@@ -763,7 +721,6 @@ export class CrashFx {
       B.m = MASS[car.kind] ?? 1400;
       B.len = qs.len;
       B.wid = qs.wid;
-      // they move themselves (on their client, which runs the same contact on its side): we only take our half
       const ct = obbContact(A, B);
       if (!ct) continue;
       const ax = A.vx,
@@ -784,7 +741,7 @@ export class CrashFx {
       this.remoteHitT.set(id, this.time);
       const d = driveOf(s);
       if (d.msgCd <= 0 && imp > 3) {
-        d.msgCd = 6; // our line instead of the generic "into a wall" one
+        d.msgCd = 6;
         toast(s, `You crashed into ${rp.nick}'s car. Exchanging insurance details is optional in this town.`, "bad");
       }
       registerImpact(s, v, Math.max(dv, imp * 0.5), bnx, bnz, ct.cx, ct.cz);
@@ -793,7 +750,6 @@ export class CrashFx {
     }
   }
 
-  /** Remote players' car crashes we can infer from their states: sudden stops, damage going up. */
   private remoteJolts(): void {
     const net = this.net;
     if (!net) return;
@@ -834,7 +790,6 @@ export class CrashFx {
         seen.t = this.time;
       }
       seen.dmg = dmg;
-      // smoke from badly damaged remote cars
       if (dmg >= 2 && Math.random() < (dmg === 3 ? 0.25 : 0.08)) {
         const fx = -Math.sin(car.yaw),
           fz = -Math.cos(car.yaw);
@@ -857,7 +812,6 @@ export class CrashFx {
     }
   }
 
-  /** remotes.ts hook: tint by damage, roll the box prop over when they're flipped. */
   private styleRemote(id: number, prop: THREE.Group, flags: number, dt: number): void {
     const dmg = (flags & F.carDmgA ? 1 : 0) | (flags & F.carDmgB ? 2 : 0);
     const flip = (flags & F.carFlip) !== 0;
@@ -869,7 +823,6 @@ export class CrashFx {
       pz: number;
       off: number;
     };
-    // sinking into deep snow, from the terrain under them (their sim isn't ours): off road / piste for a while
     const w = this.d.world;
     const x = prop.position.x,
       z = prop.position.z;
@@ -878,7 +831,7 @@ export class CrashFx {
     st.pz = z;
     const offRoad = !w.isOnRoad(x, z) && !w.pisteAt(x, z);
     st.off = offRoad ? Math.min(10, st.off + sp * dt) : 0;
-    const small = (prop.children[0] as THREE.Mesh | undefined)?.scale.x ?? 2; // body width: sleds are narrow
+    const small = (prop.children[0] as THREE.Mesh | undefined)?.scale.x ?? 2;
     const max = small < 1.3 ? 0.08 : 0.38;
     const tgt = Math.max(0, Math.min(1, (st.off - 3) / 7)) * max * (sp < 1.5 ? 1 : 0.55);
     st.sink += (tgt - st.sink) * (1 - Math.exp(-(tgt > st.sink ? 1.6 : 0.8) * dt));
@@ -889,7 +842,6 @@ export class CrashFx {
       if (st.base < 0) st.base = mat.color.getHex();
       mat.color.setHex(st.base).lerp(COL.setHex(0x2c2d30), dmg * 0.14);
     }
-    // tumble over to the roof, roll back when they're upright again
     const target = flip ? Math.PI : 0;
     st.roll += Math.max(-dt * 5, Math.min(dt * 5, target - st.roll));
     if (st.roll > 0.001) {
@@ -899,7 +851,6 @@ export class CrashFx {
     void id;
   }
 
-  /** Friends standing next to our flipped vehicle help push it back. */
   private pushHelpers(s: SimState): void {
     const d = driveOf(s);
     const net = this.net;
@@ -919,13 +870,10 @@ export class CrashFx {
   }
 }
 
-// ---------------------------------------------------------------- model damage (own vehicles)
-
 interface Base {
   p: THREE.Vector3;
   r: THREE.Euler;
   s: THREE.Vector3;
-  /** front / rear / long / bumper-front / bumper-rear / other */
   zone: "f" | "r" | "long" | "bf" | "br" | "-";
 }
 interface Look {
@@ -939,7 +887,6 @@ interface Look {
   airbag: THREE.Mesh | null;
   airbagT: number;
   paint: THREE.MeshLambertMaterial;
-  /** displayed rollover angles (ease back to 0 when it's on its wheels again) */
   roll: number;
   pitch: number;
 }
@@ -953,7 +900,6 @@ function crackMaterial(): THREE.MeshBasicMaterial {
   const g = c.getContext("2d")!;
   g.strokeStyle = "rgba(235,245,255,0.85)";
   g.lineCap = "round";
-  // impact star + spider web
   const cx = 90,
     cy = 120;
   for (let i = 0; i < 14; i++) {
@@ -1011,7 +957,7 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
   const base = new Map<THREE.Object3D, Base>();
   let top = 0.9;
   for (const o of m.body.children) {
-    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue; // snow parts: setModelSnow scales them
+    if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue;
     o.geometry.computeBoundingBox();
     const bb = o.geometry.boundingBox!;
     const dx = (bb.max.x - bb.min.x) * o.scale.x,
@@ -1034,10 +980,6 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
 
 const carLike = (k: string) => k !== "snowmobile" && k !== "kicksled" && k !== "snowcat";
 
-/**
- * Called by DriveSystem.update for each own vehicle after place(): dents, bumpers, bonnet, glass, airbag,
- * rollover pose (body roll / pitch about its middle) and flight height. `y` = render height (interpolated).
- */
 export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt: number): void {
   const dent = v.dent;
   const flip = v.flip;
@@ -1057,7 +999,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     o.scale.copy(b.s);
     switch (b.zone) {
       case "long":
-        // shorter where crushed, a little narrower / shifted where hit from the side
         o.scale.z = b.s.z * (1 - (cf + cr) * 0.085);
         o.position.z = b.p.z + (cf - cr) * lk.L * 0.0425;
         o.scale.x = b.s.x * (1 - (cl + cri) * 0.05);
@@ -1082,7 +1023,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
         o.position.z = b.p.z + sg * c * (b.zone === "bf" ? 0.4 : 0.35);
         o.visible = st < 2;
         if (st === 1) {
-          // hanging off one side, the other end in the snow
           o.rotation.z = b.r.z + 0.32 * (v.id % 2 ? 1 : -1);
           o.position.y = b.p.y - 0.13;
           o.position.x = b.p.x + 0.08 * (v.id % 2 ? 1 : -1);
@@ -1092,7 +1032,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
       }
     }
   }
-  // buckled bonnet: two thin plates folding up into a ridge
   if (car && cf > 0.12) {
     if (!lk.bonnet.length) {
       for (let i = 0; i < 2; i++) {
@@ -1114,7 +1053,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
       pl.position.set(0, lk.top + Math.sin(a) * len * 0.5, z0 + sg * Math.cos(a) * len * 0.5);
     }
   } else for (const pl of lk.bonnet) pl.visible = false;
-  // cracked windscreen
   if (v.cracked && m.screenSnow) {
     if (!lk.crack) {
       const sn = m.screenSnow;
@@ -1127,7 +1065,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     lk.crack.visible = true;
     lk.crack.scale.set(1, 1.05, 1.05);
   } else if (lk.crack) lk.crack.visible = false;
-  // airbag: pops out, then sags
   if (v.airbag && m.screenSnow && car) {
     if (!lk.airbag) {
       lk.airbag = new THREE.Mesh(AIRBAG_GEO, AIRBAG_MAT);
@@ -1146,8 +1083,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     lk.airbag.visible = false;
     lk.airbagT = 0;
   }
-  // rollover / flight: rotate the body about its middle, keep the lowest side on the ground.
-  // Back on its wheels (pushed / towed / landed): ease back to level instead of snapping.
   if (flip) {
     lk.roll = flip.roll;
     lk.pitch = flip.pitch;
@@ -1169,7 +1104,6 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     V.set(0, lk.H / 2, 0).applyEuler(m.body.rotation);
     m.body.position.set(-V.x, h - V.y, -V.z);
     if (m.beam) m.beam.visible = false;
-    // wheels freewheel in the air
     if (flip && (flip.rest || v.air))
       for (const wh of m.wheels) {
         const spin = wh.getObjectByName("spin");

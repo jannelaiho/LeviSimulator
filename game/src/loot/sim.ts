@@ -20,9 +20,7 @@ import { wx } from "../weather/state";
 
 export interface PocketItem {
   id: PocketId;
-  /** uses left (0 for tools) */
   n: number;
-  /** wallet: index into WALLET_OWNERS */
   owner?: number;
 }
 
@@ -34,24 +32,15 @@ export interface LootState {
 }
 
 export type LootCommand =
-  /** spots gone (picked up here or by someone else in the room) */
   | { a: "taken"; key: string; idx: number[] }
-  /** a pocket thing picked up */
   | { a: "pocket"; id: PocketId; owner?: number }
-  /** use pocket slot i (food, warmth, the wallet's cash, the ski pass); tools are handled by the glue */
   | { a: "use"; i: number }
-  /** one use of slot i spent by the glue (a firecracker lit) */
   | { a: "spend"; i: number }
-  /** slot i left behind (swapped for something else) */
   | { a: "remove"; i: number }
-  /** the wallet in slot i handed back to its owner */
   | { a: "return"; i: number }
   | { a: "lamp" }
-  /** a flare pistol with one flare (src/player/guns.ts draws it from the wheel) */
   | { a: "flare" }
-  /** a slingshot shot: one pebble less */
   | { a: "pebble" }
-  /** someone else picked up a found weapon we put down (crime.ground id): it's gone here too */
   | { a: "unground"; id: number };
 
 export function lootOf(s: SimState): LootState {
@@ -157,9 +146,6 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
         if (--it.n <= 0) L.pocket.splice(L.pocket.indexOf(it), 1);
       };
       switch (it.id) {
-        // stats.warmth / energy are pinned at 100 every tick (sim/index.ts: "no cold, no tiredness"), so these
-        // work on what does vary: the chill without a jacket (sim/coat.ts), the phone battery in a cold snap
-        // (weather/state.ts), how drunk you are, and getting over a beating (sim/brawl.ts)
         case "thermos":
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 30);
           st.intox = clamp(st.intox - 8, 0, 100);
@@ -191,7 +177,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
         case "warmers": {
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 45);
           const cold = wx.kind === "cold";
-          wx.battery = Math.min(100, wx.battery + (cold ? 30 : 10)); // a warmer taped to the phone
+          wx.battery = Math.min(100, wx.battery + (cold ? 30 : 10));
           toast(
             s,
             `You crack a hand warmer: one in your mitten, one taped to your phone.${cold ? " In this cold snap the battery perks right up." : ""}${it.n > 1 ? " One left." : ""}`,
@@ -235,7 +221,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
             );
           return;
         default:
-          return; // tools (headlamp, binoculars, firecrackers, sled): the glue
+          return;
       }
     }
   }

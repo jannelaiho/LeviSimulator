@@ -9,7 +9,6 @@ import type { Pose } from "../npc/rig";
 import { MOVES, type Limb, type MoveId, type Zone } from "./moves";
 import { movePose } from "./poses";
 
-// same body dimensions and neutral pose as src/npc/rig.ts (copied: rig.ts drags in the whole renderer)
 const HIP_H = 0.92;
 const NEUTRAL: Pose = {
   rootPitch: 0,
@@ -100,7 +99,6 @@ function loc(
   return out.multiplyMatrices(parent, _t);
 }
 
-/** World position of a limb tip for a figure at (x, y, z) facing yaw in pose p (scale sc, bulk). */
 export function limbTip(
   out: THREE.Vector3,
   p: Pose,
@@ -138,16 +136,13 @@ export function limbTip(
   return out.set(0, -SHIN - 0.04, -0.06).applyMatrix4(Km);
 }
 
-/** A target body as the sweep sees it: a vertical capsule (feet at y, height h, radius r). */
 export interface SweepTarget {
   x: number;
   y: number;
   z: number;
   r: number;
   h: number;
-  /** lying down (only stomps reach them; a flat capsule along the ground) */
   down?: boolean;
-  /** extra radius for a target drawn late (remote players) */
   slack?: number;
   ref: unknown;
 }
@@ -157,10 +152,8 @@ export interface SweepHit {
   x: number;
   y: number;
   z: number;
-  /** horizontal direction of the blow (unit) */
   fx: number;
   fz: number;
-  /** which side of the victim it came from, as the victim sees it (-1 left .. 1 right) */
   side: number;
   /** seconds into the move when it touched */
   t: number;
@@ -173,11 +166,6 @@ const A = new THREE.Vector3(),
   B2 = new THREE.Vector3();
 const tips = (limb: Limb): ("handR" | "handL" | "footR" | "footL")[] => (limb === "hands" ? ["handR", "handL"] : limb === "feet" ? ["footR", "footL"] : [limb]);
 
-/**
- * Sweep move m for an attacker at (x, y, z, yaw): the limb path from hitAt - pre to hitAt + post (attacker's
- * forward drift `advance` m spread over it). Returns the first target touched (earliest instant, then closest).
- * slow = the attacker's time stretch; aimErr rad turns the whole strike off line (drink).
- */
 export function sweep(
   m: MoveId,
   x: number,
@@ -196,7 +184,6 @@ export function sweep(
   const t0 = Math.max(0, (d.hitAt - d.pre) * slow),
     t1 = (d.hitAt + d.post) * slow;
   const N = 7;
-  // quick reject: nothing within 2.6 m
   let any = false;
   for (const g of targets) if (g.ref !== opt.skip && Math.hypot(g.x - x, g.z - z) < 2.6 + g.r) any = true;
   if (!any) return null;
@@ -214,7 +201,6 @@ export function sweep(
         A.copy(B);
         continue;
       }
-      // the segment A -> B, sampled
       for (let k = 1; k <= 3; k++) {
         A2.lerpVectors(A, B, k / 3);
         for (const g of targets) {
@@ -224,7 +210,6 @@ export function sweep(
             zone: Zone = "body";
           if (g.down) {
             if (!d.downOnly) continue;
-            // lying: a low capsule ~1.6 m long; the boot only has to come down near it
             if (Math.hypot(A2.x - g.x, A2.z - g.z) < 0.85 + (g.slack ?? 0) && A2.y < g.y + 0.55) hit = true;
           } else {
             if (d.downOnly) continue;
@@ -239,13 +224,12 @@ export function sweep(
           const score = i * 10 + Math.hypot(g.x - x, g.z - z);
           if (score < bestScore) {
             bestScore = score;
-            // side as the victim sees it: the blow's sideways component relative to the victim facing the attacker
             const bx = A2.x - A.x,
               bz = A2.z - A.z;
             const tx = g.x - x,
               tz = g.z - z,
               tl = Math.hypot(tx, tz) || 1;
-            const lat = (bx * -tz + bz * tx) / tl; // + = moving to the attacker's left
+            const lat = (bx * -tz + bz * tx) / tl;
             best = { ref: g.ref, zone: d.zone ?? zone, x: A2.x, y: A2.y, z: A2.z, fx: tx / tl, fz: tz / tl, side: Math.max(-1, Math.min(1, lat * 6)), t };
           }
         }
@@ -257,7 +241,6 @@ export function sweep(
   return best;
 }
 
-/** Furthest forward reach (m from the attacker's centre) of move m's limb over its live window (tests / tuning). */
 export function reachOf(m: MoveId): number {
   const d = MOVES[m];
   let r = 0;

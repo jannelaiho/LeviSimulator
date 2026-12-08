@@ -1,10 +1,4 @@
 // Node unit checks for where interactions are offered (src/world/spots.ts, src/interiors/counterFaces.ts): the zone
-// maths (in front yes, beside, behind and through a wall no, a lift's deep approach, facing, hysteresis), then the
-// whole world built from public/world as the game builds it at load: every lift entrance, ticket booth, rental hut
-// and room counter has a spot a person can stand at (on open ground or floor, not inside a solid).
-//   node tests/spots-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
-// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -84,7 +78,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---- the zone maths: a counter at the origin facing +z, 2 m wide
 {
   const sp = M.makeSpot({ kind: "counter", ref: "t", name: "t", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 1, depth: 1.7, back: 0.35, aim: M.ANY_FACING });
   ok(Math.abs(sp.yaw - 0) < 1e-9 && sp.id === "counter:t", "a spot facing +z is used by someone facing -z (yaw 0)");
@@ -97,7 +90,6 @@ const ok = (c, m) => {
   ok(M.inSpot(sp, st.x, st.z) && st.yaw === sp.yaw, "the stand point is inside, facing the counter");
 }
 
-// ---- a lift entrance: deep along the queue, narrow across, faced
 {
   const lift = {
     id: "L",
@@ -110,9 +102,8 @@ const ok = (c, m) => {
   };
   const sp = M.liftEntrySpot(lift);
   const st = M.liftStation("chair_lift");
-  // up the line is -z, so the queue is towards +z; the station's downhill face is halfL below the line's start
   ok(Math.abs(sp.z - st.halfL) < 1e-9 && sp.nz === 1, `the entrance is the station's downhill face (${st.halfL} m below the line's start)`);
-  const faceUp = 0; // forward (-sin 0, -cos 0) = -z: towards the station
+  const faceUp = 0;
   const r = (x, z, yaw = faceUp, view = null) => M.spotOffers(sp, x, z, yaw, view, false);
   ok(r(0, st.halfL + 2) && r(0, st.halfL + 15) && r(2, st.halfL + 8), "in the queue, facing the station: yes, 15 m out too (a skier arriving at speed)");
   ok(!r(0, st.halfL + st.depth + 1), "past the end of the run-in: no");
@@ -125,7 +116,6 @@ const ok = (c, m) => {
   ok(M.spotOffers(sp, 0, st.halfL + 8, Math.PI, null, true), "the shown lift stays while you turn round in the queue");
   ok(r(0, st.halfL + 8, Math.PI / 2) && r(0, st.halfL + 8, -Math.PI / 2), "stopped side-on in the queue (a hockey stop): yes");
   ok(M.spotOffers(sp, 0, st.halfL + 8, Math.PI, null, false, true), "sliding into the queue backwards (moving): yes, no facing asked");
-  // a skier slides in backwards, then stops with their back to the station: the prompt came on the way in and stays
   const reach = new M.SpotReach(() => [sp]);
   ok(
     reach.pick(0, st.halfL + st.depth - 1, Math.PI, null, true) === sp && reach.pick(0, st.halfL + 6, Math.PI, null, false) === sp,
@@ -136,15 +126,12 @@ const ok = (c, m) => {
     fresh.pick(0, st.halfL + 6, Math.PI, null, false) === null,
     "walked in backwards slowly and standing with the back to it: not until you turn (or step to the gate)",
   );
-  // a building over the face pushes the entrance out; one across the queue ends the queue there
   const moved = M.liftEntrySpot(lift, (x, z) => z > st.halfL - 1 && z < st.halfL + 2 && Math.abs(x) < 5);
   ok(moved.z > st.halfL + 1 && moved.z <= st.halfL + 2 && moved.depth === sp.depth, "a building at the station's face: the entrance moves out to its edge");
   const cut = M.liftEntrySpot(lift, (x, z) => z > st.halfL + 9 && Math.abs(x) < 5);
   ok(cut.z === sp.z && cut.depth > 8 && cut.depth < 10, `a building across the queue: the zone ends there (${cut.depth} m)`);
   const small = M.liftEntrySpot({ ...lift, type: "t-bar" });
   ok(small.half < sp.half && small.depth < sp.depth, "a surface lift's entrance is narrower and shorter than a chairlift's");
-  // the worst case: a gondola (the longest station, the widest queue) with a building pushing its entrance out
-  // as far as it goes; every corner of the held zone is inside the sim's boarding distance of the up line's start
   const gst = M.liftStation("gondola");
   const gon = M.liftEntrySpot({ ...lift, type: "gondola" }, (x, z) => z > gst.halfL - 1 && z < gst.halfL + 5.6 && Math.abs(x) < 6);
   let gFar = 0;
@@ -155,7 +142,6 @@ const ok = (c, m) => {
   ok(M.LIFT_BOARD_M > M.liftReachMax() && M.LIFT_BOARD_M < 45, `the sim's boarding distance covers the farthest entrance (${M.LIFT_BOARD_M.toFixed(1)} m)`);
 }
 
-// ---- hysteresis: the shown spot keeps a margin, a new one must be fully inside
 {
   const a = M.makeSpot({ kind: "machine", ref: "a", name: "a", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: M.ANY_FACING });
   const b = M.makeSpot({ kind: "machine", ref: "b", name: "b", room: "", x: 3, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: M.ANY_FACING });
@@ -168,7 +154,6 @@ const ok = (c, m) => {
   ok(reach.pick(3, 1, 0) === b && reach.pick(0, 1, 0) === a, "the nearest machine you stand at");
 }
 
-// ---- a room's counter: found from the room's solids, served on the customer side only
 {
   const lay = {
     id: "room",
@@ -185,7 +170,6 @@ const ok = (c, m) => {
   ok(M.pointSpot(lay, far, 1) === null, "no solid close by: the point keeps its circle");
 }
 
-// ---- the whole world, built as world/index.ts and main.ts build it
 {
   const W = ROOT + "public/world/";
   const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
@@ -234,7 +218,6 @@ const ok = (c, m) => {
   M.placeHuts(world);
   console.info = info;
 
-  /** a person can stand here: no building, no solid pushes them, and the ground is walkable */
   const standable = (x, z) => {
     if (q.nearBuilding(x, z, 0.05)) return false;
     const p = { x, y: hf.heightAt(x, z), z };
@@ -242,7 +225,6 @@ const ok = (c, m) => {
     const h = (a, b) => hf.heightAt(a, b);
     return Math.abs(h(x + 0.5, z) - h(x - 0.5, z)) < 0.6 && Math.abs(h(x, z + 0.5) - h(x, z - 0.5)) < 0.6;
   };
-  /** the spot can be used on foot: a standable point in its zone near the face, in its middle or off to a side */
   const usable = (sp) => {
     for (const d of [0.6, 1.0, 1.4])
       for (const s of [0, -0.5, 0.5, -0.9, 0.9]) {
@@ -258,8 +240,6 @@ const ok = (c, m) => {
   const plain = new Map(f.lifts.filter((l) => l.points.length >= 2).map((l) => [l.id, M.liftEntrySpot(l)]));
   const shifted = lifts.filter((s) => Math.hypot(s.x - plain.get(s.ref).x, s.z - plain.get(s.ref).z) > 0.01).map((s) => s.name);
   const short = lifts.filter((s) => s.depth < plain.get(s.ref).depth).map((s) => `${s.name} ${s.depth} m`);
-  // every corner of every lift's zone, with the shown lift's slack, is within the sim's boarding distance of the
-  // start of the up line (the line offset to the right of travel, as src/world/lifts.ts lays it)
   const gapOf = { gondola: 3.2, chair_lift: 3.0, "t-bar": 1.6, drag_lift: 1.6, platter: 1.2, magic_carpet: 0 };
   const farLifts = [];
   let farthest = 0;
@@ -285,7 +265,6 @@ const ok = (c, m) => {
   ok(shifted.length <= 4 && short.length <= 6, `few entrances needed moving (${shifted.join(", ") || "none"}) or shortening (${short.join(", ") || "none"})`);
   const liftBad = lifts.filter((s) => !usable(s)).map((s) => s.name);
   ok(liftBad.length === 0, `every lift entrance can be stood at${liftBad.length ? `: not ${liftBad.join(", ")}` : ""}`);
-  // the queue in front of the entrance is open ground most of the way out, so a skier can come in along it
   const runBad = lifts
     .filter((s) => {
       let free = 0,
@@ -301,13 +280,11 @@ const ok = (c, m) => {
   const huts = kinds("hut");
   ok(huts.length >= 4, `rental huts have a counter spot (${huts.length})`);
   ok(huts.every(usable), "every rental hut counter can be stood at");
-  // the hut's own body is behind its counter: its centre is not in the zone, nor its back or its ends
   ok(
     huts.every((s) => !M.inSpot(s, s.x - s.nx * 1.5, s.z - s.nz * 1.5) && !M.inSpot(s, s.x - s.nz * 3.4, s.z + s.nx * 3.4)),
     "no rental hut is served from inside, behind or beside it",
   );
 
-  // rooms: every bar, counter and coat check has its customer side, and someone can stand there
   const polyArea = (pts) => {
     let a = 0;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
@@ -336,7 +313,6 @@ const ok = (c, m) => {
           if (M.inSpot(sp, x, z) && !col.collide(pos, 0.25)) can = true;
         }
       if (!can) noStand.push(`${v.name}: ${p.label}`);
-      // a point behind the counter that the old circle around the point still reached: the spot does not
       const ahead = (p.x - sp.x) * sp.nx + (p.z - sp.z) * sp.nz;
       const t = p.r - ahead - 0.05;
       if (t > M.COUNTER_LEAN_M + 0.05) {
@@ -354,10 +330,8 @@ const ok = (c, m) => {
   ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);
   ok(behind.length === 0, `no room counter is served from behind${behind.length ? `: ${behind.join("; ")}` : ""}`);
 
-  // Tuikkuu: the way in from the snow, and inside where a guest stands at its counters and its door
   if (tuikku) {
     const v = f.venues.find((x) => x.id === "v22");
-    // straight out from the door's wall (the fire baskets and the ski rack stand to either side of this line)
     const door = town.doors.find((d) => d.venue?.id === v.id);
     const out = [1.2, 1.6, 2.4].map((d) => [d, door.x + door.nx * d, door.z + door.nz * d]);
     const stood = out.filter(([, x, z]) => standable(x, z)).map(([d]) => d);
@@ -372,7 +346,6 @@ const ok = (c, m) => {
         if (!sp) return true;
         const front = (d) => ({ x: p.x + sp.nx * d, z: p.z + sp.nz * d });
         const back = { x: sp.x - sp.nx * 0.6, z: sp.z - sp.nz * 0.6 };
-        // offered where the guest stands (the point itself, and a step back from it), not from behind the counter
         return !M.pointReach(p, p.x, p.z) || !M.pointReach(p, front(0.5).x, front(0.5).z) || M.pointReach(p, back.x, back.z) || col.collide(front(0.3), 0.25);
       })
       .map((p) => p.label);

@@ -15,5 +15,4 @@ const SHOWN: Readonly<Record<string, string>> = {
   "Zero Point R2": "Hissitie R2",
 };
 
-/** the name a player sees for a stop named `name` in the world data */
 export const stopShown = (name: string): string => SHOWN[name] ?? name;

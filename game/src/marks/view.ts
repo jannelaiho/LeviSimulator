@@ -6,11 +6,9 @@
 import * as THREE from "three";
 import type { InteractionKind } from "./points";
 
-/** atlas cells: 0 is the plain mark, then one per kind */
 const CELL_OF: Record<InteractionKind, number> = { buy: 1, cash: 2, ticket: 3, lift: 4, game: 5, info: 6, door: 7, fire: 8 };
 const CELLS = 9;
 const PX = 64;
-/** the quad's height on screen in CSS pixels: this share of the viewport height, within the bounds (the ring is 2/3 of it) */
 const SCREEN_SHARE = 0.034;
 const PX_MIN = 20;
 const PX_MAX = 30;
@@ -55,7 +53,6 @@ function drawAtlas(): HTMLCanvasElement {
   return c;
 }
 
-/** the centre of a cell: a diamond, or the kind's glyph (about 22 px across) */
 function glyph(g: CanvasRenderingContext2D, k: number): void {
   const path = (pts: number[], close = true) => {
     g.beginPath();
@@ -68,17 +65,16 @@ function glyph(g: CanvasRenderingContext2D, k: number): void {
       path([0, -8, 8, 0, 0, 8, -8, 0]);
       g.fill();
       break;
-    case 1: // buy: a carrier bag
+    case 1:
       path([-8, -3, 8, -3, 7, 10, -7, 10]);
       g.fill();
       g.beginPath();
       g.arc(0, -3, 4.5, Math.PI, 0);
       g.stroke();
       break;
-    case 2: // cash
-    case 3: // ticket: a stub with a notch
+    case 2:
+    case 3:
       if (k === 2) {
-        // a euro sign drawn as strokes: a font's € turns to a smudge at this size
         g.beginPath();
         g.arc(2, 0, 9, Math.PI * 0.28, Math.PI * 1.72);
         g.stroke();
@@ -91,7 +87,7 @@ function glyph(g: CanvasRenderingContext2D, k: number): void {
         g.fill();
       }
       break;
-    case 4: // lift: a chair on the cable
+    case 4:
       path([-11, -9, 11, -9], false);
       g.stroke();
       path([0, -9, 0, 3, -7, 3, -7, -3], false);
@@ -99,7 +95,7 @@ function glyph(g: CanvasRenderingContext2D, k: number): void {
       path([-7, 3, 6, 3], false);
       g.stroke();
       break;
-    case 5: // game: a target
+    case 5:
       g.beginPath();
       g.arc(0, 0, 9, 0, Math.PI * 2);
       g.stroke();
@@ -107,13 +103,13 @@ function glyph(g: CanvasRenderingContext2D, k: number): void {
       g.arc(0, 0, 3.5, 0, Math.PI * 2);
       g.fill();
       break;
-    case 6: // info
+    case 6:
       g.font = "700 24px Georgia, serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("i", 0, 1);
       break;
-    case 7: // door
+    case 7:
       g.beginPath();
       g.moveTo(-6, 10);
       g.lineTo(-6, -4);
@@ -121,7 +117,7 @@ function glyph(g: CanvasRenderingContext2D, k: number): void {
       g.lineTo(6, 10);
       g.stroke();
       break;
-    case 8: // fire: a flame
+    case 8:
       g.beginPath();
       g.moveTo(0, -11);
       g.bezierCurveTo(7, -3, 8, 3, 0, 10);
@@ -199,7 +195,6 @@ export class MarkView {
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.name = "interaction-marks";
     this.mesh.frustumCulled = false;
-    // after the scene's other transparent things, before the quest marks (49)
     this.mesh.renderOrder = 48;
     this.mesh.visible = false;
   }

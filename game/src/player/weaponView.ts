@@ -15,7 +15,6 @@ import { PROJ_G, THROW_DRAG, throwVelocity } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 
-// keep in sync with src/npc/rig.ts
 const UARM = 0.29,
   FARM = 0.27,
   SHOULDER_X = 0.2;
@@ -68,24 +67,16 @@ const mesh = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, o?: { opa
 
 export interface WeaponModel {
   obj: THREE.Group;
-  /** the point held in the fist (model coords) */
   grip: THREE.Vector3;
-  /** direction (model coords) that sticks out of the fist */
   axis: THREE.Vector3;
-  /** how it lies in the world: leaning upright, flat on the snow, standing (chair) */
   rest: "lean" | "flat" | "stand";
-  /** direction in the forearm frame the axis points along (default: out of the fist, forward-down) */
   hold?: THREE.Vector3;
-  /** muzzle point (model coords) */
   muzzle?: THREE.Vector3;
-  /** held in both hands: the barrel is laid from the right hand through the left (placeHeld) */
   twoHand?: boolean;
 }
 
-/** the barrel lies along the forearm (the arm pose aims it: src/combat/weapons.ts gunPose) */
 const ALONG_FOREARM = new THREE.Vector3(0, -1, 0);
 
-/** A fresh mesh for weapon `id` (grip at `grip`, pointing along `axis`). */
 export function weaponModel(id: WeaponId): WeaponModel {
   const g = new THREE.Group();
   const Y = new THREE.Vector3(0, 1, 0);
@@ -160,7 +151,6 @@ export function weaponModel(id: WeaponId): WeaponModel {
       g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
       return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
     }
-    // built along +Y (muzzle up), the top of the gun (sights / scope) towards -Z, grip at the trigger
     case "rifle": {
       const wood = "#6b4423",
         steel = "#2b2d31";
@@ -219,7 +209,6 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const grip = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.11), "#2b2a28", 0, -0.0, 0.05);
       grip.rotation.x = -0.25;
       g.add(slide, frame, grip);
-      // (the aimed pistol pose in src/combat/weapons.ts bends the wrist: this is the barrel in the forearm frame there)
       return {
         obj: g,
         grip: new THREE.Vector3(0, 0, 0.03),
@@ -237,17 +226,16 @@ export function weaponModel(id: WeaponId): WeaponModel {
       return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
     }
     default:
-      return lootWeaponModel(id); // found weapons (src/loot/models.ts)
+      return lootWeaponModel(id);
   }
 }
 
-/** Place a weapon model lying / leaning at a world spot. */
 export function restAt(m: WeaponModel, world: World, x: number, z: number, yaw: number): THREE.Group {
   const outer = new THREE.Group();
   outer.position.set(x, world.heightAt(x, z), z);
   outer.rotation.y = yaw;
   if (m.rest === "lean") {
-    m.obj.rotation.x = 0.32; // stuck in the snowbank, leaning
+    m.obj.rotation.x = 0.32;
     m.obj.position.y = -0.12;
   } else if (m.rest === "flat") {
     m.obj.rotation.x = Math.PI / 2;
@@ -263,15 +251,11 @@ interface Projectile {
   p: THREE.Vector3;
   v: THREE.Vector3;
   age: number;
-  /** tumble: axis (unit, world) and rate (rad/s) */
   spinAxis: THREE.Vector3;
   spinRate: number;
-  /** quadratic air drag coefficient k (1/m): a = -k |v| v */
   drag: number;
-  /** "fly": in the air · "slide": skidding on the snow · "rest": lying there (fades out) */
   phase: "fly" | "slide" | "rest";
   restT: number;
-  /** another player's throw: just for show (their client resolves the hits) */
   ghost?: boolean;
 }
 
@@ -280,16 +264,12 @@ export interface ProjectileHit {
   x: number;
   y: number;
   z: number;
-  /** travel direction (unit, horizontal) */
   fx: number;
   fz: number;
-  /** what it hit: soft snow, a hard surface (road, wall, a prop), or a body (hitTest said so) */
   surface?: "snow" | "hard" | "body";
-  /** it broke / burst on impact (bottle shattered, snowball splatted) */
   broke?: boolean;
 }
 
-/** Glass shard (pooled) */
 interface Shard {
   m: THREE.Mesh;
   v: THREE.Vector3;
@@ -299,7 +279,6 @@ interface Shard {
 }
 const SHARDS = 40;
 const SHARD_LIFE = 14;
-/** quadratic drag k = rho Cd A / 2m (1/m): snowball ~0.15 kg, bottle ~0.35 kg tumbling */
 const DRAG = THROW_DRAG;
 
 const DIR = new THREE.Vector3(0, -0.55, -1).normalize();
@@ -310,7 +289,6 @@ const N = new THREE.Vector3();
 const P0 = new THREE.Vector3();
 const NEAR: Knockable[] = [];
 
-/** Right forearm frame (into Em) for a rig drawn at (x, y, z, yaw) with pose / look (same chain as rig.ts). */
 function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
   const sc = look.scale ?? 1,
     bulk = look.bulk ?? 1,
@@ -337,12 +315,6 @@ const GA = new THREE.Vector3(),
   GF = new THREE.Vector3(),
   GL = new THREE.Vector3(),
   GH = new THREE.Vector3();
-/**
- * Holder matrix for what is in the right fist (call right after handFrame). Improvised weapons hang off the
- * forearm frame. Guns are laid along the aim with the sights up: two-handed guns from the right hand through
- * the left (so both hands stay on it whatever the pose), one-handed ones along the forearm, a relaxed wrist
- * tipping a hanging gun forward.
- */
 function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | null = null, aimK = 0): void {
   const mat = h.holder.matrix;
   mat.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
@@ -360,11 +332,9 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
       .sub(GH);
     const sc = look.scale ?? 1;
     const len = GL.length() / sc;
-    // (only when the left hand is plausibly on the fore-end: other poses keep the forearm hold)
     if (len > 0.12 && len < 0.6 && GL.dot(GF) > 0) GA.copy(GL).normalize();
   } else {
     GA.addScaledVector(GF, 0.8 * (1 - Math.max(0, GA.dot(GF)))).normalize();
-    // a one-handed gun aimed: the wrist lays the barrel on the aim point (at most ~50° off the forearm)
     if (aimAt && aimK > 0) {
       GX.copy(aimAt).sub(GH);
       if (GX.lengthSq() > 1) {
@@ -379,7 +349,6 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
   GU.addScaledVector(GA, -GU.dot(GA));
   if (GU.lengthSq() < 1e-4) GU.copy(GF).addScaledVector(GA, -GF.dot(GA));
   GU.normalize();
-  // model axes: +Y along the barrel, -Z the top of the gun
   GZ.copy(GU).negate();
   GX.crossVectors(GA, GZ);
   const sc = look.scale ?? 1;
@@ -401,10 +370,8 @@ export class WeaponView {
   }
   readonly group = new THREE.Group();
   private held: Holder | null = null;
-  /** weapons in other players' hands, by player id */
   private others = new Map<number, Holder>();
   private projectiles: Projectile[] = [];
-  /** weapons in hands inside an interior (its own scene: add this group to InteriorSystem.scene), by figure id (-1 = local) */
   readonly indoor = new THREE.Group();
   private indoorHeld = new Map<number, Holder>();
 
@@ -421,7 +388,6 @@ export class WeaponView {
   aimAt: THREE.Vector3 | null = null;
   aimK = 0;
 
-  /** Weapon in the right hand (null = none), drawn every frame. */
   updateHeld(id: WeaponId | null, visible: boolean, yaw: number): void {
     if (this.held && this.held.id !== id) {
       this.group.remove(this.held.holder);
@@ -434,29 +400,25 @@ export class WeaponView {
     if (!h.visible) return;
     this.rightHand(yaw);
     const av = this.avatar;
-    placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK); // aimAt / aimK
+    placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK);
   }
 
-  /** World position of the held gun's muzzle this frame (null: nothing with a muzzle in hand / hidden). */
   muzzlePos(out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.held;
     if (!h || !h.m.muzzle || !h.holder.visible) return null;
     h.m.obj.updateMatrix();
     return out.copy(h.m.muzzle).applyMatrix4(h.m.obj.matrix).applyMatrix4(h.holder.matrix);
   }
-  /** Hide the gun in the right hand for this frame (the scope view is from inside the head). */
   hideHeld(): void {
     if (this.held) this.held.holder.visible = false;
   }
 
-  /** World direction of the held gun's barrel (model +Y) this frame (null: no gun in hand / hidden). */
   barrelDir(out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.held;
     if (!h || !h.m.muzzle || !h.holder.visible) return null;
     h.m.obj.updateMatrix();
     return out.set(0, 1, 0).transformDirection(h.m.obj.matrix).transformDirection(h.holder.matrix);
   }
-  /** muzzle of the gun in another player's hand (after updateOther this frame) */
   otherMuzzle(pid: number, out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.others.get(pid);
     if (!h || !h.m.muzzle || !h.holder.visible) return null;
@@ -464,7 +426,6 @@ export class WeaponView {
     return out.copy(h.m.muzzle).applyMatrix4(h.m.obj.matrix).applyMatrix4(h.holder.matrix);
   }
 
-  /** World position of the right hand (after updateHeld / rightHand). */
   handPos(out: THREE.Vector3, yaw: number): THREE.Vector3 {
     this.rightHand(yaw);
     return out.set(0, -FARM - 0.03, 0).applyMatrix4(Em);
@@ -475,7 +436,6 @@ export class WeaponView {
     handFrame(av.root.position.x, av.root.position.y, av.root.position.z, yaw, av.pose, av.look);
   }
 
-  /** Weapon in an indoor figure's right hand (id null hides it). Call pruneIndoor with the ids drawn afterwards. */
   updateIndoor(fig: number, id: WeaponId | null, x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
     let o = this.indoorHeld.get(fig);
     if (o && o.id !== id) {
@@ -502,7 +462,6 @@ export class WeaponView {
     const m = weaponModel(id);
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
-    // grip to the origin, axis along DIR (guns: model axes as they are, placeHeld lays the holder along the aim)
     if (m.hold) Q.identity();
     else Q.setFromUnitVectors(m.axis, DIR);
     m.obj.quaternion.copy(Q);
@@ -512,10 +471,6 @@ export class WeaponView {
     return { id, m, holder };
   }
 
-  /**
-   * Another player's weapon (src/net/remotes.ts RemotePlayer.held): id null hides it. Returns the hand position
-   * in `out` when drawn. Call pruneOthers with the ids seen this frame afterwards.
-   */
   updateOther(pid: number, id: WeaponId | null, x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, out?: THREE.Vector3): boolean {
     let o = this.others.get(pid);
     if (o && o.id !== id) {
@@ -540,8 +495,6 @@ export class WeaponView {
     }
   }
 
-  // ------------------------------------------------------------------ thrown things
-
   private puffs: SnowPuffs | null = null;
   private shards: Shard[] = [];
   private shardNext = 0;
@@ -562,7 +515,6 @@ export class WeaponView {
     return this.puffs;
   }
 
-  /** A bottle shatters at (x, y, z) moving along v (a hard surface with normal n): shards spray off it. */
   private shatter(x: number, y: number, z: number, v: THREE.Vector3, n: THREE.Vector3): void {
     this.fx();
     const sp = v.length();
@@ -573,7 +525,6 @@ export class WeaponView {
       s.m.visible = true;
       s.t = 0;
       s.rest = false;
-      // momentum carries on along the surface, a fraction reflects off it, plus a random spray
       const vn = v.dot(n);
       s.v
         .copy(v)
@@ -587,7 +538,6 @@ export class WeaponView {
     }
   }
 
-  /** Throw `w` from `from` towards (tx, ty, tz) (or straight ahead along yaw when no target). */
   throwFrom(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, ghost = false): void {
     this.fx();
     const m = weaponModel(w);
@@ -597,9 +547,7 @@ export class WeaponView {
     obj.position.copy(from);
     this.group.add(obj);
     const k = DRAG[w] ?? 0.01;
-    const v = throwVelocity(w, from, yaw, target, new THREE.Vector3()); // (shared with the aim arc, src/player/throwArc.ts)
-    // an overarm throw: the thing tumbles end over end about the horizontal axis across the throw
-    // (a snowball barely spins; a bottle flips ~2 turns a second)
+    const v = throwVelocity(w, from, yaw, target, new THREE.Vector3());
     const hl = Math.hypot(v.x, v.z) || 1;
     const spinAxis = new THREE.Vector3(-v.z / hl, 0, v.x / hl);
     const spinRate = w === "snowball" ? 3 + Math.random() * 3 : 10 + Math.random() * 5;
@@ -613,19 +561,12 @@ export class WeaponView {
     const g = this.world.heightAt(x, z);
     if (y > g + 2.6) return false;
     for (const k of pp.near(x, z, 0.05, NEAR)) {
-      // posts (signs, lamps, heaters) are tall but thin; the rest are under ~1.2 m
       const top = k.kind === "lamp" ? 5 : k.kind === "sign" || k.kind === "heater" ? 2.4 : 1.2;
       if (y < g + top) return true;
     }
     return false;
   }
 
-  /**
-   * Fly the projectiles (ballistic with quadratic drag, sub-stepped). hitTest returns true when something
-   * was hit at that point (the caller resolves NPC / player hits). Returns the impacts of this frame
-   * (ground / wall / prop / body). Snowballs burst on anything; bottles break on hard ground, walls,
-   * props and people but land, skid and lie in soft snow.
-   */
   updateProjectiles(dt: number, hitTest: (h: ProjectileHit) => boolean): ProjectileHit[] {
     const out: ProjectileHit[] = [];
     if (!(dt > 0)) return out;
@@ -639,7 +580,6 @@ export class WeaponView {
         pr.restT += dt;
         if (pr.restT > 20) done = true;
       } else if (pr.phase === "slide") {
-        // skidding on the snow surface: downhill pull, sliding friction, stays on the terrain
         this.world.normalAt(pr.p.x, pr.p.z, N);
         pr.v.x += N.x * PROJ_G * dt;
         pr.v.z += N.z * PROJ_G * dt;
@@ -660,14 +600,14 @@ export class WeaponView {
         }
         pr.p.y = this.world.heightAt(pr.p.x, pr.p.z) + 0.04;
         if (ns < 0.1 && Math.hypot(N.x, N.z) < 0.25) pr.phase = "rest";
-        else if (ns > 0.2) pr.obj.rotation.y += (pr.v.x * N.z - pr.v.z * N.x) * dt * 0.5; // a little yaw while skidding
+        else if (ns > 0.2) pr.obj.rotation.y += (pr.v.x * N.z - pr.v.z * N.x) * dt * 0.5;
       } else {
         // fly: sub-step so fast throws don't tunnel through people / walls
         const steps = Math.max(1, Math.ceil((pr.v.length() * dt) / 0.2));
         const h = dt / steps;
         for (let s = 0; s < steps && !done && pr.phase === "fly"; s++) {
           const sp = pr.v.length();
-          pr.v.multiplyScalar(1 / (1 + pr.drag * sp * h)); // implicit quadratic drag
+          pr.v.multiplyScalar(1 / (1 + pr.drag * sp * h));
           pr.v.y -= PROJ_G * h;
           P0.copy(pr.p);
           pr.p.addScaledVector(pr.v, h);
@@ -693,7 +633,6 @@ export class WeaponView {
           const wall = pr.p.y < g + 8 && this.world.collide(V, 0.08);
           const prop = !wall && this.hitProp(pr.p.x, pr.p.y, pr.p.z);
           if (wall || prop) {
-            // hard surface: back to the last free point; normal = pushed-out direction (walls) or reversed travel
             if (wall) N.set(V.x - pr.p.x, 0, V.z - pr.p.z);
             else N.set(-pr.v.x, 0, -pr.v.z);
             if (N.lengthSq() < 1e-8) N.set(-pr.v.x, 0, -pr.v.z);
@@ -718,7 +657,6 @@ export class WeaponView {
             this.world.normalAt(pr.p.x, pr.p.z, N);
             const vn = pr.v.dot(N);
             if (pr.w === "snowball" || (road && -vn > 2)) {
-              // a snowball bursts wherever it lands; glass breaks on packed / icy road
               hit.broke = true;
               if (pr.w === "bottle") this.shatter(pr.p.x, g + 0.03, pr.p.z, pr.v, N);
               else this.fx().spawn(pr.p.x, pr.p.z, road ? 0.35 : 0.5, hit.fx, hit.fz);
@@ -726,7 +664,6 @@ export class WeaponView {
               done = true;
               break;
             }
-            // soft snow: it digs in (most of the normal speed is absorbed), keeps some speed along the surface
             hit.broke = false;
             out.push(hit);
             this.fx().spawn(pr.p.x, pr.p.z, 0.25, hit.fx, hit.fz);
@@ -734,7 +671,6 @@ export class WeaponView {
             pr.v.multiplyScalar(0.35);
             pr.p.y = g + 0.04;
             pr.phase = "slide";
-            // lie on its side, pointing the way it travelled
             pr.obj.quaternion.identity();
             pr.obj.rotation.set(Math.PI / 2, Math.atan2(-pr.v.x, -pr.v.z), 0, "YXZ");
           }
@@ -767,7 +703,6 @@ export class WeaponView {
       if (p.y <= g) {
         p.y = g;
         if (s.v.y < -1.2) {
-          // glass on ice: a small skittering bounce
           s.v.y *= -0.25;
           s.v.x *= 0.6;
           s.v.z *= 0.6;
@@ -795,7 +730,6 @@ export class WeaponView {
   }
 }
 
-/** Short "+€" / "−€" popup texts near the money counter. */
 export class MoneyPopups {
   private root: HTMLDivElement;
   constructor(parent: HTMLElement) {

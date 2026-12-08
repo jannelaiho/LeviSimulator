@@ -15,18 +15,14 @@ import { poolOf } from "./templates";
 
 export interface Pick {
   id: string;
-  /** the target */
   n: number;
 }
 export interface DayPlan {
   day: number;
-  /** easy, medium, spicy */
   picks: Pick[];
-  /** multiplayer-only, optional */
   bonus: Pick | null;
 }
 
-/** first day of the chain (2026-01-01); a day before it is drawn on its own */
 export const EPOCH = Math.round(Date.UTC(2026, 0, 1) / 86_400_000);
 const CAP = 40;
 
@@ -46,7 +42,6 @@ export class DailyGen {
   readonly pool: Tpl[];
   private byTier: Record<Tier, Tpl[]>;
   private plans = new Map<number, DayPlan>();
-  /** chain state after the last computed day */
   private last = EPOCH - 1;
   private used = new Map<string, number>();
 

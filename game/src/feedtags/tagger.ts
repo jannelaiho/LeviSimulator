@@ -24,22 +24,16 @@ html.touch .fg-sheet .fg-tagrow button{padding:8px 10px 7px}
 
 export interface FeedTagsOptions {
   net: Net;
-  /** the local player's position (m) */
   pos: () => { x: number; z: number };
-  /** the character being played (its voice mutes) */
   profileId: () => string;
-  /** my own post ids · the newest post id seen in the feed */
   mine: (id: number) => boolean;
   seen: () => number;
 }
 
 export class FeedTags implements FeedTagging {
-  /** the picker's nicks, in key order (1 = first) */
   offered: string[] = [];
-  /** picked for the post being made */
   picked: string[] = [];
   private row: HTMLElement | null = null;
-  /** tests: what each push decided ("tag" / "post" / "none") */
   readonly log: string[] = [];
 
   constructor(private o: FeedTagsOptions) {
@@ -51,8 +45,6 @@ export class FeedTags implements FeedTagging {
     }
   }
 
-  // ------------------------------------------------------------------ the picker
-
   offer(row: HTMLElement): void {
     this.row = row;
     this.picked = [];
@@ -62,7 +54,6 @@ export class FeedTags implements FeedTagging {
     this.offered = tagCandidates(players, me.x, me.z, this.o.net.id.nick);
     row.textContent = "";
     if (!this.offered.length) return;
-    // while the caption has the keys the number keys type into it: the chips' keys show once Tab has left it
     const label = document.createElement("span");
     label.textContent = `Tag up to ${FEED_TAG_MAX}`;
     const tab = document.createElement("kbd");
@@ -78,7 +69,6 @@ export class FeedTags implements FeedTagging {
       b.title = `Tag ${nick}`;
       b.onclick = () => this.toggle(nick);
       // Space on a focused chip tags it. Enter posts, as everywhere on the sheet: the button must not also click.
-      // Tab / Shift+Tab go chip to chip and back to the caption (the game cancels Tab on the window).
       b.onkeydown = (e) => {
         if (e.code === "Enter" || e.code === "NumpadEnter") return void e.preventDefault();
         if (e.code === "Tab") {
@@ -97,7 +87,6 @@ export class FeedTags implements FeedTagging {
     this.paint();
   }
 
-  /** Number keys 1–6 toggle the chip with that key (the sheet hands over keys while the caption is not focused: Tab leaves it). */
   key(code: string): boolean {
     const d = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1];
     if (!d) return false;
@@ -128,24 +117,18 @@ export class FeedTags implements FeedTagging {
       b.disabled = off;
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    // a focused chip that was just disabled would drop focus to the page, where the game cancels Tab
     if (lost >= 0) this.focusChip(chipRefuge(this.enabled(), lost));
   }
 
-  /** Which chips can take focus, in key order. */
   private enabled(): boolean[] {
     return this.row ? Array.from(this.row.querySelectorAll<HTMLButtonElement>("button[data-tag]"), (b) => !b.disabled) : [];
   }
 
-  /** Focus chip `i`, or the caption for -1. */
   private focusChip(i: number): void {
     const target = i >= 0 ? this.row?.querySelectorAll<HTMLButtonElement>("button[data-tag]")[i] : this.row?.closest(".fg-sheet")?.querySelector("input");
     target?.focus();
   }
 
-  // ------------------------------------------------------------------ the banner
-
-  /** the storage key of the voice mutes the banners follow (tests write it) */
   mutesKey(): string {
     return voiceMutesKey(this.o.profileId());
   }

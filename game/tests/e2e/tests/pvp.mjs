@@ -1,6 +1,5 @@
 // PvP brawl: A stands behind B and throws haymakers: B gets hit (toast, dignity, knocked down), A sees B go
 // down. The swing is retried (max 8) until one lands. (fight2) Then a low kick (move code on the wire, lands on
-// the legs) and a guard (seen by A, blocks A's cross on B's side).
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -10,10 +9,8 @@ async function player() {
   return boot(page, { online: true });
 }
 const [A, B] = await Promise.all([player(), player()]);
-// both see each other
 const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
 check(seen[0] && seen[1], "A and B see each other in the room");
-// place A at x0,z0 facing -z (yaw 0 => forward (0,-1)); B 1.2 m in front
 const sp = await A.evaluate(() => {
   const s = window.__levi.state.player;
   return { x: s.x, z: s.z };
@@ -27,7 +24,6 @@ await B.evaluate(({ x, z }) => {
   p.yaw = Math.PI;
   p.vx = p.vz = 0;
 }, sp);
-// wait until A's picture of B (the interpolated remote) has arrived at B's spot and is standing still
 const placed = await until(
   A,
   ({ x, z }) => {
@@ -176,7 +172,6 @@ const bInfo = () =>
 console.log("B before", await bInfo());
 // fight2: a haymaker floors with p ~0.5 unless the victim is groggy; make the knock-down deterministic
 if (!(await B.evaluate(() => !!window.__levi.state.brawl))) {
-  // the brawl state is made on first use
   await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
   await until(B, () => !!window.__levi.state.brawl, null, 3000);
 }
@@ -184,7 +179,6 @@ await B.evaluate(() => {
   const b = window.__levi.state.brawl;
   if (b) b.groggy = 0.7;
 });
-// B's side of a landed hit: dignity drops / knocked down
 const isHit = () => {
   const b = window.__levi.state.brawl;
   return !!b && (b.dignity < 100 || b.downT > 0);
@@ -195,9 +189,6 @@ let hit = false,
   n = 0;
 for (; n < 8 && !hit; n++) {
   await face();
-  // the knock-down, made deterministic: groggy decays 0.05/s, so it is set again before every swing; at
-  // >= 0.68 a head haymaker (+0.32) reaches 1 = floored for sure (sim/brawl.ts). Set once before the loop, a few
-  // missed swings on a busy machine left it below that: hit, but only a coin flip for the knock-down.
   await B.evaluate(() => {
     const b = window.__levi.state.brawl;
     if (b) {
@@ -222,9 +213,9 @@ for (; n < 8 && !hit; n++) {
     window.__levi.commands.push({ type: "brawl", cmd: { a: "swing", kind: "haymaker" } });
   });
   await until(A, () => !!window.__levi.state.brawl?.swing, null, 1500);
-  await until(A, () => !window.__levi.state.brawl?.swing, null, 5000); // the swing ran to its end
+  await until(A, () => !window.__levi.state.brawl?.swing, null, 5000);
   swings.push((await flagP) ?? 0);
-  hit = !!(await until(B, isHit, null, 1500)); // the hit travels A → server → B
+  hit = !!(await until(B, isHit, null, 1500));
 }
 console.log("B saw A's swing code during swings", swings);
 check(
@@ -234,12 +225,10 @@ check(
 const bAfter = await bInfo();
 console.log("B after", bAfter);
 check(hit, `haymaker landed on B after ${n} swing(s): dignity ${bAfter.dignity}, down ${bAfter.down}`);
-// (the toast is drawn by the next HUD frame, which can be a while at a few frames a second: poll for it)
 const toast =
   bAfter.toasts.some((t) => /haymaker/i.test(t)) ||
   !!(await until(B, () => [...document.querySelectorAll(".toasts *")].some((e) => /haymaker/i.test(e.textContent)), null, 5000));
 check(toast, "B got the 'haymakered you' toast");
-// A's view: B's knocked-down bit (32768)
 const downSeen = await until(
   A,
   () => {
@@ -259,7 +248,6 @@ check(!!downSeen, "A sees B knocked down");
 check(heat > 0, `A's heat went up (${(heat ?? 0).toFixed(1)})`);
 await Promise.all([shot(B, "B"), shot(A, "A")]);
 
-// kicks and the guard. B back on its feet 1.0 m in front of A; A throws a low kick: B sees the kick's move
 // code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side.
 const placeB = async (d) => {
   await B.evaluate(
@@ -290,8 +278,6 @@ const placeB = async (d) => {
     { ...sp, d },
     15000,
   );
-  // B judges a blow against its own picture of A (src/player/brawl.ts): with A still drawn where it was, every kick
-  // is out of reach on B's screen and whistles past
   const seenByB = await until(
     B,
     ({ x, z }) => {
@@ -343,7 +329,6 @@ else {
   const leg = await B.evaluate(() => window.__levi.state.brawl?.react?.zone ?? (window.__levi.state.brawl?.downT > 0 ? "leg?" : null));
   const missed = await B.evaluate(() => window.__leviBrawl?.stats.pvpFar ?? null);
   check(kicked, `A's low kick landed on B (zone ${leg}; blows out of reach on B's screen ${missed})`);
-  // guard
   await until(B, () => !(window.__levi.state.brawl?.downT > 0), null, 15000);
   check(!!(await placeB(0.9)), "B up again, 0.9 m in front, facing A");
   await B.evaluate(() => {

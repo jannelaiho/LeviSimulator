@@ -62,11 +62,10 @@ export class XcGlue {
     this.el = document.createElement("div");
     this.el.className = "xc-hud";
     this.el.innerHTML = `<span class="t"></span><span class="bar rh"><i></i><b style="left:72%"></b></span><span class="bar st"><i></i></span><span class="sm"></span><span class="tm"></span>`;
-    o.hudRoot.prepend(this.el); // first child: the map / menu overlays paint over it
+    o.hudRoot.prepend(this.el);
     const q = (s: string) => this.el.querySelector<HTMLElement>(s)!;
     this.f = { t: q(".t"), rh: q(".rh"), rhI: q(".rh i"), st: q(".st"), stI: q(".st i"), tm: q(".tm"), sm: q(".sm") };
     this.actions();
-    // the groomed corridors are packed snow: no boots-in-powder sink / deep-snow gait on them
     const H = this.hit;
     setGroomedHook((x, z) => (this.net.at(x, z, H, 0) && H.lane > 0 ? 1 : 0));
   }
@@ -85,7 +84,6 @@ export class XcGlue {
       label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Latu time trial: put XC skis on first") : null),
       holdLabel: (s) => (this.nearStart(s) && !s.xc?.race && onXc(s) ? "Race Pappa Pertti (82)" : null),
       at: () => {
-        // competing targets: the start line (a kota seat you face wins)
         const c = this.net.course;
         return c ? { x: c.start.x, z: c.start.z, r: 1.5 } : null;
       },
@@ -106,7 +104,6 @@ export class XcGlue {
         return Math.hypot(s.player.x - k.x, s.player.z - k.z) < 7 ? `Hot blueberry juice by the fire (€${KOTA_PRICE})` : null;
       },
       at: () => {
-        // the fire
         const k = this.net.kota;
         return k ? { x: k.x, z: k.z, r: 1 } : null;
       },
@@ -123,7 +120,6 @@ export class XcGlue {
     const on = onXc(s);
     const x = s.xc;
     this.o.avatar.xc = on && x ? { tech: x.tech, phase: x.phase, sink: x.sink, tired: x.stam < 40 ? (40 - x.stam) / 40 : 0 } : null;
-    // NPC skiers: who's on the trail, and the race
     const sp = this.skiers.player;
     sp.x = p.x;
     sp.z = p.z;
@@ -138,7 +134,6 @@ export class XcGlue {
       rv.playerD = this.progress(s);
     } else rv.pappaD = -1;
 
-    // HUD (DOM writes ~12 Hz)
     this.hudT -= dt;
     const show = on || !!r;
     if (this.el.classList.contains("on") !== show) this.el.classList.toggle("on", show);
@@ -146,7 +141,6 @@ export class XcGlue {
     this.hudT = 0.08;
     const f = this.f;
     setText(f.t, TECH_NAME[x.tech] ?? "");
-    // rhythm cue: fill = time since the last stroke vs the ideal interval (the marker at 72% is "now")
     const pole = x.tech === XT.dpole;
     const since = pole ? x.sincePole : x.sinceKick;
     const ideal = IDEAL[x.tech] ?? 0.8;
@@ -174,7 +168,6 @@ export class XcGlue {
 
   private pd: PisteData = { id: "xc", name: "", type: "nordic", difficulty: "unknown", area: false, points: [] };
   private pdT = -1;
-  /** HUD piste readout while on an XC trail (instead of "Off-piste"): null = not on a groomed corridor */
   trailPiste(s: SimState): PisteData | null {
     const H = this.hit;
     if (s.player.mode !== "ski" || !this.net.at(s.player.x, s.player.z, H, 0) || H.lane === 0) return null;
@@ -190,7 +183,6 @@ export class XcGlue {
     return this.pd;
   }
 
-  /** player's course distance estimate: gates passed + distance along towards the next gate */
   private progress(s: SimState): number {
     const c = this.net.course;
     const r = s.xc?.race;

@@ -61,7 +61,7 @@ import { OUT as WALL, wallsOf } from "../npc/walls";
 import { mountFromWire, mountToWire } from "../net/protocol";
 import { remoteMount } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "./actions";
-import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose"; // jumpHeight / jumpTime
+import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
 
@@ -101,7 +101,6 @@ const HOMESICK = ["*looks back at the farm*", "*pulls for home*", "*sighs, homes
 const FOREST_SHOUT = ["Hei! Se on minun poro!", "Oi! That's my reindeer!", "Perkele, bring her back!"];
 const GAIT_V = [0, WALK_V, TROT_V, GALLOP_V];
 
-/** where a mountable reindeer comes from (each herd has its own take / release) */
 type Kind = "wild" | "herder" | "forest" | "paddock";
 interface Cand {
   kind: Kind;
@@ -126,7 +125,6 @@ interface Ride {
   x: number;
   z: number;
   yaw: number;
-  /** forward speed m/s (negative = backing up) */
   v: number;
   yawRate: number;
   /** 0..1 breath */
@@ -136,7 +134,6 @@ interface Ride {
   /** > 0 bucking, seconds left; scheduled buck in buckAt seconds (rodeo mount), -1 = none */
   buckT: number;
   buckAt: number;
-  /** a mount it only allowed to buck you off */
   rodeo: boolean;
   /** seconds riding, metres ridden, seconds without input */
   t: number;
@@ -146,10 +143,8 @@ interface Ride {
   gait: DeerGait;
   fig: DeerFigure;
   heat: boolean;
-  /** jumping (s into the jump), -1 = not; from where to where */
   hop: number;
   hopLen: number;
-  /** what the hop is (its own fence / bank hop, or the rider's jump), its top height (m), landing recovery (s) */
   hopKind: "fence" | "bank" | "jump";
   hopH: number;
   landT: number;
@@ -157,10 +152,8 @@ interface Ride {
   out: boolean;
   outFar: boolean;
   homeT: number;
-  /** last position the rider was pinned to (anything else moving the player ends the ride) */
   px: number;
   pz: number;
-  /** hoof print stride accumulator (m) */
   prints: number;
 }
 
@@ -173,7 +166,6 @@ interface Remote {
   pz: number;
   dir: number;
   prints: number;
-  /** riderless, running off after the ride ended */
   loose: { x: number; z: number; yaw: number; v: number; t: number } | null;
 }
 
@@ -186,11 +178,8 @@ export interface RideOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** something else has the player (a tour sled, a conga line, a shot ski…): no mounting */
   busy: () => boolean;
-  /** the safari farm (its paddock herd is rideable); null without tours */
   tours?: ToursGlue | null;
-  /** a hoof print in the snow (src/fx/tracks.ts paw) */
   print?: (x: number, z: number, fx: number, fz: number, size: number) => void;
 }
 
@@ -206,22 +195,16 @@ const trunkCb = (tx: number, tz: number, tr: number): void => {
 
 export class ReindeerRide {
   ride: Ride | null = null;
-  /** thrown off: flying (after step(): the sim's fall waits until we land) */
   private air: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number } | null = null;
-  private inp = { fwd: 0, turn: 0, gallop: false, jump: false }; // jump: Space / JUMP pressed (one pulse)
+  private inp = { fwd: 0, turn: 0, gallop: false, jump: false };
   private remotes = new Map<number, Remote>();
   private told = false;
   private camK = 0;
   private time = 0;
-  /** tests: no random bucks (forceBuck() still works) */
   calm = false;
-  /** the animal looks ahead (slows / swerves / jumps); false = the first version (runs into things) */
   smart = true;
-  /** tests (village throw count): a slam is counted and the animal stops instead of throwing the rider */
   dryRun = false;
-  /** touch: a gait held without the stick (0 stand … 3 gallop), null = the stick decides */
   touchGait: number | null = null;
-  /** counters for tests */
   readonly stats = {
     mounts: 0,
     bolts: 0,
@@ -277,17 +260,14 @@ export class ReindeerRide {
     return !!this.ride;
   }
 
-  /** touch / UI: on a reindeer right now */
   get mounted(): boolean {
     return !!this.ride;
   }
 
-  /** touch: hold a gait without the stick (0 stand, 1 walk, 2 trot, 3 gallop); null = back to the stick */
   setGait(g: number | null): void {
     this.touchGait = g === null || !Number.isFinite(g) ? null : clamp(Math.round(g), 0, 3);
   }
 
-  /** touch / HUD: what the reindeer is doing */
   gaitState(): { mounted: boolean; v: number; gait: "stand" | "walk" | "trot" | "gallop" | "back"; stam: number; held: number | null; bucking: boolean } {
     const r = this.ride;
     const v = r ? r.v : 0;
@@ -300,9 +280,6 @@ export class ReindeerRide {
     return this.o.npcs.rideDeer;
   }
 
-  // ================================================================ herds (mount sources)
-
-  /** the nearest reindeer in reach from any herd */
   private find(x: number, z: number): Cand | null {
     let best: Cand | null = null,
       bd = REACH;
@@ -354,7 +331,6 @@ export class ReindeerRide {
   private release(r: Ride, spook: number): void {
     const v = Math.max(0, r.v);
     if (r.kind === "forest") {
-      // back to the herder's herd, or (he has gone home) one of the roads' herds where the ride ended
       if (!this.o.npcs.forest.rideRelease(r.ref, r.x, r.z, r.yaw, v)) this.deer.adopt(r.x, r.z, r.yaw, r.ds, r.tint, spook);
       return;
     }
@@ -370,7 +346,7 @@ export class ReindeerRide {
       d.spook = 0;
       d.eatT = 0;
       d.ridden = false;
-      d.out = Math.hypot(r.x - pd.x, r.z - pd.z) > PADDOCK_R - 2.5; // walks home through the gate (src/tours walkHome)
+      d.out = Math.hypot(r.x - pd.x, r.z - pd.z) > PADDOCK_R - 2.5;
       return;
     }
     this.deer.release(r.ref, r.x, r.z, r.yaw, v, spook);
@@ -381,8 +357,6 @@ export class ReindeerRide {
     else if (c.kind === "paddock") (c.ref as ToursGlue["herd"][number]).spook = secs;
     else this.say(pick(["*snort*", "*steps away*"]), c.x, c.z, 2.1 * c.scale);
   }
-
-  // ================================================================ actions
 
   private target(s: SimState): Cand | null {
     const p = s.player;
@@ -406,7 +380,6 @@ export class ReindeerRide {
         return m ? aimAt(s.player.x, s.player.z, s.player.yaw, m.x, m.z) : 0;
       },
       at: (s) => {
-        // world tag over the reindeer
         const m = this.target(s);
         return m ? { x: m.x, z: m.z } : null;
       },
@@ -541,7 +514,6 @@ export class ReindeerRide {
       );
     }
     if (m.kind === "herder" || m.kind === "forest") {
-      // riding off on somebody's reindeer: a small, comedic bit of heat (as punching one)
       this.ride.heat = true;
       this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: 6, reason: "borrowing a herder's reindeer" } });
       const h = m.kind === "forest" ? this.o.npcs.forest.rideHerder?.() : null;
@@ -556,19 +528,16 @@ export class ReindeerRide {
       );
   }
 
-  /** a shouted line in a speech bubble with a name */
   private shout(who: string, text: string, x: number, z: number): void {
     V.set(x, this.o.world.heightAt(x, z) + 2, z);
     this.o.npcs.bubbles.say(text, V.clone(), { who, seconds: Math.min(6, 2.4 + text.length * 0.045), range: 40, prio: 2 });
   }
 
-  /** where Antti shouts from (the kota by the paddock) */
   private farmVoice(): { x: number; z: number } {
     const k = this.o.tours!.sites.reindeer.kota;
     return { x: k.x, z: k.z };
   }
 
-  /** E while riding: step off when slow, a jump (= a fall) at speed. */
   private dismount(s: SimState): void {
     const r = this.ride!;
     if (Math.abs(r.v) > 3 || r.buckT > 0) {
@@ -589,7 +558,6 @@ export class ReindeerRide {
     );
   }
 
-  /** off on your feet beside it (left, or right if the left is blocked); text = toast ("" = none) */
   private stepOff(s: SimState, text: string, why: string): void {
     const r = this.ride!;
     const p = s.player;
@@ -611,7 +579,6 @@ export class ReindeerRide {
     this.end(r.herded ? 0 : 1.5, why);
   }
 
-  /** the ride is over: the reindeer goes back to its herd (bolting for `spook` s) */
   private end(spook: number, why = "end"): void {
     const r = this.ride;
     if (!r) return;
@@ -624,10 +591,9 @@ export class ReindeerRide {
     r.fig.dispose();
     r.gait.hop = -1;
     this.release(r, spook);
-    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.name ? `on ${r.name}` : ""); // scores board
+    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.name ? `on ${r.name}` : "");
   }
 
-  /** bucked / thrown / jumped off: a flight from the saddle, then the normal fall */
   private throwOff(s: SimState, vx: number, vz: number, vy: number, spook: number, why = "thrown"): void {
     const r = this.ride!;
     const p = s.player;
@@ -650,15 +616,12 @@ export class ReindeerRide {
     s.stats.fun += 4;
   }
 
-  // ================================================================ sim
-
-  /** Before step(): on the reindeer the keys ask the animal, the legs stay still. */
   steer(s: SimState, input: SimInput): void {
     if (!this.ride || s.player.mode !== "walk") return;
     this.inp.fwd = input.forward;
     this.inp.turn = clamp(input.right * (TOUCH ? 1.4 : 1), -1, 1);
     this.inp.gallop = input.run || (TOUCH && input.forward > 0.85);
-    if (input.jump) this.inp.jump = true; // Space / JUMP: the reindeer jumps (tick())
+    if (input.jump) this.inp.jump = true;
     input.forward = 0;
     input.right = 0;
     input.run = false;
@@ -666,7 +629,6 @@ export class ReindeerRide {
     input.jumpHeld = false;
   }
 
-  /** After step(): the reindeer moves, the rider is pinned to it (or flies, thrown off). */
   tick(s: SimState, dt: number): void {
     this.time += dt;
     if (this.air) this.fly(s, dt);
@@ -680,7 +642,6 @@ export class ReindeerRide {
     r.nopeT -= dt;
     r.landT = Math.max(0, r.landT - dt);
     if (inp.jump) {
-      // the rider asks for a jump: a hop at a walk, a real leap at a trot / gallop (not mid-buck, not backing up)
       inp.jump = false;
       if (r.hop < 0 && r.buckT <= 0 && r.landT <= 0 && r.v > -0.1 && r.stam > 0.04) this.startHop(r, "jump");
     }
@@ -693,12 +654,10 @@ export class ReindeerRide {
     const asked = Math.abs(inp.fwd) > 0.15 || Math.abs(inp.turn) > 0.15 || (held && this.touchGait! > 0);
     r.idle = asked ? 0 : r.idle + dt;
     const gallop = inp.gallop || (held && this.touchGait === 3);
-    // ---- what you ask for
     let want = 0;
     if (held) want = GAIT_V[this.touchGait!];
     else if (inp.fwd > 0.15) want = inp.gallop ? GALLOP_V : TOUCH && inp.fwd < 0.5 ? WALK_V : TROT_V;
     else if (inp.fwd < -0.15) want = r.v > 0.3 ? 0 : -0.7;
-    // ---- what it thinks of that
     if (slope > 0.62 && want > 0) {
       want = 0;
       if (r.nopeT <= 0) {
@@ -706,7 +665,6 @@ export class ReindeerRide {
         this.say(pick(NOPE), r.x, r.z, 2.2 * r.ds);
         r.temper = Math.min(1, r.temper + 0.15);
       }
-      // it turns across the slope instead
       const nx = w.heightAt(r.x + 1, r.z) - w.heightAt(r.x - 1, r.z),
         nz = w.heightAt(r.x, r.z + 1) - w.heightAt(r.x, r.z - 1);
       const across = Math.atan2(-nz, nx);
@@ -719,24 +677,19 @@ export class ReindeerRide {
     const cap = r.stam < 0.08 ? WALK_V : r.stam < 0.3 ? TROT_V + (GALLOP_V - TROT_V) * ((r.stam - 0.08) / 0.22) * 0.5 : GALLOP_V;
     want = Math.min(want, cap);
     if (r.buckT > 0) want = 0;
-    // ---- a paddock reindeer out of its paddock: Antti charges you, it pulls for home
     let homeRate = 0;
     if (r.kind === "paddock" && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (want = Math.min(want, k)));
-    // ---- looking ahead: slows, swerves, jumps (unless you force it on at the gallop)
     let avoidRate = 0;
     const sp0 = Math.abs(r.v);
     if (this.smart && r.hop < 0 && r.v > 1.2 && r.buckT <= 0) {
       const look = clamp(r.v * 0.9 + 1.2, 1.5, 11);
       const rad = 0.55 * r.ds;
-      // straight ahead, and where it is turning to (it is a curve at the gallop, not a line)
       let dBlock = this.clearAhead(r.x, r.z, r.yaw, look, rad);
       if (Math.abs(r.yawRate) > 0.15) dBlock = Math.min(dBlock, this.clearAhead(r.x, r.z, r.yaw + r.yawRate * 0.6, look, rad));
       if (dBlock < look) {
         if (this.canJumpFence(r, dBlock, rad) && inp.fwd > 0.15) {
           if (dBlock < 0.9 + r.v * 0.2) this.startHop(r, "fence");
         } else if (!(inp.fwd > 0.15 && dBlock > r.v * 0.5 + 1 && this.lowAhead(r, dBlock, rad))) {
-          // a low thing ahead: it keeps going (the rider may jump it), braking only close in
-          // the rider's side first, then the other; at the gallop (forced) it only swerves a little
           const side = inp.turn > 0.1 ? -1 : inp.turn < -0.1 ? 1 : this.freerSide(r, rad);
           const offs = gallop ? [0.3, 0.55] : [0.35, 0.7, 1.1, 1.5];
           let found = 0;
@@ -752,11 +705,8 @@ export class ReindeerRide {
           if (found) {
             avoidRate = clamp(found * 2.4, -1.8, 1.8);
             this.stats.swerves += dt;
-            // a swerve is a curve, not a jump sideways: close in, it slows as well (even pushed at the gallop)
             if (!gallop || dBlock < r.v * 0.7 + 1) want = Math.min(want, Math.max(TROT_V * 0.8, dBlock * 0.8));
           } else {
-            // nowhere to go: stop short of it (and say so); galloped at it, it at least drops to a trot (it can
-            // only stop dead, and throw you, when you turn it into something close at speed)
             want = Math.min(want, gallop ? TROT_V * 0.8 : Math.max(0, dBlock * 0.9 - 1.2));
             if (sp0 > 3 && r.nopeT <= 0) {
               r.nopeT = 3;
@@ -767,20 +717,17 @@ export class ReindeerRide {
         }
       }
     }
-    // ---- snowbanks: jumped at a canter, waded at a walk
     const bankAt = (x: number, z: number) => w.snowBankAt?.(x, z) ?? 0;
     if (r.hop < 0 && r.v > 1) {
       const here = bankAt(r.x, r.z),
         ahead = bankAt(r.x + fx * 1.6, r.z + fz * 1.6);
       if (this.smart && r.v > 3.2 && ahead > 0.3 && ahead > here + 0.15 && this.clearAhead(r.x, r.z, r.yaw, r.v * 0.8 + 1.5, 0.55 * r.ds) >= r.v * 0.8 + 1.5)
-        this.startHop(r, "bank"); // only with somewhere to land
+        this.startHop(r, "bank");
       else if (here > 0.35) want = Math.min(want, 2.2);
     }
-    // ---- speed
     const dv = want - r.v;
     const acc = dv > 0 ? (r.v < TROT_V ? 2.6 : 2.0) : inp.fwd < -0.15 ? 6 : avoidRate === 0 && want < r.v - 2 && this.smart ? 8 : 3.2;
-    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt * (r.landT > 0 ? 0.3 : 1)); // landing: gathers itself before speeding up
-    // ---- turning: lags behind the reins, slower the faster it goes; a mind of its own (and a drunk rider's hands)
+    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt * (r.landT > 0 ? 0.3 : 1));
     const sp = Math.abs(r.v);
     const maxRate = sp < 0.5 ? 1.3 : sp < 2.5 ? 1.7 : sp < 6 ? 1.35 : 0.85;
     const wob = (r.herded ? 0.04 : 0.12) * Math.sin(r.t * 0.7 + 1.3) * Math.min(1, sp / 2) + drunk * 0.45 * Math.sin(r.t * 1.3);
@@ -789,7 +736,6 @@ export class ReindeerRide {
     if (r.hop >= 0) wantRate = 0;
     r.yawRate += (wantRate - r.yawRate) * Math.min(1, dt * 3);
     r.yaw += r.yawRate * dt;
-    // ---- moving, solid like the herd (props, fences, parked cars, trunks, buildings); over it while jumping
     if (r.hop >= 0) {
       r.hop += dt;
       const mfx = -Math.sin(r.yaw),
@@ -798,10 +744,9 @@ export class ReindeerRide {
         oz = r.z;
       r.x += mfx * r.v * dt;
       r.z += mfz * r.v * dt;
-      if (r.hopKind === "jump" && this.jumpTick(s, r, ox, oz)) return; // the rider's jump: clears what is lower than its hooves
+      if (r.hopKind === "jump" && this.jumpTick(s, r, ox, oz)) return;
       POS.set(r.x, 0, r.z);
       if (r.hopKind !== "jump" && r.hop > 0.6 * r.hopLen && w.collide(POS, 0.45 * r.ds)) {
-        // came down on something: a stumble, not a slam
         r.x = POS.x;
         r.z = POS.z;
         r.v *= 0.3;
@@ -830,7 +775,6 @@ export class ReindeerRide {
       }
       if (blocked) {
         const into = -(mfx * nx + mfz * nz) * r.v;
-        // forced at the gallop (or the old, dumb animal): stops dead, the rider carries on over its head
         if (into > 5.5 && (gallop || !this.smart)) {
           this.stats.slams++;
           if (this.dryRun) {
@@ -843,7 +787,6 @@ export class ReindeerRide {
           }
         }
         if (into > 4) {
-          // it digs its hooves in instead
           r.v *= 0.3;
           this.stats.stops++;
           if (r.nopeT <= 0) {
@@ -857,13 +800,11 @@ export class ReindeerRide {
     }
     r.dist += Math.abs(r.v) * dt;
     this.hoofPrints(r.x, r.z, r.yaw, Math.abs(r.v) * dt, r.ds, r);
-    // ---- breath, temper, grazing
     if (sp > 7) r.stam -= dt / 24;
     else if (sp > 3) r.stam -= dt / 300;
     else r.stam += dt / 14;
     r.stam = clamp(r.stam, 0, 1);
     r.temper = Math.max(0, r.temper - dt * 0.04);
-    // ---- bucking: random opinions, more when drunk or pushing a tired animal; or the rodeo it planned all along
     if (r.buckT > 0) {
       r.buckT -= dt;
       if (r.buckT <= 0) {
@@ -896,15 +837,6 @@ export class ReindeerRide {
     this.pin(s);
   }
 
-  /**
-   * Something else took the player this tick: end the ride cleanly. True if it did.
-   *  - a mode change (car, taxi, lift, crash from a car hit / a shot), a door, a blackout, the ice: hard end, the
-   *    other system owns the player now
-   *  - knocked down by a punch / a thrown thing (brawl downT): the knockdown plays out on the ground beside it
-   *  - shoved (a push without a knockdown): it startles, maybe bucks
-   *  - the police booking you, a conga line, a minigame / tour starting, peeing, sitting, a short teleport: off on
-   *    your feet where you stand
-   */
   private interrupted(s: SimState, r: Ride): boolean {
     const p = s.player;
     const moved = Math.hypot(p.x - r.px, p.z - r.pz);
@@ -920,7 +852,6 @@ export class ReindeerRide {
       return true;
     }
     if ((s.brawl?.downT ?? 0) > 0) {
-      // knocked flat (a punch, a bottle, a bouncer): fall off on the far side, the brawl's knockdown does the rest
       const pv = Math.hypot(p.vx, p.vz);
       const ox = pv > 0.3 ? p.vx / pv : -Math.cos(r.yaw),
         oz = pv > 0.3 ? p.vz / pv : Math.sin(r.yaw);
@@ -936,8 +867,6 @@ export class ReindeerRide {
       return true;
     }
     const bust = wantedOf(s).bust;
-    // right after mounting, the step's push-out (the herd standing around it, a fence, a trunk) can shove the
-    // rider over 0.5 m before the first pin: that is not "put somewhere else", tick() pins the rider back
     const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5; // a push-out is body-sized; a deliberate put (a minigame spot) is metres; (deerhit) mid-jump over a fence the on-foot collider pushes the pinned rider too
     const put = moved > 0.5 && !pushed;
     if (bust || this.o.busy() || p.pee || p.bench || put) {
@@ -949,7 +878,6 @@ export class ReindeerRide {
             ? ""
             : "You hop off the reindeer.";
       if (put && !bust) {
-        // put somewhere else (a minigame spot, a short teleport): the reindeer stays, you are where you were put
         const x = p.x,
           z = p.z,
           y = p.y,
@@ -965,8 +893,6 @@ export class ReindeerRide {
       return true;
     }
     if (Math.hypot(p.vx, p.vz) > 2.5 && r.buckT <= 0 && !pushed) {
-      // not the mount's own push-out
-      // shoved: the reindeer startles
       r.temper = Math.min(1, r.temper + 0.5);
       if (Math.random() < 0.4 && !this.calm) this.startBuck(r);
       else this.say("*startled snort*", r.x, r.z, 2.2 * r.ds);
@@ -974,7 +900,6 @@ export class ReindeerRide {
     return false;
   }
 
-  /** distance (m) to the first thing in the way straight ahead along yaw within look (look = clear) */
   private clearAhead(x: number, z: number, yaw: number, look: number, rad: number): number {
     const w = this.o.world;
     const fx = -Math.sin(yaw),
@@ -995,7 +920,6 @@ export class ReindeerRide {
     return look;
   }
 
-  /** the thing dBlock ahead is low enough for a jump at this speed (or a trot's): no wall, trunk or building */
   private lowAhead(r: Ride, dBlock: number, rad: number): boolean {
     const w = this.o.world;
     const fx = -Math.sin(r.yaw),
@@ -1013,14 +937,12 @@ export class ReindeerRide {
     return !w.collide(V, rad, w.heightAt(px, pz) + jumpHeight(Math.max(r.v, TROT_V)) * r.ds);
   }
 
-  /** with nothing asked of the reins: the side with more room */
   private freerSide(r: Ride, rad: number): number {
     const l = this.clearAhead(r.x, r.z, r.yaw + 0.7, 6, rad),
       rt = this.clearAhead(r.x, r.z, r.yaw - 0.7, 6, rad);
     return l >= rt ? 1 : -1;
   }
 
-  /** the thing ahead is the paddock fence, and there is room to land beyond it */
   private canJumpFence(r: Ride, dBlock: number, rad: number): boolean {
     const t = this.o.tours;
     if (!t || r.v < 3.2) return false;
@@ -1030,7 +952,6 @@ export class ReindeerRide {
     const bx = r.x + fx * dBlock,
       bz = r.z + fz * dBlock;
     if (Math.abs(Math.hypot(bx - pd.x, bz - pd.z) - PADDOCK_R) > 1) return false;
-    // crossing it roughly head on, and the landing beyond is clear
     const nx = (bx - pd.x) / PADDOCK_R,
       nz = (bz - pd.z) / PADDOCK_R;
     if (Math.abs(fx * nx + fz * nz) < 0.5) return false;
@@ -1042,10 +963,8 @@ export class ReindeerRide {
     r.hop = 0;
     r.hopKind = what;
     r.hopH = 0.5;
-    // long enough to carry it from here to clear of the fence / over the bank at its speed
     r.hopLen = clamp((what === "fence" ? 2.6 + 0.9 + 0.2 * r.v : 2.4) / Math.max(3, r.v), 0.35, 0.8);
     if (what === "jump") {
-      // the rider's jump: height and time from its speed (walk ~0.35 m, gallop ~1.15 m and ~9 m long)
       r.hopH = jumpHeight(r.v);
       r.hopLen = jumpTime(r.hopH);
       r.stam = Math.max(0, r.stam - (r.v > 7 ? 0.04 : 0.01));
@@ -1071,7 +990,7 @@ export class ReindeerRide {
     let tall = false;
     if (hit) {
       V.set(r.x, 0, r.z);
-      tall = w.collide(V, rad, gy + r.hopH * r.ds + 0.1); // too high even for the top of this jump
+      tall = w.collide(V, rad, gy + r.hopH * r.ds + 0.1);
       r.x = POS.x;
       r.z = POS.z;
     }
@@ -1114,7 +1033,6 @@ export class ReindeerRide {
     return false;
   }
 
-  /** down from the rider's jump: a short recovery; a steep slope or landing on something may spook it */
   private jumpLand(s: SimState, r: Ride, onIt: boolean): void {
     const w = this.o.world;
     r.landT = 0.4;
@@ -1132,10 +1050,9 @@ export class ReindeerRide {
   private badLanding(r: Ride): void {
     r.temper = Math.min(1, r.temper + 0.35);
     this.say(pick(["*stumbles*", "*snort*", "*wobbly landing*"]), r.x, r.z, 2.2 * r.ds);
-    if (!this.calm && r.buckT <= 0 && Math.random() < 0.4) this.startBuck(r); // the buck: hang on or be thrown (tick())
+    if (!this.calm && r.buckT <= 0 && Math.random() < 0.4) this.startBuck(r);
   }
 
-  /** src/drive/impacts.ts: the ridden reindeer as a body that hits people (null = not riding); air = height of the jump now */
   rideBody(): { x: number; z: number; yaw: number; v: number; ds: number; air: number } | null {
     const r = this.ride;
     if (!r || this.o.getState().player.mode !== "walk") return null;
@@ -1143,7 +1060,6 @@ export class ReindeerRide {
     return { x: r.x, z: r.z, yaw: r.yaw, v: r.v, ds: r.ds, air };
   }
 
-  /** it ran into somebody (0 walk, 1 trot, 2 gallop): loses speed; at the gallop it may spook (the buck rules) */
   struck(tier: 0 | 1 | 2): void {
     const r = this.ride;
     if (!r) return;
@@ -1153,10 +1069,6 @@ export class ReindeerRide {
     if (tier === 2 && r.buckT <= 0 && r.buckAt <= 0 && !this.calm && Math.random() < 0.25) this.startBuck(r);
   }
 
-  /**
-   * A paddock reindeer outside the fence: Antti charges you once, it pulls for home harder the further it is
-   * (and won't go on beyond ~90 m). Returns the yaw rate it adds; capSpeed limits it.
-   */
   private homesick(s: SimState, r: Ride, dt: number, capSpeed: (v: number) => void): number {
     const t = this.o.tours!;
     const pd = t.sites.reindeer.paddock;
@@ -1183,14 +1095,12 @@ export class ReindeerRide {
       const v = this.farmVoice();
       this.shout(HERDER, pick([`${r.name || "She"} will bring you back. She always does.`, "Bring her back before dark!"]), v.x, v.z);
     }
-    // home = the gate (east side), then in
     const gx = pd.x + PADDOCK_R + 3,
       gz = pd.z;
     const home = Math.atan2(-(gx - r.x), -(gz - r.z));
     const off = angDiff(r.yaw, home);
     const k = clamp((d - 10) / 60, 0, 1);
     if (d > 90 && Math.abs(off) > Math.PI / 2) {
-      // that's far enough: it walks, and turns for home whatever you say
       capSpeed(WALK_V);
       r.homeT += dt;
       if (r.homeT > 5) {
@@ -1239,7 +1149,6 @@ export class ReindeerRide {
     r.pz = p.z;
   }
 
-  /** thrown: fly through the air (step()'s fall code restarts every tick until we land, then takes over) */
   private fly(s: SimState, dt: number): void {
     const a = this.air!;
     const p = s.player;
@@ -1277,7 +1186,6 @@ export class ReindeerRide {
       p.crashT = 9;
       return;
     }
-    // landed: the normal fall (sim/fall.ts) starts from this velocity next tick, the impact sets the severity
     p.y = g;
     p.vy = a.vy;
     p.grounded = true;
@@ -1286,14 +1194,10 @@ export class ReindeerRide {
     audio.play("thump", { x: a.x, y: g, z: a.z }, { gain: 0.7 });
   }
 
-  // ================================================================ frame
-
-  /** Every frame before avatar.update(): the reindeer under the rider, the avatar root on the ground (no snow sink). */
   frame(root: THREE.Object3D, pos: THREE.Vector3, yaw: number, dt: number, time: number): void {
     const r = this.ride;
     const k = 1 - Math.exp(-4 * dt);
     this.camK += ((r ? saddleH(r.ds) - 0.35 : 0) - this.camK) * k;
-    // remote reindeer nobody rides any more: run off, then go
     const now = performance.now();
     for (const [id, m] of this.remotes) {
       if (!m.loose && now - m.seen > 300) m.loose = { x: m.fig.saddle.x, z: m.fig.saddle.z, yaw: this.lastYaw.get(id) ?? 0, v: Math.max(3.5, m.gait.v), t: 0 };
@@ -1308,7 +1212,6 @@ export class ReindeerRide {
     r.fig.place(pos.x, g, pos.z, yaw, slope, r.gait, time, true);
   }
 
-  /** camera target lift while mounted (m), eased */
   camLift(): number {
     return this.camK;
   }
@@ -1327,7 +1230,7 @@ export class ReindeerRide {
   ): number | null {
     const code = on ? mountFromWire(s.vcol) : null;
     let m = this.remotes.get(id);
-    if (!code) return null; // a ride that ended runs off riderless (frame())
+    if (!code) return null;
     if (!m) {
       m = { fig: new DeerFigure(code.scale, reindeerTint(code.tint)), gait: newGait(), seen: 0, loose: null, px: s.x, pz: s.z, dir: 1, prints: 0 };
       this.o.scene.add(m.fig.group);
@@ -1373,7 +1276,6 @@ export class ReindeerRide {
     });
   }
 
-  /** a reindeer whose remote rider is gone (dismounted, bucked off, left): trots off, slows, then disappears */
   private runLoose(id: number, m: Remote, dt: number, time: number): void {
     const l = m.loose!;
     l.t += dt;
@@ -1390,7 +1292,6 @@ export class ReindeerRide {
     }
   }
 
-  /** tests / debugging */
   debug(): Record<string, unknown> {
     const r = this.ride;
     return {
@@ -1402,7 +1303,6 @@ export class ReindeerRide {
     };
   }
 
-  /** tests: it bucks now */
   forceBuck(): void {
     if (this.ride) this.startBuck(this.ride);
   }

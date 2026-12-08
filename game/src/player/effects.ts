@@ -20,12 +20,10 @@ export class ScreenEffects {
     parent.append(this.ghost, this.fade);
   }
 
-  /** Call right after renderer.render() so the WebGL buffer is still valid. */
   update(s: SimState, time: number): void {
     const d = s.stats.intox / 100;
     const h = s.stats.hangover / 100;
 
-    // CSS filter (quantised so we only touch the style when it actually changes)
     const blur = Math.max(0, d - 0.35) * 4 + h * 0.6;
     const sat = (1 + d * 0.7) * (1 - h * 0.75);
     const bright = 1 - h * 0.15;
@@ -36,7 +34,6 @@ export class ScreenEffects {
       this.lastFilter = f;
     }
 
-    // Double vision: a half-res copy of the frame, offset and translucent
     const ghostA = Math.min(0.45, Math.max(0, (d - 0.45) * 1.1));
     if (ghostA > 0.01) {
       const w = this.gl.width >> 1;
@@ -54,7 +51,6 @@ export class ScreenEffects {
       this.ghost.style.display = "none";
     }
 
-    // Blackout fade
     let fade = 0;
     if (s.blackout) {
       const t = s.blackout.t;

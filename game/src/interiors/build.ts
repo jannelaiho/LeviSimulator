@@ -6,31 +6,28 @@
 import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture, type MatClass } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
-import { styleMenu, ITEMS } from "../sim/items"; // menus by establishment style
+import { styleMenu, ITEMS } from "../sim/items";
 import { STYLE_COPY } from "../sim/venueStyle";
 import { BOARD_R, dartboardTexture } from "./dartboard";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
-import { CLUB_PROPS } from "./clubProps"; // disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
-import { TUIKKU_PROPS } from "./tuikku"; // panorama view, glass walls, rafters, food line
-import { MEET_PROPS } from "./meetroom"; // table + speakerphone, wall screen, whiteboard, flip chart, coffee corner
+import { CLUB_PROPS } from "./clubProps";
+import { TUIKKU_PROPS } from "./tuikku";
+import { MEET_PROPS } from "./meetroom";
 
 export interface AnimCtx {
   t: number;
   dt: number;
   /** 0..1 pulse on the music beat */
   beat: number;
-  /** current music bpm-based phase helper */
   bar: number;
 }
 export type Animator = (c: AnimCtx) => void;
 
-/** a hinged door leaf driven by the interior system (open 0 = shut .. 1 = swung 90°) */
 export interface SwingDoor {
   x: number;
   z: number;
   axis: "x" | "z";
   pivot: THREE.Object3D;
-  /** rotation.y at open = 1 */
   full: number;
   open: number;
   /** seconds someone has been standing in the doorway */
@@ -41,7 +38,6 @@ export interface SwingDoor {
 export interface BuiltInterior {
   root: THREE.Group;
   anims: Animator[];
-  /** hinged doors (Opening.swing) */
   doors: SwingDoor[];
   lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];
   dispose(): void;
@@ -52,7 +48,6 @@ export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiply
 
 let sharedMats: Record<MatClass, THREE.Material> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
-  // exported for clubProps.ts
   if (!sharedMats) {
     sharedMats = {
       solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
@@ -72,7 +67,6 @@ export function mats(): Record<MatClass, THREE.Material> {
 }
 
 export interface Ctx {
-  // exported for clubProps.ts
   b: GeoBag;
   root: THREE.Group;
   anims: Animator[];
@@ -83,7 +77,6 @@ export interface Ctx {
   geos: THREE.BufferGeometry[];
 }
 
-/** Textured plane facing the prop's yaw (front = local -z). */
 export function plane(
   c: Ctx,
   map: THREE.Texture,
@@ -113,16 +106,13 @@ export function plane(
   c.geos.push(g);
   return mesh;
 }
-/** World position of a local offset in a prop frame. */
 export function wpos(p: Prop, lx: number, lz: number): [number, number] {
-  // exported
   const yaw = p.yaw ?? 0;
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
 }
 
-// ------------------------------------------------------------------ room shells
 function shell(c: Ctx, rm: Room): void {
   const b = c.b;
   const { x0, z0, x1, z1, h } = rm;
@@ -130,7 +120,6 @@ function shell(c: Ctx, rm: Room): void {
   const d = z1 - z0;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
-  // floor
   if (rm.outdoor) {
     b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor);
     for (let i = 0; i < 26; i++)
@@ -139,8 +128,6 @@ function shell(c: Ctx, rm: Room): void {
   }
   b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
   if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") {
-    // Grilli: fast-food / kiosk tiles
-    // tiles
     const t = rm.name === "Shop" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
       for (let z = z0; z < z1 - 1e-3; z += t) {
@@ -156,7 +143,6 @@ function shell(c: Ctx, rm: Room): void {
         );
       }
   } else if (rm.name !== "Club") {
-    // planks along z
     const pw = 0.22;
     let i = 0;
     for (let x = x0; x < x1 - 1e-3; x += pw, i++) {
@@ -164,11 +150,9 @@ function shell(c: Ctx, rm: Room): void {
       b.box(x + Math.min(pw, x1 - x) / 2, -0.01, cz, Math.min(pw, x1 - x) - 0.012, 0.012, d, shade(rm.floor, k));
     }
   } else b.box(cx, -0.01, cz, w, 0.012, d, rm.floor);
-  // ceiling + beams
   b.box(cx, h, cz, w + WALL_T * 2, 0.1, d + WALL_T * 2, rm.ceil);
   if (rm.logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
 
-  // walls with openings
   const edges: { axis: "x" | "z"; at: number; a: number; bnd: number; out: number }[] = [
     { axis: "x", at: z0, a: x0 - WALL_T, bnd: x1 + WALL_T, out: -1 },
     { axis: "x", at: z1, a: x0 - WALL_T, bnd: x1 + WALL_T, out: 1 },
@@ -194,7 +178,6 @@ function shell(c: Ctx, rm: Room): void {
       else b.box(off, y0, m, WALL_T, y1 - y0, L, rm.wall);
       if (!decor) return;
       const inner = e.at - e.out * 0.012;
-      // log grooves / panel lines
       if (rm.logs) {
         const groove = shade(rm.wall, 0.62);
         for (let y = Math.ceil(y0 / 0.27) * 0.27; y < y1 - 0.05; y += 0.27) {
@@ -202,7 +185,6 @@ function shell(c: Ctx, rm: Room): void {
           else b.box(inner, y, m, 0.02, 0.03, L, groove);
         }
       } else if (y0 < 0.01) {
-        // wainscoting
         const wc = shade(rm.wall, 0.82);
         if (e.axis === "x") b.box(m, 0.9, inner, L, 0.05, 0.03, wc);
         else b.box(inner, 0.9, m, 0.03, 0.05, L, wc);
@@ -222,7 +204,6 @@ function shell(c: Ctx, rm: Room): void {
       seg(g0, g1, 0, o.y0, true);
       seg(g0, g1, o.y1, h, true);
       cur = g1;
-      // frame
       const fr = rm.logs ? shade(rm.wall, 0.55) : "#5a4a3a";
       const fd = WALL_T + 0.06;
       const off = e.at + (e.out * WALL_T) / 2;
@@ -235,11 +216,8 @@ function shell(c: Ctx, rm: Room): void {
         if (e.axis === "x") b.box(oc, o.y0 - 0.05, off, o.w + 0.1, 0.06, fd + 0.2, fr);
         else b.box(off, o.y0 - 0.05, oc, fd + 0.2, 0.06, o.w + 0.1, fr);
       }
-      // door leaf (only once: from the room the door's normal points into)
       if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) {
-        // swing doors: swingDoors()
         if (o.exit) {
-          // closed double door with frosty windows
           for (const s of [-1, 1]) {
             const lw = o.w / 2 - 0.04;
             const lx = oc + s * (lw / 2 + 0.01);
@@ -253,7 +231,6 @@ function shell(c: Ctx, rm: Room): void {
             }
           }
         } else {
-          // open leaf swung against the wall
           const lw = o.w - 0.08;
           if (e.axis === "x") b.box(g0 + 0.06, 0.01, e.at - e.out * (lw / 2 + 0.05), 0.05, 2.1, lw, o.color);
           else b.box(e.at - e.out * (lw / 2 + 0.05), 0.01, g0 + 0.06, lw, 2.1, 0.05, o.color);
@@ -263,7 +240,6 @@ function shell(c: Ctx, rm: Room): void {
     seg(cur, e.bnd, 0, h, true);
   }
 }
-/** hinged leaves for Opening.swing doors: a pivot at the hinge post, the leaf (planks, handle) closed in the wall */
 function swingDoors(c: Ctx): SwingDoor[] {
   const out: SwingDoor[] = [];
   for (const o of c.lay.openings) {
@@ -273,16 +249,14 @@ function swingDoors(c: Ctx): SwingDoor[] {
     const b = new GeoBag();
     // local frame: hinge at the origin, the leaf runs along +x, 2.08 m tall, 5 cm thick
     b.box(lw / 2, 0.02, 0, lw, 2.06, 0.05, color);
-    for (let i = 1; i < 5; i++) b.box((lw * i) / 5, 0.04, 0.026, 0.012, 2.0, 0.006, shade(color, 0.7)); // plank seams
-    for (const s of [-1, 1]) b.box(lw - 0.1, 0.95, s * 0.05, 0.05, 0.22, 0.04, "#5a3418"); // wooden handle both sides
-    b.box(lw * 0.55, 1.45, 0, lw * 0.4, 0.5, 0.055, "#d8a868", "glow"); // small warm window
+    for (let i = 1; i < 5; i++) b.box((lw * i) / 5, 0.04, 0.026, 0.012, 2.0, 0.006, shade(color, 0.7));
+    for (const s of [-1, 1]) b.box(lw - 0.1, 0.95, s * 0.05, 0.05, 0.22, 0.04, "#5a3418");
+    b.box(lw * 0.55, 1.45, 0, lw * 0.4, 0.5, 0.055, "#d8a868", "glow");
     const mesh = b.build(mats());
     mesh.name = "interior-swingdoor";
     const pivot = new THREE.Group();
     pivot.add(mesh);
     const h0 = (o.axis === "x" ? o.x : o.z) - o.w / 2 + 0.05;
-    // rotating local +x by θ gives (cos θ, -sin θ): axis "x" (wall along x) leaf +x from the hinge; axis "z" base yaw π/2
-    // turns it to -z (hinge at the high end). Either way base - swing·π/2 swings it toward +z / +x for swing = 1.
     if (o.axis === "x") pivot.position.set(h0, 0, o.z);
     else {
       pivot.position.set(o.x, 0, h0 + lw);
@@ -296,11 +270,9 @@ function swingDoors(c: Ctx): SwingDoor[] {
   return out;
 }
 function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | undefined {
-  // the first room whose boundary contains the opening
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
-// ------------------------------------------------------------------ props
 type PropFn = (c: Ctx, p: Prop) => void;
 const BOTTLES = ["#2f6b2a", "#8a5a1a", "#c8d8e0", "#6a1a1a", "#1a3a6a", "#d8b040", "#3a3a3a"];
 const BRIGHT = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b"];
@@ -324,7 +296,6 @@ function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
 }
 
 const PROPS: Record<string, PropFn> = {
-  // ---- live band instruments (interiors/arena.ts): local frame of the musician, front = -z
   guitar(c, p) {
     const b = c.b;
     const bass = p.s === "bass";
@@ -333,9 +304,8 @@ const PROPS: Record<string, PropFn> = {
     b.boxC(-0.02, 1.0, -0.26, 0.1, 0.1, 0.01, "#111");
     b.boxC(-0.34, 1.2, -0.23, bass ? 0.8 : 0.62, 0.05, 0.035, "#5a3418", "solid", 0, 0, -0.45);
     b.boxC(bass ? -0.72 : -0.64, bass ? 1.38 : 1.34, -0.23, 0.14, 0.07, 0.04, "#222", "solid", 0, 0, -0.45);
-    b.box(0.25, 0.55, -0.1, 0.05, 0.7, 0.03, "#222", "solid", 0.3, 0, 0.6); // strap
+    b.box(0.25, 0.55, -0.1, 0.05, 0.7, 0.03, "#222", "solid", 0.3, 0, 0.6);
     b.pop();
-    // amp behind the player
     b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
     b.box(0.2, 0, 0.9, 0.7, 0.65, 0.35, "#1a1a1a");
     b.box(0.2, 0.65, 0.9, 0.7, 0.2, 0.36, "#2a2a2a");
@@ -348,7 +318,7 @@ const PROPS: Record<string, PropFn> = {
       chrome = "#a8acb4",
       brass = "#d8b040";
     b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
-    b.box(0, 0, 0.3, 2.2, 0.06, 2.0, "#2a2a30"); // riser carpet
+    b.box(0, 0, 0.3, 2.2, 0.06, 2.0, "#2a2a30");
     b.cyl(0, 0.36, -0.22, 0.34, 0.45, red, 16, "solid", 1, Math.PI / 2);
     b.cyl(0, 0.36, -0.24, 0.31, 0.02, "#f2f2f2", 16, "solid", 1, Math.PI / 2);
     for (const sx of [-0.2, 0.2]) b.cyl(sx, 0.78, 0.05, 0.13, 0.17, red, 12);
@@ -363,7 +333,7 @@ const PROPS: Record<string, PropFn> = {
       b.cyl(cx, 0.06, cz, 0.015, ch, chrome, 5);
       b.cyl(cx, ch + 0.06, cz, 0.24, 0.012, brass, 14, "solid", 0.2);
     }
-    b.cyl(0, 0.06, 0.88, 0.17, 0.44, "#1a1a1a", 10); // throne
+    b.cyl(0, 0.06, 0.88, 0.17, 0.44, "#1a1a1a", 10);
     b.pop();
   },
   keyboard(c, p) {
@@ -404,10 +374,9 @@ const PROPS: Record<string, PropFn> = {
       h = p.h ?? 1.1;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, -0.05, w, h - 0.06, d - 0.1, p.c ?? "#6a3f22");
-    // vertical boards on the customer side
     for (let x = -w / 2 + 0.15; x < w / 2; x += 0.3) b.box(x, 0.05, d / 2 - 0.08, 0.02, h - 0.2, 0.02, shade(p.c ?? "#6a3f22", 0.75));
     b.box(0, h - 0.06, 0.04, w + 0.1, 0.07, d + 0.12, p.c2 ?? "#3b2414");
-    b.box(0, 0.12, d / 2 + 0.08, w, 0.05, 0.05, "#b08a40"); // foot rail
+    b.box(0, 0.12, d / 2 + 0.08, w, 0.05, 0.05, "#b08a40");
     if (p.c2 && p.c2.startsWith("#ff")) b.box(0, h - 0.14, d / 2 + 0.03, w, 0.03, 0.02, p.c2, "glow");
     b.pop();
   },
@@ -416,7 +385,7 @@ const PROPS: Record<string, PropFn> = {
     const w = p.w ?? 3;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.95, 0.45, shade(p.c2 ?? "#3b2414", 1.2));
-    b.box(0, 1.25, 0.18, w, 1.0, 0.04, "#7e95a8", "glow"); // mirror (bright)
+    b.box(0, 1.25, 0.18, w, 1.0, 0.04, "#7e95a8", "glow");
     b.box(0, 1.25, 0.16, w * 0.98, 0.96, 0.02, "#2e3842");
     for (const y of [1.25, 1.65, 2.05]) {
       b.box(0, y, 0.02, w, 0.04, 0.3, p.c2 ?? "#3b2414");
@@ -427,7 +396,6 @@ const PROPS: Record<string, PropFn> = {
         b.cyl(x, y + 0.04 + bh * 0.7, 0.02, 0.015, bh * 0.3, col, 5);
       }
     }
-    // glasses on the lower shelf
     for (let x = -w / 2 + 0.2; x < w / 2 - 0.2; x += 0.16) b.cyl(x, 0.95, -0.05, 0.035, 0.12, "#cfe6f0", 6, "glass");
     b.pop();
   },
@@ -513,20 +481,17 @@ const PROPS: Record<string, PropFn> = {
         if (y < 0.85 && Math.abs(x + 0.15) < 0.5) continue;
         b.box(x + 0.15 + ((y * 10) % 2 ? 0.07 : 0), y, 0.1, 0.29, 0.21, 0.7, c.r.pick(stone));
       }
-    b.box(0, 1.3, 0.05, 2.0, 0.12, 0.85, "#4a2e1a"); // mantel
-    b.box(0, 1.42, 0.3, 1.1, 2.0, 0.4, "#77716b"); // chimney breast
-    b.box(0, 0, 0.25, 0.9, 0.85, 0.3, "#141010"); // firebox
-    b.box(0, 0, -0.1, 1.6, 0.06, 0.5, "#5a5550"); // hearth
-    // logs
+    b.box(0, 1.3, 0.05, 2.0, 0.12, 0.85, "#4a2e1a");
+    b.box(0, 1.42, 0.3, 1.1, 2.0, 0.4, "#77716b");
+    b.box(0, 0, 0.25, 0.9, 0.85, 0.3, "#141010");
+    b.box(0, 0, -0.1, 1.6, 0.06, 0.5, "#5a5550");
     b.cyl(-0.15, 0.08, 0.05, 0.06, 0.6, "#5a3a22", 6, "solid", 1, 0, Math.PI / 2);
     b.cyl(0.15, 0.14, 0.0, 0.06, 0.5, "#4a2e1a", 6, "solid", 1, 0.5, Math.PI / 2);
-    b.box(0, 0.05, 0.05, 0.5, 0.06, 0.3, "#ff5a1a", "glow"); // embers
-    // candles + a little reindeer on the mantel
+    b.box(0, 0.05, 0.05, 0.5, 0.06, 0.3, "#ff5a1a", "glow");
     b.cyl(-0.7, 1.42, 0, 0.03, 0.15, "#f4f0e0", 6);
     b.cyl(0.7, 1.42, 0, 0.03, 0.2, "#f4f0e0", 6);
     b.box(0.25, 1.42, 0, 0.18, 0.1, 0.06, "#8a6a4a");
     b.pop();
-    // flames (animated)
     const g = new THREE.ConeGeometry(0.09, 0.45, 5);
     g.translate(0, 0.22, 0);
     const m = new THREE.MeshBasicMaterial({ color: "#ffa030", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -551,7 +516,7 @@ const PROPS: Record<string, PropFn> = {
   antlers(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 2.5, p.z, p.yaw);
-    b.box(0, -0.15, 0.02, 0.32, 0.4, 0.04, "#5a3a22"); // plaque
+    b.box(0, -0.15, 0.02, 0.32, 0.4, 0.04, "#5a3a22");
     b.box(0, -0.05, -0.05, 0.14, 0.14, 0.12, "#e8dcc4");
     for (const s of [-1, 1]) {
       b.cyl(s * 0.05, 0, -0.08, 0.025, 0.55, "#d8c8a8", 5, "solid", 0.6, -0.3, -s * 0.9);
@@ -593,7 +558,6 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0.72, p.z, w, 0.05, d, p.c ?? "#7a5230");
     PROPS.tableTop(c, p);
   },
-  /** random clutter on a table: glasses, plates */
   tableTop(c, p) {
     const b = c.b;
     const n = c.r.int(3);
@@ -665,13 +629,12 @@ const PROPS: Record<string, PropFn> = {
       h = p.h ?? 1.2,
       y = p.y ?? 1;
     b.push(p.x, y, p.z, p.yaw);
-    b.box(0, -0.06, -0.06, w + 0.2, 0.06, 0.16, "#e8e0d0"); // sill
+    b.box(0, -0.06, -0.06, w + 0.2, 0.06, 0.16, "#e8e0d0");
     b.box(0, -0.02, -0.02, w + 0.12, 0.06, 0.05, "#5a3a22");
     b.box(0, h - 0.04, -0.02, w + 0.12, 0.08, 0.05, "#5a3a22");
     for (const s of [-1, 1]) b.box(s * (w / 2 + 0.02), 0, -0.02, 0.08, h, 0.05, "#5a3a22");
     b.box(0, 0, -0.03, 0.04, h, 0.04, "#5a3a22");
     b.box(0, h * 0.55, -0.03, w, 0.04, 0.04, "#5a3a22");
-    // frost in the corners
     b.box(-w / 2 + 0.1, 0.02, -0.025, 0.18, 0.08, 0.01, "#ffffff", "glow");
     b.box(w / 2 - 0.1, 0.02, -0.025, 0.18, 0.06, 0.01, "#ffffff", "glow");
     b.pop();
@@ -694,7 +657,7 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(0, 0, -0.05, 0.16, 0.4, "#f4f4f4", 10);
     b.cyl(0, 0.4, -0.08, 0.2, 0.04, "#ffffff", 12);
     b.box(0, 0.4, 0.2, 0.4, 0.4, 0.15, "#f4f4f4");
-    b.box(0, 1.3, 0.24, 0.12, 0.1, 0.03, "#ddd"); // paper
+    b.box(0, 1.3, 0.24, 0.12, 0.1, 0.03, "#ddd");
     b.pop();
   },
   sink(c, p) {
@@ -752,7 +715,7 @@ const PROPS: Record<string, PropFn> = {
     });
   },
   mirrorBall(c, p) {
-    const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1); // p.w = radius (the disco's big ball)
+    const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1);
     const m = new THREE.MeshLambertMaterial({ color: "#d8dce8", emissive: "#404458", flatShading: true });
     const ball = new THREE.Mesh(g, m);
     ball.position.set(p.x, p.y ?? 3.5, p.z);
@@ -763,7 +726,6 @@ const PROPS: Record<string, PropFn> = {
     c.anims.push(({ t }) => (ball.rotation.y = t * 0.8));
   },
   beams(c, p) {
-    // coloured light cones from moving heads, swept around
     const bag = new GeoBag();
     const cols = ["#ff2fae", "#2fd6ff", "#9a4bff", "#36ff7a", "#ffd23a", "#ff5a2a"];
     const n = p.n ?? 6;
@@ -803,7 +765,7 @@ const PROPS: Record<string, PropFn> = {
       b.cyl(p.x + s * 0.75, 1.53, p.z + d / 2 - 0.4, 0.05, 0.01, "#ff2fae", 8, "glow");
     }
     b.box(p.x, 1.5, p.z + d / 2 - 0.35, 0.4, 0.04, 0.35, "#333");
-    b.box(p.x + 1.15, 1.5, p.z + d / 2 - 0.3, 0.3, 0.2, 0.25, "#b0b0b8"); // laptop
+    b.box(p.x + 1.15, 1.5, p.z + d / 2 - 0.3, 0.3, 0.2, 0.25, "#b0b0b8");
   },
   ledWall(c, p) {
     const lw = new LedWall();
@@ -819,7 +781,6 @@ const PROPS: Record<string, PropFn> = {
       h = p.h ?? 0.3;
     b.box(p.x, 0, p.z, w, h, d, "#2a0a18");
     b.box(p.x, h, p.z, w - 0.1, 0.01, d - 0.1, "#5a0a2a");
-    // rope posts along the west and south edges
     const x0 = p.x - w / 2,
       z1 = p.z + d / 2;
     const posts: [number, number][] = [];
@@ -862,7 +823,7 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, -0.6, 1.6, 2.1, 0.04, "#5a6470");
     b.box(0, 0, 0.6, 1.6, 2.1, 0.04, "#5a6470");
-    b.box(-0.78, 0.05, 0, 0.04, 2.0, 1.15, "#7a8490"); // door (front = local -x side after yaw)
+    b.box(-0.78, 0.05, 0, 0.04, 2.0, 1.15, "#7a8490");
     b.pop();
     const [x, z] = wpos(p, -0.81, 0);
     plane(c, signTexture(p.s ?? "", "#ff4040", "#111", 3), x, 1.6, z, (p.yaw ?? 0) + Math.PI / 2, 0.6, 0.2);
@@ -893,18 +854,17 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0, p.z - 0.8, w - 0.4, 0.9, 0.65, "#b8bcc0");
     b.box(p.x, 0.9, p.z - 0.8, w - 0.4, 0.04, 0.7, "#d8dcdf");
     for (let i = 0; i < 3; i++) b.cyl(p.x - 1 + i * 0.9, 0.94, p.z - 0.8, 0.16, 0.14, "#555", 10);
-    b.box(p.x, 1.8, p.z - 0.85, w - 0.4, 0.5, 0.6, "#c8ccd0"); // hood
+    b.box(p.x, 1.8, p.z - 0.85, w - 0.4, 0.5, 0.6, "#c8ccd0");
     b.box(p.x, 1.5, p.z - 1.1, w - 0.6, 0.04, 0.2, "#8a8e92");
   },
   menuBoard(c, p) {
-    // p.s = establishment style (or the old venue kind): the board lists that menu
     const style = p.s ?? "restaurant";
     const lines: [string, string][] = styleMenu(style)
       .filter((e) => e.kind === "item")
       .map((e) => [ITEMS[e.id as keyof typeof ITEMS].name.replace(/ \(.*\)$/, ""), `€${e.price}`]);
     const w = p.w ?? 2,
       h = p.h ?? 1;
-    const lit = p.c2 === "lit"; // fast-food lightbox
+    const lit = p.c2 === "lit";
     c.b.push(p.x, p.y ?? 1.8, p.z, p.yaw);
     c.b.box(0, -0.05, 0.02, w + 0.1, h + 0.1, 0.04, lit ? "#1a1a1a" : "#5a3a22");
     if (lit) c.b.box(0, h + 0.05, -0.01, w + 0.1, 0.03, 0.03, p.c ?? "#ffd23a", "glow");
@@ -913,7 +873,7 @@ const PROPS: Record<string, PropFn> = {
     const title =
       (style.startsWith("club:") ? CLUB_COPY[style.slice(5) as ClubConcept]?.board : undefined) ??
       (STYLE_COPY as Record<string, { board: string }>)[style]?.board ??
-      (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // club boards
+      (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA");
     plane(c, menuTexture(title, lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
   },
   pastryCase(c, p) {
@@ -971,7 +931,7 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     b.box(p.x, 0, p.z, (p.w ?? 1.2) - 0.1, 0.35, (p.d ?? 0.7) - 0.1, "#3a2416");
     b.box(p.x, 0.35, p.z, p.w ?? 1.2, 0.05, p.d ?? 0.7, "#6a4428");
-    b.box(p.x + 0.2, 0.4, p.z, 0.3, 0.03, 0.22, "#c83a3a"); // magazine
+    b.box(p.x + 0.2, 0.4, p.z, 0.3, 0.03, 0.22, "#c83a3a");
   },
   liftDoor(c, p) {
     const b = c.b;
@@ -994,7 +954,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 1.75, p.z, 1.0, 0.04, 0.04, "#c9a23a");
     b.box(p.x - 0.2, 0.2, p.z, 0.45, 0.7, 0.3, "#2a6fdb");
     b.box(p.x + 0.25, 0.2, p.z, 0.4, 0.5, 0.35, "#d62828");
-    b.box(p.x, 0.9, p.z, 0.9, 0.18, 0.12, "#f0f0f0"); // skis bag
+    b.box(p.x, 0.9, p.z, 0.9, 0.18, 0.12, "#f0f0f0");
   },
   bear(c, p) {
     const b = c.b;
@@ -1029,12 +989,11 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.35, d, "#6a4428");
     b.box(0, 0.35, 0.02, w - 0.06, 0.18, d - 0.08, "#f4f2ee");
-    b.box(0, 0.5, 0.25, w - 0.02, 0.08, d - 0.55, p.c2 ?? "#7a2a2a"); // duvet
+    b.box(0, 0.5, 0.25, w - 0.02, 0.08, d - 0.55, p.c2 ?? "#7a2a2a");
     b.box(0, 0.5, 0.25 + (d - 0.55) / 2 - 0.25, w - 0.02, 0.085, 0.25, shade(p.c2 ?? "#7a2a2a", 1.3));
     for (const s of [-1, 1]) b.box(s * w * 0.24, 0.53, -d / 2 + 0.3, w * 0.4, 0.14, 0.38, "#ffffff");
-    b.box(0, 0, -d / 2 - 0.04, w + 0.1, 1.1, 0.08, "#4a2e1a"); // headboard
+    b.box(0, 0, -d / 2 - 0.04, w + 0.1, 1.1, 0.08, "#4a2e1a");
     b.box(0, 0.6, -d / 2 - 0.0, w * 0.9, 0.3, 0.02, "#8a6a4a");
-    // reindeer-pattern blanket stripe
     b.box(0, 0.585, 0.7, w - 0.01, 0.01, 0.1, "#f0e0c0");
     b.pop();
   },
@@ -1058,7 +1017,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0.75, 0, 0.6, 0.04, 0.6, "#6a4428");
     b.cyl(-0.12, 0.79, 0, 0.03, 0.18, "#2f6b2a", 6);
     b.cyl(0.0, 0.79, 0.05, 0.03, 0.12, "#d8b040", 6);
-    b.box(0.15, 0.79, 0, 0.12, 0.08, 0.1, "#c83a3a"); // overpriced chocolate
+    b.box(0.15, 0.79, 0, 0.12, 0.08, 0.1, "#c83a3a");
     b.pop();
   },
   bootDryer(c, p) {
@@ -1068,7 +1027,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0.35, 0.1, 0.4, 0.03, 0.25, "#ff4020", "glow");
     for (const s of [-1, 1]) {
       b.cyl(s * 0.12, 0.35, 0.1, 0.025, 0.35, "#888", 6);
-      b.box(s * 0.12, 0.55, 0.05, 0.13, 0.32, 0.28, "#ffe14a"); // your boots
+      b.box(s * 0.12, 0.55, 0.05, 0.13, 0.32, 0.28, "#ffe14a");
       b.box(s * 0.12, 0.55, -0.12, 0.13, 0.1, 0.12, "#222");
     }
     b.pop();
@@ -1079,7 +1038,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0, 0, 1.2, 2.2, 0.6, "#8a6a4a");
     b.box(0, 0.05, -0.31, 0.01, 2.1, 0.01, "#4a3020");
     for (const s of [-1, 1]) b.box(s * 0.08, 1.0, -0.32, 0.03, 0.2, 0.03, "#c9a23a");
-    b.box(0, 2.2, 0, 0.6, 0.3, 0.5, "#2a6fdb"); // ski bag on top
+    b.box(0, 2.2, 0, 0.6, 0.3, 0.5, "#2a6fdb");
     b.pop();
   },
   desk(c, p) {
@@ -1087,8 +1046,8 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0.72, 0, 1.1, 0.04, 0.55, "#6a4428");
     for (const s of [-1, 1]) b.box(s * 0.5, 0, 0, 0.05, 0.72, 0.5, "#6a4428");
-    b.box(-0.25, 0.76, 0, 0.3, 0.02, 0.22, "#f4f4f0"); // brochure
-    b.box(0.25, 0.76, 0, 0.12, 0.12, 0.12, "#d8d8d8"); // kettle
+    b.box(-0.25, 0.76, 0, 0.3, 0.02, 0.22, "#f4f4f0");
+    b.box(0.25, 0.76, 0, 0.12, 0.12, 0.12, "#d8d8d8");
     b.pop();
   },
   lockers(c, p) {
@@ -1124,7 +1083,7 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, 0.55, 0.6, 0.55, "#2a6fdb");
     b.box(0, 0.6, 0, 0.58, 0.08, 0.58, "#f4f4f0");
-    b.box(0, 0.7, 0, 0.25, 0.3, 0.15, "#d8b040"); // honesty box
+    b.box(0, 0.7, 0, 0.25, 0.3, 0.15, "#d8b040");
     b.box(0, 0.98, 0, 0.1, 0.01, 0.02, "#111");
     b.pop();
   },
@@ -1133,12 +1092,11 @@ const PROPS: Record<string, PropFn> = {
     const w = p.w ?? 4,
       d = p.d ?? 2;
     const wood = "#d8a868";
-    // upper bench (north half), lower bench + step (south half)
     b.box(p.x, 0, p.z - d / 4, w, 0.9, d / 2, shade(wood, 0.7));
     for (let x = -w / 2 + 0.06; x < w / 2; x += 0.12) b.box(p.x + x + 0.05, 0.9, p.z - d / 4, 0.1, 0.04, d / 2, wood);
     b.box(p.x, 0, p.z + d / 4 - 0.05, w, 0.42, d / 2 - 0.1, shade(wood, 0.7));
     for (let x = -w / 2 + 0.06; x < w / 2; x += 0.12) b.box(p.x + x + 0.05, 0.42, p.z + d / 4 - 0.05, 0.1, 0.04, d / 2 - 0.1, wood);
-    b.box(p.x, 1.2, p.z - d / 2 + 0.03, w, 0.12, 0.05, shade(wood, 0.9)); // backrest
+    b.box(p.x, 1.2, p.z - d / 2 + 0.03, w, 0.12, 0.05, shade(wood, 0.9));
   },
   kiuas(c, p) {
     const b = c.b;
@@ -1154,13 +1112,13 @@ const PROPS: Record<string, PropFn> = {
         c.r.pick(["#5a5a5a", "#6e6a66", "#4a4846", "#7a7470"]),
         5,
       );
-    b.box(p.x, 0, p.z + 0.5, 0.9, 1.0, 0.05, "#3a3a3c"); // rail
+    b.box(p.x, 0, p.z + 0.5, 0.9, 1.0, 0.05, "#3a3a3c");
   },
   bucket(c, p) {
     const b = c.b;
     b.cyl(p.x, 0, p.z, 0.15, 0.25, "#b07a40", 10, "solid", 1.15);
     b.cyl(p.x, 0.22, p.z, 0.14, 0.01, "#4a8ac8", 10);
-    b.cyl(p.x + 0.1, 0.1, p.z, 0.015, 0.55, "#b07a40", 5, "solid", 1, 0, -0.6); // ladle
+    b.cyl(p.x + 0.1, 0.1, p.z, 0.015, 0.55, "#b07a40", 5, "solid", 1, 0, -0.6);
   },
   deck(c, p) {
     const b = c.b;
@@ -1172,14 +1130,12 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 2,
       d = p.d ?? 1.4;
-    b.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), p.x, 0.0, p.z, "#12303f", "solid", 0, w, 1, d); // open water (dark, faintly blue-green, not a black void)
+    b.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), p.x, 0.0, p.z, "#12303f", "solid", 0, w, 1, d);
     b.geo(new THREE.TorusGeometry(0.5, 0.08, 4, 20), p.x, 0.02, p.z, "#e8f4ff", "solid", 0, w + 0.05, d + 0.05, 1, Math.PI / 2);
-    // ice blocks around
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       b.boxC(p.x + Math.cos(a) * (w / 2 + 0.25), 0.06, p.z + Math.sin(a) * (d / 2 + 0.25), 0.35, 0.12, 0.3, "#cfe8f8", "solid", 0, a);
     }
-    // ladder
     for (const s of [-1, 1]) b.box(p.x + w / 2 - 0.1, -0.6, p.z + s * 0.2, 0.04, 1.4, 0.04, "#c0c4c8", "solid", 0, 0, 0.3);
     b.box(p.x + w / 2 + 0.05, 0.4, p.z, 0.04, 0.04, 0.44, "#c0c4c8");
     b.box(p.x + w / 2 - 0.05, 0.1, p.z, 0.04, 0.04, 0.44, "#c0c4c8");
@@ -1250,7 +1206,6 @@ const PROPS: Record<string, PropFn> = {
     c.root.add(new THREE.Points(g, m));
     c.geos.push(g);
     c.materials.push(m);
-    // aurora ribbons
     const bag = new GeoBag();
     for (let k = 0; k < 3; k++) {
       for (let i = 0; i < 24; i++) {
@@ -1338,10 +1293,9 @@ const PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, 0.8, 0.9, 2.0, "#3a4a5a");
     b.box(0, 0.9, 0, 0.82, 0.04, 2.02, "#202428");
-    b.box(0.2, 0.94, 0.4, 0.3, 0.02, 1.0, "#111"); // belt
+    b.box(0.2, 0.94, 0.4, 0.3, 0.02, 1.0, "#111");
     b.box(-0.2, 0.94, -0.6, 0.3, 0.25, 0.3, "#2a2a2a");
     b.box(-0.2, 1.19, -0.6, 0.28, 0.2, 0.02, "#3a8a5a", "glow");
-    // candy rack
     for (let i = 0; i < 6; i++) b.box(0.45, 0.2 + (i % 3) * 0.2, -0.6 + Math.floor(i / 3) * 0.3, 0.1, 0.12, 0.25, c.r.pick(BRIGHT));
     b.pop();
   },
@@ -1367,7 +1321,6 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 8;
     b.push(p.x, 0, p.z, p.yaw);
-    // body behind the doors (was a solid block hiding the bottles), dark lit interior, side panels
     b.box(0, 0, 0.25, w, 2.1, 0.3, "#e8ecec");
     b.box(0, 0.12, 0.05, w - 0.06, 1.9, 0.1, "#2a3036");
     for (const sx of [-1, 1]) b.box(sx * (w / 2 - 0.03), 0, -0.15, 0.06, 2.1, 0.5, "#e8ecec");
@@ -1408,15 +1361,14 @@ const PROPS: Record<string, PropFn> = {
       else b.cyl(x, 0.77, z, 0.04, 0.28, c.r.pick(BOTTLES), 6);
     }
     b.cyl(p.x, 0.77, p.z, 0.2, 0.08, "#f4f4f0", 12);
-    b.sphere(p.x, 0.85, p.z, 0.14, "#d8a040", 6, "solid", 0.4); // chips
-    b.box(p.x + 0.5, 0.77, p.z, 0.3, 0.06, 0.2, "#c83a3a"); // sausage
+    b.sphere(p.x, 0.85, p.z, 0.14, "#d8a040", 6, "solid", 0.4);
+    b.box(p.x + 0.5, 0.77, p.z, 0.3, 0.06, 0.2, "#c83a3a");
   },
-  // darts + arm wrestling (layout.ts gamesRoom)
   dartboard(c, p) {
     const y = p.y ?? 1.73;
     c.b.push(p.x, y, p.z, p.yaw);
-    c.b.box(0, -0.42, 0.0, 0.84, 0.84, 0.03, "#3a2414"); // cabinet back
-    for (const s of [-1, 1]) c.b.box(s * 0.4, -0.42, -0.06, 0.04, 0.84, 0.1, "#5a3820"); // open doors' hinges side
+    c.b.box(0, -0.42, 0.0, 0.84, 0.84, 0.03, "#3a2414");
+    for (const s of [-1, 1]) c.b.box(s * 0.4, -0.42, -0.06, 0.04, 0.84, 0.1, "#5a3820");
     c.b.cyl(0, 0, -0.03, BOARD_R, 0.04, "#151515", 24, "solid", 1, -Math.PI / 2);
     c.b.pop();
     const [x, z] = wpos(p, 0, -0.072);
@@ -1429,8 +1381,8 @@ const PROPS: Record<string, PropFn> = {
     PROPS.table(c, p);
     const b = c.b;
     for (const s of [-1, 1]) {
-      b.cyl(p.x + s * 0.26, 0.77, p.z - 0.18, 0.05, 0.03, "#c83a3a", 8); // elbow pads
-      b.cyl(p.x + s * 0.3, 0.77, p.z + 0.25, 0.012, 0.12, "#bbb", 5); // grip pegs
+      b.cyl(p.x + s * 0.26, 0.77, p.z - 0.18, 0.05, 0.03, "#c83a3a", 8);
+      b.cyl(p.x + s * 0.3, 0.77, p.z + 0.25, 0.012, 0.12, "#bbb", 5);
     }
   },
   stereo(c, p) {
@@ -1447,9 +1399,7 @@ const PROPS: Record<string, PropFn> = {
   },
 };
 
-// ------------------------------------------------------------------ (venues) props for the establishment styles
 const VENUE_PROPS: Record<string, PropFn> = {
-  /** beer-hall table (length w along local x) */
   longTable(c, p) {
     const b = c.b;
     const w = p.w ?? 2.4,
@@ -1461,7 +1411,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
       b.box(s * (w / 2 - 0.3), 0, 0, 0.08, 0.72, d - 0.2, shade(col, 0.7));
       b.box(s * (w / 2 - 0.3), 0.05, 0, 0.1, 0.06, d - 0.1, shade(col, 0.6));
     }
-    // half-drunk tuoppis
     for (let x = -w / 2 + 0.35; x < w / 2 - 0.2; x += 0.45 + c.r.next() * 0.3) {
       const z = (c.r.chance(0.5) ? 1 : -1) * 0.2;
       b.cyl(x, 0.77, z, 0.04, 0.15, "#cfe6f0", 6, "glass");
@@ -1469,7 +1418,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     }
     b.pop();
   },
-  /** high-backed wooden booth: table in the middle, benches on local ±z */
   booth(c, p) {
     const b = c.b;
     const w = p.w ?? 1.2,
@@ -1486,7 +1434,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     }
     b.pop();
   },
-  /** ski boots on the floor along a wall + a helmet / goggles shelf above (front = local -z) */
   bootRow(c, p) {
     const b = c.b;
     const w = p.w ?? 2,
@@ -1516,7 +1463,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     for (const k of [0.1, 0.45, 0.8]) b.cyl(p.x, y + k, p.z, 0.375, 0.04, "#2a2a2a", 12);
     b.cyl(p.x + 0.0, y + 0.3, p.z + 0.36, 0.03, 0.08, "#b08a40", 6, "solid", 1, Math.PI / 2);
   },
-  /** karaoke lyric screen: dark frame with a blue glow edge (text: a "sign" plane on top) */
   lyricScreen(c, p) {
     const b = c.b;
     const w = p.w ?? 3,
@@ -1527,7 +1473,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.box(0, h + 0.16, 0.0, w + 0.24, 0.04, 0.04, "#2fd6ff", "glow");
     b.pop();
   },
-  /** floor monitor wedge on the stage, facing the singer (front = local -z) */
   monitor(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 0, p.z, p.yaw);
@@ -1535,7 +1480,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.box(0, 0.2, -0.16, 0.7, 0.16, 0.02, "#3a6aff", "glow", -0.35);
     b.pop();
   },
-  /** truss with stage cans */
   stageLights(c, p) {
     const b = c.b;
     const w = p.w ?? 4,
@@ -1553,37 +1497,32 @@ const VENUE_PROPS: Record<string, PropFn> = {
     const y = p.y ?? 0.76;
     b.box(p.x, y, p.z, 0.32, 0.06, 0.42, "#1a1a2a");
     b.box(p.x, y + 0.06, p.z, 0.26, 0.01, 0.36, "#ff3fa4", "glow");
-    b.box(p.x + 0.25, y, p.z + 0.1, 0.12, 0.02, 0.08, "#f0f0f0"); // pen + request slips
+    b.box(p.x + 0.25, y, p.z + 0.1, 0.12, 0.02, 0.08, "#f0f0f0");
   },
-  /** window ledge with stools in front (stools are separate props) */
   ledge(c, p) {
     const b = c.b;
     const w = p.w ?? 3;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 1.02, 0, w, 0.05, 0.42, p.c ?? "#d8d0c0");
     b.box(0, 0, 0.15, w, 1.02, 0.08, shade(p.c ?? "#d8d0c0", 0.7));
-    for (let x = -w / 2 + 0.4; x < w / 2; x += 0.9) b.box(x, 1.07, -0.05, 0.12, 0.002, 0.12, "#f4f4f4"); // napkins
+    for (let x = -w / 2 + 0.4; x < w / 2; x += 0.9) b.box(x, 1.07, -0.05, 0.12, 0.002, 0.12, "#f4f4f4");
     b.pop();
   },
-  /** fast-food line behind the counter: fryer, flat-top, sausage roller, extractor hood (front = local -z) */
   grill(c, p) {
     const b = c.b;
     const w = p.w ?? 3;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.9, 0.7, "#b8bcc0");
-    // fryer (two baskets)
     for (const s of [0, 1]) {
       const x = -w / 2 + 0.3 + s * 0.32;
       b.box(x, 0.9, -0.05, 0.28, 0.02, 0.4, "#c8a040");
       b.box(x, 0.92, -0.32, 0.04, 0.04, 0.2, "#222");
     }
-    // flat-top with burgers / sausages
     b.box(0, 0.9, 0, Math.min(1.2, w - 1.4), 0.04, 0.55, "#2a2a2a");
     for (let i = 0; i < 4; i++) b.cyl(-0.35 + i * 0.24, 0.94, -0.05 + (i % 2) * 0.15, 0.07, 0.025, "#6a3a1e", 8);
-    // sausage roller
     for (let i = 0; i < 4; i++) b.cyl(w / 2 - 0.45, 0.98, -0.18 + i * 0.1, 0.022, 0.4, "#b8562a", 6, "solid", 1, 0, Math.PI / 2);
     b.box(w / 2 - 0.45, 0.9, 0, 0.5, 0.05, 0.5, "#c0c4c8");
-    b.box(0, 1.85, 0.05, w, 0.45, 0.6, "#c8ccd0"); // hood
+    b.box(0, 1.85, 0.05, w, 0.45, 0.6, "#c8ccd0");
     b.box(0, 1.83, -0.2, w - 0.2, 0.03, 0.04, "#ffe8b0", "glow");
     b.pop();
   },
@@ -1596,7 +1535,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.cyl(0.35, 1.25, 0.25, 0.1, 0.9, "#555", 8);
     b.pop();
   },
-  /** heated display on the counter: meat pies, sausages, a sad lonely munkki */
   hotCase(c, p) {
     const b = c.b;
     const y = p.y ?? 1.05;
@@ -1618,7 +1556,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.sphere(0.33, 1.42, 0, 0.045, "#e8412c", 6);
     b.pop();
   },
-  /** bottle-return machine (pantti) */
   pantti(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
@@ -1631,7 +1568,6 @@ const VENUE_PROPS: Record<string, PropFn> = {
 };
 
 Object.assign(VENUE_PROPS, {
-  /** live king-crab tank (front = local -z) */
   crabTank(c: Ctx, p: Prop) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
@@ -1649,7 +1585,6 @@ Object.assign(VENUE_PROPS, {
     for (let i = 0; i < 5; i++) b.sphere(-0.7 + i * 0.35, 1.0 + (i % 3) * 0.2, 0.2, 0.025, "#e8f6ff", 4, "glass");
     b.pop();
   },
-  /** fishing net with cork floats on a wall (front = local -z) */
   fishNet(c: Ctx, p: Prop) {
     const b = c.b;
     const w = p.w ?? 2,
@@ -1662,7 +1597,6 @@ Object.assign(VENUE_PROPS, {
     b.box(w / 2 - 0.3, -hh / 2 - 0.25, -0.09, 0.14, 0.14, 0.02, "#e8412c");
     b.pop();
   },
-  /** red paper lantern hanging from the ceiling (p.y = ceiling height) */
   paperLantern(c: Ctx, p: Prop) {
     const b = c.b;
     const top = p.y ?? 3;
@@ -1672,7 +1606,6 @@ Object.assign(VENUE_PROPS, {
     b.cyl(p.x, top - 1.2, p.z, 0.08, 0.05, "#111", 8);
     b.box(p.x, top - 1.35, p.z, 0.02, 0.15, 0.02, "#ffd23a");
   },
-  /** split fabric curtain at the kitchen pass (p.y = top) */
   noren(c: Ctx, p: Prop) {
     const b = c.b;
     const w = p.w ?? 2.4,
@@ -1683,7 +1616,6 @@ Object.assign(VENUE_PROPS, {
     b.box(0, top - 0.25, -0.01, 0.3, 0.12, 0.01, "#f4f0e0");
     b.pop();
   },
-  /** finished wooden back for a free-standing back bar (hotel lobby) */
   backPanel(c: Ctx, p: Prop) {
     const b = c.b;
     const w = p.w ?? 2,
@@ -1696,7 +1628,6 @@ Object.assign(VENUE_PROPS, {
   },
 } as Record<string, PropFn>);
 
-/** laser fan over the club dance floor: one extra mesh, swept and strobed on the beat */
 function lasers(c: Ctx, p: Prop): void {
   const bag = new GeoBag();
   const n = p.n ?? 10;
@@ -1728,13 +1659,11 @@ function laserBeam(): THREE.BufferGeometry {
 }
 VENUE_PROPS.lasers = lasers;
 
-// ------------------------------------------------------------------ build
 export function buildInterior(lay: InteriorLayout): BuiltInterior {
   const root = new THREE.Group();
   root.name = "interior-" + lay.id;
   const c: Ctx = { b: new GeoBag(), root, anims: [], r: new Rand(lay.seed ^ 0x5bd1e995), lay, textures: [], materials: [], geos: [] };
   for (const rm of lay.rooms) shell(c, rm);
-  // exterior roof over the building when there is an outdoor area (sauna -> avanto)
   if (lay.rooms.some((r) => r.outdoor)) {
     const ins = lay.rooms.filter((r) => !r.outdoor);
     const x0 = Math.min(...ins.map((r) => r.x0)) - 0.4,
@@ -1749,13 +1678,12 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t]; // mt* props // per-club props: clubProps.ts (tuikku) tk* props
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t];
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));
   const doors = swingDoors(c);
 
-  // lights: always 4 point lights (unused at 0) so every interior shares the same shader programs
   const lights: BuiltInterior["lights"] = [];
   for (let i = 0; i < 4; i++) {
     const d = lay.lights[i];

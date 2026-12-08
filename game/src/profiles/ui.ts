@@ -47,7 +47,6 @@ const LOOK_NUMBER_KEYS = [
   "gear",
 ] as const;
 
-/** keep clicks / keys inside an overlay away from the title screen and the game controls */
 export function guard(el: HTMLElement): void {
   for (const ev of ["click", "mousedown", "pointerdown", "keydown", "keyup", "wheel"]) el.addEventListener(ev, (e) => e.stopPropagation());
 }
@@ -57,7 +56,6 @@ export interface CreatorResult {
   look: CharLook;
 }
 
-/** wear one reward per slot ("suit" counts as the jacket) */
 export function toggleWear(l: CharLook, id: string): void {
   if (l.wear.includes(id)) {
     l.wear = l.wear.filter((x) => x !== id);
@@ -91,7 +89,6 @@ export class Creator {
     return this.o.classList.contains("show");
   }
 
-  /** Open for a new character (no init) or to edit one. Resolves null on cancel. */
   open(init?: { name: string; look: CharLook; unlocked: string[] }, title = init ? "Edit character" : "New character"): Promise<CreatorResult | null> {
     this.look = init ? { ...init.look, wear: [...init.look.wear] } : randomCharLook();
     this.name = init?.name ?? randomNick();
@@ -225,7 +222,7 @@ export class Creator {
             if (!key) return;
             L[key] = value;
           }
-          if (g.dataset.seg === "hatType") return this.rerender(); // goggles row comes and goes
+          if (g.dataset.seg === "hatType") return this.rerender();
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();
         };
@@ -258,7 +255,6 @@ export class Creator {
   }
 }
 
-/** Show / paste a recovery code. */
 export class CodeDialog {
   private o: HTMLDivElement;
   constructor(parent: HTMLElement) {

@@ -16,7 +16,7 @@ export function startBackgroundTicker(onTick: () => void, ms = 100): () => void 
     worker = new Worker(url);
   } catch {
     if (url) URL.revokeObjectURL(url);
-    return () => undefined; // CSP or old browser: fall back to the normal (paused-when-hidden) behaviour
+    return () => undefined;
   }
   const w = worker;
   w.onmessage = () => {

@@ -1,8 +1,4 @@
 // Conga tune, two clients: the line's tune fades in for the leader, a bystander hears the same song at the same
-// beat phase, joining makes it "mine", the kick window sits on the heard beat, the tune fades out for both when
-// the line stops; indoors the tune ducks the venue's own music.
-// The line under test is found by its id ("p:<host id>:<run>"): at party hours NPC conga lines ("n:<seed>") can
-// be audible near the bar too.
 import { chromium } from "playwright";
 import { GPU_ARGS, SLACK, sleep, check, finish, skip, needRealTime, until, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--autoplay-policy=no-user-gesture-required"] });
@@ -14,7 +10,6 @@ async function player() {
   return page;
 }
 const [A, B] = await Promise.all([player(), player()]);
-// B's game messages (why B left a line, if it does), printed with the kick tries
 await B.evaluate(() => {
   window.__toasts = [];
   setInterval(() => {
@@ -33,8 +28,6 @@ const ids = { A: await A.evaluate(() => window.__leviNet.selfId), B: await B.eva
 const ci = (P) => P.evaluate(() => window.__leviAudio.congaInfo);
 const info = (P) => P.evaluate(() => window.__levi.conga.info);
 const audioState = await Promise.all([A, B].map((P) => until(P, () => window.__leviAudio.state === "running", null, 10000)));
-// Everything below is measured on the audio clock. No audio output (a machine without a sound device and no
-// null sink) or an audio clock that does not keep real time = nothing to test here: skip, loudly.
 const clockRate = await B.evaluate(async () => {
   const ctx = window.__leviAudio.ctx;
   if (!ctx || ctx.state !== "running") return null;
@@ -52,7 +45,6 @@ check(audioState[0] && audioState[1], "audio running on both clients");
 const tods = await Promise.all([worldTo(A, 16.5 * 60), worldTo(B, 16.5 * 60)]);
 check(tods[0] && tods[1], "both worlds fast-forwarded to 16:30 (après-ski)");
 
-// ---- outdoors: A at an après bar, B a few metres behind A
 const spot = await A.evaluate(() => {
   const L = window.__levi;
   const vs = L.world.features.venues.filter((v) => v.kind === "bar");
@@ -78,15 +70,11 @@ const near = ({ x, z }) => {
 const placed = await Promise.all([until(A, near, bSpot, 15000), until(B, near, spot, 15000)]);
 check(placed[0] && placed[1], "A at the bar door, B 2.2 m behind");
 
-// A line ends by itself after 12 s standing still (STILL_END in src/player/conga.ts). A stands still until B has
-// joined, and on a busy machine the steps before the join took longer than that, so the line had ended before B
-// pressed E. The debug switch holds it until B is in the line; walking is tested after the join.
 const keepLine = (on) =>
   A.evaluate((on) => {
     window.__levi.conga.holdStill = on;
   }, on);
 await keepLine(true);
-// A starts the conga; sample the gain of A's own tune while it fades in
 const fade = await A.evaluate(
   async ([me, slack]) => {
     const L = window.__levi,
@@ -115,7 +103,6 @@ check(
   `the tune fades in (${g[0]} → ${g[g.length - 1]}, target ${fade.target})`,
 );
 
-// the bystander B hears the same line: same song, same beat phase
 const slot = (c, id) => c?.slots.find((q) => q.id === id) ?? null;
 const heard = await until(
   B,
@@ -126,7 +113,6 @@ const heard = await until(
   lineId,
   10000,
 );
-/** song beat at a common wall-clock instant (both pages share Date.now() on this machine) */
 const phase = (s) => {
   const cyc = s.bars * 4;
   const b = s.beat - ((s.wall - 1.7e12) / 1000) * 2.2;
@@ -137,7 +123,7 @@ const phaseDiffMs = async () => {
   if (!a || !b) return null;
   const cyc = a.bars * 4;
   let d = phase(a) - phase(b);
-  d = ((((d + cyc / 2) % cyc) + cyc) % cyc) - cyc / 2; // shortest way round the loop
+  d = ((((d + cyc / 2) % cyc) + cyc) % cyc) - cyc / 2;
   return { ms: (d / 2.2) * 1000, a, b };
 };
 const p1 = await phaseDiffMs();
@@ -149,7 +135,6 @@ const duckA = (await ci(A)).duck,
   duckB = (await ci(B)).duck;
 check(duckA < 0.9 && duckB > 0.9, `other music ducks for the dancer only (A ${duckA}, B ${duckB})`);
 
-// B joins: the tune becomes B's own (louder, ducking)
 const bBefore = p1?.b.target ?? 0;
 await until(B, () => [...document.querySelectorAll("div")].some((d) => /Join the conga/.test(d.textContent ?? "") && d.textContent.length < 120), null, 8000);
 await B.keyboard.press("KeyE");
@@ -165,7 +150,6 @@ const own = await until(
   8000,
 );
 console.log("B conga", JSON.stringify(await info(B)), "B tune", JSON.stringify(own));
-// why a join failed (seen only with other tests running in parallel: run.sh runs this job alone)
 if (!joined || !own)
   console.log(
     "join diag B:",
@@ -197,7 +181,6 @@ if (!joined || !own)
 check(!!joined && !!own, `B joined: the tune is B's own now (target ${bBefore} → ${own?.target}, duck ${own?.duck})`);
 await keepLine(false);
 
-// A leads a bit; still in phase
 for (let i = 0; i < 3; i++) {
   await A.keyboard.down("KeyW");
   await sleep(1200);
@@ -206,8 +189,6 @@ for (let i = 0; i < 3; i++) {
 const p2 = await phaseDiffMs();
 check(!!p2 && Math.abs(p2.ms) < 60 && p2.b.gain > 0.3, `still in phase after walking (${p2?.ms.toFixed(1)} ms apart, B gain ${p2?.b.gain})`);
 
-// Space on the kick (B). The real key first (wired to the kick at all?), then two kicks timed in the page on the
-// HEARD beat: just before an odd beat = inside the kick window, so the music and the window are in sync, and one
 // right on it (congasync): that one must be judged centred, GREAT.
 await B.keyboard.press("Space");
 const cue = await until(B, () => document.querySelector(".conga-cue")?.textContent || "", null, 5000);
@@ -223,14 +204,12 @@ const kick = (tg) =>
         const f = () => {
           const s = au.congaInfo.slots.find((q) => q.id === id);
           if (!s || performance.now() - t0 > 20000 * slack) return res(null);
-          const fr = ((s.beat % 2) + 2) % 2; // 1 = an odd beat (the kick)
+          const fr = ((s.beat % 2) + 2) % 2;
           const idx = Math.round((s.beat + (1 - fr) - 1) / 2);
           // the game's kick clock (beats), and how far the heard tune is from it right now (ms, + = the tune is ahead)
           const g = ((s.server % 3_600_000) / 1000) * 2.2,
             d = ((((s.beat - g) % 2) + 3) % 2) - 1;
-          // one press per kick: not on a kick that already has its press (the untimed Space above, or the last try)
           if (fr >= tg - 0.005 && fr < tg + 0.03 && Math.round((g - 1) / 2) !== L.conga.pressedIdx) {
-            // at tg (was: up to 0.03 beats early)
             L.conga.onKey("Space");
             // where the kick clock judged it (ms from the kick beat, - = early) vs where on the heard beat it was
             const judgedMs = Math.round(((g - (Math.round((g - 1) / 2) * 2 + 1)) / 2.2) * 1000),
@@ -253,7 +232,6 @@ const kick = (tg) =>
       }),
     [tg, lineId, SLACK],
   );
-// (a kick that misses is tried again on a later beat, up to 3 times; the log line below shows every try)
 const tries = [];
 const kickOn = async (tg) => {
   let k = null;
@@ -266,7 +244,6 @@ const k1 = await kickOn(0.99),
 console.log("B kick tries:", JSON.stringify(tries));
 console.log("B messages:", JSON.stringify(await B.evaluate(() => window.__toasts.slice(-8))));
 console.log("B kick 0.01 beat before the heard kick:", JSON.stringify(k1), "| 0.10 before:", JSON.stringify(k2), "| on it:", JSON.stringify(k0));
-// the heard tune and the kick clock agree: a kick on the heard beat is judged centred (was: the tune read
 // 67-71 ms ahead, so a kick right on it scored "Good"); output latency as the browser reports it
 const audioLat = await B.evaluate(() => {
   const c = window.__leviAudio.ctx;
@@ -289,7 +266,6 @@ check(
   `kicks on the heard beat count ("${k1?.cue}", "${k2?.cue}"; ${tries.length} tries for 2 kicks, tune vs kick clock ${tries.map((t) => t?.tuneAheadMs).join("/")} ms)`,
 );
 check(!!k1 && !!k2 && (k2.idx === k1.idx + 1 ? k2.combo === k1.combo + 1 : k2.combo >= 1), `back-to-back kicks build a combo (×${k1?.combo} → ×${k2?.combo})`);
-// A's own heard phase vs the kick clock too (the leader, not just B)
 const aOff = await A.evaluate((id) => {
   const s = window.__leviAudio.congaInfo.slots.find((q) => q.id === id);
   if (!s) return null;
@@ -298,7 +274,6 @@ const aOff = await A.evaluate((id) => {
 }, lineId);
 check(aOff !== null && Math.abs(aOff) < 15, `A hears the tune on the kick clock too (${aOff} ms)`);
 
-// A stops: the tune fades out on both
 await A.keyboard.press("KeyQ");
 const silent = (id) => {
   const s = window.__leviAudio.congaInfo?.slots.find((q) => q.id === id);
@@ -312,7 +287,6 @@ const modes = await Promise.all([
 console.log("A conga after stop", JSON.stringify(await info(A)), "B", JSON.stringify(await info(B)));
 check(out[0] && out[1] && modes[0] && modes[1], "A stopped (Q): the line ended and the tune faded out on both clients");
 
-// ---- indoors (A only): a bar at night with its own music
 await worldTo(A, 23 * 60);
 const venue = await A.evaluate(() => {
   const L = window.__levi;

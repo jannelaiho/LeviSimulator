@@ -1,5 +1,4 @@
 // ride, part 4 of 4: the safari paddock herd (the prompt names it, Antti's fee, homesick, walks home, the
-// fence jump) and the forest herder's herd.
 import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide } from "../helpers/ride.mjs";
@@ -10,7 +9,6 @@ await ev(() => {
   window.__levi.ride.smart = true;
 });
 
-// ---- the safari farm's paddock herd: tame, Antti charges for riding out, it pulls for home, walks back in
 const farm = await ev(() => {
   const t = window.__levi.tours;
   return t ? { x: t.sites.reindeer.paddock.x, z: t.sites.reindeer.paddock.z, n: t.herd.length } : null;
@@ -59,7 +57,6 @@ if (farm && farm.n) {
   });
   check(await ev(() => window.__levi.ride.riding && window.__levi.ride.ride.kind === "paddock"), "a paddock reindeer lets you on (chance 0.5 roll: tame)");
   check(await ev(() => window.__levi.tours.herd.some((d) => d.ridden)), "it is out of the paddock herd meanwhile");
-  // out through the gate (east), at a trot
   const money0 = await ev((f) => {
     const L = window.__levi,
       r = L.ride.ride,
@@ -76,7 +73,6 @@ if (farm && farm.n) {
   await page.keyboard.up("KeyW");
   const money1 = await ev(() => window.__levi.state.stats.money);
   check(out && money0 - money1 === 25, `rode out of the paddock: Antti charges €${money0 - money1}`);
-  // far out, facing away: it pulls for home
   const home = await ev((f) => {
     const L = window.__levi,
       r = L.ride.ride,
@@ -99,7 +95,6 @@ if (farm && farm.n) {
     return { off: Math.abs(Math.atan2(Math.sin(want - r.yaw), Math.cos(want - r.yaw))), v: r.v };
   }, farm);
   check(hs.off < 1.2, `110 m out, rider pushing away: it turns for home (${hs.off.toFixed(2)} rad off the way home, was 3.14)`);
-  // off: it walks home through the gate by itself
   await page.keyboard.up("KeyW");
   await until(page, () => Math.abs(window.__levi.ride.ride?.v ?? 0) < 0.3, null, 6000);
   await page.keyboard.press("KeyE");
@@ -116,7 +111,6 @@ if (farm && farm.n) {
     return d ? Math.hypot(d.x - f.x, d.z - f.z) : -1;
   }, farm);
   check(d0 > 0 && d1 > 0 && d1 < d0 - 5, `let go outside: it walks home (${d0.toFixed(0)} m -> ${d1.toFixed(0)} m from the paddock)`);
-  // jumping the fence at a canter
   const fence = await ev((f) => {
     const L = window.__levi,
       t = L.tours,
@@ -129,7 +123,7 @@ if (farm && farm.n) {
       p = L.state.player;
     r.x = p.x = r.px = f.x;
     r.z = p.z = r.pz = f.z + 4;
-    r.yaw = p.yaw = 0; // facing north, the fence 8.5 m ahead
+    r.yaw = p.yaw = 0;
     return true;
   }, farm);
   if (fence) {
@@ -155,7 +149,6 @@ if (farm && farm.n) {
   }
 } else console.log("(no tours / paddock herd)");
 
-// ---- the forest herder's herd
 const fh = await ev(() => {
   const L = window.__levi;
   return L.npcs.forestScene?.("herder") ?? false;

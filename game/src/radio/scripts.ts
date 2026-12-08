@@ -8,9 +8,7 @@
 import { rng } from "../audio/songs";
 import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
 
-/** A snapshot of the world, gathered by src/radio/index.ts when an item starts. All optional. */
 export interface RadioWorld {
-  /** game clock "HH:MM", hour 0..24 */
   clock: string;
   hour: number;
   tempC: number;
@@ -18,7 +16,6 @@ export interface RadioWorld {
   snow: number;
   cloud: number;
   aurora: number;
-  /** wx: weather event (blizzard / cold / bluebird / powder), forecasts, lifts */
   wx: { kind: string; name: string; phase: string } | null;
   today: string;
   tomorrow: string;
@@ -26,22 +23,15 @@ export interface RadioWorld {
   closingIn: number | null;
   liftHold: boolean;
   season: string;
-  /** lift names (some), piste names */
   lifts: string[];
-  /** today's happenings still to come: title, place, "HH:MM" */
   events: { title: string; place: string; at: string; kind: string }[];
   auroraLine: string;
-  /** recent crashes / crimes heard of (newest first): what, who-description, minutes ago */
   crashes: { what: string; who: string; ago: number }[];
   crimes: { what: string; who: string; ago: number }[];
-  /** reindeer around, deer hit today */
   reindeer: number;
   deerHits: number;
-  /** results (board label, value text, who-description) */
   results: { what: string; value: string; who: string }[];
-  /** lost property */
   lost: string[];
-  /** venues by style for adverts */
   bars: { name: string; style: string; open: string }[];
   tours: { name: string; price: number; hours: string }[];
   company: string;
@@ -83,7 +73,6 @@ export const EMPTY_WORLD: RadioWorld = {
 export interface Line {
   /** seconds into the item */
   at: number;
-  /** speaker label for the subtitle */
   who: string;
   text: string;
 }
@@ -347,7 +336,6 @@ function adLines(it: Item, r: R, w: RadioWorld): Line[] {
   return spread(texts, it.dur, who, 0.4);
 }
 
-/** Lines spread over the item, longer lines get more time. */
 function spread(texts: string[], dur: number, who: string, from: number): Line[] {
   const tot = texts.reduce((a, t) => a + t.length + 20, 0);
   const span = Math.max(1, dur - from - 0.8);
@@ -360,7 +348,6 @@ function spread(texts: string[], dur: number, who: string, from: number): Line[]
   return out;
 }
 
-/** A lyric line for a chorus (or null). Sparse: only some choruses. */
 export function lyricFor(songIdx: number, chorusNo: number, seed: number): { who: string; text: string } | null {
   const r = rng((seed * 13 + chorusNo * 7919) >>> 0);
   if (chorusNo > 2 || r() < 0.4) return null;

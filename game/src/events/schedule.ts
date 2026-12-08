@@ -35,27 +35,17 @@ export interface Happening {
   icon: string;
   title: string;
   place: string;
-  /** announcement tail, e.g. "free glögi at the bottom!" */
   blurb: string;
-  /** marker position (moving events: where it starts) */
   x: number;
   z: number;
   start: number;
   end: number;
-  /** when the 📣 toast fires; -1 = surprise (toast at start) */
   announce: number;
-  /** not listed in "Today in Levi" before it starts */
   surprise?: boolean;
-  /**
-   * Online: minutes from this character's clock to the shared world clock (whole days). The plan is built
-   * for the world day and shifted onto the character's clock; seeds use seedT(h) so every player draws the same.
-   */
   wofs?: number;
 }
 
-/** The happening's start on the shared world clock (= h.start offline): seed everything per-event from this. */
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
-/** World day number of the happening (= trip day offline). */
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
 const SEED = 0x1e71;
@@ -78,11 +68,10 @@ const KINDS: HappeningKind[] = [
   "karaoke",
   "derby",
   "snowfight",
-]; // append only: the index salts r()
+];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-/** The trip starts on a Friday. */
 export const weekday = (day: number) => (4 + day - 1) % 7;
 export const weekdayName = (day: number) => WEEKDAYS[weekday(day)];
 
@@ -101,7 +90,6 @@ export function mmToClock(m: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-/** Storm window for a day (null when calm). */
 function stormOf(day: number): [number, number] | null {
   if (day === 1 || r(day, "storm") > 0.28) return null;
   const st = 10 * 60 + Math.floor(r(day, "storm", 1) * 6) * 60;
@@ -130,13 +118,11 @@ export function dayPlan(day: number, P: Places): Happening[] {
       surprise,
     });
   };
-  const storm = eventOfDay(day, season().id) || eventOfDay(day - 1, season().id)?.kind === "blizzard" ? null : stormOf(day); // no extra whiteout on a weather-event day / its powder morning
+  const storm = eventOfDay(day, season().id) || eventOfDay(day - 1, season().id)?.kind === "blizzard" ? null : stormOf(day);
   if (storm) add("storm", "🌨️", "Whiteout warning", "on the whole fell", "lifts on hold, visibility: your own nose", P.square, storm[0] / 60, storm[1] / 60, 60);
 
-  // morning bus + afternoon bus
-  // 1 game minute = 1 real second: the coach needs about a minute to drive in and another 40 s to let 14 people
   // off at one every couple of seconds, so the happening lasts 1 h 45 (was 36 min: the whole thing ran at 60 x speed)
-  const wxe = eventOfDay(day, season().id); // a blizzard makes the tour bus 45 min late (the same for everyone)
+  const wxe = eventOfDay(day, season().id);
   const late = (h: number) => (wxe?.kind === "blizzard" && D + h * 60 >= wxe.start - 60 && D + h * 60 < wxe.end ? 0.75 : 0);
   const bus = (h: number, salt: number) =>
     add(
@@ -176,10 +162,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
     12.5,
     17,
     30,
-  ); // matches back to back (src/snowball)
+  );
   add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
   {
-    // Christmas: Joulupukki's evening round in December (advent + Christmas weeks), twice in the densest weeks
     const xm = season().xmas;
     if (xm >= 0.75)
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
@@ -210,7 +195,6 @@ export function dayPlan(day: number, P: Places): Happening[] {
       22.75,
       60,
     );
-  // surprises
   const ch = 13 + Math.floor(r(day, "celeb") * 7 * 4) / 4;
   const c = celebOf(day);
   add(
@@ -235,14 +219,12 @@ export function dayPlan(day: number, P: Places): Happening[] {
   return out;
 }
 
-/** Aurora forecast line for the panel (honest-ish: it predicts tonight's surprise). */
 export function auroraForecast(plan: Happening[]): string {
   return plan.some((h) => h.kind === "aurora")
     ? "Aurora forecast: KP 5 — good chance after dark, look north"
     : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";
 }
 
-/** Who wins the reindeer race (deterministic per event). Underdogs win more than they should. */
 export function raceOrder(h: Happening): number[] {
   const day = seedDay(h);
   const idx = REINDEER.map((_, i) => i);
@@ -263,9 +245,6 @@ export function slalomField(h: Happening, length: number): { name: string; t: nu
     .sort((a, b) => a.t - b.t);
 }
 
-// ------------------------------------------------------------------ big air / karaoke / derby fields
-
-/** NPC big-air jumpers for this event: name, trick and the judges' total (out of 30). */
 export function bigairField(h: Happening): { name: string; trick: string; score: number; spin: number }[] {
   const riders = [
     { name: 'Eetu "Pipo" Lumilauta', trick: "Back cork 720", spin: 4 },
@@ -280,7 +259,6 @@ export function bigairField(h: Happening): { name: string; trick: string; score:
     .sort((a, b) => b.score - a.score);
 }
 
-/** NPC karaoke singers for this event (score out of 1000). */
 export function karaokeField(h: Happening): { name: string; song: string; score: number }[] {
   const who = ["Tiina from accounting", "Three Swedes as one", "Seppo (sober, allegedly)", "Hen party from Oulu"];
   return who
@@ -294,16 +272,13 @@ export function karaokeField(h: Happening): { name: string; song: string; score:
 
 export interface Song {
   title: string;
-  /** invented performer the song is "originally" by */
   by: string;
   bpm: number;
-  /** semitone root (relative to A3) */
   key: number;
   minor?: boolean;
   lyrics: string[];
 }
 
-/** Parody Finnish schlager: invented songs, invented artists. */
 export const SONGS: Song[] = [
   {
     title: "Lumihanki, rakkauteni (Snowdrift, My Love)",

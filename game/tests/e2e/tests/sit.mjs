@@ -1,12 +1,5 @@
 // Sitting and the newly solid props. A walks into the mölkky sign post (stopped, and its "E to play"
-// works there), sits on a street bench (E), is seen seated by B, stands up (W and E); B takes the bench's other
-// half; at a terrace chair E sits and Hold E picks the chair up.
 // NPC sitters share the slots: an NPC's slot is never offered, the free half next to it is ("Sit down" beats
-// "Talk to"), the other client (per-client pedestrians) does not see that NPC and may sit there (A's NPC gets up), a
-// full bench offers nothing, a knocked-over bench tips its sitter, a gunshot scares sitters off, a picked-up chair
-// gets its sitter up.
-// The scheduled sitters (src/npc/sitSchedule.ts) are the same on both clients: the same schedule, the same
-// person seated on the same slot doing the same; scared off on one client, they leave on the other too.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -25,14 +18,12 @@ const tp = (P, x, z, yaw) =>
     { x, z, yaw },
   );
 const prompt = (P) => P.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-// no NPC sits down on its own during this test (planted ones only): the bench checks stay deterministic
 for (const P of [A, B])
   await P.evaluate(() => {
     window.__npcsit.enabled = false;
     window.__npcsit.clear();
   });
 
-// --- the mölkky sign post blocks a walker; its E still offers the game
 const post = await A.evaluate(() => window.__thinSolids.tagged.find((q) => q.tag === "molkkySign") ?? null);
 if (check(!!post, "mölkky sign post registered as a thin solid")) {
   const yaw = 0.3,
@@ -63,7 +54,6 @@ if (check(!!post, "mölkky sign post registered as a thin solid")) {
   check(/mölkky/i.test(await prompt(A)), `E at the sign offers mölkky (${JSON.stringify(await prompt(A))})`);
 }
 
-// --- a street bench: E sits, B sees it, W stands up
 const seat = await A.evaluate(() => {
   const p = window.__levi.state.player;
   let b = null,
@@ -90,7 +80,6 @@ if (check(!!seat, "a street bench is a seat")) {
   const sat = await until(A, () => window.__levi.state.player.bench, null, 4000);
   check(!!sat, `E sits down (${sat?.key})`);
   check(!!(await until(A, () => window.__levi.avatar.pose.crouch > 0.25, null, 3000)), "seated pose (hips down to the seat)");
-  // a passer-by walks right into the seated player: no shove off the seat
   const bumped = await A.evaluate(async () => {
     const L = window.__levi,
       p = L.state.player;
@@ -100,7 +89,6 @@ if (check(!!seat, "a street bench is a seat")) {
     let overlapped = 0;
     const t0 = performance.now();
     while (performance.now() - t0 < 1500) {
-      // pressed against the sitter's front, inside the player's body radius
       w.x = p.x - Math.sin(p.yaw) * 0.25;
       w.z = p.z - Math.cos(p.yaw) * 0.25;
       overlapped++;
@@ -128,7 +116,6 @@ if (check(!!seat, "a street bench is a seat")) {
     200,
   );
   check(!!seen, "B sees A sitting (walk mode + seated bit, seated pose)");
-  // B takes the other half of the bench (A's slot is taken)
   await tp(B, s1.x + fx * 0.7, s1.z + fz * 0.7, seat.yaw + Math.PI);
   await B.waitForTimeout(900);
   await B.keyboard.press("KeyE");
@@ -147,7 +134,6 @@ if (check(!!seat, "a street bench is a seat")) {
   check(!!(await until(B, () => !window.__levi.state.player.bench, null, 3000)), "E stands up");
 }
 
-// --- (npcsit) NPC sitters share the slots with players
 const plantOn = (P, seat, i, act = "phone") =>
   P.evaluate(({ seat, i, act }) => window.__levi.npcs.pedestrians.plantSitter(seat, i, act, 600), { seat, i, act });
 const npcSlots = (P) =>
@@ -157,8 +143,6 @@ const npcSlots = (P) =>
       .filter((q) => q.phase === 2)
       .map((q) => q.slot),
   );
-// B is still standing in front of the first bench: within 2.6 m (social/give.ts GIVE_RANGE) B would rightly be A's E
-// ("Give something to B"), so the NPC bench is one with nobody else in front of it
 const bench2 = await A.evaluate(
   (other) => {
     const p = window.__levi.state.player;
@@ -180,7 +164,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const k0 = await plantOn(A, bench2, 0);
   check(k0 === `${bench2.key}:0` && (await A.evaluate((k) => window.__seats.npcSeated(k), k0)), `an NPC sits on ${k0} (hard claim in seats.ts)`);
   await A.waitForTimeout(600);
-  // drawn on the bench: hips over the slats at the seat's height, boots on the snow and not in it
   const legs = await A.evaluate(
     ({ k0, kid }) => {
       const l = window.__npcsit.seatedLegs().find((q) => q.slot === k0);
@@ -195,7 +178,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     if (legs.bx !== undefined) {
       const rx = legs.x - legs.bx,
         rz = legs.z - legs.bz;
-      // bench frame: local +x along the slats, local +z its front
       const along = rx * Math.cos(legs.yaw) - rz * Math.sin(legs.yaw),
         across = rx * Math.sin(legs.yaw) + rz * Math.cos(legs.yaw);
       check(
@@ -211,7 +193,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
       Math.abs(legs.hipY - (legs.ground + legs.h + 0.1)) < 0.02,
       `its hips are on the seat (${(legs.hipY - legs.ground).toFixed(2)} m up, seat ${legs.h.toFixed(2)} m)`,
     );
-    // a child's feet may dangle; nobody's go into the ground
     const reach = legs.scale >= 0.85 ? 0.08 : 0.5;
     check(
       legs.soleY > legs.ground - 0.01 && legs.soleY < legs.ground + reach,
@@ -225,7 +206,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   await A.keyboard.press("KeyE");
   check((await until(A, () => window.__levi.state.player.bench?.key, null, 4000)) === `${bench2.key}:1`, "A sits down next to the NPC");
   await shot(A, "npc_neighbour");
-  // B (no NPC there on its client) sits on the NPC's slot: on A the NPC gets up
   await tp(B, q0.x + fx * 0.75, q0.z + fz * 0.75, bench2.yaw + Math.PI);
   await B.waitForTimeout(900);
   await B.keyboard.press("KeyE");
@@ -237,7 +217,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   await B.keyboard.press("KeyE");
   await until(A, () => !window.__levi.state.player.bench, null, 3000);
   await until(B, () => !window.__levi.state.player.bench, null, 3000);
-  // a full bench: nothing to sit on
   await A.waitForTimeout(1500);
   await A.evaluate(() => window.__npcsit.clear());
   const full = [await plantOn(A, bench2, 0), await plantOn(A, bench2, 1)];
@@ -247,7 +226,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     full.every(Boolean) && (await A.evaluate(() => window.__sit.find(window.__levi.state, true))) === null,
     `a bench full of NPCs offers no seat (${full})`,
   );
-  // a gunshot (the guns' panic call) scares at least one off; their slots are freed
   const st0 = await A.evaluate(() => window.__npcsit.stats.interrupted);
   await A.evaluate(() => {
     const p = window.__levi.state.player;
@@ -256,7 +234,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const scared = await until(A, (n) => window.__npcsit.stats.interrupted > n || null, st0, 3000);
   const freed = await A.evaluate((keys) => keys.filter((k) => !window.__seats.claims.has(k)).length, full);
   check(!!scared && freed > 0, `a gunshot gets sitters up and running (${freed} slot(s) freed)`);
-  // a knocked-over bench tips its sitter
   const walker = await until(
     A,
     () => {
@@ -271,7 +248,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const kb = await plantOn(A, bench2, 0, "rest");
   const knocked = await A.evaluate((kid) => {
     const P = window.__levi.impacts.props;
-    P.build?.(); // (lazy: the knockables grid is built on first use)
+    P.build?.();
     const k = P.list?.[kid] ?? null;
     return k ? P.knock(k, 1, 0, 4) : false;
   }, bench2.kid);
@@ -282,8 +259,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   } else console.log("(no knock handle: tipping not checked)");
 }
 
-// --- the hotel square's planters: a sitter sits on the timber rim with its feet on the paving; where the rim is sunk
-// into the sloping square (or stands too high above it) there is no seat and E offers none
 {
   await A.evaluate(() => window.__npcsit.clear());
   const rim = await A.evaluate(() => {
@@ -328,7 +303,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   await A.evaluate(() => window.__npcsit.clear());
 }
 
-// --- hot tubs are seats for players and NPCs, with the same occupancy as every other outdoor seat
 {
   await A.evaluate(() => window.__npcsit.clear());
   const tub = await A.evaluate(() => {
@@ -398,12 +372,9 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   }
 }
 
-// --- (npcsit2) the shared seat schedule: on both clients the same person sits on the same slot doing the same thing
 {
   for (const P of [A, B]) await P.evaluate(() => window.__npcsit.clear());
-  // the same world time on both (lunch: picnic tables / benches busy), the same spot by the village square
   const target = await A.evaluate((m) => {
-    // a world day at `hour` with no blizzard / cold snap event (the schedule keeps people off the seats then)
     const W = window.__npcsit.schedInfo().now,
       S = window.__npcsit,
       c = window.__leviClock;
@@ -442,7 +413,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     await P.evaluate(() => {
       window.__npcsit.enabled = true;
     });
-    await tp(P, sq.x + fx * 9, sq.z + fz * 9, sq.yaw + Math.PI); // (a teleport: late visits are placed seated)
+    await tp(P, sq.x + fx * 9, sq.z + fz * 9, sq.yaw + Math.PI);
   }
   const sched = (P, t) =>
     P.evaluate(
@@ -453,10 +424,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
           .join(" "),
       { x: sq.x, z: sq.z, t },
     );
-  // Compared once, when both clients are in the same schedule window (B's clock offset was set a moment ago), for a
-  // window with visits near the square: the one under way can have none, and an empty list on A failed the check.
   // both clients must show the new world time first: right after the offsets were set, a client that had not drawn a
-  // frame since still showed the old time, and two old windows compared equal
   const win = (P, t) => P.evaluate((t) => window.__npcsit.schedInfo().now >= t - 1 && window.__npcsit.schedInfo().k, t);
   await untilNode(async () => {
     const [a, b] = [await win(A, target), await win(B, target)];
@@ -468,7 +436,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     sb = await sched(B, t0);
   const nv = sa ? sa.split(" ").length : 0;
   check(nv > 0 && sa === sb, `the same seat schedule on both clients (${nv} visits near the square${sa === sb ? "" : `; A ${sa} | B ${sb}`})`);
-  // a sitter seated on both: same visit, looks seed, slot, activity, and the same time since it sat down (shared clock)
   const common = await untilNode(
     async () => {
       const a = await A.evaluate(() => window.__npcsit.snapshot().filter((q) => q.id && q.phase === 2));
@@ -483,7 +450,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   );
   check(!!common, `a scheduled sitter is the same person on the same slot doing the same on A and B (${common?.map((q) => `${q.slot} ${q.act}`).join(", ")})`);
   if (common) {
-    // A scares it off: it gets up and leaves on B too (relayed over the quest relay)
     const id = common[0].id;
     await A.evaluate((id) => {
       const S = window.__npcsit;
@@ -500,9 +466,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     });
 }
 
-// --- a terrace chair: E sits, Hold E picks it up
-// a world event's E action (the polttarit dare near a bar) can outrank "Sit on the chair": take the first
-// chair whose prompt is the chair's own
 async function plainChair(P, skip = null) {
   const chairs = await P.evaluate(() => window.__levi.crime.spots.weapons.filter((w) => w.w === "chair"));
   for (const c of chairs.slice(0, 8)) {
@@ -534,8 +497,7 @@ if (check(!!chair, "a terrace chair")) {
   await A.keyboard.up("KeyE");
   check((await until(A, () => window.__levi.state.crime?.weapon?.id, null, 3000)) === "chair", "Hold E picks the chair up");
 }
-// B: an NPC on a terrace chair: no "Sit on the chair"; Hold E takes the chair and the NPC gets up, cross
-const chair2 = await plainChair(B, chair?.key ?? null); // no event prompt in the way
+const chair2 = await plainChair(B, chair?.key ?? null);
 if (check(!!chair2, "a second terrace chair")) {
   const fx = -Math.sin(chair2.yaw),
     fz = -Math.cos(chair2.yaw);

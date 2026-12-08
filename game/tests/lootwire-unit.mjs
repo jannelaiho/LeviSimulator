@@ -1,7 +1,4 @@
 // Node unit checks for the found-weapon wire: flags bits 16..19 (look-alike) + 25..28 (extension) + 29 (headlamp),
-// ["X"] / ["T"] full index vs look-alike, and what an older client / older server sees.
-//   node tests/lootwire-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// src/combat/weapons.ts imports without extensions, so it is bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -56,23 +53,19 @@ ok(newOk, "new range: look-alike + extension, round trip, server sanity keeps it
 ok(weaponFromBits(weaponToBits("pan", false)).id === "pan", "frying pan comes back as the frying pan");
 ok(weaponFromBits(weaponToBits("mug", true)).throwing, "throw bit survives with a found throwable");
 
-// mixed versions
 // old client reading new flags: it only looks at bits 16..19 -> the look-alike
 const panBits = weaponToBits("pan", false);
 ok(WEAPON_IDS[((panBits >>> 16) & 15) - 1] === "shovel", "old client sees the frying pan as a shovel (look-alike)");
 // new client with an old server / ext stripped: the look-alike (as today)
 ok(weaponFromBits(panBits & ~LOOT_EXT_MASK).id === "shovel", "extension stripped -> look-alike");
-// a forged / wrong extension (ext of pike on top of the shovel) -> server drops it, client ignores it
 const forged = (weaponIndex("shovel") << 16) | (3 << 25);
 ok(lootFlagsSafe(forged) === weaponIndex("shovel") << 16, "server drops an extension that disagrees with the look-alike");
 ok(weaponFromBits(forged).id === "shovel", "client ignores a disagreeing extension");
 ok(lootFlagsSafe((1 << 16) | (12 << 25)) === 1 << 16, "server drops an out-of-range extension");
 ok(weaponFromBits(15 << 16).id === null, "base value 15 (old pistol slot past the table) is nothing");
-// headlamp bit: allowed, independent
 ok(LAMP_BIT === 1 << 29 && FLAGS_MAX >= (LAMP_BIT | LOOT_EXT_MASK | 0xffffff), "headlamp bit + extension inside FLAGS_MAX");
 ok(lootFlagsSafe(panBits | LAMP_BIT) === (panBits | LAMP_BIT), "headlamp bit kept");
 ok(weaponFromBits(LAMP_BIT).id === null, "headlamp alone is no weapon");
-// ["X"] / ["T"]: full index rides beside the look-alike
 const pan = weaponIndex("pan"),
   shovel = weaponIndex("shovel");
 ok(weaponFull(shovel, pan) === pan, "X with the extension -> the frying pan");
@@ -81,7 +74,6 @@ ok(weaponFull(weaponIndex("bottle"), pan) === weaponIndex("bottle"), "X extensio
 ok(weaponFull(shovel, 99) === shovel && weaponFull(shovel, "x") === shovel && weaponFull(shovel, 1.5) === shovel, "X junk extension ignored");
 ok(weaponWire(weaponIndex("pebble")) === weaponIndex("snowball"), "T code for a pebble -> snowball for old clients");
 ok(weaponWire(0) === 0 && weaponWire(99) === 0, "weaponWire edge values");
-// whole-state validation on the server accepts the new bits
 const row = (f) => [0, 0, 0, 0, 0, 0, 0, f, 0, 0, 0, ""];
 ok(validState(row(panBits | LAMP_BIT))?.[7] === (panBits | LAMP_BIT), "server validState keeps pan + headlamp");
 ok(validState(row(forged))?.[7] === weaponIndex("shovel") << 16, "server validState drops a forged extension");

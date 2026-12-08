@@ -11,26 +11,20 @@ import { box, C, sphere, cyl, deform } from "../world/mesh";
 import { setThinSolids } from "../world/thinSolids";
 import type { World } from "../types";
 
-/** block size: along the wall, height, thickness (m) */
 export const BW = 0.72,
   BH = 0.36,
   BD = 0.55;
-/** fort centre distance from the arena centre along its axis (m) */
 export const FORT_D = 12;
-/** main wall: in front of the fort centre (towards the enemy) */
 const WALL_U = 1.6;
 const ROWS = 3;
 const COLS = 8;
 
 export interface Block {
   fort: number;
-  /** fort-local: u along the axis (towards the enemy), w across, row */
   u: number;
   w: number;
   row: number;
-  /** rotated 90° (side wings) */
   side: boolean;
-  /** world centre */
   x: number;
   y: number;
   z: number;
@@ -41,20 +35,16 @@ export interface Block {
   vx: number;
   vy: number;
   vz: number;
-  /** where it came to rest */
   rx: number;
   ry: number;
   rz: number;
   spin: number;
-  /** column id (blocks stacked on one another) */
   col: number;
 }
 
 export interface FortSite {
-  /** arena centre */
   x: number;
   z: number;
-  /** axis from team 0's fort towards team 1's (unit) */
   ax: number;
   az: number;
 }
@@ -74,7 +64,6 @@ export class Forts {
   private solidsKey = "";
   /** match over: seconds the forts have been sinking into the snow (-1 = standing) */
   private sinkT = -1;
-  /** test counters */
   readonly stats = { hits: 0, broke: 0 };
 
   constructor(
@@ -94,7 +83,6 @@ export class Forts {
     this.extras.name = "snowfort-extras";
     this.extras.visible = false;
     scene.add(this.batch.mesh, this.chunks.mesh, this.extras);
-    // flags + ammo piles (one set, moved to the active arena)
     for (const col of ["#d8262e", "#2459d6"]) {
       const g = new THREE.Group();
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.4, 6), new THREE.MeshLambertMaterial({ color: "#6b4a2e" }));
@@ -117,14 +105,13 @@ export class Forts {
     void cyl;
   }
 
-  /** fort-local (u, w) of team t -> world (x, z) */
   local(t: number, u: number, w: number, out: number[] = [0, 0]): number[] {
     const s = this.site!;
-    const dir = t === 0 ? 1 : -1; // u points towards the enemy
+    const dir = t === 0 ? 1 : -1;
     const cx = s.x - s.ax * FORT_D * dir,
       cz = s.z - s.az * FORT_D * dir;
     const ux = s.ax * dir,
-      uz = s.az * dir; // towards the enemy
+      uz = s.az * dir;
     const wx = -uz,
       wz = ux;
     out[0] = cx + ux * u + wx * w;
@@ -132,7 +119,6 @@ export class Forts {
     return out;
   }
 
-  /** where team t's flag stands / ammo pile is */
   flagAt(t: number, out: number[] = [0, 0]): number[] {
     return this.local(t, -1.8, 0, out);
   }
@@ -144,7 +130,6 @@ export class Forts {
     return this.site;
   }
 
-  /** build (or rebuild) both forts at an arena */
   build(site: FortSite): void {
     this.site = site;
     this.sinkT = -1;
@@ -154,18 +139,15 @@ export class Forts {
     let col = 0;
     for (let t = 0; t < 2; t++) {
       const dir = t === 0 ? 1 : -1;
-      const yaw = Math.atan2(-(site.ax * dir), -(site.az * dir)); // block x axis across the wall
-      // main wall
+      const yaw = Math.atan2(-(site.ax * dir), -(site.az * dir));
       for (let c = 0; c < COLS; c++, col++) {
         const w = (c - (COLS - 1) / 2) * BW;
         for (let r = 0; r < ROWS; r++) {
-          // a crenel in the top row every other block
           if (r === ROWS - 1 && c % 2 === 1) continue;
           this.local(t, WALL_U, w + (r % 2 ? 0.08 : 0), p);
           this.blocks.push(this.mk(t, WALL_U, w, r, false, p[0], p[1], yaw, col));
         }
       }
-      // side wings (two blocks long, two high)
       for (const sgn of [-1, 1])
         for (let c = 0; c < 2; c++, col++) {
           const u = WALL_U - BD / 2 - BW / 2 - c * BW;
@@ -193,14 +175,12 @@ export class Forts {
     return { fort, u, w, row, side, x, y: g + BH / 2 + row * BH - 0.04, z, yaw, hp: 1, fall: -1, vx: 0, vy: 0, vz: 0, rx: x, ry: g, rz: z, spin: 0, col };
   }
 
-  /** match over: the forts, flags and piles slump into the snow over SINK_S, then clear() */
   sinkAway(): void {
     if (!this.site || this.sinkT >= 0) return;
     this.sinkT = 0;
     setThinSolids("snowfort", []);
   }
 
-  /** take the forts down (match over) */
   clear(): void {
     this.site = null;
     this.sinkT = -1;
@@ -215,12 +195,10 @@ export class Forts {
     this.chunks.end();
   }
 
-  /** a flag carried off (hidden at its base) */
   showFlag(t: number, on: boolean): void {
     if (this.flags[t]) this.flags[t].visible = on && !!this.site;
   }
 
-  /** inside either fort's footprint (the arena's World.collide solids are ours there) */
   inFort(x: number, z: number): boolean {
     const s = this.site;
     if (!s) return false;
@@ -232,10 +210,9 @@ export class Forts {
     return fu < 2 && Math.abs(w) < (COLS / 2) * BW + 1;
   }
 
-  /** a ball at (x, y, z) radius r against standing blocks: block index or -1, n = outward normal */
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number {
     const s = this.site;
-    if (this.sinkT >= 0) return -1; // sinking: no longer a wall
+    if (this.sinkT >= 0) return -1;
     if (!s || Math.abs(x - s.x) > FORT_D + 6 || Math.abs(z - s.z) > FORT_D + 6) return -1;
     for (let i = 0; i < this.blocks.length; i++) {
       const b = this.blocks[i];
@@ -245,13 +222,12 @@ export class Forts {
       const dx = x - b.x,
         dz = z - b.z;
       const lx = dx * c - dz * sn,
-        lz = dx * sn + dz * c; // block frame (x along the wall)
+        lz = dx * sn + dz * c;
       const hx = BW / 2 + r,
         hz = BD / 2 + r,
         hy = BH / 2 + r;
       const ly = y - b.y;
       if (Math.abs(lx) > hx || Math.abs(lz) > hz || Math.abs(ly) > hy) continue;
-      // the face it came through: least penetration
       const px = hx - Math.abs(lx),
         pz = hz - Math.abs(lz),
         py = hy - Math.abs(ly);
@@ -268,7 +244,6 @@ export class Forts {
     return -1;
   }
 
-  /** a snowball hit block i (dmg 1, a big one 2): it may break, the blocks on top tumble off */
   damage(i: number, dmg: number, fx: number, fz: number): boolean {
     const b = this.blocks[i];
     if (!b || b.fall >= 0) return false;
@@ -276,7 +251,6 @@ export class Forts {
     b.hp -= dmg;
     if (b.hp > 0) return false;
     this.breakBlock(b, fx, fz, 1);
-    // unsupported blocks above fall too
     for (const o of this.blocks) if (o !== b && o.col === b.col && o.fall < 0 && o.row > b.row) this.breakBlock(o, fx, fz, 0.6);
     return true;
   }
@@ -295,14 +269,12 @@ export class Forts {
     this.solidsKey = "";
   }
 
-  /** rebuild every block (between rounds) */
   rebuild(): void {
     if (this.site) this.build(this.site);
   }
 
   /** per frame: falling chunks, the instanced draw (only near), solids */
   update(dt: number, camX: number, camZ: number): void {
-    // sinking away after the match: everything drops ~1.6 m into the snow, then the forts are gone
     let drop = 0;
     if (this.sinkT >= 0) {
       this.sinkT += dt;
@@ -320,7 +292,7 @@ export class Forts {
     if (s && near) {
       for (const b of this.blocks) {
         if (b.fall < 0) {
-          this.batch.add(b.x, b.y - drop, b.z, b.yaw); // drop
+          this.batch.add(b.x, b.y - drop, b.z, b.yaw);
           continue;
         }
         b.fall += dt;
@@ -332,7 +304,6 @@ export class Forts {
           b.ry += b.vy * dt;
           if (b.ry < g + 0.12) b.ry = g + 0.12;
         }
-        // a broken block = a few chunks of snow
         const sc = Math.max(0.55, 1 - b.fall * 0.02);
         for (let k = 0; k < 3; k++) {
           const a = b.spin + k * 2.1;
@@ -349,8 +320,7 @@ export class Forts {
     this.batch.end();
     this.chunks.end();
     if (this.extras.visible !== (!!s && near)) this.extras.visible = !!s && near;
-    // walkers: the bottom row, merged into runs along each wall
-    if (this.sinkT >= 0) return; // no walls while sinking (cleared in sinkAway)
+    if (this.sinkT >= 0) return;
     const key = s && near ? this.blocks.map((b) => (b.fall < 0 && b.row === 0 ? 1 : 0)).join("") : "";
     if (key !== this.solidsKey) {
       this.solidsKey = key;
@@ -383,7 +353,6 @@ export class Forts {
     void _v;
   }
 
-  /** standing blocks (tests) */
   get standing(): number {
     let n = 0;
     for (const b of this.blocks) if (b.fall < 0) n++;

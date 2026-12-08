@@ -1,7 +1,4 @@
 // Node unit checks for the feature flag override (flagsOverride.ts): the VITE_FLAGS / ?flags= parser, that a plain
-// production build leaves src/flags.ts untouched, and that a malformed flag fails every build.
-//   node tests/flags-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// flagsOverride.ts is TypeScript, so it is bundled in memory with esbuild (a vite dependency).
 import { build, transform } from "esbuild";
 import fs from "node:fs";
 
@@ -16,7 +13,6 @@ const out = await build({
   logLevel: "silent",
 });
 const { parseFlagList, readFlags, transformFlags } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-// Two held-back flags of the checks' own: the real ones are switched on one by one as their features ship.
 const source =
   fs.readFileSync(root + "src/flags.ts", "utf8") +
   "\n/** test */\nexport const SPARE_ENABLED: boolean = false;\n/** test */\nexport const LATER_ENABLED: boolean = false;\n";
@@ -83,7 +79,6 @@ ok(
   "a malformed export fails the dev server",
 );
 
-// The dev output is still TypeScript (": boolean"), so strip the types before running it.
 const dev = (await transform(transformFlags(source, true, "later"), { loader: "ts", format: "esm" })).code;
 const run = async (search) => {
   globalThis.location = { search };

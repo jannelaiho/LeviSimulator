@@ -11,29 +11,22 @@ import type { SimWorld, Vec3 } from "./types";
 import { xcNet } from "./xcTrack";
 
 export interface Hotspot {
-  /** stable: commands, tests and the debug handle name hotspots by it */
   id: string;
   name: string;
-  /** what the map card says under the name */
   what: string;
   x: number;
   z: number;
-  /** the heading you arrive with, if it matters */
   yaw?: number;
 }
 
-/** a world point, or null where the world has none */
 type At = { x: number; z: number } | null;
 
-/** the village square when the world data names none (src/events/places.ts uses the same) */
 export const VILLAGE_SQUARE: readonly [number, number] = [-1440, -1780];
 
-/** the main après-ski venue: the foam-party club, else the first club (src/events/places.ts uses the same) */
 export function apresVenue(f: WorldFeatures): WorldFeatures["venues"][number] | null {
   return f.venues.find((v) => /Hissi Apr/i.test(v.name)) ?? f.venues.find((v) => v.kind === "club") ?? null;
 }
 
-/** spawn id → hotspot id, name and what the card says; in the order the list is shown */
 const SPAWNS: readonly (readonly [string, string, string, string])[] = [
   ["village", "hotel", "Your hotel", "Your room and the ski storage"],
   ["frontslope", "front", "Front Slope", "Express gondoli and the North chair"],
@@ -44,10 +37,6 @@ const SPAWNS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480526", "east", "Levi Six", "The east side's six-seat chair"],
 ];
 
-/**
- * The hotspots: the spawns above, the village square, the cross-country start and the main après-ski venue (its
- * door, from outside). settle(x, z) moves a point onto free ground, or returns null to leave the hotspot out.
- */
 export function hotspotsOf(
   f: WorldFeatures,
   square: At,
@@ -68,13 +57,10 @@ export function hotspotsOf(
   return out;
 }
 
-/** rings (m) searched for free ground round a hotspot */
 const RINGS = [0, 3, 6, 10, 15, 22];
-/** room kept round a landing spot (m) */
 const ROOM = 0.6;
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
-/** Nothing solid here: no building or pole pushes a player out, nothing placed later stands on it, level ground. */
 export function landingFree(w: SimWorld, x: number, z: number, h0 = w.heightAt(x, z)): boolean {
   POS.x = x;
   POS.y = w.heightAt(x, z);
@@ -85,7 +71,6 @@ export function landingFree(w: SimWorld, x: number, z: number, h0 = w.heightAt(x
   return Math.abs(w.heightAt(x, z) - h0) <= 2.5;
 }
 
-/** The first free spot on rings round x/z, off the pistes (a piste spot only as the fallback), or null. */
 export function settleOn(w: SimWorld, x: number, z: number): [number, number] | null {
   const h0 = w.heightAt(x, z);
   let fallback: [number, number] | null = null;
@@ -105,10 +90,6 @@ export function settleOn(w: SimWorld, x: number, z: number): [number, number] | 
 
 const LISTS = new WeakMap<SimWorld, Hotspot[]>();
 
-/**
- * This world's hotspots, made the first time they are asked for (the big map opening, or a hop), by when the huts
- * and decorations have taken their ground.
- */
 export function hopSpots(w: SimWorld): readonly Hotspot[] {
   let l = LISTS.get(w);
   if (!l) {
@@ -127,7 +108,6 @@ export function hopSpots(w: SimWorld): readonly Hotspot[] {
   return l;
 }
 
-/** The hotspot with this id, or null. */
 export function hotspotById(w: SimWorld, id: string): Hotspot | null {
   for (const h of hopSpots(w)) if (h.id === id) return h;
   return null;
@@ -153,10 +133,6 @@ export function hotspotNear(list: readonly Hotspot[], x: number, z: number): Hot
 /** metres kept from a parked or moving vehicle when landing */
 const CAR_ROOM = 3.2;
 
-/**
- * Where to put the player down at h now: the spot itself, or the nearest free spot round it when a vehicle stands
- * on it (vehicles move, so this is decided at the moment of the hop). out receives x, z.
- */
 export function landingAt(w: SimWorld, h: Hotspot, cars: readonly { x: number; z: number }[], out: [number, number]): [number, number] {
   const clear = (x: number, z: number) => {
     for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < CAR_ROOM) return false;

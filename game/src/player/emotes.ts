@@ -17,13 +17,10 @@ export interface EmoteDef {
   icon: string;
   /** seconds; 0 = loops until you move */
   dur: number;
-  /** speech-bubble lines (one picked at random) */
   say?: string[];
-  /** nearby NPCs answer with one of these */
   reply?: string[];
 }
 
-/** Slot order on the wheel (clockwise from the top). id = index + 1. */
 export const EMOTES: EmoteDef[] = [
   {
     id: 1,
@@ -63,17 +60,10 @@ export const CUFF_EMOTE = 10;
 /** wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
 export const CONGA_EMOTE = 11;
 export const CONGA_HEAD_EMOTE = 12;
-/** beats per second of the shared conga clock (wall clock, so every client kicks together) */
 export const CONGA_BPS = 2.2;
-/** the shared conga beat: kicks land on odd beats (1, 3, 5…), left leg then right */
-export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS; // server clock when online
-/** the clock the conga beat (and its tune, audio/congaMusic.ts) runs on: the server clock online (player/conga.ts sets it) */
+export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
 export const congaClock = { now: (): number => Date.now() };
 
-/**
- * Conga step on top of a walk / idle pose: hands on the shoulders of the one in front (the head waves
- * both arms instead), a hip sway, and a kick out to the side on every other beat. Returns the smoothing rate.
- */
 export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
   const sway = Math.sin(beat * Math.PI);
   p.torsoRoll = sway * 0.14;
@@ -112,7 +102,6 @@ export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
  */
 export function cuffPose(p: Pose, at: number): number {
   if (at < 0.7) {
-    // hands up
     p.shL = p.shR = 2.7;
     p.armOutL = p.armOutR = 0.35;
     p.elbowL = p.elbowR = 0.5;
@@ -206,10 +195,8 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)) return tourEmotePose(p, id, at);
   const def = emoteDef(id);
   if (!def) return 14;
-  // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
   switch (id) {
     case 1: {
-      // wave: right arm up and out, forearm swinging; big grin
       p.shR = 2.55;
       p.armOutR = 0.45 + 0.18 * Math.sin(at * 9);
       p.elbowR = 0.55 + 0.4 * Math.sin(at * 9 + 0.6);
@@ -221,7 +208,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 16;
     }
     case 2: {
-      // point straight ahead (the avatar was turned to face where the camera looks)
       const k = smooth(clamp(at * 3, 0, 1));
       p.shR = 1.55 - clamp(aimPitch * 0.7, -0.5, 0.8) * k;
       p.elbowR = 0.04;
@@ -231,7 +217,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       p.torsoPitch = 0.06;
       p.headPitch = clamp(aimPitch * 0.4, -0.3, 0.4);
       p.headYaw = 0;
-      // the other hand on the hip, very sure of itself
       p.shL = -0.3;
       p.armOutL = 0.6;
       p.elbowL = 1.7;
@@ -240,7 +225,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 14;
     }
     case 3: {
-      // humppa: bouncy two-step holding an invisible partner, the odd spin of the hips
       const ph = at * Math.PI * 2 * 1.15;
       const s = Math.sin(ph),
         b = Math.abs(Math.sin(ph));
@@ -254,7 +238,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       p.torsoYaw = -Math.sin(ph * 0.5) * 0.25;
       p.torsoRoll = s * 0.1;
       p.torsoPitch = 0.05;
-      // left hand out to the partner, right arm round their (imaginary) waist
       p.shL = 1.25 + 0.1 * s;
       p.armOutL = 0.85;
       p.elbowL = 1.3;
@@ -270,7 +253,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 18;
     }
     case 4: {
-      // fist pump ×3, then both arms up in a V
       if (at < 1.5) {
         const pump = Math.max(0, Math.sin(at * Math.PI * 4));
         p.shR = 1.7 + pump * 1.0;
@@ -291,7 +273,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 24;
     }
     case 5: {
-      // facepalm: right hand to the forehead, head down, slow shake
       const k = smooth(clamp(at * 3, 0, 1));
       p.shR = 1.45 * k;
       p.elbowR = 0.2 + 2.15 * k;
@@ -307,7 +288,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 12;
     }
     case 6: {
-      // shrug: palms up and out, head tilted, a little bounce
       const k = smooth(clamp(at * 4, 0, 1));
       const bounce = Math.max(0, Math.sin(at * 6)) * (at < 1.2 ? 1 : 0);
       p.shL = p.shR = 0.3 * k;
@@ -322,7 +302,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 16;
     }
     case 7: {
-      // Kippis!: drink (or fist) raised high, then a swig
       p.cup = cup;
       if (at < 1.7) {
         const k = smooth(clamp(at * 3, 0, 1));
@@ -346,7 +325,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 14;
     }
     case 8: {
-      // the worm: belly-flop into the snow and ripple along it
       if (at < 0.45) {
         const k = at / 0.45;
         p.rootPitch = (-Math.PI / 2) * smooth(k);
@@ -371,7 +349,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       p.crouch = 0;
       p.expr = 2;
       if (at > def.dur - 0.5) {
-        // back up on the feet
         const k = clamp((def.dur - at) / 0.5, 0, 1);
         p.rootPitch *= k;
         p.rootY *= k;
@@ -382,9 +359,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   return 14;
 }
 
-/** Per remote player: when did its current emote start? (fresh = it just started this frame) */
 const remoteEm = new Map<number, { id: number; t0: number; said: number }>();
-/** Hooks for the glue (bubbles when a remote player starts an emote). */
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 /**

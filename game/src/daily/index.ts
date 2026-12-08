@@ -42,13 +42,13 @@ import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
-import { onFeedStat } from "../player/frostafeed"; // Frostagram posts / likes
+import { onFeedStat } from "../player/frostafeed";
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
 
 const KEY = "levisim.daily.v1";
 const POLL = 0.25;
 const QID = "daily";
-const CASH_KEY = "levisim.dailycash.v1"; // the device's allowance record (./cash.ts)
+const CASH_KEY = "levisim.dailycash.v1";
 const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before the allowance pays
 
 /** the features this build has (templates of switched-off features are never drawn) */
@@ -61,9 +61,8 @@ export const BUILD_FLAGS: Flags = {
   ride: RIDE_ENABLED,
   snowball: SNOWBALL_ENABLED,
   sled: false,
-}; // sled: no detectable sled-hill result yet
+};
 
-/** the slice of src/cards used here */
 export interface DailyCards {
   readonly store: {
     of(id: string): { packs: number; earned: number; pity: { r: number; e: number; l: number; f: number } };
@@ -82,9 +81,7 @@ export interface DailyOptions {
   char: () => { id: string; name: string } | null;
   cards?: DailyCards | null;
   save: () => void;
-  /** the Achievements app (src/achievements): the Today section sits at its top */
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
-  /** its phone tile (the subtitle shows today's count) */
   tile?: PhoneScoresApp | null;
 }
 
@@ -96,7 +93,6 @@ function mayEarn(): boolean {
   return local && /[?&](dailytest|achvtest)\b/.test(q);
 }
 
-/** the reindeer-ride lines of src/player/reindeerRide.ts (THROWN / the polite dismount); a test checks they still exist */
 export const RIDE_THROWN = ["you leave it, upwards", "watches you land and looks smug", "part ways, mid-air"];
 export const RIDE_OFF = /You slide off after (\d+) m\./;
 
@@ -116,11 +112,9 @@ export class Daily {
   /** test hook: ms added to the clock */
   offset = 0;
   private roomSeen = new Set<string>();
-  /** the device's allowance record; calm play time; save the game at the next poll (the pay has applied) */
   readonly cash: CashRec;
   private calmT = 0;
   private cashSave = false;
-  /** tests / debug: what happened */
   readonly log: string[] = [];
 
   constructor(private o: DailyOptions) {
@@ -142,8 +136,7 @@ export class Daily {
     this.engine = new AchEngine(this.data.ach, { lifts: 0, venues: 0 }, { keys: DAILY_KEYS, stamp: "daily" });
     this.env = this.makeEnv();
     addEventListener("pagehide", () => this.flush(true));
-    document.addEventListener("visibilitychange", () => document.hidden && this.flush(true)); // with the game's own save
-    // events: score reports, commands on the sim queue, toasts (chained after whoever wrapped them before)
+    document.addEventListener("visibilitychange", () => document.hidden && this.flush(true));
     onScore((r) => this.live && this.engine.report(r.board, r.value));
     onFeedStat((e) => this.live && this.playingNow() && this.engine.feedStat(e));
     const push = o.commands.push.bind(o.commands);
@@ -156,7 +149,6 @@ export class Daily {
       if (this.live && t && typeof t.text === "string") this.onToast(t.text);
       toast(t);
     };
-    // somebody in the room cleared all three
     const prev = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       prev?.(id, nick, op, qid, data);
@@ -185,8 +177,6 @@ export class Daily {
     }
     if (/[?&](debug|dailytest)\b/.test(location.search)) Object.assign(window, { __leviDaily: this });
   }
-
-  // ------------------------------------------------------------------ clock
 
   /** ms now: the server's clock online (once it has a real sample), the device's offline; + the test offset */
   now(): number {
@@ -231,8 +221,6 @@ export class Daily {
     if (RIDE_THROWN.some((k) => text.includes(k))) this.engine.add("deer_thrown", 1);
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) {
@@ -242,7 +230,6 @@ export class Daily {
     if ((this.t += dt) < POLL) return this.tick(dt);
     const step = this.t;
     this.t = 0;
-    // the day
     if (this.book.roll(dayOf(this.now()))) {
       this.dirty = true;
       this.log.push(`day:${this.data.cur!.day}`);
@@ -254,7 +241,6 @@ export class Daily {
       this.dirty = true;
       this.o.hud.toast({ text: "Today's three challenges are up. Phone (O) → Achievements.", kind: "info", after: true });
     }
-    // the state: a state seen for the first time is read quietly (nothing it already did counts today)
     const fresh = state !== this.st;
     this.st = state;
     this.allowance(state, step, fresh);
@@ -263,7 +249,6 @@ export class Daily {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     this.engine.observe(state, step, env, !quiet);
-    // bufo packs opened (a delta per character)
     if (this.o.cards) {
       const c = this.o.cards.store.of(ch.id);
       const opened = Math.max(0, c.earned - c.packs);
@@ -293,19 +278,14 @@ export class Daily {
     this.dirty = false;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
-    } catch {
-      /* private mode: the day lasts for the session */
-    }
+    } catch {}
   }
-
-  // ------------------------------------------------------------------ completion and rewards
 
   private done(evs: DailyEvent[]): void {
     this.dirty = true;
     const all = evs.find((e): e is Extract<DailyEvent, { e: "all" }> => e.e === "all");
     for (const e of evs) this.log.push(e.e === "all" ? `all:${e.streak}` : `${e.e}:${e.tpl.id}`);
     const named = evs.filter((e): e is Exclude<DailyEvent, { e: "all" }> => e.e !== "all");
-    // one line: the challenge(s) and what they pay; all three and the streak ride on it
     const names = named.map((e) => e.tpl.name).join(" · ");
     let text = "";
     if (all) {
@@ -343,13 +323,11 @@ export class Daily {
     }
   }
 
-  // ------------------------------------------------------------------ (dailycash) the daily allowance
-
   /** pay today's allowance at the first calm moment (outdoors, walking or skiing, a few seconds in) */
   private allowance(state: SimState, step: number, fresh: boolean): void {
     if (this.cashSave) {
       this.cashSave = false;
-      this.o.save(); // the gain command has applied by now: the money and s.dailyCash are saved together
+      this.o.save();
     }
     if (fresh) this.calmT = 0;
     if (!this.live) return;
@@ -368,30 +346,22 @@ export class Daily {
     sx.dailyCash = { ...rec };
     try {
       localStorage.setItem(CASH_KEY, JSON.stringify(this.cash));
-    } catch {
-      /* private mode: the character's record still holds */
-    }
-    // the prize-money channel: money pop + one toast
+    } catch {}
     this.o.commands.push({ type: "crime", cmd: { a: "gain", amount: amt, text: `${cashLine(amt, rec.n)}.`, kind: "good" } });
     this.cashSave = true;
     this.log.push(`cash:${day}:${amt}`);
     this.ui.refresh();
   }
 
-  /** the phone's line: today's allowance once paid */
   private cashText(): string {
     const c = this.cash;
     if (c.top !== (this.data.cur?.day ?? -2)) return "";
     return `${cashLine(c.amt, c.n)}, paid.${c.amt < DAILY_CASH_MAX ? ` Clear all three for €${DAILY_CASH_STEP} more tomorrow.` : ""}`;
   }
 
-  // ------------------------------------------------------------------ tests
-
-  /** test hook: count n of a metric now (as if it happened) */
   bump(k: string, n = 1): void {
     if (DAILY_KEYS.has(k)) this.engine.add(k, n);
   }
-  /** test hook: today's list with progress */
   status(): {
     day: number;
     left: string;
@@ -414,7 +384,6 @@ export class Daily {
   }
 }
 
-/** "+1 pack · €15", "+2 packs · next card rare or better · €50" */
 export function rewardLine(list: DailyOwed[]): string {
   let packs = 0,
     money = 0;

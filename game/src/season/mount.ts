@@ -44,15 +44,10 @@ import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
-  /** with the ground to keep clear (world/keepClear.ts), rental huts included */
   world: World & { keepClear: KeepClear };
-  /** events.rules.P (square, torch run, bar route…) */
   places: Places;
-  /** NpcSystem.extras: our actors are drawn through the shared character batch */
   extras: ((c: unknown) => void)[];
-  /** events.rules.achieve (the "coal" naughty-list achievement) */
   achieve?: (s: SimState, key: string) => void;
-  /** drop the cached day plans (the season changes what is scheduled: extra Joulupukki rounds) */
   replan?: () => void;
   wheels: Wheels;
   hands: LocalHands;
@@ -65,7 +60,6 @@ const RED = C("#c8141c"),
   BLACK = C("#141414");
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
 
-/** Where the season's things stand: [x, z, yaw] each; the stalls and the stand face +z (sin yaw, cos yaw). */
 export interface SeasonSpots {
   stalls: [number, number, number][];
   trees: [number, number, number][];
@@ -75,30 +69,20 @@ export interface SeasonSpots {
 /** Christmas market stall: metres from its centre to the hatch, half the hatch's width (mount.ts stall geometry). */
 const STALL_FRONT_M = 1.0;
 const STALL_HALF_W = 1.6;
-/** Fireworks stand: the same for its front. */
 const STAND_FRONT_M = 0.9;
 const STAND_HALF_W = 1.4;
-/** Ground each decoration stands on (m): a market stall, a decorated spruce, a deckchair, the fireworks stand. */
 const STALL_R = 1.7;
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
-/** half the width the stand serves from: it is 2.2 m wide */
 const STAND_SERVE_HALF = 1.3;
 
 const _free = new THREE.Vector3();
-/** Off the roads, out of solids, and clear of doors and counters (load time only). */
 function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r: number): boolean {
   _free.set(x, 0, z);
   return !W.collide(_free, r) && !W.isOnRoad(x, z) && !W.keepClear.hit(x, z, r);
 }
 
-/**
- * Free ground for the market stalls, the decorated spruces, the deckchairs and the fireworks stand: off the
- * roads, out of solids, and out of world.keepClear (doors, the way out of them, counters), which the stalls and
- * the stand then add their own fronts to so the spruces leave those empty too. Deterministic: every player gets
- * the same spots. Needs the rental huts placed (src/player/skiHire.ts adds their counters).
- */
 export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): SeasonSpots {
   const keep = W.keepClear;
   const free = (x: number, z: number, r: number) => freeGround(W, x, z, r);
@@ -116,10 +100,8 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
     trees: [number, number, number][] = [],
     chairs: [number, number, number][] = [];
   const [sx, sz] = P.square;
-  // Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
-  // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
   {
-    const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre
+    const zp: [number, number] = [-1381, -1652];
     let nx = sx - zp[0],
       nz = sz - zp[1];
     const nl = Math.hypot(nx, nz) || 1;
@@ -142,7 +124,6 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
   const sp: [number, number, number][] = [];
   ring(sx, sz, 16, 34, 60, 2, 4, sp, 1);
   const stand: [number, number, number] = sp[0] ? [sp[0][0], sp[0][1], Math.atan2(sx - sp[0][0], sz - sp[0][1])] : [sx + 18, sz, -Math.PI / 2];
-  // the stalls' and the stand's customers stand in front of them
   for (const [x, z, yaw] of stalls) keep.counter(x, z, yaw, STALL_FRONT_M, STALL_HALF_W);
   keep.counter(stand[0], stand[1], stand[2], STAND_FRONT_M, STAND_HALF_W);
   for (const d of P.barRoute) ring(d[0], d[1], 3.5, 7, 12, 1.3, 2 + Math.round(d[0]), trees, 18);
@@ -157,13 +138,11 @@ export class SeasonWx {
   private show: Launch[] = [];
   private showDay = -1;
   private prevNow = -1;
-  /** world minute up to which the show's launches have been fired */
   private hw = -1;
   private prevWallSec = -1;
   private sites: ShowSites;
   private hemi: THREE.HemisphereLight | null = null;
   private xmasLights: THREE.Object3D | null = null;
-  // decorations
   private trees: THREE.InstancedMesh;
   private treeLights: THREE.Points;
   private treeSpots: [number, number, number][] = [];
@@ -189,7 +168,6 @@ export class SeasonWx {
     text: string;
   }[] = [];
   private boardT = 0;
-  // weather fx
   private drift: THREE.Points;
   private driftPos: Float32Array;
   private driftN: number;
@@ -198,7 +176,6 @@ export class SeasonWx {
   private breathAge: Float32Array;
   private breathT = 0;
   private breathI = 0;
-  // once-flags
   private toldKey = new Set<string>();
   private wasIndoors = false;
   private sunT = 0;
@@ -217,7 +194,6 @@ export class SeasonWx {
       if ((x as THREE.HemisphereLight).isHemisphereLight && !this.hemi) this.hemi = x as THREE.HemisphereLight;
     });
     this.xmasLights = o.scene.getObjectByName("christmas-lights") ?? null;
-    // launch sites: the field at the bottom of the front slope + half-way up it; people's rockets round the village
     const mid = P.torch.path.at(P.torch.path.total * 0.55);
     const top = P.torch.path.at(0),
       base = P.torch.base;
@@ -231,9 +207,7 @@ export class SeasonWx {
       village: [P.square[0], P.square[1], 320],
     };
 
-    // ---- places for decorations (free ground, off the roads, clear of doors and counters)
     const spots = seasonSpots(W, P);
-    // what is placed after the decorations (the mölkky pitch) keeps off them
     for (const [x, z] of spots.stalls) takeSpot(x, z, STALL_R);
     for (const [x, z] of spots.trees) takeSpot(x, z, SPRUCE_R);
     for (const [x, z] of spots.chairs) takeSpot(x, z, CHAIR_R);
@@ -266,7 +240,6 @@ export class SeasonWx {
     }
     const [sx, sz] = P.square;
 
-    // ---- decorated spruces: three stacked cones, lights as twinkling points
     const tg = new THREE.ConeGeometry(1.5, 2.6, 8);
     tg.translate(0, 1.3, 0);
     const parts = [
@@ -321,7 +294,6 @@ export class SeasonWx {
     this.treeLights.visible = false;
     this.treeLights.name = "season-tree-lights";
 
-    // ---- market huts (looks): dark-red / dark-green board huts with a serving hatch, snowy gable roof, lit eaves
     const counter = mergeGeos([
       new THREE.BoxGeometry(2.6, 2.1, 2.0).translate(0, 1.05, -0.2),
       new THREE.BoxGeometry(2.0, 0.1, 0.5).translate(0, 1.0, 0.95),
@@ -361,7 +333,6 @@ export class SeasonWx {
     this.stallBase.count = this.stallRoof.count = this.stallSpots.length;
     this.stallBase.visible = this.stallRoof.visible = false;
 
-    // ---- the fireworks stand (all year): a red hut with a sign
     this.stand = new THREE.Group();
     const hut = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 1.8), new THREE.MeshLambertMaterial({ color: "#8a1c1c" }));
     hut.position.y = 1.1;
@@ -383,7 +354,6 @@ export class SeasonWx {
     this.stand.rotation.y = Math.atan2(sx - this.standPos[0], sz - this.standPos[1]);
     this.stand.visible = SEASON_ENABLED;
 
-    // ---- deckchairs (spring / bluebird terraces)
     const ch = new THREE.BoxGeometry(0.6, 0.08, 1.3);
     ch.rotateX(-0.45);
     ch.translate(0, 0.45, 0);
@@ -395,7 +365,6 @@ export class SeasonWx {
     this.chairs.count = this.chairSpots.length;
     this.chairs.visible = false;
 
-    // ---- countdown sign over the square
     const cc = document.createElement("canvas");
     cc.width = 512;
     cc.height = 160;
@@ -403,11 +372,10 @@ export class SeasonWx {
     this.signTex = new THREE.CanvasTexture(cc);
     this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.signTex, transparent: true, depthWrite: false, fog: false }));
     this.sign.scale.set(12, 3.75, 1);
-    this.sign.position.set(sx, W.heightAt(sx, sz) + 26, sz); // above the square's big tree
+    this.sign.position.set(sx, W.heightAt(sx, sz) + 26, sz);
     this.sign.visible = false;
     this.sign.renderOrder = 32;
 
-    // ---- forecast boards at the bigger lift stations
     const lifts = [...W.features.lifts]
       .map((l) => ({ l, len: l.points.reduce((a, p, j) => (j ? a + Math.hypot(p[0] - l.points[j - 1][0], p[1] - l.points[j - 1][1]) : 0), 0) }))
       .filter((q) => q.l.type !== "magic_carpet" && q.len > 500)
@@ -440,7 +408,6 @@ export class SeasonWx {
       this.boards.push({ mesh: panel, ctx: cv.getContext("2d")!, tex, liftId: l.id, name: l.name || "Lift", x: px, z: pz, text: "" });
     }
 
-    // ---- drifting snow (blizzard): streaks skating along the ground round the camera
     this.driftN = quality.tier === "high" ? 2400 : quality.tier === "medium" ? 1400 : 500;
     this.driftPos = new Float32Array(this.driftN * 3);
     const dg = new THREE.BufferGeometry();
@@ -452,7 +419,6 @@ export class SeasonWx {
     this.drift.frustumCulled = false;
     this.drift.visible = false;
     for (let i = 0; i < this.driftN; i++) this.driftPos[i * 3 + 1] = -9999;
-    // ---- breath clouds (cold snap)
     this.breathPos = new Float32Array(24 * 3).fill(-9999);
     this.breathAge = new Float32Array(24).fill(9);
     const bg = new THREE.BufferGeometry();
@@ -466,11 +432,9 @@ export class SeasonWx {
 
     o.scene.add(this.trees, this.treeLights, this.stallBase, this.stallRoof, this.stand, this.chairs, this.sign, this.drift, this.breath);
 
-    // ---- outfits for the weather / season (new spawns)
     setLookTweak((l, outfit) => this.dress(l, outfit));
     onSeasonChange(() => o.replan?.());
 
-    // ---- actions
     registerAction({
       id: "season:rockets-buy",
       priority: PRIORITY.door - 10,
@@ -482,7 +446,7 @@ export class SeasonWx {
     });
     registerAction({
       id: "season:rocket-light",
-      priority: PRIORITY.event - 15, // minor: E only when no real target wants it; above the happenings' sparkler (also minor)
+      priority: PRIORITY.event - 15,
       minor: true,
       ambient: true,
       label: (s) => rocketActionLabel(s, this.o.hands.canCue()),
@@ -491,7 +455,6 @@ export class SeasonWx {
     registerAction({
       id: "season:elf-gift",
       // a walking NPC (demoted unless looked at), only offered right at the tonttu (≤ 1.8 m) while facing it, so a
-      // bench / door / person you are actually at keeps E; beats the generic "talk to the kid" on the tonttu itself
       priority: PRIORITY.talk + 5,
       focus: "mobile",
       aim: (s) => (this.elfNear ? aimAt(s.player.x, s.player.z, s.player.yaw, this.elfNear.x, this.elfNear.z) : 0),
@@ -502,43 +465,39 @@ export class SeasonWx {
     if (import.meta.env.DEV || (typeof location !== "undefined" && location.search.includes("debug"))) Object.assign(window, { __leviSeasonFx: this });
   }
 
-  // ------------------------------------------------------------------ outfits
   private dress(l: Look, outfit: Outfit): Look {
     const h = (k: number) => hash01(Math.floor((l.seed ?? 0.5) * 1e6), k, 0x5ea);
     const sea = season();
     const k = wx.kind && wx.kind !== "powder" ? wx.k : 0;
-    if (wx.kind === "blizzard" && k > 0.3) l.stoop = Math.max(l.stoop ?? 0, 0.2 + 0.1 * h(1)); // hunched into the wind
+    if (wx.kind === "blizzard" && k > 0.3) l.stoop = Math.max(l.stoop ?? 0, 0.2 + 0.1 * h(1));
     if (wx.kind === "cold" && k > 0.3) {
       l.feat = (l.feat ?? 0) | FEAT.GAITER | FEAT.FUR_TRIM | FEAT.MITTEN;
       l.bulk *= 1.07;
-      if (l.hatType === 0 && h(2) < 0.35) l.hatType = 2; // fur hats come out
+      if (l.hatType === 0 && h(2) < 0.35) l.hatType = 2;
     }
     if (!SEASON_ENABLED) return l;
     if (sea.xmas >= 0.6 && l.hatType === 0 && h(3) < 0.2 * sea.xmas) {
       l.hat = RED.clone();
-      l.accent = WHITE.clone(); // the pom-pom / trim
+      l.accent = WHITE.clone();
     }
     if (sea.id === "vappu" && outfit !== "ski" && outfit !== "kid" && h(4) < 0.45) {
       l.hat = WHITE.clone();
       l.hatType = 0;
       l.accent = BLACK.clone();
     }
-    if ((sea.id === "spring" || sea.id === "vappu" || wx.kind === "bluebird") && h(5) < 0.55) l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP; // shades on the forehead
+    if ((sea.id === "spring" || sea.id === "vappu" || wx.kind === "bluebird") && h(5) < 0.55) l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP;
     return l;
   }
 
-  // ------------------------------------------------------------------ fireworks stand / rockets
   private rocketPrice(): number {
     return season().id === "nye" ? 15 : 25;
   }
-  /** in front of the stand's counter */
   private nearStand(s: SimState): boolean {
     if (s.interior) return false;
     return !!this.standReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw());
   }
   private standSpots: InteractionSpot[] = [];
   private standReach = new SpotReach(() => this.standSpots);
-  /** right at a tonttu (≤ 1.8 m) and facing it, gift not yet taken today */
   private elfReach(s: SimState): boolean {
     const e = this.elfNear;
     if (!e || s.interior || this.giftTaken(s, e.key)) return false;
@@ -587,7 +546,6 @@ export class SeasonWx {
       0,
       cam,
     );
-    // the poliisi's opinion depends on where you are
     const W = this.o.world,
       v = new THREE.Vector3(x, 0, z);
     const nearHouse = W.collide(v, 8);
@@ -614,7 +572,6 @@ export class SeasonWx {
     s.stats.fun += 6;
   }
 
-  // ------------------------------------------------------------------ elves
   private giftTaken(s: SimState, key: string): boolean {
     return (s.seasonGifts ?? []).includes(key);
   }
@@ -645,7 +602,6 @@ export class SeasonWx {
 
   private camPos = new THREE.Vector3();
 
-  // ------------------------------------------------------------------ per frame
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
     this.time += dt;
@@ -657,7 +613,6 @@ export class SeasonWx {
     const indoors = !!s.interior || s.player.mode === "inside";
     this.actors.begin();
 
-    // ---- decorations
     const xm = SEASON_ENABLED ? sea.xmas : 0;
     if (this.xmasLights) this.xmasLights.visible = !(SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0)));
     const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
@@ -678,7 +633,6 @@ export class SeasonWx {
           bz = z + Math.cos(yaw) * 1.1;
         this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
-    // elves: four tonttu walking loops round the square / along the bar street, handing out gifts
     this.elfNear = null;
     if (xm >= 0.75 && h >= 10 && h < 21 && !indoors) {
       const P = this.o.places;
@@ -692,7 +646,6 @@ export class SeasonWx {
           l.accent = WHITE.clone();
           l.scale = 0.78;
         });
-        // deterministic route on the world clock: round the square, wide loop
         const ph = (now / 60) * 0.35 + i * 1.57;
         const R = 14 + 6 * Math.sin(ph * 0.5 + i);
         const x = P.square[0] + Math.cos(ph) * R,
@@ -704,7 +657,6 @@ export class SeasonWx {
       }
     }
 
-    // ---- spring / bluebird terraces
     const terrace =
       (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) ||
       (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
@@ -716,11 +668,9 @@ export class SeasonWx {
         this.actors.set(a, x, W.heightAt(x, z) + 0.35, z, yaw, "sit");
       });
 
-    // ---- New Year: crowd, sign, bar countdown, the show
     const nye = SEASON_ENABLED && sea.id === "nye";
     this.updateNewYear(s, nye, now, h, indoors, viewportH, camera, dt, paused);
 
-    // ---- walking into a bar: what the weather / season does to it (one line, once per event / period)
     if (indoors && !this.wasIndoors && !paused) {
       const ev = wx.ev ? `${wx.ev.kind}:${wx.ev.start}` : "";
       let line = "";
@@ -733,7 +683,6 @@ export class SeasonWx {
       if (line) s.events.push({ text: line, kind: "info" });
     }
     this.wasIndoors = indoors;
-    // bluebird / spring sun: the goggle tan
     const sunny = (wx.kind === "bluebird" && wx.k > 0.5) || (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && wx.daylight > 0.6);
     if (sunny && !indoors && h > 10 && h < 16 && !paused) {
       this.sunT += dt;
@@ -745,14 +694,11 @@ export class SeasonWx {
       }
     } else if (indoors) this.sunT = 0;
 
-    // ---- weather fx
     this.updateWeatherFx(s, dt, camera, indoors);
     this.updateBoards(dt, camera);
     if (WEATHER_EVENTS_ENABLED && wx.kind === "blizzard" && wx.k > 0.2) this.refundTours(s);
 
-    // the burst light on the snow everywhere (after the sky has set its colours this frame)
     if (this.hemi && this.fw.flash.r + this.fw.flash.g + this.fw.flash.b > 0.01) {
-      // fades with distance from the show (a burst 3 km away doesn't light your snow)
       const dd = Math.hypot(camera.position.x - this.sites.main[0][0], camera.position.z - this.sites.main[0][1]);
       const f = 1.3 / (1 + (dd / 700) ** 2);
       this.hemi.color.r += this.fw.flash.r * f;
@@ -778,10 +724,9 @@ export class SeasonWx {
     paused: boolean,
   ): void {
     const t0 = performance.now();
-    const k = Math.round(now / 1440); // the nearest midnight
+    const k = Math.round(now / 1440);
     const toMid = k * 1440 - now; // minutes (= real seconds) to that midnight (negative after it)
     const P = this.o.places;
-    // the crowd: from 23:00 people drift onto the square, cheer at midnight, thin out by 00:45
     if (nye && toMid < 60 && toMid > -45 && !indoors) {
       const n = Math.round(30 * Math.min(1, (60 - toMid) / 45) * Math.min(1, (45 + toMid) / 20));
       for (let i = 0; i < n; i++) {
@@ -806,7 +751,6 @@ export class SeasonWx {
         this.actors.set(a, x, this.o.world.heightAt(x, z), z, look, act);
       }
     }
-    // countdown sign
     let text = "";
     if (nye && toMid <= 30 && toMid > -30) {
       const year = (() => {
@@ -834,7 +778,6 @@ export class SeasonWx {
       this.signTex.needsUpdate = true;
     }
     this.sign.visible = !!text && !indoors;
-    // the bar counts down; outside the square cheers
     if (nye && !paused) {
       const key = `ny:${k}`;
       if (indoors && toMid <= 10 && toMid > -2 && !this.toldKey.has(key)) {
@@ -863,14 +806,12 @@ export class SeasonWx {
           );
       }
     }
-    // the show: launches on the world clock
     const cam = camera.position;
     if (nye) {
       if (k !== this.showDay) {
         this.showDay = k;
         this.show = midnightShow(k, this.sites);
       }
-      // launch everything due since the last frame, exactly once: a high-water mark survives the clock's small
       // backward corrections online; a big jump (join, debug) catches up the last 8 s only
       if (this.hw < 0 || now - this.hw > 10 || now < this.hw - 60) this.hw = now - 8;
       if (now > this.hw) {
@@ -878,7 +819,6 @@ export class SeasonWx {
         this.hw = now;
       }
     }
-    // bonus: the real New Year minutes (Helsinki), a big show whatever the game clock says
     const ws = Math.floor(seasonWallMs() / 1000);
     if (isRealNewYear() && ws !== this.prevWallSec && this.prevWallSec > 0) {
       for (let j = this.prevWallSec + 1; j <= ws && j - this.prevWallSec < 10; j++) {
@@ -929,7 +869,6 @@ export class SeasonWx {
         let dx = x - cx,
           dz = z - cz;
         if (P[i * 3 + 1] < -9000 || dx * dx + dz * dz > R * R) {
-          // respawn upwind of the camera
           const a = hash01(i, Math.floor(this.time * 3), 11) * Math.PI * 2,
             r = R * Math.sqrt(hash01(i, Math.floor(this.time * 3), 12));
           x = cx + Math.cos(a) * r;
@@ -945,7 +884,6 @@ export class SeasonWx {
       g.setDrawRange(0, n);
       (g.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
     }
-    // breath: a puff every ~2.6 s from the player's mouth when it's properly cold
     const cold = wx.tempC < -15 && !indoors;
     this.breath.visible = cold;
     if (cold) {
@@ -1048,7 +986,6 @@ export class SeasonWx {
     }
   }
 
-  /** debug numbers */
   get stats(): { stars: number; trees: number; stalls: number; boards: number; fwMs: number; fxMs: number } {
     return {
       stars: this.fw.active,

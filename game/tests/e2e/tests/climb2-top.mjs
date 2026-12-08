@@ -1,5 +1,4 @@
 // climb2, part 3 of 3: a tour-bus-sized top through the extras path (ride it, the bus swinging round
-// throws you off), a bonnet slide across a parked car, and a snowy pitched roof (sober you creep, drunk you go off).
 import { check, finish, untilSim } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
@@ -7,10 +6,8 @@ import { openClimb, findLane } from "../helpers/climb2.mjs";
 const { browser, A, tp, rec, stopRec, pstate, setTick, putOn, wait, fast } = await openClimb();
 // every wait below is in sim seconds and played at time scale 4 (the sim takes the same steps, only faster)
 await fast(4);
-// nothing to land on around the lane: thrown onto a parked car beside it (1.3 m up) you land on your feet
 const lane = await findLane(A, 9);
 
-// ---- 1. a bus-sized top through the extras path (src/player/climb.ts feeds the tour bus the same way)
 if (lane) {
   await A.evaluate((L) => {
     window.__bus = { x: L.x, z: L.z + 0.5, yaw: -Math.PI / 2, v: 0, turn: 0, t: 0, g: window.__levi.world.heightAt(L.x, L.z) };
@@ -35,12 +32,9 @@ if (lane) {
       b1: { ...window.__bus },
       mid: { x: p.x, z: p.z, up: p.y - window.__levi.world.heightAt(p.x, p.z), perch: !!p.perch && p.perch.air === undefined },
     };
-  }); // one frame
+  });
   console.log(`bus: perch ${mid.perch} up ${mid.up.toFixed(2)} off-centre ${Math.hypot(mid.x - b1.x, mid.z - b1.z).toFixed(2)}`);
   check(mid.perch && mid.up > 2.8 && Math.hypot(mid.x - b1.x, mid.z - b1.z) < 1.5, "riding on the bus top");
-  // wait for the landing on the game state, for up to 6 s of sim time: on a busy machine the sim ran slower than the
-  // clock and a wall-clock wait ended with the player still in the air ("crashed false, up 0.78"). The recorder runs on every
-  // sim step, so it sees the crash start; a landing on the feet counts only once it has lasted half a second.
   await untilSim(
     A,
     () => {
@@ -57,9 +51,8 @@ if (lane) {
   check(r.thrown && down, `the bus swinging round throws you off; from 3 m you go down (thrown ${r.thrown}, crashed ${down})`);
   await setTick(null);
   await wait(6);
-} else check(false, "an open lane near the spawn for the bus top (lane search)"); // the old script skipped the bus case silently here
+} else check(false, "an open lane near the spawn for the bus top (lane search)");
 
-// ---- 1. bonnet slide: run at a parked car's side at the bonnet, Shift + W
 const pcar = await A.evaluate(() => {
   const p = window.__levi.state.player,
     w = window.__levi.world;
@@ -114,7 +107,6 @@ for (const c of pcar) {
 }
 check(slid, `running at a parked car's bonnet slides across it (${pcar.length} candidates)`);
 
-// ---- 1. a snowy pitched roof: sober you creep, drunk you go off it
 const roof = await A.evaluate(() => {
   const p = window.__levi.state.player,
     w = window.__levi.world;
@@ -136,7 +128,7 @@ const roof = await A.evaluate(() => {
             mz = (az + bz) / 2;
           for (const sg of [1, -1]) {
             const nx = (sg * (bz - az)) / l,
-              nz = (-sg * (bx - ax)) / l; // inward candidate
+              nz = (-sg * (bx - ax)) / l;
             const x = mx + nx * 1.6,
               z = mz + nz * 1.6;
             const q = { x: mx - nx * 2, y: 0, z: mz - nz * 2 };
@@ -148,13 +140,8 @@ const roof = await A.evaluate(() => {
   return null;
 });
 if (check(!!roof, "a low snowy pitched roof to stand on")) {
-  // the drunk slide is the sim's random slip kicks (a chance of dt × (intox − 0.3) × slick: about one every 3.3 s at intox 80 on this roof)
-  // on top of a steady creep: in a fixed 4 s window no kick came in about one run in three (e^-1.2), and the drunk stayed put.
-  // The drunk watch now runs until they are off the roof, for at most 16 s, and the sober creep is scaled to the same
-  // time; the sim's random stream is seeded first.
   const runRoof = async (intox, maxMs, untilOff) => {
     // stand on the roof sober, then drink: drunk from the start, the slide off could begin before the 50 ms poll
-    // in putOn saw the perch (on a busy machine it did: "stood on the pitched roof" failed while the drunk slid off)
     await A.evaluate(() => {
       window.__levi.state.stats.intox = 0;
     });
@@ -182,10 +169,9 @@ if (check(!!roof, "a low snowy pitched roof to stand on")) {
   };
   const sober = await runRoof(0, 4000, false);
   await wait(5);
-  const drunk = await runRoof(80, 16000, true); // under the blackout (85)
+  const drunk = await runRoof(80, 16000, true);
   console.log(`roof (eave ${roof.eave.toFixed(1)} m): sober ${JSON.stringify(sober)} drunk ${JSON.stringify(drunk)}`);
   check(sober.id !== null && drunk.id !== null, "stood on the pitched roof");
-  // the sober creep over the drunk's time
   const soberSame = (sober.out / sober.secs) * drunk.secs;
   check(
     drunk.off || drunk.out > soberSame + 0.3,

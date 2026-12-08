@@ -69,7 +69,6 @@ export class LookPreview {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Start the live loop in `host` (the canvas is moved there). */
   start(host: HTMLElement): void {
     host.append(this.canvas);
     this.stop();
@@ -94,7 +93,6 @@ export class LookPreview {
     this.raf = 0;
   }
 
-  /** A still portrait (3/4 view) as a data URL. */
   portrait(l: Look, w = 150, h = 190): string {
     const was = this.look,
       yaw = this.yaw,

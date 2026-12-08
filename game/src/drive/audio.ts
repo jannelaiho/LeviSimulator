@@ -12,13 +12,11 @@ function ac(): AudioContext | null {
   }
 }
 
-/** Two-tone car horn ("TÖÖT"). */
 export function horn(kind: "car" | "snowmobile" | "kicksled" | "snowcat" = "car"): void {
   const pitch = kind === "kicksled" ? 2.2 : kind === "snowmobile" ? 1.4 : kind === "snowcat" ? 0.5 : 1;
   audio.play("horn", null, { pitch, gain: 0.9 });
 }
 
-/** Ski-theft / pickup clatter. */
 export function stealSound(): void {
   audio.play("steal", null, { gain: 0.8 });
 }

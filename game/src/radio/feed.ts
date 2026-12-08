@@ -24,9 +24,7 @@ export class RadioFeed {
   private singer: Singer;
   private talker: Talker;
   private comp: DynamicsCompressorNode;
-  /** context time = programme time + offset */
   offset = NaN;
-  /** what the player has been told to play: "<item block>:<idx>" + song id */
   /** what has been scheduled for which item ("g|m|s|t:<block>:<idx>"), so the look-ahead never redoes it */
   private done = new Set<string>();
   private sungSong: Song | null = null;
@@ -40,7 +38,6 @@ export class RadioFeed {
     const c = ctx;
     this.out = c.createGain();
     this.out.gain.value = 1;
-    // broadcast processing: a firm compressor + make-up, the "radio" loudness
     const comp = (this.comp = c.createDynamicsCompressor());
     comp.threshold.value = -20;
     comp.knee.value = 8;
@@ -62,25 +59,21 @@ export class RadioFeed {
       this.player.song === this.sungSong && this.singer.active ? this.singer.note(t, midi, dur, vel, kind) : false;
   }
 
-  /** what is on air at programme time p */
   onAir(p: number): { item: Item; pos: number; song: Song | null } {
     const { cur } = itemAt(p);
     return { item: cur, pos: p - cur.start, song: cur.kind === "song" ? songOf(cur.song!) : bedFor(cur) };
   }
 
-  /** Re-align after the clock mapping moved (or on the first call). */
   setOffset(off: number): void {
     if (!Number.isNaN(this.offset) && Math.abs(off - this.offset) < 0.025) return;
     const first = Number.isNaN(this.offset);
     this.offset = off;
     if (!first) {
-      // restart the current item's music / voice on the new grid
       this.done.clear();
       this.talker.hush();
     }
   }
 
-  /** Schedule ahead. now = ctx.currentTime. */
   tick(now: number): void {
     if (Number.isNaN(this.offset)) return;
     this.running = true;
@@ -88,7 +81,6 @@ export class RadioFeed {
     const { cur, next } = itemAt(p);
     this.curItem = cur;
     this.ensure(cur, now, true);
-    // the next item starts within the look-ahead: queue its music on the grid
     if (next.start + this.offset < now + 0.45) this.ensure(next, now, false);
     this.player.tick(now, 0.4);
     this.talker.tick(now);
@@ -98,7 +90,6 @@ export class RadioFeed {
     const key = it.block + ":" + it.idx;
     const t0 = it.start + this.offset;
     const end = t0 + it.dur;
-    // ---- music level for this item (scheduled once, at its start)
     if (!this.done.has("g" + key) && (current || t0 > now)) {
       this.once("g" + key);
       const g = this.musicG.gain;
@@ -107,12 +98,10 @@ export class RadioFeed {
       const lvl = it.kind === "song" ? 1 : it.bed ? BED_LEVEL : 0;
       g.setTargetAtTime(lvl, at, it.kind === "song" ? 0.01 : 0.15);
       if (it.kind === "song" && it.fade !== undefined) {
-        // radio fade at the block cut
         const fs = Math.max(at, end - Math.min(8, it.dur * 0.2));
         g.setTargetAtTime(0, fs, 1.6);
       } else if (it.kind !== "song") g.setTargetAtTime(0, Math.max(at, end - 0.6), 0.15);
     }
-    // ---- music
     const song = it.kind === "song" ? songOf(it.song!) : bedFor(it);
     if (!this.done.has("m" + key) && (current || t0 > now)) {
       this.once("m" + key);
@@ -134,7 +123,6 @@ export class RadioFeed {
         this.singer.end(now);
       }
     }
-    // ---- speech / ident
     if (it.kind === "song") return;
     if (it.kind === "ident") {
       if (!this.done.has("s" + key) && end > now + 0.5) {
@@ -142,7 +130,6 @@ export class RadioFeed {
         const ts = Math.max(t0 + 0.15, now + 0.02);
         if (ts < t0 + 0.5) {
           const k = sting(this.ctx, this.bank, this.comp, ts, it.seed);
-          // the jingle singers: "Ra-di-o Po-ron-ku-se-ma"
           this.singer.begin(it.seed & 1 ? "f" : "m", it.seed);
           const b = 0.14;
           const o = it.seed & 1 ? k + 12 : k;
@@ -171,11 +158,10 @@ export class RadioFeed {
   }
 
   private once(k: string): void {
-    if (this.done.size > 24) this.done.delete(this.done.values().next().value as string); // forget the oldest
+    if (this.done.size > 24) this.done.delete(this.done.values().next().value as string);
     this.done.add(k);
   }
 
-  /** stop everything (nothing audible any more) */
   stop(): void {
     this.player.stop(0.15);
     this.singer.end();
@@ -192,7 +178,6 @@ export class RadioFeed {
   get playerSong(): Song | null {
     return this.player.song;
   }
-  /** song position (s) of the player at context time now */
   songPos(now: number): number {
     return this.player.pos(now);
   }

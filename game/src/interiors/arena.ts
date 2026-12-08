@@ -6,7 +6,6 @@
 import { exitDoor, FACE, L, type InteriorLayout, type LayoutInput, type Rand } from "./layout";
 
 const PI = Math.PI;
-/** stage top height (band spots stand on it) */
 export const STAGE_H = 1.1;
 
 export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
@@ -19,7 +18,6 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   exitDoor(l, doorX, D, 2.0, "#202020");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 3.0, s: "EXIT → SNOW", c: "#36ff7a", w: 1.8, h: 0.4, yaw: 0 });
 
-  // --- stage (north wall), solid so nobody climbs up (except crowd-surfers, briefly)
   const sz0 = -D / 2,
     sz1 = -D / 2 + 5;
   l.prop("stage", 0, (sz0 + sz1) / 2, { w: 16, d: sz1 - sz0, h: STAGE_H });
@@ -32,7 +30,6 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     l.prop("speaker", s * 9.6, sz1 + 0.6, { h: 3.4, yaw: PI });
     l.solid(s * 9.6, sz1 + 0.6, 0.8, 0.7);
   }
-  // the band (render: life.ts poses, band.ts instruments / schedule)
   const y = STAGE_H;
   l.prop("micStand", 0, sz1 - 0.45, { y });
   l.spot(0, sz1 - 0.95, PI, "mic", 0, "band singer", { y, outfit: "street" });
@@ -46,7 +43,6 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(-6.0, sz1 - 2.6, PI + 0.35, "keys", 0, "keyboardist", { y, outfit: "street" });
   l.point("band", 5.6, sz1 + 0.9, 1.3, "Request a song (€20 tip to the band)");
 
-  // --- standing floor: the crowd (fills up for the gig)
   l.point("mosh", 0, sz1 + 1.8, 2.6, "Mosh at the front (crowd-surf when drunk enough)");
   for (let i = 0; i < 34; i++) {
     const row = Math.floor(i / 7);
@@ -55,7 +51,6 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     l.spot(x, z, r.range(-0.5, 0.5), "dance", i < 4 ? 0.05 : 0.2 + (i / 34) * 0.75, "dancer", { outfit: r.chance(0.6) ? "ski" : "street" });
   }
 
-  // --- long bar on the east wall
   const bx = W / 2 - 2.0,
     bz0 = -3.5,
     bz1 = D / 2 - 2.5;
@@ -71,7 +66,6 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   for (let i = 0; i < 6; i++)
     l.spot(bx - 0.8, bz0 + 0.8 + i * 1.6, FACE.west, i % 2 ? "drink" : "talk", 0.15 + i * 0.12, "clubber", { outfit: r.chance(0.5) ? "street" : "ski" });
 
-  // --- high tables at the back
   for (let i = 0; i < 4; i++) {
     const x = -7 + i * 3.6,
       z = D / 2 - 3.2;

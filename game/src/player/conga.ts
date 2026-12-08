@@ -40,7 +40,6 @@ import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
 
-/** user feedback: the E "Start a conga" prompt showed up everywhere. Starting is on the emote wheel (Y) only. */
 const CONGA_E_START = false;
 
 export interface CongaOptions {
@@ -52,28 +51,20 @@ export interface CongaOptions {
   commands: Command[];
   getState: () => SimState;
   hudRoot: HTMLElement;
-  /** the emote wheel: adds "Start a conga" */
   wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-/** gap behind the head / between player members (a bit more than the NPCs' 0.72 m: pushPlayer radius) */
 const GAP_P = 0.85;
 const GAP_NPC = 0.72;
-/** trail crumbs (x, y, z) every TRAIL_STEP m */
 const TRAIL_N = 128;
 const TRAIL_STEP = 0.3;
 const JOIN_R = 4;
-/** head pace (x walk speed 3.0 outdoors / 2.4 indoors) */
 const LEAD_PACE = 0.55;
-/** standing still this long ends your conga */
 const STILL_END = 12;
-/** Space within this of the kick counts (s) */
 const KICK_WIN = 0.14;
-/** Space within this of the kick = "GREAT" (bonus fun) */
 const KICK_GREAT = 0.05;
 const HEAD_STALE_MS = 6500;
-/** how long a refused join / leave is retried: a join is given up on after 4 s anyway, a head's leave after HEAD_STALE_MS */
 const RESEND_MS = 3000;
 const PARTY_ACTS = new Set(["dance", "drink", "talk", "phone", "stand", "queue"]);
 
@@ -106,11 +97,9 @@ const WELCOME = ["Tervetuloa! Hands here!", "New recruit! Grab on!", "Hold on ti
 const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga time. This is not a drill."];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
-/** a trail of a head (me or a remote player): crumbs newest at n, plus the head's live position */
 interface Trail {
   a: Float32Array;
   n: number;
-  /** crumbs written so far (caps at TRAIL_N) */
   c: number;
   hx: number;
   hy: number;
@@ -147,7 +136,6 @@ function trailPush(t: Trail, x: number, y: number, z: number, room: string): voi
     if (t.c < TRAIL_N) t.c++;
   }
 }
-/** point `d` m back along the path from the head (out = [x, y, z, yaw]); the head itself if the trail is short */
 function trailAt(t: Trail, d: number, out: number[]): void {
   let px = t.hx,
     py = t.hy,
@@ -181,7 +169,6 @@ function trailAt(t: Trail, d: number, out: number[]): void {
   out[2] = pz;
 }
 
-/** another player's conga line, from their roster heartbeats */
 interface Head {
   run: number;
   members: number[];
@@ -189,7 +176,6 @@ interface Head {
   trail: Trail;
 }
 
-/** an indoor NPC in our line (life.npcFight chain) */
 interface InFollower {
   x: number;
   y: number;
@@ -199,32 +185,25 @@ interface InFollower {
   phase: number;
   speed: number;
   seed: number;
-  /** walking back to its spot */
   back: boolean;
 }
 
-type Mode = 0 | 1 | 2 | 3; // none · leading · in an NPC line · in a player's line
+type Mode = 0 | 1 | 2 | 3;
 
 export class CongaGlue {
   private mode: Mode = 0;
   private run = 0;
-  /** leading: player members in order */
   private roster: number[] = [];
   private rosterT = 0;
-  /** Debug / tests: a line led by this player does not end by itself for standing still (STILL_END). */
   holdStill = false;
-  /** NPC line: its head (opaque pedestrians object) and my distance behind it */
   private npcLeader: unknown = null;
   private myD = 0;
-  /** player line */
   private host = 0;
   private hostRun = 0;
   private confirmed = false;
   private pendingT = 0;
-  /** a join / leave the shared quest budget refused: sent again each frame until it goes out or RESEND_MS passes */
   private resend: { op: "join" | "leave"; data: number[]; until: number } | null = null;
   private heads = new Map<number, Head>();
-  /** my own path while leading (indoor followers + the tail point) */
   private mine = newTrail();
   private room = "";
   private t0 = 0;
@@ -237,14 +216,11 @@ export class CongaGlue {
   private lastTX = NaN;
   private lastTZ = 0;
   private dt = 0;
-  // rhythm
   private combo = 0;
   private lastKickIdx = -1e9;
   private pressedIdx = -1e9;
   private drumIdx = -1e9;
-  // join prompt candidate (reused)
   private cand = { kind: 0 as 0 | 2 | 3, x: 0, z: 0, d: 0, leader: null as unknown, host: 0, run: 0, n: 0 };
-  // indoors
   private inF = new Map<Spot, InFollower>();
   private inCand: Spot[] = [];
   private inCandPos: number[] = [];
@@ -275,23 +251,18 @@ export class CongaGlue {
 
     const peds = o.npcs.pedestrians;
     peds.onConga = (ev, b, why) => this.npcEvent(ev, b, why);
-    // the conga beat (poses, Space timing, the tune) runs on the server clock online, so every client's
-    // line kicks and plays in the same phase; the wall clock offline / before the first server sample
     congaClock.now = () => {
       const t = o.net.remotes.serverNow();
       return o.net.client.isOnline && Math.abs(t - Date.now()) < 6 * 3600_000 ? t : Date.now();
     };
 
-    // ---- E actions
     registerAction({
       id: "conga:leave",
-      priority: PRIORITY.interior + 50, // above everything indoors and out: in a conga, E means "leave" / "stop"
+      priority: PRIORITY.interior + 50,
       where: "both",
       label: () => (this.mode >= 2 ? "Leave the conga" : null),
       run: () => void this.leave("You let go of the shoulders in front. Freedom. Slightly sad freedom."),
     });
-    // leading: doors, people, counters keep E (you can lead the line through a door: see moveRoom); E stops only when
-    // nothing else is there. Q always stops (and Esc).
     registerAction({
       id: "conga:stop",
       priority: 140,
@@ -308,12 +279,11 @@ export class CongaGlue {
     registerAction({
       id: "conga:stop:q",
       key: "Q",
-      priority: PRIORITY.drive + 50, // above drinks / skis while you lead
+      priority: PRIORITY.drive + 50,
       where: "both",
       label: () => (this.mode === 1 ? "Stop the conga" : null),
       run: () => void this.stop("stop"),
     });
-    // the emote wheel (hold Y): start / stop, with the reason when it isn't possible here
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         this.mode === 1
@@ -332,7 +302,7 @@ export class CongaGlue {
     });
     registerAction({
       id: "conga:join",
-      priority: PRIORITY.quest - 10, // above chatting with NPCs (the tail is a person): you came here to conga
+      priority: PRIORITY.quest - 10,
       where: "both",
       focus: "mobile",
       aim: (s) => {
@@ -344,34 +314,31 @@ export class CongaGlue {
         return d < 0.5 ? 1 : Math.max(0, (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d);
       },
       label: (s) => (this.findJoin(s) ? "Join the conga 💃" : null),
-      at: (s) => (this.findJoin(s) ? { x: this.cand.x, z: this.cand.z } : null), // the tail you would grab
+      at: (s) => (this.findJoin(s) ? { x: this.cand.x, z: this.cand.z } : null),
       run: (s) => (this.findJoin(s) ? void this.join(s) : false),
     });
     registerAction({
       id: "conga:start",
-      priority: 140, // below doors / talking / pick-ups, above pee and snowball scooping
-      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null), // off: start from the emote wheel (Y)
+      priority: 140,
+      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null),
       run: (s) => void this.start(s),
     });
     registerAction({
       id: "conga:start:in",
-      priority: PRIORITY.interior - 5, // the room's own targets (counters, seats, people, the door) win
+      priority: PRIORITY.interior - 5,
       where: "indoors",
-      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null), // off: start from the emote wheel (Y)
+      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null),
       run: (s) => void this.start(s),
     });
 
-    // ---- wire: the pose for everyone else (chain the emote bits: wheels / pee / police)
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () =>
       this.mode !== 0 && this.onFoot(o.getState()) ? emoteToBits(this.mode === 1 ? CONGA_HEAD_EMOTE : CONGA_EMOTE) : (prevBits?.() ?? 0);
-    // ---- quest relay
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === CONGA_QID) this.receive(id, nick, op, data);
       else prevQ?.(id, nick, op, qid, data);
     };
-    // ---- local figure: outdoors the avatar emote chain, indoors the room's player hook
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       if (this.mode !== 0 && mode === "walk") return congaPose(t, this.mode === 1);
@@ -391,13 +358,9 @@ export class CongaGlue {
     };
   }
 
-  // ------------------------------------------------------------------ public
-
-  /** true while in a conga line (leading or following) */
   get active(): boolean {
     return this.mode !== 0;
   }
-  /** debug / tests */
   get info(): { mode: number; host: number; roster: number[]; npcs: number; indoor: number; d: number; combo: number; heads: number[] } {
     return {
       mode: this.mode,
@@ -411,7 +374,6 @@ export class CongaGlue {
     };
   }
 
-  /** Space = kick on the beat, Esc = leave / stop. True when the key was used. */
   onKey(code: string): boolean {
     if (this.mode === 0) return false;
     const s = this.o.getState();
@@ -424,13 +386,13 @@ export class CongaGlue {
     if (code !== "Space") return false;
     const beat = congaBeat();
     const idx = Math.round((beat - 1) / 2);
-    if (idx === this.pressedIdx) return true; // one press per kick
+    if (idx === this.pressedIdx) return true;
     this.pressedIdx = idx;
     const err = Math.abs(beat - (idx * 2 + 1)) / CONGA_BPS;
     if (err <= KICK_WIN) {
       this.combo = idx === this.lastKickIdx + 1 ? this.combo + 1 : 1;
       this.lastKickIdx = idx;
-      const great = err <= KICK_GREAT; // right on the snare: great, else good
+      const great = err <= KICK_GREAT;
       this.o.commands.push({ type: "conga", a: "kick", combo: this.combo, great });
       const p = this.pos(s);
       audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.35 } as never);
@@ -443,7 +405,6 @@ export class CongaGlue {
     return true;
   }
 
-  /** Fixed-step: steer the player along the line (members) / set the conga pace (head). Call after controls.sample(). */
   steer(s: SimState, inp: SimInput): void {
     inp.speedMul = undefined;
     if (this.mode === 0) return;
@@ -460,7 +421,6 @@ export class CongaGlue {
     const ex = out[0] - p.x,
       ez = out[2] - p.z;
     const dist = Math.hypot(ex, ez);
-    // target speed estimate (the line ahead moving)
     if (!Number.isNaN(this.lastTX)) {
       const k = 1 - Math.exp(-4 * TICK);
       this.tvx += ((out[0] - this.lastTX) / TICK - this.tvx) * k;
@@ -468,7 +428,6 @@ export class CongaGlue {
     }
     this.lastTX = out[0];
     this.lastTZ = out[2];
-    // walking off: strong input sideways / backwards (or Shift) for a moment
     const len = Math.hypot(inp.forward, inp.right);
     if (len > 0.5) {
       const cy = inp.camYaw;
@@ -511,9 +470,8 @@ export class CongaGlue {
   update(dt: number, s: SimState): void {
     this.dt = dt;
     const now = performance.now();
-    if (!s.interior && this.inF.size) this.inF.clear(); // indoor followers only live in their room
+    if (!s.interior && this.inF.size) this.inF.clear();
     const net = this.o.net;
-    // remote heads: record their path (so joining picks up the path they already walked), forget stale ones
     for (const [id, h] of this.heads) {
       const r = net.remotes.map.get(id);
       if (!r || now - h.seen > HEAD_STALE_MS) {
@@ -522,7 +480,7 @@ export class CongaGlue {
       }
       if (r.cur) trailPush(h.trail, r.cur.x, r.cur.y, r.cur.z, r.cur.interior);
     }
-    this.tuneLines(s); // every line around gets its tune (audio/congaMusic.ts)
+    this.tuneLines(s);
     const rs = this.resend;
     if (rs && (now > rs.until || net.sendQuest(rs.op, CONGA_QID, rs.data))) this.resend = null;
     if (this.mode === 0) {
@@ -531,7 +489,7 @@ export class CongaGlue {
     }
     const room = s.interior?.id ?? "";
     if (this.mode === 1 && room !== this.room && this.onFoot(s) && !s.blackout) {
-      this.moveRoom(s, room); // led through a door: carry on in there if it's a party place, else end
+      this.moveRoom(s, room);
       if ((this.mode as Mode) === 0) return this.showCue(false);
     }
     if (!this.onFoot(s) || room !== this.room || s.blackout) {
@@ -549,7 +507,6 @@ export class CongaGlue {
         this.stop("still");
         return;
       }
-      // roster: drop players who left the room / the game; heartbeat
       for (let i = this.roster.length - 1; i >= 0; i--) {
         const r = net.remotes.map.get(this.roster[i]);
         if (!r || !r.cur || r.cur.interior !== room) this.roster.splice(i, 1), (this.rosterT = 0);
@@ -557,14 +514,11 @@ export class CongaGlue {
       this.rosterT -= dt;
       if (this.rosterT <= 0 && net.selfId) {
         this.rosterT = 2;
-        // The roster is also the line's heartbeat (followers drop a head unseen for HEAD_STALE_MS): when the shared
-        // quest budget says no, try again in a moment instead of in 2 s.
         if (!net.sendQuest("roster", CONGA_QID, [net.selfId, this.run, ...this.roster])) this.rosterT = 0.25;
       }
       const off = this.roster.length * GAP_P;
       const peds = this.o.npcs.pedestrians;
       peds.pcOffset = off;
-      // indoors: the room's people; the tail point for candidates
       const nIn = this.countIn();
       if (room) {
         trailAt(this.mine, off + GAP_P + nIn * GAP_NPC, this.tmp);
@@ -586,14 +540,12 @@ export class CongaGlue {
       this.showCue(false);
       return;
     }
-    // beat: a soft drum on each kick, the cue dot lights up
     const beat = congaBeat();
     const k = Math.floor((beat - 1) / 2);
     if (k !== this.drumIdx) {
-      const tune = audio.congaAudible; // the tune has the beat (and the line's "hei!"): no extra drum / shouts
+      const tune = audio.congaAudible;
       if (this.drumIdx > -1e8 && !tune) audio.play("congaDrum", { x: p.x, y: p.y + 1, z: p.z }, { gain: 0.22 } as never);
       this.drumIdx = k;
-      // the line shouts along now and then
       if (!tune && this.mode === 1 && k % 8 === 0 && this.o.npcs.pedestrians.congaFollowers + this.inF.size >= 3)
         audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.18, pitch: 0.95 } as never);
     }
@@ -611,7 +563,6 @@ export class CongaGlue {
     this.showCue(true);
   }
 
-  // the lines for the tune: yours, other players' (roster heartbeats) and the NPC lines in the street
   private lines: CongaLine[] = [];
   private npcHeads: { ped: unknown; x: number; y: number; z: number; seed: number }[] = [];
   private tuneLines(s: SimState): void {
@@ -647,12 +598,9 @@ export class CongaGlue {
     audio.congaLines(out, s.interior?.id ?? "");
   }
 
-  /** speech bubbles (after the camera / interiors frame) */
   late(dt: number, camera: THREE.Camera): void {
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
   }
-
-  // ------------------------------------------------------------------ start / join / leave
 
   private onFoot(s: SimState): boolean {
     const p = s.player;
@@ -682,7 +630,6 @@ export class CongaGlue {
         if (Math.abs(v.door[0] - p.x) < 30 && Math.abs(v.door[1] - p.z) < 30 && Math.hypot(v.door[0] - p.x, v.door[1] - p.z) < 30) return true;
       }
     }
-    // the square at night / any crowd in the evening
     if (hh >= 18 || hh < 4) {
       let n = 0;
       for (const b of this.o.npcs.bodies) if (b.kind === "person" && Math.abs(b.x - p.x) < 12 && Math.abs(b.z - p.z) < 12 && ++n >= 5) return true;
@@ -690,7 +637,6 @@ export class CongaGlue {
     return false;
   }
 
-  /** short reason you can't start a conga here (null = you can) */
   private whyNot(s: SimState): string | null {
     if (this.mode !== 0) return "you're already in one";
     if (!this.onFoot(s)) return s.interior ? "stand up first" : "on your own two feet, please";
@@ -700,15 +646,12 @@ export class CongaGlue {
     return hh >= 4 && hh < 14 ? "too early, find a bar this afternoon" : "go to a bar, a club or a crowd";
   }
 
-  /** the head went through a door: the line continues in the new place if it's a party place, else it ends */
   private moveRoom(s: SimState, room: string): void {
     const p = this.pos(s);
     const net = this.o.net;
-    // NPCs stay where they belong (outside: they wave you off; inside: they walk back to their spots)
     this.o.npcs.pedestrians.leadConga(false);
     for (const f of this.inF.values()) f.back = true;
     if (this.roster.length && net.selfId) {
-      // players can't follow through the door automatically: they get a toast and can join again inside
       this.sendLine("leave", [net.selfId, this.run]);
       this.run = (Math.random() * 1e6) | 0;
     }
@@ -766,7 +709,6 @@ export class CongaGlue {
     this.drumIdx = -1e9;
   }
 
-  /** The best line to join from where you stand (fills this.cand). */
   private findJoin(s: SimState): boolean {
     if (this.mode !== 0 || !this.onFoot(s)) return false;
     const p = this.pos(s);
@@ -834,7 +776,6 @@ export class CongaGlue {
     this.resend = this.o.net.sendQuest(op, CONGA_QID, data) ? null : { op, data, until: performance.now() + RESEND_MS };
   }
 
-  /** member: leave the line */
   private leave(msg: string): void {
     if (this.mode < 2) return;
     if (this.mode === 3 && this.o.net.selfId) this.sendLine("leave", [this.host, this.hostRun]);
@@ -846,7 +787,6 @@ export class CongaGlue {
     this.o.toast(msg);
   }
 
-  /** head: end the line */
   private stop(why: "stop" | "still" | "door"): void {
     if (this.mode !== 1) return;
     this.mode = 0;
@@ -854,7 +794,6 @@ export class CongaGlue {
     if (net.selfId) this.sendLine("leave", [net.selfId, this.run]);
     this.roster.length = 0;
     this.o.npcs.pedestrians.leadConga(false);
-    // indoor followers walk back to their spots, a few say something
     let said = 0;
     for (const [spot, f] of this.inF) {
       f.back = true;
@@ -869,9 +808,6 @@ export class CongaGlue {
     else if (why === "door") this.o.toast("💃 You go through the door. The conga line does not. It's over.");
   }
 
-  // ------------------------------------------------------------------ following
-
-  /** where I should be right now (out = [x, y, z, yaw]); false = nowhere (leading / not in a line) */
   private target(out: number[]): boolean {
     if (this.mode === 2) {
       const q = this.tmp2;
@@ -890,8 +826,6 @@ export class CongaGlue {
     }
     return false;
   }
-
-  // ------------------------------------------------------------------ net
 
   private receive(id: number, nick: string, op: string, data: unknown[]): void {
     const net = this.o.net;
@@ -938,7 +872,6 @@ export class CongaGlue {
     }
     if (op === "leave") {
       if (host === id) {
-        // the head ended it
         this.heads.delete(id);
         if (this.mode === 3 && this.host === id)
           this.leave("The conga leader called it (or went through a door: follow and join again). High-fives all round.");
@@ -951,8 +884,6 @@ export class CongaGlue {
       }
     }
   }
-
-  // ------------------------------------------------------------------ NPCs
 
   private outdoorMood(s: SimState): number {
     const h = hourOfDay(s);
@@ -1006,7 +937,6 @@ export class CongaGlue {
     this.inCand.length = this.inCandPos.length = 0;
   }
 
-  /** life.npcFight chain: our indoor followers' pose + position (last word), candidates near the tail */
   private indoorNpc(spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number): void {
     const s = this.o.getState();
     if (!s.interior) {
@@ -1033,7 +963,6 @@ export class CongaGlue {
       tz = spot.z;
       ty = spot.y ?? 0;
     } else {
-      // slots after the head and the players; ease toward it if somebody ahead dropped out
       trailAt(this.mine, f.d, this.tmp);
       tx = this.tmp[0];
       ty = this.tmp[1];
@@ -1058,7 +987,7 @@ export class CongaGlue {
     else if (!f.back) f.yaw += angDiff(f.yaw, ty2) * Math.min(1, dt * 4);
     if (f.back && dist < 0.08) {
       this.inF.delete(spot);
-      return; // home: the room's own pose takes over next frame
+      return;
     }
     if (f.speed > 0.2) {
       f.phase = (f.phase + stridePhase(f.speed * dt, f.speed)) % (Math.PI * 200);
@@ -1071,8 +1000,6 @@ export class CongaGlue {
     d.z = f.z;
     d.yaw = f.yaw;
   }
-
-  // ------------------------------------------------------------------ bits
 
   private say(text: string, x: number, y: number, z: number, who?: string): void {
     this.bubbles.say(text, this.v.set(x, y, z), { small: true, seconds: 2.6, who });

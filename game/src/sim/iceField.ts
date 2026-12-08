@@ -33,7 +33,6 @@ export interface LakeInfo {
   /** base thickness (cm) */
   base: number;
   spots: ThinSpot[];
-  /** per outline segment: reeds (thin ice within ~5 m of the shore) */
   reeds: boolean[];
   camp: FishCamp | null;
 }
@@ -70,7 +69,6 @@ export function pointInPoly(x: number, z: number, pts: [number, number][]): bool
   return inside;
 }
 
-/** Distance to the shore and the index of the nearest outline segment. */
 export function shoreDist(x: number, z: number, pts: [number, number][]): { d: number; seg: number } {
   let best = 1e9,
     seg = 0;
@@ -117,9 +115,7 @@ function build(f: WorldFeatures): IceField {
       }
       return null;
     };
-    // inlets / outlets: where another water body (a river, the next lake) joins
     for (const [x, z] of lake.inlets) spots.push({ x, z, r: 26 + r() * 10, t: 3 + r() * 3, why: "inlet" });
-    // every bigger lake drains somewhere: a seeded outlet on the shore
     if (lake.kind === "lake" && lake.area > 20000 && lake.inlets.length < 2) {
       const n = lake.area > 150000 ? 2 : 1;
       for (let k = 0; k < n; k++) {
@@ -129,20 +125,17 @@ function build(f: WorldFeatures): IceField {
         spots.push({ x: (ax + bx) / 2, z: (az + bz) / 2, r: 20 + r() * 8, t: 4 + r() * 3, why: "outlet" });
       }
     }
-    // random thin patches (springs, old snowmobile-melted slush, who knows)
     const patches = Math.max(lake.area < 3000 ? 0 : 1, Math.min(16, Math.round(lake.area / 22000)));
     for (let k = 0; k < patches; k++) {
       const at = randomInside(6);
       if (at) spots.push({ x: at[0], z: at[1], r: 6 + r() * 9, t: 3 + r() * 6, why: r() < 0.4 ? "spring" : "patch" });
     }
-    // reedy shore stretches (~30% of the shoreline)
     const reeds: boolean[] = [];
     let on = r() < 0.3;
     for (let i = 0; i < pts.length; i++) {
       if (r() < 0.25) on = r() < 0.35;
       reeds.push(on);
     }
-    // an ice-fishing camp on thick ice (bigger lakes)
     let camp: FishCamp | null = null;
     if (lake.area > 15000) {
       for (let k = 0; k < 30 && !camp; k++) {
@@ -173,7 +166,6 @@ export function iceField(f: WorldFeatures): IceField {
   return c;
 }
 
-/** The lake at x,z (or null). */
 export function lakeAt(f: WorldFeatures, x: number, z: number): LakeInfo | null {
   for (const L of iceField(f).lakes) {
     if (x < L.minX || x > L.maxX || z < L.minZ || z > L.maxZ) continue;
@@ -195,7 +187,6 @@ export interface IceSample {
 
 /** Ice thickness at a point of a lake (cm), with the reason it is thin. */
 export function thicknessAt(L: LakeInfo, x: number, z: number, out: IceSample = { t: 0, why: "solid" }): IceSample {
-  // gentle large-scale variation
   let t = L.base + 4 * Math.sin(x * 0.021 + z * 0.013) * Math.cos(z * 0.017 - x * 0.009);
   let why: IceSample["why"] = "solid";
   for (const s of L.spots) {

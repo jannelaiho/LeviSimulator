@@ -7,48 +7,34 @@ import type { RadialWheel, WheelGeometry, WheelSlot } from "../ui/radialWheel";
 import { ICON, svg } from "../ui/touch";
 import { EMOTES } from "./emotes";
 
-/** id: what it is, where a label changes with its state (a gun: "gun:rifle"); what: the inventory entry it drops (src/drops) */
 export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string; showWhenDisabled?: boolean };
 
-/** the key that drops the highlighted thing while the gear wheel is open */
 export const DROP_KEY = "KeyG";
 
 export interface TabWheelHost {
   hudRoot: HTMLElement;
   getState(): SimState;
-  /** the equipment slots: the fixed ones first, then what is in the pockets */
   gear(s: SimState): WheelEntry[];
-  /** how many of gear() are the fixed slots */
   fixedCount: number;
-  /** the emotes, then their extras (pee, conga) */
   emotes(s: SimState): WheelEntry[];
   canEmote(s: SimState): boolean;
   canGear(s: SimState): boolean;
-  /** the emote playing now (0 = none) */
   playing(): number;
-  /** false while the wheel is open: no walking or punching while choosing */
   setInput(on: boolean): void;
-  /** one entry per gun you own (draw / swap to / sling it), stacked in one slot */
   guns(s: SimState): WheelEntry[];
-  /** dropping an entry's thing (WheelEntry.what): whether it can go now, and drop it */
   canDrop(what: string): boolean;
   drop(what: string): void;
 }
 
-/** desktop: the smallest wheel, px, and what is kept free above and below it */
 const DESKTOP_MIN = 400;
 const DESKTOP_ROOM = 64;
-/** touch: margins round the wheel, px (inside the safe area), and the gap kept to the × and the money plate */
 const TOUCH_SIDE = 10;
 const TOUCH_TOP = 6;
 const TOUCH_CLEAR = 6;
-/** the touch × (src/ui/touch.ts .tc-x): its lower right corner from the safe area's top left, px; it only shows once the wheel is open */
 const X_BTN = 60;
-/** slot text width, px: most of the room between neighbours, within reason */
 const SLOT_MIN = 54;
 const SLOT_MAX = 120;
 
-/** line icons for what the touch set has none of (the HUD is emoji-free) */
 export const EXTRA_ICON = {
   wave: svg(
     '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5zM19.5 2.5c1.2.8 2 2 2.2 3.5"/>',
@@ -84,7 +70,6 @@ const EMOTE_ICON = [
   EXTRA_ICON.worm,
 ];
 const EMOTE_NAMES = new Map(EMOTES.map((d, i) => [d.name, i]));
-/** pockets, the conga and pee: in hand / switched on / under way */
 export const HELD_LABEL = /^(Headlamp off|Lower the binoculars|Zip up|Stop the conga|Leave the conga)$/;
 
 export function pocketIcon(label: string): string {
@@ -109,7 +94,6 @@ export function emoteIcon(label: string): string {
   return ICON.smile;
 }
 
-/** A short ring label (the whole one shows in the hub while highlighted). */
 export function ringLabel(label: string): string {
   return label
     .replace(/^Put the (.+) down$/, "Drop $1")
@@ -145,7 +129,6 @@ html.touch .rwheel.one .slot .lb{font-size:12px}
 html.touch .rwheel.one .slot .ic{width:22px;height:22px}
 `;
 
-/** The shared styles, once per page. */
 export function wheelCss(): void {
   if (document.getElementById("wheelparts-css")) return;
   const st = document.createElement("style");
@@ -154,7 +137,6 @@ export function wheelCss(): void {
   document.head.append(st);
 }
 
-/** Size a wheel for the screen: a circle on a desktop; on a phone a wide ellipse clear of the ×, the money plate and the notch. */
 export function wheelGeometry(hub: number, desktopMax: number): WheelGeometry {
   const vw = innerWidth,
     vh = innerHeight;
@@ -164,7 +146,6 @@ export function wheelGeometry(hub: number, desktopMax: number): WheelGeometry {
     const h = vh - ins.t - ins.b - TOUCH_TOP * 2;
     const cy = ins.t + TOUCH_TOP + h / 2;
     let w = vw - side * 2;
-    // narrow it until the × (top left) and the money plate (top right) sit outside the ellipse
     const keep = [{ x: ins.l + X_BTN, y: ins.t + X_BTN }, corner(".hud-tr")];
     for (let k = 0; k < 40 && keep.some((q) => q && inside(q.x, q.y, vw / 2, cy, w / 2 + TOUCH_CLEAR, h / 2 + TOUCH_CLEAR)); k++) w *= 0.97;
     return { w, h, hubW: w * hub, hubH: h * hub, rx: (w * (1 + hub)) / 4, ry: (h * (1 + hub)) / 4, top: cy };
@@ -173,7 +154,6 @@ export function wheelGeometry(hub: number, desktopMax: number): WheelGeometry {
   return { w: d, h: d, hubW: d * hub, hubH: d * hub, rx: (d * (1 + hub)) / 4, ry: (d * (1 + hub)) / 4 };
 }
 
-/** Apply a geometry to a wheel of n slots (the hub mask, the slot width). */
 export function placeWheel(w: RadialWheel, g: WheelGeometry, hub: number, n: number): void {
   const el = w.element;
   el.style.setProperty("--hub", `${(hub * 100).toFixed(1)}%`);
@@ -182,7 +162,6 @@ export function placeWheel(w: RadialWheel, g: WheelGeometry, hub: number, n: num
 }
 
 function slotWidth(g: WheelGeometry, n: number): number {
-  // Ramanujan's perimeter of the ellipse the slots sit on
   const a = g.rx,
     b = g.ry;
   const per = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
@@ -193,7 +172,6 @@ function inside(x: number, y: number, cx: number, cy: number, rx: number, ry: nu
   return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
 }
 
-/** The lower left corner of a visible element, or null. */
 function corner(sel: string): { x: number; y: number } | null {
   const e = document.querySelector<HTMLElement>(sel);
   const r = e?.getBoundingClientRect();
@@ -201,7 +179,6 @@ function corner(sel: string): { x: number; y: number } | null {
   return { x: r.left, y: r.bottom };
 }
 
-/** The safe-area insets (the notch), px. */
 function safeInsets(): { l: number; r: number; t: number; b: number } {
   const p = document.createElement("div");
   p.style.cssText =

@@ -23,7 +23,6 @@ type IsSoft = (x: number, z: number) => boolean;
 interface Entry {
   key: string;
   m: VehicleModel;
-  /** stand-in vehicle state for applyDamageLook (dents / bumpers / glass / rollover) */
   v: VehicleState;
   yaw: number;
   speed: number;
@@ -46,7 +45,6 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
 
 export class RemoteCars {
   private cars = new Map<number, Entry>();
-  /** set by DriveSystem.update each frame: 0 day .. 1 night, render time */
   dark = 0;
   time = 0;
   private frame = 0;
@@ -61,7 +59,6 @@ export class RemoteCars {
     return this.cars.size;
   }
 
-  /** Draw remote player `id`'s vehicle this frame; returns where it was put (null = could not). */
   draw(id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number): RemoteCarView | null {
     const key = `${kind}:${color}`;
     let e = this.cars.get(id);
@@ -71,7 +68,7 @@ export class RemoteCars {
     }
     if (!e) {
       const hex = "#" + (color & 0xffffff).toString(16).padStart(6, "0");
-      const m = makeVehicleModel(kind, hex); // same colour string -> same body style (carVariant) as the driver sees
+      const m = makeVehicleModel(kind, hex);
       this.group.add(m.root);
       const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as VehicleState;
       e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0 };
@@ -80,7 +77,6 @@ export class RemoteCars {
     e.seen = this.frame;
     const m = e.m;
     m.root.visible = true;
-    // steer from the yaw rate (only the yaw is synced), brake lights from slowing down
     if (dt > 0) {
       let dy = yaw - e.yaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -93,7 +89,6 @@ export class RemoteCars {
     e.yaw = yaw;
     e.speed = speed;
     this.place(m, x, z, yaw, kind, e.steer, speed, dt);
-    // off-road for a while: sinks into deep snow (same rule the boxy prop had, src/drive/crash.ts styleRemote)
     const mv = dt > 0 ? Math.hypot(x - e.px, z - e.pz) / dt : 0;
     e.px = x;
     e.pz = z;
@@ -103,7 +98,6 @@ export class RemoteCars {
     e.sink += (tgt - e.sink) * (1 - Math.exp(-(tgt > e.sink ? 1.6 : 0.8) * dt));
     m.root.position.y -= e.sink;
     const y = m.root.position.y;
-    // damage tier + rollover onto the roof (eased over, eased back)
     const tier = (flags & F.carDmgA ? 1 : 0) | (flags & F.carDmgB ? 2 : 0);
     const flipped = (flags & F.carFlip) !== 0;
     e.roll += Math.max(-dt * 5, Math.min(dt * 5, (flipped ? Math.PI : 0) - e.roll));
@@ -118,7 +112,6 @@ export class RemoteCars {
     v.cracked = tier >= 2;
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
     applyDamageLook(m, e.v, y, dt);
-    // lights: driven = headlights on (bright at night), brake lights while slowing
     m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
     setModelLights(m, true, this.dark);
     setModelSnow(m, 0, 0, false);
@@ -126,7 +119,7 @@ export class RemoteCars {
       m.beam.visible = this.dark > 0.05 && !flipped;
       (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
     }
-    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10); // as our own driven vehicle
+    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
     const seatY = m.shape?.seatY;
     return { y, seatY, seatZ: seatY !== undefined ? m.shape?.seatZ : undefined };
   }

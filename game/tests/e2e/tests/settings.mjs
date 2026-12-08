@@ -1,11 +1,8 @@
 // The Sound & settings panel and Help on a desktop window of 1280×720: the panel fits on the screen, Esc, the
-// settings button and a click outside each close it, the game's keys work again afterwards (Space does not reopen
-// it, H opens Help), Help closes by key and by click, and every text in both reads at WCAG AA contrast.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
-/** In-page: every element under `root` with its own text, as { where, text, fg, bg, ratio, need }. */
 const contrast = (root) => {
   const rgba = (c) => {
     const p = c.match(/[\d.]+/g).map(Number);
@@ -16,7 +13,6 @@ const contrast = (root) => {
     const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
   };
-  // the colour behind an element: its own and its ancestors' backgrounds down to the first opaque one
   const behind = (el) => {
     const layers = [];
     for (let e = el; e; e = e.parentElement) {
@@ -61,7 +57,6 @@ try {
   const helpOpen = () => page.evaluate(() => !!document.querySelector(".overlay.help.show"));
   const focusInPanel = () => page.evaluate(() => !!document.activeElement?.closest(".snd-panel, .snd-btn"));
 
-  // ---- the speaker button opens it, and all of it is on the screen
   check(
     await page.evaluate(() => {
       const btn = document.querySelector(".snd-btn");
@@ -88,12 +83,10 @@ try {
   check(box.width <= 400, `the panel leaves the game visible beside it (${box.width.toFixed(0)} px wide)`);
   await shot(page, "panel");
 
-  // ---- contrast of every text in the panel, selects and their options included
   const low = (await page.evaluate(contrast, await page.$(".snd-panel"))).filter((t) => t.ratio < t.need);
   for (const t of low) console.log(`  low contrast ${t.ratio.toFixed(2)}: "${t.text}" ${t.where} ${t.fg} on ${t.bg}`);
   check(low.length === 0, `every text in the panel reads at AA contrast (${low.length} below)`);
 
-  // ---- Esc closes it, also with a control in it focused, and the keys go back to the game
   await page.keyboard.press("Escape");
   check(!(await open()), "Esc closes the panel");
   await page.click(".snd-btn");
@@ -109,7 +102,6 @@ try {
   await page.keyboard.press("Escape");
   check(!(await helpOpen()), "Esc closes Help");
 
-  // ---- opening another menu closes Settings instead of stacking two menus
   await page.click(".snd-btn");
   await page.keyboard.press("KeyH");
   check(
@@ -118,7 +110,6 @@ try {
   );
   await page.keyboard.press("Escape");
 
-  // ---- the speaker button closes it, and Space then jumps instead of reopening it
   await page.click(".snd-btn");
   await page.click(".snd-btn");
   check(!(await open()) && !(await focusInPanel()), "the speaker button closes the panel and keeps no focus");
@@ -129,7 +120,6 @@ try {
   await page.mouse.click(640, 360);
   check(!!(await until(page, () => !document.querySelector(".overlay.help.show"), null, 3000)), "a click closes Help");
 
-  // ---- with the panel open: a slider moved, a box ticked and a choice picked with the mouse give the keys back
   await page.click(".snd-btn");
   const slider = await page.$(".snd-panel [data-k=master]").then((h) => h.boundingBox());
   await page.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
@@ -137,7 +127,6 @@ try {
   await page.mouse.move(slider.x + slider.width / 2 - 20, slider.y + slider.height / 2, { steps: 4 });
   await page.mouse.up();
   check(!(await focusInPanel()), "a slider dragged with the mouse lets go of the focus");
-  // Mute twice: ticked and back, so the test leaves the sound as it found it
   await page.click(".snd-panel [data-k=muted]");
   await page.click(".snd-panel [data-k=muted]");
   check(!(await focusInPanel()), "a box ticked with the mouse lets go of the focus");
@@ -151,14 +140,11 @@ try {
   const walked = await until(page, (f) => Math.hypot(window.__levi.state.player.x - f.x, window.__levi.state.player.z - f.z) > 0.5, from, 5000);
   await page.keyboard.up("KeyW");
   check(!!walked && (await open()), "W walks with the panel still open after using its controls");
-  // a slider moved with the arrow keys keeps the focus, so the next arrow press goes on adjusting it
   await page.focus(".snd-panel [data-k=master]");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   check(await page.evaluate(() => document.activeElement?.dataset.k === "master"), "a slider moved with the arrow keys keeps the focus");
 
-  // ---- a click outside closes it, a click inside does not. The mic chip (.vc-chip), which also leaves the panel
-  // open, is not clicked here: it shows only while a microphone is open, and this test opens none
   await page.click(".snd-panel h4");
   check(await open(), "a click inside the panel leaves it open");
   await page.mouse.click(640, 200);

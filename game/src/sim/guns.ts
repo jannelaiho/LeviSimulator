@@ -9,10 +9,6 @@ import type { SimState } from "./types";
 
 type GunHolder = { guns?: Partial<Record<GunId, number>>; weapon: { id: string } | null; loaded?: Partial<Record<GunId, number>> };
 
-/**
- * Rounds in the gun's magazine (of the rounds you own: CrimeState.guns). A missing entry (old saves, a new gun)
- * is a full magazine. The flare pistol has none: every flare you own is ready. total = rounds owned (default: as now).
- */
 export function loadedRounds(s: SimState, id: GunId, total?: number): number {
   const c = s.crime as GunHolder | undefined;
   const n = total ?? c?.guns?.[id] ?? 0;
@@ -22,13 +18,11 @@ export function loadedRounds(s: SimState, id: GunId, total?: number): number {
   return Math.max(0, Math.min(n, cap, l === undefined ? cap : l));
 }
 
-/** Owned guns (id -> rounds left). */
 export function ownedGuns(s: SimState): GunId[] {
   const g = (s.crime as GunHolder | undefined)?.guns;
   return g ? GUN_IDS.filter((id) => g[id] !== undefined) : [];
 }
 
-/** The poliisi take every gun you own (arrest / a chat that ends in a fine with a gun in hand). */
 export function confiscateGuns(s: SimState): boolean {
   const c = s.crime as GunHolder | undefined;
   if (!c) return false;

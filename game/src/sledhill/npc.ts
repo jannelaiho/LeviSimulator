@@ -21,7 +21,7 @@ import { Rng } from "../npc/rng";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { BUDGET } from "../render/budget";
 import { audio } from "../audio";
-import { wx } from "../weather/state"; // fewer out in a blizzard
+import { wx } from "../weather/state";
 import { bounceSleds, groundAt, newCtl, newEvents, newSled, stepSled, TOBOGGAN, TUBE, angDiff, type Sled, type SledCtl, type SledEvents } from "./physics";
 import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D, laneAt } from "./site";
 import { riderPose, towPose, SEAT_Y } from "./pose";
@@ -46,33 +46,25 @@ export interface Sledder extends Body {
   lane: number;
   t: number;
   runs: number;
-  /** the sled is with them (towed / sat on); false = it's loose somewhere */
   has: boolean;
-  /** route waypoints (world x / z) */
   route: { x: number; z: number }[];
   ri: number;
-  /** walk-cycle phase */
   ph: number;
   wsp: number;
-  /** towed-sled trailing point */
   tx: number;
   tz: number;
   sayT: number;
   stillT: number;
-  /** race: hold at the gate until released, time from the start */
   race: { go: boolean; t: number; done: boolean } | null;
   trapped: boolean;
   seed: number;
-  /** last thing that knocked them over (for the reaction line) */
   name: string;
 }
 
-/** A sled nobody sits on: slides on by itself, then waits for its owner (or goes back to the rack). */
 export interface LooseSled {
   sled: Sled;
   color: THREE.Color;
   owner: Sledder | null;
-  /** "player" = the local player's (src/sledhill/index.ts owns it) */
   mine: boolean;
   t: number;
   still: number;
@@ -103,16 +95,13 @@ export function hillLife(hour: number): number {
   if (h < 20) return 0.55;
   return 0.25;
 }
-/** floodlights on (evening sledging) */
 export const hillLit = (hour: number): boolean => {
   const h = ((hour % 24) + 24) % 24;
   return h >= 14.5 && h < 21.75;
 };
 
 export interface SledNpcHooks {
-  /** a rider (NPC) crossed the speed trap */
   onTrap?: (kmh: number, who: string) => void;
-  /** a racer finished: time s from GO to the trap */
   onRaceTime?: (s: Sledder, t: number) => void;
 }
 
@@ -122,23 +111,16 @@ export class SledNpcs {
   private rng = new Rng(4711);
   private spawnT = 0;
   private time = 0;
-  /** last rider launched per lane: [s position getter, time] */
   private lastGo: { who: Sledder | null; t: number }[] = LANES.map(() => ({ who: null, t: -99 }));
-  /** the next time anyone may push off (both lanes): starts spread out instead of bunched */
   private nextGo = 0;
   /** mean seconds between starts, from the crowd size (set each frame) */
   private spacing = 10;
-  /** set by the glue: the player's position / sled for the queue logic */
   player = { x: 0, z: 0, riding: false, onLane: -1 };
   hooks: SledNpcHooks = {};
-  /** counters for tests */
   readonly stats = { spawned: 0, runs: 0, spills: 0, pileups: 0, trap: 0, racked: 0, maxRunout: 0, jamT: 0 };
-  /** NPC bodies near the hill on foot (for the player / impacts), rebuilt each frame */
   readonly active: Sledder[] = [];
   maxN: number;
-  /** the last frame's NPC context (the glue's calls between frames use it) */
   ctx: Ctx | null = null;
-  /** the passenger's ride (set by the glue each frame): sled kind, speed, lean of the driver's sled */
   passengerRide = { kind: 0 as 0 | 1, speed: 0, lean: 0, brake: 0 };
 
   constructor(
@@ -146,7 +128,7 @@ export class SledNpcs {
     private npcs: NpcSystem,
     private pool: SledPool,
   ) {
-    this.maxN = BUDGET.on ? 11 : 15; // low tier was 8 (~6 on the hill: a run every ~20 s); NPCs off-screen are cheap
+    this.maxN = BUDGET.on ? 11 : 15;
     for (let i = 0; i < this.maxN + 2; i++) this.list.push(this.make());
   }
 
@@ -193,7 +175,6 @@ export class SledNpcs {
     };
   }
 
-  /** dress a slot as a new visitor */
   private dress(n: Sledder): void {
     const r = this.rng;
     n.kid = r.chance(0.62);
@@ -216,9 +197,8 @@ export class SledNpcs {
     n.ctl.load = n.kid ? 0.45 : 1;
   }
 
-  // ---------------------------------------------------------------- routes
   private routeUp(n: Sledder, fromX: number, fromZ: number): void {
-    const carpet = this.rng.chance(n.kid ? 0.9 : 0.75); // most ride the carpet: the walk up is the slow part of the cycle
+    const carpet = this.rng.chance(n.kid ? 0.9 : 0.75);
     n.route = [];
     const s0 = sOf(fromX, fromZ);
     if (carpet) {
@@ -233,7 +213,6 @@ export class SledNpcs {
     n.lane = this.pickLane(n);
   }
   private pickLane(n: Sledder): number {
-    // the wild lane is for the bold; tubes prefer the family lane
     if (n.sled.kind === TUBE) return this.rng.chance(0.75) ? 0 : 1;
     return this.rng.chance(n.kid ? 0.55 : 0.35) ? 1 : 0;
   }
@@ -241,7 +220,6 @@ export class SledNpcs {
     return toWorld(GATE_S - 2.6 - i * 1.25, LANES[lane].u + (i % 2 ? 0.5 : -0.4));
   }
 
-  // ---------------------------------------------------------------- spawning
   private spawn(n: Sledder, c: Ctx): boolean {
     this.dress(n);
     const r = this.rng;
@@ -249,7 +227,6 @@ export class SledNpcs {
     // a camera cut (teleport, first frame): fill the hill anywhere at once; otherwise arrive unseen
     if (fill) {
       const pick = r.next();
-      // spread over the whole cycle (most of it is the climb back up): front-loaded fills all rode in the
       // first seconds and then walked up together, a minute and a half with nobody coming down
       if (pick < 0.15) {
         const lane = (n.lane = this.pickLane(n));
@@ -269,7 +246,6 @@ export class SledNpcs {
         this.place(n, p.x, p.z);
         this.routeUp(n, p.x, p.z);
       } else if (pick < 0.7) {
-        // on the magic carpet, somewhere along it
         n.lane = this.pickLane(n);
         const p = toWorld(r.range(CARPET.s1 + 4, CARPET.s0 - 2), CARPET.u);
         this.place(n, p.x, p.z);
@@ -287,8 +263,6 @@ export class SledNpcs {
         this.sitDown(n);
       }
     } else {
-      // walk in from the village side (bottom of the path) or over the top behind the hut
-      // (from the village side, over the top behind the hut, from the east edge): the first one out of sight
       const opts = [toWorld(132, -26), toWorld(-16, -22), toWorld(150, -18), toWorld(-22, -8), toWorld(110, 22), toWorld(128, 16)];
       const k0 = r.int(opts.length);
       let o: { x: number; z: number } | null = null;
@@ -316,7 +290,6 @@ export class SledNpcs {
     n.stillT = 0;
   }
 
-  // ---------------------------------------------------------------- per frame (NpcSystem.extras)
   update = (c: Ctx): void => {
     this.ctx = c;
     const dt = c.dt;
@@ -324,12 +297,10 @@ export class SledNpcs {
     this.active.length = 0;
     const hc = toWorld(60, -2);
     const far = Math.hypot(c.px - hc.x, c.pz - hc.z) > 650;
-    // nobody near: the hill empties (unseen), no simulation cost
-    const blizzard = wx.kind === "blizzard" ? 1 - 0.7 * wx.k : 1; // a blizzard thins the crowd
-    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * blizzard * Math.min(1, 0.6 + c.budget * 0.4)); // low tier: 9 rather than 6 (too few runs on the hill)
+    const blizzard = wx.kind === "blizzard" ? 1 - 0.7 * wx.k : 1;
+    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * blizzard * Math.min(1, 0.6 + c.budget * 0.4));
     // one start every ~cycle / crowd seconds (a loop is ~70 s): 9 people -> one every ~8 s, kept within 5..18 s
     this.spacing = Math.min(18, Math.max(5, 72 / Math.max(1, want)));
-    // nobody near: the hill empties (as the header says; before, only riders finishing their last run left)
     if (far) for (const s of this.list) if (s.on && s.st !== "passenger" && unseen(c, s.x, s.y, s.z)) s.on = false;
     let n = 0;
     for (const s of this.list) if (s.on) n++;
@@ -342,21 +313,18 @@ export class SledNpcs {
         if (!free || !this.spawn(free, c)) break;
         n++;
       }
-      // fixed sub-steps for the sleds (stable at any frame rate)
       const steps = Math.min(6, Math.ceil(dt / 0.02));
       const h = dt / steps;
       for (let k = 0; k < steps; k++) this.physics(h, c);
       for (const s of this.list) if (s.on) this.think(s, c, dt, n > want + 1);
       this.looseUpkeep(c, dt);
     }
-    // jam watch for tests: how long the run-out has had > 4 people / sleds standing in it
     let inRunout = 0;
     for (const s of this.list)
       if (s.on && (s.st === "sit" || (s.st === "ride" && Math.hypot(s.sled.vx, s.sled.vz) < 0.5)) && sOf(s.x, s.z) > TRAP_S && sOf(s.x, s.z) < TRAP_S + 40)
         inRunout++;
     this.stats.maxRunout = Math.max(this.stats.maxRunout, inRunout);
     this.stats.jamT = inRunout >= 5 ? this.stats.jamT + dt : 0;
-    // bodies for the player / impacts (on foot, sitting, down)
     for (const s of this.list) {
       if (!s.on) continue;
       if (s.st !== "ride" && s.st !== "passenger") c.bodies.push(s);
@@ -365,7 +333,6 @@ export class SledNpcs {
     this.draw(c);
   };
 
-  /** sled physics for riders + loose sleds, and the collisions between them */
   private physics(h: number, c: Ctx): void {
     const w = this.world;
     for (const s of this.list) {
@@ -397,7 +364,6 @@ export class SledNpcs {
       stepSled(l.sled, l.ctl, w, h, EV);
       void so;
     }
-    // ---- rider vs rider, rider vs loose sled, sleds vs people on foot / sitting
     const riders = this.list.filter((s) => s.on && s.st === "ride" && !s.fight && !(s.race && !s.race.go));
     for (let i = 0; i < riders.length; i++) {
       const a = riders[i];
@@ -414,7 +380,6 @@ export class SledNpcs {
         if (rel > 4.5 && a.sled.kind === TOBOGGAN) this.spill(a, c, rel, "sled");
       }
     }
-    // moving sleds (ridden or empty) into people standing / sitting / walking
     for (const s of this.list) {
       if (!s.on || s.fight || s.st === "ride" || s.st === "passenger") continue;
       for (const a of riders) {
@@ -433,9 +398,8 @@ export class SledNpcs {
     const v = Math.hypot(sl.vx, sl.vz);
     if (v < 1.2) return;
     const d = Math.hypot(dx, dz) || 1;
-    if ((sl.vx * dx + sl.vz * dz) / d < 0.8) return; // moving away / past
+    if ((sl.vx * dx + sl.vz * dz) / d < 0.8) return;
     if (v > 3.2) {
-      // bowled over
       this.knock(b, sl.vx * 0.7, sl.vz * 0.7, 1.5 + v * 0.15, c);
       this.react(b, c, false);
       this.stats.pileups++;
@@ -451,7 +415,6 @@ export class SledNpcs {
         sl.vz *= 0.5;
       }
     } else {
-      // a nudge: they stagger, the sled stops
       this.npcs.bump(b, sl.vx * 0.5, sl.vz * 0.5);
       sl.vx *= 0.3;
       sl.vz *= 0.3;
@@ -474,7 +437,6 @@ export class SledNpcs {
     this.react(b, c, false);
   }
 
-  /** come off the sled: the body flies on with the sled's speed, the sled slides on empty */
   private spill(s: Sledder, c: Ctx, v: number, why: string): void {
     const sl = s.sled;
     this.stats.spills++;
@@ -482,7 +444,6 @@ export class SledNpcs {
       vz = sl.vz;
     this.knock(s, vx * 0.9, vz * 0.9, 1.2 + v * 0.12, c);
     if (this.rng.chance(0.5)) c.say(this.rng.pick(SPILL), s.x, s.y + s.h, s.z, true, s.kid ? "Kid" : "Tourist");
-    // the sled carries on without them
     sl.vx *= why === "hit" ? 0.5 : 0.8;
     sl.vz *= why === "hit" ? 0.5 : 0.8;
     this.loose.push({ sled: sl, color: s.color, owner: s, mine: false, t: 0, still: 0, ctl: newCtl() });
@@ -494,7 +455,7 @@ export class SledNpcs {
 
   private knock(b: Sledder, vx: number, vz: number, vy: number, c: Ctx): void {
     void c;
-    if (this.npcs.launch(b, vx, vy, vz, 2.5 + this.rng.next() * 2.5) && b.fight) b.fight.after = null; // no grudge: they dust off and carry on
+    if (this.npcs.launch(b, vx, vy, vz, 2.5 + this.rng.next() * 2.5) && b.fight) b.fight.after = null;
     if (b.st !== "ride") {
       if (b.st === "gate" || b.st === "queue") b.st = "fetch";
       if (b.st === "sit") b.st = "fetch";
@@ -511,7 +472,6 @@ export class SledNpcs {
     else audio.play("groan", { x: s.x, y: s.y + 1.2, z: s.z }, { gain: 0.45, pitch: s.kid ? 1.35 : 1 });
   }
 
-  /** riding AI: keep to the lane, the good ones brake in the run-out */
   private steerAi(s: Sledder): void {
     const sl = s.sled;
     const ss = sOf(sl.x, sl.z),
@@ -544,7 +504,6 @@ export class SledNpcs {
     n.sled.vx = n.sled.vz = 0;
   }
 
-  /** states other than riding */
   private think(s: Sledder, c: Ctx, dt: number, surplus: boolean): void {
     s.sayT -= dt;
     s.t += dt;
@@ -569,7 +528,6 @@ export class SledNpcs {
             }
           }
         } else s.stillT = 0;
-        // stuck somewhere odd for long (pushed into a fence): get off
         if (s.t > 45) {
           this.sitDown(s);
           s.t = 99;
@@ -577,8 +535,7 @@ export class SledNpcs {
         return;
       }
       case "sit": {
-        // get up slowly: 1..12 s, the slow ones longer; somebody heading straight at you makes you hurry (sometimes)
-        const limit = 1 + s.slow * 6; // was 11: a shorter cycle, a run-out that clears
+        const limit = 1 + s.slow * 6;
         if (s.t > limit) {
           s.st = "fetch";
           s.t = 0;
@@ -586,12 +543,10 @@ export class SledNpcs {
         return;
       }
       case "fetch": {
-        // get the sled back (it may have slid on), then out of the run-out to the side and up again
         if (!s.has) {
           const l = this.loose.find((q) => q.owner === s);
           if (!l || Math.hypot(l.sled.x - s.x, l.sled.z - s.z) > 70 || s.t > 40) {
             if (l) l.owner = null;
-            // gave up: borrow one from the rack at the top
             s.has = true;
             s.sled = newSled(s.sled.kind, s.x, s.y, s.z, YAW_DOWN);
             this.leaveOrAgain(s);
@@ -611,7 +566,6 @@ export class SledNpcs {
         const ss = sOf(s.x, s.z),
           u = uOf(s.x, s.z);
         if (ss > 4 && u > RUNOUT_U0 - 1.5) {
-          // out to the west side, sideways across the run-out (not up the lanes)
           this.walkTo(s, toWorld(Math.max(ss, TRAP_S + 3), RUNOUT_U0 - 2.5).x, toWorld(Math.max(ss, TRAP_S + 3), RUNOUT_U0 - 2.5).z, dt, s.kid ? 1.9 : 1.4, c);
           return;
         }
@@ -626,7 +580,6 @@ export class SledNpcs {
             if (unseen(c, s.x, s.y, s.z)) s.on = false;
             return;
           }
-          // at the carpet foot / the top
           const ss = sOf(s.x, s.z);
           if (Math.abs(uOf(s.x, s.z) - CARPET.u) < 1 && ss > 20) {
             s.st = "carpet";
@@ -640,7 +593,6 @@ export class SledNpcs {
         return;
       }
       case "carpet": {
-        // standing on the belt: carried up at the belt speed
         s.x -= D.x * CARPET.speed * dt;
         s.z -= D.z * CARPET.speed * dt;
         const u = uOf(s.x, s.z),
@@ -691,7 +643,6 @@ export class SledNpcs {
         const waitT = 2 + s.patience * 6;
         const pl = this.player;
         const playerInLane = pl.onLane === s.lane && sOf(pl.x, pl.z) < 14 && sOf(pl.x, pl.z) > -2;
-        // and the shared start clock: one start at a time across both lanes, spread out
         if (!playerInLane && s.t > 1.2 && this.time >= this.nextGo && (below > clearS || this.time - last.t > waitT)) this.launch(s);
         return;
       }
@@ -744,7 +695,6 @@ export class SledNpcs {
     return this.list.filter((o) => o.on && o.st === "queue" && o.lane === lane).sort((a, b) => (a.t < b.t ? 1 : -1));
   }
 
-  /** move towards (x, z); true when there */
   private walkTo(s: Sledder, x: number, z: number, dt: number, speed: number, c: Ctx): boolean {
     const dx = x - s.x,
       dz = z - s.z;
@@ -757,7 +707,6 @@ export class SledNpcs {
     const st = Math.min(d, speed * dt);
     s.x += (dx / d) * st;
     s.z += (dz / d) * st;
-    // keep off the hut / rack / fences
     V.set(s.x, 0, s.z);
     if (this.world.collide(V, s.r)) {
       s.x = V.x;
@@ -772,7 +721,6 @@ export class SledNpcs {
     return false;
   }
 
-  /** the towed sled follows on its rope */
   private trail(s: Sledder): void {
     const dx = s.tx - s.x,
       dz = s.tz - s.z;
@@ -784,7 +732,6 @@ export class SledNpcs {
     }
   }
 
-  /** loose sleds: stop, then wait for their owner; unowned ones go back to the rack when nobody's looking */
   private looseUpkeep(c: Ctx, dt: number): void {
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const l = this.loose[i];
@@ -803,14 +750,12 @@ export class SledNpcs {
     }
   }
 
-  // ---------------------------------------------------------------- drawing
   private draw(c: Ctx): void {
     const pool = this.pool;
     const hA = (x: number, z: number) => this.world.heightAt(x, z);
     for (const s of this.list) {
       if (!s.on) continue;
       const lod = lodFor(c, s.x, s.y, s.z, 300);
-      // the sled
       if (s.has && s.st !== "passenger") {
         if (s.st === "ride" || s.st === "sit" || (s.st === "gate" && s.t > 0.8)) {
           const sl = s.sled;
@@ -826,15 +771,12 @@ export class SledNpcs {
         }
       }
       if (lod < 0) continue;
-      // the person
       let yaw = s.yaw,
         y = s.y,
         x = s.x,
         z = s.z;
       if (s.fight && this.npcs.brawl.pose(s, POSE, c.time)) {
-        // falling / lying / getting up (shared ragdoll)
       } else if (s.st === "passenger") {
-        // behind the player on their toboggan (placed by the glue)
         const pr = this.passengerRide;
         riderPose(POSE, { kind: pr.kind, speed: pr.speed, lean: pr.lean, brake: pr.brake, flat: false, back: true, time: c.time, seed: s.seed, spin: 0 });
       } else if (s.st === "ride" || s.st === "sit" || (s.st === "gate" && s.t > 0.8)) {
@@ -877,29 +819,23 @@ export class SledNpcs {
     }
   }
 
-  // ---------------------------------------------------------------- for the glue (player interplay, race, passenger)
-
-  /** NPC riders near (x, z) (for the player's sled collisions) */
   ridersNear(x: number, z: number, r: number, out: Sledder[]): Sledder[] {
     out.length = 0;
     for (const s of this.list)
       if (s.on && s.st === "ride" && !s.fight && !(s.race && !s.race.go) && Math.abs(s.sled.x - x) < r && Math.abs(s.sled.z - z) < r) out.push(s);
     return out;
   }
-  /** a rider of ours ran into something / someone: off they come */
   spillRider(s: Sledder, c: Ctx | null, v: number): void {
     const cc = c ?? this.ctx;
     if (s.st !== "ride" || !cc) return;
     this.spill(s, cc, v, "hit");
   }
-  /** knock an NPC on foot over (player's sled into them is impacts' job; this is for the glue's own cases) */
   knockBody(s: Sledder, vx: number, vz: number): void {
     if (this.ctx) this.knock(s, vx, vz, 1.5, this.ctx);
   }
   sayAt(s: Sledder, hitter: boolean): void {
     if (this.ctx) this.react(s, this.ctx, hitter);
   }
-  /** the player drops / leaves a sled: it becomes a loose sled (ours) */
   addLoose(sl: Sled, color: THREE.Color, mine: boolean): LooseSled {
     const l: LooseSled = { sled: sl, color, owner: null, mine, t: 0, still: 0, ctl: newCtl() };
     this.loose.push(l);
@@ -909,19 +845,17 @@ export class SledNpcs {
     const i = this.loose.indexOf(l);
     if (i >= 0) this.loose.splice(i, 1);
   }
-  /** a queueing / gate NPC near (x, z) that would hop on behind someone */
   hitchhiker(x: number, z: number, r = 5, kidOnly = false): Sledder | null {
     let best: Sledder | null = null,
       bd = r;
     for (const s of this.list) {
       if (!s.on || s.fight || (s.st !== "queue" && s.st !== "gate" && s.st !== "walk")) continue;
-      if (kidOnly && (!s.kid || s.race)) continue; // an adult queueing closer hid the kid
+      if (kidOnly && (!s.kid || s.race)) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) (bd = d), (best = s);
     }
     return best;
   }
-  /** make s a passenger (the glue places it every frame); their own sled is left at the top */
   takePassenger(s: Sledder): void {
     if (s.has) {
       const p = toWorld(GATE_S - 4, uOf(s.x, s.z));
@@ -935,7 +869,6 @@ export class SledNpcs {
     s.st = "passenger";
     s.t = 0;
   }
-  /** the passenger's ride is over: thrown off (vx / vz) or getting off */
   dropPassenger(s: Sledder, vx: number, vz: number, thrown: boolean): void {
     if (s.st !== "passenger") return;
     s.st = "fetch";
@@ -943,14 +876,12 @@ export class SledNpcs {
     s.yaw += 0;
     if (thrown && this.ctx) this.knock(s, vx, vz, 1.6, this.ctx);
   }
-  /** draw a passenger at a given spot (called by the glue's extras hook before this one) */
   placePassenger(s: Sledder, x: number, y: number, z: number, yaw: number): void {
     s.x = x;
     s.y = y;
     s.z = z;
     s.yaw = yaw;
   }
-  /** race: put a good kid at the gate of `lane`, held until go */
   racer(lane: number, c: Ctx): Sledder | null {
     let s = this.list.find((q) => q.on && q.lane === lane && (q.st === "gate" || q.st === "queue") && !q.fight && q.has) ?? null;
     if (!s) {
@@ -981,13 +912,11 @@ export class SledNpcs {
   go(s: Sledder): void {
     if (s.race) s.race.go = true;
   }
-  /** debug / tests */
   debug(): Record<string, unknown> {
     const by: Record<string, number> = {};
     for (const s of this.list) if (s.on) by[s.st] = (by[s.st] ?? 0) + 1;
     return { on: this.list.filter((s) => s.on).length, loose: this.loose.length, states: by, ...this.stats };
   }
-  /** lanes in use: the s position of every NPC rider per lane (the glue's gate logic) */
   laneBusy(lane: number): number {
     let best = 999;
     for (const s of this.list)

@@ -26,13 +26,11 @@ function cylBase(seg: number, rTop: number): THREE.BufferGeometry {
 
 export class GeoBag {
   private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [] };
-  /** current parent transform */
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
 
   get top(): THREE.Matrix4 {
     return this.stack[this.stack.length - 1];
   }
-  /** Push a transform: translate (x,y,z) then rotate yaw about y. */
   push(x: number, y: number, z: number, yaw = 0): void {
     _m.makeRotationY(yaw);
     _m.setPosition(x, y, z);
@@ -58,7 +56,6 @@ export class GeoBag {
     this.lists[mat].push(g);
   }
 
-  /** Box centred at (x, y, z) — y is the BOTTOM of the box. */
   box(
     x: number,
     y: number,
@@ -76,7 +73,6 @@ export class GeoBag {
     const l = new THREE.Matrix4().compose(_p.set(x, y + h / 2, z), _q, _s.set(w, h, d));
     this.add(boxCache, l, color, mat);
   }
-  /** Box centred at (x, y, z) (y = centre). */
   boxC(
     x: number,
     y: number,
@@ -94,7 +90,6 @@ export class GeoBag {
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(w, h, d));
     this.add(boxCache, l, color, mat);
   }
-  /** Vertical cylinder, bottom at y. rTop as a fraction of r. */
   cyl(
     x: number,
     y: number,
@@ -111,7 +106,6 @@ export class GeoBag {
     _q.setFromEuler(_e.set(rx, 0, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y + h / 2, z), _q, _s.set(r, h, r));
     if (rx || rz) {
-      // rotate around the base instead of the centre
       const off = new THREE.Vector3(0, h / 2, 0).applyQuaternion(_q);
       l.setPosition(x + off.x, y + off.y, z + off.z);
     }
@@ -123,7 +117,6 @@ export class GeoBag {
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q.identity(), _s.set(r, r * sy, r));
     this.add(g, l, color, mat);
   }
-  /** Raw geometry (already in local units) with a transform. */
   geo(
     g: THREE.BufferGeometry,
     x: number,
@@ -162,7 +155,6 @@ export class GeoBag {
   }
 }
 
-// ------------------------------------------------------------------ canvas textures
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;
@@ -176,7 +168,6 @@ function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
   return t;
 }
 
-/** Text sign: fg text on bg (bg "" = transparent; neon glow when glow=true). */
 export function signTexture(text: string, fg: string, bg: string, aspect: number, glow = false): THREE.CanvasTexture {
   const H = 128;
   const W = Math.max(128, Math.min(1024, Math.round(H * aspect)));
@@ -215,7 +206,6 @@ export function signTexture(text: string, fg: string, bg: string, aspect: number
   return tex(c);
 }
 
-/** Chalk menu board listing the venue menu. */
 export function menuTexture(title: string, lines: [string, string][]): THREE.CanvasTexture {
   const [c, g] = canvas(512, 256);
   g.fillStyle = "#1e2420";
@@ -239,7 +229,6 @@ export function menuTexture(title: string, lines: [string, string][]): THREE.Can
   return tex(c);
 }
 
-/** Night view out of a window: polar-night sky, aurora, snowy fells, village lights. */
 export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
   const [c, g] = canvas(256, 256);
   const sky = g.createLinearGradient(0, 0, 0, 256);
@@ -266,7 +255,6 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
     }
     g.shadowBlur = 0;
   }
-  // fells
   g.fillStyle = "#c8d4e8";
   g.beginPath();
   g.moveTo(0, 256);
@@ -275,10 +263,8 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
   g.quadraticCurveTo(220, 150, 256, 175);
   g.lineTo(256, 256);
   g.fill();
-  // piste lights + village
   g.fillStyle = "#ffd890";
   for (let i = 0; i < 26; i++) g.fillRect(40 + rnd() * 160, 150 + rnd() * 60, 2, 2);
-  // spruce silhouettes
   g.fillStyle = "#0c1626";
   for (let i = 0; i < 14; i++) {
     const x = rnd() * 256;
@@ -289,7 +275,6 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
     g.lineTo(x + h * 0.22, 256);
     g.fill();
   }
-  // snow on the sill
   g.fillStyle = "#eef4ff";
   g.beginPath();
   g.moveTo(0, 256);
@@ -298,7 +283,6 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Ski-racing TV: redrawn a few times a second. */
 export class SkiTv {
   readonly texture: THREE.CanvasTexture;
   private g: CanvasRenderingContext2D;
@@ -322,7 +306,6 @@ export class SkiTv {
     const g = this.g;
     const t = this.t;
     const run = t % 14;
-    // snowy slope, scrolling
     g.fillStyle = "#e8f0ff";
     g.fillRect(0, 0, 256, 144);
     g.fillStyle = "#9fb8d8";
@@ -330,14 +313,12 @@ export class SkiTv {
       const y = ((i * 22 + run * 60) % 200) - 30;
       g.fillRect(0, y, 256, 2);
     }
-    // gates
     for (let i = 0; i < 4; i++) {
       const y = ((i * 50 + run * 60) % 200) - 30;
       const x = 128 + Math.sin(i * 1.9 + Math.floor((i * 50 + run * 60) / 200)) * 60;
       g.fillStyle = i % 2 ? "#1f5fd1" : "#d12a2a";
       g.fillRect(x - 3, y - 14, 6, 16);
     }
-    // racer
     const x = 128 + Math.sin(run * 2.2) * 50;
     g.fillStyle = "#222";
     g.beginPath();
@@ -347,7 +328,6 @@ export class SkiTv {
     g.beginPath();
     g.arc(x, 82, 5, 0, Math.PI * 2);
     g.fill();
-    // overlay
     g.fillStyle = "rgba(10,20,60,0.85)";
     g.fillRect(0, 118, 256, 26);
     g.fillStyle = "#fff";
@@ -362,7 +342,6 @@ export class SkiTv {
   }
 }
 
-/** Animated LED wall (club): simple equaliser bars. */
 export class LedWall {
   readonly texture: THREE.CanvasTexture;
   private g: CanvasRenderingContext2D;

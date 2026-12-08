@@ -20,8 +20,6 @@ const H_PI = PI / 2;
 
 type Builder = (inp: LayoutInput, r: Rand, seed: number) => InteriorLayout;
 
-// ------------------------------------------------------------------ shared bits
-/** Toilets room beside the main room; door in the shared wall. side = which wall of the main room it hangs off. */
 function toilets(l: L, r: Rand, side: "east" | "west", wallX: number, z0: number, z1: number, doorZ: number, outfit: () => Spot["outfit"], nQueue = 6): void {
   const s = side === "east" ? 1 : -1;
   const x0 = side === "east" ? wallX : wallX - 3.2,
@@ -44,7 +42,6 @@ function toilets(l: L, r: Rand, side: "east" | "west", wallX: number, z0: number
   l.prop("tubeLights", (x0 + x1) / 2, (z0 + z1) / 2, { y: 2.98, w: 2.4, d: z1 - z0, n: 2 });
 }
 
-/** Coat check (narikka) counter against the south wall between x0..x1: staff behind, customers to the north. */
 function coatSouth(l: L, D: number, x0: number, x1: number, c: string, c2: string, sign: string, neon: string): void {
   const cx = (x0 + x1) / 2,
     cz = D / 2 - 1.45;
@@ -58,7 +55,6 @@ function coatSouth(l: L, D: number, x0: number, x1: number, c: string, c2: strin
   l.point("coat", cx, cz - 0.8, 1.0, "Hand in your jacket at the coat check");
 }
 
-/** Coat check against the west wall between z0..z1 (customers to the east). */
 function coatWest(l: L, W: number, z0: number, z1: number, c: string, c2: string, sign: string, neon: string): void {
   const cx = -W / 2 + 1.45,
     cz = (z0 + z1) / 2;
@@ -71,14 +67,12 @@ function coatWest(l: L, W: number, z0: number, z1: number, c: string, c2: string
   l.point("coat", cx + 0.8, cz, 1.0, "Hand in your jacket at the coat check");
 }
 
-/** Pick from weighted options. */
 function wpick<T>(r: Rand, opts: [T, number][]): T {
   let x = r.next() * opts.reduce((a, o) => a + o[1], 0);
   for (const [v, w] of opts) if ((x -= w) <= 0) return v;
   return opts[0][0];
 }
 
-// ------------------------------------------------------------------ DISCO: Hullu Porsas
 const disco: Builder = (inp, r, seed) => {
   const l = new L(r);
   const W = 20,
@@ -94,12 +88,10 @@ const disco: Builder = (inp, r, seed) => {
       ["retro", 0.3],
       ["street", 0.15],
     ]);
-  // walls: neon tube bands + checker wainscot, a big neon pig
   l.prop("neonBands", 0, 0, { w: W, d: D, y: 3.1, c: "#ff2fae", c2: "#2fe6ff" });
   l.prop("pigNeon", -W / 2 + 0.08, -3.6, { y: 2.9, yaw: FACE.west, c: "#ff5ab4" });
   l.prop("neon", -W / 2 + 0.07, -3.6, { y: 4.15, s: "HULLU PORSAS", c: "#ff5ab4", w: 3.8, h: 0.6, yaw: FACE.west });
 
-  // --- lit tile floor (the heart of it) + mirror ball + moving heads
   const fx0 = -4,
     fx1 = 4,
     fz0 = -4.6,
@@ -132,12 +124,10 @@ const disco: Builder = (inp, r, seed) => {
   l.prop("ballSpecks", fcx, fcz, { y: h - 1.0, w: W, d: D, h, n: 170 });
   l.prop("spotBeams", fcx, fcz, { y: h - 0.15, n: 6, s: "retro", w: 7, d: 5 });
 
-  // --- dance-off ring at the front of the floor (signature)
   l.prop("danceRing", 0, 3.0, { c: "#ffd23a" });
   l.prop("neon", 0, 3.0, { y: 3.9, s: "★ DANCE-OFF ★", c: "#ffd23a", w: 2.6, h: 0.5, yaw: 0 });
   l.point("danceoff", 0, 3.0, 1.0, "Challenge someone to a dance-off");
 
-  // --- karaoke-disco stage + DJ on the north wall
   const sx0 = -4.2,
     sx1 = 4.2,
     sz1 = -D / 2 + 2.4;
@@ -158,7 +148,6 @@ const disco: Builder = (inp, r, seed) => {
   }
   l.prop("stageLights", 0, -D / 2 + 2.2, { y: h - 0.1, w: 8 });
 
-  // --- long bar on the east wall
   const bx = W / 2 - 2.0,
     bz0 = -0.4,
     bz1 = 5.6;
@@ -180,13 +169,11 @@ const disco: Builder = (inp, r, seed) => {
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, H_PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.2, H_PI, "staff", 0.45, "bartender", { outfit: "staff" });
 
-  // --- round retro booths on the west wall
   for (const [i, bz] of [-5.6, -1.6].entries()) {
     const x = -W / 2 + 1.45;
     l.prop("retroBooth", x, bz, { yaw: FACE.west, c: i ? "#ff3a8a" : "#2fb3e8" });
     l.solid(x - 0.35, bz, 1.5, 2.6);
     for (let k = 0; k < 3; k++) {
-      // round the table, on its west half, facing it
       const a = PI * 0.7 + k * PI * 0.3;
       const sx = x + 0.15 + Math.cos(a) * 0.95,
         sz = bz + Math.sin(a) * 0.95;
@@ -194,17 +181,14 @@ const disco: Builder = (inp, r, seed) => {
     }
   }
 
-  // --- photo booth (signature) in the south-west corner
   l.prop("photoBooth", -W / 2 + 0.85, 2.4, { yaw: FACE.west });
   l.solid(-W / 2 + 0.8, 2.4, 1.5, 1.4);
   l.prop("neon", -W / 2 + 0.07, 2.4, { y: 2.65, s: "FROSTA-BOOTH", c: "#ffd23a", w: 1.9, h: 0.38, yaw: FACE.west });
   l.point("photo", -W / 2 + 2.0, 2.4, 0.9, "Photo booth: pose for Frostagram");
   l.spot(-W / 2 + 2.3, 3.4, -2.2, "phone", 0.3, "clubber", { outfit: "retro" });
 
-  // --- coat check on the south wall, east of the door
   coatSouth(l, D, -5.0, -1.9, "#3a1048", "#ffd23a", "NARIKKA €3", "#ffd23a");
 
-  // --- high tables between the floor and the bar
   for (let i = 0; i < 3; i++) {
     const x = 2.6 + i * 1.9,
       z = D / 2 - 2.4 - (i % 2) * 0.5;
@@ -215,7 +199,6 @@ const disco: Builder = (inp, r, seed) => {
   }
   l.spot(doorX + 1.6, D / 2 - 1.2, PI * 0.9, "stand", 0, "bouncer", { outfit: "dark" });
 
-  // --- toilets off the north-east corner
   toilets(l, r, "east", W / 2, -D / 2 + 0.3, -1.4, -2.4, crowd, 5);
 
   l.light(-3.5, h - 0.4, fcz, "#ff2fae", 7, 13, "disco");
@@ -237,7 +220,6 @@ const disco: Builder = (inp, r, seed) => {
   );
 };
 
-// ------------------------------------------------------------------ TECHNO: Taiga
 const techno: Builder = (inp, r, seed) => {
   const l = new L(r);
   const W = 22,
@@ -251,7 +233,6 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("concrete", 0, 0, { w: W, d: D, h });
   l.prop("truss", 0, -1.5, { y: h - 0.6, w: W - 3, d: D - 5 });
 
-  // --- birch-trunk pillars ("taiga"), UV-lit
   for (const [x, z] of [
     [-6.5, -3.5],
     [-6.5, 3.0],
@@ -264,7 +245,6 @@ const techno: Builder = (inp, r, seed) => {
     l.solid(x, z, 0.5, 0.5);
   }
 
-  // --- DJ on a scaffold against the LED wall (north)
   const dz = -D / 2 + 1.6;
   l.prop("scaffold", 0, dz, { w: 5.6, d: 3.0, h: 1.5 });
   l.solid(0, dz, 5.8, 3.2);
@@ -281,7 +261,6 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("spotBeams", 0, -1.5, { y: h - 0.7, n: 8, s: "techno", w: 12, d: 8 });
   l.prop("haze", 0, -1.0, { w: 16, d: 10, n: 9 });
 
-  // --- the floor: no lit tiles, just concrete and people facing the DJ
   l.point("dance", 0, 0, 3.6, "Dance (facing the DJ, obviously)");
   const nD = 30;
   for (let i = 0; i < nD; i++) {
@@ -300,7 +279,6 @@ const techno: Builder = (inp, r, seed) => {
     });
   }
 
-  // --- concrete bar on the west wall
   const bx = -W / 2 + 2.2,
     bz0 = -1.6,
     bz1 = 6.2;
@@ -320,7 +298,6 @@ const techno: Builder = (inp, r, seed) => {
   l.spot(-W / 2 + 1.1, (bz0 + bz1) / 2, -H_PI, "staff", 0, "bartender", { outfit: "black" });
   l.spot(-W / 2 + 1.1, bz0 + 1.2, -H_PI, "staff", 0.5, "bartender", { outfit: "black" });
 
-  // --- raised VIP gallery (east) under a mirror ceiling, bottle service behind a velvet rope
   const gx0 = W / 2 - 4.8,
     gz0 = -D / 2,
     gz1 = -1.4,
@@ -330,7 +307,6 @@ const techno: Builder = (inp, r, seed) => {
   for (let k = 0; k < 3; k++) l.platforms.push({ x0: stX0, z0: gz1 + k * 0.7, x1: W / 2, z1: gz1 + (k + 1) * 0.7, h: gh - (k + 1) * 0.3 });
   l.prop("vipGallery", (gx0 + W / 2) / 2, (gz0 + gz1) / 2, { w: W / 2 - gx0, d: gz1 - gz0, h: gh, n: stX0 });
   l.prop("mirrorCeiling", (gx0 + W / 2) / 2, (gz0 + gz1) / 2, { y: 4.4, w: W / 2 - gx0, d: gz1 - gz0 });
-  // railings: west edge + south edge up to the steps; rope across the bottom of the steps
   l.solid(gx0 - 0.1, (gz0 + gz1) / 2, 0.25, gz1 - gz0 + 0.2);
   l.solid((gx0 + stX0) / 2, gz1 + 0.1, stX0 - gx0, 0.25);
   l.solid(stX0 - 0.12, gz1 + 1.05, 0.2, 2.1);
@@ -353,13 +329,10 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("neon", W / 2 - 0.07, -D / 2 + 3.0, { y: gh + 2.3, s: "VIP", c: "#ffd27a", w: 1.4, h: 0.55, yaw: FACE.east });
   l.spot(gx0 + 0.8, -D / 2 + 3.0, -H_PI + 0.4, "drink", 0.4, "VIP", { outfit: "glam", y: gh });
 
-  // --- coat check on the south wall, west of the door
   coatSouth(l, D, 1.2, 5.6, "#1a1a1c", "#ff2a2a", "NARIKKA · NO PHOTOS", "#ffffff");
   l.spot(doorX - 1.0, D / 2 - 1.3, PI * 1.05, "stand", 0, "bouncer", { outfit: "black" });
 
-  // --- toilets off the west wall, north of the bar
   toilets(l, r, "west", -W / 2, -D / 2 + 0.6, -2.6, -3.6, blk, 6);
-  // chill-out corner: low benches by the south wall, west of the coat check
   l.prop("bench", -4.0, D / 2 - 0.55, { w: 5.0, yaw: PI, c: "#222" });
   for (let i = 0; i < 4; i++) l.seatNpc(-5.9 + i * 1.25, D / 2 - 0.6, PI, 0.45, "bench", 0.3 + i * 0.15, "clubber", i % 2 ? "phone" : "sit", blk());
   l.solid(-4.0, D / 2 - 0.55, 5.0, 0.5);
@@ -383,7 +356,6 @@ const techno: Builder = (inp, r, seed) => {
   );
 };
 
-// ------------------------------------------------------------------ LODGE: Hissi Après Ski & Night Club
 const lodge: Builder = (inp, r, seed) => {
   const l = new L(r);
   const W = 16,
@@ -400,7 +372,6 @@ const lodge: Builder = (inp, r, seed) => {
       ["street", 0.15],
     ]);
 
-  // --- gondola DJ booth on the north wall + the lift cable over the dance floor
   l.prop("gondola", 0, -D / 2 + 1.0, { yaw: PI, c: "#d8202a" });
   l.solid(0, -D / 2 + 1.0, 2.8, 1.9);
   l.spot(0, -D / 2 + 1.05, PI, "dj", 0, "DJ", { y: 0.35, outfit: "ski" });
@@ -410,7 +381,6 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("stringLights", 0, 0, { y: h - 0.15, w: W - 1, d: D - 2, n: 4 });
   l.prop("spotBeams", 0, -2.2, { y: h - 0.2, n: 4, s: "warm", w: 5, d: 3 });
 
-  // --- dance floor (wood) in front of the gondola: humppa meets house
   const fx0 = -3,
     fx1 = 3.2,
     fz0 = -4.4,
@@ -427,7 +397,6 @@ const lodge: Builder = (inp, r, seed) => {
     });
   }
 
-  // --- long table to dance on (après rules), benches both sides
   const tx = 1.0,
     tz = 3.0,
     tw = 4.6;
@@ -443,7 +412,6 @@ const lodge: Builder = (inp, r, seed) => {
     }
   }
 
-  // --- fireplace on the west wall, armchairs + furs
   const fz = -0.6;
   l.prop("fireplace", -W / 2 + 0.5, fz, { yaw: FACE.west });
   l.solid(-W / 2 + 0.55, fz, 1.0, 2.1);
@@ -457,7 +425,6 @@ const lodge: Builder = (inp, r, seed) => {
   }
   l.point("fire", -W / 2 + 1.7, fz, 1.0, "Warm your hands at the fire");
 
-  // --- chairlift chairs as seats along the north wall (west of the gondola)
   for (const x of [-6.2, -3.7]) {
     l.prop("liftChair", x, -D / 2 + 0.75, { yaw: PI, c: "#2a5ad8" });
     l.solid(x, -D / 2 + 0.55, 1.6, 0.6);
@@ -465,7 +432,6 @@ const lodge: Builder = (inp, r, seed) => {
   }
   l.prop("sign", -5.0, -D / 2 + 0.06, { y: 2.55, s: "MAX 2 HENKEÄ · 2 PERSONS", c: "#111", c2: "#ffd23a", w: 2.2, h: 0.3, yaw: 0 });
 
-  // --- bar on the east wall with the round bell (signature)
   const bx = W / 2 - 2.0,
     bz0 = -0.2,
     bz1 = 5.2;
@@ -488,7 +454,6 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("roundBell", bx - 0.1, bz0 + 0.35, { y: 2.2 });
   l.point("roundbell", bx - 0.85, bz0 + 0.4, 0.8, "Ring the bell: a round for the whole bar (€40)");
 
-  // --- decor: antlers, skis, pelts
   l.prop("antlers", -W / 2 + 0.06, -3.6, { y: 2.6, yaw: FACE.west });
   l.prop("antlers", -2.6, -D / 2 + 0.06, { y: 2.7, yaw: FACE.south });
   l.prop("antlers", 2.6, -D / 2 + 0.06, { y: 2.7, yaw: FACE.south });
@@ -496,11 +461,9 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("wallSkis", -W / 2 + 0.06, 1.6, { y: 2.6, yaw: FACE.west, c: "#d0302a" });
   l.prop("pelt", 5.2, D / 2 - 0.05, { y: 2.3, yaw: 0 });
 
-  // --- coat check + boot rack by the door (west wall)
   coatWest(l, W, 2.2, 5.6, "#5a3a22", "#ffd23a", "NARIKKA · BOOTS OK", "#ffd23a");
   l.prop("bootRow", doorX + 2.0, D / 2 - 0.35, { w: 2.0, n: 5, yaw: 0 });
 
-  // --- ice bar annex (north-east): ice blocks, furs, an ice luge (signature)
   const ix0 = W / 2,
     ix1 = W / 2 + 5.0,
     iz0 = -D / 2,
@@ -527,7 +490,6 @@ const lodge: Builder = (inp, r, seed) => {
   l.spot(ix0 + 1.6, iz1 - 1.1, -H_PI + 0.5, "drink", 0.3, "skier", { outfit: "ski" });
   l.spot(ix0 + 2.1, iz1 - 0.8, H_PI + 0.6, "talk", 0.4, "skier", { outfit: "ski" });
 
-  // --- WC off the west wall, north of the fire, with a queue of people in ski boots
   toilets(l, r, "west", -W / 2, -D / 2 + 0.2, -2.0, -2.9, ski, 4);
 
   l.light(-W / 2 + 1.4, 1.1, fz, "#ff8a3a", 4.5, 9, "flicker");

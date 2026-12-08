@@ -44,11 +44,9 @@ export interface Pos {
   z: number;
 }
 
-/** what the entries can read (src/guide/index.ts fills it once per use) */
 export interface GuideCtx {
   s: SimState;
   world: World;
-  /** game hour 0..24 */
   hour: number;
   places: Places | null;
   tourSpot: (id: TourId) => Pos | null;
@@ -58,47 +56,32 @@ export interface GuideCtx {
   fightSpot: Pos | null;
   crime: CrimeSpots | null;
   fireworks: Pos | null;
-  /** Kokoustila Poro's street door (src/interiors/meetroom.ts) */
   meet: Pos | null;
   online: boolean;
-  /** an achievement earned (any tier) by the character being played */
   ach: (id: string) => boolean;
-  /** a personal best on a leaderboard exists */
   pb: (board: string) => boolean;
-  /** a standing prompt was ever shown (levi.prompt.seen) */
   seen: (id: string) => boolean;
-  /** a happening of this kind is on right now */
   live: (kind: string) => boolean;
-  /** localStorage flag set */
   ls: (key: string) => boolean;
 }
 
-/** phone apps an entry can open */
 export type GuideApp = "tours" | "ski" | "cards" | "achv" | "scores" | "feed" | "friends" | "map" | "taxi";
 
 export interface GuideEntry {
   id: string;
   group: GroupId;
-  /** map icon (canvas glyph; the phone strips it) */
   icon: string;
   name: string;
   pitch: string;
   where: string;
   when: string;
   price: string;
-  /** controls, one short line */
   how: string;
-  /** feature flag: false hides the entry everywhere */
   on?: boolean;
-  /** start point (null = anywhere / nowhere fixed) */
   at?: (c: GuideCtx) => Pos | null;
-  /** open right now? (undefined = always) */
   open?: (c: GuideCtx) => boolean;
-  /** done at least once (undefined = we cannot tell) */
   done?: (c: GuideCtx) => boolean;
-  /** an app that is the real front door */
   app?: { id: GuideApp; label: string };
-  /** a suggestion line when it is relevant now; `dist` = "1.2 km west" style. null = no suggestion */
   tip?: (c: GuideCtx, dist: string) => string | null;
 }
 
@@ -139,7 +122,6 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry => ({
 });
 
 export const ENTRIES: GuideEntry[] = [
-  // ---------------------------------------------------------------- on the slopes
   {
     id: "ski",
     group: "slopes",
@@ -216,7 +198,6 @@ export const ENTRIES: GuideEntry[] = [
     done: (c) => c.pb("sled.speed") || c.pb("sled.dist") || c.ls("levi.sled.hint"),
     tip: (c, d) => (c.hour >= 9 && c.hour < 21.5 ? `Kelkkamäki, the sled hill, is ${d}. Sleds are free. Dignity is not.` : null),
   },
-  // ---------------------------------------------------------------- out in the wild
   tour("husky", "🐕", "Drive your own dog team round the forest loop. Six dogs, one opinion each."),
   tour("safari", "🏍", "A guided snowmobile convoy to the lean-to. Stay behind Jorma. Sausage included."),
   tour("reindeer", "🦌", "A slow sleigh lap behind Tauno, lichen for the herd, hot juice in the kota."),
@@ -296,7 +277,6 @@ export const ENTRIES: GuideEntry[] = [
     done: (c) => c.ach("drive") || c.ach("snowmobile") || c.ach("kicksled"),
   },
   {
-    // findable items (src/loot)
     id: "loot",
     group: "wild",
     icon: "🔦",
@@ -309,7 +289,6 @@ export const ENTRIES: GuideEntry[] = [
     on: LOOT_ENABLED,
     done: (c) => (c.s.loot?.taken.length ?? 0) > 0 || (c.s.loot?.pocket.length ?? 0) > 0,
   },
-  // ---------------------------------------------------------------- in the village
   {
     id: "sauna",
     group: "village",
@@ -442,7 +421,6 @@ export const ENTRIES: GuideEntry[] = [
     price: "Free",
     how: "K: volume",
   },
-  // ---------------------------------------------------------------- nightlife
   {
     id: "bar",
     group: "night",
@@ -525,7 +503,6 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => c.live("live"),
     tip: (c, d) => (c.live("live") ? `There's a live gig at the Areena right now, ${d}.` : null),
   },
-  // ---------------------------------------------------------------- with other players
   {
     id: "chat",
     group: "players",
@@ -606,7 +583,6 @@ export const ENTRIES: GuideEntry[] = [
     app: { id: "scores", label: "Open Kunniataulu" },
   },
   {
-    // the meeting room
     id: "meet",
     group: "players",
     icon: "📊",
@@ -619,7 +595,6 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.meet,
   },
   {
-    // voice: shown whenever VOICE_ENABLED is on (live), hidden in builds where it is off
     id: "voice",
     group: "players",
     icon: "🎙",
@@ -646,7 +621,6 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => c.online,
     app: { id: "friends", label: "Open WhatsSnow" },
   },
-  // ---------------------------------------------------------------- mischief
   {
     id: "fight",
     group: "mischief",
@@ -732,5 +706,4 @@ export const ENTRIES: GuideEntry[] = [
   },
 ];
 
-/** the entries whose feature is on */
 export const activeEntries = (): GuideEntry[] => ENTRIES.filter((e) => e.on !== false);

@@ -11,7 +11,7 @@ import { doTrade, tradeOptions, type TradeOption } from "./trade";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
 import { collButtonHtml, createCollection } from "./collection";
-import { PackRip, reducedMotion, sfx } from "./rip"; // the tear-open pack
+import { PackRip, reducedMotion, sfx } from "./rip";
 
 export interface AlbumHost {
   data: () => CharCards | null;
@@ -28,11 +28,8 @@ export interface Album {
   key: (code: string) => boolean;
   overlayKey: (code: string, e: KeyboardEvent) => boolean;
   readonly overlayOpen: boolean;
-  /** start the pack opening now (the "open it now" offer); false when there is nothing to open */
   openPack: () => boolean;
 }
-
-// ------------------------------------------------------------------ the catalogue
 
 export interface CardCatalogue {
   sets: [string, string][];
@@ -90,7 +87,6 @@ const RNAME = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const rng = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
-/** the copy to show for a card: the rarest finish, then the first pulled */
 function bestCopy(copies: Copy[] | undefined): Copy | null {
   if (!copies || !copies.length) return null;
   return copies.reduce((a, b) => (FINISHES[b[1]].mul > FINISHES[a[1]].mul ? b : a));
@@ -108,8 +104,6 @@ export function collectionScore(c: CharCards): { distinct: number; score: number
   }
   return { distinct, score: Math.round(score) };
 }
-
-// ------------------------------------------------------------------ card rendering
 
 const CSS = `
 .bc{--c1:#9aa0a6;--c2:#4b5157;--c3:#e6e9ec;position:relative;box-sizing:border-box;width:10em;height:14em;flex:none;border-radius:.55em;padding:.42em;
@@ -273,9 +267,7 @@ const CSS = `
 .bco-big .bc{transition:transform .12s ease-out;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
 `;
 
-/** name size step by length: the title bar holds two lines, longer names shrink first, then end in "…" */
 const nameStep = (n: string) => (n.length <= 22 ? "" : n.length <= 34 ? " n1" : n.length <= 48 ? " n2" : " n3");
-/** One card as HTML. mini = album grid thumbnail; own = discovered (else a silhouette). */
 function cardHtml(i: number, o: { finish?: number; mini?: boolean; own?: boolean; count?: number; isNew?: boolean } = {}): string {
   const own = o.own !== false;
   const f = own ? (o.finish ?? 0) : 0;
@@ -284,7 +276,7 @@ function cardHtml(i: number, o: { finish?: number; mini?: boolean; own?: boolean
   return (
     `<div class="bc r${RAR[i]} f${f}${o.mini ? " mini" : ""}${own ? "" : " sil"}" data-i="${i}">` +
     `<div class="bc-top"><span class="bc-name${nameStep(name)}">${esc(name)}</span><span class="bc-gem"></span></div>` +
-    `<div class="bc-art">${own ? `<img src="${imgOf(i)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</div>` + // unfound: a generic silhouette, no image request +
+    `<div class="bc-art">${own ? `<img src="${imgOf(i)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</div>` +
     `<div class="bc-foot"><span>№ ${numOf(i)}${anim}</span><i>${own && f ? `${FINISHES[f].name} · ` : ""}${RNAME[RAR[i]]}</i></div>` +
     `<i class="bc-fx"></i><i class="bc-sig"><b>B. Bufo</b></i>` +
     (o.mini ? `<span class="bc-n">${numOf(i)}</span>${o.count && o.count > 1 ? `<span class="bc-x">×${o.count}</span>` : ""}` : "") +
@@ -293,7 +285,6 @@ function cardHtml(i: number, o: { finish?: number; mini?: boolean; own?: boolean
   );
 }
 
-/** pointer tilt + holo sheen that follows the pointer (big cards) */
 function tilt(el: HTMLElement): void {
   const card = el.querySelector<HTMLElement>(".bc");
   if (!card || TOUCH) return;
@@ -313,11 +304,9 @@ function tilt(el: HTMLElement): void {
   });
 }
 
-// ------------------------------------------------------------------ the album
-
 type View = { k: "home" } | { k: "coll" } | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 } | { k: "card"; i: number; copy: number; from: View };
 const PER_PAGE = 16;
-const REPORT_GAP_MS = 0; // the card boards are quiet (no toasts): report on every close of the pack view
+const REPORT_GAP_MS = 0;
 
 export function createAlbum(h: AlbumHost): Album {
   if (!document.getElementById("cards-css")) {
@@ -332,12 +321,10 @@ export function createAlbum(h: AlbumHost): Album {
   let homeScroll = 0;
   let overlay: Overlay | null = null;
   let lastReport = 0;
-  /** the trade chooser on the home page is open (only when more than one trade is possible) */
   let tradeOpen = false;
   let pendingReport = true;
 
   const owned = (c: CharCards, i: number) => c.c[ID[i]]?.length ?? 0;
-  // the Collection view (src/cards/collection.ts): every owned card in one windowed grid
   const coll = createCollection(
     { N, ID, SET, RAR, setNames: CAT.sets.map((x) => x[0]), byRarityId: BY_RARITY_ID, RNAME, nameOf, numOf, esc, cardHtml },
     { data: () => h.data(), open: (i, copy) => go({ k: "card", i, copy, from: view }), trade: (t) => trade(t), foot: (t) => setFoot(t) },
@@ -378,7 +365,7 @@ export function createAlbum(h: AlbumHost): Album {
       `<small>${c.packs ? "3 cards each. Rarer cards glow first." : "Events, records, new places, hidden packs, the shop, other people’s pockets."}</small></span></button>` +
       (luck ? `<div class="ba-luck">Luck is building: something good is due.</div>` : "") +
       tradeHtml(tradeOptions(c.c, BY_RARITY_ID)) +
-      collButtonHtml(s.distinct, N, Object.values(c.c).filter((x) => x.length > 1).length) + // one tap to the whole collection
+      collButtonHtml(s.distinct, N, Object.values(c.c).filter((x) => x.length > 1).length) +
       `<div class="ba-in"><input type="text" placeholder="Search your cards" maxlength="30"></div>` +
       `<div class="ph-sec">Sets</div>`;
     CAT.sets.forEach(([name], si) => {
@@ -411,7 +398,6 @@ export function createAlbum(h: AlbumHost): Album {
     };
     const input = b.querySelector("input")!;
     guard(input, () => {
-      // search = the Collection, filtered by the query
       if (!input.value.trim()) return;
       homeScroll = b.scrollTop;
       coll.enter(input.value.trim());
@@ -490,8 +476,6 @@ export function createAlbum(h: AlbumHost): Album {
     setFoot(TOUCH ? "Tap a card · ‹ › pages" : "←/→ page · ↑/↓ Enter · Esc back");
   }
 
-  // the paged search results are gone: the front page's search box opens the Collection with the query
-
   function drawCard(b: HTMLElement, c: CharCards, v: Extract<View, { k: "card" }>): void {
     const i = v.i;
     const copies = c.c[ID[i]] ?? [];
@@ -513,7 +497,7 @@ export function createAlbum(h: AlbumHost): Album {
       : `<h3>Not found yet</h3><div><span class="k">Rarity</span> ${RNAME[RAR[i]]} · <span class="k">Set</span> ${esc(CAT.sets[SET[i]][0])}</div>` +
         `<div><span class="k">Card</span> № ${numOf(i)} / ${N} · about ${oneIn(cardP)} pulls</div>`;
     b.innerHTML = `<div class="ba-det"><button class="big" style="font-size:20px" title="${own ? "Look closer" : ""}">${cardHtml(i, { finish: f, own })}</button><div class="ba-info">${info}</div></div>`;
-    if (v.from.k === "coll") collNav(b, v); // ‹ › through the collection's current list
+    if (v.from.k === "coll") collNav(b, v);
     const big = b.querySelector<HTMLButtonElement>(".big")!;
     tilt(big);
     if (own) big.onclick = () => showLarge(i, f);
@@ -529,7 +513,6 @@ export function createAlbum(h: AlbumHost): Album {
     if (own) big.focus({ preventScroll: true });
   }
 
-  /** a card opened from the Collection: ‹ n / total › above it, stepping through the same filtered list */
   function collNav(b: HTMLElement, v: Extract<View, { k: "card" }>): void {
     const pos = coll.pos(v.i);
     if (!pos) return;
@@ -578,8 +561,6 @@ export function createAlbum(h: AlbumHost): Album {
     });
   }
 
-  // ------------------------------------------------------------------ opening a pack
-
   function openPack(): void {
     const c = h.data();
     if (!c || c.packs <= 0 || overlay) return;
@@ -592,7 +573,7 @@ export function createAlbum(h: AlbumHost): Album {
     h.touch();
     h.save();
     pendingReport = true;
-    draw(); // the album behind the view shows the new counts at once
+    draw();
     overlay = new Overlay(
       pulls,
       fresh,
@@ -607,7 +588,6 @@ export function createAlbum(h: AlbumHost): Album {
       },
     );
   }
-  /** a trade-up: done and saved before the reveal (a reload can't re-roll or repeat it), then one face-down card */
   function trade(t: number): void {
     const c = h.data();
     if (!c || overlay) return;
@@ -666,7 +646,7 @@ export function createAlbum(h: AlbumHost): Album {
     },
     key: (code) => {
       if (!body?.isConnected) return false;
-      if (view.k === "coll") return coll.key(code); // arrows move through the grid
+      if (view.k === "coll") return coll.key(code);
       if (view.k === "card" && view.from.k === "coll" && (code === "ArrowRight" || code === "ArrowLeft"))
         return (collStep(code === "ArrowRight" ? 1 : -1), true);
       if (code === "ArrowRight" || code === "ArrowLeft") {
@@ -679,12 +659,12 @@ export function createAlbum(h: AlbumHost): Album {
       if (!overlay) return false;
       if (code === "Space" || code === "Enter" || code === "ArrowRight" || code === "NumpadEnter") {
         e.preventDefault();
-        if (!e.repeat) overlay.advance(); // holding Space tears once, it doesn't race through the cards
+        if (!e.repeat) overlay.advance();
       } else if (code === "Escape" || code === "KeyO") {
         e.preventDefault();
         overlay.escape();
       }
-      return true; // the view eats every other key while it is up
+      return true;
     },
     get overlayOpen() {
       return !!overlay;
@@ -696,8 +676,6 @@ export function createAlbum(h: AlbumHost): Album {
     },
   };
 }
-
-// ------------------------------------------------------------------ the pack opening view
 
 interface OverlayHooks {
   again: () => boolean;
@@ -720,14 +698,11 @@ class Overlay {
   private hint: HTMLDivElement;
   private tag: HTMLDivElement;
   private btns: HTMLDivElement;
-  /** pull indices in the order they are turned: commonest first, rarest last */
   private order: number[] = [];
-  /** face-down cards by turn position */
   private cards: HTMLElement[] = [];
   private stackEl: HTMLDivElement | null = null;
   private rip: PackRip | null = null;
   private phase: "sealed" | "rising" | "stack" | "done" = "stack";
-  /** turn position of the card on top of the stack */
   private d = 0;
   private open = false;
   private done = false;
@@ -748,8 +723,6 @@ class Overlay {
     const vw = window.innerWidth,
       vh = window.innerHeight;
     const pack = !single && !trade;
-    // a short landscape screen (phone on its side): the pack / stack on the left, the turned cards beside it,
-    // both sized from the height so nothing runs off the bottom
     const wide = !single && vh < 520 && vw > vh * 1.3;
     const W = wide
       ? Math.round(Math.max(90, Math.min(250, (vh - 130) / (pack ? 1.62 : 1.4))))
@@ -770,9 +743,9 @@ class Overlay {
     this.el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       if (t.closest(".bco-close")) return this.hk.onClose();
-      if (!this.el.contains(t) || t.closest(".bco-btns") || t.closest(".bco-row .bc")) return; // (a button that re-rendered itself away)
+      if (!this.el.contains(t) || t.closest(".bco-btns") || t.closest(".bco-row .bc")) return;
       if (this.phase === "sealed") {
-        if (!t.closest(".bco-pk")) this.rip?.tap(); // on the pack the rip has its own pointer handling
+        if (!t.closest(".bco-pk")) this.rip?.tap();
         return;
       }
       this.advance(false);
@@ -787,7 +760,6 @@ class Overlay {
       this.phase = "done";
       return;
     }
-    // the card faces start loading now, while the pack is still sealed
     for (const p of pulls) new Image().src = imgOf(p.card);
     this.order = pulls.map((_, i) => i).sort((a, b) => pulls[a].rarity - pulls[b].rarity || (pulls[a].finish ? 1 : 0) - (pulls[b].finish ? 1 : 0) || a - b);
     this.stackEl = document.createElement("div");
@@ -803,7 +775,6 @@ class Overlay {
       .join("");
     this.cards = [...this.stackEl.children] as HTMLElement[];
     if (trade) {
-      // a trade-up: no pack to tear, the one new card waits face down
       this.stage.append(this.stackEl);
       this.tag.textContent = "Trade-up";
       this.top(0);
@@ -823,13 +794,11 @@ class Overlay {
     });
   }
 
-  /** Space / Enter / → (and a click on the backdrop once the pack is open) */
   advance(key = true): void {
     if (this.single) return this.hk.onClose();
-    // keys are taken by the view: Space / Enter press a focused button (Done, Open another, Reveal all)
     const b = document.activeElement;
     if (key && b instanceof HTMLButtonElement && this.btns.contains(b)) {
-      if (performance.now() - this.doneAt > 700) b.click(); // not the extra press of someone mashing through the cards
+      if (performance.now() - this.doneAt > 700) b.click();
       return;
     }
     if (this.done) return;
@@ -847,13 +816,11 @@ class Overlay {
 
   escape(): void {
     if (this.single || this.done) return this.hk.onClose();
-    // skip the show: everything is already in the album
     this.clearTimers();
     for (let j = 0; j < this.cards.length; j++) if (!this.cards[j].dataset.row) this.toRow(j);
     this.finish();
   }
 
-  /** card j is on top now: the rest shuffle up, a rare one glows a little before it turns */
   private top(j: number): void {
     this.d = j;
     this.open = false;
@@ -892,7 +859,6 @@ class Overlay {
         : `${TOUCH ? "Tap" : "Space"} to finish`;
   }
 
-  /** for people with a pile of packs: every card still in the stack goes face up to the row at once */
   private revealAll(): void {
     if (this.phase !== "stack" || this.done) return;
     let best = 0;
@@ -935,7 +901,6 @@ class Overlay {
     }
   }
 
-  /** card at turn position j into the row (face up, clickable for a closer look) */
   private toRow(j: number): HTMLElement {
     this.cards[j].dataset.row = "1";
     const p = this.pulls[this.order[j]];
@@ -943,9 +908,8 @@ class Overlay {
     wrap.innerHTML = cardHtml(p.card, { finish: p.finish, isNew: this.fresh[this.order[j]] });
     const card = wrap.firstElementChild as HTMLElement;
     card.onclick = () => {
-      if (!this.done) return; // mid-show the stage holds the stack
-      this.el.classList.remove("fin"); // wide layout: the closer look sits beside the row
-      // look closer at one of them
+      if (!this.done) return;
+      this.el.classList.remove("fin");
       this.stage.innerHTML = `<div class="bco-big" style="font-size:calc(var(--W) / 10)">${cardHtml(p.card, { finish: p.finish })}</div>`;
       tilt(this.stage.firstElementChild as HTMLElement);
     };
@@ -962,7 +926,7 @@ class Overlay {
     this.d = this.cards.length;
     this.stage.innerHTML = "";
     this.stage.classList.remove("bco-packmode");
-    this.el.classList.add("fin"); // the wide layout drops the empty stage column
+    this.el.classList.add("fin");
     this.stage.style.minHeight = "0";
     this.tag.textContent = "In your album";
     this.tag.className = "bco-tag";
@@ -972,7 +936,6 @@ class Overlay {
     this.btns.querySelector<HTMLButtonElement>("[data-a=again]")?.addEventListener("click", () => this.hk.onAgain());
     this.btns.querySelector<HTMLButtonElement>("[data-a=done]")!.addEventListener("click", () => this.hk.onClose());
     this.btns.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-    // the cards in the row are the main view now: a bit larger
     this.row.querySelectorAll<HTMLElement>(".bc").forEach((c) => (c.style.fontSize = `calc(var(--w) / 10 * 1.15)`));
   }
 

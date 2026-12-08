@@ -1,6 +1,5 @@
 // Node unit checks for the e2e harness (tests/e2e/lib.mjs), no browser: a test that throws or leaves a promise
 // rejected ends with a FAIL line and a non-zero exit, never "ALL OK"; every e2e test routes a top-level catch to the
-// shared handler.   node tests/e2e-harness-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +15,6 @@ const ok = (c, m) => {
 };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "levi-harness-"));
-/** Run a fake e2e test (its body after the lib import); returns its exit code and output lines. */
 const fake = (name, body, nodeArgs = []) => {
   const file = path.join(dir, `${name}.mjs`);
   fs.writeFileSync(file, `import { check, exception, finish, skip } from ${JSON.stringify(lib)};\n${body}\n`);
@@ -70,17 +68,11 @@ ok(
 
 fs.rmSync(dir, { recursive: true, force: true });
 
-// A `finally { await finish() }` exits before an exception it did not catch can surface, so every e2e test hands the
-// exception to the shared handler first: a top-level try in a catch arm of that same try, and so does any try at any
-// depth (in a function, a loop, an if) whose finally ends the test with finish() or skip().
-/** Why `src` breaks that rule, or "" when it keeps it. */
 const unhandled = (src) => {
   const lines = src.split("\n");
-  /** the catch arms (line numbers) of the try that opens at line i and reaches line end at the same indent */
   const catchesOf = (i, end, pad) => {
     const out = [];
     for (let j = i + 1; j < end; j++) {
-      // the try closed before this finally: it is not that try's
       if (lines[j].trimEnd() === `${pad}}`) return null;
       if (lines[j].startsWith(`${pad}} catch`)) out.push(j);
     }
@@ -94,7 +86,6 @@ const unhandled = (src) => {
       if (pad === "" && !/^\s+await exception\(e\);$/.test(lines[i + 1] ?? "")) return `line ${i + 1}: a catch that does not call exception(e)`;
       continue;
     }
-    // a finally: at the top level always, deeper only when it ends the test
     if (pad !== "" && !/^\s*await (finish|skip)\(/.test(lines[i + 1] ?? "")) continue;
     let t = i - 1;
     while (t >= 0 && !lines[t].startsWith(`${pad}try {`)) t--;

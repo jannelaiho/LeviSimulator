@@ -1,8 +1,4 @@
 // Node unit checks for src/sim/hop.ts (the big map's teleport to a hotspot): it is refused for every reason the
-// title's hotel start is refused, and also mid-blackout, in a race and while it recharges; the sim command moves
-// the player only when allowed, starts the recharge, and says why when it does not.
-//   node tests/hop-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import fs from "node:fs";
 import { build } from "esbuild";
 
@@ -21,7 +17,6 @@ const out = await build({
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { newState, hopBlock, hopWait, hopStart, HOP_BLOCK_TEXT, HOP_COOLDOWN, hotelStartBlock, applyCommand, driveOf, setCarried, hopSpots, hotspotById } = M;
 
-/** a sim world on the real map data with flat, open ground (what lands where is maps-unit's business) */
 const features = JSON.parse(fs.readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
 const W = { features, heightAt: () => 12, pisteAt: () => null, isOnRoad: () => false, collide: () => false, normalAt: (x, z, o) => o, liftPath: () => null };
 
@@ -41,7 +36,6 @@ const st = (edit = () => {}) => {
 ok(hopBlock(st()) === null, "on foot, nothing going on: the teleport may go");
 ok(hopBlock(st((s) => (s.player.mode = "ski"))) === null, "on skis: allowed");
 
-// the hotel start's refusals, one by one
 const wanted = st((s) => {
   s.wanted = { phase: "chase", level: 1, unseen: 0, lx: 0, lz: 0, t: 1, reason: "", driveHeat: 0, msgCd: 0, liftMsg: false, handoff: null, arrests: 0 };
 });
@@ -64,7 +58,6 @@ ok(hopBlock(st((s) => (s.player.mode = "crashed"))) === "down", "crashed: refuse
 ok(hopBlock(st((s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, putka: { applied: true } }))) === "putka", "in the putka: refused");
 ok(hopBlock(st((s) => (s.shotski = { run: { t: 1 }, seq: 0, nearT: 0, near: false }))) === "shotski", "mid shot-ski: refused");
 
-// something being done to you: a jump would cut it short and skip how it ends
 const brawl = (extra) => (s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, downT: 0, ...extra });
 ok(hopBlock(st(brawl({ downT: 2.5, downTotal: 3 }))) === "down", "knocked down in a fight (still on foot): refused");
 const carried = st((s) => {
@@ -121,14 +114,12 @@ ok(
 ok(hopBlock(st((s) => (s.player.bench = { id: "b1", seat: 0 }))) === "seated", "sitting on a bench: refused");
 ok(hopBlock(st((s) => (s.player.pee = { t: 1 }))) === "busy", "mid-pee: refused");
 
-// every state the hotel start refuses, the teleport refuses too
 const hotelCases = [wanted, st((s) => (s.player.mode = "drive")), st((s) => (s.player.mode = "crashed")), st((s) => (driveOf(s).ride = { host: 3 }))];
 ok(
   hotelCases.every((s) => hotelStartBlock(s) !== null && hopBlock(s) !== null),
   "whatever stops the hotel start stops the teleport",
 );
 
-// its own refusals
 ok(hopBlock(st((s) => (s.blackout = { t: 1, applied: false }))) === "busy", "mid-blackout: refused");
 ok(
   hopBlock(st((s) => (s.happenings = { v: 1, done: [], kinds: [], ach: [], run: { id: "s", t: 3, next: 2, missed: 0, still: 0 } }))) === "race",
@@ -144,14 +135,12 @@ ok(
   "every refusal has a reason for the card",
 );
 
-// the recharge
 const c = st((s) => (s.cooldown.hop = s.time - 30));
 ok(hopBlock(c) === "cooldown" && hopWait(c) === HOP_COOLDOWN - 30, `recharging: ${HOP_COOLDOWN - 30} game minutes (seconds) to go`);
 ok(HOP_COOLDOWN === 120, "free, and two minutes to recharge");
 ok(hopBlock(st((s) => (s.cooldown.hop = s.time - HOP_COOLDOWN))) === null, "ready again once it has recharged");
 ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went back (a new world clock) does not lock it");
 
-// the command names a hotspot; the sim looks it up
 const hotel = hotspotById(W, "hotel");
 ok(
   hopSpots(W).length >= 6 && hopSpots(W).length <= 10 && !!hotel,

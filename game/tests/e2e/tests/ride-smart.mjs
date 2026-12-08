@@ -1,16 +1,13 @@
 // ride, part 2 of 4: the smart animal. Galloping into a venue wall (forced, the old dumb animal) throws the
-// rider; at a trot, steered straight at the wall, the smart one stops / swerves and nobody is thrown; village
 // gallop throws per minute before / after (scripted, seeded) and a trot that never throws.
 import { check, finish, until, shot, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide, findLake, goTo } from "../helpers/ride.mjs";
 import { need } from "../helpers/part.mjs";
 const { browser, page, ev } = await openRide();
-// the old script came here from its lake ride: start at the lake, so the nearest venue is the same one
 const lake = await findLake(page);
 need(!!lake && (await goTo(page, lake.x, lake.z)), "at the lake (where the old script started this section)");
 
-// ---- riding into something solid at a gallop (forced: Shift held, the old dumb animal) throws you
 const venueRun = (smart, v0) =>
   ev(
     ({ smart, v0 }) => {
@@ -39,7 +36,6 @@ const venueRun = (smart, v0) =>
     },
     { smart, v0 },
   );
-// the runs play out at the debug time scale 4 (__levi.timeScale: whole extra frames, the ride takes the same steps)
 const fast = (k) => ev((k) => window.__levi.timeScale(k), k);
 let slam = await venueRun(false, 11);
 if (slam) {
@@ -54,7 +50,6 @@ if (slam) {
   await until(page, () => window.__levi.state.player.mode === "walk", null, 20000);
   await fast(1);
 } else console.log("(no venue / reindeer for the slam case)");
-// ---- the smart animal at a trot, rider steering straight at the wall: stops / swerves, nobody thrown
 slam = await venueRun(true, 4.5);
 if (slam) {
   const t0 = await ev(() => window.__levi.ride.stats.throws);
@@ -72,8 +67,6 @@ await ev(() => {
   window.__levi.ride.smart = true;
 });
 
-// ---- village galloping, scripted: a rider steering at random spots round the square (seeded), throws per minute
-// before (smart off) and after; dryRun counts a slam and stops the animal instead of throwing (same route both ways)
 const bench = (o) =>
   ev((o) => {
     const L = window.__levi,
@@ -122,7 +115,6 @@ const bench = (o) =>
       still = 0,
       unstick = 0,
       reached = 0;
-    // thrown (a slam) or stuck for 4 s: the rider gets back on somewhere else and carries on
     const restart = () => {
       const q = target();
       r.x = p.x = r.px = q.x;

@@ -1,5 +1,4 @@
 // New-player flow with full graphics: title → character → the intro cinematic plays (watched for
-// ~8 s, two screenshots) → Space skips it → in the game, NPCs around.
 import { chromium } from "playwright";
 import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -9,7 +8,6 @@ await waitTitle(page);
 await shot(page, "1_title");
 check(true, "title screen shown");
 await startNew(page);
-// the intro owns the screen: its overlay is up, the title is gone, the HUD hidden
 const introUp = () => !!document.querySelector(".intro2") && !document.querySelector(".title.show");
 const hudLive = () => {
   const c = document.querySelector(".hud-clock");
@@ -33,7 +31,7 @@ const live = await until(
   20000,
 );
 check(!!live, "Space skipped the intro: HUD up");
-await page.waitForTimeout(1000); // first frames of the game for the screenshot
+await page.waitForTimeout(1000);
 await shot(page, "4_game");
 const stats = await page.evaluate(() => window.__levi.npcs?.stats?.());
 const me = await page.evaluate(() => {

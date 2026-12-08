@@ -58,10 +58,8 @@ const near = (d: Data, ix: number, iz: number, s: St) =>
   typeof s[0] === "number" &&
   typeof s[2] === "number" &&
   Math.hypot((d[ix] as number) - (s[0] as number), (d[iz] as number) - (s[2] as number)) <= SNOW_RANGE_CM;
-/** outdoors, on foot or on skis (mode 0 walk, 1 ski) */
 const outOnFoot = (s: St) => !!s && !s[11] && (s[4] === 0 || s[4] === 1);
 
-/** Server-side check of a "snowball" quest message (on top of validQuest). */
 export function validSnowball(op: string, d: Data, s: St): boolean {
   if (!n(d, 0, 1, 4)) return false;
   const k = d[0] as number;
@@ -88,7 +86,6 @@ export function validSnowball(op: string, d: Data, s: St): boolean {
   return false;
 }
 
-/** Server-side check of a "lumisota" quest message (on top of validQuest). */
 export function validFight(op: string, d: Data, s: St): boolean {
   if (!s || s[11]) return false;
   switch (op) {

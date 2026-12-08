@@ -1,7 +1,5 @@
 // Interaction marks by the village square: walking up to the Rahaa ATM, the tours kiosk and the SkiBuddy hut shows a
-// quiet mark over each, the mark is gone wherever that thing's E prompt shows (in front of the ATM, at the hut's
 // hatch), never more than a handful show, and all of them vanish while the phone or the wheel is open
-// and come back when it closes. The marks are on in every build.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
@@ -10,11 +8,9 @@ try {
   const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
   await boot(page);
   if (!(await page.evaluate(() => !!window.__levi.marks))) throw new Error("no interaction marks in this build (window.__levi.marks)");
-  // short of cash, so the ATM is worth a full-strength mark
   await page.evaluate(() => {
     window.__levi.state.stats.money = 20;
   });
-  /** the point of this kind or id nearest the village square */
   const pointNear = (match) =>
     until(
       page,
@@ -28,7 +24,6 @@ try {
       match,
       20000,
     );
-  /** stand d m out from a point, facing it */
   const standOff = (p, d) =>
     page.evaluate(
       ({ p, d }) => {
@@ -53,7 +48,6 @@ try {
   const desk = await pointNear("tours:desk");
   check(!!atm && !!desk, `the square has an ATM and the tours kiosk among the marked places (${atm?.id}, ${desk?.id})`);
 
-  // ---- a mark over the ATM from across the way
   await standOff(atm, 10);
   const atmMark = await markOf(atm.id);
   check(!!atmMark, `a mark over the ATM from 10 m (${JSON.stringify(atmMark)})`);
@@ -61,13 +55,11 @@ try {
   check(many >= 1 && many <= 4, `a handful of marks at most (${many})`);
   await shot(page, "atm");
 
-  // ---- the seller's kiosk
   await standOff(desk, 9);
   const deskMark = await markOf(desk.id);
   check(!!deskMark && deskMark.kind === "buy", `a mark over the tours kiosk counter (${JSON.stringify(deskMark)})`);
   await shot(page, "kiosk");
 
-  // ---- the phone covers the game: no marks; closed again: they are back
   await page.keyboard.press("KeyO");
   const phoneUp = await until(page, () => window.__levi.phone.isOpen, null, 5000);
   const gone = await until(
@@ -81,7 +73,6 @@ try {
   await until(page, () => !window.__levi.phone.isOpen, null, 5000);
   check(!!(await markOf(desk.id)), "the kiosk's mark is back once the phone is closed");
 
-  // ---- the wheel (the tabbed one where it is on, else the old gear wheel) covers the game the same way
   await page.keyboard.press("KeyI");
   const wheelUp = await until(page, () => window.__levi.wheels.isOpen, null, 3000);
   const variant = await page.evaluate(() => window.__levi.wheels.variant);
@@ -96,7 +87,6 @@ try {
   await until(page, () => !window.__levi.wheels.isOpen, null, 3000);
   check(!!(await until(page, (id) => window.__levi.marks.list().some((q) => q.id === id), desk.id, 3000)), "the kiosk's mark is back once the wheel is closed");
 
-  // ---- in reach the prompt takes over and the mark fades out
   await standOff(atm, 0.2);
   const handed = await until(
     page,
@@ -106,10 +96,8 @@ try {
   );
   check(!!handed, "within reach of the ATM the prompt shows and its mark has faded out");
 
-  // ---- the SkiBuddy hut: its prompt shows at the hatch, and its mark is gone there
   const hut = await pointNear("skis:");
   check(!!hut, `a SkiBuddy hut by the square (${hut?.id})`);
-  /** stand d m out from the hut's counter (where its zone starts), facing the hut */
   const offHut = (d) =>
     page.evaluate(
       ({ p, d }) => {

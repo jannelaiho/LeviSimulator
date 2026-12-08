@@ -30,17 +30,14 @@ import { Coop, type CoopNet } from "./coop";
 import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
-import { weather } from "../render/weather"; // aurora strength for the aurora photo quest
+import { weather } from "../render/weather";
 
-/** how many of the nearest quest givers with something new to offer show a "!" */
 const NEAREST_OFFERS = 2;
 
 export interface QuestSave {
   v: 1;
   active: QuestRun[];
-  /** quest id -> game day last completed */
   done: Record<string, number>;
-  /** completions incl. repeats + co-op */
   total: number;
   focus: number;
 }
@@ -59,9 +56,7 @@ export interface QuestOptions {
   events: EventSystem;
   hudRoot: HTMLElement;
   net?: CoopNet | null;
-  /** outdoor door of the mökki (src/interiors), if it exists */
   mokkiDoor?: () => { x: number; z: number; yaw: number } | null;
-  /** the choice wheel (src/ui/choiceWheel.ts): the giver's quests, then Accept / Not now */
   choice: ChoiceWheel;
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
 }
@@ -74,14 +69,12 @@ interface GiverSpot {
   actor: Actor | null;
   sprite: THREE.Sprite;
   mark: string;
-  /** render-side smoothed position (escort) */
   rx: number;
   rz: number;
 }
 
 const MAX_SOLO = 3;
 const TALK_R = 3.2;
-/** room a giver keeps from ground other things took (takenSpots), so what lies there is not what E picks (m) */
 const GIVER_ROOM = 2;
 const TAU = Math.PI * 2;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -91,7 +84,6 @@ const texCache = new Map<string, THREE.Texture>();
 function markTex(mark: string): THREE.Texture {
   let t = texCache.get(mark);
   if (t) return t;
-  // minimal marker in the HUD theme colours (src/ui/style.css: --plate, --sign, --good, --paper)
   const css = getComputedStyle(document.documentElement);
   const v = (n: string, fb: string) => css.getPropertyValue(n).trim() || fb;
   const c = document.createElement("canvas");
@@ -117,7 +109,6 @@ function markTex(mark: string): THREE.Texture {
   return t;
 }
 
-/** A small low-poly reindeer (the escaped one), separate from the NPC herds. */
 function makeDeer(): THREE.Group {
   const g = new THREE.Group();
   const brown = new THREE.MeshLambertMaterial({ color: "#6b5847" });
@@ -157,7 +148,6 @@ function makeDeer(): THREE.Group {
     tine.position.set(s * 0.2, 1.9, -0.7);
     antlers.add(beam, tine);
   }
-  // a bright rope halter so you can tell him from the herd
   const halter = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 12), new THREE.MeshBasicMaterial({ color: "#ff3b3b" }));
   halter.position.set(0, 1.42, -0.68);
   halter.rotation.x = 0.8;
@@ -167,7 +157,6 @@ function makeDeer(): THREE.Group {
   return g;
 }
 
-/** a chunky ski boot (the "one-booted man" quest), with a pulsing ring so you can spot it. */
 function makeBoot(): THREE.Group {
   const g = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: "#e8402a" });
@@ -194,7 +183,6 @@ export class QuestSystem {
   private tracker: QuestTracker;
   private deer: THREE.Group;
   private boot: THREE.Group;
-  /** HUD plate rects (refreshed at 4 Hz): giver markers hide behind them */
   private plates: DOMRect[] = [];
   private group = new THREE.Group();
   private state: SimState | null = null;
@@ -203,7 +191,6 @@ export class QuestSystem {
   private camPos = new THREE.Vector3();
   private hudT = 0;
   private time = 0;
-  // per-frame observation baselines
   private last = {
     x: 0,
     z: 0,
@@ -268,7 +255,6 @@ export class QuestSystem {
       }
     }
     const P = o.events.places;
-    // bars for the pub crawl, the gondola top station, a terrain park
     const bars = f.venues
       .filter((v) => v.kind === "bar")
       .sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -304,7 +290,6 @@ export class QuestSystem {
       blackPistes: black,
     };
 
-    // ---- giver spots
     /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street), and
      * clear of placed things (a kick sled at her feet takes E from the giver). */
     const nearRoad = (x: number, z: number) =>
@@ -339,7 +324,7 @@ export class QuestSystem {
       herder: { ...nudge(P.field.stand[0] + 4, P.field.stand[1] + 3), yaw: 1 },
       instructor: { ...nudge(front.x + (gond.x - front.x) * 0.4, front.z + (gond.z - front.z) * 0.4 + 4), yaw: yawOf(front.x - gond.x, front.z - gond.z) },
       teemu: { ...nudge(village.x + 30, village.z + 30), yaw: 0 },
-      guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 }, // next to the reindeer field
+      guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 },
     };
     const md = o.mokkiDoor?.();
     if (md)
@@ -420,7 +405,6 @@ export class QuestSystem {
     if (location.search.includes("debug")) Object.assign(window, { __leviQuests: this });
   }
 
-  /** x, z pairs of the giver marks drawn now into `out`; returns how many (the interaction marks skip these spots) */
   shownMarks(out: Float32Array): number {
     let n = 0;
     for (const g of this.givers) {
@@ -432,7 +416,6 @@ export class QuestSystem {
     return n;
   }
 
-  /** Where a giver stands when not walking with you (tests go there). */
   giverAt(id: GiverId): Pt2 | null {
     return this.givers.some((q) => q.id === id) ? this.giverHome(id) : null;
   }
@@ -442,7 +425,6 @@ export class QuestSystem {
     return { x: g.x, z: g.z };
   }
 
-  /** Where the giver stands right now (the escorted tourist walks with you). */
   private giverNow(id: GiverId, s: SimState): Pt2 {
     const r = questsOf(s).active.find((q) => QUEST_BY_ID.get(q.id)?.escort && QUEST_BY_ID.get(q.id)?.giver === id);
     return r ? { x: r.x, z: r.z } : this.giverHome(id);
@@ -471,7 +453,6 @@ export class QuestSystem {
       return false;
     }
     r.k = 0;
-    // follow the player's breadcrumb trail (around buildings), straight at them when close
     const end = this.trailBase + this.trail.length;
     let cur = Math.max(this.trailBase, this.cursor.get(r) ?? end);
     if (d < 7) cur = end;
@@ -493,7 +474,6 @@ export class QuestSystem {
     return true;
   }
 
-  /** Player breadcrumbs for followers (escort / reindeer). */
   private trail: Pt2[] = [];
   private trailBase = 0;
   private cursor = new WeakMap<QuestRun, number>();
@@ -512,7 +492,6 @@ export class QuestSystem {
     }
   }
 
-  // ------------------------------------------------------------------ sim-side tick
   tick(s: SimState, dt: number): void {
     this.state = s;
     const q = questsOf(s);
@@ -521,7 +500,6 @@ export class QuestSystem {
     const p = s.player;
     c.s = s;
     c.dt = dt;
-    // observations
     const pday = s.party?.day ?? 0;
     const today = s.party?.today ?? 0;
     const plunge = s.ice?.plungeSeq ?? 0;
@@ -551,13 +529,11 @@ export class QuestSystem {
     c.celebPos = null;
     if (h && s.time >= h.start && s.time < h.end) {
       const pos = livePos(this.o.events.places, h, s.time);
-      // where this client draws the celebrity; none while its crowd is not drawn yet
       const at = this.o.events.rules.starAt(h, pos);
       if (at !== STAR_AWAY) c.celebPos = { x: pos[0], z: pos[1] };
     }
     Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout });
 
-    // solo quests
     for (const r of [...q.active]) {
       const def = QUEST_BY_ID.get(r.id);
       if (!def) {
@@ -612,7 +588,6 @@ export class QuestSystem {
     if (q.focus >= q.active.length) q.focus = 0;
   }
 
-  // ------------------------------------------------------------------ talking
   private nearGiver(s: SimState): GiverSpot | null {
     const p = s.player;
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;
@@ -644,7 +619,6 @@ export class QuestSystem {
     return q.done[def.id] === undefined || q.done[def.id] < day(s);
   }
 
-  /** E prompt label (context action), null = nothing quest-related here. */
   label(s: SimState): string | null {
     const t = this.coop.passTarget(s);
     if (t) return `Pass the baton to ${escapeText(t.nick)} 🏃`;
@@ -654,7 +628,6 @@ export class QuestSystem {
     return `Talk to ${escapeText(gv.label)}${this.turnInReady(s, g.id) ? " · hand in quest" : ""}`;
   }
 
-  /** E at a giver / relay hand-off. */
   interact(s: SimState): boolean {
     if (this.o.choice.isOpen) return false;
     if (this.coop.passTarget(s)) return this.coop.pass(s);
@@ -731,7 +704,6 @@ export class QuestSystem {
         : { id: `take:${def.id}`, label: "Accept", sub: reward },
       { id: `back:${def.giver}`, label: "Not now" },
     ];
-    // the giver says the pitch; the steps show in the tracker and the phone once it is accepted
     this.o.choice.open({
       title: def.title,
       key: `quest:${def.id}`,
@@ -764,7 +736,6 @@ export class QuestSystem {
         const def = QUEST_BY_ID.get(arg);
         if (!def) return;
         const why = def.blocked?.(this.ctx);
-        // the giver answers on the prompt line and the offer stays up
         if (why) return this.openOffer(s, def, why);
         if (q.active.length >= MAX_SOLO)
           return this.openOffer(s, def, `"You already have ${MAX_SOLO} quests going. Finish one, or give one up with its giver."`);
@@ -810,7 +781,6 @@ export class QuestSystem {
     }
   }
 
-  // ------------------------------------------------------------------ tracker focus
   private views(s: SimState): { title: string; step: string; prog: string; who: string; target: Target | null }[] {
     const out: { title: string; step: string; prog: string; who: string; target: Target | null }[] = [];
     const c = this.ctx;
@@ -831,10 +801,8 @@ export class QuestSystem {
     return out;
   }
 
-  /** armed by the first quit press: the second press within 4 s really quits */
   private quitArm: { title: string; t: number } | null = null;
 
-  /** Quit the quest shown in the tracker (Backspace or "✖ quit"): press twice to confirm. */
   quitFocused(): void {
     const s = this.state;
     if (!s) return;
@@ -870,7 +838,6 @@ export class QuestSystem {
     this.hudT = 1;
   }
 
-  // ------------------------------------------------------------------ render
   update(dt: number, s: SimState, camera: THREE.Camera, hidden: boolean): void {
     this.state = s;
     this.time += dt;
@@ -887,11 +854,9 @@ export class QuestSystem {
         ? { key: `quest:${focus.title}`, x: focus.target.x, z: focus.target.z, label: focus.target.label, icon: focus.target.icon }
         : null;
 
-    // givers
     this.actors.begin();
     const p = s.player;
     const mine = this.coop.mine();
-    // only the NEAREST_OFFERS closest givers with a new quest get a "!" (head + maps); ? and 👥 always show
     const offers = this.givers
       .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d)))
       .sort((a, b) => d2(p.x, p.z, a.rx, a.rz) - d2(p.x, p.z, b.rx, b.rz))
@@ -928,12 +893,10 @@ export class QuestSystem {
         const act = spd > 0.4 ? "walk" : g.id === "sculptor" ? "shovel" : g.id === "tourist" && !mine ? "phone" : dp < 6 ? "wave" : "idle";
         this.actors.set(a, g.rx, gy, g.rz, yaw, act, spd);
       } else g.actor = null;
-      // marker over the head: ? = ready to hand in, 👥 = co-op group to join, ! = something to offer
       let mark = "";
       if (this.turnInReady(s, g.id)) mark = "?";
       else if (this.coop.joinable(g.id).length) mark = "👥";
       else if (offers.includes(g.id)) mark = "!";
-      // nearby mode: only close (fading 60-95 m), depth-tested; off: none; all: the old 300 m
       const mkm = markerMode();
       const ga = mkm === "all" ? 1 : mkm === "off" ? 0 : fadeBand(dc, MARK.giverNear, MARK.giverFar);
       const show = !!mark && !indoors && !hidden && !markerCtx.hide && dc < 300 && ga > 0.01;
@@ -967,7 +930,6 @@ export class QuestSystem {
           kind: "quest",
         });
     }
-    // quest extras: stranded safari tourists, the one-booted guest…
     if (!indoors) {
       this.ctx.s = s;
       for (const r of q.active) {
@@ -981,7 +943,6 @@ export class QuestSystem {
     }
     this.actors.end();
 
-    // the flying ski boot
     let bootAt: Pt2 | null = null;
     for (const r of q.active) bootAt ??= QUEST_BY_ID.get(r.id)?.boot?.(r) ?? null;
     this.boot.visible = !!bootAt && !indoors;
@@ -990,7 +951,6 @@ export class QuestSystem {
       this.boot.rotation.set(0.3, this.time * 0.8, 0.5);
     }
 
-    // the escaped reindeer
     const deerRun = q.active.find((r) => QUEST_BY_ID.get(r.id)?.deer);
     this.deer.visible = !!deerRun && !indoors;
     if (deerRun) {
@@ -1005,7 +965,6 @@ export class QuestSystem {
       legs.forEach((l, i) => (l.rotation.x = (i % 2 === (i < 2 ? 0 : 1) ? 1 : -1) * sw));
     }
 
-    // tracker (4 Hz)
     this.hudT += dt;
     if (this.hudT > 0.25 || dt === 0) {
       this.hudT = 0;
@@ -1024,7 +983,6 @@ export class QuestSystem {
             }
           : null,
       );
-      // keep the HUD "Today in Levi" panel clear of the taller top-left panel
       const tl = this.o.hudRoot.querySelector(".hud-tl") as HTMLElement | null;
       const ev = this.o.hudRoot.querySelector(".ev-panel:not(.ev-mirror)") as HTMLElement | null;
       if (tl && ev) {

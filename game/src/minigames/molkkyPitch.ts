@@ -4,29 +4,19 @@
  * functions of the world as the caller hands it over, so a unit test can run them; nothing here draws.
  */
 
-/** From the throwing line to the front row of pins (m). */
 export const LINE_DIST = 3.5;
-/**
- * The pitch, in its own frame (along the throw from the line, and across it): room behind the line for the thrower,
- * the two locals and the fire basket; past the line the pins and the ground they scatter over in a long game.
- */
 export const PITCH_BACK = 2.5;
 export const PITCH_FRONT = 9;
 export const PITCH_HALF = 3.2;
 /** Where a pin may stand: past this much of the lane (pins do not come back to the line) and this far in from the edges (m). */
 export const FIELD_NEAR = 1;
 export const FIELD_INSET = 0.4;
-/** The scoreboard sign stands this far outside the pitch's side (m). */
 const SIGN_OUT_M = 0.6;
-/** Spacing of the probes that check the pitch is clear, and their radius: the radius covers the gaps between them (m). */
 const PROBE_STEP = 0.5;
 const PROBE_R = 0.4;
-/** Most the ground may rise or fall over the pitch (m). */
 const PITCH_SLOPE_M = 0.45;
-/** Step of a slide when looking for what stops it (m). */
 const SLIDE_STEP = 0.04;
 
-/** The throwing line's centre and the unit direction of the throw. */
 export interface PitchFrame {
   x: number;
   z: number;
@@ -34,27 +24,20 @@ export interface PitchFrame {
   dz: number;
 }
 
-/** The world as the pitch sees it. */
 export interface PitchGround {
-  /** Cheap tests: can a pitch be here at all (off roads, pistes, lakes, buildings, doors, event spots)? */
   open(x: number, z: number, r: number): boolean;
-  /** Is the circle free of everything solid or covering (props, poles, signs, trees, snow banks)? */
   free(x: number, z: number, r: number): boolean;
   height(x: number, z: number): number;
 }
 
-/** Distance along the throw from the line. */
 export const alongOf = (f: PitchFrame, x: number, z: number): number => (x - f.x) * f.dx + (z - f.z) * f.dz;
-/** Distance across the lane (positive towards (−dz, dx)). */
 export const acrossOf = (f: PitchFrame, x: number, z: number): number => -(x - f.x) * f.dz + (z - f.z) * f.dx;
 
-/** Is (x, z) on the pitch, at least `inset` m in from its edges? */
 export function onPitch(f: PitchFrame, x: number, z: number, inset = 0): boolean {
   const a = alongOf(f, x, z);
   return a >= -PITCH_BACK + inset && a <= PITCH_FRONT - inset && Math.abs(acrossOf(f, x, z)) <= PITCH_HALF - inset;
 }
 
-/** Is (x, z) where a pin may stand: past FIELD_NEAR and FIELD_INSET in from the pitch's far end and sides? */
 export function inField(f: PitchFrame, x: number, z: number): boolean {
   const a = alongOf(f, x, z);
   return a >= FIELD_NEAR && a <= PITCH_FRONT - FIELD_INSET && Math.abs(acrossOf(f, x, z)) <= PITCH_HALF - FIELD_INSET;
@@ -85,15 +68,10 @@ export function slideDistance(
   return d;
 }
 
-/** Rings searched round a spot that is taken, and spots per ring (restSpot). */
 const REST_RINGS = 30;
 const REST_RING_M = 0.1;
 const REST_SPOTS = 12;
 
-/**
- * Where a pin wanted at (x, z) stands: there if it may (`ok`), else the nearest spot on rings round it that may, in a
- * fixed order so the answer depends only on the inputs. Writes out.x / out.z; false (out unchanged) if none within 3 m.
- */
 export function restSpot(x: number, z: number, ok: (x: number, z: number) => boolean, out: { x: number; z: number }): boolean {
   if (ok(x, z)) {
     out.x = x;
@@ -133,7 +111,6 @@ export function settleSpot(
   out.z = lastFreeZ;
 }
 
-/** Is the whole pitch clear for a throwing line at (x, z) facing (dx, dz)? Cheap tests over all of it first. */
 export function pitchClear(g: PitchGround, f: PitchFrame): boolean {
   const rx = -f.dz,
     rz = f.dx;
@@ -155,17 +132,12 @@ export function pitchClear(g: PitchGround, f: PitchFrame): boolean {
   return true;
 }
 
-/** Candidate rings round the village square: first radius, last, step (m); spots per ring; headings tried per spot. */
 const RING_FIRST = 24;
 const RING_LAST = 80;
 const RING_STEP = 4;
 const RING_SPOTS = 24;
 const HEADINGS = 4;
 
-/**
- * The pitch nearest the square, 24-80 m out: rings outwards, a fixed order of spots on each and four headings per
- * spot, the first whose whole pitch is clear. The same world gives the same pitch on every client.
- */
 export function findPitch(g: PitchGround, cx: number, cz: number): PitchFrame | null {
   const f: PitchFrame = { x: 0, z: 0, dx: 0, dz: 0 };
   for (let r = RING_FIRST; r <= RING_LAST; r += RING_STEP)
@@ -183,7 +155,6 @@ export function findPitch(g: PitchGround, cx: number, cz: number): PitchFrame | 
   return null;
 }
 
-/** Along the lane from the line, the spots tried for the sign, nearest the thrower first (m); its clearance (m). */
 const SIGN_ALONG = [0.5, -1, 2, -2];
 const SIGN_R = 0.3;
 
@@ -195,7 +166,6 @@ export function signSpot(g: PitchGround, f: PitchFrame, out: { x: number; z: num
   const rx = -f.dz,
     rz = f.dx;
   for (let i = 0; i <= SIGN_ALONG.length * 2; i++) {
-    // the last round is the first spot again, taken whatever is there
     const k = i % (SIGN_ALONG.length * 2);
     const along = SIGN_ALONG[k >> 1],
       l = (k & 1 ? -1 : 1) * (PITCH_HALF + SIGN_OUT_M);
@@ -209,20 +179,11 @@ export function signSpot(g: PitchGround, f: PitchFrame, out: { x: number; z: num
   }
 }
 
-/** What the mölkky does on its next step (stickStep). */
 export const STICK_MOVE = 0;
-/** It glances back off something it flies into low. */
 export const STICK_BOUNCE = 1;
-/** Sliding on the snow, it stops against something or at the pitch's edge. */
 export const STICK_STOP = 2;
-/** It came down from above into something (a lob over a spruce's skirt or a roof): put it on the nearest free ground. */
 export const STICK_SETTLE = 3;
 
-/**
- * The mölkky at (px, pz), `abovePrev` m over the ground, about to move to (nx, nz), `aboveNext` m over it. Anything
- * lower than `low` m over the ground meets it (a tree's skirt, a board, a wall); above that it flies over. `free`
- * says whether it fits at a point.
- */
 export function stickStep(
   f: PitchFrame,
   px: number,
@@ -236,7 +197,6 @@ export function stickStep(
   free: (x: number, z: number) => boolean,
 ): number {
   if (aboveNext < low && !free(nx, nz)) {
-    // from above, or already inside it: there is no side it came in by to bounce back to
     if (abovePrev >= low || !free(px, pz)) return STICK_SETTLE;
     return landed ? STICK_STOP : STICK_BOUNCE;
   }
@@ -244,7 +204,6 @@ export function stickStep(
   return STICK_MOVE;
 }
 
-/** Is (x, z) at least `min` m from every standing pin (up) in the list? */
 export function clearOfPins(x: number, z: number, pins: readonly { x: number; z: number; up: boolean }[], min: number): boolean {
   for (let i = 0; i < pins.length; i++) {
     const p = pins[i];

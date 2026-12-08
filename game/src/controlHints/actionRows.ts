@@ -3,7 +3,6 @@ export interface ActionHintRow {
   label: string;
 }
 
-/** Turn the bottom prompt's trusted E/Q markup into rows for the side control guide. */
 export function actionHintRows(html: string, key: "E" | "Q"): ActionHintRow[] {
   const parts = html.split(new RegExp(` · (?=<b>(?:Hold )?${key}</b>)`));
   const out: ActionHintRow[] = [];

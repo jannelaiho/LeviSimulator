@@ -26,28 +26,17 @@ import { freeSpotNear } from "./freeSpot";
 import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 
-/**
- * The beam's price (€). One flat fee, on purpose dearer than any taxi in the resort (a 6 km night ride is
- * about €41): the taxi stays the sensible way, walking stays free, the beam is the impatient-friend tax.
- */
 export const BEAM_FEE = 60;
-/** a "can't right now" blocks travel to that player for this long (s) */
 const NOT_NOW_S = 600;
-/** closer than this (m): just walk */
 const TAXI_MIN = 120;
 const BEAM_MIN = 40;
-/** the taxi drop is further than this from them: say so */
 const ROAD_NOTE = 25;
-/** no drivable road within this: no taxi */
 const ROAD_MAX = 1500;
-/** how often a booked taxi's drop is moved after the player it goes to (s) */
 const FOLLOW_S = 0.5;
 
-/** Where a prompt wants you to go. follow = a player id (their live position), else the fixed x/z (interior: its door). */
 export interface MeetDest {
   label: string;
   follow: number;
-  /** the players this is about: all of them gone = the trip is off */
   who: number[];
   x: number;
   z: number;
@@ -69,7 +58,6 @@ export interface MeetupOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** something that should not be beamed / taxied out of (minigame, ride, conga…): a short reason, else null */
   busy?: () => string | null;
 }
 
@@ -86,23 +74,19 @@ export class Meetup {
   private segs: number[] | null = null;
   private ride: { dest: MeetDest; name: string; nick: string; obj: TaxiState | null; t0: number } | null = null;
   private followT = 0;
-  /** nearest-road result, reused (the drop is looked up a few times a second while a taxi is booked) */
   private road = { x: 0, z: 0, d: 0 };
 
   constructor(private o: MeetupOptions) {}
 
-  /** They said "can't right now" to my invite. */
   notNow(nick: string): void {
     this.notNowT.set(nick.toLowerCase(), Date.now() + NOT_NOW_S * 1000);
     saveNotNow(this.notNowT);
   }
 
-  /** They invited me: travel to them is fine again. */
   invitedBy(nick: string): void {
     if (this.notNowT.delete(nick.toLowerCase())) saveNotNow(this.notNowT);
   }
 
-  /** Both options for a destination (reasons when not). */
   plan(dest: MeetDest, s: SimState): MeetPlan {
     const out: MeetPlan = { dist: 0, taxi: null, taxiWhy: "", beam: null, beamWhy: "" };
     const off = this.offLimits(dest);
@@ -115,7 +99,6 @@ export class Meetup {
     out.dist = Math.hypot(w.x - p.x, w.z - p.z);
     const busy = this.o.busy?.() ?? null;
     const money = s.stats.money;
-    // taxi
     const lt = this.localWhy(s, false) || busy;
     const rp = this.roadPoint(w.x, w.z);
     if (lt) out.taxiWhy = lt;
@@ -132,7 +115,6 @@ export class Meetup {
           note: w.vehicle ? "they're on the move: nearest road" : rp.d > ROAD_NOTE ? `nearest road, ${km(rp.d)} from them` : "",
         };
     }
-    // beam
     const lb = this.localWhy(s, true) || busy;
     if (lb) out.beamWhy = lb;
     else if (out.dist < BEAM_MIN) out.beamWhy = "close enough to walk";
@@ -147,7 +129,6 @@ export class Meetup {
     return out;
   }
 
-  /** What the keys cannot say: why an option is missing, where the taxi stops ("" = nothing to add). */
   offerNote(m: MeetPlan): string {
     const notes: string[] = [];
     if (m.taxi?.note) notes.push(m.taxi.note);
@@ -156,7 +137,6 @@ export class Meetup {
     return notes.join(" · ");
   }
 
-  /** Taxi to a player in the room by id (phone: Ruber's Friends, Together). */
   taxiTo(id: number, label?: string): boolean {
     return this.go("taxi", this.playerDest(id, label));
   }
@@ -166,12 +146,10 @@ export class Meetup {
     return { label: label ?? r?.nick ?? "them", follow: id, who: [id], x: r?.cur?.x ?? 0, z: r?.cur?.z ?? 0, interior: r?.cur?.interior ?? "" };
   }
 
-  /** The person, not the prompt's label ("Aino", not "Aino: Sauna at Hullu Poro"). */
   nickOf(dest: MeetDest): string {
     return this.o.net.remotes.map.get(dest.follow || dest.who[0])?.nick ?? dest.label;
   }
 
-  /** Confirm: order the taxi / beam now (the destination is resolved now). False + a toast with the reason. */
   go(kind: "taxi" | "beam", dest: MeetDest): boolean {
     const s = this.o.getState();
     const m = this.plan(dest, s);
@@ -195,20 +173,17 @@ export class Meetup {
     return true;
   }
 
-  /** Every frame: the booked taxi's drop follows the player; they left = cancel / refund (the sim decides which). */
   update(s: SimState): void {
     const r = this.ride;
     if (!r) return;
     const t = driveOf(s).taxi;
     if (!r.obj) {
       if (t && t.dest.name === r.name && t.phase === "coming") r.obj = t;
-      // the sim said no (it toasts why)
       else if (now() - r.t0 > 2) this.ride = null;
       return;
     }
     if (t !== r.obj || t.arrive || !taxiDropOpen(t)) return void (this.ride = null);
     const tn = now();
-    // our own socket dropping for a moment is not them leaving
     if (tn < this.followT || !this.o.net.client.isOnline) return;
     this.followT = tn + FOLLOW_S;
     const w = this.offLimits(r.dest) ? null : this.where(r.dest);
@@ -222,12 +197,9 @@ export class Meetup {
       this.o.commands.push({ type: "drive", cmd: { a: "moveTaxiDrop", x: rp.x, z: rp.z } });
   }
 
-  /** Debug / tests: the player a booked taxi is following, if any. */
   get trip(): string | null {
     return this.ride ? this.ride.nick : null;
   }
-
-  // ------------------------------------------------------------------ internals
 
   private offLimits(d: MeetDest): string {
     const t = Date.now();
@@ -238,7 +210,6 @@ export class Meetup {
     return "";
   }
 
-  /** Live target point (indoors: outside their venue's door). null = gone / unknown. */
   private where(d: MeetDest): { x: number; z: number; fx: number; fz: number; mode: string; vehicle: boolean; out: [number, number] | null } | null {
     const net = this.o.net;
     if (!net.client.isOnline) return null;
@@ -246,7 +217,7 @@ export class Meetup {
       const dw = this.o.interiors.interiorWorld(interior)?.door;
       if (!dw) return null;
       const ox = -Math.sin(dw.yaw),
-        oz = -Math.cos(dw.yaw); // the way out
+        oz = -Math.cos(dw.yaw);
       return { x: dw.x + ox * 2.5, z: dw.z + oz * 2.5, fx: dw.x, fz: dw.z, mode: "inside", vehicle: false, out: [ox, oz] as [number, number] };
     };
     if (d.follow) {
@@ -260,7 +231,6 @@ export class Meetup {
     return { x: d.x, z: d.z, fx: d.x, fz: d.z, mode: "walk", vehicle: false, out: null };
   }
 
-  /** Why the local player can't go right now ("" = can). */
   private localWhy(s: SimState, beam: boolean): string {
     const p = s.player;
     if (!this.o.net.client.isOnline) return "offline";
@@ -282,7 +252,6 @@ export class Meetup {
     return freeSpotNear(this.o.world, x, z, out ? [0, 1.5, 3, 4.5, 6, 8, 10] : [3, 4, 5.5, 7, 9, 12, 15, 19]);
   }
 
-  /** Nearest point on a drivable road (main / street / service). The result object is reused: read it at once. */
   private roadPoint(x: number, z: number): { x: number; z: number; d: number } | null {
     if (!this.segs) {
       const a: number[] = [];
@@ -315,7 +284,6 @@ export class Meetup {
 
 const NOT_NOW_KEY = "levisim.meetNotNow";
 
-/** The stored "can't right now" blocks that have not run out (storage blocked or garbled = none). */
 function loadNotNow(): Map<string, number> {
   const out = new Map<string, number>();
   try {
@@ -323,9 +291,7 @@ function loadNotNow(): Map<string, number> {
     const t = Date.now();
     if (raw && typeof raw === "object")
       for (const [k, v] of Object.entries(raw)) if (typeof v === "number" && v > t && v - t <= NOT_NOW_S * 1000) out.set(k, v);
-  } catch {
-    // private mode / a garbled value: start with no blocks
-  }
+  } catch {}
   return out;
 }
 
@@ -335,7 +301,5 @@ function saveNotNow(m: Map<string, number>): void {
   for (const [k, v] of m) if (v > t) keep[k] = v;
   try {
     localStorage.setItem(NOT_NOW_KEY, JSON.stringify(keep));
-  } catch {
-    // private mode: the block lasts as long as this page
-  }
+  } catch {}
 }

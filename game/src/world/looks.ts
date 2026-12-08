@@ -1,17 +1,5 @@
 // Landmark and street-style dressing for town buildings, called from town.ts addBuilding().
-//
-// Reference photos were used for shapes, colours and proportions only; signs carry the game's parody names.
-//  - pedestrian core (Keskuskuja / Torikuja / Levin tori / Hissitie): buildings fronting those streets get the
-//    village style: alternating falu red / brown / ochre timber upper floors, white trim, a white rendered ground
-//    floor with scattered dark stone shapes on a rough stone plinth, white balconies, some white arcades;
-//  - Levin tori (the spawn hotel's square): 4-5 storeys, low gables with deep dark eaves, facades banded in brown
-//    timber / white panel / dark slate over split stone, glass balconies, a vertical hotel blade sign;
-//  - landmarks: Zero Point (three gables, red accents, lit sign, balcony), Mary's Chapel (white, free-standing
-//    lattice bell tower), Hotel Levi Panorama (6 storeys, glazed stair core), Myllyn Pappa (sign cupola),
-//    Old Pals (white balconies, black fascia, lantern), Bar Iihku (raised corner entrance, canopy, glazed terrace).
-//
 // Everything here draws with its own random streams (never the town's shared one), so adding it does not move any
-// procedural door, icicle or prop elsewhere.
 import * as THREE from "three";
 import type { BuildingData, Pt, RoadData, VenueData } from "../types";
 import { type MeshBuilder, Proto, box, cyl, place, rod } from "./mesh";
@@ -38,7 +26,6 @@ export const LOOK = {
   glassLit: C("#e0a868"),
 };
 
-/** Stable 32-bit hash of a string (+ salt). */
 export function hashStr(s: string, salt = 0): number {
   let h = (2166136261 ^ salt) >>> 0;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
@@ -46,15 +33,11 @@ export function hashStr(s: string, salt = 0): number {
 }
 export const lookRng = (id: string, salt = 0): (() => number) => rng(hashStr(id, salt) ^ 0x5bd1e995);
 
-// ------------------------------------------------------------------ pedestrian core streets
-
-/** OSM street names of the pedestrian core (roads carry `name` since the audit's build). */
 const CORE_NAMES = new Set(["Keskuskuja", "Torikuja", "Mariankuja", "Hiihtäjänkuja", "Levin tori", "Hissitie"]);
 const CORE_C: [number, number] = [-1460, -1770];
 const CORE_R = 330;
 
 export class CoreStreets {
-  /** segments [ax, az, bx, bz, halfWidth] */
   readonly segs: number[] = [];
   constructor(roads: RoadData[]) {
     for (const r of roads) {
@@ -67,7 +50,6 @@ export class CoreStreets {
       }
     }
   }
-  /** distance from (x, z) to the nearest core street centreline */
   dist(x: number, z: number): number {
     const s = this.segs;
     let best = Infinity;
@@ -82,7 +64,6 @@ export class CoreStreets {
     }
     return best;
   }
-  /** Walls (edge indices of an outward-oriented footprint, outward normal (-uz, ux)) facing a core street. */
   edges(pts: Pt[]): number[] {
     const out: number[] = [];
     for (let i = 0; i < pts.length; i++) {
@@ -100,28 +81,18 @@ export class CoreStreets {
   }
 }
 
-/** Timber colour of a core-street building: falu red / warm brown / ochre, alternating by building. */
 export function coreColor(id: string): THREE.Color {
   const k = hashStr(id, 7) % 3;
   return C(k === 0 ? "#7c2a20" : k === 1 ? "#6e4628" : "#a8742f");
 }
 
-/** Per-building style the town passes into its facade code. */
 export interface LookStyle {
-  /** core-street walls (edge indices) */
   core: Set<number>;
-  /** whole building in the core style (white ground floor all round, white trim) */
   coreAll: boolean;
   levintori: boolean;
   r: () => number;
 }
 
-// ------------------------------------------------------------------ banded walls
-
-/**
- * Walls like town.ts addWalls (same uv mapping, so the window atlas lines up), but split into rows (a ground-floor
- * band up to `split`) and columns of `colW` m, each coloured by `colorAt(edge, column, groundRow)`.
- */
 export function bandedWalls(
   b: Builder,
   pts: Pt[],
@@ -173,14 +144,12 @@ export function bandedWalls(
   }
 }
 
-/** Colour of a Levin tori facade band (column `c` of wall `edge`). */
 export function toriBand(id: string, base: THREE.Color, edge: number, c: number, low: boolean, accent: boolean): THREE.Color {
   const h = (hashStr(id, edge * 131 + c * 7 + (low ? 3 : 0)) % 1000) / 1000;
   if (low) return accent ? LOOK.orange : h < 0.6 ? LOOK.stone : h < 0.8 ? LOOK.slate : base;
   return h < 0.55 ? base : h < 0.8 ? LOOK.white : LOOK.slate;
 }
 
-/** A dark irregular stone shape set into white render (wall frame F, centre s / y, size). */
 export function speck(B: MeshBuilder, F: WallFrame, s: number, y: number, size: number, r: () => number): void {
   const n = [F.nx, 0, F.nz];
   const a = r() * Math.PI;
@@ -192,8 +161,6 @@ export function speck(B: MeshBuilder, F: WallFrame, s: number, y: number, size: 
   const c = LOOK.speck.clone().multiplyScalar(0.8 + r() * 0.4);
   quadN(B, pt(0), pt(1), pt(2), pt(3), c, n);
 }
-
-// ------------------------------------------------------------------ hook context
 
 export interface LookCtx {
   bd: BuildingData;
@@ -216,7 +183,6 @@ export interface LookCtx {
   roofC: THREE.Color;
   r: () => number;
   balcony: (rail: THREE.Color) => Proto;
-  /** a lit canvas sign set (one mesh, culled by distance with the venue signs) */
   addSign: (o: THREE.Object3D) => void;
   lights: LightSource[];
   core: Set<number>;
@@ -230,7 +196,6 @@ const frameOf = (pts: Pt[], i: number): WallFrame => {
 };
 const yawOf = (F: WallFrame) => Math.atan2(F.nx, F.nz);
 
-/** Canvas sign set: quads (centre x/y/z, yaw facing, w/h) cut from one canvas row each; one mesh, emissive. */
 export type SignItem = {
   draw: (g: CanvasRenderingContext2D, w: number, h: number) => void;
   px: number;
@@ -264,7 +229,6 @@ export function canvasSigns(items: SignItem[], W = 512): THREE.Mesh {
       s = Math.sin(it.yaw);
     for (const side of it.both ? [1, -1] : [1]) {
       const base = pos.length / 3;
-      // local +x along the sign, facing +z of yaw (mirrored quad for the back so the text reads correctly)
       for (const [lx, ly] of [
         [-0.5, -0.5],
         [0.5, -0.5],
@@ -281,7 +245,6 @@ export function canvasSigns(items: SignItem[], W = 512): THREE.Mesh {
     }
     y0 += rowH[k];
   });
-  // centre the geometry on the mesh position (town.ts culls signs by their position)
   let cx = 0,
     cy = 0,
     cz = 0;
@@ -336,14 +299,11 @@ function lettering(text: string, fg: string, bg: string | null, glow: string | n
   };
 }
 
-// ------------------------------------------------------------------ street dressing (core)
-
-/** Extra white balconies on a core-street wall of a building without its own (commercial / houses). */
 export function coreBalconies(c: LookCtx, edge: number): void {
   const F = frameOf(c.pts, edge);
   if (F.len < 7 || c.bd.levels < 2) return;
   const bp = c.balcony(LOOK.white);
-  const full = c.r() < 0.35; // some run the full width of the facade
+  const full = c.r() < 0.35;
   for (let k = 0; (k + 1) * CELL_M <= F.len; k++) {
     const s = (k + 0.5) * CELL_M;
     if (!full && (k % 3 === 1 || c.r() < 0.3)) continue;
@@ -353,7 +313,6 @@ export function coreBalconies(c: LookCtx, edge: number): void {
   }
 }
 
-/** A white colonnade (round columns, a deck on top) in front of a venue storefront: covered arcade. */
 export function coreArcade(c: LookCtx): void {
   const F = frameOf(c.pts, c.doorEdge);
   if (F.len < 9) return;
@@ -373,7 +332,6 @@ export function coreArcade(c: LookCtx): void {
     c.D.add(colP, place(x, g - 0.1, z, 0, 1, y0 - g + 0.1, 1, m4));
     c.q.addCircle(x, z, 0.2);
   }
-  // deck: white slab with a balustrade, snow on top
   board(c.D, F, s0, s1, y0, y0 + 0.28, dep + 0.2, LOOK.white, 3);
   const n = [0, 1, 0];
   quadN(
@@ -396,11 +354,9 @@ export function coreArcade(c: LookCtx): void {
   );
   board(c.D, F, s0, s1, y0 + 1.15, y0 + 1.25, dep + 0.15, LOOK.white, 3);
   for (let s = s0; s <= s1; s += 0.5) board(c.D, F, s - 0.03, s + 0.03, y0 + 0.28, y0 + 1.15, dep + 0.16, LOOK.white, 0);
-  // spotlights under the deck
   for (let s = s0 + 1.5; s < s1; s += 3) c.glow.add(F.ax + F.ux * s + F.nx * 2.5, F.az + F.uz * s + F.nz * 2.5, 3.5, 0.3);
 }
 
-/** Bracket for a projecting (hanging) sign; returns the sign's centre and yaw (board perpendicular to the wall). */
 export function hangingBracket(c: LookCtx): { x: number; y: number; z: number; yaw: number } | null {
   if (c.doorEdge < 0) return null;
   const F = frameOf(c.pts, c.doorEdge);
@@ -414,7 +370,6 @@ export function hangingBracket(c: LookCtx): { x: number; y: number; z: number; y
   return { x: F.ax + F.ux * s + F.nx * 0.72, y: y + 0.02, z: F.az + F.uz * s + F.nz * 0.72, yaw: yawOf(F) + Math.PI / 2 };
 }
 
-/** Round or rectangular hanging sign with the venue's (parody) name. */
 export function hangingSignItem(name: string, round: boolean, at: { x: number; y: number; z: number; yaw: number }) {
   return {
     draw: (g: CanvasRenderingContext2D, w: number, h: number) => {
@@ -459,12 +414,8 @@ export function hangingSignItem(name: string, round: boolean, at: { x: number; y
   };
 }
 
-// ------------------------------------------------------------------ landmarks
-
-/** Zero Point: three parallel gables towards the street, red accent panels, yellow window surrounds, lit sign, balcony. */
 export function zeroPoint(c: LookCtx): void {
   const { pts } = c;
-  // the long wall facing the nearest road (the lift street) carries the three gable ends
   let best = -1,
     bs = Infinity;
   for (let i = 0; i < pts.length; i++) {
@@ -485,7 +436,6 @@ export function zeroPoint(c: LookCtx): void {
     return Math.abs(G.ux * F.nx + G.uz * F.nz) * G.len;
   };
   const depth = Math.max(8, Math.min(adj((best + n - 1) % n), adj((best + 1) % n)));
-  // frame: A inwards (ridge direction), B along the street wall
   const f = { ax: -F.nx, az: -F.nz, bx: F.ux, bz: F.uz };
   const a0 = F.ax * f.ax + F.az * f.az,
     b0 = F.ax * f.bx + F.az * f.bz;
@@ -496,7 +446,6 @@ export function zeroPoint(c: LookCtx): void {
     const rise = (w / 2) * Math.tan((pitch * Math.PI) / 180);
     gableSection(c.roofs, c.walls, c.info, f, a0 - 0.3, a0 + depth, b0 + k * w, b0 + (k + 1) * w, c.top + 0.05, rise, style);
   }
-  // red accent panels at the gable junctions and round the right-hand entrance; yellow window surrounds
   for (const s of [w, 2 * w]) board(c.D, F, s - 0.7, s + 0.7, c.ground + 0.3, c.top, 0.06, LOOK.red);
   board(c.D, F, 2.6 * w, 3 * w - 0.4, c.ground + 0.3, c.ground + 3.1, 0.05, LOOK.red, 1);
   for (const [s, y] of [
@@ -521,10 +470,8 @@ export function zeroPoint(c: LookCtx): void {
       [F.nx, 0, F.nz],
     );
   }
-  // the balcony (Christmas Peace is declared from it) on the right-hand gable
   const bs2 = 2.5 * w;
   c.D.add(c.balcony(LOOK.white), place(F.ax + F.ux * bs2, c.ground + 3.45, F.az + F.uz * bs2, yawOf(F), 2.2, 1, 1.1, m4));
-  // lit name sign on the middle gable: red / white letters
   const sx = F.ax + F.ux * 1.5 * w + F.nx * 0.1,
     sz = F.az + F.uz * 1.5 * w + F.nz * 0.1;
   c.addSign(
@@ -561,7 +508,6 @@ export function zeroPoint(c: LookCtx): void {
   c.lights.push({ x: sx + F.nx * 2, y: c.ground + 5.2, z: sz + F.nz * 2, color: C("#ffb0a0"), intensity: 50, distance: 16 });
 }
 
-/** Mary's Chapel: a free-standing slender white lattice bell tower beside the chapel (the ridge belfry is gone). */
 export function chapelTower(c: LookCtx): void {
   const ridge = c.info.ridge;
   if (!ridge) return;
@@ -569,7 +515,6 @@ export function chapelTower(c: LookCtx): void {
   const L = Math.hypot(x1 - x0, z1 - z0) || 1;
   const dx = (x1 - x0) / L,
     dz = (z1 - z0) / L;
-  // candidates: beyond either gable end, a little to the side; keep the one farthest from the door, off roads
   let at: [number, number] | null = null,
     bestS = -Infinity;
   const door = c.doorEdge >= 0 ? frameOf(c.pts, c.doorEdge).P(c.doorS, 0, 0, [0, 0, 0]) : [x0, 0, z0];
@@ -625,7 +570,6 @@ export function chapelTower(c: LookCtx): void {
   c.glow.add(tx, tz, 5, 0.25);
 }
 
-/** Hotel Levi Panorama: a glazed stair core on the longest wall and a glazed top floor. */
 export function panorama(c: LookCtx): void {
   const { pts } = c;
   let li = 0,
@@ -645,7 +589,6 @@ export function panorama(c: LookCtx): void {
     y1 = c.top + 1.6;
   const n = [F.nx, 0, F.nz];
   const P = (ss: number, y: number, dd: number) => F.P(ss, y, dd, [0, 0, 0]);
-  // glass faces (front lit in bands = stair landings), sides dark
   for (let y = y0 + 0.4; y < y1 - 0.3; y += 3.1) {
     const yt = Math.min(y1 - 0.3, y + 2.8);
     quadN(c.G, P(s - w / 2, y, d), P(s + w / 2, y, d), P(s + w / 2, yt, d), P(s - w / 2, yt, d), LOOK.glassLit.clone().multiplyScalar(0.42), n);
@@ -666,7 +609,6 @@ export function panorama(c: LookCtx): void {
   );
   c.q.addBox(F.ax + F.ux * s + (F.nx * d) / 2, F.az + F.uz * s + (F.nz * d) / 2, w / 2, d / 2, yawOf(F));
   c.glow.add(F.ax + F.ux * s + F.nx * 4, F.az + F.uz * s + F.nz * 4, 8, 0.35);
-  // glazed top floor: dark glass band with white rails round the long walls
   for (let i = 0; i < pts.length; i++) {
     const E = frameOf(pts, i);
     if (E.len < 8) continue;
@@ -699,7 +641,6 @@ export function panorama(c: LookCtx): void {
   }
 }
 
-/** Myllyn Pappa: square sign cupola with a dark pyramid roof and a weather vane on the roof; red door columns. */
 export function myllyn(c: LookCtx): void {
   const ridge = c.info.ridge;
   const cx = ridge ? (ridge[0] + ridge[3]) / 2 : c.pts.reduce((a, p) => a + p[0], 0) / c.pts.length;
@@ -715,7 +656,7 @@ export function myllyn(c: LookCtx): void {
       { geo: new THREE.ConeGeometry(sw * 0.82, 2.2, 4, 1).rotateY(Math.PI / 4).translate(0, sh + 1.1, 0), color: roofDark },
       { geo: new THREE.ConeGeometry(sw * 0.6, 0.9, 4, 1).rotateY(Math.PI / 4).translate(0, sh + 0.55, 0), color: SNOW },
       { geo: box(0.06, 1.4, 0.06, 0, sh + 2.6, 0), color: C("#202020") },
-      { geo: box(0.9, 0.35, 0.03, 0.3, sh + 3.0, 0), color: C("#202020") }, // vane
+      { geo: box(0.9, 0.35, 0.03, 0.3, sh + 3.0, 0), color: C("#202020") },
       { geo: box(0.7, 0.04, 0.04, 0, sh + 2.5, 0), color: C("#202020") },
       { geo: box(0.04, 0.04, 0.7, 0, sh + 2.5, 0), color: C("#202020") },
     ]),
@@ -753,9 +694,6 @@ export function myllyn(c: LookCtx): void {
   }
 }
 
-/** Old Pals (corner pub on Keskuskuja): black-and-gold pub front all round the ground floor (fascia with gold lines,
- * small awnings, lit small-pane windows with a round emblem decal, lanterns), a grey slate corner pier, white
- * balconies (stacked on the street gable, a projecting braced one on the corner side) and a black ladder. */
 export function oldPals(c: LookCtx): void {
   if (c.doorEdge < 0) return;
   const { pts } = c;
@@ -790,7 +728,6 @@ export function oldPals(c: LookCtx): void {
     const F = frameOf(pts, i);
     if (F.len < 3) continue;
     const yaw = yawOf(F);
-    // fascia band with gold borders
     board(c.D, F, 0.1, F.len - 0.1, yb + 2.95, yb + 3.55, 0.14, black);
     board(c.D, F, 0.15, F.len - 0.15, yb + 3.02, yb + 3.06, 0.16, gold, 0);
     board(c.D, F, 0.15, F.len - 0.15, yb + 3.44, yb + 3.48, 0.16, gold, 0);
@@ -805,7 +742,6 @@ export function oldPals(c: LookCtx): void {
         w: Math.min(6, F.len * 0.55),
         h: 0.42,
       });
-    // windows: black-mullioned small panes, warm light, emblem decal; awning above; lantern between
     for (let s = 1.6; s < F.len - 1.2; s += 2.6) {
       if (i === c.doorEdge && Math.abs(s - c.doorS) < 1.6) continue;
       const w0 = s - 0.75,
@@ -843,7 +779,6 @@ export function oldPals(c: LookCtx): void {
     }
     c.glow.add(F.ax + (F.ux * F.len) / 2 + F.nx * 2, F.az + (F.uz * F.len) / 2 + F.nz * 2, Math.min(9, F.len / 2), 0.35);
   }
-  // slate corner pier at the convex corner nearest the door edge's far end
   const D0 = frameOf(pts, c.doorEdge),
     Dn = frameOf(pts, (c.doorEdge + 1) % pts.length);
   const pierS = c.doorS < D0.len / 2 ? D0.len : D0.len;
@@ -853,7 +788,6 @@ export function oldPals(c: LookCtx): void {
     board(c.D, D0, pierS - 1.0, pierS + 0.12, y, y + 0.03, 0.135, C("#3c3f43"), 0);
     board(c.D, Dn, -0.12, 1.0, y, y + 0.03, 0.135, C("#3c3f43"), 0);
   }
-  // box sign on the corner
   const cx = D0.ax + D0.ux * D0.len,
     cz = D0.az + D0.uz * D0.len;
   const bx = cx + (D0.nx + Dn.nx) * 0.55,
@@ -871,7 +805,6 @@ export function oldPals(c: LookCtx): void {
   });
   c.D.add(new Proto([{ geo: box(0.16, 0.66, 0.96, 0, 0, 0), color: black }]), place(bx, yb + 4.1, bz, Math.atan2(D0.nx, D0.nz) + Math.PI / 2, 1, 1, 1, m4));
   c.addSign(canvasSigns(items));
-  // balconies: stacked recessed-look pair on the longest other wall (the gable street side), braced one on the corner side
   let gi = -1,
     gl = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -888,7 +821,6 @@ export function oldPals(c: LookCtx): void {
     for (const lv of [1, 2])
       if (c.ground + lv * CELL_M < c.top + 2.5)
         c.D.add(c.balcony(white), place(G.ax + G.ux * s, c.ground + lv * CELL_M + 0.4, G.az + G.uz * s, yawOf(G), 1.4, 1, 0.9, m4));
-    // black fire-escape ladder beside them
     const ls = s + 2.1;
     c.D.add(
       new Proto([
@@ -911,8 +843,6 @@ export function oldPals(c: LookCtx): void {
   c.D.add(c.balcony(white), place(D0.ax + D0.ux * s2, c.ground + CELL_M + 0.45, D0.az + D0.uz * s2, yawOf(D0), 1.75, 1, 1.15, m4));
 }
 
-/** Bar Iihku: raised corner entrance (steps, steel rails), canopy with spotlights on a speckled white post, glazed
- * terrace with a railed roof balcony, box sign + canopy lettering + round emblem. */
 export function iihku(c: LookCtx): void {
   if (c.doorEdge < 0) return;
   const F = frameOf(c.pts, c.doorEdge);
@@ -921,7 +851,6 @@ export function iihku(c: LookCtx): void {
     yaw = yawOf(F);
   const X = (ss: number, d: number) => F.ax + F.ux * ss + F.nx * d,
     Z = (ss: number, d: number) => F.az + F.uz * ss + F.nz * d;
-  // steps (visual: three 0.15 m treads and a landing; the door stays at street level for the prompt)
   const wood = C("#7a5a3a"),
     steel = C("#b9bec4");
   const parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
@@ -938,7 +867,6 @@ export function iihku(c: LookCtx): void {
     parts.push({ geo: box(0.04, 0.95, 0.04, sx, 0.47, 2.0), color: steel });
     parts.push({ geo: box(0.04, 0.95, 0.04, sx, 0.92, 0.4), color: steel });
   }
-  // canopy on a white square post, spotlights
   parts.push({ geo: box(3.4, 0.35, 2.4, 0, 3.15, 1.2), color: LOOK.white });
   parts.push({ geo: box(3.42, 0.14, 2.42, 0, 3.39, 1.2), color: SNOW });
   parts.push({ geo: box(0.42, 3.0, 0.42, 1.45, 1.5, 2.15), color: LOOK.render });
@@ -947,10 +875,8 @@ export function iihku(c: LookCtx): void {
   for (const k of [-1, 0, 1])
     c.G.add(new Proto([{ geo: box(0.14, 0.03, 0.14, 0, 0, 0), color: C("#fff3d0") }]), place(X(s + k, 1.4), y + 2.96, Z(s + k, 1.4), yaw, 1, 1, 1, m4));
   c.glow.add(X(s, 2.5), Z(s, 2.5), 5, 0.5);
-  // stone shapes on the post
   const PF = new WallFrame().set(X(s + 1.24, 2.37), Z(s + 1.24, 2.37), X(s + 1.66, 2.37), Z(s + 1.66, 2.37));
   for (let k = 0; k < 5; k++) speck(c.D, PF, 0.21, y + 0.4 + k * 0.5, 0.09, c.r);
-  // glazed terrace (winter garden) on white posts left of the steps, railed balcony on its roof
   const t1 = s - 1.9,
     t0 = Math.max(0.3, t1 - 4.2);
   if (t1 - t0 > 2) {
@@ -959,7 +885,7 @@ export function iihku(c: LookCtx): void {
       td = 2.8,
       th = 3.0;
     const tp: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [
-      { geo: box(tw, 0.8, td, 0, 0.4, td / 2), color: LOOK.white }, // board skirt
+      { geo: box(tw, 0.8, td, 0, 0.4, td / 2), color: LOOK.white },
       { geo: box(tw - 0.1, th - 0.9, td - 0.1, 0, 0.8 + (th - 0.9) / 2, td / 2), color: LOOK.glassDark },
       { geo: box(tw + 0.3, 0.3, td + 0.3, 0, th, td / 2), color: LOOK.white },
       { geo: box(tw + 0.32, 0.1, td + 0.32, 0, th + 0.2, td / 2), color: SNOW },
@@ -974,7 +900,6 @@ export function iihku(c: LookCtx): void {
     );
     c.q.addBox(X(tm, td / 2), Z(tm, td / 2), tw / 2, td / 2, yaw, th + 0.3);
   }
-  // signs: box sign "BAR" on the corner, canopy lettering, round emblem
   const name = (c.venue?.name ?? "Bar Iihku").replace(/^Bar\s+/i, "").toUpperCase();
   c.addSign(
     canvasSigns([
@@ -987,7 +912,7 @@ export function iihku(c: LookCtx): void {
           g.arc(w / 2, h / 2, h / 2 - 2, 0, Math.PI * 2);
           g.fill();
           g.fillStyle = "#f0c020";
-          g.beginPath(); // made-up emblem: a tilted yellow snowflake-leaf
+          g.beginPath();
           g.ellipse(w / 2 + 6, h / 2, h * 0.3, h * 0.17, -0.7, 0, Math.PI * 2);
           g.fill();
           g.strokeStyle = "#121212";
@@ -1012,7 +937,6 @@ export function iihku(c: LookCtx): void {
   c.lights.push({ x: X(s, 2.5), y: y + 2.6, z: Z(s, 2.5), color: C("#ffe2b0"), intensity: 45, distance: 12 });
 }
 
-/** Levin tori hotel: a vertical blade sign on the corner of the hotel facade nearest the square. */
 export function hotelBlade(c: LookCtx): void {
   if (c.doorEdge < 0 || !c.venue || c.venue.kind !== "hotel") return;
   const F = frameOf(c.pts, c.doorEdge);
@@ -1040,7 +964,6 @@ export function hotelBlade(c: LookCtx): void {
           lettering(name, "#ffffff", null, "#bcd4ff")(g as CanvasRenderingContext2D, h, w);
           g.restore();
         },
-        // the board is perpendicular to the wall: its face looks along the wall
         px: 0,
         x,
         y: c.ground + 4.2 + H / 2,

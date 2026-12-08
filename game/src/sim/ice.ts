@@ -10,7 +10,7 @@
 import { BLACKOUT_FADE } from "./stats";
 import { brawlState } from "./brawl";
 import { currentVehicle, driveOf } from "./vehicle";
-import { clamp, pick, rand, toast, skipTime } from "./state"; // skipTime
+import { clamp, pick, rand, toast, skipTime } from "./state";
 import { lakeAt, thicknessAt, type IceSample, type LakeInfo } from "./iceField";
 import type { VehicleKind } from "./driveTypes";
 import type { SimInput, SimState, SimWorld } from "./types";
@@ -20,13 +20,11 @@ export interface IceHole {
   x: number;
   z: number;
   r: number;
-  /** game minute it was opened (refreezes after a while) */
   t0: number;
   level: number;
   kind: "player" | "vehicle" | "lead";
 }
 
-/** A vehicle that went through (sinks, then its roof stays frozen in as a monument). */
 export interface IceWreck {
   kind: VehicleKind;
   color: string;
@@ -34,7 +32,6 @@ export interface IceWreck {
   z: number;
   yaw: number;
   level: number;
-  /** game minute it broke through */
   t0: number;
 }
 
@@ -48,7 +45,6 @@ export interface SwimState {
   grip: number;
   lastSide: number;
   attempts: number;
-  /** facing / climbing-out direction */
   yaw: number;
   holeId: number;
   msgCd: number;
@@ -64,30 +60,24 @@ export interface IceState {
   crackHard: number;
   crackCd: number;
   warned: number;
-  /** increments on every plunge (renderer: splash), plungeHeavy = a vehicle */
   plungeSeq: number;
   plungeHeavy: boolean;
-  /** increments on every failed climb (small splash) and successful one */
   climbSeq: number;
   climbOk: boolean;
   swim: SwimState | null;
-  /** game minutes of soaking-wet clothes left (cosmetic) */
   wet: number;
   wetMsgCd: number;
   skim: { t: number; dist: number; lastX: number; lastZ: number; lead: number } | null;
   holes: IceHole[];
   wrecks: IceWreck[];
   nextId: number;
-  /** hypothermia rescue (fade handled through SimState.blackout) */
   rescue: { applied: boolean } | null;
   /** seconds after climbing out during which the ice doesn't crack (optional: old saves) */
   grace?: number;
-  /** in the air last tick (landing = load spike) */
   air: boolean;
   spike: number;
   metFisher: boolean;
   plunges: number;
-  /** lake id we are on (render hint / toasts), "" = none */
   lakeId: string;
   /** current thickness (cm) and need (cm) under the player (render / debug) */
   thick: number;
@@ -149,9 +139,7 @@ const HOLE_R: Record<VehicleKind, number> = {
   police: 3.6,
   snowcat: 4.5,
 };
-/** Minimum ski speed (m/s) to skim over open water instead of going in. */
 export const SKIM_SPEED = 8;
-/** Climbing out when the climb fails this many times in a row stops being fun: the next one works. */
 const MAX_FAILS = 4;
 /** Seconds in the water before the lights go out (rescue + wake-up). */
 export const SWIM_LIMIT = 28;
@@ -163,16 +151,15 @@ function holeAt(ice: IceState, x: number, z: number, pad: number): IceHole | nul
   return null;
 }
 
-/** Thickness under x,z, counting holes (open water = 0, refreezing hole = thin). */
 function iceThick(s: SimState, L: LakeInfo, x: number, z: number): IceSample {
   thicknessAt(L, x, z, SAMPLE);
   const ice = iceOf(s);
   for (const h of ice.holes) {
     const d = Math.hypot(x - h.x, z - h.z);
     if (d > h.r + 3) continue;
-    const age = s.time - h.t0; // game minutes
-    const fresh = age < 120 ? 0 : Math.min(8, (age - 120) / 20); // new ice forming
-    const edge = d < h.r ? fresh : fresh + (SAMPLE.t - fresh) * Math.min(1, 0.3 + (d - h.r) / 2); // broken edges are weak
+    const age = s.time - h.t0;
+    const fresh = age < 120 ? 0 : Math.min(8, (age - 120) / 20);
+    const edge = d < h.r ? fresh : fresh + (SAMPLE.t - fresh) * Math.min(1, 0.3 + (d - h.r) / 2);
     if (edge < SAMPLE.t) {
       SAMPLE.t = edge;
       SAMPLE.why = "patch";
@@ -189,18 +176,12 @@ function addHole(s: SimState, x: number, z: number, r: number, level: number, ki
   return h;
 }
 
-/**
- * Before the movement step. Returns true while the player is in the water (the caller then skips
- * the normal movement step for this tick).
- */
 export function stepIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): boolean {
   const ice = s.ice;
   if (!ice) return false;
   const p = s.player;
-  // refreeze old holes
   if (ice.holes.length && ice.holes[0] && s.time - ice.holes[0].t0 > (ice.holes[0].kind === "lead" ? 180 : 600)) ice.holes.shift();
 
-  // hypothermia rescue: teleport once the screen is black
   if (ice.rescue) {
     if (!ice.rescue.applied && (!s.blackout || s.blackout.t >= BLACKOUT_FADE)) {
       ice.rescue.applied = true;
@@ -212,7 +193,6 @@ export function stepIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): bo
 
   const sw = ice.swim;
   if (!sw) return false;
-  // pulled out some other way (drunk blackout, putka, teleport)
   if (s.blackout || p.mode === "inside" || p.mode === "lift" || Math.hypot(p.x - sw.x, p.z - sw.z) > 6) {
     ice.swim = null;
     return false;
@@ -232,23 +212,20 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
   p.grounded = true;
   p.trick = null;
   p.tuck = p.plough = false;
-  // flail around in the hole
   const wob = Math.sin(sw.t * 2.3) * 0.25;
   p.x = sw.x + Math.sin(sw.yaw) * -0.2 + Math.cos(sw.t * 1.7) * 0.15;
   p.z = sw.z + Math.cos(sw.yaw) * -0.2 + Math.sin(sw.t * 1.3) * 0.15;
   p.yaw = sw.yaw + wob * 0.3;
   p.y = sw.level - 1.32 + Math.sin(sw.t * 3.1) * 0.07 + Math.min(0.35, sw.grip * 0.4);
-  p.walkPhase += dt * 6; // legs kicking
+  p.walkPhase += dt * 6;
 
-  // the cold shock sobers you up a bit
   st.intox = clamp(st.intox - 0.5 * dt, 0, 100);
 
-  // climbing out: alternate A / D (claw left, claw right) or just hold W and hope
   const side = inp.right > 0.5 ? 1 : inp.right < -0.5 ? -1 : 0;
   const drunk = st.intox / 100;
-  const weak = sw.t > SWIM_LIMIT * 0.6 ? 0.75 : 1; // arms going numb
+  const weak = sw.t > SWIM_LIMIT * 0.6 ? 0.75 : 1;
   if (side !== 0 && side !== sw.lastSide) {
-    if (rand(s) > drunk * 0.45) sw.grip += 0.11 * weak; // drunk: some claws grab nothing
+    if (rand(s) > drunk * 0.45) sw.grip += 0.11 * weak;
     sw.lastSide = side;
   }
   if (inp.forward > 0.5) sw.grip += 0.07 * weak * dt;
@@ -275,7 +252,7 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
       ice.climbSeq++;
       ice.climbOk = false;
       const h = ice.holes.find((q) => q.id === sw.holeId);
-      if (h) h.r = Math.min(h.r + 0.3, 6); // the edge breaks off
+      if (h) h.r = Math.min(h.r + 0.3, 6);
       toast(
         s,
         pick(s, [
@@ -290,10 +267,9 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
   }
 
   if (sw.t > SWIM_LIMIT) {
-    // hypothermia: lights out, wake up somewhere warm with a bill
     ice.swim = null;
     ice.rescue = { applied: false };
-    if (!s.blackout) s.blackout = { t: 0, applied: true }; // reuse the blackout fade; we do the teleport ourselves
+    if (!s.blackout) s.blackout = { t: 0, applied: true };
     toast(s, "Your arms stop answering. The world goes very quiet and very blue…", "bad");
     return true;
   }
@@ -312,20 +288,20 @@ function climbOut(s: SimState, sw: SwimState, w: SimWorld): void {
   p.z = sw.z + fz * r;
   p.y = w.heightAt(p.x, p.z);
   delete p.fallWearingSkis;
-  p.mode = "crashed"; // lying flat on the ice, gasping (lying flat spreads your weight: accidentally correct)
+  p.mode = "crashed";
   p.crashT = 2.5;
   p.vx = fx * 0.6;
   p.vz = fz * 0.6;
   p.vy = 0;
   ice.swim = null;
   ice.stress = 0;
-  ice.grace = 4; // a moment to roll away before the ice gets a vote again
+  ice.grace = 4;
   ice.climbSeq++;
   ice.climbOk = true;
-  ice.wet = 90; // game minutes of dripping / steaming (cosmetic + toasts)
+  ice.wet = 90;
   ice.wetMsgCd = 20;
   st.fun += 15;
-  st.intox = clamp(st.intox - 12, 0, 100); // cold shock: the most expensive sobering-up in Lapland
+  st.intox = clamp(st.intox - 12, 0, 100);
   const b = brawlState(s);
   b.dignity = clamp(b.dignity - 8, 0, 100);
   toast(
@@ -344,7 +320,7 @@ function wakeRescued(s: SimState, w: SimWorld): void {
   const p = s.player;
   const st = s.stats;
   const f = w.features;
-  skipTime(s, 90 + Math.floor(rand(s) * 60)); // no-op online (rand still drawn: same sequence)
+  skipTime(s, 90 + Math.floor(rand(s) * 60));
   const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
   p.x = sp.x;
   p.z = sp.z;
@@ -373,15 +349,13 @@ function wakeRescued(s: SimState, w: SimWorld): void {
   if (bill > 0) toast(s, `Health centre bill, foil blanket and "fishing-rod rescue fee": €${bill}.`, "bad");
 }
 
-/** Put the player in the water at x,z (hole radius r). */
 function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: number, heavy: boolean, line: string, existing?: IceHole | null): void {
   const ice = iceOf(s);
   const p = s.player;
   const st = s.stats;
   const h = existing ?? addHole(s, x, z, r, L.lake.level, heavy ? "vehicle" : "player");
-  // face back the way we came (that ice held us)
   const v = Math.hypot(p.vx, p.vz);
-  const yaw = v > 0.3 ? Math.atan2(p.vx, p.vz) : p.yaw + Math.PI; // forward = (-sin, -cos): yaw pointing backwards
+  const yaw = v > 0.3 ? Math.atan2(p.vx, p.vz) : p.yaw + Math.PI;
   ice.swim = {
     x: h.x + (x - h.x) * 0.3,
     z: h.z + (z - h.z) * 0.3,
@@ -411,14 +385,12 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   toast(s, line, "bad");
 }
 
-/** After the movement step: load on the ice, cracks, breaking through, skimming, wet clothes. */
 export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const f = w.features;
   if (!f.lakes?.length && !s.ice) return;
   const p = s.player;
   const st = s.stats;
 
-  // soaked clothes: steam, drips and nagging until dried indoors (cosmetic, no stat drain)
   if (s.ice && s.ice.wet > 0) {
     const ice = s.ice;
     if (p.mode === "inside") {
@@ -446,7 +418,6 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   const ice = iceOf(s);
   if (ice.swim || ice.rescue) return;
 
-  // what is on the ice and how heavy it is
   let x = p.x,
     z = p.z,
     load = 0,
@@ -482,17 +453,15 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     return;
   }
 
-  // landing from a jump: a load spike
   const air = !vehicle && !p.grounded;
   if (ice.air && !air) ice.spike = 0.5;
   ice.air = air;
-  if (air) return; // nothing on the ice right now
+  if (air) return;
   if (ice.spike > 0) {
     ice.spike -= dt;
     load += p.mode === "ski" ? 1.2 : 1.6;
   }
 
-  // the fisherman
   if (!ice.metFisher && L.camp && Math.hypot(x - L.camp.x, z - L.camp.z) < 7) {
     ice.metFisher = true;
     toast(
@@ -508,7 +477,6 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   ice.need = need;
   const hole = holeAt(ice, x, z, vehicle ? 0.8 : 0.35);
 
-  // ---- skimming on skis over open water / breaking ice
   if (ice.skim) {
     const sk = ice.skim;
     sk.t += dt;
@@ -522,7 +490,6 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
         toast(s, `WATER SKIMMING! ${Math.round(sk.dist)} m across open water and you're still dry. Somewhere, a terrace full of people goes wild.`, "good");
       }
     } else {
-      // water drag, a lead of open water behind you
       const k = Math.exp(-0.35 * dt);
       p.vx *= k;
       p.vz *= k;
@@ -539,7 +506,6 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     }
   }
 
-  // ---- falling into an open hole
   if (hole) {
     if (p.mode === "ski" && p.speed >= SKIM_SPEED) return startSkim(s, x, z);
     if (vehicle) return vehicleThrough(s, w, L, vkind!, hole);
@@ -559,13 +525,11 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     return;
   }
 
-  // ---- stress
   if (ice.grace && ice.grace > 0) {
     ice.grace -= dt;
     ice.stress = 0;
   } else if (S.t < need) {
     const short = (need - S.t) / need;
-    // fast skis hammer thin ice (and then hopefully outrun it: water skimming)
     const fast = p.mode === "ski" ? 1 + p.speed * 0.5 : 1;
     ice.stress += (0.08 + 0.6 * short) * fast * dt;
     ice.crackCd -= dt;
@@ -653,7 +617,6 @@ function vehicleThrough(s: SimState, w: SimWorld, L: LakeInfo, kind: VehicleKind
   if (h.r < r) h.r = r;
   ice.wrecks.push({ kind: v.kind, color: v.color, x: v.x, z: v.z, yaw: v.yaw, level: L.lake.level, t0: s.time });
   if (ice.wrecks.length > 6) ice.wrecks.shift();
-  // the vehicle is gone (the drive renderer drops its model)
   d.vehicles = d.vehicles.filter((q) => q !== v);
   d.current = -1;
   p.vx = v.vx;

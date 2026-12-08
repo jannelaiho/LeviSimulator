@@ -25,13 +25,9 @@ import { prefs, setPrefs } from "../ui/prefs";
 import { lakeAt } from "../sim/iceField";
 import { freeSpotNear } from "./freeSpot";
 
-/** a cluster for "Anyone": players within this of each other (m), as the arrival taxi counts them */
 const CLUSTER = 60;
-/** wait this long for the room (s), then start where you left off */
 const JOIN_WAIT = 8;
-/** after the welcome, give remote positions this long to arrive (s) */
 const ROSTER_WAIT = 1.5;
-/** the list waits this long for a pick (s), then takes the highlighted one */
 const PICK_WAIT = 25;
 const LIST_MAX = 8;
 
@@ -44,7 +40,6 @@ export interface SpawnNearOptions {
   getState: () => SimState;
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** placed: turn the camera to this yaw */
   onPlaced: (yaw: number) => void;
 }
 
@@ -62,7 +57,6 @@ export class SpawnNear {
 
   constructor(private o: SpawnNearOptions) {}
 
-  /** Title screen: the two radios, in Net's title box (it moves with the character screen). */
   mountTitle(): void {
     const box = this.o.hudRoot.querySelector<HTMLElement>(".net-title");
     if (!box) return;
@@ -102,11 +96,10 @@ export class SpawnNear {
     sync();
   }
 
-  /** startTrip, right after net.start(): hold the plate up and wait for the room. */
   begin(): void {
     if (this.phase !== "off") return;
     if (!prefs.spawnNear || !this.o.net.id.online) return;
-    if (new URLSearchParams(location.search).has("meet")) return; // its own start wins
+    if (new URLSearchParams(location.search).has("meet")) return;
     this.phase = "join";
     this.t = 0;
     this.o.net.holdSend = true;
@@ -114,12 +107,11 @@ export class SpawnNear {
     this.showPlate("Finding your crew…");
   }
 
-  /** Every frame (before main.ts's arrival taxi check). */
   update(dt: number): void {
     if (this.phase === "off") return;
     const net = this.o.net;
     if (net.arrivePending) {
-      this.arrive = net.arrivePending; // the arrival taxi is ours to replace; back if we fall through
+      this.arrive = net.arrivePending;
       net.arrivePending = 0;
     }
     this.t += dt;
@@ -147,8 +139,6 @@ export class SpawnNear {
       if (!this.target || Math.hypot(p.x - this.target.x, p.z - this.target.z) < 0.5 || this.t > 1) this.finish("", false);
     }
   }
-
-  // ------------------------------------------------------------------ internals
 
   private showPlate(msg: string): void {
     const o = document.createElement("div");
@@ -198,7 +188,7 @@ export class SpawnNear {
     foot.append(esc);
     box.append(row, foot);
     this.paintSel();
-    this.o.controls.unlock(); // mouse / touch can reach the buttons
+    this.o.controls.unlock();
     this.keyH = (e) => {
       if (this.phase !== "pick") return;
       const n = Number(e.key);
@@ -229,7 +219,6 @@ export class SpawnNear {
     this.place(c.id);
   }
 
-  /** id 0 = anyone: the player in the biggest group. */
   private place(id: number): void {
     const net = this.o.net;
     const ready = [...net.remotes.map.values()].filter((r) => r.cur);
@@ -255,7 +244,6 @@ export class SpawnNear {
     this.t = 0;
   }
 
-  /** Where a remote really is on the map: indoors = their building's door (+ the way out). */
   private groundOf(c: { x: number; z: number; interior: string; mode: string }): { x: number; z: number; out: [number, number] | null } {
     const dw = c.interior ? this.o.interiors.interiorWorld(c.interior)?.door : null;
     if (dw) {
@@ -264,7 +252,7 @@ export class SpawnNear {
       return { x: dw.x + ox * 2.5, z: dw.z + oz * 2.5, out: [ox, oz] };
     }
     if (c.mode === "inside") {
-      const v = this.o.world.venueNear(c.x, c.z, 30); // a venue menu (no walkable room): its door
+      const v = this.o.world.venueNear(c.x, c.z, 30);
       if (v) return { x: v.door[0], z: v.door[1], out: null };
     }
     return { x: c.x, z: c.z, out: null };
@@ -278,16 +266,15 @@ export class SpawnNear {
     let sp: [number, number] | null = null;
     if (g.out) sp = freeSpotNear(w, g.x, g.z, [0, 1.5, 3, 4.5, 6, 8, 10, 13, 16, 20, 25, 30], skip, Math.atan2(-g.out[0], -g.out[1]));
     else {
-      if (!moving) sp = freeSpotNear(w, g.x, g.z, [4, 5, 6, 7, 8], skip, c.yaw); // in front of them first
+      if (!moving) sp = freeSpotNear(w, g.x, g.z, [4, 5, 6, 7, 8], skip, c.yaw);
       sp ??= freeSpotNear(w, g.x, g.z, moving ? [4, 6, 8, 10, 13, 16, 20, 25, 30] : [10, 13, 16, 20, 25, 30], skip);
     }
     if (!sp) return null;
     const fx = g.out ? g.x - g.out[0] * 2.5 : g.x,
-      fz = g.out ? g.z - g.out[1] * 2.5 : g.z; // face them / the door
+      fz = g.out ? g.z - g.out[1] * 2.5 : g.z;
     return { x: sp[0], z: sp[1], yaw: Math.atan2(-(fx - sp[0]), -(fz - sp[1])) };
   }
 
-  /** Done: drop the plate, send our state again. back = start where you left off (the arrival taxi as before). */
   private finish(msg: string, back: boolean): void {
     this.phase = "off";
     this.target = null;
@@ -304,7 +291,6 @@ export class SpawnNear {
   }
 }
 
-/** Within 8 m of a centreline piste's line (area pistes have none). */
 function nearCentreline(p: PisteData | null, x: number, z: number): boolean {
   if (!p || p.area) return false;
   const q = p.points;

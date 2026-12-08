@@ -14,13 +14,11 @@ interface Arm {
   out: number;
   tw: number;
 }
-/** arm targets: hand held out at chest height / at the chest / at the hip pocket / at the mouth / food ready */
 const REACH: Arm = { sh: 1.15, el: 0.45, out: 0.1, tw: 0.15 };
 const CHEST: Arm = { sh: 0.55, el: 1.6, out: 0.18, tw: 0.3 };
 const POCKET: Arm = { sh: -0.15, el: 0.75, out: 0.3, tw: -0.25 };
 const MOUTH: Arm = { sh: 1.18, el: 2.35, out: 0.05, tw: 0.42 };
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
-/** the arm the pose starts from (copied from the base pose every call: no allocation) */
 const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _tilt: DrinkTilt = { tilt: 0, head: 0 };
@@ -41,21 +39,15 @@ const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 /** Options for one call. Reused by the callers (keep one object, fill it per frame). */
 export interface HandFrame {
-  /** the body's own yaw (rad), to turn towards Act.face */
   yaw: number;
-  /** may the whole body turn (standing, not seated / walking): else only the shoulders and the head */
   turn: boolean;
 }
 
-/** How much the action is "on" (turn to face, head): eases in and out over a quarter second. */
 function envelope(a: Act): number {
   if (a.kind === "offer") return smooth(a.t / 0.3);
   return smooth(a.t / 0.25) * smooth((a.dur - a.t) / 0.25);
 }
 
-/**
- * Layer action `a` onto pose `p` (already holding the body's own pose). Returns the pose smoothing rate to use.
- */
 export function handPose(p: Pose, a: Act, f: HandFrame): number {
   const L = a.side < 0;
   const hp = p as HandPose;
@@ -103,7 +95,6 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       break;
     }
     case "eat": {
-      // up to the chest, then bites: up to the mouth (head dips to meet it), chew, down a little; then lower
       const n = bitesOf(a.style);
       const b0 = 0.14,
         b1 = 0.86;
@@ -118,7 +109,6 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       break;
     }
     case "drink": {
-      // raise, tip it up (and the head back with it), lower; a shot is thrown back, a mug just sipped
       const { tilt: tmax, head: hmax } = drinkTilt(a.style, _tilt);
       const up = u < 0.3 ? smooth(u / 0.3) : u < 0.72 ? 1 : 1 - smooth((u - 0.72) / 0.28);
       const tip = smooth((u - 0.22) / 0.18) * (1 - smooth((u - 0.62) / 0.16));
@@ -139,14 +129,12 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     p.elbowR = arm.el;
     p.armOutR = arm.out;
     p.twistR = arm.tw;
-    // the right hand draws the thing itself (a carried drink included), so the plain carried cup steps aside
     p.cup = false;
   }
   p.headPitch += head;
   hp.held = heldAt(a.kind, a.t, a.dur, a.pocket) ? a.vessel : 0;
   hp.heldL = L;
   hp.heldTilt = tilt;
-  // turn to face whoever is on the other side of the hand-over
   if (Number.isFinite(a.face)) {
     const w = envelope(a);
     const rel = wrap(a.face - f.yaw);
@@ -160,7 +148,6 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
   return a.kind === "drink" && a.style === VESSEL.shot ? 26 : 18;
 }
 
-/** Clear the hand channels (a pose object shared between characters). */
 export function clearHeld(p: Pose): void {
   const hp = p as HandPose;
   hp.held = 0;

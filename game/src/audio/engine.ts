@@ -38,21 +38,16 @@ export function loadSettings(): AudioSettings {
         muted: !!s.muted,
       };
     }
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
   return { ...DEFAULT_SETTINGS };
 }
 
 export function saveSettings(s: AudioSettings): void {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
 }
 
-/** Smoothly drives an AudioParam towards targets, skipping redundant automation events. */
 export class Smooth {
   private last = NaN;
   constructor(
@@ -82,7 +77,6 @@ export class Engine {
   readonly sfx: GainNode;
   readonly amb: GainNode;
   readonly ui: GainNode;
-  /** after the drunk chain (heartbeat, tinnitus) */
   readonly post: GainNode;
   readonly reverbIn: GainNode;
   readonly pre: GainNode;
@@ -104,7 +98,6 @@ export class Engine {
   readonly brown: AudioBuffer;
   private voices: number[] = [];
   maxVoices = 24;
-  /** user volumes (applied to the bus gains) */
   settings: AudioSettings;
   /** 0..1 scene ducking (intro, blackout) on top of the master volume */
   private duck = 1;
@@ -144,7 +137,6 @@ export class Engine {
     this.pre.connect(this.drunkLP).connect(this.sway);
     this.sway.connect(this.dry).connect(this.master);
     this.sway.connect(wobble).connect(this.wet).connect(this.master);
-    // LFOs: delay-time wobble (= pitch detune) and a slow left/right sway
     const lfo = c.createOscillator();
     lfo.frequency.value = 0.37;
     this.wobbleDepth = c.createGain();
@@ -169,7 +161,6 @@ export class Engine {
     this.ui = bus(this.master);
     this.post = bus(this.master);
 
-    // Reverb (generated impulse response)
     const conv = c.createConvolver();
     conv.buffer = impulse(c, 2.2, 2.6);
     this.irs.set("out", conv.buffer);
@@ -206,10 +197,6 @@ export class Engine {
     this.masterS.set(s.muted ? 0 : s.master * 0.8 * v, tc);
   }
 
-  /**
-   * Reverb space: "out" = the snowy valley (long, dark), "small" / "room" / "hall" = indoor rooms. Swaps in a
-   * fresh ConvolverNode (the old one rings out and is dropped), so it only costs anything at the door.
-   */
   setSpace(space: "out" | "small" | "room" | "hall"): void {
     if (space === this.space) return;
     this.space = space;
@@ -225,17 +212,12 @@ export class Engine {
     this.reverbIn.disconnect(old);
     this.reverbIn.connect(conv).connect(this.pre);
     this.conv = conv;
-    // let the old tail ring out, then drop it
     setTimeout(() => {
       try {
         old.disconnect();
-      } catch {
-        /* gone */
-      }
+      } catch {}
     }, 3000);
   }
-
-  // ------------------------------------------------------------------ voices
 
   /** Reserve n transient sources for `dur` seconds. False = over the cap (skip the sound). */
   claim(n: number, dur: number): boolean {
@@ -256,8 +238,6 @@ export class Engine {
     return n;
   }
 
-  // ------------------------------------------------------------------ helpers
-
   gain(v = 1, to?: AudioNode | AudioParam): GainNode {
     const g = this.ctx.createGain();
     g.gain.value = v;
@@ -275,14 +255,12 @@ export class Engine {
     return b;
   }
 
-  /** Attack/decay envelope on a gain param (exponential). */
   env(p: AudioParam, t: number, peak: number, a: number, d: number): void {
     p.setValueAtTime(0.0001, t);
     p.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + Math.max(0.001, a));
     p.exponentialRampToValueAtTime(0.0001, t + a + d);
   }
 
-  /** One-shot noise burst into `out` (random offset into the shared buffer). */
   noise(t: number, dur: number, out: AudioNode, brown = false): AudioBufferSourceNode {
     const s = this.ctx.createBufferSource();
     s.buffer = brown ? this.brown : this.white;
@@ -326,7 +304,6 @@ export class Engine {
       l.upY.value = uy;
       l.upZ.value = uz;
     } else {
-      // Firefox: no AudioParams on the listener
       (l as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z);
       (l as { setOrientation(...a: number[]): void }).setOrientation(fx, fy, fz, ux, uy, uz);
     }
@@ -354,7 +331,6 @@ export function noiseBuffer(c: BaseAudioContext, seconds: number, kind: "white" 
       d[i] = last * 3.5;
     }
   }
-  // crossfade the ends so it loops without a click
   const fade = Math.floor(c.sampleRate * 0.05);
   for (let i = 0; i < fade; i++) {
     const a = i / fade;
@@ -363,7 +339,6 @@ export function noiseBuffer(c: BaseAudioContext, seconds: number, kind: "white" 
   return b;
 }
 
-/** Stereo exponentially decaying noise, darker towards the tail (a plausible room/valley). */
 export function impulse(c: BaseAudioContext, seconds: number, decay: number, early = false): AudioBuffer {
   const len = Math.floor(c.sampleRate * seconds);
   const b = c.createBuffer(2, len, c.sampleRate);
@@ -372,11 +347,10 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number, ear
     let lp = 0;
     for (let i = 0; i < len; i++) {
       const t = i / len;
-      const k = 0.15 + 0.8 * (1 - t); // lowpass coefficient closes over time
+      const k = 0.15 + 0.8 * (1 - t);
       lp += k * (Math.random() * 2 - 1 - lp);
       d[i] = lp * Math.pow(1 - t, decay) * (i < c.sampleRate * 0.01 ? i / (c.sampleRate * 0.01) : 1);
     }
-    // (audio polish) indoor rooms: a few discrete early reflections off the walls / bar counter
     if (early)
       for (let k = 0; k < 6; k++) {
         const at = Math.floor(c.sampleRate * (0.004 + Math.random() * 0.035));
@@ -386,7 +360,6 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number, ear
   return b;
 }
 
-/** Transparent below ~0.7, then a smooth knee to a hard ceiling of 0.88 (-1.1 dBFS). */
 function softClipCurve(): Float32Array<ArrayBuffer> {
   const n = 2048;
   const c = new Float32Array(n);

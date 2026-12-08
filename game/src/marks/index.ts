@@ -17,24 +17,16 @@ import { MarkView, cellOf } from "./view";
 /** metres above the ground (outdoors) or the floor (indoors) the mark floats: just over a head */
 const HEIGHT_OUT = 2.4;
 const HEIGHT_IN = 2.05;
-/** indoors: the camera trails the player by about this much (m), at about this height over the floor */
 const ROOM_EYE_BACK = 1.7;
 const ROOM_EYE_UP = 1.9;
-/** selection runs this often (s); the fade runs every frame */
 const PICK_S = 0.1;
-/** sources are checked for new points this often (s): fires and yard boards register as the world streams in */
 const REBUILD_S = 2;
-/** lift closures (blizzard, early season) are read this often (s) */
 const LIFTS_S = 2;
-/** fade rate (1/s) */
 const FADE = 7;
-/** with this much cash an ATM is no help (drawn dimmer) */
 const CASH_ENOUGH = 60;
-/** a vending machine's cheapest can, about */
 const VEND_MIN = 2;
 const FIRE_KINDS: ReadonlySet<HeatKind> = new Set<HeatKind>(["basket", "firepit", "laavu", "kota", "grill"]);
 
-/** how a point decides whether it is usable now */
 const enum Use {
   Always,
   Feet,
@@ -52,21 +44,15 @@ export interface MarkSources {
     features: { venues: PointSources["venues"]; lifts: readonly LiftData[] };
   };
   interiors: InteriorSystem;
-  /** the systems other features own; each may be missing (flag off, not built yet) */
   sources(): Omit<PointSources, "venues" | "fires">;
   minigames(): { molkky: { active: boolean }; ice: { active: boolean } } | null;
-  /** x, z pairs of the quest marks showing now; returns how many */
   questMarks(out: Float32Array): number;
-  /** a menu, the phone, a wheel or a board covers the game */
   covered(): boolean;
-  /** on a ridden reindeer or a sled hill sled */
   carried(): boolean;
-  /** on a husky, reindeer or aurora sled tour */
   onTour(): boolean;
 }
 
 interface Slot {
-  /** point index, -1 = free */
   i: number;
   shown: number;
   target: number;
@@ -82,7 +68,6 @@ export class Marks {
   private pts: InteractionPoint[] = [];
   private ys = new Float32Array(0);
   private use = new Uint8Array(0);
-  /** lift index per point (lift points only) */
   private liftOf = new Int16Array(0);
   private liftClosed: boolean[] = [];
   private room = "";
@@ -98,7 +83,6 @@ export class Marks {
   private builtFrom = "";
   private s: SimState | null = null;
   private parent: THREE.Object3D | null = null;
-  /** the last reason the marks are hidden ("" = showing), for tests */
   hiddenBy = "";
 
   constructor(
@@ -139,7 +123,6 @@ export class Marks {
     const src = this.o.sources();
     const fires: { id: string; x: number; z: number }[] = [];
     for (const h of heatSources()) if (FIRE_KINDS.has(h.kind)) fires.push(h);
-    // rooms add their counters to the spots as they are built: only the outdoor ones make points
     let outdoor = 0;
     for (const sp of src.spots ?? []) if (!sp.room) outdoor++;
     const sig = `${outdoor}:${src.boards?.length}:${src.games?.length}:${fires.length}`;
@@ -196,7 +179,6 @@ export class Marks {
     this.roomPts.forEach((p, i) => (this.roomYs[i] = iw.floorAt(p.x, p.z) + HEIGHT_IN));
   }
 
-  /** why nothing shows right now, or "" */
   private hideReason(s: SimState, active: boolean): string {
     if (!active) return "inactive";
     if (markerMode() === "off") return "setting";
@@ -273,10 +255,6 @@ export class Marks {
     this.view.end();
   }
 
-  /**
-   * Where the camera is and looks (horizontal, unit length) into _eye / _dir. Indoors the room places the camera
-   * after the feature hooks ran, so the camera still stands outside at that point: use the player's eye instead.
-   */
   private viewFrom(s: SimState, camera: THREE.Camera): void {
     const it = s.interior;
     if (it) {
@@ -292,7 +270,6 @@ export class Marks {
     _dir.set(_dir.x / l, 0, _dir.z / l);
   }
 
-  /** hand the picks to display slots: a mark keeps its slot while it stays picked, the rest fade out */
   private assign(n: number): void {
     for (const sl of this.slots) sl.target = 0;
     for (let k = 0; k < n; k++) {
@@ -304,7 +281,6 @@ export class Marks {
           mine = sl;
           break;
         }
-        // a slot already given to a pick this round is not free
         if (sl.i >= 0 && sl.target > 0) continue;
         if (!free || (free.i >= 0 && (sl.i < 0 || sl.shown < free.shown))) free = sl;
       }
@@ -318,7 +294,6 @@ export class Marks {
     }
   }
 
-  /** debug / tests: the marks drawn now */
   list(): { id: string; kind: string; alpha: number; target: number; x: number; z: number }[] {
     const pts = this.room ? this.roomPts : this.pts;
     if (this.hiddenBy) return [];
@@ -327,7 +302,6 @@ export class Marks {
       .map((sl) => ({ id: pts[sl.i].id, kind: pts[sl.i].kind, alpha: +sl.shown.toFixed(3), target: +sl.target.toFixed(3), x: pts[sl.i].x, z: pts[sl.i].z }));
   }
 
-  /** debug / tests: every point known here */
   points(): readonly InteractionPoint[] {
     return this.room ? this.roomPts : this.pts;
   }

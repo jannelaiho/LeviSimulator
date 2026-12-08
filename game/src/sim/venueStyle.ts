@@ -5,19 +5,19 @@
  * so the sim (prices, happy hour), the interior layouts and the menus all agree.
  */
 export type VenueStyle =
-  | "apres" // après-ski bar: ski boots, helmets, long tables, a stage
-  | "pub" // dark wood, beer list, darts
-  | "karaoke" // karaoke bar: big stage, lyric screens, sofas
-  | "club" // nightclub: dance floor, DJ, lasers, coat check
-  | "arena" // live-music hall (interiors/arena.ts)
-  | "lappish" // restaurant / reindeer grill: booths, kitchen pass, food menu
-  | "seafood" // crab / fish restaurant: tank, nets, crab legs and vendace
-  | "asian" // Asian-fusion: lanterns, ramen and Arctic sushi
-  | "fastfood" // pizza / burger / sub place: late-night food
-  | "cafe" // café / bakery / pancake house
-  | "kiosk" // petrol-station grill kiosk
-  | "hotel" // hotel lobby (+ lobby bar)
-  | "shop" // supermarket
+  | "apres"
+  | "pub"
+  | "karaoke"
+  | "club"
+  | "arena"
+  | "lappish"
+  | "seafood"
+  | "asian"
+  | "fastfood"
+  | "cafe"
+  | "kiosk"
+  | "hotel"
+  | "shop"
   | "sauna"
   | "rental"
   | "cabin";
@@ -51,12 +51,9 @@ export function venueStyle(kind: string, name: string): VenueStyle {
   }
 }
 
-/** Styles where drinks get the après happy-hour discount (15–18). */
 export const HAPPY_STYLES = new Set<string>(["bar", "club", "apres", "pub", "karaoke", "arena"]);
 
-/** Per-style copy: the menu sub-title, the staff line when the menu opens, the menu-board title. */
 export interface StyleCopy {
-  /** sub-title of the counter menu (the bar menus keep "at the bar": shot ski / odd jobs key off it) */
   sub: string;
   line: string[];
   board: string;

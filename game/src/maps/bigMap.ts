@@ -25,19 +25,15 @@ import { type Hotspot, hotspotNear } from "../sim/hopSpots";
 const OPEN_MPP = 0.9;
 const MIN_MPP = 0.18;
 const MAP_DPR_MAX = 1.5;
-/** the moving layer's redraws per second while open (the sim is paused; players and pulses still move) */
 const DYN_HZ = 15;
-/** during a pan / zoom the compositor moves the old image; full canvas uploads are capped to this rate */
 const BASE_HZ = 30;
 /** tiles drawn per frame while the view settles: the rest borrow a coarser tile until the next frame */
 const TILE_BUDGET = 6;
 /** place icons up to this many metres per pixel; their names up to NAME_MPP */
 const ICON_MPP = 2.6;
 const NAME_MPP = 1;
-/** key pan step, CSS px */
 const KEY_PAN = 120;
 const ZOOM_STEP = 1.6;
-/** a tap within this many CSS px of an icon picks it */
 const PICK_PX = TOUCH ? 24 : 14;
 const MAX_HITS = 320;
 const TAU = Math.PI * 2;
@@ -91,14 +87,12 @@ html.phone .map2.side .map-side{display:flex}
 
 const CENTRE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>`;
 
-/** a place the player tapped */
 interface Picked {
   kind: PlaceKind;
   name: string;
   what: string;
   x: number;
   z: number;
-  /** the teleport hotspot at or beside it */
   hop: Hotspot | null;
 }
 
@@ -111,29 +105,19 @@ interface GuidePoi {
 
 export class BigMap {
   isOpen = false;
-  /** dev builds and ?debug: the card offers a teleport, as clicking a place on the old map did */
   debugTeleport = false;
   onTeleport: (x: number, z: number, name: string) => void = () => {};
   onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
-  /** kept for TrailMap's interface; the big map reads the players itself once connect() has run */
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   readonly schedule: HTMLDivElement;
   guidePois: () => GuidePoi[] = () => [];
-  /** the waypoint slot (maps.feature.ts: src/events guideTarget); null clears it */
   onWaypoint: (p: { x: number; z: number; label: string } | null) => void = () => {};
-  /** where the waypoint is now, if any */
   waypoint: () => { x: number; z: number } | null = () => null;
-  /** the target the arrow follows (src/events), drawn as a pin */
   target: () => MapTarget | null = () => null;
-  /** more places with an icon, such as ATMs */
   extraPlaces: () => readonly Place[] = () => [];
-  /** the teleport hotspots (maps.feature.ts: the sim's list) */
   hotspots: () => readonly Hotspot[] = () => [];
-  /** why a teleport is refused now (null = it may go) */
   hopWhy: () => string | null = () => null;
-  /** what stops a teleport that only this page knows (a minigame, a ride; the sim cannot see them): set in main.ts */
   hopBusy: () => string | null = () => null;
-  /** the card's Teleport on a hotspot, when not refused */
   onHop: (h: Hotspot) => void = () => {};
 
   private overlay: HTMLDivElement;
@@ -151,7 +135,6 @@ export class BigMap {
   private hopAt = 0;
   /** place-name widths in CSS px (the font never changes), so a drag or a pinch measures nothing */
   private nameW = new Map<string, number>();
-  /** the same for the happenings' names, in their own font */
   private eventW = new Map<string, number>();
   private wpBtn: HTMLButtonElement;
   private tpBtn: HTMLButtonElement;
@@ -162,7 +145,6 @@ export class BigMap {
   private fonts: LabelFonts;
   private pr: number;
   private boxes = new LabelBoxes(400);
-  /** the base's boxes plus the moving layer's names, rebuilt with every moving-layer draw */
   private dynBoxes = new LabelBoxes(480);
   private view: MapView = { cx: 0, cz: 0, mpp: OPEN_MPP, w: 600, h: 400 };
   private maxMpp = 8;
@@ -188,7 +170,6 @@ export class BigMap {
   private hitWX = new Float32Array(MAX_HITS);
   private hitWZ = new Float32Array(MAX_HITS);
   private hits = 0;
-  /** pointers down on the map: up to two (drag, pinch) */
   private ptrId = [-1, -1];
   private ptrX = [0, 0];
   private ptrY = [0, 0];
@@ -341,13 +322,10 @@ export class BigMap {
     this.listen();
   }
 
-  /** Read other players straight from the net (maps.feature.ts), so drawing them builds no lists. */
   connect(net: RemotesLike, doorOf: DoorOf): void {
     this.net = net;
     this.doorOf = venueDoors(this.world.features.venues, doorOf);
   }
-
-  // ------------------------------------------------------------------ TrailMap's interface
 
   open(px: number, pz: number, yaw: number): void {
     this.isOpen = true;
@@ -374,19 +352,15 @@ export class BigMap {
     this.overlay.classList.remove("show");
     this.drop(-1);
     this.tiles.trim();
-    // happenings and pings come and go: their widths are kept only while the map is open
     this.eventW.clear();
   }
 
-  /** Called every frame while open: draws what changed. */
   setPlayer(px: number, pz: number, yaw: number): void {
     this.px = px;
     this.pz = pz;
     this.pyaw = yaw;
     this.frame();
   }
-
-  // ------------------------------------------------------------------ view control (also the debug handle)
 
   zoomBy(f: number, sx = this.view.w / 2, sy = this.view.h / 2): void {
     zoomAt(this.view, f, sx, sy, MIN_MPP, this.maxMpp);
@@ -419,9 +393,7 @@ export class BigMap {
     h: number;
     picked: string | null;
     hits: number;
-    /** full base-canvas rasterizations since this page opened */
     baseDraws: number;
-    /** the complete tile band currently on screen, and the sharp band it is settling towards */
     tileBand: number;
     wantedBand: number;
     tilesComplete: boolean;
@@ -430,7 +402,6 @@ export class BigMap {
     hop: string | null;
     teleport: "none" | "on" | "off";
     hopText: string;
-    /** the base is drawn for the current view, every tile sharp */
     settled: boolean;
   } {
     const v = this.view;
@@ -458,26 +429,21 @@ export class BigMap {
     };
   }
 
-  /** Pick the place nearest a stage point (CSS px), as a tap would; returns its name. */
   tapAt(sx: number, sy: number): string | null {
     this.tap(sx, sy);
     return this.picked?.name ?? null;
   }
 
-  /** Where a named place is drawn now (CSS px in the stage), for tests. */
   placeOnScreen(name: string): { x: number; y: number } | null {
     for (let i = 0; i < this.hits; i++) if (this.hitName[i] === name) return { x: this.hitX[i], y: this.hitY[i] };
     return null;
   }
 
-  /** Every place with an icon on screen now: name, stage CSS px and world position (debug handle, tests). */
   placesOnScreen(): { name: string; x: number; y: number; wx: number; wz: number }[] {
     const out: { name: string; x: number; y: number; wx: number; wz: number }[] = [];
     for (let i = 0; i < this.hits; i++) out.push({ name: this.hitName[i], x: this.hitX[i], y: this.hitY[i], wx: this.hitWX[i], wz: this.hitWZ[i] });
     return out;
   }
-
-  // ------------------------------------------------------------------ drawing
 
   private resize(): void {
     const r = this.stage.getBoundingClientRect();
@@ -520,12 +486,10 @@ export class BigMap {
     c.globalAlpha = 1;
     c.fillStyle = PAL.void;
     c.fillRect(0, 0, this.base.width, this.base.height);
-    // keep drawing next frame until every tile is sharp
     if (!this.tiles.drawView(c, v.cx, v.cz, v.mpp / pr, this.base.width, this.base.height, TILE_BUDGET)) this.dirty = true;
 
     const boxes = this.boxes;
     boxes.reset();
-    // nothing is named over you
     const mx = screenX(v, this.px),
       my = screenY(v, this.pz);
     boxes.block(mx - 16, my - 16, mx + 16, my + 16);
@@ -533,7 +497,6 @@ export class BigMap {
     const data = this.tiles.data;
     const r = (v.mpp <= 0.6 ? 8 : 7) * pr;
     if (data.home) this.placeIcon(data.home.kind, data.home.x, data.home.z, data.home.name, data.home.what, r * 1.15);
-    // the teleport spots at every zoom, so they can be found from the overview
     for (const h of this.hotspots()) this.placeIcon("hop", h.x, h.z, h.name, h.what, r);
     if (v.mpp <= ICON_MPP) {
       for (const p of data.places) if (p.kind !== "bus" && p.kind !== "taxi") this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
@@ -544,7 +507,6 @@ export class BigMap {
     }
     const iconHits = this.hits;
     drawLabels(c, data, v, this.fonts, boxes, 160);
-    // place names last, beside their icons, where there is room
     if (v.mpp <= NAME_MPP || iconHits) {
       c.font = this.fontName;
       c.textBaseline = "middle";
@@ -577,7 +539,6 @@ export class BigMap {
     this.base.style.transform = this.dyn.style.transform = "";
   }
 
-  /** Keep pointer and wheel input smooth with compositor transforms until the next bounded canvas upload. */
   private preview(): void {
     if (!Number.isFinite(this.drawnMpp) || this.drawnMpp <= 0) return;
     const v = this.view;
@@ -617,7 +578,6 @@ export class BigMap {
     const tg = this.target();
     this.dynBoxes.copyFrom(this.boxes);
 
-    // happenings, pings and hotspots, named when zoomed in
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.font = this.fontEvent;
@@ -644,7 +604,6 @@ export class BigMap {
       if (this.dynBoxes.place(sx + 8, sy - 8, sx + 10 + w, sy + 8)) haloText(c, m.label, x + 9 * pr, y, PAL.text, 3 * pr);
     }
 
-    // other players with their names
     if (this.net) {
       c.font = this.fontNick;
       c.textAlign = "center";
@@ -665,13 +624,11 @@ export class BigMap {
       c.lineWidth = 3 * pr;
       c.strokeStyle = PAL.text;
       c.stroke();
-      // the refusal can change while the card is up (the recharge counts down): a look twice a second
       if (p.hop && this.dynAt - this.hopAt > 500) this.syncHop();
     }
     drawMe(c, screenX(v, this.px) * pr, screenY(v, this.pz) * pr, this.pyaw, 11 * pr);
   }
 
-  /** an off-screen target: an arrow at the stage's edge pointing at it, and how far it is from you */
   private edgeTarget(e: EdgeOut, col: string, dist: number): void {
     const c = this.dctx;
     const pr = this.pr;
@@ -722,7 +679,6 @@ export class BigMap {
   };
 
   private updateScale(): void {
-    // the longest round distance that fits in 110 px
     const v = this.view;
     let m = SCALES[0];
     for (const s of SCALES) if (s / v.mpp <= 110) m = s;
@@ -732,8 +688,6 @@ export class BigMap {
     }
     (this.scaleEl.lastElementChild as HTMLElement).style.width = `${Math.round(m / v.mpp)}px`;
   }
-
-  // ------------------------------------------------------------------ picking and the card
 
   private tap(sx: number, sy: number): void {
     if (Number.isFinite(this.drawnMpp) && this.drawnMpp > 0) {
@@ -779,7 +733,6 @@ export class BigMap {
     if (this.isOpen) this.drawDyn();
   }
 
-  /** the card's teleport line: what it costs, or why it is refused now (the DOM is touched only when it changes) */
   private syncHop(): void {
     this.hopAt = this.dynAt;
     const why = this.hopWhy();
@@ -808,8 +761,6 @@ export class BigMap {
     this.syncWaypoint();
     this.drawDyn();
   }
-
-  // ------------------------------------------------------------------ input
 
   private listen(): void {
     const cv = this.base;
@@ -841,7 +792,6 @@ export class BigMap {
       const dx = this.ptrX[i] - ox,
         dy = this.ptrY[i] - oy;
       if (this.ptrId[0] >= 0 && this.ptrId[1] >= 0) {
-        // pinch: zoom about the middle of the two fingers, and follow the middle as it moves
         const d = Math.hypot(this.ptrX[1] - this.ptrX[0], this.ptrY[1] - this.ptrY[0]);
         const mx = (this.ptrX[0] + this.ptrX[1]) / 2,
           my = (this.ptrY[0] + this.ptrY[1]) / 2;
@@ -879,7 +829,6 @@ export class BigMap {
       if (!this.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      // the typed character for + and −, so Nordic layouts work too
       if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.zoomBy(1 / ZOOM_STEP);
       else if (e.key === "-" || e.code === "NumpadSubtract") this.zoomBy(ZOOM_STEP);
       else if (e.code === "KeyC") this.centre();
@@ -892,14 +841,12 @@ export class BigMap {
     });
   }
 
-  /** Let go of pointer i (-1 = all). */
   private drop(i: number): void {
     if (i < 0) {
       this.ptrId[0] = this.ptrId[1] = -1;
     } else {
       this.ptrId[i] = -1;
       if (i === 0 && this.ptrId[1] >= 0) {
-        // the second finger carries on as a drag
         this.ptrId[0] = this.ptrId[1];
         this.ptrX[0] = this.ptrX[1];
         this.ptrY[0] = this.ptrY[1];

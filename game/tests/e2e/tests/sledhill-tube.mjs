@@ -1,15 +1,10 @@
 // sledhill, part 2 of 5: a snow tube spins (Space) and is on the wire with its spin; a head-on fence hit spills
-// you and the sled slides on empty; riding into a sledder sitting in the lane takes you both down; a sled on a ski
-// piste: the patrol warns, then fines.
-// (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
-// shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
 const { browser, page, ev, sd, pushOff, rideOut, emptyHill, fast } = await openSled();
 let d;
 
-// ---- snow tube: spins (Space), on the wire with its spin
 await ev(() => window.__levi.sled.start(1, 0));
 await pushOff();
 await simWait(page, 1.2);
@@ -28,7 +23,6 @@ await rideOut();
 d = await sd();
 check(d.lastKmh > 25 && d.lastKmh < 50, `tube through the speed trap: ${d.lastKmh.toFixed(1)} km/h, run-out ${d.lastDist.toFixed(1)} m`);
 
-// ---- a spill: head-on into the fence at speed; the sled slides on empty
 await ev(() => window.__levi.sled.start(0, 1));
 await sleep(300);
 const loose0 = await ev(() => window.__levi.sled.npc.loose.length);
@@ -38,7 +32,7 @@ await ev(() => {
     r = L.sled.ride,
     p = L.state.player,
     a = window.__hill(60, 3.6);
-  const yaw = window.__YD - 1.2; // 70 deg to the right of straight down: into the east fence
+  const yaw = window.__YD - 1.2;
   r.hold = false;
   p.x = r.sled.x = a.x;
   p.z = r.sled.z = a.z;
@@ -55,7 +49,6 @@ await fast(4);
 check(await until(page, () => window.__levi.state.player.mode === "walk", null, 15000), "you get up after the spill");
 await fast(1);
 
-// ---- pile-up: a sledder standing in the lane
 await emptyHill(true);
 await until(page, () => window.__levi.sled.npc.list.some((q) => q.on && !q.fight && q.st !== "ride"), null, 20000);
 await ev(() => window.__levi.sled.start(0, 0));
@@ -84,7 +77,6 @@ await fast(4);
 await until(page, () => window.__levi.state.player.mode === "walk", null, 15000);
 await fast(1);
 
-// ---- a sled on a ski piste: skiers object, the patrol warns, then fines
 const piste = await ev(() => {
   const L = window.__levi,
     p = L.state.player;

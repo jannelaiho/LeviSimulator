@@ -1,28 +1,16 @@
 // Roofs for town buildings, shaped from the real OSM footprints:
-//  - footprints are simplified and squared to their dominant axis; rectilinear L/T/U/Z outlines are cut into
-//    rectangles (greedy largest-first on the outline's own grid) and every rectangle gets its own roof with
-//    the ridge along its long side, so wings meet as cross gables with lower ridges on narrower wings;
-//  - gabled / hipped / pyramidal / skillion (lean-to) / flat-with-parapet forms, pitch from the data;
-//  - small wings attached to a bigger one become lean-tos sloping away from it;
-//  - terraced holiday blocks ("rivitalo") get one small cross gable per unit on the street side;
-//  - irregular outlines that are not rectilinear fall back to a min-area rectangle (if they fill it) or to
-//    an inset hipped roof that follows the outline.
-// Snow lies on every roof (thinner on steep ones); the roof's own colour (sampled from the orthophoto by
-// tools/build_buildings.py) shows on the eave edge, the verges and, on some steep metal roofs, as a bare
-// strip along the eaves where the snow has slid off.
 import * as THREE from "three";
 import type { Pt, RoofShape } from "../types";
 import { pointInPolygon, signedArea } from "./util";
 
-export const CELL_M = 3; // one window cell = 3 x 3 m of wall
-export const ATLAS = 8; // window atlas has 8 x 8 cells
-export const PLAIN_UV = 0.5 / ATLAS; // centre of cell (0,0), which is always a plain wall
+export const CELL_M = 3;
+export const ATLAS = 8;
+export const PLAIN_UV = 0.5 / ATLAS;
 
 export const SNOW = new THREE.Color("#eef3fa");
 export const SNOW_SHADE = new THREE.Color("#d5deea");
 const UNDERSIDE = new THREE.Color("#2a1e16");
 
-/** Accumulates non-indexed triangles with colour, uv and the ground height under each vertex. */
 export class Builder {
   pos: number[] = [];
   col: number[] = [];
@@ -36,7 +24,6 @@ export class Builder {
     this.gnd.push(this.ground, this.ground, this.ground);
   }
   quad(a: number[], b: number[], c: number[], d: number[], color: THREE.Color, uvs?: number[][]): void {
-    // a-b-c-d counter-clockwise seen from the front
     if (uvs) {
       this.tri(a, b, c, color, uvs[0], uvs[1], uvs[2]);
       this.tri(a, c, d, color, uvs[0], uvs[2], uvs[3]);
@@ -45,7 +32,6 @@ export class Builder {
       this.tri(a, c, d, color);
     }
   }
-  /** Quad whose winding is flipped if needed so the face normal points along `dir`. */
   quadFacing(a: number[], b: number[], c: number[], d: number[], color: THREE.Color, dir: number[]): void {
     const ux = b[0] - a[0],
       uy = b[1] - a[1],
@@ -84,44 +70,39 @@ export class Builder {
   }
 }
 
-/** A gable end (wall triangle) for decorations: base centre on the wall plane, along/outward directions. */
 export interface GableInfo {
   x: number;
   z: number;
-  y: number; // base centre (wall top)
+  y: number;
   rise: number;
-  half: number; // triangle height and half width
+  half: number;
   ux: number;
-  uz: number; // along the base
+  uz: number;
   nx: number;
-  nz: number; // outward
-  dormer: boolean; // small unit gable of a terraced block
+  nz: number;
+  dormer: boolean;
 }
 
-/** What a roof reports back for decorations. */
 export interface RoofInfo {
-  eaves: number[][]; // [x0,y0,z0,x1,y1,z1] eave lines (for icicles / Christmas lights)
-  chimneys: number[][]; // [x, roofY, z, topY]
+  eaves: number[][];
+  chimneys: number[][];
   gables: GableInfo[];
-  ridgeY: number; // highest ridge
-  ridge?: number[]; // main ridge line [x0,y,z0,x1,y,z1]
+  ridgeY: number;
+  ridge?: number[];
 }
 
 export interface RoofStyle {
   shape: RoofShape;
-  pitch: number; // degrees
-  roof: THREE.Color; // roof covering
-  trim: THREE.Color; // fascia / barge boards
-  wall: THREE.Color; // gable triangles
+  pitch: number;
+  roof: THREE.Color;
+  trim: THREE.Color;
+  wall: THREE.Color;
   overhang: number;
   maxRise: number;
-  bare: number; // m of snow-free roof along the eaves (0 = fully snow-covered)
+  bare: number;
   terrace: boolean;
-  /** score of a building side for the unit gables (lower = street side), given a point and outward normal */
   sideScore?: (x: number, z: number, nx: number, nz: number) => number;
 }
-
-// ---------------------------------------------------------------- footprint analysis
 
 interface Rect {
   a0: number;
@@ -134,7 +115,6 @@ interface Rect {
   j1: number;
 }
 
-/** Drop duplicate and nearly collinear vertices. */
 function simplify(pts: Pt[]): Pt[] {
   const p = pts.slice();
   for (let guard = 0; guard < 200 && p.length > 3; guard++) {
@@ -166,7 +146,6 @@ function simplify(pts: Pt[]): Pt[] {
   return p;
 }
 
-/** Dominant axis of the outline (edge-length weighted, modulo 90 deg). */
 function dominantAxis(pts: Pt[]): { ux: number; uz: number; rectilinear: number } {
   let sx = 0,
     sy = 0,
@@ -191,12 +170,11 @@ function dominantAxis(pts: Pt[]): { ux: number; uz: number; rectilinear: number 
     if (l < 1e-6) continue;
     const c = ((bx - ax) * ux + (bz - az) * uz) / l,
       s = (-(bx - ax) * uz + (bz - az) * ux) / l;
-    if (Math.abs(2 * s * c) < 0.4) ok += l; // within ~12 deg of an axis
+    if (Math.abs(2 * s * c) < 0.4) ok += l;
   }
   return { ux, uz, rectilinear: ok / (per || 1) };
 }
 
-/** Minimum-area rectangle over the outline's edge directions: frame + extents. */
 function minRect(pts: Pt[]) {
   let best = { ux: 1, uz: 0, a0: 0, a1: 0, b0: 0, b1: 0, area: Infinity };
   for (let i = 0; i < pts.length; i++) {
@@ -224,7 +202,6 @@ function minRect(pts: Pt[]) {
   return best;
 }
 
-/** Cluster sorted coordinate values (weighted) closer than tol. */
 function cluster(vals: [number, number][], tol: number): number[] {
   vals.sort((p, q) => p[0] - q[0]);
   const out: number[] = [];
@@ -245,10 +222,6 @@ function cluster(vals: [number, number][], tol: number): number[] {
   return out;
 }
 
-/**
- * Cut a rectilinear outline (in its own a/b frame) into rectangles. Returns null if the outline is not a
- * clean rectilinear polygon (too many grid lines). Also returns the cell grid for adjacency queries.
- */
 function decompose(ab: Pt[]): { rects: Rect[]; as: number[]; bs: number[]; filled: (i: number, j: number) => boolean } | null {
   const av: [number, number][] = [],
     bv: [number, number][] = [];
@@ -275,7 +248,6 @@ function decompose(ab: Pt[]): { rects: Rect[]; as: number[]; bs: number[]; fille
     for (let j0 = 0; j0 < nj; j0++)
       for (let i0 = 0; i0 < ni; i0++) {
         if (!fill[j0 * ni + i0] || used[j0 * ni + i0]) continue;
-        // grow rectangles from (i0, j0)
         let maxI = ni - 1;
         for (let j1 = j0; j1 < nj; j1++) {
           let i1 = i0;
@@ -299,9 +271,6 @@ function decompose(ab: Pt[]): { rects: Rect[]; as: number[]; bs: number[]; fille
   return { rects, as, bs, filled };
 }
 
-// ---------------------------------------------------------------- roof pieces
-
-/** Orthonormal frame: world (x, z) = a * A + b * B. */
 interface Frame {
   ax: number;
   az: number;
@@ -320,11 +289,6 @@ interface Ctx {
   snowT: number;
 }
 
-/**
- * Gable / hip roof over the rectangle a0..a1 x b0..b1 with the ridge along A at y + rise. `ends` say how each
- * end is closed: gable (wall triangle + verge overhang), hip (sloped face), open (gable without overhang or
- * wall triangle: buried in another roof). `sides` turns the eave overhang per side off (dormers).
- */
 function pitched(
   c: Ctx,
   f: Frame,
@@ -349,7 +313,7 @@ function pitched(
   const ea = [ends[0] === "gable" ? a0 - oe : ends[0] === "hip" ? a0 - o : a0, ends[1] === "gable" ? a1 + oe : ends[1] === "hip" ? a1 + o : a1];
   let ra0 = ends[0] === "hip" ? a0 + halfW : ea[0];
   let ra1 = ends[1] === "hip" ? a1 - halfW : ea[1];
-  if (ra0 > ra1) ra0 = ra1 = (a0 + a1) / 2; // pyramid
+  if (ra0 > ra1) ra0 = ra1 = (a0 + a1) / 2;
   const up = [0, 1, 0],
     down = [0, -1, 0];
   const lift = (p: number[], h = T) => [p[0], p[1] + h, p[2]];
@@ -365,13 +329,10 @@ function pitched(
       E1 = P(f, ea[1], be, eaveY);
     const R0 = P(f, ra0, bm, ridgeY),
       R1 = P(f, ra1, bm, ridgeY);
-    // soffit (underside) and fascia board
     roof.quadFacing(E0, E1, R1, R0, UNDERSIDE, down);
     roof.quadFacing(lift(E0, -fasciaH), lift(E1, -fasciaH), E1, E0, st.trim, outB);
-    // thin edge of the roof covering
     roof.quadFacing(E0, E1, lift(E1, 0.05), lift(E0, 0.05), st.roof, outB);
     if (bare > 0) {
-      // bare covering from the eave up to the snow line, then the snow slab's front edge
       const t = bare / (halfW + o);
       const lerpA = (e: number, r: number) => e + (r - e) * t;
       const bb = be + (bm - be) * t,
@@ -382,7 +343,6 @@ function pitched(
       roof.quadFacing(lift(S0, 0.05), lift(S1, 0.05), lift(S1, T), lift(S0, T), SNOW_SHADE, [outB[0], 0.3, outB[2]]);
       roof.quadFacing(lift(S0, T), lift(S1, T), lift(R1, T), lift(R0, T), SNOW, up);
     } else {
-      // snow overhanging the eave with a rounded cornice (two bands)
       const vb = be + side * 0.14,
         vt = be + side * 0.08;
       const yb = eaveY + T * 0.45,
@@ -424,7 +384,6 @@ function pitched(
       continue;
     }
     if (end === "open") continue;
-    // verges: barge boards and the snow's side edge
     const d = e ? 0.04 : -0.04;
     for (const side of [-1, 1]) {
       const be = side < 0 ? b0 - o : b1 + o;
@@ -440,7 +399,6 @@ function pitched(
       );
       roof.quadFacing(P(f, aEdge, be, eaveY), P(f, aEdge, bm, ridgeY), P(f, aEdge, bm, ridgeY + 0.05), P(f, aEdge, be, eaveY + 0.05), st.roof, out);
     }
-    // gable triangle (double sided)
     if (opts.gableWall !== false) {
       const A = P(f, aWall, b0, y),
         B = P(f, aWall, b1, y),
@@ -455,8 +413,6 @@ function pitched(
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
 }
 
-/** One extra gabled roof over a rectangle in the frame A = (ax, az) along the ridge, B = (bx, bz) across it
- * (a / b are dot products with A / B), e.g. a landmark's row of parallel gables on top of its main roof. */
 export function gableSection(
   roofB: Builder,
   wallsB: Builder,
@@ -474,11 +430,9 @@ export function gableSection(
   pitched({ roof: roofB, walls: wallsB, st, info, snowT }, f, a0, a1, b0, b1, y, rise, ["gable", "gable"], { bare: st.bare });
 }
 
-/** Lean-to: one slope across the rectangle, high along b1 (or b0 if `highAtB0`). */
 function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: number, y: number, rise: number, highAtB0: boolean, topClamp = Infinity): void {
   const { roof, walls, st } = c;
   const T = c.snowT;
-  // flip so the high side is always at b1 in a mirrored frame
   if (highAtB0) {
     f = { ax: f.ax, az: f.az, bx: -f.bx, bz: -f.bz };
     [b0, b1] = [-b1, -b0];
@@ -520,7 +474,6 @@ function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: numb
       out,
     );
   }
-  // side walls up to the slope, and the high wall
   for (const a of [a0, a1]) {
     const A = P(f, a, b0, y),
       B = P(f, a, b1, y),
@@ -533,7 +486,6 @@ function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: numb
   c.info.ridgeY = Math.max(c.info.ridgeY, y + rise + T);
 }
 
-/** Flat roof with a parapet following the outline and a snow slab inside. */
 function flatRoof(c: Ctx, pts: Pt[], y: number): void {
   const { roof, walls, st } = c;
   const ph = 0.55,
@@ -552,7 +504,6 @@ function flatRoof(c: Ctx, pts: Pt[], y: number): void {
       I1 = [inner[j][0], y, inner[j][1]];
     walls.quadFacing(A, B, [B[0], y + ph, B[2]], [A[0], y + ph, A[2]], st.wall, out);
     roof.quadFacing([I0[0], y + 0.25, I0[2]], [I1[0], y + 0.25, I1[2]], [I1[0], y + ph, I1[2]], [I0[0], y + ph, I0[2]], st.wall, inn);
-    // metal coping (roof colour) with a little snow on it
     roof.quadFacing([A[0], y + ph, A[2]], [B[0], y + ph, B[2]], [I1[0], y + ph, I1[2]], [I0[0], y + ph, I0[2]], st.roof, [0, 1, 0]);
     roof.quadFacing(
       [A[0] + out[0] * 0.05, y + ph - 0.15, A[2] + out[2] * 0.05],
@@ -574,7 +525,6 @@ function fillPolygon(B: Builder, poly: Pt[], y: number, col: THREE.Color): void 
   for (const [a, b, c] of tris) B.triFacing([poly[a][0], y, poly[a][1]], [poly[b][0], y, poly[b][1]], [poly[c][0], y, poly[c][1]], col, [0, 1, 0]);
 }
 
-/** Offset a (negative-area) polygon outwards by d (negative = inset). Returns null if it degenerates. */
 export function offsetPolygon(pts: Pt[], d: number): Pt[] | null {
   const n = pts.length;
   const out: Pt[] = [];
@@ -622,7 +572,6 @@ export function offsetPolygon(pts: Pt[], d: number): Pt[] | null {
   return out;
 }
 
-/** Hipped roof following any outline (inset ring + flat snowy top); for irregular footprints. */
 function insetHip(c: Ctx, pts: Pt[], y: number, inset: number, rise: number): boolean {
   const { roof, st } = c;
   const o = Math.min(0.6, st.overhang);
@@ -661,12 +610,6 @@ function insetHip(c: Ctx, pts: Pt[], y: number, inset: number, rise: number): bo
   return true;
 }
 
-// ---------------------------------------------------------------- entry point
-
-/**
- * Build the roof of one building. `pts` is the footprint with negative signed area (outward normal of edge
- * (dx,dz) is (-dz,dx)); `y` the wall top.
- */
 export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number, st: RoofStyle): RoofInfo {
   const info: RoofInfo = { eaves: [], chimneys: [], gables: [], ridgeY: y };
   const tan = Math.tan((Math.max(0, Math.min(60, st.pitch)) * Math.PI) / 180);
@@ -700,7 +643,6 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
     }
   }
 
-  // biggest rectangle first (rects come largest-first from decompose)
   const main = rects[0];
   const mainArea = (main.a1 - main.a0) * (main.b1 - main.b0);
   const internalFrac = (r: Rect, side: "a0" | "a1" | "b0" | "b1"): number => {
@@ -732,9 +674,7 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
     const la = r.a1 - r.a0,
       lb = r.b1 - r.b0;
     if (la < 0.8 || lb < 0.8) continue;
-    // ridge along the longer side: local frame (A along ridge)
     let alongA = la >= lb;
-    // a wing joined to the rest along its long side gets a cross gable facing out (ridge perpendicular)
     if (ri > 0 && Math.max(internalFrac(r, alongA ? "b0" : "a0"), internalFrac(r, alongA ? "b1" : "a1")) > 0.5) alongA = !alongA;
     const f: Frame = alongA ? frame : { ax: frame.bx, az: frame.bz, bx: frame.ax, bz: frame.az };
     const [a0, a1, b0, b1] = alongA ? [r.a0, r.a1, r.b0, r.b1] : [r.b0, r.b1, r.a0, r.a1];
@@ -746,16 +686,13 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
       len = a1 - a0;
     const rArea = la * lb;
     let rise = Math.min(halfW * tan, st.maxRise);
-    // small wing on a bigger block: lean-to sloping away from it
     const smallWing = ri > 0 && rArea < mainArea * 0.25 && Math.min(la, lb) < 4.5;
     if (st.shape === "skillion" || smallWing) {
-      // high side = the side touching the rest of the building (if any)
       const fb0 = internalFrac(r, sideB0),
         fb1 = internalFrac(r, sideB1);
       const fa0 = internalFrac(r, sideA0),
         fa1 = internalFrac(r, sideA1);
       if (Math.max(fa0, fa1) > Math.max(fb0, fb1) + 0.1) {
-        // touches across a short end: slope along A instead
         const f2: Frame = { ax: f.bx, az: f.bz, bx: f.ax, bz: f.az };
         skillion(
           c,
@@ -804,7 +741,6 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
       const ra0 = ends[0] === "hip" ? Math.min(am, a0 + halfW) : a0,
         ra1 = ends[1] === "hip" ? Math.max(am, a1 - halfW) : a1;
       info.ridge = [...P(f, ra0, bm, y + rise), ...P(f, ra1, bm, y + rise)];
-      // chimney on one slope of steeper roofs
       if (st.pitch >= 24 && len > 4) {
         const ca = a0 + len * 0.3,
           cb = bm + halfW * 0.35;
@@ -818,14 +754,12 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
   return info;
 }
 
-/** One small cross gable per unit along the street side of a terraced block. */
 function terraceGables(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: number, y: number, rise: number): void {
   const halfW = (b1 - b0) / 2,
     k = rise / halfW;
   const len = a1 - a0;
   const n = Math.max(2, Math.round(len / 7.5));
   const unit = len / n;
-  // street side: ask the caller which long side scores better
   let side = 1;
   if (c.st.sideScore) {
     const mid = (a0 + a1) / 2;
@@ -839,18 +773,16 @@ function terraceGables(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1:
   const pg = Math.max(40, (Math.atan(k) * 180) / Math.PI + 6);
   let rg = (gw / 2) * Math.tan((pg * Math.PI) / 180);
   rg = Math.min(rg, rise * 0.8);
-  const dMeet = rg / k + 0.4; // where the small ridge runs into the main roof
+  const dMeet = rg / k + 0.4;
   const wallB = side > 0 ? b1 : b0;
-  // dormer frame: A' points inward from the facade, B' along the block
   const fd: Frame = { ax: -side * f.bx, az: -side * f.bz, bx: f.ax, bz: f.az };
-  const aw = -side * wallB; // facade plane coordinate in the dormer frame (a' = dot(p, A'))
+  const aw = -side * wallB;
   for (let i = 0; i < n; i++) {
     const am = a0 + (i + 0.5) * unit;
     pitched(c, fd, aw, aw + dMeet, am - gw / 2, am + gw / 2, y, rg, ["gable", "open"], { o: 0.35, dormer: true });
   }
 }
 
-/** (debug/tests) how a footprint is cut up: dominant-axis rectilinearity and the rectangles. */
 export function analyzeFootprint(pts: Pt[]): { rectilinear: number; rects: number[][] | null; simplified: number } {
   const sp = simplify(pts);
   const dom = dominantAxis(sp);

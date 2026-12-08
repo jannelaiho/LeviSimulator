@@ -19,7 +19,6 @@ declare module "../features/context" {
   }
 }
 
-/** what a player-to-player hand-over looks like in the hand (src/social/give.ts GiveKind) */
 function giveVessel(kind: unknown, item: unknown): Vessel {
   if (kind === "drink") return VESSEL.glass;
   if (kind === "cig") return VESSEL.cig;
@@ -29,7 +28,6 @@ function giveVessel(kind: unknown, item: unknown): Vessel {
 }
 
 export default defineFeature("hands", {
-  // net / quests: chains net.onQuest after the co-op quests set it; interiors: the room figure hook
   after: ["net", "quests", "interiors"],
   mount(ctx) {
     const net = ctx.get("net");
@@ -61,7 +59,6 @@ export default defineFeature("hands", {
     interiors.playerHand = (p, yaw, turn) => local.roomPose(p, yaw, turn);
     remoteHands.pose = (id, p, g) => remote.pose(id, p, g);
 
-    // where a player stands (for turning to face them): ourselves from the sim, others from their last state
     const at = (s: SimState, id: number): { x: number; z: number } | null => {
       if (id === net.selfId) return s.interior ? { x: s.interior.x, z: s.interior.z } : { x: s.player.x, z: s.player.z };
       const c = net.remotes.map.get(id)?.cur;
@@ -79,7 +76,6 @@ export default defineFeature("hands", {
       else remote.relay(who, kind, v, face, key, pocket);
     };
 
-    // the "give" relay reaches every screen: the giver holds it out (open), both halves play on "done"
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid === HANDS_QID) {
@@ -98,7 +94,6 @@ export default defineFeature("hands", {
               half(peer, "take", v, faceFrom(peer, id), key, data[2] !== "drink");
             }
           } else if (op === "leave") {
-            // either side may send it: whichever of the two was holding something out puts it away
             for (const [giver, key] of [
               [id, `give:${id}:${oid}`],
               [peer, `give:${peer}:${oid}`],

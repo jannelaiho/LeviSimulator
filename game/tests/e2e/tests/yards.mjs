@@ -1,6 +1,4 @@
 // The open-area dressing (src/world/openYards): what it placed in the running game keeps off buildings, roads,
-// pistes, door ways and counter queues, bus stops, lift queues, the rental huts and the mölkky pitch; its seats are
-// offered; and a player sits down at one of its picnic tables (E), is posed on the seat and stands up again (W).
 // SKIP unless `yards` is on (`VITE_FLAGS=yards`). Unit checks: tests/seats-unit.mjs builds its seats.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
@@ -11,7 +9,6 @@ try {
   await boot(page);
   if (!(await page.evaluate(() => (window.__openYards?.dressed ?? 0) > 0))) await skipFlagOff(browser, "yards");
 
-  // ---- where everything went
   const found = await page.evaluate(() => {
     const L = window.__levi,
       w = L.world,
@@ -19,7 +16,6 @@ try {
       it = window.__openYards.items;
     const pitch = L.minigames.molkky.site;
     const huts = window.__leviSkis?.huts ?? [];
-    // props.ts placeLiftBases: the queue maze reaches this far from the bottom station
     const queue = (l) => {
       const big = l.type === "gondola" || l.type === "chair_lift";
       return (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
@@ -75,7 +71,6 @@ try {
   }
   check(found.slots > 500, `its stools, picnic tables and swings are seats (${found.slots} places)`);
 
-  // ---- sit at a picnic table near the village centre
   const seat = await page.evaluate(() => {
     const L = window.__levi,
       S = window.__seats,
@@ -97,7 +92,6 @@ try {
     return best;
   });
   if (check(!!seat, `a picnic table of the dressing to sit at (${seat?.key})`)) {
-    // the sitter faces yaw; stand in front of the slot, facing the bench
     const fx = -Math.sin(seat.yaw),
       fz = -Math.cos(seat.yaw);
     await page.evaluate(
@@ -112,7 +106,6 @@ try {
     check(/Sit down/.test(await prompt()), `"Sit down" is offered at the table (${JSON.stringify(await prompt())})`);
     await page.keyboard.press("KeyE");
     const sat = await until(page, () => window.__levi.state.player.bench?.key ?? null, null, 4000);
-    // standing between a table's two benches, E may take the one across the table
     check(!!sat && sat.startsWith("y:picnicTables:oy"), `E sits down at the table (${sat})`);
     check(!!(await until(page, () => window.__levi.avatar.pose.crouch > 0.25, null, 3000)), `seated pose (seat ${seat.h.toFixed(2)} m up)`);
     await shot(page, "picnic_seated");

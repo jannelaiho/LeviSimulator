@@ -1,7 +1,4 @@
 // Node unit checks for the feed's per-network limits (worker/feedLimits.ts): without FEED_DEBUG the Worker applies the
-// production limits, unchanged; with FEED_DEBUG=1 (a local test worker) the network does not count.
-//   node tests/feedlimits-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -21,7 +18,6 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// the production values, written out: a change to them has to change this test too
 const LIVE = { ipMinGapMs: 10_000, ipPerHour: 40, countNet: true };
 for (const [env, what] of [
   [{}, "no FEED_DEBUG var"],

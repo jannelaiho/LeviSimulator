@@ -10,9 +10,8 @@
  */
 import { day, deserialize, type SimState } from "../sim";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
-import { peeRecord } from "../sim/pee"; // hidden snow-art record
+import { peeRecord } from "../sim/pee";
 
-/** hidden record line: only once there is something to show */
 function peeLine(s: SimState): string {
   const r = peeRecord(s);
   if (!r || !((r.art ?? 0) >= 1 || (r.lamps ?? 0) > 0 || (r.wins ?? 0) > 0)) return "";
@@ -31,16 +30,12 @@ import { LookPreview } from "./preview";
 import { CodeDialog, Creator, guard, toggleWear } from "./ui";
 
 export interface ProfilesOptions {
-  /** the title screen's extra-controls slot (src/ui/screens.ts TitleScreen.slot) */
   titleSlot: HTMLElement;
   hudRoot: HTMLElement;
   avatar: Avatar;
   net: Net;
-  /** start the trip for the active character (main.ts) */
   start: (fresh: boolean) => void;
-  /** play the intro film again and come back to the title (main.ts); without it the title has no intro entry */
   watchIntro?: () => void;
-  /** start the saved trip at the hotel's door (main.ts); `block` says why that save can't right now, or null */
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
 }
 
@@ -55,18 +50,12 @@ export class Profiles {
   private titleEl: HTMLElement;
   private portraits = new Map<string, { key: string; url: string }>();
   private renaming = "";
-  // the selected card's "⋯" manage menu: open/closed, and which in-menu confirmation it shows
   private menuOpen = false;
   private confirm: "" | "del" | "fresh" = "";
-  /** the net panel's "Play online" toggle, moved next to the Play button on every render */
   private online: HTMLElement | null = null;
-  /** after a render: what to focus ("card" = the selected card, "menu" = first menu item, "more" = the ⋯ button) */
   private focusNext: "" | "card" | "menu" | "more" = "";
-  /** a pointerdown outside the menu closed it: eat the click so the title's "click = play" doesn't fire */
   private swallow = false;
-  /** the character being played (null on the title screen) */
   playing: CharMeta | null = null;
-  /** main.ts: save and go back to the title ("Switch character") */
   onQuit: (() => void) | null = null;
 
   constructor(private o: ProfilesOptions) {
@@ -74,12 +63,12 @@ export class Profiles {
     this.titleEl.classList.add("pf-on");
     this.box = document.createElement("div");
     this.box.className = "pf-chars";
-    const hint = o.titleSlot.previousElementSibling; // the "H controls · M map · O phone" line goes under the cards
+    const hint = o.titleSlot.previousElementSibling;
     (hint?.tagName === "P" ? hint : o.titleSlot).before(this.box);
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
-    this.online = o.titleSlot.querySelector<HTMLElement>(".net-title"); // mounted by Net before us
+    this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
@@ -93,14 +82,12 @@ export class Profiles {
   get hasActive(): boolean {
     return !!this.store.active;
   }
-  /** Background click on the title / start without a character: open the creator instead. */
   ensure(): boolean {
     if (this.store.active) return true;
     void this.newCharacter();
     return false;
   }
 
-  /** The trip starts: carry skills into a new trip, dress the avatar, tell the net who we are. */
   begin(state: SimState, fresh: boolean): void {
     const c = this.store.active;
     if (!c) return;
@@ -116,7 +103,6 @@ export class Profiles {
       }
     }
     if (!(state as SimState & { prog?: unknown }).prog) {
-      // a save from before characters existed: what you already did counts (no level-up toasts)
       const p = progOf(state);
       p.xp.ski = Math.floor(state.record.distanceSkied / 50);
       p.xp.party = state.record.drinks * 15;
@@ -128,19 +114,18 @@ export class Profiles {
     this.save(state);
   }
 
-  /** Apply the active character's look (with worn rewards) to the avatar and the net identity. */
   dress(state: SimState | null): void {
     const c = this.playing ?? this.store.active;
     if (!c) return;
     const eff = effectiveLook(c.look, state ? progOf(state).unlocked : undefined);
     this.o.avatar.look = toRigLook(eff);
     const net = this.o.net;
-    if (net.id.nick !== c.name) net.sendNick(c.name); // switched character while online: rename in the room
+    if (net.id.nick !== c.name) net.sendNick(c.name);
     const wire = toWire(eff);
     const changed = JSON.stringify(wire) !== JSON.stringify(net.id.look);
     net.id.look = wire;
     saveIdentity(net.id);
-    if (changed) net.sendLook(); // live outfit change for the others in the room
+    if (changed) net.sendLook();
   }
 
   save(state: SimState, json?: string): void {
@@ -153,7 +138,6 @@ export class Profiles {
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
   }
 
-  /** Back on the title screen (switch character): nobody is being played, refresh the cards. */
   toTitle(): void {
     this.playing = null;
     this.menuOpen = false;
@@ -161,8 +145,6 @@ export class Profiles {
     this.portraits.clear();
     this.render();
   }
-
-  // ------------------------------------------------------------------ title screen
 
   private portrait(c: CharMeta): string {
     const key = JSON.stringify(c.look);
@@ -185,9 +167,6 @@ export class Profiles {
     return `Day ${c.sum.day} · €${c.sum.money}${sk}`;
   }
 
-  // Title redesign: one obvious action. Cards pick the character, the yellow PLAY button (or Enter,
-  // or clicking the selected card) plays; everything else (look, rename, code, new trip, delete) sits in a
-  // small "⋯" menu on the selected card. "Import a code" lives under the New character tile.
   render(): void {
     const list = this.store.list;
     if (!this.store.active && list.length) this.store.setActive(list[0].id);
@@ -224,16 +203,15 @@ export class Profiles {
       : "";
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
-    // beside the cards, where a phone in landscape still has room (the row under Play is cut off there)
     const side = `${this.hotelHtml()}${intro}`;
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro}</div>${migrated}`;
-    if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // keep Net's checkbox + listeners
+    if (this.online) this.box.querySelector(".pf-online")!.append(this.online);
 
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
       b.onclick = () => {
         if (this.renaming) return;
-        if (this.store.active?.id === b.dataset.c) return this.play(); // clicking the selected card plays
+        if (this.store.active?.id === b.dataset.c) return this.play();
         this.select(b.dataset.c!);
       };
     });
@@ -319,7 +297,6 @@ export class Profiles {
       ren.addEventListener("blur", () => commit(true));
       ren.addEventListener("click", (e) => e.stopPropagation());
     }
-    // the menu opens to the right of the card; flip it left if that would leave the screen
     const menu = this.box.querySelector<HTMLElement>(".pf-menu");
     if (menu && menu.getBoundingClientRect().right > innerWidth - 6) menu.classList.add("flip");
     const f = this.focusNext;
@@ -329,7 +306,6 @@ export class Profiles {
     else if (f === "menu") this.box.querySelector<HTMLElement>(".pf-menu button")?.focus();
   }
 
-  /** the selected card's manage menu (or its delete / new-trip confirmation) */
   private menuHtml(c: CharMeta, hasSave: boolean): string {
     const nm = esc(c.name);
     let body: string;
@@ -349,7 +325,6 @@ export class Profiles {
     return `<div class="pf-menu" role="menu">${body}</div>`;
   }
 
-  /** play the selected character (continue its trip, or start one) */
   private play(): void {
     const act = this.store.active;
     if (!act) return void this.newCharacter();
@@ -358,7 +333,6 @@ export class Profiles {
     this.o.start(!this.store.readSave(act.id));
   }
 
-  /** A new trip starts at the hotel anyway, so the entry is only there for a saved one. */
   private hotelHtml(): string {
     const h = this.o.hotel;
     const save = this.activeSave();
@@ -520,9 +494,6 @@ export class Profiles {
     }
   }
 
-  // ------------------------------------------------------------------ in game: character sheet (phone app)
-
-  /** Phone app (src/player/phone.ts extraApp): character sheet + wardrobe. */
   phoneApp(getState: () => SimState): { name: string; sub: string; color: string; readonly title: string; foot: string; render: (body: HTMLElement) => void } {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;

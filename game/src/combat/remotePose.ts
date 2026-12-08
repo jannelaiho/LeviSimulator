@@ -19,7 +19,6 @@ interface Seen {
 }
 const seen = new Map<number, Seen>();
 
-/** What a remote player is doing in a fight right now (null = nothing), from its flags. */
 export function remoteMove(flags: number, inside: boolean): { move: MoveId | null; stance: number } {
   const sw = (flags & 8192 ? 1 : 0) | (flags & 16384 ? 2 : 0);
   const code = moveCode(flags, inside);
@@ -29,7 +28,6 @@ export function remoteMove(flags: number, inside: boolean): { move: MoveId | nul
   return { move: m && MOVES[m].base === kind ? m : DEFAULT_MOVE[kind], stance: 0 };
 }
 
-/** Called every frame per remote (remotes.ts / interiors): updates the "first seen" clock. */
 export function trackRemote(id: number, flags: number, inside: boolean, time: number): Seen | null {
   const sw = (flags & 8192 ? 1 : 0) | (flags & 16384 ? 2 : 0);
   if (flags & 32768 || !sw) {
@@ -40,7 +38,6 @@ export function trackRemote(id: number, flags: number, inside: boolean, time: nu
   const sig = sw * 8 + code;
   let e = seen.get(id);
   if (!e || e.sig !== sig) {
-    // the move code may arrive one state after the swing bits: same swing, just more detail
     const sameSwing = e && e.sig >> 3 === sw && (e.sig & 7) === 0 && time - e.t0 < 0.25;
     const m = remoteMove(flags, inside).move;
     if (sameSwing && e) {
@@ -60,7 +57,6 @@ export function remoteSwingSeen(id: number): { wall: number; move: MoveId | null
   return e ? { wall: e.wall, move: e.move } : null;
 }
 
-/** Pose overlay for a remote fighter; returns a smoothing rate, or null when it isn't fighting. */
 export function remoteFightPose(id: number, flags: number, tp: Pose, time: number, inside = false): number | null {
   if (flags & 32768) return null;
   const e = trackRemote(id, flags, inside, time);

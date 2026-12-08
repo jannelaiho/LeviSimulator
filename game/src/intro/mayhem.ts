@@ -1,8 +1,4 @@
 // The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
-// the house), the shooting (a rifle in the forest, the moose it wakes, a flare at night, the pistol that brings
-// the poliisi) and the fighting (a street brawl with a thrown bottle, the bouncer's carry-out, a shove, the
-// arrest), plus the drunk walk home and the blackout. Each is a pure function of its own time, like the rest of
-// the film (src/intro/shots.ts), and on the beat grid of the score (src/intro/score.ts): hits land on beats.
 import * as THREE from "three";
 import type { Pt } from "../types";
 import { crashPose, drunkOverlay, idlePose, stridePhase, walkPose } from "../npc/anim";
@@ -25,7 +21,6 @@ const B = BEAT;
 export interface MayhemCtx {
   add(s: Shot): void;
   cue(t: number, sfx: Cue["sfx"], dur?: number, vol?: number): void;
-  /** a game one-shot (src/audio/sfx.ts) at time t, optional music dip [hold, gain] */
   game(t: number, name: string, vol?: number, o?: { variant?: number; pitch?: number; duck?: [number, number] }): void;
   card(c: CardDef): void;
   now(): number;
@@ -64,7 +59,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   const shards = S.addParts({ count: low ? 30 : 60, life: 0.6, size: 0.05, color: "#e8f4ff", opacity: 0.9, spread: 3.2, gravity: -9.8, drag: 0.6, grow: 1 });
   const WX = k.WX;
   const { door, ox, oz, cx, cz } = k.club;
-  /** a point in front of the club: a m out from the door, b m along the facade */
   const cl = (a: number, b: number): [number, number] => [door[0] + ox * a + cx * b, door[1] + oz * a + cz * b];
   const gy = (x: number, z: number) => S.gy(x, z);
   const T0 = () => k.now();
@@ -78,7 +72,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     l.hatType = 0;
     return l;
   };
-  /** emitter helper: a burst at a fixed point between times a and b */
   const burst = (parts: Particles, t: number, a: number, b: number, pos: THREE.Vector3, vel: THREE.Vector3, rate = 1) => {
     S.particles(parts, "", t, (time, out) => {
       out.pos.copy(pos);
@@ -95,7 +88,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     S.cam.rotateZ(Math.sin(u * 63) * a * 0.15);
   };
 
-  // ============================================================ 1. coming in by plane: a runway on the biggest lake
   const LAKE = { C: [0, 0] as Pt, lvl: 0 };
   {
     const lakes = (f.lakes ?? []).filter((l) => l.kind === "lake").sort((a, b) => b.area - a.area);
@@ -104,7 +96,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       d: Pt = [0, -1],
       len = 900;
     if (L) {
-      // the long axis (principal component of the shoreline)
       let mx = 0,
         mz = 0;
       for (const [x, z] of L.outline) {
@@ -123,7 +114,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       }
       const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
       d = [Math.cos(ang), Math.sin(ang)];
-      // the stretch of the axis that is on the ice
       let a0 = 0,
         a1 = 0;
       for (let s = 0; s < 3000 && lakeAt(f, mx + d[0] * s, mz + d[1] * s); s += 10) a1 = s;
@@ -141,10 +131,9 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const [rx, rz] = rightOf(d[0], d[1]);
     const TD: Pt = [C[0] - d[0] * (len / 2 - Math.min(300, len * 0.3)), C[1] - d[1] * (len / 2 - Math.min(300, len * 0.3))];
     const glide = Math.tan(THREE.MathUtils.degToRad(3));
-    const WH = 4.1; // wheels below the root
+    const WH = 4.1;
     const along = (s: number, lat: number): [number, number] => [TD[0] + d[0] * s + rx * lat, TD[1] + d[1] * s + rz * lat];
-    const tod = 13.5; // the blue polar noon-twilight
-    // ---- approach: lights blazing, over the camera's head
+    const tod = 13.5;
     {
       const v = 74,
         s0 = -330;
@@ -162,7 +151,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       });
       k.cue(T0() - 4 * B, "jet", 4 * B + 1.1, 1);
     }
-    // ---- touchdown: alongside the main gear, snow off the wheels, reverse thrust
     {
       const tTouch = 0.32;
       const sAt = (t: number) => (t < tTouch ? 70 * (t - tTouch) : 70 * (t - tTouch) - 6 * (t - tTouch) ** 2);
@@ -176,7 +164,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         const cs = s + 2 - 5 * t;
         const [qx, qz] = along(cs, -24);
         S.aim(V(qx, lvl + 1.1, qz), V(x + d[0] * 1.5, lvl + 2.4, z + d[1] * 1.5), 34);
-        // snow off the main gear at touchdown; the reversers kick it up ahead of the engines
         S.particles(S.spray, "", t, (time, out) => {
           const ss = sAt(time);
           const [gx, gz] = along(ss + 1.8, 0);
@@ -205,9 +192,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.add({ name, dur: beats * B, tod, wx, run, fx });
   }
 
-  // ---- the bar: an outdoor counter on the club's terrace, the bartender behind it
   const BAR = cl(4.2, -6.5);
-  const barF: Pt = [ox, oz]; // the bartender faces the street
+  const barF: Pt = [ox, oz];
   const [brx, brz] = rightOf(barF[0], barF[1]);
   const barYaw = yawOf(barF[0], barF[1]);
   const barY = gy(BAR[0], BAR[1]);
@@ -216,13 +202,12 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     cast.batch.addCounter(BAR[0], barY, BAR[1], barYaw);
     idlePose(p, t, 0, 3);
     p.shR = 0.9;
-    p.elbowR = 1.2; // drying a glass
+    p.elbowR = 1.2;
     p.shL = 0.8 + Math.sin(t * 6) * 0.1;
     p.elbowL = 1.4;
     cast.add(BAR[0], barY, BAR[1], barYaw, p, tender);
   };
 
-  // ============================================================ 2. shots, lined up and downed
   {
     const drinkers = [cast.look("shot0", "ski", 41), hero, cast.look("shot2", "street", 43)];
     const row = [-0.55, 0, 0.55];
@@ -231,7 +216,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const slam = [B, 1.5 * B, 2 * B];
     const axis = V(brx, 0, brz);
     add("shots", 3, 21.2, WX({ snow: 0.2, cloud: 0.4 }), (t) => {
-      cast.batch.addCounter(BAR[0], barY, BAR[1], barYaw); // (the bartender is behind the lens)
+      cast.batch.addCounter(BAR[0], barY, BAR[1], barYaw);
       const top = barY + 1.06;
       for (let i = 0; i < 6; i++) {
         const g = drinks.shots[i];
@@ -245,7 +230,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         const px = BAR[0] + barF[0] * 1.5 + brx * row[j],
           pz = BAR[1] + barF[1] * 1.5 + brz * row[j];
         const yaw = barYaw + Math.PI;
-        const u = t - (slam[j] - 0.42); // 0 reach, 0.1 lift, 0.2 swig, 0.36 down, 0.42 slam
+        const u = t - (slam[j] - 0.42);
         idlePose(p, t, 0, j);
         drunkOverlay(p, 0.35, t, j * 2);
         p.expr = 2;
@@ -298,8 +283,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
           g.quaternion.setFromAxisAngle(axis, -tip);
         }
       }
-      // along the counter from the bartender's end: glasses in the foreground, the three of them behind
-      // from behind the bar, just over the counter top: the row of glasses in front, the three of them behind it
       const kk = easeInOut(t / (3 * B));
       const cp = V(BAR[0] - brx * lerp(1.25, 1.0, kk) - barF[0] * 0.15, barY + 1.24, BAR[1] - brz * lerp(1.25, 1.0, kk) - barF[1] * 0.15);
       S.aim(cp, V(BAR[0] + barF[0] * 1.4 + brx * 0.1, barY + 1.32, BAR[1] + barF[1] * 1.4 + brz * 0.1), 50, 0.2);
@@ -313,7 +296,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 2.2 * B, "cheer", 0.5);
   }
 
-  // ============================================================ 3. the shot ski
   {
     const Q = cl(3.0, 4.5);
     const [rr, rz2] = rightOf(ox, oz);
@@ -353,7 +335,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       ski.position.copy(hs).addScaledVector(V(ox, 0, oz), 0.02);
       ski.quaternion.copy(q0);
       ski.rotateX(1.25 * lift);
-      // empty after the swig
       for (const g of ski.children) {
         const fill = g.getObjectByName("fill");
         if (fill) fill.visible = t < 1.6 * B;
@@ -370,12 +351,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 2.3 * B, "cheer", 0.7);
   }
 
-  // ============================================================ 4. a round for the house: kippis!
   {
     const hs = cl(5.0, -3.0);
     const n = low ? 6 : 10;
     const ring = Array.from({ length: n }, (_, i) => {
-      const a = -1.2 + (i / (n - 1)) * 2.4 + Math.PI; // a half ring on the club side
+      const a = -1.2 + (i / (n - 1)) * 2.4 + Math.PI;
       const r = 1.9 + (i % 3) * 0.55;
       const x = hs[0] + (ox * Math.cos(a) + cx * Math.sin(a)) * r,
         z = hs[1] + (oz * Math.cos(a) + cz * Math.sin(a)) * r;
@@ -389,12 +369,10 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         drunkOverlay(p, 0.35, t, r.lag * 30);
         cast.add(r.x, gy(r.x, r.z), r.z, yawOf(hs[0] - r.x, hs[1] - r.z), p, r.look);
       }
-      // the hero, glass high, turning to the street to shout it
       idlePose(p, t, 1, 0.4);
       applyEmote(p, 7, Math.max(0, t * 1.15 - 0.1), true);
       p.expr = t > 0.3 && t < 1.2 ? 1 : 2;
       cast.add(hs[0], gy(hs[0], hs[1]), hs[1], yawOf(ox, oz) + 0.3, p, hero);
-      // low, from the street, craning up as the glasses go up
       const kk = easeInOut(t / (4 * B));
       const cp = V(hs[0] + ox * lerp(3.3, 2.5, kk) - cx * 0.9, 0, hs[1] + oz * lerp(3.3, 2.5, kk) - cz * 0.9);
       cp.y = gy(cp.x, cp.z) + lerp(0.75, 1.05, kk);
@@ -408,7 +386,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 3.2 * B, "gulp", 0.8);
   }
 
-  // ============================================================ 5. the forest: a rifle, and what it wakes
   const spot = forestSpot();
   {
     const [hx, hz] = spot.hp;
@@ -424,7 +401,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const pc = Math.atan2(gy(tx, tz) + crown - (hy + 1.45), dist);
     const ts = 2 * B;
     const mz = V();
-    // ---- the shot
     add(
       "rifle",
       4,
@@ -440,7 +416,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         p.headPitch += 0.08 * kick;
         p.crouch = 0.06;
         p.expr = t > ts && t < ts + 0.35 ? 1 : 0;
-        // working the bolt
         const bolt = t > 3 * B ? Math.sin(clamp01((t - 3 * B) / 0.3) * Math.PI) : 0;
         p.elbowR += 0.5 * bolt;
         p.shR -= 0.25 * bolt;
@@ -453,9 +428,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
           guns.flash.visible = true;
           guns.flash.scale.setScalar(0.6);
         }
-        // the snow comes off the tree it hit
         burst(S.puff, t, ts + 0.06, ts + 0.45, V(tx, gy(tx, tz) + crown, tz), V(0, -2.5, 0), 1);
-        // three-quarter behind on his right, the rifle side-on, the tree beyond; a slow push
         const kk = easeOut(t / (4 * B));
         const cp = V(hx - fx * lerp(1.6, 1.2, kk) + rx * lerp(2.7, 2.3, kk), hy + 1.55, hz - fz * lerp(1.6, 1.2, kk) + rz * lerp(2.7, 2.3, kk));
         const look = V(hx + fx * 2.2, hy + 1.55 + Math.tan(pc) * 2.2 * 0.6, hz + fz * 2.2);
@@ -471,19 +444,16 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + ts + 0.25, "treeCrack", 0.5, { pitch: 1.4 });
     k.game(s0 + 3 * B, "gunAction", 1);
 
-    // ---- the moose it woke: out of the trees, straight at him
     const vM = 11,
       vH = 6.2;
     const mAt = (t: number) => 11 - vM * t; // metres ahead of the hero (along fw)
     const hAt = (t: number) => (t < 0.28 ? 0 : -vH * (t - 0.28)) - (t > 0.95 ? 0 : 0);
     add("moose", 4, 12.5, WX({ snow: 0.15, cloud: 0.3, windX: 0.3 }), (t) => {
-      // the moose (a little to the right of his line, so it thunders past the lens)
       const m = mAt(t);
       const side = 1.2 + Math.max(0, 1.2 - m) * 0.25;
       const mx = hx + fx * m + rx * side,
         mzz = hz + fz * m + rz * side;
       moose.place(mx, gy(mx, mzz), mzz, yaw + Math.PI - 0.05, t * 13, 1, 0.6);
-      // the hero: turns, drops the rifle, runs at us, trips and goes face first into the snow
       let hp = 0,
         y = hy,
         yawH = yaw;
@@ -500,7 +470,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         hp = hAt(t);
         yawH = yaw + Math.PI;
         walkPose(p, stridePhase(-hp, vH), vH);
-        p.shL = 2.4 + Math.sin(t * 19) * 0.5; // arms up, screaming
+        p.shL = 2.4 + Math.sin(t * 19) * 0.5;
         p.shR = 2.4 - Math.sin(t * 19) * 0.5;
         p.armOutL = p.armOutR = 0.5;
         p.elbowL = p.elbowR = 0.6;
@@ -520,7 +490,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const px = hx + fx * hp,
         pz = hz + fz * hp;
       cast.add(px, t < 0.98 ? gy(px, pz) : y, pz, yawH, p, hero);
-      // the rifle, dropped where he stood
       if (t >= 0.28) {
         const r = guns.rifle;
         r.matrixAutoUpdate = true;
@@ -530,7 +499,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         r.updateMatrix();
         r.matrixAutoUpdate = false;
       }
-      // the face-plant puff, the moose's snow
       burst(S.puff, t, 1.05, 1.2, V(hx + fx * (hAt(0.98) - 1.6), gy(hx, hz) + 0.2, hz + fz * (hAt(0.98) - 1.6)), V(0, 1.0, 0), 0.35);
       S.particles(S.spray, "", t, (time, out) => {
         const mm = mAt(time);
@@ -538,7 +506,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         out.vel.set(fx * 3, 1.5, fz * 3);
         out.rate = mm > -4 ? 0.3 : 0;
       });
-      // the lens: low, off to his left, panning with the chase as they come past
       const cp = V(hx - fx * 3.5 - rx * 6.5, 0, hz - fz * 3.5 - rz * 6.5);
       cp.y = gy(cp.x, cp.z) + 0.9;
       const mid = V(lerp(px, mx, 0.4), gy(px, pz) + 1.1, lerp(pz, mzz, 0.4));
@@ -554,7 +521,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.cue(s1 + 1.15, "whoosh", 0.6, 1);
   }
 
-  // ============================================================ 6. a flare, at night, out on the lake (the aurora behind)
   {
     const [vx, vz] = LAKE.C;
     const fwd = V(-1265 - vx, 0, -1420 - vz).normalize();
@@ -567,7 +533,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       m0 = V(),
       v0 = V();
     const flareAt = (u: number, out: THREE.Vector3) => {
-      // a drag-y ballistic arc from the muzzle
       const dr = (1 - Math.exp(-0.9 * u)) / 0.9;
       return out
         .copy(m0)
@@ -612,7 +577,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
           out.vel.set(0, -1, 0);
           out.rate = time >= ts ? 1 : 0;
         });
-        // low, behind and to the side, tilting up after it
         const kk = smooth((t - ts) / 0.9);
         const cp = V(vx - fwd.x * 3.4 + rx * 1.9, hy + 0.7, vz - fwd.z * 3.4 + rz * 1.9);
         const head = V(vx, hy + 1.6, vz);
@@ -631,7 +595,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.cue(s0 + ts + 0.05, "whoosh", 1.1, 0.7);
   }
 
-  // ============================================================ 7. the street brawl (and a bottle)
   {
     const M = cl(6.0, 3.2);
     const ax = cx,
@@ -643,7 +606,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const watchers = looks("brw", low ? 3 : 5, 830);
     const tP1 = B,
       tP2 = 2 * B,
-      tH = 3 * B; // hits on the beat
+      tH = 3 * B;
     const bThrow = 2.3 * B,
       bHit = 3.5 * B;
     const thrower = cast.look("thrower", "ski", 85);
@@ -656,7 +619,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const P0 = V();
     add("brawl", 5, 23.0, WX({ snow: 0.3, cloud: 0.5 }), (t) => {
       const sway = Math.sin(t * 5) * 0.06;
-      // hero
       const hit2 = t > tP2 ? Math.exp(-(t - tP2) * 7) : 0;
       let hx = M[0] - ax * 0.62 - ax * 0.2 * hit2,
         hz = M[1] - az * 0.62 - az * 0.2 * hit2;
@@ -672,7 +634,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       if (hit2 > 0.2) p.expr = 1;
       hx += ax * sway;
       cast.add(hx, gy(hx, hz), hz, yawH, p, hero);
-      // opponent
       const hit1 = t > tP1 ? Math.exp(-(t - tP1) * 7) : 0;
       const down = t > tH ? clamp01((t - tH) / 0.34) : 0;
       const ox2 = M[0] + ax * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down)),
@@ -687,13 +648,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         if (hit1 > 0.2) p.expr = 1;
         cast.add(ox2 - ax * sway, gy(ox2, oz2), oz2, yawO, p, opp);
       } else {
-        // knocked flat on his back, a bounce
         crashPose(p, 0, t, down >= 1 ? 0.5 : 0);
         p.rootPitch = (Math.PI / 2) * easeOut(down);
         p.rootY = 0.16 * down + (down >= 1 ? Math.max(0, Math.sin((t - tH - 0.34) * 14)) * 0.05 * Math.exp(-(t - tH - 0.34) * 6) : 0);
         cast.add(ox2, gy(ox2, oz2), oz2, yawO, p, opp);
       }
-      // the second pair, wrestling behind
       const W = cl(8.2, 1.0);
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1;
@@ -704,7 +663,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         p.torsoPitch += 0.35;
         cast.add(wx, gy(wx, wz), wz, i ? yawO : yawH, p, pair2[i]);
       }
-      // the watchers, against the wall, fists in the air
       watchers.forEach((l, i) => {
         const w = cl(1.6 + (i % 2) * 0.6, 1.2 + i * 1.3);
         idlePose(p, t, 1, i);
@@ -712,7 +670,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         drunkOverlay(p, 0.4, t, i);
         cast.add(w[0], gy(w[0], w[1]), w[1], yawOf(M[0] - w[0], M[1] - w[1]), p, l);
       });
-      // the bottle: thrown from the left, across the frame, smashes on the wall behind the hero
       {
         idlePose(p, t, 0, 12);
         const u = clamp01((t - (bThrow - 0.25)) / 0.25);
@@ -743,7 +700,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         }
       }
       burst(shards, t, bHit, bHit + 0.07, bottleEnd, V(-ox * 1.5, 2.2, -oz * 1.5), 1);
-      // camera: from the street, side-on, handheld; a step in on the haymaker
       const kk = smooth((t - tH + 0.3) / 0.5);
       const cp = V(M[0] + ox * lerp(3.0, 2.4, kk) - ax * 0.3, 0, M[1] + oz * lerp(3.0, 2.4, kk) - az * 0.3);
       cp.y = gy(cp.x, cp.z) + 1.4 + Math.sin(t * 3.1) * 0.03;
@@ -763,12 +719,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 0.2, "laugh", 0.5);
   }
 
-  // ============================================================ 8. the bouncer carries him out
   {
     const bouncer = big("bouncer", 91, "#101214");
     const yawOut = yawOf(ox, oz);
-    const tRel = 2 * B; // the throw, on the beat
-    const walk = (t: number) => -0.6 + 1.5 * Math.min(t, tRel); // m out of the door
+    const tRel = 2 * B;
+    const walk = (t: number) => -0.6 + 1.5 * Math.min(t, tRel);
     const rel = V(),
       vel = V(ox * 4.2, 3.4, oz * 4.2);
     let landT = 0.6;
@@ -791,12 +746,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const pal = cast.look("pal", "street", 97);
     add("bouncer", 4, 23.3, WX({ snow: 0.35, cloud: 0.55 }), (t) => {
       const b = relPos(t);
-      // the bouncer: walks out with him over the shoulder, heaves him
       if (t < tRel) {
         walkPose(p, stridePhase(walk(t) + 1, 1.5), 1.5);
         p.shL = 2.2;
         p.elbowL = 1.6;
-        p.armOutL = 0.1; // holding the legs
+        p.armOutL = 0.1;
       } else {
         idlePose(p, t, 0, 4);
         swingPose(p, 2, 1, clamp01((t - tRel) / 0.3));
@@ -804,7 +758,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         p.expr = 0;
       }
       cast.add(b.x, b.y, b.z, yawOut, p, bouncer);
-      // the hero
       resetPose(p);
       if (t < tRel) {
         carriedPose(p, t);
@@ -829,13 +782,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const lx = r0.x + vel.x * landT,
         lz = r0.z + vel.z * landT;
       burst(S.puff, t, tRel + landT, tRel + landT + 0.2, V(lx, S.gb(lx, lz) + 0.2, lz), V(0, 2.2, 0), 1);
-      // his mate in the doorway, a cup, laughing
       idlePose(p, t, 1, 6);
       applyEmote(p, 4, t % 2, true);
       drunkOverlay(p, 0.4, t, 3);
       const m = cl(0.6, 1.3);
       cast.add(m[0], gy(m[0], m[1]), m[1], yawOf(ox, oz) - 0.6, p, pal);
-      // across the street, at the door
       const cp = V(door[0] + ox * 5.2 - cx * 2.6, 0, door[1] + oz * 5.2 - cz * 2.6);
       cp.y = gy(cp.x, cp.z) + 1.35;
       const tg = V(door[0] + ox * 2.4, gy(door[0], door[1]) + 1.25, door[1] + oz * 2.4);
@@ -850,14 +801,13 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + tRel + landT + 0.15, "laugh", 0.7);
   }
 
-  // ============================================================ 9. a shove in the snow
   {
     const M = cl(7.5, -2.0);
     const ax = -cx,
       az = -cz;
     const yawH = yawOf(ax, az);
     const victim = cast.look("pvp", "ski", 101);
-    const tS = B; // contact on the beat
+    const tS = B;
     add("shove", 3, 23.5, WX({ snow: 0.4, cloud: 0.6 }), (t) => {
       const hx = M[0] - ax * 0.55,
         hz = M[1] - az * 0.55;
@@ -867,7 +817,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       else swingPose(p, 2, 1, clamp01((t - tS) / 0.3));
       if (t > tS + 0.4) p.expr = 2;
       cast.add(hx, gy(hx, hz), hz, yawH, p, hero);
-      // the victim: back-pedals, sits down hard in the snow
       const u = Math.max(0, t - tS);
       const back = 1.6 * easeOut(u / 0.55);
       const vx = M[0] + ax * (0.55 + back),
@@ -885,7 +834,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         cast.add(vx, gy(vx, vz) - 0.05, vz, yawH + Math.PI, p, victim);
       }
       burst(S.puff, t, tS + 0.45, tS + 0.62, V(vx, gy(vx, vz) + 0.2, vz), V(0, 1.6, 0), 1);
-      // low and wide, from the side
       const [sx, sz] = rightOf(ax, az);
       const cp = V(M[0] + sx * 3.2 + ax * 0.6, 0, M[1] + sz * 3.2 + az * 0.6);
       cp.y = gy(cp.x, cp.z) + 0.75;
@@ -899,7 +847,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + tS + 0.6, "laugh", 0.6, { pitch: 1.1 });
   }
 
-  // ============================================================ 10. home, very drunk: the walk, the face-plant
   {
     const s0p = cl(5.5, -9);
     const dir: Pt = [cx, cz];
@@ -942,7 +889,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         cast.add(x, y, z, yaw, p, hero);
         const tp = posAt(tTrip + 0.4);
         burst(S.puff, t, tTrip + 0.26, tTrip + 0.42, V(tp[0], gy(tp[0], tp[1]) + 0.2, tp[1]), V(0, 1.5, 0), 1);
-        // handheld from in front, drifting, tilted (the drunk camera)
         const [fx, fz] = posAt(Math.min(t, tTrip) + 1.6);
         const cp = V(fx + sx * 0.8, 0, fz + sz * 0.8);
         cp.y = gy(cp.x, cp.z) + 1.25 - 0.4 * smooth((t - tTrip) / 0.5);
@@ -959,7 +905,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + tTrip + 0.35, "groan", 0.8, { pitch: 0.9 });
   }
 
-  // ============================================================ 11. blackout
   {
     add(
       "blackout",
@@ -974,7 +919,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 0.45, "snore", 0.6);
   }
 
-  // ============================================================ 12. awake, and a pistol in the air (the poliisi heard that)
   const P = cl(8.0, 6.0);
   const polYaw = yawOf(-cx, -cz);
   {
@@ -1006,9 +950,7 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
             guns.flash.position.copy(mz);
             guns.flash.scale.setScalar(0.3);
           }
-        // the van's blue already on the snow at the end
         if (t > 2.3 * B) S.wash.place((a, b) => S.gb(a, b), P[0] - cx * 9, P[1] - cz * 9, polYaw, t, smooth((t - 2.3 * B) / 0.2));
-        // in front of him, a little low: the gun up against the sky, the club behind
         const fx = -Math.sin(yaw),
           fz = -Math.cos(yaw);
         const [rx, rz] = rightOf(fx, fz);
@@ -1026,7 +968,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.cue(s0 + 2.4 * B, "siren", 1.2, 0.8);
   }
 
-  // ============================================================ 13. the poliisi: hands up, cuffs, into the van
   {
     const yawV = polYaw;
     const [vx, vz] = [P[0] - cx * 4.5 + ox * 1.6, P[1] - cz * 4.5 + oz * 1.6];
@@ -1044,7 +985,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const tCuff = 2 * B;
     add("arrest", 4, 23.95, WX({ snow: 0.35, cloud: 0.5 }), (t) => {
       police(t);
-      // walked towards the van after the cuffs
       const w = t > tCuff + 0.15 ? 1.4 * (t - tCuff - 0.15) : 0;
       const hx = P[0] - cx * w,
         hz = P[1] - cz * w;
@@ -1057,7 +997,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1;
         const [rx, rz] = rightOf(-cx, -cz);
-        // they come in from the van and take an arm each
         const inK = smooth(t / 0.55);
         const ex = hx + rx * s * 0.55 + cx * lerp(-2.5 - i, 0.25, inK) * 1,
           ez = hz + rz * s * 0.55 + cz * lerp(-2.5 - i, 0.25, inK);
@@ -1065,7 +1004,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         else if (w > 0) walkPose(p, stridePhase(w, 1.4), 1.4);
         else idlePose(p, t, 0, 7 + i);
         if (inK > 0.8) {
-          // a hand on his arm
           if (s > 0) {
             p.shL = 1.0;
             p.elbowL = 0.6;
@@ -1099,7 +1037,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 3.2 * B, "door", 0.8, { pitch: 0.8 });
   }
 
-  // ---------------------------------------------------------------- the forest spot (deterministic search)
   function forestSpot(): { hp: Pt; fw: Pt; tree: [number, number, number] } {
     const F = forestRegistry.current;
     const vx = k.village.x,
@@ -1122,7 +1059,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
             const dx = (cand[0] - x) / dd,
               dz = (cand[1] - z) / dd;
             const [rx, rz] = rightOf(dx, dz);
-            // a clear line to it, and behind him (the moose run, the camera)
             const clear = tr.every(([tx, tz]) => {
               if (tx === cand[0] && tz === cand[1]) return true;
               const ux = tx - x,
@@ -1142,7 +1078,6 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
               if (s < 0 && s > -9.5 && lat < 1.4) bad = true;
             });
             if (bad) continue;
-            // the two camera spots (rifle: behind on his right; moose: on his line, behind) clear of canopies
             const cams: Pt[] = [
               [x - dx * 1.4 + rx * 2.5, z - dz * 1.4 + rz * 2.5],
               [x - dx * 3.5 - rx * 6.5, z - dz * 3.5 - rz * 6.5],

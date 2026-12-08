@@ -57,7 +57,6 @@ import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from ".
 import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 
-/** what the glue needs from the multiplayer layer (src/net/index.ts Net) */
 interface NetLike {
   selfId: number;
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean;
@@ -76,15 +75,12 @@ export interface ShotSkiOptions {
   commands: Command[];
   getState: () => SimState;
   hudRoot: HTMLElement;
-  /** (round 4) the camera rig: a side view of the row during the countdown, restored afterwards */
   rig?: { yaw: number; pitch: number; dist: number; autoFollow: boolean };
   hooks: {
-    /** a counter on the choice wheel (main.ts openCounter: picks go through pickEntry, so onPick below sees ours) */
     openCounter(title: string, idle: string, line: string, rows: () => MenuEntry[], keep: () => boolean): void;
   };
 }
 
-/** one ski on this client's screen: the local sim's round, or a remote player's (from messages) */
 interface View {
   key: string;
   host: number;
@@ -95,16 +91,13 @@ interface View {
   yaw: number;
   slots: number;
   inside: string;
-  /** -2 me, -1 empty, 0 NPC, >0 player id */
   who: number[];
   phase: "gather" | "count" | "after";
   t: number;
-  /** per slot outcome (0 unknown) and press offset (s) */
   res: number[];
   offs: number[];
 }
 
-/** a remote player's round as seen from here */
 interface RemoteRun {
   host: number;
   id: number;
@@ -114,7 +107,6 @@ interface RemoteRun {
   slots: number;
   inside: string;
   who: number[];
-  /** performance.now() of the last "open" (gather), the "prog" (count start) */
   seen: number;
   t0: number;
   prog: number;
@@ -128,9 +120,7 @@ interface Walker {
   look: Look;
   seed: number;
   phase: number;
-  /** indoor: the room's NPC who walked over (src/interiors/life.ts spot) */
   spot?: Spot;
-  /** walking back after the round */
   back?: { x: number; z: number; t0: number; yaw: number };
 }
 
@@ -143,17 +133,14 @@ interface ViewData {
   inside: string;
 }
 
-/** reused for each outdoor counter checked */
 const _barSpot = scratchSpot("counter");
 const now = () => performance.now() / 1000;
 const sm = (a: number, b: number, x: number) => {
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-/** players joining each other's ski with E: off for this release until it's tested with two browsers (viewing remote skis stays on) */
 const JOIN_ON = true;
 const WALK = 1.35;
-/** a ski is held this far in front of the row (m) and this high above the floor (m) */
 const SKI_FWD = 0.32;
 const SKI_Y = 1.2;
 /** roles in a room that never leave their post for a shot ski */
@@ -174,9 +161,7 @@ export class ShotSkiGlue {
     key: string;
     fade: number;
   };
-  /** the camera as it was before the round (restored after) */
   private cam: { yaw: number; pitch: number; dist: number; follow: boolean } | null = null;
-  /** the last round this client ran (for "Toinen kierros?") */
   private prev: {
     slots: number;
     me: number;
@@ -206,7 +191,6 @@ export class ShotSkiGlue {
   private local: SkiPoseState | null = null;
   private clock = 0;
   private bubblesWhere = "";
-  /** called when a ski with free slots is out on this client (local host, gathering): x/z world or interior-local */
   onOpenSlots: ((x: number, z: number, interior: string | null, free: number) => void) | null = null;
 
   constructor(private o: ShotSkiOptions) {
@@ -217,7 +201,6 @@ export class ShotSkiGlue {
     o.hudRoot.append(this.hud);
     this.mg = this.buildOverlay(o.hudRoot);
 
-    // multiplayer: shot ski messages ride on the quest relay; everything else goes on to the quests
     const net = o.net;
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
@@ -225,7 +208,6 @@ export class ShotSkiGlue {
       else prev?.(id, nick, op, qid, data);
     };
 
-    // local player's pose outdoors (wraps whatever was there: emotes, minigames)
     const prevEmote = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       const L = this.local;
@@ -237,7 +219,6 @@ export class ShotSkiGlue {
       }
       return prevEmote ? prevEmote(t, mode, time) : null;
     };
-    // indoors: the local figure (last word after bar fights) and the room's NPCs who walk over to the ski
     const life = o.interiors.lifeView;
     const prevP = life.pFight;
     life.pFight = (p, d, t, look) => {
@@ -251,16 +232,13 @@ export class ShotSkiGlue {
       this.npcHook(spot, p, d);
     };
 
-    // outdoor NPC guests at the ski
     o.npcs.extras.push((c) => this.drawOutdoor(c));
 
-    // E: order at an outdoor bar counter while facing it (above cars parked by the bar; below things at your feet)
     registerAction({
       id: "shotski:bar",
       priority: PRIORITY.pickUp - 5,
       label: (s) => (!s.shotski?.run && this.counterNear(s) ? "Order at the bar" : null),
       at: (s) => {
-        // competing targets: the counter point (a venue door you walk into wins)
         const b = this.counterNear(s) as (Body & { hx?: number; hz?: number }) | null;
         return b ? { x: b.hx ?? b.x, z: b.hz ?? b.z } : null;
       },
@@ -271,7 +249,6 @@ export class ShotSkiGlue {
         this.openOutdoorMenu();
       },
     });
-    // E: join a remote player's ski with a free slot
     registerAction({
       id: "shotski:join",
       priority: PRIORITY.interior + 20,
@@ -296,7 +273,6 @@ export class ShotSkiGlue {
         if (this.o.net.sendQuest("join", SHOTSKI_QID, [v.host, v.id, best])) this.pendingJoin = { key: v.key, t: now() };
       },
     });
-    // E while holding a ski: nothing (hides the bar's "Order at the bar" and friends until the round is over)
     registerAction({
       id: "shotski:busy",
       priority: PRIORITY.interior + 30,
@@ -304,7 +280,6 @@ export class ShotSkiGlue {
       label: (s) => (s.shotski?.run ? "" : null),
       run: () => {},
     });
-    // Q: let go of the ski before the countdown (walking away does the same)
     registerAction({
       id: "shotski:leave",
       key: "Q",
@@ -316,7 +291,6 @@ export class ShotSkiGlue {
         cmds.push({ type: "shotski", cmd: { a: "leave" } });
       },
     });
-    // E: an NPC group invited you
     registerAction({
       id: "shotski:accept",
       priority: PRIORITY.interior + 25,
@@ -335,7 +309,6 @@ export class ShotSkiGlue {
         });
       },
     });
-    // E right after a round you ran: same row, same ski, paid again
     registerAction({
       id: "shotski:again",
       priority: PRIORITY.interior + 22,
@@ -357,9 +330,6 @@ export class ShotSkiGlue {
     });
   }
 
-  // ------------------------------------------------------------------ menus
-
-  /** Indoor bar menus: the shot ski goes at the very end (drink number keys stay as they were). */
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
     if (sub !== "at the bar") return entries;
     const s = this.o.getState();
@@ -367,10 +337,8 @@ export class ShotSkiGlue {
     return [...entries, this.entry(s)];
   }
 
-  /** Menu pick: true if it was the shot ski. */
   onPick(e: MenuEntry): boolean {
     if (e.id !== "shotski") return false;
-    // the counter's wheel closes after this row by itself (src/ui/counterChoices.ts)
     this.order(this.o.getState());
     return true;
   }
@@ -392,7 +360,6 @@ export class ShotSkiGlue {
   }
 
   private openOutdoorMenu(): void {
-    // the bar menu's drinks (same order as indoors; the outdoor till charges list price) + the ski last
     const ids: ItemId[] = ["beer", "lonkero", "cider", "kossu", "salmari", "fisu", "jager", "vissy", "teraglogi", "minttu", "kuohari", "metri", "water"];
     this.o.hooks.openCounter(
       "Après-ski bar",
@@ -407,7 +374,6 @@ export class ShotSkiGlue {
     );
   }
 
-  /** Row placement for an order: facing the counter, the buyer near the middle. */
   private order(s: SimState): void {
     const slots = this.slotsFor(s);
     const h = this.here(s);
@@ -419,7 +385,6 @@ export class ShotSkiGlue {
       yaw = bar && Math.hypot(bar.x - h.x, bar.z - h.z) > 0.3 ? Math.atan2(-(bar.x - h.x), -(bar.z - h.z)) : s.interior.yaw;
       if (bar) {
         from = { x: bar.x, z: bar.z };
-        // the bar point is at the counter's edge: stand far enough back that the ski (held SKI_FWD out) clears it
         const dx = h.x - bar.x,
           dz = h.z - bar.z,
           dd = Math.hypot(dx, dz);
@@ -441,7 +406,6 @@ export class ShotSkiGlue {
     }
     const me = Math.floor((slots - 1) / 2);
     if (from && !s.interior) {
-      // outdoors: step back from the counter a little, so the row doesn't stand in the counter crowd
       const dx = h.x - from.x,
         dz = h.z - from.z,
         dd = Math.hypot(dx, dz);
@@ -459,8 +423,6 @@ export class ShotSkiGlue {
   }
   private pendingFrom: { x: number; z: number } | null = null;
 
-  // ------------------------------------------------------------------ helpers
-
   private here(s: SimState): { x: number; z: number } {
     return s.interior ? { x: s.interior.x, z: s.interior.z } : { x: s.player.x, z: s.player.z };
   }
@@ -476,8 +438,6 @@ export class ShotSkiGlue {
     return false;
   }
 
-  /** the outdoor bartender at a counter within reach (src/npc/pedestrians.ts "bartender" standers) */
-  /** the outdoor bar counter the player stands at (its customer side, src/npc/rig.ts counterGeo), or null */
   private counterNear(s: SimState): Body | null {
     if (s.interior || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;
     const p = s.player;
@@ -486,7 +446,6 @@ export class ShotSkiGlue {
     for (const b of this.o.npcs.hittables(this.tmpBodies)) {
       if (b.role !== "bartender" || b.fight) continue;
       const q = b as Body & { hx?: number; hz?: number; hyaw?: number };
-      // the counter stands at the bartender's post, not where they wander to
       outdoorCounter(_barSpot, q.hx ?? b.x, q.hz ?? b.z, q.hyaw ?? b.yaw);
       if (!inSpot(_barSpot, p.x, p.z, b === this.barShown ? SPOT_SLACK : 0)) continue;
       const d = spotDistance(_barSpot, p.x, p.z);
@@ -498,7 +457,6 @@ export class ShotSkiGlue {
   private barShown: Body | null = null;
   private tmpBodies: Body[] = [];
 
-  /** a remote ski still gathering with a free slot, right next to us */
   private joinable(s: SimState): View | null {
     if (!JOIN_ON || s.shotski?.run || !this.o.net.selfId) return null;
     const h = this.here(s);
@@ -519,15 +477,12 @@ export class ShotSkiGlue {
     return Math.hypot(sp.x - h.x, sp.z - h.z) < 1.6 ? a : null;
   }
 
-  /** Space = drink on "KIPPIS". Consumed while holding a ski (no jumping with a ski in your hands). */
   onKey(code: string): boolean {
     const r = this.o.getState().shotski?.run;
     if (!r || code !== "Space") return false;
     if (r.phase === "count") this.o.commands.push({ type: "shotski", cmd: { a: "press" } });
     return true;
   }
-
-  // ------------------------------------------------------------------ network
 
   private send(op: string, data: (number | string)[]): void {
     if (this.o.net.selfId) this.o.net.sendQuest(op, SHOTSKI_QID, data);
@@ -571,12 +526,11 @@ export class ShotSkiGlue {
           if (slot >= 0) {
             this.pendingJoin = null;
             this.o.commands.push({ type: "shotski", cmd: { a: "join", host, id: rid, slots: r.slots, slot, x: r.x, z: r.z, yaw: r.yaw, inside: r.inside } });
-          } else if (!who.includes(-1)) this.pendingJoin = null; // full
+          } else if (!who.includes(-1)) this.pendingJoin = null;
         }
         return;
       }
       case "join": {
-        // someone wants a slot on my ski: only while gathering, a free slot, and they really are next to it
         if (!mine || run!.host || run!.phase !== "gather" || id === self) return;
         if (run!.who.includes(id)) return;
         const rp = this.o.net.remotes.map.get(id)?.cur;
@@ -607,10 +561,9 @@ export class ShotSkiGlue {
           const r = this.remote.get(key);
           if (r && !r.prog) this.remote.delete(key);
           if (this.pendingJoin?.key === key) this.pendingJoin = null;
-          if (mine && run!.host && run!.phase === "gather") this.o.commands.push({ type: "shotski", cmd: { a: "leave" } }); // the host walked off
+          if (mine && run!.host && run!.phase === "gather") this.o.commands.push({ type: "shotski", cmd: { a: "leave" } });
           return;
         }
-        // a joiner walked off my ski before the countdown
         if (mine && !run!.host && run!.phase === "gather") {
           const slot = run!.who.indexOf(id);
           if (slot >= 0) this.o.commands.push({ type: "shotski", cmd: { a: "slot", slot, who: -1 } });
@@ -620,7 +573,6 @@ export class ShotSkiGlue {
     }
   }
 
-  /** Host / participant side: tell the room what the local sim did. */
   private sync(s: SimState): void {
     const self = this.o.net.selfId;
     const run = s.shotski?.run ?? null;
@@ -639,7 +591,6 @@ export class ShotSkiGlue {
     this.lastLocal = { key, host: run.host, id: run.id, me: run.me, phase: run.phase };
     const t = now();
     if (!run.host) {
-      // hosting: (re)announce while gathering, roster on every change, then the countdown
       if (run.phase === "gather" && t - this.sent.open > 2.5) {
         this.sent.open = t;
         this.send("open", [host, run.id, Math.round(run.x * 100), Math.round(run.z * 100), yawToWire(run.yaw), run.slots, run.inside]);
@@ -666,8 +617,6 @@ export class ShotSkiGlue {
     }
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, clock: number): void {
     this.clock = clock;
     const s = this.o.getState();
@@ -675,7 +624,6 @@ export class ShotSkiGlue {
     this.sync(s);
     if (this.pendingJoin && t - this.pendingJoin.t > 4) this.pendingJoin = null;
 
-    // near a bar? (for the NPC invitations, sim/shotski.ts)
     this.nearT -= dt;
     if (this.nearT <= 0) {
       this.nearT = 0.5;
@@ -686,7 +634,6 @@ export class ShotSkiGlue {
       }
     }
 
-    // ---- what's on screen
     const views: View[] = [];
     const run = s.shotski?.run ?? null;
     const self = this.o.net.selfId;
@@ -752,7 +699,6 @@ export class ShotSkiGlue {
     }
     this.views = views;
 
-    // local player's pose state (avatar.emote / life.pFight wrappers read it)
     this.local = null;
     remoteSki.clear();
     const lv = run ? views[0] : null;
@@ -761,7 +707,6 @@ export class ShotSkiGlue {
       for (let i = 0; i < v.slots; i++)
         if (v.who[i] > 0) remoteSki.set(v.who[i], { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: i * 1.7 + 0.3 });
 
-    // ---- meshes, walkers, bubbles
     const inside = s.interior?.id ?? "";
     const keep = new Set<string>();
     for (const v of views) {
@@ -780,7 +725,6 @@ export class ShotSkiGlue {
       if (keep.has(k)) continue;
       d.mesh.group.removeFromParent();
       d.mesh.dispose();
-      // NPC guests walk back where they came from
       for (const w of d.walkers.values()) this.leaving.push({ w, inside: d.inside, t0: t });
       this.data.delete(k);
     }
@@ -810,14 +754,12 @@ export class ShotSkiGlue {
       if (q.phase === "after" && !q.host)
         this.again = { slots: q.slots, me: q.me, x: q.x, z: q.z, yaw: q.yaw, inside: q.inside, from: q.from, until: now() + 9 };
     }
-    // bubbles live in the current scene's frame (world outdoors, interior-local inside)
     if (this.bubblesWhere !== inside) {
       this.bubbles.clear();
       this.bubblesWhere = inside;
     }
   }
 
-  /** Bubbles after the camera has been placed (main.ts calls this after the interiors frame). */
   late(dt: number, camera: THREE.Camera): void {
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
   }
@@ -830,7 +772,6 @@ export class ShotSkiGlue {
       const m = this.marks.get(`${key}:${slot}`);
       return m === undefined || m >= 9999 ? 0.5 : m / 1000;
     }
-    // NPCs: a stable, believable miss
     const h = lineIndex(Number(key.split(":")[1]) || 0, slot, 7, 1000) / 1000;
     return out === 2 ? -0.3 - h * 0.25 : out === 3 ? 0.35 + h * 0.3 : 0;
   }
@@ -852,8 +793,6 @@ export class ShotSkiGlue {
     return false;
   }
 
-  // ------------------------------------------------------------------ the ski
-
   private floorY(v: { x: number; z: number; inside: string }): number {
     if (v.inside) return this.o.interiors.interiorWorld(v.inside)?.floorAt(v.x, v.z) ?? 0;
     return this.o.world.heightAt(v.x, v.z);
@@ -866,7 +805,6 @@ export class ShotSkiGlue {
     if (m.group.parent !== parent) parent.add(m.group);
     m.group.visible = show;
     if (!show) return;
-    // the bartender brings it over from the counter during the first second
     const age = v.local ? (v.phase === "gather" ? v.t : 99) : now() - d.born;
     const k = sm(0.2, 1.3, age);
     const fx = -Math.sin(v.yaw),
@@ -882,15 +820,12 @@ export class ShotSkiGlue {
     m.group.rotation.set(0, v.yaw, 0);
     m.tilt.rotation.x = 1.05 * tip;
     m.group.visible = show && age > 0.15 && !(v.phase === "after" && v.t > SKI_AFTER - 0.3);
-    // glasses: full until their drinker tipped (early ones go when they jumped the gun)
     for (let i = 0; i < v.slots; i++) {
       const at = GO_T + (v.res[i] === 1 || v.res[i] === 0 ? 0.15 : v.offs[i]);
       const empty = v.phase === "after" || (v.phase === "count" && v.res[i] !== 0 && v.t > at + 0.12) || (v.phase === "count" && v.t > GO_T + 0.5);
       m.setFull(i, !empty);
     }
   }
-
-  // ------------------------------------------------------------------ NPC guests
 
   private walkersFor(v: View, d: ViewData, s: SimState): void {
     const t = now();
@@ -909,12 +844,10 @@ export class ShotSkiGlue {
         sx = spot ? spot.x : sp.x + Math.sin(v.yaw) * 3;
         sz = spot ? spot.z : sp.z + Math.cos(v.yaw) * 3;
       } else {
-        // guests come out of the nearest bar door (or from the crowd behind the row)
         const door = this.nearestDoor(v.x, v.z);
         sx = door ? door[0] + r.range(-0.6, 0.6) : sp.x + Math.sin(v.yaw) * 4 + r.range(-1, 1);
         sz = door ? door[1] + r.range(-0.6, 0.6) : sp.z + Math.cos(v.yaw) * 4 + r.range(-1, 1);
       }
-      // solo: they are already "nearby" (walking over takes the ski's serving time)
       const look = makeLook(r, r.chance(0.55) ? "ski" : "street");
       if (look.hatType === 1 && v.inside) look.hatType = 0;
       d.walkers.set(i, { sx, sz, t0: t, look, seed: r.next() * 10, phase: r.next() * 6, spot });
@@ -938,7 +871,7 @@ export class ShotSkiGlue {
     for (const l of this.leaving) if (l.w.spot) taken.add(l.w.spot);
     if (this.inviter?.spot) {
       const sp0 = this.inviter.spot;
-      this.inviter.spot = undefined; // the guest who invited you comes first
+      this.inviter.spot = undefined;
       if (!taken.has(sp0)) return sp0;
     }
     let best: Spot | undefined,
@@ -955,7 +888,6 @@ export class ShotSkiGlue {
     return q.outfit !== "staff" && q.outfit !== "towel" && !STAFF_ROLE.test(q.role) && ["sit", "stand", "drink", "talk", "dance", "phone"].includes(q.act);
   }
 
-  /** Where walker i of view v is and how it's posed. Returns false when it should not be drawn. */
   private walkerPose(v: View | null, i: number, w: Walker, p: Pose, out: { x: number; z: number; yaw: number }, time: number, dt: number): boolean {
     const t = now();
     if (w.back || !v) {
@@ -990,7 +922,6 @@ export class ShotSkiGlue {
     return true;
   }
 
-  /** outdoor NPC guests (NpcSystem.extras: shares the crowd's batch) */
   private drawOutdoor(c: Ctx): void {
     const s = this.o.getState();
     if (s.interior) return;
@@ -1017,19 +948,16 @@ export class ShotSkiGlue {
     }
   }
 
-  /** where a walker stood when its round ended (start of the walk back) */
   private backFrom(w: Walker): { x: number; z: number; t0: number; yaw: number } {
     const lp = w as Walker & { lx?: number; lz?: number; lyaw?: number };
     return { x: lp.lx ?? w.sx, z: lp.lz ?? w.sz, t0: now(), yaw: lp.lyaw ?? 0 };
   }
 
-  /** indoor: the room's own NPCs who walked over (src/interiors/life.ts, via the npcFight hook) */
   private npcHook(spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {
     const s = this.o.getState();
     const inside = s.interior?.id;
     if (!inside) return;
     const o = { x: 0, z: 0, yaw: 0 };
-    // the guest inviting you turns to you
     if (this.inviter?.spot === spot && s.shotski?.inv && s.interior && spot.act !== "sit") {
       d.yaw = Math.atan2(-(s.interior.x - d.x), -(s.interior.z - d.z));
       p.shR = 2.4;
@@ -1061,12 +989,11 @@ export class ShotSkiGlue {
         d.z = o.z;
         d.yaw = o.yaw;
         d.y = this.o.interiors.interiorWorld(inside)?.floorAt(o.x, o.z) ?? 0;
-      } else l.t0 = -1e9; // home: drop it
+      } else l.t0 = -1e9;
       return;
     }
   }
 
-  /** indoor guests without a spot of their own (busy room, or a viewer whose room is emptier) */
   private updateIndoorBatch(s: SimState, _t: number): void {
     const inside = s.interior?.id ?? "";
     const b = this.indoorBatch;
@@ -1093,7 +1020,6 @@ export class ShotSkiGlue {
       }
     }
     b.end();
-    // outdoor walkers remember where they were for the walk back
     for (const v of this.views) {
       if (v.inside) continue;
       const d = this.data.get(v.key);
@@ -1112,8 +1038,6 @@ export class ShotSkiGlue {
     }
   }
 
-  // ------------------------------------------------------------------ bubbles + HUD
-
   private headOf(v: View, i: number, s: SimState): THREE.Vector3 {
     const sp = slotPos(v.x, v.z, v.yaw, v.slots, i);
     return new THREE.Vector3(sp.x, this.floorY({ x: sp.x, z: sp.z, inside: v.inside }) + 2.05, sp.z);
@@ -1127,7 +1051,6 @@ export class ShotSkiGlue {
       const at = GO_T + (out === 1 ? 0.3 : Math.max(0.1, v.offs[i] + 0.25));
       if (v.phase === "count" && v.t < at) continue;
       d.said.add(i);
-      // spills always get a line; clean drinks: only yours, plus one cheer from the row
       const cheer = out === 1 && (v.who[i] === -2 || (i === v.slots - 1 && v.res.every((r) => r === 1 || r === 0)));
       if (out === 1 && !cheer) continue;
       const lines = SKI_LINES[out as 1 | 2 | 3];
@@ -1141,7 +1064,7 @@ export class ShotSkiGlue {
   private invite(s: SimState): void {
     const inv = s.shotski?.inv ?? null;
     if (!inv) {
-      if (!s.shotski?.run) this.inviter = null; // lapsed (or the round is over)
+      if (!s.shotski?.run) this.inviter = null;
       return;
     }
     if (!this.inviter) {
@@ -1178,7 +1101,6 @@ export class ShotSkiGlue {
       const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
       this.bubbles.say(text, pos, { small: true, seconds: 5, speaker: b, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
     } else {
-      // nobody in particular: a voice from the crowd by the counter
       const p = s.player;
       this.bubbles.say(text, new THREE.Vector3(p.x - Math.sin(p.yaw) * 2.5, p.y + 2.1, p.z - Math.cos(p.yaw) * 2.5), { small: true, seconds: 5 });
     }
@@ -1186,7 +1108,6 @@ export class ShotSkiGlue {
 
   private hudLine(s: SimState, run: ShotRun | null): void {
     const el = this.hud;
-    // the countdown and the result are on the centred overlay (below)
     if (!run || run.phase !== "gather") {
       el.style.display = "none";
       return;
@@ -1202,8 +1123,6 @@ export class ShotSkiGlue {
     el.style.display = "block";
     void s;
   }
-
-  // ------------------------------------------------------------------ the minigame overlay
 
   private buildOverlay(root: HTMLElement): ShotSkiGlue["mg"] {
     if (!document.getElementById("shotski-css")) {
@@ -1251,7 +1170,6 @@ export class ShotSkiGlue {
     return { root: r, kick, big, sub, meter, marker, hit, key: "", fade: 0 };
   }
 
-  /** what the local player's spill hit: the neighbour's name (players: nick; NPCs: a name from the row) */
   private neighbourName(run: ShotRun): string {
     const i = run.me + 1 < run.slots ? run.me + 1 : run.me - 1;
     const w = run.who[i];
@@ -1298,13 +1216,13 @@ export class ShotSkiGlue {
       cls = "go";
       sub = `${key} now!`;
     }
-    if (big.length > 14) cls += " ready"; // long names: smaller type
+    if (big.length > 14) cls += " ready";
     const k = big + "|" + cls;
     if (k !== M.key) {
       M.key = k;
       M.big.textContent = big;
       M.big.className = "big " + cls;
-      void M.big.offsetWidth; // restart the pop
+      void M.big.offsetWidth;
       M.big.classList.add("pop");
       M.sub.innerHTML = sub;
       M.kick.textContent = cls === "ready" && !out ? "Get ready" : out ? "Shot ski · result" : "Shot ski";
@@ -1319,16 +1237,12 @@ export class ShotSkiGlue {
       M.hit.style.left = `${u * 100}%`;
       M.hit.style.background = out === 1 ? "var(--good)" : "var(--bad)";
     }
-    // fade out at the very end of the round
     const fade = run.phase === "after" && run.t > SKI_AFTER - 0.35 ? 0 : 1;
     M.root.style.opacity = String(fade);
     if (M.root.style.display !== "block") M.root.style.display = "block";
     void dt;
   }
 
-  // ------------------------------------------------------------------ camera
-
-  /** A raised three-quarter view of the row from behind (the bar crowd is in front of it) while the round runs (own screen only), then back to how it was. */
   private camera(run: ShotRun | null, dt: number, s: SimState): void {
     const rig = this.o.rig;
     if (!rig || dt <= 0) return;
@@ -1337,7 +1251,6 @@ export class ShotSkiGlue {
     if (on && run) {
       if (!this.cam) this.cam = { yaw: rig.yaw, pitch: rig.pitch, dist: rig.dist, follow: rig.autoFollow };
       rig.autoFollow = false;
-      // the side of the row with more people on it (the buyer stands near the middle)
       const side = run.me < run.slots / 2 - 0.5 ? 1 : -1;
       const k = 1 - Math.exp(-3.2 * dt);
       rig.yaw += wrap(run.yaw + side * 0.45 - rig.yaw) * k;
@@ -1346,7 +1259,6 @@ export class ShotSkiGlue {
     } else if (this.cam) {
       const c = this.cam;
       if (run) {
-        // a new round is gathering: just hand the camera back
         Object.assign(rig, { yaw: c.yaw, pitch: c.pitch, dist: c.dist, autoFollow: c.follow });
         this.cam = null;
         return;
@@ -1363,7 +1275,6 @@ export class ShotSkiGlue {
     }
   }
 
-  /** debug / tests */
   get debug(): unknown {
     return {
       e: available("E", this.o.getState()).map((x) => `${x.a.id}:${x.label}`),
@@ -1394,8 +1305,6 @@ export class ShotSkiGlue {
   }
 }
 
-// ------------------------------------------------------------------ the ski mesh
-
 const MATS = (() => {
   const top = new THREE.MeshStandardMaterial({ color: "#b3262c", roughness: 0.42, metalness: 0.05 });
   const side = new THREE.MeshStandardMaterial({ color: "#1c1c1f", roughness: 0.55 });
@@ -1405,13 +1314,12 @@ const MATS = (() => {
   const plate = new THREE.MeshStandardMaterial({ color: "#5c6066", roughness: 0.35, metalness: 0.7 });
   const glass = new THREE.MeshStandardMaterial({ color: "#eef7fa", roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false });
   const base = new THREE.MeshStandardMaterial({ color: "#dfeef2", roughness: 0.1, transparent: true, opacity: 0.6 });
-  const drink = new THREE.MeshStandardMaterial({ color: "#3a1408", roughness: 0.25, emissive: "#1a0703", emissiveIntensity: 0.4 }); // Jägerhirvi brown
+  const drink = new THREE.MeshStandardMaterial({ color: "#3a1408", roughness: 0.25, emissive: "#1a0703", emissiveIntensity: 0.4 });
   return { top, side, stripe, band, edge, plate, glass, base, drink };
 })();
 
 class SkiMesh {
   readonly group = new THREE.Group();
-  /** rotates about the ski's long axis (tipping the glasses towards the row) */
   readonly tilt = new THREE.Group();
   private drinks: THREE.Mesh[] = [];
   private geos: THREE.BufferGeometry[] = [];
@@ -1422,7 +1330,6 @@ class SkiMesh {
     const L = slots * SKI_SPACING + 0.55;
     const W = 0.074,
       T = 0.018;
-    // side profile: flat body, gentle camber, tail kick and the upturned shovel at the tip (+x)
     const sh = new THREE.Shape();
     const x0 = -L / 2,
       x1 = L / 2;
@@ -1439,10 +1346,8 @@ class SkiMesh {
     const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1, curveSegments: 10 });
     g.translate(0, 0, -W / 2);
     this.geos.push(g);
-    // ExtrudeGeometry groups: 0 = the caps (the ski's sidewalls here), 1 = the swept faces (top sheet / base)
     const ski = new THREE.Mesh(g, [MATS.side, MATS.top]);
     this.tilt.add(ski);
-    // worn top-sheet graphics: a cream racing stripe, a yellow band before the shovel
     const st = new THREE.BoxGeometry(L - tipL - 0.25, 0.0015, 0.018);
     this.geos.push(st);
     const stripe = new THREE.Mesh(st, MATS.stripe);
@@ -1453,7 +1358,6 @@ class SkiMesh {
     const band = new THREE.Mesh(bd, MATS.band);
     band.position.set(x1 - tipL - 0.06, T + 0.0013, 0);
     this.tilt.add(band);
-    // steel edges along the base
     const eg = new THREE.BoxGeometry(L - 0.3, 0.004, 0.003);
     this.geos.push(eg);
     for (const sz of [-1, 1]) {
@@ -1461,7 +1365,6 @@ class SkiMesh {
       e.position.set(-0.08, 0.001, sz * (W / 2 + 0.001));
       this.tilt.add(e);
     }
-    // the glasses, screwed down through a little steel plate each
     const pg = new THREE.CylinderGeometry(0.029, 0.029, 0.004, 16);
     const gg = new THREE.CylinderGeometry(0.026, 0.021, 0.07, 18, 1, true);
     const bg = new THREE.CylinderGeometry(0.021, 0.021, 0.014, 16);
@@ -1485,7 +1388,6 @@ class SkiMesh {
     this.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
-    // the row holds it from the +z side: the ski lies across in front of them
     this.tilt.position.set(0, 0, 0);
   }
 

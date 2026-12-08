@@ -1,16 +1,4 @@
 // Open-area dressing: makes the empty courtyards, squares, car parks and wide gaps of the villages look
-// lived in. find.ts locates the areas (2 m grid, nothing within 4 m); each area gets a theme from its context
-// (square, bar yard, hotel forecourt, car park, apartment yard, cabin yard, verge) and a few "vignettes" of
-// fitting things: fire circles with hide stools, ski racks with skis, light strings between posts, a hot tub,
-// a playground, snowmen with half-built forts, picnic tables, recycling points, parked cars in rows, plough piles,
-// a small rink on the biggest square.
-//
-// Runs inside Props (src/world/props.ts, before build()), so everything is merged into the props' chunk meshes
-// (no new draw calls beyond a few chunks), parked cars / kick sleds / rack skis are ordinary takeables, benches and
-// snowmen ordinary knockables (benches are seats), and the ids come after every existing one. Seeded from the
-// world data only: every client gets the same placement. Doors, door -> street lines, roads and footpaths, the
-// square, venue fronts, event / sled-hill / tour sites stay clear; every solid thing registers a box / circle with a
-// height (climbing) in World.collide.
 import * as THREE from "three";
 import type { BuildingKind, VenueData, WorldFeatures } from "../../types";
 import type { WorldQueries } from "../queries";
@@ -44,20 +32,16 @@ export interface YardKit {
   occ: { hit(x: number, z: number, r: number): boolean; add(x: number, z: number, r: number): void };
   avoid: number[];
   glow: GlowMap;
-  /** town chimney smoke emitters [x, y, z…]: hot-tub steam rides on them */
   chimneys: number[];
   parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[];
   square: [number, number];
   put(p: Proto, x: number, z: number, yaw: number, o?: { paint?: THREE.Color; s?: number; dy?: number; layer?: "near" | "far" | "bank" | "glow" }): void;
-  /** one-sided textured sign quad from the props' sign atlas (front = +z of yaw) */
   sign(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void;
   kBegin(x: number, z: number): void;
   kEnd(kind: KnockKind, r: number, yaw?: number, hw?: number): void;
   takeable(kind: TakeableKind, obstacle: boolean): void;
   takeRack(): void;
-  /** fire basket with flames + glow (no real light) */
   fire(x: number, z: number, seed: number): void;
-  /** a string of bulbs from a to b (the props' Christmas-light points) */
   lights(a: THREE.Vector3, b: THREE.Vector3, warm: boolean): void;
   count(name: string, n?: number): void;
   P: {
@@ -74,42 +58,27 @@ export interface YardKit {
     heaterPost: Proto;
     car(kind: "car" | "van" | "pickup", paint: THREE.Color): Proto;
   };
-  /** padDeck: how far the drawn parking pad lies above the ground (m) */
   cars: { colors: string[]; styleW: number[]; styleWHotel: number[]; rental: string[]; padDeck: number };
-  /** extra keep-out circles (x, z, r): sled hill, tour sites */
   keepOut: number[];
-  /** door ways and counter queues that stay empty */
   keep: KeepClear;
 }
 
-/** Village centre (town.ts VILLAGE). */
 const VX = -1450,
   VZ = -1800;
-/** a cell is empty for the dressing when nothing is within this (m) */
 const EMPTY = 4;
 const MIN_DRESS = 140;
-/** walls (eaves, drifts, wall clutter from yards.ts): items start this far from buildings (m) */
 const WALL_BAND = 2.5;
-/** footpaths / roads: items keep this far from the edge (m) (walkers keep to the edges) */
 const ROAD_GAP = 2.2;
-/** footpaths (walkers keep inside their edges): this far is enough (m) */
 const PATH_GAP = 1.0;
-/** room kept round a bus stop for the people waiting there (m) */
 const BUS_STOP_CLEAR = 6;
-/** room kept beyond a lift's queue maze (props.ts placeLiftBases: station half length + 1.5 m + maze depth) (m) */
 const LIFT_QUEUE_CLEAR = 4;
-/** a parking bay's drawn pad (roads.ts pad): half width along the road, half length out from it (m) */
 const PAD_HW = 1.36,
   PAD_HL = 2.9;
-/** clear ground kept beyond each end of a parked car's pad, so it can be driven out (m) */
 const PAD_LANE = 6;
-/** a notice board faces a road or path this close (m), else the open yard */
 const BOARD_ROAD_M = 15;
-/** a prop stands on the lowest ground this far out across its reach (its corners, not the tips of its parts) */
 const SINK_REACH = 0.7;
 /** and never more than this below the ground at its middle (m) */
 const MAX_SINK = 0.3;
-/** most a parked car's pad may rise from one corner to another (m) */
 const PAD_MAX_DROP = 0.3;
 
 type Theme = "square" | "bar" | "hotel" | "carpark" | "apartments" | "cabin" | "verge";
@@ -131,7 +100,6 @@ type Vig =
   | "hill"
   | "board"
   | "sleds"
-  // cabin yards
   | "tarpCar"
   | "dryer"
   | "shovel"
@@ -141,7 +109,6 @@ type Vig =
   | "sledCover"
   | "oldPulkka"
   | "gateLantern"
-  // centre fill (plazas)
   | "snowFamily"
   | "kiosk"
   | "sledgePile"
@@ -179,7 +146,6 @@ const THEMES: Record<Theme, { first: Vig[]; rest: Vig[] }> = {
   },
   verge: { first: ["pile"], rest: ["benches", "pile", "bikes", "snowman"] },
 };
-/** rough radius each vignette needs (m) */
 const NEED: Record<Vig, number> = {
   rink: 10.5,
   fire: 3.6,
@@ -216,20 +182,16 @@ const NEED: Record<Vig, number> = {
   lanternPair: 1.2,
   heap: 1.4,
 };
-/** centre fill: within this of the village centre (m), or this close to a venue door (within 450 m of the centre) */
 const CENTRE_R = 300,
   VENUE_YARD_R = 40;
-/** path-edge banks + lanterns: within this of the centre or of a venue door near it (m); one bank every BANK_STEP m */
 const PLAZA_R = 130,
   PLAZA_VENUE_R = 45,
   BANK_STEP = 4.5;
-/** wall dressing: one bay every WALL_STEP m along a facade */
 const WALL_STEP = 3.6;
-/** centre fill: no open cell further than this (m) from something */
 const FILL_R = 4.5;
 const FILL_BIG: Vig[] = ["snowFamily", "kiosk", "fire", "sledgePile", "mound", "picnicZone", "sculpture", "playground", "igloo"];
 const FILL_MID: Vig[] = ["sculpture", "picnic", "benches", "snowman", "sledgePile", "board", "skiRack", "bikes", "igloo", "heap"];
-const FILL_SMALL: Vig[] = ["heap", "sleds", "oldPulkka", "heap", "feeder"]; // lanterns only in rows (paths, door lines)
+const FILL_SMALL: Vig[] = ["heap", "sleds", "oldPulkka", "heap", "feeder"];
 
 export interface OpenYardStats {
   ms: number;
@@ -249,7 +211,6 @@ export interface OpenYardStats {
   vignettes: Record<string, number>;
   themes: Record<string, number>;
   list: { id: number; theme: Theme; x: number; z: number; area: number; vig: string[]; at: number[] }[];
-  /** every prop the dressing placed: flat [x, z, reach (m), …] */
   items: number[];
 }
 export const openYardStats: OpenYardStats = { ms: 0, areas: 0, dressed: 0, areaM2: 0, vignettes: {}, themes: {}, list: [], items: [] };
@@ -257,7 +218,6 @@ export const openYardStats: OpenYardStats = { ms: 0, areas: 0, dressed: 0, areaM
 
 let forestAt: ((x: number, z: number) => number) | null = null;
 let yardHits: CircleSet | null = null;
-/** (forestDressing.ts) does a dressing item stand within r of (x, z)? (no saplings / shrubs through the props) */
 export function openYardHit(x: number, z: number, r: number): boolean {
   return !!yardHits && yardHits.hit(x, z, r);
 }
@@ -287,7 +247,6 @@ export function setOpenYardForest(img: GrayImage, half: number): void {
     return Math.min(1, px[v * w + u] / p97);
   };
 }
-/** (Node analysis) set the density function directly. */
 export function setOpenYardForestFn(fn: (x: number, z: number) => number): void {
   forestAt = fn;
 }
@@ -321,29 +280,25 @@ class Dresser {
   private hits: number[] = [];
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
-  /** how far levelled() lowered the prop put last (m, 0 or less), and where that prop stands and reaches */
   private lastSink = 0;
   private lastPut = [0, 0, -1];
   private recent = new Map<string, number[]>();
-  /** each prototype's horizontal reach from its origin (m) */
   private reach = new Map<Proto, number>();
-  /** parking-bay pads (the ones the props parked and the dressing's own rows) by 16 m cell: [x, z, dx, dz, …] */
   private pads = new Map<number, number[]>();
 
   constructor(private k: YardKit) {
     this.k = this.levelled(k);
     const ko: number[] = [...k.keepOut];
-    if (SLEDHILL_ENABLED) ko.push(...sledClear()); // the sled hill (its own fences, lanes, fire)
-    if (TOURS_ENABLED) ko.push(...tourSites(k.f).clear); // tour trails, kiosk and yards
-    ko.push(k.square[0], k.square[1], 52); // the square: tree, fire ring, Santa, sculptures, market, season trees, fireworks stand
+    if (SLEDHILL_ENABLED) ko.push(...sledClear());
+    if (TOURS_ENABLED) ko.push(...tourSites(k.f).clear);
+    ko.push(k.square[0], k.square[1], 52);
     const rs = reservedSpots({ f: k.f, q: k.q, heightAt: (x, z) => k.hf.heightAt(x, z), square: k.square });
-    ko.push(...rs.circles); // Lumisota arenas, Santa, sculpture plots (they look for open snow after load)
+    ko.push(...rs.circles);
     openYardStats.arenas = rs.arenas.map((a) => [Math.round(a.x * 10) / 10, Math.round(a.z * 10) / 10]);
-    for (const v of k.f.venues) ko.push(v.door[0], v.door[1], 10); // bar fronts: queues, smokers, terrace chairs
+    for (const v of k.f.venues) ko.push(v.door[0], v.door[1], 10);
     for (const st of k.f.busStops ?? []) ko.push(st.x, st.z, BUS_STOP_CLEAR);
     for (const l of k.f.lifts) {
       if (l.points.length < 2) continue;
-      // the queue maze runs downhill from the bottom station; a circle round the station covers it
       const big = l.type === "gondola" || l.type === "chair_lift";
       const queue = (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
       ko.push(l.points[0][0], l.points[0][1], queue + LIFT_QUEUE_CLEAR);
@@ -360,12 +315,11 @@ class Dresser {
       keepOut: ko,
     };
     this.ko = new CircleSet(ko);
-    openYardStats.keepOut = ko; // the reserved circles
-    // door -> street lines (people walk them; the dressing keeps 2 m off)
+    openYardStats.keepOut = ko;
     for (const d of k.doors) {
       const x0 = d.x + d.nx * 0.5,
         z0 = d.z + d.nz * 0.5;
-      let len = 24; // no street straight out: keep the first 24 m
+      let len = 24;
       for (let s = 1; s < 30; s += 1)
         if (k.q.isOnRoad(d.x + d.nx * s, d.z + d.nz * s)) {
           len = s + 1;
@@ -436,7 +390,6 @@ class Dresser {
         else this.pads.set(key, [b.x, b.z, b.dx, b.dz]);
       }
   }
-  /** Does a circle of radius r at (x, z) reach onto a parking bay's pad or the way out at either end of it? */
   private onPad(x: number, z: number, r: number): boolean {
     for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++)
       for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) {
@@ -453,9 +406,6 @@ class Dresser {
     return false;
   }
 
-  /** The kit with put() standing a prop on the lowest ground under it, as the rental huts stand, so no edge floats
-   * on a slope. A prop given its own dy, a snow bank, and a knockable (its record keeps the ground at its middle)
-   * stand as given. */
   private levelled(k: YardKit): YardKit {
     let knock = false;
     return {
@@ -479,7 +429,6 @@ class Dresser {
       },
     };
   }
-  /** a prototype's horizontal reach from its origin (m) */
   private reachOf(p: Proto): number {
     let r = this.reach.get(p);
     if (r === undefined) {
@@ -489,7 +438,6 @@ class Dresser {
     }
     return r;
   }
-  /** How far below the ground at (x, z) the lowest ground under the prop's footprint lies (m, 0 or less). */
   private sink(p: Proto, x: number, z: number, s: number): number {
     const R = this.reachOf(p) * s * SINK_REACH,
       h = this.k.hf;
@@ -503,7 +451,6 @@ class Dresser {
     return Math.floor(z / 8) * 100003 + Math.floor(x / 8);
   }
 
-  /** within m (+ r) of a door -> street line? */
   private onDoorLine(x: number, z: number, r: number, m = 2.0): boolean {
     const cx = Math.floor(x / 8),
       cz = Math.floor(z / 8);
@@ -527,7 +474,6 @@ class Dresser {
     return false;
   }
 
-  /** Is a circle of radius r at (x, z) free for a new thing? */
   ok(x: number, z: number, r: number, roadGap = ROAD_GAP, wall = WALL_BAND): boolean {
     const k = this.k;
     if (Math.abs(x) > k.hf.half - 30 || Math.abs(z) > k.hf.half - 30) return false;
@@ -548,7 +494,6 @@ class Dresser {
     if (r >= 1) for (let a = 0; a < 4; a++) if (k.q.pisteAt(x + Math.sin(a * 1.571) * r, z + Math.cos(a * 1.571) * r)) return false;
     if (this.onDoorLine(x, z, r)) return false;
     if (this.ko.hit(x, z, r) || k.keep.hit(x, z, r) || this.onPad(x, z, r)) return false;
-    // flat enough
     const h = k.hf;
     const sl = Math.max(Math.abs(h.heightAt(x + r, z) - h.heightAt(x - r, z)), Math.abs(h.heightAt(x, z + r) - h.heightAt(x, z - r))) / (2 * r + 0.01);
     return sl < 0.18;
@@ -572,10 +517,9 @@ class Dresser {
     this.fillCentre(grids);
     openYardStats.msFill = Math.round(performance.now() - t);
     yardHits = new CircleSet(this.hits);
-    openYardStats.spots = Object.fromEntries(this.recent); // where each kind went
+    openYardStats.spots = Object.fromEntries(this.recent);
   }
 
-  // ------------------------------------------------------------------ context + theme
   private theme(a: Area): Theme {
     const k = this.k;
     const reach = Math.min(40, Math.max(a.halfL, a.halfW) + 12);
@@ -619,7 +563,6 @@ class Dresser {
     const dv = Math.hypot(a.cx - VX, a.cz - VZ);
     const done: Vig[] = [];
     const slots: [number, number][] = [];
-    // denser near the centre of Sirkka, sparser out in the cabin meadows
     const per = dv < 300 ? 170 : dv < 700 ? 300 : 700;
     let n = Math.max(1, Math.min(dv < 700 ? 10 : theme === "cabin" ? 3 : 4, Math.round(a.area / per)));
     const cars = (theme === "carpark" || theme === "apartments" || theme === "hotel" || theme === "square") && dv < 1400 ? this.carRow(a, theme) : 0;
@@ -627,7 +570,6 @@ class Dresser {
       done.push("pile");
       n = Math.max(1, n - 2);
     }
-    // candidate cells (shuffled, seeded)
     const cand: number[] = [];
     const g = a.grid;
     a.cells.forEach((c, i) => {
@@ -649,8 +591,7 @@ class Dresser {
       rest[j] = t;
     }
     const want: Vig[] = [];
-    // the biggest square near the centre gets the rink (once)
-    if (!this.rinkDone && (theme === "square" || theme === "bar" || theme === "apartments" || theme === "hotel") && dv < 230 && a.inR >= 9) want.push("rink"); // inside forestDressing.ts VILLAGE.r: no saplings on the ice
+    if (!this.rinkDone && (theme === "square" || theme === "bar" || theme === "apartments" || theme === "hotel") && dv < 230 && a.inR >= 9) want.push("rink");
     want.push(...T.first, ...rest, ...rest);
     let placed = 0;
     for (const v of want) {
@@ -659,7 +600,6 @@ class Dresser {
       if ((v === "tub" || v === "playground" || v === "hill" || v === "rink") && done.includes(v)) continue;
       if (done.filter((d) => d === v).length >= 2) continue;
       const need = NEED[v];
-      // the first vignette takes the roomiest spot; the rest spread out
       const tries: [number, number][] = [];
       if (!slots.length) tries.push([a.inX, a.inZ]);
       for (const ci of cand) {
@@ -671,7 +611,6 @@ class Dresser {
       }
       for (const [x, z] of tries) {
         if (!this.ok(x, z, need)) continue;
-        // face the nearest wall's opposite: towards the open middle of the area
         let yaw = Math.atan2(a.inX - x, a.inZ - z);
         if (Math.hypot(a.inX - x, a.inZ - z) < 2) yaw = Math.atan2(a.ax, a.az) + (r() < 0.5 ? 0 : Math.PI / 2);
         if (this.vignette(v, x, z, yaw, a, theme)) {
@@ -685,7 +624,6 @@ class Dresser {
         }
       }
     }
-    // festoon lights from a post to the nearest wall, over the footpaths (bar fronts, squares, hotel yards)
     if ((theme === "bar" || theme === "square" || theme === "hotel") && dv < 450) {
       let left = theme === "hotel" ? 1 : 2;
       for (const ci of cand) {
@@ -716,17 +654,14 @@ class Dresser {
     }
   }
 
-  // ------------------------------------------------------------------ helpers
   private y(x: number, z: number): number {
     return this.k.hf.heightAt(x, z);
   }
-  /** local (lx along yaw's right, lz along yaw's front) -> world */
   private at(x: number, z: number, yaw: number, lx: number, lz: number): [number, number] {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     return [x + lx * c + lz * s, z - lx * s + lz * c];
   }
-  /** The prop put last was lowered this far (levelled()) and a solid at (x, z) is its: the solid's top comes down too. */
   private sunkTop(x: number, z: number): number {
     const [px, pz, r] = this.lastPut;
     return Math.hypot(x - px, z - pz) <= r ? this.lastSink : 0;
@@ -747,10 +682,7 @@ class Dresser {
     this.hits.push(x, z, r);
     takeSpot(x, z, r);
   }
-  /** A seat h above the ground the prop `prop` stands on at (px, pz): the seat is level, so on sloping or paved
-   * ground its height above the ground differs from place to place (seats.ts slotHeight). */
   private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, prop: Proto, px = x, pz = z): void {
-    // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
     const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : name === "tub" ? "y:hotTubs" : "y:hideBenches";
     const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
     const coords = `${Math.round(x * 10)}:${Math.round(z * 10)}`;
@@ -760,7 +692,6 @@ class Dresser {
     this.k.count("yard:" + name, n);
   }
 
-  // ------------------------------------------------------------------ vignettes
   private vignette(v: Vig, x: number, z: number, yaw: number, a: Area | null, theme: Theme): boolean {
     const k = this.k,
       r = this.r,
@@ -776,7 +707,7 @@ class Dresser {
           const ang = yaw + (i / nS) * Math.PI * 2 + 0.3;
           const sx = x + Math.sin(ang) * 1.9,
             sz = z + Math.cos(ang) * 1.9;
-          const face = Math.atan2(sx - x, sz - z); // forward (-sin, -cos) points at the fire
+          const face = Math.atan2(sx - x, sz - z);
           const stool = i % 2 ? Q.stool1 : Q.stool0;
           k.put(stool, sx, sz, face + r());
           this.circle(sx, sz, 0.26, 0.5);
@@ -790,7 +721,6 @@ class Dresser {
             k.put(Q.barrel, bx, bz, r() * 6);
             this.circle(bx, bz, 0.4, 1.05);
           }
-          // a light string over the fire, between two posts
           this.lightPair(x, z, yaw + Math.PI / 2, 9, true);
         } else if (r() < (theme === "cabin" ? 0.3 : 0.6)) {
           const [wx, wz] = this.at(x, z, yaw, 0, -3.3);
@@ -812,11 +742,9 @@ class Dresser {
           const [sx, sz] = this.at(x, z, yaw, Math.sin(a) * 0.62, Math.cos(a) * 0.62);
           this.seat("tub", sx, sz, yaw + a, 0.55, 0.5, Q.tub, x, z);
         }
-        // steam: a chimney-smoke emitter just above the water
         const gy = this.y(x, z);
         k.chimneys.push(x, gy + 0.9, z);
         k.glow.add(x, z, 3, 0.18);
-        // a snow lantern and a stool by the step
         const [lx, lz] = this.at(x, z, yaw, 1.6, 1.6);
         k.put(Q.lantern, lx, lz, r() * 6);
         this.circle(lx, lz, 0.4, 0.6);
@@ -914,7 +842,7 @@ class Dresser {
       case "benches": {
         for (const s of [-1, 1]) {
           const [bx, bz] = this.at(x, z, yaw, s * 1.15, 0);
-          const by = yaw + (s < 0 ? Math.PI / 2 : -Math.PI / 2); // facing each other
+          const by = yaw + (s < 0 ? Math.PI / 2 : -Math.PI / 2);
           k.kBegin(bx, bz);
           k.put(theme === "square" || theme === "bar" ? P.benchFur : P.bench, bx, bz, by);
           this.box(bx, bz, 0.9, 0.3, by, 0.5);
@@ -975,7 +903,6 @@ class Dresser {
         return true;
       }
       case "pile": {
-        // a plough pile: ploughed-out snow heaped at the edge (a physical snowbank)
         const s = 1.2 + r() * 0.8;
         k.put(P.snowPile, x, z, r() * 6, { s, dy: -0.1, layer: "bank" });
         k.put(P.snowPile, ...this.at(x, z, yaw, s * 1.1, s * 0.5), r() * 6, { s: s * 0.65, dy: -0.08, layer: "bank" });
@@ -984,7 +911,6 @@ class Dresser {
         return true;
       }
       case "hill": {
-        // kids' sledging mound: a big physical snow heap with a toboggan at its foot
         k.put(P.snowPile, x, z, r() * 6, { s: 3.0, dy: -0.15, layer: "bank" });
         const [px, pz] = this.at(x, z, yaw, 0, 6.2);
         k.put(this.P2.pulkka, px, pz, yaw + Math.PI, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
@@ -994,7 +920,7 @@ class Dresser {
       }
       case "rink": {
         if (!a) return false;
-        const ry = Math.atan2(a.ax, a.az) + Math.PI / 2; // long side along the area's long axis
+        const ry = Math.atan2(a.ax, a.az) + Math.PI / 2;
         // every board corner must be on free ground
         for (const [lx, lz] of [
           [-RINK_W / 2 - 0.8, -RINK_D / 2 - 0.8],
@@ -1011,7 +937,6 @@ class Dresser {
           const [bx, bz] = this.at(x, z, ry, lx, lz);
           this.box(bx, bz, hw, hd, ry, 0.6);
         }
-        // a light string across the rink between two corner posts, benches by the gate
         const [p0x, p0z] = this.at(x, z, ry, -RINK_W / 2 - 0.6, -RINK_D / 2 - 0.6);
         const [p1x, p1z] = this.at(x, z, ry, RINK_W / 2 + 0.6, RINK_D / 2 + 0.6);
         this.posts(
@@ -1039,8 +964,6 @@ class Dresser {
     }
   }
 
-  /** Which way a notice board's face (its local +z) turns: to the nearest road or path within BOARD_ROAD_M, where
-   * people pass, else the way `open` points (into the open yard). */
   private boardFacing(x: number, z: number, open: number): number {
     const k = this.k;
     const rd = k.q.nearestRoad(x, z);
@@ -1054,7 +977,6 @@ class Dresser {
     return Math.atan2(nx, nz);
   }
 
-  /** Two light posts len apart across (x, z) along yaw, with a bulb string between (false if a post won't fit). */
   private lightPair(x: number, z: number, yaw: number, len: number, warm: boolean): boolean {
     const a = this.at(x, z, yaw, -len / 2, 0),
       b = this.at(x, z, yaw, len / 2, 0);
@@ -1063,7 +985,6 @@ class Dresser {
     this.mark(x, z, 1.0);
     return true;
   }
-  /** A light post with a bulb string to the nearest facade (6 - 15 m away, at eave height). */
   private canopy(x: number, z: number): boolean {
     const k = this.k;
     if (!this.ok(x, z, 0.6, PATH_GAP, 1.5)) return false;
@@ -1110,7 +1031,6 @@ class Dresser {
     }
   }
 
-  // ------------------------------------------------------------------ (yards2) cabin-yard + plaza vignettes
   private lantern(x: number, z: number): boolean {
     if (!this.ok(x, z, 0.4, PATH_GAP, 1.2)) return false;
     const k = this.k,
@@ -1126,7 +1046,6 @@ class Dresser {
   private paintPick(): THREE.Color {
     return C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(this.r() * 4)]);
   }
-  /** nearest door within m: [door x, z, nx, nz, distance] */
   private nearestDoor(x: number, z: number, m: number): DoorInfo | null {
     let best: DoorInfo | null = null,
       bd = m;
@@ -1168,7 +1087,6 @@ class Dresser {
         const [sx, sz] = this.at(x, z, yaw, 0.2, 1.3);
         k.put(N.shovelProto(Math.floor(r() * 4)), sx, sz, yaw + Math.PI + (r() - 0.5) * 0.5);
         this.mark(x, z, 1.9);
-        // a path dug from the heap towards the nearest door: low ridges either side
         const d = this.nearestDoor(x, z, 18);
         if (d) {
           const tx = d.x + d.nx * 1.5,
@@ -1274,7 +1192,7 @@ class Dresser {
         if (this.kiosks.length >= 16) return false;
         const id = (this.kiosks.length / 2) % KIOSK_SIGNS.length;
         k.put(N.kioskProto(id + 11), x, z, yaw);
-        const sunk = this.lastSink; // the sign hangs on the kiosk, lowered with it
+        const sunk = this.lastSink;
         this.box(x, z, 1.25, 1.05, yaw, 2.7);
         const [sx, sz] = this.at(x, z, yaw, 0, 1.06);
         k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 2.3, yaw);
@@ -1339,7 +1257,6 @@ class Dresser {
     return false;
   }
 
-  // ------------------------------------------------------------------ (yards2) centre fill: no bare patch over ~8 x 8 m
   private inCentre(x: number, z: number): boolean {
     if (Math.hypot(x - VX, z - VZ) < CENTRE_R) return true;
     for (const [vx, vz] of this.centreVenues) if (Math.hypot(x - vx, z - vz) < VENUE_YARD_R) return true;
@@ -1356,7 +1273,6 @@ class Dresser {
         z1 = g.z0 + g.nz * CELL;
       const far = (px: number, pz: number) => Math.hypot(Math.min(x1, Math.max(g.x0, px)) - px, Math.min(z1, Math.max(g.z0, pz)) - pz);
       if (far(VX, VZ) > CENTRE_R && !this.centreVenues.some(([vx, vz]) => far(vx, vz) < VENUE_YARD_R)) continue;
-      // the centre cells (plus a margin, so distances near the rim stay right)
       const only = new Uint8Array(g.flags.length),
         mine = new Uint8Array(g.flags.length);
       let any = false;
@@ -1383,7 +1299,7 @@ class Dresser {
       markEmpty(g, this.input, FILL_R, only);
       let list: number[] = [];
       for (let c = 0; c < g.flags.length; c++) if (g.flags[c] & 8 && mine[c]) list.push(c);
-      list.sort((a, b) => g.dO[b] - g.dO[a] || a - b); // barest first: the big compositions go in the middles
+      list.sort((a, b) => g.dO[b] - g.dO[a] || a - b);
       for (let round = 0; round < 4 && list.length; round++) {
         const left: number[] = [];
         for (const c of list) {
@@ -1398,8 +1314,6 @@ class Dresser {
       }
     }
   }
-  /** Footpaths through the plazas (venue yards, the middle of Sirkka): low ploughed banks along both edges with
-   *  gaps to step through, a snow lantern every few banks. The paths themselves stay clear. */
   private pathEdges(fill: Record<string, number>): void {
     const k = this.k;
     const plaza = (x: number, z: number) => this.plaza(x, z);
@@ -1457,7 +1371,6 @@ class Dresser {
       this.centreVenues.some(([vx, vz]) => Math.abs(vx - x) < PLAZA_VENUE_R && Math.abs(vz - z) < PLAZA_VENUE_R && Math.hypot(vx - x, vz - z) < PLAZA_VENUE_R)
     );
   }
-  /** a wall-hugging spot (0.4 - 1.1 m off the wall): free, off door lines, off footpaths and roads */
   private wallOk(x: number, z: number, r: number): boolean {
     const k = this.k;
     if (k.occ.hit(x, z, r) || k.q.obstacleNear(x, z, r) || k.q.nearBuilding(x, z, 0.15) || k.q.isOnRoad(x, z)) return false;
@@ -1468,13 +1381,11 @@ class Dresser {
       const rd = k.q.nearestRoad(x, z, skip);
       if (!rd) break;
       const road = k.f.roads[rd.owner];
-      // walkers use a path's full width (npc/pedestrians.ts keeps them near its edges): stay off it
       if (rd.edge < (road.kind === "path" ? 0.15 : 0.6) + r) return false;
       skip = rd.owner;
     }
     return true;
   }
-  /** Plaza walls: ski racks, kick-sled parking, benches, bikes against the facades; light strings across. */
   private wallDressing(fill: Record<string, number>): void {
     const k = this.k,
       P = k.P;
@@ -1505,7 +1416,6 @@ class Dresser {
           slot++;
           this.r = rng(Math.abs(Math.round(wx * 5.3 + wz * 11.1)) + 3);
           const r = this.r;
-          // a light string across to the facade opposite (no posts: nothing on the ground)
           if (strings.length < 400 && slot % 3 === 0) {
             for (let d = 6; d <= 44; d += 1) {
               const hx = wx + nx * d,
@@ -1529,9 +1439,8 @@ class Dresser {
               break;
             }
           }
-          // something against the wall
           const u = r();
-          if (u < 0.3) continue; // rhythm: not every bay
+          if (u < 0.3) continue;
           const yaw = Math.atan2(nx, nz);
           const at = (lx: number, off: number): [number, number] => [wx + ux * lx + nx * off, wz + uz * lx + nz * off];
           const okRow = (half: number, off: number, rr = 0.35) => [-half, 0, half].every((lx) => this.wallOk(...at(lx, off), rr));
@@ -1590,13 +1499,11 @@ class Dresser {
     if (l) l.push(x, z);
     else this.recent.set(v, [x, z]);
   }
-  /** Something fitting for the bare cell c at (x, z); returns what was placed. */
   private fillAt(g: Grid, c: number, x: number, z: number, round: number): string | null {
     const k = this.k;
     this.r = rng(Math.abs(Math.round(x * 13.7 + z * 5.3)) + 101 + round);
     const r = this.r;
     const bare = g.dO[c];
-    // 1. right beside a door -> street line: lanterns flank it (the line stays clear)
     const dl = this.nearDoorLine(x, z, 3.4);
     if (dl) {
       const [px, pz, ux, uz] = dl;
@@ -1604,7 +1511,6 @@ class Dresser {
       for (const s of [-1.8, 1.8]) for (const side of [-1, 1]) if (this.lantern(px + ux * s - uz * side * 2.7, pz + uz * s + ux * side * 2.7)) n++;
       if (n) return "doorLanterns";
     }
-    // 2. by a footpath / street: a low ploughed bank along its edge and a lantern
     const rd = g.dR[c] < 5 ? k.q.nearestRoad(x, z) : null;
     if (rd && rd.edge < 4.5) {
       const kind = k.f.roads[rd.owner].kind;
@@ -1618,7 +1524,7 @@ class Dresser {
       const bx = x - nx * (rd.edge - off),
         bz = z - nz * (rd.edge - off);
       let n = 0;
-      const by = Math.atan2(rd.dz, -rd.dx); // the bank's long side (local x) along the road
+      const by = Math.atan2(rd.dz, -rd.dx);
       for (const s of [-1.5, 1.5]) {
         const px = bx + rd.dx * s,
           pz = bz + rd.dz * s;
@@ -1640,10 +1546,8 @@ class Dresser {
         return "pathEdge";
       }
     }
-    // 3. against a wall: a ski-rack row, kick-sled parking, a bench + bin, or firewood
     const w = g.dB[c] < 6.5 ? this.wallNormal(x, z, 6.5) : null;
     if (w && this.wallRow(x, z, w)) return "wallRow";
-    // 4. open snow: a composed vignette by size, varied by what is nearby
     const pool = bare >= 7 ? FILL_BIG : bare >= 5 ? FILL_MID : FILL_SMALL;
     const off = Math.floor(r() * pool.length);
     const yaw0 = w ? Math.atan2(w[0], w[1]) : Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.4;
@@ -1665,7 +1569,6 @@ class Dresser {
         if (this.vignette(v, px, pz, yaw0, null, "square")) {
           this.remember(v, px, pz);
           openYardStats.vignettes[v] = (openYardStats.vignettes[v] ?? 0) + 1;
-          // src/things reads the boards (and hot tubs) from the list, so a board in the centre fill is readable too
           if (v === "board")
             openYardStats.list.push({ id: -1, theme: "square", x: Math.round(px), z: Math.round(pz), area: 0, vig: [v], at: [Math.round(px), Math.round(pz)] });
           return v;
@@ -1674,7 +1577,6 @@ class Dresser {
     }
     return null;
   }
-  /** unit normal pointing away from the nearest wall within m, and the distance: [nx, nz, d] */
   private wallNormal(x: number, z: number, m: number): [number, number, number] | null {
     let best: [number, number, number] | null = null;
     for (let i = 0; i < 16; i++) {
@@ -1760,7 +1662,6 @@ class Dresser {
     this.mark(cx, cz, 1.6);
     return true;
   }
-  /** nearest point on a door -> street line within m: [px, pz, ux, uz] */
   private nearDoorLine(x: number, z: number, m: number): [number, number, number, number] | null {
     const cx = Math.floor(x / 8),
       cz = Math.floor(z / 8);
@@ -1790,8 +1691,6 @@ class Dresser {
     return best;
   }
 
-  // ------------------------------------------------------------------ car park rows
-  /** Park a row of cars along a service / street road edge inside the area; returns how many. */
   private carRow(a: Area, theme: Theme): number {
     const k = this.k,
       r = this.r,
@@ -1803,7 +1702,6 @@ class Dresser {
       return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i;
     };
     const roads = k.f.roads;
-    // candidate bay centres: area cells 2.0 - 3.4 m from a service / street road edge
     const cand: { x: number; z: number; owner: number; dx: number; dz: number; nx: number; nz: number }[] = [];
     for (const c of a.cells) {
       const e = g.dR[c];
@@ -1813,7 +1711,6 @@ class Dresser {
       const [x, z] = cellXZ(g, c);
       const rd = k.q.nearestRoad(x, z);
       if (!rd) continue;
-      // normal away from the road: (-dz, dx) or its opposite, whichever points to us
       let nx = -rd.dz,
         nz = rd.dx;
       const probe = k.q.isOnRoad(x - nx * (rd.edge + 0.5), z - nz * (rd.edge + 0.5));
@@ -1822,7 +1719,7 @@ class Dresser {
         nz = -nz;
       }
       const bx = x + nx * (2.7 - rd.edge),
-        bz = z + nz * (2.7 - rd.edge); // snap to 2.7 m off the edge
+        bz = z + nz * (2.7 - rd.edge);
       cand.push({ x: bx, z: bz, owner: rd.owner, dx: rd.dx, dz: rd.dz, nx, nz });
     }
     if (cand.length < 4) return 0;
@@ -1832,7 +1729,6 @@ class Dresser {
     let n = 0,
       run = 0;
     const max = 8;
-    // walk the candidates in order along the first road direction so the row is contiguous
     const d0 = cand[0];
     cand.sort((p, q) => p.x * d0.dx + p.z * d0.dz - (q.x * d0.dx + q.z * d0.dz));
     for (const c of cand) {
@@ -1865,7 +1761,6 @@ class Dresser {
         }
       }
       const yaw = Math.atan2(c.nx, c.nz);
-      // the door ways and counter queues stay empty, and the pad lies flat enough for a parked car
       if (fit && k.keep.hitBox(c.x, c.z, yaw, PAD_HW, PAD_HL)) fit = false;
       if (fit) {
         let lo = Infinity,
@@ -1921,7 +1816,6 @@ class Dresser {
         const back = Math.max(0, sh.foot![2] - 2.35);
         const px = c.x + c.nx * back,
           pz = c.z + c.nz * back;
-        // wheels on the drawn pad, and a box with the roof and bonnet heights, as the props' own parked cars
         k.put(k.P.car(kind, pc), px, pz, yaw + (r() - 0.5) * 0.1, { paint: pc, dy: C2.padDeck });
         k.takeable(kind, true);
         const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
@@ -1934,7 +1828,6 @@ class Dresser {
       k.occ.add(c.x, c.z, 1.5);
     }
     if (!n) return 0;
-    // the plough's pile at the end of the row
     const [ex, ez] = parked[parked.length - 1];
     const e = cand.find((c) => c.x === ex && c.z === ez)!;
     const px = ex + e.dx * 4.2 + e.nx * 1.0,

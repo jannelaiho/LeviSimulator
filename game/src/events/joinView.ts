@@ -21,7 +21,6 @@ import { joinFromWire, joinToWire, JK } from "../bus/wire";
 
 export interface JoinLocal {
   kind: number;
-  /** seat lift (m) for bus / coach */
   lift: number;
 }
 
@@ -37,7 +36,6 @@ export interface JoinViewOpts {
   scene: THREE.Scene;
   avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
   net: { joinBits?: () => number } | null;
-  /** what the local player is doing now (null = nothing) */
   local: () => JoinLocal | null;
 }
 
@@ -73,7 +71,6 @@ function loc(
   _t.elements[14] = tz;
   return out.multiplyMatrices(parent, _t);
 }
-/** the right fist in world space (same chain as src/player/weaponView.ts handFrame) */
 function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Partial<Look> | null, out: THREE.Vector3): THREE.Vector3 {
   const sc = look?.scale ?? 1,
     bulk = look?.bulk ?? 1,
@@ -92,7 +89,6 @@ function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Parti
   return out.set(0, -FARM - 0.05, 0).applyMatrix4(Em);
 }
 
-/** pose for a (join) kind on top of whatever the base pose is; returns the smoothing rate */
 export function joinPose(t: Pose, kind: number, lift: number, time: number, seed: number): number | null {
   switch (kind) {
     case JK.bus:
@@ -143,20 +139,18 @@ export class JoinView {
         return l ? joinToWire(l.kind, l.lift * 100) : 0;
       };
     }
-    // local pose
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       const l = o.local();
       if (l && (mode === "walk" || mode === "ski")) {
         const r = joinPose(t, l.kind, l.lift, time, 0.4);
-        if (l.kind === JK.bus || l.kind === JK.coach || l.kind === JK.lie) return r; // whole-body poses win
+        if (l.kind === JK.bus || l.kind === JK.coach || l.kind === JK.lie) return r;
         const prev = prevEm?.(t, mode, time) ?? null;
-        joinPose(t, l.kind, l.lift, time, 0.4); // arm on top of a wheel emote
+        joinPose(t, l.kind, l.lift, time, 0.4);
         return r ?? prev;
       }
       return prevEm?.(t, mode, time) ?? null;
     };
-    // other players
     const prevR = remoteSled.pose;
     remoteSled.pose = (id, s, mode, down, tp, y, time, dt) => {
       const jw = !down ? joinFromWire(s.vcol) : null;
@@ -209,7 +203,6 @@ export class JoinView {
     return m;
   }
 
-  /** Every frame, after the avatar and the remote players have been posed. */
   frame(dt: number, local: { x: number; y: number; z: number; yaw: number; pose: Pose | null; look: Look | null } | null): void {
     this.time += dt;
     let n = 0,
@@ -264,13 +257,12 @@ export class JoinView {
         this.hands.delete(id);
         continue;
       }
-      h.seen = false; // re-set by the remote hook each frame it is drawn
+      h.seen = false;
       draw(h.x, h.y, h.z, h.kind, id);
     }
     for (let i = n; i < this.flames.length; i++) this.flames[i].visible = false;
     for (let i = ns; i < this.sticks.length; i++) this.sticks[i].visible = false;
     this.stats.drawn = ns;
-    // your own torch lights the snow around you (high tier only: one light)
     if (lit && quality.tier === "high") {
       if (!this.light) {
         this.light = new THREE.PointLight(0xff9a40, 0, 14, 2);
@@ -287,7 +279,6 @@ const STICK_GEO = new THREE.CylinderGeometry(0.025, 0.03, 0.75, 6);
 const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0x4a3220 });
 
 let tex: THREE.Texture | null = null;
-/** soft round glow for the flame / spark sprites */
 function glowTex(): THREE.Texture {
   if (tex) return tex;
   const c = document.createElement("canvas");

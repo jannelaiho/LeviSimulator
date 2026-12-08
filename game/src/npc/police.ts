@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
-import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // spawnHidden
+import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
@@ -24,44 +24,30 @@ import { CONE_OFFICER, CONE_VAN, SP_AHEAD, SP_CAR, SP_DOOR, SP_LKP, canSeeFrom }
 type VanV = NonNullable<Vehicles["police"]>;
 
 export interface PoliceOrders {
-  /** a pursuit is on (chase or search) */
   active: boolean;
   stars: number;
   phase: "none" | "chase" | "search" | "lost";
   /** seconds since the poliisi last saw the player */
   unseen: number;
-  /** last known position */
   lx: number;
   lz: number;
-  /** door to stake out (player hiding indoors at ★★★) */
   door: { x: number; z: number } | null;
-  /** player is driving: the drive pursuit (sim/vehicle.ts) takes over, officers stand down */
   driving: boolean;
-  /** player flattened / tumbling: easy pickings */
   playerDown: boolean;
   /** 0..1 */
   drunk: number;
-  /** drive pursuit -> foot: a van parks here and the officers bail out (consumed) */
   handoff: { x: number; z: number; yaw: number } | null;
-  /** they just want a word: walk up, then onTalk (src/player/policeTalk.ts) instead of a tackle */
   talk?: boolean;
-  /** being booked (sim/wanted.ts BustState): hold on to the player, walk them to the van, talk, let go */
   bust?: { stage: "cuff" | "walk" | "talk" | "release"; t: number; tx: number | null; tz: number | null; fine: number; gun: boolean; drunk: boolean } | null;
-  /** roadside stop (sim/vehicle.ts PoliceState.seq): an officer walks from the van to the driver's window and back */
   stop?: { stage: "walk" | "talk" | "back"; t: number; walk: number; cx: number; cz: number; cyaw: number; impound: boolean; drunk: boolean } | null;
-  /** the drive-pursuit van (sim/vehicle.ts d.police) while it exists */
   dvan?: { x: number; z: number; yaw: number; phase: string } | null;
-  /** they can see the player right now (sim/policeIntel.ts seeing); off = they go by lx / lz only */
   seeing?: boolean;
   /** view range (m) for spotting the player */
   seeR?: number;
-  /** LKP generation (changes when the LKP moves) and the search plan for it: [x, z, kind, sub] (policeIntel searchPoints; sub = venue index for doors) */
   gen?: number;
   pts?: number[];
 }
 
-/** exit / board: stepping out of / into the van through the side door; winded: gave up running, catching breath;
- * bust: holding / escorting / talking to the arrested player; stop: the roadside-stop officer */
 type OfficerMode = "ride" | "exit" | "board" | "chase" | "search" | "wait" | "return" | "winded" | "bust" | "stop";
 
 interface Van {
@@ -72,19 +58,16 @@ interface Van {
   lastD: number;
   officers: Officer[];
   sirenT: number;
-  /** road route to the goal (x,z pairs) and the waypoint being driven to */
   path: number[];
   wp: number;
   routeT: number;
   gx: number;
   gz: number;
-  /** next line-of-sight check while arriving */
   losT?: number;
 }
 
 interface Officer extends Body {
   bestD?: number;
-  /** grid-A* waypoints around buildings (src/npc/nav.ts) */
   nav?: number[] | null;
   navI?: number;
   navT?: number;
@@ -94,7 +77,6 @@ interface Officer extends Body {
   ghostT?: number;
   /** grabbing the player: seconds held (undefined = not grabbing). The arrest fires after GRAB_HOLD. */
   grabT?: number;
-  /** closest this officer got to the player recently, and how long they've failed to close in (can't reach) */
   closeD?: number;
   blockT?: number;
   /** wall-following detour: seconds left and side (-1 / 1) */
@@ -107,11 +89,8 @@ interface Officer extends Body {
   /** catching breath (winded): seconds left; puffed = already gave up once this pursuit */
   windT?: number;
   puffed?: boolean;
-  /** bust pose: "hold" (hands on the player), "reach" (taking the gun), null */
   hold?: "hold" | "reach" | null;
-  /** the van side picked for getting back in (kept, so the target doesn't flip-flop) */
   boardSide?: number;
-  /** reached the LKP without seeing anyone (-> sweep), for LKP generation lkGen; search plan generation */
   atLkp?: boolean;
   lkGen?: number;
   sGen?: number;
@@ -127,18 +106,16 @@ interface Officer extends Body {
   touchT: number;
   shoutT: number;
   slipT: number;
-  /** already reported as assaulted for the current fight */
   hit: boolean;
   side: number;
   seed: number;
 }
 
-/** Police positions for the minimap (rebuilt each frame). */
 export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 
 const RUN = 4.6;
 /** seconds of the booking talk (sim/brawl.ts BUST_TALK) */
-const BUST_TALK_S = 5; // the player sprints 7.8 m/s on a road: easy to outrun
+const BUST_TALK_S = 5;
 const SEE_R = 120;
 const MAX_VANS = 2;
 /** grab: start within GRAB_R (after TOUCH_T in touch range), hold for GRAB_HOLD s, the player slips free past FREE_R */
@@ -146,7 +123,6 @@ const GRAB_R = 1.2;
 const TOUCH_T = 0.9;
 const GRAB_HOLD = 1.6;
 const FREE_R = 2.6;
-/** an officer who hasn't closed in on the player for this long can't reach them: stops counting as a lookout */
 const UNREACH_T = 12;
 
 const SHOUTS = [
@@ -166,7 +142,6 @@ const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä."
 const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!"];
 const SLIPPED = ["Hups! Se pääsi irti!", "Perkele, liukas!", "Hei! Takaisin!"];
 const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
-// lost sight / sweeping the search spots (sim/policeIntel.ts searchPoints kinds)
 const LOSTSIGHT = [
   "Missä se on? (Where did they go?)",
   "Hetkinen… minne se meni? (Wait… where'd they go?)",
@@ -195,7 +170,6 @@ const PHONE = [
 const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
 const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
 const BAIL = ["SEIS! POLIISI!", "Pysähdy!", "Poliisi! Seis!"];
-// booking / roadside-stop / giving-up lines
 const PUFF = ["Huh… huh… ensi kerralla!", "*puuh* …liian monta munkkia.", "Huh. Se oli nopea.", "Ei jaksa… kahville."];
 const CUFF = ["Käsi selän taakse!", "Rauhallisesti nyt.", "Noniin. Rauhassa."];
 const ESCORT = ["Tännepäin, kiitos.", "Autolle, ole hyvä.", "Kävellään vähän."];
@@ -260,36 +234,27 @@ export class PoliceForce {
   private spawnCd = 0;
   private probe = new THREE.Vector3();
   onSeen: ((x: number, z: number) => void) | null = null;
-  /** (x, z): beside the van, where the player is walked to for the booking */
   onCaught: ((x?: number, z?: number) => void) | null = null;
   onAssault: (() => void) | null = null;
-  /** an officer walked up for a chat (orders.talk); fired once per approach */
   onTalk: (() => void) | null = null;
   private talking = false;
   private talkT = 0;
-  /** after an arrest: no second grab for a moment (the sim clears the pursuit on the next step) */
   private caughtCd = 0;
-  /** an officer started grabbing the player (UI toast hook) */
   onGrab: (() => void) | null = null;
   private nav: GridNav;
   private frameNo = 0;
-  /** the officer holding the player during a bust, lines said so far (bit mask), last frame's context */
   private bustGrab: Officer | null = null;
   private bustSaid = 0;
   private lastC: Ctx | null = null;
-  /** the roadside-stop officer + a stand-in "van" following the sim's drive-pursuit van */
   private stopCop: Officer | null = null;
   private stopVan: Van | null = null;
   private stopSaid = 0;
   /** seconds spent failing to find an out-of-sight spawn point */
   private spawnFail = 0;
-  /** a bystander phoned in where the player is (x, z): the glue queues a witness report */
   onWitness: ((x: number, z: number) => void) | null = null;
   private witnessT = 2;
-  /** next search spot handed out (fans the officers out over the plan), for plan generation planGen */
   private searchNext = 0;
   private planGen = -1;
-  /** line-of-sight probe for canSeeFrom (bound once: no per-check closure) */
   private readonly blocked = (x: number, z: number): boolean => {
     this.probe.set(x, 0, z);
     return this.world.collide(this.probe, 0.2);
@@ -312,7 +277,6 @@ export class PoliceForce {
     this.orders.handoff = h;
   }
 
-  /** Vans on their way / parked (not driving off). */
   get active(): boolean {
     return this.vans.some((v) => v.state !== "leave");
   }
@@ -324,7 +288,6 @@ export class PoliceForce {
     for (const v of this.vans) for (const o of v.officers) if (o.mode !== "ride") n++;
     return n;
   }
-  /** debug / tests: officers and vans */
   debug(): {
     vans: { x: number; z: number; state: string }[];
     officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean; grab: number | null; block: number }[];
@@ -343,9 +306,7 @@ export class PoliceForce {
     return false;
   }
 
-  /** Spawn a van ~110 m from (x, z), on a road if there is one, or parked right there (handoff). */
   private spawnVan(c: Ctx, x: number, z: number, parkedYaw: number | null): boolean {
-    // arrives from somewhere nobody is looking (after ~8 s of trying, from the best spot anyway)
     const at = parkedYaw === null ? this.approach(c, x, z) : null;
     if (parkedYaw === null && !at) return false;
     const v: VanV = {
@@ -426,10 +387,6 @@ export class PoliceForce {
     return true;
   }
 
-  /**
-   * Vans are solid: push a walker (the player via NpcSystem.pushPlayer, pedestrians every frame) out of
-   * each van's box. Returns true when it pushed. Officers aren't pushed (they get in through the side).
-   */
   pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.35): boolean {
     let pushed = false;
     for (const van of this.vans) {
@@ -472,7 +429,6 @@ export class PoliceForce {
     return pushed;
   }
 
-  /** a door point on the van's side (side -1 = left / driver, 1 = right), `out` m from its centre line, pushed out of walls */
   private door(van: Van, side: number, out = 1.7): [number, number] {
     const v = van.v;
     const rx = Math.cos(v.yaw),
@@ -482,13 +438,11 @@ export class PoliceForce {
     return [this.probe.x, this.probe.z];
   }
 
-  /** which side of the van (x, z) is on */
   private sideOf(van: Van, x: number, z: number): number {
     const v = van.v;
     return (x - v.x) * Math.cos(v.yaw) - (z - v.z) * Math.sin(v.yaw) >= 0 ? 1 : -1;
   }
 
-  /** true when the camera can't see (x, z) (for the glue: drop the departing drive van / tow impounded cars) */
   unseenAt(x: number, y: number, z: number, minCam = 0): boolean {
     const c = this.lastC;
     if (!c) return false;
@@ -496,10 +450,6 @@ export class PoliceForce {
     return unseen(c, x, y, z);
   }
 
-  /**
-   * Dijkstra over the road network (main roads + streets) outwards from the vertex nearest to (x, z),
-   * limited to `radius`. Keys are road * 100000 + vertex. Null if there is no road near.
-   */
   private roadTree(x: number, z: number, radius: number): { cost: Map<number, number>; prev: Map<number, number> } | null {
     const net = this.vehicles.net;
     const cur = net.nearest(x, z, 120);
@@ -572,7 +522,6 @@ export class PoliceForce {
     out.push(p[i * 2], p[i * 2 + 1]);
   }
 
-  /** Follow the tree from vertex k back to the root (the goal), as x,z pairs, then the goal itself. */
   private pathFrom(tree: { prev: Map<number, number> }, k: number, gx: number, gz: number): number[] {
     const out: number[] = [];
     let guard = 0;
@@ -584,10 +533,6 @@ export class PoliceForce {
     return out;
   }
 
-  /**
-   * Where a van comes in from: a road vertex 110-200 m (by road) from the goal, preferring main roads, and
-   * out of sight; null = none hidden right now (try again shortly; after ~8 s take the best anyway).
-   */
   private approach(cx: Ctx, x: number, z: number): [number, number] | null {
     const tree = this.roadTree(x, z, 320);
     const anyway = this.spawnFail > 8;
@@ -610,7 +555,6 @@ export class PoliceForce {
           sy = this.world.heightAt(sx, sz);
         const dc = Math.hypot(sx - cam.x, sz - cam.z);
         // out of sight now and over the next seconds of camera travel, >= 60 m from the camera; after ~8 s
-        // of failing ("anyway"): still >= 60 m away, the least visible spot (behind the camera, far) wins
         let pen = 0;
         if (!anyway) {
           if (!spawnHidden(cx, sx, sy, sz, 380, 60)) continue;
@@ -631,11 +575,9 @@ export class PoliceForce {
       }
     }
     if (!anyway) return null;
-    // no road around: come in from behind the camera, ~90 m out (was a fixed offset that could be on screen)
     return [cam.x - (fdx / fl) * 90, cam.z - (fdz / fl) * 90];
   }
 
-  /** Plan the van's route to (x, z) along the roads (straight line if there are none). */
   private reroute(van: Van, x: number, z: number): void {
     van.gx = x;
     van.gz = z;
@@ -647,7 +589,6 @@ export class PoliceForce {
       van.path = [x, z];
       return;
     }
-    // start from whichever end of the van's segment is cheaper
     const a = cur.r * 100000 + cur.i,
       b = cur.r * 100000 + cur.i + 1;
     const ca = tree.cost.get(a),
@@ -656,7 +597,6 @@ export class PoliceForce {
     van.path = k >= 0 ? this.pathFrom(tree, k, x, z) : [x, z];
   }
 
-  /** Parked: (police) the doors open and the officers step out of the side doors (from inside the van body). */
   private unload(c: Ctx, van: Van): void {
     const v = van.v;
     van.state = "parked";
@@ -675,7 +615,6 @@ export class PoliceForce {
     void c;
   }
 
-  /** step out through the door (exit) or in (board); returns true while it lasts */
   private doorStep(c: Ctx, of: Officer): boolean {
     const dt = c.dt;
     const v = of.van.v;
@@ -699,7 +638,7 @@ export class PoliceForce {
       of.phase += stridePhase(st, 2.4);
       of.y = this.world.heightAt(of.x, of.z);
       if (d < 0.08) {
-        of.mode = "chase"; // the mode is picked properly next frame
+        of.mode = "chase";
         of.boardSide = undefined;
         of.spd = 0;
         if (of === of.van.officers[0] && of.van !== this.stopVan) c.say(this.rng.pick(BAIL), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
@@ -743,7 +682,7 @@ export class PoliceForce {
     this.caughtCd -= dt;
     this.frameNo++;
     if (!o.active || !o.talk) this.talking = false;
-    else if (this.talking && this.nearestOfficer(c.px, c.pz) > 6) this.talking = false; // walked off before the chat opened: ask again
+    else if (this.talking && this.nearestOfficer(c.px, c.pz) > 6) this.talking = false;
     // the chat never opened (a menu was up…): ask again rather than standing there forever
     if (this.talking) {
       this.talkT += dt;
@@ -751,8 +690,6 @@ export class PoliceForce {
     } else this.talkT = 0;
     const pursue = o.active && !o.driving;
     if (o.handoff) {
-      // count only vans still on the job: departing ones (kept until out of sight) used to block the
-      // hand-off, so the drive van vanished and nobody got out
       let onJob = 0;
       for (const v of this.vans) if (v.state !== "leave") onJob++;
       if (pursue && onJob < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
@@ -762,8 +699,6 @@ export class PoliceForce {
     let busy = 0;
     for (const v of this.vans) if (v.state !== "leave") busy++;
     if (busy < want && this.spawnCd <= 0 && (c.pmode !== "inside" || busy === 0)) {
-      // the first van heads for the call; backup comes in towards the player. (police) Only from out of sight:
-      // no hidden road spot right now = try again in a moment
       // backup heads for the last known position too, never straight for the player
       if (this.spawnVan(c, o.lx, o.lz, null)) {
         this.spawnCd = busy === 0 ? 6 : 10;
@@ -783,7 +718,6 @@ export class PoliceForce {
       van.t += dt;
       this.updateVan(c, van, pursue);
       for (const of of van.officers) this.updateOfficer(c, of, pursue);
-      // gone only when nobody sees it go: out of sight and well away (or really far)
       const dc = Math.hypot(van.v.x - c.cam.x, van.v.z - c.cam.z);
       if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420))
         this.vans.splice(i, 1);
@@ -792,13 +726,11 @@ export class PoliceForce {
     // pedestrians / skiers don't walk through a van either
     if (this.vans.length) for (const b of c.bodies) if (b.role !== "police" && b.kind !== "deer" && !b.fight) this.pushOut(b, b.r);
 
-    // can they see the player?
     this.seeT -= dt;
     if (this.seeT <= 0 && pursue) {
       this.seeT = 0.2;
       if (this.canSee(c)) this.onSeen?.(c.px, c.pz);
     }
-    // out of their sight, a bystander nearby may phone it in
     this.witnessT -= dt;
     if (this.witnessT <= 0) {
       this.witnessT = 1;
@@ -807,7 +739,6 @@ export class PoliceForce {
     this.publish(c);
   }
 
-  /** Vehicles.police = the lead van (siren audio + beacons), the rest drawn as extras. Minimap blips. */
   private publish(c: Ctx): void {
     let lead: Van | null = null;
     for (const v of this.vans) if (v.state !== "leave" && !lead) lead = v;
@@ -835,7 +766,6 @@ export class PoliceForce {
       if (van.state === "arrive" && canSeeFrom(van.v.x, van.v.z, van.v.yaw, CONE_VAN, c.px, c.pz, range, this.blocked)) return true;
       for (const of of van.officers) {
         if (of.mode === "ride" || of.mode === "return" || of.slipT > 0 || (of.fight && of.fight.mode === "down")) continue;
-        // can't reach the player (walls, outran them): they stop reporting, so the pursuit fades to a search
         if ((of.blockT ?? 0) > UNREACH_T && Math.hypot(of.x - c.px, of.z - c.pz) > 3) continue;
         if (canSeeFrom(of.x, of.z, of.yaw, CONE_OFFICER, c.px, c.pz, range, this.blocked)) return true;
       }
@@ -843,13 +773,12 @@ export class PoliceForce {
     return false;
   }
 
-  /** a bystander within ~20 m with a clear view of the player phones it in (sometimes). */
   private witness(c: Ctx): boolean {
     for (const b of c.bodies) {
       if (!b.role || b.role === "police" || b.role === "driver" || b.fight || b.r > 1.2) continue;
       const d = Math.hypot(b.x - c.px, b.z - c.pz);
       if (d > 20 || d < 1.5) continue;
-      if (!this.rng.chance(0.3)) return false; // one roll per check: not everybody calls
+      if (!this.rng.chance(0.3)) return false;
       if (!this.los(b.x, b.z, c.px, c.pz, d)) return false;
       c.say(this.rng.pick(PHONE), b.x, b.y + b.h + 0.3, b.z, true);
       this.onWitness?.(c.px, c.pz);
@@ -858,7 +787,6 @@ export class PoliceForce {
     return false;
   }
 
-  /** Line of sight at street level: no building footprint in between (sampled every 4 m). */
   private los(ax: number, az: number, bx: number, bz: number, d: number): boolean {
     const n = Math.ceil(d / 4);
     for (let i = 1; i < n; i++) {
@@ -873,7 +801,6 @@ export class PoliceForce {
     van.state = "leave";
     van.t = 0;
     van.stuckT = 0;
-    // reverse the arrival route (minus the off-road bit to the goal)
     const p = van.path;
     const out: number[] = [];
     for (let i = p.length / 2 - 2; i >= 0; i--) out.push(p[i * 2], p[i * 2 + 1]);
@@ -886,7 +813,6 @@ export class PoliceForce {
     const dt = c.dt;
     const o = this.orders;
     if (van.state === "parked") {
-      // everyone back in: a moment for the doors to shut, then off
       if (van.officers.every((q) => q.mode === "ride")) {
         van.losT = (van.losT ?? 0) + dt;
         if (van.losT > 0.9) this.leave(van);
@@ -895,7 +821,6 @@ export class PoliceForce {
     }
     let tx: number, tz: number;
     if (van.state === "leave") {
-      // back the way we came, then away from the player
       while (van.wp < van.path.length / 2 && Math.hypot(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
       if (van.wp < van.path.length / 2) {
         tx = van.path[van.wp * 2];
@@ -904,7 +829,6 @@ export class PoliceForce {
         tx = v.x + (v.x - c.px);
         tz = v.z + (v.z - c.pz);
       }
-      // someone on foot in front of the van: stop, toot, then edge round them
       const fx = -Math.sin(v.yaw),
         fz = -Math.cos(v.yaw);
       const ax = c.px - v.x,
@@ -919,31 +843,28 @@ export class PoliceForce {
         tx = v.x + fx * 10;
         tz = v.z + fz * 10;
       } else if (blocked) {
-        const sd = lat > 0 ? -1 : 1; // steer away from them, slowly
+        const sd = lat > 0 ? -1 : 1;
         tx = v.x + fx * 8 - fz * sd * 4;
         tz = v.z + fz * 8 + fx * sd * 4;
         v.v = Math.min(2.5, v.v + 2 * dt);
       } else v.v = Math.min(10, v.v + 3 * dt);
     } else {
-      const seenNow = !!o.seeing; // was o.unseen < 2 (which stayed 0 before the first sighting: omniscient)
+      const seenNow = !!o.seeing;
       const gx = seenNow ? c.px : o.lx;
       const gz = seenNow ? c.pz : o.lz;
       van.routeT -= dt;
       if (van.routeT <= 0 && Math.hypot(gx - van.gx, gz - van.gz) > 25) this.reroute(van, gx, gz);
-      // next waypoint (skip the ones we've reached)
       while (van.wp < van.path.length / 2 - 1 && Math.hypot(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
       const last = van.wp >= van.path.length / 2 - 1;
       tx = last ? gx : van.path[van.wp * 2];
       tz = last ? gz : van.path[van.wp * 2 + 1];
       const d = Math.hypot(gx - v.x, gz - v.z);
-      const want = !pursue ? 0 : d < 30 || (o.phase === "search" && !seenNow) ? 5 : v.vmax; // cruising a search: slow
+      const want = !pursue ? 0 : d < 30 || (o.phase === "search" && !seenNow) ? 5 : v.vmax;
       v.v += clamp(want - v.v, -8 * dt, 3 * dt);
-      // no progress towards the goal for a while (blocked, circling) counts as stuck too
       if (d < van.lastD - 1) {
         van.lastD = d;
         van.stuckT = 0;
       } else van.stuckT += dt * (v.v < 2 ? 1.5 : 0.6);
-      // park as soon as the officers have a clear line to the player (no pocket behind the van)
       if (pursue && d < 40 && d > 14) {
         van.losT = (van.losT ?? 0) - dt;
         if (van.losT <= 0) {
@@ -968,11 +889,10 @@ export class PoliceForce {
         c.say("NII-NAU NII-NAU!", v.x, v.y + 3.2, v.z, true);
       }
     }
-    // steer: head for the waypoint; off the roads, try a few angles if something is in the way
     const ty = Math.atan2(-(tx - v.x), -(tz - v.z));
     let pickYaw = ty;
     const onRoad = this.world.isOnRoad(v.x, v.z);
-    if (Math.abs(angDiff(v.yaw, ty)) > 0.8) v.v = Math.min(v.v, 5); // slow for corners
+    if (Math.abs(angDiff(v.yaw, ty)) > 0.8) v.v = Math.min(v.v, 5);
     for (const off of onRoad ? [] : [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]) {
       const a = ty + off;
       this.probe.set(v.x - Math.sin(a) * 7, 0, v.z - Math.cos(a) * 7);
@@ -1006,13 +926,12 @@ export class PoliceForce {
 
   private updateOfficer(c: Ctx, of: Officer, pursue: boolean): void {
     if (of.mode === "ride") return;
-    if (this.doorStep(c, of)) return; // stepping out of / into the van
+    if (this.doorStep(c, of)) return;
     const o = this.orders;
     const dt = c.dt;
     const f = of.fight;
     if (f) {
-      // the brawl system moves / poses them; report the assault once
-      of.grabT = undefined; // punched / shoved off: they let go
+      of.grabT = undefined;
       if (!of.hit && (f.mode === "stagger" || f.mode === "down" || f.mode === "air")) {
         of.hit = true;
         this.onAssault?.();
@@ -1021,19 +940,15 @@ export class PoliceForce {
       return;
     }
     of.hit = false;
-    // the arrest being played out: hold on, escort, talk
     if (o.bust && pursue) {
       this.bustStep(c, of, o.bust);
       return;
     }
     of.hold = null;
-    // what to do
     let mode: OfficerMode;
     if (!pursue) mode = of.mode === "winded" && (of.windT ?? 0) > 0 ? "winded" : "return";
     else if (o.door && o.stars >= 3) mode = "wait";
     else {
-      // chase only while they see you, or (lost sight mid-chase) on the way to where they last did;
-      // at the LKP with nobody there: sweep the search spots
       if (o.seeing || of.lkGen !== o.gen) {
         of.atLkp = false;
         of.lkGen = o.gen;
@@ -1043,7 +958,6 @@ export class PoliceForce {
         c.say(this.rng.pick(LOSTSIGHT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
     }
     if (mode === "return" && of.mode !== "return" && of.mode !== "winded") {
-      // a runner stops, hands on knees, catches their breath first; then the walk back
       if (of.spd > 2.8 && of.mode === "chase") {
         mode = "winded";
         of.windT = 2.4;
@@ -1056,15 +970,12 @@ export class PoliceForce {
     const dx = c.px - of.x,
       dz = c.pz - of.z;
     const dp = Math.hypot(dx, dz) || 1e-3;
-    // only a player out in the open, at the officer's level, can be grabbed
     // ((police) 2.5 m: standing on a snowbank (sim snowbank physics) must not make you un-arrestable)
     const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 2.5;
     if (!pursue) {
       of.closeD = undefined;
       of.blockT = 0;
     }
-    // the grab: an officer has hold of the player. Hang on for GRAB_HOLD s (arms out, at the player's
-    // side), then the arrest. Get more than FREE_R away (sprint, punch them) and you wriggle free.
     if (of.grabT !== undefined) {
       if (mode !== "chase" || o.talk || !canGrab || dp > FREE_R || of.slipT > 0) {
         of.grabT = undefined;
@@ -1073,7 +984,6 @@ export class PoliceForce {
       } else {
         of.grabT += dt;
         if (dp > 0.8) {
-          // arm's length (0.8 m): closer and the body push (npcs.pushPlayer) shoves the player along
           const st = Math.min(dp - 0.8, RUN * 1.3 * dt);
           of.x += (dx / dp) * st;
           of.z += (dz / dp) * st;
@@ -1088,7 +998,6 @@ export class PoliceForce {
               q.grabT = undefined;
               q.touchT = 0;
             }
-          // this officer keeps hold for the booking; the player is walked to the van's near side
           this.bustGrab = of;
           const side = this.sideOf(of.van, c.px, c.pz);
           const [dx2, dz2] = this.door(of.van, side, 2.6);
@@ -1107,13 +1016,11 @@ export class PoliceForce {
     } else {
       switch (mode) {
         case "winded": {
-          // hands on knees, puffing
           of.windT = (of.windT ?? 0) - dt;
           speed = 0;
           break;
         }
         case "chase": {
-          // can't close in for ages and far behind: stop, catch breath (once), then jog on
           if ((of.windT ?? 0) > 0) {
             of.windT! -= dt;
             speed = 0;
@@ -1126,16 +1033,15 @@ export class PoliceForce {
             speed = 0;
             break;
           }
-          const seenNow = !!o.seeing; // was o.unseen < 1.5
+          const seenNow = !!o.seeing;
           of.tx = seenNow ? c.px : o.lx;
           of.tz = seenNow ? c.pz : o.lz;
           speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
           if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) {
             speed = 0;
-            of.atLkp = true; // nobody here: sweep next frame
+            of.atLkp = true;
           }
           if (o.talk) {
-            // they just want a word: stroll over, stop at arm's length, have a chat
             speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
             if (canGrab && dp < 2.1 && !this.talking) {
               this.talking = true;
@@ -1151,7 +1057,6 @@ export class PoliceForce {
           }
           // grab: stay in touch range for a moment, or the player is lying in the snow. Only with a clear
           // line to the player (never through a wall) and never mid-"shortcut"; the arrest itself waits
-          // for the grab to hold (above).
           if (canGrab && dp < GRAB_R) of.touchT += dt;
           else of.touchT = Math.max(0, of.touchT - dt * 0.5);
           if (
@@ -1172,7 +1077,6 @@ export class PoliceForce {
             of.shoutT = this.rng.range(2.5, 4.5);
             c.say(this.rng.pick(SHOUTS), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
           }
-          // the ice in Sirkka is legendary
           if (speed > 4 && dp > 3 && this.rng.chance(0.045 * dt * (this.world.isOnRoad(of.x, of.z) ? 1.6 : 0.8))) {
             of.slipT = 1.5;
             of.spd = speed;
@@ -1181,8 +1085,6 @@ export class PoliceForce {
           break;
         }
         case "search": {
-          // fan out over the search plan (orders.pts: LKP, ahead along the way you went, nearby doors,
-          // parked cars, a ring round the LKP), one spot per officer, a look round at each, then the next
           of.wanderT -= dt;
           const pts = o.pts;
           const np = pts ? pts.length / 4 : 0;
@@ -1236,7 +1138,6 @@ export class PoliceForce {
           break;
         }
         case "return": {
-          // back to the van's side door on our side, then step in (board)
           const v = of.van.v;
           of.boardSide ??= this.sideOf(of.van, of.x, of.z);
           [of.tx, of.tz] = this.door(of.van, of.boardSide);
@@ -1245,7 +1146,6 @@ export class PoliceForce {
             of.mode = "board";
             return;
           }
-          // far away and nobody watching: they've made it back already
           if (d > 50 && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) > 45 && unseen(c, of.x, of.y, of.z) && unseen(c, v.x, v.y, v.z)) {
             of.mode = "ride";
             return;
@@ -1259,7 +1159,6 @@ export class PoliceForce {
       of.spd += clamp(speed - of.spd, -10 * dt, 6 * dt);
       speed = of.spd;
     }
-    // around buildings: steer for the next A* waypoint when the straight line is blocked (src/npc/nav.ts)
     const [sx, sz] = this.steer(of, dt);
     const mx = sx - of.x,
       mz = sz - of.z;
@@ -1273,7 +1172,6 @@ export class PoliceForce {
       of.z += (mz / ml) * step;
       if (of.slipT <= 0) of.yaw += angDiff(of.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 10);
     } else if (mode === "chase" || mode === "wait") of.yaw += angDiff(of.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 5);
-    // last resort (no path at all, e.g. boxed in by the van and a wall): a brief "shortcut through the yard"
     const dTarget = Math.hypot(of.tx - of.x, of.tz - of.z);
     if (of.bestD !== undefined) of.bestD += dt * 1.5; // the target moves; don't hold on to an old best forever
     if (step > 0 && dTarget < (of.bestD ?? 1e9) - 0.5) {
@@ -1293,11 +1191,9 @@ export class PoliceForce {
     if ((of.ghostT ?? 0) <= 0 && this.world.collide(this.probe, of.r)) {
       of.x = this.probe.x;
       of.z = this.probe.z;
-      if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2); // blocked: replan soon
+      if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2);
     }
     of.y = this.world.heightAt(of.x, of.z);
-    // can they actually get to the player? Not closing in for UNREACH_T s (walls, a fence of buildings,
-    // simply outrun) = they stop counting as a lookout (canSee) and the pursuit fades to a search / gives up.
     if (mode === "chase") {
       const d = Math.hypot(c.px - of.x, c.pz - of.z);
       if (of.closeD === undefined || d < of.closeD - 0.5) {
@@ -1308,20 +1204,15 @@ export class PoliceForce {
         of.closeD += dt * 0.3;
       }
     }
-    of.phase += stridePhase(dt * speed, speed); // distance-driven walk cycle (src/npc/anim.ts)
+    of.phase += stridePhase(dt * speed, speed);
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
   }
 
-  /**
-   * The booking (orders.bust): one officer (bustGrab) holds the player from behind the right shoulder
-   * and follows every step of the escort walk; the partner walks at the player's left and does the talking.
-   */
   private bustStep(c: Ctx, of: Officer, b: NonNullable<PoliceOrders["bust"]>): void {
     const dt = c.dt;
     const g0 = this.bustGrab;
     if (!g0 || g0.mode === "ride" || g0.mode === "board" || g0.fight) {
-      // (friendly chat gone wrong / the holder got flattened) the nearest officer on foot takes hold
       let best: Officer | null = null,
         bd = Infinity;
       for (const v of this.vans)
@@ -1371,7 +1262,6 @@ export class PoliceForce {
         of.z = this.probe.z;
       }
     } else if (wallsOf(this.world).pushOut(of.x, of.z, 0.25)) {
-      // the holder walks behind the player: with the player's back to a wall he used to stand in it
       of.x = WALL.x;
       of.z = WALL.z;
     }
@@ -1381,13 +1271,12 @@ export class PoliceForce {
     of.spd = dt > 0 ? st / dt : 0;
     of.phase += stridePhase(st, of.spd);
     if (grab) {
-      // the lines: once each, from whoever fits
       let partner: Officer = of;
       for (const v of this.vans) for (const q of v.officers) if (q !== of && q.mode === "bust") partner = q;
       const say = (bit: number, who: Officer, text: string) => {
         if (this.bustSaid & bit) return;
         this.bustSaid |= bit;
-        c.say(text, who.x, who.y + who.h + 0.3, who.z, false, "Poliisi"); // who
+        c.say(text, who.x, who.y + who.h + 0.3, who.z, false, "Poliisi");
       };
       if (b.stage === "cuff" && b.t > 0.15) say(1, of, this.rng.pick(CUFF));
       else if (b.stage === "walk" && b.t > 0.3) say(2, partner, this.rng.pick(ESCORT));
@@ -1397,13 +1286,12 @@ export class PoliceForce {
         if (b.gun && b.t > BUST_TALK_S * 0.45) say(16, of, "Ja tämä ase otetaan talteen. Kiitos.");
         if (b.t > BUST_TALK_S * 0.72) say(32, partner, b.drunk ? "Ja sitten vettä ja nukkumaan." : this.rng.pick(ADVICE));
       } else if (b.stage === "release" && b.t > 0.2) say(64, partner, this.rng.pick(BYE));
-      return; // (the holder overlaps the player on purpose: not a body that shoves them along)
+      return;
     }
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
   }
 
-  /** a bare stand-in van following the sim's drive-pursuit van, for the roadside-stop officer */
   private standInVan(x: number, z: number, yaw: number): Van {
     if (!this.stopVan) {
       const v = { x, y: this.world.heightAt(x, z), z, yaw, v: 0 } as VanV;
@@ -1417,10 +1305,6 @@ export class PoliceForce {
     return this.stopVan;
   }
 
-  /**
-   * Roadside stop (orders.stop / orders.dvan from sim/vehicle.ts): an officer steps out of the van's
-   * driver door, walks to your window in time for the talk, talks, walks back and gets in before it drives off.
-   */
   private updateStop(c: Ctx): void {
     const o = this.orders,
       st = o.stop,
@@ -1479,17 +1363,15 @@ export class PoliceForce {
     const say = (bit: number, text: string) => {
       if (this.stopSaid & bit) return;
       this.stopSaid |= bit;
-      c.say(text, cop!.x, cop!.y + cop!.h + 0.3, cop!.z, false, "Poliisi"); // who
+      c.say(text, cop!.x, cop!.y + cop!.h + 0.3, cop!.z, false, "Poliisi");
     };
     let speed: number;
     let face: number | null = null;
     if (st && dv && dv.phase === "stop" && st.stage !== "back") {
-      // to the driver's (left) window, a step ahead of the B-pillar
       const fx = -Math.sin(st.cyaw),
         fz = -Math.cos(st.cyaw),
         rx = Math.cos(st.cyaw),
         rz = -Math.sin(st.cyaw);
-      // (impounded: steps back to let you out)
       const back = st.impound && st.stage === "talk" && st.t > 1.6 ? 1.3 : 0;
       cop.tx = st.cx - rx * (1.6 + back) + fx * (0.5 + back);
       cop.tz = st.cz - rz * (1.6 + back) + fz * (0.5 + back);
@@ -1501,7 +1383,6 @@ export class PoliceForce {
         if (st.t > 2.0) say(2, st.impound ? "Ulos autosta, kiitos. Auto jää tähän." : "Kiitos. Hyvää matkaa!");
       }
     } else {
-      // back to the van's driver door (it may already be rolling: run for it)
       const van = this.stopVan!;
       [cop.tx, cop.tz] = this.door(van, -1);
       const d = Math.hypot(cop.tx - cop.x, cop.tz - cop.z);
@@ -1547,14 +1428,12 @@ export class PoliceForce {
     return false;
   }
 
-  /** Distance from (x, z) to the nearest officer on foot (Infinity if none). */
   nearestOfficer(x: number, z: number): number {
     let best = Infinity;
     for (const v of this.vans) for (const q of v.officers) if (q.mode !== "ride") best = Math.min(best, Math.hypot(q.x - x, q.z - z));
     return best;
   }
 
-  /** Where to walk this frame: straight at the target if the line is clear, else along an A* path. */
   private steer(of: Officer, dt: number): [number, number] {
     const tx = of.tx,
       tz = of.tz;
@@ -1574,14 +1453,13 @@ export class PoliceForce {
           of.navGX = tx;
           of.navGZ = tz;
           of.navT = 1.2;
-        } else of.navT = 0.15; // over budget this frame: try again shortly
+        } else of.navT = 0.15;
       }
     }
     const w = of.nav;
     if (!w) return [tx, tz];
     let i = of.navI ?? 0;
     while (i < w.length / 2 && Math.hypot(w[i * 2] - of.x, w[i * 2 + 1] - of.z) < 0.9) i++;
-    // string pulling: skip a waypoint when the next one is in plain view
     if (i + 1 < w.length / 2 && this.nav.clear(of.x, of.z, w[i * 2 + 2], w[i * 2 + 3], of.r * 0.8)) i++;
     of.navI = i;
     if (i >= w.length / 2) {
@@ -1602,9 +1480,7 @@ export class PoliceForce {
         if (lod < 0) continue;
         const p = of.pose;
         if (of.fight && this.brawl.pose(of, p, c.time)) {
-          // brawl pose
         } else if (of.hold) {
-          // booking: a hand on each shoulder (walking along), or reaching for the gun
           if (of.spd > 0.3) walkPose(p, of.phase, of.spd);
           else idlePose(p, c.time, 3, of.seed);
           p.shL = 1.1;
@@ -1614,7 +1490,6 @@ export class PoliceForce {
           p.torsoPitch = 0.12;
           p.expr = 0;
         } else if (of.mode === "winded" || (of.windT ?? 0) > 0) {
-          // hands on knees, puffing
           idlePose(p, c.time, 3, of.seed);
           p.crouch = 0.12;
           p.kneeL = p.kneeR = 0.45;
@@ -1624,7 +1499,6 @@ export class PoliceForce {
           p.elbowL = p.elbowR = 0.2;
           p.expr = 1;
         } else if (of.grabT !== undefined) {
-          // both hands on the player's arm
           idlePose(p, c.time, 3, of.seed);
           p.shL = p.shR = 1.35;
           p.elbowL = p.elbowR = 0.35;
@@ -1635,7 +1509,6 @@ export class PoliceForce {
         } else if (of.spd > 0.3) {
           walkPose(p, of.phase, of.spd);
           if (of.mode === "chase" && of.spd > 4) {
-            // one arm pointing at the player: "SEIS!"
             p.shR = 1.5;
             p.elbowR = 0.1;
             p.expr = 1;

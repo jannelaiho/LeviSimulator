@@ -11,28 +11,20 @@ import { clamp, pick, rand, toast } from "./state";
 import type { SimState } from "./types";
 
 export type BumCommand =
-  /** ask NPC `who` (a client-side id) for a cigarette */
-  | { a: "bum"; who: number; role: string; smoker: boolean; drunk: number; bar: boolean; lit?: boolean } // lit: smoking one right now
-  /** give one of yours away (to an NPC who asked, or to a player who asked); `player` = the other player's nick */
+  | { a: "bum"; who: number; role: string; smoker: boolean; drunk: number; bar: boolean; lit?: boolean }
   | { a: "giveCig"; player?: string }
-  /** a player gave you one (over the relay) */
   | { a: "gotCig"; player: string };
 
 export interface BumState {
-  /** game time each person (client id) was last asked */
   asked: Record<string, number>;
-  /** how many people you asked lately (decays by one every MOOCH_DECAY game minutes) */
   mooch: number;
   moochT: number;
-  /** the answer for the client to say as the person's subtitle (seq changes on every answer) */
   seq: number;
   who: number;
   line: string;
-  /** true = you got one */
   ok: boolean;
 }
 
-/** game minutes before the same person can be asked again without "you again?" */
 export const BUM_ASK_AGAIN = 45;
 const MOOCH_DECAY = 20;
 /** roles that never hand one over (they are asked all the same, and say no in their own way) */
@@ -83,7 +75,6 @@ function answer(s: SimState, b: BumState, who: number, line: string, ok: boolean
   b.ok = ok;
 }
 
-/** a cigarette for you: lit straight away (they light it for you) when your hands are free, else into the pack */
 function receive(s: SimState): void {
   const c = carryOf(s);
   if (!c.smoke && !c.hand && s.player.mode !== "inside") {
@@ -97,7 +88,6 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
   const c = carryOf(s);
   const b = bumOf(s);
   const st = s.stats;
-  // the moocher counter decays with game time
   const steps = Math.floor((s.time - b.moochT) / MOOCH_DECAY);
   if (steps > 0) {
     b.mooch = Math.max(0, b.mooch - steps);
@@ -117,7 +107,6 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
       const drunk = clamp(cmd.drunk || 0, 0, 1);
       const r = rand(s);
       if (!cmd.smoker) {
-        // non-smokers: now and then someone has an emergency pack
         if (r < 0.12 + drunk * 0.15 - (b.mooch - 1) * 0.05) {
           receive(s);
           return answer(s, b, cmd.who, '"I don\'t smoke… but I keep a pack for emergencies. This is an emergency."', true);
@@ -125,11 +114,10 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
         return answer(s, b, cmd.who, pick(s, NON_SMOKER), false);
       }
       if (b.mooch >= 4 && r < 0.6) return answer(s, b, cmd.who, pick(s, MOOCHER), false);
-      const give = clamp(0.62 + drunk * 0.3 + (cmd.bar ? 0.05 : 0) + (cmd.lit ? 0.12 : 0) - Math.max(0, b.mooch - 2) * 0.12, 0.1, 0.95); // lit: the pack is already out
+      const give = clamp(0.62 + drunk * 0.3 + (cmd.bar ? 0.05 : 0) + (cmd.lit ? 0.12 : 0) - Math.max(0, b.mooch - 2) * 0.12, 0.1, 0.95);
       if (r < give) {
         const k = rand(s);
         if (k < 0.15 && drunk < 0.5) {
-          // a price, €1–2 (sober smokers only)
           const n = 1 + Math.floor(rand(s) * 2);
           if (st.money < n) return answer(s, b, cmd.who, `"€${n}." You turn out your pockets. "Then no."`, false);
           st.money -= n;
@@ -137,7 +125,6 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
           return answer(s, b, cmd.who, pick(s, PAID(n)), true);
         }
         receive(s);
-        // smoking one already: they light yours off theirs
         if (cmd.lit && carryOf(s).smoke && k < 0.45)
           return answer(
             s,
@@ -158,7 +145,7 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
     case "giveCig": {
       if (c.cigs <= 0) return;
       c.cigs--;
-      st.fun += 2; // the smoking-area friendship
+      st.fun += 2;
       if (cmd.player) toast(s, `You give ${cmd.player} a cigarette. ${c.cigs} left.`, "good");
       return;
     }

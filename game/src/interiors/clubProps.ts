@@ -27,7 +27,6 @@ function canvasTex(cv: HTMLCanvasElement, nearest = false): THREE.CanvasTexture 
   if (nearest) t.magFilter = THREE.NearestFilter;
   return t;
 }
-/** soft round dot (specks, haze) */
 let _dot: THREE.CanvasTexture | null = null;
 function dotTex(): THREE.CanvasTexture {
   if (_dot) return _dot;
@@ -49,8 +48,6 @@ const PALETTES: Record<string, string[]> = {
 };
 
 export const CLUB_PROPS: Record<string, PropFn> = {
-  // ---------------------------------------------------------------- disco
-  /** retro light-up dance floor: frosted tiles in a black grid, Saturday-night patterns that change every 4 bars */
   discoFloor(c, p) {
     const w = Math.round(p.w ?? 8),
       d = Math.round(p.d ?? 6);
@@ -71,7 +68,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.geos.push(g);
     c.materials.push(m);
     c.b.box(p.x, -0.02, p.z, w + 0.2, 0.03, d + 0.2, "#060606");
-    c.b.box(p.x, 0.0, p.z - d / 2 - 0.08, w + 0.3, 0.05, 0.08, "#c0c0c8"); // chrome edge
+    c.b.box(p.x, 0.0, p.z - d / 2 - 0.08, w + 0.3, 0.05, 0.08, "#c0c0c8");
     c.b.box(p.x, 0.0, p.z + d / 2 + 0.08, w + 0.3, 0.05, 0.08, "#c0c0c8");
     const pal = ["#ff2a8a", "#ffd21a", "#2ad6ff", "#9a3aff", "#2aff7a", "#ff7a1a"].map((h) => new THREE.Color(h));
     let acc = 0;
@@ -86,22 +83,18 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         for (let k = 0; k < d; k++) {
           let ci: number, l: number;
           if (mode === 0) {
-            // classic checker, swaps on every kick
             const on = ((a + k + Math.floor(bar * 2)) & 1) === 0;
             ci = (a * 3 + k * 5) % pal.length;
             l = on ? 0.55 + 0.45 * beat : 0.08;
           } else if (mode === 1) {
-            // diagonal chase
             const ph = (((a + k - step) % 6) + 6) % 6;
             ci = ((a + k) >> 1) % pal.length;
             l = ph === 0 ? 1 : ph === 1 ? 0.45 : 0.08;
           } else if (mode === 2) {
-            // ripple from the centre
             const rr = Math.hypot(a - w / 2 + 0.5, k - d / 2 + 0.5);
             ci = Math.floor(rr + bar) % pal.length;
             l = 0.15 + 0.85 * Math.max(0, Math.sin(rr * 1.6 - t * 7));
           } else {
-            // sparkle: random tiles on each 16th
             const hsh = Math.imul((a * 73856093) ^ (k * 19349663) ^ (step * 83492791), 2654435761) >>> 0;
             ci = hsh % pal.length;
             l = hsh % 5 === 0 ? 1 : 0.1 + 0.25 * beat;
@@ -112,7 +105,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       im.instanceColor!.needsUpdate = true;
     });
   },
-  /** light specks from the mirror ball, swept over walls / floor / ceiling (projected onto the room box) */
   ballSpecks(c, p) {
     const n = Math.round((p.n ?? 160) * (LOW_END ? 0.4 : 1));
     const W = p.w ?? 20,
@@ -125,7 +117,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     const pos = new Float32Array(n * 3);
     const colA = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      // biased downward: most specks land on the walls and floor
       const y = -0.15 - Math.random() * 0.85 + (i % 5 === 0 ? 0.9 : 0);
       const a = Math.random() * PI * 2;
       const rr = Math.sqrt(Math.max(0, 1 - y * y));
@@ -181,14 +172,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       m.opacity = 0.7 + 0.3 * beat;
     });
   },
-  /** moving-head beams: one InstancedMesh of soft cones, palette by p.s (retro / techno / warm) */
   spotBeams(c, p) {
     const n = Math.max(2, Math.round((p.n ?? 6) * (LOW_END ? 0.5 : 1)));
     const cols = PALETTES[p.s ?? "retro"] ?? PALETTES.retro;
     const len = (p.y ?? 4) + 0.2;
     const g = new THREE.CylinderGeometry(0.03, 0.55, len, 12, 1, true);
     g.translate(0, -len / 2, 0);
-    // brighter at the lens, fading to the floor
     const pa = g.getAttribute("position");
     const ca = new Float32Array(pa.count * 3);
     for (let i = 0; i < pa.count; i++) {
@@ -232,7 +221,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
           rz: number,
           on = true;
         if (techno) {
-          // snap to a new pose every beat, pairs alternate; all in on the drop
           const step = Math.floor((bar * 4) / 2) + i * 7;
           rx = Math.sin(step * 1.7) * 0.55;
           rz = Math.cos(step * 2.3) * 0.55;
@@ -251,7 +239,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       im.instanceMatrix.needsUpdate = true;
     });
   },
-  /** a karaoke screen with a highlight sweeping through the (original, terrible) lyrics */
   karaokeScreen(c, p) {
     const [cv, g] = canvas(512, 256);
     const tx = canvasTex(cv);
@@ -275,12 +262,11 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       gr.addColorStop(1, "#0a0420");
       g.fillStyle = gr;
       g.fillRect(0, 0, 512, 256);
-      // star field
       for (let i = 0; i < 30; i++) {
         g.fillStyle = `rgba(255,255,255,${0.2 + ((i * 37 + Math.floor(bar * 4)) % 7) / 10})`;
         g.fillRect((i * 97) % 512, (i * 53) % 150, 2, 2);
       }
-      const bb = Number.isFinite(bar) ? Math.abs(bar) : 0; // musicBar can be negative / NaN between songs
+      const bb = Number.isFinite(bar) ? Math.abs(bar) : 0;
       const verse = LYR[Math.floor(bb / 2) % LYR.length] ?? LYR[0];
       const f = (bb % 2) / 2;
       g.font = "bold 40px sans-serif";
@@ -309,7 +295,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       tx.needsUpdate = true;
     });
   },
-  /** neon tube bands round the walls + a black / white checker skirting (90s) */
   neonBands(c, p) {
     const b = c.b;
     const W = p.w ?? 20,
@@ -336,7 +321,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         b.box(x + sgn * 0.02, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
   },
-  /** a big pink neon pig face on the wall (local x-y plane, front = local -z) */
   pigNeon(c, p) {
     const b = c.b;
     const col = p.c ?? "#ff5ab4";
@@ -353,21 +337,19 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         b.boxC((x0 + x1) / 2, (y0 + y1) / 2, -0.03, len + th * 0.6, th, th, col, "glow", 0, 0, Math.atan2(y1 - y0, x1 - x0));
       }
     };
-    ring(0, 0, 0.75, 0.65, 28); // face
-    ring(0, -0.15, 0.3, 0.2, 16); // snout
-    ring(-0.1, -0.15, 0.04, 0.06, 6); // nostrils
+    ring(0, 0, 0.75, 0.65, 28);
+    ring(0, -0.15, 0.3, 0.2, 16);
+    ring(-0.1, -0.15, 0.04, 0.06, 6);
     ring(0.1, -0.15, 0.04, 0.06, 6);
-    ring(-0.28, 0.2, 0.06, 0.06, 8); // eyes
+    ring(-0.28, 0.2, 0.06, 0.06, 8);
     ring(0.28, 0.2, 0.06, 0.06, 8);
     for (const s of [-1, 1]) {
-      // ears
       b.boxC(s * 0.5, 0.72, -0.03, 0.42, 0.05, 0.05, col, "glow", 0, 0, s * 0.9);
       b.boxC(s * 0.7, 0.62, -0.03, 0.32, 0.05, 0.05, col, "glow", 0, 0, -s * 0.5);
     }
-    b.box(0, -0.6, 0.0, 1.9, 1.6, 0.02, "#1a0820"); // backing board
+    b.box(0, -0.6, 0.0, 1.9, 1.6, 0.02, "#1a0820");
     b.pop();
   },
-  /** dance-off ring set into the floor */
   danceRing(c, p) {
     const b = c.b;
     const col = p.c ?? "#ffd23a";
@@ -381,7 +363,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.boxC(p.x + Math.cos(a) * 0.3, 0.014, p.z + Math.sin(a) * 0.3, 0.55, 0.012, 0.05, col, "glow", 0, -a);
     }
   },
-  /** round retro booth (on the west wall): a half ring of tufted sofa round a glowing table */
   retroBooth(c, p) {
     const b = c.b;
     const col = p.c ?? "#ff3a8a";
@@ -399,19 +380,17 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.cyl(cx, 0.7, cz, 0.57, 0.03, "#2fe6ff", 18, "glow");
     for (let i = 0; i < 3; i++) b.cyl(cx + Math.cos(i * 2) * 0.25, 0.77, cz + Math.sin(i * 2) * 0.25, 0.04, 0.14, "#ff5ab4", 6, "glass");
   },
-  /** photo booth: curtain, flash panel, photo strips (front = local -z) */
   photoBooth(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0.05, 1.3, 2.25, 1.1, "#ffd23a");
     b.box(0, 2.25, 0.05, 1.36, 0.12, 1.16, "#e81a6a");
-    b.box(-0.3, 0.05, -0.51, 0.6, 1.95, 0.04, "#c8102a"); // curtain (half open)
+    b.box(-0.3, 0.05, -0.51, 0.6, 1.95, 0.04, "#c8102a");
     b.box(0.32, 0.6, -0.5, 0.5, 1.2, 0.02, "#111");
-    b.box(0.32, 1.45, -0.52, 0.2, 0.2, 0.02, "#ffffff", "glow"); // flash
+    b.box(0.32, 1.45, -0.52, 0.2, 0.2, 0.02, "#ffffff", "glow");
     for (let i = 0; i < 3; i++) b.box(0.66, 0.9 + i * 0.32, -0.2 + i * 0.12, 0.02, 0.28, 0.08, ["#f4f4f4", "#ffd0e8", "#d0f0ff"][i], "glow");
     b.pop();
   },
-  /** DJ console on the disco stage: two turntables and a mixer (front = local +z) */
   retroDj(c, p) {
     const b = c.b;
     const y = p.y ?? 0;
@@ -423,11 +402,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.cyl(p.x + s * 0.6, y + 1.03, p.z, 0.06, 0.01, "#ffd23a", 8, "glow");
     }
     b.box(p.x, y + 1.0, p.z, 0.4, 0.05, 0.35, "#444");
-    b.box(p.x + 0.85, y, p.z - 0.6, 0.45, 0.4, 0.35, "#5a3a22"); // record crate
+    b.box(p.x + 0.85, y, p.z - 0.6, 0.45, 0.4, 0.35, "#5a3a22");
   },
 
-  // ---------------------------------------------------------------- techno
-  /** board-formed concrete: panel seams + tie holes on all four walls (p.w x p.d x p.h room) */
   concrete(c, p) {
     const b = c.b;
     const W = p.w ?? 20,
@@ -448,11 +425,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     wall("x", D / 2, -1, W);
     wall("z", -W / 2, 1, D);
     wall("z", W / 2, -1, D);
-    // red work lights high on the walls, a painted safety line on the floor
     for (let x = -W / 2 + 3; x < W / 2 - 2; x += 5) b.box(x, H - 1.4, D / 2 - 0.05, 0.5, 0.08, 0.06, "#ff2a1a", "glow");
     b.box(0, 0.001, -D / 2 + 3.6, W - 1, 0.004, 0.08, "#c8a020");
   },
-  /** ceiling truss grid with chains */
   truss(c, p) {
     const b = c.b;
     const w = p.w ?? 16,
@@ -467,7 +442,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     for (const x of [-w / 2, -w / 6, w / 6, w / 2]) b.box(p.x + x, y + 0.1, p.z, 0.08, 0.08, d, tc);
     for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(p.x + x, y + 0.3, p.z + z, 0.02, 2, 0.02, "#555");
   },
-  /** a birch trunk as a pillar, UV rings top and bottom */
   birchPillar(c, p) {
     const b = c.b;
     const h = p.h ?? 6;
@@ -478,10 +452,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     }
     b.cyl(p.x, 0.02, p.z, 0.32, 0.05, p.c ?? "#b35cff", 12, "glow");
     b.cyl(p.x, h - 0.6, p.z, 0.25, 0.05, p.c ?? "#b35cff", 12, "glow");
-    // a couple of bare branches up top
     for (let i = 0; i < 3; i++) b.cyl(p.x, h - 1.6 - i * 0.4, p.z, 0.035, 1.1, "#d8d4ca", 5, "solid", 0.4, 0.8 * Math.cos(i * 2.1), 0.8 * Math.sin(i * 2.1));
   },
-  /** DJ deck on scaffolding (front = +z), p.h = deck height */
   scaffold(c, p) {
     const b = c.b;
     const w = p.w ?? 5.6,
@@ -495,11 +467,10 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     }
     for (let x = -w / 2; x < w / 2 - 0.1; x += w / 3)
       b.boxC(p.x + x + w / 6, h / 2, p.z + d / 2, Math.hypot(w / 3, h) * 0.98, 0.05, 0.05, pipe, "solid", 0, 0, Math.atan2(h, w / 3));
-    b.box(p.x, h - 0.05, p.z, w, 0.08, d, "#3a2c20"); // deck boards
-    b.box(p.x, h + 1.05, p.z + d / 2, w, 0.05, 0.05, pipe); // guard rail
-    b.box(p.x, 0, p.z + d / 2 + 0.02, w, h - 0.05, 0.02, "#111", "solid"); // black scrim
-    b.box(p.x, h * 0.45, p.z + d / 2 + 0.04, 2.6, 0.32, 0.01, "#ff2a2a", "glow"); // banner strip
-    // CDJs + mixer
+    b.box(p.x, h - 0.05, p.z, w, 0.08, d, "#3a2c20");
+    b.box(p.x, h + 1.05, p.z + d / 2, w, 0.05, 0.05, pipe);
+    b.box(p.x, 0, p.z + d / 2 + 0.02, w, h - 0.05, 0.02, "#111", "solid");
+    b.box(p.x, h * 0.45, p.z + d / 2 + 0.04, 2.6, 0.32, 0.01, "#ff2a2a", "glow");
     b.box(p.x, h, p.z + 0.4, 2.8, 0.95, 0.75, "#151517");
     for (const x of [-1.0, -0.45, 0.45, 1.0]) {
       b.box(p.x + x, h + 0.95, p.z + 0.4, 0.42, 0.08, 0.5, "#222");
@@ -508,7 +479,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     }
     b.box(p.x, h + 0.95, p.z + 0.4, 0.4, 0.1, 0.5, "#2a2a2a");
   },
-  /** LED wall: red / white geometric patterns, switching every 8 bars; the drop flashes the club name */
   technoWall(c, p) {
     const [cv, g] = canvas(192, 64);
     const tx = canvasTex(cv, true);
@@ -516,7 +486,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       h = p.h ?? 4;
     const [x, z] = wpos(p, 0, -0.02);
     plane(c, tx, x, (p.y ?? 1) + h / 2, z, p.yaw ?? PI, w, h);
-    c.b.box(p.x, (p.y ?? 1) - 0.08, p.z - 0.045, w + 0.2, h + 0.16, 0.03, "#050505"); // backing, behind the screen
+    c.b.box(p.x, (p.y ?? 1) - 0.08, p.z - 0.045, w + 0.2, h + 0.16, 0.03, "#050505");
     let acc = 1;
     c.anims.push(({ dt, t, bar, beat }) => {
       acc += dt;
@@ -547,7 +517,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
           g.stroke();
         }
       } else if (mode === 2) {
-        // birch forest: white trunks with black notches, lit on the beat
         for (let i = 0; i < 12; i++) {
           const bx = 6 + i * 16 + Math.sin(i * 3.7) * 4;
           g.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * beat})`;
@@ -565,7 +534,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       tx.needsUpdate = true;
     });
   },
-  /** bass stack: three cabinets with big cones */
   bassStack(c, p) {
     const b = c.b;
     const h = p.h ?? 3;
@@ -581,7 +549,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     }
     b.box(p.x, h, p.z, 1.3, 0.04, 1.0, "#ff2a2a", "glow");
   },
-  /** strobe heads on the truss: one mesh that blinks white with the strobe */
   strobes(c, p) {
     const n = p.n ?? 6;
     const bag = new GeoBag();
@@ -605,7 +572,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       m.color.setScalar(0.08 + 0.92 * s);
     });
   },
-  /** cheap haze: soft camera-facing billboards in one mesh (custom shader), brighter with the strobe */
   haze(c, p) {
     if (LOW_END) return;
     const n = p.n ?? 8;
@@ -669,7 +635,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         .multiplyScalar(0.8 + 0.4 * beat);
     });
   },
-  /** raised VIP gallery: dark deck, gold edge light, glass railing, 3 steps at x >= p.n down to the south */
   vipGallery(c, p) {
     const b = c.b;
     const w = p.w ?? 5,
@@ -683,7 +648,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.box(p.x, h - 0.01, p.z, w - 0.05, 0.02, d - 0.05, "#2a1018");
     b.box(x0 - 0.02, h - 0.12, p.z, 0.03, 0.04, d, "#ffd27a", "glow");
     b.box((x0 + sx) / 2, h - 0.12, z1 + 0.02, sx - x0, 0.04, 0.03, "#ffd27a", "glow");
-    // glass railing with a gold top rail
     b.box(x0 - 0.05, h, p.z, 0.04, 1.0, d, "#9ec8e0", "glass");
     b.box(x0 - 0.05, h + 1.0, p.z, 0.07, 0.05, d, "#c9a23a");
     b.box((x0 + sx) / 2, h, z1 + 0.05, sx - x0, 1.0, 0.04, "#9ec8e0", "glass");
@@ -695,7 +659,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.box((sx + x1) / 2, sh - 0.02, z1 + k * 0.7 + 0.68, x1 - sx, 0.03, 0.03, "#ffd27a", "glow");
     }
   },
-  /** mirror ceiling over the VIP: glossy dark panels with a gold grid (catches the lights' highlights) */
   mirrorCeiling(c, p) {
     const w = p.w ?? 5,
       d = p.d ?? 7,
@@ -712,13 +675,11 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     const b = c.b;
     for (let x = -w / 2; x <= w / 2 + 1e-3; x += w / 5) b.box(p.x + x, y - 0.02, p.z, 0.03, 0.02, d, "#c9a23a");
     for (let z = -d / 2; z <= d / 2 + 1e-3; z += d / 6) b.box(p.x, y - 0.02, p.z + z, w, 0.02, 0.03, "#c9a23a");
-    // reflected sparklers / candles: little warm points in the "mirror"
     for (let i = 0; i < 14; i++)
       b.sphere(p.x + (Math.random() - 0.5) * w * 0.9, y - 0.01, p.z + (Math.random() - 0.5) * d * 0.9, 0.025, i % 3 ? "#ffd27a" : "#ffffff", 4, "glow");
-    b.box(p.x, y, p.z, w + 0.2, 0.1, d + 0.2, "#0a0a0c"); // soffit (above the panel)
+    b.box(p.x, y, p.z, w + 0.2, 0.1, d + 0.2, "#0a0a0c");
     for (const s of [-1, 1]) b.box(p.x + (s * w) / 2, y, p.z, 0.05, 0.08, d, "#ffd27a", "glow");
   },
-  /** velvet rope between two brass posts along x */
   velvetRope(c, p) {
     const b = c.b;
     const w = p.w ?? 2;
@@ -734,52 +695,46 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.sphere(ax + (bx - ax) * t, 0.9 - Math.sin(t * PI) * 0.18, p.z, 0.035, "#9a0a20", 5);
     }
   },
-  /** VIP booth on the gallery: tufted U-sofa against the wall, low table, bottle on ice with a sparkler */
   vipBooth(c, p) {
     const b = c.b;
     const col = p.c ?? "#2a0a14";
     b.push(p.x, p.y ?? 0, p.z, p.yaw);
-    // local frame: wall behind at +z (yaw FACE.east puts +z to the east wall), seats face -z
     b.box(0, 0, 0.65, 2.6, 0.45, 0.7, col);
     b.box(0, 0.45, 0.95, 2.6, 0.75, 0.18, shade(col, 1.3));
     for (const s of [-1, 1]) b.box(s * 1.2, 0, 0.2, 0.22, 0.7, 1.4, shade(col, 0.9));
     for (let x = -1.0; x <= 1.01; x += 0.5) b.sphere(x, 0.85, 0.86, 0.03, "#c9a23a", 4);
     b.box(0, 0, -0.5, 1.2, 0.4, 0.6, "#0a0a0a");
     b.box(0, 0.4, -0.5, 1.24, 0.02, 0.64, "#c9a23a");
-    b.cyl(0.2, 0.42, -0.5, 0.12, 0.2, "#c0c0c8", 10); // ice bucket
-    b.cyl(0.2, 0.55, -0.5, 0.045, 0.32, "#1a3a1a", 6); // magnum
-    b.cyl(0.2, 0.87, -0.5, 0.008, 0.2, "#888", 4); // sparkler
+    b.cyl(0.2, 0.42, -0.5, 0.12, 0.2, "#c0c0c8", 10);
+    b.cyl(0.2, 0.55, -0.5, 0.045, 0.32, "#1a3a1a", 6);
+    b.cyl(0.2, 0.87, -0.5, 0.008, 0.2, "#888", 4);
     b.sphere(0.2, 1.08, -0.5, 0.06, "#fff2c0", 6, "glow");
     for (let i = 0; i < 4; i++) b.cyl(-0.4 + i * 0.12, 0.42, -0.45, 0.025, 0.16, "#e8f4ff", 6, "glass");
     b.pop();
   },
 
-  // ---------------------------------------------------------------- lodge
-  /** gondola cabin as the DJ booth (front = local -z, open, with the DJ inside on a riser) */
   gondola(c, p) {
     const b = c.b;
     const col = p.c ?? "#d8202a";
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(0, 0, 0, 2.6, 0.35, 1.7, "#2a2a2a"); // riser
-    b.box(0, 0.35, 0.75, 2.6, 2.0, 0.12, col); // back
+    b.box(0, 0, 0, 2.6, 0.35, 1.7, "#2a2a2a");
+    b.box(0, 0.35, 0.75, 2.6, 2.0, 0.12, col);
     for (const s of [-1, 1]) {
       b.box(s * 1.25, 0.35, 0, 0.12, 2.0, 1.6, col);
-      b.box(s * 1.25, 1.35, -0.1, 0.13, 0.7, 1.1, "#8ad0ff", "glow"); // side windows
+      b.box(s * 1.25, 1.35, -0.1, 0.13, 0.7, 1.1, "#8ad0ff", "glow");
     }
-    b.box(0, 2.35, 0, 2.7, 0.18, 1.75, shade(col, 0.8)); // roof
+    b.box(0, 2.35, 0, 2.7, 0.18, 1.75, shade(col, 0.8));
     b.box(0, 2.53, 0, 1.6, 0.1, 0.9, "#c0c4c8");
-    b.box(0, 2.6, 0, 0.12, 1.4, 0.12, "#8a8c90"); // hanger arm
-    b.box(0, 0.35, -0.75, 2.6, 0.9, 0.08, col); // waist panel at the front
+    b.box(0, 2.6, 0, 0.12, 1.4, 0.12, "#8a8c90");
+    b.box(0, 0.35, -0.75, 2.6, 0.9, 0.08, col);
     b.box(0, 1.2, -0.76, 2.4, 0.05, 0.02, "#ffd23a", "glow");
-    b.box(-0.9, 0.55, -0.8, 0.5, 0.25, 0.02, "#ffffff"); // cabin number plate
+    b.box(-0.9, 0.55, -0.8, 0.5, 0.25, 0.02, "#ffffff");
     b.box(-0.9, 0.6, -0.82, 0.3, 0.12, 0.01, "#111");
-    // decks on the front sill
     b.box(0, 1.25, -0.55, 1.7, 0.06, 0.4, "#1a1a1a");
     for (const s of [-1, 1]) b.cyl(s * 0.5, 1.31, -0.55, 0.15, 0.02, "#111", 14);
     b.box(0, 1.31, -0.55, 0.3, 0.04, 0.3, "#ff2fae", "glow");
     b.pop();
   },
-  /** the lift cable across the room with chairs gliding along it (one mesh, loops through the walls) */
   liftCable(c, p) {
     const w = p.w ?? 16,
       y = p.y ?? 3.5,
@@ -797,7 +752,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       bag.box(x, -1.2, 0, 1.0, 0.06, 0.45, cols[i % 3]);
       bag.box(x, -1.2, 0.22, 1.0, 0.45, 0.05, cols[i % 3]);
       bag.box(x, -0.82, -0.18, 0.9, 0.03, 0.03, "#8a8c90");
-      // a lost glove and a ski on one of them
       if (i === 1) bag.box(x + 0.2, -1.14, 0, 0.12, 0.05, 0.14, "#e8412c");
     }
     const grp = bag.build(mats());
@@ -809,7 +763,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       grp.position.x = p.x + off;
     });
   },
-  /** an old chairlift chair as a two-seat bench (front = local -z) */
   liftChair(c, p) {
     const b = c.b;
     const col = p.c ?? "#2a5ad8";
@@ -817,13 +770,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.box(0, 0.42, 0, 1.5, 0.08, 0.5, col);
     b.box(0, 0.5, 0.23, 1.5, 0.55, 0.06, col);
     for (const s of [-0.7, 0.7]) b.box(s, 0, 0, 0.06, 0.42, 0.06, "#8a8c90");
-    b.box(0, 0.5, 0.3, 0.07, 2.4, 0.07, "#8a8c90"); // hanger up to the ceiling
-    b.box(0, 1.25, -0.2, 1.3, 0.04, 0.04, "#8a8c90"); // safety bar (up)
+    b.box(0, 0.5, 0.3, 0.07, 2.4, 0.07, "#8a8c90");
+    b.box(0, 1.25, -0.2, 1.3, 0.04, 0.04, "#8a8c90");
     for (const s of [-0.65, 0.65]) b.box(s, 0.82, -0.02, 0.04, 0.45, 0.04, "#8a8c90");
-    b.box(-0.3, 0.95, 0.27, 0.4, 0.12, 0.02, "#ffd23a"); // number
+    b.box(-0.3, 0.95, 0.27, 0.4, 0.12, 0.02, "#ffd23a");
     b.pop();
   },
-  /** the round bell: brass ship's bell on a bracket with a rope */
   roundBell(c, p) {
     const b = c.b;
     const y = p.y ?? 2.2;
@@ -832,10 +784,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.cyl(p.x, y - 0.05, p.z, 0.16, 0.3, "#d8a838", 14, "solid", 0.6);
     b.cyl(p.x, y - 0.08, p.z, 0.18, 0.04, "#c89828", 14);
     b.sphere(p.x, y - 0.12, p.z, 0.04, "#8a6a28", 6);
-    b.box(p.x, y - 0.9, p.z, 0.025, 0.8, 0.025, "#e8d8b0"); // rope
+    b.box(p.x, y - 0.9, p.z, 0.025, 0.8, 0.025, "#e8d8b0");
     b.sphere(p.x, y - 0.95, p.z, 0.05, "#e8d8b0", 6);
   },
-  /** ice-block walls lining the ice bar (north, south, east walls), glowing blue seams */
   iceWalls(c, p) {
     const b = c.b;
     const w = p.w ?? 5,
@@ -863,13 +814,11 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         b.box(x1 - 0.14, y, z + bw / 2, 0.24, bh - 0.02, bw, "#bfe6ff", "glass");
       }
     }
-    // ice sculpture: a crystal reindeer-ish thing in the corner
     b.box(x0 + 0.5, 0, z0 + 0.9, 0.5, 0.9, 0.5, "#cfeeff", "glass");
     b.box(x0 + 0.5, 0.9, z0 + 0.9, 0.35, 0.55, 0.35, "#cfeeff", "glass", 0, 0.4);
     b.box(x0 + 0.5, 0.2, z0 + 0.9, 0.16, 1.1, 0.16, "#6ad8ff", "glow");
     b.box(p.x, 0.003, p.z, w - 0.6, 0.004, d - 0.6, "#e8f4ff");
   },
-  /** ice counter: stacked translucent blocks over a blue-lit core, ice glasses on top (front = local -z) */
   iceCounter(c, p) {
     const b = c.b;
     const w = p.w ?? 3;
@@ -880,7 +829,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     for (let x = -w / 2 + 0.3; x < w / 2 - 0.2; x += 0.35) b.cyl(x, 1.13, -0.2, 0.04, 0.1, "#dff4ff", 6, "glass");
     b.pop();
   },
-  /** ice luge: a slanted block with a glowing groove (front = local -z) */
   iceLuge(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 1.1, p.z, p.yaw);

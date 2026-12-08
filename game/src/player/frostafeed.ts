@@ -13,19 +13,11 @@ import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_KEY_RE, FEED_PAGE, type FeedPost } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
-import { notify } from "../ui/notif"; // phone notifications
+import { notify } from "../ui/notif";
 
 const STORE = "levi.feed";
-/** a post counts for achievements / daily challenges only this long after the last counted one (anti-spam) */
 export const FEED_COUNT_GAP_MS = 3 * 60_000;
 
-/**
- * What the feed did, for achievements and daily challenges (src/achievements/engine.ts feedStat()).
- * All counted here, client-side, from what the server already says: a post that succeeded (and at least
- * FEED_COUNT_GAP_MS after the last counted one), a like pushed for one of my posts (the server only pushes likes by
- * other people; one per liker nick per post per session), the likes from others on one of my posts (my own like on it
- * taken off), another person's post I liked (by id: unlike + like again counts once).
- */
 export type FeedStat = { k: "post"; day: string; subject: string | null } | { k: "best"; n: number } | { k: "likeIn" } | { k: "liked"; id: number };
 const statFns: ((e: FeedStat) => void)[] = [];
 export function onFeedStat(fn: (e: FeedStat) => void): void {
@@ -94,11 +86,8 @@ const CSS = `
 const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>`;
 
 interface Store {
-  /** offer "Post to Frostagram" after a snap */
   prompt: boolean;
-  /** the "Posts are visible to all players" note was seen with a successful post */
   noted: boolean;
-  /** ids of my posts (for the "liked your post" toast) */
   mine: number[];
   key: string;
   /** when the last post was counted for achievements (ms) · my posts I liked myself · newest post id seen in the feed */
@@ -111,9 +100,7 @@ function loadStore(): Store {
   let s: Partial<Store> = {};
   try {
     s = JSON.parse(localStorage.getItem(STORE) ?? "{}") as Partial<Store>;
-  } catch {
-    /* fresh */
-  }
+  } catch {}
   const key =
     typeof s.key === "string" && FEED_KEY_RE.test(s.key)
       ? s.key
@@ -130,7 +117,6 @@ function loadStore(): Store {
   };
 }
 
-/** HTTP base of the feed: same origin as the game socket (?server= / VITE_NET_URL), else this origin. */
 function feedBase(): string {
   const q = new URLSearchParams(location.search).get("server");
   const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
@@ -142,7 +128,6 @@ function feedBase(): string {
   return "/api/feed";
 }
 
-/** A photo for the feed: centre square of the frame, filtered + tinted + vignetted like the postcard, JPEG ~25–60 KB. */
 export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string | null): string {
   const side = Math.min(gl.width, gl.height);
   const sx = (gl.width - side) / 2,
@@ -170,21 +155,16 @@ export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string 
     g.fillStyle = vg;
     g.fillRect(0, 0, N, N);
     out = c.toDataURL("image/jpeg", q);
-    c.width = c.height = 0; // free the backing store now (iOS)
+    c.width = c.height = 0;
     if (out.length * 0.75 < 62_000) break;
   }
   return out;
 }
 
-/** Tagging and post notifications (src/feedtags), set by that feature when it is on. */
 export interface FeedTagging {
-  /** the post sheet opened: fill its tag row */
   offer(row: HTMLElement): void;
-  /** fields added to the post's body */
   body(): { tags: string[]; ft: string } | null;
-  /** a key while the sheet is open and the caption is not focused; true = used */
   key(code: string): boolean;
-  /** a new post pushed by the server, not mine; true = handled (notified or deliberately not) */
   post(m: unknown[], viewOpen: boolean): boolean;
 }
 
@@ -199,7 +179,6 @@ export interface PostMeta {
 export class FrostaFeed {
   private st = loadStore();
   private base = feedBase();
-  // post sheet (in the selfie overlay)
   private sheet: HTMLDivElement;
   private sheetImg: HTMLImageElement;
   private sheetIn: HTMLInputElement;
@@ -208,7 +187,6 @@ export class FrostaFeed {
   private sheetGo: HTMLButtonElement;
   private pending: { jpeg: string; meta: PostMeta; subject: string | null } | null = null; // subject: what was in frame (never sent)
   private posting = false;
-  // feed view
   private view: { body: HTMLElement; list: HTMLElement; pill: HTMLElement; end: HTMLElement; io: IntersectionObserver; more: IntersectionObserver } | null =
     null;
   private oldest = 0;
@@ -217,12 +195,9 @@ export class FrostaFeed {
   private loading = false;
   private gen = 0;
   private likeToast = { t: 0, n: 0, last: "" };
-  /** "post:nick" likes already counted this session */
   private likesIn = new Set<string>();
-  /** like milestones already told ("post:n") · a post to scroll to once the feed has loaded */
   private told = new Set<string>();
   private want = 0;
-  /** last server reply (tests) */
   lastError = "";
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
@@ -270,21 +245,17 @@ export class FrostaFeed {
   private save(): void {
     try {
       localStorage.setItem(STORE, JSON.stringify(this.st));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
 
   get prompts(): boolean {
     return this.st.prompt;
   }
 
-  /** one of the posts made from this browser */
   isMine(id: number): boolean {
     return this.st.mine.includes(id);
   }
 
-  /** the newest post id the feed has shown here */
   get seenId(): number {
     return this.st.seen;
   }
@@ -293,11 +264,8 @@ export class FrostaFeed {
     return this.sheet.classList.contains("show");
   }
 
-  // ------------------------------------------------------------------ posting
-
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
   offer(jpeg: string, meta: PostMeta, subject: string | null = null): boolean {
-    // subject
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
     this.pending = { jpeg, meta, subject };
     this.sheetImg.src = jpeg;
@@ -310,11 +278,10 @@ export class FrostaFeed {
     this.sheetGo.textContent = "Post";
     this.tagging?.offer(this.sheetTags);
     this.sheet.classList.add("show");
-    if (!TOUCH) setTimeout(() => this.sheetIn.focus(), 0); // no surprise keyboard on phones
+    if (!TOUCH) setTimeout(() => this.sheetIn.focus(), 0);
     return true;
   }
 
-  /** Keys while the sheet is open and the caption isn't focused: Enter = post, Esc = keep private. */
   sheetKey(code: string): void {
     if (this.tagging?.key(code)) return;
     if (code === "Enter" || code === "NumpadEnter") void this.submit();
@@ -344,7 +311,7 @@ export class FrostaFeed {
       ...this.tagging?.body(),
     });
     this.posting = false;
-    if (this.pending !== p) return; // closed meanwhile
+    if (this.pending !== p) return;
     if (r?.post) {
       this.st.mine.push(r.post.id);
       if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
@@ -366,8 +333,6 @@ export class FrostaFeed {
     this.sheetSt.classList.add("bad");
     this.sheetSt.textContent = r?.error ?? "Offline — the feed needs a connection";
   }
-
-  // ------------------------------------------------------------------ HTTP
 
   private async api<T>(
     method: string,
@@ -397,8 +362,6 @@ export class FrostaFeed {
     }
   }
 
-  // ------------------------------------------------------------------ live pushes
-
   onPush(m: unknown[]): void {
     if (m[0] === "p" && typeof m[1] === "number") {
       if (this.st.mine.includes(m[1])) return;
@@ -406,7 +369,6 @@ export class FrostaFeed {
       if (pill) this.view?.pill.classList.add("show");
       if (this.tagging?.post(m, !!this.view)) return;
       if (!this.view && m[1] > this.st.seen && typeof m[2] === "string" && m[2] !== this.o.net.id.nick) {
-        // a post by somebody else: one line (a burst becomes "N new photos")
         notify({ app: "feed", key: "feed.post", text: `${m[2].slice(0, 16)} posted a photo`, many: (n) => `${n} new photos on Frostagram`, item: m[1] });
       }
     } else if (m[0] === "l" && typeof m[1] === "number" && typeof m[3] === "number") {
@@ -414,13 +376,11 @@ export class FrostaFeed {
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
       if (card) card.textContent = String(likes);
       if (!this.st.mine.includes(m[1])) return;
-      // a like by somebody else (the server pushes no others): once per liker per post; best = likes minus mine
       const lk = `${m[1]}:${String(m[2] ?? "")}`;
       const first = !this.likesIn.has(lk);
       if (first) this.likesIn.add(lk), stat({ k: "likeIn" });
       const others = likes - (this.st.selfLiked.includes(m[1]) ? 1 : 0);
       stat({ k: "best", n: others });
-      // a like (once per liker per post) and a like milestone, as phone notifications; the old toast when they're off
       const ms = [5, 10, 25, 50, 100].includes(others) && !this.told.has(`${m[1]}:${others}`);
       if (ms) this.told.add(`${m[1]}:${others}`);
       if (ms && notify({ app: "feed", key: "feed.milestone", text: `Your photo hit ${others} likes`, item: m[1] })) return;
@@ -436,7 +396,6 @@ export class FrostaFeed {
       )
         return;
       if (!first) return;
-      // quiet + coalesced: at most one toast every 8 s
       const now = performance.now();
       const who = String(m[2] ?? "Someone").slice(0, 16);
       this.likeToast.n++;
@@ -448,15 +407,12 @@ export class FrostaFeed {
     }
   }
 
-  // ------------------------------------------------------------------ feed view
-
-  /** Fill the phone's feed screen. head = the phone header (tabs go there). */
   render(body: HTMLElement, head: HTMLElement, camera: () => void): void {
     this.teardown();
     const gen = ++this.gen;
     const tabs = document.createElement("span");
     tabs.className = "fg-tabs";
-    tabs.innerHTML = `<button data-t="cam" title="Camera (C)">Camera</button><button class="on" title="Feed (G)">Feed</button>`; // C
+    tabs.innerHTML = `<button data-t="cam" title="Camera (C)">Camera</button><button class="on" title="Feed (G)">Feed</button>`;
     tabs.querySelector<HTMLButtonElement>("[data-t=cam]")!.onclick = camera;
     head.append(tabs);
     body.style.gap = "0";
@@ -468,7 +424,6 @@ export class FrostaFeed {
     const list = body.querySelector<HTMLElement>(".fg-list")!;
     const pill = body.querySelector<HTMLElement>(".fg-pill")!;
     const end = body.querySelector<HTMLElement>(".fg-end")!;
-    // images only while near the viewport (few decoded bitmaps in memory: iPhones)
     const io = new IntersectionObserver(
       (es) => {
         for (const e of es) {
@@ -494,12 +449,10 @@ export class FrostaFeed {
     void this.load(gen, true);
   }
 
-  /** scroll to this post when the feed next loads (opened from a notification) */
   focus(id: number): void {
     this.want = id;
   }
 
-  /** Leaving the feed screen: drop observers and image references. */
   teardown(): void {
     if (!this.view) return;
     this.view.io.disconnect();
@@ -531,7 +484,6 @@ export class FrostaFeed {
     for (const p of r.posts) {
       v.list.append(this.card(p));
       if (p.mine) {
-        // likes from others on my posts (my own like taken off)
         this.selfMark(p.id, p.liked);
         stat({ k: "best", n: p.likes - (p.liked ? 1 : 0) });
       }
@@ -540,7 +492,6 @@ export class FrostaFeed {
     }
     this.hasMore = !!r.more;
     if (fresh && this.want) {
-      // opened from a notification: that post, highlighted
       const el = v.list.querySelector<HTMLElement>(`.fg-post[data-id="${this.want}"]`);
       this.want = 0;
       if (el) {
@@ -555,7 +506,6 @@ export class FrostaFeed {
       : v.list.children.length
         ? "That's all. Go make memories."
         : "No posts yet. Be the first: Camera, Space, Post.";
-    // the sentinel may still be in view after a short page: keep going
     if (this.hasMore)
       requestAnimationFrame(() => {
         if (this.view !== v || gen !== this.gen) return;
@@ -565,7 +515,6 @@ export class FrostaFeed {
       });
   }
 
-  /** remember whether I liked one of my own posts (its like is not counted as from others) */
   private selfMark(id: number, on: boolean): void {
     const has = this.st.selfLiked.includes(id);
     if (on === has) return;
@@ -579,7 +528,6 @@ export class FrostaFeed {
     const el = document.createElement("div");
     el.className = "fg-post";
     el.dataset.id = String(p.id);
-    // all user text via textContent (escaped by construction)
     el.innerHTML =
       `<div class="fg-ph"><i></i><b></b><span class="m"></span><button class="fg-more" title="More">⋯</button></div>` +
       `<div class="fg-menu"></div><div class="fg-img"><img alt="" decoding="async" width="560" height="560"></div>` +
@@ -599,7 +547,6 @@ export class FrostaFeed {
       const tags = document.createElement("div");
       tags.className = "fg-tags";
       tags.textContent = `with ${p.tags.join(", ")}`;
-      // under the name, so a post opened from a tag banner shows the tag without scrolling
       el.querySelector(".fg-ph")!.after(tags);
     }
     el.querySelector(".fg-meta")!.textContent = [p.place, p.gtime, p.filter !== "Raw" ? p.filter : ""].filter(Boolean).join(" · ");
@@ -614,12 +561,11 @@ export class FrostaFeed {
     like.onclick = async () => {
       const on = !like.classList.contains("on");
       const n = Number(cnt.textContent) + (on ? 1 : -1);
-      setLike(on, Math.max(0, n)); // optimistic
+      setLike(on, Math.max(0, n));
       const r = await this.api<{ liked?: boolean; likes?: number }>("POST", `/${p.id}/like`, undefined, { nick: this.o.net.id.nick });
       if (r && typeof r.likes === "number") {
         setLike(!!r.liked, r.likes);
-        if (p.mine)
-          this.selfMark(p.id, !!r.liked); // liking your own post counts for nothing
+        if (p.mine) this.selfMark(p.id, !!r.liked);
         else if (r.liked) stat({ k: "liked", id: p.id });
       } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
     };
@@ -646,7 +592,7 @@ export class FrostaFeed {
       menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         b.onclick = async () => {
           const kind = b.dataset.m === "report" ? "report" : "hide";
-          gone(kind === "report" ? "Reported. Hidden for you. Kiitos." : "Hidden."); // hide right away; the server remembers
+          gone(kind === "report" ? "Reported. Hidden for you. Kiitos." : "Hidden.");
           const r = await this.api<{ ok?: boolean }>("POST", `/${p.id}/flag`, { kind });
           if (!r?.ok) this.o.toast(r?.error ?? "Offline: it'll be back next time.", "bad");
         };

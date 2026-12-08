@@ -28,28 +28,22 @@ import { angOf, type KnockNet } from "../props/knockNet";
 
 export interface Snowman {
   key: string;
-  /** player id of the builder, 0 = me */
   owner: number;
   sid: number;
   x: number;
   z: number;
   y: number;
-  /** finished balls 0..3 (3 = a snowman) */
   stage: number;
   /** growth of the ball being rolled 0..1 (mine, while building) */
   prog: number;
   size: number;
-  /** drunk: -0.5..0.5, sideways offset per ball */
   lean: number;
-  /** 1 carrot nose, 2 cigarette */
   decor: number;
-  /** 0 standing, 1 beheaded */
   down: number;
   born: number;
   melt: boolean;
 }
 
-/** ball radii (size 1) bottom-up and how long each takes to roll (s) */
 const R = [0.45, 0.33, 0.24];
 const ROLL_S = [2.0, 1.6, 1.3];
 const MAX_MINE = 3;
@@ -70,11 +64,9 @@ export interface SnowmenOptions {
   world: World;
   getState: () => SimState;
   net: KnockNet | null;
-  /** riding something (the reindeer): no building */
   busy: () => boolean;
 }
 
-/** centre heights of the three balls (from the ground) */
 export function stackY(size: number): [number, number, number] {
   const [a, b, c] = R.map((r) => r * size);
   const y0 = a * 0.9;
@@ -108,8 +100,7 @@ export class Snowmen {
     o.scene.add(this.group);
     registerAction({
       id: "snowman:roll",
-      priority: 125, // just above the snowball scoop (120): its tap falls through to it; far below doors / people
-      // the snow itself, not a target: a thing dropped on it keeps E
+      priority: 125,
       ground: true,
       label: (s) => {
         if (!this.canBuild(s) || this.rolling) return this.rolling ? "" : null;
@@ -123,8 +114,6 @@ export class Snowmen {
         return l ?? "";
       },
       holdLabel: (s) => (this.canBuild(s) ? this.holdText(s) : null),
-      // a tap is the snowball scoop's, run here: on desktop the scoop is a minor action, which available() leaves
-      // out of the fall-through list whenever this labelled action is there
       run: (s, commands) => actionById("crime:snowball")?.run(s, commands) ?? false,
       hold: (s) => void this.start(s),
       release: () => void (this.rolling = false),
@@ -135,7 +124,6 @@ export class Snowmen {
     });
   }
 
-  /** on open snow, on foot, hands free */
   canBuild(s: SimState): boolean {
     const p = s.player;
     if (s.interior || s.blackout || p.mode !== "walk" || (s.brawl?.downT ?? 0) > 0 || s.brawl?.swing) return false;
@@ -147,7 +135,6 @@ export class Snowmen {
     return true;
   }
 
-  /** my unfinished snowman within reach */
   private near(s: SimState): Snowman | null {
     const c = this.cur;
     if (!c || c.stage >= 3) return null;
@@ -184,7 +171,7 @@ export class Snowmen {
         toast(s, "No room for a snowman right here.", "info");
         return;
       }
-      if (this.cur && this.cur.stage === 0) this.drop(this.cur, false); // a lump you walked away from
+      if (this.cur && this.cur.stage === 0) this.drop(this.cur, false);
       const drunk = s.stats.intox / 100;
       c = {
         key: `me:${this.nextSid}`,
@@ -213,7 +200,6 @@ export class Snowmen {
     audio.play("crunch", { x: c.x, y: c.y + 0.2, z: c.z }, { gain: 0.45, pitch: 0.8 });
   }
 
-  /** fixed step (main.ts loop) */
   tick(s: SimState, dt: number): void {
     let c = this.cur;
     if (c && Math.hypot(c.x - s.player.x, c.z - s.player.z) > 30 && c.stage < 3) {
@@ -235,7 +221,6 @@ export class Snowmen {
     this.roll.x = fx;
     this.roll.z = fz;
     if (c.stage === 0) {
-      // walk the base along: it follows you and picks up snow on the way
       const [bx, bz] = this.front(s, 0.95);
       if (this.spotFree(bx, bz, 0.4, c)) {
         if (moved > 1e-4) c.size = Math.min(1.25, c.size + moved * 0.2);
@@ -287,13 +272,11 @@ export class Snowmen {
     this.capMine();
   }
 
-  /** more than MAX_MINE standing: the oldest melts (away from you) */
   private capMine(): void {
     const mine = this.list.filter((m) => m.owner === 0 && !m.melt);
     for (let i = 0; i < mine.length - MAX_MINE; i++) if (mine[i] !== this.cur) mine[i].melt = true;
   }
 
-  /** announce one of mine to the room */
   announce(c: Snowman): void {
     if (c.owner !== 0 || !this.o.net) return;
     this.o.net.send(
@@ -309,12 +292,10 @@ export class Snowmen {
       60,
     );
   }
-  /** a new player arrived: tell them about mine */
   announceAll(): void {
     for (const c of this.list) if (c.owner === 0 && c.stage > 0) this.announce(c);
   }
 
-  /** relayed from the room */
   receive(id: number, d: number[]): void {
     if (d[0] === 2 && d.length >= 6) {
       const key = `${id}:${d[1]}`;
@@ -347,7 +328,7 @@ export class Snowmen {
       c.y = this.o.world.heightAt(x, z);
       c.stage = Math.max(0, Math.min(3, d[4] & 3));
       c.decor = (d[4] >> 2) & 7;
-      c.down = (d[4] >> 2) & 8 ? 1 : 0; // beheaded
+      c.down = (d[4] >> 2) & 8 ? 1 : 0;
       c.lean = Math.max(-0.5, Math.min(0.5, ((d[4] >> 6) - 50) / 100));
       c.size = Math.max(0.5, Math.min(1.3, d[5] / 100));
     } else if (d[0] === 3 && d.length >= 5) {
@@ -369,7 +350,6 @@ export class Snowmen {
     if (best) this.drop(best, false);
   }
 
-  /** gone without a trace (melted / left over) */
   private drop(c: Snowman, tell: boolean): void {
     const i = this.list.indexOf(c);
     if (i >= 0) this.list.splice(i, 1);
@@ -381,7 +361,6 @@ export class Snowmen {
     if (tell && c.owner === 0) this.o.net?.send([4, c.sid]);
   }
 
-  /** standing (whole or beheaded) built snowmen near (x, z) within r of their base edge */
   near2(x: number, z: number, r: number, out: Snowman[] = []): Snowman[] {
     out.length = 0;
     for (const m of this.list) if (m.stage > 0 && Math.hypot(m.x - x, m.z - z) < R[0] * m.size + r) out.push(m);
@@ -396,10 +375,6 @@ export class Snowmen {
     return stackY(c.size)[n - 1] + R[n - 1] * c.size;
   }
 
-  /**
-   * Knock it: keep 2 = the head comes off (a punch), 0 = it falls apart. A beheaded one always falls apart. Returns
-   * what happened ("head" | "full") or null. `relay` = we did it (tell the room).
-   */
   knock(c: Snowman, dx: number, dz: number, speed: number, keep: number, relay: boolean): "head" | "full" | null {
     const pp = propPhysicsRegistry.current;
     const sz = c.size;
@@ -422,7 +397,6 @@ export class Snowmen {
       c.down = 1;
       return "head";
     }
-    // gone: lumps on the snow
     const i = this.list.indexOf(c);
     if (i >= 0) this.list.splice(i, 1);
     if (this.cur === c) {
@@ -433,19 +407,15 @@ export class Snowmen {
     return "full";
   }
 
-  // ------------------------------------------------------------------ drawing
-
   private reT = 0;
   /** per frame */
   frame(dt: number): void {
     const s = this.o.getState();
-    // a lost message / a joiner we missed: everyone re-announces their standing snowmen now and then
     if ((this.reT -= dt) <= 0) {
       this.reT = 20;
       this.announceAll();
     }
     const p = s.player;
-    // melting: once you are away from it
     for (let i = this.list.length - 1; i >= 0; i--) {
       const m = this.list[i];
       if (m.melt && Math.hypot(m.x - p.x, m.z - p.z) > 35) {
@@ -454,7 +424,6 @@ export class Snowmen {
       }
     }
     for (const m of this.list) this.draw(m, s);
-    // solids: standing ones (whole or headless) block like the village's snowmen
     const sol: number[] = [];
     for (const m of this.list) if (m.stage > 0) sol.push(m.x, m.z, R[0] * m.size * 0.85, 0, 0);
     const sig = sol.map((v) => v.toFixed(2)).join(",");
@@ -489,7 +458,6 @@ export class Snowmen {
       const balls = [0, 1, 2].map(() => new THREE.Mesh(BALL, SNOW));
       body.add(balls[0], balls[1]);
       head.add(balls[2]);
-      // stone eyes, nose, buttons, stick arms (shown once the matching ball is on)
       for (const ex of [-1, 1]) head.add(Object.assign(new THREE.Mesh(PEB, STONE), { name: `eye${ex}` }));
       head.add(Object.assign(new THREE.Mesh(NOSE, STICK), { name: "nose" }));
       head.add(Object.assign(new THREE.Mesh(ROD, PAPER), { name: "cig" }));
@@ -500,7 +468,6 @@ export class Snowmen {
       v = { root, balls, head, body, sig: "" };
       this.views.set(c.key, v);
     }
-    // the ball being rolled for the next stage sits in front of you
     if (rolling && c.stage > 0) {
       const r = R[c.stage] * c.size * (0.3 + 0.7 * c.prog);
       const b = v.balls[c.stage];
@@ -569,7 +536,6 @@ export class Snowmen {
     void s;
   }
 
-  /** the rolling pose (avatar.toss chain) */
   pose(t: Pose, mode: string): number | null {
     if (!this.rolling || mode !== "walk") return null;
     const time = performance.now() / 1000;
@@ -586,11 +552,9 @@ export class Snowmen {
     return 10;
   }
 
-  /** debug / tests */
   debug(): { key: string; x: number; z: number; stage: number; down: number; size: number; decor: number }[] {
     return this.list.map((m) => ({ key: m.key, x: m.x, z: m.z, stage: m.stage, down: m.down, size: m.size, decor: m.decor }));
   }
-  /** tests: build one instantly in front of the player */
   debugBuild(s: SimState): Snowman | null {
     if (!this.canBuild(s)) return null;
     this.start(s);

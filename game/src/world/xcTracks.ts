@@ -1,13 +1,6 @@
 // Cross-country tracks (latu) as ground ribbons + trailside furniture, from the shared network in
-// src/sim/xcTrack.ts (the same layout steers the skier, so the grooves you see are the ones that hold you).
-//
-//  - groomed corridor: packed, slightly bluer snow; corduroy on the skate lane; two crisp classic grooves.
 //    Heights come from the height texture in the vertex shader (as roads.ts), so the ribbon never sinks.
-//    Night light from the baked glow map (lamp pools are added to it here, before world/index.ts builds it).
-//  - blue / orange marker stakes (instanced), distance plates every 500 m (one atlas, one merged mesh)
-//  - lit sections (valaistu latu): lamp posts with warm heads, halos and a few real lights
-//  - trail map boards, start / finish banner, turnaround sign, a kota (Lappish hut) with a fire
-import { addThinPole, thinPoles } from "./thinSolids"; // addThinPole
+import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
@@ -18,7 +11,7 @@ import { GAUGE, GROOVE_HW, xcNet, xcObstacles, type XcNet } from "../sim/xcTrack
 import { BUDGET } from "../render/budget";
 
 const CHUNK = 500;
-export const LIFT = 0.1; // exported: World.heightAt adds it on the trail (roadDeck.ts)
+export const LIFT = 0.1;
 const MARK_STEP = 50;
 const PLATE_STEP = 500;
 const LAMP_STEP = 38;
@@ -26,8 +19,8 @@ const LAMP_STEP = 38;
 class Buf {
   pos: number[] = [];
   nor: number[] = [];
-  a: number[] = []; // u (m), v (m), hw, uc
-  b: number[] = []; // lit, lamp light
+  a: number[] = [];
+  b: number[] = [];
   idx: number[] = [];
 }
 
@@ -59,7 +52,6 @@ export class XcTracks {
   private night = 0;
   private t = 0;
   readonly net: XcNet;
-  /** World.collide solids for world/index.ts to register: flat [x, z, hw, hd, yaw, …], hd = 0 = circle of radius hw (kota, fire pit, log benches, map boards) */
   readonly solids: number[] = [];
 
   constructor(
@@ -73,18 +65,17 @@ export class XcTracks {
   ) {
     this.group.name = "xc-tracks";
     const net = (this.net = xcNet(f));
-    const obs = xcObstacles(f); // keep stakes / lamps / plates off the roads at crossings
+    const obs = xcObstacles(f);
     const offRoad = (x: number, z: number) => obs.roadSurfaceD(x, z) > 0.8;
     const half = hf.half;
 
-    // ---- lamps first (their light is baked into the ribbon vertices too)
     const lamps: { x: number; y: number; z: number; yaw: number }[] = [];
     const P = { x: 0, z: 0, tx: 0, tz: 0 };
     net.trails.forEach((t, ti) => {
       if (!t.lit || t.len < 25) return;
       for (let s = 8; s < t.len - 4; s += LAMP_STEP) {
         net.pointAt(ti, s, P);
-        const o = -(t.hw + 1.3); // left side
+        const o = -(t.hw + 1.3);
         const x = P.x - P.tz * o,
           z = P.z + P.tx * o;
         if (!offRoad(x, z)) continue;
@@ -92,7 +83,6 @@ export class XcTracks {
       }
     });
 
-    // ---- ribbons
     const bufs = new Map<number, Buf>();
     const dim = Math.ceil((half * 2) / CHUNK);
     const lampGrid = new Map<number, { x: number; z: number }[]>();
@@ -125,7 +115,6 @@ export class XcTracks {
       if (!b) bufs.set(key, (b = new Buf()));
       const across = t.wide ? [-1, -0.62, -0.3, 0, 0.3, 0.62, 1] : [-1, -0.45, 0, 0.45, 1];
       const cols = across.length;
-      // where the trail crosses a road the groomed ribbon stops at the road edge (ploughed asphalt between)
       const gap = new Uint8Array(n);
       for (let i = 0; i < n; i++) gap[i] = obs.roadSurfaceD(t.xs[i], t.zs[i]) < t.hw * 0.6 ? 1 : 0;
       const gapD = new Float32Array(n).fill(1e9);
@@ -151,7 +140,7 @@ export class XcTracks {
         tx /= tl;
         tz /= tl;
         const rx = -tz,
-          rz = tx; // right of the drawing direction (xcTrack u)
+          rz = tx;
         // soft end fade: shrink the corridor over the last metres so ends don't look cut off
         const endD = Math.min(t.cum[i], t.len - t.cum[i], gapD[i] - 2);
         const row = b.pos.length / 3;
@@ -171,7 +160,7 @@ export class XcTracks {
               a1 = prev + c + 1,
               d0 = row + c,
               d1 = row + c + 1;
-            b.idx.push(a0, a1, d0, a1, d1, d0); // counter-clockwise seen from above
+            b.idx.push(a0, a1, d0, a1, d1, d0);
           }
         prev = row;
       }
@@ -191,7 +180,7 @@ export class XcTracks {
       const mesh = new THREE.Mesh(g, mat);
       mesh.name = "xc-latu";
       mesh.matrixAutoUpdate = false;
-      mesh.renderOrder = 2; // after the footpath ribbons (roads.ts, order 1): the kuntorata is also an OSM path
+      mesh.renderOrder = 2;
       mesh.userData.noShadow = true;
       this.group.add(mesh);
       this.counts.triangles += b.idx.length / 3;
@@ -199,7 +188,6 @@ export class XcTracks {
     }
     this.counts.km = Math.round(this.counts.km * 10) / 10;
 
-    // ---- marker stakes (instanced) + distance plates
     const stakes: { x: number; y: number; z: number; c: number }[] = [];
     const plates: { x: number; y: number; z: number; yaw: number; label: number }[] = [];
     net.trails.forEach((t, ti) => {
@@ -220,7 +208,6 @@ export class XcTracks {
         const x = P.x - P.tz * o,
           z = P.z + P.tx * o;
         if (!offRoad(x, z)) continue;
-        // plate faces along the trail (readable coming either way: two-sided)
         plates.push({ x, y: hf.heightAt(x, z), z, yaw: Math.atan2(P.tx, P.tz), label: Math.min(7, Math.round(s / 500) - 1) });
       }
     });
@@ -241,14 +228,12 @@ export class XcTracks {
       this.counts.stakes = stakes.length;
     }
 
-    // ---- text atlas: plates (8), kota sign, start banner, turn sign
     const atlas = document.createElement("canvas");
     atlas.width = 1024;
     atlas.height = 512;
     const ac = atlas.getContext("2d")!;
     ac.fillStyle = "#fff";
     ac.fillRect(0, 0, 1024, 512);
-    // plates: 4 x 2 cells of 128 x 64 at the top-left (u 0..0.5, v 0..0.25)
     for (let i = 0; i < 8; i++) {
       const cx = (i % 4) * 128,
         cy = Math.floor(i / 4) * 64;
@@ -263,7 +248,6 @@ export class XcTracks {
       ac.textBaseline = "middle";
       ac.fillText(`${((i + 1) * 0.5).toFixed(1)} km`, cx + 64, cy + 33);
     }
-    // kota sign: (512, 0) 512 x 128
     ac.fillStyle = "#5a3a22";
     ac.fillRect(512, 0, 512, 128);
     ac.fillStyle = "#f3e3c4";
@@ -272,7 +256,6 @@ export class XcTracks {
     ac.fillText("KOTA", 768, 46);
     ac.font = "28px sans-serif";
     ac.fillText("kuuma mehu · hot juice €4", 768, 100);
-    // start banner: (0, 128) 1024 x 128
     ac.fillStyle = "#1a4fb8";
     ac.fillRect(0, 128, 1024, 128);
     ac.fillStyle = "#ffffff";
@@ -280,7 +263,6 @@ export class XcTracks {
     ac.fillText("LÄHTÖ · MAALI", 512, 186);
     ac.font = "26px sans-serif";
     ac.fillText("START · FINISH   ·   KUNTORATA", 512, 236);
-    // turn sign: (0, 256) 512 x 256
     ac.fillStyle = "#ffd21a";
     ac.fillRect(0, 256, 512, 256);
     ac.fillStyle = "#111";
@@ -291,7 +273,6 @@ export class XcTracks {
     const atlasTex = new THREE.CanvasTexture(atlas);
     atlasTex.colorSpace = THREE.SRGBColorSpace;
     atlasTex.anisotropy = 4;
-    // a canvas row 0 is the top: three.js flips Y by default, so v = 1 - y / h
     const uvRect = (x0: number, y0: number, w: number, h: number, W = 1024, H = 512) => [x0 / W, 1 - (y0 + h) / H, (x0 + w) / W, 1 - y0 / H];
 
     const tex = new MeshBuilder(true);
@@ -320,11 +301,10 @@ export class XcTracks {
       tex.add(pr, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
       tex.add(pr2, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
       wood.add(POST, place(pl.x, pl.y + 0.75, pl.z, 0));
-      addThinPole(pl.x, pl.z, 0.04, undefined, true); // km plate post
+      addThinPole(pl.x, pl.z, 0.04, undefined, true);
     }
     this.counts.plates = plates.length;
 
-    // ---- start / finish banner + turnaround sign
     const co = net.course;
     if (co) {
       const tr = net.trails[co.trail];
@@ -342,13 +322,12 @@ export class XcTracks {
         const y = hf.heightAt(x, z);
         ymin = Math.min(ymin, y);
         wood.add(POLE, place(x, y + 1.6, z, 0));
-        addThinPole(x, z, 0.07, undefined, true); // banner pole
+        addThinPole(x, z, 0.07, undefined, true);
       }
       const by = Math.max(hf.heightAt(co.start.x, co.start.z) + 2.7, ymin + 2.7);
       const bw = 2 * w;
       tex.add(new Proto([{ geo: quad(bw, 0.62, uvRect(0, 128, 1024, 128)), color: white }], true), place(co.start.x, by, co.start.z, yaw + Math.PI));
       tex.add(new Proto([{ geo: quad(bw, 0.62, uvRect(0, 128, 1024, 128)), color: white }], true), place(co.start.x, by, co.start.z, yaw));
-      // turn sign at the far end, right side, facing the skiers coming out
       const ts = (() => {
         const P2 = { x: 0, z: 0, tx: 0, tz: 0 };
         net.pointAt(co.trail, co.s0 + co.dir * co.out, P2);
@@ -359,31 +338,27 @@ export class XcTracks {
       })();
       const ty = hf.heightAt(ts.x, ts.z);
       wood.add(cyl(0.05, 0.05, 2.2, 6, "#6b6f75"), place(ts.x, ty + 1.1, ts.z, 0));
-      addThinPole(ts.x, ts.z, 0.05, undefined, true); // turn sign post
+      addThinPole(ts.x, ts.z, 0.05, undefined, true);
       tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
       tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)).rotateY(Math.PI), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
     }
 
-    // ---- kota with a fire
     const kota = net.kota;
     if (kota && co) {
       const ky = hf.heightAt(kota.x, kota.z);
-      const door = Math.atan2(kota.x - co.start.x, kota.z - co.start.z); // yaw whose forward points at the start
+      const door = Math.atan2(kota.x - co.start.x, kota.z - co.start.z);
       const cone = new THREE.ConeGeometry(2.5, 4.0, 10, 1, true).translate(0, 2.0, 0);
-      // planks: darken alternate faces
       const conePr = new Proto([{ geo: cone, color: _c.set("#4a3424").clone() }]);
       wood.add(conePr, place(kota.x, ky, kota.z, door));
-      this.solids.push(kota.x, kota.z, 2.2, 0, 0); // the cone (r 2.5 at the snow line); the drink action reaches 7 m
-      wood.add(cyl(0.3, 0.45, 0.7, 10, "#2a1e15"), place(kota.x, ky + 4.05, kota.z, 0)); // smoke hole collar
+      this.solids.push(kota.x, kota.z, 2.2, 0, 0);
+      wood.add(cyl(0.3, 0.45, 0.7, 10, "#2a1e15"), place(kota.x, ky + 4.05, kota.z, 0));
       wood.add(
         new Proto([{ geo: new THREE.ConeGeometry(2.62, 1.1, 10, 1, true).translate(0, 0.45, 0), color: _c.set("#e9eef5").clone() }]),
         place(kota.x, ky - 0.05, kota.z, door),
-      ); // snow drifted around the base
-      // dark door opening facing the start
+      );
       const fx = -Math.sin(door),
         fz = -Math.cos(door);
       wood.add(box(1.0, 1.7, 0.08, "#140d08"), place(kota.x + fx * 2.0, ky + 0.85, kota.z + fz * 2.0, door));
-      // fire pit between kota and trail
       const firX = kota.x + fx * 4.2,
         firZ = kota.z + fz * 4.2,
         fy = hf.heightAt(firX, firZ);
@@ -393,9 +368,8 @@ export class XcTracks {
         wood.add(stone, place(firX + Math.cos(a) * 0.62, fy + 0.07, firZ + Math.sin(a) * 0.62, a));
       }
       wood.add(box(0.9, 0.09, 0.09, "#2b1c12"), place(firX, fy + 0.08, firZ, 0.6));
-      this.solids.push(firX, firZ, 0.7, 0, 0); // the stone ring + fire
+      this.solids.push(firX, firZ, 0.7, 0, 0);
       wood.add(box(0.9, 0.09, 0.09, "#2b1c12"), place(firX, fy + 0.1, firZ, -0.7));
-      // benches (log on two stumps) either side of the fire
       for (const sgn of [-1, 1]) {
         const bx = firX - fz * sgn * 1.7,
           bz = firZ + fx * sgn * 1.7;
@@ -405,11 +379,9 @@ export class XcTracks {
           place(bx, by + 0.42, bz, door + Math.PI / 2),
         );
         for (const e of [-0.6, 0.6]) wood.add(cyl(0.14, 0.14, 0.3, 7, "#5a3d25"), place(bx + fx * e, by + 0.15, bz + fz * e, 0));
-        this.solids.push(bx, bz, 0.9, 0.17, door + Math.PI / 2); // the log
-        // sitters face the fire: yaw whose forward (-sin, -cos) points from the log to the fire
+        this.solids.push(bx, bz, 0.9, 0.17, door + Math.PI / 2);
         addSeat(`xc:kota:${sgn}`, bx, bz, by, Math.atan2(bx - firX, bz - firZ), 0.58, 1.8, true);
       }
-      // flames: two crossed quads (flicker in update)
       const fg = new THREE.PlaneGeometry(0.7, 0.95).translate(0, 0.47, 0);
       const fg2 = fg.clone().rotateY(Math.PI / 2);
       const flame = new THREE.Mesh(mergeTwo(fg, fg2), this.fireMat);
@@ -419,17 +391,15 @@ export class XcTracks {
       this.group.add(flame);
       lights.push({ x: firX, y: fy + 1.0, z: firZ, color: new THREE.Color("#ff9a40"), intensity: 160, distance: 18, flicker: true });
       glow.add(firX, firZ, 12, 0.7);
-      // sign on a post at the trail side
       const sx = kota.x + fx * 6.5 + fz * 2.2,
         sz = kota.z + fz * 6.5 - fx * 2.2,
         sy = hf.heightAt(sx, sz);
       wood.add(cyl(0.05, 0.05, 1.8, 6, "#4b3726"), place(sx, sy + 0.9, sz, 0));
-      addThinPole(sx, sz, 0.05, undefined, true); // kota sign post
+      addThinPole(sx, sz, 0.05, undefined, true);
       tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door + Math.PI));
       tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door));
     }
 
-    // ---- trail map boards
     const boardCv = document.createElement("canvas");
     const BW = 512,
       BH = 352;
@@ -449,16 +419,14 @@ export class XcTracks {
       const rx = -fz,
         rz = fx;
       for (const sgn of [-1, 1]) wood.add(LEG, place(b.x + rx * 0.8 * sgn, y + 1.1, b.z + rz * 0.8 * sgn, 0));
-      wood.add(box(1.84, 1.3, 0.08, "#6b4f35"), place(b.x, y + 1.6, b.z, b.yaw)); // frame / back
-      this.solids.push(b.x, b.z, 0.92, 0.08, b.yaw); // board + legs
-      wood.add(box(2.0, 0.08, 0.36, "#3f2e20"), place(b.x - fx * 0.1, y + 2.3, b.z - fz * 0.1, b.yaw)); // little roof
+      wood.add(box(1.84, 1.3, 0.08, "#6b4f35"), place(b.x, y + 1.6, b.z, b.yaw));
+      this.solids.push(b.x, b.z, 0.92, 0.08, b.yaw);
+      wood.add(box(2.0, 0.08, 0.36, "#3f2e20"), place(b.x - fx * 0.1, y + 2.3, b.z - fz * 0.1, b.yaw));
       const g = quad(1.66, 1.14, [0, 1 - ((i + 1) * BH) / boardCv.height, 1, 1 - (i * BH) / boardCv.height]);
-      // the plane faces +z: rotate so its front looks along the board's forward (-z local after yaw)
       btex.add(new Proto([{ geo: g.rotateY(Math.PI), color: white }], true), place(b.x + fx * 0.045, y + 1.6, b.z + fz * 0.045, b.yaw));
     });
     this.counts.boards = net.boards.length;
 
-    // ---- lamps: posts (merged into the wood mesh), heads, halos, glow pools, a few real lights
     const LPOLE = cyl(0.06, 0.09, 6, 6, "#5f646b");
     const ARM = box(0.06, 0.06, 1.1, "#5f646b");
     const halo: number[] = [];
@@ -467,9 +435,8 @@ export class XcTracks {
     const warm = new THREE.Color("#ffd9a0");
     lamps.forEach((l, i) => {
       wood.add(LPOLE, place(l.x, l.y + 3, l.z, 0));
-      thinPoles.push(l.x, l.z, 0.09); // trail lamp post
-      // arm reaches over the track (towards the trail centre); local -z is forward of yaw
-      const yawIn = Math.atan2(-Math.sin(l.yaw), -Math.cos(l.yaw)); // forward = (sin(yaw), cos(yaw)) points to the trail
+      thinPoles.push(l.x, l.z, 0.09);
+      const yawIn = Math.atan2(-Math.sin(l.yaw), -Math.cos(l.yaw));
       wood.add(ARM, place(l.x + Math.sin(l.yaw) * 0.55, l.y + 6.02, l.z + Math.cos(l.yaw) * 0.55, yawIn));
       heads.setMatrixAt(i, place(l.x, l.y, l.z, yawIn));
       const hx = l.x + Math.sin(l.yaw) * 0.95,
@@ -490,7 +457,6 @@ export class XcTracks {
       this.group.add(this.halo);
     }
 
-    // ---- build merged meshes
     if (!wood.empty) {
       const m = new THREE.Mesh(wood.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
       m.name = "xc-props";
@@ -522,7 +488,6 @@ export class XcTracks {
     this.setNight(0);
   }
 
-  /** A trail map: nearby trails dashed blue, the course loop in orange, the lit ones glowing, "you are here". */
   private drawBoard(c: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number, cx: number, cz: number, f: WorldFeatures): void {
     c.save();
     c.translate(ox, oy);
@@ -606,7 +571,6 @@ export class XcTracks {
       c.lineTo(X(net.kota.x) + 7, Y(net.kota.z) + 5);
       c.fill();
     }
-    // you are here
     c.fillStyle = "#e0242b";
     c.beginPath();
     c.arc(X(cx), Y(cz), 8, 0, Math.PI * 2);
@@ -615,7 +579,6 @@ export class XcTracks {
     c.lineWidth = 2;
     c.stroke();
     c.restore();
-    // legend
     c.save();
     c.translate(ox, oy);
     c.fillStyle = "#13233f";
@@ -766,11 +729,9 @@ function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.Buffe
   for (let i = 0; i < ia.length; i++) idx.push(ia[i]);
   for (let i = 0; i < ib.length; i++) idx.push(ib[i] + n);
   g.setIndex(idx);
-  // a vertical gradient (hot base, tips fade) via vertex colours on a basic material is overkill: one flat colour
   return g;
 }
 
-/** Corridor shading (replaces map_fragment). vX = (u m, v m, hw, uc), vL = (lit, lamp light, end fade, -). */
 const XC_F = `
 float u = vX.x, v = vX.y, hw = vX.z, uc = vX.w;
 vec2 wp = vXW.xz;

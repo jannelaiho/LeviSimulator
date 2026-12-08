@@ -1,7 +1,4 @@
 // Node unit checks for src/sim/hotelStart.ts (the title's "Start at <hotel>" entry): when a saved trip may start at
-// the hotel's door, and that the teleport it queues moves only the player (money, items, quests, the clock stay).
-//   node tests/hotelstart-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -25,7 +22,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-/** a saved trip far from the hotel, on foot, nothing going on (round-tripped through a save like the title reads it) */
 const saved = (edit = () => {}) => {
   const s = newState(900, 400, 7);
   edit(s);
@@ -68,7 +64,6 @@ ok(
   "every refusal has a reason to show",
 );
 
-// the queued teleport: only the player moves
 const s = saved((q) => {
   q.stats.money = 321;
   q.player.mode = "inside";

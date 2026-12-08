@@ -10,12 +10,9 @@ import { rnd } from "../audio/engine";
 import { defSfx, sfxBurst as burst, sfxTone as tone } from "../audio/sfx";
 import { TOUCH } from "../ui/device";
 
-// ------------------------------------------------------------------ sounds (packrip)
-
 defSfx("foilCrinkle", 6, 0.25, (e, t, out, g, p) => {
   for (let i = 0; i < 6; i++) burst(e, t + Math.random() * 0.16, out, "bandpass", rnd(3500, 8500) * p, rnd(2, 5), rnd(0.04, 0.12) * g, 0.001, rnd(0.008, 0.03));
 });
-// v 0 = a short chunk of tearing (while dragging), 1 = the final rip
 defSfx("foilTear", 8, 0.7, (e, t, out, g, p, v) => {
   if (!v) {
     for (let i = 0; i < 3; i++) burst(e, t + i * rnd(0.012, 0.028), out, "bandpass", rnd(2400, 5200) * p, 1.5, rnd(0.07, 0.14) * g, 0.001, rnd(0.015, 0.035));
@@ -46,8 +43,6 @@ defSfx("cardFlip", 3, 0.2, (e, t, out, g, p) => {
 
 export const sfx = (name: string, gain = 1, delay = 0, variant = 0) =>
   void audio.play(name, null, { bus: "ui", gain, delay, variant, pitch: 0.94 + Math.random() * 0.12 });
-
-// ------------------------------------------------------------------ CSS (packrip)
 
 const CSS = `
 .bco-stage.bco-packmode{min-height:calc(var(--W) * 1.62 + 20px)}
@@ -130,21 +125,16 @@ function css(): void {
 
 export const reducedMotion = (): boolean => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-// ------------------------------------------------------------------ the pack (packrip)
-
 export interface RipHooks {
-  /** a line for the hint under the pack */
   hint: (s: string) => void;
-  /** the strip is off: the cards are about to come out (taps should wait) */
   torn: () => void;
-  /** the stack is out and in place: flipping can start */
   opened: () => void;
 }
 
-const CUT = 0.14; // the tear line, fraction of the pack height
-const ZIG = 3.2; // crimp tooth depth (px)
-const ZT = 6; // crimp tooth period (px)
-const COL = 7; // tear line resolution (px)
+const CUT = 0.14;
+const ZIG = 3.2;
+const ZT = 6;
+const COL = 7;
 
 type St = "sealed" | "drag" | "auto" | "torn";
 
@@ -168,7 +158,6 @@ export class PackRip {
   private anim = 0;
   private timers: number[] = [];
   private dirty = false;
-  // pointer
   private pid = -1;
   private sx = 0;
   private sy = 0;
@@ -211,7 +200,6 @@ export class PackRip {
       this.xs.push((i / (n - 1)) * this.w);
       this.ty.push(this.y0 + rnd(-1.5, 1.5));
     }
-    // the stack waits inside, its top just under the tear line
     this.stack.style.setProperty("--sy", `${this.y0 + 6}px`);
     (this.pk.querySelector(".bco-pk-back") as HTMLElement).style.clipPath = this.outline();
     this.render();
@@ -232,7 +220,6 @@ export class PackRip {
     if (!this.rm) this.later(() => this.st === "sealed" && !this.hinted && this.pid < 0 && this.nudge(), 5000);
   }
 
-  /** keyboard (Space / Enter): tear it in one go */
   key(): void {
     if (this.st === "auto" && this.nudging) {
       cancelAnimationFrame(this.anim);
@@ -245,7 +232,6 @@ export class PackRip {
     this.autoTear();
   }
 
-  /** a tap / click without a drag: first a hint and a little demo, the next tap tears it */
   tap(): void {
     if (this.st !== "sealed") return;
     if (this.rm) return this.openPlain();
@@ -261,13 +247,10 @@ export class PackRip {
     this.st = "torn";
   }
 
-  // ------------------------------------------------------------------ geometry
-
   private zt(x: number): number {
     const f = (x / ZT) % 1;
     return ZIG * (1 - Math.abs(f * 2 - 1));
   }
-  /** screen x from a "from the tearing side" x */
   private X(x: number): number {
     return this.dir === 1 ? x : this.w - x;
   }
@@ -278,7 +261,6 @@ export class PackRip {
     const k = Math.min(1, Math.max(0, (x - a) / (b - a || 1)));
     return this.ty[i] + (this.ty[i + 1] - this.ty[i]) * k;
   }
-  /** points along the crimped top (from-side coords a..b), in screen px, on the crimp's own grid */
   private top(a: number, b: number, out: string[]): void {
     const sa = this.X(a),
       sb = this.X(b),
@@ -290,11 +272,9 @@ export class PackRip {
     pt(sb);
   }
   private bottom(out: string[]): void {
-    // screen coords, right to left
     for (let x = this.w; x > 0; x -= ZT / 2) out.push(`${x.toFixed(1)}px ${(this.h - this.zt(x)).toFixed(1)}px`);
     out.push(`0px ${(this.h - this.zt(0)).toFixed(1)}px`);
   }
-  /** the whole sealed outline (screen coords) */
   private outline(): string {
     const o: string[] = [];
     const d = this.dir;
@@ -304,7 +284,6 @@ export class PackRip {
     this.dir = d;
     return `polygon(${o.join(",")})`;
   }
-  /** tear line points from the tearing side up to ext, in screen px, with dy added */
   private line(dy: number): string[] {
     const o: string[] = [];
     const e = this.ext;
@@ -325,12 +304,10 @@ export class PackRip {
     }
     const ln = this.line(0);
     const ye = this.tyAt(e);
-    // body: tear line, up at the tip, the crimped top to the far side, down and the crimped bottom back
     const b: string[] = [...ln];
     this.top(e, this.w, b);
     if (this.dir === 1) this.bottom(b);
     else {
-      // bottom runs right-to-left in screen coords; from the right side we need left-to-right
       const bb: string[] = [];
       this.bottom(bb);
       b.push(...bb.reverse());
@@ -355,8 +332,6 @@ export class PackRip {
     this.raf = requestAnimationFrame(() => this.render());
   }
 
-  // ------------------------------------------------------------------ input
-
   private local(e: PointerEvent): [number, number] {
     const r = this.bob.getBoundingClientRect();
     return [((e.clientX - r.left) * this.w) / (r.width || 1), ((e.clientY - r.top) * this.h) / (r.height || 1)];
@@ -376,9 +351,7 @@ export class PackRip {
     this.pid = e.pointerId;
     try {
       this.pk.setPointerCapture(e.pointerId);
-    } catch {
-      /* ignore */
-    }
+    } catch {}
     [this.sx, this.sy] = this.local(e);
     this.moved = false;
     this.bob.classList.add("held");
@@ -394,7 +367,6 @@ export class PackRip {
     if (this.st === "sealed") {
       const dx = x - this.sx;
       if (Math.abs(dx) < 10 || this.rm) return;
-      // a sideways drag that starts in the upper part of the pack tears the strip (generous on touch)
       if (this.sy > this.h * (TOUCH ? 0.5 : 0.42)) return;
       this.moved = true;
       this.dir = dx > 0 ? 1 : -1;
@@ -436,7 +408,6 @@ export class PackRip {
     this.pk.style.setProperty("--ry", "0deg");
   };
 
-  /** tear to `to`; columns passed for the first time take the finger's height (clamped to the strip band) */
   private setExt(to: number, fy?: number): void {
     const prev = this.ext;
     if (to > prev) {
@@ -467,8 +438,6 @@ export class PackRip {
     this.pk.append(f);
   }
 
-  // ------------------------------------------------------------------ animations
-
   private tween(from: number, to: number, ms: number, ease: (k: number) => number, step: (v: number) => void, done: () => void): void {
     cancelAnimationFrame(this.anim);
     const t0 = performance.now();
@@ -481,7 +450,6 @@ export class PackRip {
     this.anim = requestAnimationFrame(tick);
   }
 
-  /** the little "this is how" demo: the strip lifts a fifth of the way and drops back */
   private nudge(): void {
     if (this.st !== "sealed") return;
     this.hinted = performance.now();
@@ -579,12 +547,10 @@ export class PackRip {
     this.pk.classList.remove("grab", "idle");
     this.pk.style.setProperty("--rx", "0deg");
     this.pk.style.setProperty("--ry", "0deg");
-    // the strip flies off
     void this.flap.offsetWidth;
     this.flap.classList.add("fly");
     this.flap.style.transform = `translate(${(-this.dir * 40).toFixed(0)}px,-120px) rotate(${(-this.dir * 75).toFixed(0)}deg)`;
     const cardH = this.stack.offsetHeight || this.h * 0.9;
-    // the stack slides up out of the pack, then the empty pack drops away and the stack settles
     this.later(() => {
       this.stack.style.setProperty("--sy", `${(-cardH * 0.42).toFixed(0)}px`);
       sfx("cardSlide", 0.9);
@@ -596,7 +562,6 @@ export class PackRip {
     this.later(() => this.hk.opened(), 1400);
   }
 
-  /** reduced motion: no tearing show, the pack fades and the stack is there */
   private openPlain(): void {
     this.st = "torn";
     sfx("foilTear", 0.7, 0, 1);

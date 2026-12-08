@@ -66,15 +66,12 @@ export const ROLE_HEX: Record<Role, number> = {
   white: 0xf4f6f8,
 };
 const ROLE_COL = Object.fromEntries(Object.entries(ROLE_HEX).map(([k, v]) => [k, new THREE.Color(v)])) as Record<Role, THREE.Color>;
-/** road slush colour the lower body fades into (multiplies the paint) */
 const SLUSH = new THREE.Color(0x8a8478);
 
 export interface VPart {
   geo: THREE.BufferGeometry;
   role: Role;
-  /** keep as its own mesh in the drive model (bumperF/bumperR/screen/sign...) */
   tag?: string;
-  /** steering group pivot (snowmobile skis/bar) */
   pivot?: [number, number, number];
 }
 
@@ -103,58 +100,40 @@ export interface VShape {
   wheels: WheelSpec[];
   L: number;
   W: number;
-  /** windscreen slab (centre, x-rotation, size) for snow cover / cracks */
   screen: { y: number; z: number; rx: number; w: number; len: number } | null;
-  /** number plates (centre, facing: -1 front / +1 rear) */
   plates: { x: number; y: number; z: number; face: number }[];
-  /** text labels (POLIISI, TAKSI...) as textured quads in the drive model; normal = facing axis */
   labels: { text: string; bg: string; fg: string; w: number; h: number; x: number; y: number; z: number; ry: number }[];
   eye: [number, number, number];
   cam: [number, number];
   engine: [number, number, number];
   wheelR: number;
   rim: "alloy" | "steel" | "truck";
-  /** roof beacon / light bar lens positions (drive model makes them blink) */
   beacons: { x: number; y: number; z: number; w: number; h: number; d: number; color: number }[];
-  /** main head / tail lamp centres (pushed slightly outwards) for the low-tier glow sprites */
   lamps: { x: number; y: number; z: number; tail: boolean }[];
-  /** body footprint [half width (W / 2), front reach (-z), rear reach (+z)] from the model - for spacing */
   foot?: [number, number, number];
-  /** see-through cabins only: height of the seat base (the hollow cabin's seat backs start here), so riders sit at it */
   seatY?: number;
-  /** see-through cabins only: local z (+ = rear) of the front / rear seat backs (hollowCabin seatZ / rearZ) */
   seatZ?: readonly [number, number];
   /** car-like kinds: the side profile the body was extruded from, for things that must follow the body */
   body?: BodyProfile;
 }
-/** Side profile of a car-like body, (z, y) pairs with front = -z, as carLike() extruded it. */
 export interface BodyProfile {
   L: number;
   W: number;
-  /** lower body outline, front-bottom over the bonnet and boot to rear-bottom */
   top: readonly (readonly [number, number])[];
   cabin: readonly (readonly [number, number])[];
   cabinW: number;
-  /** cabin sides lean in between heights [0] and [1] by the share [2] */
   tumble: readonly [number, number, number];
-  /** plan-view rounding of the corners (finish() opt.plan) */
   plan: number;
-  /** mirror stalk (z, y) */
   mirror: readonly [number, number];
-  /** windscreen base and top (z, y) */
   screen: readonly [readonly [number, number], readonly [number, number]];
   bumperY: number;
-  /** rear plate (y, z) */
   plateR: readonly [number, number];
-  /** roof flat (z0, z1, y) */
   roof: readonly [number, number, number];
-  /** a ski box on the roof: centre (x, z), length, width, top */
   roofBox?: { x: number; z: number; len: number; w: number; top: number };
 }
 
 type P2 = [number, number];
 
-// ---------------------------------------------------------------- geometry helpers
 function clean(g: THREE.BufferGeometry): THREE.BufferGeometry {
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
   return g.index ? g.toNonIndexed() : g;
@@ -183,9 +162,7 @@ function shapeOf(pts: P2[]): THREE.Shape {
   for (let i = 1; i < q.length; i++) s.lineTo(q[i][0], q[i][1]);
   return s;
 }
-/** set while building a low-detail shape (parked props): single-segment bevels, no tiny parts */
 let lowDetail = false;
-/** Extrude a (z, y) side profile across x (centred), bevelled edges. */
 function extrude(pts: P2[], width: number, bevel: number, holes: P2[][] = [], segs = 2): THREE.BufferGeometry {
   const s = shapeOf(pts);
   for (const h of holes) s.holes.push(shapeOf(h) as THREE.Path);
@@ -209,7 +186,6 @@ const bx = (w: number, h: number, d: number, x: number, y: number, z: number): T
   Math.min(w, h, d) < 0.05 || lowDetail
     ? new THREE.BoxGeometry(w, h, d).translate(x, y, z)
     : bevelBox(w, h, d, Math.min(0.06, Math.min(w, h, d) * 0.25)).translate(x, y, z);
-/** thin slab lying on the line a->b of the side profile (windscreens, rear windows), offset outwards */
 function slab(a: P2, b: P2, w: number, t: number, off: number): THREE.BufferGeometry {
   const dz = b[0] - a[0],
     dy = b[1] - a[1];
@@ -244,9 +220,7 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// ---------------------------------------------------------------- wheels
 const wheelCache = new Map<string, { tyre: THREE.BufferGeometry; rim: THREE.BufferGeometry }>();
-/** Tyre (rounded shoulders) + rim (silver dish, 5 spokes, dark recess), axle along x, outer face +x. */
 export function wheelGeos(r: number, w: number, detail = 1, style: "alloy" | "steel" | "truck" = "alloy") {
   const key = `${r},${w},${detail},${style}`;
   const hit = wheelCache.get(key);
@@ -275,7 +249,6 @@ export function wheelGeos(r: number, w: number, detail = 1, style: "alloy" | "st
   const parts: THREE.BufferGeometry[] = [];
   const face = w / 2 - 0.03;
   parts.push(colorize(clean(new THREE.CylinderGeometry(rr, rr, w * 0.8, seg, 1).rotateZ(Math.PI / 2)), style === "steel" ? "trim" : "rim"));
-  // dark recess + spokes + hub on the outer face
   parts.push(colorize(clean(new THREE.CylinderGeometry(rr * 0.82, rr * 0.82, 0.02, seg, 1).rotateZ(Math.PI / 2).translate(face - 0.005, 0, 0)), "black"));
   const ns = style === "truck" || !detail ? 0 : 5;
   for (let i = 0; i < ns; i++) {
@@ -298,8 +271,6 @@ export function wheelGeos(r: number, w: number, detail = 1, style: "alloy" | "st
   return out;
 }
 
-// ---------------------------------------------------------------- colours
-/** Bake role colour (+ slush gradient on paint / sky gradient on glass) and the dirt attribute. */
 export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, dirtBot = 0.3, y0 = 0, y1 = 0): THREE.BufferGeometry {
   const p = g.getAttribute("position");
   const n = p.count;
@@ -315,7 +286,6 @@ export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, di
       dirt[i] = d;
       c.lerp(SLUSH, d);
     } else if ((role === "glass" || role === "tint") && y1 > y0) {
-      // sky reflected in the upper part of every pane
       const t = sstep(y0, y1, y);
       c.setRGB(base.r + t * 0.06, base.g + t * 0.08, base.b + t * 0.11);
     }
@@ -328,7 +298,6 @@ export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, di
   return g;
 }
 
-// ---------------------------------------------------------------- builder
 class B {
   parts: VPart[] = [];
   add(role: Role, geo: THREE.BufferGeometry, tag?: string, pivot?: [number, number, number]): THREE.BufferGeometry {
@@ -337,7 +306,6 @@ class B {
   }
 }
 
-/** Finish: plan-view corner rounding + tumblehome, normals, colours. */
 function finish(
   b: B,
   opt: { L: number; W: number; plan?: number; tumble?: [number, number, number]; dirtTop?: number; dirtBot?: number; noPlan?: Set<THREE.BufferGeometry> },
@@ -372,11 +340,8 @@ function finish(
   return b.parts;
 }
 
-// ---------------------------------------------------------------- plates
-/** Plate parts as vertex colours (traffic / parked props): white plate, blue EU band, dark characters. */
 function plateParts(b: B, x: number, y: number, z: number, face: number): void {
   const zz = z + face * 0.008;
-  // reading direction in x as seen by someone facing the plate (front plates are read towards -x)
   const dir = face < 0 ? -1 : 1;
   b.add("plate", new THREE.BoxGeometry(0.46, 0.12, 0.012).translate(x, y, z));
   b.add("plateBlue", new THREE.BoxGeometry(0.05, 0.11, 0.004).translate(x - dir * 0.2, y, zz));
@@ -386,7 +351,6 @@ function plateParts(b: B, x: number, y: number, z: number, face: number): void {
   }
 }
 
-// ---------------------------------------------------------------- car-like bodies
 interface CarSpec {
   L: number;
   W: number;
@@ -395,7 +359,6 @@ interface CarSpec {
   wzR: number;
   yb: number;
   tyreW: number;
-  /** top contour from front-bottom round to rear-bottom (the bottom with arches is added) */
   top: P2[];
   cabin: P2[];
   cabinW: number;
@@ -444,24 +407,17 @@ function bottomWithArches(s: Pick<CarSpec, "r" | "wzF" | "wzR" | "yb" | "top">):
 
 function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
   const W = s.W;
-  // lower body: top contour + arched bottom (traversed rear -> front)
   const lower = [...s.top, ...bottomWithArches(s)];
   b.add("paint", extrude(lower, W, 0.07, [], 2), "body");
-  // dark underbody so the arches read as arches, not tunnels
   b.add("black", bx(W - 0.42, 0.34, s.L - 0.5, 0, s.yb + 0.12, 0));
-  // arch liners (dark half-discs behind the tyres)
   for (const sx of [-1, 1])
     for (const wz of [s.wzF, s.wzR]) {
       const g = new THREE.CylinderGeometry(s.r + 0.07, s.r + 0.07, 0.3, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
       b.add("black", g.translate(sx * (W / 2 - 0.27), s.r, wz));
     }
-  // cabin / greenhouse
-  // see-through cabins (full detail cars): roof slab + pillars + transparent side panes + a dark interior.
-  // Parked props (low detail) and vans keep the solid cabin behind opaque glass.
   const hollow = !lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup");
   if (!hollow) b.add("paint", extrude(s.cabin, s.cabinW, 0.08, [], 2), "cabin");
   else hollowCabin(b, s, kind);
-  // windscreen + rear window
   const tw = (y: number) => 1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], y);
   const [A, Bp] = s.screen;
   const sw = s.cabinW * tw((A[1] + Bp[1]) / 2) - 0.14;
@@ -482,7 +438,6 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
       ),
     );
   }
-  // side windows (thin extruded panes on the cabin sides) and black pillars over them
   if (!hollow)
     for (const poly of s.dlo)
       for (const sx of [-1, 1]) {
@@ -496,24 +451,20 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
         "black",
         new THREE.BoxGeometry(0.012, s.pillarY[1] - s.pillarY[0], 0.09).translate(sx * (s.cabinW / 2 + 0.009), (s.pillarY[0] + s.pillarY[1]) / 2, pz),
       );
-  // door seams, handles, side indicators
   for (const z of s.seams)
     for (const sx of [-1, 1])
       b.add("black", new THREE.BoxGeometry(0.008, s.seamY[1] - s.seamY[0], 0.012).translate(sx * (W / 2 + 0.001), (s.seamY[0] + s.seamY[1]) / 2, z));
   for (const z of s.handles) for (const sx of [-1, 1]) b.add("trim", new THREE.BoxGeometry(0.03, 0.035, 0.16).translate(sx * (W / 2 + 0.01), s.handleY, z));
   for (const sx of [-1, 1]) b.add("amber", new THREE.BoxGeometry(0.012, 0.035, 0.07).translate(sx * (W / 2 + 0.004), s.bumperY + 0.32, s.wzF + s.r + 0.22));
-  // mirrors on stalks
   for (const sx of [-1, 1]) {
     b.add("black", bx(0.1, 0.13, 0.17, sx * (W / 2 + 0.1), s.mirror[1] + 0.06, s.mirror[0]));
     b.add("black", new THREE.BoxGeometry(0.12, 0.03, 0.05).translate(sx * (W / 2 + 0.02), s.mirror[1], s.mirror[0] + 0.03));
     b.add("tint", new THREE.BoxGeometry(0.075, 0.1, 0.005).translate(sx * (W / 2 + 0.1), s.mirror[1] + 0.06, s.mirror[0] + 0.088));
   }
-  // bumpers (separate: they fall off in crashes)
   const fz = Math.min(...s.top.map((p) => p[0])),
     rz = Math.max(...s.top.map((p) => p[0]));
   b.add("black", bx(W + 0.04, 0.2, 0.16, 0, s.bumperY, fz + 0.03), "bumperF");
   b.add("black", bx(W + 0.04, 0.2, 0.16, 0, s.bumperY, rz - 0.03), "bumperR");
-  // grille + headlights + indicators
   const [gw, gh, gy] = s.grille;
   b.add("chrome", bx(gw + 0.06, gh + 0.05, 0.06, 0, gy, fz + 0.035));
   b.add("black", new THREE.BoxGeometry(gw, gh, 0.02).translate(0, gy, fz + 0.002));
@@ -522,13 +473,11 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
     b.add("trim", bx(s.headWH[0] + 0.05, s.headWH[1] + 0.05, 0.08, sx * s.headX, s.headY, fz + 0.05));
     b.add("head", bx(s.headWH[0], s.headWH[1], 0.06, sx * s.headX, s.headY, fz + 0.025));
     b.add("amber", bx(0.09, s.headWH[1] * 0.8, 0.05, sx * (s.headX + s.headWH[0] / 2 + 0.08), s.headY, fz + 0.04));
-    b.add("head", new THREE.BoxGeometry(0.12, 0.06, 0.03).translate(sx * (W / 2 - 0.3), s.bumperY - 0.02, fz - 0.06)); // fog / DRL in the bumper
-    // tail lights wrap the rear corners
+    b.add("head", new THREE.BoxGeometry(0.12, 0.06, 0.03).translate(sx * (W / 2 - 0.3), s.bumperY - 0.02, fz - 0.06));
     b.add("tail", bx(s.tailWH[0], s.tailWH[1], 0.06, sx * s.tailX, s.tailY, rz - 0.02));
     b.add("amber", new THREE.BoxGeometry(s.tailWH[0] * 0.9, 0.05, 0.02).translate(sx * s.tailX, s.tailY + s.tailWH[1] / 2 - 0.05, rz + 0.012));
     b.add("white", new THREE.BoxGeometry(s.tailWH[0] * 0.9, 0.04, 0.02).translate(sx * s.tailX, s.tailY - s.tailWH[1] / 2 + 0.05, rz + 0.012));
   }
-  // snow: roof slab, hood dusting, sill crust (scaled by cover in the drive model)
   const [rz0, rz1, ry] = s.roof;
   const rw = s.cabinW * (1 - s.tumble[2]) - 0.12;
   b.add("snow", bevelBox(rw, 0.1, rz1 - rz0, 0.05).translate(0, ry + 0.05, (rz0 + rz1) / 2), "snowRoof");
@@ -540,17 +489,15 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
       bevelBox(0.09, 0.08, s.wzR - s.wzF - 2 * (s.r + 0.14), 0.03).translate(sx * (W / 2 - 0.03), s.yb - 0.01, (s.wzF + s.wzR) / 2),
       "snowSill" + sx,
     );
-  // number plates
   plateParts(b, 0, s.bumperY, fz - 0.06, -1);
   plateParts(b, 0, s.plateR[0], s.plateR[1], 1);
-  // cars: extras by variant - plain / roof rails + tow hook / rails + bars + ski box; mud flaps on all
   const extra = Math.floor(variant / N_CAR_STYLES) % 3;
   const style = variant % N_CAR_STYLES;
   if (kind === "car" && !lowDetail)
     for (const sx of [-1, 1])
       for (const wz of [s.wzF, s.wzR]) b.add("rubber", new THREE.BoxGeometry(0.2, 0.2, 0.012).translate(sx * (W / 2 - 0.2), s.yb + 0.02, wz + s.r + 0.1));
   if (kind === "car" && extra >= 1)
-    b.add("steel", new THREE.CylinderGeometry(0.02, 0.02, 0.14, 5).rotateX(Math.PI / 2).translate(0, s.bumperY - 0.1, rz + 0.1)); // tow hook
+    b.add("steel", new THREE.CylinderGeometry(0.02, 0.02, 0.14, 5).rotateX(Math.PI / 2).translate(0, s.bumperY - 0.1, rz + 0.1));
   if (kind === "car" && extra >= 1 && style !== 7) {
     for (const sx of [-1, 1]) {
       b.add("trim", bx(0.05, 0.05, rz1 - rz0 - 0.1, sx * (rw / 2 + 0.02), ry + 0.06, (rz0 + rz1) / 2));
@@ -573,7 +520,6 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   const [A, Bp] = s.screen;
   const C = s.rearWin ? s.rearWin[0] : null;
   const zEnd = Math.max(...s.cabin.map((p) => p[0]));
-  // roof slab following the top of the cabin profile
   const top = s.cabin.filter((p) => p[0] >= Bp[0] - 1e-3 && p[0] <= (C ? C[0] : zEnd) + 1e-3 && p[1] >= Bp[1] - 0.025);
   const roof: P2[] = [
     ...top,
@@ -583,12 +529,10 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
       .map(([z, y]) => [z, y - 0.07] as P2),
   ];
   b.add("paint", extrude(roof, s.cabinW, 0.05, [], 2), "cabin");
-  // A pillars (and rear pillars along a sloping rear window)
   for (const sx of [-1, 1]) {
     b.add("paint", slab(A, Bp, 0.1, 0.07, -0.02).translate(sx * (s.cabinW / 2 - 0.05), 0, 0));
     if (s.rearWin) b.add("paint", slab(s.rearWin[0], s.rearWin[1], 0.1, 0.07, -0.02).translate(sx * (s.cabinW / 2 - 0.05), 0, 0));
   }
-  // side glass over the whole greenhouse; pillars between / behind the window openings
   for (const sx of [-1, 1]) {
     const g = extrude(s.cabin, 0.01, 0, [], 1);
     g.userData.smooth = false;
@@ -603,7 +547,6 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   };
   for (let i = 0; i + 1 < dlo.length; i++) pill(dlo[i][1], dlo[i + 1][0], "black");
   if (!s.rearWin || kind === "car") pill(dlo[dlo.length - 1][1] - 0.02, (C ? C[0] : zEnd) - 0.02, "paint");
-  // window frame under the roof edge
   for (const sx of [-1, 1])
     b.add(
       "paint",
@@ -625,7 +568,6 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
         1,
       ),
     );
-  // interior: floor, dash, wheel, seats with headrests
   const belt = A[1];
   const zr = (C ? s.rearWin![1][0] : zEnd) - 0.08;
   b.add("black", new THREE.BoxGeometry(s.cabinW - 0.1, 0.02, zr - A[0]).translate(0, belt + 0.01, (A[0] + zr) / 2));
@@ -633,7 +575,6 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   b.add("trim", new THREE.TorusGeometry(0.16, 0.018, 5, 14).rotateX(-0.45).translate(-0.38, belt + 0.22, A[0] + 0.58));
   const seatZ = A[0] + 0.95;
   const rearZ = Math.min(seatZ + 0.85, zr - 0.12);
-  // seats sit low enough for the headrests to clear the roof (they used to poke through on every car)
   const sy = belt + Math.min(0, Bp[1] - 0.1 - (belt + 0.69));
   for (const sx of [-0.4, 0.4]) {
     b.add(
@@ -653,11 +594,8 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   );
 }
 
-// ---------------------------------------------------------------- (vehicles) car body styles
-/** car styles (ShapeKind "car", variant % 8). No real models or brands - generic Nordic winter shapes. */
 export const CAR_STYLES = ["hatchback", "saloon", "estate", "crossover", "4x4", "minivan", "old saloon", "coupe"] as const;
 export const N_CAR_STYLES = CAR_STYLES.length;
-/** car look variants: style (variant % 8) x extras (floor(variant / 8) % 3: plain / roof rails + tow hook / rails + ski box) */
 export const N_CAR_VARIANTS = N_CAR_STYLES * 3;
 interface StyleP {
   L: number;
@@ -667,21 +605,17 @@ interface StyleP {
   wOff?: number;
   yb: number;
   tyreW?: number;
-  /** hood front edge height, belt at the screen base / at the rear */
   noseY: number;
   beltF: number;
   beltR: number;
-  /** windscreen base z, screen top z, roof height, roof end z */
   zS: number;
   zA: number;
   yR: number;
   zRe: number;
-  /** hatch: near-vertical tailgate (horizontal lean `rake`); notch: rear window down to a boot deck at deckZ */
   rear: "hatch" | "notch";
   rake?: number;
   deckZ?: number;
   deckY?: number;
-  /** B / C pillar z (C only with 3 window rows), 2-door = one long window */
   zB: number;
   zC?: number;
   doors: 2 | 4;
@@ -819,9 +753,7 @@ function styleSpec(p: StyleP): CarSpec {
     rim: p.rim,
   };
 }
-/** the non-estate styles (the estate keeps its hand-made "Volvoo" profile in carShape) */
 const STYLE_P: Partial<Record<number, StyleP>> = {
-  // small 5-door hatchback
   0: {
     L: 4.05,
     W: 1.76,
@@ -843,7 +775,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     tail: [0.15, 0.34],
     rim: "steel",
   },
-  // 4-door saloon with a boot
   1: {
     L: 4.72,
     W: 1.8,
@@ -866,7 +797,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     tail: [0.38, 0.15],
     rim: "alloy",
   },
-  // compact SUV / crossover (rental-car look), plastic cladding
   3: {
     L: 4.45,
     W: 1.84,
@@ -889,7 +819,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     rim: "alloy",
     tyreW: 0.23,
   },
-  // big boxy SUV / 4x4, spare wheel on the tailgate
   4: {
     L: 4.8,
     W: 1.95,
@@ -913,7 +842,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     rim: "steel",
     tyreW: 0.27,
   },
-  // minivan: short nose, long tall body, sliding rear door
   5: {
     L: 4.82,
     W: 1.88,
@@ -938,7 +866,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     rim: "steel",
     tyreW: 0.21,
   },
-  // older boxy saloon (80s), upright glass, long boot
   6: {
     L: 4.72,
     W: 1.72,
@@ -961,7 +888,6 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     tail: [0.4, 0.17],
     rim: "steel",
   },
-  // sporty 2-door coupe, fastback
   7: {
     L: 4.45,
     W: 1.85,
@@ -986,13 +912,11 @@ const STYLE_P: Partial<Record<number, StyleP>> = {
     tyreW: 0.24,
   },
 };
-/** style-specific details on top of carLike (cladding, spare wheel, chrome bumpers, spoiler, sliding-door track) */
 function styleDetails(b: B, s: CarSpec, style: number): void {
   const W = s.W;
   const fz = Math.min(...s.top.map((p) => p[0])),
     rz = Math.max(...s.top.map((p) => p[0]));
   if (style === 3 || style === 4) {
-    // black plastic cladding along the sills and over the arches
     for (const sx of [-1, 1]) {
       b.add("black", new THREE.BoxGeometry(0.03, 0.16, s.wzR - s.wzF - 2 * s.r - 0.2).translate(sx * (W / 2 + 0.006), s.yb + 0.1, (s.wzF + s.wzR) / 2));
       for (const wz of [s.wzF, s.wzR]) {
@@ -1002,7 +926,6 @@ function styleDetails(b: B, s: CarSpec, style: number): void {
     }
   }
   if (style === 4) {
-    // spare wheel on the tailgate + bull-bar-ish lower guard
     const sw = new THREE.CylinderGeometry(s.r * 0.92, s.r * 0.92, 0.24, lowDetail ? 8 : 12).rotateX(Math.PI / 2);
     b.add("tyre", sw.translate(0.12, s.yb + 0.72, rz + 0.14));
     b.add("black", new THREE.CylinderGeometry(s.r * 0.94, s.r * 0.94, 0.12, lowDetail ? 8 : 12).rotateX(Math.PI / 2).translate(0.12, s.yb + 0.72, rz + 0.27));
@@ -1010,14 +933,12 @@ function styleDetails(b: B, s: CarSpec, style: number): void {
   }
   if (style === 5)
     for (const sx of [-1, 1])
-      b.add("black", new THREE.BoxGeometry(0.012, 0.025, 1.3).translate(sx * (W / 2 + 0.003), s.dlo[0][0][1] - 0.02, (s.seams[1] + s.seams[2]) / 2 + 0.3)); // sliding-door rail
+      b.add("black", new THREE.BoxGeometry(0.012, 0.025, 1.3).translate(sx * (W / 2 + 0.003), s.dlo[0][0][1] - 0.02, (s.seams[1] + s.seams[2]) / 2 + 0.3));
   if (style === 6) {
-    // chrome bumpers over the black ones, square sealed-beam headlights already from head WH
     b.add("chrome", bx(W + 0.07, 0.09, 0.05, 0, s.bumperY + 0.03, fz - 0.035));
     b.add("chrome", bx(W + 0.07, 0.09, 0.05, 0, s.bumperY + 0.03, rz + 0.035));
   }
   if (style === 7) {
-    // boot-lid spoiler + twin exhausts
     const deck = s.rearWin ? s.rearWin[1] : [rz - 0.5, 1];
     for (const sx of [-0.6, 0.6]) b.add("black", new THREE.BoxGeometry(0.04, 0.07, 0.05).translate(sx, deck[1] + 0.04, rz - 0.14));
     b.add("paint", bx(W - 0.2, 0.03, 0.16, 0, deck[1] + 0.09, rz - 0.13));
@@ -1030,10 +951,8 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
   const b = new B();
   let s: CarSpec;
   const sp = kind === "car" ? STYLE_P[variant % N_CAR_STYLES] : undefined;
-  if (sp)
-    s = styleSpec(sp); // car body styles
+  if (sp) s = styleSpec(sp);
   else if (kind === "car") {
-    // boxy Nordic estate ("Volvoo 245")
     const L = 4.4,
       W = 1.8;
     s = {
@@ -1121,7 +1040,6 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
       rim: variant % 2 ? "steel" : "alloy",
     };
   } else if (kind === "taxi") {
-    // E-class-ish saloon
     const L = 4.6,
       W = 1.85;
     s = {
@@ -1202,7 +1120,6 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
       rim: "alloy",
     };
   } else if (kind === "van" || kind === "police") {
-    // Transit-ish panel van
     const L = kind === "police" ? 5.0 : 4.85,
       W = kind === "police" ? 1.98 : 1.95;
     const h = L / 2;
@@ -1282,7 +1199,6 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
       rim: "steel",
     };
   } else {
-    // pickup ("Toyoda Hilux-ish"), crew cab
     const L = 5.2,
       W = 1.9;
     s = {
@@ -1363,10 +1279,8 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
       grille: [0.9, 0.32, 0.85],
       rim: "steel",
     };
-    // load bed walls + a snow heap in the bed
     for (const sx of [-1, 1]) b.add("paint", bx(0.07, 0.37, 1.84, sx * (W / 2 - 0.035), 1.02, 1.55));
     b.add("snow", deformBlob(W - 0.3, 0.3, 1.6).translate(0, 0.85, 1.55), "snowBed");
-    // roll bar + light bar
     for (const sx of [-1, 1]) b.add("trim", rod(sx * 0.82, 1.2, 0.75, sx * 0.82, 1.95, 0.75, 0.03));
     b.add("trim", rod(-0.82, 1.95, 0.75, 0.82, 1.95, 0.75, 0.03));
     b.add("trim", bx(W - 0.35, 0.1, 0.14, 0, 1.88, -0.32));
@@ -1389,7 +1303,6 @@ function deformBlob(w: number, h: number, d: number): THREE.BufferGeometry {
 
 function policeLivery(b: B, s: CarSpec): void {
   const h = s.L / 2;
-  // Finnish poliisi: blue/yellow battenburg checks along the lower sides, blue band, roof light bar
   const z0 = -h + 0.35,
     z1 = h - 0.3;
   const n = 10;
@@ -1405,16 +1318,12 @@ function policeLivery(b: B, s: CarSpec): void {
       }
     b.add("blue", new THREE.BoxGeometry(0.006, 0.07, z1 - z0).translate(sx * (s.W / 2 + 0.004), 1.15, (z0 + z1) / 2));
   }
-  // hood checks
   b.add("blue", new THREE.BoxGeometry(s.W - 0.5, 0.006, 0.18).translate(0, 1.12, -h + 0.5));
-  // light bar base (lenses are separate beacons in the drive model; traffic draws its own blinking beacons)
   b.add("black", bx(1.25, 0.24, 0.32, 0, 2.2, -1.0));
 }
 
-// ---------------------------------------------------------------- snowmobile
 function snowmobileShape(): { b: B; L: number; W: number } {
   const b = new B();
-  // skis with upturned tips + spindles (steering groups)
   for (const sx of [-1, 1]) {
     const piv: [number, number, number] = [sx * 0.46, 0, -0.9];
     const ski = extrude(
@@ -1434,12 +1343,10 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     b.add("black", ski.translate(sx * 0.46, 0, 0), "ski" + sx, piv);
     b.add("steel", new THREE.BoxGeometry(0.06, 0.08, 0.1).translate(sx * 0.46, 0.07, -0.9), "ski" + sx, piv);
     b.add("steel", rod(sx * 0.46, 0.1, -0.9, sx * 0.42, 0.42, -0.86, 0.025), "ski" + sx, piv);
-    // A-arms + shock (fixed to the chassis)
     b.add("trim", rod(sx * 0.42, 0.36, -0.88, sx * 0.12, 0.38, -0.7, 0.018));
     b.add("trim", rod(sx * 0.42, 0.26, -0.9, sx * 0.12, 0.28, -1.0, 0.018));
     b.add("yellow", rod(sx * 0.4, 0.3, -0.88, sx * 0.18, 0.6, -0.72, 0.03));
   }
-  // nose cowl (paint), tapering to the front
   const hood = extrude(
     [
       [-1.36, 0.3],
@@ -1461,18 +1368,14 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     v.x *= 0.55 + 0.45 * sstep(-1.45, -0.7, v.z);
   });
   b.add("paint", hood, "hood");
-  // side panels + belly pan
   for (const sx of [-1, 1]) b.add("paint", bx(0.05, 0.3, 0.9, sx * 0.4, 0.5, -0.1));
   b.add("black", bx(0.74, 0.14, 1.1, 0, 0.26, -0.8));
-  // headlight + vents
   b.add("trim", bx(0.34, 0.12, 0.06, 0, 0.6, -1.33));
   b.add("head", bx(0.3, 0.09, 0.05, 0, 0.6, -1.36));
   for (const sx of [-1, 1]) b.add("black", new THREE.BoxGeometry(0.008, 0.05, 0.22).translate(sx * 0.34, 0.66, -0.95));
-  // windshield: curved tinted shell
   const ws = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12, 1, true, Math.PI - 0.85, 1.7);
   ws.rotateX(0.5).translate(0, 0.86, -0.22);
   b.add("glass", ws);
-  // handlebar with risers, grips, hand guards (steering group)
   const bp: [number, number, number] = [0, 0.95, -0.3];
   b.add("trim", rod(-0.38, 1.0, -0.28, 0.38, 1.0, -0.28, 0.018), "bar", bp);
   b.add("black", rod(0, 0.86, -0.32, 0, 1.0, -0.28, 0.03), "bar", bp);
@@ -1480,7 +1383,6 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     b.add("black", rod(sx * 0.3, 1.0, -0.28, sx * 0.42, 1.0, -0.28, 0.024), "bar", bp);
     b.add("paint", bx(0.08, 0.1, 0.16, sx * 0.41, 1.03, -0.36), "bar", bp);
   }
-  // seat (rounded) + grab handle + rear rack
   const seat = extrude(
     [
       [-0.2, 0.68],
@@ -1498,7 +1400,6 @@ function snowmobileShape(): { b: B; L: number; W: number } {
   b.add("seat", seat);
   b.add("trim", rod(-0.2, 0.92, 1.12, 0.2, 0.92, 1.12, 0.02));
   for (const sx of [-1, 1]) b.add("trim", rod(sx * 0.2, 0.7, 1.05, sx * 0.2, 0.92, 1.12, 0.02));
-  // tunnel + track (lugs) + running boards + snow flap
   b.add("black", bx(0.52, 0.2, 1.75, 0, 0.55, 0.55));
   const trk = extrude([...arc(-0.38, 0.17, 0.17, Math.PI / 2, Math.PI * 1.5, 5), ...arc(1.3, 0.17, 0.17, -Math.PI / 2, Math.PI / 2, 5)], 0.4, 0.02, [], 1);
   b.add("rubber", trk);
@@ -1509,18 +1410,15 @@ function snowmobileShape(): { b: B; L: number; W: number } {
   }
   b.add("black", new THREE.BoxGeometry(0.48, 0.24, 0.015).translate(0, 0.26, 1.46).rotateX(-0.1));
   b.add("tail", bx(0.26, 0.07, 0.04, 0, 0.6, 1.42));
-  // snow on the seat
   b.add("snow", bevelBox(0.4, 0.05, 0.7, 0.025).translate(0, 0.93, 0.55), "snowSeat");
   return { b, L: 2.9, W: 1.1 };
 }
 
-// ---------------------------------------------------------------- snowcat (piste groomer)
 function snowcatShape(): { b: B; L: number; W: number } {
   const b = new B();
   const tx = 1.62,
     tw = 0.95;
   for (const sx of [-1, 1]) {
-    // track belt (stadium loop with a hole) + cleats + road wheels + sprocket
     const outer = [...arc(-2.05, 0.55, 0.55, Math.PI / 2, Math.PI * 1.5, 7), ...arc(2.05, 0.55, 0.55, -Math.PI / 2, Math.PI / 2, 7)];
     const inner = [...arc(-2.05, 0.55, 0.4, Math.PI / 2, Math.PI * 1.5, 7), ...arc(2.05, 0.55, 0.4, -Math.PI / 2, Math.PI / 2, 7)].reverse();
     b.add("rubber", extrude(outer, tw, 0.02, [inner], 1).translate(sx * tx, 0, 0));
@@ -1534,7 +1432,6 @@ function snowcatShape(): { b: B; L: number; W: number } {
       b.add("steel", new THREE.CylinderGeometry(0.14, 0.14, 0.74, 8, 1).rotateZ(Math.PI / 2).translate(sx * tx, 0.55, z));
     }
     b.add("steel", new THREE.CylinderGeometry(0.4, 0.4, 0.8, 12, 1).rotateZ(Math.PI / 2).translate(sx * tx, 0.55, 2.05));
-    // fender over the track
     b.add(
       "paint",
       extrude(
@@ -1551,7 +1448,6 @@ function snowcatShape(): { b: B; L: number; W: number } {
       ).translate(sx * tx, 0, 0),
     );
   }
-  // hull, cab (big glass), engine housing
   b.add(
     "paint",
     extrude(
@@ -1618,7 +1514,6 @@ function snowcatShape(): { b: B; L: number; W: number } {
     );
     g2.userData.smooth = false;
     b.add("tint", g2.translate(sx * 1.104, 0, 0));
-    // mirrors on arms + entry steps
     b.add("black", rod(sx * 1.1, 2.6, -1.8, sx * 1.45, 2.65, -2.05, 0.02));
     b.add("black", bx(0.1, 0.32, 0.2, sx * 1.5, 2.55, -2.1));
     b.add("steel", bx(0.3, 0.04, 0.4, sx * 1.2, 1.6, -0.2));
@@ -1643,12 +1538,10 @@ function snowcatShape(): { b: B; L: number; W: number } {
     "engine",
   );
   for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) b.add("black", new THREE.BoxGeometry(0.01, 0.06, 0.9).translate(sx * 1.13, 1.85 + i * 0.1, 1.5));
-  b.add("black", rod(0.7, 2.5, 1.0, 0.7, 3.1, 1.0, 0.06)); // exhaust stack
-  // roof light bar (forward lamps) + work lights
+  b.add("black", rod(0.7, 2.5, 1.0, 0.7, 3.1, 1.0, 0.06));
   b.add("black", bx(1.9, 0.12, 0.25, 0, 3.32, -1.6));
   for (const x of [-0.75, -0.25, 0.25, 0.75]) b.add("head", bx(0.22, 0.13, 0.05, x, 3.32, -1.74));
   for (const sx of [-1, 1]) b.add("head", bx(0.22, 0.13, 0.05, sx * 0.8, 3.32, 0.5).rotateY(0)), b.add("tail", bx(0.18, 0.28, 0.04, sx * 0.95, 2.0, 2.44));
-  // front blade (curved, with wings) on hydraulic arms
   const bladeO = arc(-3.62, 0.72, 0.78, -0.95, 0.95, 8);
   const bladeI = arc(-3.62, 0.72, 0.71, 0.95, -0.95, 8);
   b.add("paint", extrude([...bladeO, ...bladeI], 4.5, 0.03, [], 1), "blade");
@@ -1658,7 +1551,6 @@ function snowcatShape(): { b: B; L: number; W: number } {
   }
   b.add("steel", rod(0, 1.2, -2.3, 0, 1.0, -2.95, 0.06));
   b.add("steel", new THREE.BoxGeometry(4.5, 0.06, 0.08).translate(0, 0.06, -2.98));
-  // rear tiller + finisher flap with corduroy comb
   b.add("black", rod(-0.9, 0.9, 2.3, -0.9, 0.7, 2.8, 0.07));
   b.add("black", rod(0.9, 0.9, 2.3, 0.9, 0.7, 2.8, 0.07));
   b.add(
@@ -1680,14 +1572,11 @@ function snowcatShape(): { b: B; L: number; W: number } {
   );
   b.add("rubber", new THREE.BoxGeometry(4.45, 0.03, 0.55).rotateX(-0.25).translate(0, 0.12, 3.8));
   for (let i = 0; i < 22; i++) b.add("black", new THREE.BoxGeometry(0.04, 0.05, 0.25).translate(-2.1 + i * 0.2, 0.05, 4.0));
-  // snow on the roof + tiller
   b.add("snow", bevelBox(1.9, 0.1, 2.0, 0.05).translate(0, 3.27, -0.7), "snowRoof");
   b.add("snow", bevelBox(4.2, 0.06, 0.7, 0.03).translate(0, 0.86, 3.1), "snowTiller");
   return { b, L: 6.5, W: 4.2 };
 }
 
-// ---------------------------------------------------------------- traffic-only: ski bus, plough truck
-/** Ski bus: coach with a flush dark window band, split windscreen, LED destination sign, luggage hatches, rear engine. */
 function busShape(): { b: B; L: number; W: number } {
   const b = new B();
   const L = 12,
@@ -1724,32 +1613,26 @@ function busShape(): { b: B; L: number; W: number } {
     }
   for (const sx of [-1, 1]) {
     const x = sx * (W / 2 + 0.004);
-    // flush window band with thin pillars, framed in black
     b.add("tint", new THREE.BoxGeometry(0.012, 1.3, 10.4).translate(x, 2.4, 0.55));
     b.add("black", new THREE.BoxGeometry(0.016, 0.06, 10.5).translate(x * 1.002, 3.08, 0.55));
     b.add("black", new THREE.BoxGeometry(0.016, 0.06, 10.5).translate(x * 1.002, 1.72, 0.55));
     for (let i = 0; i <= 7; i++) b.add("black", new THREE.BoxGeometry(0.016, 1.3, 0.07).translate(x * 1.002, 2.4, -4.0 + i * 1.32));
-    // skirt, luggage hatches, marker lights
     b.add("trim", new THREE.BoxGeometry(0.014, 0.3, L - 0.6).translate(x, 0.62, 0));
     for (const z of [-2.85, -1.55, -0.25, 1.05, 2.35]) b.add("black", new THREE.BoxGeometry(0.016, 0.72, 0.015).translate(x * 1.002, 1.15, z));
     b.add("black", new THREE.BoxGeometry(0.016, 0.015, 5.2).translate(x * 1.002, 1.5, -0.25));
     for (const z of [-4.5, -1.6, 1.0, 5.2]) b.add("amber", new THREE.BoxGeometry(0.02, 0.05, 0.1).translate(x * 1.003, 0.82, z));
   }
-  // front: split windscreen with black frame, wipers, LED destination sign
   b.add("black", new THREE.BoxGeometry(W - 0.1, 2.0, 0.02).translate(0, 2.1, -h - 0.045));
   for (const sx of [-1, 1]) b.add("tint", new THREE.BoxGeometry(W / 2 - 0.12, 1.55, 0.02).translate(sx * (W / 4 - 0.02), 1.98, -h - 0.06));
   b.add("led", new THREE.BoxGeometry(1.9, 0.2, 0.02).translate(0, 2.95, -h - 0.06));
   for (const sx of [-0.55, 0.45]) b.add("black", new THREE.BoxGeometry(0.03, 0.85, 0.02).rotateZ(0.5).translate(sx, 1.55, -h - 0.075));
-  // door (right): two glass leaves; driver's window
   b.add("black", new THREE.BoxGeometry(0.014, 2.55, 1.0).translate(W / 2 + 0.006, 1.85, -5.15));
   for (const z of [-5.39, -4.91]) b.add("tint", new THREE.BoxGeometry(0.012, 2.35, 0.42).translate(W / 2 + 0.012, 1.85, z));
   b.add("tint", new THREE.BoxGeometry(0.012, 1.35, 0.95).translate(-W / 2 - 0.004, 2.35, -5.3));
-  // rabbit-ear mirrors
   for (const sx of [-1, 1]) {
     b.add("black", rod(sx * 1.2, 2.95, -5.85, sx * 1.42, 2.85, -6.45, 0.025));
     b.add("black", bx(0.12, 0.38, 0.08, sx * 1.42, 2.62, -6.47));
   }
-  // lights, bumpers, grille, plates
   for (const sx of [-1, 1]) {
     b.add("trim", bx(0.5, 0.24, 0.06, sx * 0.88, 0.88, -h - 0.04));
     b.add("head", bx(0.26, 0.15, 0.05, sx * 0.98, 0.88, -h - 0.06));
@@ -1766,25 +1649,21 @@ function busShape(): { b: B; L: number; W: number } {
   for (let i = 0; i < 6; i++) b.add("trim", new THREE.BoxGeometry(1.4, 0.03, 0.02).translate(0, 1.05 + i * 0.12, h + 0.03));
   plateParts(b, 0, 0.55, -h - 0.14, -1);
   plateParts(b, 0, 0.8, h + 0.04, 1);
-  // roof: air-con pod, escape hatches, snow
   b.add("white", bevelBox(1.7, 0.22, 2.4, 0.1).translate(0, 3.47, 1.6));
   for (const z of [-2.5, 0.2]) b.add("trim", new THREE.BoxGeometry(0.6, 0.05, 0.6).translate(0, 3.39, z));
   b.add("snow", bevelBox(2.2, 0.08, 10.5, 0.04).translate(0, 3.4, 0));
   return { b, L, W };
 }
 
-/** Road-maintenance plough truck: cab-over cab, curved orange blade with marker rods, wing plough, salt spreader. */
 function plowShape(): { b: B; L: number; W: number } {
   const b = new B();
   const W = 2.5;
-  // chassis rails, fuel / air tanks, mudguards
   for (const sx of [-1, 1]) {
     b.add("black", bx(0.12, 0.3, 7.4, sx * 0.45, 0.85, 0));
     b.add("steel", new THREE.CylinderGeometry(0.26, 0.26, 0.9, 12).rotateX(Math.PI / 2).translate(sx * 1.0, 0.85, -0.9));
     b.add("black", new THREE.BoxGeometry(0.5, 0.04, 2.7).translate(sx * 1.08, 1.27, 2.4));
     b.add("black", new THREE.BoxGeometry(0.5, 0.45, 0.02).translate(sx * 1.08, 0.5, 3.75));
   }
-  // cab-over cab: near-vertical face, big windscreen, visor, roof bar for the beacons
   b.add(
     "paint",
     extrude(
@@ -1817,7 +1696,6 @@ function plowShape(): { b: B; L: number; W: number } {
     b.add("black", bx(0.1, 0.45, 0.16, sx * 1.52, 2.3, -3.52));
     for (const y of [0.75, 1.1]) b.add("trim", new THREE.BoxGeometry(0.3, 0.03, 0.25).translate(sx * 1.15, y, -1.9));
   }
-  // face: slatted grille, bumper, lamps
   b.add("black", bx(1.5, 0.55, 0.04, 0, 1.55, -3.69));
   for (let i = 0; i < 5; i++) b.add("trim", new THREE.BoxGeometry(1.4, 0.03, 0.02).translate(0, 1.33 + i * 0.11, -3.715));
   b.add("black", bx(W + 0.06, 0.32, 0.18, 0, 0.98, -3.74));
@@ -1825,11 +1703,10 @@ function plowShape(): { b: B; L: number; W: number } {
     b.add("trim", bx(0.4, 0.2, 0.06, sx * 0.88, 1.32, -3.7));
     b.add("head", bx(0.32, 0.15, 0.05, sx * 0.88, 1.32, -3.72));
     b.add("amber", bx(0.1, 0.12, 0.05, sx * 1.15, 1.32, -3.71));
-    b.add("head", bx(0.2, 0.12, 0.06, sx * 0.55, 3.0, -2.75)); // roof work lamps
+    b.add("head", bx(0.2, 0.12, 0.06, sx * 0.55, 3.0, -2.75));
     b.add("tail", bx(0.25, 0.2, 0.05, sx * 1.1, 1.0, 3.75));
     b.add("amber", bx(0.25, 0.08, 0.05, sx * 1.1, 1.17, 3.75));
   }
-  // dump / spreader body: ribs, top rail, snow load, spreader drum at the back
   b.add("paint", bx(W - 0.05, 1.3, 4.9, 0, 1.75, 1.15), "dump");
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 6; i++) b.add("trim", new THREE.BoxGeometry(0.04, 1.3, 0.08).translate(sx * (W / 2 - 0.005), 1.75, -1.1 + i * 0.9));
@@ -1838,7 +1715,6 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("snow", deformBlob(W - 0.3, 0.35, 4.4).translate(0, 2.4, 1.15));
   b.add("trim", new THREE.CylinderGeometry(0.22, 0.22, W - 0.4, 12).rotateZ(Math.PI / 2).translate(0, 0.95, 3.75));
   plateParts(b, 0, 0.75, 3.98, 1);
-  // front plough: curved blade (skewed), black rubber deflector on top, steel edge, bracing, marker rods
   const o = arc(-5.3, 0.7, 0.85, -0.95, 0.95, 10);
   const i2 = arc(-5.3, 0.7, 0.78, 0.95, -0.95, 10);
   const skew = (g: THREE.BufferGeometry) => g.translate(0, 0, 4.6).rotateY(0.32).translate(0, 0, -4.6);
@@ -1847,12 +1723,10 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("steel", skew(new THREE.BoxGeometry(3.6, 0.08, 0.1).translate(0, 0.05, -4.62)));
   for (const sx of [-1, 1]) {
     b.add("orange", skew(new THREE.BoxGeometry(0.05, 1.2, 0.55).translate(sx * 1.78, 0.7, -4.75)));
-    // red / white marker rods at the blade ends
     for (let k = 0; k < 4; k++) b.add(k % 2 ? "white" : "tail", skew(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 5).translate(sx * 1.7, 1.6 + k * 0.3, -4.45)));
     b.add("black", rod(sx * 0.6, 0.9, -3.75, sx * 0.9, 0.75, -4.4, 0.06));
   }
   b.add("steel", rod(0, 0.95, -3.75, 0, 0.8, -4.5, 0.08));
-  // side wing plough on its arm
   b.add("orange", bx(0.08, 0.6, 3.0, 1.62, 0.75, 0.2).rotateY(-0.12));
   b.add("rubber", new THREE.BoxGeometry(0.03, 0.15, 3.0).rotateY(-0.12).translate(1.7, 1.12, 0.2));
   b.add("steel", rod(1.25, 1.0, -0.6, 1.6, 0.9, -0.3, 0.05));
@@ -1860,24 +1734,16 @@ function plowShape(): { b: B; L: number; W: number } {
   return { b, L: 8, W };
 }
 
-// ---------------------------------------------------------------- public
-/** Deterministic look variant from a paint colour (the same parked car and taken car agree). */
-/** footprint of a drivable kind in a colour (cars: the style follows the paint, see carVariant) */
 export function shapeFoot(kind: string, color: string): [number, number, number] {
   const k = (["car", "taxi", "van", "police", "pickup", "snowmobile", "snowcat", "bus", "plow"] as string[]).includes(kind) ? (kind as ShapeKind) : null;
-  if (!k) return [0.3, 0.9, 0.9]; // kick sled
+  if (!k) return [0.3, 0.9, 0.9];
   return vehicleShape(k, k === "car" ? carVariant(color) : 1).foot!;
 }
-/**
- * A paint colour close to `hex` whose look variant (carVariant % N_CAR_VARIANTS) is `want`: the car's
- * style travels with its colour, so a parked / traffic car and the same car once taken always agree - and every
- * client derives the same thing. Flips only the low 3 bits of each channel (invisible).
- */
 export function paintForVariant(hex: string, want: number): string {
   const n = parseInt(hex.replace("#", ""), 16);
   for (let d = 0; d < 512; d++) {
-    const c = "#" + (n ^ ((d & 7) | (((d >> 3) & 7) << 8) | ((d >> 6) << 16))).toString(16).padStart(6, "0"); // low 3 bits of b, g, r
-    const rt = "#" + new THREE.Color(c).getHexString(); // as it comes back out of a THREE.Color (colour-managed round trip)
+    const c = "#" + (n ^ ((d & 7) | (((d >> 3) & 7) << 8) | ((d >> 6) << 16))).toString(16).padStart(6, "0");
+    const rt = "#" + new THREE.Color(c).getHexString();
     if (carVariant(rt) % N_CAR_VARIANTS === want % N_CAR_VARIANTS) return rt;
   }
   return hex;
@@ -1889,9 +1755,8 @@ export function carVariant(color: string): number {
 }
 
 const shapeCache = new Map<string, VShape>();
-/** Build (cached) a vehicle shape. Parts are shared: clone before mutating. */
 export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape {
-  const v = kind === "car" ? variant % N_CAR_VARIANTS : 1; // 8 body styles x 3 extras
+  const v = kind === "car" ? variant % N_CAR_VARIANTS : 1;
   const key = kind + v + (low ? "L" : "");
   const hit = shapeCache.get(key);
   if (hit) return hit;
@@ -1906,7 +1771,7 @@ export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape 
       if (bb.max.y > 0.12) {
         z0 = Math.min(z0, bb.min.z);
         z1 = Math.max(z1, bb.max.z);
-      } // footprint (skip flat ground bits)
+      }
     }
     sh.foot = [sh.W / 2, -z0, z1];
     for (const p of sh.parts) {
@@ -1917,7 +1782,7 @@ export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape 
       if (Math.max(sz.x, sz.y) < 0.15) continue;
       const c = bb.getCenter(new THREE.Vector3());
       const tail = p.role === "tail";
-      if (tail && c.z < 0) continue; // red marker bands up front (plough rods) are not tail lamps
+      if (tail && c.z < 0) continue;
       sh.lamps.push({ x: c.x, y: c.y, z: c.z + (c.z < 0 ? -0.12 : 0.12), tail });
     }
     return (shapeCache.set(key, sh), sh);
@@ -1976,8 +1841,7 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
       lamps: [],
     };
     if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) {
-      out.seatY = Math.min(A[1], Bp[1] - 0.79); // = hollowCabin's seat base `sy`
-      // = hollowCabin's seatZ / rearZ, so riders sit against the seat backs this model really has
+      out.seatY = Math.min(A[1], Bp[1] - 0.79);
       const zEnd = Math.max(...s.cabin.map((q) => q[0])),
         zr = (s.rearWin ? s.rearWin[1][0] : zEnd) - 0.08,
         sz = A[0] + 0.95;
@@ -2058,7 +1922,6 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
       beacons: [],
       lamps: [],
     };
-    // front singles, rear duals
     out.wheels = [-1, 1].flatMap((sx) => [
       { x: sx * (W / 2 - 0.2), z: -3.9, r: 0.5, w: 0.32, front: true },
       { x: sx * (W / 2 - 0.2), z: 3.4, r: 0.5, w: 0.3, front: false },
@@ -2082,7 +1945,6 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
       beacons: [],
       lamps: [],
     };
-    // front singles, tandem rear duals
     out.wheels = [-1, 1].flatMap((sx) => [
       { x: sx * 1.12, z: -2.9, r: 0.55, w: 0.4, front: true },
       ...[1.8, 3.0].flatMap((z) => [
@@ -2094,7 +1956,6 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
   return out;
 }
 
-/** Wheel parts placed in the vehicle frame (for merged consumers). */
 export function placedWheelParts(shape: VShape, detail = 1): VPart[] {
   const out: VPart[] = [];
   const style = shape.rim;
@@ -2107,7 +1968,6 @@ export function placedWheelParts(shape: VShape, detail = 1): VPart[] {
   return out;
 }
 
-/** Merge parts (keeping their baked colours). */
 export function mergeParts(parts: VPart[]): THREE.BufferGeometry | null {
   if (!parts.length) return null;
   const gs = parts.map((p) => {
@@ -2119,7 +1979,6 @@ export function mergeParts(parts: VPart[]): THREE.BufferGeometry | null {
   return mergeGeometries(gs, false);
 }
 
-/** Material class a role is drawn with: paint (tinted), matte, shiny (glass/chrome, env-mapped), light (unlit). */
 export function roleClass(role: Role): "paint" | "matte" | "shiny" | "glass" | "light" | "snow" {
   switch (role) {
     case "paint":
@@ -2143,9 +2002,7 @@ export function roleClass(role: Role): "paint" | "matte" | "shiny" | "glass" | "
   }
 }
 
-// ---------------------------------------------------------------- materials (shared)
 let env: THREE.CubeTexture | null = null;
-/** Tiny procedural winter environment (sky, pale horizon, dark tree line, snow) for glass / paint reflections. */
 export function vehicleEnv(): THREE.CubeTexture {
   if (env) return env;
   const face = (kind: "side" | "up" | "down") => {
@@ -2168,7 +2025,6 @@ export function vehicleEnv(): THREE.CubeTexture {
       gr.addColorStop(1, "#7f8c9c");
       g.fillStyle = gr;
       g.fillRect(0, 0, 32, 32);
-      // a few spruce tips on the tree line
       g.fillStyle = "#26303a";
       for (let x = 0; x < 32; x += 3) {
         const h = 2 + ((x * 7) % 5);
@@ -2189,7 +2045,6 @@ export function vehicleEnv(): THREE.CubeTexture {
 }
 
 let dirtyHooked = false;
-/** Paint material: Lambert + faint clear-coat reflection, lower body darkened by the `dirt` vertex attribute. */
 export function paintMaterial(color: THREE.ColorRepresentation, vertexColors = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color, envMap: vehicleEnv(), combine: THREE.AddOperation, reflectivity: 0.06, vertexColors });
   if (!vertexColors) {
@@ -2209,7 +2064,6 @@ export function paintMaterial(color: THREE.ColorRepresentation, vertexColors = f
 }
 void dirtyHooked;
 const paints = new Set<THREE.MeshLambertMaterial>();
-/** Forget a paint material made by paintMaterial() (call when disposing it). */
 export function releasePaint(m: THREE.Material): void {
   paints.delete(m as THREE.MeshLambertMaterial);
 }
@@ -2218,7 +2072,6 @@ export const VMAT = {
   matte: new THREE.MeshLambertMaterial({ vertexColors: true }),
   shiny: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x6a6a6a, combine: THREE.MixOperation, reflectivity: 0.3 }),
   light: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  /** see-through tinted glass (env reflection, both faces so the far window shows through the near one) */
   glass: new THREE.MeshPhongMaterial({
     vertexColors: true,
     shininess: 100,
@@ -2241,21 +2094,11 @@ function ensureEnv(): void {
 }
 
 let lastDark = -1;
-/**
- * Day/night for every vehicle material: reflections fade at night (an unlit sky isn't bright), lamps get bright enough to
- * bloom. `dark` 0 day .. 1 night. Cheap; call every frame from the traffic and the drive system.
- */
-/**
- * 0 = day .. 1 = night for vehicle lamps, the same curve as the sky (src/render/index.ts setHour):
- * full day 10:12-13:48, full night before 07:36 / after 16:24. (Lamps used to ramp on from 12:45 and hit full
- * night brightness at 15:15 - in daylight - so every car looked lit.)
- */
 export function skyNight(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
   return 1 - x * x * (3 - 2 * x);
 }
-/** colour scale of an unlit (MeshBasic) lamp lens that is OFF: follows the scene light so it doesn't glow at night */
 export const lensOff = (dark: number): number => 0.72 - 0.62 * dark;
 export function vehicleLighting(dark: number): void {
   ensureEnv();
@@ -2264,13 +2107,11 @@ export function vehicleLighting(dark: number): void {
   VMAT.shiny.reflectivity = 0.3 * (1 - 0.8 * dark);
   VMAT.glass.reflectivity = 0.32 * (1 - 0.8 * dark);
   for (const m of paints) m.reflectivity = 0.06 * (1 - 0.9 * dark);
-  VMAT.light.color.setScalar(0.8 + 2.8 * dark); // day: subtle running lights; night: blooms (threshold 3.5)
+  VMAT.light.color.setScalar(0.8 + 2.8 * dark);
 }
 export const vehicleDark = (): number => Math.max(0, lastDark);
 
-// ---------------------------------------------------------------- Finnish number plates (drive models)
 const plateCache = new Map<string, THREE.MeshLambertMaterial>();
-/** Fake Finnish-style plate text (three letters, dash, 1-3 digits) from a seed. No real plates intended. */
 export function fakePlate(seed: number): string {
   const L = "ABCEFGHIJKLMNOPRSTUVXYZ";
   let s = (seed * 2654435761) >>> 0;
@@ -2314,11 +2155,6 @@ export function plateMaterial(text: string): THREE.MeshLambertMaterial {
   return m;
 }
 
-// ---------------------------------------------------------------- low-tier lamp glow
-/**
- * Without bloom (Low tier) lamps would be flat dots at night. One additive Points draw holds a soft halo for every lit
- * head / tail lamp: traffic and the drive system push world positions each frame, the traffic render flushes.
- */
 class LampGlow {
   readonly points: THREE.Points;
   private pos: Float32Array;
@@ -2348,7 +2184,6 @@ class LampGlow {
     this.points.visible = false;
     this.points.name = "lampGlow";
   }
-  /** glow wanted at all this frame (no bloom, dark enough) - set by the traffic render */
   on = false;
   add(x: number, y: number, z: number, tail: boolean, k = 1): void {
     if (!this.on || this.n >= this.cap) return;
@@ -2388,7 +2223,6 @@ function haloTex(): THREE.Texture {
 }
 export const lampGlow = new LampGlow();
 const _lp = new THREE.Vector3();
-/** Push a shape's lamps transformed by `m` (world matrix). Heads only when `heads`. */
 export function pushLamps(shape: VShape, m: THREE.Matrix4, heads = true, k = 1): void {
   if (!lampGlow.on) return;
   for (const l of shape.lamps) {

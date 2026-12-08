@@ -9,7 +9,6 @@ import type { PitchWorld } from "./molkkyGround";
 
 export interface MgCtx {
   scene: THREE.Scene;
-  /** the world with the loader's placement handles (the mölkky pitch keeps clear of doors and props) */
   world: PitchWorld;
   npcs: NpcSystem;
   rig: CameraRig;
@@ -20,21 +19,14 @@ export interface MgCtx {
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
 }
 
-/** One minigame (render + input side). */
 export interface Minigame {
-  /** takes over the keyboard while true */
   readonly active: boolean;
-  /** key down/up while active (already filtered to non-repeat downs + all ups). */
   key(code: string, down: boolean): void;
   mouse(button: number, down: boolean): void;
-  /** pointer movement while active (optional: aiming) */
   look?(dx: number, dy: number): void;
-  /** player pose overlay while active (return smoothing rate) */
   pose(t: Pose, time: number): number | null;
   update(dt: number, s: SimState, camPos: THREE.Vector3): void;
-  /** NPC figures for the shared CharacterBatch (only called when near) */
   figures(b: CharacterBatch, time: number, camPos: THREE.Vector3): void;
-  /** world position for distance culling / minimap */
   readonly spot: { x: number; z: number } | null;
   quit(): void;
 }

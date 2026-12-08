@@ -69,30 +69,20 @@ export interface ThrowOptions {
 }
 
 const G = 9.81;
-/** physics sub-step (s) */
 const H = 1 / 120;
 /** seconds from letting go of R to the thing leaving the hands (arms whip forward first) */
 export const REL_T = 0.09;
-/** the whole release + follow-through */
 const FOLLOW_T = 0.5;
-/** a thing that's been flying / tumbling this long is put to rest */
 const MAX_AGE = 9;
-/** ghost (another player's throw) / indoor drink lying around this long, then it's gone */
 const GHOST_KEEP = 25;
-
-// ---------------------------------------------------------------- environment (outdoors / one interior)
 
 interface Env {
   indoor: boolean;
-  /** interior id (null outdoors) */
   room: string | null;
   parent: THREE.Object3D;
-  /** support height under (x, z) for something that was at height yPrev (ground, table tops, car roofs) */
   floor(x: number, z: number, yPrev: number): number;
   normal(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
-  /** soft snow (eats the bounce, puffs) */
   soft(x: number, z: number): boolean;
-  /** a horizontal obstacle at pos (radius r, height y): pushes pos (x, z) out, writes the normal; true when hit */
   wall(pos: THREE.Vector3, r: number, n: THREE.Vector3): { car: boolean } | null;
   ceil(x: number, z: number): number;
 }
@@ -104,7 +94,6 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
   const cars = () => getState().drive?.vehicles ?? [];
   const roofH = (k: string): number =>
     k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45;
-  /** local (along, across) of (x, z) in car v's frame */
   const local = (v: { x: number; z: number; yaw: number }, x: number, z: number): [number, number] => {
     const dx = x - v.x,
       dz = z - v.z;
@@ -141,7 +130,6 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
           return { car: false };
         }
       }
-      // street props: lamps, signs, benches… (thin posts / low boxes)
       const pp = propPhysicsRegistry.current;
       if (pp && pos.y < g + 5) {
         for (const k of pp.near(pos.x, pos.z, r, NEAR)) {
@@ -158,7 +146,6 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
           return { car: false };
         }
       }
-      // car sides (roofs are floors)
       for (const v of cars()) {
         if (Math.abs(v.x - pos.x) > 4 || Math.abs(v.z - pos.z) > 4) continue;
         const sp = VEHICLE_SPECS[v.kind];
@@ -169,7 +156,6 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
         if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
         const fx = -Math.sin(v.yaw),
           fz = -Math.cos(v.yaw);
-        // out through the nearest side
         if (ha - Math.abs(a) < hc - Math.abs(c)) {
           const s = Math.sign(a) || 1;
           n.set(fx * s, 0, fz * s);
@@ -189,7 +175,6 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
   };
 }
 
-/** furniture tops: solids (tables, the counter) get the height of the prop standing in them */
 function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THREE.Object3D): Env {
   const tops = lay.solids.map((b) => {
     let h = 0.8;
@@ -201,7 +186,6 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
     }
     return { b, h };
   });
-  // walkable rects back out to the walls (the collider insets them by 0.3)
   const walk = col.walk.map((w) => ({ x0: w.x0 - 0.3, z0: w.z0 - 0.3, x1: w.x1 + 0.3, z1: w.z1 + 0.3 }));
   return {
     indoor: true,
@@ -242,7 +226,6 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
         }
         return { car: false };
       }
-      // walls: stay inside the union of the rooms (shrunk by r)
       let best = Infinity,
         bx = pos.x,
         bz = pos.z;
@@ -267,42 +250,30 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
   };
 }
 
-// ---------------------------------------------------------------- a flying thing
-
 interface Flyer {
   kind: ThrowKind;
   def: ThrowDef;
   env: Env;
   obj: THREE.Group;
   half: THREE.Vector3;
-  /** corners of the body box (model axes) */
   corners: THREE.Vector3[];
-  /** inverse inertia (model axes) */
   invI: THREE.Vector3;
   v: THREE.Vector3;
   w: THREE.Vector3;
   age: number;
   phase: "fly" | "rest" | "gone";
-  /** touched the ground / something since the throw */
   touched: boolean;
   calm: number;
   restT: number;
   sndT: number;
-  /** another player's throw: just for show */
   ghost: boolean;
-  /** people already hit (NPC bodies) / players (ids) */
   hit: Set<Body>;
   hitP: Set<number>;
-  /** weapon durability carried along (thrown weapons wear like swung ones) */
   dur: number;
-  /** the drink it was (glass / can) */
   item: ItemId | null;
   total: number;
-  /** the throw was handed over to the sim (lying on the ground now) */
   landed: boolean;
 }
-
-// ---------------------------------------------------------------- shards / splinters (pooled)
 
 interface Shard {
   m: THREE.Mesh;
@@ -385,8 +356,6 @@ class Shards {
   }
 }
 
-// ---------------------------------------------------------------- the aim arc
-
 const ARC_DOTS = 40;
 class Arc {
   readonly group = new THREE.Group();
@@ -409,11 +378,10 @@ class Arc {
   hide(): void {
     this.group.visible = false;
   }
-  /** dots along the flight of a point thrown from p0 with v0 (drag k) until it hits something */
   show(env: Env, p0: THREE.Vector3, v0: THREE.Vector3, k: number, charge: number, time: number): void {
     if (this.group.parent !== env.parent) env.parent.add(this.group);
     this.group.visible = true;
-    this.mat.color.setHSL(0.13 - 0.13 * charge, 0.9, 0.75 + 0.2 * (1 - charge)); // white-ish → warm with power
+    this.mat.color.setHSL(0.13 - 0.13 * charge, 0.9, 0.75 + 0.2 * (1 - charge));
     const P = A_P.copy(p0),
       V = A_V.copy(v0);
     const m = A_M;
@@ -451,8 +419,6 @@ const A_P = new THREE.Vector3(),
   A_M = new THREE.Matrix4(),
   A_C = new THREE.Vector3(),
   A_N = new THREE.Vector3();
-
-// ---------------------------------------------------------------- poses
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -522,8 +488,6 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
   p.expr = 1;
 }
 
-// ---------------------------------------------------------------- lines
-
 const HEAVY_LINES = [
   "A CHAIR?! Who throws a CHAIR?!",
   "Ow! Perkele!",
@@ -532,8 +496,6 @@ const HEAVY_LINES = [
   "Okay. OKAY. You're dead.",
 ];
 const LIGHT_LINES = ["Hey!", "Did you just throw that at me?", "Not cool, tourist!", "Ow! My hat!", "Mitä vittua?!", "Really? REALLY?"];
-
-// ---------------------------------------------------------------- scratch vectors
 
 const V1 = new THREE.Vector3(),
   V2 = new THREE.Vector3(),
@@ -547,15 +509,12 @@ const N1 = new THREE.Vector3(),
 const P0 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** world inverse inertia applied to x (in place) */
 function applyInvI(f: Flyer, x: THREE.Vector3): THREE.Vector3 {
   Q2.copy(f.obj.quaternion).invert();
   x.applyQuaternion(Q2);
   x.set(x.x * f.invI.x, x.y * f.invI.y, x.z * f.invI.z);
   return x.applyQuaternion(f.obj.quaternion);
 }
-
-// ---------------------------------------------------------------- the system
 
 type Wind = { phase: "wind"; kind: ThrowKind; charge: number; t: number } | { phase: "rel"; kind: ThrowKind; charge: number; t: number; fired: boolean };
 
@@ -569,19 +528,15 @@ export class ThrowGlue {
   private net: Net | null = null;
   private wind: Wind | null = null;
   private acc = 0;
-  /** remote throw animations: player id -> clock time of the release */
   private remoteRel = new Map<number, { t: number; big: boolean }>();
-  /** indoor weapons lying on the floor of the current room (by ground id) */
   private indoorObjs = new Map<number, THREE.Object3D>();
   private indoorKey = "";
   private indoorGroup = new THREE.Group();
-  /** grabbed chairs hidden in the room's merged mesh: geometry -> original index */
   private hidden = new Map<THREE.BufferGeometry, { index: THREE.BufferAttribute | null; pos: Float32Array | null }>();
   private hiddenRoom: string | null = null;
   private hinted = false;
   private clock = 0;
   private stateRef: SimState | null = null;
-  /** debug / tests */
   readonly stats = {
     thrown: 0,
     hits: 0,
@@ -592,9 +547,7 @@ export class ThrowGlue {
     last: null as null | { kind: string; x: number; z: number; dist: number; speed: number },
   };
   private lastFrom = new THREE.Vector3();
-  /** turn to where the camera looks while winding up (tests switch it off for side-on screenshots) */
   aimWithCamera = true;
-  /** outdoors, snowballs fly with src/snowball (shared-clock ballistics, wind, relay); null = the old way */
   snowball: {
     velocity: (s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3) => THREE.Vector3;
     fire: (s: SimState, from: THREE.Vector3, v: THREE.Vector3, charge: number) => boolean;
@@ -606,7 +559,6 @@ export class ThrowGlue {
     this.puffs = new SnowPuffs(o.scene, (x, z) => o.world.heightAt(x, z));
     this.indoorGroup.name = "thrown-indoor";
     o.interiors.scene.add(this.indoorGroup);
-    // the local player's pose: outdoors (avatar overlay) and indoors (after the bar-fight layer, which would
     // otherwise put the guard up over the throw)
     o.avatar.toss = (t, mode) => this.localPose(t, mode === "walk" || mode === "ski");
     const life = o.interiors.lifeView;
@@ -618,7 +570,6 @@ export class ThrowGlue {
     };
     remoteToss.pose = (id, p) => this.remotePose(id, p);
     o.interiors.fight.onGrab = (seat) => this.hideSeat(seat);
-    // E on a weapon lying on an interior floor: pick it up again
     registerAction({
       id: "throw:pickIndoor",
       priority: PRIORITY.interior + 30,
@@ -640,9 +591,6 @@ export class ThrowGlue {
     net.onThrown = (id, item, x, y, z, vx, vy, vz) => this.remoteThrow(id, item, x, y, z, vx, vy, vz);
   }
 
-  // ------------------------------------------------------------------ what's in hand
-
-  /** The thing you'd throw right now (null = nothing throwable / can't throw here). */
   held(s: SimState): ThrowKind | null {
     const p = s.player;
     if (s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject) return null;
@@ -656,14 +604,10 @@ export class ThrowGlue {
     return null;
   }
 
-  /** (touch / HUD) something throwable is in hand */
   canThrow(): boolean {
     return !!this.held(this.o.getState());
   }
 
-  // ------------------------------------------------------------------ input
-
-  /** R down: start winding up. Returns true when it did something. */
   press(): boolean {
     const s = this.o.getState();
     const k = this.held(s);
@@ -673,7 +617,6 @@ export class ThrowGlue {
     return true;
   }
 
-  /** R up: let go. */
   release(): void {
     const w = this.wind;
     if (!w || w.phase !== "wind") return;
@@ -685,14 +628,11 @@ export class ThrowGlue {
     return this.wind?.phase === "wind";
   }
 
-  // ------------------------------------------------------------------ poses
-
   private localPose(p: Pose, ok: boolean): number | null {
     const w = this.wind;
     if (!w || !ok) return null;
     const big = THROW[w.kind].big;
     if (w.phase === "wind") {
-      // the first moment lifts it into position, then the charge winds further
       tossPose(p, big, Math.min(1, w.charge * 0.8 + Math.min(1, w.t / 0.25) * 0.2), -1);
       return 14;
     }
@@ -712,8 +652,6 @@ export class ThrowGlue {
     return t < REL_T ? 30 : 16;
   }
 
-  // ------------------------------------------------------------------ aim + launch
-
   private env(s: SimState): Env | null {
     if (!s.interior) return this.outEnv;
     const id = s.interior.id;
@@ -725,7 +663,6 @@ export class ThrowGlue {
     return this.inEnv;
   }
 
-  /** where the local player is (interior-local inside) */
   private me(s: SimState): { x: number; y: number; z: number; yaw: number } {
     const it = s.interior;
     return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: s.player.yaw };
@@ -739,21 +676,19 @@ export class ThrowGlue {
     const big = THROW[k].big;
     if (!s.interior && !big) {
       this.o.crime.view.handPos(out, handYaw);
-      // (render position ≈ sim position; keep it at shoulder height or above so it clears the body)
       out.y = Math.max(out.y, this.o.avatar.root.position.y + 1.45);
       out.x += fx * 0.2;
       out.z += fz * 0.2;
       return out;
     }
     const rx = -fz,
-      rz = fx; // right
+      rz = fx;
     const base = s.interior ? m.y : this.o.avatar.root.position.y;
     const bx = s.interior ? m.x : this.o.avatar.root.position.x,
       bz = s.interior ? m.z : this.o.avatar.root.position.z;
     return big ? out.set(bx + fx * 0.45, base + 1.95, bz + fz * 0.45) : out.set(bx + fx * 0.35 + rx * 0.18, base + 1.6, bz + fz * 0.35 + rz * 0.18);
   }
 
-  /** nearest person in a narrow cone ahead (aim assist): NPCs + other players (same room inside) */
   private aimTarget(s: SimState, from: THREE.Vector3, yaw: number, range: number): THREE.Vector3 | null {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
@@ -783,7 +718,6 @@ export class ThrowGlue {
     return best;
   }
 
-  /** horizontal distance flown (point mass with drag) before coming down to height ty */
   private reach(from: THREE.Vector3, speed: number, elev: number, k: number, ty: number): number {
     let x = 0,
       y = from.y,
@@ -801,7 +735,6 @@ export class ThrowGlue {
     return x;
   }
 
-  /** launch velocity for a throw of k with charge c from `from` facing yaw (aim assist when someone's in the cone) */
   private velocity(s: SimState, k: ThrowKind, c: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3): THREE.Vector3 {
     if (k === "snowball" && this.snowball && !s.interior) return this.snowball.velocity(s, c, from, yaw, out);
     const d = THROW[k];
@@ -829,7 +762,6 @@ export class ThrowGlue {
     }
     out.set(fx * speed * Math.cos(elev), speed * Math.sin(elev), fz * speed * Math.cos(elev));
     if (!s.interior) {
-      // the run-up carries into the throw (skiing past and lobbing a can)
       const p = s.player;
       if (Number.isFinite(p.vx) && Number.isFinite(p.vz)) {
         out.x += p.vx * 0.7;
@@ -855,7 +787,6 @@ export class ThrowGlue {
       if (!wp || wp.id !== k) return;
       this.o.commands.push({ type: "crime", cmd: { a: "toss" } });
     }
-    // src/snowball flies it (and tells the room)
     if (k === "snowball" && this.snowball && !s.interior && this.snowball.fire(s, from, v, charge)) {
       this.stats.thrown++;
       return;
@@ -869,7 +800,6 @@ export class ThrowGlue {
     this.stats.last = { kind: k, x: from.x, z: from.z, dist: 0, speed: v.length() };
     audio.play("whoosh", { x: from.x, y: from.y, z: from.z }, { gain: 0.35 + 0.35 * charge, pitch: THROW[k].big ? 0.7 : 1.25 });
     this.net?.sendThrow(throwCode(k), from.x, from.y, from.z, v.x, v.y, v.z);
-    // in a bar: a chair through the air (or a glass) is the start of a bar fight, hit or miss
     if (s.interior && (THROW[k].mass >= 1.5 || THROW[k].breaks === "glass")) this.o.interiors.fight.thrownIn();
     if (!this.hinted && THROW[k].big) {
       this.hinted = true;
@@ -877,13 +807,11 @@ export class ThrowGlue {
     }
   }
 
-  /** a thrown thing starts flying */
   private spawn(env: Env, k: ThrowKind, from: THREE.Vector3, v: THREE.Vector3, ghost: boolean): Flyer {
     const def = THROW[k];
     const model = thrownModel(k);
     const obj = model.obj;
     obj.position.copy(from);
-    // in-hand orientation: long things point forward (javelin-ish), the chair goes over upright, the rest tilted
     const yaw = Math.atan2(-v.x, -v.z);
     Q1.setFromAxisAngle(UP, yaw);
     const long = k === "pole" || k === "ski" || k === "shovel" || k === "sign" || k === "baguette";
@@ -903,12 +831,10 @@ export class ThrowGlue {
           new THREE.Vector3(0, 0, h.z),
           new THREE.Vector3(0, 0, -h.z),
         );
-    // box inertia (half extents); a little lighter than solid so things tumble lively
     const m = def.mass;
     const Ix = (m / 3) * (h.y * h.y + h.z * h.z) * 0.8,
       Iy = (m / 3) * (h.x * h.x + h.z * h.z) * 0.8,
       Iz = (m / 3) * (h.x * h.x + h.y * h.y) * 0.8;
-    // tumble end over end along the throw (top goes forward), plus a little deterministic yaw spin
     const hl = Math.hypot(v.x, v.z) || 1;
     const sp = Math.min(1, v.length() / def.vmax);
     const w = new THREE.Vector3(v.z / hl, 0, -v.x / hl).multiplyScalar(-def.spin * (0.4 + 0.6 * sp));
@@ -941,15 +867,13 @@ export class ThrowGlue {
     return f;
   }
 
-  // ------------------------------------------------------------------ remote throws
-
   private remoteThrow(id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): void {
     const k = throwFromCode(item);
     if (!k || !this.net) return;
     const s = this.o.getState();
     const r = this.net.remotes.map.get(id);
     const room = r?.cur?.interior || "";
-    if (room !== (s.interior?.id ?? "")) return; // somewhere else
+    if (room !== (s.interior?.id ?? "")) return;
     const env = this.env(s);
     if (!env) return;
     if (!room && Math.hypot(x - s.player.x, z - s.player.z) > 250) return;
@@ -959,13 +883,10 @@ export class ThrowGlue {
     audio.play("whoosh", { x, y, z }, { gain: 0.45, pitch: THROW[k].big ? 0.7 : 1.25 });
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, paused: boolean): void {
     const s = this.o.getState();
     this.clock += dt;
     if (s !== this.stateRef) {
-      // new game / loaded save: drop what was flying
       this.stateRef = s;
       for (const f of this.flyers) f.obj.removeFromParent();
       this.flyers.length = 0;
@@ -974,10 +895,8 @@ export class ThrowGlue {
       this.shards.clear();
     }
     const step = paused ? 0 : dt;
-    // chairs picked up in a room come back when you leave it
     if (this.hiddenRoom && this.hiddenRoom !== (s.interior?.id ?? null)) this.restoreSeats();
     if (this.inEnv && this.inEnv.room !== s.interior?.id) {
-      // flying / lying things in a room you left
       for (const f of this.flyers)
         if (f.env === this.inEnv) {
           f.obj.removeFromParent();
@@ -997,7 +916,6 @@ export class ThrowGlue {
         f.sndT -= step;
         if (f.phase === "rest") {
           f.restT += step;
-          // the sim's ground weapon (src/player/crime.ts / this.indoor) takes over the mesh after a moment
           if ((f.landed && f.restT > 0.5) || f.restT > GHOST_KEEP) {
             f.obj.removeFromParent();
             f.phase = "gone";
@@ -1023,14 +941,12 @@ export class ThrowGlue {
     }
     w.t += dt;
     if (w.phase === "wind") {
-      // knocked down / dropped it / sat down / went in or out: no throw
       if (this.held(s) !== w.kind) {
         this.wind = null;
         this.arc.hide();
         return;
       }
       w.charge = Math.min(1, w.charge + dt / THROW[w.kind].charge);
-      // face where the camera looks while aiming
       const target = this.o.rig.yaw;
       const turn = (y: number) => {
         let d = target - y;
@@ -1057,8 +973,6 @@ export class ThrowGlue {
     if (w.t >= FOLLOW_T) this.wind = null;
   }
 
-  // ------------------------------------------------------------------ physics
-
   private physics(s: SimState, f: Flyer, h: number): void {
     const env = f.env;
     const p = f.obj.position,
@@ -1078,10 +992,8 @@ export class ThrowGlue {
       q.premultiply(Q1).normalize();
     }
     f.age += 0; // (age advances per frame)
-    // people first (while it's moving with some pace)
     if (!f.ghost && sp > 2.2 && this.hitPeople(s, f)) return;
     if (f.phase !== "fly") return;
-    // walls / furniture / props / cars (the body as a ball of ~its half size)
     const rad = Math.min(0.32, Math.max(0.06, (f.half.x + f.half.z) * 0.5));
     V2.copy(p);
     const wall = env.wall(V2, rad, N1);
@@ -1092,7 +1004,6 @@ export class ThrowGlue {
         const e = def.bounce * 0.8;
         if (this.breaks(f, -vn, false)) return this.shatter(f, N1);
         v.addScaledVector(N1, -(1 + e) * vn);
-        // scrape: lose some speed along the wall, pick up a spin
         v.x *= 0.75;
         v.z *= 0.75;
         w.addScaledVector(V1.crossVectors(N1, v), 0.6);
@@ -1107,7 +1018,6 @@ export class ThrowGlue {
       v.y *= -0.3;
       p.y = ceil - 0.15;
     }
-    // ground contacts at the corners
     let depth = 0,
       n = 0,
       iv = 0,
@@ -1125,14 +1035,12 @@ export class ThrowGlue {
       gy = g;
       if (d > depth) depth = d;
       env.normal(wx, wz, N1);
-      soft = env.soft(wx, wz) && g < env.floor(wx, wz, -1e9) + 0.01; // car roofs aren't snow
-      // velocity of the contact point
+      soft = env.soft(wx, wz) && g < env.floor(wx, wz, -1e9) + 0.01;
       V3.crossVectors(w, R1).add(v);
       const vn = V3.dot(N1);
       if (vn >= 0) continue;
       iv = Math.max(iv, -vn);
       const e = soft ? 0.06 : -vn < 1 ? 0 : def.bounce;
-      // normal impulse
       V4.crossVectors(R1, N1);
       applyInvI(f, V4);
       V5.crossVectors(V4, R1);
@@ -1141,7 +1049,6 @@ export class ThrowGlue {
       v.addScaledVector(N1, jn / def.mass);
       V4.crossVectors(R1, N1).multiplyScalar(jn);
       w.add(applyInvI(f, V4));
-      // friction (Coulomb, clamped to stopping the slide)
       V3.crossVectors(w, R1).add(v);
       const un = V3.dot(N1);
       V3.addScaledVector(N1, -un);
@@ -1160,15 +1067,13 @@ export class ThrowGlue {
       }
     }
     if (n > 0) {
-      p.y += depth; // out of the ground
+      p.y += depth;
       if (iv > 0.6) {
         if (this.breaks(f, iv, soft)) return this.shatter(f, N1.set(0, 1, 0));
         if (!f.touched || iv > 2) this.impact(f, iv, soft ? "snow" : "ground", gy);
-        // a heavy thing landing next to a table: the glasses on it fly
         if (env.indoor && def.mass >= 1.5 && iv > 3 && !f.ghost) this.o.interiors.fight.spillAt(p.x, p.z, v.x, v.z);
       }
       f.touched = true;
-      // rolling resistance on the ground; snow holds things where they land
       const damp = soft ? 6 : 2.2;
       w.multiplyScalar(1 / (1 + damp * h));
       if (soft) {
@@ -1185,14 +1090,12 @@ export class ThrowGlue {
     if (f.calm > 0.3 || f.age > MAX_AGE || lost) this.settle(s, f, lost);
   }
 
-  /** breaks on this impact? (glass on anything hard, a snowball on anything) */
   private breaks(f: Flyer, iv: number, soft: boolean): boolean {
     if (f.def.breaks === "snow") return iv > 0.5;
     if (f.def.breaks === "glass") return !soft && iv > 2.2;
     return false;
   }
 
-  /** impact sounds (and a snow puff outdoors) */
   private impact(f: Flyer, iv: number, what: "ground" | "snow" | "wall" | "car" | "body", gy?: number): void {
     const p = f.obj.position;
     if (what === "snow" && iv > 1.5 && !f.env.indoor)
@@ -1240,7 +1143,6 @@ export class ThrowGlue {
     }
   }
 
-  /** glass shatters / a snowball bursts / a chair breaks into kindling: it's gone */
   private shatter(f: Flyer, n: THREE.Vector3): void {
     const p = f.obj.position;
     const env = f.env;
@@ -1262,7 +1164,6 @@ export class ThrowGlue {
     f.phase = "gone";
   }
 
-  /** lands for good: the sim gets a weapon / an empty lying there (pick it up again) */
   private settle(s: SimState, f: Flyer, lost: boolean): void {
     f.phase = "rest";
     f.restT = 0;
@@ -1284,7 +1185,7 @@ export class ThrowGlue {
     if (room && room !== s.interior?.id) return;
     if (f.kind === "glass" || f.kind === "can") {
       if (f.env.indoor || !f.item) {
-        f.restT = GHOST_KEEP - 15; // indoors: the staff pick it up in a bit
+        f.restT = GHOST_KEEP - 15;
         return;
       }
       const g = this.o.world.heightAt(p.x, p.z);
@@ -1298,8 +1199,6 @@ export class ThrowGlue {
     });
     f.landed = true;
   }
-
-  // ------------------------------------------------------------------ hitting people
 
   private hitPeople(s: SimState, f: Flyer): boolean {
     const p = f.obj.position,
@@ -1329,7 +1228,7 @@ export class ThrowGlue {
       }
     } else {
       for (const b of this.o.npcs.bodies) {
-        if ((!b.role && b.kind !== "wild") || b.role === "driver" || b.role === "game" || f.hit.has(b)) continue; // small forest animals can be hit too (not a carcass)
+        if ((!b.role && b.kind !== "wild") || b.role === "driver" || b.role === "game" || f.hit.has(b)) continue;
         if (Math.abs(b.x - p.x) > 1.5 || Math.abs(b.z - p.z) > 1.5) continue;
         if (Math.hypot(b.x - p.x, b.z - p.z) > b.r + rad || p.y < b.y - 0.1 || p.y > b.y + b.h + 0.2) continue;
         if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
@@ -1343,7 +1242,6 @@ export class ThrowGlue {
       }
     }
     if (victim) f.hit.add(victim);
-    // other players (outdoors / the same room): the validated hit path
     if (!hitAny && this.net) {
       const room = s.interior?.id ?? "";
       for (const [id, r] of this.net.remotes.map) {
@@ -1364,14 +1262,12 @@ export class ThrowGlue {
     this.stats.hits++;
     this.impact(f, sp, "body");
     if (victim) {
-      // a line from the victim, and it counts like a punch (or worse) with the poliisi / the bar
       const heavy = f.def.mass >= 1.5;
-      // (indoors the bar-fight engine already has them shout / groan)
       if (!f.env.indoor && victim.kind !== "deer" && victim.kind !== "bear" && victim.kind !== "moose" && victim.kind !== "wild" && Math.random() < 0.7) {
         const line = heavy ? HEAVY_LINES[Math.floor(Math.random() * HEAVY_LINES.length)] : LIGHT_LINES[Math.floor(Math.random() * LIGHT_LINES.length)];
         this.o.npcs.say(line, victim.x, victim.y + victim.h + 0.3, victim.z);
       }
-      const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild"; // src/player/hunting.ts judges a wild animal
+      const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild";
       if (!animal) {
         const heat = f.kind === "glass" || f.kind === "can" ? 4 : WEAPONS[f.kind as WeaponId].heat;
         if (heat > 0)
@@ -1408,7 +1304,6 @@ export class ThrowGlue {
         }
       }
     }
-    // glass breaks on people; anything else drops off them
     if (f.def.breaks) {
       this.shatter(f, N1.set(-fx, 0, -fz));
       return true;
@@ -1427,8 +1322,6 @@ export class ThrowGlue {
     f.w.multiplyScalar(0.5).addScaledVector(V1.set(-fz, 0, fx), 3);
     return false;
   }
-
-  // ------------------------------------------------------------------ indoors: weapons on the floor, hidden chairs
 
   private indoorNear(s: SimState): { id: number; w: WeaponId } | null {
     const it = s.interior;
@@ -1467,7 +1360,6 @@ export class ThrowGlue {
       }
   }
 
-  /** a chair / stool picked up off its spot: cut it out of the room's merged furniture mesh */
   private hideSeat(seat: number): void {
     const s = this.o.getState();
     const id = s.interior?.id;
@@ -1521,9 +1413,6 @@ export class ThrowGlue {
     this.hiddenRoom = null;
   }
 
-  // ------------------------------------------------------------------ debug / tests
-
-  /** window.__leviThrow.debug() */
   debug(): {
     wind: string | null;
     charge: number;

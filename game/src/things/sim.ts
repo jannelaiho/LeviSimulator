@@ -19,36 +19,23 @@ import type { MenuEntry } from "../sim/items";
 import { heatAt, heatSources, type HeatSource } from "../world/heat";
 
 export interface ThingsState {
-  /** game minutes of hand warmer left */
   warmers: number;
-  /** logs carried (0 / 1) */
   logs: number;
-  /** heat id -> game time until a fed log burns down (local) */
   fed: Record<string, number>;
-  /** grill id -> game time until it goes out (local) */
   lit: Record<string, number>;
-  /** grill id where the makkara was already done this lighting */
   grilled: Record<string, number>;
   /** seconds standing right in a flame */
   close: number;
   singeCd: number;
   warmCd: number;
-  /** last warmth this step (render hint: hands-out pose, tests) */
   heat: number;
-  /** one card pack from a mailbox per trip (src/cards) */
   mailPack?: boolean;
   mailN: number;
   atm: AtmState;
-  /** a vending machine holding your snack hostage */
   jam: { id: string; item: string; price: number } | null;
-  /** the last command that reports back to the glue (ATM menu refresh, a mailbox pack): its tag and outcome */
   res?: { tag: number; pack: boolean };
 }
 
-/**
- * What the glue asks for (src/things/index.ts): every change to SimState.things goes through these on the
- * command queue. `tag` marks commands whose outcome the glue waits for (it reads `res`).
- */
 export type ThingsCommand =
   | { a: "atm"; id: string; tag: number }
   | { a: "vend"; machine: string; id: string }
@@ -61,19 +48,14 @@ export type ThingsCommand =
   | { a: "grill"; heat: string };
 
 export interface AtmState {
-  /** holiday account balance (€) */
   bank: number;
-  /** overdraft owed (€), paid back from the next money in */
   debt: number;
-  /** game day of the last withdrawal / parents' transfer / overdraft */
   wdDay: number;
   parentsDay: number;
   odDay: number;
-  /** the card is inside a machine until the day after this */
   eatenDay: number;
 }
 
-/** Numbers (see the report): the account is finite; new money only arrives when you are nearly broke. */
 export const ATM = {
   BANK_START: 600,
   WITHDRAW: 200,
@@ -85,7 +67,6 @@ export const ATM = {
   EAT_INTOX: 60,
   EAT_P: 0.12,
 } as const;
-/** game minutes */
 export const WARMER_MIN = 180;
 export const LOG_MIN = 120;
 export const GRILL_MIN = 240;
@@ -124,12 +105,10 @@ const EMPTY: ThingsState = {
   jam: null,
 };
 
-/** Read-only: the things state, or the starting values when nothing has happened yet (creates nothing). */
 export function thingsView(s: SimState): Readonly<ThingsState> {
   return (s as { things?: ThingsState }).things ?? EMPTY;
 }
 
-/** The glue's reading of an ATM: is the card stuck inside today? */
 export function atmCardIn(s: SimState): boolean {
   return thingsView(s).atm.eatenDay === day(s);
 }
@@ -143,7 +122,6 @@ function report(s: SimState, tag: number, pack: boolean): void {
   thingsOf(s).res = { tag, pack };
 }
 
-/** Apply one command. Returns an item to buy through the normal buy path (the vending machine), else null. */
 export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | null {
   switch (cmd.a) {
     case "atm":
@@ -186,7 +164,6 @@ export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | nu
   return null;
 }
 
-/** Local multiplier for a source: fed log 1.6, lit grill 1, else 0 (= as the world has it). */
 export function boostOf(s: SimState, h: HeatSource): number {
   const t = (s as { things?: ThingsState }).things;
   if (!t) return 0;
@@ -195,7 +172,6 @@ export function boostOf(s: SimState, h: HeatSource): number {
   return 0;
 }
 
-/** the state boostNow reads: set just before each heatAt call, so the tick passes no new closure */
 let boostState: SimState | null = null;
 const boostNow = (h: HeatSource): number => (boostState ? boostOf(boostState, h) : 0);
 
@@ -212,7 +188,6 @@ const WARM = [
 ];
 const DRY = "Steam rises off you by the fire. Your jeans unfreeze with a sad crackle. Dry-ish!";
 
-/** Every sim step, after sim/coat.ts: heat effects outdoors, timers. */
 export function tickThings(s: SimState, w: SimWorld, dt: number): void {
   void w;
   const t = (s as { things?: ThingsState }).things;
@@ -241,7 +216,6 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     T.close = 0;
     return;
   }
-  // thaw: the coat chill rises 1.4-2.3 /s outdoors in a hoodie (sim/coat.ts); a fire basket at ~1.5 m beats it
   let was = false;
   const c = s.coat;
   if (c && c.chill > 0) {
@@ -261,12 +235,11 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     ice.wet = Math.max(0, ice.wet - heat * 5 * dt);
     if (before > 0 && ice.wet <= 0) toast(s, DRY, "good");
   }
-  s.stats.warmth = clamp(s.stats.warmth + heat * 2 * dt, 0, 100); // (pinned at 100 today; here for when cold comes back)
+  s.stats.warmth = clamp(s.stats.warmth + heat * 2 * dt, 0, 100);
   if (was && T.warmCd <= 0 && hit.heat > 0.3) {
     T.warmCd = 90;
     toast(s, pick(s, WARM), "good");
   }
-  // singe: standing (almost) in an open flame
   if (near?.flame && dist < 1.15 && p.speed < 0.6) {
     T.close += dt;
     if (T.close > 6 && T.singeCd <= 0) {
@@ -277,8 +250,6 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     }
   } else T.close = Math.max(0, T.close - dt * 2);
 }
-
-// ------------------------------------------------------------------ Rahaa ATM
 
 const RECEIPT = [
   'The receipt adds: "Have you considered NOT buying the €19 burger?"',
@@ -291,7 +262,6 @@ function atmDay(s: SimState): { a: AtmState; d: number } {
   return { a: thingsOf(s).atm, d: day(s) };
 }
 
-/** What the machine offers now (menu entries; ids "atm:*"). */
 export function atmMenu(s: SimState): MenuEntry[] {
   const a = thingsView(s).atm,
     d = day(s);
@@ -308,7 +278,6 @@ export function atmMenu(s: SimState): MenuEntry[] {
   return out;
 }
 
-/** Money into the account pays the overdraft first. */
 function payDebt(a: AtmState): number {
   const pay = Math.min(a.debt, Math.max(0, a.bank));
   a.debt -= pay;
@@ -316,7 +285,6 @@ function payDebt(a: AtmState): number {
   return pay;
 }
 
-/** Run a menu choice. Returns true if the menu should stay open (refreshed). */
 export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
   const { a, d } = atmDay(s);
   const st = s.stats;
@@ -324,7 +292,6 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
     return (
       void toast(s, `${name}: "CARD RETAINED. CONTACT YOUR BANK." It is Saturday night in Lapland. Your bank is asleep. Try again tomorrow.`, "bad"), false
     );
-  // drunk: the machine may keep the card (back tomorrow)
   if ((id === "atm:withdraw" || id === "atm:parents" || id === "atm:overdraft") && st.intox > ATM.EAT_INTOX && rand(s) < ATM.EAT_P) {
     a.eatenDay = d;
     toast(
@@ -369,7 +336,6 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
         "good",
       );
       if (a.wdDay === d && a.bank > 0) {
-        // the transfer is for emergencies: let one more withdrawal through today
         a.wdDay = 0;
       }
       return true;
@@ -386,13 +352,10 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
   return false;
 }
 
-// ------------------------------------------------------------------ vending machine
-
 export interface VendItem {
   id: string;
   label: string;
   price: number;
-  /** an ItemId bought through the normal buy path (sim/commands.ts); absent = handled here */
   item?: string;
 }
 export const VEND: VendItem[] = [
@@ -408,10 +371,6 @@ export function vendMenu(s: SimState, machine: string): MenuEntry[] {
   return VEND.map((v) => ({ kind: "action" as const, id: v.id, label: v.label, price: v.price }));
 }
 
-/**
- * Pay; maybe jam. Returns the item id to buy through the normal path (the caller pushes { type: "buy" } and the
- * price is refunded first so the buy path charges it), "warmers" when handled, or null (jammed / no money).
- */
 export function vendPick(s: SimState, machine: string, id: string): string | null {
   const v = VEND.find((q) => q.id === id);
   if (!v) return null;
@@ -435,10 +394,6 @@ export function vendPick(s: SimState, machine: string, id: string): string | nul
   return v.item;
 }
 
-/**
- * The machine holding your snack is not in this world any more (a save from before it moved): the price comes back
- * and the jam is forgotten, so no "thump it" waits at a machine that is not there.
- */
 export function vendGone(s: SimState, machine: string): void {
   const t = thingsOf(s);
   const j = t.jam;
@@ -447,7 +402,6 @@ export function vendGone(s: SimState, machine: string): void {
   s.stats.money += j.price;
 }
 
-/** A thump: 60 % it drops (returns what to hand out, money already paid), else a line. */
 export function vendThump(s: SimState, machine: string): string | null {
   const t = thingsOf(s);
   const j = t.jam;
@@ -459,7 +413,7 @@ export function vendThump(s: SimState, machine: string): string | null {
       toast(s, "THUMP. The hand warmers drop. Violence: 1, vending machine: 0.", "good");
       return "warmers";
     }
-    s.stats.money += j.price; // the buy path charges it again
+    s.stats.money += j.price;
     toast(s, "THUMP. It drops! The machine hums, defeated.", "good");
     return j.item;
   }
@@ -475,8 +429,6 @@ export function vendThump(s: SimState, machine: string): string | null {
   return null;
 }
 
-// ------------------------------------------------------------------ yard bits
-
 const JUNK = [
   'Junk mail: a pizza menu, a gym flyer and a letter for "The Current Resident". You are not the current resident.',
   "A seed catalogue. In December. At −25 °C. Optimism is Finland's quiet superpower.",
@@ -486,7 +438,6 @@ const JUNK = [
   'A flyer: "Lost: one reindeer. Answers to Pertti. Does not answer."',
 ];
 
-/** Peek into a mailbox: a line; rarely (once per trip) a card pack (the caller hands it out). */
 export function mailPeek(s: SimState, cards: boolean): { pack: boolean } {
   const t = thingsOf(s);
   t.mailN++;
@@ -499,7 +450,6 @@ export function mailPeek(s: SimState, cards: boolean): { pack: boolean } {
   return { pack: false };
 }
 
-/** Is this outhouse taken right now? (changes every ~10 game minutes, same for everyone) */
 export function outhouseBusy(s: SimState, id: string): boolean {
   let h = Math.floor(s.time / 10) * 2654435761;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);

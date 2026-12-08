@@ -1,52 +1,28 @@
 // Flag cloth, near model: the few flags close to the camera are simulated as real cloth.
-//
-// - Position-based cloth (Verlet + distance constraints): structural, shear and bend springs, plus
 //   long-range tethers to the hoist so a gale can't stretch it. Fixed 90 Hz substeps (frame-rate
-//   independent; the frame time is clamped, a long stall such as a background tab just settles the cloth),
-//   rendered interpolated between the last two substeps so 30 / 45 / 144 fps all look smooth.
-// - Aerodynamics per triangle: pressure drag on the wind *relative to the cloth* (so a carried flag streams
-//   behind its carrier and a still flag in still air hangs limp), a little skin friction, travelling
-//   eddies whose phase is integrated in time (no frequency jumps), slow gusts (render/wind.ts).
-// - Pinned along the hoist: pole flags hang from a free-turning halyard ring (the flag swings round the pole
 //   to point downwind and never wraps through it), carried flags from the pole in the carrier's hand.
-// - Collision with its own pole, the neighbouring poles of a flag row, the carrier's body (capsule) and the
-//   ground.
-// - LOD: everything else uses the vertex-shader model (render/flagCloth.ts). A flag switches to the
-//   simulation when it comes close, starting from the shader's current pose, and its shader copy is hidden
-//   through uFlagHide; it goes back only when it has left the view or is far away (no visible pop).
-//
-// Hooks: world/props.ts + world/yards.ts registerPoleFlag() / setFlagSimMaterial(), npc/rig.ts carriedFlag()
-// for flags in someone's hand (tour guides; any future carried flag can use the same call), main.ts
 // updateFlagSims() once a frame. Cost: ~0.1 ms per simulated flag per 60 Hz frame (measured in the browser),
-// so at most 4 / 3 / 1 pole flags (high / medium / low tier) are simulated at once.
 import * as THREE from "three";
 import { quality } from "./quality";
 import { flagClothCPU, flagOmega, flagPhase, flagUniforms, FLAG_HIDE_MAX, updateFlagUniforms, worldFlagPh, worldPhase } from "./flagCloth";
 import { gustAt, noise1, sampleWind } from "./wind";
 
-// ------------------------------------------------------------------ public registry
 export type PoleFlagKind = "station" | "pennant";
 export interface PoleFlagDef {
   kind: PoleFlagKind;
-  /** pole axis x, z; y = hoist anchor (aExtra.y: middle of the hoist for both kinds) */
   x: number;
   y: number;
   z: number;
-  /** prop yaw (rest pose only) */
   yaw: number;
-  /** fly length, hoist height (m), hoist distance from the pole axis */
   L: number;
   H: number;
   u0: number;
-  /** pole radius, pole top / base heights (world y) */
   poleR: number;
   top: number;
   base: number;
-  /** atlas rect [u0, v0, u1, v1] for the texture (station flags) */
   rect?: number[];
 }
 const poleFlags: PoleFlagDef[] = [];
-/** A flag on a pole (world props / yards). Same anchor as the shader copy's aExtra.xyz. */
 export function registerPoleFlag(d: PoleFlagDef): void {
   poleFlags.push(d);
 }
@@ -55,15 +31,10 @@ interface SimMat {
   src: THREE.MeshLambertMaterial | null;
 }
 const mats = new Map<PoleFlagKind, SimMat>();
-/**
- * Material for the simulated flags of a kind (same look as the shader copy, unpatched, double sided).
- * `src`: the shader copy's material; its colour / emissive (night tweaks) are mirrored every frame.
- */
 export function setFlagSimMaterial(kind: PoleFlagKind, mat: THREE.MeshLambertMaterial, src: THREE.MeshLambertMaterial | null = null): void {
   mat.side = THREE.DoubleSide;
   mats.set(kind, { mat, src });
 }
-/** Pennant texture: white with the blue middle stripe of the yard pennant (v across the hoist). */
 export function pennantTexture(): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = 4;
@@ -81,7 +52,6 @@ export function pennantTexture(): THREE.Texture {
 /** Wave phase for carried flags (shader model in npc/rig.ts): the carrier walks, so never quite still. */
 export const CARRIED_PHASE = flagPhase("carried", (S) => flagOmega(0.49, Math.max(S, 1.3)));
 
-// carried flags reported this frame by the crowd renderer
 interface Carried {
   key: number;
   m: THREE.Matrix4;
@@ -96,12 +66,6 @@ const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 let frameNo = 0;
 const lastHand = new Map<number, { x: number; z: number; t: number; vx: number; vz: number }>();
-/**
- * A flag carried in someone's hand (npc/rig.ts, PART.Flag). `hand` = the hand frame (pole along -y, cloth
- * along +z) in `group`'s space, (cx, cy, cz) = the carrier's feet, `key` = a stable id per carrier.
- * Returns the value for the flag part's iParams.z: the wind the carrier feels (heading in whole degrees +
- * speed / 16), or -1 when the cloth is drawn simulated here instead.
- */
 export function carriedFlag(group: THREE.Object3D, hand: THREE.Matrix4, cx: number, cy: number, cz: number, key: number, color: THREE.Color): number {
   _m.multiplyMatrices(group.matrixWorld, hand);
   let c = carried.get(key);
@@ -113,7 +77,6 @@ export function carriedFlag(group: THREE.Object3D, hand: THREE.Matrix4, cx: numb
   c.cz = _v.z;
   c.color.copy(color);
   c.seen = frameNo;
-  // carrier velocity from its feet (smoothed): the flag streams behind a walking guide
   const now = performance.now() / 1000;
   let h = lastHand.get(key);
   if (!h) lastHand.set(key, (h = { x: c.cx, z: c.cz, t: now, vx: 0, vz: 0 }));
@@ -141,14 +104,12 @@ export function carriedFlag(group: THREE.Object3D, hand: THREE.Matrix4, cx: numb
   return (deg % 360) + s / 16;
 }
 
-// ------------------------------------------------------------------ the cloth
-export const H = 1 / 90; // fixed substep
-/** constraint stiffness per iteration (tuned in the node test, scratch flags/node/clothtest.ts) */
+export const H = 1 / 90;
 export const CLOTH_TUNE = { shear: 0.3, bend: 0.15, iters: 4, aero: 1, tether: 1, omega: 1.5, damp: 0, budget: -1 };
-const MAX_SUB = 7; // real time down to ~13 fps; below that the cloth runs slow rather than unstable
-const RHO = 1.25; // air kg/m^3
-const CD = 1.25; // pressure drag of a flat plate
-const CT = 0.06; // skin friction
+const MAX_SUB = 7;
+const RHO = 1.25;
+const CD = 1.25;
+const CT = 0.06;
 const G = 9.81;
 
 interface Body {
@@ -158,12 +119,11 @@ interface Body {
 }
 
 export class Cloth {
-  // exported for tests
   readonly n: number;
   readonly p: Float32Array;
   readonly q: Float32Array;
-  readonly f: Float32Array; // accumulated acceleration
-  readonly inv: Float32Array; // 1 / mass (0 pinned)
+  readonly f: Float32Array;
+  readonly inv: Float32Array;
   readonly cA: Uint16Array;
   readonly cB: Uint16Array;
   readonly cL: Float32Array;
@@ -171,25 +131,21 @@ export class Cloth {
   readonly cT: Uint8Array;
   readonly dp: Float32Array;
   readonly cnt: Uint8Array;
-  readonly teth: Float32Array; // max distance to each hoist point
-  /** hoist points every particle is tethered to: bottom, middle, top + its own row */
+  readonly teth: Float32Array;
   readonly tj = new Int32Array(4);
-  readonly tL: Float32Array; // tether rest length to the hoist point of the row
+  readonly tL: Float32Array;
   readonly u: Float32Array;
-  readonly v: Float32Array; // rest coordinates
+  readonly v: Float32Array;
   readonly mesh: THREE.Mesh;
   readonly geo: THREE.BufferGeometry;
   readonly pos: THREE.BufferAttribute;
   readonly nor: THREE.BufferAttribute;
-  /** pins now / at the start of this frame (column 0, world) */
   readonly pin0: Float32Array;
   readonly pin1: Float32Array;
-  /** halyard ring heading round the pole (pole flags) */
   theta = 0;
   acc = 0;
   t = 0;
   ph: number;
-  /** extra poles to keep clear of (x, z, r, top) */
   poles: number[] = [];
   halyard: THREE.Mesh | null = null;
 
@@ -231,7 +187,6 @@ export class Cloth {
         uv[k * 2] = rect ? rect[0] + a * (rect[2] - rect[0]) : a;
         uv[k * 2 + 1] = rect ? rect[1] + b * (rect[3] - rect[1]) : b;
       }
-    // triangles (front = cross(du, dv)), per-vertex mass from area shares
     const idx: number[] = [];
     const area = (a: number, b: number, c: number) =>
       Math.abs((this.u[b] - this.u[a]) * (this.v[c] - this.v[a]) - (this.u[c] - this.u[a]) * (this.v[b] - this.v[a])) / 2;
@@ -253,7 +208,6 @@ export class Cloth {
         }
       }
     for (let k = 0; k < n; k++) this.inv[k] = k % nu === 0 ? 0 : 1 / Math.max(mass[k], 1e-5);
-    // constraints: structural, shear (woven cloth shears easily: that is how a flag droops), bend (skip one)
     const A: number[] = [],
       B: number[] = [],
       K: number[] = [],
@@ -311,7 +265,6 @@ export class Cloth {
     this.mesh.matrixAutoUpdate = false;
   }
 
-  /** Place every particle at the given world position function (no velocity). */
   reset(at: (k: number, out: THREE.Vector3) => void): void {
     for (let k = 0; k < this.n; k++) {
       at(k, _v);
@@ -321,23 +274,17 @@ export class Cloth {
     }
     this.acc = 0;
   }
-  /** Kill velocities (after a stall). */
   settle(): void {
     this.q.set(this.p);
   }
 
-  /**
-   * One fixed substep. pins: lerp(pin0, pin1, a). wind = mean wind vector, gust factor, eddy phase psi.
-   */
   step(a: number, wx: number, wz: number, gust: number, psi: number, ground: number, cap: number[] | null, pole: number[] | null): void {
     const { p, q, f, inv, nu, nv, n } = this;
-    // pins
     for (let j = 0; j < nv; j++) {
       const k = j * nu;
       for (let c = 0; c < 3; c++) p[k * 3 + c] = q[k * 3 + c] = this.pin0[j * 3 + c] + (this.pin1[j * 3 + c] - this.pin0[j * 3 + c]) * a;
     }
     f.fill(0);
-    // aerodynamics, per triangle: pressure drag on the relative wind + a little skin friction
     const S = Math.hypot(wx, wz);
     const dx = S > 1e-4 ? wx / S : 1,
       dz = S > 1e-4 ? wz / S : 0;
@@ -368,7 +315,6 @@ export class Cloth {
           nx /= n2;
           ny /= n2;
           nz /= n2;
-          // centre + its velocity
           const cx = ax + (e1x + e2x) / 3,
             cz = az + (e1z + e2z) / 3;
           const a3 = ia * 3,
@@ -378,7 +324,6 @@ export class Cloth {
           const vx = (p[a3] - q[a3] + p[b3] - q[b3] + p[c3] - q[c3]) * k3;
           const vy = (p[a3 + 1] - q[a3 + 1] + p[b3 + 1] - q[b3 + 1] + p[c3 + 1] - q[c3 + 1]) * k3;
           const vz = (p[a3 + 2] - q[a3 + 2] + p[b3 + 2] - q[b3 + 2] + p[c3 + 2] - q[c3 + 2]) * k3;
-          // eddies travelling downwind across the cloth (phase psi integrated by the caller)
           const xi = cx * dx + cz * dz,
             eta = cz * dx - cx * dz;
           const e = Sg * (0.16 * Math.sin(1.9 * xi - psi + this.ph * 6.28) + 0.08 * Math.sin(3.7 * xi + 1.3 * eta - 1.8 * psi));
@@ -409,8 +354,6 @@ export class Cloth {
           f[c3 + 2] += Fz;
         }
       }
-    // Verlet (light damping)
-    // light damping (internal friction); a little more in still air so a limp flag comes to rest
     const damp = CLOTH_TUNE.damp || 0.99 + 0.006 * Math.min(1, (S * S) / 4),
       h2 = H * H;
     for (let k = 0; k < n; k++) {
@@ -424,9 +367,6 @@ export class Cloth {
         q[i3 + c] = x;
       }
     }
-    // constraints (Jacobi: every spring sees the same positions, corrections averaged per particle. Order
-    // independent and momentum conserving; a Gauss-Seidel sweep left a bias that made a limp flag creep round
-    // its pole for ever). Cloth resists stretching hard and buckles under compression: shear springs only pull.
     const { cA, cB, cL, cK, cT, dp, cnt } = this;
     for (let it = 0; it < CLOTH_TUNE.iters; it++) {
       dp.fill(0);
@@ -465,7 +405,6 @@ export class Cloth {
         p[i3 + 2] += dp[i3 + 2] * sc;
       }
     }
-    // tethers (no stretch past 2% of the rest distance from the hoist) + collisions
     for (let k = 0; k < n; k++) {
       if (inv[k] === 0) continue;
       const i3 = k * 3;
@@ -507,7 +446,6 @@ export class Cloth {
           }
         }
       if (cap) {
-        // carrier: vertical capsule (x, z, y0, y1, r)
         const y = Math.min(Math.max(p[i3 + 1], cap[2]), cap[3]);
         ex = p[i3] - cap[0];
         ey = p[i3 + 1] - y;
@@ -523,12 +461,10 @@ export class Cloth {
     }
   }
 
-  /** Write interpolated positions (a = remainder / H) and grid normals into the mesh. */
   draw(a: number): void {
     const { p, q, nu, nv } = this;
     const P = this.pos.array as Float32Array,
       N = this.nor.array as Float32Array;
-    // q is the previous substep, p the current: show between them
     for (let i = 0; i < P.length; i++) P[i] = q[i] + (p[i] - q[i]) * a;
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
@@ -559,7 +495,6 @@ export class Cloth {
   }
 }
 
-// ------------------------------------------------------------------ manager
 export const flagSimGroup = new THREE.Group();
 flagSimGroup.name = "flag-sims";
 
@@ -570,7 +505,6 @@ interface Slot {
   lastSeen: number;
 }
 const slots: Slot[] = [];
-/** key -> slot (pole flags: index in poleFlags; carried: 1e6 + carrier key) */
 const slotOf = new Map<number, Slot>();
 const CARRIED_KEY = 1e6;
 let psi = 0;
@@ -582,9 +516,8 @@ const _neighbours = new Map<PoleFlagDef, number[]>();
 const _halyardGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 4, 1, true);
 const _halyardMat = new THREE.MeshLambertMaterial({ color: 0x9aa0a6 });
 
-/** Budget per graphics tier: [pole flags, carried flags, enter distance (m)] */
 function budget(): [number, number, number] {
-  if (CLOTH_TUNE.budget >= 0) return [CLOTH_TUNE.budget, Math.min(2, CLOTH_TUNE.budget), 60]; // debug / perf tests
+  if (CLOTH_TUNE.budget >= 0) return [CLOTH_TUNE.budget, Math.min(2, CLOTH_TUNE.budget), 60];
   const t = quality.tier;
   return t === "high" ? [4, 2, 40] : t === "medium" ? [3, 1, 30] : [1, 1, 20];
 }
@@ -596,11 +529,9 @@ function newPoleCloth(d: PoleFlagDef): Cloth | null {
     d.kind === "station"
       ? new Cloth(12, 8, d.L, d.H, d.u0, 0, 0.17, d.rect ?? null, sm.mat, { kind: "pole", def: d })
       : new Cloth(17, 4, d.L, d.H, d.u0, 0.9, 0.12, null, sm.mat, { kind: "pole", def: d });
-  // ring heading: from the shader pose (downwind)
   const W = flagUniforms.uFlagWind.value;
   c.theta = Math.atan2(W.y, W.x);
   c.ph = worldFlagPh(d.x, d.z);
-  // keep clear of the other poles of the row
   let nb = _neighbours.get(d);
   if (!nb) {
     nb = [d.x, d.z, d.poleR + 0.01, d.top];
@@ -608,14 +539,13 @@ function newPoleCloth(d: PoleFlagDef): Cloth | null {
     _neighbours.set(d, nb);
   }
   c.poles = nb;
-  // halyard: a thin line from the pole top past the hoist down to a cleat at chest height
   c.halyard = new THREE.Mesh(_halyardGeo, _halyardMat);
   c.halyard.name = "flag-halyard";
   c.halyard.matrixAutoUpdate = false;
   return c;
 }
 function polePins(c: Cloth, d: PoleFlagDef, out: Float32Array): void {
-  const r = d.poleR + 0.015; // the halyard runs just outside the pole
+  const r = d.poleR + 0.015;
   const ox = Math.cos(c.theta) * r,
     oz = Math.sin(c.theta) * r;
   for (let j = 0; j < c.nv; j++) {
@@ -625,7 +555,7 @@ function polePins(c: Cloth, d: PoleFlagDef, out: Float32Array): void {
   }
 }
 const CARRIED_V0 = -0.96,
-  CARRIED_V1 = -1.28; // hoist span on the guide's pole (hand frame y; npc/rig.ts flagGeo)
+  CARRIED_V1 = -1.28;
 function carriedPins(c: Cloth, m: THREE.Matrix4, out: Float32Array): void {
   for (let j = 0; j < c.nv; j++) {
     _v.set(0, CARRIED_V0 + (CARRIED_V1 - CARRIED_V0) * (j / (c.nv - 1)), 0.01).applyMatrix4(m);
@@ -651,9 +581,6 @@ function inView(x: number, y: number, z: number, cam: THREE.Camera): boolean {
   return _v.dot(_fwd) / d > Math.cos(((cam as THREE.PerspectiveCamera).fov ?? 70) * 0.0175 * 0.9);
 }
 
-/**
- * Once a frame (main.ts). `outdoors` false (inside a venue): no simulation, every flag back to the shader.
- */
 export function updateFlagSims(dt: number, cam: THREE.Camera, outdoors: boolean): void {
   const t0 = performance.now();
   updateFlagSimsInner(dt, cam, outdoors);
@@ -666,19 +593,17 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
   const now = performance.now() / 1000;
   const real = lastReal < 0 ? 0 : now - lastReal;
   lastReal = now;
-  const stalled = real > 0.25; // background tab, hitch: settle instead of integrating a huge step
+  const stalled = real > 0.25;
   dt = Math.min(Math.max(dt, 0), 0.1);
   cam.getWorldPosition(_cam);
   cam.getWorldDirection(_fwd);
   const [maxPole, maxCarried, enter] = budget();
-  // mirror the night look of the shader copies
   for (const sm of mats.values())
     if (sm.src) {
       sm.mat.color.copy(sm.src.color);
       sm.mat.emissiveIntensity = sm.src.emissiveIntensity;
     }
 
-  // ---- choose (a few times a second): nearest in view, keep what is already running (hysteresis)
   rankT -= dt;
   if (rankT <= 0 || !outdoors) {
     rankT = 0.25;
@@ -701,7 +626,6 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
       const d = poleFlags[i];
       const c = newPoleCloth(d);
       if (!c) continue;
-      // start from the shader's pose: no pop
       const Ph = worldPhase(d.L).value;
       const ph = worldFlagPh(d.x, d.z);
       c.reset((k, out) => {
@@ -717,7 +641,6 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
       flagSimGroup.add(c.mesh);
       if (c.halyard) flagSimGroup.add(c.halyard);
     }
-    // carried flags (forget carriers not drawn for a while)
     for (const [k, c] of carried)
       if (c.seen < frameNo - 600) {
         carried.delete(k);
@@ -737,13 +660,11 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
       if (slotOf.has(key)) continue;
       const cr = carried.get(key - CARRIED_KEY)!;
       const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
-      // same dyed-fabric grade as the crowd shader (npc/rig.ts)
       const l = cr.color.r * 0.299 + cr.color.g * 0.587 + cr.color.b * 0.114;
       mat.color.setRGB((l + (cr.color.r - l) * 0.9) * 0.96, (l + (cr.color.g - l) * 0.9) * 0.96, (l + (cr.color.b - l) * 0.9) * 0.96);
       const c = new Cloth(8, 5, 0.48, 0.32, 0.01, 0, 0.15, null, mat, { kind: "carried", key: cr.key });
       c.ph = (cr.key * 7.31) % 1;
       carriedPins(c, cr.m, c.pin1);
-      // start hanging down from the hoist (it settles within a few frames, flags this small barely show it)
       const fly = new THREE.Vector3(0, 0, 1).transformDirection(cr.m);
       c.reset((k, out) => {
         const j = Math.floor(k / c.nu),
@@ -755,7 +676,6 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
       slotOf.set(key, s);
       flagSimGroup.add(c.mesh);
     }
-    // hide the shader copies of the simulated pole flags
     const hide = flagUniforms.uFlagHide.value;
     let h = 0;
     for (const s of slots)
@@ -767,9 +687,7 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
   }
   if (!slots.length) return;
 
-  // ---- simulate
   const w = sampleWind();
-  // eddy phase: integrated (speeds up and slows down smoothly with the wind)
   const steps0 = dt;
   psi = (psi + steps0 * (0.6 + 1.6 * w.speed)) % (Math.PI * 2000);
   for (const s of [...slots]) {
@@ -777,14 +695,12 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
     let ground = -1e9,
       cap: number[] | null = null,
       pole: number[] | null = null;
-    // pins for the end of this frame
     c.pin0.set(c.pin1);
     if (c.body.kind === "pole") {
       const d = c.body.def!;
       pole = c.poles;
       ground = d.base + 0.05;
-      // free-turning halyard ring: follows the cloth's own heading, a little bearing friction
-      const k1 = 1 + 3 * c.nu; // second column, middle-ish row
+      const k1 = 1 + 3 * c.nu;
       const want = Math.atan2(c.p[k1 * 3 + 2] - d.z, c.p[k1 * 3] - d.x);
       let da = want - c.theta;
       da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -799,12 +715,10 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
         continue;
       }
       carriedPins(c, cr.m, c.pin1);
-      // pole in the hand: points (0, 0.1..-1.3, 0) of the hand frame; keep the cloth on its side of it
       _v.set(0, -0.6, 0).applyMatrix4(cr.m);
       pole = [_v.x, _v.z, 0.02, _v.y + 0.75];
       cap = [cr.cx, cr.cz, cr.cy + 0.3, cr.cy + 1.55, 0.3];
       ground = cr.cy + 0.03;
-      // a fast teleport / respawn: start over at the new place
       const jump = Math.hypot(c.pin1[0] - c.pin0[0], c.pin1[2] - c.pin0[2]);
       if (jump > 3) {
         for (let k = 0; k < c.n; k++) {
@@ -847,7 +761,6 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
   }
 }
 
-/** Debug / tests: what is simulated right now. */
 export function flagSimStats(): { pole: number; carried: number; registered: number; carriers: number; ms: number } {
   let pole = 0;
   for (const s of slots) if (s.key < CARRIED_KEY) pole++;

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
-import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common"; // spawnHidden, unseenR
+import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
@@ -14,12 +14,12 @@ import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
-import { animalMove, NAV } from "./animalNav"; // props, fences, parked cars and trunks are solid for the herd too
-import { OUT as WALL, wallsOf } from "./walls"; // keep the herd out of buildings
+import { animalMove, NAV } from "./animalNav";
+import { OUT as WALL, wallsOf } from "./walls";
 
 const MAX_DEER = 36;
 const HERDS = 4;
-const HERDER = 4; // herd index of the herder's group
+const HERDER = 4;
 const VILLAGE = { x: -1450, z: -1800, r: 380 };
 
 function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
@@ -37,7 +37,6 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return m;
 }
 
-/** body (origin at ground below the body centre), faces -z */
 function bodyGeo(): THREE.BufferGeometry {
   const BROWN = 0x6b5847,
     BELLY = 0xd9d0c4,
@@ -58,7 +57,6 @@ function bodyGeo(): THREE.BufferGeometry {
     .translate(0, 1.0, -0.48);
   return merge([torso, belly, rump, tail, chest]);
 }
-/** neck + head + antlers; origin = pivot at the shoulders */
 function headGeo(): THREE.BufferGeometry {
   const MANE = 0xe6ddd0,
     HEAD = 0x5e4c3e,
@@ -73,7 +71,6 @@ function headGeo(): THREE.BufferGeometry {
   const head = prep(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), HEAD)
     .rotateX(Math.PI / 2 + 0.35)
     .translate(0, 0.42, -0.55);
-  // muzzle: a furred, greyish snout tapering off the head (a round black ball read as a cartoon nose), a small dark nose pad on its tip
   const nose = prep(new THREE.SphereGeometry(0.07, 7, 5), 0x6a5a4c)
     .scale(0.95, 0.8, 1.15)
     .translate(0, 0.335, -0.7);
@@ -87,7 +84,6 @@ function headGeo(): THREE.BufferGeometry {
     .rotateZ(-1.2)
     .translate(0.12, 0.52, -0.45);
   const parts = [neck, mane, head, nose, pad, earL, earR];
-  // antlers: a main beam per side curving back and up, with a few tines
   for (const s of [-1, 1]) {
     const beam = (len: number, rx: number, rz: number, x: number, y: number, z: number, r = 0.022) =>
       prep(new THREE.CylinderGeometry(r * 0.7, r, len, 5), ANT)
@@ -116,27 +112,21 @@ interface Deer extends Body {
   v: number;
   phase: number;
   graze: number;
-  /** behaviour timer */
   t: number;
   walking: boolean;
   tint: THREE.Color;
-  /** road-block target */
   blocker: boolean;
   bx: number;
   bz: number;
   blockT: number;
   scale: number;
-  /** (deer crash) hit by a vehicle: stumbling, tumbling, lying stunned, getting up, limping off */
   crash: DeerCrash | null;
-  /** shot dead (src/player/hunting.ts): stays down in the snow */
   dead?: boolean;
-  /** taken out of the herd while the player rides it (src/player/reindeerRide.ts); the slot is not reused */
   ridden?: boolean;
   /** seconds left bolting away from the player (a failed mount) */
   spookT?: number;
 }
 
-/** A reindeer the player could try to mount (src/player/reindeerRide.ts). */
 export interface MountableDeer {
   ref: object;
   x: number;
@@ -144,36 +134,23 @@ export interface MountableDeer {
   yaw: number;
   v: number;
   scale: number;
-  /** index into the tints (0..4) */
   tint: number;
-  /** one of the herder's herd: used to people */
   herded: boolean;
-  /** limping after a crash or still bolting: jumpy */
   spooked: boolean;
 }
 
-/** A vehicle strike on a reindeer (src/drive/impacts.ts, traffic, remote players' cars). */
 export interface DeerHit {
-  /** unit direction the vehicle pushes (its travel direction) */
   ux: number;
   uz: number;
-  /** closing speed at the contact, m/s */
   rel: number;
-  /** vehicle mass incl. rider, kg */
   carMass: number;
-  /** contact height above the ground (bumper / ski nose), m */
   hb: number;
-  /** live pose of the vehicle (the deer can tumble over it); return false once it's gone */
   car?: ((out: CarProxy) => boolean) | null;
-  /** impulses the vehicle took from the tumbling deer after the strike (N s, world xz) and contact speeds (m/s) */
   onCar?: ((jx: number, jz: number, glass: number, bonnet: number) => void) | null;
 }
 export interface DeerHitResult {
-  /** strike impulse (N s): the vehicle loses J / mass along (ux, uz) */
   J: number;
-  /** knocked off its feet (true) or just shoved (false) */
   down: boolean;
-  /** the deer's velocity right after the strike */
   vx: number;
   vy: number;
   vz: number;
@@ -188,19 +165,16 @@ interface DeerCrash {
   hit: DeerHit;
   proxy: CarProxy;
   carT: number;
-  /** stumble / limp ground velocity */
   vx: number;
   vz: number;
   fromX: number;
   fromZ: number;
-  /** render pose: orientation and centre of mass, leg folds (front / hind, 0 straight .. 1 tucked), flail */
   q: THREE.Quaternion;
   p: THREE.Vector3;
   foldF: number;
   foldH: number;
   flail: number;
   head: number;
-  /** rise: start orientation / COM height, target yaw */
   q0: THREE.Quaternion;
   h0: number;
   yawT: number;
@@ -213,7 +187,6 @@ interface DeerCrash {
 
 /** stand-in brawl state while a deer is down (keeps cars / fists / pushPlayer off it; fight.ts never ends it) */
 const downFight = (): FightState => ({ mode: "down", t: 1e9, hp: 99, swing: 0, vx: 0, vz: 0, age: 0, after: null });
-/** traffic masses / profiles by NPC vehicle type */
 const TRAFFIC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
 const TRAFFIC_KIND = ["car", "car", "flat", "snowmobile", "flat", "flat", "van"];
 const SNORT = ["*snort*", "*angry snort*", "*stomps*"];
@@ -307,11 +280,9 @@ export class Reindeer {
   }
 
   vehicles: Vehicles | null = null;
-  /** (deer crash) powder kicked up at (x, z), and sounds (wired by NpcSystem) */
   onPuff: ((x: number, z: number, amount: number, dx: number, dz: number) => void) | null = null;
   onSound: ((name: string, x: number, y: number, z: number, gain: number, pitch: number) => void) | null = null;
   onSay: ((text: string, x: number, y: number, z: number) => void) | null = null;
-  /** counters / last crash trace (tests) */
   readonly crashStats = { hits: 0, tumbles: 0, traffic: 0, last: null as null | { phase: string; x: number; y: number; z: number; up: number; v: number } };
   private herder: { active: boolean; x: number; y: number; z: number; yaw: number; ang: number; cx: number; cz: number; look: Look; color: THREE.Color } = {
     active: false,
@@ -334,7 +305,7 @@ export class Reindeer {
       const x = VILLAGE.x + Math.cos(a) * r.range(450, 650),
         z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
       if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
-      if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue; // not in plain view
+      if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue;
       const h = this.herder;
       h.active = true;
       h.cx = x;
@@ -354,7 +325,7 @@ export class Reindeer {
   private placeHerd(herd: number, cx: number, cz: number, n: number): void {
     const r = this.rng;
     for (let k = 0; k < n; k++) {
-      const d = this.deer.find((q) => !q.active && !q.ridden); // not the one being ridden
+      const d = this.deer.find((q) => !q.active && !q.ridden);
       if (!d) return;
       d.active = true;
       d.dead = false;
@@ -367,7 +338,6 @@ export class Reindeer {
         d.x = WALL.x;
         d.z = WALL.z;
       }
-      // nor inside a prop / fence / parked car (it used to graze standing in one)
       P.set(d.x, 0, d.z);
       if (this.world.collide(P, 0.6) && Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
       d.y = this.world.heightAt(d.x, d.z);
@@ -381,7 +351,7 @@ export class Reindeer {
       d.blocker = false;
       d.fight = null;
       d.crash = null;
-      d.scale = r.range(0.85, 1.05) * (k === n - 1 && n > 2 ? 0.7 : 1); // a calf
+      d.scale = r.range(0.85, 1.05) * (k === n - 1 && n > 2 ? 0.7 : 1);
     }
   }
 
@@ -401,7 +371,7 @@ export class Reindeer {
       const ang = r.next() * 6.28;
       const cx = x0 + Math.cos(ang) * 12 * side,
         cz = z0 + Math.sin(ang) * 12 * side;
-      if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue; // the herd appears out of sight
+      if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue;
       this.herdX[herd] = cx;
       this.herdZ[herd] = cz;
       this.placeHerd(herd, cx, cz, 3 + r.int(5));
@@ -411,7 +381,6 @@ export class Reindeer {
 
   update(c: Ctx): void {
     const dt = c.dt;
-    // keep up to 3 herds around the player
     const herds = new Set<number>();
     for (const d of this.deer) {
       if (!d.active) continue;
@@ -421,7 +390,6 @@ export class Reindeer {
         d.crash = null;
       } else herds.add(d.herd);
     }
-    // the herder circles slowly on his snowmobile; his herd follows
     const H = this.herder;
     if (H.active) {
       if (Math.hypot(H.x - c.px, H.z - c.pz) > 600) {
@@ -448,7 +416,6 @@ export class Reindeer {
           break;
         }
     }
-    // occasionally send one onto a road near the player
     this.blockCooldown -= dt;
     if (this.blockCooldown <= 0) {
       this.blockCooldown = this.rng.range(50, 110);
@@ -465,15 +432,13 @@ export class Reindeer {
         d.bx = this.net.segX[s];
         d.bz = this.net.segZ[s];
         d.blockT = this.rng.range(45, 80);
-        // teleport discreetly if far from the target and out of sight
         if (Math.hypot(d.x - d.bx, d.z - d.bz) > 60) {
           const nx = d.bx + this.rng.range(-25, 25),
             nz = d.bz + this.rng.range(-25, 25);
-          // "out of sight" now actually checked, both where it vanishes and where it turns up; else it walks there
           if (unseenR(c, d.x, d.y, d.z, 500, 1) && spawnHidden(c, nx, this.world.heightAt(nx, nz), nz, 500, 40, 1)) {
             d.x = nx;
             d.z = nz;
-          } else if (Math.hypot(d.x - d.bx, d.z - d.bz) > 150) d.blocker = false; // too far to walk: maybe next time
+          } else if (Math.hypot(d.x - d.bx, d.z - d.bz) > 150) d.blocker = false;
         }
       }
     }
@@ -485,7 +450,6 @@ export class Reindeer {
         c.obstacles.push(d.x, d.z);
         continue;
       }
-      // traffic that didn't stop in time (they brake for reindeer, see below): the same crash physics
       const tc = this.vehicles?.trafficAt(d.x, d.z, d.r * d.scale) ?? null;
       if (tc && !d.fight) {
         this.trafficHit(d, tc);
@@ -495,9 +459,8 @@ export class Reindeer {
           continue;
         }
       }
-      if (!d.blocker) c.obstacles.push(d.x, d.z); // traffic brakes for any reindeer on the road (blockers push theirs below)
+      if (!d.blocker) c.obstacles.push(d.x, d.z);
       if (d.fight) {
-        // charging / fleeing (moved by the brawl system)
         d.v = 6;
         d.walking = true;
         d.phase += 6 * dt * 4.2;
@@ -536,10 +499,8 @@ export class Reindeer {
         } else if (d.walking) d.yaw += this.rng.range(-1.5, 1.5);
         d.v = d.walking ? this.rng.range(0.5, 0.9) : 0;
       }
-      // shy: trot away from the player when very close
       const pd = Math.hypot(d.x - c.px, d.z - c.pz);
       if (d.spookT && d.spookT > 0) {
-        // bolting after a failed mount: a fast trot / gallop away from the player
         d.spookT -= dt;
         d.walking = true;
         d.blocker = false;
@@ -547,19 +508,16 @@ export class Reindeer {
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
         d.t = 2;
       } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
-        // the herder's herd is used to people
         d.walking = true;
         d.v = 2.2;
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
         d.t = 2;
       }
       if (!d.walking) d.v = Math.max(0, d.v - dt);
-      // was a bare d.x += …: now kept out of props / fences / parked cars / trunks, turning along what it meets
       if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
         const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
         d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
       }
-      // buildings are solid: slide along the wall and turn along it (a herd target behind a cabin moves out)
       if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
         d.x = WALL.x;
         d.z = WALL.z;
@@ -577,18 +535,10 @@ export class Reindeer {
     }
   }
 
-  // ---------------------------------------------------------------- crashes (vehicle strikes)
-
-  /** Is b one of our reindeer? */
   owns(b: object): boolean {
     return this.deer.includes(b as Deer);
   }
 
-  /**
-   * A vehicle hits reindeer b. Momentum exchange with both masses: a slow push shoves it (it stumbles and
-   * trots off); a real strike (> ~23 km/h closing) sweeps its legs at bumper height and it becomes a rigid
-   * body tumbling over the bonnet / windscreen and the snow. Returns null if it is already down.
-   */
   hit(b: object, h: DeerHit, fromX: number, fromZ: number, time = 0): DeerHitResult | null {
     const d = b as Deer;
     if (!this.deer.includes(d) || !d.active) return null;
@@ -596,7 +546,6 @@ export class Reindeer {
     if (!Number.isFinite(h.ux + h.uz + h.rel + h.carMass) || h.rel <= 0.3) return null;
     this.crashStats.hits++;
     const s = d.scale;
-    // the deer's own motion (walking / trotting)
     const dvx = -Math.sin(d.yaw) * d.v,
       dvz = -Math.cos(d.yaw) * d.v;
     const cr: DeerCrash = d.crash ?? {
@@ -634,7 +583,6 @@ export class Reindeer {
     const g = this.world.heightAt(d.x, d.z);
     const res: DeerHitResult = { J: 0, down: false, vx: 0, vy: 0, vz: 0 };
     if (h.rel > 6.5) {
-      // knocked off its feet: rigid body from here on
       const body = new DeerBody(s);
       body.pos.set(d.x, g + COM_H * s, d.z);
       body.q.setFromEuler(E.set(0, d.yaw, 0, "YXZ"));
@@ -650,7 +598,6 @@ export class Reindeer {
       res.vz = body.vel.z;
       this.crashStats.tumbles++;
     } else {
-      // shoved: hooves scrabble, it stays up (linear momentum only, e = 0.15)
       const m = 120 * s * s * s;
       const J = (1.15 * h.rel) / (1 / m + 1 / h.carMass);
       res.J = J;
@@ -690,9 +637,6 @@ export class Reindeer {
     return true;
   }
 
-  // ---------------------------------------------------------------- (ride) the player rides one (src/player/reindeerRide.ts)
-
-  /** The standing reindeer nearest (x, z) within r (calves too small to carry anyone are skipped). */
   mountable(x: number, z: number, r: number): MountableDeer | null {
     let best: Deer | null = null,
       bd = r * r;
@@ -717,7 +661,6 @@ export class Reindeer {
     };
   }
 
-  /** Take it out of the herd (it is drawn under the rider meanwhile). False if it is gone / down. */
   take(ref: object): boolean {
     const d = ref as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead || d.ridden) return false;
@@ -753,10 +696,6 @@ export class Reindeer {
     }
   }
 
-  /**
-   * A reindeer ridden away from another herd (the forest herder's, once his scene is over) joins the roads'
-   * herds here: a free slot as a herd of its own where the ride ended. False if every slot is in use.
-   */
   adopt(x: number, z: number, yaw: number, scale: number, tint: number, spook: number): boolean {
     const d = this.deer.find((q) => !q.active && !q.ridden);
     if (!d || !Number.isFinite(x + z + yaw)) return false;
@@ -769,7 +708,7 @@ export class Reindeer {
     d.scale = scale;
     d.tint = TINTS[Math.max(0, Math.min(TINTS.length - 1, tint | 0))];
     d.blocker = false;
-    d.ridden = true; // release() clears it and places it
+    d.ridden = true;
     this.release(d, x, z, yaw, 0, spook);
     return true;
   }
@@ -783,7 +722,6 @@ export class Reindeer {
     this.onSay?.(SNORT[Math.floor(Math.random() * SNORT.length)], d.x, d.y + 2.1 * d.scale, d.z);
   }
 
-  /** NPC traffic hit a deer that stepped out too late. */
   private trafficHit(d: Deer, v: TrafficCar): void {
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
@@ -832,14 +770,12 @@ export class Reindeer {
     const w = this.world;
     switch (cr.phase) {
       case "stumble": {
-        // shoved sideways / forwards: hooves scrabble on the snow (~0.55 g), body leans away from the push
         let v = Math.hypot(cr.vx, cr.vz);
         if (v > 1e-3) {
           const nv = Math.max(0, v - 5.5 * dt);
           cr.vx *= nv / v;
           cr.vz *= nv / v;
         }
-        // it scrambles sideways, off the vehicle's line (legs find grip after ~0.25 s)
         const ux = cr.hit.ux,
           uz = cr.hit.uz;
         const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
@@ -849,7 +785,6 @@ export class Reindeer {
           cr.vx += -uz * sg * 6 * dt;
           cr.vz += ux * sg * 6 * dt;
         }
-        // a vehicle still rolling into it keeps shoving it along (its bumper face is solid)
         if (cr.carT > 0 && cr.hit.car) {
           cr.carT -= dt;
           const o = cr.proxy;
@@ -882,7 +817,7 @@ export class Reindeer {
         if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
         d.y = w.heightAt(d.x, d.z);
         cr.p.set(d.x, d.y + COM_H * s, d.z);
-        d.phase += dt * 14; // scrambling legs
+        d.phase += dt * 14;
         d.v = Math.max(1, v);
         if (cr.puffT <= 0 && v > 1.2) {
           cr.puffT = 0.12;
@@ -902,14 +837,12 @@ export class Reindeer {
         b.step(dt, w);
         if (b.carJx || b.carJz || b.hitGlass || b.hitCar) cr.hit.onCar?.(b.carJx, b.carJz, b.hitGlass, b.hitCar);
         b.carJx = b.carJz = 0;
-        // bonnet / windscreen contact: a dull body thud on sheet metal (once)
         const onCar = Math.max(b.hitCar, b.hitGlass);
         if (onCar > 2 && !cr.bonnet) {
           cr.bonnet = true;
           this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1.1, 0.5 + onCar * 0.06), 0.6);
           this.onSound?.("clunk", b.pos.x, b.pos.y, b.pos.z, Math.min(0.8, 0.3 + onCar * 0.04), 0.7);
         }
-        // landing in the snow: thud + powder; sliding fast: a spray trail
         if (b.hitGround > 2.2 && cr.thudT <= 0) {
           cr.thudT = 0.25;
           this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1, 0.35 + b.hitGround * 0.08), 0.7 + Math.random() * 0.15);
@@ -936,7 +869,6 @@ export class Reindeer {
         if (b.restT > 0.35 || cr.t > 9 || (b.restT > 0.1 && cr.t > 6)) {
           cr.phase = "stun";
           cr.t = 0;
-          // harder crash, longer daze (2.5 .. 6 s)
           cr.dur = clamp(2.5 + cr.peak * 0.25, 2.5, 6) * (0.8 + Math.random() * 0.4);
           cr.body = null;
           cr.q0.copy(cr.q);
@@ -945,14 +877,13 @@ export class Reindeer {
         break;
       }
       case "stun": {
-        // lying in the snow, breathing; the odd leg kick, the head comes up near the end
         const up = Y.set(0, 1, 0).applyQuaternion(cr.q).y;
         const side = Math.abs(up) < 0.6;
         cr.flail = 0;
         cr.foldF = cr.foldH = side ? 0.15 : 1;
         const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
         cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
-        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6; // dead: the head stays down
+        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
         if (d.dead) cr.foldH = side ? 0.15 : 1;
         d.phase += dt * 0.5;
         if (cr.t >= cr.dur && !d.dead) {
@@ -961,14 +892,12 @@ export class Reindeer {
           cr.dur = 1.9;
           cr.q0.copy(cr.q);
           cr.h0 = cr.p.y - d.y;
-          // stand up facing the way the body points (its spine projected onto the snow)
           V.set(0, 0, -1).applyQuaternion(cr.q);
           cr.yawT = Math.hypot(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
         }
         break;
       }
       case "rise": {
-        // roll onto the belly (legs tucked), front legs up, then the hind legs
         const u = cr.t / cr.dur;
         const u1 = smooth(0, 0.45, u),
           u2 = smooth(0.45, 1, u);
@@ -993,8 +922,6 @@ export class Reindeer {
         break;
       }
       case "limp": {
-        // trots off away from the car (and the player), favouring one leg, then calms down
-        // off the vehicle's line: sideways and onwards (diagonally off the road), away from the player on foot
         const ux = cr.hit.ux,
           uz = cr.hit.uz;
         const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
@@ -1040,18 +967,16 @@ export class Reindeer {
     cr.phase = "limp";
     cr.t = 0;
     cr.dur = dur;
-    cr.vx = limp ? 3.2 + Math.random() * 1.2 : 2.6; // trot speed (vx reused)
-    cr.vz = limp ? 1 : 0; // limp flag
+    cr.vx = limp ? 3.2 + Math.random() * 1.2 : 2.6;
+    cr.vz = limp ? 1 : 0;
     cr.body = null;
     d.fight = null;
     d.walking = true;
   }
 
-  /** A reindeer in a crash: the rigid body's pose (COM + orientation), legs flailing / tucked / getting up. */
   private renderCrash(d: Deer, cr: DeerCrash, n: number, time: number): void {
     const s = d.scale;
     if (cr.phase === "stumble") {
-      // upright, leaning away from the push, legs scrabbling
       const v = Math.hypot(cr.vx, cr.vz);
       const fx = -Math.sin(d.yaw),
         fz = -Math.cos(d.yaw);
@@ -1060,7 +985,6 @@ export class Reindeer {
       const lean = Math.min(0.3, v * 0.07);
       const pf = v > 1e-3 ? (cr.vx * fx + cr.vz * fz) / v : 0,
         pr = v > 1e-3 ? (cr.vx * rx + cr.vz * rz) / v : 0;
-      // pushed along +right: the top lags behind, i.e. rolls towards -right (rotation about forward)
       Q.setFromEuler(E.set(pf * lean, d.yaw, pr * lean, "YXZ"));
       cr.q.copy(Q);
       cr.p.set(d.x, d.y + COM_H * s, d.z);
@@ -1068,7 +992,6 @@ export class Reindeer {
       cr.foldF = cr.foldH = 0;
       cr.head = 0.2;
     }
-    // model origin = ground below the body centre = COM - R (0, COM_H, 0)
     V.set(0, -COM_H * s, 0)
       .applyQuaternion(cr.q)
       .add(cr.p);
@@ -1076,7 +999,6 @@ export class Reindeer {
     M.compose(V, cr.q, S);
     this.body.setMatrixAt(n, M);
     this.body.setColorAt(n, d.tint);
-    // head: flops with the tumble; lies on the snow while stunned
     E.set(cr.head + (cr.phase === "stun" ? -0.2 : 0), Math.sin(time * 5 + cr.seed) * 0.3 * cr.flail, 0, "YXZ");
     T.makeRotationFromEuler(E).setPosition(0, 1.12, -0.55);
     Mh.multiplyMatrices(M, T);
@@ -1086,11 +1008,9 @@ export class Reindeer {
       const front = k < 2;
       const side = k % 2 ? 1 : -1;
       const fold = front ? cr.foldF : cr.foldH;
-      // tucked: front legs fold back under the chest, hind legs forward under the belly
       const tuck = fold * (front ? -1.45 : 1.45);
       const ph = time * (cr.phase === "stumble" ? 16 : 11) + cr.seed + k * 1.9;
       const fl = Math.sin(ph) * 0.9 * cr.flail + Math.sin(ph * 1.7) * 0.25 * cr.flail;
-      // lying on the side: legs a little apart and forward/back
       const rest = cr.phase === "stun" && fold < 0.5 ? (front ? -0.35 : 0.3) : 0;
       E.set(tuck + fl + rest, 0, side * (0.08 + 0.35 * cr.flail * Math.abs(Math.sin(ph * 0.6))), "XYZ");
       T.makeRotationFromEuler(E).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
@@ -1114,7 +1034,7 @@ export class Reindeer {
       p.shL = p.shR = 1.1;
       p.elbowL = p.elbowR = 0.6;
       p.torsoPitch = 0.25;
-      p.headYaw = Math.sin(c.time * 0.4) * 0.8; // keeping an eye on the herd
+      p.headYaw = Math.sin(c.time * 0.4) * 0.8;
       P.set(0, 0, 0.45).applyMatrix4(m);
       c.batch.add(P.x, P.y, P.z, H.yaw, p, H.look, lodFor(c, H.x, H.y, H.z, 500));
     }
@@ -1138,7 +1058,6 @@ export class Reindeer {
       M.compose(P, Q, S);
       this.body.setMatrixAt(n, M);
       this.body.setColorAt(n, d.tint);
-      // head: grazing lowers it, idle looks around
       const look = Math.sin(c.time * 0.4 + d.phase) * 0.5 * (1 - d.graze);
       const chew = Math.sin(c.time * 6 + d.phase) * 0.03 * d.graze;
       E.set(-1.15 * d.graze + chew + Math.sin(d.phase * 2) * 0.05, look, 0, "YXZ");
@@ -1150,7 +1069,6 @@ export class Reindeer {
         const front = k < 2;
         const side = k % 2 ? 1 : -1;
         const ph = d.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
-        // limping: the hind left leg is favoured (short, stiff steps)
         const swing = Math.sin(ph) * 0.45 * Math.min(1, d.v) * (limp && k === 2 ? 0.35 : 1);
         T.makeRotationX(swing).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
         Mh.multiplyMatrices(M, T);
@@ -1170,12 +1088,10 @@ export class Reindeer {
   }
 }
 
-/** the reindeer meshes (body / head / leg, vertex-coloured, faces -z) for the herder's herd in src/npc/forestLife.ts */
 export function reindeerGeometries(): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; leg: THREE.BufferGeometry } {
   return { body: bodyGeo(), head: headGeo(), leg: legGeo() };
 }
 
-/** a herd tint by index (MountableDeer.tint; 0..4), for the ridden reindeer drawn under the rider */
 export function reindeerTint(i: number): THREE.Color {
   return TINTS[Math.max(0, Math.min(TINTS.length - 1, i | 0))];
 }

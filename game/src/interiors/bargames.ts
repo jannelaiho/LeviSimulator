@@ -22,18 +22,15 @@ export interface BarCtx {
   push(cmd: Command): void;
   life: InteriorLife;
   scene: THREE.Scene;
-  /** layout of the room the player is in */
   layout(s: SimState): InteriorLayout | null;
 }
 
-/** One minigame (darts / arm wrestling). */
 export interface BarGame {
   readonly running: boolean;
   frame(dt: number, s: SimState, camera: THREE.PerspectiveCamera, rig: CameraRig): void;
   key(code: string): void;
   click(): void;
   mouse(dx: number, dy: number): void;
-  /** Esc / left the room: end now (a running bet counts as a forfeit) */
   quit(s: SimState | null): void;
 }
 
@@ -95,7 +92,6 @@ export class BarUi {
     return !!this.picking;
   }
 
-  /** "1..n: option" picker in the top panel; Esc = null. */
   pick(title: string, line: string, opts: { label: string; v: number }[], cb: (v: number | null) => void): void {
     this.picking = { opts, cb };
     this.show(
@@ -126,7 +122,6 @@ export class BarUi {
     this.closeAt = 0;
   }
 
-  /** Leave the panel up a moment (result line), then hide it. */
   linger(sec: number): void {
     this.closeAt = performance.now() + sec * 1000;
   }
@@ -184,12 +179,10 @@ export class BarGames {
     return this.darts.running ? this.darts : this.arm.running ? this.arm : null;
   }
 
-  /** a game or a bet picker owns the input */
   get busy(): boolean {
     return this.ui.isPicking || !!this.game;
   }
 
-  /** After the interior camera is placed (InteriorSystem.frame). */
   frame(dt: number, s: SimState, camera: THREE.PerspectiveCamera, rig: CameraRig): void {
     this.last = s;
     this.ui.tick();
@@ -197,7 +190,6 @@ export class BarGames {
     this.arm.frame(dt, s, camera, rig);
   }
 
-  /** The room went away (left, loaded a save...). */
   abort(): void {
     if (this.ui.isPicking) this.ui.pickKey("Escape");
     this.game?.quit(this.last);
@@ -206,7 +198,7 @@ export class BarGames {
 
   private onKey = (e: KeyboardEvent): void => {
     if (!this.busy) return;
-    if (/^F\d+$/.test(e.code)) return; // browser keys (F5, F11, F12)
+    if (/^F\d+$/.test(e.code)) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     if (e.repeat) return;
@@ -222,7 +214,7 @@ export class BarGames {
   };
 
   private onMove = (e: MouseEvent): void => {
-    const l = lookDelta(e.movementX || 0, e.movementY || 0); // invert / sensitivity
+    const l = lookDelta(e.movementX || 0, e.movementY || 0);
     this.game?.mouse(l.dx, l.dy);
   };
 }

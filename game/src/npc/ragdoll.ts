@@ -27,28 +27,20 @@ const _e = new THREE.Euler();
 const RX = new THREE.Vector3(1, 0, 0);
 const RZ = new THREE.Vector3(0, 0, 1);
 
-/** pelvis height above the snow when lying flat (m, scaled) */
 const LIE_H = 0.14;
 const ROLL_ON = 6.5;
 const ROLL_OFF = 4.2;
 
 export interface FallInput {
-  /** horizontal velocity of the body, m/s */
   vx: number;
   vz: number;
-  /** height of the body above the ground (airborne), m */
   air: number;
-  /** yaw of the lying frame = the direction the body will face once it is up again */
   lieYaw: number;
-  /** ends up on its back (true) / front (false); null = whichever is closer */
   back: boolean | null;
   /** get-up progress 0..1, or < 0 while still falling / lying */
   getUp: number;
-  /** may tumble when fast */
   roll: boolean;
-  /** tripped: caught on hands and knees rather than lying flat */
   hands?: boolean;
-  /** ground normal (defaults to straight up) */
   nx?: number;
   ny?: number;
   nz?: number;
@@ -82,18 +74,14 @@ const KEYS: Num[] = [
 ];
 
 interface Key {
-  /** at get-up progress */
   u: number;
-  /** body pitch in the lying frame (rad, + = backwards) */
   pitch: number;
-  /** pelvis height above the snow (m) */
   h: number;
   /** how much the body follows the slope 0..1 */
   align: number;
   pose: Partial<Record<Num, number>>;
 }
 
-// get-up from the back: roll up to sitting, swing a leg under onto one knee, stand
 const UP_BACK: Key[] = [
   {
     u: 0.3,
@@ -165,7 +153,6 @@ const UP_BACK: Key[] = [
   },
   { u: 1, pitch: 0, h: HIP_H, align: 0, pose: {} },
 ];
-// get-up from the front: push up onto hands and knees, bring a foot forward, stand
 const UP_FRONT: Key[] = [
   {
     u: 0.18,
@@ -253,18 +240,14 @@ const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Ma
 const fin = (x: number, d = 0): number => (Number.isFinite(x) ? x : d);
 
 export class FallAnim {
-  /** body orientation (yaw included, before following the slope) */
   readonly q = new THREE.Quaternion();
   phase: Phase = "fall";
-  /** angular speed while toppling over (rad/s) */
   private w = 0;
   private roll = 0;
-  /** 0 = head over heels, 1 = sideways log roll */
   private rollAxis = 0;
   private rollDir = 1;
   private heading = 0;
   private dist = 0;
-  /** pelvis height above the ground (m) */
   private ph = HIP_H;
   private align = 0;
   private backLock: boolean | null = null;
@@ -273,7 +256,6 @@ export class FallAnim {
   private speed = 0;
   private airSpin = 0;
   private lastAir = 0;
-  // head / torso lag spring (pitch, roll)
   private lagP = 0;
   private lagR = 0;
   private lagVP = 0;
@@ -285,7 +267,6 @@ export class FallAnim {
   private hands = false;
   private ny = 1;
   private nVec = new THREE.Vector3(0, 1, 0);
-  /** > 0 for one update when the body slams into the ground (impact angular speed): puffs / sounds */
   impact = 0;
 
   constructor(yaw: number, seed: number, from?: THREE.Quaternion | null) {
@@ -293,7 +274,6 @@ export class FallAnim {
     this.reset(yaw, from);
   }
 
-  /** Start a new fall from standing at `yaw` (or from a given orientation, e.g. mid-flip). */
   reset(yaw: number, from?: THREE.Quaternion | null, pelvisH = HIP_H): void {
     if (from) this.q.copy(from);
     else this.q.setFromAxisAngle(Y, yaw);
@@ -313,7 +293,6 @@ export class FallAnim {
     this.lastAir = 0;
   }
 
-  /** Give the topple a push (rad/s), e.g. from the hit that started it. */
   kick(w: number): void {
     this.w = Math.max(this.w, w);
   }
@@ -354,14 +333,12 @@ export class FallAnim {
       this.up = null;
       const back = this.resolveBack(inp.back);
       if (inp.air > 0.15) {
-        // airborne: a slow head-over-heels rotation set by the launch
         this.phase = "air";
         if (this.airSpin === 0) this.airSpin = Math.min(6, 1 + speed * 0.35) * this.rollDir;
         _q.setFromAxisAngle(RX, -this.airSpin * dt);
         this.q.multiply(_q);
         this.ph += (0.5 - this.ph) * Math.min(1, dt * 8);
       } else if (inp.roll && (speed > ROLL_ON || (this.phase === "tumble" && speed > ROLL_OFF))) {
-        // tumbling: rolling over and over, the rotation rate follows the ground speed
         this.phase = "tumble";
         const r = this.rollAxis ? 0.34 : 0.6;
         this.roll += Math.min(11, speed / r) * dt;
@@ -373,7 +350,6 @@ export class FallAnim {
         this.w = 4;
         this.ph += (LIE_H + 0.4 * Math.abs(upY) - this.ph) * Math.min(1, dt * 14);
       } else {
-        // topple / settle into the lying pose
         const wasMoving = this.phase === "tumble" || this.phase === "air";
         this.lieTarget(back, _q);
         const ang = this.q.angleTo(_q);
@@ -401,15 +377,14 @@ export class FallAnim {
       this.align += (1 - Math.max(0, ly) ** 2 - this.align) * Math.min(1, dt * 8);
     }
 
-    // head / torso lag: driven by the body's angular velocity in its own frame
-    _q2.copy(this.q).multiply(_qa.copy(this.prevQ).invert()); // this frame's rotation (world)
+    _q2.copy(this.q).multiply(_qa.copy(this.prevQ).invert());
     if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
     const ang = 2 * Math.acos(Math.min(1, _q2.w));
     if (ang > 1e-5) {
       _w.set(_q2.x, _q2.y, _q2.z)
         .normalize()
         .multiplyScalar(ang / dt);
-      _w.applyQuaternion(_qa.copy(this.q).invert()); // body frame
+      _w.applyQuaternion(_qa.copy(this.q).invert());
     } else _w.set(0, 0, 0);
     const tp = Math.max(-1.2, Math.min(1.2, _w.x * 0.06));
     const tr = Math.max(-1, Math.min(1, -_w.z * 0.05));
@@ -424,8 +399,7 @@ export class FallAnim {
   private resolveBack(back: boolean | null): boolean {
     if (back !== null) return back;
     if (this.backLock === null) {
-      // whichever side the body is already falling towards (ties: on the back)
-      const f = _v.set(0, 0, -1).applyQuaternion(this.q); // facing
+      const f = _v.set(0, 0, -1).applyQuaternion(this.q);
       const fwd = _n.set(-Math.sin(this.lieYaw), 0, -Math.cos(this.lieYaw));
       this.backLock = f.y > 0.25 ? true : f.y < -0.25 ? false : f.dot(fwd) < 0.2;
     }
@@ -445,7 +419,6 @@ export class FallAnim {
       this.phase = "up";
     }
     const st = this.up;
-    // the hands-and-knees trip starts part way through the front sequence
     const u0 = this.hands ? 0.42 : 0;
     const keys = (st.back ? UP_BACK : UP_FRONT).filter((k) => k.u > u0 + 1e-3);
     const uu = u0 + (1 - u0) * u;
@@ -472,10 +445,6 @@ export class FallAnim {
     return out.multiply(_q2.setFromAxisAngle(RX, k.pitch));
   }
 
-  /**
-   * Write the pose. baseYaw = the yaw the caller passes to CharacterBatch.add(); sc = the look's scale.
-   * The caller passes the body's ground position (y = terrain height, or above it when airborne).
-   */
   apply(p: Pose, baseYaw: number, sc = 1, time = 0): void {
     resetPose(p);
     const s = this.seed;
@@ -504,7 +473,6 @@ export class FallAnim {
       p.headPitch = 0.3;
       p.expr = 1;
     } else if (this.phase === "tumble") {
-      // curled up, limbs thrown around by the rotation
       const r = this.roll;
       p.hipL = 1.1 + 0.45 * Math.sin(r * 0.9 + s * 5);
       p.hipR = 1.0 + 0.45 * Math.sin(r * 0.9 + s * 5 + 1.7);
@@ -521,14 +489,11 @@ export class FallAnim {
       p.headPitch = 0.55;
       p.expr = 1;
     } else {
-      // toppling (still fairly upright) blended into the lying pose
       const sprawl = back ? sprawlBack : sprawlFront;
       sprawl(p, s);
       if (this.hands) handsKnees(p);
       const mv = Math.min(1, this.speed / 6);
       if (mv > 0) {
-        // sliding: arms trail, legs together, head up to see where it's going
-        // (arms spread out on the snow to slow down)
         p.shL += (0.45 - p.shL) * mv * 0.7;
         p.shR += (0.4 - p.shR) * mv * 0.7;
         p.armOutL += (1.35 - p.armOutL) * mv * 0.7;
@@ -538,7 +503,6 @@ export class FallAnim {
         p.legOutL += (0.15 - p.legOutL) * mv * 0.5;
         p.legOutR += (0.15 - p.legOutR) * mv * 0.5;
         p.headPitch += (back ? 0.5 : -0.4) * mv;
-        // bumps in the snow jolt the limbs
         const d = this.dist;
         const j = mv * 0.25;
         p.shL += Math.sin(d * 2.3 + s * 9) * j;
@@ -546,7 +510,6 @@ export class FallAnim {
         p.hipL += Math.abs(Math.sin(d * 1.7 + s)) * j;
         p.kneeR += Math.abs(Math.sin(d * 2.1 + s * 3)) * j;
       }
-      // still upright: arms go out to break the fall
       const upr = 1 - lying;
       if (upr > 0) {
         const brace = {
@@ -567,21 +530,18 @@ export class FallAnim {
         for (const k of Object.keys(brace) as (keyof typeof brace)[]) p[k] += (brace[k] - p[k]) * upr;
       }
       if (this.phase === "rest") {
-        // breathing
         const br = Math.sin(time * 1.9 + s * 6);
         p.torsoPitch += br * 0.025;
         p.headPitch += br * 0.02;
       }
       p.expr = this.phase === "rest" ? 0 : 1;
     }
-    // head / torso lag
     p.headPitch += this.lagP;
     p.torsoPitch += this.lagP * 0.35;
     p.torsoRoll += this.lagR * 0.5;
     p.headYaw += this.lagR * 0.4;
     for (const k of KEYS) this.last[k] = p[k];
 
-    // body frame: follow the slope, then place the pelvis over the body's position
     _qa.setFromUnitVectors(Y, this.nVec);
     _q.identity().slerp(_qa, Math.max(0, Math.min(1, this.align)));
     _q.multiply(this.q);
@@ -599,7 +559,6 @@ export class FallAnim {
 }
 
 function sprawlBack(p: Pose, s: number): void {
-  // arms out on the snow (abducted, not raised), one knee up
   const a = s > 0.5 ? 1 : -1;
   p.shL = 0.08 + 0.12 * s;
   p.shR = 0.12;
@@ -618,7 +577,6 @@ function sprawlBack(p: Pose, s: number): void {
 }
 
 function sprawlFront(p: Pose, s: number): void {
-  // one arm up by the head, the other down by the side, both on the snow
   const a = s > 0.5;
   p.shL = a ? 2.9 : 0.05;
   p.armOutL = a ? 0.45 : 0.25;
@@ -648,7 +606,6 @@ function handsKnees(p: Pose): void {
   p.headYaw = 0;
 }
 
-/** Ground normal from a height function (central differences, 0.6 m). */
 export function groundNormal(heightAt: (x: number, z: number) => number, x: number, z: number, out: { nx: number; ny: number; nz: number }): void {
   const d = 0.6;
   const hx = heightAt(x + d, z) - heightAt(x - d, z);

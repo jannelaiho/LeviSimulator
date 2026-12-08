@@ -1,5 +1,4 @@
 // Shared setup of the climb2-* parts (was one script, tests/climb2.mjs): one player, the recorder of climb
-// acts / perch / throws, teleport + "stand on top of" helpers, and the searches for the open lane and the bench.
 import { chromium } from "playwright";
 import { GPU_ARGS, simWait, until, watchErrors, boot } from "../lib.mjs";
 
@@ -15,8 +14,6 @@ export async function openClimb() {
       },
       { x, z, yaw },
     );
-  // the recorder runs on every sim step (window.__levi.simClock.probes), not on drawn frames: a busy machine draws a
-  // frame every few steps, and something that lasts only a few steps would fall between two frames
   const rec = () =>
     A.evaluate(() => {
       const r = (window.__crec = { kinds: [], fail: false, maxUp: 0, crashed: false, air: false, thrown: false, settled: 0 });
@@ -30,7 +27,6 @@ export async function openClimb() {
         if (p.mode === "crashed") r.crashed = true;
         if (p.perch && p.perch.air !== undefined) r.air = true;
         if (p.perch?.thrown) r.thrown = true;
-        // steps in a row on the feet after being thrown off: landed without going down
         const onFeet = r.thrown && p.mode !== "crashed" && p.grounded && !(p.perch && p.perch.air !== undefined);
         r.settled = onFeet ? r.settled + 1 : 0;
       };
@@ -64,7 +60,6 @@ export async function openClimb() {
     A.evaluate((src) => {
       window.__climb.glue.onTick = src ? new Function("dt", src) : null;
     }, src);
-  // stand the player on top of something at (x, z), feet just above top y: lands there and perches
   const putOn = async (x, z, y) => {
     await A.evaluate(
       (a) => {
@@ -126,7 +121,6 @@ export async function findLane(A, clear = 0) {
   return lane;
 }
 
-/** The nearest bench (0.8-0.9 m high, long and thin) with free ground in front of it. */
 export const findBench = (A) =>
   A.evaluate(() => {
     const p = window.__levi.state.player,

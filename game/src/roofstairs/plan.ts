@@ -11,55 +11,35 @@
 import { buildingClimb } from "../sim/climbShape";
 import type { BuildingData, BuildingKind, VenueData } from "../types";
 
-/** Share of buildings (percent, by id hash) that get a way up, room permitting. */
 export const SHARE = 40;
 
-/** Stair tower sizes (m). */
 export const STAIR = {
-  /** clear width of one flight */
   lane: 1.1,
-  /** landing depth along the wall */
   land: 1.1,
   /** rise per metre along a flight (about 37°) */
   slope: 0.75,
-  /** the rise a flight aims for; the real one divides the height evenly */
   flightRise: 1.6,
-  /** from the roof's overhanging edge to the tower */
   clear: 0.25,
-  /** handrail height above the treads */
   rail: 1.05,
-  /** the most flights a tower has: a taller building gets a wall ladder instead */
   maxFlights: 4,
 } as const;
 
-/** Wall ladder sizes (m). */
 export const LADDER = {
-  /** from the eave's edge (with its snow cornice) to the ladder */
   clear: 0.2,
-  /** half the width between its rails */
   half: 0.22,
-  /** handholds above the eave */
   above: 1.0,
 } as const;
 
-/** Kinds that get a steel stair; small homes and cabins get a ladder (and any building a plain one when no stair fits). */
 const STAIR_KINDS: ReadonlySet<BuildingKind> = new Set(["hotel", "commercial", "apartments", "industrial", "other"]);
-/** Landmarks left alone: the chapel, the gondola stations and the glazed fronts. */
 const SKIP_LANDMARKS: ReadonlySet<string> = new Set(["chapel", "station", "glass"]);
-/** a building smaller than this (m²) is a shed */
 const MIN_AREA = 30;
-/** another building's wall at least this far from what is built (m) */
 const OTHER_CLEAR = 0.8;
-/** most the ground may vary under a stair tower / at a ladder's foot (m) */
 const MAX_GROUND_STEP = 0.8;
 const LADDER_GROUND_STEP = 0.5;
-/** a door (venue entrances, home doors) at least this far from a stair tower (m) */
 const DOOR_CLEAR = 3;
 const LADDER_DOOR_CLEAR = 1.5;
-/** a ladder's spots along a wall are tried this far apart (m), and stay this far to the side of a window (m) */
 const LADDER_STEP = 0.5;
 const WINDOW_CLEAR = 0.2;
-/** the tallest climb for a ladder with a roof ladder above it, and for a plain one (m) */
 const LADDER_RIDGE_MAX = 9;
 const LADDER_PLAIN_MAX = 20;
 
@@ -75,41 +55,29 @@ export interface Frame {
 export interface StairPlan extends Frame {
   kind: "stairs";
   building: string;
-  /** wall line to the tower */
   gap: number;
   lane: number;
   land: number;
-  /** horizontal length of a flight */
   run: number;
-  /** ground y at the foot of the first flight */
   foot: number;
-  /** the roof's edge at the wall (the building's wall top) y: the top landing */
   top: number;
   flights: number;
-  /** rise of each flight */
   rise: number;
 }
 
 export interface LadderPlan extends Frame {
   kind: "ladder";
   building: string;
-  /** wall line to the ladder's rails */
   off: number;
-  /** wall line to the eave's edge */
   eave: number;
-  /** ground y at the ladder's foot */
   foot: number;
-  /** snow surface y at the eave's edge: where you step off the ladder */
   step: number;
-  /** wall line to the ridge, inwards (m); 0 for a plain ladder with no roof ladder above it */
   ridge: number;
-  /** snow surface y at the ridge */
   ridgeY: number;
 }
 
 export type RoofAccess = StairPlan | LadderPlan;
 
-/** What of a drawn roof the placement reads (src/world/roofs.ts RoofInfo). */
 export interface RoofLines {
   eaves: number[][];
   ridge?: number[];
@@ -117,27 +85,19 @@ export interface RoofLines {
 }
 
 export interface PlanProbes {
-  /** bare terrain y (a building's floor stands on it: sim/climbShape.ts buildingClimb) */
   terrain(x: number, z: number): number;
-  /** walkable ground y (World.heightAt) */
   ground(x: number, z: number): number;
-  /** something already stands here or the ground is kept clear: props, roads, parking, doors, counters */
   taken(x: number, z: number, r: number): boolean;
-  /** within r of a door's kept-clear ground */
   nearDoor(x: number, z: number, r: number): boolean;
-  /** distance to the nearest road's edge (walls away from the street are tried first) */
   roadEdge(x: number, z: number): number;
 }
 
 export interface PlanResult {
   list: RoofAccess[];
-  /** picked buildings with no wall that fits */
   skipped: string[];
-  /** the player's hotel building id, when there is one */
   hotel: string | null;
 }
 
-/** FNV-1a of the id: the same pick on every client. */
 export function idHash(id: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
@@ -147,17 +107,14 @@ export function idHash(id: string): number {
   return h;
 }
 
-/** Is this building one of the share that gets a way up (before checking for room)? */
 export function picked(id: string): boolean {
   return idHash(id) % 100 < SHARE;
 }
 
-/** Snow depth on a drawn pitched roof (src/world/roofs.ts buildRoof). */
 export function roofSnow(pitchDeg: number): number {
   return pitchDeg > 38 ? 0.22 : pitchDeg > 20 ? 0.3 : 0.4;
 }
 
-/** Roof pitch the town draws (src/world/town.ts addBuilding). */
 export function roofPitch(b: BuildingData, area: number): number {
   return b.pitch ?? (b.kind === "industrial" ? 12 : b.kind === "cabin" || b.kind === "house" || area < 160 ? 36 : 20);
 }
@@ -173,7 +130,6 @@ export function stairSteps(h: number): { flights: number; rise: number; run: num
   return { flights, rise, run: rise / STAIR.slope };
 }
 
-/** Length of a tower along the wall. */
 export function towerLength(p: Pick<StairPlan, "land" | "run">): number {
   return 2 * p.land + p.run;
 }
@@ -211,7 +167,6 @@ interface Box {
   z1: number;
 }
 
-/** Buildings near a point other than `self`: a coarse bounding-box list, built once per plan. */
 class Neighbours {
   private boxes: Box[];
   constructor(private buildings: readonly BuildingData[]) {
@@ -229,7 +184,6 @@ class Neighbours {
       return { x0, z0, x1, z1 };
     });
   }
-  /** indices of the buildings whose box comes within m of the box around a point set */
   around(xs: number[], zs: number[], m: number, self: number): number[] {
     const x0 = Math.min(...xs) - m,
       x1 = Math.max(...xs) + m,
@@ -284,7 +238,6 @@ function edgesOf(pts: readonly (readonly number[])[]): Edge[] {
   return out;
 }
 
-/** The drawn eave along an edge: how far out it is, its y and the stretch of the wall it runs along. */
 function eaveOf(e: Edge, roof: RoofLines): { off: number; y: number; s0: number; s1: number } | null {
   let best: { off: number; y: number; s0: number; s1: number } | null = null;
   for (const l of roof.eaves) {
@@ -304,7 +257,6 @@ function eaveOf(e: Edge, roof: RoofLines): { off: number; y: number; s0: number;
   return best;
 }
 
-/** Both ways round an edge: the tower's entrance at either end. */
 function frames(e: Edge): Frame[] {
   return [
     { ox: e.ax, oz: e.az, ux: e.ux, uz: e.uz, nx: e.nx, nz: e.nz },
@@ -312,7 +264,6 @@ function frames(e: Edge): Frame[] {
   ];
 }
 
-/** Try a stair tower on one edge; null when nothing fits. */
 function fitStairs(
   b: BuildingData,
   bi: number,
@@ -329,12 +280,10 @@ function fitStairs(
   const W = STAIR.lane,
     D = STAIR.land;
   for (const f of frames(e)) {
-    // the eave stretch in this frame's s
     const reversed = f.ux !== e.ux || f.uz !== e.uz;
     const es0 = eave ? (reversed ? e.len - eave.s1 : eave.s0) : 0,
       es1 = eave ? (reversed ? e.len - eave.s0 : eave.s1) : e.len;
     for (let tries = 0; tries < 12; tries++) {
-      // nearest the corner first, then along the wall
       const s0 = 0.5 + tries;
       const [fx, fz] = toWorld(f, s0 + D + 0.2, gap + 1.5 * W);
       const foot = pr.ground(fx, fz);
@@ -344,7 +293,6 @@ function fitStairs(
       if (st.flights > STAIR.maxFlights) return null;
       const TL = 2 * D + st.run;
       if (s0 + TL > e.len - 0.5) break;
-      // the top landing (and its bridge) under the drawn eave
       const topAtE0 = st.flights % 2 === 0;
       const ta = s0 + (topAtE0 ? 0 : D + st.run),
         tb = ta + D;
@@ -373,10 +321,6 @@ function fitStairs(
   return null;
 }
 
-/**
- * Is the patch s ∈ [sa, sb] × d ∈ [da, db] free (nothing taken, no other building, no door near, ground even)?
- * The approach s < s0 only needs the lane d ∈ [la, lb] (the way in) free.
- */
 function fitsGround(
   f: Frame,
   sa: number,
@@ -396,7 +340,6 @@ function fitsGround(
 ): boolean {
   const xs: number[] = [],
     zs: number[] = [];
-  // samples at most 0.7 m apart, edges included
   const ns = Math.max(1, Math.ceil((sb - sa) / 0.7)),
     nd = Math.max(1, Math.ceil((db - da) / 0.7));
   for (let i = 0; i <= ns; i++) {
@@ -417,7 +360,6 @@ function fitsGround(
       z = zs[k];
     if (pr.taken(x, z, 0.35) || pr.nearDoor(x, z, doorClear)) return false;
     if (!nb.clear(x, z, near, OTHER_CLEAR)) return false;
-    // inside or right against its own walls (a wing of the same building)
     if (pip(x, z, b.points)) return false;
     const g = pr.ground(x, z);
     lo = Math.min(lo, g);
@@ -427,7 +369,6 @@ function fitsGround(
   return true;
 }
 
-/** Try a wall ladder and a roof walkway on one edge; null when nothing fits. */
 function fitLadder(
   b: BuildingData,
   bi: number,
@@ -446,7 +387,6 @@ function fitLadder(
     rdz = r[5] - r[2];
   const rl = Math.hypot(rdx, rdz);
   if (rl < 1 || Math.abs((rdx * e.uz - rdz * e.ux) / rl) > 0.03) return null;
-  // the ridge, inwards from the wall line, and the stretch of the wall it spans
   const ridge = -((r[0] - e.ax) * e.nx + (r[2] - e.az) * e.nz);
   if (ridge < 0.8) return null;
   const ra = (r[0] - e.ax) * e.ux + (r[2] - e.az) * e.uz,
@@ -455,17 +395,12 @@ function fitLadder(
     hi = Math.min(eave.s1, Math.max(ra, rb)) - 0.5;
   if (hi < lo) return null;
   const T = roofSnow(pitchDeg);
-  // the roof plane runs from the eave's edge (its fascia line is 0.2 m under it) to the ridge
   const eaveY = eave.y + 0.2;
   const slope = (r[1] - eaveY) / (ridge + eave.off);
   if (slope <= 0.05 || slope > 1.05 || Math.abs(slope - Math.tan((pitchDeg * Math.PI) / 180)) > 0.2) return null;
   return ladderAt(b, bi, e, eave.off, eaveY + T, lo, hi, LADDER_RIDGE_MAX, pr, nb, wins, ridge, r[1] + T);
 }
 
-/**
- * A plain wall ladder with a short flat walkway over the eave: the way up wherever the stairs or a roof ladder do
- * not fit. Under a drawn eave line it steps off at the eave; on a flat roof, at the roof's edge.
- */
 function fitPlainLadder(
   b: BuildingData,
   bi: number,
@@ -484,7 +419,6 @@ function fitPlainLadder(
   return ladderAt(b, bi, e, eave?.off ?? 0, step, (eave?.s0 ?? 0) + 0.5, (eave?.s1 ?? e.len) - 0.5, LADDER_PLAIN_MAX, pr, nb, wins, 0, step);
 }
 
-/** The first spot along a wall, from the middle of lo..hi outwards, with room for a ladder and no window behind it. */
 function ladderAt(
   b: BuildingData,
   bi: number,
@@ -519,7 +453,6 @@ function ladderAt(
   return null;
 }
 
-/** Would a ladder at s along the wall, from foot to step, run over one of its windows (x0, z0, x1, z1, y0, y1 each)? */
 export function overWindow(e: Frame, s: number, foot: number, step: number, wins: readonly number[]): boolean {
   const ax = e.ox,
     az = e.oz;
@@ -527,7 +460,7 @@ export function overWindow(e: Frame, s: number, foot: number, step: number, wins
   for (let i = 0; i < wins.length; i += 6) {
     const d0 = (wins[i] - ax) * e.nx + (wins[i + 1] - az) * e.nz,
       d1 = (wins[i + 2] - ax) * e.nx + (wins[i + 3] - az) * e.nz;
-    if (Math.abs(d0) > 0.3 || Math.abs(d1) > 0.3) continue; // another wall's
+    if (Math.abs(d0) > 0.3 || Math.abs(d1) > 0.3) continue;
     const sa = (wins[i] - ax) * e.ux + (wins[i + 1] - az) * e.uz,
       sb = (wins[i + 2] - ax) * e.ux + (wins[i + 3] - az) * e.uz;
     if (s + half <= Math.min(sa, sb) || s - half >= Math.max(sa, sb)) continue;
@@ -537,17 +470,10 @@ export function overWindow(e: Frame, s: number, foot: number, step: number, wins
   return false;
 }
 
-/** Is a wall one the town hangs balconies on (src/world/town.ts: apartments and hotels, the long walls)? */
 function balconyWall(b: BuildingData, len: number, longest: number): boolean {
   return (b.kind === "apartments" || b.kind === "hotel" || b.landmark === "levintori") && b.levels >= 2 && len >= 7 && len >= longest * 0.6;
 }
 
-/**
- * Every building that gets a way up: stairs (up to four flights) on the larger and flat-roofed ones, a ladder and
- * roof walkway on small pitched ones, and a plain wall ladder where neither fits (taller buildings, tight walls).
- * Ladders keep off the windows (windows: Town.windows). The player's hotel (the venue named "… (your hotel)")
- * always gets a way up when any wall has room.
- */
 export function planRoofAccess(
   buildings: readonly BuildingData[],
   venues: readonly VenueData[],
@@ -589,12 +515,10 @@ export function planRoofAccess(
     const top = climb.base + climb.h;
     const edges = edgesOf(b.points);
     const longest = edges.reduce((m, e) => Math.max(m, e.len), 0);
-    // the walls a venue's storefront is on stay as they are
     const front = (e: Edge): boolean =>
       venues.some(
         (v) => segDist(v.door[0], v.door[1], e.ax, e.az, e.ax + e.ux * e.len, e.az + e.uz * e.len) < 2.5 && outlineDist(v.door[0], v.door[1], b.points) < 3,
       );
-    // back walls first: the side furthest from a road
     const order = edges
       .filter((e) => !front(e) && !(stairs && balconyWall(b, e.len, longest)))
       .map((e) => ({ e, score: -pr.roadEdge(e.ax + e.ux * e.len * 0.5 + e.nx * 3, e.az + e.uz * e.len * 0.5 + e.nz * 3) }))
@@ -606,7 +530,6 @@ export function planRoofAccess(
       got = stairs ? fitStairs(b, bi, e, roof, flat, top, pr, nb) : fitLadder(b, bi, e, roof, pitch, pr, nb, wins);
       if (got) break;
     }
-    // no wall with room for that: a plain ladder flat on the wall
     for (let i = 0; !got && i < order.length; i++) got = fitPlainLadder(b, bi, order[i].e, roof, flat, top, pitch, pr, nb, wins);
     if (got) list.push(got);
     else skipped.push(b.id);
@@ -614,7 +537,6 @@ export function planRoofAccess(
   return { list, skipped, hotel };
 }
 
-/** The parts of the loaded world (src/world/index.ts) the probes read. */
 export interface ProbeWorld {
   heightAt(x: number, z: number): number;
   roadDeckAt?(x: number, z: number): number;
@@ -628,7 +550,6 @@ export interface ProbeWorld {
   keepClear: { hit(x: number, z: number, r: number): boolean };
 }
 
-/** The probes as the game asks them: drawn road / path / parking decks and the roads, props and solids, doors and counters. */
 export function worldProbes(w: ProbeWorld): PlanProbes {
   return {
     terrain: (x, z) => w.ground.hf.heightAt(x, z),

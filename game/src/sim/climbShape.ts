@@ -8,47 +8,27 @@
  * (-sin yaw, -cos yaw)) is the same box with hw = width / 2, hd = length / 2.
  */
 
-/** climb kinds (ck): how the top is shaped / what it is */
 export const CK = {
   plain: 0,
-  /** car: bonnet / boot lower than the roof (along local z) */
   car: 1,
   van: 2,
   pickup: 3,
-  /** coach / snowcat / container: flat */
   bus: 4,
-  /** packed snow (a snowed-in car mound): slippery */
   snow: 5,
-  /** a building (poly outline, pitched roof) */
   building: 6,
-  /** solid but not climbable (no height known, or hot / thin / too awkward): your hands only slap it */
   wall: 7,
-  /** stair treads, landings and roof walkways (src/roofstairs): walked up as a ramp, not a roof */
   stair: 8,
-  /** a wall ladder (src/roofstairs): Space climbs it, stepping off the roof beside it climbs down */
   ladder: 9,
 } as const;
 
-/** The id of every roof stair and ladder shape: static like -1, but a step between one and a roof or another top
- *  counts as a new perch (it decides whether you are up on a roof). */
 export const STAIR_ID = -2;
 
-/**
- * Up on a roof stair or its walkway. World.collide without a feet height treats a stair tower as solid from the
- * ground up, so body moves there (a lunge, a fall) pass the feet height.
- */
 export function onStairs(p: { perch?: { id: number } | null }): boolean {
   return p.perch?.id === STAIR_ID;
 }
 
-/** a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones
- *  register it with setThinSolids(owner, [x, z, SNOWMAN.r, 0, 0, …], [groundY, SNOWMAN.h, …]) (src/world/thinSolids.ts). */
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;
 
-/**
- * Heights of a top that is not flat (a snowed-in car's drift), above the base: nx * nz nodes, row by row along
- * the local z axis, evenly over local x -gx..gx and z -gz..gz; outside that the nearest edge node's height.
- */
 export interface TopGrid {
   nx: number;
   nz: number;
@@ -57,7 +37,6 @@ export interface TopGrid {
   h: Float32Array;
 }
 
-/** Height of a TopGrid at a local position, bilinear between its nodes. */
 export function gridTop(g: TopGrid, lx: number, lz: number): number {
   const fx = ((Math.min(g.gx, Math.max(-g.gx, lx)) + g.gx) / (2 * g.gx)) * (g.nx - 1),
     fz = ((Math.min(g.gz, Math.max(-g.gz, lz)) + g.gz) / (2 * g.gz)) * (g.nz - 1);
@@ -80,25 +59,19 @@ export interface ClimbShape {
   hw: number;
   hd: number;
   circle: boolean;
-  /** ground (floor) height under it, absolute y */
   base: number;
-  /** highest point of the top above base (m); buildings: the wall top (eaves) */
   h: number;
   ck: number;
-  /** building outline [x, z, x, z, …] (ck building) */
   poly?: number[] | null;
   /** building roof: rise per metre in from the eaves, and the most it rises */
   pitch?: number;
   rise?: number;
   /** 0..1 how slippery the top / its edge is (snow on a pitched roof, a snowed-in car) */
   slick?: number;
-  /** a police vehicle (climbing it in view is cheeky) */
   cop?: boolean;
-  /** a top that follows a drawn shape (h is then its highest point) */
   grid?: TopGrid | null;
 }
 
-/** lowest part of the top above base (where the collision stops once your feet are above it) */
 export function minTop(sh: { h: number; ck: number }): number {
   if (sh.ck === CK.car) return sh.h * 0.66;
   if (sh.ck === CK.van) return Math.min(1.1, sh.h);
@@ -156,7 +129,6 @@ function edgeDist(x: number, z: number, p: number[]): number {
   return Math.sqrt(best);
 }
 
-/** Is (x, z) on the footprint (grown by margin m)? */
 export function onShape(sh: ClimbShape, x: number, z: number, margin = 0): boolean {
   if (sh.poly) return pip(x, z, sh.poly) || (margin > 0 && edgeDist(x, z, sh.poly) < margin);
   if (sh.circle) return (x - sh.x) ** 2 + (z - sh.z) ** 2 < (sh.hw + margin) ** 2;
@@ -164,7 +136,6 @@ export function onShape(sh: ClimbShape, x: number, z: number, margin = 0): boole
   return Math.abs(L.lx) < sh.hw + margin && Math.abs(L.lz) < sh.hd + margin;
 }
 
-/** Absolute y of the top at (x, z), or -Infinity off the footprint (grown by margin). */
 export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): number {
   if (!onShape(sh, x, z, margin)) return -Infinity;
   if (sh.poly) {
@@ -183,10 +154,6 @@ export function slopeAt(sh: ClimbShape, x: number, z: number): number {
   return inn * sh.pitch < (sh.rise ?? 0) ? sh.pitch : 0;
 }
 
-/**
- * 2D ray (ox, oz) + t (dx, dz) (unit) against the footprint: [tIn, tOut, nx, nz] (face normal where it enters,
- * pointing back at the ray), or null if missed / the start is inside.
- */
 export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz: number, out: number[]): boolean {
   if (sh.poly) {
     const p = sh.poly;
@@ -244,7 +211,6 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
     out[3] = hz / hl;
     return true;
   }
-  // oriented box: slabs in local frame
   localOf(sh, ox, oz, L);
   const ldx = dx * sh.c - dz * sh.s,
     ldz = dx * sh.s + dz * sh.c;
@@ -267,7 +233,6 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   if (tin > tout || tin < 0) return false;
   out[0] = tin;
   out[1] = tout;
-  // normal in local frame -> world (local x axis = (c, -s), local z axis = (s, c))
   const lnx = Math.abs(ax) === 1 ? Math.sign(ax) : 0,
     lnz = Math.abs(ax) === 2 ? Math.sign(ax) : 0;
   out[2] = lnx * sh.c + lnz * sh.s;
@@ -275,7 +240,6 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   return true;
 }
 
-/** Building wall top rule, as src/world/town.ts: floor at the uphill edge (capped 2.5 m above the low side) + 0.45, walls >= 2.4 m */
 export function buildingClimb(
   b: { height: number; levels: number; points: [number, number][] | number[][]; roof?: string; pitch?: number; kind: string },
   heightAt: (x: number, z: number) => number,

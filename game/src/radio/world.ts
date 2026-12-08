@@ -16,7 +16,6 @@ import { venueStyle } from "../sim/venueStyle";
 import { paletteFor } from "../audio/playlist";
 import type { RadioWorld } from "./scripts";
 
-/** What main.ts hands over (all optional; the radio degrades gracefully). */
 export interface RadioWiring {
   toast?: (t: string) => void;
   net?: {
@@ -33,7 +32,6 @@ export interface RadioWiring {
   };
   events?: { rules: { plan(day: number): Happening[] }; liftHold?(s: SimState): boolean };
   npcs?: { stats(): { reindeer: number; groomers: number }; deerCrash?: { hits: number } };
-  /** the local avatar's jacket colour (0xRRGGBB) */
   jacket?: () => number | null;
   onCrash?: () => void;
 }
@@ -49,19 +47,15 @@ type WxApi = () => {
   season: { id: string };
 };
 let wxReport: WxApi | null = null;
-// optional module: a missing file just means no weather events in the bulletins
 const wxMods = import.meta.glob("../weather/report.ts");
 for (const k in wxMods)
   void wxMods[k]()
     .then((m) => (wxReport = (m as { wxReport?: WxApi }).wxReport ?? null))
     .catch(() => undefined);
 
-// ------------------------------------------------------------------ logs
-
 interface Logged {
   what: string;
   who: string;
-  /** game minutes */
   t: number;
 }
 const crashLog: Logged[] = [];
@@ -118,7 +112,6 @@ const push = <T>(a: T[], x: T, n = 6) => {
   if (a.length > n) a.length = n;
 };
 
-/** Watch the local game for news (called every frame by the radio, cheap). */
 export function watch(w: RadioWiring, s: SimState): void {
   if (!scoreHooked) {
     scoreHooked = true;
@@ -129,7 +122,6 @@ export function watch(w: RadioWiring, s: SimState): void {
       push(resultLog, { what: b.title, value: v, who: tourist(w) }, 4);
     });
   }
-  // leaderboard #1 pushes (no names on air: "a visitor")
   const net = w.net;
   if (net && net.onScores !== wrapped) {
     const prev = net.onScores;
@@ -173,7 +165,6 @@ function place(s: SimState): string {
   return "the back roads";
 }
 
-/** Snapshot for a speech item. */
 export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, hour: number, _prog: number, season: string): RadioWorld {
   const wx = wxReport?.() ?? null;
   const now = s.time;
@@ -204,7 +195,6 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
       return undefined;
     }
   })();
-  // other players: cuffed (emote 10) = "helping the poliisi with their enquiries"
   const crimes = crimeLog.map((c) => ({ what: c.what, who: c.who, ago: ago(c.t) }));
   const rm = w.net?.remotes?.map;
   if (rm)

@@ -26,12 +26,10 @@ export interface TuikkuLife {
   readonly actors: Actors;
 }
 
-/** world minutes per skier cycle (the game runs a world minute per real second) */
 const CYCLE = 64;
 
 interface Sitter {
   key: string;
-  /** the outdoor seat slot it takes (world/seats.ts), null on the raised deck, which offers players no seats */
   seat: string | null;
   x: number;
   y: number;
@@ -44,13 +42,11 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
   if (!plan) return null;
   const P: TuikkuPlan = plan;
   const actors = new Actors();
-  // the NPC system's frame context (camera, frustum): last frame's view decides where somebody new may appear
   let view: Ctx | null = null;
   o.extras.push((c) => {
     view = c;
     actors.draw(c);
   });
-  /** may the actor for `key` be placed at (x, y, z) this frame: already there, or appearing out of sight */
   const may = (key: string, x: number, y: number, z: number): boolean => actors.placed(key) || (view !== null && unseen(view, x, y, z));
   const W = o.world;
   const claims = new Map<string, object>();
@@ -89,7 +85,6 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
         });
   });
 
-  // the skier path: far out on the piste -> the rack; then rack -> door
   const path = extend(P.skiIn, 110);
   const rack: [number, number] = path[path.length - 1];
   const door: [number, number] = [P.door[0] + 1.2, P.door[1] - 1.6];
@@ -116,7 +111,6 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
       (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) ||
       (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
 
-    // ---- skiers in / out
     if (open) {
       const n = low ? 3 : 6;
       for (let k = 0; k < n; k++) {
@@ -130,7 +124,6 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
       }
     }
 
-    // ---- people at the deck railing (winter too: the view, a phone, a drink)
     if (open) {
       const n = terrace ? 5 : low ? 2 : 3;
       for (let k = 0; k < n; k++) {
@@ -145,7 +138,6 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
       }
     }
 
-    // ---- terrace days: deckchairs and picnic tables fill up
     const share = terrace ? (low ? 0.4 : 0.7) : 0;
     const hourSlot = Math.floor(now / 90);
     for (let i = 0; i < sitters.length; i++) {
@@ -162,7 +154,6 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
   }
 
   function skierIn(key: string, u: number): void {
-    // 0..22 glide in, 22..26 click out at the rack, 26..36 walk to the door, then inside
     if (u < 22) {
       const [x, z, yaw] = along(path, u / 22);
       if (!may(key, x, W.heightAt(x, z), z)) return;
@@ -179,11 +170,10 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
       if (!may(key, x, W.heightAt(x, z), z)) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, Math.atan2(-(door[0] - rack[0]), -(door[1] - rack[1])), "walk", 1.2);
-    } else actors.remove(key); // went in through the door
+    } else actors.remove(key);
   }
 
   function skierOut(key: string, u: number): void {
-    // 0..10 walk from the door to the rack, 10..14 click in, 14..40 ski off (fades out far up the piste)
     if (u < 10) {
       const k = u / 10;
       const x = door[0] + (rack[0] + 0.8 - door[0]) * k,
@@ -211,7 +201,6 @@ function extend(p: [number, number][], far: number): [number, number][] {
   const d = Math.hypot(ax - bx, az - bz) || 1;
   return [[ax + ((ax - bx) / d) * far, az + ((az - bz) / d) * far], ...p];
 }
-/** point at fraction t of the polyline + the yaw of travel */
 function along(p: [number, number][], t: number): [number, number, number] {
   let total = 0;
   for (let i = 1; i < p.length; i++) total += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);

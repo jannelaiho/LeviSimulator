@@ -1,36 +1,19 @@
 // Flag cloth, far model: a vertex-shader flutter for every flag in the world (yard flagpoles, the ski-station
-// flag row, event gate panels, flags carried by tour guides). No CPU vertex work: each flag is rebuilt in the
-// vertex shader from its rest shape (distance from the hoist along the fly, height up the pole, offset across
-// the cloth) and the shared wind uniforms, so hundreds of flags cost a few ALU ops each. The few flags close to
-// the camera are simulated as real cloth instead (render/flagSim.ts) and hidden here (uFlagHide).
-//
-// Behaviour: the cloth swings round the pole to point downwind, hangs limp along the pole in still
-// air (only a slow, tiny wander), rolls lazily in a breeze and only flutters fast in a strong wind, with
-// travelling waves whose amplitude grows towards the free edge. The wave phase is integrated on the CPU per
-// flag size (flagPhase) from the eased wind, so a gust or a wind change bends the wave speed smoothly: the old
 // `sin(k*u - omega(S)*t)` with a gust-varying omega jumped by omega'*t radians a frame and made every flag
-// jiggle faster and faster the longer the page was open. Wind comes from render/wind.ts (sampleWind).
-// Normals come from finite differences of the same function, so the folds shade. Shadow casters get a
-// matching customDepthMaterial (flagDepthMaterial) so the shadow flutters with the flag.
 import * as THREE from "three";
 import { sampleWind } from "./wind";
 
-/** Max flags simulated on the CPU at once (their shader copies are hidden through uFlagHide). */
 export const FLAG_HIDE_MAX = 8;
 
-/** Shared uniforms. */
 export const flagUniforms = {
   /** seconds, wrapped (precision): only used by slow noise */
   uFlagTime: { value: 0 },
-  /** x, y: unit downwind direction (world x, z); z: mean wind speed at flag height (m/s) */
   uFlagWind: { value: new THREE.Vector3(1, 0, 0) },
   /** gustiness 0..1 */
   uFlagGusty: { value: 0.35 },
-  /** hoist anchors (aExtra.xyz) of flags drawn by the CPU cloth instead; w = 1 when the slot is used */
   uFlagHide: { value: Array.from({ length: FLAG_HIDE_MAX }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
 };
 
-/** Wave angular frequency (rad/s) of the fundamental for a fly length L at wind speed S. */
 export function flagOmega(L: number, S: number): number {
   return (0.7 + 2.2 * S) / Math.sqrt(Math.max(L, 0.2) * 0.6);
 }
@@ -40,10 +23,6 @@ interface PhaseClass {
   u: { value: THREE.Vector2 };
 }
 const classes = new Map<string, PhaseClass>();
-/**
- * Integrated wave phase for one flag size: x = fundamental, y = the 1.7x harmonic, both wrapped to 2 pi.
- * `om(S)` = angular frequency at mean wind S. Same key, same uniform object.
- */
 export function flagPhase(key: string, om: (S: number) => number): { value: THREE.Vector2 } {
   let c = classes.get(key);
   if (!c) classes.set(key, (c = { om, u: { value: new THREE.Vector2(Math.random() * 6, Math.random() * 6) } }));
@@ -53,7 +32,6 @@ const TAU = Math.PI * 2;
 const TIME_WRAP = 8192;
 
 let lastMs = -1;
-/** Refresh the flag uniforms from the weather (cheap; safe to call many times a frame). */
 export function updateFlagUniforms(): void {
   const now = performance.now();
   if (now === lastMs) return;
@@ -71,8 +49,7 @@ export function updateFlagUniforms(): void {
   }
 }
 
-/** GLSL shared by every flag shader (declare after #include <common>). */
-export const FLAG_GLSL = /* glsl */ `
+export const FLAG_GLSL = `
 uniform float uFlagTime;
 uniform vec3 uFlagWind;
 uniform float uFlagGusty;
@@ -132,18 +109,10 @@ float gateBillow(vec2 q, float wz, float S, float hw, float y0, float h, float p
 }
 `;
 
-/**
- * How the flag's rest shape is stored:
- * - "world": merged world-space chunk geometry; aExtra = (pole x, hoist y, pole z, yaw). In the prop frame
- *   (yaw about y, as place()) the cloth runs along +x from the pole and its front faces +z. `L` = fly length.
- * - "gate": instanced panel between two poles, local x in [-hw, hw], front +z (events/props.ts gateFlag).
- */
 export type FlagKind = "world" | "gate";
 
 export interface FlagOpts {
-  /** fly length (m) for "world" */
   L?: number;
-  /** gate panel half width, top y and height (local) */
   hw?: number;
   y0?: number;
   h?: number;
@@ -151,7 +120,6 @@ export interface FlagOpts {
 
 const f = (x: number) => x.toFixed(4);
 
-/** Phase uniform for a world flag of fly length L (shared with render/flagSim.ts for the LOD hand-over). */
 export function worldPhase(L: number): { value: THREE.Vector2 } {
   return flagPhase("world-" + L.toFixed(3), (S) => flagOmega(L, S));
 }
@@ -183,7 +151,6 @@ function code(kind: FlagKind, o: FlagOpts, withNormal: boolean): string {
     if (hd.w > 0.5 && abs(hd.x - fb.x) + abs(hd.y - fb.y) + abs(hd.z - fb.z) < 0.03) flagP = fb;
   }`;
   }
-  // gate
   const hw = f(o.hw ?? 0.45),
     y0 = f(o.y0 ?? 1.7),
     h = f(o.h ?? 0.6);
@@ -210,7 +177,6 @@ function code(kind: FlagKind, o: FlagOpts, withNormal: boolean): string {
   }`;
 }
 
-/** Patch a (Lambert / Standard / depth) material so its vertices flutter as flag cloth. Chains any existing onBeforeCompile. */
 export function applyFlagCloth(mat: THREE.Material, kind: FlagKind, o: FlagOpts = {}): void {
   const prev = mat.onBeforeCompile;
   const depth = (mat as THREE.MeshDepthMaterial).isMeshDepthMaterial || (mat as THREE.MeshDistanceMaterial).isMeshDistanceMaterial;
@@ -238,14 +204,12 @@ export function applyFlagCloth(mat: THREE.Material, kind: FlagKind, o: FlagOpts 
   mat.customProgramCacheKey = () => prevKey() + "|" + key;
 }
 
-/** Matching shadow-depth material (set as mesh.customDepthMaterial). */
 export function flagDepthMaterial(kind: FlagKind, o: FlagOpts = {}): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   applyFlagCloth(m, kind, o);
   return m;
 }
 
-/** Hook a flag mesh: keeps the uniforms fresh whenever it is drawn and gives it a fluttering shadow. */
 export function hookFlagMesh(mesh: THREE.Mesh, depth: THREE.MeshDepthMaterial): void {
   mesh.customDepthMaterial = depth;
   mesh.onBeforeRender = updateFlagUniforms;
@@ -255,7 +219,6 @@ export function hookFlagMesh(mesh: THREE.Mesh, depth: THREE.MeshDepthMaterial): 
   if (g.boundingSphere) g.boundingSphere.radius += 4;
 }
 
-/** Subdivided textured quad (atlas UVs kept) in the xy plane facing +z; `ry` = PI makes the mirrored back. */
 export function clothQuad(w: number, h: number, rect: number[], segX = 10, segY = 3, x = 0, y = 0, z = 0, ry = 0): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(w, h, segX, segY);
   const uv = g.getAttribute("uv") as THREE.BufferAttribute;
@@ -264,7 +227,6 @@ export function clothQuad(w: number, h: number, rect: number[], segX = 10, segY 
   return g.translate(x, y, z);
 }
 
-// ---- CPU copy of the "world" model (render/flagSim.ts starts a simulated flag from the pose drawn so far)
 const hashF = (n: number) => {
   const x = Math.sin(n) * 43758.5453;
   return x - Math.floor(x);
@@ -278,12 +240,10 @@ const sstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** Phase of a world flag at pole (x, z) (same as the shader). */
 export function worldFlagPh(x: number, z: number): number {
   const v = x * 0.1731 + z * 0.2913;
   return v - Math.floor(v);
 }
-/** flagCloth() of FLAG_GLSL on the CPU: offset from the hoist anchor (world axes) into `out`. */
 export function flagClothCPU(u: number, v: number, L: number, ph: number, Ph: THREE.Vector2, out: THREE.Vector3): THREE.Vector3 {
   const U = flagUniforms,
     t = U.uFlagTime.value,

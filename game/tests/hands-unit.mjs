@@ -1,8 +1,4 @@
 // Node unit checks for hand actions (src/hands): which vessel each item is, how long each action takes, the
-// hand-over timing between the two sides, chaining several in a row, when an action may play, the poses, and the
-// "hands" quest relay message with old and new clients / servers.
-//   node tests/hands-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -39,7 +35,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---------------------------------------------------------------- what is in the hand
 const NOT_CONSUMED = new Set(["carrot", "liftpass", "rental", "xcclassic", "xcskate", "smokes"]);
 const wrong = [];
 for (const [id, d] of Object.entries(ITEMS)) {
@@ -71,7 +66,6 @@ ok(
   "hand-over things",
 );
 
-// ---------------------------------------------------------------- durations
 ok(GIVE_S >= 0.8 && GIVE_S <= 1.2 && TAKE_S >= 0.8 && TAKE_S <= 1.2, `a hand-over takes ~1 s (${GIVE_S} / ${TAKE_S})`);
 ok(actDur("light", VESSEL.rocket) > TAKE_S && actDur("light", VESSEL.rocket) < 1.4, "lighting a rocket is a short hand action");
 const eats = [VESSEL.bun, VESSEL.sausage, VESSEL.meal].map((v) => actDur("eat", v));
@@ -82,7 +76,6 @@ ok(
 const drinks = [VESSEL.shot, VESSEL.mug, VESSEL.thermos, VESSEL.can, VESSEL.glass, VESSEL.bottle, VESSEL.sparkling].map((v) => actDur("drink", v));
 ok(drinks.every((d) => d >= 0.6 && d <= 1.8) && drinks[0] === Math.min(...drinks), `drinking 0.6–1.8 s by vessel, a shot quickest (${drinks.join(", ")})`);
 
-// ---------------------------------------------------------------- the hand-over: one hand lets go as the other closes
 const release = RELEASE_AT * GIVE_S,
   grip = GRIP_AT * TAKE_S;
 ok(Math.abs(release - grip) <= 0.1, `giver lets go at ${release.toFixed(2)} s, taker grips at ${grip.toFixed(2)} s`);
@@ -101,7 +94,6 @@ ok(
   "the rocket leaves the hand as it launches",
 );
 
-// ---------------------------------------------------------------- chaining and cancelling
 {
   const q = new ActQueue();
   const started = [];
@@ -135,7 +127,6 @@ ok(
   ok(q.wait.length <= 3, "at most three wait in line");
 }
 
-// ---------------------------------------------------------------- when it may play
 const G = (o) => ({ mode: "walk", speed: 0, grounded: true, fighting: false, down: false, busy: false, ...o });
 ok(
   canPlay(G({})) && canPlay(G({ speed: 2.5 })) && canPlay(G({ mode: "inside" })) && canPlay(G({ mode: "lift" })),
@@ -145,7 +136,6 @@ ok(canPlay(G({ mode: "ski", speed: 0.5 })) && !canPlay(G({ mode: "ski", speed: 8
 ok(!canPlay(G({ speed: 7 })) && !canPlay(G({ grounded: false })), "running or in the air: no");
 ok(!canPlay(G({ mode: "drive" })) && !canPlay(G({ mode: "ride" })) && !canPlay(G({ mode: "crashed" })), "driving, riding, crashed: no");
 ok(!canPlay(G({ fighting: true })) && !canPlay(G({ down: true })) && !canPlay(G({ busy: true })), "fighting, knocked down, climbing / riding a reindeer: no");
-// indoors the gate's busy comes from the room animation (src/hands/local.ts, src/interiors/life.ts)
 const inRoom = (anim) => canPlay(G({ mode: "inside", busy: roomBusy(anim) }));
 ok(
   inRoom("") && inRoom("loyly") && !inRoom("dance") && !inRoom("sleep") && !inRoom("plunge"),
@@ -164,7 +154,6 @@ ok(
   "drink tilt fills the caller's object (no allocation per frame); a shot tips further than a mug",
 );
 
-// ---------------------------------------------------------------- poses
 const base0 = () => ({
   rootPitch: 0,
   rootRoll: 0,
@@ -266,7 +255,6 @@ const base0 = () => ({
   b.t = 0.9;
   handPose(l, b, { yaw: 0, turn: false });
   ok(l.heldL === true && l.shR === 0.1 && l.cup === true, "with a drink in the right hand, the left one eats and the drink stays");
-  // löyly is thrown with the right arm (src/interiors/life.ts): a sip in the sauna goes to the left one and leaves it be
   const ly = base();
   ly.shR = 1.4;
   const c = newAct("drink", VESSEL.bottle);
@@ -279,7 +267,6 @@ const base0 = () => ({
   );
 }
 
-// ---------------------------------------------------------------- NPC halves
 {
   const nA = { yaw: 0 },
     nB = { yaw: 1 },
@@ -300,7 +287,6 @@ const base0 = () => ({
   stepNpcHands(5);
 }
 
-// ---------------------------------------------------------------- the sim's hints
 {
   const s = { carry: undefined };
   for (let i = 0; i < 6; i++) noteHand(s, i % 2 ? "eat" : "drink", `x${i}`);
@@ -310,7 +296,6 @@ const base0 = () => ({
   );
 }
 
-// ---------------------------------------------------------------- the wire
 const msg = { act: "drink", vessel: VESSEL.bottle, face: 1.25, pocket: false };
 const w = handsToWire(msg);
 const back = handsFromWire("pass", w);

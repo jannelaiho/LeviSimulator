@@ -55,14 +55,12 @@ import {
 } from "../src/net/feedProto";
 
 const HOUR = 3_600_000;
-/** likes / flags per key: burst 10, then 1 per second */
 const ACT_BURST = 10;
 
 const json = (o: unknown, status = 200, extra?: HeadersInit) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
 const err = (status: number, error: string) => json({ error }, status);
 
-/** Width / height from the first SOF marker, or null if this isn't a sane baseline/progressive JPEG. */
 export function jpegSize(b: Uint8Array): { w: number; h: number } | null {
   if (b.length < 128 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
   let i = 2;
@@ -80,7 +78,7 @@ export function jpegSize(b: Uint8Array): { w: number; h: number } | null {
     const len = (b[i + 2] << 8) | b[i + 3];
     if (len < 2) return null;
     if (m === 0xc0 || m === 0xc1 || m === 0xc2) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
-    if (m === 0xda) return null; // scan before a frame header
+    if (m === 0xda) return null;
     i += 2 + len;
   }
   return null;
@@ -107,7 +105,6 @@ type Row = Record<string, SqlStorageValue>;
 export class Feed extends DurableObject<Env> {
   private sql: SqlStorage;
   private ipLog = new Map<string, number[]>();
-  /** per IP + lower-case tagged nick (memory only, like ipLog): when tags from that network told them */
   private ipTags = new Map<string, number[]>();
   private act = new Map<string, { tok: number; t: number }>();
 
@@ -117,7 +114,6 @@ export class Feed extends DurableObject<Env> {
     migrateFeed((q, ...a) => this.sql.exec<Row>(q, ...a).toArray());
   }
 
-  /** The worker's vars beyond the generated Env type: FEED_DEBUG is set only on a local test worker (feedLimits.ts). */
   private get vars(): { FEED_DEBUG?: unknown } {
     return this.env as { FEED_DEBUG?: unknown };
   }
@@ -127,7 +123,6 @@ export class Feed extends DurableObject<Env> {
     const path = url.pathname.replace(/^\/api\/feed/, "") || "/";
     const now = Date.now();
 
-    // images need no key: plain cacheable GETs (<img src>)
     const im = /^\/(\d{1,9})\.jpg$/.exec(path);
     if (im && (req.method === "GET" || req.method === "HEAD")) return this.image(Number(im[1]));
 
@@ -167,13 +162,10 @@ export class Feed extends DurableObject<Env> {
       }
       return json({ liked: !had, likes });
     }
-    // flag: hide (just for me) or report (hides for me; FEED_REPORT_HIDE reports hide it for everyone)
     let kind = 0;
     try {
       kind = ((await req.json()) as { kind?: string }).kind === "report" ? 1 : 0;
-    } catch {
-      /* hide */
-    }
+    } catch {}
     if (p.who === who) return err(400, "That's your own post: delete it instead.");
     const prev = this.sql.exec<Row>(`SELECT kind FROM flags WHERE post = ? AND who = ?`, id, who).toArray()[0];
     if (!prev) this.sql.exec(`INSERT INTO flags(post, who, kind) VALUES(?, ?, ?)`, id, who, kind);
@@ -207,7 +199,6 @@ export class Feed extends DurableObject<Env> {
   private async post(req: Request, who: string, now: number, room: string): Promise<Response> {
     const len = Number(req.headers.get("content-length") ?? 0);
     if (len > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
-    // rate limits: per key (stored), per IP (memory only, relaxed on a local test worker)
     const lim = netLimits(this.vars);
     this.sql.exec(`DELETE FROM ratelog WHERE ts < ?`, now - HOUR);
     const mine = this.sql
@@ -246,12 +237,10 @@ export class Feed extends DurableObject<Env> {
       .exec<Row>(`SELECT ts FROM notelog WHERE src = ?`, byNick)
       .toArray()
       .map((r) => Number(r.ts));
-    // a post soon after the author's previous one (by key, nick or network) is still listed, but rings no banner
     const quiet = postQuiet(mine, nickTs, lim.countNet ? ipl : [], now);
     const asked = cleanTags(body.tags, nick);
     const ft = readFeedToken(body.ft);
     const tags = asked.length && room && ft ? await this.inRoom(room, nick, ft, asked) : [];
-    // the room lookup let other requests in: this key may have posted meanwhile
     const again = this.sql.exec<Row>(`SELECT MAX(ts) AS t FROM ratelog WHERE who = ?`, who).one().t;
     if (asked.length && again !== null && Date.now() - Number(again) < FEED_MIN_GAP_MS) return err(429, "One post at a time.");
 
@@ -309,10 +298,6 @@ export class Feed extends DurableObject<Env> {
     return out;
   }
 
-  /**
-   * The tags to tell now: each nick at most once per FEED_TAG_GAP_MS from one author, where the author is any of
-   * `sources` (the key, the nick) or the network `ip` (the tag still shows on the post).
-   */
   private toldNow(sources: string[], ip: string, tags: string[], now: number): string[] {
     if (!tags.length) return tags;
     this.sql.exec(`DELETE FROM tagnotes WHERE ts < ?`, now - FEED_TAG_GAP_MS);
@@ -335,7 +320,6 @@ export class Feed extends DurableObject<Env> {
     return out;
   }
 
-  /** Keep the newest FEED_CAP posts; their likes / flags go with them. */
   private rotate(): void {
     const cut = this.sql.exec<Row>(`SELECT id FROM posts ORDER BY id DESC LIMIT 1 OFFSET ?`, FEED_CAP).toArray()[0];
     if (!cut) return;
@@ -356,10 +340,6 @@ export class Feed extends DurableObject<Env> {
     return true;
   }
 
-  /**
-   * Tell the rooms used in the last 2 h (their Room DO broadcasts ["F", ...push] on its sockets). own: a different
-   * push for one room (the author's, which alone hears about tags).
-   */
   private push(m: unknown[], now: number, own?: { room: string; m: unknown[] }): void {
     const rooms = this.sql.exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR).toArray();
     this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
@@ -377,7 +357,6 @@ export class Feed extends DurableObject<Env> {
     }
   }
 
-  /** Test hook (FEED_DEBUG=1 only): n tiny posts from a "Robot" key, bypassing the rate limits, to exercise rotation. */
   private debugFill(n: number, who: string, now: number): Response {
     if (!feedDebug(this.vars)) return err(404, "Not found");
     const img = tinyJpeg();

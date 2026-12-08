@@ -1,6 +1,4 @@
 // Climbing on foot (src/sim/climb.ts): Space at a fence vaults it, Space at a parked car's side jumps,
-// grabs the roof edge and (W) pulls up; standing on the roof holds (no push-out), walking off the far side is a
-// fall back to the ground, a tall building wall only gets a hand slap. Online: B sees A up on the car (remote
 // height + the CLIMB_TAG wire code in vcol).
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -20,7 +18,6 @@ const tp = (P, x, z, yaw) =>
     },
     { x, z, yaw },
   );
-// record the climb acts the sim goes through (kinds), the highest feet above the terrain, and whether it crashed
 const rec = (P) =>
   P.evaluate(() => {
     const r = (window.__crec = { kinds: [], maxUp: 0, crashed: false, stop: false });
@@ -53,7 +50,6 @@ const pstate = (P) =>
 
 check(await A.evaluate(() => !!window.__climb), "climbing glue present (window.__climb)");
 
-// candidates around the spawn: shapes with a height from World.climbShapes (src/world/queries.ts)
 const cands = await A.evaluate(() => {
   const p = window.__levi.state.player,
     w = window.__levi.world;
@@ -115,11 +111,9 @@ const cands = await A.evaluate(() => {
 });
 console.log(`shapes scanned ${cands.n}: ${cands.fences.length} fences, ${cands.cars.length} parked cars, ${cands.walls.length} tall walls`);
 
-// --- vault a fence: Space in front of it, land on the far side on your feet
 let vaulted = false;
 for (const f of cands.fences.slice(0, 4)) {
   await tp(A, f.x + f.nx * 1.0, f.z + f.nz * 1.0, Math.atan2(f.nx, f.nz));
-  // B watches from the side, 5 m along the fence, looking at the vault
   const tx = -f.nz,
     tz = f.nx,
     bx = f.x + tx * 5 + f.nx * 0.3,
@@ -127,7 +121,7 @@ for (const f of cands.fences.slice(0, 4)) {
   await tp(B, bx, bz, Math.atan2(bx - f.x, bz - f.z));
   await A.waitForTimeout(1500);
   await rec(A);
-  await A.keyboard.down("KeyW"); // the keys point into it (standing still, Space is a plain hop)
+  await A.keyboard.down("KeyW");
   await A.waitForTimeout(40);
   await A.keyboard.press("Space");
   await A.waitForTimeout(150);
@@ -148,7 +142,6 @@ for (const f of cands.fences.slice(0, 4)) {
 }
 check(vaulted, "Space at a fence vaults it (far side reached via the vault act)");
 
-// --- mantle a parked car roof: Space at its side (leap + grab), W pulls up; stand there; B sees it
 const idA = await A.evaluate(() => window.__leviNet.selfId);
 let roofed = null;
 for (const c of cands.cars.slice(0, 4)) {
@@ -201,8 +194,7 @@ if (check(!!roofed, "Space + W at a parked car gets you onto its roof")) {
   );
   check(!!seen, "B sees A up on the car (climb wire code + remote height)");
   await shot(A, "roof_stand");
-  await shot(B, "roof_remote"); // B looks at A up on the car
-  // walk off the far side: a short fall, back on the ground on your feet
+  await shot(B, "roof_remote");
   await A.evaluate(
     (y) => {
       window.__levi.rig.yaw = y;
@@ -217,7 +209,6 @@ if (check(!!roofed, "Space + W at a parked car gets you onto its roof")) {
   check(!q.perch && q.up < 0.3 && q.mode === "walk", `walking off the roof drops you back to the ground (up ${q.up.toFixed(2)}, ${q.mode})`);
 }
 
-// --- a tall wall: hands slap it, no climb
 const wall = cands.walls[0];
 if (check(!!wall, "a tall building wall to try")) {
   await tp(A, wall.x + wall.nx * 0.75, wall.z + wall.nz * 0.75, Math.atan2(wall.nx, wall.nz));

@@ -25,21 +25,16 @@ export interface FightNow {
 
 export interface LocalHandsDeps {
   getState(): SimState;
-  /** NPCs near the player (src/npc NpcSystem.bodies) */
   bodies(): readonly Body[];
   /** right hand busy: a carried drink / an improvised weapon in it (called every frame: fill `out`, do not allocate) */
   rightHand(out: RightHand): RightHand;
-  /** brawling: a swing is being thrown / knocked down (called every frame: fill `out`) */
   fight(out: FightNow): FightNow;
-  /** indoors: an animation that owns the whole body (dancing, singing, sleeping…), "" = none */
   roomAnim(): string;
-  /** announce an action to the room (false = offline / over the budget: nothing to do) */
   send(data: number[]): boolean;
 }
 
 /** how near (m) an NPC must be to count as the one you hand something to / take it from */
 const PARTNER_R = 3.2;
-/** food and drink bought to go are drawn as the usual carried cup while sipping (src/npc/rig.ts Cup) */
 const CUP = VESSEL.glass;
 
 const GATE: GateIn = { mode: "", speed: 0, grounded: true, fighting: false, down: false, busy: false };
@@ -49,12 +44,9 @@ const FIGHT: FightNow = { swing: false, down: false };
 
 export class LocalHands {
   readonly q = new ActQueue();
-  /** hint ring position already played */
   private seen = -1;
   private stateRef: SimState | null = null;
-  /** set by the pose hooks: an emote / ride / climb owns the arms (one frame late, which is fine) */
   private armsBusy = false;
-  /** tests: the last few actions started ("kind:vessel") */
   readonly log: string[] = [];
 
   constructor(private d: LocalHandsDeps) {}
@@ -63,7 +55,6 @@ export class LocalHands {
   update(dt: number, paused: boolean): void {
     const s = this.d.getState();
     if (s !== this.stateRef) {
-      // new trip / loaded save: nothing from before plays
       this.stateRef = s;
       this.seen = s.carry?.act?.seq ?? 0;
       this.q.clear();
@@ -74,7 +65,6 @@ export class LocalHands {
     if (next) this.announce(next);
   }
 
-  /** Whether a new cue can play now, using the same gate as the queue's current action. */
   canCue(): boolean {
     const s = this.d.getState();
     const p = s.player;
@@ -89,7 +79,6 @@ export class LocalHands {
     return canPlay(g);
   }
 
-  /** Avatar hook (outdoors; also runs, unseen, indoors). */
   pose(t: Pose, yaw: number, busy: boolean, turn: boolean): number | null {
     this.armsBusy = busy;
     const a = this.q.cur;
@@ -99,7 +88,6 @@ export class LocalHands {
     return handPose(t, a, FRAME);
   }
 
-  /** Room figure hook (indoors). */
   roomPose(t: Pose, yaw: number, turn: boolean): void {
     const a = this.q.cur;
     if (!a) return;
@@ -111,9 +99,6 @@ export class LocalHands {
     a.side = side;
   }
 
-  // ------------------------------------------------------------------ starting actions
-
-  /** A cue from other code (./cue.ts). */
   cue(c: HandCue): void {
     const s = this.d.getState();
     const target = c.body ?? ((c.kind === "give" || c.kind === "take") && c.at === undefined ? this.partner(s) : null);
@@ -121,11 +106,9 @@ export class LocalHands {
     this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
   }
 
-  /** The player-to-player relay (src/social/give.ts): hold out / hand over / take, facing the other player. */
   relay(kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
     const a = newAct(kind, vessel, face, pocket, key);
     if (kind === "give") {
-      // the hand is already out if this follows our own offer
       a.out = this.q.cur?.kind === "offer";
     }
     a.side = this.sideFor(false);
@@ -133,7 +116,6 @@ export class LocalHands {
     if (started) this.log.push(`${kind}:${vessel}`);
   }
 
-  /** End an offer that was taken back / ran out. */
   endOffer(key: string): void {
     if (this.q.cur?.kind === "offer") this.q.end(key);
   }
@@ -141,7 +123,6 @@ export class LocalHands {
   private hints(s: SimState): void {
     const h = s.carry?.act;
     if (!h || h.seq === this.seen) return;
-    // several in one tick are all played (at most the ring's worth)
     const from = Math.max(this.seen + 1, h.seq - HAND_RING + 1);
     this.seen = h.seq;
     for (let i = from; i <= h.seq; i++) {
@@ -164,10 +145,6 @@ export class LocalHands {
     }
   }
 
-  /**
-   * Start (or queue) an action. carried = it is the drink carried in the right hand (sipped, or just put into it):
-   * drawn as the usual cup, in the right hand.
-   */
   private start(kind: HandCue["kind"], item: string, face: number, pocket: boolean | undefined, npc: Body | null, carried: boolean): void {
     const style = vesselOf(item);
     const vessel = carried ? CUP : style;
@@ -176,7 +153,6 @@ export class LocalHands {
     a.side = this.sideFor(carried);
     const started = this.q.push(a);
     if (npc) {
-      // the other half, in step: they take what you give, give what you take
       const s = this.d.getState();
       npc.onTalk?.(s.player.x, s.player.z);
       if (kind === "give" || kind === "take") startNpcHand(npc, newAct(kind === "give" ? "take" : "give", vessel, NaN, true));
@@ -194,11 +170,10 @@ export class LocalHands {
   private announce(a: Act): void {
     this.log.push(`${a.kind}:${a.vessel}`);
     if (this.log.length > 12) this.log.shift();
-    if (a.key || a.kind === "offer") return; // player-to-player hand-overs play from the relay on every screen
+    if (a.key || a.kind === "offer") return;
     this.d.send(handsToWire({ act: a.kind, vessel: a.vessel, face: a.face, pocket: a.pocket }));
   }
 
-  /** The nearest person in front within reach (outdoors): who you are handing something to / taking it from. */
   private partner(s: SimState): Body | null {
     if (s.interior) return null;
     const p = s.player;
@@ -212,7 +187,6 @@ export class LocalHands {
         dz = b.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d > PARTNER_R) continue;
-      // prefer whoever is in front: someone behind counts as twice as far
       const score = d * ((dx * fx + dz * fz) / (d || 1) > 0 ? 1 : 2);
       if (score < bd) {
         bd = score;

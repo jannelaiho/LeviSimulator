@@ -1,5 +1,4 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
-// street lamps and glowing venue signs.
 import * as THREE from "three";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -14,7 +13,6 @@ import { ROOFSTAIRS_ENABLED, TUIKKU_ENABLED } from "../flags";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 
-/** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
 
 const PALETTE: Record<BuildingKind, string[]> = {
@@ -35,7 +33,6 @@ const _lo = new THREE.Color(),
 /** (sloped ground) ground floor above the uphill terrain, metres (plinth + floor structure). */
 const FLOOR_RAISE = 0.45;
 
-/** Quad with a vertical colour gradient (bottom edge a-b, top edge d-c), winding facing n. */
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
   const base = B.pos.length / 3;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
@@ -59,7 +56,6 @@ function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: numb
 }
 const GLASS_DARK = new THREE.Color("#2b3c4d");
 
-/** Window atlas: board-siding and log colour maps (walls are tinted by vertex colour) + a shared emissive map. */
 function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasTexture; emissive: THREE.CanvasTexture; lit: boolean[]; rects: number[][] } {
   const px = 128;
   const size = px * ATLAS;
@@ -75,7 +71,6 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
   const b = cb.getContext("2d")!,
     l = cl.getContext("2d")!,
     e = ce.getContext("2d")!;
-  // vertical board siding with battens
   b.fillStyle = "#d4d4d4";
   b.fillRect(0, 0, size, size);
   for (let x = 0; x < size; x += 16) {
@@ -86,7 +81,6 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
     b.fillStyle = "rgba(255,255,255,0.10)";
     b.fillRect(x + 2, 0, 2, size);
   }
-  // horizontal round logs: ~0.21 m each
   const logH = px / 14;
   for (let y = 0; y < size; y += logH) {
     const g = l.createLinearGradient(0, y, 0, y + logH);
@@ -98,7 +92,6 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
     l.fillStyle = g;
     l.fillRect(0, y, size, logH);
   }
-  // wood grain / knots on logs
   for (let i = 0; i < 900; i++) {
     l.fillStyle = `rgba(60,40,20,${0.05 + r() * 0.1})`;
     l.fillRect(r() * size, Math.floor(r() * 14 * ATLAS) * logH + logH * (0.3 + r() * 0.4), 6 + r() * 40, 1.5);
@@ -108,13 +101,11 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
 
   const lit: boolean[] = new Array(ATLAS * ATLAS).fill(false);
   // glass rectangles per cell in metres from the cell's bottom-left corner: [x0, x1, y0, y1, ...]
-  // (buildingTrim.ts puts 3D casings and sills around them)
   const rects: number[][] = Array.from({ length: ATLAS * ATLAS }, () => []);
   const m = CELL_M / px;
   for (let cy = 0; cy < ATLAS; cy++)
     for (let cx = 0; cx < ATLAS; cx++) {
       if ((cx === 0 && cy === 0) || r() < 0.16) continue;
-      // canvas y grows down, texture v grows up: cell row cy is drawn from the bottom
       const x0 = cx * px,
         y0 = size - (cy + 1) * px;
       const twin = r() < 0.35;
@@ -132,9 +123,9 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
       const curtains = r() < 0.45;
       for (const [wx, wy, ww, wh] of wins)
         for (const ctx of [b, l]) {
-          ctx.fillStyle = "#f2efe6"; // white frame
+          ctx.fillStyle = "#f2efe6";
           ctx.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
-          ctx.fillStyle = "rgba(0,0,0,0.35)"; // sill shadow
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
           ctx.fillRect(wx - 7, wy + wh + 5, ww + 14, 4);
           ctx.fillStyle = "#1b2433";
           ctx.fillRect(wx, wy, ww, wh);
@@ -143,7 +134,7 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
           ctx.fillRect(wx, wy + wh * 0.38, ww, 3);
         }
       for (const [wx, wy, ww, wh] of wins) {
-        e.fillStyle = "#070b14"; // dark glass still catches a little sky light
+        e.fillStyle = "#070b14";
         e.fillRect(wx, wy, ww, wh);
         if (!isLit) continue;
         const g = e.createRadialGradient(wx + ww / 2, wy + wh * 0.7, 2, wx + ww / 2, wy + wh * 0.6, wh);
@@ -161,7 +152,6 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
           e.fillRect(wx, wy, ww * 0.2, wh);
           e.fillRect(wx + ww * 0.8, wy, ww * 0.2, wh);
         }
-        // little advent candle-bridge silhouette in some windows (very Finnish in December)
         if (r() < 0.25) {
           e.fillStyle = "rgba(0,0,0,0.6)";
           e.fillRect(wx + ww * 0.15, wy + wh - 10, ww * 0.7, 8);
@@ -207,25 +197,21 @@ export interface DoorInfo {
   z: number;
   y: number;
   nx: number;
-  nz: number; // outward normal (towards the street)
+  nz: number;
   kind: BuildingKind;
   venue?: VenueData;
 }
 
-/** The street wall of a venue building (venueWindows.ts cuts shop windows into it). */
 export interface VenueFront {
   venue: VenueData;
-  /** footprint (outward normal of edge a->b is (-uz, ux)), door edge index, door position along it */
   pts: Pt[];
   edge: number;
   doorS: number;
-  /** floor level at the door, wall top */
   base: number;
   top: number;
   kind: BuildingKind;
 }
 
-// ---------------- detail prototypes (local: x along wall, z outwards, y up from ground) ----------------
 function protos() {
   const c = (h: string) => new THREE.Color(h);
   return {
@@ -255,14 +241,13 @@ function protos() {
       new Proto([
         { geo: box(2.5, 0.14, 1.3, 0, 0, 0.65), color: c("#8a8580") },
         { geo: box(2.4, 0.1, 1.2, 0, 0.12, 0.62), color: SNOW },
-        // slatted railing you can see through
         { geo: box(2.5, 0.12, 0.04, 0, 0.5, 1.28), color: rail },
         ...[-1.22, 1.22].map((x) => ({ geo: box(0.06, 1.0, 1.3, x, 0.5, 0.65), color: rail })),
         { geo: box(2.56, 0.1, 0.12, 0, 1.0, 1.28), color: SNOW },
       ]),
     icicle: new Proto([{ geo: new THREE.ConeGeometry(0.045, 1, 3, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), color: ICE }]),
     lampBox: new Proto([{ geo: box(0.2, 0.26, 0.12, 0, 0, 0.06), color: c("#ffd9a0") }]),
-    glassDoor: new Proto([{ geo: box(1.6, 2.0, 0.06, 0, 1.05, 0.16), color: c("#ffc884") }]), // sits in front of the leaf (front face 0.19 vs 0.12): no z-fighting
+    glassDoor: new Proto([{ geo: box(1.6, 2.0, 0.06, 0, 1.05, 0.16), color: c("#ffc884") }]),
   };
 }
 
@@ -306,7 +291,6 @@ function signMesh(v: VenueData): THREE.Mesh {
   tex.anisotropy = 4;
   const h = 1.1;
   const w = (h * c.width) / c.height;
-  // Two front-facing planes back to back, so the text reads correctly from both sides.
   const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true });
   const geo = new THREE.PlaneGeometry(w, h);
   const front = new THREE.Mesh(geo, mat);
@@ -320,16 +304,13 @@ interface DetailChunk {
   mesh: THREE.Object3D;
   cx: number;
   cz: number;
-  /** view distance (m); fine facade trim also scales with the quality tier */
   range: number;
   fine?: boolean;
 }
 
-/** Fine facade trim (window casings, sills, log corners): chunk size and view distance at yardRange 1. */
 const TRIM_CHUNK = 120;
 const TRIM_RANGE = 280;
 
-/** Per-build inputs for the facade trim pass. */
 interface TrimCtx {
   fine: Chunked;
   rects: number[][];
@@ -345,25 +326,16 @@ export class Town {
   readonly detailMat: THREE.MeshLambertMaterial;
   readonly lampHeadMat: THREE.MeshBasicMaterial;
   lampCount = 0;
-  /** One entrance per building (street side); venue entrances carry the venue. */
   readonly doors: DoorInfo[] = [];
-  /** Street walls of venue buildings. */
   readonly venueFronts: VenueFront[] = [];
-  /** Chimney tops [x, y, z] (for smoke). */
   readonly chimneys: number[] = [];
-  /** Eave lines near the village centre for Christmas lights: [x0,y0,z0,x1,y1,z1]. */
   readonly eaves: number[][] = [];
-  /** Street lamp instanced meshes (knocking lamps over, see Props.detachKnockable). */
   lampMeshes: { poles: THREE.InstancedMesh; heads: THREE.InstancedMesh; halo: THREE.Points | null; yaw: number[] } | null = null;
-  /** Street lamp positions (x, z) so props can keep clear. */
   readonly lamps: number[] = [];
-  /** Each building's drawn roof (eave lines, ridge), by building id: roof stairs and ladders meet it (src/roofstairs). */
   readonly roofInfo = new Map<string, RoofInfo>();
-  /** the wall windows drawn on each building (by id): x0, z0, x1, z1, y0, y1 per window, along the wall's face */
   readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
   private signs: THREE.Object3D[] = [];
-  // pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
   private coreStreets: LK.CoreStreets | null = null;
   private cur: LK.LookStyle | null = null;
   private lastDoor: [number, number] | null = null;
@@ -375,7 +347,7 @@ export class Town {
     const walls = new Builder();
     const logs = new Builder();
     const roofs = new Builder();
-    const det = new Chunked(300, hf.half); // was 600: smaller chunks cull far better in the shadow pass
+    const det = new Chunked(300, hf.half);
     const glo = new Chunked(600, hf.half);
     const r = rng(42);
     const col = new THREE.Color();
@@ -385,7 +357,6 @@ export class Town {
     const trim: TrimCtx = { fine: new Chunked(TRIM_CHUNK, hf.half), rects: tex.rects, lit: tex.lit, r: rng(4242) };
     const venueByBuilding = new Map<string, VenueData>();
     for (const v of f.venues) {
-      // venue -> building whose outline is nearest the door
       let best: BuildingData | null = null,
         bd = 30;
       for (const b of f.buildings) {
@@ -407,7 +378,7 @@ export class Town {
       }
       const tk = TUIKKU_ENABLED ? tuikkuSink(bd.id, hf.half) : null,
         n0 = this.chimneys.length,
-        f0 = this.venueFronts.length; // drawn by world/tuikku.ts: same random draws, output dropped
+        f0 = this.venueFronts.length;
       this.addBuilding(
         bd,
         hf,
@@ -423,7 +394,7 @@ export class Town {
         tex.lit,
         tk ? { ...trim, fine: tk.fine } : trim,
         venueByBuilding.get(bd.id),
-      ); // tk sinks
+      );
       if (tk) {
         this.chimneys.length = n0;
         this.venueFronts.length = f0;
@@ -451,7 +422,6 @@ export class Town {
     roofMesh.name = "roofs";
     this.group.add(wallMesh, logMesh, roofMesh);
 
-    // ---- building details (doors, chimneys, balconies, porches, icicles) chunked for distance culling
     this.detailMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.detailMat, glowU, hf.half, { scale: 1.2 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -466,7 +436,7 @@ export class Town {
       const [cx, cz] = trim.fine.centre(k);
       const m = new THREE.Mesh(b.geometry(), this.detailMat);
       m.name = "building-trim";
-      m.userData.noShadow = true; // sills/casings are too small for the 1024 shadow map to resolve
+      m.userData.noShadow = true;
       this.group.add(m);
       this.details.push({ mesh: m, cx, cz, range: TRIM_RANGE, fine: true });
     }
@@ -478,7 +448,6 @@ export class Town {
       this.details.push({ mesh: m, cx, cz, range: 1500 });
     }
 
-    // ---- street lamps along main roads and streets
     const lampPos: number[] = [];
     const lampDir: number[] = [];
     for (const road of f.roads) {
@@ -495,7 +464,6 @@ export class Town {
     }
     const n = lampPos.length / 3;
     this.lampCount = n;
-    // modern LED street lamp: slim pole, curved arm, flat head
     const poleGeo = new THREE.CylinderGeometry(0.06, 0.1, 6.2, 6, 1, true).translate(0, 3.1, 0);
     const armGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.0, 4, 1, true).rotateX(Math.PI / 2 - 0.25).translate(0, 6.25, 0.45);
     const poleMerged = mergeSimple([poleGeo, armGeo]);
@@ -511,7 +479,6 @@ export class Town {
       const x = lampPos[i * 3],
         y = lampPos[i * 3 + 1],
         z = lampPos[i * 3 + 2];
-      // head points towards the road
       const yaw = Math.atan2(lampDir[i * 2], lampDir[i * 2 + 1]);
       lampYaw.push(yaw);
       m.makeRotationY(yaw).setPosition(x, y, z);
@@ -529,7 +496,6 @@ export class Town {
     this.group.add(poles, heads, lampHalo);
     this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
-    // ---- venue signs
     const signHalo: number[] = [];
     for (const v of f.venues) {
       let dx = v.door[0] - v.x,
@@ -552,7 +518,6 @@ export class Town {
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
-    // projecting hanging signs of the pedestrian-core venues, a few per canvas
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
       this.group.add(sm);
@@ -560,11 +525,6 @@ export class Town {
     }
   }
 
-  /**
-   * A landmark rebuilt by the (looks) pass: first its old shape (`bd.was`) is drawn into throwaway builders with
-   * the town's shared random stream, so every later building, door and prop comes out exactly as before; then the new
-   * shape is drawn with its own stream, keeping the door the first pass chose.
-   */
   private addRebuilt(
     bd: BuildingData,
     hf: Heightfield,
@@ -625,9 +585,8 @@ export class Town {
       door ?? undefined,
       true,
     );
-    this.doors.length = d1; // the door is the first pass's (same place: forced)
+    this.doors.length = d1;
   }
-  /** true while the draw-parity pass runs: no collisions, lights or signs from it */
   private sinking = false;
 
   private addBuilding(
@@ -650,11 +609,7 @@ export class Town {
   ): void {
     let pts = bd.points;
     if (pts.length < 3) return;
-    // outward normal of edge (dx,dz) is (-dz,dx) when the signed area is negative
     if (signedArea(pts) > 0) pts = pts.slice().reverse();
-    // (sloped ground) sample the whole perimeter, not just the corners. The floor sits at the uphill
-    // edge (capped on steep plots) and is raised a little like real Lapland houses; the downhill side
-    // shows a taller plinth instead of the walls (and windows) disappearing into the slope.
     const { low, high } = footprintRange(pts, hf);
     const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
     walls.ground = roofs.ground = low;
@@ -677,10 +632,9 @@ export class Town {
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
-    const banded = coreAll || lm === "levintori" || lm === "oldpals"; // walls drawn after the door is known
-    if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color); // (sloped ground)
+    const banded = coreAll || lm === "levintori" || lm === "oldpals";
+    if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color);
 
-    // ---- roof (roofs.ts): form, pitch and colours from tools/build_buildings.py
     const isLog = bd.logs ?? bd.kind === "cabin";
     const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
     const shed = area < 25;
@@ -695,9 +649,9 @@ export class Town {
             ? new THREE.Color("#ddd6c6")
             : color.clone().multiplyScalar(0.62);
     const bareR = r();
-    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white); // white fascias / verges
+    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white);
     if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
-    const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel"); // deep eaves (rebuilt only)
+    const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
       pitch,
@@ -731,7 +685,6 @@ export class Town {
                 : bd.kind === "commercial"
                   ? 4.5
                   : 5.5,
-      // steep metal roofs shed their snow at the eaves on some houses
       bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
       terrace: !!bd.terrace,
       sideScore: (x, z, nx, nz) => {
@@ -749,7 +702,6 @@ export class Town {
     const m = new THREE.Matrix4();
     const centreDist = Math.hypot(cx - VILLAGE[0], cz - VILLAGE[1]);
 
-    // chimneys (cabins and houses always, others sometimes) + icicles + eave lights
     for (const info of infos) {
       for (const ch of info.chimneys.slice(0, 1)) {
         if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
@@ -769,13 +721,11 @@ export class Town {
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
     }
 
-    // ---- entrance: venue door or the wall facing the nearest road
     let best = -1,
       bestScore = Infinity,
       bestT = 0.5;
     if (!forceDoor)
       for (let i = 0; i < pts.length; i++) {
-        // forced: the draw-parity pass already chose
         const [ax, az] = pts[i],
           [bx, bz] = pts[(i + 1) % pts.length];
         const len = Math.hypot(bx - ax, bz - az);
@@ -810,7 +760,6 @@ export class Town {
       const [ax, az] = pts[best],
         [bx, bz] = pts[(best + 1) % pts.length];
       const len = Math.hypot(bx - ax, bz - az);
-      // snap the door between window cells (cell boundaries are every 3 m along the wall)
       let s = bestT * len;
       if (!venue && len > 4) s = Math.max(1.3, Math.min(len - 1.3, Math.round(s / CELL_M) * CELL_M));
       if (forceDoor) s = forceDoor[1];
@@ -845,12 +794,10 @@ export class Town {
       if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
 
-    // ---- landmarks: glazed fronts (shopping blocks, gondola stations, modern hotels), chapel belfry
     const glaze = new Map<number, [number, number]>();
     if (bd.landmark === "glass" || bd.landmark === "station") this.glaze(bd, pts, ground, top, doorEdge, !!venue, D, G, glow, roofCol, glaze);
     if (bd.landmark === "chapel" && info.ridge) this.chapel(info, color, roofCol, D, G, glow, m);
 
-    // ---- (looks) banded / core-street walls (after the door, so accents can sit by it), landmark dressing
     if (banded) {
       const split = lm === "oldpals" ? ground + 3.0 : ground + 3.0;
       const toriAccent = lm === "levintori" && venue?.kind === "hotel";
@@ -891,7 +838,6 @@ export class Town {
       },
     };
     if (this.sinking) {
-      /* draw-parity pass: nothing that registers collisions / signs */
     } else if (rebuilt) {
       if (lm === "zeropoint") LK.zeroPoint(lc);
       else if (lm === "chapel") LK.chapelTower(lc);
@@ -912,7 +858,6 @@ export class Town {
 
     this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
 
-    // ---- balconies on apartments and hotels; snow drift along the walls; window light spill
     const vs = CELL_M;
     let along = 0;
     let longest = 0;
@@ -922,7 +867,7 @@ export class Town {
       const [ax, az] = pts[i],
         [bx, bz] = pts[(i + 1) % pts.length];
       const len = Math.hypot(bx - ax, bz - az);
-      const u0 = Math.round(along / vs); // atlas column of the first cell on this wall
+      const u0 = Math.round(along / vs);
       along += len + CELL_M;
       if (len < 0.5) continue;
       const ux = (bx - ax) / len,
@@ -944,7 +889,6 @@ export class Town {
           }
         }
       }
-      // snow drift skirt (skip the doorway)
       const segs: [number, number][] =
         i === doorEdge
           ? [
@@ -968,7 +912,6 @@ export class Town {
         D.tri([p0x, h0 + 0.45, p0z], [o0x, hf.heightAt(o0x, o0z) - 0.05, o0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], SNOW);
         D.tri([p0x, h0 + 0.45, p0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], [p1x, h1 + 0.45, p1z], SNOW);
       }
-      // light spill from lit ground-floor windows onto the snow
       if (bd.kind !== "industrial")
         for (let k = 0; (k + 1) * CELL_M <= len; k++) {
           const cxIdx = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
@@ -979,11 +922,6 @@ export class Town {
     }
   }
 
-  /**
-   * Facade relief (buildingTrim.ts): plinth, corner boards / log-corner notches, floor belts (coarse
-   * detail chunks) and window casings with snowy sills (fine chunks, short view distance). Venue
-   * storefronts are left bare: venueWindows.ts cuts the wall there and frames them itself.
-   */
   private addFacade(
     bd: BuildingData,
     pts: Pt[],
@@ -1045,7 +983,6 @@ export class Town {
           : null;
     const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
     const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
-    // style overrides, after every draw from the trim stream
     const st = this.cur;
     if (st?.coreAll || bd.landmark === "oldpals") {
       trimC.copy(LK.LOOK.white);
@@ -1065,18 +1002,17 @@ export class Town {
     const Fn = t.fine.at(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length);
     const F = new WallFrame();
     const n = pts.length;
-    const plinthTop = ground + 0.3; // (sloped ground) floor is already raised by FLOOR_RAISE
-    const logH = CELL_M / 14; // log course height of the log texture
+    const plinthTop = ground + 0.3;
+    const logH = CELL_M / 14;
     let along = 0;
     for (let i = 0; i < n; i++) {
       const [ax, az] = pts[i],
         [bx, bz] = pts[(i + 1) % n];
       F.set(ax, az, bx, bz);
       const len = F.len;
-      const u0 = Math.round(along / CELL_M); // atlas column of this wall's first cell (as addWalls)
+      const u0 = Math.round(along / CELL_M);
       along += len + CELL_M;
       if (len < 0.5) continue;
-      // corners: convex if the next wall turns inwards (away from this wall's outward normal)
       const [cx, cz] = pts[(i + 2) % n];
       const nl = Math.hypot(cx - bx, cz - bz) || 1;
       const convexEnd = ((cx - bx) * F.nx + (cz - bz) * F.nz) / nl < -0.3;
@@ -1084,10 +1020,9 @@ export class Town {
       const pl = Math.hypot(ax - px, az - pz) || 1;
       const convexStart = ((ax - px) / pl) * F.nx + ((az - pz) / pl) * F.nz > 0.3;
       const isDoor = i === doorEdge;
-      const store = venue && isDoor; // storefront band of a venue (cut by venueWindows)
+      const store = venue && isDoor;
       const doorW = venue ? 1.15 : 0.75;
 
-      // plinth (concrete / stone foundation), wraps the corners, gap at the door
       const ext0 = convexStart ? -0.09 : 0,
         ext1 = convexEnd ? len + 0.09 : len;
       const plinthSegs: [number, number][] = isDoor
@@ -1096,9 +1031,8 @@ export class Town {
             [doorS + doorW, ext1],
           ]
         : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false); // (sloped ground) reaches the downhill terrain
+      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false);
 
-      // corner boards (L: one board per wall at each convex corner)
       if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32,
           dep = kind === "house" ? 0.045 : 0.07;
@@ -1108,19 +1042,16 @@ export class Town {
         if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerCL);
       }
 
-      // log-cabin corner notches: alternate courses stick out past the corner
       if ((bd.logs ?? kind === "cabin") && len > 1.5) {
         const k0 = Math.ceil((plinthTop - ground) / logH),
           k1 = Math.floor((top - ground) / logH) - 1;
         for (let k = k0; k <= k1; k++) {
           const y = ground + (k + 0.5) * logH;
-          // even courses belong to this wall at its start corner, odd ones at its end corner
           if (convexStart && k % 2 === 0) logEnd(Fn, F, 0.1, -0.3, y, -0.02, logH * 0.56, logSide, logGrain);
           if (convexEnd && k % 2 === 1) logEnd(Fn, F, len - 0.1, len + 0.3, y, -0.02, logH * 0.56, logSide, logGrain);
         }
       }
 
-      // floor belts with snow on top
       if (belt && len > 2) {
         for (let lv = 1; ground + lv * CELL_M < top - 1; lv++) {
           const y = ground + lv * CELL_M;
@@ -1135,7 +1066,6 @@ export class Town {
         }
       }
 
-      // dark stone shapes in the white rendered ground floor of core-street walls, clear of windows and doors
       if (st?.core.has(i) && len > 1.5) {
         const sr = st.r;
         const rects: number[] = [];
@@ -1154,7 +1084,6 @@ export class Town {
           if (!hit) LK.speck(Fn, F, s, y, 0.11 + sr() * 0.09, sr);
         }
       }
-      // windows: the atlas cells this wall shows (same mapping as addWalls)
       if (kind === "industrial") continue;
       for (let k = 0; k * CELL_M < len; k++) {
         const col = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
@@ -1170,9 +1099,9 @@ export class Town {
             if (store && gx1 > doorS - 8.4 && gx0 < doorS + 8.4 && gy0 < doorY + 2.8) continue;
             const sm = (gx0 + gx1) / 2;
             const h = hf.heightAt(F.ax + F.ux * sm + F.nx, F.az + F.uz * sm + F.nz);
-            if (gy0 < h + 0.55) continue; // buried in the drift / uphill ground
+            if (gy0 < h + 0.55) continue;
             const gz = ex.glaze.get(i);
-            if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue; // behind a glass front
+            if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue;
             windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
             if (ROOFSTAIRS_ENABLED && !this.sinking) {
               let wl = this.windows.get(bd.id);
@@ -1186,17 +1115,12 @@ export class Town {
     if (kind !== "industrial" && bd.landmark !== "chapel") this.gableWindows(ex.info, ex.walls, Fn, t, trimC, sillC, bd.landmark === "station");
   }
 
-  /**
-   * Loft windows in the gable ends. The glass is a quad of the wall atlas (so it lights up at night like the
-   * other windows) with 3D casings and a snowy sill from buildingTrim.
-   */
   private gableWindows(info: RoofInfo, walls: Builder, Fn: MeshBuilder, t: TrimCtx, trimC: THREE.Color, sillC: THREE.Color, skip: boolean): void {
     if (skip) return;
     const F = new WallFrame();
     const vs = 1 / (CELL_M * ATLAS);
     for (const g of info.gables) {
       if (g.rise < (g.dormer ? 1.3 : 1.8) || g.half < 1.5) continue;
-      // atlas cell with glass; single windows for narrow gables
       let k = -1;
       for (let tries = 0; tries < 24 && k < 0; tries++) {
         const c = Math.floor(t.r() * ATLAS * ATLAS);
@@ -1222,7 +1146,6 @@ export class Town {
       const yt = yb + (hi - lo) * sc;
       const wHalf = ((rr - l) * sc) / 2 + 0.3;
       if (yt > g.y + g.rise - 0.4 || g.half * (1 - (yt + 0.15 - g.y) / g.rise) < wHalf) continue;
-      // wall frame along the gable base with its normal pointing out of the gable
       const ux = g.nz,
         uz = -g.nx;
       F.set(g.x - ux * g.half, g.z - uz * g.half, g.x + ux * g.half, g.z + uz * g.half);
@@ -1247,7 +1170,6 @@ export class Town {
     }
   }
 
-  /** Curtain-wall glazing with mullions and transoms; ground floors lit (glow chunk), upper floors dark glass. */
   private glaze(
     bd: BuildingData,
     pts: Pt[],
@@ -1278,7 +1200,7 @@ export class Town {
       F.set(ax, az, bx, bz);
       const len = F.len;
       if (len < 5) continue;
-      if (venue && i === doorEdge) continue; // venueWindows.ts owns that storefront
+      if (venue && i === doorEdge) continue;
       const tall = station || (bd.levels >= 3 && len >= longest * 0.8);
       const y0 = ground + 0.7,
         y1 = tall ? top - 0.45 : Math.min(top - 0.45, ground + 3.1);
@@ -1289,11 +1211,9 @@ export class Town {
       n[0] = F.nx;
       n[1] = 0;
       n[2] = F.nz;
-      // lit ground floor, dark glass above
       const split = Math.min(y1, ground + 3.1);
       const nm = Math.max(1, Math.round((s1 - s0) / 1.6));
       for (let k = 0; k < nm; k++) {
-        // one pane per bay: warm interior light, brighter low down (shelves/tables), darker towards the ceiling
         const p0 = s0 + ((s1 - s0) * k) / nm,
           p1 = s0 + ((s1 - s0) * (k + 1)) / nm;
         const lit = 0.3 + 0.4 * Math.abs(Math.sin((i + 1) * 12.9898 + k * 78.233));
@@ -1302,7 +1222,6 @@ export class Town {
         gradQuad(G, F.P(p0, y0, 0.03, a), F.P(p1, y0, 0.03, b), F.P(p1, split, 0.03, c), F.P(p0, split, 0.03, d), _lo, _hi, n);
       }
       if (y1 > split + 0.1) quadN(D, F.P(s0, split, 0.03, a), F.P(s1, split, 0.03, b), F.P(s1, y1, 0.03, c), F.P(s0, y1, 0.03, d), GLASS_DARK, n);
-      // frame: mullions every ~1.6 m, transoms per storey
       for (let k = 0; k <= nm; k++) {
         const s = s0 + ((s1 - s0) * k) / nm;
         board(D, F, s - 0.05, s + 0.05, y0 - 0.06, y1 + 0.06, 0.09, mull);
@@ -1314,7 +1233,6 @@ export class Town {
     }
   }
 
-  /** Small chapel: a big glazed gable towards the fell ((looks) the ridge belfry is no longer drawn). */
   private chapel(info: RoofInfo, wall: THREE.Color, roofC: THREE.Color, D: MeshBuilder, G: MeshBuilder, glow: GlowMap, m: THREE.Matrix4): void {
     const [x0, , z0, x1, , z1] = info.ridge!;
     const L = Math.hypot(x1 - x0, z1 - z0) || 1;
@@ -1334,8 +1252,7 @@ export class Town {
     ]);
     void belfry;
     void px;
-    void pz; // the real chapel has no ridge belfry: a free-standing lattice tower (looks.ts chapelTower)
-    // glazed gable at the far end of the ridge
+    void pz;
     let g = info.gables[0],
       gd = -Infinity;
     for (const q of info.gables) {
@@ -1376,7 +1293,6 @@ export class Town {
 
   setNight(n: number): void {
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = 0.8 + 1.0 * n;
-    // Not physical: lift the (dark) wall albedo a bit at night so streets stay readable.
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);
     this.roofMat.color.setScalar(1 + 0.15 * n);

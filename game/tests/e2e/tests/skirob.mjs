@@ -1,7 +1,4 @@
 // Taking skis from people while owning a pair of rental skis: Hold E on the pickpocket prompt snatches a
-// pedestrian's skis (carried beside your own pair, the victim is drawn without them, heat goes up); the fence buys the
-// carried pair; a slope skier knocked over (npcs.launch, the collision path) offers "Take the skier's skis" on E; Hold Q
-// ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
 
@@ -12,8 +9,7 @@ try {
   await boot(page);
   const A = page;
   check(await A.evaluate(() => !!window.__leviSkirob), "ski robbery is mounted (window.__leviSkirob)");
-  await worldTo(A, 11 * 60); // daytime: skiers carry skis through the village, the slopes are busy
-  // own rental skis (most players, most of the time)
+  await worldTo(A, 11 * 60);
   await A.evaluate(() => {
     const s = window.__levi.state;
     s.stats.hasSkis = true;
@@ -37,16 +33,11 @@ try {
     await A.waitForTimeout(500);
   };
 
-  // ---- 1. a pedestrian carrying skis: sneak up behind, Hold E
   const venues = await A.evaluate(() => window.__levi.world.features.venues.map((v) => ({ x: v.door[0], z: v.door[1], name: v.name })));
   let ped = null;
   for (const v of venues) {
     await tp(v.x + 3, v.z + 3, 0);
     await A.waitForTimeout(3500);
-    // Found and frozen in the same evaluate: a walking carrier has moved on by the next one. A walking target is a
-    // timing test, not a feature test, so the carrier and everyone within 10 m stop (and the leaders they follow:
-    // a group walks its leader's trail at the leader's pace), else a group walks into the spot behind them. The
-    // pickpocket prompt takes the nearest back in reach: nobody else may stand at that spot once they are frozen.
     ped = await A.evaluate(() => {
       const bodies = window.__levi.npcs.bodies;
       const frozen = [];
@@ -82,7 +73,6 @@ try {
   check(!!ped, `found a pedestrian carrying skis (${JSON.stringify(ped)})`);
   if (ped) {
     const placed = ped.behind;
-    // stand right behind them; their own frame may still turn them a little as they stop, so the spot follows that
     const behind = () =>
       A.evaluate(() => {
         const b = window.__skirobB,
@@ -104,8 +94,6 @@ try {
     check(!!p1 && /Pickpocket/.test(pr), "with own skis: pickpocket prompt with Hold E: Snatch the skis");
     await shot(A, "1_behind_carrier");
     const h0 = await heat();
-    // the gap opens during the hold: the key goes down within reach (1.1 m), then the player is 1 m further back, out
-    // of the prompt's 1.8 m reach when the hold fires; the snatch still lands on the carrier it was offered for
     await A.keyboard.down("KeyE");
     await A.evaluate((a) => {
       const p = window.__levi.state.player;
@@ -139,7 +127,6 @@ try {
     check(r.gone && r.carry === false, "the victim no longer carries skis");
     check(!!r.fight, `the victim reacts (${r.fight})`);
     check((await heat()) > h0, "poliisi heat went up");
-    // with no pursuit on, the call is the crime scene: the poliisi know where it happened and why, nothing more
     const intel = await A.evaluate(() => {
       const s = window.__levi.state,
         w = s.wanted,
@@ -150,7 +137,6 @@ try {
     check(!/Snatch/.test(await prompt()), "no second snatch while carrying a pair");
     await shot(A, "2_after_snatch");
 
-    // ---- 2. the fence buys the carried pair
     const f = await A.evaluate(() => window.__levi.crime.spots.fence);
     const m0 = await A.evaluate(() => window.__levi.state.stats.money);
     await tp(f.x + 1.2, f.z, Math.PI / 2);
@@ -168,7 +154,6 @@ try {
     check(!sold.carried && sold.has && sold.money > m0, `sold for €${(sold.money - m0).toFixed(0)}; own skis kept`);
   }
 
-  // ---- 3. a skier knocked over on the slope: E takes their skis (still owning rental skis)
   await A.evaluate(() => {
     const s = window.__levi.state;
     if (s.brawl) s.brawl.heat = 0;
@@ -195,7 +180,7 @@ try {
       const q = list[0];
       if (!q) return null;
       window.__skirobS = q;
-      window.__levi.npcs.launch(q, -Math.sin(q.yaw) * 2, 1, -Math.cos(q.yaw) * 2, 10); // knocked over (the collision path)
+      window.__levi.npcs.launch(q, -Math.sin(q.yaw) * 2, 1, -Math.cos(q.yaw) * 2, 10);
       return { x: q.x, z: q.z, board: q.board };
     });
     if (sk) break;
@@ -204,7 +189,7 @@ try {
   if (sk) {
     await until(A, () => window.__skirobS.fight?.mode === "down", null, 6000);
     const at = await A.evaluate(() => ({ x: window.__skirobS.x, z: window.__skirobS.z }));
-    await tp(at.x + 1.4, at.z, Math.PI / 2); // facing -x, toward them
+    await tp(at.x + 1.4, at.z, Math.PI / 2);
     const p3 = await until(A, () => /Take the .*'s (skis|board)/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 6000);
     console.log("prompt at the downed skier:", JSON.stringify(await prompt()));
     check(!!p3, "E: Take the skier's skis (owning rental skis)");
@@ -223,7 +208,6 @@ try {
     check(r.gone && r.out === 3, "the skier is drawn without skis and walks off on foot afterwards");
     check(/Rob the/.test(r.prompt), `their wallet is the next E (${JSON.stringify(r.prompt)})`);
     await shot(A, "5_skier_robbed");
-    // Hold Q ditches the carried pair; E picks it up again; Q still means your own skis
     await holdKey("KeyQ");
     const dropped = await A.evaluate(() => ({
       carried: window.__leviSkirob.carried(),
@@ -240,7 +224,6 @@ try {
     const on = await until(A, () => window.__levi.state.player.mode === "ski", null, 4000);
     const after = await A.evaluate(() => ({ carried: !!window.__leviSkirob.carried(), worn: window.__levi.state.drive?.skis ?? null }));
     check(!!on && after.carried && !after.worn, "Q puts the player's own skis on; the stolen pair stays carried");
-    // booked by the poliisi: the stolen pair goes back to its owner, the player's own skis stay
     await A.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "arrested" } }));
     const taken = await until(A, () => !window.__leviSkirob.carried(), null, 8000);
     const booked = await A.evaluate(() => ({ has: window.__levi.state.stats.hasSkis, bust: window.__levi.state.wanted?.bust?.stage ?? null }));

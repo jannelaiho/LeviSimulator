@@ -24,7 +24,6 @@ export class Rng {
   }
 }
 
-/** Stateless integer hash -> [0,1). */
 export function hash01(a: number, b = 0, c = 0): number {
   let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
   h ^= h >>> 15;
@@ -37,7 +36,6 @@ export function hash01(a: number, b = 0, c = 0): number {
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Shortest signed angle difference b - a, in (-PI, PI]. */
 export function angDiff(a: number, b: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;

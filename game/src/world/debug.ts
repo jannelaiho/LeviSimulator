@@ -1,6 +1,4 @@
 // Dev harness: fly camera over the world. Open /world-debug.html with `npm run dev`.
-// Controls: drag mouse = look, WASD = move, Q/E = down/up, Shift = fast, [ / ] = time -/+1h, P = print camera.
-// URL params: ?x=&z=&y=(height above ground)&yaw=&pitch=&t=(hours)&spawn=(spawn id)
 import * as THREE from "three";
 import { loadWorld } from "./index";
 
@@ -78,7 +76,6 @@ function frame(now?: number) {
   if (keys.has("KeyQ")) camera.position.y -= speed;
   const g = world.heightAt(camera.position.x, camera.position.z);
   if (camera.position.y < g + 1.6) camera.position.y = g + 1.6;
-  // exercise the per-frame queries too
   probe.set(camera.position.x, 0, camera.position.z);
   world.collide(probe, 0.5);
   const piste = world.pisteAt(probe.x, probe.z);

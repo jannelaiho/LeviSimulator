@@ -9,52 +9,33 @@ import { spotStand, type InteractionSpot } from "../world/spots";
 import type { Point, PointKind } from "../interiors/layout";
 import type { VenueData } from "../types";
 
-/**
- * What a point offers. Named so the big map's venue kinds can be folded into one list later: a short noun per
- * kind of service, not per system.
- */
 export type InteractionKind = "buy" | "cash" | "ticket" | "lift" | "game" | "info" | "door" | "fire";
 
 export interface InteractionPoint {
-  /** stable within a session: "<source>:<id>" */
   id: string;
   kind: InteractionKind;
   /** where the player stands to use it (world metres; indoors: room coordinates) */
   x: number;
   z: number;
-  /** the yaw the player has while facing it (forward is (−sin yaw, −cos yaw)) */
   yaw: number;
-  /** where its E action measures from, and how far E reaches from there (src/player/reach.ts) */
   ax: number;
   az: number;
   reach: number;
-  /** a thing used from in front of it: E offers it in this zone instead (src/world/spots.ts; ax, az, reach unused) */
   zone?: InteractionSpot;
 }
 
-/** what the points are made from: every source is optional (its feature may be off) */
 export interface PointSources {
   venues?: readonly VenueData[];
-  /**
-   * The places used from in front of them (src/world/spots.ts): lift entrances, rental huts, the tours kiosk, the
-   * fireworks stand, the ice-fishing hut, machines, map boards and racks. Room counters and booths are left out.
-   */
   spots?: readonly InteractionSpot[];
-  /** boards with no front to stand at (the yards' notice boards) */
   boards?: readonly { kind: string; x: number; z: number; name: string }[];
-  /** the mölkky court */
   games?: readonly { id: "game:molkky"; x: number; z: number }[];
-  /** fires a log can go on (src/world/heat.ts) */
   fires?: readonly { id: string; x: number; z: number }[];
 }
 
-/** the yaw a player at (x, z) has when facing (tx, tz) */
 export const yawToward = (x: number, z: number, tx: number, tz: number): number => Math.atan2(x - tx, z - tz);
 
-/** where the mark of a spot stands: this far out from its face, or half its depth when that is less (m) */
 const SPOT_MARK_OUT = 1;
 
-/** what a spot of each kind offers (booths and room counters get no mark: the lift's and the room's own do) */
 function spotPoint(sp: InteractionSpot): { id: string; kind: InteractionKind } | null {
   switch (sp.kind) {
     case "lift":
@@ -82,7 +63,6 @@ function spotPoint(sp: InteractionSpot): { id: string; kind: InteractionKind } |
  */
 export function interactionPoints(src: PointSources): InteractionPoint[] {
   const out: InteractionPoint[] = [];
-  /** a point at (x, z), its reach measured from there */
   const at = (id: string, kind: InteractionKind, x: number, z: number, yaw: number, reach: number) => out.push({ id, kind, x, z, yaw, ax: x, az: z, reach });
   for (const sp of src.spots ?? []) {
     if (sp.room) continue;
@@ -98,13 +78,8 @@ export function interactionPoints(src: PointSources): InteractionPoint[] {
   return out;
 }
 
-/** room points someone serves at */
 const SERVED: ReadonlySet<PointKind> = new Set<PointKind>(["bar", "counter", "coat", "bell"]);
 
-/**
- * The points of a room's serving counters, in room coordinates. A counter with a customer side
- * (src/interiors/counterFaces.ts) is offered in that zone, so its mark fades there; the others keep their circle.
- */
 export function roomPoints(room: string, points: readonly Point[]): InteractionPoint[] {
   const out: InteractionPoint[] = [];
   points.forEach((p, k) => {

@@ -42,7 +42,6 @@ const lathe = (pts: [number, number][], seg = 14) =>
   );
 
 const DRINK_COL: Record<string, string> = { beer: "#d9961a", lonkero: "#efe3a0", glogi: "#6a0e1c", coffee: "#3b2416", water: "#cfe8ff" };
-// the per-establishment drinks (src/sim/items.ts)
 Object.assign(DRINK_COL, {
   ipa: "#e0a030",
   stout: "#1e120a",
@@ -61,7 +60,6 @@ Object.assign(DRINK_COL, {
 const MUG_ITEMS = new Set(["glogi", "teraglogi", "kaakao", "avec", "minttu"]);
 const HIGH_ITEMS = new Set(["lonkero", "gt", "revontuli", "vodkapatteri", "wine", "whitewine", "patteri", "vissy"]);
 
-/** A drink as dropped on the ground / flying out of a hand; `sips/total` = how full. Origin at the base. */
 export function drinkModel(item: string, sips: number, total: number): THREE.Group {
   const grp = new THREE.Group();
   const f = total > 0 ? Math.max(0, Math.min(1, sips / total)) : 0;
@@ -72,7 +70,6 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
     return mesh;
   };
   if (item === "coffee") {
-    // paper cup with sleeve and a sip lid
     add(
       geo("cupPaper", () =>
         lathe([
@@ -139,8 +136,7 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
       0.075,
     );
   } else {
-    // glass: beer tuoppi (mug with handle), glögi (small mug), lonkero (tall highball)
-    const kind = MUG_ITEMS.has(item) ? "mug" : HIGH_ITEMS.has(item) ? "high" : "tuoppi"; // was glogi / lonkero only
+    const kind = MUG_ITEMS.has(item) ? "mug" : HIGH_ITEMS.has(item) ? "high" : "tuoppi";
     const prof: [number, number][] =
       kind === "tuoppi"
         ? [
@@ -176,7 +172,6 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
       glassMat(),
     );
     if (kind !== "high") {
-      // handle
       const h = kind === "tuoppi" ? 0.05 : 0.03;
       const hm = add(
         geo("handle" + kind, () => new THREE.TorusGeometry(h, 0.007, 6, 12, Math.PI).rotateZ(-Math.PI / 2)),
@@ -219,11 +214,10 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
         }
     }
   }
-  grp.scale.setScalar(1.6); // readable from the chase camera
+  grp.scale.setScalar(1.6);
   return grp;
 }
 
-/** Skis (or a board) with bindings and a pair of poles lying on top. Origin at the ground, skis along z. */
 export function skiModel(kind: string): THREE.Group {
   const grp = new THREE.Group();
   const col = kind === "race" ? "#d8262a" : kind === "kids" ? "#ff7ac0" : kind === "board" ? "#2a2a33" : "#1d6fd1";
@@ -268,7 +262,6 @@ export function skiModel(kind: string): THREE.Group {
     brake.position.set(sx, 0.03, 0.26);
     grp.add(brake);
   }
-  // a pair of poles on top: shaft, grip, strap, basket
   for (const sx of [-0.18, 0.2]) {
     const pg = new THREE.Group();
     pg.add(
@@ -295,14 +288,13 @@ export function skiModel(kind: string): THREE.Group {
   return grp;
 }
 
-/** Ski: tapered (sidecut), thin, tip rising at -z, slight tail kick at +z. */
 function skiGeo(len: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(0.085, 0.02, len, 1, 1, 16);
   const p = g.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const z = p.getZ(i);
-    const t = z / (len / 2); // -1 tip .. 1 tail
-    const w = 1 - 0.18 * (1 - t * t); // waist narrower than tip / tail
+    const t = z / (len / 2);
+    const w = 1 - 0.18 * (1 - t * t);
     p.setX(i, p.getX(i) * w);
     let y = p.getY(i);
     if (t < -0.82) y += Math.pow((-t - 0.82) / 0.18, 2) * 0.07;

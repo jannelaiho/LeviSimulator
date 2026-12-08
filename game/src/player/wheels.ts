@@ -38,7 +38,7 @@ import { buttSlide } from "./builtinActions";
 import { RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
 import { TOUCH } from "../ui/device";
-import { actionById } from "./actions"; // the snowball slot
+import { actionById } from "./actions";
 import { ladderClimbing } from "../sim/climb";
 import { confirmsHighlight, keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys";
 import { ONEWHEEL_ENABLED } from "../flags";
@@ -58,10 +58,8 @@ export interface WheelsOptions {
   commands: Command[];
   getState: () => SimState;
   toggleMap: (on: boolean) => void;
-  /** the phone (src/player/phone.ts); falls back to the map */
   openPhone?: () => void;
   toast: (text: string) => void;
-  /** something else wants the number keys right now (taxi picker…): no equipment hotkeys */
   digitsBusy?: () => boolean;
 }
 
@@ -69,26 +67,18 @@ const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export interface EquipSlot extends WheelSlot {
-  // exported for equipExtras
   run?: () => void;
-  /** what it is, where the label changes with its state (a gun: "gun:rifle") */
   id?: string;
-  /** which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
   group?: string;
-  /** which inventory entry the slot is about, for dropping it (src/drops/sim.ts DropWhat) */
   what?: string;
-  /** keep owned stock in a tabbed stack even while it cannot be used */
   showWhenDisabled?: boolean;
 }
 
-/** Dropping the highlighted slot's thing (src/drops): G on the wheel, a long touch on a fan slot. */
 export interface WheelDrop {
-  /** the hint for that entry ("drop it", or why not), null = no drop route */
   label(s: SimState, what: string): string | null;
   run(what: string): void;
 }
 
-// groups of a wheel with more than ten entries (src/ui/wheelKeys.ts); the last is where the rest go
 const EQUIP_GROUPS: WheelGroup[] = [
   { id: "food", label: "Food & drink", icon: "🍺" },
   { id: "weapon", label: "Weapons", icon: "🏏" },
@@ -96,13 +86,11 @@ const EQUIP_GROUPS: WheelGroup[] = [
   { id: "skis", label: "Skis & sleds", icon: "🎿" },
 ];
 const EQUIP_REST: WheelGroup = { id: "pockets", label: "Pockets", icon: "🎒" };
-/** the fixed slots in their order: drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway */
 const FIXED_GROUPS = ["food", "food", "weapon", "hands", "hands", "skis", "skis", "skis", "skis"];
 const EMOTE_GROUPS: WheelGroup[] = [{ id: "emote", label: "Emotes", icon: "👋" }];
 const EMOTE_REST: WheelGroup = { id: "more", label: "More", icon: "💃" };
-const BACK_SLOT: WheelSlot = { icon: "", label: "‹ Back" }; // touch fan: first slot of a group's page
+const BACK_SLOT: WheelSlot = { icon: "", label: "‹ Back" };
 
-/** What window.__levi.wheels.info reports: the ring on screen. The tabbed wheel adds its tab and the number keys. */
 export interface WheelsInfo {
   open: "emote" | "equip" | "tabs" | null;
   group: string | null;
@@ -115,26 +103,16 @@ export interface WheelsInfo {
 
 export class Wheels {
   private emoteW: RadialWheel;
-  /** equipment and emotes on one wheel with two tabs (ONEWHEEL_ENABLED), in place of the two wheels */
   private one: TabWheel | null = null;
-  /** extra emote-wheel entries after the emotes (src/player/conga.ts: start / stop a conga); slot() is called on open */
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
   private equipW: RadialWheel;
-  /** extra equipment-wheel slots after the fixed ones (src/loot: the things in your pockets); called on open / refresh */
   readonly equipExtras: ((s: SimState) => EquipSlot[])[] = [];
-  /** set by src/drops when DROPS_ENABLED */
   drop: WheelDrop | null = null;
-  /** which wheel is open and the key that opened it (release = choose)
-   * nodes = the group ring (null = flat), grp = the group shown (null = the top ring), held = the key is still down */
   private open: { w: "emote" | "equip"; key: string; nodes: WheelNode[] | null; grp: string | null; held: boolean } | null = null;
-  /** everything the open wheel offers (emotes too, with run) */
   private entries: EquipSlot[] = [];
-  /** what the open ring shows right now */
   private shown: WheelSlot[] = [];
-  /** "equip:skis" → label of what was last used from that group */
   private lastIn = new Map<string, string>();
   private refreshT = 0;
-  /** the local player's emote */
   private cur: { id: number; t0: number } | null = null;
   private lastStart = 0;
   private warnT = 0;
@@ -177,8 +155,6 @@ export class Wheels {
     o.net.emoteBits = () => (this.cur ? emoteToBits(this.cur.id) : 0);
     emoteEvents.onRemote = (id, em) => this.remoteBubble(id, em);
 
-    // the tabbed wheel: a right click switches the tab, locked or not. Taken at pointerdown, before the wheel's own
-    // press handling, and cancelled there, so no mousedown follows to aim a gun or shove
     document.addEventListener(
       "pointerdown",
       (e) => {
@@ -189,7 +165,6 @@ export class Wheels {
       },
       true,
     );
-    // locked pointer: any click chooses the highlighted slot
     document.addEventListener(
       "mousedown",
       (e) => {
@@ -212,7 +187,6 @@ export class Wheels {
     });
   }
 
-  /** For tests: which wheel Y and I open. */
   get variant(): "tabs" | "two" {
     return this.one ? "tabs" : "two";
   }
@@ -221,7 +195,6 @@ export class Wheels {
     return !!this.open || !!this.one?.isOpen;
   }
 
-  /** For tests (window.__levi.wheels): the ring on screen and its highlight. */
   get info(): WheelsInfo {
     if (this.one?.isOpen) return this.one.info;
     const op = this.open;
@@ -234,7 +207,6 @@ export class Wheels {
     };
   }
 
-  /** The emote currently playing (0 = none). */
   get emote(): number {
     return this.cur?.id ?? 0;
   }
@@ -247,9 +219,6 @@ export class Wheels {
     return this.open ? (this.open.w === "emote" ? this.emoteW : this.equipW) : null;
   }
 
-  // ------------------------------------------------------------------ input
-
-  /** Key down. True = consumed. */
   onPress(code: string, e: KeyboardEvent): boolean {
     if (this.one) {
       if (this.one.isOpen) return this.one.onPress(code, e.repeat);
@@ -257,7 +226,6 @@ export class Wheels {
         const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
         const tab = openTab(code, shift, null);
         const s = this.o.getState();
-        // Y asks for an emote: where none can play (skis, a lift) it only says so and keeps the controls
         if (tab === "emotes" && !this.canEmote(s)) {
           if (!s.blackout) this.warn();
           return true;
@@ -270,18 +238,11 @@ export class Wheels {
     if (w) {
       const op = this.open!;
       if (code === DROP_KEY && op.w === "equip" && this.drop) this.dropHighlighted();
-      else if ((code === "Escape" || code === "Backspace") && op.grp)
-        this.back(); // a group: back to the groups
+      else if ((code === "Escape" || code === "Backspace") && op.grp) this.back();
       else if (code === "Escape") this.close(false);
-      else if (w.digit(code) >= 0)
-        this.close(true); // a group drills in (stays open), an entry is used
-      else if (code !== op.key && (code === "Tab" || code === (op.w === "equip" ? "KeyY" : "KeyI")))
-        // the other wheel's key (or Tab) swaps to it in place; the key that swapped is now the one to let go of
-        this.swap(op.w === "equip" ? "emote" : "equip", code);
+      else if (w.digit(code) >= 0) this.close(true);
+      else if (code !== op.key && (code === "Tab" || code === (op.w === "equip" ? "KeyY" : "KeyI"))) this.swap(op.w === "equip" ? "emote" : "equip", code);
       else if (code === "Enter" || code === "NumpadEnter" || code === "KeyE" || (code === op.key && !op.held && !e.repeat && op.grp)) {
-        // Enter picks the highlight on any ring (a group opens), E only one made with the arrows / WASD (the rule the
-        // choice wheel uses); inside a group I again picks too, and with nothing highlighted Enter or I again repeat
-        // what was last used from it
         if (op.grp) op.held = code === op.key;
         const sel = w.selected >= 0;
         if (code === op.key ? sel : confirmsHighlight(code, { highlighted: sel, keyHighlighted: w.keyHighlighted })) this.close(true);
@@ -291,7 +252,7 @@ export class Wheels {
     }
     const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
     if (code === "KeyY") return (this.openWheel("emote", code), true);
-    if (code === "Tab") return (this.openWheel(shift ? "equip" : "emote", code), true); // old alias
+    if (code === "Tab") return (this.openWheel(shift ? "equip" : "emote", code), true);
     if (code === "KeyI") return (this.openWheel("equip", code), true);
     if (this.hotkey(code)) return true;
     if (this.cur && MOVE_KEYS.has(code)) this.stop();
@@ -305,12 +266,11 @@ export class Wheels {
     const op = this.open!;
     if (code === op.key) {
       op.held = false;
-      if (op.grp && w.selected < 0) return; // inside a group nothing highlighted: stays open for a key / click
+      if (op.grp && w.selected < 0) return;
       this.close(true);
     }
   }
 
-  /** Feed the frame's mouse deltas: while a wheel is open they steer it and the camera stays still. */
   filterMouse<M extends { dx: number; dy: number }>(m: M): M {
     if (this.one?.isOpen) {
       this.one.move(m.dx, m.dy);
@@ -325,7 +285,6 @@ export class Wheels {
     return m;
   }
 
-  /** Whether that wheel may open now (emotes only on your own two feet; equipment walking, skiing, on a lift, indoors). */
   private allowed(which: "emote" | "equip", s: SimState): boolean {
     if (s.blackout) return false;
     if (which === "emote") return this.canEmote(s);
@@ -333,10 +292,6 @@ export class Wheels {
     return !!s.interior || m === "walk" || m === "ski" || m === "lift";
   }
 
-  /**
-   * Swap the open wheel for the other one, nothing highlighted. Releasing the key that opened the first wheel then
-   * does nothing: only `key` picks on release. Where the other wheel can't open, the open one stays as it is.
-   */
   private swap(to: "emote" | "equip", key: string): void {
     if (!this.allowed(to, this.o.getState())) return;
     this.wheel()?.close();
@@ -351,7 +306,7 @@ export class Wheels {
       return;
     }
     if (which === "emote") {
-      this.entries = this.emoteEntries(s); // extra entries (e.g. "Start a conga") after the emotes
+      this.entries = this.emoteEntries(s);
     } else {
       this.entries = this.equipSlots(s);
       this.refreshT = 0;
@@ -361,10 +316,8 @@ export class Wheels {
     const w = this.wheel()!;
     w.open(this.shown);
     w.retitle(which === "emote" ? "Emotes" : "Equipment", this.topHint());
-    this.o.controls.enabled = false; // no walking / punching while choosing
+    this.o.controls.enabled = false;
   }
-
-  // ------------------------------------------------------------------ (wheelkeys) grouped wheels
 
   private emoteEntries(s: SimState): EquipSlot[] {
     const out: EquipSlot[] = EMOTES.map((d) => ({
@@ -387,12 +340,10 @@ export class Wheels {
     return n && n.kind === "group" ? n : null;
   }
 
-  /** remembered per base group ("pockets#1" → "pockets") */
   private lastKey(which: string, id: string): string {
     return `${which}:${id.split("#")[0]}`;
   }
 
-  /** The slots of a ring: flat = every entry; top ring = groups (and lone entries); a group = its entries. */
   private ringSlots(which: "emote" | "equip", entries: EquipSlot[], nodes: WheelNode[] | null, grp: string | null): WheelSlot[] {
     if (!nodes) return entries;
     const g = this.groupNode(nodes, grp);
@@ -440,7 +391,6 @@ export class Wheels {
     w.retitle(op.w === "emote" ? "Emotes" : "Equipment", this.topHint());
   }
 
-  /** Inside a group with nothing highlighted: use what was last used from it. False = nothing to repeat. */
   private repeatLast(): boolean {
     const op = this.open;
     const g = op && this.groupNode(op.nodes, op.grp);
@@ -451,7 +401,6 @@ export class Wheels {
     return true;
   }
 
-  /** G with the equipment wheel open: drop the highlighted entry's thing (a group or a slot without one: nothing). */
   private dropHighlighted(): void {
     const op = this.open!;
     const w = this.wheel()!;
@@ -470,7 +419,6 @@ export class Wheels {
     this.drop.run(what);
   }
 
-  /** Close the wheel and use entry i (of this.entries), remembering it for its group. */
   private finish(i: number): void {
     const op = this.open!;
     const w = this.wheel()!;
@@ -492,7 +440,6 @@ export class Wheels {
     const op = this.open;
     if (!op) return;
     const w = this.wheel()!;
-    // the highlighted slot of the ring shown → a group to open (the wheel stays open) or an entry to use
     const sel = commit ? w.selected : -1;
     let run = -1;
     if (sel >= 0 && !this.shown[sel]?.disabled) {
@@ -504,17 +451,15 @@ export class Wheels {
     this.open = null;
     w.close();
     this.o.controls.enabled = true;
-    if (run >= 0) this.use(op.w, this.entries, op.nodes, run); // emote extras run through their entry
+    if (run >= 0) this.use(op.w, this.entries, op.nodes, run);
   }
-
-  // ------------------------------------------------------------------ emotes
 
   private canEmote(s: SimState): boolean {
     if (s.blackout) return false;
     const b = s.brawl;
     if (b && (b.downT > 0 || b.swing)) return false;
     if (s.interior) return s.interior.seat < 0;
-    return s.player.mode === "walk" && s.player.grounded && !s.player.bench; // not while sitting on a bench
+    return s.player.mode === "walk" && s.player.grounded && !s.player.bench;
   }
 
   private warn(): void {
@@ -524,7 +469,6 @@ export class Wheels {
     this.o.toast("Emotes are for standing on your own two feet. (Not on skis, at the wheel or face-down in the snow.)");
   }
 
-  /** Play emote id (1..8). */
   start(id: number): void {
     const def = emoteDef(id);
     const s = this.o.getState();
@@ -533,7 +477,6 @@ export class Wheels {
     if (now - this.lastStart < 0.6) return;
     this.lastStart = now;
     if (id === 2) {
-      // point where the camera looks: turn to face that way first
       if (s.interior) s.interior.yaw = this.o.rig.yaw;
       else s.player.yaw = this.o.rig.yaw;
     }
@@ -570,7 +513,6 @@ export class Wheels {
     this.o.npcs.bubbles.say(text, pos, { who: r.nick, seconds: 2.6, speaker: id, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
   }
 
-  /** Someone nearby answers a greeting / toast / dance. */
   private npcReply(lines: string[]): void {
     const p = this.o.getState().player;
     const n = this.o.npcs.nearestTalkable(p.x, p.z, p.yaw, 9);
@@ -591,7 +533,6 @@ export class Wheels {
     );
   }
 
-  /** Every frame, before avatar.update(). */
   update(dt: number): void {
     this.one?.update(dt);
     const s = this.o.getState();
@@ -607,7 +548,6 @@ export class Wheels {
         const m = s.player.mode;
         if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") this.close(false);
         else {
-          // refresh the ring shown; a group that went away (or the wheel back to flat) → the top ring
           const op = this.open;
           this.entries = this.equipSlots(s);
           const nodes = this.layout("equip", this.entries);
@@ -623,17 +563,12 @@ export class Wheels {
     if (this.open?.w === "emote" && !this.canEmote(s)) this.close(false);
   }
 
-  // ------------------------------------------------------------------ equipment
-
-  // ------------------------------------------------------------------ (touch2) touch fan (src/ui/touch.ts)
   private touchEquip: EquipSlot[] = [];
-  /** per fan page: the entries / groups last shown, the group shown (null = top), a group to show on the next open */
   private touchPg: Record<"equip" | "emote", { entries: EquipSlot[]; nodes: WheelNode[] | null; grp: string | null; next: string | null }> = {
     equip: { entries: [], nodes: null, grp: null, next: null },
     emote: { entries: [], nodes: null, grp: null, next: null },
   };
 
-  /** Slots for a touch fan page, or null when that page can't open now (the same rules as the wheels). */
   touchSlots(which: "equip" | "emote"): WheelSlot[] | null {
     const s = this.o.getState();
     if (s.blackout) return null;
@@ -643,9 +578,8 @@ export class Wheels {
       const m = s.player.mode;
       if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return null;
     }
-    // the same grouping as the wheels: more than ten → groups first; a group's page starts with "‹ Back"
     const pg = this.touchPg[which];
-    pg.entries = which === "emote" ? this.emoteEntries(s) : (this.touchEquip = this.equipSlots(s)); // / (pee) entries
+    pg.entries = which === "emote" ? this.emoteEntries(s) : (this.touchEquip = this.equipSlots(s));
     pg.nodes = this.layout(which, pg.entries);
     pg.grp = this.groupNode(pg.nodes, pg.next) ? pg.next : null;
     pg.next = null;
@@ -653,12 +587,11 @@ export class Wheels {
     return pg.grp ? [BACK_SLOT, ...slots] : slots;
   }
 
-  /** Use slot i of a touch fan page (the slots last returned by touchSlots). (wheelkeys) True = open the page again (a group / back). */
   touchRun(which: "equip" | "emote", i: number): boolean {
     const pg = this.touchPg[which];
     const g = this.groupNode(pg.nodes, pg.grp);
     if (g) {
-      if (i === 0) return true; // ‹ Back: the top ring
+      if (i === 0) return true;
       i = g.items[i - 1] ?? -1;
     } else if (pg.nodes) {
       const n = pg.nodes[i];
@@ -670,13 +603,11 @@ export class Wheels {
     return false;
   }
 
-  /** The one wheel from a touch button (it opens in place of the fan). False = it is off or can't open now. */
   touchOne(page: "equip" | "emote"): boolean {
     if (page === "emote" && !this.canEmote(this.o.getState())) return false;
     return !!this.one && this.one.open(page === "emote" ? "emotes" : "gear", "");
   }
 
-  /** The finger that opened the one wheel from a button moves: highlight the slot under it. */
   touchSlide(x: number, y: number): void {
     this.one?.slide(x, y);
   }
@@ -686,12 +617,10 @@ export class Wheels {
     return !!this.one?.lift(x, y);
   }
 
-  /** For tests: the screen point of slot i of the one wheel (-1 = its hub), or null when it is not open. */
   oneSlotPoint(i: number): { x: number; y: number } | null {
     return this.one?.slotPoint(i) ?? null;
   }
 
-  /** A long touch on slot i of a touch fan page: drop its thing. True = dropped. */
   touchDrop(which: "equip" | "emote", i: number): boolean {
     const pg = this.touchPg[which];
     if (which !== "equip" || !this.drop) return false;
@@ -709,7 +638,6 @@ export class Wheels {
     return true;
   }
 
-  /** What the touch HANDS button shows. */
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none" {
     const s = this.o.getState();
     const wp = s.crime?.weapon;
@@ -719,16 +647,13 @@ export class Wheels {
     return s.player.mode === "ski" ? "skis" : "none";
   }
 
-  /** Emotes possible right now (the touch emote button only shows then). */
   canEmoteNow(): boolean {
     return this.canEmote(this.o.getState());
   }
 
-  /** Number keys with the wheel closed: use equipment slot n straight away. True = consumed. */
   private hotkey(code: string): boolean {
     const m = /^(?:Digit|Numpad)([1-8])$/.exec(code);
     if (!m || this.o.digitsBusy?.()) return false;
-    // the tabbed wheel: what its Gear slot n shows, so a number means the same with the wheel open or closed
     const slot = this.one?.hotkeyEntry ? this.one.hotkeyEntry(Number(m[1])) : this.equipSlots(this.o.getState())[Number(m[1]) - 1];
     if (!slot) return false;
     if (slot.disabled || !slot.run) this.o.toast(slot.sub ? `${slot.label}: ${slot.sub}` : slot.label);
@@ -736,7 +661,6 @@ export class Wheels {
     return true;
   }
 
-  /** One entry per gun you own: draw it, swap to it, or sling the one drawn (the tabbed wheel stacks them). */
   private gunEntries(s: SimState): EquipSlot[] {
     const guns = ownedGuns(s);
     if (!guns.length) return [];
@@ -823,11 +747,9 @@ export class Wheels {
           : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
         : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
     if (wp && !isGun(wp.id)) weapon.what = "weapon";
-    // touch: an empty weapon slot scoops a snowball (the E button stays quiet about snow, src/player/crime.ts)
     const scoop = TOUCH && !wp ? actionById("crime:snowball") : null;
     if (scoop && scoop.label(s) !== null)
       weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => void scoop.run(o.getState(), o.commands) };
-    // src/player/guns.ts: draw an owned gun (the next one if one is drawn), or sling the only one
     const guns = ownedGuns(s);
     if (guns.length && (!wp || isGun(wp.id))) {
       const cur = wp && isGun(wp.id) ? guns.indexOf(wp.id) : -1;
@@ -871,7 +793,7 @@ export class Wheels {
           : { icon: "🛷", label: "Butt-slide", sub: inside ? "not on this floor" : "not now", disabled: true };
 
     const ground = !hasSkis && walk ? reachable(s) : null;
-    const stash = stashCommand(s); // a rack here / snow underfoot: stash them (touch: the HANDS fan)
+    const stash = stashCommand(s);
     const board = s.drive?.skis?.kind === "board";
     const gear = board ? "Snowboard" : "Skis";
     const gearIcon = board ? "🏂" : "🎿";
@@ -885,7 +807,7 @@ export class Wheels {
           }
         : stash && stash.type === "skiHire" && stash.a === "stash"
           ? { icon: gearIcon, label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
-          : walk && hasSkis && !s.drive?.skis // your own skis are inventory (sim/carry.ts drop refuses): not offered
+          : walk && hasSkis && !s.drive?.skis
             ? { icon: gearIcon, label: `${gear} in the snow`, sub: "not here (road / indoors)", disabled: true }
             : walk && hasSkis
               ? handsFull
@@ -902,8 +824,6 @@ export class Wheels {
         ? { icon: gearIcon, label: `${gear} on`, sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
         : { icon: gearIcon, label: hasSkis ? gear : "No skis", sub: hasSkis ? (inside ? "cloakroom has it" : "not now") : "phone → SkiBuddy", disabled: true };
 
-    // clockwise from the top
-    // put your own pair away (owned, not on the shoulder; Q still puts them on) / carry them again
     const away = skisAwayPref(s);
     const skisAway: EquipSlot = canPutAway(s)
       ? {
@@ -919,9 +839,9 @@ export class Wheels {
           disabled: true,
         };
 
-    const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // + skisAway (9th: wheel / fan only, no digit key)
-    all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // where each sits once the wheel is grouped
-    for (const x of this.equipExtras) all.push(...x(s)); // pocket things after the fixed slots (wheel / fan only)
+    const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway];
+    all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i]));
+    for (const x of this.equipExtras) all.push(...x(s));
     const entries = this.markDrops(s, all);
     if (onLadder) {
       for (const entry of entries) {
@@ -932,7 +852,6 @@ export class Wheels {
     return entries;
   }
 
-  /** The drop hint (G, or a long touch) on each entry whose thing can be dropped. */
   private markDrops(s: SimState, all: EquipSlot[]): EquipSlot[] {
     const drop = this.drop;
     if (drop)

@@ -10,7 +10,6 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Draw an image into a canvas of the given size and return its RGBA pixels (row 0 = image top). */
 export function imagePixels(img: CanvasImageSource, w: number, h: number): Uint8ClampedArray {
   const c = document.createElement("canvas");
   c.width = w;
@@ -20,7 +19,6 @@ export function imagePixels(img: CanvasImageSource, w: number, h: number): Uint8
   return ctx.getImageData(0, 0, w, h).data;
 }
 
-/** Deterministic pseudo random generator (mulberry32). Returns floats in [0,1). */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -32,7 +30,6 @@ export function rng(seed: number): () => number {
   };
 }
 
-/** Signed area in the x/z plane (positive = clockwise when seen from above with north up). */
 export function signedArea(pts: Pt[]): number {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -55,7 +52,6 @@ export function pointInPolygon(x: number, z: number, pts: Pt[]): boolean {
   return inside;
 }
 
-/** Squared distance from point to segment a-b. */
 export function distSqToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax,
     dz = bz - az;

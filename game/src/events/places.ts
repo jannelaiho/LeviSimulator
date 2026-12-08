@@ -15,7 +15,6 @@ export { Path };
 export interface Gate {
   x: number;
   z: number;
-  /** pole offset direction (unit, across the course) */
   ox: number;
   oz: number;
   red: boolean;
@@ -25,31 +24,22 @@ export interface Places {
   square: Pt;
   torch: { path: Path; name: string; base: Pt };
   slalom: { path: Path; name: string; start: Pt; finish: Pt; office: Pt; gates: Gate[] };
-  /** reindeer race: straight track a -> b, betting stand near a */
   field: { a: Pt; b: Pt; stand: Pt };
   foam: VenueData | null;
   arena: VenueData | null;
   sauna: VenueData | null;
-  /** bar doors in a walkable chain (polttarit / celebrity routes) */
   barRoute: Pt[];
-  /** the round of those bars along the roads that the polttarit and a celebrity walk (built on first use: the Mölkky
-   * court's site search builds Places too, and needs none of it) */
   readonly barWalk: BarWalk;
-  /** tour bus: the whole drive (way in, stop at path distance `stop`, way out); wid = road width per path point (busfix) */
   bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
   santa: Pt;
   sculptures: Pt[];
-  /** big air: kicker on the Fun Park run (lip at path distance s, riders come from `start`) */
   kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };
-  /** reindeer sled derby: closed loop on a frozen lake (or a field), herders' tent by the start line */
   derby: { name: string; loop: Path; tent: Pt; start: Pt; dir: Pt; lake: boolean };
-  /** karaoke night: a bar near the square (interior id = venue id) */
   karaoke: { id: string; name: string; door: Pt; venue: VenueData } | null;
 }
 
 const v3 = new THREE.Vector3();
-/** Straight line clear of buildings? */
 function clearLine(w: World, a: Pt, b: Pt, step = 3): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = Math.max(1, Math.ceil(L / step));
@@ -63,7 +53,6 @@ function free(w: World, x: number, z: number, r: number): boolean {
   v3.set(x, 0, z);
   return !w.collide(v3, r) && !w.isOnRoad(x, z);
 }
-/** Step out from a door along the venue's outward normal. */
 function outside(v: VenueData, d: number): Pt {
   const ox = v.door[0] - v.x,
     oz = v.door[1] - v.z;
@@ -82,7 +71,6 @@ function nearPiste(w: World, id: string, x: number, z: number, minLen: number): 
   const f = w.features;
   const byId = f.pistes.find((p) => p.id === id && !p.area);
   if (byId) return { pts: downhill(w, byId.points), name: byId.name };
-  // fallback: the downhill centreline that ends nearest (x, z) and is long enough
   let best = f.pistes[0],
     bd = Infinity;
   for (const p of f.pistes) {
@@ -107,12 +95,10 @@ export function buildPlaces(w: World): Places {
   const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
   const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;
 
-  // ---- torchlight descent: the long front-slope run down to the North chair
   const tp = nearPiste(w, "piste33513164", front.x, front.z, 400);
   const torchPath = new Path(tp.pts);
   const tb = tp.pts[tp.pts.length - 1];
 
-  // ---- slalom: the short steep front-slope run
   const sp = nearPiste(w, "piste1378406777", front.x, front.z, 200);
   const sPath = new Path(sp.pts);
   const gates: Gate[] = [];
@@ -130,7 +116,6 @@ export function buildPlaces(w: World): Places {
   sPath.at(sPath.total - 1, o);
   const office: Pt = [sFin[0] + o[2] * 10 - o[3] * 8, sFin[1] + o[3] * 10 + o[2] * 8];
 
-  // ---- reindeer field: flattest clear 150 m straight within ~700 m of the village
   let field = { a: [village.x + 120, village.z] as Pt, b: [village.x + 270, village.z] as Pt, stand: [village.x + 115, village.z + 12] as Pt };
   let bestScore = Infinity;
   for (let r = 160; r <= 700; r += 40)
@@ -166,7 +151,6 @@ export function buildPlaces(w: World): Places {
       }
     }
 
-  // ---- bars in a walkable chain from the square
   const doorOf = new Map<Pt, Pt>();
   const bars = f.venues
     .filter((v) => (v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - sq[0], v.door[1] - sq[1]) < 450)
@@ -189,9 +173,6 @@ export function buildPlaces(w: World): Places {
     }
   }
 
-  // ---- tour bus: in along the main road, stop nearest the village centre
-  // the drive now starts far down the Kittilä road and carries on out of the village (src/events/busRoute.ts);
-  // the stop itself is where it always was
   const drive = busDrive(f.roads, village);
   const bus = new Path(drive.pts);
   let stop = bus.total * 0.6,
@@ -206,7 +187,6 @@ export function buildPlaces(w: World): Places {
   }
   const hotels = f.venues.filter((v) => v.kind === "hotel" && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500).map((v) => outside(v, 1.5));
 
-  // ---- square: Santa's sleigh and the sculpture plots
   const ring = (r0: number, count: number, spacing: number, ok?: (x: number, z: number) => boolean): Pt[] => {
     const out: Pt[] = [];
     for (let r = r0; r < r0 + 30 && out.length < count; r += 3)
@@ -221,7 +201,6 @@ export function buildPlaces(w: World): Places {
     return out;
   };
   const santa = ring(10, 1, 1)[0] ?? [sq[0] + 10, sq[1]];
-  // the sculptures and their snow blocks (x + 2.4, z + 1.2) are solid while built and NPC traffic does not dodge: off the roads
   const offRoad = (x: number, z: number) =>
     [
       [0, 0],
@@ -236,7 +215,6 @@ export function buildPlaces(w: World): Places {
     ].every(([dx, dz]) => !w.isOnRoad(x + dx, z + dz));
   const sculptures = ring(19, 4, 9, offRoad).filter((p) => Math.hypot(p[0] - santa[0], p[1] - santa[1]) > 8);
 
-  // ---- big air kicker: on the Fun Park run where a ~70 m in-run meets a steeper landing
   const kp = nearPiste(w, "piste1378406771", front.x, front.z, 250);
   const kPath = new Path(kp.pts);
   const grade = (s0: number, s1: number) => {
@@ -244,7 +222,6 @@ export function buildPlaces(w: World): Places {
       b = kPath.at(s1);
     return (w.heightAt(a[0], a[1]) - w.heightAt(b[0], b[1])) / Math.max(1, s1 - s0);
   };
-  // straight approach line from 50 m up the run to the lip
   const approach = (s: number): [number, number] => {
     const a = kPath.at(s - 50),
       b = kPath.at(s);
@@ -259,8 +236,7 @@ export function buildPlaces(w: World): Places {
     const a = kPath.at(s),
       [ux, uz] = approach(s);
     const out = kPath.at(s + 25);
-    const bend = 1 - (ux * out[2] + uz * out[3]); // 0 = the run keeps going straight after the lip
-    // in-run steep enough to get going, landing steeper than the take-off, straight, nothing in the way
+    const bend = 1 - (ux * out[2] + uz * out[3]);
     const sc = Math.min(inrun, 0.3) * 3 + Math.min(landing - inrun * 0.5, 0.25) * 4 - bend * 6 - (free(w, a[0], a[1], 3) ? 0 : 9);
     if (sc > kBest) {
       kBest = sc;
@@ -277,12 +253,10 @@ export function buildPlaces(w: World): Places {
     lip: [kl[0], kl[1]] as Pt,
     dir: [kux, kuz] as Pt,
     start: [kl[0] - kux * 50, kl[1] - kuz * 50] as Pt,
-    // judges' table beside the landing (on the side away from the run)
     table: [kLand[0] - kLand[3] * 16, kLand[1] + kLand[2] * 16] as Pt,
     land: [kLand[0], kLand[1]] as Pt,
   };
 
-  // ---- reindeer sled derby: an oval on the nearest frozen lake with solid ice, else around the field
   let derby: Places["derby"] | null = null;
   const lakes = iceField(f)
     .lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000)
@@ -325,7 +299,6 @@ export function buildPlaces(w: World): Places {
       if (!ok) continue;
       const loop = new Path(pts);
       const st = loop.at(0);
-      // tent on the shore side of the start line
       const ox = st[0] - cx,
         oz = st[1] - cz,
         ol = Math.hypot(ox, oz) || 1;
@@ -357,7 +330,6 @@ export function buildPlaces(w: World): Places {
     derby = { name: "the reindeer field", loop, tent: [st[0] + ux * 9, st[1] + uz * 9], start: [st[0], st[1]], dir: [st[2], st[3]], lake: false };
   }
 
-  // ---- karaoke: the bar nearest the square
   const kBar = f.venues
     .filter((v) => v.kind === "bar")
     .sort((a, b) => Math.hypot(a.door[0] - sq[0], a.door[1] - sq[1]) - Math.hypot(b.door[0] - sq[0], b.door[1] - sq[1]))[0];

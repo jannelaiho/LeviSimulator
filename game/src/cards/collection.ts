@@ -32,24 +32,17 @@ export interface CollKit {
 
 export interface CollHost {
   data: () => CharCards | null;
-  /** open the album's card view for card i (copy index, -1 = not owned) */
   open: (i: number, copy: number) => void;
-  /** run trade-up t (the album's own trade: saved first, then the reveal) */
   trade: (t: number) => void;
   foot: (t: string) => void;
 }
 
 export interface Collection {
-  /** the view is entered from the album's front page: back to the top (with a query: the front page's search box) */
   enter: (query?: string) => void;
   draw: (body: HTMLElement, c: CharCards) => void;
-  /** keys while the view is up; true = used */
   key: (code: string) => boolean;
-  /** the card after / before card i in the current list (for the card view's ‹ ›), or null */
   step: (i: number, d: number) => number | null;
-  /** "12 / 40" for card i in the current list, or "" */
   pos: (i: number) => string;
-  /** which copy the card view should show for card i (the one matching the finish filter, else the best) */
   copyFor: (c: CharCards, i: number) => number;
 }
 
@@ -63,9 +56,7 @@ const SORTS = [
 const RCOL = ["#cfd6db", "#7fd36d", "#7ab8ff", "#c98bff", "#ffd768"];
 const RSHORT = ["C", "U", "R", "E", "L"];
 const GAP = 6;
-/** smallest thumbnail width (px): auto-fill columns, 4 across in the 300 px phone, 6 in the wide (440 px) one */
 const MIN_W = 56;
-/** rows kept above and below the visible ones */
 const OVERSCAN = 2;
 
 const CSS = `
@@ -113,7 +104,6 @@ html.touch .bk-rar button,html.touch .bk-chips button,html.touch .bk-sort,html.t
 html.touch .bk-nav .ph-btn{min-width:56px;display:flex;align-items:center;justify-content:center}
 `;
 
-/** the album's front-page entry (one tap from opening the album) */
 export function collButtonHtml(distinct: number, total: number, dupes: number): string {
   return (
     `<button class="ba-coll" data-a="coll"><span class="gl">${"<i></i>".repeat(6)}</span><span><b>Collection</b>` +
@@ -128,19 +118,16 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     st.textContent = CSS;
     document.head.append(st);
   }
-  // view state (kept for the session: the filters stay as you left them)
   let sort = 0;
-  let rar = 0; // bit r = rarity r shown; 0 = all
-  let fin = 0; // bit f = finish f (1..5); 0 = any
+  let rar = 0;
+  let fin = 0;
   let dup = false;
   let miss = false;
   let q = "";
   let scroll = 0;
-  /** list position of the card last opened / focused (keyboard and the way back from the card view) */
   let cur = -1;
   let list: number[] = [];
   let listPos = new Map<number, number>();
-  // the live grid (draw-local; null once the view is left)
   let live: {
     body: HTMLElement;
     grid: HTMLElement;
@@ -154,7 +141,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
   } | null = null;
 
   const newest = (cp: Copy[] | undefined) => (cp ? cp.reduce((a, x) => Math.max(a, x[0]), 0) : 0);
-  /** the copy to show: the rarest finish among the ones the finish filter lets through */
   function shown(cp: Copy[] | undefined): number {
     if (!cp || !cp.length) return -1;
     let best = -1;
@@ -196,7 +182,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     out.sort((a, b) => {
       const ha = has(a),
         hb = has(b);
-      if (ha !== hb) return ha ? -1 : 1; // missing cards last, in number order
+      if (ha !== hb) return ha ? -1 : 1;
       if (!ha) return a - b;
       if (s === "new" || s === "dup") return key.get(b)! - key.get(a)! || (s === "dup" ? newest(c.c[k.ID[b]]) - newest(c.c[k.ID[a]]) : 0) || a - b;
       if (s === "rar")
@@ -213,7 +199,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     return out;
   }
 
-  /** compact = a short phone screen (landscape): one scrolling chip row (sort, rarity, finish, …), search behind a chip */
   function header(c: CharCards, compact: boolean): string {
     let distinct = 0,
       copies = 0;
@@ -247,7 +232,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
           `<div class="bk-chips">${sortBtn}<span class="sep"></span>${rbtns}<span class="sep"></span>${fchips}${chip("q", "Search", !!q)}</div>` +
           `<div class="bk-row"${q ? "" : " hidden"}>${input}</div>`
         : `<div class="ba-sum bk-sum">${l1}<div class="ba-bar"><i style="width:${((distinct / k.N) * 100).toFixed(2)}%"></i></div><div class="bk-rar">${rbtns}</div></div>` +
-          `<div class="bk-chips wrap">${fchips}</div>` + // the full layout wraps: nothing clipped at 300 or 440 px
+          `<div class="bk-chips wrap">${fchips}</div>` +
           `<div class="bk-row">${input}${sortBtn}</div>`) +
       `<div class="bk-trade"></div>` +
       `<div class="bk-n"><span></span><span></span></div>` +
@@ -257,7 +242,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
 
   function draw(body: HTMLElement, c: CharCards): void {
     stop();
-    body.style.position = "relative"; // the grid's offsetTop is then measured from the scrolling body
+    body.style.position = "relative";
     body.innerHTML = header(c, body.clientHeight > 0 && body.clientHeight < 330);
     const grid = body.querySelector<HTMLElement>(".bk-grid")!;
     const input = body.querySelector("input")!;
@@ -291,7 +276,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
         (el.onclick = () => {
           const f = el.dataset.f!;
           if (f === "q") {
-            // compact: the search box sits behind this chip
             const row = body.querySelector<HTMLElement>(".bk-row")!;
             row.hidden = !row.hidden;
             if (row.hidden && q) (q = ""), (input.value = ""), refresh(true);
@@ -319,11 +303,10 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       if (!el) return;
       openAt(Number(el.dataset.k));
     };
-    // size the cells from the grid's width (4 across in the phone; more if it is ever wider)
-    const W = grid.clientWidth || 256; // layout px (unaffected by the phone's CSS zoom)
-    const cols = Math.max(3, Math.floor((W + GAP) / (MIN_W + GAP))); // auto-fill: cells between MIN_W and ~2 x MIN_W wide
+    const W = grid.clientWidth || 256;
+    const cols = Math.max(3, Math.floor((W + GAP) / (MIN_W + GAP)));
     const cw = (W - GAP * (cols - 1)) / cols;
-    const fs = (cw - 2) / 10; // a card is 10em x 14em, the cell has 1 px padding
+    const fs = (cw - 2) / 10;
     const rowH = Math.ceil(fs * 14 + 2) + GAP;
     live = { body, grid, cells: new Map(), cols, cw, rowH, fs, raf: 0, c };
     body.onscroll = () => {
@@ -341,7 +324,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     h.foot(TOUCH ? "Tap a card · filters scroll away" : "Arrows move · Enter open · Esc back");
   }
 
-  /** the list changed (filter / sort / search): new height, cells rebuilt */
   function refresh(reset: boolean): void {
     if (!live) return;
     const { body, grid, cells, cols, rowH } = live;
@@ -358,7 +340,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       ? `${list.length.toLocaleString("en")} ${list.length === 1 ? "card" : "cards"}${miss && owned < list.length ? ` · ${(list.length - owned).toLocaleString("en")} missing` : ""}`
       : "";
     n.children[1].textContent = list.length ? `by ${SORTS[sort][1].toLowerCase()}` : "";
-    // empty states
     let empty = body.querySelector<HTMLElement>(".bk-empty");
     const msg = !list.length
       ? !Object.keys(c.c).length && !miss
@@ -371,7 +352,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       grid.before(empty);
     }
     if (empty) msg ? (empty.textContent = msg) : empty.remove();
-    // the trade-ups live on the front page; with Duplicates on they are right here too
     const tr = body.querySelector<HTMLElement>(".bk-trade")!;
     const opts = dup ? tradeOptions(c.c, k.byRarityId) : [];
     tr.style.display = opts.length ? "" : "none";
@@ -385,7 +365,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     tr.querySelectorAll<HTMLButtonElement>("[data-tr]").forEach((el) => (el.onclick = () => h.trade(Number(el.dataset.tr))));
     if (reset) {
       cur = -1;
-      // keep the controls where they are; if the grid was scrolled into, go back to its top
       const top = grid.offsetTop;
       if (body.scrollTop > top) body.scrollTop = Math.max(0, top - 4);
       scroll = body.scrollTop;
@@ -393,12 +372,11 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     paint();
   }
 
-  /** build the cells of the rows in view (plus OVERSCAN), drop the rest */
   function paint(): void {
     if (!live) return;
     const { body, grid, cells, cols, cw, rowH, fs, c } = live;
     if (!grid.isConnected) return stop();
-    const gTop = grid.offsetTop; // body is the offsetParent (position:relative): layout px, right under CSS zoom too
+    const gTop = grid.offsetTop;
     const y0 = body.scrollTop - gTop,
       y1 = y0 + body.clientHeight;
     const rows = Math.ceil(list.length / cols);
@@ -409,7 +387,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     const focused = document.activeElement as HTMLElement | null;
     for (const [p, el] of cells) {
       if (p >= k0 && p <= k1) continue;
-      if (el === focused || el.contains(focused)) continue; // the keyboard's cell stays until focus moves
+      if (el === focused || el.contains(focused)) continue;
       el.remove();
       cells.delete(p);
     }
@@ -448,7 +426,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     h.open(i, shown(c.c[k.ID[i]]));
   }
 
-  /** scroll list position p into view (rows hidden under nothing: the body scrolls as one) */
   function reveal(p: number): void {
     if (!live) return;
     const { body, grid, cols, rowH } = live;
@@ -468,7 +445,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       scroll = 0;
       cur = -1;
       if (query !== undefined) {
-        // a search from the front page looks through all your cards: the filters step aside, the sort stays
         q = query;
         rar = fin = 0;
         dup = false;
@@ -503,12 +479,10 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       }
       if (!d) return false;
       if (!inGrid) {
-        // from the controls: ↓ past the last control (or ←/→ anywhere) goes into the grid at the first card in view
-        if (code === "ArrowUp") return false; // the phone moves focus up through the controls
+        if (code === "ArrowUp") return false;
         const ctrls = [...live.body.querySelectorAll<HTMLElement>("button:not([disabled]):not(.bk-cell),input")];
         if (code === "ArrowDown" && a && ctrls.indexOf(a) >= 0 && ctrls.indexOf(a) < ctrls.length - 1) return false;
         if (!list.length) return code === "ArrowLeft" || code === "ArrowRight";
-        // the first card whose row starts in view (layout maths, no rects: the phone may be CSS-zoomed)
         const row = Math.max(0, Math.ceil((live.body.scrollTop - live.grid.offsetTop) / live.rowH));
         const p = Math.min(list.length - 1, row * live.cols);
         reveal(p);
@@ -520,7 +494,6 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       let p = from + d;
       if (p < 0) {
         if (code === "ArrowUp" || code === "PageUp") {
-          // above the first row: back to the controls (the sort button)
           live.body.querySelector<HTMLElement>(".bk-sort")?.focus();
           return true;
         }
@@ -530,7 +503,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       cur = p;
       reveal(p);
       focusCell(p);
-      paint(); // drops the cell that just lost focus if it is out of view
+      paint();
       return true;
     },
     step: (i, d) => {

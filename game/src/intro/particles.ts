@@ -1,10 +1,9 @@
 // Deterministic particle bursts (snow spray, sauna steam, exhaust): the state is a pure function of time,
-// so panels can show the same scene at different moments and the debug page can seek.
 import * as THREE from "three";
 
 export interface EmitterSample {
   pos: THREE.Vector3;
-  vel: THREE.Vector3; // base velocity of new particles
+  vel: THREE.Vector3;
   rate: number; // 0..1 fraction of particles actually spawned (0 = off)
 }
 
@@ -14,10 +13,10 @@ export interface ParticleOpts {
   size: number; // world size (metres)
   color: THREE.ColorRepresentation;
   opacity?: number;
-  spread: number; // random velocity magnitude
+  spread: number;
   gravity?: number;
   drag?: number;
-  grow?: number; // size multiplier at end of life
+  grow?: number;
   additive?: boolean;
 }
 
@@ -72,7 +71,7 @@ export class Particles {
         uOpacity: { value: o.opacity ?? 0.9 },
         uScale: { value: 600 },
       },
-      vertexShader: /* glsl */ `
+      vertexShader: `
         attribute float aAlpha; attribute float aSize;
         uniform float uScale; varying float vA;
         void main(){
@@ -81,7 +80,7 @@ export class Particles {
           gl_PointSize = aSize * uScale / max(0.1, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: `
         uniform sampler2D uMap; uniform vec3 uColor; uniform float uOpacity; varying float vA;
         void main(){
           float a = texture2D(uMap, gl_PointCoord).a * vA * uOpacity;
@@ -96,12 +95,10 @@ export class Particles {
     this.points.frustumCulled = false;
   }
 
-  /** Point-size scale: viewport height in px / (2 tan(fov/2)). */
   setScale(s: number): void {
     (this.points.material as THREE.ShaderMaterial).uniforms.uScale.value = s;
   }
 
-  /** Recompute all particles for time t. `emitter(time, out)` describes the source at any earlier time. */
   update(t: number, emitter: (time: number, out: EmitterSample) => void): void {
     const { count, life, spread, size } = this.o;
     const grav = this.o.gravity ?? -9.8;
@@ -122,14 +119,12 @@ export class Particles {
         this.pos[k + 1] = -1e5;
         continue;
       }
-      // random direction (biased upward a bit)
       const th = s1 * Math.PI * 2,
         ph = Math.acos(1 - 2 * s2);
       const sp = spread * (0.4 + 0.6 * s3);
       const vx = e.vel.x + Math.sin(ph) * Math.cos(th) * sp;
       const vy = e.vel.y + Math.abs(Math.cos(ph)) * sp;
       const vz = e.vel.z + Math.sin(ph) * Math.sin(th) * sp;
-      // linear drag: x = v (1 - e^{-k t}) / k
       const f = drag > 0 ? (1 - Math.exp(-drag * age)) / drag : age;
       this.pos[k] = e.pos.x + vx * f;
       this.pos[k + 1] = e.pos.y + vy * f + 0.5 * grav * age * age * (drag > 0 ? 0.6 : 1);

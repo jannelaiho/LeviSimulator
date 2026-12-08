@@ -43,7 +43,6 @@ export function closeAudioSettings(): boolean {
   return true;
 }
 
-/** Add a checkbox row to the settings panel (after Mute). */
 export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box) return;
@@ -55,10 +54,9 @@ export function addSettingToggle(label: string, get: () => boolean, set: (on: bo
   cb.addEventListener("input", () => set(cb.checked));
   l.append(cb);
   box.append(l);
-  document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get())); // re-sync on open
+  document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get()));
 }
 
-/** Add a choice row (a select) to the settings panel. */
 export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box) return;
@@ -71,10 +69,9 @@ export function addSettingSelect(label: string, opts: [string, string][], get: (
   sel.addEventListener("keydown", (e) => e.stopPropagation()); // arrow keys pick, they don't walk
   l.append(sel);
   box.append(l);
-  document.querySelector(".snd-btn")?.addEventListener("click", () => (sel.value = get())); // re-sync on open
+  document.querySelector(".snd-btn")?.addEventListener("click", () => (sel.value = get()));
 }
 
-/** Add a slider row to the settings panel. */
 export function addSettingSlider(
   label: string,
   min: number,
@@ -99,10 +96,9 @@ export function addSettingSlider(
   r.addEventListener("input", () => (set(Number(r.value)), show()));
   l.append(name, r);
   box.append(l);
-  document.querySelector(".snd-btn")?.addEventListener("click", () => ((r.value = String(get())), show())); // re-sync on open
+  document.querySelector(".snd-btn")?.addEventListener("click", () => ((r.value = String(get())), show()));
 }
 
-/** Mount once (idempotent). Returns the root elements. */
 export function mountAudioSettings(parent: HTMLElement = document.body): void {
   if (document.querySelector(".snd-btn")) return;
   const style = document.createElement("style");
@@ -152,13 +148,10 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     if (k === "muted") audio.setSettings({ muted: el.checked });
     else audio.setSettings({ [k]: Number(el.value) / 100 } as Partial<AudioSettings>);
   });
-  // keep clicks on the sound UI away from the game (pointer lock, intro skip)
   for (const el of [btn, panel]) {
     el.addEventListener("click", (e) => e.stopPropagation());
     el.addEventListener("keydown", (e) => e.stopPropagation());
   }
-  // A control changed with the mouse gives the keyboard back, or W A S D and H would stop at the panel while it
-  // stays open. One changed from the keyboard keeps focus so the arrow keys go on adjusting it (Esc then leaves).
   let byPointer = false;
   panel.addEventListener("pointerdown", () => (byPointer = true), true);
   panel.addEventListener("keydown", () => (byPointer = false), true);
@@ -172,11 +165,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     else closeAudioSettings();
     btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });
-    // A focused settings button keeps every key from the game (see above), and Space would toggle the panel again.
     btn.blur();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
-  // Esc closes the panel before anything else takes it, as Help promises; capture runs ahead of the panel's own stopPropagation
   addEventListener(
     "keydown",
     (e) => {
@@ -186,13 +177,11 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     },
     true,
   );
-  // touch closes it with its own × and Options buttons, which a tap outside would race
   if (!TOUCH)
     addEventListener(
       "mousedown",
       (e) => {
         const t = e.target as Node;
-        // the mic chip beside the speaker button belongs to the sound controls: using it leaves the panel open
         const own = t instanceof Element && !!t.closest(".snd-btn, .vc-chip");
         if (shown() && !panel.contains(t) && !own) closeAudioSettings();
       },

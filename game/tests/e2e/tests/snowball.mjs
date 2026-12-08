@@ -1,8 +1,4 @@
 // Snowballs + Lumisota, two players in one room:
-//  - A scoops with R (B sees the crouch), throws with R at B: B sees the ball in the air, the ball is at the same
-//    place on both screens at the same shared-clock instants, B's client decides the hit and A hears about it;
-//  - A snowballs a tourist (they laugh);
-//  - A starts a Lumisota, B joins the other team, A's hit puts B out on both screens and the score agrees.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -12,9 +8,6 @@ try {
   const [A, B] = await Promise.all([player(), player()]);
   await Promise.all([A, B].map((p) => boot(p, { query: "&lowgfx=1&room=" + room, online: true })));
   await Promise.all([A, B].map((p) => sharedClock(p)));
-  // a fixed time of day (13:00) for both: the shared clock follows real time, and at night there are few
-  // tourists about and the nearest one could be far off or on skis (the tourist step failed at some hours only)
-  // (the same clock offset on both pages: the snowball and match timing run on the shared clock)
   const todA = await worldTo(A, 13 * 60);
   const off = await A.evaluate(() => window.__leviClock.debugOffsetMs);
   await B.evaluate((o) => {
@@ -27,9 +20,6 @@ try {
   const ids = await Promise.all([A, B].map((p) => p.evaluate(() => window.__leviNet.selfId)));
   const spots = await A.evaluate(() => window.__leviSnow.fight.spots.length);
   check(spots >= 2, `Lumisota spots found (${spots})`);
-  // every ball, every simulation step: step -> position (both pages)
-  // Recorded on every step (the Balls.onStep debug hook), not once per animation frame: a frame runs several steps,
-  // so a slow or background page sampled only a few of them and the two pages' samples rarely met.
   for (const P of [A, B])
     await P.evaluate(() => {
       window.__rec = new Map();
@@ -40,7 +30,6 @@ try {
         m[b.steps] = [b.x, b.y, b.z];
       };
     });
-  // B 10 m in front of A (A faces -z) at a fight spot (open snow)
   const at = await A.evaluate(() => {
     const s = window.__leviSnow.fight.spots[1];
     return [s.x, s.z];
@@ -59,13 +48,11 @@ try {
   );
   check(!!placed, "B stands 10 m in front of A");
   await A.bringToFront();
-  // R with empty hands on snow: scoop
   await A.keyboard.down("KeyR");
   await sleep(100);
   await A.keyboard.up("KeyR");
   check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000)), "A scoops a snowball with R");
   check(!!(await until(B, (id) => (window.__leviSnow.remoteAnim?.get(id)?.scoop ?? 0) > 0, ids[0], 3000)), "B sees A scooping");
-  // throw (R) until one lands on B
   let hit = false,
     tries = 0;
   for (; tries < 4 && !hit; tries++) {
@@ -118,17 +105,13 @@ try {
     common >= 5 && maxD < 0.01,
     `the ball is at the same place on both screens at the same instants (max ${(maxD * 100).toFixed(2)} cm over ${common} steps)`,
   );
-  // a tourist: laughs (and may throw back)
   // the target is asked to stand still first (onTalk: they stop and face you for a few seconds) and A waits
   // for the teleport and the snowball in hand on the game state: the old version led a walking target from a 100 ms
-  // sample and threw after fixed sleeps, so on a busy machine all four balls could miss
-  // (two misses on one person: the next try is at another one, e.g. a wall or a fence between us)
   const approach = () =>
     A.evaluate(() => {
       const L = window.__levi;
       const p = L.state.player,
         tried = (window.__sbTried ??= new Set());
-      // not on skis (skiers carry their speed in v): a moving skier didn't stop for onTalk
       let best = null,
         bd = 1e9;
       for (const b of L.npcs.bodies)
@@ -159,7 +142,6 @@ try {
           p = window.__levi.state.player;
         return Math.hypot(b.x - p.x, b.z - p.z) > 9;
       });
-      // two misses, or the target walked off: the next one
       if (t === 2 || far) {
         const to = await approach();
         if (to) await arrive(to);
@@ -212,7 +194,6 @@ try {
     }
     check(laughed, "a tourist / kid laughs it off");
   } else console.log("(no tourist nearby)");
-  // ---- a tap of E where the prompt reads "E: Scoop a snowball · Hold E: Roll a snowball (snowman)" scoops one.
   // The snowman owns that prompt and hands the tap to the scoop; the R scoop above never went through it.
   const open = await A.evaluate(([ax, az]) => {
     const w = window.__levi.world,
@@ -253,7 +234,6 @@ try {
     await A.keyboard.up("KeyE");
     check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000)), "a tap of E scoops a snowball");
   }
-  // ---- Lumisota: A starts, B joins
   await A.evaluate(([x, z]) => window.__levi.commands.push({ type: "teleport", x, z }), at);
   await until(A, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 1, at, 5000);
   await A.evaluate(() => {
@@ -261,8 +241,6 @@ try {
     if (window.__levi.state.crime) window.__levi.state.crime.weapon = null;
   });
   check(await A.evaluate(() => window.__leviSnow.fightRun(window.__levi.state)), "A starts a Lumisota");
-  // A's match by its key: during the daily "snowfight" happening a scheduled match runs at the square (spot
-  // 0) too, and [...matches][0] was that one: the roster check and the teleport to the forts went to the wrong match
   const mkey = await A.evaluate(() => window.__leviSnow.debug().match?.key ?? 0);
   check(!!(await until(B, (k) => window.__leviSnow.fight.matches.has(k), mkey, 4000)), "B's client has the match");
   await B.evaluate(() => window.__leviSnow.fightRun(window.__levi.state));

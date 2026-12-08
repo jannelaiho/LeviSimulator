@@ -28,28 +28,21 @@ export class ScoreWatch {
   private qt: number[] = [];
   private span = 0;
   private gap = 0;
-  // jump
   private wasGround = false;
   private jump: { x: number; z: number; air: number } | null = null;
   private land: { d: number; t: number; crashes: number } | null = null;
-  // trick
   private lastT = 0;
   private chain = 0;
-  // the run so far
   private run = { on: false, idle: 0, speed: 0, jump: 0, trick: 0, how: "" };
-  // xc
   private xcLast: unknown = null;
-  // night
   private drinks = 0;
   private fun = 0;
 
-  /** touched = the night totals changed (the caller saves them) */
   update(s: SimState, dt: number, c: CharScores, touched: () => void): void {
     const p = s.player;
     const style = (s as SimState & { style?: StyleState }).style;
     const run = this.run;
     if (s !== this.st) {
-      // another trip / character: start from what is there, report nothing
       this.st = s;
       this.clearSpeed();
       this.endRun(false);
@@ -63,7 +56,6 @@ export class ScoreWatch {
     }
     const skiing = p.mode === "ski" && s.stats.hasSkis && !s.stats.xcSkis && !p.butt && !s.interior;
 
-    // ---- top speed
     if (skiing && p.grounded) {
       this.gap = 0;
       this.q.push(p.speed);
@@ -83,7 +75,6 @@ export class ScoreWatch {
       if (!skiing || this.gap > 0.35) this.clearSpeed();
     }
 
-    // ---- jump
     if (skiing) {
       if (this.jump) {
         if (p.grounded) {
@@ -98,15 +89,13 @@ export class ScoreWatch {
       this.wasGround = false;
     }
     if (this.land) {
-      if (!skiing || s.record.crashes !== this.land.crashes)
-        this.land = null; // that was a crash, not a landing
+      if (!skiing || s.record.crashes !== this.land.crashes) this.land = null;
       else if ((this.land.t -= dt) <= 0) {
         if (this.land.d > run.jump) run.jump = this.land.d;
         this.land = null;
       }
     }
 
-    // ---- one trick
     if (style && style.lastT !== this.lastT) {
       const pts = style.combo > 1 ? style.chain - this.chain : style.chain;
       const base = Math.round(pts / Math.min(4, 1 + 0.5 * (style.combo - 1)));
@@ -118,21 +107,18 @@ export class ScoreWatch {
     }
     this.chain = style?.chain ?? 0;
 
-    // ---- the run is over: stopped, crashed, on a lift, skis off
     if (skiing) {
       run.on = true;
       run.idle = p.speed > 2 || !p.grounded ? 0 : run.idle + dt;
     } else if (run.on) run.idle += dt;
     if (run.on && run.idle > (skiing ? 2.5 : 1.2) && !this.jump && !this.land) this.endRun(true);
 
-    // ---- cross-country time trial
     const xl = s.xc?.last ?? null;
     if (xl !== this.xcLast) {
       this.xcLast = xl;
       if (xl && xl.t > 0) reportScore("ski.xc", xl.t, xl.pappa === true ? "beat Pappa Pertti" : xl.pappa === false ? "behind Pappa Pertti" : "time trial");
     }
 
-    // ---- the night: bars and fun, 06:00 to 06:00, weighed at dawn
     const g = Math.floor((s.time - 360) / 1440);
     let n = c.night;
     if (!n || n.g !== g) {

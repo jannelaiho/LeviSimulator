@@ -19,7 +19,6 @@ export interface TrickState {
   /** keys must be released once after take-off before they rotate you */
   armF: boolean;
   armR: boolean;
-  /** how long the flip / spin key has been held (a quick tap to steer is not a trick) */
   holdF?: number;
   holdR?: number;
 }
@@ -28,10 +27,9 @@ export interface TrickState {
 const HOLD = 0.22;
 
 const TAU = Math.PI * 2;
-const FLIP_MAX = 8.2; // rad/s
+const FLIP_MAX = 8.2;
 const SPIN_MAX = 9.5;
 
-/** Call every airborne tick (after take-off). */
 export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean): void {
   const p = s.player;
   let t = p.trick;
@@ -39,7 +37,6 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (!t.armF && Math.abs(inp.forward) < 0.1) t.armF = true;
   if (!t.armR && Math.abs(inp.right) < 0.1) t.armR = true;
   const drunk = s.stats.intox / 100;
-  // drunk: slower to react, and the body does its own thing a bit
   const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35);
   t.holdF = t.armF && Math.abs(inp.forward) > 0.1 ? (t.holdF ?? 0) + dt : 0;
   t.holdR = t.armR && Math.abs(inp.right) > 0.1 ? (t.holdR ?? 0) + dt : 0;
@@ -53,15 +50,10 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (drunk > 0.4) t.fv += Math.sin(s.time * 3.7) * (drunk - 0.4) * 2 * dt;
   t.flip += t.fv * dt;
   t.spin += t.sv * dt;
-  // landing assist: with the keys released, settle onto the nearest clean angle
   if (Math.abs(f) <= 0.1) t.flip += (Math.round(t.flip / TAU) * TAU - t.flip) * (1 - Math.exp(-5 * dt));
   if (Math.abs(r) <= 0.1) t.spin += (Math.round(t.spin / Math.PI) * Math.PI - t.spin) * (1 - Math.exp(-5 * dt));
 }
 
-/**
- * Call on touchdown. Returns a crash line if the landing failed (caller crashes), else null.
- * Scores the trick (fun + toast) and clears it.
- */
 export function trickLand(s: SimState, onSkis: boolean): string | null {
   const p = s.player;
   const t = p.trick;
@@ -72,7 +64,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const flips = Math.round(Math.abs(t.flip) / TAU);
   const halfSpins = Math.round(Math.abs(t.spin) / Math.PI);
   const tried = Math.abs(t.flip) > 1.2 || Math.abs(t.spin) > 1.2;
-  // forgiving: only a clearly botched rotation crashes you; on foot you'd have to really try
   const flipTol = onSkis ? 1.25 : 1.7;
   const spinTol = onSkis ? 1.3 : 1.7;
   if (Math.abs(flipRes) > flipTol) {
@@ -89,7 +80,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const fun = (flips * 7 + halfSpins * 2.5 + (flips && halfSpins ? 4 : 0)) * (onSkis ? 1 : 0.7) * (1 + drunk);
   s.stats.fun += fun;
   if (halfSpins % 2 === 1 && onSkis) {
-    // landed switch: you scrub speed spinning back round
     p.vx *= 0.7;
     p.vz *= 0.7;
   }
@@ -109,22 +99,16 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   return null;
 }
 
-// ---------------------------------------------------------------- (content) style points + combos
 /**
  * Style points: every clean trick scores points; landing another within COMBO_WINDOW game minutes
  * (≈ real seconds) chains a combo with a growing multiplier. Any crash (s.record.crashes moves) breaks
  * the chain. Saved as an optional loose `style` field on SimState (old saves simply lack it).
  */
 export interface StyleState {
-  /** points in the current combo chain */
   chain: number;
-  /** tricks in the current chain */
   combo: number;
-  /** s.time of the last clean landing */
   lastT: number;
-  /** s.record.crashes at the last clean landing (a crash since then breaks the chain) */
   crashes: number;
-  /** best chain ever / today, and the day `today` belongs to */
   best: number;
   today: number;
   day: number;
@@ -135,7 +119,6 @@ export function styleOf(s: SimState): StyleState {
   const x = s as SS;
   return (x.style ??= { chain: 0, combo: 0, lastT: -1e9, crashes: s.record.crashes, best: 0, today: 0, day: -1 });
 }
-/** The current chain, or 0 if it has already timed out / been broken by a crash. */
 export function liveChain(s: SimState): number {
   const st = styleOf(s);
   return st.crashes === s.record.crashes && s.time - st.lastT <= COMBO_WINDOW ? st.chain : 0;

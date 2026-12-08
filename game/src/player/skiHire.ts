@@ -56,15 +56,12 @@ export interface SkiHireOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** open a counter on the choice wheel (main.ts openCounter + pickEntry; "skihire:*" actions come back through onPick).
-   *  rows runs again after each purchase; keep false closes it */
   openCounter: (title: string, idle: string, line: string, rows: () => MenuEntry[], keep: () => boolean) => void;
 }
 
 export interface Hut {
   x: number;
   z: number;
-  /** the counter faces local +z: (sin yaw, cos yaw) */
   yaw: number;
   y: number;
   name: string;
@@ -76,7 +73,6 @@ const BRAND = "#13a3c9";
 /** metres from the hut centre to the counter's edge, and half the counter's width (hutGeometry) */
 const HUT_COUNTER_M = 1.5;
 const HUT_COUNTER_HALF = 2.2;
-/** half the width a customer is served from: the hatch is 3 m wide */
 const HUT_SERVE_HALF = 1.9;
 const PHASES = ["prep", "drive", "wait", "hand", "leave"] as const;
 type Phase = (typeof PHASES)[number];
@@ -94,7 +90,6 @@ const COURIER_LINES = [
   '"Fresh from the hut. Still cold. Everything is still cold."',
 ];
 
-// ---------------------------------------------------------------- geometry helpers
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -125,7 +120,6 @@ function signTexture(): THREE.CanvasTexture {
   c.fillRect(0, 0, 512, 96);
   c.fillStyle = BRAND;
   c.fillRect(0, 0, 112, 96);
-  // crossed skis logo
   c.strokeStyle = "#fff";
   c.lineWidth = 9;
   c.lineCap = "round";
@@ -156,24 +150,22 @@ function hutGeometry(): THREE.BufferGeometry {
     WOOD = "#6b4a2e",
     SNOW = "#eef3fa";
   const g: THREE.BufferGeometry[] = [];
-  g.push(part(6.0, 3.9, 2.44, 0, 0.65, 0, T)); // container body (y -1.3 .. 2.6)
-  g.push(part(6.04, 0.28, 2.48, 0, 2.2, 0, W)); // white stripe
-  for (let i = -5; i <= 5; i++) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, -1.24, "#0f8aa8")); // back ribs
-  for (const i of [-5, -4, -3, 3, 4, 5]) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, 1.24, "#0f8aa8")); // front ribs beside the hatch
-  g.push(part(0.08, 2.6, 2.5, -3.0, 1.3, 0, "#0f8aa8")); // end frames
+  g.push(part(6.0, 3.9, 2.44, 0, 0.65, 0, T));
+  g.push(part(6.04, 0.28, 2.48, 0, 2.2, 0, W));
+  for (let i = -5; i <= 5; i++) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, -1.24, "#0f8aa8"));
+  for (const i of [-5, -4, -3, 3, 4, 5]) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, 1.24, "#0f8aa8"));
+  g.push(part(0.08, 2.6, 2.5, -3.0, 1.3, 0, "#0f8aa8"));
   g.push(part(0.08, 2.6, 2.5, 3.0, 1.3, 0, "#0f8aa8"));
-  g.push(part(3.1, 1.15, 0.06, 0, 1.6, 1.21, D)); // hatch opening (dark)
-  g.push(part(3.4, 0.1, 0.55, 0, 1.02, 1.45, WOOD)); // counter
-  g.push(part(3.7, 0.07, 1.15, 0, 2.38, 1.72, W, 0.32)); // awning
+  g.push(part(3.1, 1.15, 0.06, 0, 1.6, 1.21, D));
+  g.push(part(3.4, 0.1, 0.55, 0, 1.02, 1.45, WOOD));
+  g.push(part(3.7, 0.07, 1.15, 0, 2.38, 1.72, W, 0.32));
   g.push(part(0.07, 1.0, 0.07, -1.75, 2.0, 2.18, D, 0.32));
   g.push(part(0.07, 1.0, 0.07, 1.75, 2.0, 2.18, D, 0.32));
-  g.push(part(6.2, 0.26, 2.62, 0, 2.72, 0, SNOW)); // snow on the roof
-  g.push(part(3.75, 0.08, 1.15, 0, 2.43, 1.72, SNOW, 0.32)); // snow on the awning
-  // roof sign frame (the texture quad is separate)
+  g.push(part(6.2, 0.26, 2.62, 0, 2.72, 0, SNOW));
+  g.push(part(3.75, 0.08, 1.15, 0, 2.43, 1.72, SNOW, 0.32));
   g.push(part(4.3, 0.9, 0.1, 0, 3.35, 0.2, D));
   g.push(part(0.08, 0.7, 0.08, -1.9, 2.95, 0.2, D));
   g.push(part(0.08, 0.7, 0.08, 1.9, 2.95, 0.2, D));
-  // ski rack on the +x end: two posts, a bar, five pairs leaning on it
   g.push(part(0.08, 1.3, 0.08, 3.5, 0.65, -0.9, D));
   g.push(part(0.08, 1.3, 0.08, 3.5, 0.65, 0.9, D));
   g.push(part(0.08, 0.08, 1.95, 3.5, 1.25, 0, D));
@@ -182,9 +174,8 @@ function hutGeometry(): THREE.BufferGeometry {
     const z = -0.75 + k * 0.37;
     g.push(part(0.09, 1.75, 0.025, 3.75, 0.85, z - 0.05, ski[k], 0, 0, 0.28));
     g.push(part(0.09, 1.75, 0.025, 3.75, 0.85, z + 0.05, ski[k], 0, 0, 0.28));
-    g.push(part(0.02, 1.25, 0.02, 3.62, 0.62, z + 0.12, "#c9ced4", 0, 0, 0.2)); // pole
+    g.push(part(0.02, 1.25, 0.02, 3.62, 0.62, z + 0.12, "#c9ced4", 0, 0, 0.2));
   }
-  // a flag pole with a small banner on the -x end
   g.push(part(0.06, 4.2, 0.06, -3.4, 2.1, 1.0, "#c9ced4"));
   g.push(part(0.04, 0.6, 0.9, -3.4, 3.8, 1.5, T));
   const m = mergeGeometries(g, false)!;
@@ -192,8 +183,6 @@ function hutGeometry(): THREE.BufferGeometry {
   m.computeVertexNormals();
   return m;
 }
-
-// ---------------------------------------------------------------- courier state
 
 interface Courier {
   phase: Phase;
@@ -210,7 +199,6 @@ interface Courier {
   speed: number;
   tx: number;
   tz: number;
-  /** target = the player (else a meeting point) */
   direct: boolean;
   where: string;
   spawnT: number;
@@ -225,7 +213,6 @@ interface Courier {
   said: boolean;
   handT: number;
   tryT: number;
-  // rider
   riderOn: boolean;
   rx: number;
   rz: number;
@@ -260,16 +247,10 @@ interface RemoteCourier {
 }
 
 const POS = new THREE.Vector3();
-/** Ground round a hut left free of doors' and counters' zones, and of what is placed after it (m). */
 const HUT_CLEAR_M = 4;
 const HIT: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 const now = () => performance.now();
 
-/**
- * Where the rental huts stand: one at every main lift base and one at the cross-country start, on flat free ground
- * clear of buildings, roads, lifts, tracks, props and doors. Makes each hut solid and keeps its counter's queue
- * clear for what is placed later (world.keepClear). Deterministic: every player gets the same huts.
- */
 export function placeHuts(w: GameWorld): Hut[] {
   const huts: Hut[] = [];
   const f = w.features;
@@ -317,10 +298,9 @@ export function placeHuts(w: GameWorld): Hut[] {
     const h = (a: number, b: number) => w.heightAt(a, b);
     const sx = Math.abs(h(x + 3.5, z) - h(x - 3.5, z)),
       sz = Math.abs(h(x, z + 3.5) - h(x, z - 3.5));
-    if (Math.max(sx, sz) > 1.9) return false; // < ~15° across the hut
+    if (Math.max(sx, sz) > 1.9) return false;
     return true;
   };
-  /** soft cost: on / near a piste, far from the lift bottom, slope */
   const cost = (x: number, z: number, bx: number, bz: number, want: number): number => {
     let c = Math.abs(Math.hypot(x - bx, z - bz) - want) * 1.2;
     let pd = Infinity;
@@ -355,7 +335,6 @@ export function placeHuts(w: GameWorld): Hut[] {
     const fx = face ? face[0] : bx,
       fz = face ? face[1] : bz;
     const yaw = Math.atan2(fx - best.x, fz - best.z);
-    // sit on the lowest corner so nothing floats (the body reaches 1.3 m under the floor)
     let y = Infinity;
     for (const [cx, cz] of [
       [-3, -1.2],
@@ -372,7 +351,6 @@ export function placeHuts(w: GameWorld): Hut[] {
     huts.push(hut);
   };
 
-  // lift bases: clusters of chairlift / gondola bottom stations within 160 m
   type Base = { x: number; z: number; names: string[]; gondola: boolean };
   const bases: Base[] = [];
   for (const l of lifts) {
@@ -396,19 +374,16 @@ export function placeHuts(w: GameWorld): Hut[] {
           : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
     place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
   }
-  // the cross-country start: next to the course start / kota
   if (net) {
     const st = net.course?.start ?? net.kota ?? net.boards[0] ?? null;
     if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);
   }
-  // solid: the player and the sim walk round it
   for (let i = 0; i < huts.length; i++) {
     const h = huts[i];
-    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // the container hut: a flat roof to climb onto
+    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4);
     const rx = h.x + Math.cos(h.yaw) * 3.6,
       rz = h.z - Math.sin(h.yaw) * 3.6;
     P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
-    // the queue at the counter: decorations placed after this (src/season) leave it empty
     w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
     const fx = Math.sin(h.yaw),
       fz = Math.cos(h.yaw);
@@ -456,7 +431,6 @@ export class SkiHire {
     o.scene.add(this.group);
     this.riderLook = this.courierLook(1);
     this.huts.push(...placeHuts(o.world));
-    // what is placed after the huts keeps the room they keep round themselves
     for (const h of this.huts) takeSpot(h.x, h.z, HUT_CLEAR_M);
     this.hutSpots = interactionSpots.of("hut");
     this.buildHuts();
@@ -465,12 +439,10 @@ export class SkiHire {
       l.jacket.set(BRAND);
       this.clerkLooks.push(l);
     }
-    // the poi list: huts + the Ski Rental shop(s)
     for (const h of this.huts) SKI_POIS.push({ x: h.x, z: h.z, name: h.name.replace(/^SkiBuddy hut · /, "Ski hire · ") });
     for (const v of o.world.features.venues) if (v.kind === "rental") SKI_POIS.push({ x: v.door[0], z: v.door[1], name: v.name });
     o.npcs.extras.push((c) => this.draw(c));
     this.registerActions();
-    // multiplayer: courier poses ride on the quest relay; everything else goes on
     const prev = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === QID) this.receive(id, nick, op, data);
@@ -491,7 +463,6 @@ export class SkiHire {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const inst = new THREE.InstancedMesh(geo, mat, this.huts.length);
     inst.name = "ski-huts";
-    // the hatch glow (warm at night) + the sign (both sides)
     const winGeo = new THREE.PlaneGeometry(3.0, 1.05).translate(0, 1.6, 1.245);
     const win = new THREE.InstancedMesh(winGeo, this.windowMat, this.huts.length);
     const signMat = new THREE.MeshBasicMaterial({ map: signTexture() });
@@ -514,14 +485,11 @@ export class SkiHire {
     });
     for (const m of [inst, win, sign, signBack]) {
       m.computeBoundingSphere();
-      m.frustumCulled = false; // spread over the whole map: one draw call each
+      m.frustumCulled = false;
       this.group.add(m);
     }
   }
 
-  // ================================================================ E at a hut
-
-  /** The hut whose counter the player stands at (in front of the hatch), or null. */
   hutAt(s: SimState): Hut | null {
     const p = s.player;
     const sp = this.hutReach.pick(p.x, p.z, p.yaw, currentViewYaw());
@@ -566,7 +534,6 @@ export class SkiHire {
     );
   }
 
-  /** main.ts pickEntry: our "skihire:*" actions. True = handled. */
   onPick(e: MenuEntry): boolean {
     if (e.kind !== "action" || !e.id.startsWith("skihire:")) return false;
     if (e.id === "skihire:reissue") this.o.commands.push({ type: "skiHire", a: "reissue" });
@@ -574,9 +541,6 @@ export class SkiHire {
     return true;
   }
 
-  // ================================================================ courier: ordering
-
-  /** nearest hut (or the Ski Rental) to (x, z) */
   private nearestHut(x: number, z: number): { name: string; d: number } {
     let best = { name: "Ski Rental", d: Infinity };
     for (const p of SKI_POIS) {
@@ -586,7 +550,6 @@ export class SkiHire {
     return best;
   }
 
-  /** delivery fee: €9 + €6 / km from the nearest rental point + €5 at night */
   deliveryFee(s: SimState): number {
     const p = this.meetPoint(s);
     const km = this.nearestHut(p.x, p.z).d / 1000;
@@ -594,7 +557,6 @@ export class SkiHire {
     return Math.max(9, Math.min(29, Math.round(9 + km * 6 + (h < 6 || h >= 22 ? 5 : 0))));
   }
 
-  /** Where the courier can meet you: you (direct) or the nearest reachable spot, with a short description. */
   meetPoint(s: SimState): { x: number; z: number; direct: boolean; where: string } {
     const p = s.player;
     const w = this.o.world;
@@ -617,7 +579,6 @@ export class SkiHire {
         return { x: top[0] + ((top[0] - prev[0]) / d) * 25, z: top[1] + ((top[1] - prev[1]) / d) * 25, direct: false, where: `at the top of ${l.name}` };
       }
     }
-    // deep off-road: far from every road, piste and XC track → the nearest of those
     const onPiste = !!w.pisteAt(p.x, p.z) || (XC_ENABLED && !!xcNet(w.features).at(p.x, p.z, HIT, 8));
     if (!onPiste) {
       const near = this.nearestTrack(p.x, p.z);
@@ -647,7 +608,6 @@ export class SkiHire {
     return best;
   }
 
-  /** null = can order, else why not */
   canOrder(s: SimState, kind: SkiKind, pass: boolean): string | null {
     if (this.courier) return "One courier at a time. They're all called Jari.";
     if (s.blackout) return "Not now.";
@@ -726,11 +686,8 @@ export class SkiHire {
     return !!this.courier;
   }
 
-  // ================================================================ courier: per frame
-
   update(dt: number): void {
     const s = this.o.getState();
-    // night glow in the hut hatches
     const h = hourOfDay(s);
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.windowMat.color.setRGB(0.16 + 0.84 * dark, 0.19 + 0.64 * dark, 0.22 + 0.38 * dark);
@@ -750,9 +707,7 @@ export class SkiHire {
     }
     skiCourier.x = c.x;
     skiCourier.z = c.z;
-    // waypoint when it can't come to you
     this.o.events.skiTarget = !c.direct && c.phase !== "leave" && c.phase !== "hand" ? { x: c.tx, z: c.tz, label: "SkiBuddy courier", icon: "🎿" } : null;
-    // model
     if (c.phase !== "prep" && c.shown) {
       if (!this.model) {
         this.model = this.makeSled();
@@ -764,7 +719,6 @@ export class SkiHire {
 
   private makeSled(): VehicleModel {
     const m = makeVehicleModel("snowmobile", BRAND);
-    // the ski bag on the passenger seat
     const bag = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 1.7), new THREE.MeshLambertMaterial({ color: 0x1b2f4a }));
     bag.position.set(0, 1.08, 0.85);
     m.body.add(bag);
@@ -800,13 +754,12 @@ export class SkiHire {
     c.t = 0;
     c.riderOn = true;
     const p = this.o.getState().player;
-    // drive off away from the player
     c.yaw = Math.atan2(-(c.x - p.x), -(c.z - p.z)) + Math.PI;
   }
 
   private hidden(x: number, z: number, minCam: number, far = 380): boolean {
     const s = this.o.getState();
-    if (s.interior) return true; // the outdoor camera is off
+    if (s.interior) return true;
     const ctx = this.ctx;
     if (!ctx) return true;
     return spawnHidden(ctx, x, this.o.world.heightAt(x, z), z, far, minCam, 3);
@@ -834,7 +787,6 @@ export class SkiHire {
         POS.set(x, 0, z);
         if (w.collide(POS, 1.4)) continue;
         if (!this.hidden(x, z, 50)) continue;
-        // how much of the straight run in is clear (trees, buildings)
         let clear = 0,
           n = 0;
         for (let d = 4; d < dist - 4; d += 4, n++) {
@@ -854,7 +806,6 @@ export class SkiHire {
     return true;
   }
 
-  /** Drive towards (tx, tz) with simple obstacle avoidance; returns the distance left. */
   private drive(c: Courier, tx: number, tz: number, dt: number, stopAt: number): number {
     const w = this.o.world;
     const dx = tx - c.x,
@@ -867,7 +818,6 @@ export class SkiHire {
       c.detourT -= dt;
       ty += c.detour;
     } else {
-      // look ahead: blocked? try the first clear heading either side
       const look = (yaw: number) => {
         POS.set(c.x - Math.sin(yaw) * 4, 0, c.z - Math.cos(yaw) * 4);
         return !w.collide(POS, 1.1);
@@ -890,7 +840,6 @@ export class SkiHire {
     w.collide(POS, 1.0);
     c.x = POS.x;
     c.z = POS.z;
-    // stuck: a hard detour
     c.stuckT += dt;
     if (c.stuckT > 1.5) {
       if (Math.hypot(c.x - c.lastX, c.z - c.lastZ) < 1.2 && want > 0.5) {
@@ -908,7 +857,6 @@ export class SkiHire {
     const p = s.player;
     c.t += dt;
     c.total += dt;
-    // follow the player (or re-pick the meeting point when they go in / come out)
     c.retargetT -= dt;
     if (c.phase !== "hand" && c.phase !== "leave" && c.retargetT <= 0) {
       c.retargetT = 0.5;
@@ -933,14 +881,12 @@ export class SkiHire {
             c.phase = "drive";
             c.t = 0;
           } else if (c.spawnT > 10) {
-            // the player keeps looking everywhere: come in from far behind them anyway, still unseen
             c.spawnT = 5;
           }
         }
         break;
       case "drive": {
         const d = this.drive(c, c.tx, c.tz, dt, c.direct ? 4.5 : 3);
-        // way off course (blocked by forest, river…): hop closer while nobody's looking
         if (c.t > 18 && d > 30 && this.unseenNow(c.x, c.z)) {
           for (let k = 0; k < 12; k++) {
             const a = (k / 12) * Math.PI * 2,
@@ -976,7 +922,7 @@ export class SkiHire {
           c.rz = c.z + rz * 0.9;
           c.rphase = 0;
         } else if (Math.hypot(c.tx - c.x, c.tz - c.z) > 12) {
-          c.phase = "drive"; // the player moved on
+          c.phase = "drive";
           c.t = 0;
         } else if (c.t > 120) {
           this.o.toast("SkiBuddy: the courier gave up waiting and left. No charge, but you've been rated 1 star.", "bad");
@@ -984,7 +930,6 @@ export class SkiHire {
         }
         break;
       case "hand": {
-        // walk over with the skis on the shoulder, hand them over (~1 s), walk back to the sled
         let gx: number, gz: number;
         if (!c.paid) {
           const ang = Math.atan2(c.rx - p.x, c.rz - p.z);
@@ -1020,7 +965,7 @@ export class SkiHire {
         }
         if (c.paid && ((c.t > 1.0 && d < 0.3) || c.t > 6)) this.toLeave(c);
         else if (!c.paid && !canTake && pd > 12) {
-          c.phase = "wait"; // walked off / went inside: back on the sled, wait
+          c.phase = "wait";
           c.t = 0;
           c.riderOn = true;
           c.said = false;
@@ -1041,7 +986,6 @@ export class SkiHire {
         break;
       }
     }
-    // multiplayer: 1 Hz pose (2 Hz during the handover)
     if (c.phase !== "prep") {
       c.sendT -= dt;
       if (c.sendT <= 0) {
@@ -1060,12 +1004,9 @@ export class SkiHire {
     }
   }
 
-  // ================================================================ drawing (inside the NPC batch)
-
   private draw(c: Ctx): void {
     this.ctx = c;
     const time = c.time;
-    // hut clerks: standing at the counter's end
     for (let i = 0; i < this.huts.length; i++) {
       const h = this.huts[i];
       const lx = -1.95,
@@ -1080,11 +1021,9 @@ export class SkiHire {
       if (i % 2 === 0) this.clerkPose.phone = Math.sin(time * 0.2 + i) > 0.2;
       c.batch.add(x, y, z, h.yaw + Math.PI + 0.5, this.clerkPose, this.clerkLooks[i], lod);
     }
-    // our courier
     const k = this.courier;
     if (k && k.phase !== "prep" && k.shown)
       this.drawRider(c, k.x, k.z, k.yaw, k.speed, k.riderOn, k.rx, k.rz, k.ryaw, k.rphase, k.rspeed, this.riderLook, !k.paid);
-    // other players' couriers
     for (const r of this.remotes.values()) {
       if (!r.shown) continue;
       const ry = Math.atan2(-(r.trx - r.rx), -(r.trz - r.rz));
@@ -1116,7 +1055,6 @@ export class SkiHire {
       sledRidePose(this.riderPose, { role: 0, scale: look.scale, bulk: look.bulk, speed, steer: 0, time: c.time, seed: 3 });
       const ay = SLED_ANCHOR[0][0],
         az = SLED_ANCHOR[0][1];
-      // sled frame: forward = -z; local (0, ay, az) rotated by yaw
       const px = x + Math.sin(yaw) * az,
         pz = z + Math.cos(yaw) * az;
       c.batch.add(px, y + ay, pz, yaw, this.riderPose, look, lod);
@@ -1130,8 +1068,6 @@ export class SkiHire {
     if (carrying) skisOnShoulder(this.riderPose);
     c.batch.add(rx, y, rz, ryaw, this.riderPose, look, lod);
   }
-
-  // ================================================================ multiplayer
 
   private receive(id: number, nick: string, op: string, data: unknown[]): void {
     if (id === this.o.net.selfId) return;
@@ -1191,7 +1127,6 @@ export class SkiHire {
   private updateRemotes(dt: number, dark: number): void {
     const t = now();
     for (const [id, r] of this.remotes) {
-      // glide towards the last reported pose (1-2 Hz updates)
       const k = Math.min(1, dt * 2.5);
       const jump = Math.hypot(r.tx - r.x, r.tz - r.z) > 40;
       r.x = jump ? r.tx : r.x + (r.tx - r.x) * k;
@@ -1206,7 +1141,6 @@ export class SkiHire {
         r.rz += ((r.trz - r.rz) / rd) * st;
         r.rphase += st * ((Math.PI * 2) / 1.4);
       }
-      // only appear once it has been out of sight
       if (!r.shown && this.unseenNow(r.x, r.z)) r.shown = true;
       if (r.shown && r.phase === 3 && !r.said && !r.riderOn) {
         r.said = true;
@@ -1227,8 +1161,6 @@ export class SkiHire {
       }
     }
   }
-
-  // ================================================================ phone app
 
   phoneApp(): { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } {
     let key = "";

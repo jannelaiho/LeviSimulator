@@ -4,19 +4,13 @@
  */
 import * as THREE from "three";
 
-/** clockwise from the top */
 export const SECTORS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-/** ring radii (m): inner bull, outer bull, treble in/out, double in/out */
 export const R = { bull: 0.00635, outer: 0.0159, tIn: 0.099, tOut: 0.107, dIn: 0.162, dOut: 0.17 };
-/** radius of the whole board incl. the black number ring */
 export const BOARD_R = 0.225;
 
 export interface Hit {
-  /** points */
   pts: number;
-  /** "T20", "D16", "5", "BULL", "25", "miss" */
   label: string;
-  /** 1 single, 2 double, 3 treble (bulls: 25 = 1, 50 = 2); 0 = miss */
   mul: number;
 }
 
@@ -25,7 +19,7 @@ export function scoreAt(u: number, v: number): Hit {
   if (r <= R.bull) return { pts: 50, label: "BULL", mul: 2 };
   if (r <= R.outer) return { pts: 25, label: "25", mul: 1 };
   if (r > R.dOut) return { pts: 0, label: "miss", mul: 0 };
-  let a = (Math.atan2(u, v) * 180) / Math.PI; // 0 = up, clockwise
+  let a = (Math.atan2(u, v) * 180) / Math.PI;
   a = (a + 9 + 360) % 360;
   const n = SECTORS[Math.floor(a / 18) % 20];
   if (r >= R.tIn && r <= R.tOut) return { pts: n * 3, label: `T${n}`, mul: 3 };
@@ -33,7 +27,6 @@ export function scoreAt(u: number, v: number): Hit {
   return { pts: n, label: String(n), mul: 1 };
 }
 
-/** Centre of a bed: number n (0 = bull), mul 1 (fat single, outer part), 2 double, 3 treble. */
 export function aimPoint(n: number, mul: number): { u: number; v: number } {
   if (n === 0 || n === 25) return { u: 0, v: 0 };
   const i = SECTORS.indexOf(n);
@@ -42,7 +35,6 @@ export function aimPoint(n: number, mul: number): { u: number; v: number } {
   return { u: Math.sin(a) * r, v: Math.cos(a) * r };
 }
 
-/** Square texture covering BOARD_R in each direction (a new one per call: the owner disposes it). */
 export function dartboardTexture(): THREE.CanvasTexture {
   const S = 512;
   const cv = document.createElement("canvas");
@@ -55,7 +47,6 @@ export function dartboardTexture(): THREE.CanvasTexture {
   g.arc(C, C, S / 2, 0, Math.PI * 2);
   g.fill();
   const wedge = (r0: number, r1: number, i: number, col: string) => {
-    // canvas angle 0 = +x, clockwise (y down); our 0 = up
     const a0 = ((i * 18 - 9 - 90) * Math.PI) / 180,
       a1 = ((i * 18 + 9 - 90) * Math.PI) / 180;
     g.fillStyle = col;
@@ -95,7 +86,6 @@ export function dartboardTexture(): THREE.CanvasTexture {
     g.lineTo(C + Math.cos(a) * R.dOut * k, C + Math.sin(a) * R.dOut * k);
     g.stroke();
   }
-  // numbers
   g.fillStyle = "#f4f4f4";
   g.font = `bold ${Math.round(S * 0.055)}px sans-serif`;
   g.textAlign = "center";

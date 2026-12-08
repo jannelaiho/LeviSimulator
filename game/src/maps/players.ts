@@ -9,7 +9,6 @@ export interface RemotesLike {
 }
 export type DoorOf = (interiorId: string) => { x: number; z: number } | null;
 
-/** where a player is drawn this frame (reused) */
 export interface PlayerSpot {
   x: number;
   z: number;
@@ -32,7 +31,6 @@ export function jacketCss(rp: RemotePlayer): string {
   return c.css;
 }
 
-/** Fill `out` with where rp is shown; false = not shown (no sample yet, or inside somewhere with no known door). */
 export function spotOf(rp: RemotePlayer, doorOf: DoorOf, out: PlayerSpot): boolean {
   const cur = rp.cur;
   if (!cur) return false;
@@ -49,7 +47,6 @@ export function spotOf(rp: RemotePlayer, doorOf: DoorOf, out: PlayerSpot): boole
   return true;
 }
 
-/** Doors of venues from the world data first, then whatever `inner` knows (hotel rooms, the meeting room). */
 export function venueDoors(venues: readonly { id: string; door: [number, number] }[], inner: DoorOf): DoorOf {
   const byId = new Map<string, { x: number; z: number }>();
   for (const v of venues) byId.set(v.id, { x: v.door[0], z: v.door[1] });

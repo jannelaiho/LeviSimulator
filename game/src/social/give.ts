@@ -22,35 +22,27 @@ import { drinkName } from "../sim";
 export type GiveKind = "drink" | "cig" | "pack" | "eur";
 export interface GiveItem {
   kind: GiveKind;
-  /** drink: the item id */
   item?: ItemId;
-  /** cigarettes / euros (drink: 1) */
   n: number;
   sips?: number;
   total?: number;
 }
 
 export const GIVE_QID = "give";
-/** receiver's prompt (s); the giver's offer lives a little longer for the round trip */
 export const OFFER_S = 8;
 const GIVER_S = OFFER_S + 2;
-/** accepted, waiting for "done" this long at most */
 const ACK_S = 5;
-/** between two offers / after a "no" from the same player */
 const OFFER_CD_S = 3;
 const DECLINED_CD_S = 20;
-/** euros per game day: given away / received (anti-farming across characters) */
 export const EUR_DAY_OUT = 100;
 export const EUR_DAY_IN = 100;
 export const EUR_STEPS = [10, 50];
-/** how close to hand something over (m) */
 export const GIVE_RANGE = 2.6;
 
 interface GiftDay {
   day: number;
   outEur: number;
   inEur: number;
-  /** player gives done (stats for tests) */
   given: number;
   got: number;
 }
@@ -73,7 +65,6 @@ export function describe(it: GiveItem): string {
   return `€${it.n}`;
 }
 
-/** What you could hand over right now. */
 export function giveables(s: SimState, money = true): GiveItem[] {
   const c = s.carry;
   const out: GiveItem[] = [];
@@ -95,7 +86,6 @@ export function canHold(s: SimState, it: GiveItem): string | null {
   return null;
 }
 
-/** Take it out of s (false = no longer there). */
 export function takeFrom(s: SimState, it: GiveItem): boolean {
   const c = carryOf(s);
   if (it.kind === "drink") {
@@ -115,7 +105,6 @@ export function takeFrom(s: SimState, it: GiveItem): boolean {
   return true;
 }
 
-/** Put it into s (call canHold first). */
 export function putTo(s: SimState, it: GiveItem): void {
   const c = carryOf(s);
   if (it.kind === "drink" && it.item && ITEMS[it.item]) {
@@ -134,8 +123,6 @@ function money(s: SimState, amount: number): void {
   s.stats.money = Math.round((s.stats.money + amount) * 100) / 100;
   c.pop = { seq: c.pop.seq + 1, amount };
 }
-
-// ------------------------------------------------------------------ wire
 
 const toWire = (to: number, oid: number, it: GiveItem): (number | string)[] => [
   to,
@@ -165,7 +152,6 @@ export interface GiveNetHooks {
   selfId(): number;
   getState(): SimState;
   toast(text: string, kind?: "info" | "good" | "bad"): void;
-  /** one cigarette: push { a: "giveCig", player } / { a: "gotCig", player } (sim/bum.ts); absent = direct state change */
   cigOut?(nick: string): void;
   cigIn?(nick: string): void;
   /** seconds (tests may drive it) */
@@ -195,9 +181,7 @@ export class GiveNet {
   private lastOffer = -1e9;
   private declinedBy = new Map<number, number>();
   private seen = new Set<string>();
-  /** offers I accepted (giver:oid → item, time): a late "done" still lands, exactly once */
   private acc = new Map<string, { it: GiveItem; t: number }>();
-  /** tests: what happened (plain) */
   readonly log: string[] = [];
 
   constructor(private h: GiveNetHooks) {}
@@ -206,7 +190,6 @@ export class GiveNet {
     return this.h.now ? this.h.now() : performance.now() / 1000;
   }
 
-  /** Can I offer now (no pending offer, cooldowns)? null = yes, else why not. */
   blocked(to: number): string | null {
     const t = this.now();
     if (this.out) return "You're already holding something out.";
@@ -215,7 +198,6 @@ export class GiveNet {
     return null;
   }
 
-  /** Giver: hold something out to player `to`. */
   offer(to: number, nick: string, it: GiveItem): boolean {
     if (this.blocked(to)) return false;
     const s = this.h.getState();
@@ -232,7 +214,6 @@ export class GiveNet {
     return true;
   }
 
-  /** Receiver: E on the prompt. Sends the accept once. */
   accept(): boolean {
     const i = this.inc;
     if (!i || i.accepted) return false;
@@ -258,14 +239,12 @@ export class GiveNet {
     this.inc = null;
   }
 
-  /** The prompt for the receiver ("Take Kalle's beer"), null when nothing is offered. */
   pendingLabel(): string | null {
     const i = this.inc;
     if (!i || i.accepted) return null;
     return `Take ${describe(i.it)} from ${i.nick}`;
   }
 
-  /** Quest relay message (true = it was ours). */
   receive(id: number, nick: string, op: string, qid: string, data: unknown[]): boolean {
     if (qid !== GIVE_QID) return false;
     const me = this.h.selfId();
@@ -276,7 +255,7 @@ export class GiveNet {
       const it = fromWire(data);
       if (!it || !Number.isFinite(oid)) return true;
       if (this.inc && this.inc.from !== id) {
-        this.h.send("leave", GIVE_QID, [id, oid, 3]); // one pending offer per receiver
+        this.h.send("leave", GIVE_QID, [id, oid, 3]);
         return true;
       }
       if (this.inc?.accepted) return true;
@@ -286,14 +265,13 @@ export class GiveNet {
     }
     if (op === "join") {
       const o = this.out;
-      if (!o || o.to !== id || o.oid !== oid) return true; // stale / double press: nothing (more) moves
+      if (!o || o.to !== id || o.oid !== oid) return true;
       this.out = null;
       if (this.now() - o.t > GIVER_S) {
         this.h.send("leave", GIVE_QID, [id, oid, 1]);
         this.log.push(`late ${id} ${oid}`);
         return true;
       }
-      // one cigarette goes through the (bum) sim commands (sim/bum.ts giveCig / gotCig): checked here, taken on send
       const viaBum = o.it.kind === "cig" && o.it.n === 1 && !!this.h.cigOut;
       if (viaBum ? (s.carry?.cigs ?? 0) < 1 : !takeFrom(s, o.it)) {
         this.h.send("leave", GIVE_QID, [id, oid, 2]);
@@ -312,8 +290,7 @@ export class GiveNet {
       }
       giftOf(s).given++;
       this.log.push(`gave ${id} ${oid}`);
-      if (viaBum)
-        this.h.cigOut!(o.nick); // its own toast + fun
+      if (viaBum) this.h.cigOut!(o.nick);
       else {
         this.h.toast(`${o.nick} takes ${describe(o.it)}.`, "good");
         s.stats.fun += 1;
@@ -329,10 +306,10 @@ export class GiveNet {
       this.seen.add(key);
       this.acc.delete(key);
       if (this.inc && this.inc.from === id && this.inc.oid === oid) this.inc = null;
-      if (canHold(s, it)) return true; // changed meanwhile: cannot happen for drinks (checked on accept, nothing else fills hands that fast)
+      if (canHold(s, it)) return true;
       giftOf(s).got++;
       this.log.push(`got ${id} ${oid}`);
-      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return (this.h.cigIn(nick), true); // lit for you / into the pack
+      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return (this.h.cigIn(nick), true);
       putTo(s, it);
       this.h.toast(`${nick} hands you ${describe(it)}.${it.kind === "drink" ? " Q: sip." : ""}`, "good");
       return true;
@@ -361,7 +338,6 @@ export class GiveNet {
     return true;
   }
 
-  /** Expire offers (call every frame). */
   update(): void {
     const t = this.now();
     if (this.out && t - this.out.t > GIVER_S) {

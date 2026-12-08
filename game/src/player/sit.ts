@@ -16,17 +16,14 @@ import { spawnTaken } from "../sim";
 import type { World } from "../types";
 import { available, PRIORITY, registerAction } from "./actions";
 import { isHotTubSeat, seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
-import { npcSeated, seatUse } from "../world/seats"; // slots NPCs sit on
+import { npcSeated, seatUse } from "../world/seats";
 import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
 import { HIP_H, SHIN, THIGH, type Pose } from "../npc/rig";
 import { seatedPose } from "../npc/anim";
 
-/** reach from the player to a seat's hip point (m) */
 const REACH = 1.5;
-/** this close to a seat it outranks a door (m) */
 const CLOSE = 1.1;
-/** a remote player this close to a slot (on foot, F.seated) is sitting on it */
 const TAKEN_R = 0.35;
 
 interface RemoteLike {
@@ -37,7 +34,6 @@ interface RemoteLike {
 export interface SitOpts {
   world: World;
   getState: () => SimState;
-  /** other players (src/net/remotes.ts RemotePlayers.map.values()) */
   remotes?: () => Iterable<RemoteLike>;
 }
 
@@ -50,18 +46,12 @@ interface Cand {
   chair: boolean;
 }
 
-/** hip joint above the seat surface (m, at scale 1) */
 export const HIP_ON_SEAT = 0.1;
-/** ankle above the sole of the boot (m, at scale 1): a standing rig's straight legs end here */
 const ANKLE_H = HIP_H - THIGH - SHIN;
-/** thighs on the seat: hip angle from hanging straight down (rad) */
 const SEAT_HIP = 1.45;
 /** from the hips to the seat's front edge (m): a bench's slats or a planter's timber cap */
 export const SEAT_FRONT = 0.27;
-/** the thighs slope down no further than this, so they stay on the seat out to its front edge; past it a short
- * sitter's feet hang a little above the ground (rad from hanging straight down) */
 export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
-/** how far forward the feet move at most when a sitter shifts them (rad of shin) */
 const FEET_SWAY = 0.14;
 
 /**
@@ -108,10 +98,10 @@ const DEBUG = { sits: 0, stands: 0, last: null as Cand | null };
 function canSit(s: SimState): boolean {
   const p = s.player;
   if (p.mode !== "walk" || s.interior || p.bench || !p.grounded || s.blackout) return false;
-  if (p.pee || s.shotski?.run) return false; // standing at a shot ski
+  if (p.pee || s.shotski?.run) return false;
   const b = s.brawl;
   if (b && (b.downT > 0 || b.swing || b.eject)) return false;
-  if (s.crime?.weapon) return false; // a shovel / chair / gun in your fist: no
+  if (s.crime?.weapon) return false;
   return true;
 }
 
@@ -128,7 +118,6 @@ function remoteSitters(): { x: number; z: number }[] {
   return out;
 }
 
-/** The free seat (slot) nearest to the player within reach. */
 function find(s: SimState, force = false): Cand | null {
   if (!opts) return null;
   const p = s.player;
@@ -143,7 +132,7 @@ function find(s: SimState, force = false): Cand | null {
     for (let i = 0; i < n; i++) {
       const q = slotAt(st, i);
       const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue; // an NPC sits there
+      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue;
       const g = opts.world.heightAt(q.x, q.z);
       if (Math.abs(g - p.y) > 0.8) continue;
       const h = slotHeight(st, g);
@@ -167,10 +156,8 @@ function find(s: SimState, force = false): Cand | null {
   return best;
 }
 
-/** main.ts: once, after the world and the net exist. */
 export function initSitting(o: SitOpts): void {
   opts = o;
-  // NPC sitters (src/npc/sitters.ts) read who sits where and which terrace chairs are gone through seats.ts
   seatUse.gone = (key) => spawnTaken(o.getState(), key);
   seatUse.players = (out) => {
     let n = 0;
@@ -187,8 +174,6 @@ export function initSitting(o: SitOpts): void {
     for (const r of remoteSitters()) put(r.x, r.z, null);
     return n;
   };
-  // two bands: from up to REACH away a seat ranks below doors, NPC talk, vehicles and happenings (above lifts);
-  // standing right at it (CLOSE) it ranks just above a door (terrace chairs and venue benches stand by the doors)
   const sitBand = (id: string, priority: number, close: boolean) =>
     registerAction({
       id,
@@ -201,7 +186,6 @@ export function initSitting(o: SitOpts): void {
         return c.chair ? "Sit on the chair" : isHotTubSeat(c.key) ? "Get in the hot tub" : "Sit down";
       },
       at: (s) => {
-        // world tag over the seat
         const c = canSit(s) ? find(s) : null;
         return c ? { x: c.x, z: c.z } : null;
       },
@@ -215,7 +199,6 @@ export function initSitting(o: SitOpts): void {
     });
   sitBand("sit:sit", PRIORITY.door - 20, false);
   sitBand("sit:here", PRIORITY.door + 5, true);
-  // right at the free half of a bench somebody (an NPC) already sits on: sitting down beats "Talk to" the sitter
   registerAction({
     id: "sit:beside",
     priority: PRIORITY.talk + 5,
@@ -238,7 +221,7 @@ export function initSitting(o: SitOpts): void {
   });
   registerAction({
     id: "sit:stand",
-    priority: PRIORITY.seat, // like getting out of a car
+    priority: PRIORITY.seat,
     focus: "static",
     label: (s) =>
       s.player.bench && s.player.mode === "walk" && !s.interior ? (isHotTubSeat(s.player.bench.key) ? "Get out of the hot tub" : "Stand up") : null,

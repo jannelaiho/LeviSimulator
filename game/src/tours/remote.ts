@@ -22,9 +22,7 @@ export type ConvoyPhase = (typeof CONVOY_PHASES)[number];
 /** seconds between safari / aurora messages */
 export const CONVOY_SEND_S = 0.8;
 export const AURORA_SEND_S = 1.5;
-/** a rider silent for this long is gone (s) */
 const STALE_S = 4;
-/** a switched-off convoy stays where it stopped for this long after the rider's tour ended (s) */
 const KILL_HOLD_S = 7;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -36,24 +34,19 @@ export function encodeConvoy(r: ConvoyRun): number[] {
 }
 
 interface NetSled {
-  /** last fix: distance (m), speed (m/s) */
   s: number;
   v: number;
 }
 
 export interface RemoteConvoy {
-  /** the rider (player id) */
   id: number;
   phase: ConvoyPhase;
   /** seconds since the last message */
   age: number;
   net: NetSled[];
-  /** shown sleds: guide, tourist, tourist (same shape as the local convoy's) */
   sleds: ConvoySled[];
   init: boolean;
-  /** > 0: the rider's tour is over, the convoy stays put this long (kill switch) */
   hold: number;
-  /** stable drawing slot 0..MAX_REMOTE_CONVOYS-1 */
   slot: number;
 }
 
@@ -65,7 +58,6 @@ export class TourRemotes {
   readonly watchers = new Map<number, { age: number; sled: boolean }>();
   private endS = 1e9;
 
-  /** A relayed "tours" message from player id. Malformed data is ignored. */
   receive(id: number, op: string, data: unknown[]): void {
     const n = data.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : NaN));
     const code = n[0];
@@ -94,7 +86,7 @@ export class TourRemotes {
       const used = new Set([...this.convoys.values()].map((q) => q.slot));
       let slot = 0;
       while (used.has(slot)) slot++;
-      if (slot >= MAX_REMOTE_CONVOYS) return; // more convoys than we draw: the extra riders are just riders
+      if (slot >= MAX_REMOTE_CONVOYS) return;
       const mk = (): ConvoySled => ({ s: 0, v: 0, x: 0, z: 0, yaw: 0, steer: 0 });
       c = { id, phase: ph, age: 0, net: [0, 1, 2].map(() => ({ s: 0, v: 0 })), sleds: [mk(), mk(), mk()], init: false, hold: 0, slot };
       this.convoys.set(id, c);
@@ -108,13 +100,11 @@ export class TourRemotes {
     }
   }
 
-  /** A player left the room. */
   drop(id: number): void {
     this.convoys.delete(id);
     this.watchers.delete(id);
   }
 
-  /** Every frame: move the shown sleds. stopS / endS as in stepConvoy. present(id) = that player is still in the room. */
   update(dt: number, path: TPath, stopS: number, endS: number, present: (id: number) => boolean): void {
     this.endS = endS;
     for (const [id, w] of this.watchers) {
@@ -146,7 +136,7 @@ export class TourRemotes {
         else {
           const old = d.s;
           d.s += (want - d.s) * (1 - Math.exp(-6 * dt));
-          if (moving && d.s < old && old - want < 3) d.s = old; // no visible rolling back for a small correction
+          if (moving && d.s < old && old - want < 3) d.s = old;
           d.v = clamp((d.s - old) / Math.max(dt, 1e-3), 0, 20);
         }
         if (!moving || c.hold > 0) d.v = Math.min(d.v, k.v);
@@ -160,11 +150,9 @@ export class TourRemotes {
     }
   }
 
-  /** Another group is still on the start line (briefing, or only just pulled away): no second convoy on top of it. */
   startBusy(): boolean {
     for (const c of this.convoys.values()) {
       if (c.hold > 0) continue;
-      // briefing, the last tourist not yet 14 m up the trail, or the convoy about to pull in at the end of the loop
       if (c.phase === "brief" || (c.phase === "out" && c.net[2].s < 14) || (c.phase === "back" && c.net[0].s > this.endS - 70)) return true;
     }
     return false;

@@ -1,7 +1,4 @@
 // The tours' moving parts for the intro, built from the tours' own models (src/tours/models.ts) and drawn
-// the way src/tours/view.ts draws them (dog gait, gangline, sleigh + lantern, cargo sled), plus the bufo card foil
-// pack as it floats in the world (src/cards/index.ts packMesh). Read-only use of those modules: nothing here
-// touches the live tours or cards state.
 import * as THREE from "three";
 import * as MD from "../tours/models";
 import { pathAt, type PathPt, type TPath } from "../tours/path";
@@ -52,7 +49,6 @@ class Inst {
   }
 }
 
-/** dog pairs ahead of the sled's tow point, as in src/tours/view.ts */
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 const DOG_TINT = [
@@ -66,7 +62,6 @@ const DOG_TINT = [
 
 export type Ground = (x: number, z: number) => number;
 
-/** A six-dog team and its basket sled. */
 export class DogTeam {
   readonly group = new THREE.Group();
   readonly sled: THREE.Mesh;
@@ -132,7 +127,6 @@ export class DogTeam {
     if (L < 0.02) return;
     this.lines.push(mat((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, r * 2, r * 2, L));
   }
-  /** a running dog (src/tours/view.ts drawDog, mood 2: trot blending into a gallop with speed) */
   private dog(x: number, y: number, z: number, yaw: number, slope: number, v0: number, dist: number, i: number): void {
     const L = MD.DOG_LEG;
     const seed = i * 1.37;
@@ -168,7 +162,6 @@ export class DogTeam {
   }
 }
 
-/** The farm's reindeer sleigh with its lantern (the reindeer itself is an intro Deer). */
 export class Sleigh {
   readonly group = new THREE.Group();
   private mats: THREE.Material[] = [];
@@ -202,7 +195,6 @@ export class Sleigh {
   }
 }
 
-/** The aurora guide's cargo sled (reki). */
 export class Reki {
   readonly mesh: THREE.Mesh;
   private m: THREE.Material;
@@ -229,7 +221,6 @@ export class Reki {
   }
 }
 
-/** A bufo card foil pack as it floats above the snow in the game (same artwork as src/cards/index.ts packMesh). */
 export class Pack {
   readonly mesh: THREE.Mesh;
   private tex: THREE.CanvasTexture;

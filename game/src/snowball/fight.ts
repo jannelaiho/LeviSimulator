@@ -16,7 +16,7 @@ import { modT } from "./proto";
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Ctx } from "../npc/common";
-import { lodFor, unseen } from "../npc/common"; // unseen: leavers despawn out of sight
+import { lodFor, unseen } from "../npc/common";
 import type { Body, NpcSystem } from "../npc";
 import { hash01, Rng } from "../npc/rng";
 import { makeLook } from "../npc/look";
@@ -30,26 +30,21 @@ import { H, SMALL, stepBall } from "./balls";
 export const TEAM_NAMES = ["Red", "Blue"] as const;
 export const TEAM_FI = ["Punaiset", "Siniset"] as const;
 export const TEAM_COL = ["#ff5a5a", "#5a8cff"] as const;
-/** fighters a side (players + NPCs); more players just make the sides bigger */
 export const SIDE = 6;
-// a whole match ~2.5 real minutes (was 20 + 2 x 180 + 12 + 14 = ~6.8 min): 10 + 2 x 60 + 8 + 8
 export const ROUND_S = 60;
 export const BREAK_S = 8;
 export const GATHER_S = 10;
 export const ROUNDS = 2;
 /** seconds out after a hit */
 export const OUT_S = 4;
-/** points for a flag brought home */
 export const CAP_PTS = 3;
-/** how long the result stays up (s) */
-export const RESULT_S = 8; // was 14
+export const RESULT_S = 8;
 
 export interface Spot {
   id: number;
   name: string;
   x: number;
   z: number;
-  /** axis (unit) from the red fort towards the blue one */
   ax: number;
   az: number;
 }
@@ -60,16 +55,13 @@ type Ev =
   | { t: number; k: "grab" | "cap" | "drop"; who: number; team: number };
 
 interface Seg {
-  /** start (s from round start) */
   t: number;
-  /** walking from (fx, fz) to (x, z) takes `walk` s, then it stays until the next segment */
   fx: number;
   fz: number;
   x: number;
   z: number;
   walk: number;
   cover: boolean;
-  /** throw time (s from round start), -1 = none */
   tw: number;
 }
 
@@ -81,10 +73,8 @@ export interface Match {
   roundS: number;
   sched: boolean;
   host: number;
-  /** roster changes: player id, team (-1 = left), time */
   roster: { id: number; team: number; t: number }[];
   log: Ev[];
-  /** derived by replay() */
   score: [number, number];
   hits: Map<number, number>;
   /** "p<id>" / "n<slot>" -> out until (ms) */
@@ -93,7 +83,6 @@ export interface Match {
   outFrom: Map<string, number>;
   flag: [number, number];
   plans: Map<number, Seg[]>;
-  /** NPC throws already launched as balls ("slot:round:k") */
   spawned: Set<string>;
   ended: boolean;
   dirty: boolean;
@@ -101,9 +90,7 @@ export interface Match {
   looks: Look[];
   poses: Pose[];
   bodies: (Body & { slot: number })[];
-  /** gather walk-in start per slot (local only) */
   arrive: ([number, number] | null)[];
-  /** out-blend: last drawn position per slot */
   lastPos: [number, number][];
   announced: Set<string>;
 }
@@ -118,13 +105,9 @@ export interface FightOptions {
   selfId: () => number;
   online: () => boolean;
   nick: (id: number) => string;
-  /** relay a "lumisota" quest message (false offline) */
   send: (op: string, data: number[]) => boolean;
-  /** launch an NPC fighter's ball (lob = decided hit on fighter `aim`) */
   npcThrow: (m: Match, slot: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, t0: number, lob: boolean, aim: number) => void;
-  /** the local player's position (feet) */
   me: () => { x: number; y: number; z: number } | null;
-  /** another player's drawn position */
   other: (id: number) => { x: number; y: number; z: number } | null;
   say: (text: string, x: number, y: number, z: number) => void;
 }
@@ -138,31 +121,23 @@ const _o = [0, 0];
 export class Fight {
   readonly spots: Spot[] = [];
   readonly matches = new Map<number, Match>();
-  /** the match the local player plays in (key) */
   joined = 0;
-  /** test counters */
   readonly stats = { opened: 0, npcThrows: 0, npcHits: 0, playerHits: 0, caps: 0, ended: 0 };
   /** test: run the clock of new local matches with these round seconds */
   debugRoundS = 0;
-  /** test: first/only round count override */
   debugRounds = 0;
   /**
    * Fighters of a finished match walking off (the match itself is gone): each heads away from the
    * arena at a stroll and is dropped only once out of view (or far off), so the crowd never pops out on screen.
    */
   readonly leavers: { b: Body & { slot: number }; dx: number; dz: number; look: Look; pose: Pose; t: number; won: number }[] = [];
-  /** called at the end of a match the local player was in: (won, draw, myHits, match) */
   onResult: ((m: Match, won: boolean, draw: boolean, myHits: number) => void) | null = null;
-  /** shown to everyone near the arena at the end */
   onLine: ((text: string, kind: "good" | "info") => void) | null = null;
 
   constructor(private o: FightOptions) {
     this.findSpots();
   }
 
-  // ------------------------------------------------------------------ arenas
-
-  /** Open, flat, unbuilt snow ~34 x 16 m near the square, a hotel and the bottom of the front slope. */
   private findSpots(): void {
     const P = this.o.places;
     const w = this.o.world;
@@ -172,7 +147,6 @@ export class Fight {
     anchors.push([P.torch.base[0], P.torch.base[1], NAMES_SPOT[2]]);
     const v = new THREE.Vector3();
     const ok = (cx: number, cz: number, ax: number, az: number): number => {
-      // samples over the arena: no solids, mostly snow (not road), gentle slope; returns a badness score or -1
       const g0 = w.heightAt(cx, cz);
       let road = 0,
         n = 0;
@@ -234,15 +208,12 @@ export class Fight {
     return best;
   }
 
-  // ------------------------------------------------------------------ timeline
-
   roundStart(m: Match, r: number): number {
     return m.key + r * (m.roundS + BREAK_S) * 1000;
   }
   endT(m: Match): number {
     return m.key + (m.rounds * m.roundS + (m.rounds - 1) * BREAK_S) * 1000;
   }
-  /** round index live at t (-1 = gather / break / over) */
   roundAt(m: Match, t: number): number {
     if (t < m.key || t >= this.endT(m)) return -1;
     const k = Math.floor((t - m.key) / ((m.roundS + BREAK_S) * 1000));
@@ -256,13 +227,10 @@ export class Fight {
     return this.roundAt(m, t) >= 0 ? "round" : "break";
   }
 
-  /** a match at this spot that isn't over */
   at(spot: number, t = this.o.now()): Match | null {
     for (const m of this.matches.values()) if (m.spot.id === spot && this.phase(m, t) !== "gone") return m;
     return null;
   }
-
-  // ------------------------------------------------------------------ open / join / leave
 
   private make(spot: Spot, key: number, seed: number, rounds: number, roundS: number, sched: boolean, host: number): Match {
     const rng = new Rng(seed * 31 + 7);
@@ -302,12 +270,10 @@ export class Fight {
       lastPos: looks.map(() => [NaN, NaN] as [number, number]),
       announced: new Set(),
     };
-    // fighters take punches / bottles in their stride (no brawl state): a line and on with the fight
     for (const b of m.bodies) b.react = { strike: () => this.o.say("Hey! Snowballs only!", b.x, b.y + 2, b.z), launch: () => false };
     return m;
   }
 
-  /** local player starts a match at spot (relayed); false if one is already on there */
   open(spot: Spot): Match | null {
     const now = this.o.now();
     if (this.at(spot.id, now)) return null;
@@ -322,20 +288,18 @@ export class Fight {
     return m;
   }
 
-  /** a match from the daily happening (same for everyone: keyed on the world clock) */
   scheduled(spotId: number, key: number, seed: number): Match | null {
     const spot = this.spots[spotId];
     if (!spot) return null;
     const have = this.matches.get(key);
     if (have) return have;
     const other = this.at(spotId);
-    if (other && Math.abs(other.key - key) > 1000) return null; // a player-started one is running there
+    if (other && Math.abs(other.key - key) > 1000) return null;
     const m = this.make(spot, key, seed, ROUNDS, ROUND_S, true, 0);
     this.matches.set(key, m);
     return m;
   }
 
-  /** players per team at t */
   private counts(m: Match, t: number): [number, number] {
     const team = new Map<number, number>();
     for (const r of m.roster)
@@ -347,13 +311,11 @@ export class Fight {
     for (const v of team.values()) c[v]++;
     return c;
   }
-  /** team of player id at t (-1 = not in it) */
   teamOf(m: Match, id: number, t = Infinity): number {
     let team = -1;
     for (const r of m.roster) if (r.id === id && r.t <= t) team = r.team;
     return team;
   }
-  /** NPC slot playing at t? */
   active(m: Match, slot: number, t: number): boolean {
     const c = this.counts(m, t);
     const team = slot < SIDE ? 0 : 1;
@@ -393,7 +355,6 @@ export class Fight {
     this.o.send("leave", [modT(m.key), modT(now)]);
   }
 
-  /** a flag event by the local player (grab: team = the flag's team) */
   event(m: Match, k: "grab" | "cap" | "drop", team: number): void {
     const now = this.o.now();
     const me = this.o.selfId();
@@ -402,19 +363,16 @@ export class Fight {
     this.o.send("mark", [modT(m.key), k === "grab" ? 2 : k === "cap" ? 3 : 4, team, 0, modT(now)]);
   }
 
-  /** a player was hit by a ball (reported by the victim): `by` = thrower id (0 NPC), slot = NPC slot or -1 */
   playerHit(m: Match, victim: number, by: number, slot: number, head: boolean, t: number): void {
     m.log.push({ t, k: "hitP", victim, by, slot, head });
     m.dirty = true;
   }
-  /** our ball hit NPC fighter `slot` */
   npcHit(m: Match, slot: number, by: number, head: boolean, t: number, send: boolean): void {
     m.log.push({ t, k: "hitN", slot, by, head });
     m.dirty = true;
     if (send) this.o.send("mark", [modT(m.key), 1, slot, head ? 1 : 0, modT(t)]);
   }
 
-  /** relayed "lumisota" message (unwrapped times are done by the caller) */
   receive(id: number, op: string, d: number[], unwrap: (tMod: number) => number): void {
     if (op === "open") {
       const spot = this.spots[d[0]];
@@ -423,7 +381,6 @@ export class Fight {
       if (this.matches.has(key)) return;
       const other = this.at(spot.id);
       if (other) {
-        // two people started one at once: the earlier start wins everywhere
         if (other.key <= key) return;
         this.matches.delete(other.key);
         if (this.joined === other.key) this.joined = 0;
@@ -445,9 +402,6 @@ export class Fight {
     m.dirty = true;
   }
 
-  // ------------------------------------------------------------------ NPC fighters: seeded schedule
-
-  /** the fort-local (u, w) -> world for team t of this match */
   private P(m: Match, t: number, u: number, w: number, out = _o): number[] {
     const s = m.spot;
     const dir = t === 0 ? 1 : -1;
@@ -469,7 +423,6 @@ export class Fight {
     const team = slot < SIDE ? 0 : 1;
     const i = slot % SIDE;
     const cover = () => [0.75, (rng.next() - 0.5) * 5.2] as const;
-    // start behind the wall, spread out
     let [u, w] = [0.75, (i - (SIDE - 1) / 2) * 0.9];
     let t = 0;
     let pos = this.P(m, team, u, w, [0, 0]).slice();
@@ -497,7 +450,6 @@ export class Fight {
     return p;
   }
 
-  /** where NPC fighter `slot` is at clock time t (on its plan; break / gather: at its fort) */
   planPos(m: Match, slot: number, t: number, out: number[]): { seg: Seg | null; walking: boolean; rt: number } {
     const team = slot < SIDE ? 0 : 1;
     const r = this.roundAt(m, t);
@@ -518,7 +470,6 @@ export class Fight {
     return { seg, walking: u < 1, rt };
   }
 
-  /** opponents of `team` at t: player ids (> 0) and NPC slots (as -(slot + 1)) */
   private opponents(m: Match, team: number, t: number): number[] {
     const out: number[] = [];
     const pl = [...this.players(m, t)]
@@ -531,13 +482,10 @@ export class Fight {
     return out;
   }
 
-  // ------------------------------------------------------------------ replay: the score from the event log
-
   private isOut(m: Match, key: string, t: number): boolean {
     return (m.out.get(key) ?? -1) > t;
   }
 
-  /** recompute score / outs / flags from the log + the NPC schedule up to now */
   replay(m: Match, now: number): void {
     m.score = [0, 0];
     m.hits.clear();
@@ -565,7 +513,7 @@ export class Fight {
             m.score[bt]++;
             if (e.slot < 0) m.hits.set(e.by, (m.hits.get(e.by) ?? 0) + 1);
             setOut("p" + e.victim, e.t);
-            for (let f = 0; f < 2; f++) if (m.flag[f] === e.victim) m.flag[f] = 0; // the flag goes home
+            for (let f = 0; f < 2; f++) if (m.flag[f] === e.victim) m.flag[f] = 0;
           } else if (e.k === "hitN") {
             const bt = this.teamOf(m, e.by, e.t);
             const st = e.slot < SIDE ? 0 : 1;
@@ -585,7 +533,6 @@ export class Fight {
         },
       });
     }
-    // NPC throws at NPCs: a seeded coin decides
     for (let r = 0; r < m.rounds; r++) {
       const rs = this.roundStart(m, r);
       if (rs > now) break;
@@ -603,7 +550,7 @@ export class Fight {
               const opp = this.opponents(m, team, tw);
               if (!opp.length) return;
               const tgt = opp[Math.floor(hash01(m.seed, slot * 977 + r * 131 + k * 7, 23) * opp.length)];
-              if (tgt > 0) return; // at a player: the player's own client decides
+              if (tgt > 0) return;
               const ts = -tgt - 1;
               if (this.isOut(m, "n" + ts, tw)) return;
               if (hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw)) {
@@ -615,7 +562,6 @@ export class Fight {
         });
       }
     }
-    // the round's end clears outs and sends carried flags home
     for (let r = 0; r < m.rounds; r++) {
       const re = this.roundStart(m, r) + m.roundS * 1000;
       if (re <= now)
@@ -643,9 +589,6 @@ export class Fight {
     return Math.max(0.06, 0.42 - d * 0.009 - (tp.seg?.cover && !tp.walking ? 0.18 : 0));
   }
 
-  // ------------------------------------------------------------------ per frame
-
-  /** NPC throws due now become balls (aimed to hit or to miss as the coin says) */
   private spawnThrows(m: Match, now: number): void {
     const r = this.roundAt(m, now);
     if (r < 0) return;
@@ -676,7 +619,6 @@ export class Fight {
         if (tgt > 0) {
           const p = tgt === meId ? this.o.me() : this.o.other(tgt);
           if (!p || this.isOut(m, "p" + tgt, tw)) return;
-          // players: no lead, so a moving target is hard to hit; about half are aimed off on purpose
           const off = hash01(m.seed, slot * 977 + r * 131 + k * 7, 31) < 0.45 ? 0 : 1.2 + hash01(m.seed, slot, k * 13) * 1.6;
           const side = hash01(m.seed, k, slot * 3) < 0.5 ? -1 : 1;
           const dx = p.x - from[0],
@@ -690,7 +632,6 @@ export class Fight {
           if (this.isOut(m, "n" + ts, tw)) return;
           const hit = hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw);
           const b = [0, 0];
-          // where the target will be when it arrives (its plan is known)
           this.planPos(m, ts, tw, b);
           const d0 = Math.hypot(b[0] - from[0], b[1] - from[1]);
           this.planPos(m, ts, tw + (d0 / 14 + 0.15) * 1000, b);
@@ -702,7 +643,6 @@ export class Fight {
           tx = b[0] + (-dz / d) * off * side;
           tz = b[1] + (dx / d) * off * side;
           ty = this.o.world.heightAt(b[0], b[1]) + 1.1;
-          // a decided miss at someone behind their fort: into the wall in front of them (chunks fly)
           if (!hit && hash01(m.seed, slot * 977 + r * 131 + k * 7, 37) < 0.6) {
             const tt = 1 - team,
               w = (hash01(m.seed, slot, k * 19) - 0.5) * 5;
@@ -729,7 +669,7 @@ export class Fight {
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
-        this.walkOff(m); // walk off instead of vanishing
+        this.walkOff(m);
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
         continue;
@@ -755,7 +695,6 @@ export class Fight {
     void dt;
   }
 
-  /** forts follow the match that is on nearest to the camera */
   arena(camX: number, camZ: number): Match | null {
     const now = this.o.now();
     let best: Match | null = null,
@@ -770,9 +709,6 @@ export class Fight {
     return best;
   }
 
-  // ------------------------------------------------------------------ fighters: drawing + hits
-
-  /** where fighter `slot` is drawn now (out: sitting where the hit caught it) */
   fighterPos(m: Match, slot: number, now: number, out: number[]): { walking: boolean; cover: boolean; outT: number; rt: number; seg: Seg | null } {
     const key = "n" + slot;
     const o = this.isOut(m, key, now);
@@ -783,7 +719,6 @@ export class Fight {
       this.planPos(m, slot, from, out);
       outT = (now - from) / 1000;
     } else {
-      // just back in: blend from where it sat
       const lp = m.lastPos[slot];
       if (Number.isFinite(lp[0])) {
         const d = Math.hypot(lp[0] - out[0], lp[1] - out[1]);
@@ -794,7 +729,6 @@ export class Fight {
         }
       }
     }
-    // gather: walk in from the side
     if (now < m.key) {
       const a = m.arrive[slot];
       if (a) {
@@ -807,7 +741,6 @@ export class Fight {
     return { walking: res.walking, cover: !!res.seg?.cover && !res.walking, outT, rt: res.rt, seg: res.seg };
   }
 
-  /** ball vs fighters of the match near (x, z): slot or -1. only >= 0: just that fighter; -2: none */
   fighterHit(x: number, y: number, z: number, r: number, skip: number, only: number, out: { head: boolean }): number {
     if (only === -2) return -1;
     const now = this.o.now();
@@ -830,15 +763,12 @@ export class Fight {
     return null;
   }
 
-  /** NpcSystem.extras: the fighters of every match near the camera */
-  /** a finished match's fighters start walking away from the arena */
   private walkOff(m: Match): void {
     const [a, b] = m.score;
     for (let slot = 0; slot < SIDE * 2; slot++) {
       const lp = m.lastPos[slot];
       if (!Number.isFinite(lp[0])) continue; // never drawn here
       const body = m.bodies[slot];
-      // away from the arena centre, fanned out a little per fighter
       let dx = body.x - m.spot.x,
         dz = body.z - m.spot.z;
       const l = Math.hypot(dx, dz) || 1;
@@ -860,7 +790,6 @@ export class Fight {
     }
   }
 
-  /** draw / walk the leavers; drop each once it is out of view (or > 160 m away) */
   private drawLeavers(c: Ctx): void {
     for (let i = this.leavers.length - 1; i >= 0; i--) {
       const L = this.leavers[i],
@@ -908,11 +837,9 @@ export class Fight {
         const b = m.bodies[slot];
         const team = slot < SIDE ? 0 : 1;
         if (!playing) {
-          // benched: watches from the side line (or isn't there yet)
           this.P(m, team, -4.5, 6.5 + (slot % SIDE) * 0.9, pos);
         } else {
           if (ph === "gather" && !m.arrive[slot]) {
-            // walk in from out of sight: behind the camera, beyond the arena
             const dx = m.spot.x - c.cam.x,
               dz = m.spot.z - c.cam.z,
               d = Math.hypot(dx, dz) || 1;
@@ -930,7 +857,6 @@ export class Fight {
         b.x = pos[0];
         b.z = pos[1];
         b.y = c.world.heightAt(b.x, b.z);
-        // face: the way it walks, else the other fort
         const ex = m.spot.x + m.spot.ax * FORT_D * (team === 0 ? 1 : -1),
           ez = m.spot.z + m.spot.az * FORT_D * (team === 0 ? 1 : -1);
         b.yaw = moved > 0.002 ? Math.atan2(-dirX, -dirZ) : Math.atan2(-(ex - b.x), -(ez - b.z));
@@ -963,7 +889,6 @@ export class Fight {
             p.footPitch = -0.2;
           }
         }
-        // throwing: wind up and throw around the throw time, a crouch to scoop right after
         if (playing && st.seg && st.seg.tw >= 0 && st.outT < 0 && ph === "round") {
           const dtw = st.rt - st.seg.tw;
           if (dtw > -0.45 && dtw < 0) tossPose(p, false, Math.min(1, (dtw + 0.45) / 0.45), -1);
@@ -982,14 +907,12 @@ export class Fight {
     }
   }
 
-  /** local view of a fighter got hit: a line (cheap, no state) */
   fighterSays(m: Match, slot: number): void {
     const b = m.bodies[slot];
     if (hash01(slot, Math.floor(this.o.now() / 997), 3) < 0.5)
       this.o.say(LINES_HIT[Math.floor(hash01(slot, Math.floor(this.o.now() / 13), 4) * LINES_HIT.length)], b.x, b.y + 2, b.z);
   }
 
-  /** is player id out right now in match m */
   playerOut(m: Match, id: number, now = this.o.now()): number {
     const u = m.out.get("p" + id) ?? -1;
     return u > now ? (u - now) / 1000 : 0;
@@ -997,7 +920,6 @@ export class Fight {
 }
 
 const _b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
-/** launch velocity (low arc, no wind, small ball) from (x, y, z) to (tx, ty, tz) at `speed` */
 export function aimAt(x: number, y: number, z: number, tx: number, ty: number, tz: number, speed: number): [number, number, number] {
   const dx = tx - x,
     dz = tz - z,

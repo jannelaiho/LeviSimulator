@@ -54,7 +54,6 @@ import { levelOf, SKILLS } from "../sim/progress";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
 
-/** one unclaimed reward (what is left of it: a full pack bag keeps the packs waiting) */
 export interface Owed {
   id: string;
   tier: number;
@@ -64,23 +63,15 @@ export interface Owed {
   look: string;
 }
 
-/** what is kept per character (src/achievements/store.ts) */
 export interface CharAch {
   v: 1;
-  /** metric values */
   m: Record<string, number>;
-  /** set metrics (their size is the metric) */
   s: Record<string, string[]>;
-  /** achievement id -> tiers earned */
   got: Record<string, number>;
-  /** achievement id -> Date.now() of the last tier */
   at: Record<string, number>;
   owed: Owed[];
-  /** outfits handed over (re-applied to every trip's unlocked list) */
   looks: string[];
-  /** the first (quiet) evaluation has run */
   init: boolean;
-  /** points earned / last reported to the leaderboard */
   pts: number;
   sent: number;
 }
@@ -107,25 +98,19 @@ export function cleanChar(x: unknown): CharAch {
   };
 }
 
-/** Per-frame facts that aren't in SimState (filled by the glue from the world, weather, net and the card store). */
 export interface Env {
   t: Targets;
-  /** downhill piste id -> is it black (advanced / expert) */
   pistes: Map<string, boolean>;
   /** venue ids of the world (an interior id's first part must be one of these) */
   venues: Set<string>;
   summit: { x: number; z: number } | null;
-  /** co-op quest ids */
   coop: Set<string>;
   /** visible aurora 0..1 (src/render/weather.ts) */
   aurora: number;
-  /** other players in the room */
   remotes: number;
-  /** the character's bufo collection (null: cards switched off) */
   cards: { opened: number; distinct: number; pickups: number; ven: string[] } | null;
 }
 
-/** a tier just earned */
 export interface Grant {
   def: AchDef;
   tier: number;
@@ -134,9 +119,7 @@ export interface Grant {
 
 interface Stamp {
   v: 1;
-  /** counter values already counted */
   seen: Record<string, number>;
-  /** venues drunk at in the party night g (06:00 to 06:00) */
   night?: { g: number; bars: string[] };
 }
 type SS = SimState & { achv?: Stamp; daily?: Stamp };
@@ -154,10 +137,8 @@ for (const d of ACHIEVEMENTS) {
   if (l) l.push(d);
   else BY_METRIC.set(d.m, [d]);
 }
-/** metric keys the catalogue listens to (others are not even kept) */
 export const METRICS = new Set(BY_METRIC.keys());
 
-/** toast text -> metric (the texts live in src/drive/impacts.ts and src/events/index.ts; tests check they still exist) */
 export const TOAST_KEYS: [string, string][] = [
   ["You got hit by the ski bus", "t:bus"],
   ["You're now corduroy", "t:groomer"],
@@ -169,38 +150,33 @@ export const TOAST_KEYS: [string, string][] = [
 export class AchEngine {
   private dirty = new Set<string>();
   private st: SimState | null = null;
-  /** false while observing without counting (debug session): metrics stay as they are */
   private on = true;
   /** transition trackers for the attached state (not saved: re-read on attach, never counted then) */
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
-  /** metric keys this engine keeps (default: the catalogue's) and the SimState field its snapshot lives in */
   private keys: ReadonlySet<string> = METRICS;
   private stampKey: "achv" | "daily" = "achv";
 
   constructor(
     readonly c: CharAch,
     public targets: Targets,
-    opt?: { keys?: ReadonlySet<string>; stamp?: "achv" | "daily" }, // src/daily runs its own engine: its own keys, its own snapshot (s.daily)
+    opt?: { keys?: ReadonlySet<string>; stamp?: "achv" | "daily" },
   ) {
     if (opt?.keys) this.keys = opt.keys;
     if (opt?.stamp) this.stampKey = opt.stamp;
-    // tiers whose world count resolved later (or changed) are re-checked once
     for (const k of METRICS) if (this.val(k) > 0) this.dirty.add(k);
   }
-
-  // ------------------------------------------------------------------ metrics
 
   val(k: string): number {
     const set = this.c.s[k];
     return set ? set.length : (this.c.m[k] ?? 0);
   }
   add(k: string, n: number): void {
-    if (!this.on || !(n > 0) || !this.keys.has(k)) return; // this.keys
+    if (!this.on || !(n > 0) || !this.keys.has(k)) return;
     this.c.m[k] = (this.c.m[k] ?? 0) + n;
     this.dirty.add(k);
   }
   max(k: string, v: number): void {
-    if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return; // this.keys
+    if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return;
     this.c.m[k] = v;
     this.dirty.add(k);
   }
@@ -208,14 +184,12 @@ export class AchEngine {
     this.max(k, 1);
   }
   put(k: string, item: string): void {
-    if (!this.on || !item || !this.keys.has(k)) return; // this.keys
+    if (!this.on || !item || !this.keys.has(k)) return;
     const set = (this.c.s[k] ??= []);
     if (set.includes(item)) return;
     set.push(item);
     this.dirty.add(k);
   }
-
-  // ------------------------------------------------------------------ state
 
   /**
    * Read the state. dt = seconds since the last call. count = false: a debug session (or the title screen): keep the
@@ -252,11 +226,9 @@ export class AchEngine {
     const pv = this.prev;
     const outdoors = !s.interior && p.mode !== "inside";
 
-    // ---- distance, split by what is under you
-    const old = "dist" in seen; // a save from before achievements: its whole distance counts once
+    const old = "dist" in seen;
     const dist = delta("dist", s.record.distanceSkied);
-    if (dist > 0 && !old)
-      this.add(st.xcSkis ? "km_xc" : "km_down", dist); // an old save: what kind of skis is unknown, most of it was downhill
+    if (dist > 0 && !old) this.add(st.xcSkis ? "km_xc" : "km_down", dist);
     else if (dist > 0 && dist < 2000) {
       if (p.butt) this.add("butt_m", dist);
       else if (st.xcSkis) this.add("km_xc", dist);
@@ -268,12 +240,11 @@ export class AchEngine {
     if (p.mode === "ski" && st.hasSkis && !st.xcSkis && !p.butt && p.speed > 3 && p.pisteId && env.pistes.has(p.pisteId)) this.put("pistes", p.pisteId);
     if (p.mode === "lift" && p.liftId) this.put("lifts", p.liftId);
 
-    // ---- transitions
     if (!fresh) {
       if (p.mode === "crashed" && pv.mode !== "crashed") this.add("crashes", 1);
       if (s.blackout && !pv.blackout) this.add("blackout", 1);
       if (p.liftDrop && !pv.liftDrop) this.add("liftdrop", 1);
-      if (p.mode === "lift" && pv.mode !== "lift") this.add("lift_rides", 1); // lift rides started
+      if (p.mode === "lift" && pv.mode !== "lift") this.add("lift_rides", 1);
       if (s.cooldown.patrol > pv.patrol + 5) this.flag("patrol");
       const ps = a.ice?.plungeSeq ?? 0;
       if (ps !== pv.plungeSeq && a.ice?.plungeHeavy) this.flag("sunk");
@@ -284,7 +255,6 @@ export class AchEngine {
     pv.patrol = s.cooldown.patrol;
     pv.plungeSeq = a.ice?.plungeSeq ?? 0;
 
-    // ---- drinks and the night's bar crawl
     const dr = delta("drinks", s.record.drinks);
     this.add("drinks", dr);
     const g = Math.floor((s.time - 360) / 1440);
@@ -295,11 +265,9 @@ export class AchEngine {
       this.max("crawl", stamp.night.bars.length);
     }
 
-    // ---- venues
     const vid = s.interior ? s.interior.id.split(":")[0] : p.mode === "inside" ? p.venueId : null;
     if (vid && env.venues.has(vid)) this.put("venues", vid);
 
-    // ---- absolute values (max-type: safe to read at any time)
     this.max("money", st.money);
     if (st.money < 1) this.flag("broke");
     this.max("day", Math.floor(s.time / 1440) + 1);
@@ -311,7 +279,6 @@ export class AchEngine {
     }
     if (a.coat?.at) this.flag("coat");
 
-    // ---- party / happenings / quests (the game's own one-off moments)
     for (const id of (a.party?.ach ?? []) as string[]) {
       if (id === "contest" || id === "surf") this.flag(`party:${id}`);
       else if (id.startsWith("d10:")) this.flag("party:d10");
@@ -330,7 +297,6 @@ export class AchEngine {
       for (const id of Object.keys(q.done ?? {})) if (env.coop.has(id)) this.flag("coop");
     }
 
-    // ---- counters of the other systems
     this.add("shotski", delta("shotski", a.shotski?.rounds));
     const mg = a.minigames;
     if (mg) {
@@ -363,7 +329,7 @@ export class AchEngine {
       if ((cr.busk?.coins ?? 0) >= 1) this.flag("busk");
     }
     if ((a.pee?.lamps ?? 0) > 0) this.flag("pee_lamp");
-    this.add("pee_n", delta("pee", a.pee?.n)); // pees (s.pee.n, lifetime counter)
+    this.add("pee_n", delta("pee", a.pee?.n));
     const xc = a.xc;
     if (xc) {
       if (xc.pb) this.flag("xc_done");
@@ -381,7 +347,6 @@ export class AchEngine {
       for (const m of (tours.memories ?? []) as string[]) this.flag(`mem:${m}`);
     }
 
-    // ---- vehicles
     const dv = a.drive;
     if (dv) {
       if (dv.licenceBanDay > 0) this.flag("licence");
@@ -399,14 +364,12 @@ export class AchEngine {
       } else pv.air = 0;
     }
 
-    // ---- outdoors: the sky and the summit
     if (outdoors && !s.blackout) {
       if (env.aurora >= 0.35) this.add("aurora_s", dt);
       const h = (((s.time % 1440) + 1440) % 1440) / 60;
       if (env.summit && (h >= 22 || h < 4) && Math.hypot(p.x - env.summit.x, p.z - env.summit.z) < 120) this.flag("summit_night");
     }
 
-    // ---- the world outside the sim
     if (env.remotes > 0) this.flag("mp");
     if (env.cards) {
       this.max("packs_opened", env.cards.opened);
@@ -416,7 +379,6 @@ export class AchEngine {
     this.on = true;
   }
 
-  /** first evaluation of a character: what can be derived from elsewhere (venues the card store saw, bars drunk at) */
   seed(s: SimState, env: Env): void {
     for (const v of env.cards?.ven ?? []) if (env.venues.has(v)) this.put("venues", v);
     for (const v of Object.keys(s.party?.regular ?? {})) if (env.venues.has(v)) this.put("venues", v);
@@ -429,9 +391,6 @@ export class AchEngine {
     if (Number.isFinite(kg)) this.max("fish_kg", kg);
   }
 
-  // ------------------------------------------------------------------ events
-
-  /** a command going onto the sim queue (s = the state it will run on) */
   command(c: Command, s: SimState): void {
     const x = c;
     const inside = s.player.mode === "inside";
@@ -444,7 +403,6 @@ export class AchEngine {
     else if (x.type === "brawl" && x.cmd?.a === "landed" && x.cmd.deer && x.cmd.hit) this.flag(x.cmd.weapon ? "deer_throw" : "deer_punch");
   }
 
-  /** a reportScore() result */
   report(board: string, value: number): void {
     const def = boardOf(board);
     if (!def || !(value >= def.min && value <= def.max)) return;
@@ -455,12 +413,6 @@ export class AchEngine {
     else if (board === "fish.big") this.max("fish_kg", value);
   }
 
-  /**
-   * a Frostagram event (src/player/frostafeed.ts FeedStat; counted and de-spammed there):
-   *   fg_posts / fg_days / fg_animals / fg_deer   a counted post · its UTC day · a forest animal / reindeer in frame
-   *   fg_best                                      most likes from other people on one of my posts
-   *   fg_likes_in · fg_liked                       a like from somebody else · other people's posts I liked (ids)
-   */
   feedStat(e: { k: string; day?: string; subject?: string | null; n?: number; id?: number }): void {
     if (e.k === "post") {
       this.add("fg_posts", 1);
@@ -474,14 +426,10 @@ export class AchEngine {
     else if (e.k === "liked" && Number.isInteger(e.id)) this.put("fg_liked", String(e.id));
   }
 
-  /** a toast the game showed */
   toast(text: string): void {
     for (const [k, m] of TOAST_KEYS) if (text.includes(k)) this.flag(m);
   }
 
-  // ------------------------------------------------------------------ evaluation
-
-  /** Check the achievements whose metric changed. quiet: grant without toasts (first run with existing progress). */
   evaluate(quiet = false): Grant[] {
     const out: Grant[] = [];
     for (let pass = 0; pass < 2 && this.dirty.size; pass++) {
@@ -499,7 +447,7 @@ export class AchEngine {
           }
         }
       if (out.length) {
-        this.c.m.earned = this.earnedCount(); // Trophy Cabinet
+        this.c.m.earned = this.earnedCount();
         this.dirty.add("earned");
       }
     }
@@ -521,12 +469,6 @@ export class AchEngine {
     return n;
   }
 
-  // ------------------------------------------------------------------ rewards
-
-  /**
-   * Hand over what an owed reward can give now. host.packs(n) returns how many packs fit; pass() false = you already
-   * hold one (it waits). Returns what was given; the entry is removed once empty.
-   */
   claim(
     o: Owed,
     host: { packs: (n: number) => number; money: (n: number) => void; pass: () => boolean; look: (id: string) => void },

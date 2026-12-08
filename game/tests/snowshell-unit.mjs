@@ -1,7 +1,4 @@
 // Node unit checks for the snow on a snowed-in car (src/drive/snowShell.ts): it covers the body it was built from,
-// stays within a car's footprint, is the same for every caller, and stays within its triangle budget per tier.
-//   node tests/snowshell-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -92,8 +89,6 @@ check(looks.size >= 5, `different paints give different looks (${looks.size} of 
 
 const ids = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8].map((id) => snowLook("#c9ccd1", id)));
 check(ids.size >= 5 && snowLook("#c9ccd1", 12) === snowLook("#17181b", 12), `cars of one paint on different props differ (${ids.size} of 9)`);
-// what you stand on: the collision box and its heights against the drawn snow, for every style, on every tier
-/** the highest drawn snow straight above shell (x, z), or -Infinity off it */
 function drawnAt(geo, x, z) {
   const p = geo.getAttribute("position"),
     ix = geo.index;
@@ -126,14 +121,12 @@ let samples = 0,
   bonnetToRoof = Infinity;
 for (const [kind, variant] of kinds)
   for (const look of [0, 9, 21]) {
-    // snowFoot takes no graphics tier: with nothing cached, then with both tiers' shells cached, it gives the same
     const f = snowFoot(kind, variant, look);
     const drawn = snowShell(kind, variant, look, false).geo;
     snowShell(kind, variant, look, true);
     const g = snowFoot(kind, variant, look);
     if (g.hw !== f.hw || g.hd !== f.hd || g.zc !== f.zc || g.top !== f.top || g.grid.h.some((h, k) => h !== f.grid.h[k])) sameTiers = false;
     reach = Math.max(reach, Math.abs(f.zc) + f.hd);
-    // a fixed lattice over the box; box-local (lx, lz) is shell (-lx, zc - lz), the prop being turned half a turn
     for (let i = 0; i <= 20; i++)
       for (let j = 0; j <= 40; j++) {
         const lx = (-1 + i / 10) * f.hw * 0.999,
@@ -162,7 +155,6 @@ check(
   `standing heights within 0.15 m of the drawn snow away from the box's edges (${close} of ${samples}, worst ${worstIn.toFixed(2)} m)`,
 );
 check(bonnetToRoof > 0, `from bonnet or boot to roof the snow rises less than a step per 20 cm (margin ${bonnetToRoof.toFixed(2)} m)`);
-// the end banks: within the bay, down to the ground by its end, and how steep their faces get
 const REACH = 2.45;
 /**
  * Styles whose bumpers end within 0.25 m of the bay's end (1.6 to 25 cm of room for a bank up to 1.9 m high): their
@@ -170,7 +162,7 @@ const REACH = 2.45;
  * car 0, with 0.43 m) keeps its faces under FACE_MAX.
  */
 const SHORT_ROOM = new Set(["car 1", "car 2", "car 3", "car 4", "car 5", "car 6", "car 7", "taxi 1", "van 1", "pickup 1"]);
-const FACE_MAX = 4; // rise per run: 76 degrees
+const FACE_MAX = 4;
 const EVEN_MAX = 1.6;
 let outOfBay = [],
   faceSteep = [],
@@ -198,7 +190,6 @@ for (const [kind, variant] of kinds) {
       }
       if (low) continue;
       // the end faces, down the middle from the bumper out to where the snow meets the ground: never much steeper than
-      // one even slope from the snow over the bumper to the ground at the end of the bay
       let steepest = 0,
         ratio = 0;
       for (const [z0, dir, reach] of [
@@ -222,7 +213,6 @@ for (const [kind, variant] of kinds) {
       worstRatio = Math.max(worstRatio, ratio);
       if (SHORT_ROOM.has(name)) longSeen.add(name);
       else if (steepest > FACE_MAX) faceSteep.push(`${name}/${look} ${steepest.toFixed(1)}`);
-      // every bit sticking out comes out of the snow (or sits on it), and some of it shows
       for (const dt of sh.details) {
         details++;
         const [x, y, z] = dt.root;

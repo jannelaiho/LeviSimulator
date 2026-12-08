@@ -56,19 +56,14 @@ export interface Doing {
   id: number;
   nick: string;
   act: string;
-  /** "at Hullu Poro", "skiing Black 1", "on the Gondola" */
   what: string;
-  /** meeting point (world m; indoors: the venue door) */
   x: number;
   z: number;
   interior: string;
   venueKind: string;
   venueName: string;
-  /** players with the same key are doing the same thing together */
   group: string;
-  /** they move: the arrow follows them */
   moving: boolean;
-  /** lift top / piste bottom etc. when that is the better place to meet */
   meet?: { x: number; z: number; label: string };
 }
 
@@ -76,16 +71,12 @@ export interface SocialOffer {
   label?: string;
   need?: number;
   to?: number;
-  /** no "sent" / "wait" toasts (automatic offers from activities) */
   quiet?: boolean;
 }
 
 export interface SocialHint {
-  /** appended after an em dash ("a shot ski needs 4") */
   tail?: string;
-  /** extra score (0..3) */
   score?: number;
-  /** activity to use if the player accepts (default: the one we inferred) */
   act?: string;
 }
 
@@ -98,7 +89,6 @@ export interface SocialOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** outdoor activity spots (mölkky court, ice-fishing hut) */
   spots?: () => { act: string; x: number; z: number; r: number; label: string; title: string }[];
   /** a minigame has the keyboard (don't nag) */
   busy?: () => boolean;
@@ -108,32 +98,22 @@ export interface SocialOptions {
    * it. Other lines keep K as they always had it, so an invite at the wheel can still be declined or muted.
    */
   keyBusy?: (code: string) => boolean;
-  /** close the phone (after "Go") */
   closePhone?: () => void;
-  /**
-   * The local player's current group activity, if any (e.g. a shot ski round: { act: "shotski", open: still
-   * gathering with free slots }). Invites for that act are dropped once you're in it (joined another way), and
-   * your own open invites for it are withdrawn once it is no longer open (slots filled / round over).
-   */
   activity?: (s: SimState) => { act: string; open: boolean } | null;
 }
 
 interface Line {
-  kind: "sugg" | "invite" | "propose" | "taxi" | "meet"; // meet = taxi / beam there
+  kind: "sugg" | "invite" | "propose" | "taxi" | "meet";
   key: string;
   html: string;
   until: number;
   ids: number[];
-  // where accepting takes you
   target?: Target;
-  // invites
   from?: number;
   fromNick?: string;
-  // propose
   offer?: { act: string; x: number; z: number; interior: string; label: string; need: number };
   meet?: MeetDest;
-  keys?: string; // keycaps override
-  /** a paid beam asked for once: a second B before this time (s) confirms it */
+  keys?: string;
   beamAsk?: number;
 }
 
@@ -187,27 +167,16 @@ const BEAM_ASK_S = 5;
 
 /** Tunable timings (seconds). Tests shorten them via social.tune(). */
 const T = {
-  /** quiet period after other players appear */
   first: 40,
-  /** between two lines */
   gap: 150,
-  /** after K (skip) */
   skipGap: 300,
-  /** after U (go) */
   goGap: 240,
-  /** a suggestion stays up this long */
   show: 16,
-  /** an invite stays up this long */
   invite: 30,
-  /** the same idea comes back after (s) */
   keyCool: 900,
-  /** the same player is suggested again after (s) */
   personCool: 300,
-  /** "invite the others?" for the same activity after (s) */
   proposeCool: 720,
-  /** stand at an activity this long before "invite the others?" */
   dwell: 5,
-  /** an accepted target lasts */
   target: 480,
 };
 
@@ -222,9 +191,7 @@ export class SocialSystem {
   private target: Target | null = null;
   private invites: Invite[] = [];
   private hints: ((d: Doing) => SocialHint | null)[] = [];
-  /** time when other players were first seen (0 = nobody online) */
   private companySince = 0;
-  /** no new suggestion / proposal before this time */
   private quietUntil = 0;
   private keyT = new Map<string, number>();
   private personT = new Map<number, number>();
@@ -235,13 +202,9 @@ export class SocialSystem {
   private paintT = 0;
   private html = "";
   private blocked = false;
-  /** sent invites waiting for answers (id -> label), for the inviter's toasts */
   private pendingAnswers = new Map<number, string>();
-  /** my open invites: act -> { sent (s), seen = the activity hook has reported this act since } */
   private outgoing = new Map<string, { t: number; seen: boolean }>();
-  /** tests: last suggestion texts (plain) */
   readonly log: string[] = [];
-  /** taxi / beam to the player a prompt points at (src/social/meetup.ts); null = flag off */
   meetup: Meetup | null = null;
 
   constructor(private o: SocialOptions) {
@@ -257,23 +220,18 @@ export class SocialSystem {
     o.net.onInvite = (id, nick, inv) => this.receive(id, nick, inv);
     o.net.onInviteAnswer = (id, nick, ok) => this.answered(id, nick, ok);
     o.net.onInviteWithdrawn = (id, act) => this.dropInvites((q) => q.from === id && q.act === act);
-    const ping0 = o.net.onPing; // events set it first: chain
+    const ping0 = o.net.onPing;
     o.net.onPing = (id, nick, x, z, label) => (ping0?.(id, nick, x, z, label), this.meetPing(id, nick, x, z, label));
   }
 
-  // ------------------------------------------------------------------ public API
-
-  /** Shorten / change the timings (tests). */
   tune(t: Partial<typeof T>): void {
     Object.assign(T, t);
   }
 
-  /** Extra text / score for suggestions about a player (e.g. the shot ski: "a shot ski needs 4" in bars). */
   addHint(fn: (d: Doing) => SocialHint | null): void {
     this.hints.push(fn);
   }
 
-  /** Other players online right now (0 = solo). */
   get others(): number {
     return this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
   }
@@ -285,7 +243,7 @@ export class SocialSystem {
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others) return false;
     const a0 = /^[a-z]{2,12}$/.test(act) ? act : "meet";
-    if (opts.need === 0 && this.outgoing.has(a0)) return (this.withdraw(a0), false); // slots filled
+    if (opts.need === 0 && this.outgoing.has(a0)) return (this.withdraw(a0), false);
     const t = performance.now();
     const to = opts.to ?? 0;
     const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));
@@ -310,13 +268,11 @@ export class SocialSystem {
     return true;
   }
 
-  /** Withdraw my open invites for `act` (the invite line disappears on the others' screens). */
   withdraw(act: string): void {
     if (!this.outgoing.delete(act)) return;
     this.o.net.withdrawInvite(act);
   }
 
-  /** Drop received invites (all, or for one act), e.g. after joining that activity another way. */
   clearInvites(act?: string): void {
     this.dropInvites((q) => !act || q.act === act);
   }
@@ -329,10 +285,8 @@ export class SocialSystem {
     if (l?.kind === "invite" && gone.some((q) => q.from === l.from)) this.line = null;
   }
 
-  /** Withdraw / drop invites that no longer apply (every frame while online). */
   private housekeeping(s: SimState, t: number): void {
     const a = this.o.activity?.(s) ?? null;
-    // received: I'm already in that activity, or standing at the meeting point
     if (this.invites.length) {
       const p = s.player;
       const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
@@ -342,7 +296,6 @@ export class SocialSystem {
           (q.interior ? !!myVenue && q.interior.split(":")[0] === myVenue : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12),
       );
     }
-    // sent: withdraw once the activity the hook reported is over or full; forget old ones
     for (const [act, o] of this.outgoing) {
       if (a?.act === act) {
         o.seen = true;
@@ -352,7 +305,6 @@ export class SocialSystem {
     }
   }
 
-  /** Ask the local player "invite the others to …?" (U sends it). False when solo / something else is showing. */
   propose(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others || (this.line && this.line.kind !== "sugg")) return false;
     const label = (opts.label ?? this.placeName(x, z, interior, act)).slice(0, 40);
@@ -370,7 +322,6 @@ export class SocialSystem {
     return true;
   }
 
-  /** What everyone else is doing (phone list, tests). */
   doings(): Doing[] {
     const out: Doing[] = [];
     if (!this.o.net.client.isOnline) return out;
@@ -382,7 +333,6 @@ export class SocialSystem {
     return out;
   }
 
-  /** Point the arrow at a player (phone "Go"). */
   goTo(id: number): void {
     const d = this.doings().find((q) => q.id === id);
     if (!d) return;
@@ -391,14 +341,10 @@ export class SocialSystem {
     this.o.closePhone?.();
   }
 
-  /** The local player's current "come join me" invite (phone button). */
   myOffer(s: SimState): { act: string; x: number; z: number; interior: string; label: string; need: number } {
     return this.context(s, true) ?? { act: "meet", ...this.here(s), need: 0 };
   }
 
-  // ------------------------------------------------------------------ keys
-
-  /** U = go / accept / invite, K = skip / decline (Shift+K on an invite: mute that player for 10 min). */
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
     if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
@@ -416,7 +362,7 @@ export class SocialSystem {
         }
         this.invites = this.invites.filter((q) => q.from !== l.from);
       }
-      this.hide(l.kind === "taxi" || l.kind === "meet" ? T.goGap : T.skipGap); // meet
+      this.hide(l.kind === "taxi" || l.kind === "meet" ? T.goGap : T.skipGap);
     }
     return true;
   }
@@ -452,7 +398,6 @@ export class SocialSystem {
         return;
       const canTaxi = !s.interior && (p.mode === "walk" || p.mode === "ski") && !driveOf(s).taxi;
       if (d > 700 && canTaxi) {
-        // far away on foot: offer a taxi as the follow-up line (U again)
         const fee = taxiFee(s, p.x, p.z, l.target.x, l.target.z);
         this.line = null;
         this.show({
@@ -470,9 +415,6 @@ export class SocialSystem {
     this.hide(T.goGap);
   }
 
-  // ------------------------------------------------------------------ (meetup) taxi / beam there
-
-  /** A "taxi or beam there?" line for dest (U taxi · B beam · K no). False = neither is possible / flag off. */
   private showMeet(dest: MeetDest, head: string, no: string): boolean {
     const m = this.meetup;
     if (!m) return false;
@@ -494,11 +436,9 @@ export class SocialSystem {
     return true;
   }
 
-  /** U / B on a meet line (or a phone button). */
   private meetGo(l: Line, kind: "taxi" | "beam"): void {
     const m = this.meetup;
     if (!m || !l.meet) return;
-    // the beam is paid at once and cannot be undone: the first B only asks, a second B within BEAM_ASK_S pays
     if (kind === "beam" && !((l.beamAsk ?? 0) > now())) {
       const plan = m.plan(l.meet, this.o.getState());
       if (!plan.beam) return void m.go("beam", l.meet);
@@ -510,20 +450,16 @@ export class SocialSystem {
       return;
     }
     if (!m.go(kind, l.meet)) return;
-    if (kind === "beam") this.target = null; // already there: no "you made it" on top
+    if (kind === "beam") this.target = null;
     this.hide(T.goGap);
   }
 
-  /** Someone's "meet me here" ping: offer the ride / beam to the spot (only over a plain suggestion). */
   private meetPing(id: number, nick: string, x: number, z: number, label: string): void {
     if (!this.meetup || id === this.o.net.selfId || !this.others || this.blocked || (this.line && this.line.kind !== "sugg")) return;
-    // muted with Shift+K: their pings offer no trip either, as their invites show no line
     if ((this.muted.get(id) ?? 0) > now()) return;
     const p = this.o.getState().player;
     this.showMeet({ label: nick, follow: 0, who: [id], x, z, interior: "" }, `${nick}: meet me at ${label}, ${km(Math.hypot(x - p.x, z - p.z))}`, "no");
   }
-
-  // ------------------------------------------------------------------ net
 
   private receive(id: number, nick: string, inv: WireInvite): void {
     if ((this.muted.get(id) ?? 0) > now()) return;
@@ -544,29 +480,24 @@ export class SocialSystem {
     const a = ACTS[inv.act] ?? ACTS.meet;
     this.o.net.chat.line("sys", `${nick} invites you: ${inv.label || a.name}${inv.need ? ` (${inv.need} more needed)` : ""}.`);
     audio.play("jingle", null, { bus: "ui", gain: 0.35 });
-    if (this.line && this.line.kind !== "invite") this.line = null; // invites beat suggestions
+    if (this.line && this.line.kind !== "invite") this.line = null;
   }
 
   private answered(id: number, nick: string, ok: boolean): void {
     const label = this.pendingAnswers.get(id);
     if (label === undefined) return;
     this.pendingAnswers.delete(id);
-    // "can't right now": no taxi / beam to them for a while
     if (!ok) this.meetup?.notNow(nick);
     this.o.toast(ok ? `${nick} is on the way: ${label}.` : `${nick} can't right now.`, ok ? "good" : "info");
   }
 
-  // ------------------------------------------------------------------ frame
-
-  /** Every frame. blocked = an overlay / the phone / the map is open; playing = in the game (not the title). */
   update(dt: number, s: SimState, playing: boolean, blocked: boolean): void {
     const t = now();
     this.blocked = blocked || !playing;
     this.trackTarget(s, t);
-    this.meetup?.update(s); // booked taxi follows them / refund
+    this.meetup?.update(s);
     const n = this.others;
     if (!n) {
-      // solo: completely silent
       this.companySince = 0;
       this.invites.length = 0;
       if (this.line) this.hide(0);
@@ -606,8 +537,6 @@ export class SocialSystem {
       target: { label: `${q.nick}: ${q.label}`, icon: a.icon, x, z, interior: q.interior, follow: a.follow ? q.from : 0, until: now() + T.target },
     });
   }
-
-  // ------------------------------------------------------------------ what are they doing
 
   private venueOf(interior: string): { id: string; name: string; kind: string; x: number; z: number } | null {
     const vid = interior.split(":")[0];
@@ -665,10 +594,8 @@ export class SocialSystem {
     if (c.mode === "drive" || c.mode === "ride")
       return { ...base, act: "meet", what: c.mode === "drive" ? "driving" : "riding along", x, z, group: `car:${id}`, moving: true };
     if (c.mode === "crashed" || c.flags & F.down) return { ...base, act: "meet", what: "lying in the snow", x, z, group: `down:${id}` };
-    // outdoor activity spots (mölkky, ice fishing)
     for (const sp of this.o.spots?.() ?? [])
       if (Math.hypot(sp.x - x, sp.z - z) < sp.r) return { ...base, act: sp.act, what: sp.label, x: sp.x, z: sp.z, group: `spot:${sp.act}` };
-    // a live happening
     const h = this.o.events.rules
       .around(s.time)
       .find((q) => s.time >= q.start && s.time < q.end && q.kind !== "storm" && q.kind !== "aurora" && q.kind !== "bus");
@@ -709,13 +636,10 @@ export class SocialSystem {
     return best;
   }
 
-  // ------------------------------------------------------------------ suggestions
-
   private suggest(s: SimState, t: number): void {
     const p = s.player;
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
     const ds = this.doings();
-    // already with someone: no nagging
     if (
       ds.some((d) => (d.interior && myVenue && d.interior.split(":")[0] === myVenue) || (!d.interior && !s.interior && Math.hypot(d.x - p.x, d.z - p.z) < 40))
     )
@@ -807,7 +731,6 @@ export class SocialSystem {
             score = 1.2;
           } else continue;
       }
-      // pluggable extras (the shot ski: "a shot ski needs 4")
       let act = d0.act;
       for (const h of this.hints) {
         const r = h(d0);
@@ -834,7 +757,6 @@ export class SocialSystem {
         };
       }
     }
-    // happenings starting soon that someone is already waiting at
     for (const h of this.o.events.rules.around(s.time)) {
       if (h.start <= s.time || h.start - s.time > 60 || h.kind === "storm" || h.kind === "bus" || h.kind === "aurora" || h.surprise) continue;
       const key = `soon:${h.id}`;
@@ -869,9 +791,6 @@ export class SocialSystem {
     this.show(best.line);
   }
 
-  // ------------------------------------------------------------------ "invite the others?"
-
-  /** What the local player is doing that others could join (null = nothing in particular). */
   private context(s: SimState, any = false): { act: string; x: number; z: number; interior: string; label: string; need: number } | null {
     const p = s.player;
     if (s.interior) {
@@ -921,7 +840,6 @@ export class SocialSystem {
     this.dwell.t += dt;
     if (this.dwell.t < T.dwell) return null;
     if ((this.keyT.get(`propose:${c.act}`) ?? -1e9) > t - T.proposeCool) return null;
-    // everyone's already here: nothing to invite them to
     const p = s.player;
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
     const away = [...this.o.net.remotes.map.values()].filter(
@@ -930,8 +848,6 @@ export class SocialSystem {
     if (!away.length) return null;
     return c;
   }
-
-  // ------------------------------------------------------------------ target (arrow + beacon)
 
   private setTarget(t: Target): void {
     this.target = t;
@@ -960,8 +876,6 @@ export class SocialSystem {
     const cur = this.target;
     this.o.events.socialTarget = cur ? { x: cur.x, z: cur.z, label: cur.label, icon: cur.icon } : null;
   }
-
-  // ------------------------------------------------------------------ HUD line
 
   private show(l: Line): void {
     this.line = l;
@@ -1001,11 +915,8 @@ export class SocialSystem {
     }
   }
 
-  // ------------------------------------------------------------------ phone ("Together" in WhatsSnow)
-
   private phoneHtml = "";
 
-  /** Fill the phone's Together section (called on open and every 0.5 s while it shows). */
   fillPhone(el: HTMLElement): void {
     const s = this.o.getState();
     const p = s.player;
@@ -1018,7 +929,7 @@ export class SocialSystem {
     const rows = ds
       .map((d) => {
         const dist = Math.hypot(d.x - p.x, d.z - p.z);
-        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`; // meetRow
+        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`;
       })
       .join("");
     const html = `<div class="ph-sec">Together</div>${rows}<button class="ph-btn" data-invall>Invite everyone: ${escapeHtml(mine.label)}</button>`;
@@ -1036,7 +947,7 @@ export class SocialSystem {
     for (const [sel, kind] of [
       ["[data-mt]", "taxi"],
       ["[data-mb]", "beam"],
-    ] as const) // taxi / beam buttons
+    ] as const)
       el.querySelectorAll<HTMLButtonElement>(sel).forEach(
         (b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.()),
       );
@@ -1048,7 +959,6 @@ export class SocialSystem {
       };
   }
 
-  /** Together: a second row with Taxi / Beam (or why not). */
   private meetRow(d: Doing, s: SimState): string {
     if (!this.meetup) return "";
     const m = this.meetup.plan(this.meetup.playerDest(d.id, d.nick), s);
@@ -1077,7 +987,6 @@ export class SocialSystem {
     return where ? `${nm} at ${where}` : nm;
   }
 
-  /** Debug / tests. */
   get state(): { line: string | null; kind: string | null; target: Target | null; invites: number } {
     return { line: this.line ? this.el.textContent : null, kind: this.line?.kind ?? null, target: this.target, invites: this.invites.length };
   }

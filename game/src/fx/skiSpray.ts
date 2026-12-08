@@ -1,8 +1,4 @@
 // Downhill speed feel, airborne snow: spray thrown off the edges on hard carves, skids and stops, a puff on
-// landings, and a little fine snow dust in the air that streams past the camera at speed. The local player only.
-//
-// One Points draw call over a fixed CPU pool (no per-frame allocation). Lit like the snowfall: dimmed at night
-// (reads the snowfall's brightness), fogged. LOW_END gets a smaller pool.
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { LOW_END } from "../ui/device";
@@ -20,7 +16,7 @@ export class SkiSpray {
   private vel = new Float32Array(N * 3);
   private age = new Float32Array(N).fill(1);
   private life = new Float32Array(N).fill(1);
-  private base = new Float32Array(N); // start size / peak alpha packed: size in base, alpha peak in peak
+  private base = new Float32Array(N);
   private peak = new Float32Array(N);
   private nextS = 0;
   private nextD = SPRAY;
@@ -119,16 +115,14 @@ export class SkiSpray {
     const sp = Math.hypot(p.vx, p.vz);
     if (skiing) {
       const rx = Math.cos(p.yaw),
-        rz = -Math.sin(p.yaw); // skier's right
-      const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0; // sideways slide, + = to the right
+        rz = -Math.sin(p.yaw);
+      const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0;
       const slip = Math.min(1, Math.max(0, (Math.abs(lat) - 0.12) / 0.3));
       const grounded = p.grounded;
-      // ---- edge spray: skids and stops throw the most, a loaded carve a thin fan, the plough a little
       if (grounded && sp > 4) {
         const carve = Math.abs(p.steer) * Math.min(1, Math.max(0, (sp - 9) / 12)) * (1 - slip);
         const amt = Math.max(slip * Math.min(1, sp / 10), carve * 0.45, p.plough ? 0.35 * Math.min(1, sp / 8) : 0);
         this.accS += amt * (LOW_END ? 130 : 480) * dt * (p.pisteId ? 1 : 1.5);
-        // thrown the way the skis slide (outside of the turn)
         const side = Math.abs(lat) > 0.04 ? Math.sign(lat) : -Math.sign(p.steer || 1);
         const ox = rx * side,
           oz = rz * side;
@@ -137,7 +131,6 @@ export class SkiSpray {
           this.spray(p.x + ox * 0.35 + Math.sin(p.yaw) * 0.4, p.y, p.z + oz * 0.35 + Math.cos(p.yaw) * 0.4, ox, oz, 0.6 + amt, p.vx * 0.8, p.vz * 0.8);
         }
       } else this.accS = 0;
-      // ---- landing puff
       if (!grounded) this.airT += dt;
       else {
         if (this.wasAir && this.airT > 0.3) {
@@ -150,7 +143,6 @@ export class SkiSpray {
         this.airT = 0;
       }
       this.wasAir = !grounded;
-      // ---- fine snow dust in the air ahead, so it streams past the lens (only really noticeable at speed)
       const u = Math.min(1, Math.max(0, (sp - 9) / 14));
       if (u > 0 && sp > 1) {
         this.accD += u * (LOW_END ? 25 : 90) * dt;
@@ -186,7 +178,6 @@ export class SkiSpray {
       this.wasAir = false;
     }
 
-    // ---- integrate
     let live = 0;
     const dragK = Math.exp(-2.6 * dt);
     for (let i = 0; i < N; i++) {
@@ -224,7 +215,6 @@ export class SkiSpray {
     g.attributes.aAlpha.needsUpdate = true;
     const u = this.mat.uniforms;
     u.uScale.value = viewportH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    // match the snowfall's day / night brightness (world/snowfall.ts setNight)
     if (this.snowfall === undefined) this.snowfall = this.scene.getObjectByName("snowfall") ?? null;
     const sm = (this.snowfall as THREE.Points | null)?.material as THREE.ShaderMaterial | undefined;
     u.uBright.value = sm?.uniforms?.uBright ? sm.uniforms.uBright.value : 1;

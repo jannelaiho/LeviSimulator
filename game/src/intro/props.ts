@@ -1,11 +1,6 @@
 // The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
-// a thrown bottle, a moose, a passenger jet and a runway. All procedural (no assets), plain Lambert / basic
-// materials, a handful of meshes each (phone-friendly). Hand positions come from a copy of the game's arm
-// chain (src/player/weaponView.ts handFrame), so props sit in the crowd rig's fists without depending on it.
 import * as THREE from "three";
 import { HIP_H, type Look, type Pose } from "../npc/rig";
-
-// ------------------------------------------------------------------ the arm chain (copied, see header)
 
 const UARM = 0.29,
   FARM = 0.27,
@@ -40,7 +35,6 @@ function loc(
   return out.multiplyMatrices(parent, _t);
 }
 
-/** Both hands of a figure at (x, y, z) facing yaw in `pose` (world space). Also keeps the body frame for placeHeld. */
 export class Hands {
   readonly r = new THREE.Vector3();
   readonly l = new THREE.Vector3();
@@ -70,10 +64,6 @@ export class Hands {
     this.up.set(0, 1, 0).transformDirection(R);
     return this;
   }
-  /**
-   * A gun in the right fist (call right after set): two-handed ones laid from the right hand through the left,
-   * one-handed ones along the forearm tipped towards the facing. Model axes: +Y along the barrel, -Z its top.
-   */
   hold(o: THREE.Object3D, twoHand: boolean): void {
     const A = V1.set(0, -1, 0).transformDirection(Em);
     if (twoHand) {
@@ -101,10 +91,7 @@ const V1 = new THREE.Vector3(),
   V4 = new THREE.Vector3(),
   V5 = new THREE.Vector3();
 
-// ------------------------------------------------------------------ poses (copied from the game: see each)
-
 export type ArmRow = [number, number, number, number, number, number, number, number];
-/** src/combat/weapons.ts rifle aim rows at pitches -0.7, -0.35, 0, 0.45, 0.9 (shR elbowR armOutR twistR shL elbowL armOutL twistL) */
 const RIFLE: ArmRow[] = [
   [0.837, 1.364, 0.198, 0.945, 0.978, 0.586, 0.052, 0.683],
   [0.904, 1.366, 0.097, 0.885, 1.111, 0.533, -0.048, 0.529],
@@ -121,7 +108,6 @@ const PISTOL: ArmRow[] = [
 ];
 const PITCH = [-0.7, -0.35, 0, 0.45, 0.9];
 
-/** Aim a long gun / a pistol at pitch pc (rad, + = up), as the game's gunPose does. */
 export function gunPose(p: Pose, kind: "rifle" | "pistol", pc: number): void {
   const rows = kind === "rifle" ? RIFLE : PISTOL;
   const yaw = kind === "rifle" ? -0.5 : 0;
@@ -149,7 +135,6 @@ export function gunPose(p: Pose, kind: "rifle" | "pistol", pc: number): void {
   p.cup = false;
 }
 
-/** One-handed flare gun up at pitch `up` (src/combat/weapons.ts flaregun arm). */
 export function flarePose(p: Pose, up: number): void {
   p.shR = 1.5 + up;
   p.elbowR = 0.05;
@@ -228,7 +213,6 @@ export function swingPose(p: Pose, kind: number, u: number, after: number): void
   }
 }
 
-/** Over the bouncer's shoulder, face down, kicking (src/interiors/fight.ts carriedPose). Call on a reset pose. */
 export function carriedPose(p: Pose, t: number): void {
   p.rootPitch = -Math.PI / 2;
   p.rootY = 1.32;
@@ -239,8 +223,6 @@ export function carriedPose(p: Pose, t: number): void {
   p.elbowL = p.elbowR = 0.4;
   p.expr = 1;
 }
-
-// ------------------------------------------------------------------ materials / textures
 
 const lam = (color: THREE.ColorRepresentation, glow = 0.12) => {
   const c = new THREE.Color(color);
@@ -261,7 +243,6 @@ function glowDot(): THREE.Texture {
   glowTex = new THREE.CanvasTexture(c);
   return glowTex;
 }
-/** an additive glow sprite (lights, flashes, the flare) */
 export function glowSprite(color: THREE.ColorRepresentation, size: number): THREE.Sprite {
   const m = new THREE.SpriteMaterial({ map: glowDot(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
   const s = new THREE.Sprite(m);
@@ -271,14 +252,11 @@ export function glowSprite(color: THREE.ColorRepresentation, size: number): THRE
   return s;
 }
 
-// ------------------------------------------------------------------ drinks
-
 export const DRINK = ["#2b1d16", "#5fc46a", "#d9961a", "#c8323a", "#e8e2c8", "#2b1d16"];
 
-/** A shot glass with its liquid (origin = the glass's base). */
 function shotGlass(liquid: string, glassMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  g.scale.setScalar(1.5); // read at a glance
+  g.scale.setScalar(1.5);
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.019, 0.06, 8, 1, true).translate(0, 0.03, 0), glassMat);
   const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.018, 0.042, 8).translate(0, 0.023, 0), lam(liquid, 0.35));
   fill.name = "fill";
@@ -289,7 +267,6 @@ function shotGlass(liquid: string, glassMat: THREE.Material): THREE.Group {
 export class Drinks {
   readonly group = new THREE.Group();
   readonly shots: THREE.Group[] = [];
-  /** the shot ski: a ski with four glasses screwed on (origin = its middle, length along X) */
   readonly ski = new THREE.Group();
   readonly bottle: THREE.Group;
   constructor(parent: THREE.Object3D) {
@@ -318,7 +295,6 @@ export class Drinks {
       this.ski.add(s);
     }
     this.group.add(this.ski);
-    // a beer bottle (thrown in the brawl): brown glass, a label, neck along +Y
     this.bottle = new THREE.Group();
     const bm = lam("#5a3412", 0.25);
     this.bottle.add(
@@ -337,8 +313,6 @@ export class Drinks {
   }
 }
 
-// ------------------------------------------------------------------ guns (model +Y = barrel, -Z = top, origin = right fist)
-
 export class Guns {
   readonly rifle = new THREE.Group();
   readonly pistol = new THREE.Group();
@@ -356,7 +330,6 @@ export class Guns {
       b.position.set(0, y, z);
       return b;
     };
-    // hunting rifle: stock behind the fist (to the shoulder), action, barrel, scope on top
     this.rifle.add(box(0.045, 0.36, 0.09, -0.16, 0.02, wood), box(0.04, 0.32, 0.05, 0.17, 0.0, wood), box(0.035, 0.12, 0.045, 0.02, -0.01, metal));
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.5, 6), metal);
     barrel.position.set(0, 0.5, -0.02);
@@ -364,10 +337,8 @@ export class Guns {
     scope.position.set(0, 0.08, -0.07);
     this.rifle.add(barrel, scope);
     this.rifle.userData.muzzle = 0.76;
-    // pistol: grip down from the fist, slide forward
     this.pistol.add(box(0.03, 0.17, 0.035, 0.07, -0.03, metal), box(0.028, 0.035, 0.1, 0.0, 0.03, metal));
     this.pistol.userData.muzzle = 0.17;
-    // flare gun: fat orange barrel
     const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.2, 8), orange);
     fb.position.set(0, 0.09, -0.03);
     this.flare.add(fb, box(0.03, 0.04, 0.1, 0.0, 0.03, orange));
@@ -395,7 +366,6 @@ export class Guns {
     parent.add(this.flash, this.flareBall, this.flareCore);
     this.hide();
   }
-  /** the muzzle of a held gun (after Hands.hold), in world space */
   muzzle(g: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
     return out.set(0, g.userData.muzzle as number, -0.02).applyMatrix4(g.matrix);
   }
@@ -404,8 +374,6 @@ export class Guns {
     this.flash.visible = this.flareBall.visible = this.flareCore.visible = false;
   }
 }
-
-// ------------------------------------------------------------------ the moose (procedural; the game's are private)
 
 export class Moose {
   readonly root = new THREE.Group();
@@ -423,13 +391,11 @@ export class Moose {
       o.castShadow = true;
       return o;
     };
-    // forward = -Z, the withers at ~1.9 m
     this.root.add(
       m(new THREE.CapsuleGeometry(0.48, 1.3, 3, 8).rotateX(Math.PI / 2), fur, 0, 1.45, 0.05),
-      m(new THREE.SphereGeometry(0.55, 8, 6).scale(0.9, 0.8, 1), fur, 0, 1.72, -0.55), // the hump
+      m(new THREE.SphereGeometry(0.55, 8, 6).scale(0.9, 0.8, 1), fur, 0, 1.72, -0.55),
       m(new THREE.CylinderGeometry(0.22, 0.3, 0.8, 7), fur, 0, 1.85, -1.0, -0.9),
     );
-    // head: long, roman nose, a dewlap, palm antlers
     this.head.position.set(0, 2.05, -1.3);
     this.head.add(
       m(new THREE.BoxGeometry(0.3, 0.32, 0.75).translate(0, -0.1, -0.3), fur, 0, 0, 0, 0.5),
@@ -482,8 +448,6 @@ export class Moose {
   }
 }
 
-// ------------------------------------------------------------------ the jet (parody livery) and a runway
-
 function liveryTex(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -502,7 +466,6 @@ function liveryTex(): THREE.CanvasTexture {
 export class Jet {
   readonly root = new THREE.Group();
   readonly gear = new THREE.Group();
-  /** landing lights (front), nav lights and the beacon */
   private lights: THREE.Sprite[] = [];
   private beacon: THREE.Sprite;
   constructor(parent: THREE.Object3D) {
@@ -519,11 +482,9 @@ export class Jet {
       to.add(o);
       return o;
     };
-    // fuselage along -Z (nose forward), 37 m
     add(new THREE.CylinderGeometry(2, 2, 26, 14, 1, true), white, 0, 0, 0, Math.PI / 2);
     add(new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2.6, 1), white, 0, 0, -13, -Math.PI / 2);
     add(new THREE.CylinderGeometry(2, 0.45, 9, 14, 1, true), white, 0, 0.6, 17.4, Math.PI / 2 - 0.12);
-    // windows: a dark band each side, the cheatline under it, the name
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(0.05, 0.32, 23), win, s * 1.975, 0.55, -1);
       add(new THREE.BoxGeometry(0.05, 0.22, 27), blue, s * 1.96, -0.1, 0);
@@ -532,24 +493,20 @@ export class Jet {
     for (const s of [-1, 1]) {
       const q = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), name);
       q.position.set(s * 2.03, 1.25, -4);
-      q.rotation.y = (s * Math.PI) / 2; // reads nose-wards from either side
+      q.rotation.y = (s * Math.PI) / 2;
       this.root.add(q);
     }
-    // cockpit windows
     add(new THREE.BoxGeometry(2.2, 0.45, 0.9), win, 0, 0.9, -14.2, -0.5);
-    // wings: swept, a little dihedral; engines under them
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(16, 0.38, 4.6), grey, s * 9.5, -0.9, 1.6, 0, -s * 0.42, s * 0.08);
-      add(new THREE.BoxGeometry(0.4, 1.6, 1.4), grey, s * 17.4, -0.2, 5.0, 0, -s * 0.42, 0); // winglet
+      add(new THREE.BoxGeometry(0.4, 1.6, 1.4), grey, s * 17.4, -0.2, 5.0, 0, -s * 0.42, 0);
       add(new THREE.CylinderGeometry(1.05, 0.9, 4.2, 12), white, s * 6.2, -2.1, -1.6, Math.PI / 2);
       add(new THREE.CylinderGeometry(0.85, 0.85, 0.1, 12), dark, s * 6.2, -2.1, -3.72, Math.PI / 2);
       add(new THREE.BoxGeometry(0.3, 1.0, 2.2), grey, s * 6.2, -1.3, -0.6);
-      add(new THREE.BoxGeometry(6, 0.25, 2.6), grey, s * 3.6, 1.0, 17.2, 0, -s * 0.5, 0); // stabiliser
+      add(new THREE.BoxGeometry(6, 0.25, 2.6), grey, s * 3.6, 1.0, 17.2, 0, -s * 0.5, 0);
     }
-    // the fin in the livery blue, a white reindeer-ish chevron
     add(new THREE.BoxGeometry(0.4, 6.5, 4.8), blue, 0, 4.6, 18.2, -0.45);
     add(new THREE.BoxGeometry(0.42, 1.2, 2.2), white, 0, 4.8, 18.0, -0.45, 0, 0);
-    // landing gear (the group: shown on approach and on the runway)
     for (const [x, z] of [
       [-2.8, 1.8],
       [2.8, 1.8],
@@ -560,7 +517,6 @@ export class Jet {
         add(new THREE.CylinderGeometry(0.55, 0.55, 0.36, 12), dark, x + dx, -3.55, z, 0, 0, Math.PI / 2, this.gear);
     }
     this.root.add(this.gear);
-    // lights
     for (const s of [-1, 1]) {
       const l = glowSprite("#fff6dc", 5);
       l.position.set(s * 3.4, -1.0, -1.2);
@@ -593,7 +549,6 @@ export class Jet {
   }
 }
 
-/** A ploughed strip with edge lights and a dashed centre line, laid on flat ground (a frozen lake). */
 export class Runway {
   readonly root = new THREE.Group();
   constructor(parent: THREE.Object3D, len: number, wid: number) {

@@ -16,64 +16,41 @@ import { stripEmoji } from "./theme";
 
 export interface Choice {
   id: string;
-  /** the label on the wheel: short (choiceLayout LABEL_MAX) */
   label: string;
-  /** the whole text, shown in the hub while highlighted */
   full?: string;
-  /** small second line: a price, a reward, a state */
   sub?: string;
-  /** what it costs, euros (summarised on a group's slot) */
   price?: number;
-  /** can't be chosen right now (can't afford it, sold out) */
   disabled?: boolean;
-  /** which group it sits in once the list is long enough to be grouped (ChoiceSpec.groups id) */
   group?: string;
 }
 
 export interface ChoiceGroup {
   id: string;
   label: string;
-  /** shown in the hub while the group is highlighted */
   full?: string;
 }
 
 export interface ChoiceSpec<C extends Choice = Choice> {
-  /** the hub's title: who you talk to, the counter, the machine */
   title: string;
-  /** what they say, on the prompt line while the wheel is open (main.ts keeps it in state.venueLine, so the sim and
-   *  callers can change it while it is open) */
   line?: string;
   choices: C[];
-  /** the groups of a long list, in ring order (clockwise from the top), and where unknown ones go */
   groups?: readonly ChoiceGroup[];
   rest?: ChoiceGroup;
-  /** a counter: stays open after a choice, on the same ring */
   stay?: boolean;
-  /** with stay: the choices after which it closes all the same (they start something elsewhere) */
   leaves?(c: C): boolean;
-  /** prices are involved: show what is in the wallet in the hub */
   wallet?: boolean;
-  /** opening with the key of the wheel already open refreshes it in place (ring and highlight kept). Default: title */
   key?: string;
-  /** the hub's big line while nothing is highlighted */
   idle?: string;
-  /** a counter's fresh choices after a purchase (money, stock and pockets changed) */
   rebuild?(): C[];
-  /** the wheel closes by itself once this is false (walked away, left the building) */
   keep?(): boolean;
   onPick(c: C): void;
-  /** Esc / the hub on the first ring: back to what opened this one (it opens its own wheel) */
   onBack?(): void;
-  /** the wheel went away without a choice ending it: E, Esc, ×, walked off, closed by code */
   onLeave?(): void;
 }
 
 export interface ChoiceHooks {
-  /** a wheel was opened or refreshed (main.ts: the line) */
   shown(spec: ChoiceSpec): void;
-  /** the first wheel opened: the game stops taking input */
   opened(): void;
-  /** the last wheel closed: the game takes input again */
   closed(): void;
 }
 
@@ -103,20 +80,13 @@ html.choice-open:not(.touch) .ui .hud-prompt{top:var(--choice-below,auto)!import
 html.touch.choice-open .ui .hud-tl{visibility:hidden}
 `;
 
-/** the hub's share of the wheel's width and height */
 const HUB = 0.5;
-/** desktop: the largest wheel, px, and what is kept free below it for the prompt line (two lines) and above it */
 const DESKTOP_MAX = 480;
 const PROMPT_ROOM = 190;
 const TOP_ROOM = 16;
-/** desktop: between the wheel's lower edge and the speaker's line */
 const PROMPT_GAP = 12;
-/** a wheel of two or three choices lights its slot, not half the screen */
 const HIGHLIGHT_MAX_DEG = 90;
-/** touch: the speaker's line sits below the wheel, at the bottom edge (the buttons are hidden while it is open) */
 const TOUCH_LINE_ROOM = 62;
-/** touch: the strip above the wheel, between the × and the money plate, where a line that arrives (two lines of
- *  13 px text) shows without covering the wheel or the speaker's line */
 const TOUCH_TOP = 50;
 
 type Ring = { node: WheelNode | null; choice: number };
@@ -125,14 +95,11 @@ export class ChoiceWheel {
   private w: RadialWheel;
   private spec: ChoiceSpec | null = null;
   private nodes: WheelNode[] | null = null;
-  /** the group shown (null = the first ring) */
   private grp: string | null = null;
-  /** what each slot of the ring shown stands for */
   private ring: Ring[] = [];
   private shownIds: string[] = [];
   /** the highlight came from the keys (E chooses only that; a hovering mouse must not buy anything with E) */
   private keyed = false;
-  /** a counter was used: rebuild it on the next tick, after the sim has run the command */
   private dirty = false;
   private money = Number.NaN;
   private geo: WheelGeometry = { w: DESKTOP_MAX, h: DESKTOP_MAX, hubW: DESKTOP_MAX * HUB, hubH: DESKTOP_MAX * HUB, rx: 180, ry: 180 };
@@ -157,17 +124,14 @@ export class ChoiceWheel {
     return !!this.spec;
   }
 
-  /** The open wheel's key (ChoiceSpec.key, else its title; "" = none). */
   get openKey(): string {
     return this.spec ? (this.spec.key ?? this.spec.title) : "";
   }
 
-  /** The open wheel's title ("" = none). */
   get title(): string {
     return this.spec?.title ?? "";
   }
 
-  /** Open a wheel, or refresh the one open if it has the same key (ring and highlight kept). */
   open<C extends Choice>(spec: ChoiceSpec<C>): void {
     const prev = this.spec;
     const same = !!prev && (prev.key ?? prev.title) === (spec.key ?? spec.title);
@@ -187,17 +151,14 @@ export class ChoiceWheel {
     this.hooks.shown(this.spec);
   }
 
-  /** Close by code (counts as leaving: onLeave runs). */
   close(): void {
     this.end(true);
   }
 
-  /** Every 0.1 s while playing: the wallet, a counter's rebuild after a purchase, keep(). */
   tick(money: number): void {
     const s = this.spec;
     if (!s) return;
     if (s.keep && !s.keep()) return this.end(true);
-    // money moved (a purchase, a refund, a tip): what can be afforded changed
     if (s.rebuild && Math.round(money) !== Math.round(this.money)) this.dirty = true;
     this.money = money;
     if (this.dirty && s.rebuild) {
@@ -252,7 +213,6 @@ export class ChoiceWheel {
     return true;
   }
 
-  /** For tests (window.__levi.choice): what is on screen. */
   get info(): { open: boolean; title: string; group: string | null; labels: string[]; ids: string[]; subs: string[]; off: boolean[]; sel: number } {
     const slots = this.slotsShown();
     return {
@@ -267,7 +227,6 @@ export class ChoiceWheel {
     };
   }
 
-  /** For tests: the screen point of slot i of the ring shown (to tap it), or of the hub (i = -1). */
   slotPoint(i: number): { x: number; y: number } | null {
     const el = this.w.element;
     if (!this.spec) return null;
@@ -278,8 +237,6 @@ export class ChoiceWheel {
     const b = s.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   }
-
-  // ------------------------------------------------------------------ rings
 
   private relayout(keep: boolean): void {
     const s = this.spec!;
@@ -294,8 +251,7 @@ export class ChoiceWheel {
     this.sizeSlots();
     this.w.setSlots(slots);
     const keyed = this.keyed;
-    this.retitle(); // (clears the highlight)
-    // a refresh keeps the highlight only on the same thing in the same place (a new set of choices starts clean)
+    this.retitle();
     if (before !== undefined && this.shownIds[at] === before && !slots[at]?.disabled) {
       this.w.highlight(at);
       this.keyed = keyed;
@@ -377,7 +333,6 @@ export class ChoiceWheel {
     else this.end(false);
   }
 
-  /** Esc / Backspace / the hub. From the hub with nowhere to go back to, it leaves. */
   private back(hub: boolean): void {
     const s = this.spec;
     if (!s) return;
@@ -407,7 +362,6 @@ export class ChoiceWheel {
     if (leave) s.onLeave?.();
   }
 
-  /** Size the wheel for the screen: a circle above the prompt line on a desktop, a wide ellipse on a landscape phone. */
   private place(): void {
     const vw = innerWidth,
       vh = innerHeight;
@@ -440,7 +394,6 @@ export class ChoiceWheel {
   }
 }
 
-/** How wide a slot's text may be: most of the room between it and its neighbours, within reason. */
 function slotWidth(g: WheelGeometry, n: number): number {
   const around = (2 * Math.PI * Math.min(g.rx, g.ry * 1.6)) / Math.max(n, 3);
   return Math.max(88, Math.min(150, around * 0.86));

@@ -51,10 +51,6 @@ export class SnowPuffs {
     parent.add(this.group);
   }
 
-  /**
-   * A puff at ground level under (x, z) (or at height `atY`, e.g. a snowball bursting on a wall).
-   * amount ~0.5 (small) .. 1.5 (a body slamming down at speed).
-   */
   spawn(x: number, z: number, amount = 1, dirX = 0, dirZ = 0, atY?: number): void {
     if (!Number.isFinite(x + z + amount)) return;
     const y = atY !== undefined && Number.isFinite(atY) ? atY - 0.15 : this.heightAt(x, z);

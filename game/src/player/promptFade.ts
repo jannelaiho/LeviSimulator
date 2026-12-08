@@ -14,16 +14,12 @@
  */
 
 export interface PromptPart {
-  /** stable id of the thing (action id, "lift:ff", "ride") */
   id: string;
   html: string;
   standing: boolean;
-  /** ambient: available almost everywhere (scoop / roll a snowball on open snow): shown the first AMBIENT_FIRST times,
-   *  then only once the player has stood still STILL_S (once per stop) */
   ambient?: boolean;
 }
 
-/** standing E actions (by id); others are recognised by STANDING_RE on their label */
 const STANDING_E = new Set([
   "seat",
   "liftexit",
@@ -41,7 +37,6 @@ const STANDING_E = new Set([
 const STANDING_RE =
   /^(<b>[^<]*<\/b>:?\s*)*(Get out|Bail out|Jump out|Crawl out|Abandon the|Step (out|off|back)|Get off|Jump off|Get up|Stand up|Leave the|Stop the conga|Stop busking|Let go|Zip up|Give up)/i;
 
-/** E actions that are available almost anywhere outdoors (open snow): ambient, see PromptPart */
 const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll"]);
 export const isAmbientE = (id: string): boolean => AMBIENT_E.has(id);
 const AMBIENT_FIRST = 2;
@@ -54,11 +49,9 @@ export function isStandingE(id: string, html: string): boolean {
 export const SHOW_S = 4;
 export const FIRST_S = 6;
 export const RESHOW_S = 2.5;
-/** gone this long = a new state the next time it appears */
 const GAP_S = 1.5;
 const SEEN_KEY = "levi.prompt.seen";
 
-/** kind of a label: tags, numbers and (…) asides removed ("Bail out (19 km/h!)" → "bail out") */
 const kindOf = (html: string): string =>
   html
     .replace(/<[^>]+>/g, "")
@@ -84,12 +77,10 @@ export class PromptFade {
     this.seenEver = new Set(Array.isArray(ids) ? ids : []);
   }
 
-  /** E / Q did nothing: show the standing controls again for a moment. */
   poke(now = performance.now() / 1000): void {
     this.poked = now;
   }
 
-  /** The prompt line to show now. */
   compose(parts: PromptPart[], now = performance.now() / 1000, still = 0): string {
     for (const p of parts) if (p.html && !p.standing) return p.html;
     let standing = "";
@@ -99,7 +90,6 @@ export class PromptFade {
       const kind = kindOf(p.html);
       let e = this.st.get(p.id);
       if (p.ambient) {
-        // first few times like a standing control, then once per stop (moving again re-arms it)
         if (!e || now - e.seen > GAP_S) {
           const n = this.ambientN.get(p.id) ?? 0;
           this.ambientN.set(p.id, n + 1);
@@ -134,8 +124,6 @@ export class PromptFade {
     this.seenEver.add(id);
     try {
       localStorage.setItem(SEEN_KEY, JSON.stringify([...this.seenEver].slice(-200)));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
 }

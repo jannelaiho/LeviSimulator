@@ -21,13 +21,11 @@ export interface Shape {
   z0: number;
   x1: number;
   z1: number;
-  /** roads: the road kind; pistes: the difficulty; buildings: "venue" / "home" / ""; lifts: "big" / "small" */
   sub: string;
   /** roads: width in metres */
   width: number;
 }
 
-/** Icons on the map, a small consistent set by what you can do there. */
 export type PlaceKind = "home" | "bar" | "food" | "shop" | "rental" | "hotel" | "sauna" | "bus" | "taxi" | "atm" | "activity" | "hop";
 
 export interface Place {
@@ -35,7 +33,6 @@ export interface Place {
   x: number;
   z: number;
   name: string;
-  /** what the info card says under the name */
   what: string;
 }
 
@@ -50,13 +47,9 @@ export interface LabelCand {
   angle: number;
   /** shown only while metres per CSS pixel is at most this */
   maxMpp: number;
-  /** and at least this (area names make way for detail when zoomed in) */
   minMpp: number;
-  /** higher wins a collision */
   prio: number;
-  /** pistes: difficulty for the badge colour */
   diff?: Difficulty;
-  /** measured once per font (CSS px), 0 = not yet */
   w: number;
 }
 
@@ -64,9 +57,7 @@ export interface MapData {
   shapes: Shape[];
   labels: LabelCand[];
   places: Place[];
-  /** the player's own hotel door, if the world has one */
   home: Place | null;
-  /** lift ends: [x, z, x, z, ...] bottom and top stations */
   stations: Float32Array;
   half: number;
   size: number;
@@ -99,7 +90,6 @@ const STREET_MAX_MPP: Record<RoadKind, number> = { main: 2.6, street: 1.4, servi
 const STREET_PRIO: Record<RoadKind, number> = { main: 40, street: 30, service: 20, path: 10, track: 0 };
 /** one name per this many metres of the same street */
 const STREET_REPEAT_M = 380;
-/** a stretch shorter than this carries no name */
 const STREET_MIN_M = 70;
 const PISTE_REPEAT_M = 260;
 const GENERIC_LAKE = /^(lake|pond|river)$/i;
@@ -125,7 +115,6 @@ function shapeOf(kind: ShapeKind, pts: readonly Pt[], closed: boolean, sub: stri
   return { kind, pts: a, closed, x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad, sub, width };
 }
 
-/** Point and direction halfway along a polyline, and its length. */
 function midOf(pts: readonly Pt[]): { x: number; z: number; dx: number; dz: number; len: number } {
   let len = 0;
   for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -170,7 +159,6 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
       add(shapeOf("latu", pts, false, t.lit ? "lit" : ""));
     }
   }
-  // wide roads last, so they draw over the lanes that join them
   const roads = f.roads.filter((r) => r.kind !== "track").sort((a, b) => STREET_PRIO[a.kind] - STREET_PRIO[b.kind]);
   for (const r of roads) add(shapeOf("road", r.points, false, r.kind, r.width));
 
@@ -184,7 +172,6 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
     if (a && b) stations.push(a[0], a[1], b[0], b[1]);
   }
 
-  // ---- labels
   const streets: LabelCand[] = [];
   for (const r of f.roads) {
     const max = STREET_MAX_MPP[r.kind];
@@ -252,7 +239,6 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
   const labels = [...areas, ...lifts, ...spread(pistes, PISTE_REPEAT_M), ...lakes, ...spread(streets, STREET_REPEAT_M)];
   labels.sort((a, b) => b.prio - a.prio);
 
-  // ---- places with an icon
   const places: Place[] = [];
   let homePlace: Place | null = null;
   for (const v of f.venues) {
@@ -262,7 +248,6 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
     }
     places.push({ kind: VENUE_PLACE[v.kind] ?? "food", x: v.door[0], z: v.door[1], name: v.name, what: VENUE_WHAT[v.kind] ?? "" });
   }
-  // a stop is called what the ski bus calls it: OpenStreetMap names some after the business beside them
   for (const b of f.busStops ?? []) places.push({ kind: "bus", x: b.x, z: b.z, name: stopShown(b.name), what: "Bus stop" });
   for (const t of f.taxiStands ?? []) places.push({ kind: "taxi", x: t.x, z: t.z, name: "Taxi stand", what: "Taxis wait here" });
 

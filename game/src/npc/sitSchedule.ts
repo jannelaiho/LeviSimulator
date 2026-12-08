@@ -22,12 +22,10 @@ export type SitOutfit = "street" | "ski" | "local" | "kid";
 
 /** window length (world minutes = real seconds: two game hours) */
 export const WIN = 120;
-/** a visit starts at least this long into its window and ends this long before the next */
 const EDGE = 4;
 
 export interface WxSample {
   snow: number;
-  /** m/s */
   wind: number;
   /** weather event (src/weather): "blizzard" | "cold" | "bluebird" | "powder" | null, and how strong (0..1) */
   kind: string | null;
@@ -39,14 +37,11 @@ export interface Visit {
   seat: string;
   kind: SeatKind;
   slot: number;
-  /** the partner's slot (a pair), -1 = alone */
   mate: number;
-  /** window index */
   k: number;
   start: number;
   end: number;
   act: SitAct;
-  /** appearance / persona seed (makeLook(new Rng(seed), outfit)) */
   seed: number;
   role: SitRole;
   outfit: SitOutfit;
@@ -66,7 +61,6 @@ export function kindOf(key: string): SeatKind {
   return "bench";
 }
 
-/** FNV-1a of the seat key (stable across clients: seat keys are made from the placement) */
 export function keyHash(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -95,10 +89,9 @@ function persona(kind: SeatKind, hour: number, r: (salt: number) => number): Per
   return { role: "tourist", outfit: r(20) < 0.3 ? "ski" : "street", drunk: 0 };
 }
 
-/** How keen anyone is on this kind of seat at this hour (0 = not at all). */
 export function appetite(kind: SeatKind, h: number, p: Persona): number {
   const drunk = p.drunk > 0.3;
-  if (kind === "swing") return h >= 9 && h < 18 ? 1.4 : 0; // kids: daytime only
+  if (kind === "swing") return h >= 9 && h < 18 ? 1.4 : 0;
   if (kind === "tub") return 1.5;
   const deep = h >= 1.5 && h < 6.5;
   if (deep) return drunk && (kind === "bench" || kind === "bus") ? 0.9 : 0.03;
@@ -109,14 +102,13 @@ export function appetite(kind: SeatKind, h: number, p: Persona): number {
       if (p.role === "partier" || p.role === "drunk") a *= 1.5;
       break;
     case "picnic":
-      // yard tables: many of them, a few in use at lunch
       a = h >= 11 && h < 14 ? 0.6 : (h >= 9.5 && h < 11) || (h >= 14 && h < 16.5) ? 0.18 : 0.03;
       break;
     case "bus":
       a = h >= 6.5 && h < 23.5 ? 1.1 : 0.1;
       break;
     case "hide":
-      a = 0.06; // against a cottage wall in somebody's yard: rarely
+      a = 0.06;
       break;
     case "log":
       a = h >= 10 && h < 20 ? 0.7 : h >= 20 || h < 1.5 ? 0.9 : 0.1;
@@ -133,7 +125,6 @@ export function stormy(w: WxSample): boolean {
   if (w.kind === "blizzard" && w.k > 0.4) return true;
   return (w.snow > 0.7 && w.wind > 5) || w.snow > 0.85;
 }
-/** 1 = fine; few sit in a storm / cold snap / heavy snow; more on a bluebird day or a mild one; the drunk doesn't care */
 export function weatherFactor(w: WxSample, drunk: number, kind?: SeatKind): number {
   if (kind === "tub") return 1;
   const storm = stormy(w);
@@ -182,10 +173,6 @@ function durFor(act: SitAct, kind: SeatKind, r: number, storm: boolean): number 
   return Math.min(d, WIN - 2 * EDGE - 2);
 }
 
-/**
- * The visits on `seat` (with `slots` slots) in window k. wxAt(t) = the weather at world minute t (the same for
- * everyone online). Deterministic: same arguments, same result, in any order, at any time.
- */
 export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: number) => WxSample, out: Visit[] = []): Visit[] {
   out.length = 0;
   const kind = kindOf(seat);
@@ -194,14 +181,11 @@ export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: numb
   const used = new Array<boolean>(slots).fill(false);
   const make = (slot: number, mate: number, salt: number): Visit | null => {
     const r = (s: number) => hash01(sh, k * 16 + salt, s * 7919 + slot);
-    // when: the start (its hour / weather decide), then how long (cut at the window's end)
     const s0 = t0 + EDGE + r(1) * (WIN - 2 * EDGE - 20);
     const h0 = hourOf(s0);
     const w = wxAt(s0);
     const p = persona(kind, h0, r);
     if (mate >= 0 && p.role === "kid") return null;
-    // a street bench at a keen hour: somebody on a slot ~1/6 of the time (at most one visit of up to ~110 s per
-    // slot per 120 s window); a terrace chair in the evening about twice that
     const pAt = Math.min(0.75, (mate >= 0 ? 0.22 : 0.32) * appetite(kind, h0, p) * weatherFactor(w, p.drunk, kind));
     if (r(2) >= pAt) return null;
     const act = actFor(kind, h0, p, mate >= 0, r(3));
@@ -223,12 +207,10 @@ export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: numb
       prio: r(7),
     };
   };
-  // a pair first (two neighbouring slots), then singles on the slots left
   if (slots >= 2 && kind !== "swing" && kind !== "chair") {
     const j = Math.floor(hash01(sh, k * 16 + 1, 101) * (slots - 1));
     const a = make(j, j + 1, 3);
     if (a) {
-      // the partner: same times and activity, its own looks
       const b: Visit = { ...a, slot: j + 1, mate: j, seed: Math.floor(hash01(sh, k * 16 + 2, 103 + j) * 2 ** 31), prio: a.prio };
       if (a.role === "drunk") b.role = "drunk";
       out.push(a, b);
@@ -243,5 +225,4 @@ export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: numb
   return out;
 }
 
-/** Stable id of a visit for the relay: "<seat>|<slot>|<k mod 1e6>" */
 export const visitId = (seat: string, slot: number, k: number): string => `${seat}|${slot}|${((k % 1e6) + 1e6) % 1e6}`;

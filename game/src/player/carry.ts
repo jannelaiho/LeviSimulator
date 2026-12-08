@@ -9,10 +9,9 @@ import { ladderClimbing } from "../sim/climb";
 import type { Avatar } from "./avatar";
 import { HIP_H } from "../npc/rig";
 import { audio } from "../audio";
-import { drinkModel, skiModel } from "./propModels"; // (vehicles/props)
+import { drinkModel, skiModel } from "./propModels";
 import type { World } from "../types";
 
-// keep in sync with src/npc/rig.ts (arm / neck lengths) and sim/carry.ts (animation lengths)
 const UARM = 0.29,
   FARM = 0.27,
   SHOULDER_X = 0.2,
@@ -104,7 +103,6 @@ export class CarryView {
   ) {
     this.group.name = "carried-items";
     scene.add(this.group);
-    // cigarette: paper + filter + glowing tip, pointing forward from the fingers
     const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.075, 6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f1ea" }));
     paper.position.z = -0.045;
     const filter = new THREE.Mesh(
@@ -122,12 +120,6 @@ export class CarryView {
     this.group.add(this.flyer);
   }
 
-  // ------------------------------------------------------------------ input / HUD
-
-  /**
-   * Old-key aliases (unlisted): X sip (Shift+X smoke) · Z put down / pick up. The listed keys are Q (sip / drag,
-   * hold: put down / light up) and E (pick up), registered in src/player/builtinActions.ts. Returns true if used.
-   */
   onKey(code: string, shift: boolean, s: SimState, commands: Command[], menuOpen: boolean): boolean {
     if (s.blackout || ladderClimbing(s)) return false;
     if (code === "KeyX") {
@@ -141,8 +133,6 @@ export class CarryView {
     return false;
   }
 
-  // ------------------------------------------------------------------ frame
-
   update(s: SimState, dt: number, time: number): void {
     const c = s.carry;
     const p = s.player;
@@ -153,7 +143,6 @@ export class CarryView {
     av.hold.drag = Math.max(0, dr);
 
     if (s !== this.stateRef) {
-      // new game / loaded save: resync without replaying sounds or flights
       this.stateRef = s;
       this.seen.sip = -1;
       this.seen.ground = "";
@@ -166,7 +155,6 @@ export class CarryView {
     this.syncGround(s);
     this.updateFly(s, dt);
 
-    // cigarette in the left hand (forward kinematics over the avatar's smoothed pose)
     const showCig = av.hold.smoke && av.root.visible;
     this.cig.visible = showCig;
     if (showCig) {
@@ -179,7 +167,6 @@ export class CarryView {
       (this.tip.material as THREE.MeshBasicMaterial).color.setHSL(0.05, 1, 0.45 + 0.2 * dr + 0.05 * Math.sin(time * 9));
       this.mouth.set(0, 0.12, -0.14).applyMatrix4(Hm);
       this.fwd.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
-      // wisps from the tip
       this.emitAcc += dt * 7;
       while (this.emitAcc > 1) {
         this.emitAcc--;
@@ -194,7 +181,6 @@ export class CarryView {
           (Math.random() - 0.5) * 0.08,
         );
       }
-      // exhale shortly after the drag
       if (this.exhaleAt > 0 && c && c.dragT < this.exhaleAt) {
         this.exhaleAt = -1;
         for (let i = 0; i < 12; i++) {
@@ -241,7 +227,6 @@ export class CarryView {
     this.puffs.push({ s: sp, m, v: new THREE.Vector3(vx, vy, vz), age: 0, life, size, op });
   }
 
-  /** Torso / head / left forearm frames of the avatar (same chain as CharacterBatch.add, LOD 0). */
   private limbs(yaw: number): void {
     const av = this.avatar;
     const pose = av.pose,
@@ -249,7 +234,6 @@ export class CarryView {
     const sc = look.scale ?? 1,
       bulk = look.bulk ?? 1,
       stoop = look.stoop ?? 0;
-    // the body may be turned on its feet (rootYaw: facing someone it hands something to, src/hands)
     _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
@@ -263,8 +247,6 @@ export class CarryView {
     loc(Sm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, 0, -pose.armOutL, "ZXY");
     loc(Em, Sm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
   }
-
-  // ------------------------------------------------------------------ sounds
 
   private sounds(s: SimState): void {
     const c = s.carry;
@@ -293,8 +275,6 @@ export class CarryView {
     sn.spill = c.spillSeq;
   }
 
-  // ------------------------------------------------------------------ ground items
-
   private syncGround(s: SimState): void {
     const list = s.carry?.ground ?? [];
     const key = list.map((g) => `${g.id}:${g.sips ?? ""}`).join(",");
@@ -311,15 +291,14 @@ export class CarryView {
     this.items.clear();
     for (const g of list) {
       const o = g.kind === "skis" ? this.skiMesh(g) : this.drinkMesh(g.item ?? "beer", g.sips ?? 0, g.total ?? 4);
-      o.position.set(g.x, this.world.heightAt(g.x, g.z) + (g.kind === "skis" ? 0.04 : 0), g.z); // skis sit on top of the snow, not flush with it
+      o.position.set(g.x, this.world.heightAt(g.x, g.z) + (g.kind === "skis" ? 0.04 : 0), g.z);
       o.rotation.y = g.yaw;
       if (g.kind === "skis") {
-        // skis lie flat on the slope, not level through it
         const n = this.world.normalAt(g.x, g.z, new THREE.Vector3());
         o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.yaw));
       }
       if (g.kind === "drink" && !g.sips) {
-        o.rotation.z = Math.PI / 2; // tipped over in the snowbank
+        o.rotation.z = Math.PI / 2;
         o.position.y += 0.035;
       }
       o.visible = !(this.flyT >= 0 && this.flyId === g.id);
@@ -328,7 +307,6 @@ export class CarryView {
     }
   }
 
-  // (vehicles/props) detailed skis / drinks live in ./propModels
   private skiMesh(g: GroundItem): THREE.Group {
     return skiModel(g.stolen?.kind ?? "normal");
   }
@@ -354,7 +332,6 @@ export class CarryView {
     }
     if (this.flyT < 0) return;
     if (this.flyT === 0) {
-      // ballistic: knocked up out of the hand (~2 m/s), lands on the ground item's spot
       const vy0 = 2;
       const drop = Math.max(0, this.flyFrom.y - this.flyTo.y);
       this.flyDur = Math.max(0.25, (vy0 + Math.sqrt(vy0 * vy0 + 2 * 9.81 * drop)) / 9.81);
@@ -371,7 +348,6 @@ export class CarryView {
     this.flyer.position.x = this.flyFrom.x + (this.flyTo.x - this.flyFrom.x) * u;
     this.flyer.position.z = this.flyFrom.z + (this.flyTo.z - this.flyFrom.z) * u;
     this.flyer.position.y = Math.max(this.flyTo.y, this.flyFrom.y + this.flyVy * t - 4.905 * t * t);
-    // tumbles end over end (the liquid sloshes out on the way)
     this.flyer.quaternion.setFromAxisAngle(this.flyAxis, t * 9);
     if (u >= 1) {
       this.flyT = -1;

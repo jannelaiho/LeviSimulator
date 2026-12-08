@@ -24,7 +24,6 @@ export class Minigames {
     this.ice = new IceFishing(c);
     this.molkky = new Molkky(c);
     this.list = [this.ice, this.molkky];
-    // player pose: the active game first, else whatever was there (emotes, src/player/wheels.ts)
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
       const g = this.current;
@@ -55,9 +54,9 @@ export class Minigames {
     const busy = !!this.current;
     if (busy !== this.froze) {
       this.froze = busy;
-      this.c.controls.enabled = !busy; // no walking off mid-game
+      this.c.controls.enabled = !busy;
       const pr = this.c.hudRoot.querySelector<HTMLElement>(".hud-prompt");
-      if (pr) pr.style.visibility = busy ? "hidden" : ""; // the game panel says what to press
+      if (pr) pr.style.visibility = busy ? "hidden" : "";
     }
   }
 
@@ -70,7 +69,6 @@ export class Minigames {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    // let it through too, so Controls forgets held keys
     this.current?.key(e.code, false);
   };
 
@@ -82,7 +80,7 @@ export class Minigames {
   };
 
   private onMove = (e: MouseEvent): void => {
-    const l = lookDelta(e.movementX || 0, e.movementY || 0); // invert / sensitivity
+    const l = lookDelta(e.movementX || 0, e.movementY || 0);
     this.current?.look?.(l.dx, l.dy);
   };
 }

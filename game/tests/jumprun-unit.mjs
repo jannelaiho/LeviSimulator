@@ -1,7 +1,5 @@
 // Node unit checks for a charged jump taken at a sprint (src/sim/physics.ts stepWalk with src/sim/jumpCharge.ts):
 // charging never slows you, so a tap and a full charge leave the ground at the sprint speed a jump on press did.
-//   node tests/jumprun-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -24,7 +22,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// flat, open, gritted road: nothing in the way
 const world = {
   features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
   heightAt: () => 0,
@@ -37,7 +34,6 @@ const world = {
 const input = (o = {}) => ({ forward: 1, right: 0, run: true, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0, ...o });
 const hspeed = (p) => Math.hypot(p.vx, p.vz);
 
-/** sprint for 3 s, then hold the jump for `hold` ticks (still sprinting), let go, run on to the landing */
 function sprintJump(hold) {
   const s = newState(0, 0, 7);
   s.player.mode = "walk";

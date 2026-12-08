@@ -5,7 +5,6 @@
  */
 import type { Feature } from "./context";
 
-// import: "default" pulls in only each file's default export, not a module namespace object
 const modules = import.meta.glob<Feature | readonly Feature[]>("../**/*.feature.ts", { eager: true, import: "default" });
 
 export const FEATURES: readonly Feature[] = Object.keys(modules)

@@ -40,7 +40,6 @@ export type { RadioWiring } from "./world";
 
 const PREF_KEY = "levi.radio.v1";
 interface Pref {
-  /** 0 off, 1 low, 2 loud */
   vol: number;
   hinted: boolean;
   subs: boolean;
@@ -55,7 +54,6 @@ function loadPref(): Pref {
 }
 
 const CAR_LEVEL = [0, 0.3, 0.62];
-/** venue styles that have a radio on, and when (game hours [from, to)) */
 const VENUE_RADIO: Partial<Record<VenueStyle, [number, number]>> = {
   rental: [8, 19],
   kiosk: [6, 24],
@@ -68,7 +66,6 @@ const VENUE_RADIO: Partial<Record<VenueStyle, [number, number]>> = {
 };
 const inHours = (h: number, [a, b]: [number, number]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const VKINDS = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
-/** the transmitter: a mast above the village (Sirkka); the fell shadows the far side */
 const MAST = { x: -1450, z: -1800, h: 70 };
 
 interface ShownSub {
@@ -82,7 +79,6 @@ export class RadioSystem {
   pref: Pref = loadPref();
   private w: RadioWiring = {};
   private world: World | null = null;
-  // speakers
   private car!: {
     g: Smooth;
     cut: GainNode;
@@ -98,7 +94,6 @@ export class RadioSystem {
   private rem!: { g: Smooth; pan: PannerNode };
   private built = false;
   private idle = 0;
-  // state
   private heardOff: number | null = null;
   private q = 1;
   private qT = 0;
@@ -113,7 +108,6 @@ export class RadioSystem {
   private stations: { x: number; z: number; y: number }[] = [];
   private venues: { v: VenueData; style: VenueStyle; x: number; z: number; y: number; level: number }[] = [];
   private toastFn: ((t: string) => void) | null = null;
-  /** debug */
   readonly info = {
     car: 0,
     venue: 0,
@@ -130,16 +124,13 @@ export class RadioSystem {
     hearing: 0,
     updateMs: 0,
   };
-  /** a world snapshot for the current speech item (tests can read it) */
   lastWorld: RadioWorld = EMPTY_WORLD;
-  /** debug: force the hearing (subtitles) on */
   forceHear = false;
   /** debug: seconds added to the programme clock (seek) */
   debugShift = 0;
   private progNow(): number {
     return congaClock.now() / 1000 + this.debugShift;
   }
-  /** debug: jump the programme to `lead` s before the next item of a kind ("news", "link", "ad", "special", "ident", "song") */
   seek(kind: string, lead = 1): string {
     let p = this.progNow();
     for (let n = 0; n < 200; n++) {
@@ -158,23 +149,18 @@ export class RadioSystem {
     if (w.toast) this.toastFn = w.toast;
   }
 
-  // ------------------------------------------------------------------ hooks called by src/audio/index.ts
-
-  /** Does the radio play in this venue now (instead of its house playlist)? */
   takesVenue(v: VenueData, hour: number): boolean {
     const st = venueStyle(v.kind, v.name);
     const hrs = VENUE_RADIO[st];
     return !!hrs && inHours(hour, hrs);
   }
 
-  /** K at the wheel / in a cab: low -> loud -> off. Returns true if it took the key. */
   onKey(code: string, s: SimState): boolean {
     if (code !== "KeyK" || !this.inCab(s)) return false;
     this.toggle();
     return true;
   }
 
-  /** cycle the car radio (touch button, K) */
   toggle(): number {
     this.pref.vol = (this.pref.vol + 1) % 3;
     this.save();
@@ -186,12 +172,9 @@ export class RadioSystem {
   private save(): void {
     try {
       localStorage.setItem(PREF_KEY, JSON.stringify(this.pref));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
 
-  /** in a vehicle with a cab (driving it, riding along, in a taxi) */
   inCab(s: SimState): boolean {
     const p = s.player;
     if (p.mode !== "drive") return false;
@@ -208,7 +191,6 @@ export class RadioSystem {
   private build(e: Engine): void {
     const c = e.ctx;
     this.e = e;
-    // car: small-speaker EQ -> cut (crash) -> level -> music bus; static and the bleed join after the EQ
     const carG = e.gain(0, e.music);
     const cut = e.gain(1, carG);
     const lp = e.filter("lowpass", 9000, 0.7, cut);
@@ -235,7 +217,6 @@ export class RadioSystem {
       bleedOn: false,
     };
     this.carIn = hp;
-    // venue: through the walls (low-pass) / the room; ducked by conga lines like the venue music
     const duck = audio.musicDuck ?? e.music;
     const vpan = e.panner(0, 0, 0, 6, 1.1, 2000);
     vpan.connect(duck);
@@ -244,14 +225,12 @@ export class RadioSystem {
     const vhp = e.filter("highpass", 130, 0.7, vlp);
     this.ven = { g: new Smooth(c, vg.gain, 0.3), lp: new Smooth(c, vlp.frequency, 0.25), pan: vpan };
     this.venIn = vhp;
-    // hut: tinny transistor radio
     const hpan = e.panner(0, 0, 0, 3, 1.3, 2000);
     hpan.connect(e.music);
     const hg = e.gain(0, hpan);
     const hbp = e.filter("bandpass", 1300, 0.5, hg);
     this.hut = { g: new Smooth(c, hg.gain, 0.4), pan: hpan };
     this.hutIn = hbp;
-    // a remote car with the windows shut
     const rpan = e.panner(0, 0, 0, 4, 1.4, 2000);
     rpan.connect(e.music);
     const rg = e.gain(0, rpan);
@@ -289,7 +268,6 @@ export class RadioSystem {
     this.dropSubs();
   }
 
-  /** context time being heard now */
   private heardNow(): number {
     const c = this.e!.ctx as AudioContext;
     const pNow = performance.now() / 1000;
@@ -329,8 +307,6 @@ export class RadioSystem {
     }
   }
 
-  // ------------------------------------------------------------------ per frame (from GameAudio.update)
-
   update(dt: number, s: SimState, world: World, inside: boolean, hour: number): void {
     const e = audio.e;
     if (!e || !audio.bank) return;
@@ -343,7 +319,6 @@ export class RadioSystem {
     const cam = audio.listenerPos;
     const p = s.player;
 
-    // ---- who's on: targets for each speaker
     const cab = this.inCab(s);
     const vol = this.pref.vol;
     let carT = cab && !s.blackout ? CAR_LEVEL[vol] : 0;
@@ -351,7 +326,6 @@ export class RadioSystem {
       hutT = 0,
       remT = 0;
     let hear = 0;
-    // a crash cuts the car radio for a moment
     const cr = s.record?.crashes ?? 0;
     if (this.crashes >= 0 && cr > this.crashes && cab) {
       this.cutT = 1.3;
@@ -375,7 +349,6 @@ export class RadioSystem {
         hear = 1;
       }
     } else if (!cab) {
-      // nearest radio venue door within 40 m: through the walls, opening up at the door
       let best: (typeof this.venues)[number] | null = null,
         bd = 40;
       for (const v of this.venues) {
@@ -390,7 +363,6 @@ export class RadioSystem {
         setPos(this.ven.pan, best.x, best.y, best.z);
         if (bd < 5) hear = 0.6;
       }
-      // a lift operator's hut, by day
       if (hour >= 9 && hour < 17 && p.mode !== "lift") {
         let hb: { x: number; z: number; y: number } | null = null,
           hd = 22;
@@ -404,7 +376,6 @@ export class RadioSystem {
           if (hd < 7) hear = Math.max(hear, 0.5);
         }
       }
-      // other players' cars (windows shut), outdoors
       const rm = this.w.net?.remotes?.map;
       if (rm) {
         let rb: { x: number; y: number; z: number } | null = null,
@@ -424,7 +395,6 @@ export class RadioSystem {
       }
     }
     if (carT > 0) hear = 1;
-    // nothing to hear: let the feed go after a moment (nothing is synthesised)
     const any = carT + venT + hutT + remT > 0.001;
     if (any) this.idle = 0;
     else this.idle += dt;
@@ -439,7 +409,6 @@ export class RadioSystem {
       return;
     }
 
-    // ---- reception (car): distance from the mast and the fell's shadow
     this.qT -= dt;
     if (this.qT <= 0) {
       this.qT = 0.5;
@@ -447,7 +416,6 @@ export class RadioSystem {
     }
     const q = this.q;
     if (carT > 0) {
-      // first time: a hint
       if (!this.pref.hinted && vol > 0) {
         this.pref.hinted = true;
         this.save();
@@ -459,7 +427,6 @@ export class RadioSystem {
         this.startStatic();
         this.car.stat.set(st * (0.7 + 0.6 * Math.random()), 0.04);
       } else if (this.car.statSrc) this.stopStatic();
-      // a neighbouring station bleeds in when reception is poor
       if (q < 0.6) {
         if (!this.car.bleed.busy) this.car.bleed.say("bleed", now + 0.1, (Math.random() * 1e9) | 0, 40, PRESENTERS.jari);
         this.car.bleedG.set((0.6 - q) * 0.5);
@@ -477,7 +444,6 @@ export class RadioSystem {
     this.hut.g.set(hutT, 0.4);
     this.rem.g.set(remT, 0.3);
 
-    // ---- the programme
     const f = this.feed ?? this.startFeed();
     const prog = this.progNow();
     const heard = this.heardNow();
@@ -541,17 +507,12 @@ export class RadioSystem {
     this.car.stat.set(0, 0.05);
     try {
       s.stop(this.e!.ctx.currentTime + 0.3);
-    } catch {
-      /* stopped */
-    }
+    } catch {}
     s.onended = () => s.disconnect();
     this.car.statSrc = null;
   }
 
-  // ------------------------------------------------------------------ subtitles
-
   private subtitlesFor(dt: number, s: SimState, prog: number, hour: number): void {
-    // age our lines
     for (let i = this.subs.length - 1; i >= 0; i--) {
       const x = this.subs[i];
       x.ttl -= dt;
@@ -590,10 +551,9 @@ export class RadioSystem {
     while (this.lineI < this.lines.length && this.lines[this.lineI].at <= pos) {
       const ln = this.lines[this.lineI++];
       const nextAt = this.lineI < this.lines.length ? this.lines[this.lineI].at : cur.dur;
-      if (pos - ln.at > Math.max(1.5, (nextAt - ln.at) * 0.6)) continue; // that one has mostly gone by
+      if (pos - ln.at > Math.max(1.5, (nextAt - ln.at) * 0.6)) continue;
       this.show(ln.who, ln.text, Math.max(2.5, nextAt - pos));
     }
-    // lyrics: sparse, at the start of the first two choruses
     if (cur.kind === "song") this.lyrics(cur, pos);
   }
 
@@ -628,9 +588,6 @@ export class RadioSystem {
     this.subs.length = 0;
   }
 
-  // ------------------------------------------------------------------ debug
-
-  /** what is on air now (tests) */
   get nowOnAir(): { prog: number; item: string; title: string; pos: number; bar: number; lines: Line[] } {
     const prog = this.progNow();
     const { cur } = itemAt(prog);
@@ -649,7 +606,6 @@ export class RadioSystem {
 
 export const radio = new RadioSystem();
 
-/** main.ts: install (lazily imported). Hooks the radio into the game audio. */
 export function installRadio(w: RadioWiring): RadioSystem {
   radio.wire(w);
   audio.radio = radio;

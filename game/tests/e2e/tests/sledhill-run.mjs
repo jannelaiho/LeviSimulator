@@ -1,8 +1,4 @@
 // sledhill, part 1 of 5: take a toboggan from the rack (E; on the wire), sit at the top of a lane (E), push
-// off (W): through the speed trap at a sane speed, stops in the run-out, you stand up with the sled; heels in (S)
-// is slower.
-// (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
-// shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
@@ -10,7 +6,6 @@ const { browser, page, ev, sd, tp, pushOff, rideOut, upright, fast } = await ope
 const prompt = () => ev(() => document.body.innerText);
 void prompt;
 
-// ---- the rack: E takes a toboggan
 await tp(-8, -7.4);
 check(await until(page, () => /Take a toboggan/.test(document.body.innerText), null, 8000), "at the rack the E prompt offers a toboggan");
 await page.keyboard.press("KeyE");
@@ -25,7 +20,6 @@ check(
   "the wire carries the sled (vcol 0x600000, carried bit)",
 );
 
-// ---- sit at the top of the family lane, push off, through the trap, stop in the run-out
 await tp(1.5, -3.5);
 await until(page, () => /Sit on the toboggan/.test(document.body.innerText), null, 5000);
 await page.keyboard.press("KeyE");
@@ -45,7 +39,6 @@ check(d.lastDist > 15 && d.lastDist < 50, `toboggan run-out: ${d.lastDist.toFixe
 check(d.mode === "walk" && d.carrying === "toboggan", "stopped: you stand up with the sled");
 console.log("toboggan", JSON.stringify(tob));
 
-// ---- heels in all the way down: slower, shorter
 await upright();
 await ev(() => window.__levi.sled.start(0, 0));
 await pushOff();
@@ -55,5 +48,5 @@ await page.keyboard.up("KeyS");
 d = await sd();
 check(d.lastKmh < tob.kmh - 10, `S (heels in) is slower: ${d.lastKmh.toFixed(1)} km/h vs ${tob.kmh.toFixed(1)}`);
 
-errorsOk("offline", page, true); // the old sledhill's offline console-error check (the other offline parts guard it)
+errorsOk("offline", page, true);
 await finish(browser);

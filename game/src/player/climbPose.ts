@@ -19,7 +19,7 @@ export const CLIMB_TAG = 0x700000;
 export const CLIMB_TAG_MASK = 0xf00000;
 
 export function climbToWire(p: PlayerState): number {
-  if (p.mode === "crashed") return p.perch && p.perch.air === undefined ? CLIMB_TAG | (1 << 16) : 0; // lying up on a top: "on", no act (old clients: on the ground, as before)
+  if (p.mode === "crashed") return p.perch && p.perch.air === undefined ? CLIMB_TAG | (1 << 16) : 0;
   if (p.mode !== "walk") return 0;
   const a = p.clm;
   const on = !!p.perch && p.perch.air === undefined;
@@ -36,7 +36,6 @@ export function climbToWire(p: PlayerState): number {
 }
 
 export interface ClimbWire {
-  /** act kind (CA), -1 = just standing on a top */
   k: number;
   u: number;
   rel: number;
@@ -66,7 +65,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
   t.cup = false;
   switch (k) {
     case CA.vault: {
-      // one hand planted on the top, the other out for balance, legs tucked and swung over sideways
       const a = Math.sin(Math.PI * cl(u * 1.1));
       t.torsoPitch = 0.35 * a;
       t.rootRoll = 0.4 * a;
@@ -87,7 +85,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 28;
     }
     case CA.leap: {
-      // spring up, arms reaching for the edge
       const a = sm(cl(u));
       t.crouch = 0.18 * (1 - a) * (1 - a);
       t.shL = t.shR = 1.0 + 1.9 * a;
@@ -102,7 +99,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 26;
     }
     case CA.hang: {
-      // hanging off the edge: arms straight up, toes against the face, a little swing; drunk = more kicking
       const sw = Math.sin(time * 2.1) * (0.04 + 0.08 * drunk);
       const kick = drunk > 0.3 ? Math.sin(time * 6) * 0.35 * drunk : 0;
       t.crouch = 0;
@@ -122,7 +118,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
     }
     case CA.pull:
     case CA.onto: {
-      // hands on the edge: haul up until the arms push down at the hips, a knee onto the top, stand up
       const split = k === CA.pull ? 0.55 : 0.45;
       if (u < split) {
         const a = sm(u / split);
@@ -155,7 +150,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 22;
     }
     case CA.slap: {
-      // palms flat on a wall that is way too high, sliding down it
       t.shL = t.shR = 2.5;
       t.armOutL = t.armOutR = 0.45;
       t.elbowL = t.elbowR = 0.35;
@@ -167,7 +161,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 30;
     }
     case CA.ladder: {
-      // hand over hand, the opposite foot stepping up a rung with each hand
       const c = Math.sin(y * LADDER_CYCLE);
       t.crouch = 0;
       t.torsoPitch = 0.06;
@@ -186,7 +179,6 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       return 20;
     }
     case CA.slip: {
-      // boots go: arms windmill, falling backwards off the edge
       t.shL = 2.2 + Math.sin(time * 13) * 0.6;
       t.shR = 2.2 + Math.sin(time * 13 + Math.PI) * 0.6;
       t.armOutL = t.armOutR = 1.1;
@@ -203,12 +195,10 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
   return 14;
 }
 
-/** Local avatar: pose from the sim act. */
 export function climbPoseLocal(t: Pose, a: ClimbAct, feetY: number, time: number, drunk: number): number {
   return climbPose(t, a.k, a.k === CA.hang ? 0 : Math.min(1, a.t / a.dur), a.ey - feetY, time, drunk, !!a.fail, feetY);
 }
 
-/** What a remote player's hang is looked up in: World.climbShapes. */
 export interface LadderLookup {
   climbShapes?(x: number, z: number, r: number, out: ClimbShape[]): number;
 }
@@ -223,7 +213,6 @@ export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): 
   for (let i = 0; i < n; i++) {
     const sh = near[i];
     if (sh.ck !== CK.ladder) continue;
-    // local z is the wall's outward normal (s, c); the climber's feet are a little out from the rails
     const dx = x - sh.x,
       dz = z - sh.z;
     const across = dx * sh.c - dz * sh.s,
@@ -233,7 +222,6 @@ export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): 
   return false;
 }
 
-/** typical act lengths (s) for remote players: progress runs on our clock between the 10 Hz samples */
 const DUR = [0.5, 0.75, 1, 0.95, 0.6, 0.3, 0.5];
 const rem = new Map<number, { k: number; u: number; ladder: boolean }>();
 
@@ -260,14 +248,12 @@ export function remoteClimbPose(
   }
   let r = rem.get(id);
   if (!r || r.k !== w.k) rem.set(id, (r = { k: w.k, u: w.u, ladder: false }));
-  // until it is found to be one (the first samples may come before they are on the ladder's line)
   if (ROOFSTAIRS_ENABLED && w.k === CA.hang && !r.ladder) r.ladder = hangOnLadder(world, x, y, z);
   if (r.ladder) return climbPose(t, CA.ladder, 0, w.rel, time, drunk, w.fail, y);
   r.u = Math.min(1, Math.max(r.u + dt / (DUR[w.k] ?? 0.6), w.u));
   return climbPose(t, w.k, r.u, w.rel, time, drunk, w.fail);
 }
 
-/** A remote player's climb as last drawn (for tests): the act kind, CA.ladder for a hang on a ladder; -1 if none. */
 export function remoteClimbKind(id: number): number {
   const r = rem.get(id);
   return !r ? -1 : r.ladder ? CA.ladder : r.k;

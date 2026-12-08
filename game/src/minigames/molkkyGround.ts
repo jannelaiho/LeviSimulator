@@ -15,7 +15,6 @@ import { collideThin } from "../world/thinSolids";
 import { forestRegistry } from "../world/trees";
 import type { PitchGround } from "./molkkyPitch";
 
-/** What of the world beyond World the pitch reads when the loader provides it (world/index.ts WorldInternals). */
 export type PitchWorld = World & {
   stats?: { square?: [number, number] };
   keepClear?: KeepClear;
@@ -24,12 +23,10 @@ export type PitchWorld = World & {
 
 /** Metres kept from the square's event spots (Santa's sleigh, snow-sculpture plots, hotel doors, the betting stand). */
 const EVENT_SPOT_M = 9;
-/** Snow bank deeper than this hides a pin (m). */
 const BANK_M = 0.08;
 
 const _p = new THREE.Vector3();
 
-/** The event spots a pitch keeps away from: flat [x, z, …]. */
 function eventSpots(w: World): number[] {
   try {
     const pl = buildPlaces(w);
@@ -37,16 +34,11 @@ function eventSpots(w: World): number[] {
     for (const p of [pl.santa, ...pl.sculptures, ...pl.hotels, pl.field.stand, ...(pl.karaoke ? [pl.karaoke.door] : [])]) out.push(p[0], p[1]);
     return out;
   } catch (e) {
-    // a world without the event places (a test world): the pitch still keeps off everything else
     console.warn("[molkky] no event places", e);
     return [];
   }
 }
 
-/**
- * The world as a PitchGround. `live`: also what comes and goes (event stalls and huts while drawn); leave it off to
- * place things, so the place does not depend on the hour the game was loaded at.
- */
 export function pitchGround(w: PitchWorld, live: boolean): PitchGround {
   const spots = live ? [] : eventSpots(w);
   const f = w.features;

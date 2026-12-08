@@ -1,6 +1,4 @@
 // The intro's actors, built from the game's own models: the jointed crowd rig (src/npc/rig.ts) posed with
-// the shared animation library, the drivable vehicle models (src/drive/models.ts), the reindeer meshes
-// (src/npc/reindeer.ts). Everything is placed as a pure function of shot time, so a shot looks the same every run.
 import * as THREE from "three";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
@@ -12,7 +10,6 @@ import type { VehicleKind } from "../sim/driveTypes";
 
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
-/** Everyone in the intro: one instanced crowd batch (the NPCs' own rig and shader). */
 export class Cast {
   readonly batch: CharacterBatch;
   readonly hero: Look = playerLook();
@@ -23,7 +20,6 @@ export class Cast {
     this.batch = new CharacterBatch(capacity, "intro-cast");
     this.batch.glow.value = 0.12;
   }
-  /** A seeded extra (same look every run). */
   look(key: string, outfit: Outfit, seed: number): Look {
     let l = this.looks.get(key);
     if (!l) {
@@ -32,7 +28,6 @@ export class Cast {
     }
     return l;
   }
-  /** the tours' people, seeded as src/tours/view.ts seeds them (same faces, same jackets) */
   tourLook(key: "guide" | "t1" | "t2" | "herder" | "aila"): Look {
     const T: Record<string, [number, Outfit, string | null, 0 | 1 | 2]> = {
       guide: [4102, "ski", "#d9a400", 1],
@@ -52,7 +47,7 @@ export class Cast {
     return l;
   }
   begin(night: number): void {
-    this.batch.glow.value = 0.1 + 0.25 * night; // like the player avatar: readable in the dark
+    this.batch.glow.value = 0.1 + 0.25 * night;
     this.batch.begin();
   }
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
@@ -63,7 +58,6 @@ export class Cast {
   }
 }
 
-/** A drivable-vehicle model (the same one the player drives), placed on the terrain. */
 export class Car {
   readonly m: VehicleModel;
   dist = 0;
@@ -77,7 +71,6 @@ export class Car {
     });
     parent.add(this.m.root);
   }
-  /** Put it at (x, z) facing yaw, pitched / rolled to the ground; `dist` drives the wheel spin. */
   place(world: World, x: number, z: number, yaw: number, dist: number, steer = 0): void {
     const r = this.m.root;
     r.visible = true;
@@ -102,7 +95,6 @@ export class Car {
     for (const w of this.m.frontWheels) w.rotation.y = steer;
   }
   lights(on: boolean, dark: number): void {
-    // setModelLights multiplies the current lens colours: start from the model's base colours every frame
     this.m.tail.color.setHex(0x7a0d0d);
     setModelLights(this.m, on, dark);
     if (this.m.beam) {
@@ -110,10 +102,8 @@ export class Car {
       (this.m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
     }
   }
-  /** Police light bar (same blink as src/drive/index.ts). */
   blue(t: number): void {
     const on = Math.sin(t * 14) > 0;
-    // (brighter than in play: the bar is a few pixels at this distance, so let it bloom)
     if (this.m.blue[0]) this.m.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30).multiplyScalar(on ? 6 : 1);
     if (this.m.blue[1]) this.m.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff).multiplyScalar(on ? 1 : 6);
   }
@@ -125,10 +115,6 @@ export class Car {
   }
 }
 
-/**
- * The police light bar's blue on the snow: the game has no dynamic lights, so a terrain-hugging grid
- * (draped over the ground and the ploughed banks) is tinted additively by two beacon lobes turning round the car.
- */
 export class BlueWash {
   readonly mesh: THREE.Mesh;
   private pos: THREE.BufferAttribute;
@@ -161,12 +147,11 @@ export class BlueWash {
     this.mesh.visible = false;
     parent.add(this.mesh);
   }
-  /** centre (x, z) = the light bar, h = its height above the ground; yaw = the car's; t = shot time */
   place(height: (x: number, z: number) => number, x: number, z: number, yaw: number, t: number, gain = 1): void {
     const N = BlueWash.N,
       R = this.R,
       step = (2 * R) / N;
-    const spin = t * 7.5 + yaw; // two lobes, half a turn apart
+    const spin = t * 7.5 + yaw;
     const y0 = height(x, z);
     for (let j = 0; j <= N; j++)
       for (let i = 0; i <= N; i++) {
@@ -180,7 +165,7 @@ export class BlueWash {
         const a = Math.atan2(lx, lz);
         const lobe = Math.max(0, Math.cos(a - spin)) ** 6 + Math.max(0, Math.cos(a - spin - Math.PI)) ** 6;
         const fall = Math.max(0, 1 - d / R) ** 1.6 / (1 + d * 0.15);
-        const v = gain * fall * (0.25 + 0.75 * lobe) * (d < 1.6 ? d / 1.6 : 1); // not under the car itself
+        const v = gain * fall * (0.25 + 0.75 * lobe) * (d < 1.6 ? d / 1.6 : 1);
         this.col.setXYZ(k, 0.08 * v, 0.2 * v, 0.95 * v);
       }
     this.pos.needsUpdate = this.col.needsUpdate = true;
@@ -196,7 +181,6 @@ export class BlueWash {
   }
 }
 
-/** A reindeer from the herd's own meshes (src/npc/reindeer.ts), posed like the herd does. */
 export class Deer {
   readonly root = new THREE.Group();
   private head: THREE.Mesh;
@@ -263,7 +247,6 @@ export class Deer {
   }
 }
 
-/** Yard-sale gear (like src/player/yardSale.ts: plain ski / pole shapes in the gear colour). */
 export class Gear {
   readonly group = new THREE.Group();
   readonly skis: THREE.Mesh[] = [];

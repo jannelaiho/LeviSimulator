@@ -8,9 +8,7 @@ import type { Bear, BearEvent, BearSense } from "../npc/bear";
 import type { SimState, ToastKind } from "../sim/types";
 import type { DriveSystem } from "../drive";
 
-/** emotes loud enough to count as shouting at a bear (Moi!, Humppa, Jee!, Kippis!) */
 const LOUD_EMOTES = new Set([1, 3, 4, 7]);
-/** The Worm: lying flat on the snow, i.e. playing dead */
 const WORM = 8;
 
 const LINES: Partial<Record<BearEvent, [string, ToastKind]>> = {
@@ -33,9 +31,7 @@ export class BearGlue {
       npcs: NpcSystem;
       drive: DriveSystem;
       getState: () => SimState;
-      /** current emote id (src/player/wheels.ts) */
       emote: () => number;
-      /** the local player is knocked down (src/player/brawl.ts) */
       down: () => boolean;
       toast: (text: string, kind: ToastKind) => void;
     },
@@ -74,7 +70,6 @@ export class BearGlue {
     if (!set) this.said.set(b, (set = new Set()));
     if (e === "notice" && set.has("notice")) return;
     if (set.has(e) && e !== "carHit") return;
-    // the leaving lines end the encounter: forget it so the next bear (same slot) talks again
     const ends = e === "calmLeave" || e === "deadLeave" || e === "scared" || e === "hurt";
     const now = performance.now() / 1000;
     if (now - this.toastT < 3 && !ends) return;
@@ -84,9 +79,6 @@ export class BearGlue {
     if (ends) this.said.delete(b);
   }
 
-  // ---------------------------------------------------------------- debug (window.__levi.bear)
-
-  /** A bear `dist` m in front of you, facing you. */
   spawnNear(dist = 30): Bear | null {
     return this.o.npcs.spawnBear(dist);
   }
@@ -96,7 +88,6 @@ export class BearGlue {
   get stats() {
     return this.o.npcs.bears.stats;
   }
-  /** fast-forward the random-encounter clock */
   soon(): void {
     const b = this.o.npcs.bears;
     b.wildT = b.nextT;

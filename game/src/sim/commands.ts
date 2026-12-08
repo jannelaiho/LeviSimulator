@@ -3,13 +3,13 @@ import { applyLootCommand } from "../loot/sim";
 import { DROPS_ENABLED, LOOT_ENABLED, THINGS_ENABLED } from "../flags";
 import { applyDropCommand } from "../drops/sim";
 import { applyThingsCommand } from "../things/sim";
-import { wx } from "../weather/state"; // braver avanto at −30
+import { wx } from "../weather/state";
 import { applyClimbCommand } from "./climb";
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
-import { clamp, pick, toast, quip, skipTime } from "./state"; // skipTime
+import { clamp, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
-import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl"; // thrownOutOf
+import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
 import { applyCarryCommand, buyToHand, noteHand } from "./carry";
 import { consumeKind } from "../hands/timing";
 import { applyCrimeCommand } from "./crime";
@@ -20,8 +20,8 @@ import { applyShotSkiCommand } from "./shotski";
 import { applyCongaCommand } from "./conga";
 import { applyXcCommand } from "./xc";
 import { XC_ENABLED } from "../flags";
-import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat"; // narikka
-import { CLUB_DOOR, clubConcept } from "./clubs"; // door policy per club
+import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat";
+import { CLUB_DOOR, clubConcept } from "./clubs";
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import { applySkiHireCommand, noteRental } from "./skiHire";
 import { exitLift } from "./liftExit";
@@ -31,7 +31,6 @@ import { hotspotById, landingAt } from "./hopSpots";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 import { LIFT_BOARD_M } from "../world/spots";
 
-/** somewhere worth sliding down on your butt: off the streets, on a piste or a slope of ≈ 6° or more */
 export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">, x: number, z: number): boolean {
   if (w.isOnRoad(x, z)) return false;
   if (w.pisteAt(x, z)) return true;
@@ -56,7 +55,6 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
       if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
       if (v && thrownOutOf(s, v.id)) {
-        // thrown out earlier tonight
         toast(s, `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "You again? Ei."`, "bad");
         return;
       }
@@ -64,7 +62,6 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
         return;
       }
-      // each club's own door policy (sim/clubs.ts): Taiga's strict techno door, the lodge lets nearly anyone in
       if (v && v.kind === "club" && !/areena|arena/i.test(v.name)) {
         const door = CLUB_DOOR[clubConcept(v.name)];
         if (st.intox > door.maxIntox) {
@@ -87,7 +84,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "leave": {
       if (p.mode !== "inside") return;
-      if (coatStopsLeave(s, w)) return; // jacket still in the narikka: warned once at the door
+      if (coatStopsLeave(s, w)) return;
       const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
       if (iw) p.yaw = iw.door.yaw;
       p.mode = "walk";
@@ -109,7 +106,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
     }
 
-    case "benchSit": // outdoor seats (sim/sit.ts)
+    case "benchSit":
       applySit(s, cmd, w);
       break;
 
@@ -132,9 +129,8 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "walk";
         p.vx = p.vy = p.vz = 0;
       } else if (p.mode === "walk") {
-        if (!st.hasSkis && !cmd.butt && !buttSlope(w, p.x, p.z)) return; // plain Q without skis: only on a slope (Shift+Q / the wheel: anywhere)
+        if (!st.hasSkis && !cmd.butt && !buttSlope(w, p.x, p.z)) return;
         if (!st.hasSkis || cmd.butt) {
-          // no skis (or Shift+Q): sit down and slide on your butt
           p.mode = "ski";
           p.butt = true;
           p.buttMoved = false;
@@ -143,7 +139,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
           p.vx *= 0.5;
           p.vz *= 0.5;
           p.vy = 0;
-          quip(s, "A/D steer · S brake · Q stand up", "info", 900); // controls hint, rarely
+          quip(s, "A/D steer · S brake · Q stand up", "info", 900);
           return;
         }
         p.mode = "ski";
@@ -158,7 +154,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
             "info",
             900,
           );
-        else quip(s, s.drive?.skis?.kind === "board" ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
+        else quip(s, s.drive?.skis?.kind === "board" ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900);
       }
       break;
 
@@ -167,7 +163,6 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       const path = w.liftPath(cmd.liftId);
       if (!path) return;
       const b = path.points[0];
-      // wherever the entrance is offered: down the queue below the station (world/spots.ts liftReachMax)
       if (Math.hypot(b.x - p.x, b.z - p.z) > LIFT_BOARD_M) return;
       if (!st.hasLiftPass) {
         toast(s, "The gate beeps angrily. No lift pass!", "bad");
@@ -181,7 +176,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
     }
 
-    case "liftExit": // leave the lift mid-ride (sim/liftExit.ts)
+    case "liftExit":
       exitLift(s, w);
       break;
 
@@ -191,10 +186,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "act":
       act(s, cmd.action, w);
-      coatAfterAct(s, cmd.action, w); // dance bonus without the jacket / sweating in it
+      coatAfterAct(s, cmd.action, w);
       break;
 
-    case "coat": // sim/coat.ts
+    case "coat":
       applyCoatCommand(s, cmd.cmd, w);
       break;
 
@@ -214,7 +209,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyCrimeCommand(s, cmd.cmd, w);
       break;
 
-    case "loot": // src/loot/sim.ts
+    case "loot":
       if (LOOT_ENABLED) applyLootCommand(s, cmd.cmd, w);
       break;
 
@@ -225,35 +220,35 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
     }
 
-    case "pee": // sim/pee.ts
+    case "pee":
       applyPeeCommand(s, cmd);
       break;
 
-    case "minigame": // sim/minigames.ts
+    case "minigame":
       applyMinigameCommand(s, cmd.cmd);
       break;
 
-    case "bargame": // darts / arm wrestling result, sim/bargames.ts
+    case "bargame":
       applyBarGameCommand(s, cmd);
       break;
 
-    case "shotski": // sim/shotski.ts
+    case "shotski":
       applyShotSkiCommand(s, cmd.cmd, w);
       break;
 
-    case "conga": // sim/conga.ts
+    case "conga":
       applyCongaCommand(s, cmd);
       break;
 
-    case "xc": // sim/xc.ts
-      if (XC_ENABLED) applyXcCommand(s, cmd.cmd, w); // feature flag
+    case "xc":
+      if (XC_ENABLED) applyXcCommand(s, cmd.cmd, w);
       break;
 
-    case "skiHire": // sim/skiHire.ts
+    case "skiHire":
       applySkiHireCommand(s, cmd, w);
       break;
 
-    case "climbSeen": // sim/climb.ts
+    case "climbSeen":
       applyClimbCommand(s, cmd);
       break;
 
@@ -275,7 +270,6 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
   }
 }
 
-/** where a hop lands (reused) */
 const LAND: [number, number] = [0, 0];
 
 function teleport(s: SimState, cmd: { x: number; z: number; yaw?: number }, w: SimWorld): void {
@@ -290,7 +284,7 @@ function teleport(s: SimState, cmd: { x: number; z: number; yaw?: number }, w: S
   p.y = w.heightAt(cmd.x, cmd.z);
   p.vx = p.vy = p.vz = 0;
   p.grounded = true;
-  p.trick = null; // set down on the ground: a trick begun in the air ends here, unscored
+  p.trick = null;
   if (cmd.yaw !== undefined) p.yaw = cmd.yaw;
 }
 
@@ -300,14 +294,14 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
   if (id === "rental" && st.hasSkis && !st.xcSkis) return say(s, "You already have skis. Two pairs would be greedy.");
-  if (!XC_ENABLED && (id === "xcclassic" || id === "xcskate")) return; // feature flag off
-  const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null; // cross-country rental
+  if (!XC_ENABLED && (id === "xcclassic" || id === "xcskate")) return;
+  const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
   if (id !== "liftpass" && id !== "rental" && !xcKind && bannedAt(s, s.player.venueId))
     return say(s, '"You\'re the one who was punching people outside. Not tonight." The bartender serves the next person.', "bad");
-  const price = priceOf(s, id, w); // happy hour / regulars (sim/party.ts)
+  const price = priceOf(s, id, w);
   if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
-  if (buyToHand(s, id, price)) return onBought(s, id, w); // take-away drinks / smokes (sim/carry.ts)
+  if (buyToHand(s, id, price)) return onBought(s, id, w);
   st.money -= price;
   let line0 = "";
   const before = st.intox;
@@ -317,22 +311,21 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   st.fun += def.fun ?? 0;
   if ((def.intox ?? 0) > 0) s.record.drinks++;
   if (id === "liftpass") st.hasLiftPass = true;
-  if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1; // pocketed, not eaten
+  if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1;
   if (id === "rental") {
-    if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. "; // swap
+    if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. ";
     st.hasSkis = true;
     st.xcSkis = undefined;
-    noteRental(s, "downhill"); // yours for the trip
+    noteRental(s, "downhill");
   }
   if (xcKind) {
-    // one pair at a time: the shop takes back whatever you had
     if (st.hasSkis) line0 = "You swap your skis at the counter. ";
     st.hasSkis = true;
     st.xcSkis = xcKind;
     noteRental(s, xcKind);
   }
   noteHand(s, consumeKind(id) ?? "take", id);
-  let line = line0 + pick(s, def.lines); // line0: ski swap note
+  let line = line0 + pick(s, def.lines);
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";
   say(s, line, (def.intox ?? 0) > 0 ? "drunk" : "good");
@@ -347,7 +340,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       if (st.energy < 8) return say(s, "Too tired to dance. You sway in place like a sad birch.", "bad");
       st.energy -= 8;
       st.fun += 4 + st.intox * 0.08;
-      skipTime(s, 15); // no-op online (shared clock)
+      skipTime(s, 15);
       return say(s, pick(s, DANCE_LINES), "good");
     case "karaoke": {
       skipTime(s, 10);
@@ -379,7 +372,6 @@ function act(s: SimState, action: string, w: SimWorld): void {
       st.fun += 8;
       skipTime(s, 5);
       if (wx.kind === "cold" && wx.k > 0.4) {
-        // −30: the hole freezes over while you stand there
         st.fun += 10;
         return say(
           s,
@@ -389,7 +381,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       }
       return say(s, pick(s, AVANTO_LINES), "good");
     default:
-      return partyAct(s, action as PartyAction, w); // kippis, contest, roulette, mosh, surf, request (sim/party.ts)
+      return partyAct(s, action as PartyAction, w);
   }
 }
 

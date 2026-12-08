@@ -15,7 +15,6 @@ function splatTexture(): THREE.Texture {
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
   g.clearRect(0, 0, 128, 128);
-  // a packed core with clumps thrown outwards: deterministic, so every splat looks the same family
   let s = 7;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const blob = (x: number, y: number, r: number, a: number) => {
@@ -49,7 +48,6 @@ interface Splat {
   mat: THREE.MeshLambertMaterial;
   t: number;
   life: number;
-  /** follows something that moves (a body, another player): returns false when it's gone */
   follow: ((m: THREE.Object3D) => boolean) | null;
 }
 
@@ -63,7 +61,6 @@ export class Splats {
   private next = 0;
   private geo = new THREE.PlaneGeometry(1, 1);
   private tex = splatTexture();
-  /** test counters */
   readonly stats = { made: 0, walls: 0, bodies: 0, cars: 0, ground: 0 };
 
   constructor(scene: THREE.Scene) {
@@ -115,10 +112,6 @@ export class Splats {
     else this.stats.ground++;
   }
 
-  /**
-   * A splat on clothing: parented to `parent` (another player's figure / our avatar) at a local point, or
-   * re-placed every frame by `follow` (NPC bodies are instanced, so they have no object of their own).
-   */
   body(
     parent: THREE.Object3D | null,
     lx: number,
@@ -157,7 +150,6 @@ export class Splats {
     }
   }
 
-  /** active splats (tests) */
   get active(): number {
     let n = 0;
     for (const sp of this.list) if (sp.m.visible) n++;
@@ -172,12 +164,10 @@ export class Splats {
   }
 }
 
-/** A few soft white blotches on the lens after a snowball to the face; gone in a second or so. */
 export class CamSnow {
   private el: HTMLDivElement;
   private t = 0;
   private life = 0;
-  /** test: how many times it showed */
   shown = 0;
   constructor(parent: HTMLElement) {
     this.el = document.createElement("div");
@@ -186,8 +176,6 @@ export class CamSnow {
     parent.append(this.el);
   }
   hit(strength = 1): void {
-    // one wet splat across part of the view (white core, a faint blue-grey rim so it reads against snow too),
-    // a few flecks around it and a light veil
     const blobs: string[] = [];
     const cx = 30 + Math.random() * 40,
       cy = 28 + Math.random() * 36;

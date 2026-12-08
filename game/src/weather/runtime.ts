@@ -44,12 +44,10 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** World game minutes: the shared world clock online, the trip clock offline (= the happenings' clock). */
 export function worldNow(s: SimState, wallMs: number): number {
   if (s.clockShared) {
     const clock = typeof window !== "undefined" ? (window as { __leviClock?: { debugOffsetMs?: number } }) : null;
     const dbg = clock?.__leviClock?.debugOffsetMs ?? 0;
-    // s.time is locked to the world's time of day: take its fraction, the world's day
     const w = worldMinutes(wallMs + dbg);
     const k = Math.round((w - s.time) / 1440);
     return s.time + k * 1440;
@@ -57,7 +55,6 @@ export function worldNow(s: SimState, wallMs: number): number {
   return s.time;
 }
 
-/** Debug: force an event (lead = game minutes until it starts; blizzard default = the 30 min lift warning). */
 export function forceWx(kind: WxKind | "powder" | null, now = wx.now, lead?: number): void {
   forcedKind = kind;
   if (!kind) forced = null;
@@ -110,7 +107,6 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
         get forced() {
           return forcedKind;
         },
-        /** the next scheduled event of `kind` from world day `from` (default today): { day, warn, start, end } */
         next: (kind: WxKind, from = Math.floor(wx.now / 1440) + 1) => {
           for (let d = from; d < from + 400; d++) {
             const e = eventOfDay(d, wx.season.id);
@@ -136,14 +132,12 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   const k = kind && kind !== "powder" ? wx.k : 0;
   const hour = (((now % 1440) + 1440) % 1440) / 60;
 
-  // ---- temperature + wind
   let temp = baseTemp(now, sea.id);
   if (kind === "cold") temp = lerp(temp, -30 - 3 * Math.cos(((hour - 14) / 24) * Math.PI * 2), k);
   if (kind === "blizzard") temp = lerp(temp, -7, k);
   if (kind === "bluebird") temp = lerp(temp, -11 + 3 * sm((hour - 10) / 4), k);
   wx.tempC = temp;
 
-  // ---- overlay on the ambient weather (sky, snowfall, flags and aurora read the result)
   if (kind === "blizzard") {
     w.snow = lerp(w.snow, 1, k);
     w.cloud = lerp(w.cloud, 1, k);
@@ -157,7 +151,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     w.cloud *= 1 - k;
     w.windX *= 1 - 0.9 * k;
     w.windZ *= 1 - 0.9 * k;
-    w.activity = lerp(w.activity, Math.max(w.activity, 0.9), k); // still, clear, −30: a strong aurora
+    w.activity = lerp(w.activity, Math.max(w.activity, 0.9), k);
   } else if (kind === "bluebird") {
     w.snow *= 1 - k;
     w.cloud *= 1 - k;
@@ -174,26 +168,23 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.windMs = Math.hypot(w.windX, w.windZ);
   if (wx.windMs > 1e-3) (wx.windX = w.windX / wx.windMs), (wx.windZ = w.windZ / wx.windMs);
 
-  // ---- daylight: bluebird sun + the season's longer days (spring)
   wx.daylight = Math.max(kind === "bluebird" ? k : 0, Math.min(1, sea.daylight * 1.6) * (1 - w.cloud * 0.55));
   wx.dayLen = sea.daylight;
 
-  // ---- lifts
   wx.upperClosed = !!live && live.ev.kind === "blizzard" && (live.phase === "on" || live.phase === "easing");
   wx.closingIn = live?.phase === "warning" && live.ev.kind === "blizzard" ? Math.max(0, Math.ceil(live.ev.start - now)) : null;
 
-  // ---- snow conditions
   const afternoon = sm((hour - 11.5) / 2) * (1 - sm((hour - 18) / 2));
   wx.slush = clamp01((temp + 1) / 4) * afternoon;
   wx.ice = sea.id === "spring" || sea.id === "vappu" ? clamp01((-temp - 2) / 6) * (1 - afternoon) * sm((12 - hour) / 3) : 0;
   wx.powder = kind === "blizzard" ? k : kind === "powder" ? wx.k : 0;
-  wxPowderU.value = wx.powder; // terrain: corduroy hidden under fresh snow
+  wxPowderU.value = wx.powder;
   let mu = 1;
-  mu *= 1 + 2.2 * wx.powder; // deep fresh snow on the pistes: slow
-  if (kind === "bluebird") mu *= 1 - 0.25 * k; // perfect corduroy: fast
-  if (kind === "cold") mu *= 1 + 0.35 * k; // −30 snow is like sand
-  mu *= 1 + 1.6 * wx.slush; // grabby slush
-  mu *= 1 - 0.3 * wx.ice; // icy morning: fast and scratchy
+  mu *= 1 + 2.2 * wx.powder;
+  if (kind === "bluebird") mu *= 1 - 0.25 * k;
+  if (kind === "cold") mu *= 1 + 0.35 * k;
+  mu *= 1 + 1.6 * wx.slush;
+  mu *= 1 - 0.3 * wx.ice;
   wx.skiMu = mu;
   wx.traffic = kind === "blizzard" ? lerp(1, 0.55, k) : kind === "powder" ? 0.8 : kind === "cold" ? 0.92 : 1;
   wx.barFill = kind === "blizzard" ? 1 + 0.7 * k : kind === "cold" ? 1 + 0.35 * k : kind === "bluebird" && hour > 10 && hour < 17 ? 0.8 : 1;
@@ -204,16 +195,13 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.windGain = 1 + 3.2 * (kind === "blizzard" ? k : 0) - 0.7 * (kind === "cold" ? k : 0);
   wx.squeak = kind === "cold" ? k > 0.3 : temp < -22;
 
-  // ---- phone battery: drains outdoors when it's properly cold, recharges indoors
   const outside = !s.interior && s.player.mode !== "inside";
   if (active) {
-    if (outside && temp < -20)
-      wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012); // −30: ≈ 7 real min from 78 % to 0
+    if (outside && temp < -20) wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012);
     else if (!outside) wx.battery = Math.min(100, wx.battery + dt * 0.6);
     else if (wx.battery < 5) wx.battery += dt * 0.05;
   }
 
-  // ---- one toast when an event begins (and the lift countdown, which is an announcement)
   if (!active) return;
   if (live && live.phase === "warning" && live.ev.kind === "blizzard") {
     const left = live.ev.start - now;
@@ -245,7 +233,6 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   }
 }
 
-/** Crowd multiplier for NPCs: "ped" streets, "ski" pistes. Weather × season. */
 export function wxCrowd(what: "ped" | "ski" | "traffic"): number {
   const k = wx.kind && wx.kind !== "powder" ? wx.k : 0;
   let m = wx.season.crowd;
@@ -255,8 +242,6 @@ export function wxCrowd(what: "ped" | "ski" | "traffic"): number {
   else if (wx.kind === "powder") m *= what === "ski" ? 1.3 : 1;
   return m;
 }
-
-// ------------------------------------------------------------------ lifts
 
 interface LiftInfo {
   top: number;
@@ -268,10 +253,8 @@ interface LiftInfo {
 const liftInfo = new Map<string, LiftInfo>();
 let liftList: LiftData[] = [];
 let heightAt: ((x: number, z: number) => number) | null = null;
-/** Top station above this (m) = an upper lift (closes in a blizzard). Levi: village ~200 m, summit ~530 m. */
 export const UPPER_TOP_M = 440;
 
-/** main.ts binds the world once (lift tops, NPC rider checks). */
 export function wxBindWorld(lifts: LiftData[], h: (x: number, z: number) => number): void {
   liftList = lifts;
   heightAt = h;
@@ -286,7 +269,6 @@ function info(l: LiftData): LiftInfo {
     const top = heightAt ? heightAt(b[0], b[1]) : 0;
     const bottom = heightAt ? heightAt(a[0], a[1]) : 0;
     const len = l.points.reduce((acc, p, j) => (j ? acc + Math.hypot(p[0] - l.points[j - 1][0], p[1] - l.points[j - 1][1]) : 0), 0);
-    // early season: the main gondolas / longest lifts run; small hash keeps a couple of others
     let h = 0;
     for (let j = 0; j < l.id.length; j++) h = (h * 31 + l.id.charCodeAt(j)) >>> 0;
     const early = l.type === "gondola" || len > 1100 || h % 5 === 0;
@@ -298,7 +280,6 @@ function info(l: LiftData): LiftInfo {
   return i;
 }
 
-/** Why this lift is closed right now (null = open). Shown at the gate. */
 export function liftClosedReason(l: LiftData): string | null {
   const i = info(l);
   if (wx.upperClosed && i.upper) return `${l.name} is closed: blizzard on the upper fell (wind over 20 m/s at the top). The lower lifts are running.`;
@@ -306,13 +287,11 @@ export function liftClosedReason(l: LiftData): string | null {
     return `${l.name} isn't open yet: early season, not enough snow. The gondola and the main lifts are running.`;
   return null;
 }
-/** Gate label suffix: closing countdown for an upper lift. */
 export function liftGateNote(l: LiftData): string {
   if (wx.closingIn !== null && info(l).upper) return ` (closes in ${wx.closingIn} min: blizzard)`;
   return liftClosedReason(l) ? " (closed)" : "";
 }
 
-/** NPC boarding: is (x, z) on a closed lift's line? (riders.ts asks once per carrier boarding decision) */
 export function npcLiftClosedAt(x: number, z: number): boolean {
   if (!wx.upperClosed && wx.season.id !== "early") return false;
   for (const l of liftList) {
@@ -333,18 +312,12 @@ export function npcLiftClosedAt(x: number, z: number): boolean {
   return false;
 }
 
-// ------------------------------------------------------------------ tours
-
-/** Tours the weather cancels right now (with the reason), null = fine. Bookings are refunded in full (weather/season.ts). */
 export function tourWeatherBlock(_id: string): string | null {
   if (wx.kind === "blizzard" && wx.k > 0.2) return "Cancelled: blizzard. The dogs refuse and the guide agrees with the dogs. Come back when it has blown over.";
   if (wx.phase === "warning" && wx.ev?.kind === "blizzard") return "Not now: a blizzard is coming in. The guides are tying everything down.";
   return null;
 }
 
-// ------------------------------------------------------------------ phone + radio read API
-
-/** One short line for the phone header / home screen. */
 export function wxPhoneLine(): string {
   const t = fmtTemp(wx.tempC);
   const now =
@@ -362,7 +335,6 @@ export function wxPhoneLine(): string {
   return `${now ? now + " · " : ""}${t} · Tomorrow: ${wx.tomorrow}`;
 }
 
-/** Lines for the "Today in Levi" panel / trail map. */
 export function wxPanelLines(): string[] {
   const out: string[] = [];
   if (wx.upperClosed) out.push("⛔ Upper lifts closed (blizzard)");

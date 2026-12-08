@@ -1,9 +1,4 @@
 // Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
-// rails, filmed with the game's own renderer (post, grade, shadows), people, vehicles, reindeer, sky and music.
-// Usage: await playIntro({ renderer, scene, world, container, gfx }); it owns the render loop until it resolves.
-// Skip: Space / Esc / Enter or any tap / click, at any moment.
-// Faster and louder: ~43 s cut on a 145 bpm beat grid (src/intro/score.ts), in by plane, then drinking,
-// shooting and fighting (src/intro/mayhem.ts); shots can carry screen effects (drunk blur, black-out, a flash).
 import type * as THREE from "three";
 import type { World } from "../types";
 import { weather } from "../render/weather";
@@ -17,7 +12,6 @@ import { Overlay } from "./overlay";
 import { Stage, type Shot } from "./shots";
 import { smooth } from "./camera";
 
-/** The bits of src/render Graphics the intro uses (optional: the debug page has none). */
 export interface IntroGfx {
   render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void;
   setHour(h: number): void;
@@ -29,17 +23,13 @@ export interface PlayIntroOptions {
   scene: THREE.Scene;
   world: World;
   container: HTMLElement;
-  /** the game's frame pipeline; without it the intro renders straight to the canvas */
   gfx?: IntroGfx;
-  /** Objects to hide while the intro plays (e.g. the player avatar); restored afterwards. */
   hide?: THREE.Object3D[];
   /** Debug: start at this many seconds. */
   startAt?: number;
   /** Debug: external clock in seconds (overrides the frame clock; deterministic screenshots). */
   clock?: () => number;
-  /** Debug: no sound. */
   mute?: boolean;
-  /** Watched again from the title: the seen flag stays as it was, so nothing in storage changes. */
   replay?: boolean;
 }
 
@@ -57,10 +47,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const shots = stage.shots;
   const total = stage.total;
 
-  // hide what the caller asked for, plus anything that looks like NPCs / traffic (they'd wander into shots)
   const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
-  // (event beacons, event props, quest props and minigame figures are part of the live game, not the film)
-  // also the live tours' moving parts (src/tours/view.ts) and the floating card packs (the film draws its own)
   const HIDE =
     /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
   scene.traverse((o) => {
@@ -68,10 +55,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   });
   const hidden = [...toHide].map((o) => [o, o.visible] as const);
   for (const [o] of hidden) o.visible = false;
-  // the game's speaker button / panel: not usable mid-intro (a tap skips; N still mutes), so out of the shot
   const chrome = [...document.querySelectorAll<HTMLElement>(".snd-btn, .snd-panel")].map((el) => [el, el.style.visibility] as const);
   for (const [el] of chrome) el.style.visibility = "hidden";
-  // the shared weather (render/weather.ts) is set per shot and put back at the end (main sets it every frame anyway)
   const savedWx = Object.fromEntries(WX_KEYS.map((k) => [k, weather[k]])) as Record<WxKey, number>;
   const savedExposure = renderer.toneMappingExposure;
 
@@ -91,7 +76,6 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const introAudioLog: [number, number, number][] = [];
   const W = window as { __introT?: number; __introSeek?: number };
   if (dbg) {
-    // offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
     const cues = stage.cues.map((c) => ({ ...c })),
       segs = stage.music.slice(),
       list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
@@ -100,7 +84,6 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       __introLevels: () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score)),
     });
   }
-  // the drunk screen (the look of src/player/effects.ts: a CSS filter on the canvas + a double-vision ghost)
   const gl = renderer.domElement;
   const savedFilter = gl.style.filter;
   let lastFilter = "";
@@ -144,7 +127,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     let raf = 0;
     let T = Math.max(0, opts.startAt ?? 0);
     let last = -1;
-    let endAt = -1; // intro time when the exit fade started
+    let endAt = -1;
     let done = false;
     let shot: Shot | null = null;
     let lastTod = NaN;
@@ -188,9 +171,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       if (!opts.replay) {
         try {
           localStorage.setItem(INTRO_SEEN_KEY, "1");
-        } catch {
-          /* storage unavailable */
-        }
+        } catch {}
       }
       const a = audio;
       audio = null;
@@ -206,14 +187,12 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     const frame = (now: number) => {
       if (done) return;
       raf = requestAnimationFrame(frame);
-      // the frame clock: real time, but a long gap (hidden tab, a hitch) counts as one frame, not a skipped shot
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       if (opts.clock) T = opts.clock();
       else if (dbg && typeof W.__introSeek === "number") T = W.__introSeek;
       else {
         T += dt;
-        // slave the picture to the sound: ease towards the audio clock (re-anchors above 0.25 s)
         const h = audio?.heardT();
         if (h != null && Math.abs(h - T) < 0.25 && endAt < 0) T += Math.max(-0.5 * dt, Math.min(0.5 * dt, (h - T) * 0.15)); // never backwards
       }
@@ -227,7 +206,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       if (s !== shot) {
         shot = s;
         Object.assign(weather, s.wx);
-        lastTod = NaN; // the sky reads the weather in setTimeOfDay
+        lastTod = NaN;
       }
       if (s.tod !== lastTod) {
         world.setTimeOfDay(s.tod);
@@ -245,13 +224,13 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       stage.setPointScale(renderer.domElement.height);
       world.update(dt, cam);
       if (gfx) {
-        gfx.update(dt, focus, false); // shadow cadence follows real frames without letting the intro select a quality tier
-        capFog(scene); // phone budget, no-ops on desktop
+        gfx.update(dt, focus, false);
+        capFog(scene);
         distanceCull(scene, cam);
         gfx.render(scene, cam, true);
         restoreCull();
       } else renderer.render(scene, cam);
-      drunkFx(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T); // right after the render: the canvas is still valid to copy
+      drunkFx(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T);
       const fadeIn = 1 - smooth(T / 0.3);
       const fadeOut = smooth((T - (total - 1.1)) / 1.0);
       const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;
@@ -269,12 +248,10 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     cam.updateMatrixWorld();
     const compiled = renderer.compileAsync ? renderer.compileAsync(stage.root, cam, scene) : Promise.resolve();
     // wait at most 300 ms: the first shots' few programs are in by then (the fade-in covers the rest),
-    // and the later shots' keep compiling in the background
     Promise.race([compiled, new Promise((r) => setTimeout(r, 300))])
       .catch(() => undefined)
       .then(() => {
         stage.hideAll();
-        // the card beat's frame + one card image: fetched in the background once the film is running
         if (stage.cardBeat) setTimeout(() => void loadCard(overlay, () => done, dbg), 400);
         if (dbg) console.info("[intro] start after", Math.round(performance.now() - t0ms), "ms; sound", audio ? (audio.running ? "on" : "suspended") : "off");
         raf = requestAnimationFrame(frame);
@@ -282,9 +259,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   });
 }
 
-/** The card shown in the pack beat: a legendary Fell & Frost card in a golden finish. */
 const CARD_ID = "bufo-skiing";
-const CARD_FINISH = 2; // golden (src/cards/odds.ts FINISHES)
+const CARD_FINISH = 2;
 
 /**
  * Load the album chunk (its CSS is the real card frame), find the card in the catalogue and preload its image.
@@ -294,7 +270,6 @@ async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Pr
   try {
     const album = await import("../cards/album");
     if (gone()) return;
-    // createAlbum only injects the card CSS (once, by id) until something is rendered into it
     album.createAlbum({ data: () => null, touch: () => {}, save: () => {}, gameDay: () => 0, report: () => {}, maxPacks: 0 });
     const C = album.CARD_CATALOGUE;
     let i = C.cards.findIndex((c) => c[0] === CARD_ID);
@@ -316,7 +291,6 @@ async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Pr
     if (gone()) return;
     const RN = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    // the markup of src/cards/album.ts cardHtml (big card, owned, golden finish)
     const html =
       `<div class="bc r${rar} f${CARD_FINISH}"><div class="bc-top"><span class="bc-name${name.length <= 22 ? "" : name.length <= 34 ? " n1" : " n2"}">${esc(name)}</span><span class="bc-gem"></span></div>` +
       `<div class="bc-art"><img src="${url}" alt="" draggable="false"></div>` +

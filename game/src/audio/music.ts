@@ -6,7 +6,6 @@
 import { noiseBuffer } from "./engine";
 import { rng } from "./songs";
 
-/** Fold the tail past `loop` samples back into the start so the buffer loops seamlessly. */
 function folded(c: BaseAudioContext, src: AudioBuffer, loop: number): AudioBuffer {
   const out = c.createBuffer(src.numberOfChannels, loop, src.sampleRate);
   for (let ch = 0; ch < src.numberOfChannels; ch++) {
@@ -29,7 +28,6 @@ const VOWELS: [number, number][] = [
   [390, 1990],
 ];
 
-/** Crowd babble: several formant "talkers" with random syllables and phrase pauses (8 s loop). */
 export async function renderBabble(target: BaseAudioContext, talkers = 7, seconds = 8, seed = 7): Promise<AudioBuffer> {
   const sr = target.sampleRate;
   const loop = Math.round(seconds * sr);
@@ -75,7 +73,6 @@ export async function renderBabble(target: BaseAudioContext, talkers = 7, second
         o.start(t);
         o.stop(t + d + 0.02);
         if (r() < 0.35) {
-          // consonant
           const n = c.createBufferSource();
           n.buffer = nb;
           const hp = c.createBiquadFilter();
@@ -94,7 +91,6 @@ export async function renderBabble(target: BaseAudioContext, talkers = 7, second
   return folded(target, await c.startRendering(), loop);
 }
 
-/** Fire crackle: a soft roar plus random pops and snaps (4 s loop). */
 export function crackleBuffer(c: BaseAudioContext, seconds = 4): AudioBuffer {
   const sr = c.sampleRate;
   const len = Math.floor(sr * seconds);

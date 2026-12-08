@@ -1,9 +1,4 @@
 // Node unit checks for the reworked maps' pure logic (src/maps/mapMath.ts, src/maps/mapData.ts): the north-up
-// view transform and zoom about a point, keeping the view over the world, the edge arrow for an off-map target,
-// distance text, label collision, the tile band choice, upright text, and the labels and places read from the
-// real world data (street names spread out, piste numbers, your hotel).
-//   node tests/maps-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import fs from "node:fs";
 import { build } from "esbuild";
 
@@ -57,13 +52,11 @@ const ok = (c, m) => {
 };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 
-// ---- projection
 const v = { cx: 100, cz: -50, mpp: 2, w: 400, h: 300 };
 ok(screenX(v, 100) === 200 && screenY(v, -50) === 150, "the view's centre is the middle of the screen");
 ok(screenX(v, 120) === 210 && screenY(v, -30) === 160, "east is right and south (+z) is down, at mpp metres per pixel");
 ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 812), "screen to world undoes world to screen");
 
-// ---- zoom about a point keeps that point still
 {
   const z = { ...v };
   const wx = worldX(z, 50),
@@ -82,7 +75,6 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   ok(p.cx === 80 && p.cz === -10, "a drag moves the map with the finger (the centre the other way)");
 }
 
-// ---- clamp
 {
   const half = 2700;
   const c = { cx: 99999, cz: -99999, mpp: 1, w: 1000, h: 600 };
@@ -94,7 +86,6 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   ok(near(fitMpp(5400, 1000, 600), 9), "fitMpp fits the world into the shorter side");
 }
 
-// ---- edge arrow
 {
   const e = { inside: true, x: 0, y: 0, angle: 0 };
   edgeArrow(10, -20, 84, 84, 14, e);
@@ -110,12 +101,10 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   ok(Math.abs(e.x) <= 190 + 1e-9 && Math.abs(e.y) <= 90 + 1e-9, "the arrow stays inside the inset border");
 }
 
-// ---- distance text
 ok(distanceText(4) === "10 m" && distanceText(344) === "340 m" && distanceText(996) === "1.0 km", "metres in tens, then kilometres");
 ok(distanceText(3149) === "3.1 km" && distanceText(12400) === "12 km", "one decimal under 10 km, whole kilometres beyond");
 ok(distanceKey(341) === distanceKey(344) && distanceKey(341) !== distanceKey(352), "the text is rebuilt only when what it says changes");
 
-// ---- labels
 {
   const b = new LabelBoxes(3);
   ok(b.place(0, 0, 10, 10), "the first label is placed");
@@ -131,7 +120,6 @@ ok(distanceKey(341) === distanceKey(344) && distanceKey(341) !== distanceKey(352
 }
 ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && near(uprightAngle(-1, -1), Math.PI / 4), "text along a line is never upside down");
 
-// ---- tile bands
 {
   const bands = [0.25, 0.5, 1, 2, 4, 8];
   ok(pickBand(bands, 0.1) === 0, "closer than the finest band: the finest");
@@ -139,7 +127,6 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
   ok(pickBand(bands, 50) === 5, "zoomed far out: the coarsest");
 }
 
-// ---- the real world's data
 {
   const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
   const meta = JSON.parse(fs.readFileSync(root + "public/world/meta.json", "utf8"));
@@ -197,16 +184,13 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
   ok(d.stations.length === f.lifts.length * 4, "two stations per lift");
 }
 
-// ---- the night palette follows the sky
 ok(!mapNight(12) && !mapNight(9) && !mapNight(15), "midwinter: the day palette from about nine to three");
 ok(mapNight(8) && mapNight(16) && mapNight(22) && mapNight(2), "midwinter: the night palette before eight and after four");
 ok(mapNight(-2) === mapNight(22) && mapNight(36) === mapNight(12), "any hour wraps round the day");
 ok(!mapNight(7, 0.5) && !mapNight(17, 0.5) && mapNight(23, 1), "spring days keep the day palette longer, but not round the clock");
 
-// ---- the recharge as m:ss
 ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:01" && waitText(-3) === "0:00", "a wait reads as m:ss, rounded up");
 
-// ---- teleport hotspots from the real world data
 {
   const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
   const kept = [];
@@ -238,7 +222,6 @@ ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:0
   ok(dropped.length === 0, "a hotspot with no free ground is left out rather than put somewhere solid");
   ok(apresVenue(f)?.name === club.name, "the après venue is the foam-party club, as the happenings use it");
 
-  // free ground: a fake world with one building (x 0..10, z 0..10), a pole at (20, 0), a hut taken at (30, 0), a piste east of 40
   const W = {
     heightAt: () => 5,
     pisteAt: (x) => (x > 40 ? { id: "p" } : null),

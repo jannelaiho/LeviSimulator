@@ -16,31 +16,23 @@
  */
 import type { Pt, WorldFeatures } from "../types";
 
-/** wanted clearance from the trail edge (m) while routing */
 const CLEAR = 4;
 /** minimum clearance the result must have (else the stretch is cut) */
 export const MIN_CLEAR = 3;
-/** a trail point may end up at most this far from where OSM drew it */
 const MAX_SHIFT = 32;
-/** downhill piste half width (world/surface.ts paints pistes 34 m wide) */
 const PISTE_HW = 17;
-/** lift station keep-out radius around the bottom / top point */
 const STATION_R = 10;
-/** road kinds a trail may cross but not follow */
 const ROAD_KINDS = new Set(["main", "street", "service"]);
 /** a road crossing must be at least this steep (sin of the angle between trail and road) */
 const CROSS_SIN = 0.7;
 const CELL = 32;
-/** furthest any obstacle can matter (piste hw + wide trail hw + clearance + margin) */
 const REACH = PISTE_HW + 3.4 + CLEAR + 4;
 
-/** obstacle categories (audit buckets) */
 export const OB = { building: 0, piste: 1, lift: 2, road: 3 } as const;
 export const OB_NAMES = ["building", "piste", "lift", "road"];
 
 interface Poly {
   cat: number;
-  /** extra keep-out beyond the outline (a big building's yard / car park, as world/surface.ts paints it) */
   pad: number;
   pts: Float64Array;
   x0: number;
@@ -56,15 +48,12 @@ interface Cap {
   bz: number;
   r: number;
   road: boolean;
-  /** roads: half width of the driven surface (r also covers the parking bays) */
   core: number;
 }
 
 export interface Probe {
-  /** push to apply (summed over the obstacles that are too close) */
   px: number;
   pz: number;
-  /** worst (smallest) clearance from the trail edge to a hard obstacle, and its category / index */
   clr: number;
   cat: number;
   id: number;
@@ -80,7 +69,6 @@ export class Obstacles {
   constructor(f: WorldFeatures, half = 2700) {
     this.half = half;
     this.dim = Math.ceil((2 * half) / CELL);
-    // buildings: the outline plus the yard the terrain shader paints round it (car parks / entrances: 7 m round
     // the big ones, 4.5 m round houses and cabins), so trails don't run across a car park either
     for (const b of f.buildings) if (b.points.length >= 3) this.addPoly(OB.building, b.points, b.kind === "house" || b.kind === "cabin" ? 1.5 : 4);
     for (const p of f.pistes) {
@@ -97,7 +85,6 @@ export class Obstacles {
     }
     for (const r of f.roads) {
       if (!ROAD_KINDS.has(r.kind)) continue;
-      // service roads near the hubs are lined with parking bays (world/props.ts: cars at width / 2 + 2.7, 5 m deep)
       const r0 = r.width / 2 + (r.kind === "service" ? 6 : 0.5);
       for (let i = 1; i < r.points.length; i++) this.addCap(OB.road, r.points[i - 1], r.points[i], r0, true, r.width / 2 + 0.5);
     }
@@ -143,7 +130,6 @@ export class Obstacles {
     this.insert(-this.caps.length, x0, z0, x1, z1);
   }
 
-  /** nearest point on polygon i's outline to (x, z) -> Q, returns the signed distance (negative inside) */
   private polySd(p: Poly, x: number, z: number): number {
     const a = p.pts,
       n = a.length / 2;
@@ -170,7 +156,6 @@ export class Obstacles {
     }
     return inside ? -best : best;
   }
-  /** capsule: distance from the centre segment -> Q = nearest point there */
   private capD(c: Cap, x: number, z: number): number {
     const ex = c.bx - c.ax,
       ez = c.bz - c.az,
@@ -214,13 +199,11 @@ export class Obstacles {
           uz = c.bz - c.az,
           ul = Math.hypot(ux, uz);
         if (c.road) {
-          // a road only pushes when the trail runs along it
           if (ul < 1e-6 || Math.abs((tx * ux + tz * uz) / ul) < 0.6) continue;
         }
         sd = d - c.r;
         if (d > 1e-3) (nx = (x - Q.x) / d), (nz = (z - Q.z) / d);
         else if (ul > 1e-6) {
-          // on the centreline: off to the trail's right
           nx = -uz / ul;
           nz = ux / ul;
           if (nx * -tz + nz * tx < 0) (nx = -nx), (nz = -nz);
@@ -264,7 +247,6 @@ export class Obstacles {
     return R;
   }
 
-  /** distance from (x, z) to the nearest driven road surface (main / street / service), Infinity if none near */
   roadSurfaceD(x: number, z: number): number {
     const l = this.cells.get(this.ci(z) * this.dim + this.ci(x));
     let best = Infinity;
@@ -283,7 +265,6 @@ export class Obstacles {
     return Math.sign((c.bx - c.ax) * (z - c.az) - (c.bz - c.az) * (x - c.ax)) || 1;
   }
 
-  /** is a round spot (radius r) clear of everything, roads included? */
   spotClear(x: number, z: number, r: number): boolean {
     const o = this.probe(x, z, r, 1, 0, 0, PR);
     if (o.clr < 0) return false;
@@ -294,7 +275,6 @@ const Q = { x: 0, z: 0 };
 const PR: Probe = { px: 0, pz: 0, clr: 0, cat: -1, id: -1 };
 const ROAD = { cap: -1, side: 0, ux: 0, uz: 0 };
 
-// ---------------------------------------------------------------- polyline helpers
 function resample(xs: number[], zs: number[], step: number): { xs: number[]; zs: number[] } {
   const ox = [xs[0]],
     oz = [zs[0]];
@@ -331,13 +311,9 @@ function lengthOf(xs: number[], zs: number[]): number {
 }
 
 export interface AuditResult {
-  /** sample points (every ~1 m) too close to a hard obstacle, per category [building, piste, lift, road] */
   samples: number[];
-  /** distinct obstacles hit, per category (roads: bad crossings / runs along a road) */
   hits: number[];
-  /** per original point: bad? (for cutting) */
   bad: Uint8Array;
-  /** good road crossings */
   crossings: number;
 }
 
@@ -372,7 +348,6 @@ export function audit(obs: Obstacles, xs: ArrayLike<number>, zs: ArrayLike<numbe
       }
     }
   }
-  // road contacts: runs of points whose corridor touches a road
   let i = 0;
   while (i < n) {
     const r0 = obs.roadAt(xs[i], zs[i], hw);
@@ -391,7 +366,6 @@ export function audit(obs: Obstacles, xs: ArrayLike<number>, zs: ArrayLike<numbe
       last = r.cap;
       j++;
     }
-    // entry / exit: the points just outside the run
     const a = Math.max(0, i - 1),
       b = Math.min(n - 1, j + 1);
     const sa = obs.sideOf(cap, xs[a], zs[a]),
@@ -418,10 +392,6 @@ export function audit(obs: Obstacles, xs: ArrayLike<number>, zs: ArrayLike<numbe
   return res;
 }
 
-/**
- * Route one trail centreline (points every ~4 m) around the obstacles. Returns the clear pieces (possibly none),
- * each a list of points every `step` m.
- */
 export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minLen = 80): Pt[][] {
   let xs = pts.map((p) => p[0]),
     zs = pts.map((p) => p[1]);
@@ -442,7 +412,7 @@ export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minL
       obs.probe(xs[i], zs[i], hw, tx / tl, tz / tl, CLEAR, o);
       if (o.px || o.pz) {
         const pl = Math.hypot(o.px, o.pz),
-          k = Math.min(pl, 3) / pl; // at most 3 m per pass: the band follows
+          k = Math.min(pl, 3) / pl;
         xs[i] += o.px * 0.7 * k;
         zs[i] += o.pz * 0.7 * k;
         moved++;
@@ -450,7 +420,6 @@ export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minL
       }
     }
     if (!moved && it > 0) break;
-    // smooth only the stretches being pushed (the rest keeps its OSM shape)
     for (let pass = 0; pass < 2; pass++)
       for (let i = 1; i < n - 1; i++) {
         if (!act[i]) continue;
@@ -466,7 +435,6 @@ export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minL
   const r = resample(xs, zs, step);
   xs = r.xs;
   zs = r.zs;
-  // bad: too close to something, a bad road crossing, or pushed too far from the original line
   const bad = audit(obs, xs, zs, hw).bad;
   const n = xs.length,
     n0 = x0.length;
@@ -479,7 +447,6 @@ export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minL
     if (dmin > MAX_SHIFT) bad[i] = 1;
   }
   let pieces = cutBad(xs, zs, bad, minLen);
-  // the margins were dropped blind: re-check the pieces, cut again where needed
   for (let round = 0; round < 3; round++) {
     const next: Pt[][] = [];
     let changed = false;
@@ -499,7 +466,6 @@ export function routeTrail(obs: Obstacles, pts: Pt[], hw: number, step = 4, minL
   return pieces;
 }
 
-/** split a polyline at its bad points (dropping one more point of margin each side); keep pieces >= minLen */
 function cutBad(xs: number[], zs: number[], bad: Uint8Array, minLen: number): Pt[][] {
   const n = xs.length;
   const out: Pt[][] = [];

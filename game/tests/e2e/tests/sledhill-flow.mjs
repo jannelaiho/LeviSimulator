@@ -1,28 +1,22 @@
 // sledhill, part 4 of 5: the hill's NPCs flow for 90 game minutes (1 sim s = 1 game minute), watched at the
-// debug time scale 4 (__levi.timeScale: whole extra frames, the NPCs take the same steps as at real time): runs, through
-// the trap, no jam in the run-out, loose sleds picked up.
-// (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
-// shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
 const { browser, page, ev, tp } = await openSled({ empty: false });
 
-// ---- the hill's NPCs flow for a while (1 real s = 1 game minute): runs, spills, no jam in the run-out
 await ev(() => {
   const L = window.__levi;
   L.state.time = 11 * 60;
   L.sled.npc.stats.jamT = 0;
 });
 // the hill must have its full NPC count before the camera cut (this part never empties it; a part that does
-// restores maxN first). Watched for >= 90 real s (= 90 game minutes, inside 10:00-15:00), counted on stats.trap
 const maxN = await ev(() => {
   const n = window.__levi.sled.npc;
   if (window.__maxN !== undefined) n.maxN = window.__maxN;
   return n.maxN;
 });
-await tp(700, 700); // away and back: the camera cut fills the hill (as on arrival). (freeze) 400, 400 was only 530 m
-await until(page, () => !window.__levi.sled.npc.list.some((s) => s.on) || null, null, 8000); // from the hill (it empties beyond 650 m)
+await tp(700, 700);
+await until(page, () => !window.__levi.sled.npc.list.some((s) => s.on) || null, null, 8000);
 await sleep(500);
 await tp(112, -14);
 // t is sim time (ms of sim steps), not wall time: the watch runs at four times real time

@@ -114,10 +114,8 @@ import {
   validConga,
 } from "../src/net/protocol";
 
-/** Survives hibernation (ws.serializeAttachment, max 16 KiB). */
 interface Attachment {
   room: string;
-  /** 0 until the hello was accepted */
   id: number;
   nick: string;
   look: WireLook | null;
@@ -128,23 +126,17 @@ interface Attachment {
   out?: [number, number];
   /** client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
   tok?: string;
-  /** 1 = voice chat on (worker/voice.ts): only then is the player connectable */
   v?: 1;
-  /** the client's capability bits from its hello (FX_LOOT: understands found-weapon codes in "T") */
   fx?: number;
-  /** this connection's feed token (Welcome.ft): proves a tagged Frostagram post comes from this player */
   ft?: string;
   /** when this page session joined (ms), for the anonymous session-length buckets */
   jt?: number;
   /** prop cars this connection currently owns on the wire */
   pk?: number[];
-  /** the room's pending stats counters, stashed on one socket so they survive hibernation */
   sp?: StatsSnap;
-  /** the things lying about in the room (DropTable.snapshot), stashed on one socket so they survive hibernation */
   dp?: DropSnap;
 }
 
-/** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
 interface Conn {
   a: Attachment;
   stateTok: number;
@@ -160,7 +152,6 @@ interface Conn {
   robT?: number;
   /** who is currently robbing this player, and since when (the victim must answer within ROB_ANSWER_MS) */
   robBy?: { id: number; t: number } | null;
-  /** quest message token bucket (src/quests) */
   questTok?: number;
   questT?: number;
   /** last sled bump relayed (ms) */
@@ -170,9 +161,7 @@ interface Conn {
   moveZ?: number;
   /** last shot relayed (ms) */
   shotT?: number;
-  /** last thrown thing relayed */
   throwT?: number;
-  /** parked-car message token bucket */
   parkTok?: number;
   parkT?: number;
   /** last invite / room-wide invite sent (ms), when each invitee last got one from us, and who invited us (id -> ms) */
@@ -184,7 +173,6 @@ interface Conn {
   invBy?: Map<number, number>;
   /** last invite withdrawal (ms) */
   invWdT?: number;
-  /** dropped-thing token buckets: drops and grabs */
   dropTok?: number;
   dropT?: number;
   grabTok?: number;
@@ -194,14 +182,12 @@ interface Conn {
   peeT?: number;
   strikes: number;
   dirty: boolean;
-  /** signalling / credential state (worker/voice.ts) */
   voice?: VoiceConn;
-  /** when this in-memory record was made (connect or wake from hibernation): grace for the silence check */
   born: number;
 }
 
-const STATE_RATE = 15; // per second, burst 15
-const CHAT_RATE = 1; // per second, burst 3
+const STATE_RATE = 15;
+const CHAT_RATE = 1;
 const CHAT_BURST = 3;
 const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
@@ -209,10 +195,10 @@ const MAX_STRIKES = 300;
  * reached us. Clients ping every 4 s; a hidden tab's timers can slow to one a minute, hence the margin. */
 const SILENT_MS = 90_000;
 const REAP_EVERY_MS = 10_000;
-const HIT_RATE = 3; // per second, burst 3
+const HIT_RATE = 3;
 const DRIVE_MODE = MODES.indexOf("drive");
 const INSIDE_MODE = MODES.indexOf("inside");
-const INDOOR_HIT_RANGE_CM = 400; // interior-local, + lag slack
+const INDOOR_HIT_RANGE_CM = 400;
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
 const newConn = (a: Attachment): Conn => ({
@@ -227,7 +213,7 @@ const newConn = (a: Attachment): Conn => ({
   strikes: 0,
   dirty: false,
   born: Date.now(),
-}); // born
+});
 
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
@@ -243,7 +229,6 @@ export class Room extends DurableObject<Env> {
   private stHolder: WebSocket | null = null;
   /** last silent-ghost sweep (ms) */
   private reapT = 0;
-  /** things players dropped for anyone to pick up; memory only, kept over hibernation in one socket's attachment */
   private drops = new DropTable();
   private dpHolder: WebSocket | null = null;
 
@@ -252,7 +237,6 @@ export class Room extends DurableObject<Env> {
     this.st = new StatsPend(env as StatsEnv, ctx);
     this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-    // Rebuild the roster after waking from hibernation.
     const socks = ctx.getWebSockets();
     const atts: (Attachment | null)[] = [];
     for (const ws of socks) {
@@ -266,7 +250,6 @@ export class Room extends DurableObject<Env> {
     if (dh >= 0) this.dpHolder = socks[dh];
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
-      // parked cars knocked about in this room (forget after a day)
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
       const owned = new Set<number>();
       for (const c of this.conns.values()) for (const propId of c.a.pk ?? []) owned.add(propId);
@@ -288,8 +271,6 @@ export class Room extends DurableObject<Env> {
   }
 
   async fetch(req: Request): Promise<Response> {
-    // live Frostagram push from the Feed DO (only reachable through the FEED -> ROOMS binding: the worker only
-    // forwards /api/ws upgrades here): relay ["F", ...] to everyone in the room
     if (req.method === "POST" && new URL(req.url).pathname === "/feed-notify") {
       const t = await req.text();
       if (t.length < 256 && t.startsWith('["F",'))
@@ -297,12 +278,9 @@ export class Room extends DurableObject<Env> {
           if (c.a.id)
             try {
               ws.send(t);
-            } catch {
-              /* closed */
-            }
+            } catch {}
       return new Response(null, { status: 204 });
     }
-    // The nicks in this room now, for the Feed DO to check a post's tags (DO-to-DO only, like /feed-notify); none
     // unless the post's feed token belongs to the connection playing its author
     if (req.method === "GET" && new URL(req.url).pathname === "/feed-roster") {
       const q = new URL(req.url).searchParams;
@@ -311,9 +289,7 @@ export class Room extends DurableObject<Env> {
       const nicks = rosterFor(players, q.get("tok") ?? "", q.get("nick") ?? "");
       return new Response(JSON.stringify(nicks), { headers: { "content-type": "application/json" } });
     }
-    // the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
     if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as VoiceEnv, req);
-    // the "~stats" ledger instance and the voice ledger read (DO-to-DO only, like the two above)
     {
       const p = new URL(req.url).pathname;
       if (req.method === "POST" && p === "/stats-add") return statsAdd(this.ctx.storage, req);
@@ -343,7 +319,6 @@ export class Room extends DurableObject<Env> {
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
     if (msg.length > MAX_MSG_BYTES && !(VOICE_SERVER_ON && msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) {
-      // an SDP is 1–4 KB
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -355,8 +330,8 @@ export class Room extends DurableObject<Env> {
     }
     if (!Array.isArray(m) || typeof m[0] !== "string") return this.strike(ws, c, 2);
     const now = Date.now();
-    this.statsTick(); // at most one report a minute, piggybacked on traffic
-    if (now - this.reapT > REAP_EVERY_MS) this.reap(ws); // piggybacked on traffic too
+    this.statsTick();
+    if (now - this.reapT > REAP_EVERY_MS) this.reap(ws);
 
     if (c.a.id === 0) {
       if (m[0] !== "h") return this.strike(ws, c, 1);
@@ -376,8 +351,7 @@ export class Room extends DurableObject<Env> {
         c.a.s = s;
         c.a.rx = now;
         if (!s[11]) c.a.out = [s[0], s[2]];
-        if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE)
-          c.peeOn = true; // states are only sent on change
+        if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
         else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
         c.dirty = true;
         this.scheduleFlush();
@@ -395,7 +369,7 @@ export class Room extends DurableObject<Env> {
         c.chatTok -= 1;
         this.st.f("chat");
         this.history.push([c.a.nick, text, now]);
-        pruneChat(this.history, now); // drop lines past CHAT_KEEP_MS on write
+        pruneChat(this.history, now);
         if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
         void this.ctx.storage.put("chat", this.history);
         this.broadcast(["c", c.a.id, c.a.nick, text, now]);
@@ -431,27 +405,23 @@ export class Room extends DurableObject<Env> {
         )
           return this.strike(ws, c, 1);
         const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
-        // improvised weapon index (swings / throws); fists = 0
         const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
         if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
-        const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]); // a found weapon's own index (else the look-alike)
-        this.st.f("hit"); // hit claims (relayed or not)
-        if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1); // a shot needs a gun
+        const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]);
+        this.st.f("hit");
+        if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1);
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
         const a = c.a.s,
           t = target?.a.s;
-        // bar fights: fists / melee swings between two players inside the same interior
-        // (interior-local positions; no throws or shots indoors)
         if (target && a && t && (a[11] || t[11])) {
           if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
-          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return; // a chair across the bar
+          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return;
           if (weapon > 0 && kind !== 2)
-            this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // full
+            this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
           else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
           return;
         }
-        // both outdoors, on foot / skis, and actually close to each other (by their last reported states)
         if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
         if (kind === HIT_CAR) {
           // run over: the attacker must be driving
@@ -459,17 +429,15 @@ export class Room extends DurableObject<Env> {
           this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
           return;
         }
-        // swings and ski collisions: attacker on foot / skis (states are 10 Hz, so "walk" a moment ago is fine)
         if (!BRAWL_MODES.has(a[4])) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
         if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
         else if (weapon > 0 && kind !== 2)
-          this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // full
+          this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
         else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
         return;
       }
       case "b": {
-        // a shot fired: relay to everyone else for the muzzle flash + bang (attacker outdoors on foot / skis)
         const weapon = m[1],
           yaw = m[2],
           pitch = m[3];
@@ -486,7 +454,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "t": {
-        // something thrown (src/player/throwables.ts): relay to everyone else so they see it fly
         const tv = validThrown(m, 1);
         if (!tv) return this.strike(ws, c, 1);
         if (now - (c.throwT ?? 0) < THROWN_MIN_MS) return;
@@ -495,12 +462,11 @@ export class Room extends DurableObject<Env> {
         if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
         c.throwT = now;
         this.st.f("throw");
-        const old = tv[0] <= WEAPON_MAX || tv[0] >= 30 ? null : ["T", c.a.id, weaponWire(tv[0]) || 8, ...tv.slice(1)]; // a found thing: its look-alike for clients without FX_LOOT
+        const old = tv[0] <= WEAPON_MAX || tv[0] >= 30 ? null : ["T", c.a.id, weaponWire(tv[0]) || 8, ...tv.slice(1)];
         for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, old && !(o.a.fx! & FX_LOOT) ? old : ["T", c.a.id, ...tv]);
         return;
       }
       case "r": {
-        // going through a knocked-down player's pockets: both outdoors, close, target down (by its last state)
         if (now - (c.robT ?? 0) < ROB_MIN_MS) return;
         const tid = m[1];
         if (typeof tid !== "number" || tid === c.a.id) return this.strike(ws, c, 1);
@@ -509,10 +475,10 @@ export class Room extends DurableObject<Env> {
         const a = c.a.s,
           t = target?.a.s;
         if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
-        if (!supportsBalancedRobbery(target.a.fx!)) return; // old victims would debit their larger legacy share
+        if (!supportsBalancedRobbery(target.a.fx!)) return;
         if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
-        if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return; // one robber at a time
+        if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return;
         c.robT = now;
         this.st.f("rob");
         target.robBy = { id: c.a.id, t: now };
@@ -520,7 +486,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "g": {
-        // the victim's answer: only to the player who is robbing them right now, capped
         const rid = m[1],
           amt = m[2];
         const rb = c.robBy;
@@ -532,7 +497,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "p": {
-        // "meet here" ping: rate-limited, near the sender's last reported position
         if (now - (c.pingT ?? 0) < PING_MIN_MS) {
           this.send(ws, ["e", "rate", "One meet-up ping per 20 seconds."]);
           return;
@@ -540,7 +504,6 @@ export class Room extends DurableObject<Env> {
         const x = m[1],
           z = m[2];
         if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
-        // on the map, and near the sender (inside a building: near its door, where they last stood outdoors, if seen)
         if (Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || !pingInRange(c.a.s, c.a.out, x, z)) return;
         const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
         c.pingT = now;
@@ -549,36 +512,32 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "q": {
-        // quest / co-op message: validated + rate-limited relay; clients derive the quest state themselves
         c.questTok = Math.min(QUEST_BURST, (c.questTok ?? QUEST_BURST) + ((now - (c.questT ?? now)) / 1000) * QUEST_RATE);
         c.questT = now;
         if (c.questTok < 1) return this.strike(ws, c, 1);
         const q = validQuest(m[1], m[2], m[3]);
         if (!q) return this.strike(ws, c, 2);
-        if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return; // host-only ops, positions next to the sender
-        if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return; // a kill next to the sender, outdoors
-        if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // snow writing: peeing, outdoors, next to the sender
-        if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return; // player conga lines: host-only roster, on foot / inside
-        if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return; // convoy / aurora-watch state of a rider, outdoors
-        if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return; // throws / hits / scoops next to the sender, outdoors
-        if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return; // Lumisota match open / join / leave / events
+        if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+        if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return;
+        if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
+        if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+        if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
+        if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return;
+        if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return;
         if (q.qid === SLED_QID) {
-          // a push on another player: both on sleds and next to each other in the states we have
           let t: Conn | null = null;
           for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
           if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0), c.moveX, c.moveZ, t?.moveX, t?.moveZ)) return;
           c.sledT = now;
         }
-        // a hand action (giving, eating, drinking) by a player on foot, on a lift or indoors
         if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
         c.questTok -= 1;
-        this.st.f(`q:${q.qid}`); // quest / co-op relays by quest id (+ open / join / done separately)
+        this.st.f(`q:${q.qid}`);
         if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
       }
       case "k": {
-        // a parked car the sender's sim shoved: validated, rate-limited relay; the resting pose is kept for joiners
         c.parkTok = Math.min(PARK_RATE * 2, (c.parkTok ?? PARK_RATE * 2) + ((now - (c.parkT ?? now)) / 1000) * PARK_RATE);
         c.parkT = now;
         if (c.parkTok < 1) return this.strike(ws, c, 1);
@@ -598,9 +557,7 @@ export class Room extends DurableObject<Env> {
             if (!owner.a.pk.length) delete owner.a.pk;
             try {
               ownerWs.serializeAttachment(owner.a);
-            } catch {
-              /* closed */
-            }
+            } catch {}
           }
         }
         this.parked.set(pk[0], [now, ...pk]);
@@ -611,9 +568,7 @@ export class Room extends DurableObject<Env> {
           if (otherWs !== ws) {
             try {
               otherWs.serializeAttachment(other.a);
-            } catch {
-              /* closed */
-            }
+            } catch {}
           }
         }
         if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
@@ -624,7 +579,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "v": {
-        // "do it together" invite: rate-limited, near the sender, relayed to one player or everyone else
         if (now - (c.invT ?? 0) < INVITE_MIN_MS) {
           this.send(ws, ["e", "rate", "Easy with the invites: one every few seconds."]);
           return;
@@ -645,7 +599,7 @@ export class Room extends DurableObject<Env> {
         let sent = 0;
         for (const [w2, o] of this.conns) {
           if (o === c || !o.a.id || (v.to && o.a.id !== v.to)) continue;
-          if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue; // that player just got one from us
+          if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
           pair.set(o.a.id, now);
           const by = (o.invBy ??= new Map());
           by.set(c.a.id, now);
@@ -653,16 +607,13 @@ export class Room extends DurableObject<Env> {
           try {
             w2.send(out);
             sent++;
-          } catch {
-            /* closed */
-          }
+          } catch {}
         }
         if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
         if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
         return;
       }
       case "o": {
-        // outfit changed in game: store it (joiners get it in the roster) and tell everyone else
         if (now - (c.lookT ?? 0) < LOOK_MIN_MS) return;
         const look = validLook(m[1]);
         if (!look) return this.strike(ws, c, 1);
@@ -674,7 +625,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "u": {
-        // withdraw my open invites (slots filled / activity over): tell whoever still holds one
         const act = m[1];
         if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
         if (now - (c.invWdT ?? 0) < 1000) return;
@@ -683,7 +633,6 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "y": {
-        // answer to an invite: only to someone who invited us recently, once
         const iid = m[1],
           ok = m[2];
         if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
@@ -695,13 +644,12 @@ export class Room extends DurableObject<Env> {
       }
       case "m":
         return this.dropMessage(ws, c, m, now);
-      case "a": // on / off · TURN credentials · signalling (worker/voice.ts)
+      case "a":
       case "i":
       case "d":
-      case "z": // phone calls between two players (worker/voice.ts, src/voice/proto.ts callOp)
-        if (m[0] === "a" && m[1] === 1)
-          this.st.f("voiceOn"); // asks to switch voice on
-        else if (m[0] === "i") this.st.f("voiceCred"); // TURN credential requests
+      case "z":
+        if (m[0] === "a" && m[1] === 1) this.st.f("voiceOn");
+        else if (m[0] === "i") this.st.f("voiceCred");
         voiceMessage(this.voiceRoom(), ws, c, m, now);
         return;
       default:
@@ -709,7 +657,6 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** what worker/voice.ts needs from the room */
   private voiceRoom(): VoiceRoom {
     return {
       conns: this.conns,
@@ -725,17 +672,13 @@ export class Room extends DurableObject<Env> {
     try {
       if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
       else ws.close();
-    } catch {
-      /* already closed */
-    }
+    } catch {}
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
     this.st.f("wsErr");
     this.leave(ws);
   }
-
-  // ------------------------------------------------------------------ internals
 
   private conn(ws: WebSocket): Conn | null {
     let c = this.conns.get(ws);
@@ -761,22 +704,18 @@ export class Room extends DurableObject<Env> {
       ws.close(1008, "Bad hello");
       return;
     }
-    // reconnect: the same page session may still have a stale socket here (the old connection died without
-    // a close reaching us). Drop that ghost quietly and give the player their old id and nick back.
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = null; // jt
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = null;
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
           ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk };
           this.conns.delete(w2);
-          if (w2 === this.dpHolder) this.dpHolder = null; // the table is stashed again on a live socket below
+          if (w2 === this.dpHolder) this.dpHolder = null;
           try {
             w2.serializeAttachment({ ...o.a, id: 0, dp: undefined }); // its late close event must not announce a "leave"
             w2.close(4003, "Replaced by a new connection");
-          } catch {
-            /* already gone */
-          }
+          } catch {}
         }
     const used = new Set<number>();
     for (const o of this.conns.values()) used.add(o.a.id);
@@ -785,8 +724,8 @@ export class Room extends DurableObject<Env> {
     if (ghost && !used.has(ghost.id)) id = ghost.id;
     c.a.tok = tok;
     c.a.id = id;
-    c.a.jt = ghost?.jt ?? Date.now(); // a replaced ghost keeps its session start
-    this.st.join(m[5], tok, !!ghost); // m[5] = [touch, phone, gfx, build] (src/net/client.ts)
+    c.a.jt = ghost?.jt ?? Date.now();
+    this.st.join(m[5], tok, !!ghost);
     c.a.look = look;
     c.a.fx = helloFx(m[6]);
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
@@ -802,7 +741,7 @@ export class Room extends DurableObject<Env> {
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // old lines are not replayed; write only if something expired
-    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX }; // fx // t = server clock for the shared world time
+    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX };
     welcome.ft = c.a.ft;
     if (c.a.fx & FX_DROPS) {
       const gone = this.drops.sweep(Date.now());
@@ -813,10 +752,10 @@ export class Room extends DurableObject<Env> {
     }
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
-    if (!this.dpHolder && !this.drops.empty) this.dropsStash(); // a replaced socket held the table
+    if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     this.broadcast(["j", id, c.a.nick, look], ws);
     this.statsTick();
-    this.reap(ws); // after the welcome: a silent ghost the newcomer was just told about gets its "l" now
+    this.reap(ws);
   }
 
   /**
@@ -832,18 +771,14 @@ export class Room extends DurableObject<Env> {
       let last = Math.max(o.born, o.a.rx);
       try {
         last = Math.max(last, this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() ?? 0);
-      } catch {
-        /* closed */
-      }
+      } catch {}
       if (now - last < SILENT_MS) continue;
       this.st.f("reaped");
       this.leave(w);
       try {
         w.serializeAttachment({ ...o.a, id: 0, dp: undefined });
         w.close(4004, "No sign of life");
-      } catch {
-        /* already gone */
-      }
+      } catch {}
     }
   }
 
@@ -884,7 +819,7 @@ export class Room extends DurableObject<Env> {
       for (const other of this.conns.values()) for (const propId of other.a.pk ?? []) owned.add(propId);
       for (const parked of this.parked.values()) if (parked[9] & PK.taken && !owned.has(parked[1])) release(parked[1]);
     }
-    if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // forget pairs, revoke the TURN credential ("l" tells the others)
+    if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
     if (c && c.a.id > 0) this.st.leave(c.a.jt, c.a.tok);
     if (ws === this.dpHolder) {
@@ -894,10 +829,6 @@ export class Room extends DurableObject<Env> {
     this.statsTick(true);
   }
 
-  /**
-   * A dropped thing put down or picked up. The room is the authority: messages are handled one at a time, so the
-   * first grab of an item wins, a later one finds it gone, and a refused drop is handed back to its dropper.
-   */
   private dropMessage(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
     if (!(c.a.fx! & FX_DROPS)) return this.strike(ws, c, 1);
     // a replaced or reaped socket: a late message on it must not count (the room vouches for what it handled)
@@ -930,10 +861,8 @@ export class Room extends DurableObject<Env> {
       c.grabTok -= 1;
       const gone = this.drops.sweep(now);
       if (gone.length) this.dropsChanged(gone);
-      // not here (any more): the grabber hears it is gone, so it stops waiting
       const r = onFoot ? this.drops.grab(id, a[0], a[2], now) : null;
       if (!r || !r.ok) {
-        // gone: it stops waiting and forgets it; not from there (too far, not on foot): it stays, try again
         this.send(ws, r && r.why === "gone" ? ["M", OP_GONE, id, 0] : ["M", OP_NOGRAB, id]);
         return;
       }
@@ -944,25 +873,20 @@ export class Room extends DurableObject<Env> {
     return this.strike(ws, c, 1);
   }
 
-  /** Items cleared away: tell the clients and keep the stash current. */
   private dropsChanged(ids: number[]): void {
     for (const id of ids) this.dropCast(["M", OP_GONE, id, 0]);
     this.dropsStash();
   }
 
-  /** To every joined client that understands dropped things. */
   private dropCast(m: unknown): void {
     const s = JSON.stringify(m);
     for (const [ws, c] of this.conns)
       if (c.a.id && c.a.fx! & FX_DROPS)
         try {
           ws.send(s);
-        } catch {
-          /* closed */
-        }
+        } catch {}
   }
 
-  /** Keep the table in one live socket's attachment (survives hibernation; no storage write). */
   private dropsStash(): void {
     try {
       let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;
@@ -980,12 +904,9 @@ export class Room extends DurableObject<Env> {
       if (!this.drops.empty) c.a.dp = this.drops.snapshot();
       else delete c.a.dp;
       h.serializeAttachment(c.a);
-    } catch {
-      /* a closing socket: the next change stashes again */
-    }
+    } catch {}
   }
 
-  /** keep the pending counters in one live socket's attachment (survives hibernation; no storage write) */
   private stStash(): void {
     try {
       let h: WebSocket | null = null;
@@ -997,9 +918,7 @@ export class Room extends DurableObject<Env> {
           try {
             delete old.a.sp;
             this.stHolder.serializeAttachment(old.a);
-          } catch {
-            /* closing */
-          }
+          } catch {}
       }
       this.stHolder = h;
       const c = h && this.conns.get(h);
@@ -1027,7 +946,6 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** At most one state batch per BATCH_MS; the timer only exists while states are pending, so the object can hibernate. */
   private scheduleFlush(): void {
     if (this.flushTimer) return;
     const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
@@ -1044,15 +962,12 @@ export class Room extends DurableObject<Env> {
       c.dirty = false;
       list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
       try {
-        ws.serializeAttachment(c.a); // keep the last state across hibernation
-      } catch {
-        /* socket closing */
-      }
+        ws.serializeAttachment(c.a);
+      } catch {}
     }
     if (list.length) this.broadcast(["S", now, list]);
   }
 
-  /** persist the parked-car poses, at most every 2 s (only resting poses trigger it). */
   private saveParked(): void {
     if (this.parkedSaveTimer) return;
     this.parkedSaveTimer = setTimeout(() => {
@@ -1064,9 +979,7 @@ export class Room extends DurableObject<Env> {
   private send(ws: WebSocket, m: unknown): void {
     try {
       ws.send(JSON.stringify(m));
-    } catch {
-      /* closed */
-    }
+    } catch {}
   }
 
   private broadcast(m: unknown, except?: WebSocket): void {
@@ -1075,14 +988,11 @@ export class Room extends DurableObject<Env> {
       if (ws === except || c.a.id === 0) continue;
       try {
         ws.send(s);
-      } catch {
-        /* closed */
-      }
+      } catch {}
     }
   }
 }
 
-/** A fresh Frostagram feed token (FEED_TOKEN_RE): 24 base-36 characters. */
 function feedToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join("");
 }

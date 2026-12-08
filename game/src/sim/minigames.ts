@@ -7,20 +7,17 @@
  */
 import { clamp, pick, toast } from "./state";
 import type { SimState } from "./types";
-import { reportScore } from "../scores/report"; // biggest fish
+import { reportScore } from "../scores/report";
 
 export type FishSpecies = "ahven" | "hauki" | "siika" | "made" | "harjus" | "nieria" | "kultaahven";
 
 export interface FishDef {
   fi: string;
   en: string;
-  /** relative bite chance */
   w: number;
   min: number;
   max: number;
-  /** lake record, kg */
   record: number;
-  /** €/kg the kitchen pays (the hut pays 60 %) */
   price: number;
 }
 
@@ -45,10 +42,8 @@ export interface MinigameState {
   pilkki: boolean;
   auger: boolean;
   cooler: Fish[];
-  /** personal best per species (kg) */
   best: Partial<Record<FishSpecies, number>>;
   caught: number;
-  /** game minute of the last show-off (fun only once in a while) */
   showT: number;
   molkky: { played: number; won: number };
 }
@@ -58,9 +53,7 @@ export type MinigameCommand =
   | { a: "catch"; sp: FishSpecies; kg: number }
   | { a: "sell"; where: "hut" | "kitchen" }
   | { a: "showOff"; audience: number }
-  /** pay the stake when a mölkky game starts */
   | { a: "molkkyStake"; bet: number }
-  /** a mölkky game ended (pot = what the winner takes, only paid when won) */
   | { a: "molkkyEnd"; won: boolean; bet: number; pot: number; quit?: boolean };
 
 export function minigamesOf(s: SimState): MinigameState {

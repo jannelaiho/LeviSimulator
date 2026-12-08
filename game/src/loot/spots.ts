@@ -27,13 +27,11 @@ export interface LootSpot {
   y: number;
   z: number;
   yaw: number;
-  /** up on a roof (hidden; the climb reward) */
   roof?: boolean;
   /** no clear room around it: never stocked (kept so every client numbers the spots the same) */
   dead?: boolean;
 }
 
-/** the relay roster carries 6 masks of 23 bits (src/loot/net.ts ROSTER_SPOTS) */
 export const MAX_SPOTS = 138;
 const RANGE = 2400;
 
@@ -47,7 +45,6 @@ const pointIn = (x: number, z: number, poly: [number, number][]): boolean => {
   return inside;
 };
 
-/** last build: spots moved clear of a wall, spots with no room at all (dead) */
 export const audit = { moved: 0, dead: 0 };
 
 export function lootSpots(world: World): LootSpot[] {
@@ -60,7 +57,6 @@ export function lootSpots(world: World): LootSpot[] {
   };
   const probe = new THREE.Vector3();
   // a spot must have room around it (CLEAR m: nothing pushes a circle that size, so you can walk up to it):
-  // try it where it is, else the nearest clear point on rings around it; nothing clear within 3.2 m = a dead spot
   // (kept in the list so the indices stay the same for everyone, never stocked)
   const CLEAR = 0.6;
   const clear = (x: number, z: number): boolean => {
@@ -96,7 +92,6 @@ export function lootSpots(world: World): LootSpot[] {
     out.push({ i: 0, cat, x: nx, y, z: nz, yaw, ...(roofY !== undefined ? { roof: true } : {}), ...(q ? {} : { dead: true }) });
   };
 
-  // fire sites: the tour kota / lean-to, the XC kota, the sled hill fire, fire baskets outside venues
   const fires: [number, number][] = [];
   if (TOURS_ENABLED) {
     const t = tourSites(f);
@@ -116,7 +111,6 @@ export function lootSpots(world: World): LootSpot[] {
     add("fire", x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4, a, 12);
   }
 
-  // venues: behind bars / clubs, rental shops, café / hotel / shop doors
   for (const v of f.venues) {
     if (!near(v.x, v.z)) continue;
     let ox = v.door[0] - v.x,
@@ -135,7 +129,6 @@ export function lootSpots(world: World): LootSpot[] {
       add("door", v.door[0] + sx * 3.8 + ox * 2.6, v.door[1] + sz * 3.8 + oz * 2.6, yaw, 12);
   }
 
-  // lift huts: bottom (beside the queue) and top
   for (const l of f.lifts) {
     const b = l.points[0],
       t = l.points[l.points.length - 1];
@@ -156,7 +149,6 @@ export function lootSpots(world: World): LootSpot[] {
     if (l.points.length > 1 && rnd() < 0.7) add("top", t[0] + ex * 6 + ez * 3, t[1] + ez * 6 - ex * 3, Math.atan2(-ex, -ez), 10);
   }
 
-  // ice: around the fishing camps, then out on the bigger lakes
   for (const L of iceField(f).lakes) {
     const c = L.camp;
     if (c) {
@@ -176,7 +168,6 @@ export function lootSpots(world: World): LootSpot[] {
     if (pointIn(x, z, lk.outline)) add("ice", x, z, rnd() * 6.28, 12);
   }
 
-  // roadside: cones and odd things along the main roads / streets
   for (const r of f.roads) {
     if (r.kind !== "main" && r.kind !== "street") continue;
     let acc = 60 + rnd() * 100;
@@ -199,7 +190,6 @@ export function lootSpots(world: World): LootSpot[] {
     }
   }
 
-  // cabins: by the woodpile at a gable end
   for (const b of f.buildings) {
     if (b.kind !== "cabin" && !b.logs) continue;
     if (b.points.length < 3 || rnd() > 0.3) continue;
@@ -221,7 +211,6 @@ export function lootSpots(world: World): LootSpot[] {
     add("cabin", mx + ox * 1.4, mz + oz * 1.4, Math.atan2(-ox, -oz), 20);
   }
 
-  // roofs: a few low buildings in the village you can climb (flat tops first, else the ridge)
   if (world.climbShapes) {
     const shapes: ClimbShape[] = [];
     for (const b of f.buildings) {
@@ -247,7 +236,6 @@ export function lootSpots(world: World): LootSpot[] {
     }
   }
 
-  // forest: off to the side of the lift lines, among the trees
   for (const l of f.lifts) {
     if (l.points.length < 2 || rnd() > 0.6) continue;
     const a = l.points[0],
@@ -267,9 +255,6 @@ export function lootSpots(world: World): LootSpot[] {
   return out;
 }
 
-// ---------------------------------------------------------------- today's stock
-
-/** 32-bit string hash (FNV-1a) */
 export function hashStr(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -287,11 +272,9 @@ const mix = (a: number, b: number, c: number): number => {
 
 export interface Stocked {
   kind: LootKind;
-  /** wallet owner (WALLET_OWNERS index) */
   owner: number;
 }
 
-/** What spot `sp` holds on world day `day` in room `room` (null = nothing today). Same for every client. */
 export function stock(sp: LootSpot, room: number, day: number): Stocked | null {
   if (sp.dead) return null;
   const c = CAT[sp.cat];

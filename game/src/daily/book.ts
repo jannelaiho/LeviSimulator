@@ -16,12 +16,10 @@ import { freshChar, cleanChar } from "../achievements/engine";
 import type { DailyGen, Pick } from "./gen";
 import { TPL_BY_ID, type Tier, type Tpl } from "./templates";
 
-/** a reward still to hand over (packs wait while the bag is full) */
 export interface DailyOwed {
   why: string;
   packs: number;
   money: number;
-  /** a pity bump for the receiving character's next card: r = rare+, e = epic+, l = legendary, f = special finish */
   pity: "" | "r" | "e" | "l" | "f";
 }
 
@@ -32,25 +30,19 @@ export interface DayRec {
   done: boolean[];
   bonusDone: boolean;
   all: boolean;
-  /** the "today's three are up" line was shown */
   told: boolean;
 }
 
 export interface DailyData {
   v: 1;
-  /** the highest day seen (clock guard) */
   top: number;
   cur: DayRec | null;
-  /** today's metrics (the engine's record; emptied at each new day) */
   ach: CharAch;
   streak: number;
   best: number;
-  /** last day with all three done */
   lastAll: number;
-  /** days with all three done (the last 60) */
   hist: number[];
   owed: DailyOwed[];
-  /** character id -> bufo packs opened, last seen (packs_opened is counted as a delta of this) */
   opened: Record<string, number>;
 }
 
@@ -75,14 +67,11 @@ export function cleanData(x: unknown): DailyData {
   };
 }
 
-/** what a tier pays (cards on: a pack and a little money; cards off: money only) */
 export function rewardOf(tier: Tier, cards: boolean): { packs: number; money: number } {
   const money = { easy: 15, medium: 25, spicy: 30, bonus: 20 }[tier];
   return cards ? { packs: 1, money } : { packs: 0, money: money + 25 };
 }
-/** all three done */
 export const allReward = (cards: boolean): Omit<DailyOwed, "why"> => (cards ? { packs: 1, money: 50, pity: "r" } : { packs: 0, money: 120, pity: "" });
-/** streak milestones: 3, 7, 14, 30 and every 30 days after */
 export function milestoneOf(streak: number, cards: boolean): Omit<DailyOwed, "why"> | null {
   const m = streak === 3 ? 0 : streak === 7 ? 1 : streak === 14 ? 2 : streak >= 30 && streak % 30 === 0 ? 3 : -1;
   if (m < 0) return null;
@@ -119,15 +108,10 @@ export class DailyBook {
     return this.d.cur?.day ?? this.d.top;
   }
 
-  /** the streak as it stands today (a missed day shows 0 before the next completion resets it) */
   streakNow(day = this.today): number {
     return this.d.lastAll >= day - 1 ? this.d.streak : 0;
   }
 
-  /**
-   * Move to `day` (from the clock). Returns true when a new day began. A day before `top` (clock set back) keeps
-   * the current one.
-   */
   roll(day: number): boolean {
     const d = this.d;
     if (!Number.isFinite(day)) return false;
@@ -144,7 +128,6 @@ export class DailyBook {
       all: false,
       told: false,
     };
-    // a new day counts from zero (the engine's record is emptied in place: the engine holds it)
     for (const k of Object.keys(d.ach.m)) delete d.ach.m[k];
     for (const k of Object.keys(d.ach.s)) delete d.ach.s[k];
     if (d.lastAll < day - 1) d.streak = 0;
@@ -163,7 +146,6 @@ export class DailyBook {
     return v;
   }
 
-  /** check today's list against the metrics; returns what just completed (rewards are queued in `owed`) */
   check(): DailyEvent[] {
     const c = this.d.cur;
     if (!c) return [];
@@ -174,7 +156,7 @@ export class DailyBook {
       c.done[i] = true;
       const owed: DailyOwed = { why: t.name, ...rewardOf(t.tier, this.cards), pity: "" };
       this.d.owed.push(owed);
-      out.push({ e: "done", i, tpl: t, pick: p, owed: { ...owed } }); // a copy: pay() empties the queued one
+      out.push({ e: "done", i, tpl: t, pick: p, owed: { ...owed } });
     });
     const b = c.bonus && TPL_BY_ID.get(c.bonus.id);
     if (c.bonus && b && !c.bonusDone && this.progress(c.bonus) >= c.bonus.n) {
@@ -202,10 +184,6 @@ export class DailyBook {
     return out;
   }
 
-  /**
-   * Hand over what fits. host.packs(n) returns how many packs fit (MAX_PACKS); pity(kind) bumps the receiving
-   * character's next card. Returns what was handed over.
-   */
   pay(host: { packs: (n: number) => number; money: (n: number) => void; pity: (k: "r" | "e" | "l" | "f") => void }): {
     packs: number;
     money: number;
@@ -233,7 +211,6 @@ export class DailyBook {
     return got;
   }
 
-  /** packs still waiting for room in the bag */
   waiting(): number {
     return this.d.owed.reduce((a, o) => a + o.packs, 0);
   }

@@ -1,11 +1,4 @@
 // Node unit checks for Tuikkuu, the panorama restaurant (src/interiors/tuikku.ts, src/world/tuikku.ts): its two
-// menus price and group every row like any other counter on the choice wheel; inside, every counter has a solid
-// within reach with an open customer side (the counter-face rule), every point, spot and seat is in a room, and the
-// standing guests, the stair landings and the way in are clear of the solids; outside, building the site before
-// the props moves no knockable prop, so a client with the flag off (an old one during a deploy) and one with it on
-// agree on every prop id.
-//   node tests/tuikku-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// Bundled in memory with esbuild like tests/seats-unit.mjs; a do-nothing canvas stands in while the world builds.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -92,7 +85,6 @@ const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
 const venue = f.venues.find((v) => v.name === "Tuikkuu");
 ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keeps its id and kind (${venue?.id} ${venue?.kind})`);
 
-// ---- the menus on the choice wheel
 {
   const groups = new Set(M.COUNTER_GROUPS.map((g) => g.id));
   for (const kind of ["counter", "bar"]) {
@@ -110,14 +102,11 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
   }
 }
 
-// ---- the interior: counters, spots, seats, stairs
 {
   const seed = M.hashStr(venue.id + ":" + venue.kind);
   const lay = M.tuikkuLayout({ id: venue.id, kind: venue.kind, name: venue.name, area: 300 }, new M.Rand(seed), seed);
   const inRoom = (x, z) => lay.rooms.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
   const inSolid = (x, z, m = 0) => lay.solids.find((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
-  // the counter-face rule (open pull request #63, src/interiors/counterFaces.ts): the nearest solid side the point
-  // stands square in front of, within 1.3 m, is where the customer is served
   const FACE_SEARCH_M = 1.3;
   const sideOf = (r, x, z) => {
     const dx = Math.max(r.x0 - x, 0, x - r.x1),
@@ -155,7 +144,6 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
   for (const s of lay.seats) if (!inRoom(s.x, s.z)) lost.push(`seat ${s.type}`);
   ok(lost.length === 0, `every point, spot and seat is in a room (${lost.slice(0, 4).join(", ") || "all"})`);
   const stuck = [];
-  // (staff and the DJ stand behind their counters and booth, seated people on their furniture)
   for (const s of lay.spots)
     if (s.seat === undefined && s.act !== "staff" && s.act !== "dj" && inSolid(s.x, s.z)) stuck.push(`${s.role} ${s.x.toFixed(1)},${s.z.toFixed(1)}`);
   ok(stuck.length === 0, `no standing guest inside a solid (${stuck.slice(0, 4).join("; ") || "none"})`);
@@ -167,7 +155,6 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
   ok(inRoom(lay.spawn.x, lay.spawn.z) && !inSolid(lay.spawn.x, lay.spawn.z, 0.3), "the way in is in the hall, clear of the furniture");
   const groups = M.roomGroups(lay.rooms);
   ok(new Set(groups).size === 2, `the hall and the fell buffet are apart: people downstairs are not drawn upstairs (${groups.join(",")})`);
-  // every other room: rooms joined by a door or a window are in one group, so nobody visible is hidden
   const split = [];
   for (const v of f.venues) {
     const b = f.buildings.find((q) => q.venueId === v.id);
@@ -186,14 +173,12 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
   ok(col.exitZones.length >= 1, `walking back out through the door leaves (${col.exitZones.length} exit zone)`);
 }
 
-// ---- outside: the deck and furniture before the props move no knockable prop (old and new clients agree on ids)
 {
   const hb = readFileSync(W + meta.heightFile);
   const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
   const terrain = M.buildTerrain(hf, { image: {} }, 2);
   const info = console.info;
   console.info = noop;
-  /** the props as world/index.ts places them, with or without the restaurant's site */
   const propsOf = (withSite) => {
     const q = new M.WorldQueries(f, meta.size / 2);
     q.groundAt = (x, z) => hf.heightAt(x, z);
@@ -209,7 +194,6 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
     keepClear.doors(town.doors, f.venues);
     const props = new M.Props(hf, f, q, town, glow, [], terrain.uniforms, keepClear);
     new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-    // the open-area dressing adds its own knockables after these and keeps off the site; it ships on clients that
     // already build the site, so only the ones placed before it must agree
     const streetProps = props.knockRecs.length;
     props.finishOpenYards();

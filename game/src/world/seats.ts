@@ -20,23 +20,17 @@ export interface SeatSpot {
   yaw: number;
   h: number;
   w: number;
-  /** knockable id (street benches): no seat while it is knocked down */
   kid?: number;
-  /** the surface is level at y + h: the height above the ground is measured per slot */
   flat?: boolean;
 }
 
-/** Stable yard-seat ids distinguish hot tubs from ordinary benches and chairs. */
 export function isHotTubSeat(key: string): boolean {
   return key.startsWith("y:hotTubs:");
 }
 
-/** room per sitter along a bench (m) */
 export const SEAT_ROOM = 0.6;
-/** seat heights above the ground somebody can sit at with their feet on the ground (m) */
 export const SEAT_H_MIN = 0.3;
 export const SEAT_H_MAX = 0.58;
-/** benches in the props' knockables: sitting line 0.05 m behind the middle of the slats, seat top ~0.48 m, 1.5 m between the armrests */
 const BENCH = { back: 0.05, h: 0.48, w: 1.5 };
 
 const list: SeatSpot[] = [];
@@ -57,7 +51,6 @@ function benches(): void {
   benchesIn = true;
   for (const k of props.knockables()) {
     if (k.kind !== "bench") continue;
-    // bench front = its local +z; a sitter faces that way (yaw + π), hips a little behind the middle
     const fx = Math.sin(k.yaw),
       fz = Math.cos(k.yaw);
     insert({
@@ -85,7 +78,6 @@ export function addSeat(key: string, x: number, z: number, y: number, yaw: numbe
   insert(s);
 }
 
-/** Seats with any part within r of (x, z) (knocked-over benches left out). */
 export function seatsNear(x: number, z: number, r: number, out: SeatSpot[] = []): SeatSpot[] {
   benches();
   out.length = 0;
@@ -108,28 +100,21 @@ export function seatsNear(x: number, z: number, r: number, out: SeatSpot[] = [])
   return out;
 }
 
-/** How many sit side by side. */
 export const slotsOf = (s: SeatSpot): number => Math.max(1, Math.floor(s.w / SEAT_ROOM + 1e-6));
 
-/** Hip position of slot i (into `out` when given). */
 export function slotAt(s: SeatSpot, i: number, out: { x: number; z: number } = { x: 0, z: 0 }): { x: number; z: number } {
   const n = slotsOf(s);
   const o = (i - (n - 1) / 2) * (s.w / n);
-  // right of a sitter facing yaw = (cos yaw, -sin yaw)
   out.x = s.x + Math.cos(s.yaw) * o;
   out.z = s.z - Math.sin(s.yaw) * o;
   return out;
 }
 
-/** Height of the seat's surface above `ground`, the ground height (World.heightAt) under a slot's hip point. */
 export const slotHeight = (s: SeatSpot, ground: number): number => (s.flat ? s.y + s.h - ground : s.h);
-/** Can somebody sit at this height above the ground (feet on the ground, not crouching on a kerb)? A seat at a limit
- * counts: its height comes out of a subtraction, a hair over or under. */
 export const sittable = (h: number): boolean => h >= SEAT_H_MIN - 1e-6 && h <= SEAT_H_MAX + 1e-6;
 
 const tmp: SeatSpot[] = [];
 const _slot = { x: 0, z: 0 };
-/** Seat height for somebody sitting at (x, z) on ground height y (remote players), or the usual bench height. */
 export function seatHeightAt(x: number, z: number, y: number): number {
   let best = 0.48,
     bd = 0.5;
@@ -145,11 +130,9 @@ export function seatHeightAt(x: number, z: number, y: number): number {
   return best;
 }
 
-/** debug / tests */
 export const SEATS_DEBUG = { list, count: () => list.length };
 (globalThis as { __seats?: unknown }).__seats = { list, seatsNear, slotsOf, slotAt, slotHeight, sittable };
 
-// ---------------------------------------------------------------- (npcsit) who sits where: NPCs and players share the slots
 /**
  * Slot keys: `${seat.key}:${i}` for seat slots (same as PlayerState.bench.key), the terrace chair's own key
  * (`w:chair:<venue>`). NPC sitters (src/npc/sitters.ts) claim a slot when they pick it: soft while still walking
@@ -164,17 +147,12 @@ export interface SlotClaim {
 const claims = new Map<string, SlotClaim>();
 export const slotKeyOf = (s: SeatSpot, i: number): string => `${s.key}:${i}`;
 export const seatUse = {
-  /** src/player/sit.ts: hip points of the players seated right now (the local one with its slot key, remote ones by position) */
   players: null as null | ((out: { x: number; z: number; key: string | null }[]) => number),
-  /** src/player/sit.ts: a spawn (terrace chair) is gone: picked up / carried off (src/sim/crime.ts spawnTaken) */
   gone: null as null | ((key: string) => boolean),
   claims,
 };
-/** An NPC's claim on a slot (undefined = none). */
 export const slotClaim = (key: string): SlotClaim | undefined => claims.get(key);
-/** Is the slot held by a seated (or sitting-down) NPC? The player's "Sit down" skips those. */
 export const npcSeated = (key: string): boolean => claims.get(key)?.hard === true;
-/** Claim (or re-claim) a slot for `who`; false when someone else holds it. */
 export function claimSlot(key: string, who: object, hard: boolean): boolean {
   const c = claims.get(key);
   if (c && c.who !== who) return false;
@@ -185,4 +163,4 @@ export function claimSlot(key: string, who: object, hard: boolean): boolean {
 export function releaseSlot(key: string, who: object): void {
   if (claims.get(key)?.who === who) claims.delete(key);
 }
-Object.assign((globalThis as { __seats?: object }).__seats ?? {}, { claims, npcSeated }); // tests
+Object.assign((globalThis as { __seats?: object }).__seats ?? {}, { claims, npcSeated });

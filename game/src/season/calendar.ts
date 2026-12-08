@@ -28,22 +28,15 @@ export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek
 export interface Season {
   id: SeasonId;
   name: string;
-  /** Helsinki local date "YYYY-MM-DD" */
   dateKey: string;
-  /** Helsinki local month (1..12), day, hour (0..23), minute */
   month: number;
   day: number;
   hour: number;
   minute: number;
-  /** true in summer, when the game keeps its winter default */
   offSeason: boolean;
-  /** extra daylight 0 (polar night) .. 1 (spring: sun all day) */
   daylight: number;
-  /** crowd multiplier for NPC skiers / pedestrians / bars */
   crowd: number;
-  /** snow cover 0.3 (early season) .. 1 */
   snowCover: number;
-  /** Christmas content: 0 none, 0.3 lights only, 0.6 decorations (New Year window), 0.75 advent (market, Santa), 1 densest */
   xmas: number;
 }
 
@@ -59,7 +52,6 @@ const NAMES: Record<SeasonId, string> = {
 };
 
 const fmtCache: { f: Intl.DateTimeFormat | null } = { f: null };
-/** Helsinki local calendar parts of a wall-clock time. */
 export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h: number; mi: number } {
   try {
     if (!fmtCache.f)
@@ -76,7 +68,6 @@ export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h
     for (const p of fmtCache.f.formatToParts(new Date(ms))) if (p.type !== "literal") o[p.type] = Number(p.value);
     return { y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute };
   } catch {
-    // no Intl time-zone data: approximate EET (+2) / EEST (+3, end of March .. end of October)
     const g = new Date(ms + 2 * 3600_000);
     const mo = g.getUTCMonth() + 1;
     const dst = mo > 3 && mo < 11 ? 3600_000 : 0;
@@ -95,10 +86,9 @@ function idOf(mo: number, d: number): { id: SeasonId; off: boolean } {
   if ((mo === 4 && d >= 25) || (mo === 5 && d <= 5)) return { id: "vappu", off: false };
   if (mo === 3 || mo === 4 || mo === 5) return { id: "spring", off: false };
   if (mo === 10 || mo === 11) return { id: "early", off: false };
-  return { id: "kaamos", off: true }; // June .. September: the game stays in winter
+  return { id: "kaamos", off: true };
 }
 
-/** True during the real New Year minutes (Helsinki 23:50 Dec 31 .. 00:20 Jan 1): bonus extra-large show. */
 export function realNewYear(ms: number): boolean {
   const p = helsinkiParts(ms);
   return (p.mo === 12 && p.d === 31 && p.h === 23 && p.mi >= 50) || (p.mo === 1 && p.d === 1 && p.h === 0 && p.mi < 20);
@@ -108,7 +98,6 @@ export function realNewYear(ms: number): boolean {
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
-  // daylight: polar night in Dec / early Jan, then the sun comes back (Levi 67.8° N)
   let daylight = 0;
   if (p.mo === 1) daylight = Math.max(0, (p.d - 6) / 25) * 0.25;
   else if (p.mo === 2) daylight = 0.25 + (p.d / 28) * 0.25;

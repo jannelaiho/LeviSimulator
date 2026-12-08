@@ -18,48 +18,26 @@
  * Old clients ignore A / I / D; old servers strike a / i / d (harmless) and never answer "I": voice says unavailable.
  */
 
-/** start a connection to a voice-on player closer than this (m) … */
 export const VOICE_CONNECT_M = 35;
-/** … and drop it once they are farther than this (hysteresis) */
 export const VOICE_DROP_M = 50;
-/** at most this many simultaneous voice connections (the nearest) */
 export const VOICE_MAX_PEERS = 6;
 /** server: signalling only between players this close (cm; drop range + lag slack) */
 export const VOICE_SERVER_RANGE_CM = 6500;
-/** server: an approved pair may keep signalling (ICE restart, bye) while one of them is indoors for this long */
 export const VOICE_PAIR_KEEP_MS = 30 * 60_000;
-/** longest SDP accepted (an audio-only, Opus-only offer with a few relay candidates is ~1.2–2 KB) */
 export const VOICE_SDP_MAX = 4000;
 /** longest raw "d" message the room accepts (the room's normal cap is MAX_MSG_BYTES = 1 KB) */
 export const VOICE_MSG_MAX = 4200;
-/** TURN credential lifetime (s); the client refreshes ~3 min early and restarts ICE */
 export const VOICE_TTL_S = 20 * 60;
 /** one credential request per this many ms per connection */
 export const VOICE_CRED_MIN_MS = 20_000;
-/** share of a credential's lifetime its connections actually carry voice: push-to-talk ~15 % of the time,
- *  Opus DTX sends almost nothing in silence, and in the meeting room one person speaks at a time. The estimate
- *  ledger (used whenever Cloudflare's usage figure is missing or stale) counts this, not the all-talking worst case,
- *  which would end a 10-40 player day after 1.5-6 h. The caps still hold on the real figure whenever it is fresh. */
 export const VOICE_DUTY = 0.15;
-/** egress one credential is expected to cause in its lifetime, for the budget guard (bytes): TTL × peers × 2 billed
- *  legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) × VOICE_DUTY */
-export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY); // + 1: a call partner on top of the nearest // × duty
-/** the team meeting room (src/interiors/meetroom.ts, 12 seats): everyone at the table hears everyone */
+export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY);
 export const VOICE_MEET_ROOM = "meetroom";
 export const VOICE_MEET_PEERS = 11;
-/**
- * Open mic in the meeting room (the player's own choice, persisted, default off): while they are inside
- * the room with it on and not muted (T / TALK toggles mute there) their microphone is live without holding T.
- */
 export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
   return inMeet && optOn && !muted && hasMic;
 }
 
-/**
- * With open mic the player has one mute, carried through the meeting room's door: muted outside, the room's open
- * mic starts muted (muted means nothing leaves); muted or unmuted in the room, they come out the same. With
- * push-to-talk there is no mute to carry: the room mic starts live, as the player chose it.
- */
 export function meetMuteOnEntry(mode: string, openMuted: boolean): boolean {
   return mode === "open" && openMuted;
 }
@@ -77,7 +55,6 @@ export function callHearsMic(hasMic: boolean, mode: string, callMuted: boolean, 
   return hasMic && mode !== "listen" && !callMuted && !ownMute;
 }
 
-/** What the mic chip shows: the room open mic first, then the player's own open mic (T mutes it), then push-to-talk. */
 export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "live" | "idle";
 export function micChip(canTalk: boolean, roomMic: boolean, mode: string, openMuted: boolean, on: boolean): MicChip {
   if (!canTalk) return "listen";
@@ -109,50 +86,35 @@ const CHIP_TOUCH: Record<MicChip, string> = {
 export function micChipText(c: MicChip, touch: boolean): string {
   return (touch ? CHIP_TOUCH : CHIP_DESK)[c];
 }
-/** a click or tap on the chip mutes and unmutes the player's own open mic (the room mic keeps T / Talk) */
 export function micChipToggles(c: MicChip): boolean {
   return c === "open-live" || c === "open-quiet" || c === "open-muted";
 }
-/**
- * What the touch Talk button does: hold to talk, or, with the player's own open mic already open, a tap mutes and
- * unmutes. Before the microphone is open a press asks for it, as on push-to-talk.
- */
 export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMuted: boolean): "talk" | "mute" | "unmute" {
   if (roomMic || mode !== "open" || !hasMic) return "talk";
   return openMuted ? "unmute" : "mute";
 }
-/** how many voice connections a player keeps, by the interior they are in */
 export function voicePeerLimit(interior?: string | null): number {
   return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
 }
-/** the budget reservation for a credential minted for a player in this interior */
 export function voiceReserveBytes(interior?: string | null): number {
-  return Math.round(VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY); // × duty
+  return Math.round(VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY);
 }
-/** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
 export const VOICE_MONTH_GB = 700;
 export const VOICE_DAY_GB = 25;
 
 export type SignalKind = "o" | "a" | "b" | "r";
 const KINDS = new Set(["o", "a", "b", "r"]);
 
-/** A relay candidate line ("a=candidate:…" in SDP or bare "candidate:…"): foundation component transport priority addr port typ relay … */
 const RELAY_RE = /^(a=)?candidate:[^\s]+ \d+ (udp|tcp) \d+ [^\s]+ \d+ typ relay(\s|$)/i;
 
 export function isRelayCandidate(line: string): boolean {
   return RELAY_RE.test(line.trim());
 }
 
-/** Blank the related address / port of a relay candidate (it is the client's own public / local address). */
 export function scrubCandidate(line: string): string {
   return line.replace(/ raddr [^\s]+/i, " raddr 0.0.0.0").replace(/ rport \d+/i, " rport 0");
 }
 
-/**
- * Keep only what a relay-only audio session needs: relay candidates (raddr scrubbed), no host / srflx / prflx /
- * mDNS candidates, no addresses in c= / o= / a=rtcp. Returns null if it is not an SDP or too long; `relay` = how
- * many relay candidates remain (an offer / answer with 0 is useless and is not sent).
- */
 export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
   if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX || !sdp.startsWith("v=0")) return null;
   const out: string[] = [];
@@ -160,7 +122,7 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
   for (const raw of sdp.split(/\r?\n/)) {
     const line = raw.trimEnd();
     if (!line) continue;
-    if (/[^\x20-\x7e]/.test(line)) return null; // SDP is ASCII
+    if (/[^\x20-\x7e]/.test(line)) return null;
     if (/^a=candidate:/i.test(line)) {
       if (!isRelayCandidate(line)) continue;
       out.push(scrubCandidate(line));
@@ -177,18 +139,16 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
       out.push(f.join(" "));
       continue;
     }
-    if (/^a=rtcp:/i.test(line)) continue; // "a=rtcp:9 IN IP4 x" (rtcp-mux is used anyway)
+    if (/^a=rtcp:/i.test(line)) continue;
     out.push(line);
   }
   return { sdp: out.join("\r\n") + "\r\n", relay };
 }
 
-/** Every candidate in an SDP (for tests / self-checks). */
 export function sdpCandidates(sdp: string): string[] {
   return sdp.split(/\r?\n/).filter((l) => /^a=candidate:/i.test(l));
 }
 
-/** true if the SDP could reveal a non-relay address (used by the e2e privacy check). */
 export function sdpLeaks(sdp: string): string | null {
   for (const l of sdp.split(/\r?\n/)) {
     if (/^a=candidate:/i.test(l)) {
@@ -202,8 +162,6 @@ export function sdpLeaks(sdp: string): string | null {
   return null;
 }
 
-/** Opus tuned for voice: mono, DTX (no packets in silence), in-band FEC, capped bitrate. Applied to the SDP we send
- *  (its fmtp tells the OTHER side's encoder how to send to us). */
 export function tuneOpus(sdp: string, maxKbps = 28): string {
   const m = /^a=rtpmap:(\d+) opus\/48000[^\r\n]*$/im.exec(sdp);
   if (!m) return sdp;
@@ -231,7 +189,6 @@ export function validSignal(m: unknown[], from = 1): { to: number; kind: SignalK
   return { to, kind: kind as SignalKind, sdp };
 }
 
-/** Only TURN urls survive (no STUN: with relay-only ICE it is useless, and nothing else belongs there). */
 export function cleanIceServers(list: unknown): { urls: string[]; username: string; credential: string }[] {
   const out: { urls: string[]; username: string; credential: string }[] = [];
   const arr = Array.isArray(list) ? list : list && typeof list === "object" ? [list] : [];
@@ -261,35 +218,25 @@ export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
   return meTalker || themTalker;
 }
 
-// ------------------------------------------------------------------ who to connect to
-
 export interface VoiceCand {
   id: number;
   /** metres; Infinity = not hearable (different interiors) */
   d: number;
 }
 
-/**
- * The set of players to be connected to: keep current peers up to VOICE_DROP_M, add new ones up to VOICE_CONNECT_M,
- * nearest first, at most `max`.
- */
 export function pickPeers(cands: VoiceCand[], current: Set<number>, max = VOICE_MAX_PEERS): Set<number> {
   const ok = cands.filter((c) => Number.isFinite(c.d) && c.d <= (current.has(c.id) ? VOICE_DROP_M : VOICE_CONNECT_M));
   ok.sort((a, b) => a.d - b.d || a.id - b.id);
   return new Set(ok.slice(0, max).map((c) => c.id));
 }
 
-/** Voice level by distance (m): full up to 3 m, then falls off to 0 at VOICE_DROP_M. Muffled = through a wall / door. */
 export function voiceGain(d: number, muffled: boolean): number {
   if (!Number.isFinite(d)) return 0;
   const k = d <= 3 ? 1 : Math.max(0, 1 - (d - 3) / (VOICE_DROP_M - 3));
   return k * k * (muffled ? 0.45 : 1);
 }
 
-// ------------------------------------------------------------------ budget guard (worker)
-
 export interface BudgetState {
-  /** "YYYY-MM-DD" (UTC) -> bytes reserved that day (the estimate, used alone when there is no analytics) */
   days: Record<string, number>;
   /** real TURN egress from Cloudflare analytics: last 30 days, today (UTC), and when it was read (ms) */
   real?: number;
@@ -301,12 +248,9 @@ export interface BudgetState {
 
 export const dayKey = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** a reservation still counts on top of the real figure while its credential may be in use after that read */
 const PEND_SLACK_MS = VOICE_TTL_S * 1000 + 5 * 60_000;
-/** the real figure counts alone (plus what it cannot have seen yet) while it is this fresh (read every 15 min) */
 export const VOICE_REAL_FRESH_MS = 3600_000;
 
-/** which figure the guard measures with: the fresh real one, a stale real one (max with the estimate), or the estimate alone */
 export function budgetSource(st: BudgetState, now: number): "real" | "stale" | "estimate" {
   if (st.realT === undefined || st.real === undefined) return "estimate";
   return now - st.realT <= VOICE_REAL_FRESH_MS ? "real" : "stale";
@@ -326,7 +270,6 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
   st.pend = (st.pend ?? []).filter(([t]) => now - t < 2 * PEND_SLACK_MS + 3600_000);
   const today = dayKey(now);
-  // the estimate: every reservation of the last 30 days / today
   let estMonth = 0;
   for (const v of Object.values(st.days)) estMonth += v;
   const estDay = st.days[today] ?? 0;
@@ -338,7 +281,6 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
     for (const [t, b] of st.pend) if (t > st.realT! - PEND_SLACK_MS) pending += b;
     month = st.real! + pending;
     day = (dayKey(st.realT!) === today ? (st.realDay ?? 0) : 0) + pending;
-    // a stale real figure: whichever says more, it plus what came since, or the estimate (voice keeps running)
     if (src === "stale") (month = Math.max(month, estMonth)), (day = Math.max(day, estDay));
   }
   if (month + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
@@ -347,17 +289,15 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
   return true;
 }
 
-// ------------------------------------------------------------------ (call) phone calls between two players
-
 /**
  * Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup"
  *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick) | "ringing" | "cancel" |
  *            "accept" | "live" | "decline" (extra "u" = not available) | "hangup" | "fail" (extra = why).
  * An accepted call lets the two exchange signalling ("d" with a 5th element "c") at any distance in the room.
  */
-export const CALL_RING_MS = 25_000; // server: an unanswered ring expires (clients give up at 20 s)
-export const CALL_RING_MIN_MS = 10_000; // one ring per caller per 10 s
-export const CALL_REDIAL_MS = 30_000; // no re-ringing the same player within 30 s of a decline
+export const CALL_RING_MS = 25_000;
+export const CALL_RING_MIN_MS = 10_000;
+export const CALL_REDIAL_MS = 30_000;
 export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup";
 const CALL_OPS = new Set<string>(["ring", "cancel", "accept", "decline", "hangup"]);
 export interface CallState {
@@ -365,7 +305,6 @@ export interface CallState {
   st: "out" | "in" | "live";
   t: number;
 }
-/** per-player call bookkeeping (the worker keeps it in its per-connection voice state) */
 export interface CallSlot {
   call?: CallState | null;
   ringT?: number;
@@ -373,7 +312,6 @@ export interface CallSlot {
 }
 export interface CallSide {
   id: number;
-  /** voice chat on (a player with voice off cannot be called or call) */
   voice: boolean;
   s: CallSlot;
 }
@@ -388,7 +326,6 @@ export function validCall(m: unknown[], from = 1): { op: CallOpName; to: number;
   return { op: op as CallOpName, to, reason: r as string };
 }
 
-/** the call a side is in right now (an unanswered ring older than CALL_RING_MS no longer counts) */
 export function activeCall(s: CallSlot, now: number): CallState | null {
   const c = s.call;
   return c && (c.st === "live" || now - c.t < CALL_RING_MS) ? c : null;
@@ -401,10 +338,6 @@ export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
   return !!ca && !!cb && ca.st === "live" && cb.st === "live" && ca.peer === b.id && cb.peer === a.id;
 }
 
-/**
- * The server's call state machine for one message from `a` about `b` (null = not in the room). Mutates both
- * slots; returns what to send to each side (the worker adds the caller's nick to "ring").
- */
 export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = ""): { toA?: unknown[]; toB?: unknown[] } {
   const bid = b?.id ?? 0;
   const ca = activeCall(a.s, now),

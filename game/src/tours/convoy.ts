@@ -14,30 +14,23 @@ import { curvatureAt, pathAt, pathNear, type PathHit, type PathPt, type TPath } 
 export type ConvoyEvent = "go" | "overtake" | "off" | "slow" | "close" | "break" | "resume" | "finish" | "kill" | "bump" | "back";
 
 export interface ConvoySled {
-  /** distance along the loop (not wrapped) */
   s: number;
   v: number;
   x: number;
   z: number;
   yaw: number;
-  /** steering hint -1..1 for the rider's pose */
   steer: number;
 }
 
 export interface ConvoyRun {
-  /** brief: engines idling at the start · out · break: parked at the lean-to · back · done · killed */
   phase: "brief" | "out" | "break" | "back" | "done" | "killed";
   t: number;
   guide: ConvoySled;
-  /** the two tourists behind you */
   tail: ConvoySled[];
-  /** your progress along the loop (not wrapped), distance from the centre line, signed offset */
   ps: number;
   pd: number;
   pu: number;
-  /** guide.s - ps */
   gap: number;
-  /** score keeping: samples in the slot / all samples, tellings-off */
   good: number;
   total: number;
   sampleT: number;
@@ -48,31 +41,25 @@ export interface ConvoyRun {
   offT: number;
   aheadT: number;
   footT: number;
-  /** cooldowns for the guide's remarks */
   nagT: number;
   /** the break: seconds parked, sausage eaten */
   breakT: number;
   ate: boolean;
   /** seconds the guide still waits before pulling away (everyone climbing back on) */
   holdT: number;
-  /** final score 0..100 (set at "finish") */
   score: number;
   ev: ConvoyEvent[];
 }
 
-/** your slot behind the guide (m) and how far off the centre line still counts as "in line" */
 export const SLOT_MIN = 7;
 export const SLOT_MAX = 34;
 export const LINE_HW = 6;
-/** off the trail: warning distance, and how long / how far until the kill switch */
 const OFF_WARN = 16;
 const OFF_KILL_D = 45;
 const OFF_KILL_T = 7;
 const OFF_KILL_FAR = 130;
-/** guide's cruise speed (m/s) and lateral acceleration budget in bends */
 const CRUISE = 9.5;
 const A_LAT = 3.2;
-/** you start this far behind the guide; the tourists behind you */
 export const START_GAP = 9;
 export const TAIL_GAP = 9;
 
@@ -88,7 +75,6 @@ function place(c: ConvoySled, path: TPath, side = 0): void {
   c.steer = clamp(curvatureAt(path, c.s + 2, 5) * 9, -1, 1) * (c.v > 0.5 ? 1 : 0);
 }
 
-/** startS: where the guide's sled waits (distance along the loop). The player's slot is START_GAP behind it. */
 export function newConvoy(path: TPath, startS: number): ConvoyRun {
   const mk = (s: number): ConvoySled => ({ s, v: 0, x: 0, z: 0, yaw: 0, steer: 0 });
   const r: ConvoyRun = {
@@ -121,7 +107,6 @@ export function newConvoy(path: TPath, startS: number): ConvoyRun {
   return r;
 }
 
-/** Where the player's snowmobile starts: [x, z, yaw]. */
 export function playerSlot(path: TPath, startS: number): [number, number, number] {
   pathAt(path, startS - START_GAP, P);
   return [P.x, P.z, Math.atan2(-P.tx, -P.tz)];
@@ -139,25 +124,18 @@ function follow(c: ConvoySled, target: number, vmax: number, path: TPath, dt: nu
 }
 
 export interface ConvoyInput {
-  /** the player's snowmobile (or the player on foot) */
   x: number;
   z: number;
   speed: number;
-  /** sitting on the tour snowmobile */
   mounted: boolean;
 }
 
-/**
- * One step. stopS = where the guide parks for the break, endS = where the loop ends (>= stopS; the guide's sled
- * started at endS - path.len).
- */
 export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: number, endS: number, dt: number): void {
   r.ev.length = 0;
   if (r.phase === "done" || r.phase === "killed") return;
   r.t += dt;
   r.nagT -= dt;
 
-  // ---- where you are along the trail (search near the last known place only: the loop passes close to itself)
   pathNear(path, inp.x, inp.z, H, ((r.ps % path.len) + path.len) % path.len, 70);
   const base = Math.floor(r.ps / path.len) * path.len;
   let ps = base + H.s;
@@ -178,17 +156,14 @@ export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: n
     }
   } else if (riding) {
     const target = r.phase === "out" ? stopS : endS;
-    // wait for a straggler: slow down past 45 m, stop past 70 m
     const lag = r.gap;
     if (r.holdT > 0) r.holdT -= dt;
     const pace = r.holdT > 0 || r.pd > OFF_WARN + 10 || lag > 70 ? 0 : lag > 45 ? 3.5 : lag < 10 ? CRUISE + 1.5 : CRUISE;
     follow(g, target, pace, path, dt);
-    // the tourists stay behind you while you are on the trail in front of them, else they close up on the guide
     const you = r.pd < LINE_HW + 4 && r.ps < g.s ? r.ps : g.s;
     follow(r.tail[0], Math.min(g.s - START_GAP - TAIL_GAP, you - TAIL_GAP), CRUISE + 2, path, dt);
     follow(r.tail[1], r.tail[0].s - TAIL_GAP, CRUISE + 2, path, dt);
 
-    // ---- score: a sample twice a second while the convoy is under way
     if (r.holdT <= 0 && g.s > 8) r.sampleT += dt;
     if (r.sampleT >= 0.5) {
       r.sampleT -= 0.5;
@@ -196,7 +171,6 @@ export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: n
       if (inp.mounted && r.gap >= SLOT_MIN && r.gap <= SLOT_MAX && r.pd <= LINE_HW) r.good++;
     }
 
-    // ---- tellings-off
     if (inp.mounted && r.gap < -2 && r.pd < 25) {
       r.aheadT += dt;
       if (r.aheadT > 0.6 && r.nagT <= 0) {
@@ -250,7 +224,6 @@ export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: n
   } else if (r.phase === "break") {
     r.breakT += dt;
     for (const c of [g, ...r.tail]) c.v = 0;
-    // wandered off during the break
     if (r.pd > OFF_KILL_FAR) {
       r.phase = "killed";
       r.ev.push("kill");
@@ -258,7 +231,6 @@ export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: n
   }
 }
 
-/** The break is over (the glue calls this once you've eaten, or sat it out, and are back on the sled). */
 export function resumeConvoy(r: ConvoyRun): void {
   if (r.phase !== "break") return;
   r.phase = "back";

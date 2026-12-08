@@ -30,7 +30,6 @@ export default defineFeature(
             const molkky = games?.molkky.spot;
             return {
               spots: interactionSpots.all(),
-              // slope maps and trail maps are spots; the yards' notice boards have no front
               boards: ctx.maybe("things")?.boards.filter((b) => b.kind === "notice"),
               games: molkky ? [{ id: "game:molkky" as const, ...molkky }] : [],
             };

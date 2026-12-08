@@ -22,12 +22,10 @@ export default defineFeature(
             camera: ctx.camera,
             interiorTag: (id) => interiors.remoteTag(id),
             profileId: () => profiles.playing?.id ?? "",
-            // the phone is built after this mounts; calls only look for it once one rings
             phone: () => ctx.maybe("phone") ?? null,
             covered: () => ctx.ui.overlayOpen(),
           }),
         )
-        // Do-not-disturb on the phone turns notification banners into badges
         .then((v) => void (ctx.get("notifier").dnd = () => v.calls.dnd))
         .catch((e) => console.warn("[voice] failed to load", e));
     },

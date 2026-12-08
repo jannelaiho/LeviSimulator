@@ -1,19 +1,15 @@
 // Snow depth / softness queries from the same world-space masks the terrain shader uses (src/world/surface.ts):
-// ploughed roads and footpaths are packed, groomed pistes firm, building yards trampled, lakes thin wind-swept
-// snow over ice, everything else knee-deep powder.
-//
 //   snowSoftness(x, z)  0..1 (1 = untouched deep powder, ~0.1 = ploughed road)  -> how deep tracks are pressed
 //   snowSinkAt(x, z)    metres a standing character visually sinks in (0 on roads / pistes, 0.12-0.25 in powder)
-//
 // Indoors is the caller's business (interiors are separate scenes): don't call these for state.interior.
 import type * as THREE from "three";
 
 interface Masks {
-  surf: Uint8Array; // RGBA, res sRes: RG piste dir * coverage, B road, A footpath
+  surf: Uint8Array;
   sRes: number;
-  lake: Uint8Array; // R8, res lRes (height grid)
+  lake: Uint8Array;
   lRes: number;
-  yard: Uint8Array; // R8, res yRes
+  yard: Uint8Array;
   yRes: number;
   half: number;
 }
@@ -27,9 +23,8 @@ type Ground = {
     uDetailR?: { value: number };
   };
   hf: { half: number };
-  detailTex?: THREE.Texture; // the near-field terrain's micro-relief noise (world/terrain.ts)
+  detailTex?: THREE.Texture;
 };
-/** detail noise (RGBA, res dRes, repeat-wrapped) + the live near-field radius (0 = coarse mesh only, no relief) */
 let D: { data: Uint8Array; res: number; detailR: { value: number } } | null = null;
 
 const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | null => {
@@ -37,7 +32,6 @@ const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | 
   return img && img.data instanceof Uint8Array && img.width ? { data: img.data, width: img.width } : null;
 };
 
-/** Hook up the masks (call once after loadWorld). Without it everything reads as deep powder-free (0). */
 export function initSnowDepth(ground: Ground): void {
   const s = dataOf(ground.uniforms.uSurf.value),
     l = dataOf(ground.uniforms.uLake.value),
@@ -90,7 +84,6 @@ function vnoise(x: number, z: number): number {
 
 /** extra groomed surfaces not in the masks (the cross-country corridors): 0..1 coverage at x,z */
 let groomedAt: ((x: number, z: number) => number) | null = null;
-/** src/player/xc.ts registers the XC trail corridors here (only when XC is enabled) */
 export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
   groomedAt = fn;
 }
@@ -108,7 +101,7 @@ export function snowSoftness(x: number, z: number): number {
   const yard = sstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   let s = 1;
   s = mix(s, 0.3, pcov);
-  if (groomedAt) s = mix(s, 0.3, groomedAt(x, z)); // groomed XC trails
+  if (groomedAt) s = mix(s, 0.3, groomedAt(x, z));
   s = mix(s, 0.3, path);
   s = mix(s, 0.4, yard);
   s = mix(s, 0.24, lake);
@@ -152,7 +145,7 @@ export function snowReliefAt(x: number, z: number): number {
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
   micro *= 1 - sstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
-  if (groomedAt) micro *= 1 - groomedAt(x, z); // XC corridors: a flat ribbon over the terrain (npc/xcAnim.ts rides on it)
+  if (groomedAt) micro *= 1 - groomedAt(x, z);
   return micro;
 }
 
@@ -170,7 +163,6 @@ export function skiSinkAt(x: number, z: number, yaw: number, xc: boolean): numbe
   return Math.min(0.015, snowSinkAt(x, z) * 0.12) - lift - (xc ? 0 : 0.06);
 }
 
-/** Per-character smoothed sink (no pops at mask edges): keep one per character, call every frame. */
 export class SinkSmoother {
   v = 0;
   update(target: number, dt: number): number {

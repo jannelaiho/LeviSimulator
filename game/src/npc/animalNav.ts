@@ -16,21 +16,16 @@ import * as THREE from "three";
 import type { LakeData, World } from "../types";
 import { forestRegistry } from "../world/trees";
 
-/** Steering memory: optional fields on any animal. */
 export interface NavMem {
   /** seconds of heading along the obstacle left */
   navT?: number;
-  /** the heading while navT > 0 (yaw; forward = (-sin, -cos)) */
   navYaw?: number;
-  /** the obstacle's outward normal */
   navNx?: number;
   navNz?: number;
-  /** side along the obstacle (+1 / -1) and how long ago it last hit something (the side is kept while recent) */
   navS?: number;
   navAge?: number;
 }
 
-/** A/B switch and counters for tests (window.__animalNav.off = true: the old behaviour, straight through). */
 export const NAV_DEBUG = { off: false, moves: 0, hits: 0, lake: 0 };
 (globalThis as { __animalNav?: typeof NAV_DEBUG }).__animalNav = NAV_DEBUG;
 
@@ -50,8 +45,6 @@ const trunkCb = (tx: number, tz: number, tr: number): void => {
     qhit = true;
   }
 };
-
-// ---------------------------------------------------------------- lakes (a coarse mask, rasterised once)
 
 const LCELL = 5;
 interface LakeMask {
@@ -79,7 +72,6 @@ function rasterise(l: LakeData): LakeMask | null {
     h = Math.max(1, Math.ceil((z1 - z0) / LCELL));
   const bits = new Uint8Array(w * h);
   const xs: number[] = [];
-  // scanline fill along the cell centres
   for (let r = 0; r < h; r++) {
     const z = z0 + (r + 0.5) * LCELL;
     xs.length = 0;
@@ -97,7 +89,6 @@ function rasterise(l: LakeData): LakeMask | null {
   }
   return { x0, z0, w, h, bits };
 }
-/** Is (x, z) out on a lake / pond / river (frozen over in the game's December)? ~5 m resolution. */
 export function onLake(world: World, x: number, z: number): boolean {
   let ms = masks.get(world);
   if (!ms) {
@@ -118,16 +109,8 @@ export function onLake(world: World, x: number, z: number): boolean {
   return false;
 }
 
-// ---------------------------------------------------------------- moving
-
-/** Result of the last animalMove(): where it ended up and the normal of what it hit. */
 export const NAV = { x: 0, z: 0, nx: 0, nz: 0 };
 
-/**
- * Move a by (mx, mz), kept out of solids. r = body radius. mem (optional) gets the steering memory; feed the
- * behaviour's desired yaw through navFace() before turning. trunks: collide with tree trunks too. noLake: the
- * species stays off the ice. Returns true when something was in the way.
- */
 export function animalMove(
   world: World,
   a: { x: number; z: number },
@@ -146,7 +129,6 @@ export function animalMove(
     a.z += mz;
     return false;
   }
-  // a fast animal on a slow frame: sub-step so it can't hop over a thin fence
   const len = Math.hypot(mx, mz);
   const n = len > 0.4 ? Math.min(4, Math.ceil(len / 0.4)) : 1;
   if (n === 1) return step(world, a, mx, mz, r, mem, trunks, noLake);
@@ -174,7 +156,6 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
   let nx = P.x - tx,
     nz = P.z - tz;
   if (noLake && onLake(world, P.x, P.z) && !onLake(world, a.x, a.z)) {
-    // the shore: stay put this step; normal = towards the dry cells around
     NAV_DEBUG.lake++;
     nx = 0;
     nz = 0;
@@ -208,7 +189,6 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
   NAV.nz = nz;
   if (mem) {
     const len = Math.hypot(mx, mz) || 1e-6;
-    // which way along it: the way it was already going; head-on = keep the side of a recent detour, else pick by seed-less parity of position
     const cr = (mx * nz - mz * nx) / len;
     let s = mem.navS ?? 0;
     if (!((mem.navAge ?? 9) < 2.5 && s !== 0))
@@ -217,7 +197,6 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
     mem.navNx = nx;
     mem.navNz = nz;
     mem.navAge = 0;
-    // along the obstacle, leaning a little away from it so it peels off instead of rubbing
     const hx = -nz * s + nx * 0.22,
       hz = nx * s + nz * 0.22;
     mem.navYaw = Math.atan2(-hx, -hz);
@@ -226,10 +205,6 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
   return true;
 }
 
-/**
- * The yaw to turn to this frame: the behaviour's `face`, or, while rounding an obstacle, the heading along it.
- * The detour ends early as soon as the wanted direction points clear of the obstacle.
- */
 export function navFace(mem: NavMem, face: number, dt: number): number {
   const t = mem.navT ?? 0;
   if (t <= 0) return face;
@@ -242,7 +217,6 @@ export function navFace(mem: NavMem, face: number, dt: number): number {
   }
   return mem.navYaw ?? face;
 }
-/** true while navFace() is steering (callers may want a quicker turn rate then) */
 export function navBusy(mem: NavMem): boolean {
   return (mem.navT ?? 0) > 0;
 }

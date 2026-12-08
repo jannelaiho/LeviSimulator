@@ -50,7 +50,7 @@ import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
 import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
-import { placeThrown } from "./throwProps"; // thrown weapons lie as they settled
+import { placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
@@ -60,9 +60,7 @@ import { isGun } from "../combat/weapons";
 import { isLootWeapon } from "../loot/defs";
 
 export interface CrimeHooks {
-  /** the police chat and the bartending shift */
   choice: ChoiceWheel;
-  /** any menu or wheel is open */
   menuOpen(): boolean;
   toast(text: string, kind?: ToastKind): void;
 }
@@ -158,11 +156,9 @@ const VIEW_R = 150;
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
   readonly view: WeaponView;
-  /** aim preview for throwables (src/player/throwArc.ts) */
   readonly arc: ThrowArc;
   private shiftDown = false;
   readonly spots: CrimeSpots;
-  /** rifle / shotgun / flare pistol: aiming, firing, the hunting counter (src/player/guns.ts) */
   readonly guns: GunGlue;
   private group = new THREE.Group();
   private spawnObjs = new Map<string, THREE.Object3D>();
@@ -180,29 +176,20 @@ export class CrimeGlue implements StrikeHooks {
   private syncT = 0;
   private buskT = 0;
   private throwCd = 0;
-  /** a throw in progress: wind-up until THROW_RELEASE, then the projectile leaves the hand */
   private throwing: { w: WeaponId; at: number; fired: boolean } | null = null;
-  /** other players' throws already released (ghost projectile spawned) */
   private otherFired = new Set<number>();
-  /** knocked-over signs carried off (hidden until their spot respawns) */
   private signsTaken = new Set<number>();
   private rng = new Rng(31337);
   private fence: (Body & { pose: ReturnType<typeof newPose>; look: ReturnType<typeof makeLook>; t: number }) | null = null;
-  /** police chat dialog */
   private talkOpen = false;
   private talkPending = false;
   private talkChosen = false;
-  /** bartending shift */
   private shift: { left: number; tips: number; name: string; id: string; order: BarOrder; t0: number; good: number } | null = null;
   private net: Net | null = null;
-  /** src/snowball flies thrown snowballs (true = handled); busy = no throw now (scooping / out) */
   snowballThrow: ((s: SimState, from: THREE.Vector3, yaw: number) => boolean) | null = null;
   snowballBusy: (() => boolean) | null = null;
-  /** false: other players' snowballs come from src/snowball's relay, no guessed ghost throw here */
   ghostSnowballs = true;
-  /** true: src/snowball draws the snowball aim preview (with wind), not this.arc */
   snowballArc = false;
-  /** src/loot: a swing with a found ranged thing (the slingshot) is handled there (true = handled) */
   lootSwing: ((kind: SwingKind) => boolean) | null = null;
 
   constructor(private o: CrimeOptions) {
@@ -233,7 +220,6 @@ export class CrimeGlue implements StrikeHooks {
       toast: o.hooks.toast,
       follow: (b) => this.follow(b),
     });
-    // car / skier hits: a big splat where they land
     o.npcs.onLaunched = (b, speed) => {
       if (speed < 4) return;
       const amt = Math.min(3, speed / 6);
@@ -243,7 +229,6 @@ export class CrimeGlue implements StrikeHooks {
     o.npcs.police.onTalk = () => {
       this.talkPending = true;
     };
-    // the shady guy behind the shop
     const f = this.spots.fence;
     if (f) {
       const r = new Rng(4711);
@@ -272,10 +257,8 @@ export class CrimeGlue implements StrikeHooks {
     this.registerActions();
   }
 
-  /** E / Q context actions (src/player/actions.ts). */
   private registerActions(): void {
     const plain = (h: string) => h.replace(/^<b>E<\/b>: /, "");
-    // rob / pick up / fence / pickpocket / busk: whatever target() finds (one action per priority band)
     const band = (id: string, priority: number, kinds: Target["k"][], minor = false) =>
       registerAction({
         id,
@@ -286,7 +269,6 @@ export class CrimeGlue implements StrikeHooks {
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
         },
         at: (s) => {
-          // competing targets: the person / spot (a door you walk into wins)
           const t = this.target(s);
           if (!t || !kinds.includes(t.k)) return null;
           return "b" in t ? { x: t.b.x, z: t.b.z } : "spot" in t ? { x: t.spot.x, z: t.spot.z } : null;
@@ -298,7 +280,7 @@ export class CrimeGlue implements StrikeHooks {
         },
       });
     band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"]);
-    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], true); // minor: gives way to doors / cars on touch
+    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], true);
     band("crime:fence", PRIORITY.quest - 10, ["fence"]);
     band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"]);
     band("crime:busk", PRIORITY.talk + 10, ["busk"]);
@@ -312,7 +294,6 @@ export class CrimeGlue implements StrikeHooks {
       id: "crime:snowball",
       priority: 120,
       minor: true,
-      // touch: silent (the E button would show it whenever you stand on snow); the HANDS fan offers it instead
       label: (s) => (this.canScoop(s) ? (TOUCH ? "" : "Scoop up a snowball") : null),
       run: (s) => this.lowInteract(s),
     });
@@ -325,7 +306,6 @@ export class CrimeGlue implements StrikeHooks {
       label: (s) => this.jobHint(s) || null,
       run: () => false,
     });
-    // Q: put the weapon down (a drink / cigarette in the other hand keeps Q first)
     registerAction({
       id: "crime:dropWeapon",
       key: "Q",
@@ -334,14 +314,13 @@ export class CrimeGlue implements StrikeHooks {
       label: (s) => {
         const w = s.crime?.weapon;
         if (!w || s.player.mode === "drive" || s.player.mode === "lift") return null;
-        if (isGun(w.id)) return `Sling the ${WEAPONS[w.id].name.toLowerCase()}`; // kept, not dropped
+        if (isGun(w.id)) return `Sling the ${WEAPONS[w.id].name.toLowerCase()}`;
         return `Put ${WEAPONS[w.id].a} down`;
       },
       run: (_s, c) => void c.push({ type: "crime", cmd: { a: "drop" } }),
     });
   }
 
-  /** Weapons in hands inside interiors (their own scene): the local player's and other players' in the same room. */
   connectInteriors(interiors: InteriorSystem): void {
     interiors.scene.add(this.view.indoor);
     interiors.playerHold = (p) => {
@@ -351,7 +330,6 @@ export class CrimeGlue implements StrikeHooks {
     interiors.afterDraw = (figs) => {
       seen.clear();
       for (const f of figs) {
-        // no swinging / throwing indoors (sim/brawl.ts, sim/crime.ts): just carried
         const id = f.id < 0 ? (this.o.getState().crime?.weapon?.id ?? null) : weaponFromBits(f.flags).id;
         if (!id) continue;
         this.view.updateIndoor(f.id, id, f.x, f.y, f.z, f.yaw, f.pose, f.look);
@@ -361,11 +339,9 @@ export class CrimeGlue implements StrikeHooks {
     };
   }
 
-  /** Multiplayer: weapon bursts over remote victims, robbing / being robbed. */
   connectNet(net: Net): void {
     this.net = net;
     this.guns.connectNet(net);
-    // the weapon in hand (or mid-throw) rides in the state flags; other players' are drawn after they're posed
     net.weaponBits = () => {
       const s = this.o.getState();
       return this.throwing ? weaponToBits(this.throwing.w, true) : weaponToBits(s.crime?.weapon?.id ?? null, false);
@@ -414,8 +390,6 @@ export class CrimeGlue implements StrikeHooks {
     };
   }
 
-  // ------------------------------------------------------------------ StrikeHooks (src/player/brawl.ts)
-
   attackYaw(): number {
     return this.o.avatar.renderedYaw;
   }
@@ -424,15 +398,13 @@ export class CrimeGlue implements StrikeHooks {
     const s = this.o.getState();
     if ((s.brawl?.downT ?? 0) > 0 || s.brawl?.swing) return false;
     if (s.interior) {
-      // indoors: melee only (guns stay slung, nothing is thrown); an empty glass still becomes a bottle
       if (!s.crime?.weapon && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) this.cmd({ a: "take", w: "bottle", fromHand: true });
       return false;
     }
-    if (this.lootSwing?.(kind)) return true; // a found slingshot fires a pebble (src/loot)
-    if (this.guns.swing(kind)) return true; // LMB / F fires, RMB / G aims
+    if (this.lootSwing?.(kind)) return true;
+    if (this.guns.swing(kind)) return true;
     let w = s.crime?.weapon?.id ?? null;
     if (!w && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) {
-      // the empty glass in your hand is now a weapon
       this.cmd({ a: "take", w: "bottle", fromHand: true });
       w = "bottle";
     }
@@ -465,8 +437,6 @@ export class CrimeGlue implements StrikeHooks {
       if (def.heat > 0 && !i.pvp) this.cmd({ a: "heat", amount: def.heat, reason: `hitting people with ${def.a}` });
       audio.play(def.snd, { x: i.x, y: i.y, z: i.z }, { gain: 0.8, pitch: def.pitch });
     }
-    // blood (cartoon): weapons and haymakers draw more; snowballs / rubber chickens none
-    // ((barfight) not indoors: the blood particles live in the outdoor scene)
     if (i.hit && i.kind !== "shove" && i.victim?.kind !== "deer" && i.victim?.kind !== "bear" && i.victim?.kind !== "moose" && !s.interior) {
       let amt = def ? def.blood * (i.kind === "haymaker" ? 1.5 : 1.1) : i.kind === "haymaker" ? 1.1 : 0.5;
       if (i.knockedDown) amt *= 1.4;
@@ -475,7 +445,6 @@ export class CrimeGlue implements StrikeHooks {
         if (i.victim && (i.knockedDown || i.kind === "haymaker" || (def && def.blood >= 1))) this.blood.bleed(this.follow(i.victim), 18);
       }
     }
-    // shovelling: every swing in a marked driveway clears a bit of it
     if (w === "shovel") this.shovel(s, i.kind === "haymaker" ? 2 : 1);
   }
 
@@ -496,8 +465,6 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  // ------------------------------------------------------------------ throwing
-
   private throwNow(w: WeaponId, s: SimState): void {
     const p = s.player;
     this.cmd({ a: "throw" });
@@ -509,11 +476,6 @@ export class CrimeGlue implements StrikeHooks {
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
   }
 
-  /**
-   * Aim assist: the nearest person / player in a narrow cone ahead of (x, z, yaw). Used for our throws and,
-   * from the thrower's position, for other players' ghost throws (`self` = the local player counts as a
-   * target for them), so the arc remote players see matches the thrower's in most cases.
-   */
   private aimAssist(x: number, z: number, yaw: number, self: SimState["player"] | null): THREE.Vector3 | null {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
@@ -549,7 +511,7 @@ export class CrimeGlue implements StrikeHooks {
         this.cmd({ a: "heat", amount: def.heat, reason: "throwing bottles at people" });
       } else if (this.rng.chance(0.5))
         this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
-      if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` }); // found throwables / pebbles
+      if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` });
       return true;
     }
     if (this.net) {
@@ -570,13 +532,10 @@ export class CrimeGlue implements StrikeHooks {
     return false;
   }
 
-  // ------------------------------------------------------------------ E: what's in reach
-
   private target(s: SimState): Target | null {
     const p = s.player;
     if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || (s.brawl?.downT ?? 0) > 0) return null;
     const npcs = this.o.npcs;
-    // 1. a knocked-down person: rob them
     let best: Body | null = null,
       bd = 2.2;
     for (const b of npcs.bodies) {
@@ -590,7 +549,6 @@ export class CrimeGlue implements StrikeHooks {
       }
     }
     if (best) return { k: "robNpc", b: best, label: this.label(best) };
-    // 2. a knocked-down player
     if (this.net) {
       for (const [id, r] of this.net.remotes.map) {
         const c = r.cur;
@@ -598,10 +556,8 @@ export class CrimeGlue implements StrikeHooks {
         if (Math.hypot(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id, nick: r.nick };
       }
     }
-    // 3. the fence
     const fe = this.fence;
     if (fe && !fe.fight && Math.hypot(fe.x - p.x, fe.z - p.z) < 2.6) return { k: "fence" };
-    // 4. weapons lying around
     const handsFree = !(s.carry?.hand && s.carry.hand.sips > 0);
     if (handsFree) {
       let w: WeaponSpot | null = null,
@@ -615,7 +571,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       let g: { id: number; w: WeaponId } | null = null;
       for (const q of s.crime?.ground ?? []) {
-        if (q.interior) continue; // on an interior floor (src/player/throwables.ts)
+        if (q.interior) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d < wd) {
           wd = d;
@@ -634,18 +590,15 @@ export class CrimeGlue implements StrikeHooks {
         }
       }
     }
-    // 5. empties for the pantti
     for (const sp of this.spots.litter)
       if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && Math.hypot(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key))
         return { k: "can", spot: sp };
-    // 6. pickpocketing: someone standing with their back to you
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);
-    // only on foot, sneaking up slowly, right behind them (not while skiing past or walking by)
     let pb: Body | null = null,
-      pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0; // 1.3 → 1.8 m
+      pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0;
     for (const b of npcs.bodies) {
-      if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue; // someone you can actually see
+      if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue;
       if (
         !b.role ||
         b.fight ||
@@ -668,12 +621,11 @@ export class CrimeGlue implements StrikeHooks {
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
       // they face away from you (behind or beside them, never in front of their face), and you roughly face them
-      if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue; // was 0.35 / 0.5 (≈ 70° / 60°), now ≈ 87° / 72°
+      if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue;
       pd = d;
       pb = b;
     }
     if (pb) return { k: "pickpocket", b: pb, label: this.label(pb) };
-    // 7. a busking spot
     if (p.mode === "walk") for (const sp of this.spots.busk) if (Math.hypot(sp.x - p.x, sp.z - p.z) < 3) return { k: "busk", spot: sp };
     return null;
   }
@@ -683,7 +635,6 @@ export class CrimeGlue implements StrikeHooks {
     return LABEL[b.role ?? "local"] ?? "local";
   }
 
-  /** E prompt (high priority: before talking to NPCs / doors). "" = nothing here. */
   prompt(s: SimState): string {
     const t = this.target(s);
     if (s.crime?.busk) return "Busking… 🎶 (walk away to stop)";
@@ -714,7 +665,6 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  /** Shovelling hint (no key: you swing the shovel). */
   private jobHint(s: SimState): string {
     const p = s.player;
     if (p.mode !== "walk" || s.interior) return "";
@@ -726,7 +676,6 @@ export class CrimeGlue implements StrikeHooks {
     return "";
   }
 
-  /** E pressed outdoors: true if handled. */
   interact(s: SimState): boolean {
     if (s.crime?.busk) {
       this.cmd({ a: "busk", on: false });
@@ -753,7 +702,6 @@ export class CrimeGlue implements StrikeHooks {
         this.cmd({ a: "take", w: t.spot.w, key: t.spot.key, respawn: t.spot.respawn, price: t.spot.price, text: this.pickText(t.spot) });
         audio.play(t.spot.price ? "cash" : "clack", null, { gain: 0.6 });
         if (t.spot.w === "chair") {
-          // the bouncer has opinions about his terrace furniture
           let bb: Body | null = null,
             bd = 30;
           for (const b of this.o.npcs.bodies)
@@ -826,7 +774,6 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  /** Lowest-priority prompt (nothing else to do here): scoop a snowball. */
   lowPrompt(s: SimState): string {
     return this.canScoop(s) ? "<b>E</b>: Scoop up a snowball" : "";
   }
@@ -840,8 +787,6 @@ export class CrimeGlue implements StrikeHooks {
     const p = s.player;
     return p.mode === "walk" && !s.interior && p.speed < 0.4 && !p.onRoad && !s.crime?.weapon && !s.carry?.hand && (s.brawl?.downT ?? 0) <= 0;
   }
-
-  // ------------------------------------------------------------------ robbery
 
   private robNpc(s: SimState, b: Body, label: string): void {
     this.robbed.add(b);
@@ -882,8 +827,6 @@ export class CrimeGlue implements StrikeHooks {
     this.cmd({ a: "heat", amount: 9, reason: "pickpocketing" });
     this.o.hooks.toast(`Your mitten gets stuck in the ${label}'s pocket. They turn around. "${r.pick(VARAS)}"`, "bad");
   }
-
-  // ------------------------------------------------------------------ jobs
 
   private shovel(s: SimState, n: number): void {
     const p = s.player;
@@ -937,13 +880,10 @@ export class CrimeGlue implements StrikeHooks {
     audio.play("cash", { x: b.x, y: b.y + 1, z: b.z }, { gain: 0.35, pitch: 1.6 });
   }
 
-  // ------------------------------------------------------------------ indoor menus (checkout / bar)
-
   private venueId(s: SimState): string | null {
     return s.interior?.id.split(":")[0] ?? s.player.venueId ?? null;
   }
 
-  /** Add crime / job entries to a counter menu (main.ts passes every menu through here). */
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
     const s = this.o.getState();
     const extra: MenuEntry[] = [];
@@ -959,18 +899,15 @@ export class CrimeGlue implements StrikeHooks {
         });
       if (c?.weapon) extra.push({ kind: "action", id: "crime:till", label: `Hold up the till with ${WEAPONS[c.weapon.id].a}`, short: "Hold up the till" });
     }
-    if (sub === "rental counter" || sub === "rental") extra.push(...this.guns.menuEntries(s)); // the Erä-Pöllö hunting counter
-    // more places to get one: the supermarket's hunting shelf, and a local at the bar who "knows a guy"
+    if (sub === "rental counter" || sub === "rental") extra.push(...this.guns.menuEntries(s));
     const tail: MenuEntry[] = [];
     if (sub === "checkout" || sub === "shop") tail.push(...this.guns.menuEntries(s, ["pistol", "rifle", "shotgun", "flaregun"], "Hunting shelf", "shelf"));
     if (sub === "at the bar" || sub === "bar") tail.push(...this.guns.menuEntries(s, ["pistol", "shotgun", "flaregun"], "A local who knows a guy", "local"));
     if (sub === "at the bar" || sub === "bar" || sub === "club")
       extra.push({ kind: "action", id: "crime:shift", label: "Work a bartending shift (€15 + tips)", short: "Bartending shift", note: "€15 + tips" });
-    // first, so they stay on the 1–9 keys
     return extra.length || tail.length ? [...extra, ...entries, ...tail] : entries;
   }
 
-  /** A menu pick: true if it was one of ours. */
   onPick(e: MenuEntry, title = ""): boolean {
     if (!e.id.startsWith("crime:")) return false;
     if (this.guns.onPick(e)) return true;
@@ -1009,8 +946,6 @@ export class CrimeGlue implements StrikeHooks {
       const j = Math.floor(r.next() * (i + 1));
       [opts[i], opts[j]] = [opts[j], opts[i]];
     }
-    // four slots at the four keys' natural spots; the order is timed from the moment it is on screen, and the wheel
-    // answers on key down, so a quick hand gets the tip
     const choices: Choice[] = opts.map((d) => ({ id: `crime:bt:${BAR_DRINKS.indexOf(d)}`, label: d.n, full: `Serve: ${d.n}` }));
     this.o.hooks.choice.open({
       title: sh.name,
@@ -1059,8 +994,6 @@ export class CrimeGlue implements StrikeHooks {
     });
   }
 
-  // ------------------------------------------------------------------ the poliisi want a word
-
   private openTalk(s: SimState): void {
     const wq = wantedOf(s);
     const why = (wq.reason || "a disturbance").toLowerCase();
@@ -1091,7 +1024,7 @@ export class CrimeGlue implements StrikeHooks {
       choices,
       onPick: (c) => {
         if (!this.talkOpen) return;
-        if (c.id === "pt:bribe") return this.openBribe(s, line); // pick an amount (the chat stays open)
+        if (c.id === "pt:bribe") return this.openBribe(s, line);
         this.talkChosen = true;
         this.talkOpen = false;
         const choice = c.id.slice(3) as PoliceChoice;
@@ -1102,14 +1035,12 @@ export class CrimeGlue implements StrikeHooks {
     });
   }
 
-  /** the chat went away without an answer (E, Esc, ×): you just stand there and say nothing */
   private saySilent(): void {
     if (!this.talkOpen) return;
     this.talkOpen = false;
     if (!this.talkChosen) this.cmd({ a: "police", choice: "silent" });
   }
 
-  // the amounts (src/social/bribe.ts); picking one sends { a: "police", choice: "bribe" }, Esc = say nothing
   private openBribe(s: SimState, line: string): void {
     const wq = wantedOf(s);
     const amounts = bribeAmounts(Math.max(wq.level, 2)).filter((a) => a <= s.stats.money);
@@ -1133,7 +1064,6 @@ export class CrimeGlue implements StrikeHooks {
     });
   }
 
-  /** Weapons in other players' hands (after RemotePlayers posed them), plus their throws' projectiles. */
   private drawOthers(): void {
     const net = this.net;
     if (!net) return;
@@ -1145,7 +1075,6 @@ export class CrimeGlue implements StrikeHooks {
         continue;
       }
       const released = h.at >= THROW_RELEASE;
-      // after the release the thing is in the air, not in the hand
       if (this.view.updateOther(pid, released ? null : h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2)) seen.add(pid);
       if (h.at < 0) this.otherFired.delete(pid);
       else if (released && !this.otherFired.has(pid) && !(h.id === "snowball" && !this.ghostSnowballs)) {
@@ -1160,8 +1089,6 @@ export class CrimeGlue implements StrikeHooks {
     this.view.pruneOthers(seen);
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, paused: boolean): void {
     const s = this.o.getState();
     const p = s.player;
@@ -1174,9 +1101,6 @@ export class CrimeGlue implements StrikeHooks {
       this.seen.thr = c?.throwSeq ?? 0;
       this.groundKey = "";
       this.blood.clear();
-      // a loaded save may hold signs that were ripped off their poles (maybe the one in your hands):
-      // keep those poles empty until the spot respawns, like in the session that saved it
-      // (the per-frame loop below puts back any sign the new state no longer counts as taken)
       for (const key of Object.keys(c?.taken ?? {})) {
         const m = /^w:sign:(\d+)$/.exec(key);
         if (!m || !spawnTaken(s, key)) continue;
@@ -1186,7 +1110,6 @@ export class CrimeGlue implements StrikeHooks {
     }
     const step = paused ? 0 : dt;
     this.throwCd -= step;
-    // throw preview: throw-only things (snowballs) always, throwable weapons while Shift (= throw) is held
     {
       const hw = c?.weapon?.id ?? null;
       const hd = hw ? WEAPONS[hw] : null;
@@ -1205,13 +1128,11 @@ export class CrimeGlue implements StrikeHooks {
         this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
       } else this.arc.hide();
     }
-    // weapon in hand + poses
     const wid = c?.weapon?.id ?? null;
     const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift");
     const th = this.throwing;
     if (th) {
       th.at += step;
-      // knocked down / dropped it / went inside during the wind-up: no throw
       if (!th.fired && (wid !== th.w || !outdoors || (s.brawl?.downT ?? 0) > 0)) this.throwing = null;
       else if (!th.fired && th.at >= THROW_RELEASE) {
         th.fired = true;
@@ -1219,7 +1140,6 @@ export class CrimeGlue implements StrikeHooks {
       } else if (th.at >= THROW_TOTAL) this.throwing = null;
     }
     this.o.avatar.hold.throwAt = this.throwing ? this.throwing.at : -1;
-    // carried-off signs go back up on their poles when the spot respawns
     for (const id of this.signsTaken) {
       if (spawnTaken(s, `w:sign:${id}`)) continue;
       propPhysicsRegistry.current?.giveBack(id);
@@ -1228,7 +1148,6 @@ export class CrimeGlue implements StrikeHooks {
     this.view.updateHeld(wid, outdoors, this.o.avatar.renderedYaw);
     this.o.avatar.hold.weapon = !!wid && outdoors;
     this.o.avatar.hold.busk = c?.busk ? 1 : 0;
-    // sounds / popups from sim counters
     if (c) {
       if (c.pop.seq !== this.seen.pop) {
         this.seen.pop = c.pop.seq;
@@ -1243,10 +1162,8 @@ export class CrimeGlue implements StrikeHooks {
       this.seen.hit = c.hitSeq;
       this.seen.thr = c.throwSeq;
     }
-    // projectiles
     const impacts = this.view.updateProjectiles(step, (h) => this.projectileHit(h));
     for (const h of impacts) {
-      // body hits made their own sounds in projectileHit; here: walls, props, ground
       if (h.surface === "body") continue;
       if (h.w === "bottle") {
         if (h.broke) audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.8 });
@@ -1256,15 +1173,12 @@ export class CrimeGlue implements StrikeHooks {
     this.blood.update(step);
     this.guns.update(dt, paused);
     if (!paused) this.tickBusk(s, dt);
-    // a pending chat with the poliisi (wait for other menus to close)
     if (this.talkPending && !this.o.hooks.menuOpen() && !paused) {
       this.talkPending = false;
       const wq = (s as SimState & { wanted?: { talk?: boolean; phase: string } }).wanted;
-      // only with an officer actually standing next to you (a chat queued behind another menu may be stale)
       if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside" && this.o.npcs.police.nearestOfficer(p.x, p.z) < 4)
         this.openTalk(s);
     }
-    // a wheel replaced by something else's without passing through onLeave
     if (this.talkOpen && !this.o.hooks.choice.isOpen) this.saySilent();
     if (this.shift && !this.o.hooks.choice.isOpen) this.walkOut();
     this.syncT -= dt;
@@ -1278,14 +1192,12 @@ export class CrimeGlue implements StrikeHooks {
     const p = s.player;
     const w = this.o.world;
     const near = (x: number, z: number) => Math.abs(x - p.x) < VIEW_R && Math.abs(z - p.z) < VIEW_R;
-    // weapon spawns
     for (const sp of this.spots.weapons) {
       let o = this.spawnObjs.get(sp.key);
       const show = near(sp.x, sp.z) && !spawnTaken(s, sp.key);
       if (!o && show) {
         o = restAt(weaponModel(sp.w), w, sp.x, sp.z, sp.yaw);
         if (sp.price) {
-          // a little bargain bin under the chickens
           const bin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.45), new THREE.MeshLambertMaterial({ color: "#c0392b" }));
           bin.position.y = 0.22;
           o.add(bin);
@@ -1296,8 +1208,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       if (o) o.visible = show;
     }
-    // weapons put down
-    const list = (s.crime?.ground ?? []).filter((g) => !g.interior); // indoor ones: src/player/throwables.ts
+    const list = (s.crime?.ground ?? []).filter((g) => !g.interior);
     const key = list.map((g) => g.id).join(",");
     if (key !== this.groundKey) {
       this.groundKey = key;
@@ -1316,7 +1227,6 @@ export class CrimeGlue implements StrikeHooks {
           this.group.add(o);
         }
     }
-    // empties
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
       const show = near(sp.x, sp.z) && !spawnTaken(s, sp.key);
@@ -1339,7 +1249,6 @@ export class CrimeGlue implements StrikeHooks {
       }
       if (o) o.visible = show;
     }
-    // driveways: four orange stakes and a pile of snow that shrinks as you shovel
     for (const d of this.spots.driveways) {
       let o = this.driveObjs.get(d.key);
       const show = near(d.x, d.z) && !spawnTaken(s, d.key);
@@ -1372,7 +1281,6 @@ export class CrimeGlue implements StrikeHooks {
         o.pile.scale.set(1.7 * (0.5 + 0.5 * left), 0.5 * left + 0.02, 1.7 * (0.5 + 0.5 * left));
       }
     }
-    // busking spots: an open guitar case with a few coins
     for (const b of this.spots.busk) {
       if (this.buskObjs.has(b.key) || !near(b.x, b.z)) continue;
       const g = new THREE.Group();
@@ -1393,14 +1301,13 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  /** The fence, drawn through the NPC batch (NpcSystem.extras). */
   private drawFence(c: Ctx): void {
     const f = this.fence;
     if (!f) return;
     const d = Math.hypot(f.x - c.px, f.z - c.pz);
     if (d > 120) return;
     if (!f.fight) {
-      f.t += c.dt; // he looks at his phone, mostly
+      f.t += c.dt;
       if (d < 8 && f.t > 9) {
         f.t = 0;
         c.say(this.rng.pick(FENCE_LINES), f.x, f.y + f.h + 0.3, f.z, true);
@@ -1419,7 +1326,6 @@ export class CrimeGlue implements StrikeHooks {
     c.batch.add(f.x, c.world.heightAt(f.x, f.z), f.z, f.yaw, f.pose, f.look, lod);
   }
 
-  /** debug / tests */
   debug(): Record<string, unknown> {
     const s = this.o.getState();
     return {

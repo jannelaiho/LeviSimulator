@@ -1,17 +1,13 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
-// Everything is merged per chunk and per material so the draw-call count stays low.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-/** A prototype part: geometry (indexed or not) with a flat colour baked in. */
 export interface Part {
   geo: THREE.BufferGeometry;
   color: THREE.Color;
-  /** multiply the flat colour by the geometry's own colour attribute (a shaded gradient baked in) */
   vertexColors?: boolean;
 }
 
-/** Prototype = pre-merged parts with position/normal/color(/uv) and an index. */
 export class Proto {
   readonly pos: Float32Array;
   readonly nor: Float32Array;
@@ -56,14 +52,13 @@ export class Proto {
 const _n = new THREE.Matrix3();
 const _v = new THREE.Vector3();
 
-/** Accumulates transformed prototypes into one indexed geometry. */
 export class MeshBuilder {
   pos: number[] = [];
   nor: number[] = [];
   col: number[] = [];
   uv: number[] = [];
   idx: number[] = [];
-  extra: number[] = []; // optional per-vertex vec4 (e.g. flame base + seed)
+  extra: number[] = [];
   constructor(
     readonly withUv = false,
     readonly withExtra = false,
@@ -73,8 +68,6 @@ export class MeshBuilder {
     return this.idx.length === 0;
   }
 
-  /** Add a prototype transformed by `m`. `tint` multiplies colours; `paint` replaces the colour of
-   *  vertices whose prototype colour equals PAINT (magenta). `extra` fills the vec4 attribute. */
   add(p: Proto, m: THREE.Matrix4, tint?: THREE.Color | null, paint?: THREE.Color | null, extra?: number[]): void {
     _n.getNormalMatrix(m);
     const base = this.pos.length / 3;
@@ -111,7 +104,6 @@ export class MeshBuilder {
     for (let i = 0; i < p.idx.length; i++) this.idx.push(base + p.idx[i]);
   }
 
-  /** Raw triangle with explicit colour (normals computed per face). */
   tri(a: number[], b: number[], c: number[], color: THREE.Color): void {
     const base = this.pos.length / 3;
     const ux = b[0] - a[0],
@@ -146,9 +138,7 @@ export class MeshBuilder {
   }
 }
 
-// ---------- primitive shortcuts (all return fresh geometries in local units) ----------
 export const C = (c: THREE.ColorRepresentation) => new THREE.Color(c);
-/** Sentinel colour: replaced by MeshBuilder.add(..., paint). */
 export const PAINT = new THREE.Color(1, 0, 1);
 
 export function box(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
@@ -158,10 +148,6 @@ export function box(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE
 }
 
 const bevelCache = new Map<string, THREE.BufferGeometry>();
-/**
- * Box with chamfered edges and corners whose normals blend across the chamfer, so edges catch the light
- * like rounded ones (44 triangles instead of RoundedBoxGeometry's hundreds). Same outer size as BoxGeometry.
- */
 export function bevelBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
   const key = `${w.toFixed(4)},${h.toFixed(4)},${d.toFixed(4)},${r.toFixed(4)}`;
   const hit = bevelCache.get(key);
@@ -173,7 +159,6 @@ export function bevelBox(w: number, h: number, d: number, r: number): THREE.Buff
     nor: number[] = [],
     uv: number[] = [],
     idx: number[] = [];
-  // vertex id for corner (sx, sy, sz in {0,1}) on the face of axis a
   const vid = (sx: number, sy: number, sz: number, a: number) => ((sx * 2 + sy) * 2 + sz) * 3 + a;
   for (let sx = 0; sx < 2; sx++)
     for (let sy = 0; sy < 2; sy++)
@@ -204,20 +189,17 @@ export function bevelBox(w: number, h: number, d: number, r: number): THREE.Buff
     tri(a, b, c);
     tri(a, c, d2);
   };
-  // faces
   for (let s = 0; s < 2; s++) {
     quad(vid(s, 0, 0, 0), vid(s, 1, 0, 0), vid(s, 1, 1, 0), vid(s, 0, 1, 0));
     quad(vid(0, s, 0, 1), vid(1, s, 0, 1), vid(1, s, 1, 1), vid(0, s, 1, 1));
     quad(vid(0, 0, s, 2), vid(1, 0, s, 2), vid(1, 1, s, 2), vid(0, 1, s, 2));
   }
-  // edge chamfers: along x (between y and z faces), along y (x/z), along z (x/y)
   for (let i = 0; i < 2; i++)
     for (let j = 0; j < 2; j++) {
       quad(vid(0, i, j, 1), vid(1, i, j, 1), vid(1, i, j, 2), vid(0, i, j, 2));
       quad(vid(i, 0, j, 0), vid(i, 1, j, 0), vid(i, 1, j, 2), vid(i, 0, j, 2));
       quad(vid(i, j, 0, 0), vid(i, j, 1, 0), vid(i, j, 1, 1), vid(i, j, 0, 1));
     }
-  // corners
   for (let sx = 0; sx < 2; sx++) for (let sy = 0; sy < 2; sy++) for (let sz = 0; sz < 2; sz++) tri(vid(sx, sy, sz, 0), vid(sx, sy, sz, 1), vid(sx, sy, sz, 2));
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -233,7 +215,6 @@ export function cyl(rt: number, rb: number, h: number, seg = 8, x = 0, y = 0, z 
 export function sphere(r: number, ws = 8, hs = 6, x = 0, y = 0, z = 0): THREE.BufferGeometry {
   return new THREE.SphereGeometry(r, ws, hs).translate(x, y, z);
 }
-/** Cylinder between two points. */
 export function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 5): THREE.BufferGeometry {
   const d = new THREE.Vector3().subVectors(b, a);
   const len = d.length();
@@ -243,7 +224,6 @@ export function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 5): THR
   g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return g;
 }
-/** Plane facing +z with uvs remapped into an atlas rect [u0,v0,u1,v1]. */
 export function atlasQuad(w: number, h: number, rect: number[], x = 0, y = 0, z = 0, ry = 0): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(w, h);
   const uv = g.getAttribute("uv") as THREE.BufferAttribute;
@@ -251,10 +231,8 @@ export function atlasQuad(w: number, h: number, rect: number[], x = 0, y = 0, z 
   if (ry) g.rotateY(ry);
   return g.translate(x, y, z);
 }
-/** Squash/deform a geometry's vertices with a function (for lumpy snow, lopsided snowmen...). */
 export function deform(g: THREE.BufferGeometry, fn: (v: THREE.Vector3) => void): THREE.BufferGeometry {
   if (!g.index) {
-    // polyhedra come unindexed (faceted): weld them so the deformed shape shades smoothly
     g.deleteAttribute("normal");
     g.deleteAttribute("uv");
     g = mergeVertices(g, 1e-4);
@@ -279,14 +257,12 @@ export function place(x: number, y: number, z: number, yaw = 0, sx = 1, sy = sx,
   _q.setFromAxisAngle(_up, yaw);
   return out.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
 }
-/** Same, with an extra tilt so the object follows a ground normal. */
 export function placeTilted(x: number, y: number, z: number, yaw: number, normal: THREE.Vector3, s = 1, out = new THREE.Matrix4()): THREE.Matrix4 {
   const qy = new THREE.Quaternion().setFromAxisAngle(_up, yaw);
   const qt = new THREE.Quaternion().setFromUnitVectors(_up, normal);
   return out.compose(_p.set(x, y, z), qt.multiply(qy), _s.set(s, s, s));
 }
 
-/** Spatial buckets of MeshBuilders so distant props can be culled/hidden per chunk. */
 export class Chunked {
   readonly map = new Map<number, MeshBuilder>();
   constructor(

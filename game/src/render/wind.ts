@@ -1,24 +1,14 @@
 // The one place where things that move in the wind (flag cloth: render/flagCloth.ts and
-// render/flagSim.ts) read the wind. Everything comes from the shared weather (render/weather.ts), which
-// already carries the (wx) overlays (blizzard gusts, a still cold snap, a calm bluebird day) in
-// weather.windX / windZ, so flags, snowfall drift and the weather report agree on direction and strength.
-//
-// Gusts are a deterministic function of time and place (no per-client randomness), shared by the CPU cloth
-// and the shader model (same hash / noise as FLAG_GLSL's flagNoise) so a flag that switches between the two
-// keeps its wind.
 import { weather } from "./weather";
 
 export interface Wind {
-  /** downwind unit direction (world x, z); (1, 0) when still */
   dx: number;
   dz: number;
-  /** mean wind speed at flag height (m/s), eased */
   speed: number;
   /** gustiness 0..1: how much the speed swings (calm air 0.25, blizzard 0.8) */
   gusty: number;
 }
 
-/** Flags fly 5-10 m up where the wind is stronger than the reported (ground) wind: log profile, roughly. */
 const HEIGHT_GAIN = 1.4;
 
 const cur: Wind = { dx: 1, dz: 0, speed: 0, gusty: 0.35 };
@@ -40,7 +30,6 @@ export function sampleWind(): Wind {
   const k = 1 - Math.exp(-dt / 1.5);
   wx += (weather.windX * HEIGHT_GAIN - wx) * k;
   wz += (weather.windZ * HEIGHT_GAIN - wz) * k;
-  // a blizzard is gusty, a cold snap is dead still apart from the odd breath
   const kind = (weather as { wxKind?: string | null }).wxKind;
   const kk = (weather as { wxK?: number }).wxK ?? 0;
   const g = 0.35 + (kind === "blizzard" ? 0.45 * kk : 0) - (kind === "cold" ? 0.2 * kk : 0);
@@ -55,7 +44,6 @@ export function sampleWind(): Wind {
   return cur;
 }
 
-// ---- deterministic gust noise (identical to FLAG_GLSL flagHash / flagNoise)
 function hash(n: number): number {
   const x = Math.sin(n) * 43758.5453;
   return x - Math.floor(x);

@@ -15,7 +15,7 @@ import { MOOSE_BLIPS } from "../npc/moose";
 import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
-import { drawSkiPois, SKI_POI_RANGE } from "./skiPois"; // rental huts + SkiBuddy courier
+import { drawSkiPois, SKI_POI_RANGE } from "./skiPois";
 
 const CSS = `
 .minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
@@ -27,10 +27,9 @@ const CSS = `
 const SIZE = 180;
 const SPANS = [120, 200, 350, 700, 1500]; // metres across the map
 const DEFAULT_ZOOM = 1;
-/** below this span roads / buildings / pistes are drawn as sharp vectors over the (blurry when zoomed) base layer */
 const VECTOR_SPAN = 800;
 const REDRAW = 1 / 12;
-const STORE = "levisim.minimap.v3"; // v3: reset "off" left behind by the old K toggle (v2: closer zoom levels)
+const STORE = "levisim.minimap.v3";
 const TAU = Math.PI * 2;
 
 interface Net {
@@ -43,11 +42,10 @@ export class Minimap {
   private zoomTag: HTMLDivElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private px: number; // device pixels
+  private px: number;
   private dpr: number;
   private on = true;
   private zoom = DEFAULT_ZOOM;
-  /** vector shapes with bounding boxes, for close zooms */
   private shapes: {
     kind: "bld" | "road" | "piste" | "lift" | "latu";
     pts: Pt[];
@@ -64,7 +62,6 @@ export class Minimap {
   private zoomT = 0;
   private venueById = new Map<string, VenueData>();
   private me = { x: 0, z: 0, yaw: 0, inside: false };
-  /** the drive-pursuit poliisi car (sim), if any */
   private copCar: { x: number; z: number } | null = null;
 
   constructor(
@@ -101,26 +98,20 @@ export class Minimap {
         this.on = s.on !== false;
         if (typeof s.zoom === "number" && s.zoom >= 0 && s.zoom < SPANS.length) this.zoom = s.zoom | 0;
       }
-    } catch {
-      /* ignore */
-    }
+    } catch {}
 
     addEventListener("keydown", (e) => {
       if (!this.allowed || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      // (no K toggle any more: karaoke uses D F J K and kept switching the minimap off; the settings panel has the toggle)
-      // read the typed character so it works on Finnish / Nordic layouts too
       if (e.key === "-" || e.code === "NumpadSubtract") this.setZoom(this.zoom + 1);
       else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.setZoom(this.zoom - 1);
       else return;
-      if (this.on) this.t = REDRAW; // redraw right away
+      if (this.on) this.t = REDRAW;
       this.root.style.display = this.on ? "" : "none";
       try {
         localStorage.setItem(STORE, JSON.stringify({ on: this.on, zoom: this.zoom }));
-      } catch {
-        /* ignore */
-      }
+      } catch {}
     });
   }
 
@@ -128,16 +119,13 @@ export class Minimap {
     return this.on;
   }
 
-  /** Settings-panel toggle (same as the K key). */
   setOn(on: boolean): void {
     this.on = on;
     if (on) this.t = REDRAW;
     this.root.style.display = on ? "" : "none";
     try {
       localStorage.setItem(STORE, JSON.stringify({ on: this.on, zoom: this.zoom }));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
 
   private setZoom(z: number): void {
@@ -149,7 +137,6 @@ export class Minimap {
     this.zoomT = 1.2;
   }
 
-  /** Call every frame; `allowed` = in play and no full-screen overlay (title, intro, trail map). */
   update(dt: number, s: SimState, allowed: boolean): void {
     this.allowed = allowed;
     const show = allowed && this.on;
@@ -164,7 +151,6 @@ export class Minimap {
     this.draw();
   }
 
-  /** Where the local player is outdoors: vehicle, venue door when inside, else on foot. */
   private locate(s: SimState): void {
     const p = s.player;
     const me = this.me;
@@ -225,9 +211,7 @@ export class Minimap {
     }
     for (const b of f.buildings) add("bld", b.points, 0, b.venueId ? "#6d7fa6" : "#4a5878", true);
     for (const l of f.lifts) add("lift", l.points, 0, "rgba(255,255,255,0.85)", false);
-    // cross-country tracks: dashed blue (lit sections brighter)
     for (const t of XC_ENABLED ? xcNet(f).trails : []) {
-      // feature flag
       const pts: Pt[] = [];
       for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
       pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
@@ -235,13 +219,11 @@ export class Minimap {
     }
   }
 
-  /** Sharp roads, pistes, buildings and lifts around the player (close zoom levels). */
   private drawVectors(c: CanvasRenderingContext2D, cx: number, cz: number, span: number, k: number, R: number): void {
     const half = span * 0.75;
     const dpr = this.dpr;
     c.lineCap = c.lineJoin = "round";
     for (const pass of ["piste", "latu", "road", "bld", "lift"] as const) {
-      // latu
       for (const sh of this.shapes) {
         if (sh.kind !== pass || sh.x1 < cx - half || sh.x0 > cx + half || sh.z1 < cz - half || sh.z0 > cz + half) continue;
         c.beginPath();
@@ -265,7 +247,6 @@ export class Minimap {
           c.lineWidth = pass === "lift" ? 1.5 * dpr : Math.max(pass === "piste" ? 3 * dpr : 1.5 * dpr, sh.w * k);
           if (pass === "piste") c.globalAlpha = 0.75;
           if (pass === "latu") {
-            // dashed blue, a little thinner than pistes
             c.lineWidth = 2.2 * dpr;
             c.setLineDash([5 * dpr, 4 * dpr]);
           }
@@ -293,7 +274,7 @@ export class Minimap {
     c.clearRect(0, 0, S, S);
     c.save();
     c.beginPath();
-    c.rect(0, 0, S, S); // square sign plate (the frame is CSS)
+    c.rect(0, 0, S, S);
     c.clip();
     c.fillStyle = "#0b1424";
     c.fillRect(0, 0, S, S);
@@ -302,7 +283,6 @@ export class Minimap {
 
     if (span <= VECTOR_SPAN) this.drawVectors(c, cx, cz, span, k, R);
 
-    // venues (closest zoom only, keeps it simple)
     if (span <= 350) {
       const r = (span <= 500 ? 2.2 : 1.6) * dpr;
       c.strokeStyle = "rgba(0,0,0,0.7)";
@@ -319,10 +299,9 @@ export class Minimap {
       }
     }
 
-    drawEventMarkers(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, false, S, S); // happenings / pings (src/events)
+    drawEventMarkers(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, false, S, S);
     drawSkiPois(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, S, S, { range: SKI_POI_RANGE, mx: cx, mz: cz, size: 4.5 });
 
-    // other players
     c.font = `600 ${Math.round(11 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     c.textAlign = "center";
     c.lineJoin = "round";
@@ -368,7 +347,6 @@ export class Minimap {
       c.globalAlpha = 1;
     }
 
-    // poliisi: flashing blue / red dots (src/npc/police.ts, sim drive pursuit)
     const flash = Math.floor(performance.now() / 250) % 2 === 0;
     const cop = (wx: number, wz: number, car: boolean) => {
       let x = (wx - cx) * k;
@@ -387,7 +365,6 @@ export class Minimap {
       c.stroke();
     };
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
-    // laavu / campfire: a small orange tent mark while near (src/npc/forestLife.ts)
     for (const b of FOREST_POIS) {
       const x = (b.x - cx) * k + R,
         y = (b.z - cz) * k + R;
@@ -403,9 +380,7 @@ export class Minimap {
       c.stroke();
     }
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
-    // a small brown dot while a bear is close and in view (src/npc/bear.ts)
     for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) {
-      // moose: a darker dot
       const b = i < BEAR_BLIPS.length ? BEAR_BLIPS[i] : MOOSE_BLIPS[i - BEAR_BLIPS.length];
       c.fillStyle = i < BEAR_BLIPS.length ? "#6b4a2e" : "#3a2a1c";
       c.strokeStyle = "#fff";
@@ -416,7 +391,6 @@ export class Minimap {
       c.stroke();
     }
 
-    // me: heading arrow (forward = (-sin yaw, -cos yaw) -> screen angle -yaw from north)
     c.translate(R, R);
     c.rotate(-this.me.yaw);
     c.scale(dpr, dpr);
@@ -433,7 +407,6 @@ export class Minimap {
     c.stroke();
     c.restore();
 
-    // north marker: a small yellow tab on the top edge
     c.fillStyle = "#ffc400";
     c.fillRect(R - 8 * dpr, 0, 16 * dpr, 16 * dpr);
     c.font = `700 ${Math.round(14 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;

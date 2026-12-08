@@ -15,7 +15,6 @@ declare module "../features/context" {
 export default defineFeature(
   "things",
   THINGS_ENABLED && {
-    // registers its E actions where it always did, after the prop knocks: equal priorities tie in order
     after: ["events", "cards", "footKnock"],
     mount(ctx) {
       const events = ctx.get("events");

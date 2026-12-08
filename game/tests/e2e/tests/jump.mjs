@@ -1,6 +1,5 @@
 // The charged jump (src/sim/jumpCharge.ts): on foot and on skis, holding Space crouches and jumps once when it is let go.
 // A tap is the plain hop; a long hold reaches the cap and stays there; holding never jumps by itself, not even
-// through a landing; a blur while held drops it. Apexes are measured from the sim's state every frame.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, simWait, until, watchErrors } from "../lib.mjs";
 
@@ -9,18 +8,15 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
 const page = watchErrors(await ctx.newPage());
 await boot(page);
 // the holds are timed in sim seconds and played at the debug time scale 4 (__levi.timeScale: whole extra frames, the
-// sim takes the same steps), so a 3 s hold is still 180 steps
 await page.evaluate(() => window.__levi.timeScale(4));
 const wait = (ms) => simWait(page, ms / 1000);
 
-// heights from src/sim/jumpCharge.ts and the take-off speeds in src/sim/physics.ts, measured as the sim steps them
 const TAP_WALK = 0.528;
 const CAP_WALK = 0.95;
 const TAP_SKI = 0.69;
 const CAP_SKI = 1.16;
 const NEAR = 0.07;
 
-// an open, flat spot near the start: nothing to climb within 5 m
 const spot = await page.evaluate(() => {
   const L = window.__levi,
     p = L.state.player,
@@ -134,7 +130,6 @@ async function heights(where, tap, cap) {
   return r;
 }
 
-// ---- on foot
 await settle();
 await rec();
 await page.keyboard.down("Space");
@@ -154,7 +149,6 @@ check(r.jumps.length === 1, `on foot: letting go after 2 s jumps exactly once ($
 
 await heights("on foot", TAP_WALK, CAP_WALK);
 
-// repeats of a held key (the OS auto-repeat) change nothing
 await settle();
 await rec();
 await page.keyboard.down("Space");
@@ -169,7 +163,6 @@ await landed();
 r = await stopRec();
 check(dur === 0 && r.jumps.length === 1, `key repeat while held: no jump during the hold, one on letting go (${dur}, ${r.jumps.length})`);
 
-// held through a landing: one press, one jump
 await settle();
 await rec();
 await page.keyboard.press("Space");
@@ -185,7 +178,6 @@ r = await stopRec();
 console.log(`held through a landing: ${fmt(r)}`);
 check(through === 1, `Space pressed in the air and held through the landing: no second jump while held (${through} jump)`);
 
-// a blur while held drops the charge without a jump
 await settle();
 await rec();
 await page.keyboard.down("Space");
@@ -198,7 +190,6 @@ await wait(800);
 r = await stopRec();
 check(!blurCharge && r.jumps.length === 0, `a blur while Space is held drops the jump (charging ${blurCharge}, jumps ${r.jumps.length})`);
 
-// a menu opened while held drops it too
 await settle();
 await rec();
 await page.keyboard.down("Space");
@@ -212,7 +203,6 @@ await wait(600);
 r = await stopRec();
 check(r.jumps.length === 0, `Help opened while Space is held: no jump (${r.jumps.length})`);
 
-// ---- on skis, standing on the flat
 await page.evaluate(() => {
   const L = window.__levi;
   L.state.stats.hasSkis = true;

@@ -12,7 +12,6 @@ export interface CounterChoice extends Choice {
   entry: MenuEntry;
 }
 
-/** a long counter's groups, in ring order (clockwise from the top); rows of no group go to COUNTER_REST */
 export const COUNTER_GROUPS: readonly ChoiceGroup[] = [
   { id: "beer", label: "Beer & cider" },
   { id: "shot", label: "Shots" },
@@ -32,7 +31,6 @@ export const COUNTER_GROUPS: readonly ChoiceGroup[] = [
 ];
 export const COUNTER_REST: ChoiceGroup = { id: "other", label: "Other" };
 
-/** the group of an action row, when the row does not say */
 const ACTION_GROUP: Record<string, string> = {
   kippis: "party",
   contest: "party",
@@ -51,19 +49,11 @@ const ACTION_GROUP: Record<string, string> = {
   "skihire:stash": "skis",
 };
 
-/**
- * Rows that start something away from the counter (a contest, the dance floor, a night's sleep, a hold-up): the
- * wheel closes after them. Anything else is a purchase and the counter stays open for the next one.
- */
 const LEAVES = new Set(["contest", "roulette", "dance", "karaoke", "sleep", "sauna", "avanto", "shotski", "crime:till"]);
 export const leavesCounter = (e: MenuEntry): boolean => e.kind === "action" && LEAVES.has(e.id);
 
 const HAPPY = " (happy hour!)";
 
-/**
- * Choices for a counter's rows. `priceOf` is what the till charges for an item today (happy hour, regulars'
- * discount); action rows carry their own price.
- */
 export function counterChoices(entries: readonly MenuEntry[], money: number, priceOf: (id: ItemId) => number): CounterChoice[] {
   return entries.map((e) => {
     const item = e.kind === "item" ? ITEMS[e.id as ItemId] : undefined;

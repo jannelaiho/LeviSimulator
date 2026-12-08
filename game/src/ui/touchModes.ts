@@ -23,7 +23,6 @@ import { VOICE_ENABLED } from "../flags";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
-/** the gun glue (src/player/guns.ts GunGlue), structurally */
 export interface TouchGuns {
   aim: number;
   drawn(): string | null;
@@ -53,9 +52,7 @@ export interface ModeHooks {
   root: HTMLDivElement;
   send(code: string, down: boolean): void;
   tap(code: string): void;
-  /** look delta in finger px (touch.ts scales it like the look drag) */
   look(dx: number, dy: number): void;
-  /** the pedals / gallop changed: recompute Controls.stick */
   restick(): void;
   guns?: TouchGuns;
   tags?: (n: number) => TouchTag[];
@@ -65,7 +62,6 @@ export interface ModeHooks {
   indoors?: () => boolean;
 }
 
-/** Which layout. */
 export function modeOf(c: TouchCtx): TMode {
   if (c.game || c.mg) return "game";
   if (c.mode === "crashed") return "crashed";
@@ -83,9 +79,7 @@ export function modeOf(c: TouchCtx): TMode {
   return "foot";
 }
 
-/** E labels that cannot be taken back: the USE button wants a hold (a ring fills) instead of a tap */
 export const DANGER = /^(jump off|bail out|give up|abandon|quit|steal\b|.*\banyway$|leave the vip)/i;
-/** how long a confirm-hold takes */
 export const CONFIRM_MS = 600;
 
 const S = String.raw;
@@ -188,7 +182,6 @@ html.tc-game .hud-tl{visibility:hidden}
 
 type PadBtn = { code: string; label: string; sub?: string; pos: string; kind: "hold" | "tap" | "confirm"; big?: boolean };
 
-/** Per-minigame pads (labelled, in the right thumb arc; Quit small at the top left). */
 export function padFor(mg: string): PadBtn[] | null {
   switch (mg) {
     case "darts":
@@ -234,10 +227,8 @@ export class TouchModes {
   private gp: HTMLDivElement;
   private tagsEl: HTMLDivElement;
   private gpSig = "";
-  /** drive pedals: +1 gas, -1 brake / reverse (both: brake) */
   private gas = false;
   private brake = false;
-  /** mount: GALLOP held */
   private gallop = false;
   private fireBtn: HTMLDivElement;
   private aimBtn: HTMLDivElement;
@@ -269,17 +260,15 @@ export class TouchModes {
     }
     this.el = h.root;
     this.tagsEl = div("tc-tags", this.el);
-    this.el.prepend(this.tagsEl); // under the buttons
-    // drive
+    this.el.prepend(this.tagsEl);
     this.btn("drv pedal gas", "Gas", (d) => ((this.gas = d), h.restick()));
     this.btn("drv pedal brk", "Brake<small>hold: reverse</small>", (d) => ((this.brake = d), h.restick()));
     this.btn("drv hb", "HB", (d) => h.send("Space", d));
     this.radioBtn = this.btn("drv rad", "Radio", (d) => {
       if (!d) return;
-      const lv = toggleRadio(); // low -> loud -> off, -1: no radio
+      const lv = toggleRadio();
       this.radioBtn.innerHTML = lv < 0 ? "Radio" : ["Radio<small>off</small>", "Radio<small>low</small>", "Radio<small>loud</small>"][lv];
     });
-    // gun
     this.fireBtn = this.btn("gun fire", "Fire", () => {});
     this.fireButton(this.fireBtn);
     this.aimBtn = this.btn("gun aim", "Aim", (d) => d && this.setAim(!this.aimOn));
@@ -287,16 +276,11 @@ export class TouchModes {
     this.scpBtn = this.btn("gun scp", "Scope", (d) => d && this.cycleScope());
     this.brtBtn = this.btn("gun brt", "Hold<br>breath", (d) => h.guns?.setBreath(d));
     this.sidBtn = this.btn("gun sid", "⇄", (d) => d && h.guns?.swapShoulder());
-    // mount / husky / derby / conga
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
     this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
     this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
-    // fights on foot: KICK (tap = low kick, hold = push kick; running / someone down = dropkick / stomp, the
-    // game decides) and GUARD (hold; a tap shoves). Same keys as the desktop (V / G), so main.ts routes them to
-    // BrawlGlue.press / release with the same mode checks.
     this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
     this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
-    // voice chat: hold to talk (only exists with VOICE_ENABLED, shown while voiceApi.available())
     if (VOICE_ENABLED) {
       this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
       const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
@@ -307,7 +291,6 @@ export class TouchModes {
     this.gp = div("tc-gp hide", this.el);
   }
 
-  /** A mode button: down / up callback (touch identifiers kept per button). */
   private btn(cls: string, html: string, cb: (down: boolean) => void): HTMLDivElement {
     const b = div(`b x3 ${cls}`, this.el);
     b.innerHTML = html;
@@ -343,7 +326,6 @@ export class TouchModes {
     return b;
   }
 
-  /** FIRE: a press is one shot; a drag that starts on it also aims the view (one thumb aims and shoots). */
   private fireButton(b: HTMLDivElement): void {
     b.addEventListener(
       "touchstart",
@@ -393,40 +375,34 @@ export class TouchModes {
   }
   private scopeMag: 0 | 4 | 8 = 0;
 
-  /** Controls.stick for this mode from the left thumb's vector (null = not touched). */
   stick(v: { x: number; y: number; run: boolean } | null): { x: number; y: number; run: boolean } | null {
     if (this.mode === "drive") {
       const y = this.brake ? -1 : this.gas ? 1 : 0;
       if (!v && !y) return null;
-      return { x: v ? v.x : 0, y, run: false }; // the stick only steers; the pedals are the throttle
+      return { x: v ? v.x : 0, y, run: false };
     }
     if (this.mode === "mount") {
-      // half a push walks, more trots; the rim no longer gallops by accident: that is the GALLOP button (it also
-      // goes forward by itself, the stick steers)
       if (this.gallop) return { x: v ? v.x : 0, y: 1, run: true };
       return v ? { x: v.x, y: Math.min(v.y, 0.8), run: false } : null;
     }
     return v;
   }
 
-  /** the stick presses W A S D here (as in minigames) */
   get stickKeys(): boolean {
     return this.mode === "derby";
   }
 
-  /** look multiplier: slower while aimed / scoped, a little slower still with a body under the reticle */
   lookScale(): number {
     if (this.mode !== "gun") return 1;
     const g = this.h.guns;
     if (!g || g.aim < 0.5) return 1;
-    let k = g.scoped ? 0.5 : 0.6; // the scope's narrow view already slows the turn per finger px
+    let k = g.scoped ? 0.5 : 0.6;
     if (this.near) k *= 0.6;
     return k;
   }
 
-  /** release everything held (blur, background, orientation change, a mode change) */
   reset(all = true): void {
-    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) if (all || b !== this.talkBtn) b.reset?.(); // a mode change does not cut the talk button
+    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) if (all || b !== this.talkBtn) b.reset?.();
     for (const b of this.gp.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".b")) b.reset?.();
     this.gas = this.brake = this.gallop = false;
     this.fireTouch = -1;
@@ -449,10 +425,9 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
     if (this.talkBtn) {
-      const on = !covered && m !== "game" && !!voiceApi.available?.(); // the game pads use the top-left corner
+      const on = !covered && m !== "game" && !!voiceApi.available?.();
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);
-      // with open mic the button mutes and unmutes instead of holding to talk
       const lb = on ? (voiceApi.talkPill?.() ?? "talk") : this.talkLabel;
       if (lb !== this.talkLabel) {
         this.talkLabel = lb;
@@ -469,7 +444,6 @@ export class TouchModes {
     return m;
   }
 
-  /** true while this file's game pad stands in for touch.ts's default pad */
   get padOwned(): boolean {
     return !this.gp.classList.contains("hide");
   }
@@ -482,7 +456,7 @@ export class TouchModes {
     const am = g.ammo();
     const rifle = am?.gun === "rifle" || g.drawn() === "rifle";
     const canReload = !!am && am.size > 0 && am.mag < am.size && am.spare > 0 && !g.reloading;
-    this.el.classList.toggle("tc-aimed", aimed); // aimed: FIRE is the action, USE steps aside
+    this.el.classList.toggle("tc-aimed", aimed);
     this.aimBtn.classList.toggle("lit", aimed);
     this.aimBtn.textContent = aimed ? "Aimed" : "Aim";
     vis(this.fireBtn, true);
@@ -559,8 +533,6 @@ export class TouchModes {
     }
   }
 
-  // ------------------------------------------------------------------ world tags
-
   private tagsUpdate(c: TouchCtx, covered: boolean): void {
     const on = !covered && (this.mode === "foot" || this.mode === "ski" || this.mode === "seated") && !!this.h.tags && !!this.h.camera;
     const now = performance.now();
@@ -571,8 +543,6 @@ export class TouchModes {
     if (now - this.tagT > 150) {
       this.tagT = now;
       let list = this.h.tags!(3);
-      // one thing in reach and the capsule already says it: no tag (the capsule is the prompt); tags help when
-      // there is a choice
       if (list.length < 2) list = [];
       const sig = list.map((t) => `${t.id}|${t.key ?? ""}|${t.label}|${t.top}`).join(";");
       if (sig !== this.tagSig) {
@@ -616,7 +586,7 @@ export class TouchModes {
           d.classList.remove("dn");
           const p = [...e.changedTouches].find((q) => q.identifier === id);
           id = -1;
-          if (!p || Math.hypot(p.clientX - x0, p.clientY - y0) > 20) return; // a drag is not a tap
+          if (!p || Math.hypot(p.clientX - x0, p.clientY - y0) > 20) return;
           const cur = this.tagList.find((q) => q.id === t.id && q.key === t.key) ?? t;
           if (DANGER.test(cur.label)) return; // never fire those from a tag (the capsule asks for a hold)
           if (this.h.pickTag?.(cur)) this.h.tap("KeyE");

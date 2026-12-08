@@ -42,7 +42,6 @@ export interface Sled {
   vz: number;
   /** where the hull points (sim yaw: forward = (-sin, -cos)); tubes: the travel direction (camera / wire) */
   heading: number;
-  /** tubes: visual spin angle (rad, unbounded) and rate (rad/s) */
   spin: number;
   spinRate: number;
   grounded: boolean;
@@ -51,19 +50,15 @@ export interface Sled {
 }
 
 export interface SledCtl {
-  /** -1..1, + = lean / drag right */
   lean: number;
   /** 0..1 heels in */
   brake: number;
   /** 0..1 scooting with the hands (only does anything when slow) */
   push: number;
-  /** lying back flat: less drag, less steering */
   flat: boolean;
-  /** riders' weight relative to one adult (kid 0.45, two adults 2) */
   load: number;
 }
 
-/** What happened this step. spill > 0 = the rider comes off (m/s, how hard); hit = worst impact speed into something solid. */
 export interface SledEvents {
   spill: number;
   spillWhy: "" | "slide" | "landing" | "hit" | "bank";
@@ -75,7 +70,6 @@ export interface SledEvents {
 }
 
 const G = 9.81;
-// Vector3s: the render World's normalAt / collide write through .set() (plain math, no rendering)
 const N = new Vector3(0, 1, 0);
 const P = new Vector3();
 export const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -84,25 +78,19 @@ export function newSled(kind: SledKind, x: number, y: number, z: number, heading
   return { kind, x, y, z, vx: 0, vy: 0, vz: 0, heading, spin: heading, spinRate: 0, grounded: true, air: 0 };
 }
 
-/** Ground under a sled: terrain + the kicker. */
 export const groundAt = (w: SledWorld, x: number, z: number): number => w.heightAt(x, z) + bumpAt(x, z);
 
-/**
- * Sliding friction coefficient here: groomed sled lanes and pistes are fast, the soft run-out and the bank brake hard,
- * roads are gravel, powder off-piste is slow (and you sink).
- */
 export function surfaceMu(w: SledWorld, x: number, z: number, kind: SledKind): number {
   const s = sOf(x, z),
     u = uOf(x, z);
   if (onLanes(s, u)) return kind === TUBE ? 0.05 : 0.06;
   const ro = runoutAt(s, u);
   if (ro > 0) return (kind === TUBE ? 0.05 : 0.06) + ro * (s > BANK_S - 1 && u > RUNOUT_U0 && u < RUNOUT_U1 ? 0.9 : 0.24);
-  if (w.pisteAt(x, z)) return kind === TUBE ? 0.06 : 0.07; // groomed piste first: a summer track under it (OSM road) made it gravel (stuck at 0 m/s)
+  if (w.pisteAt(x, z)) return kind === TUBE ? 0.06 : 0.07;
   if (w.isOnRoad(x, z)) return 0.45;
-  return kind === TUBE ? 0.17 : 0.2; // powder: the hull ploughs
+  return kind === TUBE ? 0.17 : 0.2;
 }
 
-/** One fixed step. */
 export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: SledEvents, rand: () => number = Math.random): void {
   ev.spill = 0;
   ev.spillWhy = "";
@@ -114,48 +102,40 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   let v = Math.hypot(b.vx, b.vz);
   if (b.grounded) {
     w.normalAt(b.x, b.z, N);
-    // gravity along the slope (horizontal part, as the ski code)
     b.vx += G * N.x * N.y * dt;
     b.vz += G * N.z * N.y * dt;
     v = Math.hypot(b.vx, b.vz);
     if (!tube) {
-      // ---- toboggan: heading, weak sideways grip, steering by leaning / dragging a hand
       const fx = -Math.sin(b.heading),
         fz = -Math.cos(b.heading);
       const rx = Math.cos(b.heading),
         rz = -Math.sin(b.heading);
       let along = b.vx * fx + b.vz * fz;
       let lat = b.vx * rx + b.vz * rz;
-      // the moulded runners bite a little: part of the sideways speed is scraped off, a bit redirected along the hull
       const cut = Math.min(Math.abs(lat), (0.5 * G * N.y + 1.1 * Math.abs(lat)) * dt);
       lat -= Math.sign(lat) * cut;
       along += Math.sign(along || 1) * cut * 0.45;
       b.vx = fx * along + rx * lat;
       b.vz = fz * along + rz * lat;
-      // steering: works best at moderate speed, worse lying flat; at a standstill you can shuffle round a bit
       const auth = (c.flat ? 0.45 : 1) * (v < 0.6 ? 0.6 : Math.min(1, 0.35 + v / 6) * (v > 12 ? 12 / v : 1));
       b.heading -= c.lean * 0.6 * auth * dt;
-      // the tail swings round behind the motion (weathervane): a sled ends up pointing where it goes
       if (v > 0.8) {
         const velYaw = Math.atan2(-b.vx, -b.vz);
         const d = angDiff(b.heading, velYaw);
         if (Math.abs(d) < Math.PI * 0.75) b.heading += d * Math.min(1, dt * (0.5 + v * 0.07));
-        else b.heading += angDiff(b.heading, velYaw + Math.PI) * Math.min(1, dt * 0.3); // going backwards: it stays backwards
+        else b.heading += angDiff(b.heading, velYaw + Math.PI) * Math.min(1, dt * 0.3);
       }
-      // sliding sideways fast catches the edge: over you go
       const slip = Math.abs(lat);
       if (slip > 4.6 && v > 5 && rand() < dt * (slip - 4.2) * 2.2) {
         ev.spill = slip;
         ev.spillWhy = "slide";
       }
     } else {
-      // ---- tube: no grip at all; spin decays slowly, bumps and speed wobble it a little
       b.spinRate *= Math.exp(-0.28 * dt);
       b.spinRate += (rand() - 0.5) * Math.min(1, v / 8) * 1.4 * dt;
-      b.spinRate += c.lean * 0.6 * dt; // leaning / paddling only turns it round
+      b.spinRate += c.lean * 0.6 * dt;
       if (v > 0.8) b.heading += angDiff(b.heading, Math.atan2(-b.vx, -b.vz)) * Math.min(1, dt * 3);
     }
-    // ---- friction + air drag on the speed
     v = Math.hypot(b.vx, b.vz);
     if (v > 1e-4) {
       let mu = surfaceMu(w, b.x, b.z, b.kind);
@@ -170,7 +150,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       b.vz *= nv / v;
       v = nv;
     }
-    // ---- scooting with the hands when slow (a few metres to the edge of the hill)
     if (c.push > 0 && v < 2.2) {
       const fx = tube ? -Math.sin(b.heading) : -Math.sin(b.heading),
         fz = -Math.cos(b.heading);
@@ -186,7 +165,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   }
   b.spin += b.spinRate * dt;
 
-  // ---- move, follow the ground or fly off a lip
   const ox = b.x,
     oz = b.z;
   const h0 = groundAt(w, ox, oz);
@@ -195,7 +173,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   const h1 = groundAt(w, b.x, b.z);
   if (b.grounded) {
     const vyG = (h1 - h0) / dt;
-    // the ground falls away faster than gravity can follow (over a lip / the kicker): airborne
     if (v > 4.5 && (b.vy - vyG) / dt > G * 1.05 && b.vy > vyG + 0.6) {
       b.grounded = false;
       b.air = 0;
@@ -207,7 +184,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   } else {
     b.y += b.vy * dt;
     if (b.y <= h1) {
-      // landing: the speed into the slope decides how bad it is
       w.normalAt(b.x, b.z, N);
       const vn = b.vx * N.x + b.vy * N.y + b.vz * N.z;
       ev.landed = -vn;
@@ -218,7 +194,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       if (!tube) {
         const velYaw = Math.atan2(-b.vx, -b.vz);
         const off = Math.abs(Math.sin(angDiff(b.heading, velYaw)));
-        // flat landings are survivable; crooked or hard ones are not
         const bad = -vn * (0.55 + off * 1.6);
         if (bad > 2.3 && rand() < Math.min(0.95, (bad - 2.3) * 0.45)) {
           ev.spill = Math.max(2.5, -vn + v * 0.2);
@@ -231,7 +206,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
     }
   }
 
-  // ---- walls: fences, straw bales, huts, trees registered as solids
   P.x = b.x;
   P.y = b.y;
   P.z = b.z;
@@ -253,11 +227,10 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
         const sp = Math.hypot(b.vx, b.vz) || 1;
         const headOn = vin / sp;
         if (tube) {
-          // rubber: bounces back, the glancing part sets it spinning
           const tx = -nz,
             tz = nx;
           const vt = b.vx * tx + b.vz * tz;
-          const e = vin > 0.8 ? 1.45 : 1; // resting against it: no jitter
+          const e = vin > 0.8 ? 1.45 : 1;
           b.vx += nx * vin * e;
           b.vz += nz * vin * e;
           const keep = 1 - Math.min(0.12, vin * 0.04);
@@ -274,7 +247,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
           const keep = 1 - Math.min(0.5, vin * 0.06);
           b.vx *= keep;
           b.vz *= keep;
-          // the nose hit and the hull swings round; head-on at speed throws you over the front
           b.heading += (rand() - 0.5) * Math.min(1.2, vin * 0.25);
           if (vin > 5 && headOn > 0.6) {
             ev.spill = vin;
@@ -287,7 +259,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       }
     }
   }
-  // the soft snow bank behind the bales swallows whatever gets past them
   const s = sOf(b.x, b.z),
     u = uOf(b.x, b.z);
   if (s > BANK_S - 0.5 && s < BANK_S + 6 && u > RUNOUT_U0 - 1 && u < RUNOUT_U1 + 1) {
@@ -309,10 +280,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   }
 }
 
-/**
- * Two sleds touching (circle radii from their kinds): an elastic-ish push apart by mass. Returns the closing speed
- * (m/s, 0 = not touching / moving apart). Tubes are bouncy (and pick up spin), toboggans clunk.
- */
 export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
   const dx = b.x - a.x,
     dz = b.z - a.z;
@@ -322,7 +289,6 @@ export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
   const d = Math.sqrt(d2);
   const nx = dx / d,
     nz = dz / d;
-  // separate
   const over = min - d;
   const ka = mb / (ma + mb),
     kb = ma / (ma + mb);
@@ -338,7 +304,6 @@ export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
   a.vz -= (j / ma) * nz;
   b.vx += (j / mb) * nx;
   b.vz += (j / mb) * nz;
-  // glancing contact spins tubes
   const tx = -nz,
     tz = nx;
   const vt = (a.vx - b.vx) * tx + (a.vz - b.vz) * tz;

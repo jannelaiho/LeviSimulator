@@ -17,7 +17,7 @@ import { clamp, pick, rand, toast } from "./state";
 import { bankAt, vehicleBankRide } from "./snowBank";
 import { crash } from "./physics";
 import { collideVehicle, driveOf, exitVehicle, VEHICLE_SPECS } from "./vehicle";
-import { addHeat as wantedHeat, policeNoise } from "./wanted"; // policeNoise
+import { addHeat as wantedHeat, policeNoise } from "./wanted";
 import type { FlipState, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
@@ -25,25 +25,20 @@ const G = 9.81;
 const QUARTER = Math.PI / 2;
 
 export interface CrashEvent {
-  /** vehicle id (-1 = not a sim vehicle) */
   vid: number;
   kind: "hit" | "roll" | "land" | "trip" | "push" | "tow";
   x: number;
   y: number;
   z: number;
-  /** contact normal (from the obstacle towards the car) */
   nx: number;
   nz: number;
-  /** impact speed m/s */
   speed: number;
-  /** 0 front, 1 rear, 2 left, 3 right, 4 roof/underside */
   zone: number;
   bumperOff?: boolean;
   airbag?: boolean;
   glass?: boolean;
 }
 
-/** Render-side queue (not saved). Drained by src/drive/crash.ts. */
 export const crashEvents: CrashEvent[] = [];
 function emit(e: CrashEvent): void {
   if (crashEvents.length > 40) crashEvents.shift();
@@ -53,7 +48,6 @@ function emit(e: CrashEvent): void {
 const sled = (v: VehicleState) => v.kind === "snowmobile" || v.kind === "kicksled";
 const carLike = (v: VehicleState) => v.kind !== "snowmobile" && v.kind !== "kicksled" && v.kind !== "snowcat";
 
-/** Vehicle masses (kg) for two-way collisions (render side uses these too). */
 export const VEHICLE_MASS: Record<string, number> = {
   car: 1400,
   van: 2000,
@@ -69,10 +63,8 @@ export function isFlipped(v: VehicleState): boolean {
   return !!v.flip && v.flip.rest;
 }
 
-/** up-vector y of the body (Euler YXZ: pitch x, roll z) */
 const upY = (f: FlipState) => Math.cos(f.roll) * Math.cos(f.pitch);
 
-/** Clear all crash damage (tow / repair / respawn). */
 export function repairVehicle(v: VehicleState): void {
   v.damage = 0;
   v.dent = [0, 0, 0, 0];
@@ -85,22 +77,18 @@ export function repairVehicle(v: VehicleState): void {
   v.spinV = 0;
 }
 
-// ---------------------------------------------------------------- hits
-
 const AIRBAG_LINES = [
   "The airbag goes off with a bang. Your face now smells of talcum powder.",
   "Airbag deployed. You're fine. Your pride and the bonnet are not.",
 ];
 const ROLL_LINES = ["The car goes over. Sky, snow, sky, snow…", "Rollover! Everything loose in the car is now on the ceiling. So are you."];
 
-/** Zone damage for a hit of `speed` m/s with contact normal (nx, nz) pointing from the obstacle to the car. */
 export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number, nz: number, cx?: number, cz?: number): void {
   if (speed < 2.5 || v.kind === "snowcat") return;
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw),
     rz = -Math.sin(v.yaw);
-  // direction from the car towards what it hit; with a contact point (OBB car-on-car), where on the body it was hit
   let hf = -(nx * fx + nz * fz),
     hr = -(nx * rx + nz * rz);
   if (cx !== undefined && cz !== undefined) {
@@ -129,9 +117,8 @@ export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number
   let glass = false;
   if (!v.cracked && VEHICLE_SPECS[v.kind].enclosed && ((zone === 0 && speed > 11) || v.damage >= 60)) v.cracked = glass = true;
   emit({ vid: v.id, kind: "hit", x: v.x, y: v.y, z: v.z, nx, nz, speed, zone, bumperOff, airbag, glass });
-  if (speed > 6 && driveOf(s).current === v.id) policeNoise(s, v.x, v.z, 25); // a crunch the whole street hears
+  if (speed > 6 && driveOf(s).current === v.id) policeNoise(s, v.x, v.z, 25);
 
-  // rollovers: a hard side hit, or a very hard frontal one at an angle
   if (v.flip || v.air) return;
   const side = zone >= 2;
   const angled = Math.abs(hr) > 0.35;
@@ -142,7 +129,6 @@ export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number
   }
 }
 
-/** Start a tumble (roll rate vr, pitch rate vp, rad/s). */
 export function startFlip(s: SimState, v: VehicleState, vr: number, vp: number): void {
   if (v.kind === "snowcat") return;
   v.flip = { roll: v.flip?.roll ?? 0, pitch: v.flip?.pitch ?? 0, vr, vp, rest: false, push: 0, q: 0 };
@@ -153,12 +139,6 @@ export function startFlip(s: SimState, v: VehicleState, vr: number, vp: number):
   }
 }
 
-// ---------------------------------------------------------------- per step (driven vehicle)
-
-/**
- * Top of driveVehicle(): collision spin, flying, tumbling, lying on the roof, tripping in deep snow.
- * Returns true when the crash side moved the vehicle this step (no driving).
- */
 export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number): boolean {
   if (v.spinV) {
     v.yaw += v.spinV * dt;
@@ -171,7 +151,6 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
     v.steer *= Math.exp(-4 * dt);
     return true;
   }
-  // sliding sideways into deep snow trips a car over (the classic Lapland ditch roll)
   if (carLike(v) && (v.offD ?? 0) > 20 && !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z)) {
     const rx = Math.cos(v.yaw),
       rz = -Math.sin(v.yaw);
@@ -185,14 +164,12 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
   return false;
 }
 
-/** End of driveVehicle(): follow the ground, or leave it when it drops away faster than gravity (kicker lips, crests). */
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
   const br = vehicleBankRide(v.kind, bankAt(w, v.x, v.z));
-  const g = w.heightAt(v.x, v.z) + br; // up and over snowbanks
+  const g = w.heightAt(v.x, v.z) + br;
   const vy = v.vy ?? 0;
   const hs = Math.hypot(v.vx, v.vz);
   if (br > 0.25 && hs > 6 && v.kind !== "snowcat" && v.kind !== "kicksled") {
-    // cresting a snowbank at speed: it was a ramp. Off you go.
     const ux = v.vx / hs,
       uz = v.vz / hs;
     const ahead = vehicleBankRide(v.kind, bankAt(w, v.x + ux * 0.6, v.z + uz * 0.6));
@@ -226,7 +203,6 @@ function launch(s: SimState, v: VehicleState, hs: number): void {
     rz = -Math.sin(v.yaw);
   const vs = v.vx * rx + v.vz * rz;
   const kmh = hs * 3.6;
-  // the front wheels leave the lip first: the nose drops a little in the air
   let vr = 0,
     vp = -0.25 - Math.min(0.4, hs * 0.012);
   const wild = clamp((kmh - 40) / 35, 0, 0.8) + Math.min(0.4, Math.abs(vs) * 0.07) + Math.abs(v.steer) * 0.15;
@@ -240,7 +216,6 @@ function launch(s: SimState, v: VehicleState, hs: number): void {
 
 const P: Vec3 = { x: 0, y: 0, z: 0 };
 
-/** Flying / tumbling / settling. */
 export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
   const f = v.flip ?? (v.flip = { roll: 0, pitch: 0, vr: 0, vp: 0, rest: false, push: 0, q: 0 });
   if (f.rest) {
@@ -263,7 +238,6 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
     v.speed = v.vx * fx + v.vz * fz;
     return;
   }
-  // on the ground: sliding on the side / roof bleeds speed fast, on its wheels less
   const up = upY(f);
   const hs = Math.hypot(v.vx, v.vz);
   const dec = (up > 0.7 ? 2.5 : 6.5) * dt;
@@ -277,7 +251,6 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
   v.vy = 0;
   v.speed = v.vx * fx + v.vz * fz;
   const hs2 = Math.hypot(v.vx, v.vz);
-  // rolling: the roll rate follows the slide (rolling contact), pitch rate dies out on the snow
   if (Math.abs(f.vr) > 0.3) {
     const tgt = Math.sign(f.vr) * Math.min(6.5, Math.max(2.2, hs2 * 0.45));
     f.vr += (tgt - f.vr) * (1 - Math.exp(-2 * dt));
@@ -286,7 +259,6 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
   f.vp *= Math.exp(-(Math.abs(f.vp) > 2 ? 0.8 : 2.5) * dt);
   f.roll += f.vr * dt;
   f.pitch += f.vp * dt;
-  // each quarter turn: a crunch, roof / pillar damage, glass
   const q = Math.floor(Math.abs(f.roll) / QUARTER + 0.5) + Math.floor(Math.abs(f.pitch) / QUARTER + 0.5);
   if (q > f.q) {
     f.q = q;
@@ -298,12 +270,10 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
     if (!v.cracked && VEHICLE_SPECS[v.kind].enclosed && q >= 2) v.cracked = glass = true;
     emit({ vid: v.id, kind: "roll", x: v.x, y: v.y, z: v.z, nx: 0, nz: 0, speed: Math.max(3, hs2), zone: 4, glass });
   }
-  // nearly back on its wheels and slow: drop onto them
   if (Math.abs(f.vr) < 1.2 && Math.abs(f.vp) < 1.2 && up > 0.85) {
     v.flip = null;
     return;
   }
-  // slow: settle onto the nearest face (side / roof / wheels), continuing the way it turns
   if (hs2 < 2.2 && Math.abs(f.vr) < 2.6 && Math.abs(f.vp) < 2.6) {
     const tr =
       (Math.abs(f.vr) > 0.4 ? (f.vr > 0 ? Math.ceil(f.roll / QUARTER - 0.15) : Math.floor(f.roll / QUARTER + 0.15)) : Math.round(f.roll / QUARTER)) * QUARTER;
@@ -326,7 +296,6 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
       } else {
         f.rest = true;
         v.vx = v.vz = v.speed = 0;
-        // keep angles small (render)
         f.roll = Math.atan2(Math.sin(f.roll), Math.cos(f.roll));
         f.pitch = Math.atan2(Math.sin(f.pitch), Math.cos(f.pitch));
         if (mine) {
@@ -353,7 +322,6 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
     fz = -Math.cos(v.yaw);
   const hs = Math.hypot(v.vx, v.vz);
   if (up > 0.82 && Math.abs(f.vr) < 2.2 && Math.abs(f.vp) < 2.2) {
-    // on its wheels: suspension bottoms out
     v.flip = null;
     if (impact > 4.5) {
       v.damage += (impact - 4.5) * 3.5;
@@ -365,18 +333,15 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
         toast(s, "Hard landing. The suspension makes a noise it has never made before.", "bad");
       }
     }
-    // the wheels grab: lose some speed
     v.vx *= 0.85;
     v.vz *= 0.85;
     return;
   }
-  // nose / side / roof first: it keeps tumbling along the ground
   v.damage += 4 + impact * 2.5;
   const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);
   const zone = Math.abs(Math.sin(f.pitch)) > Math.abs(Math.sin(f.roll)) ? (Math.sin(f.pitch) < 0 ? 0 : 1) : Math.sin(f.roll) > 0 ? 3 : 2;
   dent[zone] = Math.min(1, dent[zone] + 0.1 + impact * 0.03);
   if (zone === 0 && impact > 5 && !v.airbag && VEHICLE_SPECS[v.kind].enclosed) v.airbag = true;
-  // landing energy turns into rotation
   if (Math.abs(f.vr) >= Math.abs(f.vp)) f.vr += Math.sign(f.vr || 1) * impact * 0.25;
   else f.vp += Math.sign(f.vp || -1) * impact * 0.2;
   v.vx *= 0.8;
@@ -384,18 +349,14 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
   emit({ vid: v.id, kind: "land", x: v.x, y: v.y, z: v.z, nx: -fx, nz: -fz, speed: Math.max(impact, hs * 0.4), zone, airbag: v.airbag });
 }
 
-// ---------------------------------------------------------------- per step (bookkeeping)
-
 const THROWN = [
   "The snowmobile goes one way, you go the other. You land in a metre of powder.",
   "You are thrown off the sled and plough a long furrow through the snow with your face.",
 ];
 
-/** Every step from tickDrive(): sleds throw their rider, parked / abandoned vehicles finish tumbling, the tow truck. */
 export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const p = s.player;
-  // a sled that tips over throws its rider (player "crashed" tumble)
   if (p.mode === "drive" && d.current >= 0) {
     const v = d.vehicles.find((q) => q.id === d.current);
     if (v && sled(v) && v.flip && !v.air && (Math.abs(v.flip.vr) > 1 || Math.abs(v.flip.vp) > 1 || upY(v.flip) < 0.8)) {
@@ -430,7 +391,6 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
     if (!v) d.tow = null;
     else if (t.t <= 0) {
       d.tow = null;
-      // far away: Pertti brings it to you
       if (d.current !== v.id && Math.hypot(v.x - p.x, v.z - p.z) > 60 && (p.mode === "walk" || p.mode === "ski")) {
         const rx = Math.cos(p.yaw),
           rz = -Math.sin(p.yaw);
@@ -455,7 +415,6 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
   }
 }
 
-/** Hold E next to a flipped vehicle: push it back onto its wheels (faster with friends). True = handled (no brushing). */
 export function pushFlipped(s: SimState, inp: SimInput, dt: number): boolean {
   const d = driveOf(s);
   const p = s.player;
@@ -503,9 +462,6 @@ export function pushFlipped(s: SimState, inp: SimInput, dt: number): boolean {
   return true;
 }
 
-// ---------------------------------------------------------------- traffic, tow
-
-/** The player's vehicle hit an NPC car (render side detects it). Mild heat: fender bender, worse when fast. */
 export function npcCarCrash(s: SimState, kmh: number): void {
   const d = driveOf(s);
   s.stats.fun += 2;
@@ -526,12 +482,10 @@ export function npcCarCrash(s: SimState, kmh: number): void {
   }
 }
 
-/** Tow fee for a vehicle. */
 export function towFee(v: VehicleState): number {
   return Math.round(45 + Math.min(100, v.damage) * 0.8 + (v.flip ? 40 : 0));
 }
 
-/** The vehicle a tow call would fix: the one you're in, else the nearest damaged / flipped one you've used. */
 export function towTarget(s: SimState): VehicleState | null {
   const d = driveOf(s);
   const p = s.player;
@@ -550,7 +504,6 @@ export function towTarget(s: SimState): VehicleState | null {
   return best;
 }
 
-/** Phone "Hinaus": Pertti comes (~25 s) and fixes it for a fee. */
 export function callTow(s: SimState): void {
   const d = driveOf(s);
   if (d.tow) return toast(s, "Pertti is already on his way. He says ten minutes. He always says ten minutes.", "info");

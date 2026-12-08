@@ -1,16 +1,10 @@
 // The mölkky pitch and where its pins and mölkky end up. The pitch (the throwing line, the pins and the
-// ground they scatter over) has nothing in it: no tree, building, prop, pole, sign or snow bank, checked against
-// the drawn trees and the world's solids; the scoreboard sign stands outside it. Then a game: throws at the
-// farthest pin and wild full-power throws off to the side, with the locals throwing in between. Whenever a throw
-// has settled, every pin stands on the ground in the field, inside nothing and apart from the others, and the mölkky
-// lies inside nothing.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
-  // Christmas: the season's spruces, stalls and deckchairs are out too
   await boot(page, { query: "&date=12-20" });
   const site = await page.evaluate(() => {
     const L = window.__levi;
@@ -23,8 +17,6 @@ try {
   if (!check(!!site, "the mölkky pitch is placed")) throw new Error("no pitch");
   console.log(`pitch at ${site.x.toFixed(1)}, ${site.z.toFixed(1)} heading ${Math.atan2(site.dz, site.dx).toFixed(3)}`);
 
-  // In-page: what stands near the pitch, from the scene and the world's queries (not from the game's own tests).
-  // Trees: the drawn instances of the forest, a visible base of a quarter of their width. Poles: the thin solids.
   await page.evaluate(() => {
     const L = window.__levi;
     const st = L.minigames.molkky.site;
@@ -51,7 +43,6 @@ try {
       },
       along: (x, z) => (x - st.x) * st.dx + (z - st.z) * st.dz,
       across: (x, z) => -(x - st.x) * st.dz + (z - st.z) * st.dx,
-      /** what (x, z) with radius r is inside, or "" */
       inside(x, z, r) {
         const p = new V(x, 0, z);
         if (L.world.collide(p, r)) return "a solid";
@@ -64,12 +55,9 @@ try {
     };
     window.__molkkyT = T;
   });
-  // the trees near the pitch are drawn once the player stands there (a visual job: Low leaves some village trees out);
-  // 100 m: on open village ground the nearest can be 80 m off
   const trees = await until(page, () => window.__molkkyT.scan() > 0 && window.__molkkyT.trees.length, null, 20000);
   check(trees > 0, `the trees round the pitch are drawn (${trees} within 100 m)`);
 
-  // ---- the pitch is clear
   const clear = await page.evaluate(() => {
     const T = window.__molkkyT;
     const st = window.__levi.minigames.molkky.site;
@@ -79,7 +67,6 @@ try {
         const x = st.x + st.dx * a - st.dz * l,
           z = st.z + st.dz * a + st.dx * l;
         const what = T.inside(x, z, 0.05);
-        // the game's own fire basket stands behind the line, on purpose
         if (what && !(what === "a solid" && a < 0)) bad.push(`${a.toFixed(2)},${l.toFixed(2)}: ${what}`);
       }
     const sign = window.__thinSolids.tagged.find((q) => q.tag === "molkkySign");
@@ -91,13 +78,11 @@ try {
     `the mölkky sign stands outside the pitch (${clear.sign ? `${clear.sign.along.toFixed(2)} along, ${clear.sign.across.toFixed(2)} across` : "none"})`,
   );
 
-  // ---- a game
   await page.keyboard.press("KeyE");
   check(!!(await until(page, () => window.__levi.minigames.molkky.phase === "pick", null, 8000)), "E at the line offers a game");
   await page.keyboard.press("Digit1");
   check(!!(await until(page, () => window.__levi.minigames.molkky.phase === "aim", null, 8000)), "a friendly game starts with your throw");
   await shot(page, "start");
-  // every frame: once a throw has settled (the locals' too), the pins and the mölkky are checked
   await page.evaluate(() => {
     const T = window.__molkkyT;
     const L = window.__levi;
@@ -148,11 +133,9 @@ try {
     if (ph !== "aim") break;
     await page.evaluate((t) => {
       const m = window.__levi.minigames.molkky;
-      // nobody wins or goes out early: the game goes on as long as the test throws
       m.debugScores(0, 0, 0);
       m.debugNoMisses();
       if (t % 2 === 0) {
-        // the farthest pin: the pins spread further each time, as in a long game
         const T = window.__molkkyT;
         let best = null;
         for (const p of m.debugPins()) if (!best || T.along(p.x, p.z) > T.along(best.x, best.z)) best = p;

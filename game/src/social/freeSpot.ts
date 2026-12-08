@@ -25,7 +25,7 @@ export function freeSpotNear(
     const n = r === 0 ? 1 : 16;
     const order = [...Array(n).keys()].map((i) => (i / n) * Math.PI * 2 + r * 0.7);
     if (face !== undefined) {
-      const fa = Math.atan2(-Math.cos(face), -Math.sin(face)); // forward (-sin yaw, -cos yaw) as an angle of (cos a, sin a)
+      const fa = Math.atan2(-Math.cos(face), -Math.sin(face));
       const off = (a: number) => Math.abs(Math.atan2(Math.sin(a - fa), Math.cos(a - fa)));
       order.sort((a, b) => off(a) - off(b));
     }

@@ -6,17 +6,10 @@
 import { stripEmoji } from "./theme";
 import { confirmsHighlight, FLAT_MAX, layoutWheel, stepDir, type WheelGroup, type WheelNode } from "./wheelKeys";
 
-/** one stepping rule for every wheel (src/ui/wheelKeys.ts) */
 export { stepSlot } from "./wheelKeys";
 
-/** characters a wheel label may have: two lines of the slot's condensed capitals */
 export const LABEL_MAX = 22;
 
-/**
- * A short wheel label for a long menu line: emoji go, then a "(…)" aside, then what follows the first ", ", " & ",
- * " with ", " + " or ": ", until it fits; as a last resort it is cut at a word with "…". The full line is still
- * shown in the hub while the slot is highlighted.
- */
 export function shortLabel(label: string, max = LABEL_MAX): string {
   let s = stripEmoji(label).trim();
   if (s.length <= max) return s;
@@ -24,7 +17,6 @@ export function shortLabel(label: string, max = LABEL_MAX): string {
   for (const sep of [": ", ", ", " & ", " with ", " + ", " · ", " — ", " - "]) {
     if (s.length <= max) break;
     const i = s.indexOf(sep);
-    // "Erä-Pöllö: day permit" keeps what comes after the colon; the others keep what comes before
     if (i > 0) s = sep === ": " ? s.slice(i + 2) : s.slice(0, i);
   }
   s = s.trim();
@@ -50,7 +42,6 @@ export function layoutChoices(
   if (!nodes || nodes.length <= FLAT_MAX) return nodes;
   const regroup = entries.map((e) => ({ group: e.group }));
   const known = new Set(groups.map((g) => g.id));
-  // lone entries first (they are what crowds a ring), then the smallest groups, until it fits
   const sizes = new Map<string, number>();
   for (const e of regroup) {
     const g = e.group && known.has(e.group) ? e.group : rest.id;
@@ -65,21 +56,14 @@ export function layoutChoices(
   return nodes;
 }
 
-/** What a key does on an open choice wheel. */
 export type ChoiceKey = { a: "pick"; i: number } | { a: "step"; d: 1 | -1 } | { a: "commit" } | { a: "back" } | { a: "leave" } | { a: "none" };
 
-/**
- * Keys on an open choice wheel. Digits choose a slot at once (1–9, 0 = the 10th); W A S D / arrows step the highlight
- * round the ring (S D ↓ → clockwise); Enter chooses the highlight; E chooses a highlight made with those keys, or
- * leaves; Esc goes back a ring (or to what opened this wheel), then leaves; Backspace only goes back.
- */
 export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighted: boolean; canBack: boolean; slots: number }): ChoiceKey {
   const d = /^(?:Digit|Numpad)([0-9])$/.exec(code);
   if (d) {
     const i = (Number(d[1]) + 9) % 10;
     return i < o.slots ? { a: "pick", i } : { a: "none" };
   }
-  // the same steps as the emote and equipment wheels
   const step = stepDir(code);
   if (step) return { a: "step", d: step };
   switch (code) {

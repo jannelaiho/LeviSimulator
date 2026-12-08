@@ -1,12 +1,4 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
-//  - B invites A, A (at the wheel, where K is also the radio) says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
-//    while, also after reloading, and B's "meet me here" ping puts no taxi / beam line on A's screen;
-//  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam; the first B asks, the second B
-//    beams B next to A for €60;
-//  - A's "meet me here" ping gives B a taxi / beam line; at a parked car B stays the car's key (no beam, no charge);
-//    U books the taxi; a taxi booked from the phone follows A
-//    when A moves, B gets in (E) and is dropped next to A;
-//  - A leaves the room while B's next taxi is coming: it drives off, nothing paid.
 // SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
 import { chromium } from "playwright";
 import {
@@ -41,7 +33,6 @@ try {
   );
   const prep = (P) =>
     P.evaluate(() => {
-      // no arrival taxi and no suggestions of its own mid-test; money for the fares; every toast kept for the checks
       window.__leviNet.arrivePending = 0;
       window.__levi.state.stats.money = 1000;
       window.__levi.social.tune({ first: 1e6, invite: 60 });
@@ -74,7 +65,6 @@ try {
       15000,
       200,
     );
-  /** a street point d0..d1 m from `from`, away from lifts, venues and pistes (so E there is the taxi's) */
   const streetSpot = (from, d0, d1) =>
     A.evaluate(
       ({ from, d0, d1 }) => {
@@ -100,7 +90,6 @@ try {
       },
       { from, d0, d1 },
     );
-  // the line's text is repainted a few times a second: wait for the text, not only the kind
   const lineIs = (P, kind, re) =>
     until(
       P,
@@ -120,7 +109,6 @@ try {
   check(await remoteNear(B, idA, HOTEL, 30), "B sees A at the hotel");
   check(await remoteNear(A, idB, FAR, 30), "A sees B across the village");
 
-  // ---- B invites A while A sits at the wheel, where K is also the car radio: A declines
   await A.evaluate(() => {
     const L = window.__levi,
       p = L.state.player;
@@ -136,7 +124,6 @@ try {
     window.__levi.social.offer("meet", p.x, p.z, "", { label: "Meet on the street", to });
   }, idA);
   check(!!(await lineIs(A, "invite", "invites you")), "A gets B's invite on the prompt line");
-  // Shift+K: "can't right now" and B muted for 10 minutes
   await A.keyboard.down("ShiftLeft");
   await key(A, "KeyK");
   await A.keyboard.up("ShiftLeft");
@@ -145,7 +132,6 @@ try {
   check(vol1 === vol0, `the invite took K, the radio did not (volume ${vol0} -> ${vol1})`);
   await A.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
   check(!!(await until(A, () => window.__levi.state.player.mode !== "drive", null, 8000)), "A gets out of the car");
-  // a muted player's "meet me here" ping reaches the chat but puts no taxi / beam line on A's screen
   await B.evaluate(() => {
     const p = window.__levi.state.player;
     window.__leviNet.sendPing(p.x, p.z, "the street");
@@ -161,7 +147,6 @@ try {
     return `${m.taxiWhy} / ${m.beamWhy}`;
   }, idA);
   check(notNow === "they said not now / they said not now", `B cannot taxi or beam to A now: ${notNow}`);
-  // B reloads (same character): the block holds
   await B.reload();
   await B.waitForSelector(".title.show", { timeout: 45000 * SLACK });
   await B.click(".pf-acts [data-k=play]");
@@ -182,17 +167,14 @@ try {
   );
   check(still === "they said not now", `after B's reload B still cannot taxi or beam to A: ${still}`);
 
-  // ---- A invites B (lifts the block), B accepts and beams over
   await A.evaluate((to) => window.__levi.social.offer("meet", -1433.3, -1826.6, "", { label: "Meet at the hotel", to }), idB);
   check(!!(await lineIs(B, "invite", "invites you")), "B gets A's invite");
-  // read before the line comes up: it lasts 12 s of wall time, and on a busy machine every round trip eats into it
   const here = await pos(B);
   const m0 = here.money;
   await key(B, "KeyU");
   const meet = await lineIs(B, "meet", "beam €60");
   check(!!meet && /Utaxi €\d+Bbeam €60Kwalk$/.test(meet), `U: B's line offers U taxi · B beam · K walk, prices on the keys: "${meet}"`);
   await shot(B, "meet-line");
-  // the beam is paid at once: the first B only asks
   await key(B, "KeyB");
   const ask = await lineIs(B, "meet", "B again");
   check(!!ask && /Bbeam €60Kno$/.test(ask), `first B: the line asks before paying: "${ask}"`);
@@ -212,18 +194,15 @@ try {
   check(!!beamed, `B: beamed next to A (${beamed && d2(beamed, HOTEL).toFixed(1)} m)`);
   check(beamed && m0 - beamed.money === 60, `B paid €60 (${m0} -> ${beamed?.money})`);
   // B's meet and ask lines last 10-12 s (src/social/index.ts): A's toast is checked once B has beamed, never waited on
-  // before, so a slow relay or a busy toast queue cannot run B's lines out
   check(!!(await until(A, () => window.__toasts.some((t) => /on the way/.test(t)), null, 10000)), "A hears B is on the way");
   check(await remoteNear(A, idB, HOTEL, 25), "A sees B next to them");
   check(!!(await until(B, () => window.__levi.social.state.kind === null, null, 5000)), "B's prompt line clears");
   await shot(A, "beamed-in");
 
-  // ---- A pings, B takes the taxi, A moves: the drop follows
   await place(B, FAR);
   check(await remoteNear(A, idB, FAR, 30), "B is back across the village");
   await A.evaluate(() => window.__leviNet.sendPing(-1433.3, -1826.6, "the hotel"));
   check(!!(await lineIs(B, "meet", "meet me at")), "A's ping: B gets a taxi / beam line");
-  // B is busy at a parked car when the line turns up: B (and twice) stays the car's key, no beam, no €60
   const car = await B.evaluate(() => {
     const L = window.__levi,
       p = L.state.player;
@@ -260,7 +239,6 @@ try {
     5000,
   );
   check(!!booked && d2(booked, HOTEL) < 120, `U: B's taxi is coming, the drop ${booked && d2(booked, HOTEL).toFixed(0)} m from the ping`);
-  // a ping is a fixed place; a trip booked to the player follows them: cancel, book from the phone's Together list
   await B.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "cancelTaxi" } }));
   await until(B, () => !window.__levi.state.drive?.taxi, null, 15000);
   await B.evaluate(() => window.__levi.phone.open("friends"));
@@ -289,7 +267,6 @@ try {
   );
   check(!!fol, `A moved ${d2(MOVED, HOTEL).toFixed(0)} m: B's drop follows (${fol && d2(fol, MOVED).toFixed(0)} m from A)`);
 
-  // ---- the taxi comes, B walks up to it and gets in (E), and is dropped next to A
   const waiting = await untilSim(B, () => window.__levi.state.drive?.taxi?.phase === "waiting", null, 60);
   check(!!waiting, "the taxi pulls up at B");
   await B.evaluate(() => {
@@ -304,7 +281,6 @@ try {
     window.__levi.commands.push({ type: "teleport", x, z, yaw });
     window.__levi.rig.yaw = yaw;
   });
-  // the drop followed A, so the fare was re-priced: the prompt shows what E will charge
   const shown = await until(
     B,
     () => {
@@ -333,7 +309,6 @@ try {
   check(await remoteNear(A, idB, MOVED, 40), "A sees B arrive");
   await shot(B, "taxi-arrived");
 
-  // ---- A leaves while B's next taxi is on its way: it drives off, nothing paid
   await place(B, FAR);
   check(await remoteNear(A, idB, FAR, 30), "B is across the village again");
   await until(B, () => !window.__levi.state.drive?.taxi, null, 15000);

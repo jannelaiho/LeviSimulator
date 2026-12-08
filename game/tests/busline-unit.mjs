@@ -1,7 +1,4 @@
 // Node unit checks for the ski bus line (src/bus/route.ts) on the shipped world data: it is built, it serves the
-// real stops of the village on their own side of the road, its timetable runs forward, and it keeps to the roads.
-//   node tests/busline-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 import fs from "node:fs";
 
@@ -39,8 +36,6 @@ ok(!!L, "the line is built from the world data");
 if (L) {
   console.log(`  ${L.stops.length} stops, ${L.total} m, cycle ${L.cycle.toFixed(0)} s`);
   const names = L.stops.map((q) => q.name);
-  // every stop in the village with a sign on a road the coach can use; the stops 1.5 km and more south of the
-  // village (Kouta, Koutamaantie, Gondoli) and Hotelli Levitunturi (a hotel yard, no sign) are not on this line
   const VILLAGE = [
     "Leviraitti 14",
     "Leviraitti 22",
@@ -71,7 +66,6 @@ if (L) {
   );
   ok(L.total > 6000 && L.total < 11000, `route length ${L.total} m`);
   ok(L.cycle > L.total / 11 + L.stops.length * DWELL && L.cycle < 40 * 60, `cycle ${(L.cycle / 60).toFixed(1)} min`);
-  // the coach stands with its door by the stop, the stop on its right
   const o = [0, 0, 0, 0];
   let worstDoor = 0,
     wrongSide = [];
@@ -87,7 +81,6 @@ if (L) {
   }
   ok(worstDoor < 3, `door beside each stop (worst ${worstDoor.toFixed(1)} m along the road)`);
   ok(wrongSide.length === 0, `every stop on the door side${wrongSide.length ? ` (not: ${wrongSide.join(", ")})` : ""}`);
-  // pairs of stops (one per direction) are both served
   for (const [a, b] of [
     ["Leviraitti 13", "Leviraitti 14"],
     ["Hullu Poro L", "Hullu Poro I"],
@@ -95,7 +88,6 @@ if (L) {
     ["Kätkä", "Kätkän th"],
   ])
     ok(names.includes(a) && names.includes(b), `both directions: ${a} and ${b}`);
-  // timetable: s moves forward through the cycle and stands DWELL s at each stop
   let back = 0,
     prev = timetable(L, 0).s,
     stood = 0;
@@ -109,7 +101,6 @@ if (L) {
   }
   ok(back === 0, "the timetable never runs backwards");
   ok(Math.abs(stood - L.stops.length * DWELL) <= L.stops.length, `stands at the stops for ${stood} s in a cycle`);
-  // the lane keeps to the roads: no point more than 12 m from a main road or street centreline, turning loops included
   const segs = [];
   for (const r of f.roads) if (r.kind === "main" || r.kind === "street") for (let i = 0; i + 1 < r.points.length; i++) segs.push(r.points[i], r.points[i + 1]);
   const off = (x, z) => {
@@ -131,17 +122,14 @@ if (L) {
     if (off(o[0], o[1]) > 12) far++;
   }
   ok(far === 0, `the lane stays on the roads (${far} samples more than 12 m off)`);
-  // the same line on every client: a second build is identical
   const L2 = buildLine(f.roads, spots);
   ok(L2 && L2.cycle === L.cycle && L2.stops.map((q) => q.s).join() === L.stops.map((q) => q.s).join(), "deterministic");
-  // the names a player sees: no stop is called after a real business (they get the venue's parody or their street)
   const DENY = ["Hullu Poro", "Wanha Poro", "K5", "Levitunturi", "Zero Point"];
   const shown = f.busStops.map((b) => stopShown(b.name));
   const real = shown.filter((n) => DENY.some((d) => n.toLowerCase().includes(d.toLowerCase())));
   ok(real.length === 0, `no stop shown under a real business name${real.length ? ` (${real.join(", ")})` : ""}`);
   ok(new Set(L.stops.map((q) => stopShown(q.name))).size === L.stops.length, "every stop on the line shown under its own name");
   console.log(`  shown: ${L.stops.map((q) => stopShown(q.name)).join(" / ")}`);
-  // other data (no such roads): no line, no crash
   ok(buildLine([], spots) === null, "no roads: null");
 }
 

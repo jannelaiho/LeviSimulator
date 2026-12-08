@@ -24,7 +24,6 @@ const G = 9.81;
 const SOUND = 343;
 
 type BurstKind = "peony" | "chrys" | "willow" | "ring" | "palm" | "crossette" | "strobe" | "small";
-/** emitter colours (linear, HDR boosted in the shader): strontium red, barium green, copper blue, sodium gold, magnesium white, purple, orange */
 const COLS: [number, number, number][] = [
   [1, 0.12, 0.08],
   [0.25, 1, 0.3],
@@ -42,10 +41,8 @@ export interface Launch {
   x: number;
   z: number;
   kind: BurstKind;
-  /** shell size 0..2 (height, star count, boom) */
   size: number;
   seed: number;
-  /** hand-held rocket (thin whistle, low burst) */
   rocket?: boolean;
 }
 
@@ -64,7 +61,6 @@ interface Shell {
 }
 
 const MAXS = { high: 9000, medium: 5000, low: 2200 };
-/** Burst log for tests / the report: flash time and the sound delay at the camera. */
 export interface BurstLog {
   t: number;
   x: number;
@@ -78,7 +74,6 @@ export interface BurstLog {
 export class FireworksShow {
   readonly group = new THREE.Group();
   private n: number;
-  // star / spark pool (SoA)
   private px: Float32Array;
   private py: Float32Array;
   private pz: Float32Array;
@@ -108,7 +103,6 @@ export class FireworksShow {
   private lightE: number[] = [];
   private lightC: THREE.Color[] = [];
   private lightNext = 0;
-  /** hemisphere flash (read by applyFlash after the sky sets its colours) */
   readonly flash = new THREE.Color(0, 0, 0);
   readonly log: BurstLog[] = [];
   private _c = new THREE.Color();
@@ -167,7 +161,6 @@ export class FireworksShow {
     this.pts.frustumCulled = false;
     this.pts.renderOrder = 31;
     this.pts.name = "nye-fireworks";
-    // motion streaks (the eye's persistence / a camera's shutter): head → tail per star, not on the low tier
     this.lPos = new Float32Array(quality.tier === "low" ? 6 : n * 6);
     this.lCol = new Float32Array(this.lPos.length);
     const lg = new THREE.BufferGeometry();
@@ -259,7 +252,6 @@ export class FireworksShow {
       if (l.rocket) audio.play("fwWhistle", { x: l.x, y: y0 + 20, z: l.z }, { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", pitch: 0.9 + 0.2 * r(8) });
       else audio.play("fwLaunch", { x: l.x, y: y0, z: l.z }, { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", pitch: 0.9 + 0.2 * r(8) });
     }
-    // catch up (joined mid-flight)
     let t = late;
     while (t > 0 && this.shells.includes(sh)) {
       const h = Math.min(0.05, t);
@@ -316,18 +308,15 @@ export class FireworksShow {
     const v0 = l.kind === "small" ? 32 : l.kind === "willow" ? 48 : l.kind === "palm" ? 42 : 52 + 8 * size;
     const drag = l.kind === "willow" ? 0.075 : l.kind === "palm" ? 0.02 : 0.032;
     const life = l.kind === "willow" ? 4.2 : l.kind === "palm" ? 2.6 : l.kind === "strobe" ? 2.2 : l.kind === "small" ? 1.3 : 1.9;
-    // ring plane normal
     const nx = r(1) - 0.5,
       ny = 0.6 + r(2),
       nz = r(3) - 0.5;
     const nl = Math.hypot(nx, ny, nz);
     const flags = l.kind === "willow" || l.kind === "palm" ? 1 : l.kind === "chrys" ? 1 : l.kind === "strobe" ? 4 : l.kind === "crossette" ? 8 : 0;
     for (let j = 0; j < n; j++) {
-      // fibonacci sphere + jitter: even like a real hand-packed shell
       let dx: number, dy: number, dz: number;
       if (l.kind === "ring") {
         const a = (j / n) * Math.PI * 2;
-        // two vectors in the plane
         const ux = 1,
           uy = 0,
           uz = 0;
@@ -370,9 +359,7 @@ export class FireworksShow {
         l.kind === "willow" ? 0.8 : 1.4,
       );
     }
-    // the flash: a big short-lived glow at the burst centre
     this.spawn(s.x, s.y, s.z, 0, 0, 0, 0.22, 0, [1, 0.95, 0.85], 34 + 14 * size, 16, 3);
-    // light on the snow
     const lc = this._c.setRGB(...(l.kind === "willow" || l.kind === "palm" ? GOLD : s.c1));
     if (this.lights.length) {
       const k = this.lightNext++ % this.lights.length;
@@ -384,7 +371,6 @@ export class FireworksShow {
     this.flash.r = Math.min(1.5, this.flash.r + lc.r * 0.25);
     this.flash.g = Math.min(1.5, this.flash.g + lc.g * 0.25);
     this.flash.b = Math.min(1.5, this.flash.b + lc.b * 0.25);
-    // sound: flash now, bang at distance / 343 m/s
     const d = Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
     const delay = d / SOUND;
     this.log.push({ t: performance.now(), x: s.x, y: s.y, z: s.z, dist: d, delay, kind: l.kind });
@@ -412,12 +398,10 @@ export class FireworksShow {
     dt = Math.min(dt, 0.05);
     const cp = cam.position;
     for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, cp);
-    // stars
     const n0 = this.live;
     for (let i = 0; i < this.live; i++) {
       const a = (this.age[i] += dt);
       if (a >= this.life[i]) {
-        // crossette: the star splits into four as it burns out
         if (this.fl[i] & 8 && this.life[i] > 0.9) this.split(i);
         this.kill(i--);
         continue;
@@ -434,7 +418,6 @@ export class FireworksShow {
       this.px[i] += this.vx[i] * dt;
       this.py[i] += this.vy[i] * dt;
       this.pz[i] += this.vz[i] * dt;
-      // trailing stars shed glitter
       if (this.fl[i] & 1 && this.live < this.n * 0.8 && Math.random() < (quality.tier === "high" ? 0.55 : 0.25) * (1 - this.live / this.n))
         this.spawn(
           this.px[i],
@@ -453,7 +436,6 @@ export class FireworksShow {
     }
     void n0;
     this.write(cam, viewportH);
-    // lights + the hemisphere flash decay
     for (let k = 0; k < this.lights.length; k++) {
       this.lightE[k] *= Math.exp(-dt / 0.55);
       const L = this.lights[k];
@@ -499,12 +481,10 @@ export class FireworksShow {
     let L = 0;
     for (let i = 0; i < n; i++) {
       const t = this.age[i] / this.life[i];
-      // stars burn bright, then flicker and die; strobes blink; the flash is a quick pop
       let b = this.bright[i] * (t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
       if (this.fl[i] & 4) b *= Math.sin(this.age[i] * 38 + i) > 0.2 ? 1.6 : 0.05;
       if (this.fl[i] & 16) b = this.bright[i] * Math.pow(1 - t, 2);
       else if (t > 0.75 && (i & 3) === 0) b *= 0.6 + 0.4 * Math.sin(this.age[i] * 50 + i);
-      // a hot white core that cools into the emitter's colour
       const hot = Math.max(0, 1 - this.age[i] * 3);
       const r = (this.cr[i] + (1 - this.cr[i]) * hot) * b,
         g = (this.cg[i] + (1 - this.cg[i]) * hot) * b,
@@ -514,10 +494,10 @@ export class FireworksShow {
       this.pPos[i * 3 + 2] = this.pz[i];
       this.pCol[i * 3] = r * 4.5;
       this.pCol[i * 3 + 1] = g * 4.5;
-      this.pCol[i * 3 + 2] = bl * 4.5; // HDR: blooms on medium / high
+      this.pCol[i * 3 + 2] = bl * 4.5;
       this.pSize[i] = this.sz[i];
       if (lines && !(this.fl[i] & 16) && !(this.fl[i] & 2)) {
-        const st = this.fl[i] & 1 ? 0.16 : 0.07; // shutter: trails look longer
+        const st = this.fl[i] & 1 ? 0.16 : 0.07;
         const o = L * 6;
         this.lPos[o] = this.px[i];
         this.lPos[o + 1] = this.py[i];
@@ -555,12 +535,8 @@ export class FireworksShow {
   }
 }
 
-// ------------------------------------------------------------------ the programme
-
 export interface ShowSites {
-  /** the main launch sites: [x, z] (village field by the front slope, half-way up the slope) */
   main: [number, number][];
-  /** the village (hand-held rockets from the streets): centre + radius */
   village: [number, number, number];
 }
 

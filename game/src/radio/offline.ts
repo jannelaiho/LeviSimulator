@@ -56,7 +56,6 @@ export async function renderProgramme(
   return { wav: wavBase64(buf), log, stats: { peakSources: musicStats.peak, sungNotes: singStats.notes } };
 }
 
-/** what is on air at programme time p (log helper) */
 export function onAirAt(p: number): string {
   const { cur } = itemAt(p);
   return `${cur.kind} ${cur.song !== undefined ? LIBRARY[cur.song].title : ""} at ${(p - cur.start).toFixed(2)}s`;

@@ -1,12 +1,9 @@
 // sledhill, part 5 of 5, online: two players on tubes bump into each other (each sees the other's sled).
-// (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
-// shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, untilNode, shot } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSledPair } from "../helpers/sledhill.mjs";
 const { browser, A, B } = await openSledPair();
 check((await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)))).every(Boolean), "A and B see each other");
-// B sits on a tube in the run-out (still); A comes down the same lane on a tube and bounces off B
 await B.evaluate(() => {
   const L = window.__levi;
   L.sled.start(1, 0);
@@ -51,7 +48,6 @@ const bumped = await until(A, () => window.__levi.sled.stats.remoteBounces > 0 |
 const ab = await A.evaluate(() => ({ b: window.__levi.sled.stats.remoteBounces, mode: window.__levi.state.player.mode }));
 check(bumped, `A's tube runs into B's tube: bounce (${ab.b}) or pile-up (${ab.mode})`);
 await shot(A, "mp_tubes");
-// B's side: hit by A (bounced on B's own client, or both crashed through HIT_SKI)
 const bSide = await until(
   B,
   () =>
@@ -67,8 +63,6 @@ const bStats = await B.evaluate(() => ({
   mode: window.__levi.state.player.mode,
 }));
 check(bSide, `B feels the bump too (${JSON.stringify(bStats)})`);
-// The first bounce on either screen is reported to the other player (the one who hears it first does not report it
-// back), so after a bounce at least one of them heard a report: without the relay this fails.
 if (ab.b > 0 || bStats.bounces > 0) {
   const heard = () => Promise.all([A, B].map((P) => P.evaluate(() => window.__levi.sled.stats.bumpsHeard)));
   let h = [0, 0];

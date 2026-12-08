@@ -47,7 +47,7 @@ import { BIG, Balls, H, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } f
 import { CamSnow, Splats } from "./splats";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
-import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight"; // RESULT_S
+import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 
@@ -61,26 +61,21 @@ export interface SnowballOptions {
   rig: CameraRig;
   net: Net;
   places: Places;
-  /** happenings: the daily Lumisota at the square */
   active: (now: number, kind: string) => Happening | null;
   commands: Command[];
   getState: () => SimState;
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
-  /** a card pack for the winners (CARDS_ENABLED) */
   grantPacks?: ((n: number) => number) | null;
   /** debug fast-forward of the shared clock (ms), WorldClock.debugOffsetMs */
   clockOffset: () => number;
   camera: THREE.Camera;
 }
 
-/** quick scoop (s), at a fort's snow pile (s), a big packed one (s) */
 const SCOOP_S = 0.8,
   PILE_S = 0.45,
   BIG_S = 1.9;
-/** min time between two throws (s) */
 const THROW_GAP = 0.35;
-/** relay messages waiting for budget at most */
 const QUEUE_MAX = 8;
 
 interface Scoop {
@@ -88,7 +83,6 @@ interface Scoop {
   dur: number;
   holding: boolean;
   big: boolean;
-  /** packing past the quick scoop (towards a big one) */
   packing: boolean;
 }
 
@@ -107,7 +101,6 @@ export class SnowballGlue {
   private local = 0;
   private wasOnline = false;
   private scoop: Scoop | null = null;
-  /** the snowball in hand is a big packed one */
   private big = false;
   private firstScoop = true;
   private lastThrow = -1e9;
@@ -122,9 +115,7 @@ export class SnowballGlue {
   private roundSeen = new Map<number, number>();
   private schedBase = new Map<string, number>();
   private signs: THREE.Group;
-  /** test counters */
   readonly stats = { scoops: 0, bigScoops: 0, thrown: 0, sent: 0, recvThrows: 0, recvHits: 0, myHitsOnPlayers: 0, hitBy: 0, headHits: 0, out: 0, rewards: 0 };
-  /** last hits on the local player (tests) */
   readonly lastHits: { by: number; head: boolean; t: number; npc: number }[] = [];
 
   constructor(private o: SnowballOptions) {
@@ -201,7 +192,6 @@ export class SnowballGlue {
       toast: o.toast,
       throwFrom: (b, tx, ty, tz, err) => this.npcThrowBack(b, tx, ty, tz, err),
     });
-    // aim preview for the snowball in hand (our own ballistics, wind included)
     this.arcDots = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.04, 6, 4),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }),
@@ -217,8 +207,6 @@ export class SnowballGlue {
     this.hook();
     this.registerActions();
   }
-
-  // ------------------------------------------------------------------ clock / ids
 
   /** shared clock (ms): the server clock online, our own (paused with the game) offline */
   now(): number {
@@ -239,13 +227,6 @@ export class SnowballGlue {
     return [weather.windX, weather.windZ];
   }
 
-  // ------------------------------------------------------------------ relay rate limit
-
-  /**
-   * Our own budget under the server's quest limit (3/s, burst 6, shared with other quests; going over costs
-   * strikes and eventually the connection): 2.2/s, burst 4. prio 0 (scoop animation) only with spare budget;
-   * prio 1 (throws, hits, match events) waits a moment in a short queue. Throws also wait: busy() while empty.
-   */
   private tok = 4;
   private tokT = 0;
   private queue: { op: string; qid: string; data: number[]; until: number }[] = [];
@@ -258,8 +239,6 @@ export class SnowballGlue {
     if (!this.o.net.client.isOnline) return false;
     this.refill();
     if (this.queue.length === 0 && this.tok >= (prio ? 1 : 2.5)) {
-      // The shared quest budget (net.sendQuest, every quest-relay user) can say no even when ours has room: a match
-      // message then waits in the queue like any other instead of being lost.
       if (this.o.net.sendQuest(op, qid, data)) {
         this.tok -= 1;
         return true;
@@ -267,9 +246,6 @@ export class SnowballGlue {
       if (!prio) return false;
     }
     if (!prio) return false;
-    // Lumisota messages (open / join / leave / marks) are match state: a dropped join left the other
-    // screens without that player in the roster for the whole match, so they wait as long as it takes, and a full
-    // queue makes room for one by dropping the oldest throw or hit report (only worth sending within a moment).
     const fight = qid === FIGHT_QID;
     if (this.queue.length >= QUEUE_MAX && fight) {
       const i = this.queue.findIndex((q) => q.qid !== FIGHT_QID);
@@ -281,7 +257,6 @@ export class SnowballGlue {
   }
   private flushQueue(): void {
     if (!this.queue.length) return;
-    // what waited through a disconnect is stale (a match message is about a match the room may have moved on from)
     if (!this.o.net.client.isOnline) {
       this.queue.length = 0;
       return;
@@ -294,24 +269,19 @@ export class SnowballGlue {
         this.queue.shift();
         continue;
       }
-      // the shared budget is out: try again next frame
       if (!this.o.net.sendQuest(q.op, q.qid, q.data)) break;
       this.queue.shift();
       this.tok -= 1;
     }
   }
-  /** no budget for a throw right now (online) */
   private starved(): boolean {
     if (!this.o.net.client.isOnline) return false;
     this.refill();
     return this.tok < 1 || this.queue.length > 0;
   }
 
-  // ------------------------------------------------------------------ hooks into the game
-
   private hook(): void {
     const o = this.o;
-    // R throws (src/player/throwables.ts): our velocity model + flight for snowballs
     o.throws.snowball = {
       velocity: (s, charge, from, yaw, out) => this.velocity(s, charge, from, yaw, out),
       fire: (s, from, v, charge) => {
@@ -320,7 +290,6 @@ export class SnowballGlue {
       },
       busy: () => this.busy(),
     };
-    // LMB throws (src/player/crime.ts)
     o.crime.snowballThrow = (s, from, yaw) => {
       const v = this.velocity(s, 0.55, from, yaw, new THREE.Vector3());
       return this.fire(s, from, v);
@@ -328,12 +297,10 @@ export class SnowballGlue {
     o.crime.snowballBusy = () => this.busy();
     o.crime.ghostSnowballs = false;
     o.crime.snowballArc = true;
-    // poses: scooping / sitting out / carrying a flag (local and remote)
     const prevToss = o.avatar.toss;
     o.avatar.toss = (t, mode) => this.localPose(t, mode) ?? prevToss?.(t, mode) ?? null;
     const prevRemote = remoteToss.pose;
     remoteToss.pose = (id, p) => this.remotePose(id, p) ?? prevRemote?.(id, p) ?? null;
-    // relayed messages
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === SNOW_QID) this.recvSnow(id, op, data);
@@ -345,7 +312,6 @@ export class SnowballGlue {
   }
 
   private registerActions(): void {
-    // replaces crime.ts's instant E scoop: the same id, so the touch HANDS fan slot (wheels.ts) runs this too
     registerAction({
       id: "crime:snowball",
       priority: 120,
@@ -355,7 +321,6 @@ export class SnowballGlue {
       run: (s) => this.startScoop(s, false, false),
       hold: (s) => void this.startScoop(s, true, false),
     });
-    // a big one in one go (for a HANDS button; silent on E)
     registerAction({
       id: "snowball:pack",
       priority: 110,
@@ -363,7 +328,6 @@ export class SnowballGlue {
       label: (s) => (this.canScoop(s) ? "" : null),
       run: (s) => this.startScoop(s, true, false),
     });
-    // the arena: start / join a match, grab the other team's flag
     registerAction({
       id: "snowball:fight",
       priority: PRIORITY.event,
@@ -372,9 +336,6 @@ export class SnowballGlue {
     });
   }
 
-  // ------------------------------------------------------------------ scooping
-
-  /** hands free, on snow, on foot (or standing on skis), outdoors, not down / out / busy */
   canScoop(s: SimState): boolean {
     const p = s.player;
     if (s.interior || s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || this.scoop) return false;
@@ -386,7 +347,6 @@ export class SnowballGlue {
     return true;
   }
 
-  /** start scooping (R / E / touch). holding: keep packing while the key is held. big: pack a big one regardless */
   startScoop(s: SimState, big: boolean, holding: boolean): boolean {
     if (!this.canScoop(s)) return false;
     const pile = this.nearPile(s);
@@ -397,7 +357,6 @@ export class SnowballGlue {
     return true;
   }
 
-  /** R down: scoop with empty hands (throws.press() already took it if something is in hand) */
   press(): boolean {
     const s = this.o.getState();
     return this.startScoop(s, false, true);
@@ -406,7 +365,6 @@ export class SnowballGlue {
     if (this.scoop) this.scoop.holding = false;
   }
 
-  /** scooping / sitting out: no walking */
   steer(input: SimInput): void {
     if (!this.scoop && this.outNow() <= 0) return;
     input.forward = 0;
@@ -432,7 +390,6 @@ export class SnowballGlue {
     const sc = this.scoop;
     if (!sc) return;
     const p = s.player;
-    // knocked over / went in / mode change: lose it
     if (ladderClimbing(s) || s.interior || (s.brawl?.downT ?? 0) > 0 || (p.mode !== "walk" && p.mode !== "ski") || s.crime?.weapon || s.carry?.hand) {
       this.scoop = null;
       return;
@@ -443,7 +400,7 @@ export class SnowballGlue {
       else return this.finishScoop(s, false);
     }
     if (sc.packing) {
-      if (!sc.big && !sc.holding) return this.finishScoop(s, false); // let go before it was big: a normal one
+      if (!sc.big && !sc.holding) return this.finishScoop(s, false);
       if (sc.t >= BIG_S) return this.finishScoop(s, true);
       if (Math.floor(sc.t * 3) !== Math.floor((sc.t - dt) * 3)) audio.play("crunch", { x: p.x, y: p.y + 0.4, z: p.z }, { gain: 0.35, pitch: 0.9 });
     }
@@ -458,7 +415,6 @@ export class SnowballGlue {
         : `You scoop up a handful of Lapland and pack it tight. ${how}`
       : undefined;
     this.firstScoop = false;
-    // after the first one: straight into the hand (the take command would toast "You pick up a snowball" every time)
     if (!text && s.crime && !s.crime.weapon && !s.carry?.hand) s.crime.weapon = { id: "snowball", dur: WEAPONS.snowball.dur };
     else this.o.commands.push({ type: "crime", cmd: { a: "take", w: "snowball", ...(text ? { text } : {}) } });
     this.big = big;
@@ -467,8 +423,6 @@ export class SnowballGlue {
     const p = s.player;
     audio.play("crunch", { x: p.x, y: p.y + 0.5, z: p.z }, { gain: 0.45, pitch: big ? 0.8 : 1.4 });
   }
-
-  // ------------------------------------------------------------------ throwing
 
   /** launch velocity for the snowball in hand: camera pitch sets the elevation, a target in a narrow cone the range */
   private velocity(s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3): THREE.Vector3 {
@@ -530,10 +484,8 @@ export class SnowballGlue {
     return (lo + hi) / 2;
   }
 
-  /** a snowball leaves our hand: drunk wobble, quantise, fly it, tell the room. true = handled */
   private fire(s: SimState, from: THREE.Vector3, v: THREE.Vector3): boolean {
     if (s.interior) return false;
-    // drunk: the arm doesn't quite do what you meant
     const dr = Math.min(1, s.stats.intox / 100);
     if (dr > 0.05) {
       const g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.11 * dr;
@@ -580,7 +532,6 @@ export class SnowballGlue {
     return true;
   }
 
-  /** an NPC throws one back at us (imperfectly: aimed `err` m off to one side); local only */
   private npcThrowBack(b: Body, tx: number, ty: number, tz: number, err: number): void {
     const fy = b.y + Math.min(1.55, b.h * 0.88);
     const dx = tx - b.x,
@@ -612,8 +563,6 @@ export class SnowballGlue {
     audio.play("whoosh", { x: b.x, y: fy, z: b.z }, { gain: 0.3, pitch: 1.4 });
   }
 
-  // ------------------------------------------------------------------ bodies for the balls
-
   private selfBody(): { x: number; y: number; z: number; h: number } | null {
     const s = this.o.getState();
     const p = s.player;
@@ -637,8 +586,6 @@ export class SnowballGlue {
       this.others.push({ id, x: c.x, y: c.y, z: c.z, h: c.mode === "crashed" ? 0.5 : 1.8 });
     }
   }
-
-  // ------------------------------------------------------------------ impacts
 
   private onHit(b: Ball, h: BallHit): void {
     const at = { x: h.x, y: h.y, z: h.z };
@@ -691,7 +638,6 @@ export class SnowballGlue {
         break;
       }
       case "remote": {
-        // predicted on our screen; the victim's client decides (its report follows)
         const r = this.o.net.remotes.map.get(h.remote!);
         this.puffs.spawn(h.x, h.z, 0.45, fx * 1.5, fz * 1.5, h.y);
         if (r?.cur) this.splats.body(r.group, h.x - r.cur.x, h.y - r.cur.y, h.z - r.cur.z, h.nx, h.nz, size * 0.8, null);
@@ -707,7 +653,6 @@ export class SnowballGlue {
   private splatBody(bd: Body, h: BallHit, size: number): void {
     const ly = h.y - bd.y,
       yaw0 = bd.yaw;
-    // the point in the body's own frame, so it turns with them
     const dx = h.x - bd.x,
       dz = h.z - bd.z;
     const c = Math.cos(-yaw0),
@@ -729,7 +674,6 @@ export class SnowballGlue {
     });
   }
 
-  /** a ball (another player's, a fighter's, a throw-back) hit the local player: we decide, we tell the room */
   private hitMe(b: Ball, h: BallHit): void {
     const s = this.o.getState();
     const p = s.player;
@@ -745,7 +689,6 @@ export class SnowballGlue {
     const r = this.o.avatar.root.position;
     this.splats.body(this.o.avatar.root, h.x - r.x, Math.min(1.75, Math.max(0.5, h.y - r.y)), h.z - r.z, h.nx, h.nz, b.big ? 0.42 : 0.3, null);
     if (h.head) this.camSnow.hit(b.big ? 1.4 : 1);
-    // a stagger, not damage: a step back, a drink may slosh; a big one knocks a drunk over; on skis only a head shot / speed
     const fast = p.mode === "ski" && p.speed > 8;
     const drunk = s.stats.intox > 55;
     if ((b.big && drunk) || (p.mode === "ski" && fast && (h.head || b.big))) {
@@ -781,7 +724,6 @@ export class SnowballGlue {
         if (this.scoop) this.scoop = null;
       }
     }
-    // tell the room (not for an ambient NPC's throw-back: that one only exists here)
     if (b.npc !== -2) {
       const extra = (b.npc >= 0 ? b.npc + 1 : 0) + 16 * fl;
       this.send(
@@ -797,8 +739,6 @@ export class SnowballGlue {
       this.o.toast(`${this.nickOf(b.owner)} got you with a ${b.big ? "big packed " : ""}snowball${h.head ? " (right in the face)" : ""}.`, "info");
     }
   }
-
-  // ------------------------------------------------------------------ relayed messages
 
   private recvSnow(id: number, op: string, data: unknown[]): void {
     if (id === this.o.net.selfId || !Array.isArray(data) || !data.every((v) => typeof v === "number")) return;
@@ -837,7 +777,6 @@ export class SnowballGlue {
       ra.thr = t0;
       audio.play("whoosh", { x, y, z }, { gain: 0.35, pitch: d[0] === 2 ? 1 : 1.3 });
     } else if (op === "mark" && d[0] === 3 && d.length >= 8) {
-      // `id` was hit by thrower d[1]'s ball (launched d[2]); they decided it on their screen
       this.stats.recvHits++;
       const t0 = unwrapT(d[2], now);
       const slot = (d[7] & 15) - 1;
@@ -862,7 +801,6 @@ export class SnowballGlue {
           this.o.toast(`Direct hit on ${this.nickOf(id)}${d[3] ? ". In the face" : ""}!`, "good");
         }
       }
-      // in a match: it counts
       for (const m of this.fight.matches.values()) {
         if (this.fight.teamOf(m, id, now) < 0) continue;
         this.fight.playerHit(m, id, slot >= 0 ? 0 : d[1], slot, !!d[3], tHit);
@@ -880,10 +818,7 @@ export class SnowballGlue {
     return a;
   }
 
-  // ------------------------------------------------------------------ poses
-
   private scoopPose(t: Pose, u: number, time: number): void {
-    // crouch, both hands in the snow, then pack it in front of the chest
     const dig = Math.min(1, u * 2.5);
     t.crouch = 0.42 * dig;
     t.hipL = t.hipR = 1.1 * dig;
@@ -941,8 +876,6 @@ export class SnowballGlue {
     return null;
   }
 
-  // ------------------------------------------------------------------ the fight: E, HUD, rewards
-
   private myMatch(): Match | null {
     return this.fight.joined ? (this.fight.matches.get(this.fight.joined) ?? null) : null;
   }
@@ -977,7 +910,6 @@ export class SnowballGlue {
       for (const [, tm] of this.fight.players(m, now)) c[tm]++;
       return `Join the snowball fight (team ${TEAM_NAMES[c[0] <= c[1] ? 0 : 1]})`;
     }
-    // the other team's flag
     const enemy = 1 - team;
     if (ph === "round" && !m.flag[enemy] && this.outNow() <= 0 && m.flag[team] !== me) {
       const f = this.forts.flagAt(enemy, [0, 0]);
@@ -1119,7 +1051,6 @@ export class SnowballGlue {
     }
   }
 
-  /** the daily happening's matches at the square (world clock: the same for everyone online) */
   private scheduled(s: SimState): void {
     const h = this.o.active(s.time, "snowfight");
     if (!h || !this.fight.spots[0]) return;
@@ -1127,7 +1058,6 @@ export class SnowballGlue {
     let startMs: number;
     if (this.o.net.client.isOnline) startMs = ((seedT(h) - WORLD_EPOCH_MIN) / TIME_SCALE) * 1000;
     else {
-      // offline: our clock and the trip clock run together; pin it once (re-pin after a sleep / skip)
       const guess = now - ((s.time - h.start) / TIME_SCALE) * 1000;
       const have = this.schedBase.get(h.id);
       startMs = have !== undefined && Math.abs(have - guess) < 3000 ? have : guess;
@@ -1140,11 +1070,9 @@ export class SnowballGlue {
       const key = Math.round(startMs + GATHER_S * 1000 + k * cycle);
       if (key + len > endMs) break;
       if (now >= key - GATHER_S * 1000 && now < key + len + RESULT_S * 1000)
-        this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6)); // was a hard 14 s
+        this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6));
     }
   }
-
-  // ------------------------------------------------------------------ arena signs
 
   private makeSigns(): THREE.Group {
     const g = new THREE.Group();
@@ -1167,7 +1095,7 @@ export class SnowballGlue {
     x.fillText("snowball fight · E", 128, 104);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }); // readable in the polar night
+    const board = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
     const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2e" });
     for (const sp of this.fight.spots) {
       const s = new THREE.Group();
@@ -1184,8 +1112,6 @@ export class SnowballGlue {
     }
     return g;
   }
-
-  // ------------------------------------------------------------------ per frame
 
   private previewArc(s: SimState): void {
     const p = s.player;
@@ -1218,7 +1144,6 @@ export class SnowballGlue {
     this.local += step * 1000;
     const online = this.o.net.client.isOnline;
     if (online !== this.wasOnline) {
-      // the clock changes under us: whatever was flying is gone
       this.wasOnline = online;
       this.balls.clear();
     }
@@ -1232,7 +1157,6 @@ export class SnowballGlue {
       this.fight.update(step);
       this.balls.update(now);
     }
-    // forts at the nearest arena; rebuilt for each round
     const cam = this.o.camera.position;
     const arena = this.fight.arena(cam.x, cam.z);
     if (arena) {
@@ -1249,9 +1173,8 @@ export class SnowballGlue {
         }
       }
       for (let t = 0; t < 2; t++) this.forts.showFlag(t, !arena.flag[t]);
-    } else if (this.forts.active) this.forts.sinkAway(); // was clear(): popped out in view
+    } else if (this.forts.active) this.forts.sinkAway();
     this.forts.update(step, cam.x, cam.z);
-    // my match: leaving the arena, flag home
     const m = this.myMatch();
     if (m) {
       const p = s.player;
@@ -1276,7 +1199,6 @@ export class SnowballGlue {
         }
       }
     }
-    // big snowball in hand: a bigger ball
     const held = this.o.crime.view.heldItem;
     if (held?.id === "snowball")
       for (const c of held.holder.children) {
@@ -1292,7 +1214,6 @@ export class SnowballGlue {
     this.hudPanel(s);
   }
 
-  /** debug / tests: window.__leviSnow */
   debug(): Record<string, unknown> {
     const now = this.now();
     const m = this.myMatch();

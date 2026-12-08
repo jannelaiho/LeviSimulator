@@ -71,7 +71,6 @@ export class CallManager {
       else if (a === "decline" || a === "hangup") this.hangup();
       else if (a === "mute") this.toggleMute();
     });
-    // keys while the call screen is up (capture: before the phone's own keys)
     addEventListener(
       "keydown",
       (e) => {
@@ -96,7 +95,6 @@ export class CallManager {
     setInterval(() => this.tick(), 500);
   }
 
-  /** the partner of a live call (0 = none): index.ts connects to them at any distance and routes them as a phone */
   get livePeer(): number {
     return this.st === "live" ? this.peer : 0;
   }
@@ -111,18 +109,14 @@ export class CallManager {
   set dnd(on: boolean) {
     try {
       localStorage.setItem(`levi.voice.dnd.${this.profileId() || "default"}`, on ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
-
-  // ------------------------------------------------------------------ actions
 
   dial(id: number): void {
     if (this.st !== "idle" || !this.v.settings.on) return;
     const r = this.v.net.remotes.map.get(id);
     if (!r) return;
-    this.v.callMic(); // a click: the microphone may be asked for now
+    this.v.callMic();
     this.set("out", id, r.nick, "Calling…");
     this.v.net.client.send(["z", "ring", id]);
   }
@@ -147,8 +141,6 @@ export class CallManager {
     this.muted = !this.muted;
     this.render();
   }
-
-  // ------------------------------------------------------------------ wire
 
   onMessage(m: unknown[]): void {
     const op = m[1],
@@ -181,8 +173,8 @@ export class CallManager {
         if (this.st === "out") this.end(txt[why] ?? "Call failed.");
         return;
       }
-      case "accept": // we called, they answered
-      case "live": // we answered, the server confirms
+      case "accept":
+      case "live":
         if ((this.st === "out" || this.st === "in") && id === this.peer) {
           this.stopTone();
           this.st = "live";
@@ -204,8 +196,6 @@ export class CallManager {
     }
   }
 
-  // ------------------------------------------------------------------ internals
-
   private set(st: St, peer: number, nick: string, line: string): void {
     this.st = st;
     this.peer = peer;
@@ -215,7 +205,6 @@ export class CallManager {
     this.render();
   }
 
-  /** a missed call as a phone notification (opens WhatsSnow → Calls) */
   private missed(): void {
     notify({ app: "calls", key: "calls.missed", text: `Missed call from ${this.nick}`, many: (n) => `${n} missed calls` });
   }
@@ -233,7 +222,6 @@ export class CallManager {
   private tick(): void {
     if (this.st === "idle") return;
     const age = (performance.now() - this.t0) / 1000;
-    // the other side left the room / we went offline / voice went off
     if (!this.v.net.client.isOnline || !this.v.net.remotes.map.has(this.peer) || !this.v.settings.on || !this.v.inTrip) {
       if (this.v.net.client.isOnline) this.v.net.client.send(["z", this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup", this.peer]);
       return this.end("Call ended");
@@ -306,8 +294,6 @@ export class CallManager {
     if (d) d.onchange = () => (this.dnd = d.checked);
   }
 
-  // ------------------------------------------------------------------ tones (synthesized, through the UI bus: follows the volume)
-
   private startTone(kind: "ring" | "back"): void {
     this.stopTone();
     const beat = () => {
@@ -328,9 +314,8 @@ export class CallManager {
         o.start(at);
         o.stop(at + dur + 0.02);
       };
-      if (kind === "ring")
-        for (let i = 0; i < 8; i++) note(i % 2 ? 1568 : 1318, t + i * 0.07, 0.065, 0.08); // a pocket-phone trill
-      else note(425, t, 1, 0.12); // ring-back: 425 Hz, 1 s on, 4 s off
+      if (kind === "ring") for (let i = 0; i < 8; i++) note(i % 2 ? 1568 : 1318, t + i * 0.07, 0.065, 0.08);
+      else note(425, t, 1, 0.12);
     };
     beat();
     this.tone = window.setInterval(beat, kind === "ring" ? 1600 : 5000);

@@ -12,7 +12,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Prop } from "./layout";
 import { aimPoint, scoreAt, type Hit } from "./dartboard";
 import { gauss, h01, type BarCtx, type BarGame, type BarUi } from "./bargames";
-import { aimMul } from "../sim/progress"; // Darts skill
+import { aimMul } from "../sim/progress";
 
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];
 const START = 301;
@@ -34,7 +34,6 @@ function mat(c: string): THREE.Material {
   if (!m) mats.set(c, (m = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })));
   return m;
 }
-/** A dart with its tip at the origin and the flights along +z. */
 function makeDart(color: string): THREE.Group {
   if (!dartGeo) {
     const along = (g: THREE.BufferGeometry, z: number) => g.rotateX(Math.PI / 2).translate(0, 0, z);
@@ -60,7 +59,6 @@ export class DartsGame implements BarGame {
   private phase: Phase = "off";
   private board: Prop | null = null;
   private oche: Prop | null = null;
-  /** board face centre, viewer right / up / normal (towards the thrower) */
   private C = new THREE.Vector3();
   private right = new THREE.Vector3();
   private n = new THREE.Vector3();
@@ -105,7 +103,6 @@ export class DartsGame implements BarGame {
     return !!(this.board && this.oche);
   }
 
-  /** At the oche, standing. */
   available(s: SimState): boolean {
     const it = s.interior;
     if (!it || it.seat >= 0 || !this.find(s)) return false;
@@ -120,7 +117,6 @@ export class DartsGame implements BarGame {
     return `301 vs ${this.name(s)} or practice`;
   }
 
-  /** How shaky the local's hand is: later = drunker. */
   private npcDrunk(s: SimState): number {
     const h = hourOfDay(s);
     const base = h >= 22 || h < 4 ? 0.75 : h >= 19 ? 0.5 : h >= 15 ? 0.35 : h >= 11 ? 0.15 : 0.6;
@@ -149,7 +145,6 @@ export class DartsGame implements BarGame {
     this.vyaw = Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI));
     this.right.set(Math.cos(this.vyaw), 0, -Math.sin(this.vyaw));
     this.n.set(Math.sin(this.vyaw), 0, Math.cos(this.vyaw));
-    // board face (build.ts dartboard: plane 0.072 m off the wall)
     this.C.set(b.x, b.y ?? 1.73, b.z).addScaledVector(this.n, 0.072);
     this.ctx.push({ type: "interiorWarp", x: o.x + this.n.x * 0.12, z: o.z + this.n.z * 0.12, yaw: this.vyaw });
     this.vs = vs;
@@ -169,13 +164,12 @@ export class DartsGame implements BarGame {
     audio.play("click", null, { bus: "ui", gain: 0.4 });
   }
 
-  // ------------------------------------------------------------------ input
   key(code: string): void {
     if (code === "Escape") return this.quit(null);
     if (this.phase === "end") return;
     if (code === "Space" || code === "KeyF" || code === "Enter") return this.throwDart();
     this.keys.add(code);
-    setTimeout(() => this.keys.delete(code), 120); // nudges: keyup is swallowed upstream anyway
+    setTimeout(() => this.keys.delete(code), 120);
   }
   click(): void {
     this.throwDart();
@@ -207,7 +201,6 @@ export class DartsGame implements BarGame {
   }
   private restoreFov = false;
 
-  // ------------------------------------------------------------------ throwing
   private boardPoint(u: number, v: number, out: THREE.Vector3): THREE.Vector3 {
     return out
       .copy(this.C)
@@ -219,7 +212,7 @@ export class DartsGame implements BarGame {
     const hit = scoreAt(u, v);
     const g = makeDart(color);
     const to = this.boardPoint(u, v, new THREE.Vector3());
-    if (hit.mul === 0 && Math.hypot(u, v) > 0.225) to.addScaledVector(this.n, -0.02); // in the cabinet / wall
+    if (hit.mul === 0 && Math.hypot(u, v) > 0.225) to.addScaledVector(this.n, -0.02);
     g.rotation.set(0, 0, 0);
     g.rotation.order = "YXZ";
     g.rotation.y = this.vyaw;
@@ -236,7 +229,7 @@ export class DartsGame implements BarGame {
     const s = this.lastS;
     const intox = s ? s.stats.intox : 0;
     const tired = s && s.stats.energy < 20 ? 0.004 : 0;
-    const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts"); // steadier with skill
+    const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts");
     const u = this.au + this.sway.u + gauss(this.rnd) * sig;
     const v = this.av + this.sway.v + gauss(this.rnd) * sig - 0.002;
     const from = this.eye(new THREE.Vector3())
@@ -285,7 +278,6 @@ export class DartsGame implements BarGame {
     audio.play(win ? "cheer" : "knock", null, { bus: "ui", gain: 0.4 });
   }
 
-  /** The local's target for the remaining score (straight out). */
   private npcTarget(rem: number): { n: number; mul: number } {
     if (rem > 60) return { n: 20, mul: 3 };
     if (rem === 50) return { n: 0, mul: 2 };
@@ -339,7 +331,6 @@ export class DartsGame implements BarGame {
     this.darts = [];
   }
 
-  // ------------------------------------------------------------------ per frame
   private lastS: SimState | null = null;
 
   private eye(out: THREE.Vector3): THREE.Vector3 {
@@ -363,14 +354,12 @@ export class DartsGame implements BarGame {
     this.lastS = s;
     this.t += dt;
     const t = this.t;
-    // sway: breathing (slow, mostly vertical) + drunk wander + tired tremble
     const intox = s.stats.intox / 100;
     const br = 0.0045;
     const dr = 0.003 + intox * intox * 0.07 + intox * 0.012;
     const tr = s.stats.energy < 25 ? 0.002 : 0;
     this.sway.u = Math.sin(t * 0.9 + 1) * dr * 0.6 + Math.sin(t * 2.3) * dr * 0.4 + Math.sin(t * 17) * tr + Math.sin(t * 1.4) * br * 0.3;
     this.sway.v = Math.sin((t * Math.PI * 2) / 3.6) * br + Math.sin(t * 0.7 + 2) * dr * 0.5 + Math.cos(t * 1.9) * dr * 0.35 + Math.cos(t * 19) * tr;
-    // keyboard nudges (WASD / arrows)
     const k = this.keys;
     const sp = 0.06 * dt * 8;
     if (k.has("KeyA") || k.has("ArrowLeft")) this.au = clampAim(this.au - sp);
@@ -378,7 +367,6 @@ export class DartsGame implements BarGame {
     if (k.has("KeyW") || k.has("ArrowUp")) this.av = clampAim(this.av + sp);
     if (k.has("KeyS") || k.has("ArrowDown")) this.av = clampAim(this.av - sp);
 
-    // darts in flight
     for (const d of this.darts) {
       if (d.t >= FLIGHT) continue;
       d.t = Math.min(FLIGHT, d.t + dt);
@@ -387,7 +375,6 @@ export class DartsGame implements BarGame {
       d.g.position.y += Math.sin(u * Math.PI) * 0.06;
     }
 
-    // turn flow
     if (this.phase === "pause" || this.phase === "npc" || this.phase === "end") {
       this.wait -= dt;
       if (this.wait <= 0) {
@@ -423,15 +410,13 @@ export class DartsGame implements BarGame {
       }
     }
 
-    // camera: at the oche, looking at the board
     if (!this.fov0) this.fov0 = camera.fov;
     camera.fov = 24;
     camera.updateProjectionMatrix();
     this.eye(camera.position);
     const look = this.boardPoint(0, -0.03, this.tmp2);
     camera.lookAt(look);
-    camera.updateMatrixWorld(); // project() below needs this frame's view matrix, not the last render's
-    // reticle
+    camera.updateMatrixWorld();
     const ret = this.ui.ret;
     if (this.phase === "aim" && this.thrown < 3) {
       const p = this.boardPoint(this.au + this.sway.u, this.av + this.sway.v, this.tmp2).project(camera);
@@ -462,13 +447,10 @@ export class DartsGame implements BarGame {
     );
   }
 
-  // ------------------------------------------------------------------ debug (tests)
-  /** Set the remaining scores (e.g. to finish a leg quickly in a test). */
   debugScores(me: number, them: number): void {
     this.score = [me, them];
     this.turnStart = me;
   }
-  /** Aim at a bed exactly (no sway, for tests): n 0 = bull. */
   debugAim(n: number, mul: number): void {
     const a = aimPoint(n, mul);
     this.au = a.u - this.sway.u;

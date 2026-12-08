@@ -7,29 +7,19 @@ import { JOIN_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 
 export interface BoardDef {
-  /** stable id, also the server key: lowercase letters, digits and dots, e.g. "hunt.biggest" */
   id: string;
-  /** shown as the table title */
   title: string;
-  /** unit shown after the value, e.g. "kg", "km/h", "s" */
   unit: string;
-  /** "max": bigger is better (speed, weight). "min": smaller is better (race times). */
   best: "max" | "min";
-  /** sanity limits: values outside are ignored by the client and rejected by the server */
   min: number;
   max: number;
-  /** decimals to show */
   digits?: number;
-  /** group heading in the UI, e.g. "Skiing", "Hunting", "Tours", "Nightlife" */
   group: string;
-  /** optional: one line under the table on how to get on it ("Legal kills only: permit + hunting party.") */
   how?: string;
-  /** no toasts for this board (personal bests, #1 / top-10 news): its own UI shows the numbers. Chat news stays. */
   quiet?: boolean;
 }
 
 export const BOARDS: BoardDef[] = [
-  // ---- (scores) Skiing. speed / jump / trick come from the state watcher (src/scores/watch.ts), the rest from the events
   {
     id: "ski.speed",
     group: "Skiing",
@@ -40,7 +30,7 @@ export const BOARDS: BoardDef[] = [
     max: 230,
     digits: 1,
     how: "Downhill skis, straight down a black run.",
-  }, // short how
+  },
   {
     id: "ski.jump",
     group: "Skiing",
@@ -51,7 +41,7 @@ export const BOARDS: BoardDef[] = [
     max: 300,
     digits: 1,
     how: "Downhill skis, take-off to landing. Ski away clean.",
-  }, // short how
+  },
   {
     id: "ski.trick",
     group: "Skiing",
@@ -61,7 +51,7 @@ export const BOARDS: BoardDef[] = [
     min: 20,
     max: 3000,
     how: "One trick on skis. Flips and spins add up.",
-  }, // short how
+  },
   {
     id: "ski.slalom",
     group: "Skiing",
@@ -72,7 +62,7 @@ export const BOARDS: BoardDef[] = [
     max: 300,
     digits: 2,
     how: "The slalom happening on the front slope.",
-  }, // short how
+  },
   {
     id: "ski.bigair",
     group: "Skiing",
@@ -83,7 +73,7 @@ export const BOARDS: BoardDef[] = [
     max: 30,
     digits: 1,
     how: "The Big Air happening: three judges, your best jump.",
-  }, // short how
+  },
   {
     id: "ski.xc",
     group: "Skiing",
@@ -94,8 +84,7 @@ export const BOARDS: BoardDef[] = [
     max: 3600,
     digits: 1,
     how: "The cross-country time trial: out to the turn and back.",
-  }, // short how
-  // ---- (scores) Hunting & fishing: legal kills only (src/player/hunting.ts), weights per animal (src/npc/gameWeight.ts)
+  },
   {
     id: "hunt.moose",
     group: "Hunting & fishing",
@@ -106,7 +95,7 @@ export const BOARDS: BoardDef[] = [
     max: 760,
     digits: 1,
     how: "Moose permit from Erä-Pöllö, with a hunting party.",
-  }, // short how
+  },
   {
     id: "hunt.bear",
     group: "Hunting & fishing",
@@ -117,7 +106,7 @@ export const BOARDS: BoardDef[] = [
     max: 400,
     digits: 1,
     how: "There is no bear permit. Counts only if it charged first.",
-  }, // short how
+  },
   {
     id: "hunt.fur",
     group: "Hunting & fishing",
@@ -128,7 +117,7 @@ export const BOARDS: BoardDef[] = [
     max: 15,
     digits: 2,
     how: "Hunting card and day permit. Take the catch with E.",
-  }, // short how
+  },
   {
     id: "hunt.bird",
     group: "Hunting & fishing",
@@ -139,7 +128,7 @@ export const BOARDS: BoardDef[] = [
     max: 7,
     digits: 2,
     how: "Capercaillie or ptarmigan, with a licence.",
-  }, // short how
+  },
   {
     id: "fish.big",
     group: "Hunting & fishing",
@@ -150,8 +139,7 @@ export const BOARDS: BoardDef[] = [
     max: 12,
     digits: 2,
     how: "Ice fishing at the hut on the lake.",
-  }, // short how
-  // ---- (scores) Village: happenings (src/events/rules.ts), conga (src/sim/conga.ts), the night itself (watcher)
+  },
   {
     id: "town.derby",
     group: "Village",
@@ -162,8 +150,8 @@ export const BOARDS: BoardDef[] = [
     max: 100,
     digits: 2,
     how: "The reindeer derby happening: two laps, every marker.",
-  }, // short how
-  { id: "town.karaoke", group: "Village", title: "Karaoke score", unit: "pts", best: "max", min: 1, max: 1000, how: "Karaoke night: one song, on the beat." }, // short how
+  },
+  { id: "town.karaoke", group: "Village", title: "Karaoke score", unit: "pts", best: "max", min: 1, max: 1000, how: "Karaoke night: one song, on the beat." },
   {
     id: "town.conga",
     group: "Village",
@@ -173,7 +161,7 @@ export const BOARDS: BoardDef[] = [
     min: 3,
     max: 40,
     how: "Start a conga (hold Y), count who follows.",
-  }, // short how
+  },
   {
     id: "town.crawl",
     group: "Village",
@@ -183,8 +171,8 @@ export const BOARDS: BoardDef[] = [
     min: 2,
     max: 60,
     how: "Different bars with a drink, 06:00 to 06:00.",
-  }, // short how
-  { id: "town.fun", group: "Village", title: "Best day out", unit: "fun", best: "max", min: 25, max: 20000, how: "All the fun you had, 06:00 to 06:00." }, // short how
+  },
+  { id: "town.fun", group: "Village", title: "Best day out", unit: "fun", best: "max", min: 25, max: 20000, how: "All the fun you had, 06:00 to 06:00." },
   {
     id: "town.reindeer",
     group: "Village",
@@ -194,7 +182,7 @@ export const BOARDS: BoardDef[] = [
     min: 50,
     max: 20000,
     how: "Ride a reindeer (E next to one). Metres before you get off or get thrown.",
-  }, // src/player/reindeerRide.ts
+  },
   {
     id: "sled.speed",
     group: "Sled hill",
@@ -205,7 +193,7 @@ export const BOARDS: BoardDef[] = [
     max: 120,
     digits: 1,
     how: "Kelkkamäki east of Lastenmaa: a toboggan or tube from the top of a lane, through the speed check.",
-  }, // src/sledhill
+  },
   {
     id: "sled.dist",
     group: "Sled hill",
@@ -216,7 +204,7 @@ export const BOARDS: BoardDef[] = [
     max: 70,
     digits: 1,
     how: "From the speed check to a clean stop, still on the sled.",
-  }, // src/sledhill
+  },
   {
     id: "town.snowball",
     group: "Village",
@@ -226,7 +214,7 @@ export const BOARDS: BoardDef[] = [
     min: 1,
     max: 200,
     how: "Lumisota at the village square (E at the LUMISOTA sign).",
-  }, // src/snowball
+  },
   {
     id: "town.snowman",
     group: "Village",
@@ -237,7 +225,7 @@ export const BOARDS: BoardDef[] = [
     max: 3,
     digits: 2,
     how: "Hold E on open snow: base, middle, head. Walk the base along to make it bigger.",
-  }, // src/snowman
+  },
   ...(JOIN_ENABLED
     ? [
         {
@@ -251,8 +239,7 @@ export const BOARDS: BoardDef[] = [
           how: "Take a torch at the top before the descent starts and stay in the line.",
         } satisfies BoardDef,
       ]
-    : []), // src/events/join.ts; no board with the flag off
-  // ---- (tours) day trips from the safari base (src/tours): reported when a tour ends
+    : []),
   {
     id: "tours.husky",
     group: "Tours",
@@ -263,7 +250,7 @@ export const BOARDS: BoardDef[] = [
     max: 900,
     digits: 1,
     how: 'Husky safari: the forest loop, "Hike!" to the line.',
-  }, // short how
+  },
   {
     id: "tours.safari",
     group: "Tours",
@@ -273,7 +260,7 @@ export const BOARDS: BoardDef[] = [
     min: 1,
     max: 100,
     how: "Snowmobile safari: stay in line behind the guide.",
-  }, // short how
+  },
   {
     id: "tours.reindeer",
     group: "Tours",
@@ -284,7 +271,7 @@ export const BOARDS: BoardDef[] = [
     max: 600,
     digits: 1,
     how: "Reindeer farm: feed all five. Walk, don't run.",
-  }, // short how
+  },
   {
     id: "tours.aurora",
     group: "Tours",
@@ -294,8 +281,7 @@ export const BOARDS: BoardDef[] = [
     min: 8,
     max: 100,
     how: "Aurora hunt: phone camera at the north sky.",
-  }, // short how
-  // ---- (cards) the bufo card album (src/cards): reported when a pack has been opened
+  },
   {
     id: "cards.distinct",
     group: "Bufo cards",
@@ -306,7 +292,7 @@ export const BOARDS: BoardDef[] = [
     max: 2000,
     quiet: true,
     how: "Different cards in your Bufo Album.",
-  }, // short how
+  },
   {
     id: "cards.score",
     group: "Bufo cards",
@@ -317,9 +303,7 @@ export const BOARDS: BoardDef[] = [
     max: 20000,
     quiet: true,
     how: "Each card once: rarity times its best finish.",
-  }, // short how
-  // ---- (achv) achievements (src/achievements): reported when a tier is earned; quiet: the achievement toast says it already
-  // only while achievements are switched on: with ACHIEVEMENTS_ENABLED false the board does not exist (app list, watcher, worker)
+  },
   ...(ACHIEVEMENTS_ENABLED
     ? [
         {
@@ -333,9 +317,8 @@ export const BOARDS: BoardDef[] = [
           quiet: true,
           how: "Points from achievement tiers.",
         } satisfies BoardDef,
-      ] // short how
+      ]
     : []),
-  // ---- (daily) daily challenges (src/daily): reported when all three of a day are done; quiet: the challenge toast says it
   ...(DAILY_ENABLED && ACHIEVEMENTS_ENABLED
     ? [
         {
@@ -353,7 +336,6 @@ export const BOARDS: BoardDef[] = [
     : []),
 ];
 
-/** lookup by id (built on first use, so boards appended above by other systems are included) */
 let byId: Map<string, BoardDef> | null = null;
 export function boardOf(id: unknown): BoardDef | null {
   if (typeof id !== "string") return null;

@@ -57,27 +57,18 @@ export interface LootOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string) => void;
-  /** world day − trip day (src/net/worldClock.ts dayShift; 0 offline) */
   dayShift: () => number;
-  /** a bufo card pack (src/cards Cards.give); null = cards off */
   givePack?: ((reason: string) => boolean) | null;
 }
 
 /** instantiate finds within this range (m) */
 const VIEW_R = 70;
-/** pick-up reach (m) */
 const REACH = 1.8;
-/** sparkle shows within (m) */
 const SPARK_R = 9;
-/** a thing left on the ground lies there for (s) */
 const DROP_LIFE = 240;
-/** other players' headlamps drawn (nearest first) */
 const REMOTE_LAMPS = 4;
-/** relay codes: a found weapon = its full weapon index; a pocket thing = POCKET_CODE + POCKET_IDS index */
 const POCKET_CODE = 100;
-/** gid offset for Q-dropped weapons (crime.ground ids) vs. pocket things left behind */
 const GROUND_GID = 10000;
-/** a firecracker: fuse (s), one per (s) */
 const FUSE = 1.3;
 const BANG_CD = 2;
 
@@ -87,12 +78,10 @@ interface Shown {
   kind: LootKind;
   phase: number;
 }
-/** something lying on the ground outside the spot list: left behind by us (who = -1) or another player */
 interface Drop {
   who: number;
   gid: number;
   kind: LootKind;
-  /** wallet owner / weapon durability */
   extra: number;
   x: number;
   y: number;
@@ -122,14 +111,12 @@ export class LootGlue {
   private room = 0;
   private day = 0;
   private relay: LootNet;
-  /** [0] = ours, then other players' (nearest first) */
   private lamps: LampFx[] = [];
   private flareGlow: THREE.Mesh[] = [];
   private binoc = false;
   private slingCd = 0;
   private bangCd = 0;
   private bangs: { x: number; y: number; z: number; t: number; spark: THREE.Sprite; done: boolean; remote: boolean }[] = [];
-  /** found weapons we put down (crime.ground ids) the room knows about */
   private announced = new Set<number>();
   /** per sender: last firecracker (ms), to ignore a flood */
   private bangFrom = new Map<number, number>();
@@ -174,11 +161,9 @@ export class LootGlue {
     return !!s.loot?.lamp && !s.interior && p.mode !== "drive" && p.mode !== "inside" && p.mode !== "lift";
   }
 
-  // ------------------------------------------------------------------ what lies where today
-
   private ensureSpots(): LootSpot[] | null {
     if (this.spots) return this.spots;
-    if (!propsRegistry.current) return null; // the fire baskets come with the props
+    if (!propsRegistry.current) return null;
     this.spots = lootSpots(this.o.world);
     return this.spots;
   }
@@ -188,14 +173,13 @@ export class LootGlue {
     this.room = hashStr(online ? this.o.net.client.room : "solo") & 0x7fffff;
     this.day = Math.floor(s.time / 1440) + (online ? this.o.dayShift() : 0);
     const k = this.key();
-    if (s.loot?.key !== k) this.cmd({ a: "taken", key: k, idx: [] }); // a new day / room: everything is back
+    if (s.loot?.key !== k) this.cmd({ a: "taken", key: k, idx: [] });
     if (k === this.stockKey || !this.spots) return;
     this.stockKey = k;
     this.stocked = this.spots.map((sp) => stock(sp, this.room, this.day));
     for (const [id] of this.shown) this.hide(id);
   }
 
-  /** Debug / tests: today's stocked spots. */
   debug(): {
     spots: number;
     moved: number;
@@ -276,8 +260,6 @@ export class LootGlue {
     for (const id of [...this.shown.keys()]) if (!want.has(id)) this.hide(id);
   }
 
-  // ------------------------------------------------------------------ E: pick up
-
   private target(s: SimState): Target | null {
     const p = s.player;
     if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || (s.brawl?.downT ?? 0) > 0 || !this.spots) return null;
@@ -305,7 +287,6 @@ export class LootGlue {
     registerAction({
       id: "loot:pick",
       priority: PRIORITY.pickUp - 15,
-      // not minor: a find (1.8 m reach) wins over scooping snow / the door it lies beside
       label: (s) => {
         const t = this.target(s);
         if (!t) return null;
@@ -321,7 +302,6 @@ export class LootGlue {
         return t ? this.pick(s, t) : false;
       },
     });
-    // hand a found wallet back to someone who looks like its owner
     registerAction({
       id: "loot:wallet",
       priority: PRIORITY.talk + 30,
@@ -382,7 +362,6 @@ export class LootGlue {
       audio.play("clack", null, { gain: 0.6 });
     } else if (isPocketId(kind)) {
       if ((L?.pocket.length ?? 0) >= POCKET_MAX) {
-        // pockets full: the first thing comes out and stays here instead (the room sees it too)
         const out = L!.pocket[0];
         const p = s.player;
         this.leave({
@@ -409,8 +388,6 @@ export class LootGlue {
     return true;
   }
 
-  // ------------------------------------------------------------------ things on the ground (relayed)
-
   private code(kind: LootKind): number {
     return isWeaponId(kind) ? weaponIndex(kind) : isPocketId(kind) ? POCKET_CODE + POCKET_IDS.indexOf(kind) : 0;
   }
@@ -419,19 +396,16 @@ export class LootGlue {
     const w = weaponAt(code);
     return w && (isLootWeapon(w) || w === "pole" || w === "shovel") && w !== "pebble" ? w : null;
   }
-  /** we leave something here: draw it, tell the room */
   private leave(d: Drop): void {
     this.drops.push(d);
     this.relay.event(2, [d.gid, this.code(d.kind), Math.round(d.x * 100), Math.round(d.y * 100), Math.round(d.z * 100), d.extra]);
   }
-  /** a ground thing is gone; tell = we took it (tell its dropper and everyone) */
   private gone(d: Drop, tell: boolean): void {
     this.drops = this.drops.filter((q) => q !== d);
     this.hide(dropId(d));
     if (tell) this.relay.event(3, [d.who < 0 ? this.o.net.selfId : d.who, d.gid]);
   }
 
-  /** found weapons put down with Q (crime.ground): announce new ones, tell when they're gone */
   private syncGround(s: SimState): void {
     const g = s.crime?.ground ?? [];
     const now = new Set<number>();
@@ -453,7 +427,6 @@ export class LootGlue {
   private onEvent(from: number, kind: number, d: number[]): void {
     const self = this.o.net.selfId;
     if (kind === 1 && d.length >= 3) {
-      // a firecracker someone set off
       const t = performance.now();
       if (t - (this.bangFrom.get(from) ?? -1e9) < 1000) return;
       this.bangFrom.set(from, t);
@@ -478,7 +451,6 @@ export class LootGlue {
     } else if (kind === 3 && d.length >= 2) {
       const [owner, gid] = d;
       if (owner === self) {
-        // someone took a thing we put down
         if (gid >= GROUND_GID) {
           this.announced.delete(gid - GROUND_GID);
           this.cmd({ a: "unground", id: gid - GROUND_GID });
@@ -493,8 +465,6 @@ export class LootGlue {
     }
   }
 
-  // ------------------------------------------------------------------ equipment wheel: the pockets
-
   private wheelSlots(s: SimState): EquipSlot[] {
     const L = s.loot;
     const out: EquipSlot[] = [];
@@ -504,7 +474,6 @@ export class LootGlue {
       if (!it) continue;
       const def = POCKET[it.id];
       const left = def.uses > 1 ? ` · ${it.n} left` : "";
-      // grouped wheel: food together, the sled with the skis, the rest falls into Pockets
       const group = it.id === "thermos" || it.id === "sausage" || it.id === "pulla" ? "food" : it.id === "sled" ? "skis" : undefined;
       if (it.id === "headlamp")
         out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
@@ -541,13 +510,10 @@ export class LootGlue {
           run: () => this.cmd({ a: "use", i }),
         });
       else out.push({ icon: def.icon, label: def.name, sub: `${def.verb}${left}`, group, disabled: busy, run: () => this.cmd({ a: "use", i }) });
-      // which pocket it is, for dropping it (src/drops)
       out[out.length - 1].what = `pocket:${i}`;
     }
     return out;
   }
-
-  // ------------------------------------------------------------------ tools
 
   private firecracker(i: number): void {
     const s = this.o.getState();
@@ -567,7 +533,6 @@ export class LootGlue {
     this.o.toast("You light the fuse and toss it. Fingers in ears.");
   }
 
-  /** the bang: sound with the distance delay (like the fireworks), people scatter, reindeer bolt; heat if it was ours */
   private bang(b: { x: number; y: number; z: number; remote: boolean }): void {
     const p = this.o.getState().player;
     const dist = Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z);
@@ -589,7 +554,6 @@ export class LootGlue {
       this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: 3, reason: "setting off firecrackers in the village" } });
   }
 
-  /** CrimeGlue.lootSwing: the slingshot fires a pebble (the throw relay shows it to everyone else). */
   private swing(kind: SwingKind): boolean {
     const s = this.o.getState();
     const wp = s.crime?.weapon;
@@ -600,7 +564,6 @@ export class LootGlue {
     this.slingCd = 0.6; // over the throw relay's 250 ms per player (protocol.ts THROWN_MIN_MS)
     const from = this.o.crime.view.handPos(new THREE.Vector3(), this.o.crime.attackYaw());
     from.y = Math.max(from.y, p.y + 1.45);
-    // aim: the person nearest the line of sight within ~12°, out to 35 m (else straight ahead)
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);
     let best: THREE.Vector3 | null = null,
@@ -621,8 +584,6 @@ export class LootGlue {
     audio.play("whoosh", null, { gain: 0.45, pitch: 2.2 });
     return true;
   }
-
-  // ------------------------------------------------------------------ per frame
 
   private placeLamp(fx: LampFx, x: number, z: number, yaw: number, head: THREE.Vector3, night: number): void {
     const f = -Math.sin(yaw),
@@ -664,7 +625,6 @@ export class LootGlue {
       sh.spark.scale.setScalar(0.25 + 0.2 * tw);
       sh.spark.visible = k > 0;
     }
-    // firecrackers (ours burn their fuse; others' arrive at the bang)
     for (const b of this.bangs) {
       b.t += step;
       b.spark.material.opacity = b.done ? Math.max(0, 1 - (b.t - FUSE) * 3) : 0.6 + 0.4 * Math.random();
@@ -682,10 +642,8 @@ export class LootGlue {
         this.bangs.splice(i, 1);
       }
     }
-    // the night factor (December: a short blue noon around 12:00)
     const h = hourOfDay(s);
     const night = Math.max(0, Math.min(1, (Math.abs(h - 12) - 1.5) / 1.5));
-    // headlamps: ours, then the nearest few other players' (LAMP_BIT): a pool of light ahead + a dot on the forehead
     for (const l of this.lamps) l.disc.visible = l.dot.visible = false;
     if (this.lampOn(s) && this.o.avatar.root.visible) {
       const r = this.o.avatar.root.position;
@@ -704,7 +662,6 @@ export class LootGlue {
         this.placeLamp(this.lamps[1 + i], c.x, c.z, c.yaw, V.copy(lit[i].r.head).setY(lit[i].r.head.y + 0.1), night);
       }
     }
-    // flares light the snow under them
     const fl = this.o.crime.guns.flarePoints();
     while (this.flareGlow.length < fl.length) {
       const g = glowDisc("#ff6a3a");
@@ -721,7 +678,6 @@ export class LootGlue {
       g.scale.setScalar(Math.min(30, 9 + above * 0.4));
       (g.material as THREE.MeshBasicMaterial).opacity = (0.25 + 0.55 * night) * (0.85 + Math.random() * 0.3) * Math.max(0.2, 1 - above / 120);
     });
-    // binoculars: the rifle scope's zoom from the eye; walking off / a gun / a mode change puts them away
     const gun = !!this.o.crime.guns.drawn();
     const hasBinoc = !!s.loot?.pocket.some((q) => q.id === "binoculars");
     if (this.binoc && (!hasBinoc || gun || s.interior || p.mode !== "walk" || p.speed > 1.2 || (s.brawl?.downT ?? 0) > 0)) this.binoc = false;
@@ -736,7 +692,6 @@ export class LootGlue {
   }
 }
 
-/** pick-up lines for weapons */
 const FOUND: Partial<Record<WeaponId, string>> = {
   hockey: "A hockey stick, left by the boards. Finland's second language.",
   pan: "A cast-iron frying pan from the cabin porch. Heavy, honest, unbreakable.",

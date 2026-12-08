@@ -62,11 +62,9 @@ export type SampleId = DrumId | InstId;
 
 export interface Sample {
   buf: AudioBuffer;
-  /** MIDI note the buffer was rendered at */
   base: number;
   /** sustain loop (seconds) or null for one-shots */
   loop: [number, number] | null;
-  /** release time constant (s) for pitched notes */
   rel: number;
 }
 
@@ -77,7 +75,6 @@ interface Def {
   sec: number;
   loop?: [number, number];
   rel?: number;
-  /** peak level after normalisation */
   lvl?: number;
   gen(o: Float32Array, sr: number, r: () => number): void;
 }
@@ -95,11 +92,8 @@ function rng(seed: number): () => number {
   };
 }
 
-// ------------------------------------------------------------------ DSP helpers (in place on Float32Arrays)
-
 const TBL = 2048;
 const tables = new Map<string, Float32Array>();
-/** Band-limited single-cycle wavetable: sum of harmonics amp(n) for n = 1..maxH (normalised). */
 function table(key: string, maxH: number, amp: (n: number) => number): Float32Array {
   const k = key + ":" + maxH;
   let t = tables.get(k);
@@ -124,7 +118,6 @@ function table(key: string, maxH: number, amp: (n: number) => number): Float32Ar
 const sawAmp = (n: number) => 1 / n;
 const maxH = (f: number, limit: number) => Math.max(1, Math.floor(limit / f));
 
-/** Add a wavetable oscillator into o. fm(t) = frequency multiplier (vibrato / scoops). */
 function wt(o: Float32Array, sr: number, tbl: Float32Array, f: number, amp: number, ph0 = 0, fm?: (t: number) => number): void {
   let ph = ph0 * TBL;
   const inc = (f / sr) * TBL;
@@ -137,7 +130,6 @@ function wt(o: Float32Array, sr: number, tbl: Float32Array, f: number, amp: numb
   }
 }
 
-/** attack (linear) then exponential decay to a sustain level */
 function env(o: Float32Array, sr: number, a: number, tau: number, sus = 0, from = 0): void {
   const na = Math.max(1, Math.floor(a * sr));
   for (let i = from; i < o.length; i++) {
@@ -159,7 +151,6 @@ function hp1(o: Float32Array, sr: number, fc: number): void {
     o[i] -= y;
   }
 }
-/** RBJ biquad (lowpass / highpass / bandpass), optional per-sample cutoff function. */
 function biq(o: Float32Array, sr: number, type: "lp" | "hp" | "bp", f: number | ((t: number) => number), q: number): void {
   let x1 = 0,
     x2 = 0,
@@ -207,12 +198,10 @@ function biq(o: Float32Array, sr: number, type: "lp" | "hp" | "bp", f: number | 
 function noise(o: Float32Array, r: () => number, amp: number, from = 0, to = o.length): void {
   for (let i = from; i < to; i++) o[i] += amp * (r() * 2 - 1);
 }
-/** Karplus-Strong plucked string added into o. damp ~0.99..0.999, bright = excitation lowpass (Hz). */
 function ks(o: Float32Array, sr: number, f: number, amp: number, damp: number, bright: number, r: () => number, from = 0): void {
   const N = sr / f - 0.5;
   const L = Math.ceil(N) + 2;
   const buf = new Float32Array(L);
-  // excitation: lowpassed noise burst
   const a = 1 - Math.exp((-TAU * bright) / sr);
   let y = 0;
   for (let i = 0; i < L; i++) buf[i] = y += a * (r() * 2 - 1 - y);
@@ -232,7 +221,6 @@ function ks(o: Float32Array, sr: number, f: number, amp: number, damp: number, b
   }
   for (let i = from; i < o.length; i++) o[i] += amp * hist[i - from + L];
 }
-/** Add a decaying sine partial (recursive oscillator: no sin/exp per sample). */
 function partial(o: Float32Array, sr: number, f: number, amp: number, tau: number, ph = 0): void {
   if (f >= sr * 0.45) return;
   const w = (TAU * f) / sr;
@@ -253,7 +241,6 @@ function drive(o: Float32Array, k: number): void {
   const n = Math.tanh(k);
   for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * k) / n;
 }
-/** Metallic 808-style cluster of square waves (hats, cymbals, cowbell). */
 function metal(o: Float32Array, sr: number, freqs: number[], amp: number): void {
   const ph = freqs.map(() => 0);
   for (let i = 0; i < o.length; i++) {
@@ -266,7 +253,6 @@ function metal(o: Float32Array, sr: number, freqs: number[], amp: number): void 
     o[i] += (amp * v) / freqs.length;
   }
 }
-/** Pitch-swept sine (drums). f(t) in Hz. */
 function sweep(o: Float32Array, sr: number, f: (t: number) => number, amp: number, tau: number, a = 0.001): void {
   let ph = 0;
   const na = Math.max(1, a * sr);
@@ -276,7 +262,6 @@ function sweep(o: Float32Array, sr: number, f: (t: number) => number, amp: numbe
     o[i] += amp * Math.sin(ph) * Math.exp(-t / tau) * (i < na ? i / na : 1);
   }
 }
-/** Bake a click-free sustain loop: crossfade the end of [s, e) with the audio before s. */
 function bakeLoop(o: Float32Array, sr: number, s: number, e: number): void {
   const S = Math.floor(s * sr),
     E = Math.floor(e * sr);
@@ -290,8 +275,6 @@ function tmp(n: number): Float32Array {
   return new Float32Array(n);
 }
 
-// ------------------------------------------------------------------ instrument definitions
-
 const ensemble = (o: Float32Array, sr: number, f: number, cents: number[], tbl: Float32Array, vib = 0, vibF = 5) => {
   cents.forEach((c, k) => {
     const fm = vib ? (t: number) => 1 + vib * Math.sin(TAU * (vibF + k * 0.13) * t + k) : undefined;
@@ -302,7 +285,6 @@ const delayedVib = (depth: number, rate: number, start: number) => (t: number) =
   1 + depth * Math.min(1, Math.max(0, (t - start) / 0.4)) * Math.sin(TAU * rate * t);
 
 const DEFS: Record<SampleId, Def> = {
-  // ---------------- drums
   kick: {
     rate: "hi",
     base: 0,
@@ -625,7 +607,6 @@ const DEFS: Record<SampleId, Def> = {
     },
   },
 
-  // ---------------- bass
   bassSynth: {
     rate: "lo",
     base: 36,
@@ -718,7 +699,6 @@ const DEFS: Record<SampleId, Def> = {
     },
   },
 
-  // ---------------- keys / chords
   accordion: {
     rate: "mid",
     base: 60,
@@ -804,7 +784,7 @@ const DEFS: Record<SampleId, Def> = {
         const a = Math.pow(n, -1.1) * (n === 1 ? 1 : 0.8);
         const tau = 1.8 / (1 + 0.45 * (n - 1));
         partial(o, sr, fn, a * 0.6, tau, n);
-        partial(o, sr, fn * 1.0007, a * 0.4, tau * 0.9, n * 2); // second string, slightly detuned
+        partial(o, sr, fn * 1.0007, a * 0.4, tau * 0.9, n * 2);
       }
       const h = tmp(Math.floor(sr * 0.02));
       noise(h, r, 1);
@@ -1105,7 +1085,6 @@ const DEFS: Record<SampleId, Def> = {
 
 const IDS = Object.keys(DEFS) as SampleId[];
 
-/** Lazily synthesised instrument buffers for one AudioContext. */
 export class Bank {
   private s = new Map<SampleId, Sample>();
   private warmIdx = 0;
@@ -1125,7 +1104,6 @@ export class Bank {
     let h = 0;
     for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
     d.gen(o, sr, rng(h));
-    // normalise, de-click the tail of one-shots, bake the loop
     let peak = 0;
     for (let i = 0; i < o.length; i++) peak = Math.max(peak, Math.abs(o[i]));
     const k = (d.lvl ?? 0.8) / (peak || 1);
@@ -1142,7 +1120,6 @@ export class Bank {
     return s;
   }
 
-  /** Build one not-yet-built sample (spread the work over frames). Returns false when all are built. */
   warm(): boolean {
     while (this.warmIdx < IDS.length && this.s.has(IDS[this.warmIdx])) this.warmIdx++;
     if (this.warmIdx >= IDS.length) return false;

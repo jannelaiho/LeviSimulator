@@ -28,7 +28,6 @@ export interface CharMeta {
   created: number;
   /** last time played (ms) */
   played: number;
-  /** summary for the title card (refreshed on save) */
   sum?: { day: number; money: number; levels: Record<string, number> };
 }
 interface Index {
@@ -56,9 +55,7 @@ const ls = {
   del: (k: string): void => {
     try {
       localStorage.removeItem(k);
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   },
 };
 
@@ -66,7 +63,6 @@ const newId = (): string => Math.random().toString(36).slice(2, 8) + Date.now().
 
 export class CharStore {
   private idx: Index;
-  /** set when the old single save was turned into character 1 this session */
   migrated = false;
 
   constructor() {
@@ -78,9 +74,7 @@ export class CharStore {
     try {
       const raw = JSON.parse(ls.get(INDEX) ?? "null") as Index | null;
       if (raw && raw.v === 1 && Array.isArray(raw.list)) idx = raw;
-    } catch {
-      /* broken index: rebuild below */
-    }
+    } catch {}
     if (idx) {
       idx.list = idx.list
         .filter((c) => c && typeof c.id === "string")
@@ -89,7 +83,6 @@ export class CharStore {
       if (!idx.list.some((c) => c.id === idx!.active)) idx.active = idx.list[0]?.id ?? null;
       return idx;
     }
-    // ---- first run with profiles: migrate the old single save + identity into character 1
     idx = { v: 1, active: null, list: [] };
     const old = ls.get(OLD_SAVE);
     let nick = "";
@@ -98,9 +91,7 @@ export class CharStore {
       const id = JSON.parse(ls.get(OLD_ID) ?? "{}") as { nick?: string; look?: WireLook };
       nick = cleanNick(id.nick);
       if (Array.isArray(id.look) && id.look.length >= 7) look = fromWire(id.look);
-    } catch {
-      /* no identity */
-    }
+    } catch {}
     if (old) {
       const c: CharMeta = { id: newId(), name: nick || "Skier", look: look ?? randomCharLook(), created: Date.now(), played: Date.now() };
       idx.list.push(c);
@@ -167,8 +158,6 @@ export class CharStore {
     ls.del(saveKey(id));
   }
 
-  // ---- recovery codes
-
   async exportCode(id: string): Promise<string> {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) throw new Error("no such character");
@@ -180,7 +169,6 @@ export class CharStore {
     return `LEVI1.${body}.${sum(body)}`;
   }
 
-  /** Decode a code (throws a readable message on anything wrong). Does not store it. */
   async decodeCode(code: string): Promise<{ name: string; look: CharLook; save: string | null }> {
     const m = /^LEVI1\.([A-Za-z0-9_-]+)\.([a-z0-9]{1,8})$/.exec(code.replace(/\s+/g, ""));
     if (!m) throw new Error("That doesn't look like a character code (it starts with LEVI1.).");
@@ -209,9 +197,6 @@ export class CharStore {
   }
 }
 
-// ---- tiny helpers
-
-/** 6-char checksum (FNV-1a) so a mangled copy-paste is caught before decoding */
 function sum(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);

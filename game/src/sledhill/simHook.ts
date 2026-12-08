@@ -7,8 +7,6 @@ import type { SimInput, SimState, SimWorld } from "../sim/types";
 
 export const sledSim: {
   step: null | ((s: SimState, inp: SimInput, w: SimWorld, dt: number) => boolean);
-  /** riding a sled right now (drive/impacts.ts: no "caught an edge" falls on a sled) */
   riding: boolean;
-  /** HUD mode label while riding ("Tobogganing", "Tubing"…), null = the usual "Butt-sliding" */
   label: string | null;
 } = { step: null, riding: false, label: null };

@@ -19,7 +19,6 @@ import { venueDoors } from "./players";
 
 declare module "../features/context" {
   interface Handles {
-    /** published by main.ts: the reworked maps, null with the flag off */
     maps: { big: BigMap; mini: MiniMap } | null;
   }
 }
@@ -46,7 +45,6 @@ export default defineFeature(
       big.target = tracked;
       mini.target = tracked;
 
-      // ATMs are placed once the things feature is built; read them the first time they are there
       let atms: readonly Place[] | null = null;
       const extra = () => {
         if (!atms) {
@@ -59,7 +57,6 @@ export default defineFeature(
       big.extraPlaces = extra;
       mini.extraPlaces = extra;
 
-      // the waypoint is the one slot Visit Sirkka's "Show on map" uses: beacon, map pin and edge arrow
       let wp: { x: number; z: number; label: string; icon: string } | null = null;
       big.onWaypoint = (p) => {
         wp = p ? { x: p.x, z: p.z, label: p.label, icon: "📍" } : null;
@@ -68,7 +65,6 @@ export default defineFeature(
       big.waypoint = () => (wp && events.guideTarget === wp ? wp : null);
       ctx.onFrame("afterNpcs", (f) => {
         if (!wp) return;
-        // replaced by a Visit Sirkka waypoint, or cleared there
         if (events.guideTarget !== wp) {
           wp = null;
           return;
@@ -84,7 +80,6 @@ export default defineFeature(
         }
       });
 
-      // teleport hotspots: the sim's short fixed list; the sim refuses, recharges and finds the landing (src/sim/hop.ts)
       big.hotspots = () => hopSpots(ctx.simWorld);
       big.hopWhy = () => {
         const busy = big.hopBusy();

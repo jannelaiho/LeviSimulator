@@ -12,8 +12,8 @@
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 
 export { Room } from "./room";
-export { Feed } from "./feed"; // global Frostagram feed DO
-export { Scores } from "./scores"; // global leaderboards DO
+export { Feed } from "./feed";
+export { Scores } from "./scores";
 import { statsRoute, type StatsEnv } from "./stats";
 
 export default {
@@ -21,10 +21,8 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/api/ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
-      // Only our own pages (or local dev) may open game sockets.
       const origin = req.headers.get("Origin");
       if (origin) {
-        // a malformed / opaque origin ("null" from sandboxed frames) is a 403, not a 500
         const o = URL.canParse(origin) ? new URL(origin) : null;
         const local = o?.hostname === "localhost" || o?.hostname === "127.0.0.1";
         if (!o || (o.host !== url.host && !local)) return new Response("Forbidden origin", { status: 403 });
@@ -35,7 +33,6 @@ export default {
       fwd.search = `?room=${room}`;
       return stub.fetch(new Request(fwd.toString(), req));
     }
-    // Frostagram feed: /api/feed and /api/feed/* -> the one global Feed DO (worker/feed.ts)
     if (url.pathname === "/api/feed" || url.pathname.startsWith("/api/feed/")) {
       const origin = req.headers.get("Origin");
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
@@ -56,7 +53,6 @@ export default {
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
       return out;
     }
-    // leaderboards: /api/scores and /api/scores/* -> the one global Scores DO (worker/scores.ts)
     if (url.pathname === "/api/scores" || url.pathname.startsWith("/api/scores/")) {
       const origin = req.headers.get("Origin");
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
@@ -77,7 +73,6 @@ export default {
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
       return out;
     }
-    // owner dashboard: key-checked, no-store, noindex (worker/stats.ts)
     if (url.pathname === "/stats" || url.pathname === "/api/stats") {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);
       if (r) return r;

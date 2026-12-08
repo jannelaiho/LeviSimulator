@@ -39,15 +39,10 @@ export interface PeeOptions {
   npcs: NpcSystem;
   net: Net;
   getState: () => SimState;
-  /** for the pee dance (optional) */
   avatar?: Avatar;
-  /** indoors: the pee dance while queueing for the WC (life.pFight chain) */
   interiors?: InteriorSystem;
-  /** queue a sim command outside the E action (contest results, lamp post) */
   push?: (c: Command) => void;
-  /** (pee wheel) the emote wheel (hold Y): adds "Pee" / "Zip up" (src/player/wheels.ts emoteExtras) */
   wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
-  /** (pee wheel) one-line feedback when the wheel can't start it here */
   toast?: (text: string) => void;
 }
 
@@ -57,16 +52,13 @@ const MAX_PATCHES = 24;
 /** seconds a patch stays before fading out (real time) */
 const PATCH_LIFE = 600;
 const STEAM = 32;
-/** snow-writing marks */
 const MAX_DOTS = 3000;
 const DOT_STEP = 0.025;
 const DOT_SIZE = 0.11;
-/** send stroke batches this often (s) */
 const SEND_EVERY = 0.6;
 /** distance contest: finish within this many seconds and metres of each other */
 const CONTEST_S = 12;
 const CONTEST_R = 9;
-/** fresh yellow snow steams this long (s) */
 const WARM_S = 40;
 
 const WITNESS_LINES = [
@@ -92,7 +84,6 @@ function blobTexture(): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const g = c.getContext("2d")!;
-  // a few overlapping soft blobs: irregular, not a perfect circle
   const blob = (x: number, y: number, r: number, a: number) => {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `rgba(255,255,255,${a})`);
@@ -138,15 +129,12 @@ interface Puff {
   vz: number;
 }
 
-/** one stream being drawn (local = id 0, or a remote player) */
 interface Stream {
   line: THREE.Line;
   pos: Float32Array;
-  /** last mark dropped (world) */
   lx: number;
   lz: number;
   lt: number;
-  /** remote: queued world points (x, z pairs) to play back, playback rate (pts/s), last message time */
   q: number[];
   rate: number;
   acc: number;
@@ -174,12 +162,10 @@ export class PeeGlue {
   private nextPuff = 0;
   private geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private patchMat: THREE.MeshLambertMaterial;
-  /** local pee act already given a patch */
   private lastAct: PeeAct | null = null;
   /** remote id -> seconds into its pee (-1 = not peeing) */
   private remote = new Map<number, number>();
 
-  // ---- (pee) snow writing
   private dots: THREE.InstancedMesh;
   private dotAlpha: THREE.InstancedBufferAttribute;
   private dotAge = new Float32Array(MAX_DOTS);
@@ -188,7 +174,6 @@ export class PeeGlue {
   private fadeT = 0;
   private streams = new Map<number, Stream>();
   private arcMat = new THREE.LineBasicMaterial({ color: 0xf1e3a0, transparent: true, opacity: 0.55, depthWrite: false });
-  /** local act being drawn / sent, stroke points waiting to go out (world x, z) */
   private drawAct: PeeAct | null = null;
   private outPts: number[] = [];
   private sendT = 0;
@@ -196,13 +181,11 @@ export class PeeGlue {
   private dones: Done[] = [];
   private myDone: Done | null = null;
   private contested = new Set<string>();
-  /** warm spots that keep steaming: x, y, z, age */
   private warm: number[][] = [];
   private icicles: { m: THREE.Mesh; age: number }[] = [];
   private nextIcicle = 0;
   private burstT = 8;
   private witnessAct: PeeAct | null = null;
-  /** the early "Pee" on the prompt line: now and then, quiet in between */
   private offer = new PeeOffer();
   private clock = 0;
   private v3 = new THREE.Vector3();
@@ -229,7 +212,6 @@ export class PeeGlue {
       this.puffs.push({ s, t: 0, life: 1, vx: 0, vz: 0 });
     }
 
-    // snow-writing marks: one instanced mesh, per-mark alpha attribute for the fade
     const dotMat = new THREE.MeshLambertMaterial({
       map: this.patchMat.map,
       color: 0xf2cc2c,
@@ -259,9 +241,6 @@ export class PeeGlue {
     this.dots.name = "pee-writing";
     this.group.add(this.dots);
 
-    // E: "Pee" (on foot outdoors, once it's getting urgent-ish). Two entries: below the snowball scoop (120)
-    // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins. The first one is
-    // offered now and then and off E in between (src/player/peeOffer.ts): it would be on offer everywhere outdoors.
     registerAction({
       id: "pee",
       priority: 110,
@@ -275,7 +254,6 @@ export class PeeGlue {
       run: (s, c) => void c.push({ type: "pee", ...this.witnesses(s) }),
     });
 
-    // while going: (pee) E stops (WASD writes); nothing else on E mid-stream (no snowball scooping)
     registerAction({
       id: "pee:busy",
       priority: 135,
@@ -283,7 +261,6 @@ export class PeeGlue {
       run: (s, c) => void (s.player.pee && !s.player.pee.auto && c.push({ type: "pee", stop: true })),
     });
 
-    // (pee wheel) the emote wheel (hold Y): "Pee" any time it's possible (not only once the E prompt shows), "Zip up" mid-stream
     const why = (s: SimState): string | null => {
       const p = s.player;
       if (s.interior) return "find the WC";
@@ -313,14 +290,12 @@ export class PeeGlue {
     const prev = o.net.emoteBits;
     o.net.emoteBits = () => (o.getState().player.pee && !o.getState().interior ? emoteToBits(PEE_EMOTE) : (prev?.() ?? 0));
 
-    // strokes + contest results from other players (quest relay, qid "pee"); the rest goes on
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === PEE_QID) this.receive(id, nick, op, data);
       else prevQ?.(id, nick, op, qid, data);
     };
 
-    // the pee dance: bursting and standing still outdoors, or waiting in a WC queue
     if (o.avatar) {
       const prevEm = o.avatar.emote;
       o.avatar.emote = (t, mode, time) => {
@@ -333,7 +308,6 @@ export class PeeGlue {
         return queued || burst ? peeDancePose(t, time) : null;
       };
     }
-    // indoors: the room draws its own figure (src/interiors/life.ts); dance in the WC queue while standing still
     if (o.interiors) {
       const life = o.interiors.lifeView;
       const prevP = life.pFight;
@@ -351,7 +325,6 @@ export class PeeGlue {
     }
   }
 
-  /** Who can see you right now (render-side NPCs / officers / other players). */
   witnesses(s: SimState): { seen: number; police: boolean } {
     const p = s.player;
     let seen = 0;
@@ -374,7 +347,6 @@ export class PeeGlue {
     if (!(dt > 0)) return;
     this.clock += dt;
     this.offer.update(s, this.clock, focusEId() === "pee");
-    // local
     const p = s.player;
     const act = !s.interior && p.mode === "walk" ? (p.pee ?? null) : null;
     if (act) {
@@ -388,7 +360,6 @@ export class PeeGlue {
     } else if (this.drawAct) this.endLocal(s);
     this.burstBanter(s, dt);
 
-    // remote players
     for (const [id, r] of this.o.net.remotes.map) {
       const c = r.cur;
       const on = !!c && c.mode === "walk" && !c.interior && emoteFromBits(c.flags) === PEE_EMOTE;
@@ -398,7 +369,6 @@ export class PeeGlue {
         if (t >= 0) this.remote.set(id, -1);
         if (st) {
           st.line.visible = false;
-          // late strokes (the last batch after the pose ended): draw them straight away
           while (st.q.length >= 2) this.trail(st, st.q.shift()!, st.q.shift()!, 0.02, false);
           st.lx = st.lz = NaN;
         }
@@ -417,7 +387,6 @@ export class PeeGlue {
         this.streams.delete(id);
       }
 
-    // patches grow while fresh, fade at the end of their life
     for (const q of this.patches) {
       if (!q.m.visible) continue;
       q.age += dt;
@@ -435,7 +404,6 @@ export class PeeGlue {
       ic.age += dt;
       if (ic.age > PATCH_LIFE) ic.m.visible = false;
     }
-    // steam
     for (const f of this.puffs) {
       if (!f.s.visible) continue;
       f.t += dt;
@@ -453,7 +421,6 @@ export class PeeGlue {
     }
   }
 
-  /** aim point in the world for the local act (sim frame: ax right, az forward) */
   private aimWorld(x: number, z: number, yaw: number, a: PeeAct): [number, number] {
     const az = a.az ?? 0.55,
       ax = a.ax ?? 0;
@@ -464,7 +431,6 @@ export class PeeGlue {
     return [x + fx * az + rx * ax, z + fz * az + rz * ax];
   }
 
-  /** someone is peeing at (x, z) facing yaw, t s in: steam; a patch once (newPatch). (pee) gx/gz: where the stream lands */
   private going(x: number, z: number, yaw: number, t: number, dt: number, newPatch: boolean, mark: (() => void) | null, rid = 0, ax = NaN, az = NaN): void {
     const gx = Number.isFinite(ax) ? ax : x - Math.sin(yaw) * 0.55;
     const gz = Number.isFinite(az) ? az : z - Math.cos(yaw) * 0.55;
@@ -505,7 +471,6 @@ export class PeeGlue {
     q.age = 0;
     q.grow = 0;
     q.size = size;
-    // sit on the slope: tilt to the terrain normal from neighbouring heights
     const h = this.o.world.heightAt.bind(this.o.world);
     const nx = h(x - 0.3, z) - h(x + 0.3, z);
     const nz = h(x, z - 0.3) - h(x, z + 0.3);
@@ -514,8 +479,6 @@ export class PeeGlue {
     q.m.rotateY(Math.random() * Math.PI);
     q.m.visible = true;
   }
-
-  // ------------------------------------------------------------------ (pee) snow writing
 
   private stream(id: number): Stream {
     let st = this.streams.get(id);
@@ -534,7 +497,6 @@ export class PeeGlue {
     return st;
   }
 
-  /** the thin arc from the hips to (gx, gz) */
   private arc(st: Stream, x: number, y: number, z: number, yaw: number, gx: number, gz: number): void {
     const gy = this.o.world.heightAt(gx, gz);
     const ground = this.o.world.heightAt(x, z);
@@ -573,7 +535,6 @@ export class PeeGlue {
       st.line.visible = false;
       return;
     }
-    // the stream thins out at the very end
     (st.line.material as THREE.LineBasicMaterial).opacity = act.t > act.dur - 0.5 ? 0.55 * Math.max(0, (act.dur - act.t) / 0.5) : 0.55;
     this.arc(st, x, y, z, yaw, ax, az);
     if (act.t >= 0.6) this.trail(st, ax, az, dt, true);
@@ -588,7 +549,6 @@ export class PeeGlue {
     if (Number.isFinite(st.lx)) {
       const d = Math.hypot(gx - st.lx, gz - st.lz);
       if (d < DOT_STEP && st.lt < 0.25) return;
-      // fill gaps (fast strokes / remote batches) so the line stays continuous
       const n = Math.min(8, Math.floor(d / DOT_STEP));
       for (let i = 1; i < n; i++) this.dot(st.lx + ((gx - st.lx) * i) / n, st.lz + ((gz - st.lz) * i) / n, 1);
     }
@@ -637,7 +597,6 @@ export class PeeGlue {
     if (changed) this.dotAlpha.needsUpdate = true;
   }
 
-  /** send the queued stroke points (one "mark" message, up to 6 strings of 10 points) */
   private flush(x: number, z: number): void {
     this.sendT = 0;
     const pts = this.outPts;
@@ -651,7 +610,6 @@ export class PeeGlue {
       oz = Math.round(z * 100);
     const strs: string[] = [];
     let cur = "";
-    // too many points: thin them out evenly (keeps the shape)
     const n = pts.length / 2;
     const every = Math.max(1, Math.ceil(n / (PEE_PTS_PER_STR * 6)));
     for (let i = 0; i < n; i += every) {
@@ -668,7 +626,6 @@ export class PeeGlue {
     if (strs.length) net.sendQuest("mark", PEE_QID, [ox, oz, ...strs.slice(0, 6)]);
   }
 
-  /** the local act ended (finished, stopped, interrupted): last strokes, result for the contest */
   private endLocal(s: SimState): void {
     const a = this.drawAct!;
     this.drawAct = null;
@@ -712,7 +669,6 @@ export class PeeGlue {
     }
   }
 
-  /** play a remote player's queued points back smoothly, with their arc */
   private playRemote(st: Stream, x: number, y: number, z: number, yaw: number, writing: boolean, dt: number): void {
     if (!writing && !st.q.length) {
       st.line.visible = false;
@@ -732,7 +688,6 @@ export class PeeGlue {
     if (Number.isFinite(st.rx)) this.arc(st, x, y, z, yaw, st.rx, st.rz);
   }
 
-  /** distance contest: a remote result vs mine, both fresh and close together (once per pair) */
   private contest(d: Done): void {
     const me = this.myDone;
     if (!me || Math.abs(me.t - d.t) > CONTEST_S * 1000 || Math.hypot(me.x - d.x, me.z - d.z) > CONTEST_R) return;
@@ -743,7 +698,6 @@ export class PeeGlue {
     this.o.push?.(cmd);
   }
 
-  /** nearest standing lamp post within r of (x, z) (also handy from the debug console) */
   lampNear(x: number, z: number, r = 50): { x: number; y: number; z: number; r: number } | null {
     const props = propsRegistry.current;
     if (!props) return null;
@@ -757,7 +711,6 @@ export class PeeGlue {
     return best;
   }
 
-  /** the stream hits a standing lamp post: sim gag (once per act), an icicle when it's cold enough */
   private lampCheck(act: PeeAct, gx: number, gz: number): void {
     if (this.lampAct === act) return;
     const props = propsRegistry.current;
@@ -782,7 +735,6 @@ export class PeeGlue {
       this.icicles.push(ic);
     }
     this.nextIcicle++;
-    // on the post's surface, facing whoever made it, at knee height
     const dx = fromX - x,
       dz = fromZ - z,
       d = Math.hypot(dx, dz) || 1;
@@ -797,7 +749,6 @@ export class PeeGlue {
     this.warm.push([x, y, z, 0]);
   }
 
-  /** fresh yellow snow keeps steaming a little, fading over WARM_S */
   private steamWarm(dt: number): void {
     for (let i = this.warm.length - 1; i >= 0; i--) {
       const w = this.warm[i];
@@ -811,7 +762,6 @@ export class PeeGlue {
     }
   }
 
-  /** NPCs who see the start of a pee say something (Finnish, mostly) */
   private react(x: number, z: number): void {
     let best: { b: Body; d: number; cop: boolean } | null = null;
     for (const b of this.o.npcs.bodies) {
@@ -831,7 +781,6 @@ export class PeeGlue {
     );
   }
 
-  /** bursting: now and then someone nearby comments */
   private burstBanter(s: SimState, dt: number): void {
     const p = s.player;
     if (bladderOf(s) < PEE_BURST || p.pee || s.interior || p.mode !== "walk") return;

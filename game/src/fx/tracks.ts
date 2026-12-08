@@ -1,20 +1,10 @@
 // Dynamic tracks in the snow: footprints, ski grooves, butt-slide / fall trenches, carve spray and tyre /
-// snowmobile / groomer tracks from the local player, remote players and nearby NPCs and traffic.
-//
-// One instanced mesh of small terrain-conforming quads (a ring buffer, capped per quality tier). Each quad
-// samples a canvas-built atlas (R = depression depth, G = raised lip) and is drawn with "modulate 2x" blending
-// (dst * 2 * src): it only darkens / brightens the snow already rendered underneath, so it matches the
-// terrain, roads, lamp light and night automatically. The atlas height is lit against the scene's key light
-// (low polar twilight / moon) for a pressed-in look, with a blue-grey tint in the hollows.
-//
-// Heights are computed in the vertex shader exactly like the terrain (same height texture, near-field micro
-// relief and coarse-mesh morph, road ribbon lift) so the decals hug the ground; plus a pull toward the camera.
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
-import { F, mountFromWire } from "../net/protocol"; // mountFromWire
+import { F, mountFromWire } from "../net/protocol";
 import { rideNow } from "../player/rideNow";
 import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
@@ -23,7 +13,6 @@ import { npcBodies, npcCars } from "../drive/npcBridge";
 import { quality, type Tier } from "../render/quality";
 import { initSnowDepth, snowSoftness } from "./snowDepth";
 
-/** world internals this needs (src/world/index.ts `ground`) */
 export interface TrackGround {
   hf: Heightfield;
   uniforms: TerrainUniforms;
@@ -31,7 +20,6 @@ export interface TrackGround {
   detailTex: THREE.Texture;
 }
 
-// ---------------------------------------------------------------- atlas
 const TILE = 256,
   COLS = 4,
   ROWS = 2;
@@ -40,10 +28,10 @@ const enum T {
   Posthole = 1,
   Ski = 2,
   Tyre = 3,
-  Sled = 4, // snowmobile: lugged belt + two ski lines
+  Sled = 4,
   Trench = 5,
   Spray = 6,
-  Lugs = 7, // groomer / snowcat track
+  Lugs = 7,
 }
 
 type Draw = (c: CanvasRenderingContext2D, ox: number, oy: number) => void;
@@ -57,7 +45,6 @@ function makeAtlas(): THREE.DataTexture {
   const W = TILE * COLS,
     H = TILE * ROWS;
   const out = new Uint8Array(W * H * 4);
-  /** render one channel of one tile; tiled ones are drawn 3x on a tall canvas and the middle copy kept */
   const tile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
     const c = document.createElement("canvas");
     c.width = TILE;
@@ -83,7 +70,6 @@ function makeAtlas(): THREE.DataTexture {
     c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
     c.fill();
   };
-  // ---- 0 boot print (forward = top), right foot (left is mirrored in the shader)
   const sole = (c: CanvasRenderingContext2D, ox: number, oy: number, grow = 0) => {
     ell(c, ox + 132, oy + 80, 46 + grow, 62 + grow, 0.08);
     ell(c, ox + 122, oy + 186, 38 + grow, 50 + grow);
@@ -92,7 +78,6 @@ function makeAtlas(): THREE.DataTexture {
   tile(T.Boot, 0, false, 3, (c, ox, oy) => {
     c.fillStyle = gray(200);
     sole(c, ox, oy);
-    // lug pattern: deeper bars across the sole
     c.save();
     c.beginPath();
     c.ellipse(ox + 132, oy + 80, 44, 60, 0.08, 0, Math.PI * 2);
@@ -100,7 +85,7 @@ function makeAtlas(): THREE.DataTexture {
     c.clip();
     c.fillStyle = gray(255);
     for (let y = 26; y < 240; y += 17) {
-      if (y > 128 && y < 146) continue; // arch
+      if (y > 128 && y < 146) continue;
       c.fillRect(ox + 70, oy + y, 130, 8);
     }
     c.restore();
@@ -112,7 +97,6 @@ function makeAtlas(): THREE.DataTexture {
     sole(c, ox, oy, 0);
     c.globalCompositeOperation = "source-over";
   });
-  // ---- 1 deep posthole: boot hole at the front, drag trench behind, broken lumpy rim
   tile(T.Posthole, 0, false, 7, (c, ox, oy) => {
     c.fillStyle = gray(150);
     c.beginPath();
@@ -130,7 +114,7 @@ function makeAtlas(): THREE.DataTexture {
     c.fillStyle = gray(200);
     for (let i = 0; i < 70; i++) {
       const a = r() * Math.PI * 2;
-      const front = Math.sin(a) < 0; // top half
+      const front = Math.sin(a) < 0;
       const rx = front ? 62 : 46,
         ry = front ? 72 : 120;
       const cy = front ? 80 : 150;
@@ -142,7 +126,6 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox + 98, oy + 80, 60, 180);
     c.globalCompositeOperation = "source-over";
   });
-  // ---- 2 ski grooves (two skis, ~0.18 m apart on a 0.45 m wide tile)
   tile(T.Ski, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(235);
     c.fillRect(ox + 66, oy, 22, TILE);
@@ -152,7 +135,6 @@ function makeAtlas(): THREE.DataTexture {
     c.fillStyle = gray(130);
     for (const x0 of [56, 86, 158, 188]) c.fillRect(ox + x0, oy, 12, TILE);
   });
-  // ---- 3 tyre tread: a band with chevron blocks
   tile(T.Tyre, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(150);
     c.fillRect(ox + 30, oy, 196, TILE);
@@ -173,7 +155,6 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox + 10, oy, 16, TILE);
     c.fillRect(ox + 230, oy, 16, TILE);
   });
-  // ---- 4 snowmobile: lugged belt in the middle, ski runners at the edges
   tile(T.Sled, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(140);
     c.fillRect(ox + 84, oy, 88, TILE);
@@ -188,7 +169,6 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox + 70, oy, 12, TILE);
     c.fillRect(ox + 174, oy, 12, TILE);
   });
-  // ---- 5 trench: soft U with ragged walls (butt slide, wading, fall smear, deep ruts)
   tile(T.Trench, 0, true, 9, (c, ox, oy) => {
     const g = c.createLinearGradient(ox + 24, 0, ox + 232, 0);
     g.addColorStop(0, "#000");
@@ -214,7 +194,6 @@ function makeAtlas(): THREE.DataTexture {
       ell(c, ox + (side ? 16 + r() * 12 : 240 - r() * 12), oy + y, 6 + r() * 9, 6 + r() * 10);
     }
   });
-  // ---- 6 carve spray: a scraped arc plus thrown snow speckles fanning out (outside of the turn = +x)
   tile(T.Spray, 0, false, 3, (c, ox, oy) => {
     c.strokeStyle = gray(150);
     c.lineWidth = 16;
@@ -232,7 +211,6 @@ function makeAtlas(): THREE.DataTexture {
       ell(c, ox + 20 + Math.cos(a) * d, oy + 128 + Math.sin(a) * d * 0.9, 2 + r() * 4, 2 + r() * 4);
     }
   });
-  // ---- 7 groomer / tracked vehicle: full-width cleats
   tile(T.Lugs, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(120);
     c.fillRect(ox + 14, oy, 228, TILE);
@@ -253,8 +231,7 @@ function makeAtlas(): THREE.DataTexture {
   return t;
 }
 
-// ---------------------------------------------------------------- shader
-const VERT = /* glsl */ `
+const VERT = `
 uniform sampler2D uHeight, uDetail, uSurf;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR, uTime, uRange;
@@ -301,7 +278,7 @@ void main() {
 }
 `;
 
-const FRAG = /* glsl */ `
+const FRAG = `
 uniform sampler2D uAtlas;
 uniform vec3 uLight;
 uniform float uLightK;
@@ -350,21 +327,17 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------- tiers
 const TIER: Record<Tier, { cap: number; life: number; npc: boolean; range: number }> = {
   low: { cap: 1500, life: 90, npc: false, range: 90 },
   medium: { cap: 5000, life: 240, npc: true, range: 150 },
   high: { cap: 8000, life: 420, npc: true, range: 150 },
 };
 const MAX_CAP = 8000;
-/** longest single strip quad (m) */
 const STRIP_MAX = 1.5;
 
-/** one emitter: something that leaves a trail (a walker, a ski pair, a wheel) */
 interface Em {
   x: number;
   z: number;
-  /** start of the current strip segment */
   sx: number;
   sz: number;
   /** metres since the last footprint */
@@ -410,7 +383,6 @@ export class Tracks {
     this.world = d.world;
     const g = d.world.ground;
     initSnowDepth(g);
-    // 2 x 3 grid in the unit square (x across, z along), so long strips bend with the ground
     const pos: number[] = [];
     const idx: number[] = [];
     const NX = 2,
@@ -466,7 +438,7 @@ export class Tracks {
       transparent: true,
       depthWrite: false,
       depthTest: true,
-      side: THREE.DoubleSide, // the (u, along) frame is mirrored relative to (x, z)
+      side: THREE.DoubleSide,
       blending: THREE.CustomBlending,
       blendEquation: THREE.AddEquation,
       blendSrc: THREE.DstColorFactor,
@@ -482,7 +454,7 @@ export class Tracks {
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.name = "snow-tracks";
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1; // after the (transparent) footpath ribbons
+    this.mesh.renderOrder = 1;
     this.mesh.matrixAutoUpdate = false;
     d.scene.add(this.mesh);
     this.cap = TIER[quality.tier].cap;
@@ -497,29 +469,19 @@ export class Tracks {
     });
   }
 
-  /** An animal paw / hoof print at (x, z) heading (fx, fz); size 1 = a fox (src/npc/forestLife.ts). */
   paw(x: number, z: number, fx: number, fz: number, size = 1): void {
-    if (snowSoftness(x, z) < 0.2) return; // nothing on packed roads
+    if (snowSoftness(x, z) < 0.2) return;
     this.push(x, z, fx, fz, 0.09 * size, 0.2 * size, T.Posthole, false, 0.05 + 0.03 * size, 0.7, TIER[quality.tier].life, 0, 0);
   }
 
-  /** snow softness at a point (debug) */
   softAt(x: number, z: number): number {
     return snowSoftness(x, z);
   }
 
-  /** number of live decals (debug) */
   get count(): number {
     return this.filled;
   }
 
-  // ---------------------------------------------------------------- emitting
-  /**
-   * Layer budget: the decals blend "modulate 2x", so N quads over the same spot multiply (a lit lip
-   * x1.5 ten times = x60, a hollow x0.55 ten times = black). NPCs pacing the same lines (Lumisota fighters
-   * going fort <-> snow pile for minutes) stacked 40 deep and drew long glowing blue/white streaks under bloom.
-   * At most `layerCap` live decals per ~0.8 m cell; the count drains as they expire.
-   */
   private layers = new Map<number, { n: number; t: number; life: number }>();
   private layerCap = 3;
   private layerOk(x: number, z: number, life: number): boolean {
@@ -574,9 +536,8 @@ export class Tracks {
     C[i * 4 + 2] = Math.min(1, strength);
     C[i * 4 + 3] = rep;
     D[i * 2] = rep > 0 ? along % (rep * 64) : 0;
-    // kickers and the road deck are part of heightAt but not of the height texture (roadfeet)
     D[i * 2 + 1] = this.world.heightAt(x, z) - this.world.ground.hf.heightAt(x, z);
-    D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0; // holes / grooves on the snowbank's surface
+    D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0;
     if (i < this.lo) this.lo = i;
     if (i > this.hi) this.hi = i;
   }
@@ -584,7 +545,6 @@ export class Tracks {
   private em(key: unknown, x: number, z: number): Em {
     let e = this.ems.get(key);
     if (!e || Math.abs(e.x - x) + Math.abs(e.z - z) > 6) {
-      // new, or teleported / respawned: start fresh here
       e = e ?? { x, z, sx: x, sz: z, acc: 0, side: 1, along: 0, dx: 0, dz: -1, seen: 0, sprayT: 0 };
       e.x = e.sx = x;
       e.z = e.sz = z;
@@ -595,7 +555,6 @@ export class Tracks {
     return e;
   }
 
-  /** footprints (+ a wading trench in deep powder) */
   private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean): void {
     const e = this.em(key, x, z);
     const ddx = x - e.x,
@@ -611,10 +570,10 @@ export class Tracks {
     e.z = z;
     e.acc += d;
     const stride = Math.min(1.15, Math.max(0.62, 0.45 + speed * 0.17));
-    const bank = this.world.snowBankAt?.(x, z) ?? 0; // boot holes punched into a snowbank
+    const bank = this.world.snowBankAt?.(x, z) ?? 0;
     const soft = bank > 0.08 ? Math.max(snowSoftness(x, z), Math.min(1, 0.75 + bank * 0.3)) : snowSoftness(x, z);
     if (npc && soft < 0.2) {
-      e.acc = Math.min(e.acc, stride); // NPCs on ploughed roads: nothing (keeps the pool for the interesting stuff)
+      e.acc = Math.min(e.acc, stride);
       e.sx = x;
       e.sz = z;
       return;
@@ -626,7 +585,6 @@ export class Tracks {
         rz = fx * e.side * 0.12;
       const deep = soft > 0.62;
       if (deep) {
-        // posthole with a drag mark behind it (the hole sits at the front of the tile)
         const k = (soft - 0.62) / 0.38;
         this.push(x + rx - fx * 0.12, z + rz - fz * 0.12, fx, fz, 0.24, 0.62, T.Posthole, e.side < 0, 0.12 + 0.14 * k, 0.85 + 0.15 * k, life, 0, 0);
       } else {
@@ -634,7 +592,6 @@ export class Tracks {
         this.push(x + rx, z + rz, fx, fz, 0.14, 0.32, T.Boot, e.side < 0, soft < 0.2 ? 0.02 : 0.045, st, soft < 0.2 ? life * 0.5 : life, 0, 0);
       }
     }
-    // scuffed trench in deep powder
     if (soft > 0.7 && bank <= 0.05) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, (0.75 * (soft - 0.6)) / 0.4, life, 1.4, 0, 0);
     else {
       e.sx = x;
@@ -642,10 +599,6 @@ export class Tracks {
     }
   }
 
-  /**
-   * Lay a strip quad from the emitter's segment start to (x, z) once it is `seg` m long.
-   * off = lateral offset (m, right of travel) of the strip centre from the emitter path.
-   */
   private strip(
     e: Em,
     x: number,
@@ -665,7 +618,6 @@ export class Tracks {
     const d = Math.hypot(dx, dz);
     if (d < seg) return false;
     // never one long quad: a step much longer than a normal segment (a snap, a fast slide, a respawn
-    // nudged under the teleport check) starts over here; a normal one is laid in pieces of at most STRIP_MAX m
     if (d > Math.max(seg, STRIP_MAX) + 1.5) {
       e.sx = x;
       e.sz = z;
@@ -694,7 +646,6 @@ export class Tracks {
     return e;
   }
 
-  /** two parallel ski grooves; carve spray on hard turns */
   private ski(key: unknown, x: number, z: number, speed: number, steer: number, life: number, slip: number): void {
     const e = this.stripOnly(key, x, z);
     const soft = snowSoftness(x, z);
@@ -707,28 +658,24 @@ export class Tracks {
       e.dx = (x - e.sx) / moved;
       e.dz = (z - e.sz) / moved;
     }
-    // skidding sideways: a wider scraped band instead of clean grooves
     if (slip > 0.35 && speed > 4) this.strip(e, x, z, seg, 0.6 + slip * 0.6, T.Trench, 0.03 + deep * 0.1, 0.35 + deep * 0.4, life, 1.2, 0);
     else this.strip(e, x, z, seg, 0.45, T.Ski, 0.03 + deep * 0.12, 0.55 + deep * 0.45, life, 1.0, 0);
     e.sprayT -= 1;
     if ((Math.abs(steer) > 0.6 || slip > 0.3) && speed > 7 && e.sprayT <= 0) {
       e.sprayT = 12;
       const s = Math.sign(steer || 1);
-      // tile's +u side is the outside of the turn: right turn (steer > 0) throws snow left
       const ox = -fz * -s * 0.4,
         oz = fx * -s * 0.4;
       this.push(x + ox, z + oz, fx, fz, 1.5, 1.6, T.Spray, s > 0, 0.05 + deep * 0.08, 0.6 + deep * 0.4, life * 0.7, 0, 0);
     }
   }
 
-  /** wide smear / trench (butt slide, a tumble after a fall) */
   private smear(key: unknown, x: number, z: number, w: number, strength: number, life: number): void {
     const e = this.stripOnly(key, x, z);
     const soft = snowSoftness(x, z);
     this.strip(e, x, z, 0.7, w, T.Trench, 0.06 + 0.14 * soft, strength * (0.5 + 0.5 * soft), life, 1.6, 0);
   }
 
-  /** a vehicle: rear wheels / belt / runners at its current pose */
   private vehicle(key: string | object, kind: VehicleKind | "bus" | "plough", x: number, z: number, yaw: number, speed: number, life: number, sink = 0): void {
     const spec = kind === "bus" ? { wid: 2.5, wheelbase: 5.6 } : kind === "plough" ? { wid: 2.5, wheelbase: 4.2 } : VEHICLE_SPECS[kind];
     const fx = -Math.sin(yaw),
@@ -736,7 +683,6 @@ export class Tracks {
     const rx = Math.cos(yaw),
       rz = -Math.sin(yaw);
     const soft = snowSoftness(x, z);
-    // the body sitting in the snow (sim/vehicle.ts vehicleSink) means proper ruts even at the edge of the powder
     const deep = Math.min(1, Math.max((soft - 0.45) / 0.55, sink / 0.3, 0));
     const seg = Math.min(2.4, Math.max(0.7, Math.abs(speed) * 0.09));
     const wheel = (k: string, lat: number, back: number, w: number, tile: number, depth: number, str: number, rep: number) => {
@@ -764,7 +710,6 @@ export class Tracks {
       wheel(s > 0 ? "r" : "l", s * lat, back, w, T.Tyre, 0.03 + deep * 0.12, (soft < 0.2 ? 0.45 : 0.7) + deep * 0.3, 0.9);
     }
     if (deep > 0.15) {
-      // one rut strip per side following the wheel strips (separate emitters so segments line up)
       for (const s of [-1, 1]) {
         const wx = x + rx * s * lat - fx * back,
           wz = z + rz * s * lat - fz * back;
@@ -781,7 +726,6 @@ export class Tracks {
     return (r[k] ??= {});
   }
 
-  // ---------------------------------------------------------------- per frame
   update(dt: number, state: SimState, camera: THREE.Camera, paused: boolean): void {
     if (this.light) {
       _n.copy(this.light.position).sub(this.light.target.position);
@@ -801,18 +745,16 @@ export class Tracks {
     const near = (x: number, z: number, r2 = R2) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
     const life = tier.life;
 
-    // ---- local player
-    this.layerCap = 5; // your own trail may overlap a little more than the crowd's
+    this.layerCap = 5;
     const p = state.player;
     if (!state.interior && near(p.x, p.z)) {
       const gy = this.world.heightAt(p.x, p.z);
-      const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5; // standing on a bank counts
-      const knocked = (state.brawl?.downT ?? 0) > 0; // knocked flat and sliding: a body trench, not footprints
+      const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5;
+      const knocked = (state.brawl?.downT ?? 0) > 0;
       if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
-      } else if (p.mode === "walk" && onGround && rideNow.me)
-        this.ems.delete("me"); // on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
+      } else if (p.mode === "walk" && onGround && rideNow.me) this.ems.delete("me");
       else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
@@ -825,7 +767,6 @@ export class Tracks {
       else this.ems.delete("me");
     }
     this.layerCap = 3;
-    // ---- vehicles in the sim (yours, parked ones that roll, the stolen ones)
     const drive = state.drive;
     if (drive && !state.interior)
       for (const v of drive.vehicles) {
@@ -833,7 +774,6 @@ export class Tracks {
         if (v.y > this.world.heightAt(v.x, v.z) + 0.5 || v.flip) continue;
         this.vehicle("v" + v.id, v.kind, v.x, v.z, v.yaw, v.speed, life, vehicleSink(v));
       }
-    // ---- remote players
     for (const r of this.d.remotes()) {
       const s = r.cur;
       if (!s || !r.visible || s.interior || !near(s.x, s.z)) continue;
@@ -843,17 +783,14 @@ export class Tracks {
         if (Math.abs(r.car.speed) > 0.3 && r.car.y < this.world.heightAt(r.car.x, r.car.z) + 0.5)
           this.vehicle(key + "car", r.car.kind, r.car.x, r.car.z, r.car.yaw, r.car.speed, life);
       } else if (s.flags & F.down && (s.mode === "walk" || s.mode === "ski")) {
-        // knocked down (brawl / run over): sliding body trench like the local player, no footprints
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
-      } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol))
-        this.ems.delete(key); // riding a reindeer: hoof prints come from reindeerRide.ts
+      } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key);
       else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
     }
-    // ---- NPC pedestrians and traffic near the camera
     if (tier.npc && !state.interior) {
       const NR2 = 75 * 75;
       for (const b of npcBodies(this.d.npcs)) {
@@ -882,7 +819,6 @@ export class Tracks {
         this.vehicle(c, k, c.x, c.z, c.yaw, c.v, life * 0.5);
       }
     }
-    // forget emitters not seen for a while
     if ((this.frame & 255) === 0) for (const [k, e] of this.ems) if (this.frame - e.seen > 120) this.ems.delete(k);
     if ((this.frame & 1023) === 0) for (const [k, c] of this.layers) if (this.time - c.t > c.life) this.layers.delete(k);
     this.upload();

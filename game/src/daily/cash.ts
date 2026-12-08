@@ -12,9 +12,7 @@ export const DAILY_CASH_STEP = 100;
 export const DAILY_CASH_MAX = 1000;
 
 export interface CashRec {
-  /** the highest day paid */
   top: number;
-  /** what that day paid and the streak day it showed (for the phone) */
   amt: number;
   n: number;
 }
@@ -25,11 +23,8 @@ export function cleanCash(x: unknown): CashRec {
   return { top: num(r.top, -1), amt: num(r.amt, 0), n: num(r.n, 1) };
 }
 
-/** the allowance for a streak of `streak` finished days before today */
 export const cashFor = (streak: number): number => Math.min(DAILY_CASH_MAX, DAILY_CASH + DAILY_CASH_STEP * Math.max(0, Math.floor(streak)));
 
-/** "Daily allowance: €600 (day 2)"; day 1 has no "(day 1)" */
 export const cashLine = (amt: number, n: number): string => `Daily allowance: €${amt}${n > 1 ? ` (day ${n})` : ""}`;
 
-/** pay today? only for a day after both records (the device's and the character's) */
 export const cashDue = (day: number, dev: CashRec, char: CashRec | null): boolean => Number.isFinite(day) && day > dev.top && day > (char?.top ?? -1);

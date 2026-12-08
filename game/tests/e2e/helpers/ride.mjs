@@ -1,17 +1,12 @@
 // Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
-// RIDE_ENABLED, noon / sober / calm reindeer, a grown roadside reindeer around, plus the helpers the parts share.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot } from "../lib.mjs";
 import { need } from "./part.mjs";
 
-/**
- * Boot offline and wait for a grown reindeer. `counted`: the part that carries the old "a grown reindeer is around"
- * check prints it as PASS / FAIL; the others only FAIL when it is missing.
- */
 export async function openRide({ counted = false } = {}) {
   const browser = await chromium.launch({ args: GPU_ARGS });
   const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
-  await page.routeWebSocket(/.*/, (ws) => ws.close()); // offline
+  await page.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(page);
   const ev = (fn, a) => page.evaluate(fn, a);
   if (!(await ev(() => !!window.__levi.ride))) await skipFlagOff(browser, "ride");
@@ -26,7 +21,6 @@ export async function openRide({ counted = false } = {}) {
   return { browser, page, ev };
 }
 
-/** The middle of a big lake near the village (flat, open; reindeer walk on lake ice), or null. */
 export const findLake = (page) =>
   page.evaluate(() => {
     const L = window.__levi,
@@ -68,7 +62,6 @@ export const findLake = (page) =>
     return c ? { x: c.x, z: c.z } : null;
   });
 
-/** Teleport and wait until the player is there. */
 export async function goTo(page, x, z) {
   await page.evaluate((a) => window.__levi.commands.push({ type: "teleport", ...a }), { x, z });
   return until(

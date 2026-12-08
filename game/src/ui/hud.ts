@@ -3,7 +3,7 @@ import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
 import { backAt, joinAt, nextAt } from "./toastQueue";
-import { sledSim } from "../sledhill/simHook"; // "Tobogganing" / "Tubing"
+import { sledSim } from "../sledhill/simHook";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -13,7 +13,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
   return e;
 }
 
-/** Only touch the DOM when the value changed. */
 function setText(e: HTMLElement, v: string): void {
   if (e.textContent !== v) e.textContent = v;
 }
@@ -44,12 +43,10 @@ export class Hud {
   private speed: HTMLDivElement;
   private piste: HTMLDivElement;
   private prompt: HTMLDivElement;
-  /** when the prompt started fading out (0 = not fading) */
   private promptOff = 0;
   private lockHint: HTMLDivElement;
   private toasts: HTMLDivElement;
   private heat: HTMLDivElement;
-  // clean HUD: these only show when they say something
   private hint: HTMLDivElement;
   private bl: HTMLDivElement;
   private intoxBar: HTMLDivElement;
@@ -57,7 +54,6 @@ export class Hud {
   private lockSince = 0;
 
   constructor(parent: HTMLElement) {
-    // "pregame": the title screen sits on this root too; the HUD plates stay hidden until the first update()
     this.root = el("div", "ui pregame", parent);
     const tl = el("div", "panel hud-tl", this.root);
     this.clock = el("div", "hud-clock", tl);
@@ -69,7 +65,6 @@ export class Hud {
       fill.style.background = color;
       this.bars[k] = { fill, label: lab };
     }
-    // brawl heat: only shown while the poliisi might care
     this.heat = el("div", "bar hud-heat", tl);
     const hl = el("div", "", this.heat, "Heat");
     const ht = el("div", "track", this.heat);
@@ -101,7 +96,7 @@ export class Hud {
     const st = s.stats;
     const p = s.player;
     if (this.root.classList.contains("pregame")) this.root.classList.remove("pregame");
-    setHTML(this.clock, clockString(s)); // time only; the day is on the map (M)
+    setHTML(this.clock, clockString(s));
     const set = (k: string, v: number, label: string) => {
       this.bars[k].fill.style.width = `${Math.round(v)}%`;
       setText(this.bars[k].label, label);
@@ -124,16 +119,15 @@ export class Hud {
     }
     this.money.parentElement!.classList.toggle("idle", nowM > this.moneyUntil);
     setText(this.money, `€${euros}`);
-    const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0; // party tracker (sim/party.ts)
+    const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0;
     setText(this.fun, pt ? `${pt} drink${pt === 1 ? "" : "s"} today` : "");
-    this.fun.style.display = "none"; // the drinks counter is not HUD material (the intoxication bar says enough)
-    this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
+    this.fun.style.display = "none";
+    this.items.style.display = "none";
 
     setText(
       this.mode,
       (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
     );
-    // top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
     if (p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
     else if (p.mode !== "crashed") this.runTop = 0;
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
@@ -146,18 +140,16 @@ export class Hud {
         setHTML(this.piste, `<span class="dot" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(name)}`);
       } else setHTML(this.piste, `<span class="dot" style="background:#fff"></span>Off-piste`);
     } else setHTML(this.piste, "");
-    this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none"; // nothing to say on foot (minhud: or on a lift)
+    this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none";
 
     this.placeToasts();
-    if (this.chatOpen) prompt = ""; // typing a chat line: keys go to the chat, the prompt would sit on its input
+    if (this.chatOpen) prompt = "";
     if (prompt) {
-      // keycap + hidden ":" (the text still reads "E: Enter" for tests / screen readers)
       setHTML(this.prompt, promptHtml(prompt));
       this.prompt.style.display = "block";
       this.prompt.style.opacity = "1";
       this.promptOff = 0;
     } else if (this.prompt.style.display === "block") {
-      // fade out (standing controls going quiet), then out of the layout
       const t = performance.now();
       if (!this.promptOff) (this.promptOff = t), (this.prompt.style.opacity = "0");
       else if (t - this.promptOff > 380) {
@@ -172,7 +164,7 @@ export class Hud {
     if (!showLockHint) this.lockSince = 0;
     else if (!this.lockSince) this.lockSince = now;
     this.lockHint.style.display = showLockHint && now - this.lockSince < 5000 ? "block" : "none";
-    this.hint.style.display = now - this.shownAt < 15000 ? "" : "none"; // was 60 s
+    this.hint.style.display = now - this.shownAt < 15000 ? "" : "none";
   }
 
   /**
@@ -184,7 +176,6 @@ export class Hud {
    */
   private queue: Toast[] = [];
   private placeT = 0;
-  /** the toast slot steps over the social line, and narrows while chat lines sit at the bottom left */
   private placeToasts(): void {
     const now = performance.now();
     const wheel = choiceUp();
@@ -194,9 +185,8 @@ export class Hud {
     const touch = document.documentElement.classList.contains("touch");
     if (!touch) {
       // bottom up: subtitles keep the base; the prompt keeps its slot (84 px) unless wrapped subtitles reach it; the
-      // toast sits over the prompt (or its empty slot) and over the social line when that shows
       const vis = (e: HTMLElement | null) => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none";
-      const gapTo = (e: HTMLElement) => innerHeight - e.getBoundingClientRect().top; // px from the bottom edge to its top
+      const gapTo = (e: HTMLElement) => innerHeight - e.getBoundingClientRect().top;
       const subs = document.querySelector<HTMLElement>(".subs");
       const subH = subs && !subs.classList.contains("off") && subs.childElementCount ? gapTo(subs) : 0;
       const pb = Math.max(84, Math.round(subH + 6));
@@ -206,7 +196,6 @@ export class Hud {
       if (this.prompt.style.display === "block") tb = Math.max(tb, Math.round(gapTo(this.prompt) + 6));
       const so = document.querySelector<HTMLElement>(".so-line");
       if (vis(so)) tb = Math.max(tb, Math.round(gapTo(so!) + 6));
-      // a choice wheel is open: the speaker's line hangs below the wheel (choiceWheel.ts), and the toast below that
       const below = this.prompt.style.display === "block" ? this.prompt.getBoundingClientRect().bottom : 0;
       const tts = wheel ? `${Math.round(below + 6)}px` : "";
       const tbs = wheel ? "auto" : tb === 128 ? "" : `${tb}px`;
@@ -220,7 +209,6 @@ export class Hud {
       const free = innerWidth - 2 * (r.right + 12);
       w = `${Math.round(Math.max(320, Math.min(560, free)))}px`;
     }
-    // the phone open (right side): the stack centres in the room left of it (touch: the toasts hang left of it)
     const ph = document.querySelector<HTMLElement>(".ph.show");
     const pr = ph ? ph.getBoundingClientRect() : null;
     let left = "",
@@ -238,11 +226,9 @@ export class Hud {
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
     const pmw =
-      !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
+      !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : "";
     if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
-    // a lesser line on screen when a choice wheel opens waits for it to close
     if (wheel && this.cur?.t.after) this.holdCur();
-    // the pump for lesser lines held while the phone or a choice wheel was open (the fade timer in hideCur pumps the rest)
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
@@ -254,17 +240,14 @@ export class Hud {
   toast(t: Toast): void {
     const text = stripEmoji(t.text);
     if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
-    // the phone or a choice wheel is open: a lesser line (a standing tip, the pack how-to) waits until it closes
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
     if (this.cur && t.kind === "bad" && !t.after) {
       this.hideCur(0);
       return this.show(t);
     }
     if (this.cur) {
-      // a lesser line just waits its turn; an ordinary one goes ahead of the lesser ones
       this.queue.splice(joinAt(this.queue, t), 0, t);
       if (t.after) return;
-      // others waiting: the one on screen stays only as long as it takes to read
       const c = this.cur.t,
         read = c.life ? 4500 : 1800 + c.text.length * 25;
       this.hideCur(Math.max(0, this.cur.at + read - performance.now()));
@@ -276,9 +259,8 @@ export class Hud {
   private show(t: Toast): void {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
     e.textContent = stripEmoji(t.text);
-    if (t.html) e.innerHTML = t.html; // trusted markup (keycaps); the text stays the dedupe key
+    if (t.html) e.innerHTML = t.html;
     if (t.tap) {
-      // an offer: click / tap it (44 px on touch)
       const tap = t.tap;
       e.classList.add("act");
       e.addEventListener("click", (ev) => {
@@ -297,22 +279,18 @@ export class Hud {
         { passive: false },
       );
     }
-    e.title = e.textContent ?? ""; // long ones are clamped to two lines (style.css); the full text stays in the DOM
-    const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25); // life: a longer one-off (the first card pack)
+    e.title = e.textContent ?? "";
+    const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25);
     this.cur = { e, t, at: performance.now(), outT: 0 };
     this.hideCur(life);
   }
 
-  /** the next line, if none is on screen: lesser lines wait while the phone or a choice wheel is open, ordinary ones
-   *  pass them */
   private pump(): void {
     if (this.cur) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
   }
 
-  /** the lesser line on screen goes back ahead of the other lesser lines, to be read in full once the choice wheel
-   *  closes (ordinary lines keep passing it) */
   private holdCur(): void {
     const c = this.cur;
     if (!c) return;
@@ -335,21 +313,19 @@ export class Hud {
       window.setTimeout(() => c.e.remove(), 450);
       window.setTimeout(() => {
         this.pump();
-      }, 200); // the next one after the fade
+      }, 200);
     }, ms);
   }
 }
 
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
-/** the phone or a choice wheel covers the middle of the screen: lesser lines wait */
 const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.show");
 
-/** Key names get a keycap; any other <b> (e.g. "POLIISI!") is just bold. */
 const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
 function promptHtml(p: string): string {
   return stripEmoji(p)
     .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))
-    .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>'); // hidden ":" keeps the text "E: Enter"
+    .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>');
 }
 
 export function escapeHtml(s: string): string {

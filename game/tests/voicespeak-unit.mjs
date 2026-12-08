@@ -1,7 +1,4 @@
 // Node unit checks for src/voice/speaking.ts (no browser): when a heard voice counts as speaking, so the mark
-// over a player's name tag shows for speech, holds between words and does not flash for a click; and when the
-// open microphone sends, so a key click picked up by the microphone neither shows "Mic live" nor reaches anyone.
-//   node tests/voicespeak-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
   newSpeakState,
   speakStep,
@@ -64,7 +61,6 @@ const VOICE = 0.05;
   ok(r.flips === 1, "steady voice: one change, no flicker");
 }
 {
-  // a click: one or two loud frames, then silence
   for (const len of [16, 32, SPEAK_ATTACK_MS - 1]) {
     const s = newSpeakState();
     const r = run(s, (t) => (t < len ? 0.4 : 0), 0, 2000, 8);
@@ -94,7 +90,6 @@ const VOICE = 0.05;
   ok(onAt(r, words[2][0] - 100) === true, "still showing in the middle of a 400 ms pause");
 }
 {
-  // a pause longer than the hold ends the run; the next word needs the attack again
   const s = newSpeakState();
   const lvl = (t) => ((t >= 0 && t < 300) || (t >= 1200 && t < 1500) ? VOICE : 0);
   const r = run(s, lvl, 0, 2500);
@@ -102,7 +97,6 @@ const VOICE = 0.05;
   ok(onAt(r, 1200 + 20) === false && onAt(r, 1200 + SPEAK_ATTACK_MS + 20) === true, "the second phrase shows after its own attack");
 }
 {
-  // slow frames (a phone at 15 fps) still give the same result
   const s = newSpeakState();
   const r = run(s, (t) => (t < 1500 ? VOICE : 0), 0, 3000, 66);
   ok(r.flips === 2, "15 fps: speech shows and goes once");
@@ -111,7 +105,6 @@ const VOICE = 0.05;
   ok(r2.flips === 0, "15 fps: a one-frame click does not show");
 }
 {
-  // a player who stops being heard (out of earshot, muted, connection gone): the caller passes 0
   const s = newSpeakState();
   run(s, () => VOICE, 0, 500);
   ok(s.on, "heard: speaking");
@@ -120,7 +113,6 @@ const VOICE = 0.05;
 }
 
 {
-  // the sound arcs: 1 while not speaking, more for a louder voice, stepping no faster than SPEAK_ARC_STEP_MS
   const s = newSpeakState();
   run(s, () => 0, 0, 500);
   ok(s.arcs === 1, "silent: one arc");
@@ -151,7 +143,6 @@ const VOICE = 0.05;
     changes.length >= 4 && changes.length <= 3000 / SPEAK_ARC_STEP_MS && minGap >= SPEAK_ARC_STEP_MS,
     `a jumpy level: arcs change at most every ${SPEAK_ARC_STEP_MS} ms (${changes.length} changes, min gap ${minGap} ms)`,
   );
-  // in a pause inside the hold the arcs settle back to one; after the hold the mark is off with one arc
   const p = newSpeakState();
   run(p, (t) => (t < 600 ? 0.2 : 0), 0, 600 + SPEAK_HOLD_MS - 50);
   ok(p.on && p.arcs === 1, "a pause within the hold: still speaking, arcs settle to one");
@@ -170,7 +161,6 @@ const VOICE = 0.05;
     const rk = run(newSpeakState(), inClicks([0, 70, 140, 210, 280], 16), 0, 1500, step);
     ok(rk.flips === 0, `knocking (16 ms knocks every 70 ms, gaps over ${SPEAK_GAP_MS} ms) shows nothing (${step} ms frames)`);
   }
-  // continuous speech still shows quickly, at 60 fps and at 15 fps
   for (const step of [16, 66]) {
     const r = run(newSpeakState(), () => VOICE, 0, 600, step);
     const first = r.out.find(([, on]) => on)?.[0];
@@ -184,13 +174,11 @@ const VOICE = 0.05;
   const rd = run(newSpeakState(), dips, 0, 1500);
   const firstD = rd.out.find(([, on]) => on)?.[0];
   ok(firstD !== undefined && firstD <= 100 && rd.flips === 1, `speech with 30 ms dips shows at ${firstD} ms and stays on (${rd.flips} changes)`);
-  // once on, a pause longer than the gap but shorter than the hold keeps it on
   const rp = run(newSpeakState(), (t) => (t < 300 || (t >= 500 && t < 800) ? VOICE : 0), 0, 800);
   ok(rp.flips === 1, "once speaking, a 200 ms pause does not restart the attack");
 }
 
 {
-  // the open-mic send gate, at the default threshold
   const GATE = 0.02;
   /** frames from t0 to t1 at `step` ms; returns the times the gate was open */
   const gateRun = (s, levelAt, t0, t1, step) => {
@@ -237,7 +225,6 @@ const VOICE = 0.05;
 }
 
 {
-  // low frame rates: a single quiet reading inside the attack does not restart it, for the mark and the send gate
   ok(
     onsetGap(1000 / 60) === SPEAK_GAP_MS && onsetGap(1000 / 15) === 100 && onsetGap(500) === SPEAK_GAP_MAX_MS,
     "the gap: 40 ms at 60 fps, 1.5 frames at 15 fps, capped",
@@ -255,7 +242,6 @@ const VOICE = 0.05;
         for (let i = 0; i < n; i++) on.push(step(st, lvlOf(i), i * dt));
         return on;
       };
-      // speech whose second reading caught a dip between syllables, then every fourth reading quiet
       const dip = frames((i) => (i === 1 || i % 4 === 3 ? 0 : 0.05), Math.ceil(1500 / dt));
       const first = dip.indexOf(true);
       let flips = 0;

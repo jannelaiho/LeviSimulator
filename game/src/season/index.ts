@@ -28,7 +28,6 @@ const DEFAULT: Season = {
   xmas: 0,
 };
 
-/** Current season period (the default kaamos when SEASON_ENABLED is false). */
 export function season(): Season {
   if (!fromUrl) urlDate(Date.now()); // a ?date= override must hold from the very first schedule built
   return SEASON_ENABLED && !neutral ? cur : DEFAULT;
@@ -81,11 +80,9 @@ function urlDate(wallMs: number): void {
 export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
-/** Bonus: the real New Year minutes (Helsinki) are on. */
 export function isRealNewYear(): boolean {
   return SEASON_ENABLED && !neutral && realNewYear(lastWall + offsetMs);
 }
-/** Called when the period changes (decorations, schedules). */
 export function onSeasonChange(fn: (s: Season, prev: Season) => void): void {
   listeners.push(fn);
 }

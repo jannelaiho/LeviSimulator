@@ -33,7 +33,6 @@ export function helsinki(ms: number): { y: number; m: number; d: number; ofDay: 
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), ofDay: ms + 2 * 3600_000 - Math.floor((ms + 2 * 3600_000) / DAY_MS) * DAY_MS };
 }
 
-/** day number (days since 1970-01-01 of the Helsinki date) */
 export function dayOf(ms: number): number {
   const h = helsinki(ms);
   return Math.round(Date.UTC(h.y, h.m - 1, h.d) / DAY_MS);
@@ -44,12 +43,10 @@ export function msToReset(ms: number): number {
   return Math.max(1000, DAY_MS - helsinki(ms).ofDay);
 }
 
-/** "2026-12-05" */
 export function dayLabel(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** "5 h 12 min", "12 min", "40 s" */
 export function fmtLeft(ms: number): string {
   const m = Math.floor(ms / 60_000);
   if (m >= 60) return `${Math.floor(m / 60)} h ${m % 60} min`;

@@ -28,13 +28,12 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
   const sit = o.npcs.sitters;
   const online = () => o.net.client.isOnline && o.getState().clockShared;
   const dbgOffset = () => (window as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
-  // online: straight from the server clock (what worldNow follows), so two clients agree to the frame; offline the trip clock
   sit.clock = () => (online() ? worldMinutes(o.net.remotes.serverNow() + dbgOffset()) : worldNow(o.getState(), 0));
   sit.wxAt = (t: number): WxSample | null => {
-    if (!online()) return null; // offline: the live weather (src/npc/sitters.ts)
+    if (!online()) return null;
     // whole minutes: two clients evaluating a few ms apart get exactly the same sample
     const m = Math.round(t);
-    const w = weatherAt(((m - WORLD_EPOCH_MIN) * 1000) / TIME_SCALE - dbgOffset() + weather.offsetMs); // (as the live weather: real time + its debug offset)
+    const w = weatherAt(((m - WORLD_EPOCH_MIN) * 1000) / TIME_SCALE - dbgOffset() + weather.offsetMs);
     const season = wx.season?.id ?? null;
     const ev = eventAt(m, season);
     return {
@@ -46,7 +45,6 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
     };
   };
 
-  // relay out: a small budget of our own under the room's quest limit (3/s shared with other quests)
   let tok = 3,
     tokT = performance.now();
   const queue: number[][] = [];
@@ -67,7 +65,6 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
     pump();
   };
 
-  // relay in
   const prevQ = o.net.onQuest;
   o.net.onQuest = (id, nick, op, qid, data) => {
     if (qid !== QID) {

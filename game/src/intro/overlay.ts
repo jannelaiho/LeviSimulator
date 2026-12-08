@@ -1,8 +1,6 @@
 // DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
-// the title (in the title screen's own type: src/ui/style.css .title h1). Everything is placed by intro time T, so
-// seeking (debug) shows the right state.
 
-const CSS = /* css */ `
+const CSS = `
 .intro2{position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden;font-family:var(--f-body,Arial,sans-serif);
   -webkit-font-smoothing:antialiased;color:#f4f1e8}
 .intro2 .i2-bar{position:absolute;left:0;right:0;height:0;background:#000}
@@ -26,25 +24,19 @@ const CSS = /* css */ `
 .intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:rgba(244,241,232,.85)}
 `;
 
-/** the card beat: a pack torn open and one card turned over, in the album's own frame (src/cards/album.ts CSS) */
 export interface CardMomentDef {
   t0: number;
   t1: number;
-  /** playback speed of the beat's animation (1 = the 1.95 s original) */
   speed?: number;
 }
 
-/** per-frame screen effects from the shot: a black-out and a coloured flash / glow */
 export interface ScreenFx {
   black?: number;
-  /** css colour of the tint layer (screen blend) and its opacity */
   tint?: string;
   tintA?: number;
 }
 export interface CardReady {
-  /** the card's markup (album classes) */
   html: string;
-  /** rarity 0..4 (glow colour) and its label */
   rarity: number;
   tag: string;
 }
@@ -70,7 +62,6 @@ export class Overlay {
   private cards: { def: CardDef; el: HTMLDivElement }[] = [];
   private title: HTMLDivElement;
   private cm: { el: HTMLDivElement; pack: HTMLElement; flip: HTMLElement; burst: HTMLElement; tag: HTMLElement } | null = null;
-  /** set once the card's CSS, data and image are in (src/intro/index.ts); without it the beat stays in the world */
   card: CardReady | null = null;
   cardBeat: CardMomentDef | null = null;
 
@@ -115,7 +106,6 @@ export class Overlay {
     container.appendChild(r);
   }
 
-  /** Letterbox bar height (px) for this window: crop to ~2.2:1 on wide screens, none on tall ones. */
   static barPx(w: number, h: number): number {
     return Math.max(0, Math.round((h - w / 2.2) / 2));
   }
@@ -144,7 +134,6 @@ export class Overlay {
     this.cardMoment(T);
   }
 
-  /** The pack beat, placed by T (seekable): shake, tear, the card deals face down, glows, turns over, rays. */
   private cardMoment(T: number): void {
     const b = this.cardBeat;
     const k = b ? (T - b.t0) * (b.speed ?? 1) : -1;
@@ -175,12 +164,10 @@ export class Overlay {
     const len = (b.t1 - b.t0) * (b.speed ?? 1);
     c.el.style.display = "flex";
     c.el.style.opacity = (smooth(k / 0.15) * (1 - smooth((k - (len - 0.22)) / 0.22))).toFixed(3);
-    // the pack: in, a shake, torn off upwards
     const shake = k > 0.15 && k < 0.55 ? Math.sin(k * 55) * 3 : 0;
     const tear = smooth((k - 0.55) / 0.25);
     c.pack.style.opacity = (smooth(k / 0.12) * (1 - tear)).toFixed(3);
     c.pack.style.transform = `translateY(${(-tear * 45).toFixed(1)}%) scale(${(0.9 + 0.1 * smooth(k / 0.15) + 0.06 * tear).toFixed(3)}) rotate(${(shake - 2 * tear).toFixed(2)}deg)`;
-    // the card: dealt face down with its rarity glow, then turned over
     const deal = smooth((k - 0.6) / 0.25),
       turn = smooth((k - 0.85) / 0.35);
     c.flip.style.opacity = deal.toFixed(3);

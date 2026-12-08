@@ -34,75 +34,50 @@ export type WantedPhase = "none" | "chase" | "search" | "lost";
 
 export interface WantedState {
   phase: WantedPhase;
-  /** pursuit level latched while chasing / searching (0..3) */
   level: number;
   /** seconds since a pursuer last saw the player */
   unseen: number;
-  /** last known position */
   lx: number;
   lz: number;
   /** seconds in the current phase */
   t: number;
-  /** what the poliisi want you for (latest reason) */
   reason: string;
-  /** drive heat value already bridged in */
   driveHeat: number;
   msgCd: number;
-  /** "the cops won't ride the lift" toast shown this pursuit */
   liftMsg: boolean;
-  /** drive pursuit -> foot pursuit: where the poliisi car stopped (render side consumes it) */
   handoff: { x: number; z: number; yaw: number } | null;
-  /** lifetime arrests (bigger fines for regulars) */
   arrests: number;
-  /** a pursuer has seen the player this pursuit (until then the van is still driving to the call) */
   spotted?: boolean;
-  /** the officers just want a word (they walk up and talk, src/player/policeTalk.ts); false = a real chase */
   talk?: boolean;
-  /** an arrest being played out in the world (sim/brawl.ts stepBust); the pursuit stays on until it ends */
   bust?: BustState | null;
-  /** what they know (sim/policeIntel.ts): LKP, last sighting, reports on their way, the door they saw you take */
   intel?: Intel;
   /** current view range (m) for spotting you, refreshed every ~0.5 s; seconds to the next refresh */
   seeR?: number;
   rangeT?: number;
-  /** were inside last tick (detects going in through a door) */
   inDoor?: boolean;
 }
 
-/**
- * The booking after an arrest, played out where you stand instead of a cut: cuffed ("cuff"), walked
- * to the side of the poliisi van ("walk", only when it's close), the talk + fine ("talk"), cuffs off
- * ("release"). The player has no control meanwhile; the officers (src/npc/police.ts) hold on to you.
- */
 export interface BustState {
   stage: "cuff" | "walk" | "talk" | "release";
   /** seconds in the stage */
   t: number;
-  /** where you're walked to (beside the van); null = booked on the spot */
   tx: number | null;
   tz: number | null;
-  /** € fine (charged when the talk starts) and what for */
   fine: number;
   why: string;
-  /** charged already / the part that got invoiced */
   paid?: number;
-  /** had a gun on them: the officer takes it during the talk */
   gun?: boolean;
 }
 
-/** Heat at which the wanted level reaches one / three stars. */
 export const STAR1_HEAT = 25;
 export const STAR3_HEAT = 90;
 /** unseen seconds before the chase turns into a search ((policeintel) was 12: they head for the LKP first, then sweep) */
 export const SEARCH_AT = 6;
-// how long they search before giving up, per level: sim/policeIntel.ts SEARCH_FOR / searchFor
 
-/** the knowledge model of the pursuit (created on demand; old saves lack it) */
 export function intelOf(w: WantedState): Intel {
   return (w.intel ??= newIntel(w.lx, w.lz));
 }
 
-/** a pursuer can see the player right now (a sighting within policeIntel SEE_GRACE s) */
 export function policeSee(s: SimState): boolean {
   const w = (s as SimState & { wanted?: WantedState }).wanted;
   return !!w && !!w.intel && seeing(w.intel);
@@ -141,14 +116,12 @@ export function wantedOf(s: SimState): WantedState {
   return q.wanted;
 }
 
-/** The poliisi are a side show: everything heats up at half speed, so they turn up rarely. */
 const HEAT_SCALE = 0.3;
 
 function heatStars(h: number): number {
   return h >= STAR3_HEAT ? 3 : h >= POLICE_HEAT ? 2 : h >= STAR1_HEAT ? 1 : 0;
 }
 
-/** Wanted stars 0..3 (what the HUD shows). */
 export function wantedStars(s: SimState): number {
   const h = s.brawl?.heat ?? 0;
   const w = (s as SimState & { wanted?: WantedState }).wanted;
@@ -156,7 +129,6 @@ export function wantedStars(s: SimState): number {
   return w && (w.phase === "chase" || w.phase === "search") ? Math.max(n, w.level) : n;
 }
 
-/** Is a pursuit on (chase or search)? */
 export function pursuitActive(s: SimState): boolean {
   const w = (s as SimState & { wanted?: WantedState }).wanted;
   return !!w && (w.phase === "chase" || w.phase === "search");
@@ -166,10 +138,6 @@ function driveHeatOf(s: SimState): { heat: number } | null {
   return (s as SimState & { drive?: { heat: number } }).drive ?? null;
 }
 
-/**
- * THE way to make the poliisi more interested. amount ~ 5 (minor) .. 25 (hit-and-run) .. 100 (stole
- * their van). driving = also raise DriveState.heat (traffic stops get likelier), without double counting.
- */
 export function addHeat(s: SimState, amount: number, reason?: string, driving = false): void {
   raise(s, amount, reason, driving);
 }
@@ -180,7 +148,6 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   const before = heatStars(b.heat);
   b.heat = clamp(b.heat + amount * HEAT_SCALE, 0, 100);
   if (reason) w.reason = reason;
-  // the call: a new case starts at the crime scene; mid-pursuit (and out of their sight) a witness
   // phones it in a few seconds later, a few metres off
   if (amount > 0) {
     const it = intelOf(w);
@@ -198,15 +165,13 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   }
   if (w.phase === "chase" || w.phase === "search") {
     w.level = Math.max(w.level, heatStars(b.heat));
-    if (amount >= 4 && w.talk) w.talk = false; // still fighting while they walk over: no more Mr. Nice Poliisi
-    // crimes in the middle of a search: the witness call (above) brings them over (tickWanted)
+    if (amount >= 4 && w.talk) w.talk = false;
   } else if (heatStars(b.heat) === 1 && before === 0 && w.msgCd <= 0) {
     w.msgCd = 12;
     toast(s, `★ Someone is on the phone, pointing at you${reason ? ` (${reason})` : ""}. Probably not ordering a taxi.`, "bad");
   }
 }
 
-/** Straight to ★★★: ran from the poliisi, punched an officer, stole the poliisi van… */
 export function escalate(s: SimState, reason: string, text?: string): void {
   const b = brawlState(s);
   const w = wantedOf(s);
@@ -222,7 +187,6 @@ export function escalate(s: SimState, reason: string, text?: string): void {
   if (was < 3) toast(s, text ?? `★★★ ${reason}! Every poliisi in Kittilä municipality (all of them) wants a word.`, "bad");
 }
 
-/** A pursuer can see the player at (x, z). */
 export function seen(s: SimState, x: number, z: number): void {
   const w = wantedOf(s);
   sighted(intelOf(w), x, z);
@@ -237,7 +201,6 @@ export function seen(s: SimState, x: number, z: number): void {
   w.spotted = true;
 }
 
-/** Drive pursuit ended with the player running off on foot: officers get out where the car stopped. */
 export function fledOnFoot(s: SimState, x: number, z: number, yaw: number): void {
   const w = wantedOf(s);
   w.handoff = { x, z, yaw };
@@ -247,7 +210,6 @@ export function fledOnFoot(s: SimState, x: number, z: number, yaw: number): void
   seen(s, s.player.x, s.player.z);
 }
 
-/** Arrested / fined: the slate is wiped (callers apply the fine / putka). */
 export function clearWanted(s: SimState): void {
   const w = wantedOf(s);
   const b = brawlState(s);
@@ -275,14 +237,12 @@ function startChase(s: SimState): void {
   w.phase = "chase";
   w.t = 0;
   w.unseen = 0;
-  // they head for where the call said (the crime scene / the latest report), not where you are now
   const it = intelOf(w);
   w.lx = it.x;
   w.lz = it.z;
   w.liftMsg = false;
   w.spotted = false;
   w.level = Math.max(2, heatStars(b.heat));
-  // most of the time they just want a word (not at ★★★, not while driving)
   w.talk = w.level < 3 && s.player.mode !== "drive" && rand(s) < 0.75;
   b.policeComing = true;
 }
@@ -302,7 +262,6 @@ export function coolRate(s: SimState, b: BrawlState): number {
   return rate;
 }
 
-/** Per-step update (called from stepBrawl). */
 export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   const q = s as SimState & { wanted?: WantedState };
   const d = driveHeatOf(s);
@@ -314,19 +273,18 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   w.msgCd -= dt;
   w.t += dt;
 
-  // bridge: heat added straight to DriveState.heat (hit-and-runs, smashed props…) counts too
   if (d) {
     if (d.heat > w.driveHeat + 0.01) {
       const delta = d.heat - w.driveHeat;
       w.driveHeat = d.heat;
       raise(s, delta, "reckless driving", false);
-    } else w.driveHeat = d.heat; // it cools on its own
+    } else w.driveHeat = d.heat;
   }
 
   // knowledge: reports arriving, the LKP, the view range, seen going in through a door
   const it = intelOf(w);
   if (tickIntel(it, dt) && w.phase === "search") {
-    w.unseen = Math.min(w.unseen, SEARCH_AT); // a fresh lead: the search starts over there
+    w.unseen = Math.min(w.unseen, SEARCH_AT);
     w.t = 0;
   }
   w.lx = it.x;
@@ -356,7 +314,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   w.inDoor = inside;
 
   const busy = !!b.putka || !!s.blackout;
-  if (w.bust) return; // being booked: the pursuit is frozen until the release (sim/brawl.ts stepBust)
+  if (w.bust) return;
   switch (w.phase) {
     case "none":
     case "lost":
@@ -387,7 +345,6 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
       if (busy) break;
       // can't be seen inside / on a lift; hiding indoors makes them give up faster, unless (policeintel) they saw you go in
       const rate = p.mode === "inside" ? (it.door ? 1 : 1.6) : 1;
-      // the first ~20 s the van is still on its way to the call: they know where to look
       if (w.spotted || w.t > 20 || p.mode === "inside" || p.mode === "lift") w.unseen += dt * rate;
       if (p.mode === "lift" && !w.liftMsg) {
         w.liftMsg = true;
@@ -428,7 +385,6 @@ function lost(s: SimState, world: SimWorld): void {
     d.heat = Math.min(d.heat, 20);
     w.driveHeat = d.heat;
   }
-  // flavour: the nearest named place (to where they last had you, (policeintel))
   let place = "",
     bd = 260;
   for (const v of world.features.venues) {
@@ -440,7 +396,7 @@ function lost(s: SimState, world: SimWorld): void {
   }
   const line = place ? pick(s, LOST_AT).replace("{place}", place) : pick(s, LOST);
   toast(s, line, "good");
-  s.stats.fun += 6; // a story for the group chat
+  s.stats.fun += 6;
 }
 
 const SPOTTED = [

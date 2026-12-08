@@ -31,19 +31,14 @@ const WAKE_RANGE = 75;
 const B = 101;
 
 interface Track {
-  /** last pose we sent or received (quantized key); changes from it that we did not receive are ours to send */
   key: string;
   sentAt: number;
-  /** remote pose we are easing towards (null = ours / at rest) */
   target: WireParked | null;
   wakeAt: number;
-  /** remote driver whose taken pose currently hides this prop */
   owner?: number;
-  /** we told the room we are driving this prop car (PK.taken sent, its "left here" pose not yet) */
   driving?: boolean;
 }
 
-/** change key (the alarm running out on its own is not news) */
 const keyOf = (p: WireParked): string => `${p.slice(0, 8).join(",")},${p[8] & ~PK.alarm}`;
 
 function wireOf(propId: number, v: VehicleState): WireParked {
@@ -77,9 +72,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class ParkedSync {
   private tracks = new Map<number, Track>();
   private time = 0;
-  /** all cars together stay under the server's PARK_RATE (token bucket, 12/s burst 20) */
   private tok = 20;
-  /** stats for debugging / tests (window.__levi?.impacts …) */
   readonly stats = { sent: 0, recv: 0, applied: 0 };
 
   constructor(
@@ -87,7 +80,6 @@ export class ParkedSync {
     private world: World,
     private drive: DriveSystem,
   ) {
-    // id 0 = the room's memory on join: that alarm went off long ago
     net.onParked = (id, p) => this.receive(id, id === 0 ? (p.map((n, i) => (i === 8 ? n & ~PK.alarm : n)) as WireParked) : p);
     net.onParkedLeave = (id) => this.release(id);
   }
@@ -102,7 +94,6 @@ export class ParkedSync {
     this.stats.recv++;
     const t = this.track(p[0]);
     t.key = keyOf(p);
-    // someone else is driving it: no parked copy here (dropped in update) until they leave it somewhere
     if (p[8] & PK.taken) {
       this.drive.netTaken.add(p[0]);
       t.owner = owner || undefined;
@@ -130,7 +121,6 @@ export class ParkedSync {
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
-    // our parked copy of a car another player is driving: drop it (and its d.taken mark, so it can wake again)
     if (this.drive.netTaken.size) {
       const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !v.entered && v.id !== d.current);
       if (drop.length) {
@@ -141,15 +131,13 @@ export class ParkedSync {
     for (const v of d.vehicles) {
       if (v.propId < 0) continue;
       seen.add(v.propId);
-      // a car somebody has sat in (us: it's ours now) is not a parked prop any more
       if (v.entered || v.id === d.current) {
         this.sendTaken(v, v.id === d.current, online);
         continue;
       }
       const t = this.tracks.get(v.propId);
       if (t?.target) {
-        if (v.loose)
-          t.target = null; // our own sim knocked it: we own it now (sent below)
+        if (v.loose) t.target = null;
         else {
           this.follow(v, t.target, dt);
           continue;
@@ -158,7 +146,6 @@ export class ParkedSync {
       const w = wireOf(v.propId, v);
       const key = keyOf(w);
       if (!t) {
-        // first sight (just woken / loaded from the save): remember, only send if it is already moving
         const nt = this.track(v.propId);
         nt.key = v.loose ? "" : key;
         continue;
@@ -171,22 +158,18 @@ export class ParkedSync {
         t.sentAt = this.time;
       }
     }
-    // remote poses for props we haven't woken yet: wake them once we're close
     const p = s.player;
     for (const [propId, t] of this.tracks) {
       if (!t.target || seen.has(propId)) continue;
       if (d.taken.includes(propId)) {
-        // taken but not a vehicle any more (driven off and gone): nothing to move
         if (!d.vehicles.some((q) => q.propId === propId)) t.target = null;
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
       if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) {
-        // + parked pickups
         t.target = null;
         continue;
       }
-      // wake it where the pose says (a car left far from its spot), not only at its original spot
       const tx = t.target[1] / 100,
         tz = t.target[2] / 100;
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
@@ -197,15 +180,11 @@ export class ParkedSync {
     }
   }
 
-  /**
-   * A prop car we sit in / sat in: PK.taken once when we drive it, then (out, stopped) one plain pose where we
-   * left it. Cars entered in an earlier session are not announced (only transitions seen this session).
-   */
   private sendTaken(v: VehicleState, driving: boolean, online: boolean): void {
     const t = this.track(v.propId);
     if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
     if (driving === !!t.driving) return;
-    if (!driving && (Math.abs(v.speed) > 0.1 || v.rolling || v.loose || v.air)) return; // wait until it has stopped
+    if (!driving && (Math.abs(v.speed) > 0.1 || v.rolling || v.loose || v.air)) return;
     const w = wireOf(v.propId, v);
     w[8] &= ~(PK.moving | PK.alarm);
     if (driving) w[8] |= PK.taken;
@@ -218,7 +197,6 @@ export class ParkedSync {
     t.driving = driving;
   }
 
-  /** Ease a woken car to a remote pose; damage / dents / flags apply at once. */
   private follow(v: VehicleState, r: WireParked, dt: number): void {
     const [, xc, zc, yq, dmg, dent, roll, pitch, flags] = r;
     const tx = xc / 100,
@@ -249,7 +227,7 @@ export class ParkedSync {
       f.roll += wrap(roll / 100 - f.roll) * k;
       f.pitch += wrap(pitch / 100 - f.pitch) * k;
       f.vr = f.vp = 0;
-      f.rest = true; // no local tumbling: the sender's sim does that
+      f.rest = true;
       v.flip = f;
     } else v.flip = null;
     const done = Math.hypot(tx - v.x, tz - v.z) < 0.01 && Math.abs(wrap(tyaw - v.yaw)) < 0.002;
@@ -265,7 +243,7 @@ export class ParkedSync {
       const t = this.tracks.get(v.propId);
       if (t) {
         t.target = null;
-        t.key = keyOf(wireOf(v.propId, v)); // whatever we now hold counts as received (no echo)
+        t.key = keyOf(wireOf(v.propId, v));
       }
     }
   }

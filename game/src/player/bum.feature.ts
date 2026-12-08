@@ -14,7 +14,6 @@ declare module "../features/context" {
   }
 }
 
-/** Share of NPC smokers lit by hour: most in the dark morning and evening, few around midday. */
 function smokerShare(hour: number): number {
   if (hour < 9 || hour > 15) return 1;
   if (hour < 10 || hour > 14) return 0.5;
@@ -22,7 +21,6 @@ function smokerShare(hour: number): number {
 }
 
 export default defineFeature("bum", {
-  // registers its E actions right after the built-in ones: equal priorities tie in registration order
   after: ["keys"],
   mount(ctx) {
     const bum = new Bum({ world: ctx.world, npcs: ctx.npcs });

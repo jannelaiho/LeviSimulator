@@ -41,6 +41,8 @@ set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly 
   Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in
   `run.sh` gets that job, and turning on a flag gets that feature's tests.
 - **After a rebase:** the author does not run e2e tests again; the batch run covers it.
+- **If `main` moves after a batch e2e run passed:** rebase and use CI as the merge gate; do not rerun e2e
+  solely because the base moved. Rerun it only when the branch or batch changed after the run.
 - **Reviewers** do not run e2e tests.
 
 If it lists a file as "not in covers.json", add the file to the entry of the test that covers it in

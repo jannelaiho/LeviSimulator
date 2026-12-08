@@ -14,9 +14,11 @@ ok(!skiCrestLaunch(SKI_CREST_GAP_M + 0.01, 0, SKI_CREST_MIN_SPEED - 1, dt), "wal
 const slowFlat = skiCrestPop(8, 1);
 const fastFlat = skiCrestPop(20, 1);
 const fastSteep = skiCrestPop(20, 0.65);
+const steepest = skiCrestPop(30, 0);
 ok(fastFlat > slowFlat * 1.5, "approach speed materially increases the crest pop");
 ok(fastSteep > fastFlat * 1.25, "a steep shaped slope produces a stronger pop");
 ok(fastSteep < 4.6, "the boosted crest pop stays below the existing full charged-ski take-off scale");
+ok(steepest === 4.6, "the steepest high-speed crest caps at 4.6 m/s");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

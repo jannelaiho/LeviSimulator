@@ -19,5 +19,5 @@ export function skiCrestLaunch(nextHeight: number, groundHeight: number, speed: 
 export function skiCrestPop(speed: number, normalY: number): number {
   const speedLevel = clamp((speed - SKI_CREST_MIN_SPEED) / 12.5, 0, 1);
   const slopeLevel = clamp((1 - clamp(normalY, 0, 1)) / 0.55, 0, 1);
-  return 1.3 + 2.1 * speedLevel + 1.35 * slopeLevel;
+  return Math.min(4.6, 1.3 + 2.1 * speedLevel + 1.35 * slopeLevel);
 }

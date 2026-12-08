@@ -2,7 +2,8 @@
 
 How code in this repository is written. It covers the decisions a formatter or linter cannot make; layout and
 syntax are left to [Biome](https://biomejs.dev), configured in `game/biome.json`: run `npm run format` and
-`npm run lint` in `game/`, and `npm run check` checks both without writing, as CI does. For how work flows (branches, pull requests, checks), see
+`npm run lint` in `game/`, and `npm run check` checks both without writing as the local PR gate does. For how
+work flows (branches, pull requests, checks), see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md).
 
 When existing code breaks a convention here, follow the convention in new code and fix the old code when you

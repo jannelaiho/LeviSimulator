@@ -1,7 +1,4 @@
-# Dependabot version updates: once a month, few pull requests. Patch and minor updates merge by themselves once the
-# CI build has passed on them (ci.yml, automerge job); majors and three.js are labelled and wait for a person.
-# (Dependabot's own update jobs do not use the repository's Actions minutes; the CI runs on its pull requests do,
-#  while the repository is private.)
+# Dependabot version updates: once a month, few pull requests. Each is tested and reviewed locally before merging.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -13,7 +10,7 @@ updates:
       prefix: Dependencies
     groups:
       # three.js is 0.x: every "minor" (0.187 -> 0.188) may break things. Its own pull request, with its types,
-      # to be tried by hand (npm run test:e2e on a machine with a GPU) before merging.
+      # is tried locally before merging.
       three:
         patterns: ["three", "@types/three"]
       # everything else: one pull request for all minor and patch updates; majors come one by one

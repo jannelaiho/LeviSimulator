@@ -35,7 +35,6 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_SHA" --arg login "$REVIEWER" --arg body "$REVIEW_BODY" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:$login},body:$body}]]' ;;
-  'pr checks 42 --repo upstream/project --watch') [ "${ALLOW_PUSH:-false}" = true ] && exit 0; exit 41 ;;
   'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo "$TEST_SHA" ;;
   'pr view 42 --repo upstream/project --json state --jq .state')
     count=$(cat "$STATE_COUNT")
@@ -64,8 +63,8 @@ check_gate() {
 
 check_gate 2
 check_gate 2 --same-account-agent-review
-REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 41 --same-account-agent-review
-REVIEWER=other check_gate 41
+REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 1 --same-account-agent-review
+REVIEWER=other check_gate 1
 COMMIT_AUTHOR='' REVIEWER=other check_gate 2
 mkdir "$tmp/worktree/subdir"
 if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --batch-e2e-passed --confirm) >"$tmp/output" 2>&1; then

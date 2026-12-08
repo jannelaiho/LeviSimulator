@@ -182,7 +182,7 @@ printf '\nBatch head: %s\n' "$previous"
 printf '\nRun once on the combined head before pushing:\n'
 printf '  (cd %s && tools/check.sh)\n' "$top_worktree"
 printf '  (cd %s && tools/run-e2e.sh --affected)\n' "$top_worktree"
-printf '\nThen push each branch in this order with --force-with-lease. After CI is green,\n'
+printf '\nThen push each branch in this order with --force-with-lease.\n'
 printf 'merge each with tools/merge-pr.sh, passing its reviewed head and candidate head:\n'
 while IFS='	' read -r pr path branch old new; do
   [ -n "$pr" ] || continue
@@ -195,6 +195,6 @@ while IFS='	' read -r pr path branch old new; do
     rebase_flag="$rebase_flag --same-account-agent-review"
   fi
   printf '  git -C %s push --force-with-lease origin %s\n' "$path" "$branch"
-  printf '  tools/merge-pr.sh %s --worktree %s --reviewed-sha %s%s --batch-e2e-passed --confirm\n' \
+  printf '  tools/merge-pr.sh %s --worktree %s --reviewed-sha %s%s --checks-passed --confirm\n' \
     "$pr" "$path" "$old" "$rebase_flag"
 done <"$manifest"

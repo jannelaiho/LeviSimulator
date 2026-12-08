@@ -41,7 +41,7 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
    to pass? Do the tests the summary lists exist, and would they fail without the change?
-4. **Read, do not rerun.** Review runs in parallel with CI and the PR's T1 result. Do not rerun tests. Verify
+4. **Read, do not rerun.** Review runs in parallel with the PR's local T0/T1 result. Do not rerun tests. Verify
    that a full-PR `npm run test:pr` ran the `test:affected` selection plus smoke, or that a review follow-up
    used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing or stale evidence is a
    finding.

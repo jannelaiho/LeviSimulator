@@ -2,7 +2,7 @@
  * Vite plugin that lets a developer turn feature flags on or off without editing src/flags.ts.
  * A plain production build (`npm run build` with no VITE_FLAGS) passes src/flags.ts through untouched, so
  * players cannot switch anything on and a flag that is off still removes its code from the bundle. Every build
- * still checks that each flag is in the literal form, so a malformed one fails CI. Tests: tests/flags-unit.mjs.
+ * still checks that each flag is in the literal form, so a malformed one fails the build. Tests: tests/flags-unit.mjs.
  *
  *   VITE_FLAGS=things,-voice npx vite build --outDir <dir>   build time: the literals in src/flags.ts are replaced,
  *                                                            so the override build is tree-shaken like any other
@@ -49,7 +49,7 @@ export function readFlags(code: string): Map<string, boolean> {
 
 /**
  * What the plugin makes of src/flags.ts: null = leave the file as written. The form check runs on every call,
- * plain production builds included, so a malformed flag fails CI and not only an override build.
+ * plain production builds included, so a malformed flag fails the build and not only an override build.
  */
 export function transformFlags(code: string, serve: boolean, envList: string, log: (msg: string) => void = () => {}): string | null {
   const flags = readFlags(code);

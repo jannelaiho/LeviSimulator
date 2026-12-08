@@ -28,9 +28,9 @@ It lists each test with the files that chose it and ends with `ONLY="…"` (the 
 set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
 
 - **A pull request (T1):** run `npm run test:pr` once. It runs T0 and the affected E2E tests plus smoke while
-  CI and review are in progress. Code changes after this run invalidate T1; a base-only rebase does not.
-- **A blocking-review fix:** run `npm run test:fix -- <reviewed-commit>`. It runs only tests mapped to files
-  changed since that review, without smoke. If selection is `NONE`, no browser run is needed; CI repeats T0.
+  review is in progress. Code changes after this run invalidate T1; a base-only rebase does not.
+- **A blocking-review fix:** run `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only tests mapped to
+  files changed since that review, without smoke. If selection is `NONE`, no browser run is needed.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
 - **Full suite (T3):** only when the owner asks for it; never routinely, not daily and not with the first

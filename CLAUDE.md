@@ -190,6 +190,8 @@ Testing comes in four tiers. Each stage runs its tier once:
   three times only when it failed alone.
 - **After a rebase,** the author does not run e2e tests again; the batch run covers it.
   Reviewers read the code and do not run e2e tests. CI on the pushed commit is the gate for merging.
+- **If `main` moves after the batch e2e run passed,** rebase and wait for CI again, but do not rerun e2e
+  solely because the base moved. Rerun it only when the branch or batch changed after the run.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it

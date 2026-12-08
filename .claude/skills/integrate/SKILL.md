@@ -114,6 +114,8 @@ git push origin <full sha of the branch head>:main
 
 - The sha is the head that CI went green on. Never `gh pr merge`, never a squash or merge button.
 - Rejected: `main` moved. Do not force anything; fetch and restack from step 3, and wait for CI again.
+  If the batch e2e run already passed, do not rerun it solely because the base moved; rerun it only when the
+  branch or batch changed after the run.
 - Each fast-forward marks its pull request merged by itself.
 
 ## 7. Clean up

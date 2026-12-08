@@ -17,6 +17,7 @@ import { MOVES, isKick, type MoveId, type Zone } from "../combat/moves";
 import { guardArms, movePose, reactPose } from "../combat/poses";
 import type { SweepHit } from "../combat/hit";
 import { propPhysicsRegistry } from "../world/propPhysics";
+import { bumpReaction } from "./bumpReaction";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
 export interface FightWorld extends WallWorld {
@@ -189,7 +190,7 @@ export class Brawl {
     const f = this.start(b, "stagger", Math.min(1, 0.35 + Math.hypot(vx, vz) * k * 0.12));
     f.vx = vx * k;
     f.vz = vz * k;
-    f.after = b.kind === "deer" ? "flee" : this.reaction(b);
+    f.after = bumpReaction(b);
     void c;
   }
 

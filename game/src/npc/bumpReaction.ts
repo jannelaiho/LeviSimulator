@@ -1,6 +1,6 @@
-import type { Body, FightMode } from "./common";
+import type { FightMode } from "./common";
 
-/** An accidental physical bump staggers an NPC without turning a minor nudge into a fight. */
-export function bumpReaction(_body: Body): FightMode {
-  return "flee";
+/** An accidental physical bump has no fight or flee follow-up. */
+export function bumpReaction(): FightMode | null {
+  return null;
 }

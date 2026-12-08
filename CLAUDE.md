@@ -102,6 +102,10 @@ Things to know before changing code:
    the change must delegate this review to an independent review agent; it must not review its own work or stop
    at saying another reviewer is needed. Blocking findings are fixed and the fix is reviewed again. Pull requests
    that change only documentation or agent rules are exempt.
+   A new head SHA is not by itself a new review trigger. If the reviewed patch is unchanged and the head changed
+   only in commit metadata or ancestry (for example, a base-only rebase), keep the existing review and do not
+   launch another reviewer. Review the delta only when the patch actually changed, and recheck unresolved
+   blocking findings.
    **Keep pull requests moving:** follow through on checks and review, fix findings, resolve addressed threads,
    and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
    report the concrete blocker; do not leave actionable work idle.

@@ -17,7 +17,8 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
 - Review the exact commit at the head of the pull request and name it in your verdict. On a follow-up, review
   the delta from the previous reviewed commit rather than rereading unchanged files, and recheck every
   unresolved blocking finding. A base-only rebase with the same patch does not make previously reviewed code
-  new again.
+  new again. A new head SHA alone is not a reason to launch or post another review. If the patch is unchanged
+  and only commit metadata or ancestry changed, report that the existing review still applies and stop.
 
 ## Steps
 

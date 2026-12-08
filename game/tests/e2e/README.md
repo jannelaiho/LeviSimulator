@@ -167,6 +167,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 sim s (= 90 game minutes, 11:00-12:30), played at time scale 4: at least 5 through the speed trap, no jam in the run-out, loose sleds picked up |
 | `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
+| `taxi-destinations` | `taxi-destinations.mjs` | Ruber lists generic bar and restaurant venues as stable taxi destinations |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
 | `loading` | `loading.mjs` | Loading: visible real stages, desktop and phone layout, animation and reduced-motion mode |
 | `title-intro` | `title-intro.mjs` | Watch the intro from the title, full graphics: I starts it, Space skips it, back on the title with storage, sim state, clock and connection unchanged; a click replays it, a stretch plays unskipped and it ends by itself; then the same by tap on a phone in landscape |

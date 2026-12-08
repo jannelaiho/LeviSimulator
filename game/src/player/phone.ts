@@ -31,6 +31,7 @@ import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
 import { feedJpeg, FrostaFeed } from "./frostafeed"; // (feed) Frostagram feed: post sheet + feed screen
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons"; // (phoneicons) app icons
+import { phoneTaxiVenues } from "./phoneTaxi";
 import { keysHint, namedKeys } from "../ui/wheelKeys"; // (wheelkeys) tiles 1–9, 0, then a letter from the name
 
 export interface PhoneOptions {
@@ -664,13 +665,20 @@ export class Phone {
     const q = this.taxiFilter.trim().toLowerCase();
     const canRide = (p.mode === "walk" || p.mode === "ski") && !s.interior;
     const booked = !!driveOf(s).taxi;
-    type D = { icon: string; name: string; x: number; z: number; sec: string; id?: number }; // (meetup) id
+    type D = { icon: string; name: string; x: number; z: number; sec: string; destinationId: string; friendId?: number };
     const dests: D[] = [];
-    for (const f2 of this.friends()) dests.push({ icon: "👤", name: f2.nick, x: f2.x, z: f2.z, sec: "Friends", id: f2.id }); // (meetup) id
-    for (const sp of f.spawns) dests.push({ icon: "📍", name: sp.name, x: sp.x, z: sp.z, sec: "Places" });
-    const venues = f.venues.filter((v) => !/^(bar|club|restaurant|cafe|hotel|shop|sauna|rental)$/i.test(v.name)); // skip unnamed OSM ones
-    for (const v of venues.sort((a, b) => a.name.localeCompare(b.name)))
-      dests.push({ icon: KIND_ICON[v.kind] ?? "🏠", name: v.name, x: v.door[0], z: v.door[1], sec: "Venues" });
+    for (const f2 of this.friends())
+      dests.push({ icon: "👤", name: f2.nick, x: f2.x, z: f2.z, sec: "Friends", destinationId: `friend:${f2.id}`, friendId: f2.id });
+    for (const sp of f.spawns) dests.push({ icon: "📍", name: sp.name, x: sp.x, z: sp.z, sec: "Places", destinationId: `spawn:${sp.id}` });
+    for (const v of phoneTaxiVenues(f.venues))
+      dests.push({
+        icon: KIND_ICON[v.kind] ?? "🏠",
+        name: v.name,
+        x: v.door[0],
+        z: v.door[1],
+        sec: "Venues",
+        destinationId: `venue:${v.id}`,
+      });
     const shown = dests.filter((d) => Math.hypot(d.x - p.x, d.z - p.z) > 120 && (!q || d.name.toLowerCase().includes(q))).slice(0, 40);
     let sec = "";
     let html = canRide
@@ -683,15 +691,15 @@ export class Phone {
         html += `<div class="ph-sec">${sec}</div>`;
       }
       const km = Math.hypot(d.x - p.x, d.z - p.z) / 1000;
-      html += `<button class="ph-row" data-i="${i}" ${canRide && !booked ? "" : "disabled"}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}</span></button>`;
+      html += `<button class="ph-row" data-i="${i}" data-destination-id="${esc(d.destinationId)}" ${canRide && !booked ? "" : "disabled"}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}</span></button>`;
     });
     if (!shown.length) html += `<div class="ph-card">Nothing called "${esc(q)}" more than 120 m away. Try walking?</div>`;
     list.innerHTML = html;
     list.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => {
       b.onclick = () => {
         const d = shown[Number(b.dataset.i)];
-        if (d.id && this.meetupTaxi) {
-          if (!this.meetupTaxi(d.id, d.name)) return;
+        if (d.friendId !== undefined && this.meetupTaxi) {
+          if (!this.meetupTaxi(d.friendId, d.name)) return;
         } // (meetup)
         else this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
         this.refreshT = 0.15; // show "on the way" quickly

@@ -8,7 +8,8 @@
  * device), then fades. Controls come back for RESHOW_S
  *   - once per state when its kind changes (Get out → Bail out; live numbers such as km/h or sips don't count)
  *   - when E / Q did nothing (press() returned false): the player is looking for the controls
- * Mixed lines keep the contextual part and drop the faded standing ones. Keys keep working while hidden.
+ * The bottom line shows one part at a time: a contextual action wins over standing reminders, and standing reminders
+ * use their order in the caller as priority. Keys keep working while hidden.
  * Touch is unchanged (the E plate / HANDS button always show their labels): main.ts uses this on desktop only.
  */
 
@@ -90,11 +91,12 @@ export class PromptFade {
 
   /** The prompt line to show now. */
   compose(parts: PromptPart[], now = performance.now() / 1000, still = 0): string {
-    const out: string[] = [];
+    let contextual = "";
+    let standing = "";
     for (const p of parts) {
       if (!p.html) continue;
       if (!p.standing) {
-        out.push(p.html);
+        if (!contextual) contextual = p.html;
         continue;
       }
       const kind = kindOf(p.html);
@@ -110,7 +112,7 @@ export class PromptFade {
         e.seen = now;
         if (still < STILL_S) e.stop = false;
         else if (!e.stop) (e.stop = true), (e.until = Math.max(e.until, now + SHOW_S));
-        if (now < e.until || now - this.poked < RESHOW_S) out.push(p.html);
+        if (!standing && (now < e.until || now - this.poked < RESHOW_S)) standing = p.html;
         continue;
       }
       if (!e || now - e.seen > GAP_S) {
@@ -126,9 +128,9 @@ export class PromptFade {
         e.kind = kind;
       }
       e.seen = now;
-      if (now < e.until || now - this.poked < RESHOW_S) out.push(p.html);
+      if (!standing && (now < e.until || now - this.poked < RESHOW_S)) standing = p.html;
     }
-    return out.join(" · ");
+    return contextual || standing;
   }
 
   private remember(id: string): void {

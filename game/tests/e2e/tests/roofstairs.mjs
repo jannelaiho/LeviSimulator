@@ -165,13 +165,17 @@ try {
     check(await toLadder(hl), "Space at the hotel's ladder climbs it");
     await A.evaluate(() => {
       window.__leviSnow.scoop = { t: 0, dur: 1, holding: false, big: false, packing: false };
+      window.__leviBrawl.guardHold = 0;
     });
     await A.keyboard.press("KeyE");
     await A.keyboard.press("KeyQ");
     await A.keyboard.press("KeyR");
     const noActions = await until(
       A,
-      () => (!window.__leviPromptAll() && window.__leviTargets().length === 0 && (window.__leviSnow?.scoop ?? null) === null ? true : null),
+      () =>
+        !window.__leviPromptAll() && window.__leviTargets().length === 0 && (window.__leviSnow?.scoop ?? null) === null && !window.__leviBrawl.guarding
+          ? true
+          : null,
       null,
       2000,
     );

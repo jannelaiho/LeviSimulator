@@ -101,7 +101,7 @@ export function stashLabel(s: SimState): string | null {
   const sp = stashSpot(s);
   if (!sp) return null;
   const gear = s.drive?.skis?.kind === "board" ? "snowboard" : "skis";
-  return sp.rack ? `put your ${gear} in the rack` : `plant your ${gear} in the snow`;
+  return sp.rack ? `stash ${gear} in the rack` : `plant ${gear} in the snow`;
 }
 
 /** The command for stashing here, or null. */

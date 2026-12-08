@@ -131,14 +131,14 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   let x = p.x;
   let z = p.z;
   let msg: string;
-  const drinkingVenues = f.venues.filter((v) => v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
+  const drinkingVenues = f.venues.filter((v) => (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant") && (v.door[0] !== v.x || v.door[1] !== v.z));
   if (drinkingVenues.length) {
     const v = pick(s, drinkingVenues);
     const dx = v.door[0] - v.x;
     const dz = v.door[1] - v.z;
     const distance = Math.hypot(dx, dz);
-    x = v.door[0] + (distance ? (dx / distance) * 3 : 0);
-    z = v.door[1] + (distance ? (dz / distance) * 3 : 3);
+    x = v.door[0] + (dx / distance) * 3;
+    z = v.door[1] + (dz / distance) * 3;
     msg = `You wake up outside ${v.name}, wearing someone else's hat.`;
   } else {
     const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0];

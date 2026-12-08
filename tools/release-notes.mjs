@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const categories = ["Features", "Fixes", "Technical improvements", "Known issues"];
 
 const section = (body, heading) => {
-  const lines = body.split(/\r?\n/);
+  const lines = body.replaceAll("\\r\\n", "\n").replaceAll("\\n", "\n").split(/\r?\n/);
   const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
   if (start < 0) return [];
   const result = [];

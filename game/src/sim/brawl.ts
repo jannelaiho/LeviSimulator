@@ -150,6 +150,13 @@ const SWING: Record<SwingKind, { dur: number; hitAt: number; energy: number }> =
   shove: { dur: 0.45, hitAt: 0.2, energy: 0.6 },
 };
 
+export function knockdownDuration(strength: number, drunk: number, stunScale: number, knockedOut: boolean): number {
+  const intox = clamp(drunk, 0, 1);
+  const str = clamp(strength, 1, 3);
+  if (knockedOut) return 4 + intox;
+  return 1.7 + str * 0.7 + intox * 0.9 + (1 - clamp(stunScale, 0, 1)) * 0.3;
+}
+
 /** Heat at which the police van is called (main.ts reads this). */
 export const POLICE_HEAT = 80;
 export const BAN_MINUTES = 150;
@@ -392,7 +399,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.hitSeq = (b.hitSeq ?? 0) + 1;
       if (down || out) {
         // (fight2) the harder the hit, the longer it takes to get up; knocked out = a long lie
-        b.downT = b.downTotal = out ? 6 + drunk * 2 : 2.2 + str * 0.9 + drunk * 1.5 + (1 - scale) * 0.4;
+        b.downT = b.downTotal = knockdownDuration(str, drunk, scale, out);
         if (out) b.groggy = 0.35;
         // knocked backwards: on the back, head in the push direction, facing the attacker once up
         b.downBack = !(zone === "leg" && rand(s) < 0.5); // (fight2) the legs going: forwards onto the hands sometimes
@@ -482,7 +489,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
       b.sinceSwing = 0;
       if (sw.fell && b.downT <= 0) {
         const dk = sw.move === "dropkick"; // (fight2) a dropkick always ends on the ground; a miss lands harder
-        b.downT = b.downTotal = dk ? (sw.hit ? 1.7 : 2.6) : 2.2;
+        b.downT = b.downTotal = dk ? (sw.hit ? 1.3 : 1.9) : 1.7;
         b.downBack = dk ? true : rand(s) < 0.5;
         b.downHands = false;
         b.dignity = clamp(b.dignity - (dk && sw.hit ? 2 : 6), 0, 100);
@@ -669,7 +676,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
   p.vy = 0;
   p.yaw = yaw; // flying away from the door, face first
   p.stumbleX = p.stumbleZ = 0;
-  b.downT = b.downTotal = 2.8;
+  b.downT = b.downTotal = 2.2;
   b.downBack = false;
   b.downHands = false;
   b.calm = 0;

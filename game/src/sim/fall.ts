@@ -19,6 +19,10 @@ const STAIR_STEP = 0.45;
 const STAIRS: ClimbShape[] = [];
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
+const MINOR_LIE_S = 0.25;
+const MAJOR_LIE_S = 1.1;
+const MINOR_GET_UP_S = 0.75;
+const MAJOR_GET_UP_S = 0.65;
 
 function wearingSkis(s: SimState): boolean {
   return s.stats.hasSkis && (s.player.fallWearingSkis ?? !skisAway(s));
@@ -56,6 +60,16 @@ export function lieYaw(h: number, back: boolean, feet: boolean): number {
 /** Seconds of a brawl knockdown spent getting up (the end of BrawlState.downT). */
 export function downGetUp(total: number): number {
   return Math.min(1.5, Math.max(0.7, total * 0.45));
+}
+
+/** Recovery time scales with impact severity, so a toe-catch does not turn into a long animation. */
+export function fallRecovery(severity: number, drunk: number, skis: boolean): { lie: number; up: number } {
+  const sev = clamp(severity, 0, 1);
+  const intox = clamp(drunk, 0, 1);
+  return {
+    lie: MINOR_LIE_S + MAJOR_LIE_S * sev + 0.55 * intox,
+    up: MINOR_GET_UP_S + MAJOR_GET_UP_S * sev + 0.35 * intox + (skis ? 0.15 : 0),
+  };
 }
 
 /**
@@ -159,13 +173,14 @@ function startFall(s: SimState): FallState {
     feet = rand(s) < 0.65;
   }
   const h = v > 0.3 ? Math.atan2(-p.vx, -p.vz) : p.yaw + (back ? Math.PI : 0);
+  const recovery = fallRecovery(sev, drunk, wearingSkis(s));
   return {
     t: 0,
     sev,
     phase: 0,
     pt: 0,
-    lie: 0.35 + 1.3 * sev + 0.8 * drunk,
-    up: 1.0 + 0.8 * sev + 0.5 * drunk + (wearingSkis(s) ? 0.25 : 0),
+    lie: recovery.lie,
+    up: recovery.up,
     back,
     feet,
     roll: v > 7.5,

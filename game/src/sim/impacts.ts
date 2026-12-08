@@ -111,10 +111,16 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : (SKI_INTO_PROP[into] ?? "YARD SALE!");
   if (p.mode === "ski") crash(s, line);
   else {
-    // on foot (running into things): bounce off and go down on your back
-    b.downT = b.downTotal = 2.2;
-    b.downBack = true;
-    b.downHands = false;
+    const down = walkCollisionDownTime(Math.max(Math.hypot(p.vx, p.vz), Math.hypot(vx, vz)));
+    b.downT = b.downTotal = down;
+    if (down > 0) {
+      b.downBack = true;
+      b.downHands = false;
+    } else {
+      const h = Math.atan2(vx || p.vx, vz || p.vz);
+      p.trip = { t: 0, dur: 0.42, ang: h };
+      p.wobble = Math.max(p.wobble ?? 0, 0.55);
+    }
     void line; // falls are shown, not told
   }
   p.vx = vx;
@@ -126,6 +132,13 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
     b.heat = clamp(b.heat + (into === "patrol" ? 12 : 3), 0, 100);
     b.calm = 0;
   }
+}
+
+/** Fast impacts knock walkers down; ordinary bumps stay recoverable on their feet. */
+export function walkCollisionDownTime(speed: number): number {
+  const impact = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+  if (impact < 5.8) return 0;
+  return 1.1 + clamp((impact - 5.8) * 0.55, 0, 1.1);
 }
 
 /**

@@ -230,10 +230,12 @@ export class Impacts {
       }
       return;
     }
+    let riding = false;
     if (p.mode === "walk" && this.ride) {
       // (deerhit) riding a reindeer into people / other players
       const rb = this.ride.rideBody();
       if (rb) {
+        riding = true;
         this.ridePeople(s, rb, dt);
         this.rideRemotes(s, rb);
       }
@@ -245,7 +247,11 @@ export class Impacts {
       if (p.mode === "ski") this.skiSolid(s);
       if (p.mode === "ski") this.skiRemotes(s);
       if (p.mode === "ski") this.edges(s, dt);
-    } else if (p.mode === "walk") this.walkSolid(s);
+    } else if (p.mode === "walk" && !riding) {
+      this.skiPeople(s);
+      this.skiRemotes(s);
+      this.walkSolid(s);
+    }
   }
 
   // ---------------------------------------------------------------- (skicol) NPC skiers hitting the player
@@ -1344,7 +1350,7 @@ export class Impacts {
     const net = this.net;
     const p = s.player;
     const spd = this.skiSpeed(s);
-    if (!net || spd < PEOPLE_SKI) return;
+    if (!net || spd < 0.8) return;
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
@@ -1352,12 +1358,23 @@ export class Impacts {
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 3) continue;
       this.remoteHitT.set(id, this.time);
-      net.sendImpact(id, HIT_SKI, spd * 3.6);
-      this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
-      audio.play("thump", p, { gain: 0.9 });
-      this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-      toast(s, `You skied into ${r.nick}. Yard sale for two!`, "bad");
-      this.stats.remote++;
+      if (spd < PEOPLE_SKI) {
+        net.strikeId(id, "shove");
+        const dx = c.x - p.x,
+          dz = c.z - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        p.vx -= (dx / d) * 0.9;
+        p.vz -= (dz / d) * 0.9;
+        this.d.npcs.pow("OOF", c.x, r.head.y, c.z, false);
+        audio.play("thump", p, { gain: 0.35 });
+      } else {
+        net.sendImpact(id, HIT_SKI, spd * 3.6);
+        this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
+        audio.play("thump", p, { gain: 0.9 });
+        this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
+        toast(s, `You skied into ${r.nick}. Yard sale for two!`, "bad");
+        this.stats.remote++;
+      }
       return;
     }
   }

@@ -71,9 +71,9 @@ export function bankWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number, ox
     ahead = w.snowBankAt(p.x + ux * LOOK, p.z + uz * LOOK) - prevB;
     const sp = md / dt;
     // running into a bank: a toe catches the packed snow and down you go, face first into it
-    if (p.grounded && inp.run && sp > 4.6 && prevB < 0.12 && ahead > 0.45 && !p.trip && (p.bankHit ?? 0) <= 0) {
+    if (p.grounded && inp.run && sp > 5.2 && prevB < 0.12 && ahead > 0.55 && !p.trip && (p.bankHit ?? 0) <= 0) {
       p.bankHit = 1.5; // one roll of the dice per bank
-      if (rand(s) < clamp(-0.1 + (sp - 4.6) * 0.2 + (ahead - 0.45), 0, 0.85)) return -1;
+      if (rand(s) < clamp((sp - 5.2) * 0.12 + (ahead - 0.55) * 0.65, 0, 0.62)) return -1;
     }
     if (p.grounded && ahead > STEP) {
       // too high to step onto: clamber (or jump). Progress into the face so the height gained is CLIMB_RATE.

@@ -166,6 +166,12 @@ const KICK = [0, 0.72, 0.86, 0.9, 0.55, 0, 0, 0.42];
 /** stamina cost per stroke */
 const COST = [0, 0.75, 1.0, 1.25, 0.95, 0, 0, 1.1];
 
+/** Lateral demand allowed before balance starts failing; a downhill edge gets more room to recover. */
+export function xcBalanceLimit(plough: boolean, drunk: number, rise: number): number {
+  const downhill = clamp(-rise, 0, 0.35);
+  return (plough ? 9.5 : 6.3) + downhill * 5 - clamp(drunk, 0, 1) * 1.6;
+}
+
 /** stroke quality from the time since the previous one: rhythm beats mashing; a long pause is fine */
 function quality(dt: number, ideal: number): number {
   if (dt < 0.2) return 0; // faster than a body can move: ignored
@@ -509,7 +515,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     let lat = 0;
     if (x.lock && hit) lat = sp * sp * Math.abs(hit.curv);
     else lat = sp * Math.abs(p.steer) * clamp(sp / (5 + 0.8 * sp), 0.6, 1.5);
-    const lim = (p.plough ? 9.5 : 5.2) - drunk * 2;
+    const lim = xcBalanceLimit(p.plough, drunk, rise);
     x.wob = clamp(x.wob + (lat > lim ? (lat - lim) * 0.55 : -0.8) * dt, 0, 1.2);
     if (x.wob > 0.35) p.wobble = Math.max(p.wobble ?? 0, x.wob);
     if (x.wob >= 1) {

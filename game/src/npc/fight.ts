@@ -73,7 +73,7 @@ const CAND: { b: Body; score: number }[] = [];
 const PROPS: import("../world/props").Knockable[] = []; // (fight2)
 const G = 9.81;
 /** seconds of a knockdown spent getting up */
-const GET_UP = 1.6;
+const GET_UP = 1.2;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MISS = ["whiff…", "swoosh!", "*misses*", "air punch!"];
 const ANGRY = ["Hey! HEY!", "Perkele! Come here!", "You want some, tourist?", "Oi! Not cool!", "Nyt riitti! (That's it!)"];
@@ -431,7 +431,7 @@ export class Brawl {
       this.say(c, b, "…");
     } else if (f.hp <= 0 || offBalance) {
       // knocked down: topples backwards (head in the push direction), lies there, gets up
-      this.knockDown(c, b, fx * dv * 1.1, fz * dv * 1.1, 3.5 + this.rng.next() * 3);
+      this.knockDown(c, b, fx * dv * 1.1, fz * dv * 1.1, 2.1 + this.rng.next() * 2.2);
       f.after = this.reaction(b);
       res.knockedDown = true;
       res.burst = mod ? mod.burst : "";
@@ -529,7 +529,7 @@ export class Brawl {
           f.vx *= nv / v;
           f.vz *= nv / v;
         }
-      } else {
+      } else if (f.mode !== "angry") {
         const k = Math.exp(-5 * dt);
         f.vx *= k;
         f.vz *= k;
@@ -559,7 +559,7 @@ export class Brawl {
             f.mode = "down";
             f.vx = f.vz = 0;
             f.hy = 0;
-            f.t = Math.max(f.t, 2.5) + GET_UP;
+            f.t = Math.max(f.t, 1.8) + GET_UP;
             if (!f.landed) this.onLand?.(b, true);
             if (b.kind !== "deer") {
               if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
@@ -619,10 +619,24 @@ export class Brawl {
           const sk = skillOf(b); // (fight2)
           if (this.playerDown || c.pmode === "inside" || c.pmode === "drive") {
             if (f.t > 3) f.t = 3;
+            const brake = Math.exp(-14 * dt);
+            f.vx *= brake;
+            f.vz *= brake;
+            mx = f.vx * dt;
+            mz = f.vz * dt;
           } else if (d > 1.05) {
             const sp = b.kind === "bouncer" ? 3.4 : b.kind === "patrol" ? 4 : 3 - (b.drunk ?? 0);
-            mx += (dx / d) * sp * dt;
-            mz += (dz / d) * sp * dt;
+            const follow = 1 - Math.exp(-10 * dt);
+            f.vx += ((dx / d) * sp - f.vx) * follow;
+            f.vz += ((dz / d) * sp - f.vz) * follow;
+            mx = f.vx * dt;
+            mz = f.vz * dt;
+          } else {
+            const brake = Math.exp(-14 * dt);
+            f.vx *= brake;
+            f.vz *= brake;
+            mx = f.vx * dt;
+            mz = f.vz * dt;
           }
           // (fight2) seeing the player wind up: the ones who know how get their hands up
           const ps = this.playerSwing;

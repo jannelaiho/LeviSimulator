@@ -272,6 +272,7 @@ export class FallAnim {
   private t = 0;
   private speed = 0;
   private airSpin = 0;
+  private lastAir = 0;
   // head / torso lag spring (pitch, roll)
   private lagP = 0;
   private lagR = 0;
@@ -309,6 +310,7 @@ export class FallAnim {
     this.rollAxis = this.seed > 0.55 ? 1 : 0;
     this.rollDir = this.seed * 7.3 - Math.floor(this.seed * 7.3) > 0.5 ? 1 : -1;
     this.airSpin = 0;
+    this.lastAir = 0;
   }
 
   /** Give the topple a push (rad/s), e.g. from the hit that started it. */
@@ -338,6 +340,14 @@ export class FallAnim {
     if (speed > 0.4) this.heading += angDiff(this.heading, Math.atan2(-vx, -vz)) * Math.min(1, dt * 6);
     this.prevQ.copy(this.q);
     const upY = _v.copy(Y).applyQuaternion(this.q).y;
+    const landed = this.lastAir > 0.15 && inp.air <= 0.15;
+    if (landed) {
+      const impact = Math.min(9, 2 + this.lastAir * 1.1 + speed * 0.25);
+      this.impact = impact;
+      this.w = Math.max(this.w, 3.2 + Math.min(2.5, this.lastAir + speed * 0.15));
+      this.lagVP += impact * (inp.back === false ? 0.35 : -0.35);
+    }
+    this.lastAir = Math.max(0, inp.air);
 
     if (inp.getUp >= 0) this.getUp(Math.min(1, inp.getUp));
     else {

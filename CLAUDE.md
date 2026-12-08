@@ -65,7 +65,7 @@ Things to know before changing code:
   real celebrities, logos or artwork. Real street names, piste numbers and place names are geography and are
   allowed. A reference photo is for shapes and colours only; copy nothing from it.
 - **Never add an asset that is not CC0 or made for this project.** State its source and licence in the pull request.
-- **Never add a cost.** Hosting, CI and services stay on free plans.
+- **Never add a cost.** Hosting and services stay on free plans.
 - **Never record or store voice.** Voice chat is relayed only, and the microphone opens only when the player acts.
 - **Never send a contributor's name, email or other personal details to an outside service.**
 - **Never rewrite published history** (`main`, release tags) and never run broad process kills such as
@@ -108,10 +108,10 @@ Things to know before changing code:
    only in commit metadata or ancestry (for example, a base-only rebase), keep the existing review and do not
    launch another reviewer. Review the delta only when the patch actually changed, and recheck unresolved
    blocking findings.
-   **Keep pull requests moving:** follow through on checks and review, fix findings, resolve addressed threads,
+   **Keep pull requests moving:** follow through on local checks and review, fix findings, resolve addressed threads,
    and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
    report the concrete blocker; do not leave actionable work idle.
-   **An open pull request always has active work:** checks running, a review in progress, a fix underway, or a
+   **An open pull request always has active work:** local checks running, a review in progress, a fix underway, or a
    named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
    reply, list the open pull requests (`gh pr list`) and act on any that has none of these.
 7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
@@ -158,7 +158,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
 |---|---|---|
-| T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on every pull request (not on `main`), except one made only of documents and agent rules; a release runs it locally on the release commit |
+| T0 | format, check, both type-checks, build, unit tests | every code change; a release runs the same checks locally on the release commit |
 | T1 | the affected e2e tests plus the smoke set | once per pull request, in parallel with independent review |
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
 | T3 | the full e2e suite | only when the owner asks for it |
@@ -170,13 +170,13 @@ Testing comes in four tiers. Each stage runs its tier once:
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
-- **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while CI and independent review run.
+- **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while independent review runs.
   A code change after that run invalidates T1. A base-only rebase keeps it.
 - **A blocking review finding starts a short fix loop.** Fix and push, then run
-  `npm run test:fix -- <reviewed-commit>`. It runs only E2E tests mapped to the fix delta, without smoke or
-  repeated T0 checks; CI handles the general checks. The reviewer checks only the delta and its interaction
+  `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
+  repeating smoke. The reviewer checks only the delta and its interaction
   with the earlier review.
-- **The three pull request gates run in parallel:** CI, independent review and T1. Once all pass for the same
+- **The pull request gates run in parallel:** local T0/T1 and independent review. Once they pass for the same
   code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
   harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
@@ -187,8 +187,8 @@ Testing comes in four tiers. Each stage runs its tier once:
   as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
   three times only when it failed alone.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
-- **If `main` moves after T1 passed,** rebase and wait for CI again, but do not rerun E2E solely because the
-  base moved. A conflict resolution that changes code invalidates T1.
+- **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
+  E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
@@ -228,8 +228,8 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 ## Releases (for reference; a person runs them)
 
 `main` is released by publishing a GitHub Release tagged `vMAJOR.MINOR.PATCH`, which triggers the deploy workflow.
-CI on pull requests checks formatting and lint, type-checks, builds and runs the unit tests, and never deploys.
-Nothing runs on `main` itself: the release runs those checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
+Checks run locally on the pull request head and never deploy. Nothing runs automatically on `main` itself:
+the release runs the checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 
 ## Skills
 

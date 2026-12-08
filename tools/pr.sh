@@ -11,8 +11,7 @@ Usage:
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX]
 
 The default runs T0 and the affected E2E tests plus smoke once for the pull request.
---fix runs only E2E tests mapped to changes since REVIEWED_SHA, without smoke or T0;
-CI handles the repeated general checks.
+--fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
 --full-selection names the tests for changed files when test:affected returns FULL.
 EOF
 }
@@ -53,6 +52,9 @@ done
 root=$(git rev-parse --show-toplevel)
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
+fi
+sh "$root/tools/check.sh"
+if [ "$fix" = true ]; then
   if [ -n "$full_selection" ]; then
     sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke \
       --full-selection "$full_selection"
@@ -60,7 +62,6 @@ if [ "$fix" = true ]; then
     sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke
   fi
 else
-  sh "$root/tools/check.sh"
   if [ -n "$full_selection" ]; then
     sh "$root/tools/run-e2e.sh" --affected --full-selection "$full_selection"
   else

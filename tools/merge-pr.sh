@@ -6,18 +6,18 @@ usage() {
 Fast-forward merge a reviewed pull request and remove its branch and worktree.
 
 Usage:
-  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --e2e-passed --confirm
-  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --e2e-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --checks-passed --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
-Use only after the pull request's e2e gate and an independent no-blocking-findings review.
---batch-e2e-passed is accepted as a compatibility alias for --e2e-passed.
+Use only after the pull request's local checks and an independent no-blocking-findings review.
+--e2e-passed and --batch-e2e-passed remain compatibility aliases for --checks-passed.
 --rebased-after-review permits a base-only rebase when the old reviewed patch and the
 current PR patch have the same stable patch id. Any substantive code change still
 requires a review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
---docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and CI checks.
+--docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and local checks.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
 EOF
@@ -32,7 +32,7 @@ pr=
 worktree=
 reviewed_sha=
 confirm=false
-batch_e2e_passed=false
+checks_passed=false
 docs_only=false
 rebased_after_review=false
 same_account_agent_review=false
@@ -48,8 +48,8 @@ while [ "$#" -gt 0 ]; do
       reviewed_sha=$2
       shift 2
       ;;
-    --e2e-passed|--batch-e2e-passed)
-      batch_e2e_passed=true
+    --checks-passed|--e2e-passed|--batch-e2e-passed)
+      checks_passed=true
       shift
       ;;
     --docs-only)
@@ -124,7 +124,7 @@ if [ "$docs_only" = true ]; then
     esac
   done
 else
-  [ "$batch_e2e_passed" = true ] || fail "run the pull request e2e gate first and pass --e2e-passed"
+  [ "$checks_passed" = true ] || fail "run the pull request local checks first and pass --checks-passed"
 fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
@@ -163,15 +163,14 @@ if [ "$docs_only" != true ]; then
         ($login != "" and ($contributors | index("") == null) and ($contributors | index($login) == null)))
         or ($same_account and ((.body // "") | contains("Independent agent review:")))))] | length')
   [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $reviewed_sha"
-  gh pr checks "$pr" --repo "$repo" --watch
 fi
 
 current_main=$(git -C "$worktree" ls-remote origin refs/heads/main | cut -f1)
-[ "$current_main" = "$main_sha" ] || fail "origin/main moved while checks were running; rebase and rerun the batch"
+[ "$current_main" = "$main_sha" ] || fail "origin/main moved during verification; fetch and rebase"
 current_head=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
-  fail "PR head moved while checks were running; review and rerun checks"
+  fail "PR head moved during verification; review and rerun checks"
 
 git -C "$worktree" push origin "$branch:main"
 attempt=0

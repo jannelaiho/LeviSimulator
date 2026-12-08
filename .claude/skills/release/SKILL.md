@@ -47,8 +47,8 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
      --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name')
    git log --oneline "$last_tag"..origin/main
    ```
-2. The checks in `CLAUDE.md` have been run on that commit, once. CI does not run on `main`, and its head may
-   be a documents-only merge or a Dependabot squash commit that nothing built, so run T0 yourself on the exact
+2. The checks in `CLAUDE.md` have been run on that commit, once. Nothing runs automatically on `main`, so run
+   T0 yourself on the exact
    release commit, in a worktree of it: `npm run check`, both type-checks, `npm run build` and
    `npm run test:unit`. Then run the e2e tests that `npm run test:affected -- <last release tag>` picks (the
    `e2e` skill); they must pass. It picks the affected tests since the last release plus the smoke set; turning on a

@@ -32,7 +32,9 @@ cat >"$tmp/bin/git" <<'EOF'
 #!/bin/sh
 case "$*" in
   *' fetch origin') exit 0 ;;
-  *' ls-remote origin refs/heads/feature'|*' ls-remote origin '*) printf '%s\t%s\n' "$TEST_HEAD" ref; exit 0 ;;
+  *' ls-remote origin refs/heads/main') printf '%s\t%s\n' "$TEST_MAIN" ref; exit 0 ;;
+  *' ls-remote origin refs/heads/feature') printf '%s\t%s\n' "$TEST_HEAD" ref; exit 0 ;;
+  *push*) exit 41 ;;
   *) exec "$REAL_GIT" "$@" ;;
 esac
 EOF
@@ -50,12 +52,12 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_REVIEWED" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings"}]]' ;;
-  'pr checks 42 --repo upstream/project --watch') exit 41 ;;
+  'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo "$TEST_HEAD" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" TEST_HEAD="$head" TEST_REVIEWED="$reviewed"
+export PATH="$tmp/bin:$PATH" TEST_HEAD="$head" TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
 
 run_merge() {
   local status=0

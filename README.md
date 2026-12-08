@@ -127,9 +127,9 @@ when authorized source data must be refreshed.
 
 Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan.
 Publishing a semantically versioned GitHub Release (`vMAJOR.MINOR.PATCH`) runs
-[.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests
-use CI for formatting, linting, type-checks, build and unit tests; deployment is owner-managed and is not part
-of a normal contribution.
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests run formatting, lint, type-checks,
+build, unit tests and affected end-to-end tests locally before they are merged. Deployment is owner-managed and
+is not part of a normal contribution.
 
 ## Credits and licences
 

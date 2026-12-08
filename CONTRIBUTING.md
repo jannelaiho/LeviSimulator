@@ -61,8 +61,8 @@ instead of silently leaving the board unchanged. Project access and the `project
    The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
    in fresh worktrees; this requires network access.
 6. A code change after the passing run invalidates T1. For a blocking review fix, run
-   `npm run test:fix -- REVIEWED_SHA`: only E2E tests mapped to the fix delta run, without the smoke set, while
-   CI repeats T0. A rebase-only change keeps the existing T1 result.
+   `npm run test:fix -- REVIEWED_SHA`: T0 runs again and only E2E tests mapped to the fix delta run, without
+   the smoke set. A rebase-only change keeps the existing result.
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use
    `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`
@@ -77,10 +77,11 @@ instead of silently leaving the board unchanged. Project access and the `project
    another reviewer: when commit metadata or ancestry changed but the reviewed patch did not, keep the existing
    review. To post their completed COMMENT review JSON, they use
    `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
-9. Once CI, independent review and the PR's T1 result are green for the same code, merge immediately; do not
-   wait for a batch or repeat E2E at merge time. A base-only rebase needs fresh CI but keeps the review and T1.
+9. Once the local checks, independent review and the PR's T1 result are green for the same code, merge
+   immediately; do not wait for a batch or repeat E2E at merge time. A base-only rebase keeps the review and
+   local evidence when the patch is unchanged.
 10. Merge with
-   `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --e2e-passed --confirm`. For a Markdown-only,
+   `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
    branch had a base-only rebase, add `--rebased-after-review`. Run it from the target repository checkout.
@@ -96,7 +97,7 @@ The code was reformatted once by Biome in a single commit, listed in `.git-blame
 
 ## Open pull requests keep moving
 
-An open pull request always has active work: checks running, a review in progress, a fix underway, or a named
+An open pull request always has active work: local checks running, a review in progress, a fix underway, or a named
 blocker written in the pull request. Opening it is not the end of the task. Author or reviewer, if you see an open
 pull request with none of these, take the next step or say what blocks it.
 

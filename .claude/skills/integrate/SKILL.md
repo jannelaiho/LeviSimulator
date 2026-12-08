@@ -1,6 +1,6 @@
 ---
 name: integrate
-description: Fast-forward one reviewed pull request into main after its PR-local CI, review and E2E gates pass.
+description: Fast-forward one reviewed pull request into main after its local checks, review and E2E gate pass.
 ---
 
 # Merging a reviewed pull request
@@ -33,8 +33,8 @@ Merge only when all of these hold:
    git log --format=%B origin/main..HEAD | grep -ciE "co-authored|generated with"    # 0
    ```
 
-3. **Evidence:** CI is green, and the pull request has one passing T1 run for the code. A blocking-review
-   fix uses only `npm run test:fix -- <reviewed-commit>`; it does not repeat smoke.
+3. **Evidence:** the pull request has one passing `npm run test:pr` run for the code. A blocking-review
+   fix uses `npm run test:fix -- <reviewed-commit>`, which reruns T0 and does not repeat smoke.
 4. **The tree is clean:** `git status --short` prints nothing, and the branch is pushed.
 
 A branch that fails any of these goes back to its author with the reason.
@@ -58,19 +58,16 @@ every heading of `.github/pull_request_template.md`.
 
 ## 3. Rebase only if needed
 
-Fetch and rebase the pull request onto `origin/main`. If the patch is unchanged, keep its review and T1
-evidence and wait for CI again. A semantic conflict resolution changes code and requires a delta review and
-the relevant tests.
+Fetch and rebase the pull request onto `origin/main`. If the patch is unchanged, keep its review and local
+test evidence. A semantic conflict resolution changes code and requires a delta review and the relevant tests.
 
-## 4. Push and wait for CI
+## 4. Push the rebased branch
 
 ```sh
 git push --force-with-lease origin <branch>
-gh pr checks <number> --watch                        # CI on that exact head
 ```
 
-Documents-only pull requests start no CI run: `gh pr checks` reports no checks. Check that the diff really is
-only such files and go on.
+There is no hosted CI run. The PR carries the command results from `npm run test:pr`.
 
 ## 5. Merge
 
@@ -78,8 +75,8 @@ only such files and go on.
 git push origin <full sha of the branch head>:main
 ```
 
-- The sha is the head that CI went green on. Never `gh pr merge`, never a squash or merge button.
-- Rejected: `main` moved. Do not force anything; fetch, rebase and wait for CI again. Do not rerun E2E solely
+- The sha is the head on which the local checks passed. Never `gh pr merge`, never a squash or merge button.
+- Rejected: `main` moved. Do not force anything; fetch and rebase. Do not rerun E2E solely
   because the base moved.
 - The fast-forward marks the pull request merged.
 

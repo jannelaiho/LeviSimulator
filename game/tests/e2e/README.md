@@ -4,17 +4,17 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand on a machine with a GPU, once per pull request while CI and review are in progress, and before
-a release. It does not run in GitHub Actions (see "Not in CI" below).
+It runs by hand on a machine with a GPU, once per pull request while review is in progress, and before
+a release. It does not run in GitHub Actions.
 
 ## Which tests to run
 
 Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you open a pull request"):
 
 - **A pull request:** run `npm run test:pr` from `game/`. It runs T0 and the affected tests plus smoke while
-  CI and independent review are running. Merge immediately once all three gates pass.
-- **A blocking review fix:** run `npm run test:fix -- <reviewed-commit>`. Only tests mapped to the fix delta
-  run, without smoke. CI repeats the general checks.
+  independent review is running. Merge immediately once the local checks and review pass.
+- **A blocking review fix:** run `npm run test:fix -- <reviewed-commit>`. T0 runs again and only tests mapped
+  to the fix delta run, without smoke.
 - **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
 - **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
   release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the
@@ -28,7 +28,7 @@ ends with one of:
 
 - `ONLY="…"`: run those, e.g. `ONLY="sledhill-run|sanity|ios|touch|feed|social" npm run test:e2e -- <base> 3`;
 - `FULL`: the harness, the sim step or the world pipeline changed; do not run the whole suite unless the owner asked, run the tests whose files changed plus the smoke set;
-- `NONE`: nothing for this suite (documents, rules, CI, unit tests).
+- `NONE`: nothing for this suite (documents, rules or unit tests).
 
 The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
 in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
@@ -84,7 +84,7 @@ run again alone follow as `; flaky: <names>`; they count as passed and do not fa
 | Run a test that failed in the pool once more, alone, after the pool | | `E2E_RETRY` | `1` (`0`: no second run) |
 | Start the shared world at this minute of the day (clock2 only; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
 
-Output: `<out>/<test>.log` per test, `<out>/summary.md` (the table CI shows), `<out>/times.txt` (exit code and seconds per test, total), and
+Output: `<out>/<test>.log` per test, `<out>/summary.md` (the result table), `<out>/times.txt` (exit code and seconds per test, total), and
 screenshots in `<out>/shots/<test>_<label>.png`.
 
 To test a specific commit without touching your working tree, build it in a git worktree and start
@@ -210,12 +210,11 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `wheels` | `wheels.mjs` | Emote and equipment wheels from the keyboard, offline: arrows step one slot per press and reach every usable slot (flat ring, a ring of groups with Enter / Esc between them, the emote wheel), the phone picked with arrows + Enter, the player stays put while a wheel is open and walks again after; Y / I / Tab swap the open wheel in place (nothing highlighted, only the key that swapped picks on release, Space is no jump, no swap to emotes on skis) |
 | `maps` | `maps.mjs` | The reworked minimap and big map, offline: M opens the big map centred on you, a mouse drag pans, the wheel zooms about the cursor, − / = and the − button zoom, arrow keys pan, the centre button and C come back to you, a click on a place opens its card and Set waypoint makes it the target; after M closes it, the minimap points at the target from its rim in the right direction with the distance, and steps aside while the phone is open. A hotspot's card offers Teleport, which puts you there; straight after it says it is recharging, and on a lift it says why not. At 22:00 both maps go dark (never under the open big map) and pale again by day. Then on a phone (iPhone 13 landscape): Menu → Map, a one-finger drag pans, a pinch zooms, the − and centre buttons, × closes; a small minimap beside the clock, clear of the touch buttons and the money plate, opens the big map when tapped and steps aside for the phone and a wheel. Unit checks: `node tests/maps-unit.mjs` |
 
-## Not in CI
+## Local-only
 
-The suite used to run in GitHub Actions and was taken out: a standard runner has no GPU, so Chromium draws WebGL
+The suite is local: a standard hosted runner has no GPU, so Chromium draws WebGL
 with SwiftShader at a few frames a second, the simulation falls behind real time, and the tests time out (the
-profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s). CI (`ci.yml`) checks formatting
-and lint, type-checks, builds and runs the unit tests; this suite stays a local check.
+profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s).
 
 The software-rendering settings are still here for a machine without a GPU (slow, but it works):
 

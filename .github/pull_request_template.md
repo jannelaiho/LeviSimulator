@@ -9,8 +9,7 @@
 
 ## Checks
 
-- [ ] CI is green on the head commit
-- [ ] `npm run test:pr` passed (list the selected E2E tests and result below)
+- [ ] `npm run test:pr` passed on the head commit (list the selected E2E tests and result below)
 
 <!-- Which e2e tests ran, pass and fail counts, and any that skipped. -->
 <!-- Code changed by a blocking review fix uses `npm run test:fix -- REVIEWED_SHA`, not a full smoke rerun. -->
@@ -22,7 +21,7 @@
 
 ## Merge readiness
 
-- [ ] CI, independent review and the recorded E2E evidence cover the same code
+- [ ] Local checks, independent review and the recorded E2E evidence cover the same code
 
 ## Not verified
 

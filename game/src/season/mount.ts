@@ -38,6 +38,9 @@ import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fire
 import { SEASON_ENABLED } from "../flags";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { WEATHER_EVENTS_ENABLED } from "../flags";
+import type { Wheels } from "../player/wheels";
+import type { LocalHands } from "../hands/local";
+import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -51,6 +54,8 @@ export interface SeasonDeps {
   achieve?: (s: SimState, key: string) => void;
   /** drop the cached day plans (the season changes what is scheduled: extra Joulupukki rounds) */
   replan?: () => void;
+  wheels: Wheels;
+  hands: LocalHands;
 }
 
 const C = (h: string) => new THREE.Color(h);
@@ -59,8 +64,6 @@ const RED = C("#c8141c"),
   ELF = C("#2f7d3a"),
   BLACK = C("#141414");
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
-
-type RocketState = SimState & { seasonRockets?: number; seasonGifts?: string[] };
 
 /** Where the season's things stand: [x, z, yaw] each; the stalls and the stand face +z (sin yaw, cos yaw). */
 export interface SeasonSpots {
@@ -209,6 +212,7 @@ export class SeasonWx {
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
     o.scene.add(this.fw.group);
     o.extras.push(this.actors.draw as (c: unknown) => void);
+    o.wheels.equipExtras.push((s) => rocketWheelSlots(s, () => this.lightRocket(s), o.hands.canCue()));
     o.scene.traverse((x) => {
       if ((x as THREE.HemisphereLight).isHemisphereLight && !this.hemi) this.hemi = x as THREE.HemisphereLight;
     });
@@ -472,9 +476,7 @@ export class SeasonWx {
       priority: PRIORITY.door - 10,
       focus: "static",
       label: (s) =>
-        SEASON_ENABLED && this.nearStand(s)
-          ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${((s as RocketState).seasonRockets ?? 0) ? ` (you have ${(s as RocketState).seasonRockets})` : ""}`
-          : null,
+        SEASON_ENABLED && this.nearStand(s) ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${rocketCount(s) ? ` (you have ${rocketCount(s)})` : ""}` : null,
       run: (s) => this.buyRockets(s),
       at: () => this.standSpots[0] ?? null,
     });
@@ -483,11 +485,7 @@ export class SeasonWx {
       priority: PRIORITY.event - 15, // minor: E only when no real target wants it; above the happenings' sparkler (also minor)
       minor: true,
       ambient: true,
-      label: (s) => {
-        const n = (s as RocketState).seasonRockets ?? 0;
-        if (!SEASON_ENABLED || n <= 0 || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;
-        return `Light a rocket (${n} left)`;
-      },
+      label: (s) => rocketActionLabel(s, this.o.hands.canCue()),
       run: (s) => this.lightRocket(s),
     });
     registerAction({
@@ -554,9 +552,9 @@ export class SeasonWx {
       return;
     }
     s.stats.money -= p;
-    const r = s as RocketState;
-    r.seasonRockets = (r.seasonRockets ?? 0) + 3;
+    s.seasonRockets = rocketCount(s) + 3;
     const inWin = season().id === "nye";
+    cueHand({ kind: "take", item: "rocket", at: this.standSpots[0] ?? null, pocket: true });
     s.events.push({
       text: inWin
         ? `Rasse hands over three rockets. "Point the pointy end up. E to light, away from things. Not at the hotel."`
@@ -566,9 +564,10 @@ export class SeasonWx {
     audio.play("cash", null, { bus: "ui" });
   }
   private lightRocket(s: SimState): void {
-    const r = s as RocketState;
-    if (!r.seasonRockets) return;
-    r.seasonRockets--;
+    const n = rocketCount(s);
+    if (!n || !rocketActionLabel(s, this.o.hands.canCue())) return;
+    s.seasonRockets = n - 1;
+    cueHand({ kind: "light", item: "rocket" });
     const p = s.player;
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);
@@ -617,13 +616,12 @@ export class SeasonWx {
 
   // ------------------------------------------------------------------ elves
   private giftTaken(s: SimState, key: string): boolean {
-    return ((s as RocketState).seasonGifts ?? []).includes(key);
+    return (s.seasonGifts ?? []).includes(key);
   }
   private takeGift(s: SimState): void {
     const e = this.elfNear;
     if (!e) return;
-    const r = s as RocketState;
-    r.seasonGifts = [...(r.seasonGifts ?? []).slice(-20), e.key];
+    s.seasonGifts = [...(s.seasonGifts ?? []).slice(-20), e.key];
     if (s.stats.intox > 45) {
       s.events.push({ text: 'The tonttu checks a list, then your breath, then hands you a lump of coal. "Joulupukki sees the bar tab."', kind: "bad" });
       cueHand({ kind: "take", item: "coal", at: e, pocket: true });

@@ -2,7 +2,7 @@
 // the live state now, then both fast-forwarded (same debug clock offset) into the next blizzard, and the
 // season from the real date (no override) and from a ?date= override (New Year window).
 import { chromium } from "playwright";
-import { GPU_ARGS, sleep, check, exception, finish, watchErrors, checkNoErrors, boot, sharedClock } from "../lib.mjs";
+import { GPU_ARGS, sleep, check, exception, finish, watchErrors, checkNoErrors, boot, sharedClock, until } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
 async function player(q = "") {
@@ -68,6 +68,34 @@ try {
   await sleep(1200);
   const [a3, b3] = await Promise.all([snap(A), snap(B)]);
   check(a3.season === "nye" && b3.season === "nye" && a3.date === b3.date, `date override: both ${a3.season} on ${a3.date}`);
+  // the seasonal field is the only rocket quantity: the normal Gear inventory reads it and spends it through the
+  // same action as E
+  await A.evaluate(() => {
+    window.__levi.state.seasonRockets = 2;
+    window.__levi.state.player.mode = "walk";
+    window.__levi.state.player.speed = 0;
+    window.__levi.state.player.grounded = true;
+    window.__levi.state.interior = null;
+  });
+  await A.keyboard.down("KeyI");
+  const open = await until(A, () => window.__levi.wheels.info.open === "tabs" && window.__levi.wheels.info.focus === "gear");
+  const info = await A.evaluate(() => window.__levi.wheels.info);
+  const rockets = info.stacks.findIndex((s) => s.labels.includes("Light a rocket"));
+  check(open && rockets >= 0, `rockets appear in Gear (${info.stacks[rockets]?.labels.join(" · ") ?? "missing"})`);
+  if (rockets >= 0) await A.keyboard.press(`Digit${rockets + 1}`);
+  await A.keyboard.up("KeyI");
+  const spent = await until(A, () => window.__levi.state.seasonRockets === 1);
+  check(!!spent, "using the rocket inventory slot spends exactly one rocket");
+  const local = await A.evaluate(() => {
+    const act = window.__levi.hands.cur();
+    return { kind: act?.kind, vessel: act?.vessel, pocket: act?.pocket };
+  });
+  check(local.kind === "light" && local.vessel === 17 && local.pocket === false, "lighting queues the rocket hand action with the correct vessel");
+  const held = await until(A, () => window.__levi.avatar.pose.held === 17 && window.__levi.avatar.pose.shR > 0.5);
+  check(!!held, "the local avatar visibly holds the rocket in the lighting pose");
+  const idA = await A.evaluate(() => window.__leviNet.selfId);
+  const remote = await until(B, (id) => window.__levi.hands.remote.current(id) === "light:17", idA);
+  check(!!remote, "the other player receives the rocket-light hand animation");
   checkNoErrors("weather A", A);
   checkNoErrors("weather B", B);
 } catch (e) {

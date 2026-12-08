@@ -106,6 +106,10 @@ ok(
 );
 ok(fullMembers[fam("skis").members[0]].key === "f7", "skis: 'on / off' first");
 ok(extraMember("Headlamp on").key === extraMember("Headlamp off").key, "a relabelled pocket thing keeps its key");
+ok(extraMember("Light a rocket").fam === "weapon" && extraMember("Light a rocket").key === "rocket", "rockets stack with firecrackers in Weapons");
+const ownedRocket = { ...extraMember("Light a rocket"), rank: 1, disabled: true, showWhenDisabled: true };
+const withOwnedRocket = stackGear([fx(2), ownedRocket], new Map());
+ok(withOwnedRocket[2].members.length === 2, "owned unavailable stock stays reachable beside a usable member of its stack");
 // an empty family: a placeholder greyed (the keys of the others stay); the pockets collapse
 const bare = stackGear([fx(0, true), fx(1, true), fx(2, true), fx(3, true), fx(4), fx(5), fx(6, true), fx(7, true), fx(8, true)], new Map());
 ok(bare.length === 7 && bare[2].members.length === 1 && bare[2].members[0] === 2, "nothing usable: one greyed placeholder ('No weapon'), slot 3 stays slot 3");

@@ -53,10 +53,13 @@ export const PART = {
   Mug: 31,
   Food: 32,
   Small: 33,
+  Rocket: 34,
 } as const;
-const PART_COUNT = 34;
+const PART_COUNT = 35;
 /** Instances per character for each part (limbs come in pairs). Props are rare: fraction of capacity. */
-const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05]; // (bum2) + Cig; hand-held things last
+const PER_CHAR = [
+  1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
+]; // (bum2) + Cig; hand-held things last
 
 // Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
@@ -1218,6 +1221,13 @@ function foodGeo(): THREE.BufferGeometry {
 function smallGeo(): THREE.BufferGeometry {
   return prep(new THREE.BoxGeometry(1, 1, 1));
 }
+/** a hand-held firework: red tube and pointed nose on a short launch stick */
+function rocketGeo(): THREE.BufferGeometry {
+  const tube = prep(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 6)).translate(0, 0.08, 0);
+  const nose = fixed(new THREE.ConeGeometry(0.024, 0.07, 6), 0xdedede).translate(0, 0.235, 0);
+  const stick = fixed(new THREE.BoxGeometry(0.006, 0.2, 0.006), 0xa8753f).translate(0, -0.14, 0);
+  return merge(tube, nose, stick);
+}
 
 function badgeGeo(): THREE.BufferGeometry {
   return merge(prep(roundBox(0.2, 0.06, 0.02)).translate(0, 0.33, 0.142), prep(roundBox(0.06, 0.2, 0.02)).translate(0, 0.33, 0.142));
@@ -1435,6 +1445,7 @@ function geometries(): THREE.BufferGeometry[] {
     mugGeo(),
     foodGeo(),
     smallGeo(),
+    rocketGeo(),
   ];
   // part default roughness for whatever wasn't set (props: painted / plastic)
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
@@ -1684,6 +1695,7 @@ const HELD: (HeldLook | undefined)[] = [
   held(PART.Small, 0xb8282c, 0.09, 0.08, 0.09), // wrapped gift
   held(PART.Small, 0x3d7fd0, 0.086, 0.055, 0.004), // card (lift pass, rental slip)
   held(PART.Small, 0x1c1c1e, 0.05, 0.045, 0.05), // lump of coal
+  held(PART.Rocket, 0xb8282c), // firework rocket
 ];
 
 export class CharacterBatch {

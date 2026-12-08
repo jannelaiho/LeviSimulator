@@ -43,6 +43,7 @@ const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausag
 export function actDur(kind: ActKind | "offer", v: Vessel): number {
   if (kind === "give") return GIVE_S;
   if (kind === "take") return TAKE_S;
+  if (kind === "light") return 1.15;
   if (kind === "offer") return OFFER_MAX_S;
   if (kind === "eat") return EAT_S[v] ?? 2.0;
   return DRINK_S[v] ?? 1.3;
@@ -144,6 +145,7 @@ export function vesselOf(item: string): Vessel {
   if (item === "eur" || item === "cash") return VESSEL.cash;
   if (item === "gift") return VESSEL.gift;
   if (item === "coal") return VESSEL.coal;
+  if (item === "rocket") return VESSEL.rocket;
   if (CARDS.has(item)) return VESSEL.card;
   if (item === "carrot") return VESSEL.sausage;
   return VESSEL.glass;
@@ -160,6 +162,7 @@ export function consumeKind(item: string): "eat" | "drink" | null {
 export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket: boolean): boolean {
   if (kind === "give") return at < RELEASE_AT * dur;
   if (kind === "take") return at >= GRIP_AT * dur && (!pocket || at < STOW_AT * dur);
+  if (kind === "light") return at < 0.78 * dur;
   return true;
 }
 
@@ -231,7 +234,7 @@ export class ActQueue {
   readonly wait: Act[] = [];
 
   push(a: Act): Act | null {
-    const handOver = a.kind === "give" || a.kind === "take" || a.kind === "offer";
+    const handOver = a.kind === "give" || a.kind === "take" || a.kind === "offer" || a.kind === "light";
     if (!this.cur || handOver) {
       if (handOver) this.wait.length = 0;
       this.cur = a;

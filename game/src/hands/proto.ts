@@ -17,10 +17,11 @@
 export const HANDS_QID = "hands";
 
 /** Wire codes of the actions (never renumber). */
-export const ACT = { give: 1, take: 2, eat: 3, drink: 4 } as const;
+export const ACT = { give: 1, take: 2, eat: 3, drink: 4, light: 5 } as const;
 export type ActKind = keyof typeof ACT;
-export const ACT_MAX = 4;
-export const actName = (code: number): ActKind | null => (code === 1 ? "give" : code === 2 ? "take" : code === 3 ? "eat" : code === 4 ? "drink" : null);
+export const ACT_MAX = 5;
+export const actName = (code: number): ActKind | null =>
+  code === 1 ? "give" : code === 2 ? "take" : code === 3 ? "eat" : code === 4 ? "drink" : code === 5 ? "light" : null;
 
 /**
  * What is in the hand (wire codes, never renumber; src/npc/rig.ts draws each). 0 = nothing (an empty hand reaching).
@@ -43,9 +44,10 @@ export const VESSEL = {
   gift: 14,
   card: 15,
   coal: 16,
+  rocket: 17,
 } as const;
 export type Vessel = (typeof VESSEL)[keyof typeof VESSEL];
-export const VESSEL_MAX = 16;
+export const VESSEL_MAX = 17;
 
 /** flags bit 0: the item goes into a pocket at the end of a take (else it stays in the hand) */
 export const HAND_POCKET = 1;
@@ -59,7 +61,9 @@ const isInt = (v: unknown, lo: number, hi: number): boolean => typeof v === "num
 /** Server-side check of a "hands" quest message (on top of validQuest). `s` = the sender's last state. */
 export function validHands(op: string, d: readonly unknown[], s: St): boolean {
   if (op !== "pass" || d.length !== 4 || !s || !MODES_OK.has(s[4] as number)) return false;
-  return isInt(d[0], 1, ACT_MAX) && isInt(d[1], 0, VESSEL_MAX) && isInt(d[2], -1, 4095) && isInt(d[3], 0, HAND_POCKET);
+  if (!isInt(d[0], 1, ACT_MAX) || !isInt(d[1], 0, VESSEL_MAX) || !isInt(d[2], -1, 4095) || !isInt(d[3], 0, HAND_POCKET)) return false;
+  if (d[0] === ACT.light) return d[1] === VESSEL.rocket && d[2] === -1 && d[3] === 0 && ((s[4] as number) === 0 || (s[4] as number) === 1);
+  return true;
 }
 
 export interface HandMsg {

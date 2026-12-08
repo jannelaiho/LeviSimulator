@@ -76,6 +76,8 @@ export interface EquipSlot extends WheelSlot {
   group?: string;
   /** which inventory entry the slot is about, for dropping it (src/drops/sim.ts DropWhat) */
   what?: string;
+  /** keep owned stock in a tabbed stack even while it cannot be used */
+  showWhenDisabled?: boolean;
 }
 
 /** Dropping the highlighted slot's thing (src/drops): G on the wheel, a long touch on a fan slot. */

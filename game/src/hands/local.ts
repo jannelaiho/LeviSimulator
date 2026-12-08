@@ -70,6 +70,13 @@ export class LocalHands {
     }
     this.hints(s);
     if (paused) return;
+    const next = this.q.step(dt, this.canCue());
+    if (next) this.announce(next);
+  }
+
+  /** Whether a new cue can play now, using the same gate as the queue's current action. */
+  canCue(): boolean {
+    const s = this.d.getState();
     const p = s.player;
     const f = this.d.fight(FIGHT);
     const g = GATE;
@@ -79,8 +86,7 @@ export class LocalHands {
     g.fighting = f.swing;
     g.down = f.down || !!p.liftDrop;
     g.busy = this.armsBusy || (p.mode === "inside" && roomBusy(this.d.roomAnim()));
-    const next = this.q.step(dt, canPlay(g));
-    if (next) this.announce(next);
+    return canPlay(g);
   }
 
   /** Avatar hook (outdoors; also runs, unseen, indoors). */
@@ -110,7 +116,7 @@ export class LocalHands {
   /** A cue from other code (./cue.ts). */
   cue(c: HandCue): void {
     const s = this.d.getState();
-    const target = c.body ?? (c.kind === "give" || c.kind === "take" ? this.partner(s) : null);
+    const target = c.body ?? ((c.kind === "give" || c.kind === "take") && c.at === undefined ? this.partner(s) : null);
     const at = target ?? c.at ?? null;
     this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
   }

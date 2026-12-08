@@ -384,7 +384,15 @@
     },
     "wxseason": {
       "script": "weather-season.mjs",
-      "covers": ["game/src/weather/", "game/src/season/"]
+      "covers": [
+        "game/src/weather/",
+        "game/src/season/",
+        "game/src/hands/cue.ts",
+        "game/src/hands/local.ts",
+        "game/src/hands/pose.ts",
+        "game/src/hands/proto.ts",
+        "game/src/hands/timing.ts"
+      ]
     },
     "streets": {
       "script": "streets.mjs",

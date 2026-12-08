@@ -8,7 +8,7 @@ import { ICON, svg } from "../ui/touch";
 import { EMOTES } from "./emotes";
 
 /** id: what it is, where a label changes with its state (a gun: "gun:rifle"); what: the inventory entry it drops (src/drops) */
-export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string };
+export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string; showWhenDisabled?: boolean };
 
 /** the key that drops the highlighted thing while the gear wheel is open */
 export const DROP_KEY = "KeyG";
@@ -90,7 +90,7 @@ export const HELD_LABEL = /^(Headlamp off|Lower the binoculars|Zip up|Stop the c
 export function pocketIcon(label: string): string {
   const l = label.toLowerCase();
   if (/thermos|sausage|pulla/.test(l)) return ICON.drink;
-  if (/firecracker/.test(l)) return EXTRA_ICON.spark;
+  if (/firecracker|rocket/.test(l)) return EXTRA_ICON.spark;
   if (/headlamp/.test(l)) return EXTRA_ICON.lamp;
   if (/binocular/.test(l)) return EXTRA_ICON.binoc;
   if (/sled/.test(l)) return ICON.sled;

@@ -7,7 +7,7 @@ import type { Body } from "../npc/common";
 
 export interface HandCue {
   /** what the player does */
-  kind: "give" | "take" | "eat" | "drink";
+  kind: "give" | "take" | "eat" | "drink" | "light";
   /** an item id, a found thing, or a hand-over kind: "cig", "pack", "eur", "gift", "coal" (src/hands/timing.ts vesselOf) */
   item: string;
   /** the NPC on the other side: it turns to the player and does the other half */

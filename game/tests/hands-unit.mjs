@@ -66,12 +66,14 @@ ok(
     vesselOf("pack") === VESSEL.pack &&
     vesselOf("eur") === VESSEL.cash &&
     vesselOf("gift") === VESSEL.gift &&
-    vesselOf("coal") === VESSEL.coal,
+    vesselOf("coal") === VESSEL.coal &&
+    vesselOf("rocket") === VESSEL.rocket,
   "hand-over things",
 );
 
 // ---------------------------------------------------------------- durations
 ok(GIVE_S >= 0.8 && GIVE_S <= 1.2 && TAKE_S >= 0.8 && TAKE_S <= 1.2, `a hand-over takes ~1 s (${GIVE_S} / ${TAKE_S})`);
+ok(actDur("light", VESSEL.rocket) > TAKE_S && actDur("light", VESSEL.rocket) < 1.4, "lighting a rocket is a short hand action");
 const eats = [VESSEL.bun, VESSEL.sausage, VESSEL.meal].map((v) => actDur("eat", v));
 ok(
   eats.every((d) => d >= 1.5 && d <= 2.5),
@@ -94,6 +96,10 @@ for (let t = 0; t <= 1.2; t += 0.01) {
 }
 ok(both <= 0.05 / 0.01 + 1 && none <= 0.06 / 0.01 + 1, `the item is never in both hands (or neither) for long (${both} / ${none} samples)`);
 ok(!heldAt("take", 0.98 * TAKE_S, TAKE_S, true) && heldAt("take", 0.98 * TAKE_S, TAKE_S, false), "into a pocket: gone at the end; into the hand: still there");
+ok(
+  heldAt("light", 0.5, actDur("light", VESSEL.rocket), false) && !heldAt("light", 1, actDur("light", VESSEL.rocket), false),
+  "the rocket leaves the hand as it launches",
+);
 
 // ---------------------------------------------------------------- chaining and cancelling
 {
@@ -226,6 +232,7 @@ const base0 = () => ({
     ["drink", VESSEL.shot],
     ["drink", VESSEL.mug],
     ["offer", VESSEL.cig],
+    ["light", VESSEL.rocket],
   ]) {
     const a = newAct(kind, v, Math.PI / 2);
     for (let t = 0; t < Math.min(a.dur, 3); t += 0.05) {
@@ -241,6 +248,11 @@ const base0 = () => ({
   ok(finite, "every pose value stays finite");
   ok(mouth > 10 && tipped > 2, `food and drink reach the mouth (${mouth} frames) and drinks tip up (${tipped})`);
   const p = base();
+  const rocket = newAct("light", VESSEL.rocket);
+  rocket.t = 0.7;
+  handPose(p, rocket, F);
+  ok(p.held === VESSEL.rocket && p.shR > 0.8, "lighting: the rocket is visible in the outstretched hand");
+  p.held = 0;
   const a = newAct("give", VESSEL.cash, Math.PI / 2);
   a.t = 0.5;
   handPose(p, a, F);
@@ -314,6 +326,15 @@ const walk = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""],
   inside = [0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, "v1"],
   drive = [0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, ""];
 ok(validHands("pass", w, walk) && validHands("pass", w, inside), "new server: accepted on foot and indoors");
+const lit = handsToWire({ act: "light", vessel: VESSEL.rocket, face: NaN, pocket: false });
+ok(validHands("pass", lit, walk) && handsFromWire("pass", lit).act === "light", "new server and client: rocket-light action round trips");
+ok(
+  !validHands("pass", handsToWire({ act: "light", vessel: VESSEL.rocket, face: NaN, pocket: true }), walk) &&
+    !validHands("pass", handsToWire({ act: "light", vessel: VESSEL.bottle, face: NaN, pocket: false }), walk) &&
+    !validHands("pass", lit, inside) &&
+    !validHands("pass", handsToWire({ act: "light", vessel: VESSEL.rocket, face: 0, pocket: false }), walk),
+  "new server: malformed rocket-light actions are refused",
+);
 ok(!validHands("pass", w, drive) && !validHands("pass", w, null), "new server: refused while driving / without a state");
 ok(
   !validHands("mark", w, walk) &&

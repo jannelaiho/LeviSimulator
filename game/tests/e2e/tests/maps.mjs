@@ -44,6 +44,37 @@ try {
   check(await until(page, () => window.__levi.maps.big.debugState().hits > 5), "places you can use have icons");
   check(await until(page, () => !window.__levi.maps.mini.debugState().shown), "the minimap is hidden under the big map");
   await shot(page, "open");
+  const tilePass = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const big = window.__levi.maps.big;
+        const seen = [];
+        let frames = 0;
+        const pan = () => {
+          big.pan(12, 3);
+          const state = big.debugState();
+          seen.push([state.tileBand, state.wantedBand, state.tilesComplete]);
+          if (++frames < 45) return requestAnimationFrame(pan);
+          resolve(seen);
+        };
+        requestAnimationFrame(pan);
+      }),
+  );
+  check(
+    tilePass.every(([shown, wanted, complete]) => shown >= wanted && shown <= 5 && complete),
+    `the map publishes every tile of one complete band while settling (${tilePass.map((p) => p.join("/")).join(", ")})`,
+  );
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  const large = await until(page, () => {
+    const state = window.__levi.maps.big.debugState();
+    return state.w > 1200 && state.settled && state;
+  });
+  check(
+    !!large && large.tilesComplete && large.tileBand === large.wantedBand && large.tiles <= 40,
+    `low graphics keeps a complete large viewport inside its tile cache (${large?.tiles ?? "no"} tiles)`,
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await until(page, () => window.__levi.maps.big.debugState().w < 1100 && window.__levi.maps.big.debugState().settled);
   const preview = await page.evaluate(() => {
     const big = window.__levi.maps.big;
     const p = big.placesOnScreen()[0];

@@ -17,10 +17,16 @@ import {
   sightRange,
   canSeeFrom,
   searchPoints,
+  roadCheckRate,
   SEE_GRACE,
   SEARCH_FOR,
   VIEW_MIN,
   VIEW_MAX,
+  ROAD_CHECK_BASE,
+  ROAD_CHECK_HEAT_FROM,
+  ROAD_CHECK_HEAT_SCALE,
+  ROAD_CHECK_SNOWY,
+  ROAD_CHECK_SPEED,
   SP_LKP,
   SP_AHEAD,
   SP_DOOR,
@@ -138,6 +144,21 @@ const step = (it, s, dt = 0.1) => {
 // --- search duration scales with level
 ok(searchFor(1) < searchFor(2) && searchFor(2) < searchFor(3), `search duration by level ${SEARCH_FOR.slice(1).join("/")} s`);
 ok(searchFor(0) === searchFor(1) && searchFor(9) === searchFor(3), "level clamped to 1..3");
+
+// --- roadside response: a single petty theft stays on the record without an eager dispatch
+{
+  const clean = roadCheckRate({ heat: 0, intox: 0, snowy: false, speed: 8 });
+  const theft = roadCheckRate({ heat: 8, intox: 0, snowy: true, speed: 8 });
+  const threshold = roadCheckRate({ heat: ROAD_CHECK_HEAT_FROM, intox: 0, snowy: true, speed: 8 });
+  const repeat = roadCheckRate({ heat: ROAD_CHECK_HEAT_FROM + 10, intox: 0, snowy: true, speed: 8 });
+  const serious = roadCheckRate({ heat: 40, intox: 0, snowy: false, speed: 8 });
+  const drunk = roadCheckRate({ heat: 0, intox: 60, snowy: false, speed: 8 });
+  const fast = roadCheckRate({ heat: 0, intox: 0, snowy: false, speed: 30 });
+  ok(clean === ROAD_CHECK_BASE, "clean driving keeps the rare random check");
+  ok(theft === threshold && threshold === ROAD_CHECK_BASE + ROAD_CHECK_SNOWY, "one car theft adds no dispatch hazard below the heat floor");
+  ok(near(repeat - threshold, 10 * ROAD_CHECK_HEAT_SCALE), "repeated offences make a response likelier");
+  ok(serious > repeat && drunk > clean && fast === ROAD_CHECK_BASE + ROAD_CHECK_SPEED, "serious heat, drunk and fast driving still bring police");
+}
 
 // --- view range
 {

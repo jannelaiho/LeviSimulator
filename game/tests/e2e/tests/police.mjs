@@ -1,9 +1,38 @@
-// Police: start a brawl, get the heat up: the poliisi van arrives, officers get out and chase; then run away.
+// Police: stealing a car records the crime without an immediate response; serious heat still calls a van and pursuit.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await boot(page);
+await page.evaluate(() => {
+  const L = window.__levi;
+  const c = L.drive.takeables().filter((t) => t.kind === "car")[0];
+  L.commands.push({ type: "teleport", x: c.x + 2, z: c.z });
+  L.commands.push({ type: "drive", cmd: { a: "enterProp", propId: c.id, kind: "car", x: c.x, z: c.z, yaw: c.yaw + Math.PI, color: c.color } });
+});
+const stolen = await until(page, () => window.__levi.state.player.mode === "drive", null, 8000);
+const petty = await page.evaluate(() => {
+  const s = window.__levi.state;
+  const d = s.drive;
+  const v = d.vehicles.find((q) => q.id === d.current);
+  return {
+    stolen: !!v?.stolen,
+    driveHeat: d.heat,
+    wantedHeat: s.brawl?.heat ?? 0,
+    reason: s.wanted?.reason ?? "",
+    phase: s.wanted?.phase ?? "none",
+    police: !!d.police,
+  };
+});
+console.log("after stealing a car", JSON.stringify(petty));
+check(
+  !!stolen && petty.stolen && petty.driveHeat > 0 && petty.wantedHeat > 0 && /theft/.test(petty.reason),
+  `the theft remains consequential (${petty.driveHeat.toFixed(0)} drive / ${petty.wantedHeat.toFixed(1)} wanted heat)`,
+);
+check(petty.phase === "none" && !petty.police, "one petty theft does not immediately call a pursuit");
+await page.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
+await until(page, () => window.__levi.state.player.mode !== "drive", null, 5000);
+
 // start a brawl: throw haymakers (each one runs to its end before the next)
 let thrown = 0;
 for (let i = 0; i < 4; i++) {

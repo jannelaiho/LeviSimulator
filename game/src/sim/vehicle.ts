@@ -18,7 +18,7 @@ import type { DriveCommand, DriveState, PoliceState, TaxiState, VehicleKind, Veh
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
-import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, searchPoints } from "./policeIntel"; // (policeintel)
+import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints } from "./policeIntel";
 import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
@@ -1527,11 +1527,12 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   if (d.policeCd > 0) return;
   const sp = VEHICLE_SPECS[v.kind];
   if (!sp.licence) return; // drunk on a kick sled: legal, sadly
-  let rate = intox > 15 ? 0.008 + 0.03 * ((intox - 15) / 85) : 0.0004; // random breath tests: rare
-  rate += d.heat * 0.0006;
-  if ((v.snow ?? 0) > 0.5 || (v.screen ?? 0) > 0.5) rate += 0.006; // lumiukko-auto
-
-  if (Math.abs(v.speed) > 25) rate += 0.01;
+  const rate = roadCheckRate({
+    heat: d.heat,
+    intox,
+    snowy: (v.snow ?? 0) > 0.5 || (v.screen ?? 0) > 0.5,
+    speed: v.speed,
+  });
   if (rand(s) >= rate * dt) return;
   // appear behind, on our own trail
   const police = {

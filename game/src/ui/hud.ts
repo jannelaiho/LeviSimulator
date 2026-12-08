@@ -343,13 +343,9 @@ const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.sh
 /** Key names get a keycap; any other <b> (e.g. "POLIISI!") is just bold. */
 const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
 function promptHtml(p: string): string {
-  const html = stripEmoji(p)
+  return stripEmoji(p)
     .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))
     .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>'); // hidden ":" keeps the text "E: Enter"
-  return html
-    .split(" · ")
-    .map((part, i) => `<span class="prompt-part">${i ? '<i class="prompt-sep"> · </i>' : ""}${part}</span>`)
-    .join("");
 }
 
 export function escapeHtml(s: string): string {

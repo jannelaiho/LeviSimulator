@@ -208,14 +208,22 @@ try {
     await A.keyboard.press("Digit1");
     await A.keyboard.press("Digit3");
     await A.keyboard.press("KeyI");
-    await A.keyboard.press("Digit3");
-    await A.keyboard.press("KeyG");
+    const triedGunDrop = await A.evaluate(() => {
+      const wheel = window.__levi.wheels.one;
+      const entry = wheel.slotEntry[2];
+      if (entry?.what !== "gun:rifle") return false;
+      wheel.dropAt(2);
+      return true;
+    });
     await A.keyboard.press("Escape");
     await A.keyboard.down("KeyG");
     const noGuard = await A.evaluate(() => !window.__leviBrawl.guarding);
     await A.keyboard.up("KeyG");
     const stillClimbing = await A.evaluate(() => window.__levi.state.player.clm?.k === 7);
-    check(noGuard && stillClimbing && (await actionState()) === beforeGunActions, "the ladder blocks legacy equipment, gun and wheel-drop inputs");
+    check(
+      triedGunDrop && noGuard && stillClimbing && (await actionState()) === beforeGunActions,
+      "the ladder blocks legacy equipment, gun and wheel-drop inputs",
+    );
     await A.evaluate(() => {
       window.__levi.state.crime.guns = {};
       window.__levi.state.crime.weapon = null;

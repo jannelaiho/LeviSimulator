@@ -1,15 +1,15 @@
 /**
- * (navcol) Cheap NPC-vs-building collision for crowds. Same footprints (world.features.buildings) and the same
- * circle-vs-polygon push-out as the player's World.collide, but behind a fine 4 m cell hash with per-building
- * bounding boxes, so the common case (open snow, no building within reach) is one Map lookup. No allocations per
- * call: results go to the module-level OUT.
+ * Cheap NPC collision for crowds. Buildings use a fine 4 m hash; the shared world collision pass handles smaller
+ * solids such as props. Neither allocates per move: results go to module-level scratch values.
  *
  *  - pushOut(x, z, r): move a circle out of every footprint it overlaps (OUT.x / OUT.z, OUT.nx / OUT.nz = last wall normal)
  *  - blocked(x, z, r): spawn / placement validity test (popin & co. can call spotFree() before placing someone)
- *  - slideMove(): move a body by (mx, mz), slide along walls, and when it walks head-on into one, follow the wall
+ *  - slideSolidMove(): move a body by (mx, mz), slide along walls and props, and when it walks head-on into one, follow
+ *    the obstacle
  *    (tangent, side chosen towards the goal) for a moment instead of grinding: chasers / fleers round corners.
  */
 import type { World } from "../types";
+import * as THREE from "three";
 
 const CELL = 4;
 /** largest radius callers use (reindeer 0.8 * scale, moose / bears call World.collide themselves) */
@@ -20,6 +20,7 @@ export type WallWorld = { features?: Pick<World["features"], "buildings"> };
 
 /** results of the last call (no allocation) */
 export const OUT = { x: 0, z: 0, nx: 0, nz: 0 };
+const SOLID_PROBE = new THREE.Vector3();
 /** A/B switch for tests (window.__navcolWalls.off = true: NPC walls off, the old behaviour) */
 export const WALLS_DEBUG: { off: boolean; walls?: Walls; calls: number } = { off: false, calls: 0 };
 (globalThis as { __navcolWalls?: typeof WALLS_DEBUG }).__navcolWalls = WALLS_DEBUG;
@@ -325,6 +326,48 @@ export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number,
     mem.wallS = Math.abs(cr) > len * 0.1 ? (cr > 0 ? -1 : 1) : (mem.wallS ?? 1);
     mem.wallNx = nx;
     mem.wallNz = nz;
+    mem.wallT = 1.1;
+  }
+  return true;
+}
+
+/**
+ * Move around buildings and the world's smaller solids. A solid collision starts the same short tangent-following
+ * memory as a building collision, so a pedestrian does not stop against a round prop such as a hot tub.
+ */
+export function slideSolidMove(
+  world: Pick<World, "collide">,
+  walls: Walls,
+  b: { x: number; z: number },
+  mx: number,
+  mz: number,
+  r: number,
+  feetY: number,
+  mem: WallMem | null,
+  dt: number,
+): boolean {
+  const x0 = b.x,
+    z0 = b.z;
+  const wallHit = slideMove(walls, b, mx, mz, r, mem, dt);
+  if (WALLS_DEBUG.off) return wallHit;
+  const cx = b.x,
+    cz = b.z;
+  SOLID_PROBE.set(cx, feetY, cz);
+  if (!world.collide(SOLID_PROBE, r, feetY)) return wallHit;
+  b.x = SOLID_PROBE.x;
+  b.z = SOLID_PROBE.z;
+  const moved = Math.hypot(b.x - x0, b.z - z0);
+  const len = Math.hypot(mx, mz);
+  const nx = b.x - cx,
+    nz = b.z - cz;
+  const nl = Math.hypot(nx, nz);
+  if (mem && nl > 1e-4 && len > 1e-4 && (mem.wallT ?? 0) <= 0 && moved < len * 0.5) {
+    const ox = nx / nl,
+      oz = nz / nl;
+    const cross = mx * oz - mz * ox;
+    mem.wallS = Math.abs(cross) > len * 0.1 ? (cross > 0 ? -1 : 1) : (mem.wallS ?? 1);
+    mem.wallNx = ox;
+    mem.wallNz = oz;
     mem.wallT = 1.1;
   }
   return true;

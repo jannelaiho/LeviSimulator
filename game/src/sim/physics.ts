@@ -436,6 +436,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   if (p.grounded) {
     // Worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
     if (skiCrestLaunch(ny, h, v, dt)) {
+      w.normalAt(nx, nz, N);
       p.vy += skiCrestPop(v, N.y);
       p.grounded = false;
       p.airTime = 0;

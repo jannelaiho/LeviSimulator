@@ -325,6 +325,7 @@ export class BrawlGlue {
 
   /** A fight input went down (keyboard via main.ts, touch buttons, tests). */
   press(a: CombatAction): void {
+    if (this.busy()) return;
     switch (a) {
       case "punch":
         return this.swing("punch");
@@ -361,7 +362,7 @@ export class BrawlGlue {
 
   /** Guard key held (main.ts: Space then dodges instead of jumping). */
   get guarding(): boolean {
-    return this.guardOn || this.guardHold >= 0;
+    return !this.busy() && (this.guardOn || this.guardHold >= 0);
   }
 
   /** Kick: the move depends on what's going on (running / airborne, somebody lying in front, tap or hold). */

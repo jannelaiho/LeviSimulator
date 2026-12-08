@@ -163,6 +163,9 @@ try {
   });
   if (check(hl?.kind === "ladder", `the player's hotel has a wall ladder (${hl ? `${(hl.step - hl.foot).toFixed(1)} m` : "-"})`)) {
     check(await toLadder(hl), "Space at the hotel's ladder climbs it");
+    await A.evaluate(() => {
+      window.__leviSnow.scoop = { t: 0, dur: 1, holding: false, big: false, packing: false };
+    });
     await A.keyboard.press("KeyE");
     await A.keyboard.press("KeyQ");
     await A.keyboard.press("KeyR");
@@ -172,7 +175,28 @@ try {
       null,
       2000,
     );
-    check(!!noActions, "the ladder blocks context actions and snowball scooping");
+    check(!!noActions, "the ladder cancels a scoop and blocks context actions");
+    const actionState = () =>
+      A.evaluate(() =>
+        JSON.stringify({
+          mode: window.__levi.state.player.mode,
+          weapon: window.__levi.state.crime?.weapon?.id ?? null,
+          hand: window.__levi.state.carry?.hand?.item ?? null,
+          smoke: window.__levi.state.carry?.smoke?.item ?? null,
+          skis: window.__levi.state.drive?.skis?.kind ?? null,
+        }),
+      );
+    const beforeLegacyActions = await actionState();
+    await A.keyboard.down("ShiftLeft");
+    await A.keyboard.press("KeyQ");
+    await A.keyboard.up("ShiftLeft");
+    await A.keyboard.press("KeyB");
+    await A.keyboard.press("Digit1");
+    await A.keyboard.down("KeyG");
+    const noGuard = await A.evaluate(() => !window.__leviBrawl.guarding);
+    await A.keyboard.up("KeyG");
+    const stillClimbing = await A.evaluate(() => window.__levi.state.player.clm?.k === 7);
+    check(noGuard && stillClimbing && (await actionState()) === beforeLegacyActions, "the ladder blocks legacy equipment and combat inputs");
     const seenClimbing = await untilNode(() => B.evaluate((id) => window.__leviNet.remotes.map.get(id)?.climbKind === 7, idA), 6000, 100);
     check(!!seenClimbing, "B draws A climbing the ladder, not hanging");
     const atop = await atTop(hl, 35000);

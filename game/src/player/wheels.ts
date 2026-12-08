@@ -460,7 +460,9 @@ export class Wheels {
     const g = this.groupNode(op.nodes, op.grp);
     const n = !op.nodes || g ? null : op.nodes[sel];
     const i = !op.nodes ? sel : g ? (g.items[sel] ?? -1) : n?.kind === "item" ? n.item : -1;
-    const what = this.entries[i]?.what;
+    const entry = this.entries[i];
+    if (entry?.disabled) return;
+    const what = entry?.what;
     if (!what || !this.drop.label(this.o.getState(), what)) return;
     this.open = null;
     w.close();
@@ -699,7 +701,9 @@ export class Wheels {
       const n = pg.nodes[i];
       i = n?.kind === "item" ? n.item : -1;
     }
-    const what = pg.entries[i]?.what;
+    const entry = pg.entries[i];
+    if (entry?.disabled) return false;
+    const what = entry?.what;
     if (!what || !this.drop.label(this.o.getState(), what)) return false;
     this.drop.run(what);
     return true;
@@ -739,7 +743,7 @@ export class Wheels {
     const o = this.o;
     const p = s.player;
     const inside = !!s.interior || p.mode === "inside";
-    const free = (p.mode === "walk" || p.mode === "ski") && !inside;
+    const free = (p.mode === "walk" || p.mode === "ski") && !inside && !ladderClimbing(s);
     const wp = s.crime?.weapon ?? null;
     const drawn = wp && isGun(wp.id);
     return guns.map((id): EquipSlot => {
@@ -782,7 +786,8 @@ export class Wheels {
     const wp = s.crime?.weapon ?? null;
     const wdef = wp ? WEAPONS[wp.id] : null;
     const hasSkis = s.stats.hasSkis;
-    const busy = p.mode === "crashed" || ladderClimbing(s);
+    const onLadder = ladderClimbing(s);
+    const busy = p.mode === "crashed" || onLadder;
 
     const drink: EquipSlot = hand
       ? hand.sips > 0
@@ -916,7 +921,14 @@ export class Wheels {
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped
     for (const x of this.equipExtras) all.push(...x(s)); // (loot) pocket things after the fixed slots (wheel / fan only)
-    return this.markDrops(s, all);
+    const entries = this.markDrops(s, all);
+    if (onLadder) {
+      for (const entry of entries) {
+        entry.disabled = true;
+        entry.alt = undefined;
+      }
+    }
+    return entries;
   }
 
   /** The drop hint (G, or a long touch) on each entry whose thing can be dropped. */

@@ -3,8 +3,9 @@
  *
  * Contextual parts (a door, a counter, a car to steal, a person to talk to) show while they are relevant.
  * Standing controls (the state you are in: at the wheel "Get out / Bail out" + "Horn", on a lift, on the reindeer,
- * seated, in a conga, a drink or weapon in your hand: every Q label) show for SHOW_S when the state begins (FIRST_S
- * the first time ever on this device), then fade. They come back for RESHOW_S
+ * seated, in a conga, a drink or weapon in your hand: every Q label) move to the contextual side guide while it is
+ * visible. This bottom-line fallback shows for SHOW_S when the state begins (FIRST_S the first time ever on this
+ * device), then fades. Controls come back for RESHOW_S
  *   - once per state when its kind changes (Get out → Bail out; live numbers such as km/h or sips don't count)
  *   - when E / Q did nothing (press() returned false): the player is looking for the controls
  * Mixed lines keep the contextual part and drop the faded standing ones. Keys keep working while hidden.

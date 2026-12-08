@@ -44,6 +44,19 @@ check(
   "downhill ski controls replace the on-foot guide",
 );
 check(
+  !!(await until(
+    page,
+    () => {
+      const guide = document.querySelector(".context-guide")?.textContent ?? "";
+      const prompt = document.querySelector(".hud-prompt")?.textContent ?? "";
+      return guide.includes("Skis off") && !prompt.includes("Skis off");
+    },
+    null,
+    5000,
+  )),
+  "the ski action moves from the bottom prompt to the side guide",
+);
+check(
   !!(await until(page, () => document.querySelector(".context-guide")?.getAttribute("aria-hidden") === "true", null, 10000)),
   "the standing guide fades after a few seconds",
 );

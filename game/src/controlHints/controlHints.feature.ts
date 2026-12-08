@@ -2,7 +2,18 @@
 import { defineFeature } from "../features/context";
 import { CONTEXT_HINTS_ENABLED, XC_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
+import { actionHintRows } from "./actionRows";
 import { hintMode, HintTimer, type HintMode } from "./mode";
+
+interface ControlHints {
+  showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
+}
+
+declare module "../features/context" {
+  interface Handles {
+    controlHints: ControlHints | null;
+  }
+}
 
 const CSS = `
 .context-guide{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(17,22,28,.48);border:1px solid rgba(244,241,232,.16);border-radius:6px;opacity:0;transition:opacity .5s;pointer-events:none;font:500 11px/1.6 var(--f-body)}
@@ -13,13 +24,21 @@ html.touch .context-guide{display:none!important}
 `;
 const row = (key: string, label: string) => `<div class="context-guide-row"><kbd>${key}</kbd>${label}</div>`;
 const guide = (title: string, rows: string) => `<div class="context-guide-title">${title}</div>${rows}`;
+const actionGuide = (e: string, q: string) => {
+  const eRows = actionHintRows(e, "E");
+  const qRows = actionHintRows(q, "Q");
+  let html = "";
+  for (const hint of eRows) html += row(hint.key, hint.label);
+  for (const hint of qRows) html += row(hint.key, hint.label);
+  return { html, e: eRows.length > 0, q: qRows.length > 0 };
+};
 
 export default defineFeature(
   "controlHints",
   CONTEXT_HINTS_ENABLED && {
     after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl", "cards"],
     mount(ctx) {
-      if (TOUCH) return;
+      if (TOUCH) return null;
       const guides: Record<HintMode, string> = {
         walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump")),
         walkTired: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
@@ -52,6 +71,8 @@ export default defineFeature(
       const cards = ctx.get("cards");
       let rendered: HintMode | "board" | null = null;
       let shown = false;
+      let base = "";
+      let actions = "";
       ctx.onFrame("afterRemotes", (frame) => {
         const blocked =
           !frame.active ||
@@ -73,7 +94,9 @@ export default defineFeature(
         const visible = timer.visible(frame.active ? mode : null, frame.clock) && !blocked;
         const renderedMode = mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode;
         if (visible && renderedMode && renderedMode !== rendered) {
-          root.innerHTML = renderedMode === "board" ? boardGuide : guides[renderedMode];
+          base = renderedMode === "board" ? boardGuide : guides[renderedMode];
+          actions = "";
+          root.innerHTML = base;
           rendered = renderedMode;
         }
         if (visible !== shown) {
@@ -86,6 +109,18 @@ export default defineFeature(
         root.remove();
         style.remove();
       });
+      return {
+        showActions(standingE: boolean, e: string, q: string) {
+          const eHtml = shown && standingE ? e : "";
+          const qHtml = shown ? q : "";
+          const next = actionGuide(eHtml, qHtml);
+          if (next.html !== actions) {
+            actions = next.html;
+            root.innerHTML = base + actions;
+          }
+          return { e: next.e, q: next.q };
+        },
+      };
     },
   },
 );

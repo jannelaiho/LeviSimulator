@@ -20,6 +20,8 @@
     "test:unit": "node tests/unit.mjs",
     "test:e2e": "sh tests/e2e/run.sh",
     "test:affected": "sh tests/e2e/affected.sh",
+    "test:pr": "sh ../tools/pr.sh",
+    "test:fix": "sh ../tools/pr.sh --fix",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome ci .",

@@ -7,11 +7,12 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
-  tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--workers N] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added.
+--no-smoke omits the smoke set. Use it for a focused follow-up after review.
 EOF
 }
 
@@ -24,6 +25,7 @@ mode=
 selection=
 base=
 full_selection=
+smoke=true
 workers=2
 port=8798
 output=
@@ -50,6 +52,10 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || fail "--full-selection requires a regular expression"
       full_selection=$2
       shift 2
+      ;;
+    --no-smoke)
+      smoke=false
+      shift
       ;;
     --workers)
       [ "$#" -ge 2 ] || fail "--workers requires a number"
@@ -80,6 +86,7 @@ done
 [ -n "$selection" ] || [ "$mode" = affected ] || fail "--tests requires a regular expression"
 [ -z "$base" ] || [ "$mode" = affected ] || fail "--base requires --affected"
 [ -z "$full_selection" ] || [ "$mode" = affected ] || fail "--full-selection requires --affected"
+[ "$smoke" = true ] || [ "$mode" = affected ] || fail "--no-smoke requires --affected"
 case "$workers" in
   ''|*[!0-9]*) fail "--workers must be a positive integer" ;;
 esac
@@ -98,9 +105,17 @@ root=$(git rev-parse --show-toplevel)
 cd "$root/game"
 if [ "$mode" = affected ]; then
   if [ -n "$base" ]; then
-    affected_output=$(npm run test:affected -- "$base")
+    if [ "$smoke" = true ]; then
+      affected_output=$(npm run test:affected -- "$base")
+    else
+      affected_output=$(npm run test:affected -- "$base" --no-smoke)
+    fi
   else
-    affected_output=$(npm run test:affected)
+    if [ "$smoke" = true ]; then
+      affected_output=$(npm run test:affected)
+    else
+      affected_output=$(npm run test:affected -- --no-smoke)
+    fi
   fi
   printf '%s\n' "$affected_output"
   last_line=$(printf '%s\n' "$affected_output" | tail -n 1)
@@ -111,10 +126,19 @@ if [ "$mode" = affected ]; then
       ;;
     FULL)
       [ -n "$full_selection" ] || fail "test:affected returned FULL; pass --full-selection for changed files"
-      selection="$full_selection|sanity|ios|touch|feed|social"
+      if [ "$smoke" = true ]; then
+        selection="$full_selection|sanity|ios|touch|feed|social"
+      else
+        selection=$full_selection
+      fi
       ;;
     NONE)
-      selection="sanity|ios|touch|feed|social"
+      if [ "$smoke" = true ]; then
+        selection="sanity|ios|touch|feed|social"
+      else
+        printf '%s\n' "e2e: no browser tests selected for the review delta"
+        exit 0
+      fi
       ;;
     *)
       fail "could not parse test:affected result: $last_line"

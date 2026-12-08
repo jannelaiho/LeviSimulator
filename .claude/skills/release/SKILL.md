@@ -11,8 +11,8 @@ improvise around it.
 
 ## Merging a pull request
 
-Merging is the `integrate` skill: it rebases the reviewed branches together, runs the batch checks once and
-fast-forwards `main`. Follow it.
+Merging is the `integrate` skill: it checks the PR-local gates, rebases only when needed and fast-forwards
+`main` immediately. Follow it.
 
 - The squash and merge buttons rewrite the commit's author and committer with the account's primary email. Do
   not use them, and do not use `gh pr merge`. Branches land by fast-forward so the commits are exactly as written.

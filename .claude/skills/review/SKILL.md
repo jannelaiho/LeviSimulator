@@ -41,10 +41,10 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
    to pass? Do the tests the summary lists exist, and would they fail without the change?
-4. **Read, do not rerun.** CI on the pushed commit has run the check, both type-checks, the build and the unit
-   tests; look at its result (`gh pr checks <number>`) instead of running them again. Do not run e2e tests: the
-   author's run is in the summary. Check that it ran what `npm run test:affected` picks for the change, and
-   call it a finding when it did not, or when a flaky test is reported without its output.
+4. **Read, do not rerun.** Review runs in parallel with CI and the PR's T1 result. Do not rerun tests. Verify
+   that a full-PR `npm run test:pr` ran the `test:affected` selection plus smoke, or that a review follow-up
+   used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing or stale evidence is a
+   finding.
 5. **The summary.** Is "Not verified" honest and complete given what you now know? Are screenshots present
    for visible changes? Do the release-note lines match what the change does?
 

@@ -59,6 +59,8 @@ ok(
 ok(!r.tests.has("pvp"), "and not unrelated tests");
 r = pick(["game/src/sim/types.ts"]);
 ok(r.full.length === 0 && names(r) === smoke, `shared files with no additions pick the smoke set only (${names(r)})`);
+r = pick(["game/src/sim/types.ts"], { smoke: false });
+ok(r.full.length === 0 && r.tests.size === 0, "a review fix with no mapped tests does not rerun smoke");
 r = pick(["game/src/ui/screens.ts"]);
 ok(
   r.full.length === 0 && names(r) === [...map.smoke, "loading"].sort().join(" "),
@@ -66,6 +68,8 @@ ok(
 );
 r = pick(["game/src/main.ts"]);
 ok(r.full.length === 0 && names(r) === [...map.smoke, "flow", "timescale"].sort().join(" "), `main.ts picks the smoke set, flow and timescale (${names(r)})`);
+r = pick(["game/src/main.ts"], { smoke: false });
+ok(r.full.length === 0 && names(r) === "flow timescale", "a review fix keeps mapped tests but omits smoke");
 r = pick(["game/worker/room.ts"]);
 ok(
   r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + 3,

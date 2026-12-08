@@ -31,6 +31,9 @@ npm ci
 npm run dev
 ```
 
+Copilot sessions restore these dependencies automatically when they open a fresh worktree or when the
+package manifest or lockfile changes.
+
 Open `http://localhost:5173`. This Vite server supports single-player development and hot reload. It does not
 start the Cloudflare Worker, so multiplayer and the feed will not connect.
 

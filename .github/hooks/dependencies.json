@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "sh \"$COPILOT_HOOK_DIR/ensure-dependencies.sh\"",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

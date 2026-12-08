@@ -2606,10 +2606,12 @@ float bankNoise(vec2 p) {
           `#include <color_fragment>
 {
   float close = 1.0 - smoothstep(18.0, 95.0, length(vGWPos.xz - cameraPosition.xz));
-  float broad = bankNoise(vGWPos.xz * 0.42);
-  float grain = bankNoise(vGWPos.xz * 7.0);
-  float ripple = sin(dot(vGWPos.xz, normalize(vec2(0.8, 0.6))) * 11.0 + broad * 4.0);
-  diffuseColor.rgb *= mix(1.0, 0.95 + broad * 0.055 + grain * 0.035 + ripple * 0.012, close);
+  if (close > 0.0) {
+    float broad = bankNoise(vGWPos.xz * 0.42);
+    float grain = bankNoise(vGWPos.xz * 7.0);
+    float ripple = sin(dot(vGWPos.xz, normalize(vec2(0.8, 0.6))) * 11.0 + broad * 4.0);
+    diffuseColor.rgb *= mix(1.0, 0.95 + broad * 0.055 + grain * 0.035 + ripple * 0.012, close);
+  }
 }`,
         );
     };

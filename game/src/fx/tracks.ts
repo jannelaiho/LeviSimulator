@@ -232,7 +232,7 @@ function makeAtlas(): THREE.DataTexture {
 }
 
 const VERT = `
-uniform sampler2D uHeight, uDetail, uSurf;
+uniform sampler2D uHeight, uDetail, uSurf, uYard;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR, uTime, uRange;
 attribute vec4 iA; // centre x, z, forward x, z
@@ -258,7 +258,8 @@ void main() {
   float y;
   if (uDetailR > 0.0 && eD < uDetailR) {
     float micro = (texture(uDetail, xz / 6.0).r - 0.5) * 0.12 + (texture(uDetail, xz / 1.7).r - 0.5) * 0.04;
-    micro *= 1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a));
+    float yard = texture(uYard, (xz + uHalf) / (2.0 * uHalf)).r;
+    micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yard));
     float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, eD);
     y = mix(hBil(xz) + micro, hCoarse(xz), morph);
   } else {
@@ -420,6 +421,7 @@ export class Tracks {
       uHeight: { value: g.heightTex },
       uDetail: { value: g.detailTex },
       uSurf: u.uSurf,
+      uYard: u.uYard,
       uOff: u.uOff,
       uDetailR: u.uDetailR,
       uN: { value: g.hf.n },

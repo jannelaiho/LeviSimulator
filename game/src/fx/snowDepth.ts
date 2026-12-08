@@ -145,6 +145,7 @@ export function snowReliefAt(x: number, z: number): number {
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
   micro *= 1 - sstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
+  micro *= 1 - sstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   if (groomedAt) micro *= 1 - groomedAt(x, z);
   return micro;
 }

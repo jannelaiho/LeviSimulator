@@ -80,6 +80,10 @@
         "game/src/player/skiStash.ts"
       ]
     },
+    "xc-collision": {
+      "script": "xc-collision.mjs",
+      "covers": ["game/src/npc/xcSkiers.ts"]
+    },
     "loading": {
       "script": "loading.mjs",
       "covers": ["game/src/ui/style.css"]

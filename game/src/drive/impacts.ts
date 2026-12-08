@@ -204,6 +204,8 @@ export class Impacts {
   /** Per render frame, after drive.update(). */
   update(s: SimState, dt: number, paused: boolean): void {
     const p = s.player;
+    const xc = this.d.npcs.xcPlayerCollision;
+    if (xc) xc.remoteN = 0;
     if (paused || dt <= 0) return;
     this.time += dt;
     this.sayT -= dt;
@@ -250,6 +252,7 @@ export class Impacts {
   private skS: SimState | null = null;
   private npcSkiers(s: SimState): void {
     const sk = this.d.npcs.skierCol;
+    const xc = this.d.npcs.xcPlayerCollision;
     let n = 0;
     if (this.net)
       for (const r of this.net.remotes.map.values()) {
@@ -258,9 +261,15 @@ export class Impacts {
         if (n >= sk.remote.length / 2) break;
         sk.remote[n * 2] = c.x;
         sk.remote[n * 2 + 1] = c.z;
+        if (xc && n < xc.remote.length / 2) {
+          xc.remote[n * 2] = c.x;
+          xc.remote[n * 2 + 1] = c.z;
+          xc.remoteSpeed[n] = c.speed;
+        }
         n++;
       }
     sk.remoteN = n;
+    if (xc) xc.remoteN = Math.min(n, xc.remote.length / 2);
     this.skS = s;
     sk.takeHits(this.onSkierHit);
   }

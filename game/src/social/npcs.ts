@@ -145,7 +145,7 @@ export class NpcSocial {
 
   private say(b: Body, text: string, who?: string): void {
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
-    this.d.npcs.bubbles.say(text, pos, { who: who ?? roleName(b.role) ?? "Someone", follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
+    this.d.npcs.bubbles.say(text, pos, { who: who ?? roleName(b.role) ?? "Someone", speaker: b, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
     this.log.push(text);
     if (this.log.length > 40) this.log.shift();
   }

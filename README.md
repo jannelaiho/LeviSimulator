@@ -23,7 +23,7 @@ Press **H** in the game to see the controls.
 
 ## Run locally
 
-You need Node.js 22 or newer.
+You need Node.js 26 LTS, as declared in [`.nvmrc`](.nvmrc).
 
 ```sh
 cd game

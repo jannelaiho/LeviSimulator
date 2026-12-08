@@ -101,7 +101,7 @@ export class Net {
   private lastSentAt = 0;
   private liftTypes = new Map<string, string>();
   private localChatPos = new THREE.Vector3();
-  private pendingRemoteChat: { id: number; remote: RemotePlayer; generation: number; nick: string; text: string }[] = [];
+  private pendingRemoteChat: { id: number; remote: RemotePlayer; nick: string; text: string }[] = [];
   private everOnline = false;
   private offlineToasted = false;
   private hudT = 0;
@@ -232,7 +232,7 @@ export class Net {
           } else if (r?.cur) {
             if (!r.cur.interior && r.cur.mode !== "inside") this.sayRemoteChat(id, r, nick, text);
           } else if (r) {
-            this.pendingRemoteChat.push({ id, remote: r, generation: r.sceneGeneration, nick, text });
+            this.pendingRemoteChat.push({ id, remote: r, nick, text });
             if (this.pendingRemoteChat.length > 8) this.pendingRemoteChat.shift();
           }
         },
@@ -856,7 +856,7 @@ export class Net {
     for (let i = 0; i < this.pendingRemoteChat.length; i++) {
       const pending = this.pendingRemoteChat[i];
       const r = this.remotes.map.get(pending.id);
-      if (!r || r !== pending.remote || r.sceneGeneration !== pending.generation) {
+      if (!r || r !== pending.remote) {
         this.pendingRemoteChat.splice(i, 1);
         i--;
         continue;

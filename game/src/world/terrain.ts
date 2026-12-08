@@ -255,7 +255,12 @@ if (top > 0.0) {
   vec2 wq = vec2(-wd.y, wd.x);
   float ph = dot(wp, wq) * 1.6 + nz(wp / 14.0) * 9.0 + nz(wp / 3.0) * 2.5;
   float sas = cos(ph) * (1.0 - smoothstep(0.02, 0.06, fwidth(ph) / 6.2832));
-  surfN.xz += top * off * wq * sas * 0.45;
+  float drift = 0.5 + 0.5 * sas;
+  float cross = sin(dot(wp, wd) * 0.42 + nz(wp / 21.0) * 5.0);
+  float lee = smoothstep(0.15, 0.82, 1.0 - drift);
+  surfN.xz += top * off * (wq * sas * 0.85 + wd * cross * 0.12);
+  col *= (0.92 + drift * 0.12 + cross * 0.012) * (1.0 + top * off * 0.015);
+  col = mix(col, col * vec3(0.88, 0.95, 1.07), top * off * lee * 0.5);
   col = mix(col, col * vec3(0.9, 0.95, 1.04), top * 0.6);
   float rock = smoothstep(0.66, 0.74, nz(wp / 23.0) * 0.6 + n3 * 0.15 + nz(wp / 7.0) * 0.25 + slope * 0.9) * smoothstep(468.0, 500.0, vWPos.y) * off;
   col = mix(col, vec3(0.2, 0.19, 0.18) * (0.75 + 0.5 * n3), rock * 0.8);

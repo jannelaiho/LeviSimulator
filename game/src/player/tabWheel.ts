@@ -378,7 +378,9 @@ export class TabWheel {
 
   /** Drop the thing gear slot i shows (a stack: the member shown), if it can go: the wheel closes first. */
   private dropAt(i: number): void {
-    const what = this.op?.focus === "gear" ? this.slotEntry[i]?.what : undefined;
+    const entry = this.op?.focus === "gear" ? this.slotEntry[i] : undefined;
+    if (entry?.disabled) return;
+    const what = entry?.what;
     if (!what || !this.host.canDrop(what)) return;
     this.close();
     this.host.drop(what);

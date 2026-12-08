@@ -407,6 +407,15 @@ export class BrawlGlue {
   update(dt: number): void {
     const s = this.getState();
     const b = s.brawl;
+    if (this.busy()) {
+      this.kickHold = -1;
+      this.guardHold = -1;
+      if (this.guardOn) {
+        this.guardOn = false;
+        this.commands.push({ type: "brawl", cmd: { a: "guard", on: false } });
+      }
+      this.buffered = null;
+    }
     if (this.kickHold >= 0 && (this.kickHold += dt) >= HOLD_T) {
       this.kickHold = -1;
       this.kick(true);

@@ -757,6 +757,7 @@ export class Wheels {
           what,
           label: `Sling the ${name}`,
           sub: rounds,
+          disabled: !free || undefined,
           run: () => void o.commands.push({ type: "crime", cmd: { a: "gun", op: "holster", w: id } }),
         };
       if (!free) return { icon: "🎯", id: `gun:${id}`, what, label: WEAPONS[id].name, sub: inside ? "not indoors" : "not now", disabled: true };

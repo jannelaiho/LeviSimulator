@@ -549,6 +549,7 @@ export class Wheels {
     this.o.npcs.bubbles.say(text, pos.copy(root.position).setY(root.position.y + 2.1), {
       who: nick,
       seconds: 2.6,
+      speaker: this.o.net.selfId,
       follow: () => (root.visible ? pos.copy(root.position).setY(root.position.y + 2.1) : null),
     });
   }
@@ -561,7 +562,7 @@ export class Wheels {
     if (this.o.interiors.chatBubble(id, r.nick, text, false)) return;
     if (!r.visible) return;
     const pos = r.head.clone().setY(r.head.y + 0.15);
-    this.o.npcs.bubbles.say(text, pos, { who: r.nick, seconds: 2.6, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
+    this.o.npcs.bubbles.say(text, pos, { who: r.nick, seconds: 2.6, speaker: id, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
   }
 
   /** Someone nearby answers a greeting / toast / dance. */
@@ -573,7 +574,13 @@ export class Wheels {
     window.setTimeout(
       () => {
         const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
-        this.o.npcs.bubbles.say(pick(lines), pos, { who: n.label, seconds: 2.4, small: true, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
+        this.o.npcs.bubbles.say(pick(lines), pos, {
+          who: n.label,
+          seconds: 2.4,
+          small: true,
+          speaker: b,
+          follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z),
+        });
       },
       600 + Math.random() * 500,
     );

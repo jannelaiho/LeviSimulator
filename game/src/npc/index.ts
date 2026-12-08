@@ -394,6 +394,7 @@ export class NpcSystem {
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
     this.bubbles.say(line, pos, {
       who: n.label,
+      speaker: b,
       follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z),
     });
     return line;

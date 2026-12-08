@@ -1176,7 +1176,7 @@ export class ShotSkiGlue {
     else if (I.body) {
       const b = I.body;
       const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
-      this.bubbles.say(text, pos, { small: true, seconds: 5, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
+      this.bubbles.say(text, pos, { small: true, seconds: 5, speaker: b, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
     } else {
       // nobody in particular: a voice from the crowd by the counter
       const p = s.player;

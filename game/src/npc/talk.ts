@@ -365,7 +365,7 @@ export function ambientLine(rng: Rng): string {
 }
 
 // (subtitles) Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
-// of the screen (src/ui/subtitles.ts). World bubbles show the same line over the speaker unless a caller opts out.
+// of the screen (src/ui/subtitles.ts). Followed speakers show the same line in a world bubble unless a caller opts out.
 
 interface Bubble {
   /** The cue or chat bubble projected over the speaker. */
@@ -379,6 +379,7 @@ interface Bubble {
   ttl: number;
   life: number;
   key: string;
+  speaker: object | number | string | null;
   pos: THREE.Vector3;
   /** follow this getter while alive (NPC may move) */
   follow: (() => THREE.Vector3 | null) | null;
@@ -390,13 +391,15 @@ export interface SayOpts {
   small?: boolean;
   cls?: string;
   follow?: () => THREE.Vector3 | null;
+  /** Stable identity used to keep repeated lines attached to the same speaker. */
+  speaker?: object | number | string;
   /** (subtitles) ambient crowd chatter: heavily rate-limited */
   ambient?: boolean;
   /** (subtitles) explicit priority 0..2 (see src/ui/subtitles.ts); default from ambient / small / who */
   prio?: number;
   /** (subtitles) hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
-  /** Show the full line above the speaker as well as in the subtitle strip (default true). */
+  /** Override the world bubble default (followed speakers show one). */
   worldBubble?: boolean;
 }
 
@@ -450,14 +453,14 @@ export class Bubbles {
     }
     const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);
     const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
-    const worldBubble = opts.worldBubble ?? true;
+    const worldBubble = opts.worldBubble ?? !!opts.follow;
     if (!sub && !worldBubble) return;
     const color = sub?.color ?? subtitles.colorFor(who ?? "");
     const bubbleLife = sub?.life ?? Math.min(8, Math.max(opts.seconds ?? 0, Math.min(7, 2 + text.length * 0.06)));
     const key = `${who ?? ""}|${text}`;
-    if (!sub && worldBubble)
+    if (!sub && worldBubble && opts.speaker !== undefined)
       for (const b of this.list)
-        if (b.world && b.key === key) {
+        if (b.world && b.speaker === opts.speaker && b.key === key) {
           if (b.follow && !b.follow()) continue;
           b.follow = opts.follow ?? b.follow;
           b.pos.copy(pos);
@@ -467,7 +470,7 @@ export class Bubbles {
         }
     // one cue per speaker position: retire the older line from (almost) the same spot
     for (const b of this.list)
-      if (b.pos.distanceToSquared(pos) < 1) {
+      if ((opts.speaker !== undefined && b.speaker === opts.speaker) || b.pos.distanceToSquared(pos) < 1) {
         if (b.world) b.ttl = Math.min(b.ttl, 0.25);
         else if (b.sub) b.sub.ttl = Math.min(b.sub.ttl, 0.25);
       }
@@ -492,6 +495,7 @@ export class Bubbles {
       ttl: bubbleLife,
       life: bubbleLife,
       key,
+      speaker: opts.speaker ?? null,
       pos: pos.clone(),
       follow: opts.follow ?? null,
     });

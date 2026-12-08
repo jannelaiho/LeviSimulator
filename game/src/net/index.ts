@@ -229,6 +229,7 @@ export class Net {
               who: nick,
               seconds: 5,
               worldBubble: true,
+              speaker: this.selfId,
               follow: () => (root.visible && o.avatar?.headAt ? o.avatar.headAt(pos) : pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1)),
             });
           } else if (r?.cur) {
@@ -861,6 +862,7 @@ export class Net {
       who: nick,
       seconds: 5,
       worldBubble: true,
+      speaker: id,
       follow: () => {
         if (r.sceneGeneration !== sceneGeneration || this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
         return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);

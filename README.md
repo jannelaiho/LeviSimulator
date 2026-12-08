@@ -1,114 +1,131 @@
 # Levi Simulator
 
-A comedic multiplayer browser game about a ski trip to Levi in Finnish Lapland. You ski by day, go to après-ski in the afternoon dark and party at night. Then you wake up, maybe hungover, and do it again.
+A comedic multiplayer browser game set in Levi, Finnish Lapland. Ski by day, visit après-ski as the polar
+night arrives, and party after dark. Then wake up, maybe hungover, and do it all again.
 
-The fell, the slopes, the lifts and the village of Sirkka are built from real open map data. Everything else is made up: the bars, the brands, the characters and the trouble you get into.
+The fell, slopes, lifts, roads and village of Sirkka are generated from open map data. The venues, brands,
+characters, music and trouble are fictional.
 
-**Play it:** https://levi-simulator.rotsi.workers.dev
+**[Play Levi Simulator](https://levi-simulator.rotsi.workers.dev)**
 
-## What's in it
+## Highlights
 
-- **Skiing.** Ski the real Levi slopes and lifts: carving, jumps, slalom gates, off-piste and evening skiing under lights. Cross-country trails are in progress.
-- **Nightlife.** Bars and nightclubs, each with its own music, crowd and door policy. There are drinking games, shot skis, karaoke, conga lines, live bands, and a coat check.
-- **Getting around.** Walk, drive cars, ride snowmobiles or take a taxi. Police, bouncers and bar fights have opinions about how you behave.
-- **Lapland.** Polar night with a few hours of blue twilight, aurora, frost-covered trees, reindeer on the road, the odd bear or moose, and sauna and ice-hole swimming.
-- **Multiplayer.** Everyone in a room shares one world clock and the same daily events. There's chat, emotes and co-op quests. Frostagram is an in-game photo feed where players post their snaps.
-- **Desktop and mobile.** Keyboard and mouse, or touch controls on phones and tablets.
+- **Real terrain.** Ski, carve, jump and ride the lifts of Levi across polar day, blue twilight and aurora-lit
+  polar night.
+- **A changing village.** Walk, drive, take a taxi, stop at fictional bars and nightclubs, and take part in
+  daily events.
+- **Activities and co-op.** Try minigames, carry out solo or shared quests, and post in-game photos to
+  Frostagram.
+- **Multiplayer.** Players in one room share a world clock, events, chat, emotes and interactions.
+- **Desktop and touch.** Play with a keyboard and mouse or with touch controls on phones and tablets.
 
-Press **H** in game for the controls.
+Press **H** in the game to see the controls.
 
-## Tech
-
-- [three.js](https://threejs.org/) and TypeScript, built with [Vite](https://vite.dev/).
-- Audio is procedural Web Audio; there are no music or sound files.
-- Back end: a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with [Durable Objects](https://developers.cloudflare.com/durable-objects/).
-  - One `Room` object per multiplayer room, over WebSockets.
-  - One global `Feed` object for the Frostagram feed.
-- A Python pipeline turns open map data into the game's terrain and world files.
-
-## Running locally
+## Run locally
 
 You need Node.js 22 or newer.
 
 ```sh
 cd game
-npm install
-npm run dev          # single player, hot reload at http://localhost:5173
+npm ci
+npm run dev
 ```
 
-The Vite dev server doesn't run the Worker, so online play won't connect there. To run the game with multiplayer and the feed, build it and serve it with Wrangler:
+Open `http://localhost:5173`. This Vite server supports single-player development and hot reload. It does not
+start the Cloudflare Worker, so multiplayer and the feed will not connect.
+
+For the complete local stack, build the game and run Wrangler:
 
 ```sh
 cd game
 npm run build
-npx wrangler dev     # http://localhost:8787
+npx wrangler dev --port 8787 --ip 127.0.0.1
 ```
 
-Useful scripts:
+Open `http://localhost:8787` for multiplayer, rooms, scores and Frostagram.
 
-| Command | What it does |
-|---|---|
-| `npm run typecheck` | Type-check the game |
-| `npx tsc -p worker` | Type-check the Worker |
-| `npm run build` | Type-check and build into `dist/` |
-| `npm run format` | Format the code with Biome |
-| `npm run lint` | Lint the code with Biome |
-| `npm run check` | Check formatting and lint without changing files (what CI runs) |
+## Development
 
-Add `?debug` to the URL to expose the game state on `window.__levi` for poking around in the browser console.
+The normal checks are:
+
+```sh
+cd game
+npm run format
+npm run check
+npx tsc --noEmit -p .
+npx tsc -p worker --noEmit
+npm run build
+npm run test:unit
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
+[CONVENTIONS.md](CONVENTIONS.md) for code and test conventions. The Playwright suite and its local setup are
+documented in [game/tests/e2e/README.md](game/tests/e2e/README.md).
+
+Add `?debug` to the URL to expose development handles such as `window.__levi`, `window.__leviNet` and
+`window.__leviQuests` in the browser console.
+
+## How it is built
+
+- **Client:** [three.js](https://threejs.org/), TypeScript and [Vite](https://vite.dev/).
+- **Simulation:** plain, serialisable state advanced on a fixed tick through a command queue. Rendering reads
+  the simulation and does not write it.
+- **Server:** a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with
+  [Durable Objects](https://developers.cloudflare.com/durable-objects/). Rooms keep multiplayer state, while
+  global objects back the feed and scores.
+- **Audio:** procedural Web Audio for music and effects; the game does not require separate audio files.
+- **World data:** a Python pipeline converts openly licensed source data into the committed terrain and
+  feature files.
 
 ## Project layout
 
-```
-game/
-  src/
-    main.ts        start-up and the main loop
-    sim/           game state, commands, items, physics
-    world/         terrain, slopes, lifts, buildings, forest
-    player/        avatar, actions, carrying, phone, emotes
-    npc/           pedestrians, skiers, vehicles, animals, police
-    interiors/     bars, clubs, shops and what happens inside them
-    drive/         cars and snowmobiles
-    events/        daily world events
-    quests/        solo and co-op quests
-    minigames/     mölkky, ice fishing
-    net/           multiplayer client, protocol, shared world clock
-    render/ fx/    renderer, quality tiers, effects
-    audio/         procedural music and sound
-    ui/            HUD, menus, map, help
-  worker/          Cloudflare Worker: Room and Feed Durable Objects
-  public/world/    generated terrain and map data (built by tools/)
-tools/             Python pipeline that builds public/world/ from open data
-```
+| Path | Purpose |
+|---|---|
+| `game/src/sim/` | Serialisable game state, commands and fixed-step simulation |
+| `game/src/player/` | Avatar, controls, carrying, phone and emotes |
+| `game/src/world/` | Terrain, slopes, lifts, buildings and forest |
+| `game/src/npc/` | Pedestrians, skiers, animals and vehicles |
+| `game/src/interiors/` | Bars, clubs, shops and their activities |
+| `game/src/events/` | Daily world events |
+| `game/src/quests/` | Solo and co-op quests |
+| `game/src/minigames/` | Playable activities |
+| `game/src/net/` | Multiplayer client, protocol and shared clock |
+| `game/src/render/`, `game/src/fx/` | Renderer, quality tiers and effects |
+| `game/src/audio/` | Procedural music and sound |
+| `game/src/ui/` | HUD, menus, map and help |
+| `game/src/features/` | Self-registering features and their services |
+| `game/worker/` | Cloudflare Worker, Durable Objects and server routes |
+| `game/public/world/` | Generated terrain and map data |
+| `tools/` | Python world-data pipeline and repository tooling |
+| `game/tests/` | Unit and end-to-end tests |
 
-## Map data pipeline
+The entry point is `game/src/main.ts`. Client features register themselves through
+`game/src/features/README.md` rather than adding construction and per-frame calls to the entry point.
 
-The generated world is committed in `game/public/world/`, so you don't need this pipeline to play or change the game. It's only needed to rebuild the terrain from source data.
+## World data
+
+The generated files in `game/public/world/` are committed. You do not need the Python pipeline or source
+downloads to run the game or make gameplay changes.
+
+Map maintainers can rebuild the committed output from the local `data/raw/` inputs:
 
 ```sh
 cd tools
 python3 -m venv .venv
 .venv/bin/pip install numpy pillow pyproj tifffile imagecodecs certifi
-.venv/bin/python fetch_nls.py    # elevation + orthophotos from NLS (needs your own API key)
-.venv/bin/python fetch_osm.py    # OpenStreetMap extract via Overpass
-.venv/bin/python build_world.py  # writes game/public/world/
+.venv/bin/python build_world.py
 ```
 
-`fetch_nls.py` reads `NLS_API_KEY` from a `.env` file in the repo root. You can get a free key from the [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en/rajapinnat/api-avaimen-ohje). Raw downloads go to `data/raw/`, which is not committed.
+`build_world.py` only reads the local source cache. It does not call an elevation or orthophoto API.
+`data/raw/` is intentionally not committed; see [the tools directory](tools/) and the relevant fetch scripts
+when authorized source data must be refreshed.
 
-## Deploying
+## Deployment
 
-The game deploys as a single Cloudflare Worker that also serves the static files. It runs on the Workers Free plan.
-
-Publishing a GitHub Release deploys it automatically ([deploy.yml](.github/workflows/deploy.yml)). You can also start a deploy by hand from the Actions tab. Every pull request that changes more than documents is checked for formatting and lint, type-checked, built and unit-tested by [ci.yml](.github/workflows/ci.yml), which never deploys and does not run again on `main`; Dependabot's patch and minor updates merge once that build passes. The end-to-end suite ([game/tests/e2e](game/tests/e2e/README.md)) runs by hand before a release, not in CI.
-
-To deploy from your own machine:
-
-```sh
-cd game
-npm run build
-npx wrangler deploy
-```
+Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan.
+Publishing a GitHub Release runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests
+use CI for formatting, linting, type-checks, build and unit tests; deployment is owner-managed and is not part
+of a normal contribution.
 
 ## Credits and licences
 
@@ -116,11 +133,19 @@ The code is released under the [MIT License](LICENSE).
 
 The map data keeps its own licence:
 
-- Elevation model and orthophotos: © [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en) (Maanmittauslaitos), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Slopes, lifts, roads, buildings and other map features: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). The OpenStreetMap-derived data in `game/public/world/features.json` is available under the ODbL.
+- Elevation model and orthophotos: ©
+  [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en) (Maanmittauslaitos),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Slopes, lifts, roads, buildings and other map features: ©
+  [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). The OpenStreetMap-derived data in
+  `game/public/world/features.json` is available under the ODbL.
 - [three.js](https://github.com/mrdoob/three.js) is © three.js authors, MIT License.
-- The bufo card pictures in `game/public/cards/` are community-made bufo emoji from [knobiknows/all-the-bufo](https://github.com/knobiknows/all-the-bufo). They are not covered by the MIT License; see [`game/public/cards/CREDITS.txt`](game/public/cards/CREDITS.txt).
+- The bufo card pictures in `game/public/cards/` are community-made bufo emoji from
+  [knobiknows/all-the-bufo](https://github.com/knobiknows/all-the-bufo). They are not covered by the MIT
+  License; see [`game/public/cards/CREDITS.txt`](game/public/cards/CREDITS.txt).
 
-All bars, venues, brands, songs and characters in the game are fictional parodies. Any resemblance to real ones is coincidental. This is a fan project and isn't affiliated with or endorsed by Levi ski resort or any business in it.
+All bars, venues, brands, songs and characters in the game are fictional parodies. This is a fan project and
+is not affiliated with or endorsed by Levi ski resort or any business in it.
 
-The game is about drinking and partying, and it's played for laughs. Please don't treat it as advice.
+The game portrays drinking and partying for laughs. Please do not treat it as advice.

@@ -104,7 +104,7 @@ export interface IndoorBrawl {
 
 export interface BarFightHooks {
   push(cmd: Command): void;
-  say(text: string, x: number, y: number, z: number, who?: string): void;
+  say(text: string, x: number, y: number, z: number, who?: string, speaker?: Body): void;
   /** a seat has somebody on it */
   seatTaken(i: number): boolean;
   /** (throw) the room's normal E prompt (raw HTML), shown alongside "Hold E: grab the chair" outside a fight */
@@ -715,7 +715,7 @@ export class BarFight implements IndoorBrawl {
   }
 
   private say(b: Body, text: string): void {
-    this.o.say(text, b.x, b.y + b.h + 0.35, b.z, speaker((b as Partial<IBody>).spot?.role ?? b.role)); // (subtitles) who
+    this.o.say(text, b.x, b.y + b.h + 0.35, b.z, speaker((b as Partial<IBody>).spot?.role ?? b.role), b); // (subtitles) who
   }
 
   // ------------------------------------------------------------------ glasses

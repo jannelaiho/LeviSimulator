@@ -71,6 +71,15 @@ try {
   );
   await page.click(".snd-btn");
   check(await open(), "the speaker button opens Sound & settings");
+  const releaseVersion = process.env.VITE_RELEASE_VERSION?.trim();
+  const expectedVersion = releaseVersion ? `Version ${releaseVersion}` : "Unreleased build";
+  check(
+    await page.locator(".snd-version").evaluate((el, expected) => {
+      const panel = el.closest(".snd-panel");
+      return el.textContent === expected && panel && el.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom;
+    }, expectedVersion),
+    "the settings panel shows the build version without scrolling",
+  );
   const box = await page.evaluate(() => {
     const r = document.querySelector(".snd-panel").getBoundingClientRect();
     return { top: r.top, bottom: r.bottom, width: r.width, h: innerHeight };

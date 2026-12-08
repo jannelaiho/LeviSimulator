@@ -25,6 +25,7 @@ import type { Body, NpcSystem } from "../npc";
 import type { Pose } from "../npc/rig";
 import { audio } from "../audio";
 import type { Command, SimState, ToastKind } from "../sim";
+import { ladderClimbing } from "../sim/climb";
 import type { ItemId } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
@@ -644,7 +645,7 @@ export class ThrowGlue {
   /** The thing you'd throw right now (null = nothing throwable / can't throw here). */
   held(s: SimState): ThrowKind | null {
     const p = s.player;
-    if (s.blackout || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject) return null;
+    if (s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject) return null;
     if (p.mode === "inside") {
       if (!s.interior || s.interior.seat >= 0) return null;
     } else if (p.mode !== "walk" && p.mode !== "ski") return null;

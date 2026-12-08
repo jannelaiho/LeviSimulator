@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import type { Command, GroundItem, SimState } from "../sim";
+import { ladderClimbing } from "../sim/climb";
 import type { Avatar } from "./avatar";
 import { HIP_H } from "../npc/rig";
 import { audio } from "../audio";
@@ -128,7 +129,7 @@ export class CarryView {
    * hold: put down / light up) and E (pick up), registered in src/player/builtinActions.ts. Returns true if used.
    */
   onKey(code: string, shift: boolean, s: SimState, commands: Command[], menuOpen: boolean): boolean {
-    if (s.blackout) return false;
+    if (s.blackout || ladderClimbing(s)) return false;
     if (code === "KeyX") {
       commands.push({ type: "carry", cmd: { a: "use", smoke: shift } });
       return true;

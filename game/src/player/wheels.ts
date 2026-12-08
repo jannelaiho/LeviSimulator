@@ -39,6 +39,7 @@ import { RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
 import { TOUCH } from "../ui/device"; // (touch2)
 import { actionById } from "./actions"; // (touch2) the snowball slot
+import { ladderClimbing } from "../sim/climb";
 import { confirmsHighlight, keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys";
 import { ONEWHEEL_ENABLED } from "../flags";
 import { TabWheel } from "./tabWheel";
@@ -781,7 +782,7 @@ export class Wheels {
     const wp = s.crime?.weapon ?? null;
     const wdef = wp ? WEAPONS[wp.id] : null;
     const hasSkis = s.stats.hasSkis;
-    const busy = p.mode === "crashed";
+    const busy = p.mode === "crashed" || ladderClimbing(s);
 
     const drink: EquipSlot = hand
       ? hand.sips > 0

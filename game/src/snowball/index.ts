@@ -34,6 +34,7 @@ import { audio } from "../audio";
 import { SnowPuffs } from "../fx/snowPuff";
 import { weather, weatherAt } from "../render/weather";
 import { PRIORITY, registerAction } from "../player/actions";
+import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
@@ -376,7 +377,7 @@ export class SnowballGlue {
   /** hands free, on snow, on foot (or standing on skis), outdoors, not down / out / busy */
   canScoop(s: SimState): boolean {
     const p = s.player;
-    if (s.interior || s.blackout || (s.brawl?.downT ?? 0) > 0 || this.scoop) return false;
+    if (s.interior || s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || this.scoop) return false;
     if (p.mode !== "walk" && !(p.mode === "ski" && p.speed < 0.8)) return false;
     if (p.mode === "walk" && p.speed > 2.5) return false;
     if (s.crime?.weapon || s.carry?.hand || p.bench || p.butt) return false;

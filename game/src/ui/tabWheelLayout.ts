@@ -93,6 +93,8 @@ export interface StackMember {
   /** "f2", "gun:rifle", "thermos"…: what is remembered as the last one chosen */
   key: string;
   disabled?: boolean;
+  /** an owned inventory thing that stays reachable even while greyed */
+  showWhenDisabled?: boolean;
   /** order inside the stack (lower first) */
   rank: number;
 }
@@ -109,6 +111,7 @@ export interface Stack {
 export function extraMember(label: string, group?: string): { fam: GearFamily; key: string } {
   const l = label.toLowerCase();
   if (/firecracker/.test(l)) return { fam: "weapon", key: "firecracker" };
+  if (/rocket/.test(l)) return { fam: "weapon", key: "rocket" };
   for (const k of ["thermos", "sausage", "pulla"]) if (l.includes(k)) return { fam: "drink", key: k };
   if (/sled/.test(l)) return { fam: "slide", key: "sled" };
   if (/skis/.test(l)) return { fam: "skis", key: "stolen" };
@@ -139,8 +142,8 @@ export function stackGear(members: readonly StackMember[], last: ReadonlyMap<str
       continue;
     }
     all.sort((a, b) => members[a].rank - members[b].rank || a - b);
-    const usable = all.filter((i) => !members[i].disabled);
-    const list = usable.length ? usable : [all[0]];
+    const shown = all.filter((i) => !members[i].disabled || members[i].showWhenDisabled);
+    const list = shown.length ? shown : [all[0]];
     const want = last.get(fam);
     const at = want === undefined ? 0 : list.findIndex((i) => members[i].key === want);
     out.push({ fam, members: list, at: Math.max(0, at) });

@@ -213,6 +213,10 @@ export interface SimState {
   carry?: import("./carry").CarryState;
   /** (loot) found things: today's taken spots, your pockets, the headlamp (src/loot/sim.ts; old saves lack it) */
   loot?: import("../loot/sim").LootState;
+  /** (season) rockets bought at Rasse's stand, spent through the equipment wheel or ambient E action */
+  seasonRockets?: number;
+  /** (season) tonttu gift keys already taken (old saves lack them) */
+  seasonGifts?: string[];
   /** Lake ice: cracking, holes, swimming, wrecks (sim/ice.ts; old saves lack it) */
   ice?: import("./ice").IceState;
   /** Party tracker: drinks today, regulars, achievements, drinking contests (sim/party.ts; old saves lack it) */

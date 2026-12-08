@@ -91,6 +91,17 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       head = 0.15 * (1 - smooth((u - 0.6) / 0.3));
       break;
     }
+    case "light": {
+      if (u < 0.35) arm = mix(_a, POCKET, READY, smooth(u / 0.35));
+      else if (u < 0.78) {
+        const k = smooth((u - 0.35) / 0.43);
+        arm = mix(_a, READY, REACH, k);
+        arm.tw += 0.1 * Math.sin(a.t * 18);
+      } else arm = mix(_a, REACH, _rest, smooth((u - 0.78) / 0.22));
+      tilt = -0.65 * smooth((u - 0.25) / 0.35) * (1 - smooth((u - 0.72) / 0.16));
+      head = 0.08 * (1 - smooth((u - 0.5) / 0.35));
+      break;
+    }
     case "eat": {
       // up to the chest, then bites: up to the mouth (head dips to meet it), chew, down a little; then lower
       const n = bitesOf(a.style);

@@ -13,7 +13,7 @@ declare module "../features/context" {
 
 export default defineFeature("season", {
   // after the rental huts: the decorations keep their counters clear
-  after: ["events", "skiHire"],
+  after: ["events", "skiHire", "wheels", "hands"],
   mount(ctx) {
     const events = ctx.get("events");
     const season = mountSeasonWx({
@@ -23,6 +23,8 @@ export default defineFeature("season", {
       extras: ctx.npcs.extras as ((c: unknown) => void)[],
       achieve: (s, k) => events.rules.achieve(s, k),
       replan: () => events.rules.clearPlans(),
+      wheels: ctx.get("wheels"),
+      hands: ctx.get("hands").local,
     });
     const canvas = ctx.renderer.domElement;
     // after the sky set its light: firework flashes add to it

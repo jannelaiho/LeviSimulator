@@ -321,7 +321,17 @@ export class InteriorSystem {
     // (barfight)
     this.fight = new BarFight({
       push: (c) => this.o.hooks.push(c),
-      say: (text, x, y, z, who) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2.4, who, prio: 1 }), // (subtitles) who, prio
+      say: (text, x, y, z, who, speaker) => {
+        const pos = new THREE.Vector3(x, y, z);
+        this.bubbles.say(text, pos, {
+          small: true,
+          seconds: 2.4,
+          who,
+          prio: 1,
+          speaker,
+          follow: speaker ? () => pos.set(speaker.x, speaker.y + speaker.h + 0.35, speaker.z) : undefined,
+        });
+      }, // (subtitles) who, prio
       seatTaken: (i) => this.life.seatsTaken.has(i),
       basePrompt: (s) => this.prompt(s), // (throw) "E: Sit down · Hold E: Grab the chair"
     });
@@ -877,7 +887,7 @@ export class InteriorSystem {
       return this.bubbles.say(
         t.say(() => this.rnd.next()),
         new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z),
-        { who: cap(t.label) },
+        { who: cap(t.label), worldBubble: true, speaker: t },
       );
     if (t.kind === "seat") {
       this.anim.kind = "";
@@ -1122,7 +1132,7 @@ export class InteriorSystem {
     const sp = this.cur ? this.entry(this.cur)?.lay.spots.find((q) => q.role === "band singer") : undefined;
     if (!sp) return;
     const pos = new THREE.Vector3(sp.x, (sp.y ?? 0) + 2.3, sp.z);
-    this.bubbles.say(text, pos, { who: "Pertti (singer)", seconds: 5 });
+    this.bubbles.say(text, pos, { who: "Pertti (singer)", seconds: 5, worldBubble: true, speaker: "singer" });
   }
 
   /** A menu entry was picked (drink animation). */
@@ -1525,7 +1535,12 @@ export class InteriorSystem {
             '"Door! DOOR! We are heating the changing room now."',
             '"In or out. The kiuas is not for the whole building."',
           ];
-          this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.7, who.z), { who: cap(who.role), seconds: 3 });
+          this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.7, who.z), {
+            who: cap(who.role),
+            seconds: 3,
+            worldBubble: true,
+            speaker: who,
+          });
         }
       }
     }

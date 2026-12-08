@@ -36,7 +36,7 @@ const OFFER_CD_S = 3;
 const DECLINED_CD_S = 20;
 export const EUR_DAY_OUT = 100;
 export const EUR_DAY_IN = 100;
-export const EUR_STEPS = [10, 50];
+export const EUR_STEPS = [10, 50, 100];
 export const GIVE_RANGE = 2.6;
 
 interface GiftDay {

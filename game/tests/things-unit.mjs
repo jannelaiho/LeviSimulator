@@ -37,6 +37,19 @@ ok(s.things.res?.tag === 7 && s.things.res.pack === false, "the ATM choice repor
 applyThingsCommand(s, { a: "atm", id: "atm:withdraw", tag: 8 });
 ok(Math.round(s.stats.money) === 100 + ATM.WITHDRAW - ATM.FEE && s.things.res.tag === 8, "a second withdrawal the same day does nothing");
 
+s.stats.money = 0;
+s.things.atm = { bank: 0, debt: 0, wdDay: 0, parentsDay: 0, odDay: 0, eatenDay: 0 };
+ok(
+  atmMenu(s).some((e) => e.id === "atm:parents"),
+  "the parents transfer is available to a player with no wallet or account",
+);
+ok(
+  atmMenu(s).some((e) => e.id === "atm:overdraft"),
+  "the emergency overdraft is available at a zero balance",
+);
+s.stats.money = 100;
+s.things.atm = { bank: ATM.BANK_START, debt: 0, wdDay: 0, parentsDay: 0, odDay: 0, eatenDay: 0 };
+
 const m0 = s.stats.money;
 let got = null;
 for (let i = 0; i < 20 && !got; i++) {

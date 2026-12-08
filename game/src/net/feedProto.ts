@@ -49,6 +49,10 @@ export interface FeedPost {
   tags?: string[];
 }
 
+/**
+ * Socket push from room to client. tags and quiet are optional trailing fields so old clients read only
+ * the original tuple prefix and old servers may omit both fields without breaking newer clients.
+ */
 export type FeedPush = ["p", number, string] | ["p", number, string, string[], 0 | 1] | ["l", number, string, number];
 
 export const FEED_TAG_MAX = 3;

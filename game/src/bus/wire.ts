@@ -1,5 +1,5 @@
 /**
- * (join) One WireState.vcol tag for everything the (join) feature shows other players: JOIN_TAG = 0x100000
+ * One WireState.vcol tag for everything the (join) feature shows other players: JOIN_TAG = 0x100000
  * (bits 20..23 = 0001, never bit 23 = never an XC code, so today's server passes it through validState / xcSafe
  * unchanged: no worker change; reserved in src/net/protocol.ts next to MOUNT_TAG). Sent in mode "walk" or "ski",
  * outdoors, no vehicle, only when no other vcol code (XC / reindeer / climb / sled) is set.

@@ -1,4 +1,4 @@
-// (radio) Radio Poronkusema, two clients: in one car (A drives, B rides along) both hear the same item, the same song
+// Radio Poronkusema, two clients: in one car (A drives, B rides along) both hear the same item, the same song
 // and the same bar, within the sync tolerance; K toggles the car radio; a crash cuts it for a moment; in a radio
 // venue (a rental shop by day) both hear it again, in sync; walking away from everything stops the feed.
 // Sync is measured as the HEARD song position (output latency compensated) at a common wall-clock instant.

@@ -455,7 +455,7 @@ function pitched(
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
 }
 
-/** (looks) One extra gabled roof over a rectangle in the frame A = (ax, az) along the ridge, B = (bx, bz) across it
+/** One extra gabled roof over a rectangle in the frame A = (ax, az) along the ridge, B = (bx, bz) across it
  * (a / b are dot products with A / B), e.g. a landmark's row of parallel gables on top of its main roof. */
 export function gableSection(
   roofB: Builder,

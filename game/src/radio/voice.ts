@@ -1,5 +1,5 @@
 /**
- * (radio) Synthesised voices: no TTS, no samples. Both voices are one oscillator (a glottal-ish periodic wave)
+ * Synthesised voices: no TTS, no samples. Both voices are one oscillator (a glottal-ish periodic wave)
  * through three parallel formant band-passes plus a filtered-noise channel for consonants, driven only by
  * AudioParam automation scheduled a little ahead on the audio clock (no per-sample JS). A handful of nodes each.
  *

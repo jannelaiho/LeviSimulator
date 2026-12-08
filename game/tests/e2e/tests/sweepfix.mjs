@@ -1,4 +1,4 @@
-// (sweepfix)(bum) Small fixes from the interaction sweep, one player, offline:
+// Small fixes from the interaction sweep, one player, offline:
 //   - a long counter (the shop) on the choice wheel: groups first, arrows / Enter reach the cigarettes in theirs
 //   - every failed light-up says so; Q without skis: "Butt-slide" on a slope, nothing on a street
 //   - slalom: Hold E gives up the run
@@ -498,7 +498,7 @@ try {
     };
   });
   check(never.smokers === 0 && !never.kidAsk, `kids / poliisi never smokers here, kids never asked (${JSON.stringify(never)})`);
-  // (bum2) the trait over 300 people per excluded type: never; adults: some
+  // the trait over 300 people per excluded type: never; adults: some
   const trait = await P.evaluate(() => {
     const S = window.__leviSmoke,
       out = {};

@@ -1,5 +1,5 @@
 /**
- * (touch3) Touch layouts per mode, on top of src/ui/touch.ts (which owns the stick, the look drag, the USE / HANDS /
+ * Touch layouts per mode, on top of src/ui/touch.ts (which owns the stick, the look drag, the USE / HANDS /
  * JUMP / HIT buttons and the fan). This file decides which mode the player is in and adds what only some modes need:
  *
  *   foot / ski / seated / lift   the thumb-arc cluster: USE capsule in the corner, JUMP above it, HANDS and HIT in the arc
@@ -116,8 +116,8 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive] .b.tc-e.danger .h,.tc[data-m=gun] .b.tc-e.danger .h{display:block}
 /* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}
-.tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* (deerhit) mount keeps JUMP (the reindeer jumps) */
-.tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* (deerhit) above GALLOP */
+.tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* mount keeps JUMP (the reindeer jumps) */
+.tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* above GALLOP */
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
 .tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
 .tc[data-m=gun] .tc-h .cap{font-size:9px}
@@ -134,12 +134,12 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad{left:16px;top:64px;width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
-.tc[data-m=foot] .x3.ft{display:flex} /* (touch4) KICK / GUARD on foot */
-html.tc-cov .tc .x3{display:none!important} /* (touch4) phone / menu / pack view up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
+.tc[data-m=foot] .x3.ft{display:flex} /* KICK / GUARD on foot */
+html.tc-cov .tc .x3{display:none!important} /* phone / menu / pack view up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
 .tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
-.tc .x3.talk.on{display:flex} /* (touch4) voice: hold to talk, top-left (under RADIO in a car) */
+.tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left (under RADIO in a car) */
 .tc .b.x3.talk{left:16px;top:64px;width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.talk small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
@@ -257,7 +257,7 @@ export class TouchModes {
   mode: TMode = "foot";
   game = "";
   private radioBtn!: HTMLDivElement;
-  private talkBtn: HTMLDivElement | null = null; // (touch4)
+  private talkBtn: HTMLDivElement | null = null;
   private talkLabel = "talk";
 
   constructor(private h: ModeHooks) {
@@ -291,12 +291,12 @@ export class TouchModes {
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
     this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
     this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
-    // (touch4) fights on foot: KICK (tap = low kick, hold = push kick; running / someone down = dropkick / stomp, the
+    // fights on foot: KICK (tap = low kick, hold = push kick; running / someone down = dropkick / stomp, the
     // game decides) and GUARD (hold; a tap shoves). Same keys as the desktop (V / G), so main.ts routes them to
     // BrawlGlue.press / release with the same mode checks.
     this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
     this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
-    // (touch4) voice chat: hold to talk (only exists with VOICE_ENABLED, shown while voiceApi.available())
+    // voice chat: hold to talk (only exists with VOICE_ENABLED, shown while voiceApi.available())
     if (VOICE_ENABLED) {
       this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
       const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
@@ -426,7 +426,7 @@ export class TouchModes {
 
   /** release everything held (blur, background, orientation change, a mode change) */
   reset(all = true): void {
-    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) if (all || b !== this.talkBtn) b.reset?.(); // (touch4) a mode change does not cut the talk button
+    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) if (all || b !== this.talkBtn) b.reset?.(); // a mode change does not cut the talk button
     for (const b of this.gp.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".b")) b.reset?.();
     this.gas = this.brake = this.gallop = false;
     this.fireTouch = -1;
@@ -449,7 +449,7 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
     if (this.talkBtn) {
-      const on = !covered && m !== "game" && !!voiceApi.available?.(); // (touch4) the game pads use the top-left corner
+      const on = !covered && m !== "game" && !!voiceApi.available?.(); // the game pads use the top-left corner
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);
       // with open mic the button mutes and unmutes instead of holding to talk

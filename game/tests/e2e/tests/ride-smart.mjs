@@ -1,4 +1,4 @@
-// (ride) ride, part 2 of 4: the smart animal. Galloping into a venue wall (forced, the old dumb animal) throws the
+// ride, part 2 of 4: the smart animal. Galloping into a venue wall (forced, the old dumb animal) throws the
 // rider; at a trot, steered straight at the wall, the smart one stops / swerves and nobody is thrown; village
 // gallop throws per minute before / after (scripted, seeded) and a trot that never throws.
 import { check, finish, until, shot, simWait } from "../lib.mjs";

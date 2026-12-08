@@ -1,5 +1,5 @@
 /**
- * (shotski) Shot ski poses (shared by the local avatar, remote players outdoors / indoors and the NPC
+ * Shot ski poses (shared by the local avatar, remote players outdoors / indoors and the NPC
  * guests) and a tiny registry so the remote-player renderers can ask "is this player on a ski right now?"
  * without importing the whole glue (src/player/shotski.ts fills it every frame). No three.js.
  */

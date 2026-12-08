@@ -1,11 +1,11 @@
-// (sit)(solid2) Sitting and the newly solid props. A walks into the mölkky sign post (stopped, and its "E to play"
+// Sitting and the newly solid props. A walks into the mölkky sign post (stopped, and its "E to play"
 // works there), sits on a street bench (E), is seen seated by B, stands up (W and E); B takes the bench's other
 // half; at a terrace chair E sits and Hold E picks the chair up.
-// (npcsit) NPC sitters share the slots: an NPC's slot is never offered, the free half next to it is ("Sit down" beats
+// NPC sitters share the slots: an NPC's slot is never offered, the free half next to it is ("Sit down" beats
 // "Talk to"), the other client (per-client pedestrians) does not see that NPC and may sit there (A's NPC gets up), a
 // full bench offers nothing, a knocked-over bench tips its sitter, a gunshot scares sitters off, a picked-up chair
 // gets its sitter up.
-// (npcsit2) The scheduled sitters (src/npc/sitSchedule.ts) are the same on both clients: the same schedule, the same
+// The scheduled sitters (src/npc/sitSchedule.ts) are the same on both clients: the same schedule, the same
 // person seated on the same slot doing the same; scared off on one client, they leave on the other too.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -25,7 +25,7 @@ const tp = (P, x, z, yaw) =>
     { x, z, yaw },
   );
 const prompt = (P) => P.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-// (npcsit) no NPC sits down on its own during this test (planted ones only): the bench checks stay deterministic
+// no NPC sits down on its own during this test (planted ones only): the bench checks stay deterministic
 for (const P of [A, B])
   await P.evaluate(() => {
     window.__npcsit.enabled = false;
@@ -403,7 +403,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   for (const P of [A, B]) await P.evaluate(() => window.__npcsit.clear());
   // the same world time on both (lunch: picnic tables / benches busy), the same spot by the village square
   const target = await A.evaluate((m) => {
-    // (npcsit2) a world day at `hour` with no blizzard / cold snap event (the schedule keeps people off the seats then)
+    // a world day at `hour` with no blizzard / cold snap event (the schedule keeps people off the seats then)
     const W = window.__npcsit.schedInfo().now,
       S = window.__npcsit,
       c = window.__leviClock;
@@ -501,7 +501,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
 }
 
 // --- a terrace chair: E sits, Hold E picks it up
-// (npcsit2) a world event's E action (the polttarit dare near a bar) can outrank "Sit on the chair": take the first
+// a world event's E action (the polttarit dare near a bar) can outrank "Sit on the chair": take the first
 // chair whose prompt is the chair's own
 async function plainChair(P, skip = null) {
   const chairs = await P.evaluate(() => window.__levi.crime.spots.weapons.filter((w) => w.w === "chair"));
@@ -534,8 +534,8 @@ if (check(!!chair, "a terrace chair")) {
   await A.keyboard.up("KeyE");
   check((await until(A, () => window.__levi.state.crime?.weapon?.id, null, 3000)) === "chair", "Hold E picks the chair up");
 }
-// (npcsit) B: an NPC on a terrace chair: no "Sit on the chair"; Hold E takes the chair and the NPC gets up, cross
-const chair2 = await plainChair(B, chair?.key ?? null); // (npcsit2) no event prompt in the way
+// B: an NPC on a terrace chair: no "Sit on the chair"; Hold E takes the chair and the NPC gets up, cross
+const chair2 = await plainChair(B, chair?.key ?? null); // no event prompt in the way
 if (check(!!chair2, "a second terrace chair")) {
   const fx = -Math.sin(chair2.yaw),
     fz = -Math.cos(chair2.yaw);

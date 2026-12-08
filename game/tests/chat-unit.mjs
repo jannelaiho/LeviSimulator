@@ -1,4 +1,4 @@
-// (chatfade) Node unit checks for worker/chatKeep.ts: stored room chat expires after CHAT_KEEP_MS.
+// Node unit checks for worker/chatKeep.ts: stored room chat expires after CHAT_KEEP_MS.
 //   node tests/chat-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { pruneChat, CHAT_KEEP_MS } from "../worker/chatKeep.ts";
 

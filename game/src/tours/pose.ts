@@ -1,5 +1,5 @@
 /**
- * (tours) Rider poses shared by the local avatar, the NPC guides and remote players (wire emotes, see
+ * Rider poses shared by the local avatar, the NPC guides and remote players (wire emotes, see
  * src/player/emotes.ts): standing on the runners of a dog sled, sitting in a sleigh / cargo sled.
  * Every function overwrites the whole pose and returns the smoothing rate.
  */

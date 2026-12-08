@@ -8,7 +8,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
-import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style"; // (style)
+import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
 import { ShadowCadence } from "./shadowCadence";
 
 export { quality, mountQualitySetting } from "./quality";
@@ -21,7 +21,7 @@ const FinalShader = {
     uNight: { value: 0 },
     uAspect: { value: 1.6 },
     uTime: { value: 0 },
-    // (style) per-time-of-day key-art palette (Graphics.setHour): shadow / highlight tints, saturation, shadow lift
+    // per-time-of-day key-art palette (Graphics.setHour): shadow / highlight tints, saturation, shadow lift
     uLo: { value: new THREE.Vector3(0.88, 0.95, 1.16) },
     uHi: { value: new THREE.Vector3(1.08, 1.0, 0.9) },
     uSat: { value: 1.1 },
@@ -33,8 +33,8 @@ const FinalShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uExposure, uNight, uAspect, uTime;
-    uniform vec3 uLo, uHi, uLift; // (style)
-    uniform float uSat; // (style)
+    uniform vec3 uLo, uHi, uLift;
+    uniform float uSat;
     varying vec2 vUv;
     vec3 lsRRTFit(vec3 v) {
       vec3 a = v * (v + 0.0245786) - 0.000090537;
@@ -53,7 +53,7 @@ const FinalShader = {
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // split toning: shadow / highlight tints from the time-of-day palette (style: was a fixed day / night pair)
       c *= mix(uLo, uHi, smoothstep(0.03, 0.9, l));
-      // (style) painted shadows: lift the darkest tones a touch towards the palette colour
+      // painted shadows: lift the darkest tones a touch towards the palette colour
       c += uLift * (1.0 - smoothstep(0.0, 0.12, l));
       // a little more colour
       c = max(mix(vec3(l), c, uSat), 0.0);
@@ -68,7 +68,7 @@ const FinalShader = {
     }`,
 };
 
-// (style) key-art palettes by hour: [hour, shadow tint, highlight tint, saturation, shadow lift]. Morning leans
+// key-art palettes by hour: [hour, shadow tint, highlight tint, saturation, shadow lift]. Morning leans
 // lavender / peach, noon cool cyan / cream, the afternoon dusk violet / amber-rose, night deep blue / amber.
 type GradeKey = [number, [number, number, number], [number, number, number], number, [number, number, number]];
 const NIGHT_KEY: GradeKey = [0, [0.88, 0.95, 1.16], [1.08, 1.0, 0.9], 1.1, [0.002, 0.003, 0.009]];
@@ -90,9 +90,9 @@ export class Graphics {
   composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   bloom: UnrealBloomPass | null = null;
-  /** (style) AO + outlines scene pass (replaces the RenderPass when either is on) */
+  /** AO + outlines scene pass (replaces the RenderPass when either is on) */
   style: StylePass | null = null;
-  /** (style) debug / perf handles (window.__gfx.styleDebug) */
+  /** debug / perf handles (window.__gfx.styleDebug) */
   readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
@@ -117,7 +117,7 @@ export class Graphics {
       this.spec = quality.spec;
       this.applyTier();
     });
-    stylePrefs.listeners.push(() => this.applyStyle()); // (style) settings toggles
+    stylePrefs.listeners.push(() => this.applyStyle()); // settings toggles
     addEventListener("resize", () => this.resize());
     if (location.search.includes("debug")) Object.assign(window, { __gfx: this });
   }
@@ -162,7 +162,7 @@ export class Graphics {
       this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = s.msaa;
       if (this.bloom) this.bloom.enabled = s.bloom;
     }
-    this.applyStyle(); // (style)
+    this.applyStyle();
     this.resize();
     // ---- shadows
     const was = r.shadowMap.enabled;
@@ -196,7 +196,7 @@ export class Graphics {
     this.flagT = 0;
   }
 
-  /** (style) Put the AO / outline pass in (or take it out) for the tier and the player's settings. */
+  /** Put the AO / outline pass in (or take it out) for the tier and the player's settings. */
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
@@ -241,10 +241,10 @@ export class Graphics {
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);
     this.composer.setSize(innerWidth, innerHeight);
-    // (stripefix) floor, like the canvas and the composer targets (WebGL truncates their fractional sizes): with round the
+    // floor, like the canvas and the composer targets (WebGL truncates their fractional sizes): with round the
     // scene target was a row / column bigger than the frame at fractional sizes (1497 x 435 css at 1.5 -> 2246 x 653 vs
     // 2245 x 652) and every pass sampled it slightly rescaled
-    this.style?.setSize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr)); // (style)
+    this.style?.setSize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr));
     // bloom at a quarter of the render size is plenty (and cheap)
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
@@ -285,7 +285,7 @@ export class Graphics {
     const h = ((hours % 24) + 24) % 24;
     const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
     this.night = 1 - x * x * (3 - 2 * x);
-    // (style) time-of-day grade: blend the neighbouring palette keys
+    // time-of-day grade: blend the neighbouring palette keys
     let a = GRADE[0],
       b = GRADE[0],
       t = 0;
@@ -321,7 +321,7 @@ export class Graphics {
     const range = s.shadowRange;
     // centre the box a little ahead of the camera, snapped to shadow texels (no shimmering)
     const texel = (2 * range) / s.shadow;
-    const q = _q.setFromUnitVectors(_Z, this.sunDir); // (perf) scratch objects, no per-frame allocations
+    const q = _q.setFromUnitVectors(_Z, this.sunDir); // scratch objects, no per-frame allocations
     const inv = _qi.copy(q).invert();
     const f = _f.copy(focus).applyQuaternion(inv);
     f.x = Math.round(f.x / texel) * texel;
@@ -343,7 +343,7 @@ export class Graphics {
       saved = FOG_A.slice();
       FOG_A.fill(0);
     }
-    // (style) painterly ramp + rim: shared uniforms (render/style.ts); cool sky rim outdoors, warm indoors
+    // painterly ramp + rim: shared uniforms (render/style.ts); cool sky rim outdoors, warm indoors
     const lit = this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
@@ -365,7 +365,7 @@ export class Graphics {
         1.1,
         [0, 0, 0],
       ];
-      const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY; // (style) old fixed day / night pair unless stylised
+      const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY; // old fixed day / night pair unless stylised
       (u.uLo.value as THREE.Vector3).fromArray(gk[1]);
       (u.uHi.value as THREE.Vector3).fromArray(gk[2]);
       u.uSat.value = gk[3];
@@ -377,7 +377,7 @@ export class Graphics {
       if (this.bloom) {
         this.bloom.strength = outdoor ? 0.25 + 0.2 * this.night : 0.25;
         this.bloom.threshold = outdoor ? 3.5 : 3.0;
-        // (style) softer, wider, slightly lower-threshold glow: a hand-painted halo round windows and lamps
+        // softer, wider, slightly lower-threshold glow: a hand-painted halo round windows and lamps
         if (lit) {
           this.bloom.radius = 0.62;
           this.bloom.threshold -= 0.6 * (outdoor ? this.night : 1);

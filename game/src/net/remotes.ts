@@ -4,7 +4,7 @@
  * nametag, chair / gondola / vehicle props and a drunk wobble.
  */
 import * as THREE from "three";
-import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
+import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
@@ -27,24 +27,24 @@ import {
   seatedPose,
   skiPose,
   skisOnShoulder,
-} from "../npc/anim"; // (gait) shared Gait driver
+} from "../npc/anim"; // shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
-import { xcFromWire } from "./protocol"; // (xc)
-import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc)
+import { xcFromWire } from "./protocol";
+import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
-import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
+import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
-import { RIDE_SEATS, seatOffset } from "../sim/vehicle"; // (remotecar) RIDE_SEATS
-import { kickSledPose, sledRidePose } from "../player/ridePose"; // (sled)
+import { RIDE_SEATS, seatOffset } from "../sim/vehicle"; // RIDE_SEATS
+import { kickSledPose, sledRidePose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness (deepski) skiSinkAt
-import { benchPose } from "../player/sit"; // (sit)
-import { remoteFightPose } from "../combat/remotePose"; // (fight2)
-import { seatHeightAt } from "../world/seats"; // (sit)
-import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose"; // (climb)
+import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // snowSoftness (deepski) skiSinkAt
+import { benchPose } from "../player/sit";
+import { remoteFightPose } from "../combat/remotePose";
+import { seatHeightAt } from "../world/seats";
+import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
@@ -56,12 +56,12 @@ export interface CarPose {
   /** signed forward speed m/s */
   speed: number;
   kind: VehicleKind;
-  /** (remotecar) detailed see-through model: local z (+ = rear) of its front / rear seat backs (y is then the seat height base) */
+  /** detailed see-through model: local z (+ = rear) of its front / rear seat backs (y is then the seat height base) */
   seatZ?: readonly [number, number];
 }
 const SEAT = { x: 0, y: 0, z: 0 };
 /**
- * (remotecar) World position of a seat in a drawn vehicle: RIDE_SEATS (src/sim/vehicle.ts), or, in a detailed model with
+ * World position of a seat in a drawn vehicle: RIDE_SEATS (src/sim/vehicle.ts), or, in a detailed model with
  * seat backs (CarPose.seatZ), just in front of the seat back of that row. out.y = height offset above CarPose.y.
  */
 export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z: number }): typeof out {
@@ -76,7 +76,7 @@ export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z
   }
   return out;
 }
-/** (remotecar) a detailed model drawn for a remote driver's vehicle (src/drive/remoteCars.ts) */
+/** a detailed model drawn for a remote driver's vehicle (src/drive/remoteCars.ts) */
 export interface RemoteCarView {
   /** root (ground) height it was placed at */
   y: number;
@@ -84,22 +84,22 @@ export interface RemoteCarView {
   seatY?: number;
   seatZ?: readonly [number, number];
 }
-/** (remotecar) src/drive draws remote players' vehicles with the real models up close: returns null = not drawn (use the boxy prop) */
+/** src/drive draws remote players' vehicles with the real models up close: returns null = not drawn (use the boxy prop) */
 export const remoteCarModel: {
   fn:
     | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
-/** (remotecar) detailed models only this close (m); the boxy prop beyond (with a little hysteresis) */
+/** detailed models only this close (m); the boxy prop beyond (with a little hysteresis) */
 const CAR_DETAIL_M = 150;
 /** Sitting height above the vehicle origin. */
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
-/** (crash) src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
+/** src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
 export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
-/** (ride) src/player/reindeerRide.ts poses remote reindeer riders (and draws the reindeer): returns the smoothing rate, null = not riding. on = could be riding (walk, no vehicle, outdoors, not knocked down); y = the ground under them */
-/** (sled) a remote sledder: draws their sled (riding / carrying) and poses them; returns the smoothing rate or null (src/sledhill) */
+/** src/player/reindeerRide.ts poses remote reindeer riders (and draws the reindeer): returns the smoothing rate, null = not riding. on = could be riding (walk, no vehicle, outdoors, not knocked down); y = the ground under them */
+/** a remote sledder: draws their sled (riding / carrying) and poses them; returns the smoothing rate or null (src/sledhill) */
 export const remoteSled: {
   pose:
     | ((
@@ -138,7 +138,7 @@ export const remoteMount: {
 export const INTERP_MS = 120;
 const MAX_EXTRAP_MS = 250;
 /**
- * (mpsync) adaptive render delay per remote player: each sample needs (how late it arrived + the gap since the
+ * adaptive render delay per remote player: each sample needs (how late it arrived + the gap since the
  * previous one) of buffer to always have a next sample to interpolate to. We track the mean + deviation of that
  * (like an RTP jitter buffer, so a one-off hitch doesn't stick) and ease the delay toward mean + 2.5 dev
  * (the render clock briefly runs a little slow / fast instead of jumping).
@@ -200,7 +200,7 @@ const NUM_KEYS = [
   "rootX",
   "rootZ",
   "xcSkiL",
-  "xcSkiR", // (xc)
+  "xcSkiR",
 ] as const;
 /** falls (src/npc/ragdoll.ts): body-frame fields the ragdoll drives directly */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -283,7 +283,7 @@ function vehicleProp(kind: (typeof VEHICLES)[number], color: number): THREE.Grou
   g.add(box(paint, W, H, L, 0, 0.3 + H / 2, 0));
   if (cabin) g.add(box(MAT_GLASS, W * 0.92, 0.7, L * 0.45, 0, 0.3 + H + 0.35, 0.1), box(paint, W * 0.94, 0.06, L * 0.46, 0, 0.3 + H + 0.72, 0.1));
   if (kind === "snowmobile") g.add(box(MAT_DARK, 1.4, 0.06, 0.25, 0, 0.03, -0.9), box(MAT_DARK, 0.5, 0.15, 1.6, 0, 0.1, 0.4));
-  if (kind === "snowmobile") g.add(box(MAT_DARK, 0.84, 0.05, 0.05, 0, 1.0, -0.28), box(MAT_DARK, 0.05, 0.16, 0.05, 0, 0.92, -0.3)); // (sled) handlebar where src/player/ridePose.ts puts the hands
+  if (kind === "snowmobile") g.add(box(MAT_DARK, 0.84, 0.05, 0.05, 0, 1.0, -0.28), box(MAT_DARK, 0.05, 0.16, 0.05, 0, 0.92, -0.3)); // handlebar where src/player/ridePose.ts puts the hands
   if (kind === "car" || kind === "taxi" || kind === "pickup" || kind === "police" || kind === "van")
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(MAT_DARK, 0.25, 0.6, 0.6, (sx * W) / 2, 0.3, (sz * L) / 3));
   if (kind === "kicksled") g.add(box(MAT_METAL, 0.04, 1.0, 0.04, -0.2, 0.6, 0.6), box(MAT_METAL, 0.04, 1.0, 0.04, 0.2, 0.6, 0.6));
@@ -325,7 +325,7 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
 }
 
 // ---------------------------------------------------------------- one remote player
-/** (throw) pose overlay for a remote player who just threw what they carried (src/player/throwables.ts sets it) */
+/** pose overlay for a remote player who just threw what they carried (src/player/throwables.ts sets it) */
 export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
 /** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
 export interface RemoteHandGate extends GateIn {
@@ -369,9 +369,9 @@ export class RemotePlayer {
   private pose: Pose = newPose();
   private lean = 0;
   private tuck = 0;
-  /** (gait) walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
+  /** walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
   private gt = newGait(Math.random() * 6);
-  /** (gait) shown height last frame and its smoothed rate (jump phase for remote players) */
+  /** shown height last frame and its smoothed rate (jump phase for remote players) */
   private gY = NaN;
   private gVy = 0;
   private prevMode = "";
@@ -398,14 +398,14 @@ export class RemotePlayer {
   private gondola: THREE.Group | null = null;
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
-  /** (remotecar) their vehicle is drawn as a detailed model this frame */
+  /** their vehicle is drawn as a detailed model this frame */
   private detailed = false;
   private seed = Math.random() * 10;
-  /** (tracks) smoothed visual sink into deep snow */
+  /** smoothed visual sink into deep snow */
   private sink = new SinkSmoother();
   /** double-pole stroke phase 0..1 (F.pole), animated locally */
   private polePhase = 0;
-  private xcAnim: XcAnim | null = null; // (xc) cross-country pose blend + free-running stroke phase
+  private xcAnim: XcAnim | null = null; // cross-country pose blend + free-running stroke phase
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0, aimYaw: 0 };
   /** the climb act they are drawn in (CA; a hang on a wall ladder is drawn as the ladder climb), -1 = none */
@@ -452,11 +452,11 @@ export class RemotePlayer {
     return this.tag.sprite;
   }
 
-  /** (mpsync) current render delay (ms behind the server clock); running mean / mean deviation of the per-sample need */
+  /** current render delay (ms behind the server clock); running mean / mean deviation of the per-sample need */
   delay = INTERP_MS;
   private needM = -1;
   private needD = 25; // prior: a little slack until real samples say otherwise
-  /** (mpsync) raw (server receive) time of the newest sample, and the mean send interval */
+  /** raw (server receive) time of the newest sample, and the mean send interval */
   private lastRaw = -Infinity;
   private gapM = 100;
 
@@ -467,11 +467,11 @@ export class RemotePlayer {
     const raw = s.t;
     const idle = !!last && raw - this.lastRaw > IDLE_GAP_MS;
     if (idle) {
-      // (mpsync) the sender was standing still (nothing re-sent): hold the old pose until just before this sample
+      // the sender was standing still (nothing re-sent): hold the old pose until just before this sample
       // instead of creeping from the old one over the whole idle gap and then lurching
       this.samples.push({ ...last, t: s.t - 100 });
     } else if (last) {
-      // (mpsync) de-jitter the timestamp: t is when the server got the state, so uplink jitter skews it (a 40 ms
+      // de-jitter the timestamp: t is when the server got the state, so uplink jitter skews it (a 40 ms
       // wobble on a 100 ms step reads as a 40 % speed change). Senders send on a steady cadence: predict the
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
       this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
@@ -490,7 +490,7 @@ export class RemotePlayer {
   }
 
   dispose(): void {
-    remoteCarModel.drop?.(this.id); // (remotecar)
+    remoteCarModel.drop?.(this.id);
     this.group.removeFromParent();
     (this.tag.sprite.material as THREE.SpriteMaterial).map?.dispose();
     this.tag.sprite.material.dispose();
@@ -534,7 +534,7 @@ export class RemotePlayer {
     return out;
   }
 
-  /** (mpsync) ease the render delay toward the jitter-buffer need; returns this player's render time. */
+  /** ease the render delay toward the jitter-buffer need; returns this player's render time. */
   renderTime(now: number, dt: number): number {
     const want = this.needM < 0 ? INTERP_MS : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
     const S = this.samples,
@@ -567,7 +567,7 @@ export class RemotePlayer {
     if (s && s.mode === "ride") {
       const c = carOf?.(rideDriver(s.vcol));
       if (c) {
-        carSeat(c, rideSeat(s.vcol), SEAT); // (remotecar) the seat in the model drawn
+        carSeat(c, rideSeat(s.vcol), SEAT); // the seat in the model drawn
         s.x = SEAT.x;
         s.z = SEAT.z;
         s.y = c.y + SEAT.y;
@@ -593,13 +593,13 @@ export class RemotePlayer {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
       const g = world.heightAt(s.x, s.z);
-      // (banks) standing in / riding over a snowbank: same height rule as the sim (sim/snowBank.ts), derived locally
+      // standing in / riding over a snowbank: same height rule as the sim (sim/snowBank.ts), derived locally
       const bk = world.snowBankAt?.(s.x, s.z) ?? 0;
       const gb = bk > 0.01 ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk)) : g;
       y = s.y < g - 0.6 ? s.y : gb; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
-      if (s.mode === "walk" && !grounded && s.y > gb) y = s.y; // (gait) on-foot jumps show their height
-      if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y; // (liftexit) falling off a chairlift: in the air
-      if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y; // (climb) up on a car / roof / wall, or mid-climb: their height (climb3) or lying up there
+      if (s.mode === "walk" && !grounded && s.y > gb) y = s.y; // on-foot jumps show their height
+      if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y; // falling off a chairlift: in the air
+      if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y; // up on a car / roof / wall, or mid-climb: their height (climb3) or lying up there
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
@@ -643,17 +643,17 @@ export class RemotePlayer {
     const seated = mode === "lift" && (flags & F.seated) !== 0;
     const gondola = seated && (flags & F.gondola) !== 0;
     if (mode !== "walk") {
-      gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
+      gaitReset(this.gt); // re-anchor when walking resumes (no speed spike)
       this.gY = NaN;
     }
     if (mode === "walk") {
-      // (gait) phase from the distance the shown body covers, speed from its smoothed motion (spring in the driver):
+      // phase from the distance the shown body covers, speed from its smoothed motion (spring in the driver):
       // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
       // blended idle <-> walk instead of a switch at 0.25 m/s
       const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
       gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
       locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
-      // (gait) jump pose from the shown height's vertical speed (smoothed: samples arrive at ~20 Hz)
+      // jump pose from the shown height's vertical speed (smoothed: samples arrive at ~20 Hz)
       if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
       gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
       jumpPose(tp, this.gt);
@@ -663,14 +663,14 @@ export class RemotePlayer {
         else skisOnShoulder(tp);
       }
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
-      // (runanim) the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running
+      // the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running
       // stride (~25% less swing) and lag it so the planted feet skate. Keep 22 only around the idle switch.
-      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4; // (gait) same as the local avatar
+      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4; // same as the local avatar
     } else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
       rate = 12;
     } else if (mode === "ski" && s.veh === 0 && xcFromWire(s.vcol)) {
-      // (xc) cross-country skier: technique + stroke pace from the wire, the cycle runs on our clock
+      // cross-country skier: technique + stroke pace from the wire, the cycle runs on our clock
       const xw = xcFromWire(s.vcol)!;
       const an = (this.xcAnim ??= newXcAnim());
       const fx = -Math.sin(s.yaw),
@@ -731,19 +731,19 @@ export class RemotePlayer {
       }
       rate = 10;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed }); // (sled)
+      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
       rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
-      kickSledPose(tp, s.speed, time); // (sled) standing on the runners, not sitting
-      tp.rootY = -0.3; // (sled) feet on the runners (the driver seat is lifted 0.35 m for sitting)
+      kickSledPose(tp, s.speed, time); // standing on the runners, not sitting
+      tp.rootY = -0.3; // feet on the runners (the driver seat is lifted 0.35 m for sitting)
       rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed }); // (sled) behind the driver
+      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed }); // behind the driver
       rate = 14;
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
       tp.crouch = 0.5;
-      tp.shL = tp.shR = 0.45; // (remotecar) elbows bent, hands up on the wheel just ahead (was 0.9 / 0.7: arms straight out)
+      tp.shL = tp.shR = 0.45; // elbows bent, hands up on the wheel just ahead (was 0.9 / 0.7: arms straight out)
       tp.elbowL = tp.elbowR = 1.7;
     } else if (mode === "ride") {
       seatedPose(tp, time, this.seed, false);
@@ -774,7 +774,7 @@ export class RemotePlayer {
       tp.shR = 0.45;
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
-      // (guns) low ready, shouldered for a moment around each shot they fire
+      // low ready, shouldered for a moment around each shot they fire
       if (isGun(wb.id)) {
         const aiming = performance.now() / 1000 < this.aimUntil;
         gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
@@ -800,16 +800,16 @@ export class RemotePlayer {
 
     // emotes (src/player/emotes.ts): on foot only
     if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14; // (shotski) gripping / tipping a shot ski
-    const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null; // (ride) astride a reindeer
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14; // gripping / tipping a shot ski
+    const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null; // astride a reindeer
     if (mounted != null) rate = mounted;
     if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) {
-      // (climb) vault / hang / pull-up (src/player/climbPose.ts)
+      // vault / hang / pull-up (src/player/climbPose.ts)
       const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk, world, s.x, y, s.z);
       if (cr != null) rate = cr;
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
-      // (sled) on / carrying a sled
+      // on / carrying a sled
       const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
       if (sr != null) rate = sr;
     }
@@ -826,7 +826,7 @@ export class RemotePlayer {
       this.upT = flags & F.gettingUp ? this.upT + dt : 0;
       FIN.vx = this.velX;
       FIN.vz = this.velZ;
-      FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0; // (liftexit) flail on the way down
+      FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0; // flail on the way down
       FIN.lieYaw = s.yaw;
       FIN.back = !(flags & F.tuck);
       FIN.hands = down && (flags & F.plough) !== 0;
@@ -835,7 +835,7 @@ export class RemotePlayer {
       if (mode === "crashed" && climbFromWire(s.vcol)?.on) {
         FIN.nx = FIN.nz = 0;
         FIN.ny = 1;
-      } // (climb3) lying on a flat top, not the slope below it
+      } // lying on a flat top, not the slope below it
       else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
@@ -874,14 +874,14 @@ export class RemotePlayer {
         tp.torsoPitch = 0.3;
         rate = 26;
       }
-      const fr = remoteFightPose(this.id, flags, tp, time); // (fight2) the real move (kicks, the 1-2-3, guard) over the generic one
+      const fr = remoteFightPose(this.id, flags, tp, time); // the real move (kicks, the 1-2-3, guard) over the generic one
       if (fr != null) rate = fr;
       fightOn = fr != null || sw !== 0;
       if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
         throwPose(tp, this.held.at);
         rate = 24;
       }
-      const tr = remoteToss.pose?.(this.id, tp); // (throw) they just threw something (src/player/throwables.ts)
+      const tr = remoteToss.pose?.(this.id, tp); // they just threw something (src/player/throwables.ts)
       if (tr != null) rate = tr;
     }
     const tph = tp as HandPose;
@@ -923,7 +923,7 @@ export class RemotePlayer {
     this.pose.boardCarry = tp.boardCarry;
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
-    this.pose.xc = tp.xc; // (xc)
+    this.pose.xc = tp.xc;
     const ph = this.pose as HandPose;
     ph.held = tph.held;
     ph.heldL = tph.heldL;
@@ -934,7 +934,7 @@ export class RemotePlayer {
     if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
     if (this.chair) this.chair.visible = seated && !gondola;
     if (this.gondola) this.gondola.visible = gondola;
-    // (remotecar) up close their vehicle is the real model (src/drive/remoteCars.ts); the boxy prop only far away
+    // up close their vehicle is the real model (src/drive/remoteCars.ts); the boxy prop only far away
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
       det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
@@ -954,17 +954,17 @@ export class RemotePlayer {
       prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
       prop.rotation.set(0, s.yaw, 0);
     }
-    if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt); // (crash) dents / rollover of their car
+    if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt); // dents / rollover of their car
     let cy = y;
     let bx = s.x,
       bz = s.z;
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
-      // (remotecar) in a detailed see-through model: seats at its seat base height (as src/drive ownPose) and seat backs
+      // in a detailed see-through model: seats at its seat base height (as src/drive ownPose) and seat backs
       const cyy = det ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0) : y;
       this.car = { x: s.x, y: cyy, z: s.z, yaw: s.yaw, speed: s.speed, kind, seatZ: det?.seatZ };
       // the driver sits in the driver's seat (left), leaving room for passengers
-      carSeat(this.car, 0, SEAT); // (remotecar)
+      carSeat(this.car, 0, SEAT);
       bx = SEAT.x;
       bz = SEAT.z;
       cy = cyy + seatLift(kind) + SEAT.y;
@@ -972,18 +972,18 @@ export class RemotePlayer {
     else if (mode === "ride") cy = y + seatLift(rideKind ?? "car");
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
-    // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
+    // boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
     const onSnow =
       mounted == null &&
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&
-      y > world.heightAt(s.x, s.z) - 0.3; // (ride) not sunk into the reindeer
-    const onSkis = mode === "ski" && !(flags & F.seated); // (deepski) skis float a few cm deep, on the visible snow relief
+      y > world.heightAt(s.x, s.z) - 0.3; // not sunk into the reindeer
+    const onSkis = mode === "ski" && !(flags & F.seated); // skis float a few cm deep, on the visible snow relief
     cy -= this.sink.update(
       onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
       dt,
-    ); // (banks) no extra sink in a bank
+    ); // no extra sink in a bank
     let poseYaw = s.yaw;
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);

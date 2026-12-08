@@ -1,5 +1,5 @@
 /**
- * (bargames) Standard dartboard geometry + scoring + a canvas texture that matches it exactly.
+ * Standard dartboard geometry + scoring + a canvas texture that matches it exactly.
  * Board-local coordinates in metres: u = right, v = up, origin at the bull (as the thrower sees it).
  */
 import * as THREE from "three";

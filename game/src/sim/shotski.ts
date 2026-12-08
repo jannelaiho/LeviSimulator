@@ -1,5 +1,5 @@
 /**
- * (shotski) Shot ski: an old downhill ski with 4–6 shot glasses screwed on top, tipped by a row of people
+ * Shot ski: an old downhill ski with 4–6 shot glasses screwed on top, tipped by a row of people
  * at the same moment. Sim side: ordering (priced per glass), the slots, the 3-2-1 countdown, the Space
  * timing (clean drink / early / late spill), intox + fun, and the NPC guests who sometimes invite you.
  * Plain serialisable data on SimState.shotski (optional: old saves lack it). No three.js.

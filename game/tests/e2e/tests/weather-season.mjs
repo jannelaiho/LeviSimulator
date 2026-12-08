@@ -1,4 +1,4 @@
-// (wx) (season) Two online clients agree on the weather event and the season period at the same instant:
+// Two online clients agree on the weather event and the season period at the same instant:
 // the live state now, then both fast-forwarded (same debug clock offset) into the next blizzard, and the
 // season from the real date (no override) and from a ?date= override (New Year window).
 import { chromium } from "playwright";

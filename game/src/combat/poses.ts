@@ -1,5 +1,5 @@
 /**
- * (fight2) Fight poses shared by the local avatar (src/player/avatar.ts), remote players (src/net/remotes.ts,
+ * Fight poses shared by the local avatar (src/player/avatar.ts), remote players (src/net/remotes.ts,
  * src/interiors) and NPCs (src/npc/fight.ts). They write joint targets onto a Pose that already holds the
  * stand / walk pose; the caller smooths towards it. The hit sweep (src/combat/hit.ts) runs the same functions,
  * so a fist or a boot connects where it is drawn.

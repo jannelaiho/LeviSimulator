@@ -1,5 +1,5 @@
 /**
- * (outgames) Ice fishing (pilkkiminen), render + input side of sim/minigames.ts.
+ * Ice fishing (pilkkiminen), render + input side of sim/minigames.ts.
  *
  * Pilkki-Pekka's hut stands on thick ice next to the ice-fishing camp of the lake nearest the village
  * (sim/iceField.ts camps): E there rents a pilkki rod + hand auger, or buys your catch. With the gear, E on
@@ -22,9 +22,9 @@ import { idlePose, seatedPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
-import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
+import { biteMul } from "../sim/progress"; // Fishing skill
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
-import { setThinSolids } from "../world/thinSolids"; // (solid2) the hut blocks a walker
+import { setThinSolids } from "../world/thinSolids"; // the hut blocks a walker
 
 const HOLE_LIFE = 900; // s
 const MAX_HOLES = 14;
@@ -238,11 +238,11 @@ export class IceFishing implements Minigame {
           }),
         ),
       );
-      // (solid2) the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
+      // the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
       const pl = (this.c.world as { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number): void } }).placement;
       if (pl)
-        pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // (climb) its roof: 2.2 m
-      else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]); // (climb) heights
+        pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // its roof: 2.2 m
+      else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]); // heights
     }
     this.registerActions();
   }
@@ -419,7 +419,7 @@ export class IceFishing implements Minigame {
     registerAction({
       id: "outgames:hut",
       priority: PRIORITY.talk - 5,
-      focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
+      focus: "static", // walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => {
         if (!this.hut || this.active || s.player.mode !== "walk") return null;
         if (!this.atHut(s)) return null;
@@ -599,7 +599,7 @@ export class IceFishing implements Minigame {
     dz /= d;
     const yaw = Math.atan2(-dx, -dz);
     this.c.commands.push({ type: "teleport", x: h.x - dx * SIT_DIST, z: h.z - dz * SIT_DIST, yaw });
-    this.c.rig.yaw = yaw; // (minigames) camera behind you, looking at the hole
+    this.c.rig.yaw = yaw; // camera behind you, looking at the hole
     this.hole = h.own ?? { x: h.x, z: h.z, y: h.y, age: 0, g: null };
     if (h.own) h.own.age = 0;
     this.begin(s);
@@ -821,7 +821,7 @@ export class IceFishing implements Minigame {
           } else {
             this.forceBiteNext = false;
             this.phase = "bite";
-            this.biteT = 0.62 * biteMul(this.c.getState()); // (profiles) a longer strike window with skill
+            this.biteT = 0.62 * biteMul(this.c.getState()); // a longer strike window with skill
             audio.play("toast", null, { bus: "ui", gain: 0.6, variant: 1 } as never);
           }
         }

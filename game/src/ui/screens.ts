@@ -79,15 +79,15 @@ export class HelpScreen {
   isOpen = false;
   constructor(parent: HTMLElement) {
     // Short on purpose: the prompt at the bottom of the screen always says what E / Q do right now.
-    // (helptrim) keys only. Anything that depends on where you are (lifts, hunting, ski hire, bar games, conga, XC
+    // keys only. Anything that depends on where you are (lifts, hunting, ski hire, bar games, conga, XC
     // technique…) is NOT listed here: the on-screen prompt explains it when it applies. Don't add contextual rows.
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run"],
       ["Space", "Jump (hold: higher) · handbrake"],
-      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // (sweepfix) what hold E really does
-      ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"], // (skistash)
-      ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"], // (fight2)
-      ["R (hold)", "Throw what you carry · with a gun: reload"], // (shoot)
+      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // what hold E really does
+      ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"],
+      ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
+      ["R (hold)", "Throw what you carry · with a gun: reload"],
       [
         "Y / I · 1–8",
         ONEWHEEL_ENABLED ? "Hold: the wheel on Emotes · Gear (Q / right click: other tab) · 1–8: use a slot" : "Hold: emotes · equipment · 1–8: use a slot",
@@ -99,7 +99,7 @@ export class HelpScreen {
       ["H / Esc", "Help · close menus"],
     ];
     if (VOICE_ENABLED) {
-      // (voice) T = hold to talk, chat on Enter (user-requested rows)
+      // T = hold to talk, chat on Enter (user-requested rows)
       const chat = rows.findIndex(([, v]) => v === "Chat");
       if (chat >= 0) rows[chat] = ["Enter", "Chat"];
       rows.splice(chat >= 0 ? chat + 1 : rows.length - 2, 0, ["T", "Hold to talk (voice chat)"]);

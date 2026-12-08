@@ -1,5 +1,5 @@
 /**
- * (season) Procedural firework sounds, registered with the game's one-shot engine (audio/sfx.ts defSfx).
+ * Procedural firework sounds, registered with the game's one-shot engine (audio/sfx.ts defSfx).
  * Played through audio.play(name, pos, { delay }) with the delay = distance / speed of sound, so a burst 1 km
  * away flashes ~3 s before you hear it.
  *

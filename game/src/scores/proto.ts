@@ -1,5 +1,5 @@
 /**
- * (scores) Leaderboard limits, validation and wire types shared by the client (src/scores) and the worker
+ * Leaderboard limits, validation and wire types shared by the client (src/scores) and the worker
  * (worker/scores.ts). Pure TS like src/net/protocol.ts: no DOM, no Workers APIs.
  *
  * HTTP (worker/index.ts forwards /api/scores* to the one global `Scores` Durable Object):

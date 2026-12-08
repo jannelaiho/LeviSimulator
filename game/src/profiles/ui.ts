@@ -1,5 +1,5 @@
 /**
- * (profiles) Character creator (name, body, skin, hair, clothes, rewards) with a live rotating preview,
+ * Character creator (name, body, skin, hair, clothes, rewards) with a live rotating preview,
  * and the recovery-code dialog.
  */
 import "./profiles.css";

@@ -4,7 +4,7 @@
  * and a yellow patch in the snow (a small capped pool that fades after a while), and the wire emote
  * (PEE_EMOTE in flags bits 20..23) so other players see the pose and leave their own patch.
  *
- * (pee) More fun:
+ * More fun:
  *  - snow writing: a thin stream arc to the aim point (PeeAct.ax / az, steered with WASD in the sim) and a
  *    trail of small yellow marks that fades after PATCH_LIFE. Other players' strokes arrive over the quest
  *    relay (protocol.ts PEE_QID: "mark" batches of points, "done" with the reach) and are drawn the same way.
@@ -39,11 +39,11 @@ export interface PeeOptions {
   npcs: NpcSystem;
   net: Net;
   getState: () => SimState;
-  /** (pee) for the pee dance (optional) */
+  /** for the pee dance (optional) */
   avatar?: Avatar;
-  /** (pee) indoors: the pee dance while queueing for the WC (life.pFight chain) */
+  /** indoors: the pee dance while queueing for the WC (life.pFight chain) */
   interiors?: InteriorSystem;
-  /** (pee) queue a sim command outside the E action (contest results, lamp post) */
+  /** queue a sim command outside the E action (contest results, lamp post) */
   push?: (c: Command) => void;
   /** (pee wheel) the emote wheel (hold Y): adds "Pee" / "Zip up" (src/player/wheels.ts emoteExtras) */
   wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
@@ -57,16 +57,16 @@ const MAX_PATCHES = 24;
 /** seconds a patch stays before fading out (real time) */
 const PATCH_LIFE = 600;
 const STEAM = 32;
-/** (pee) snow-writing marks */
+/** snow-writing marks */
 const MAX_DOTS = 3000;
 const DOT_STEP = 0.025;
 const DOT_SIZE = 0.11;
-/** (pee) send stroke batches this often (s) */
+/** send stroke batches this often (s) */
 const SEND_EVERY = 0.6;
-/** (pee) distance contest: finish within this many seconds and metres of each other */
+/** distance contest: finish within this many seconds and metres of each other */
 const CONTEST_S = 12;
 const CONTEST_R = 9;
-/** (pee) fresh yellow snow steams this long (s) */
+/** fresh yellow snow steams this long (s) */
 const WARM_S = 40;
 
 const WITNESS_LINES = [
@@ -138,7 +138,7 @@ interface Puff {
   vz: number;
 }
 
-/** (pee) one stream being drawn (local = id 0, or a remote player) */
+/** one stream being drawn (local = id 0, or a remote player) */
 interface Stream {
   line: THREE.Line;
   pos: Float32Array;
@@ -229,7 +229,7 @@ export class PeeGlue {
       this.puffs.push({ s, t: 0, life: 1, vx: 0, vz: 0 });
     }
 
-    // (pee) snow-writing marks: one instanced mesh, per-mark alpha attribute for the fade
+    // snow-writing marks: one instanced mesh, per-mark alpha attribute for the fade
     const dotMat = new THREE.MeshLambertMaterial({
       map: this.patchMat.map,
       color: 0xf2cc2c,
@@ -313,14 +313,14 @@ export class PeeGlue {
     const prev = o.net.emoteBits;
     o.net.emoteBits = () => (o.getState().player.pee && !o.getState().interior ? emoteToBits(PEE_EMOTE) : (prev?.() ?? 0));
 
-    // (pee) strokes + contest results from other players (quest relay, qid "pee"); the rest goes on
+    // strokes + contest results from other players (quest relay, qid "pee"); the rest goes on
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === PEE_QID) this.receive(id, nick, op, data);
       else prevQ?.(id, nick, op, qid, data);
     };
 
-    // (pee) the pee dance: bursting and standing still outdoors, or waiting in a WC queue
+    // the pee dance: bursting and standing still outdoors, or waiting in a WC queue
     if (o.avatar) {
       const prevEm = o.avatar.emote;
       o.avatar.emote = (t, mode, time) => {
@@ -453,7 +453,7 @@ export class PeeGlue {
     }
   }
 
-  /** (pee) aim point in the world for the local act (sim frame: ax right, az forward) */
+  /** aim point in the world for the local act (sim frame: ax right, az forward) */
   private aimWorld(x: number, z: number, yaw: number, a: PeeAct): [number, number] {
     const az = a.az ?? 0.55,
       ax = a.ax ?? 0;

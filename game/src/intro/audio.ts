@@ -1,8 +1,8 @@
-// (intro2) The intro's sound: the score is the game's own procedural music (src/audio/songs.ts SongPlayer on the
+// The intro's sound: the score is the game's own procedural music (src/audio/songs.ts SongPlayer on the
 // game's instrument bank: muzak for the sensible part of the holiday, après-ski schlager, the conga jenkka), plus a
 // few synthesised one-shots (engine, brakes, siren, splash, thud...). It plays on the game's AudioContext, after
 // the game's master gain (which is ducked to 0 on the title screen), with the player's volume settings applied.
-// (intro3) The score is now the intro's own (src/intro/score.ts, notes on the bank's samples through a filter for
+// The score is now the intro's own (src/intro/score.ts, notes on the bank's samples through a filter for
 // the builds), and cues can be the game's own one-shots (src/audio/sfx.ts recipes: gunshots, punches, glass).
 import { audio } from "../audio";
 import { makeSong, SongPlayer, type GenreId, type Song } from "../audio/songs";
@@ -11,14 +11,14 @@ import type { AudioSettings, Engine } from "../audio/engine";
 import { playRecipe } from "../audio/sfx";
 import type { Note, Sweep } from "./score";
 
-/** (intro2) where the intro plays: the game's live context, or an offline one (src/intro/levels.ts measures the mix) */
+/** where the intro plays: the game's live context, or an offline one (src/intro/levels.ts measures the mix) */
 export interface AudioEnv {
   ctx: BaseAudioContext;
   bank: Bank;
   dest: AudioNode;
   settings: AudioSettings;
   noise: AudioBuffer;
-  /** (intro3) the game's sound engine (its one-shot recipes: gunshots, punches, glass...) */
+  /** the game's sound engine (its one-shot recipes: gunshots, punches, glass...) */
   engine: Engine;
 }
 
@@ -56,7 +56,7 @@ export type Sfx =
   | "bells"
   | "chime"
   | "rip"
-  // (intro3) the jet: a passing roar (pitched on the score's A), the tyres, reverse thrust; and the game's own one-shots
+  // the jet: a passing roar (pitched on the score's A), the tyres, reverse thrust; and the game's own one-shots
   | "jet"
   | "reverse"
   | "chirp"
@@ -68,7 +68,7 @@ export interface Cue {
   /** seconds (looping-ish sounds: engine, wind, siren) */
   dur?: number;
   vol?: number;
-  /** (intro3) "game": the recipe name in src/audio/sfx.ts, its variant / pitch, and the music dip [hold s, gain] */
+  /** "game": the recipe name in src/audio/sfx.ts, its variant / pitch, and the music dip [hold s, gain] */
   name?: string;
   variant?: number;
   pitch?: number;
@@ -92,7 +92,7 @@ interface Playing {
   gain: GainNode;
 }
 
-/** (intro3) score note level (the bank's samples are normalised hot; the mix sits near the game's venue music) */
+/** score note level (the bank's samples are normalised hot; the mix sits near the game's venue music) */
 const NOTE_GAIN = 0.5;
 
 export class IntroAudio {
@@ -151,7 +151,7 @@ export class IntroAudio {
     this.sfx.connect(this.out);
     this.noise = env.noise;
     this.engine = env.engine;
-    // (intro3) the score's own bus: a low-pass for the builds, into the (ducked) music gain
+    // the score's own bus: a low-pass for the builds, into the (ducked) music gain
     this.scoreIn = ctx.createBiquadFilter();
     this.scoreIn.type = "lowpass";
     this.scoreIn.Q.value = 0.9;
@@ -204,7 +204,7 @@ export class IntroAudio {
       if (T >= p.seg.t1) this.endSeg(p, 0.12);
       else p.player.tick(now);
     }
-    // (intro3) the score: notes and filter sweeps up to 0.2 s ahead
+    // the score: notes and filter sweeps up to 0.2 s ahead
     while (this.noteIdx < this.notes.length && this.notes[this.noteIdx].t <= T + 0.2) {
       const n = this.notes[this.noteIdx++];
       if (n.t < T - 0.05) continue;
@@ -280,7 +280,7 @@ export class IntroAudio {
   }
 
   /**
-   * (intro2) The intro time the audio is at (what is being heard now), or null before it is anchored / when not
+   * The intro time the audio is at (what is being heard now), or null before it is anchored / when not
    * running. The picture follows it gently, so the conga's kicks stay on the jenkka's beats even when the frame
    * clock and the audio clock drift apart.
    */
@@ -467,7 +467,7 @@ export class IntroAudio {
       }
       case "splash": {
         const g = this.gain(out);
-        this.env(g, when, 0.36 * v, 0.005, 0.7); // (intro2) level-matched to the game's own splash (+4 dB: it is the gag)
+        this.env(g, when, 0.36 * v, 0.005, 0.7); // level-matched to the game's own splash (+4 dB: it is the gag)
         const bp = this.filter("bandpass", 1200, 0.6, g);
         bp.frequency.setValueAtTime(2600, when);
         bp.frequency.exponentialRampToValueAtTime(380, when + 0.6);
@@ -566,7 +566,7 @@ export class IntroAudio {
       case "cheer": {
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
-        g.gain.exponentialRampToValueAtTime(0.07 * v, when + 0.25); // (intro2) near the game's crowd cheer level
+        g.gain.exponentialRampToValueAtTime(0.07 * v, when + 0.25); // near the game's crowd cheer level
         g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
         const bp = this.filter("bandpass", 1100, 0.8, g);
         for (let i = 0; i < 8; i++) {

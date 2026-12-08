@@ -1,4 +1,4 @@
-/** (sled) Rider poses: sitting in a toboggan (lean, a hand dragging, heels dug in, lying flat), in a snow tube, the
+/** Rider poses: sitting in a toboggan (lean, a hand dragging, heels dug in, lying flat), in a snow tube, the
  *  passenger behind hugging the driver, and the arm towing a sled on foot. Shared by the local avatar, other players
  *  and the NPC sledders. */
 import { crashPose } from "../npc/anim";

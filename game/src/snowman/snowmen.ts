@@ -1,5 +1,5 @@
 /**
- * (knock) Build a snowman. On open snow (not roads, pistes, slopes, indoors), Hold E: "Roll a snowball". Three short
+ * Build a snowman. On open snow (not roads, pistes, slopes, indoors), Hold E: "Roll a snowball". Three short
  * holds: the base (walk it a metre or two while holding and it grows bigger), the middle, the head; each ball is
  * lifted onto the stack when it is done. Then it stands: a solid lump (World.collide via setThinSolids, not
  * climbable), knockable like the village's own (src/props/footKnock.ts: a punch takes the head off, a kick / tackle

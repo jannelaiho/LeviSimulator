@@ -1,7 +1,7 @@
 /**
  * Interior layouts as plain data (no three.js): rooms, doors, furniture props, collision, seats,
  * interaction points, NPC spots and lights. Deterministic from (kind, id, footprint), so the sim
- * (collision) and the renderer (meshes) agree and saves / multiplayer stay reproducible.
+ * and the renderer (meshes) agree and saves / multiplayer stay reproducible.
  *
  * Local frame: metres, y up, the main room is centred on the origin, the street door is on the
  * south wall (+z) and the player spawns just inside facing north (-z, yaw 0).
@@ -10,12 +10,12 @@
 import { faceCounters } from "./counterFaces";
 import type { InteractionSpot } from "../world/spots";
 import { arena } from "./arena";
-import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
-import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
-import { CLUB_BUILDERS } from "./clubs"; // (clubs) one floor plan per club concept
+import { venueStyle, type VenueStyle } from "../sim/venueStyle";
+import { clubConcept, type ClubConcept } from "../sim/clubs";
+import { CLUB_BUILDERS } from "./clubs"; // one floor plan per club concept
 import { TUIKKU_ENABLED } from "../flags";
-import { isTuikku, tuikkuLayout } from "./tuikku"; // (tuikku) the panorama restaurant's own floor plan
-import { MEET_ID, meetLayout } from "./meetroom"; // (meetroom) the conference room in your hotel's conference wing
+import { isTuikku, tuikkuLayout } from "./tuikku"; // the panorama restaurant's own floor plan
+import { MEET_ID, meetLayout } from "./meetroom"; // the conference room in your hotel's conference wing
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -50,7 +50,7 @@ export interface Opening {
   exit?: boolean;
   /** door leaf colour (doors only) */
   color?: string;
-  /** (saunaseat) a real hinged leaf, closed until someone walks through: swings toward +z (axis "x") / +x (axis "z") for 1, the other way for -1 */
+  /** a real hinged leaf, closed until someone walks through: swings toward +z (axis "x") / +x (axis "z") for 1, the other way for -1 */
   swing?: 1 | -1;
 }
 export interface Platform extends Rect {
@@ -93,20 +93,20 @@ export type PointKind =
   | "dj"
   | "band"
   | "mosh"
-  /** (venues) club coat check, gas-station slot machine, pub quiz board, song book, crab tank */
+  /** club coat check, gas-station slot machine, pub quiz board, song book, crab tank */
   | "coat"
   | "slots"
   | "quiz"
   | "songbook"
   | "tank"
-  /** (clubs) club signature spots (interiors/clubFx.ts) */
+  /** club signature spots (interiors/clubFx.ts) */
   | "danceoff"
   | "photo"
   | "roundbell"
   | "luge"
   | "bassbin"
   | "bottle"
-  /** (meetroom) Kokoustila Poro: stand-up screen, whiteboard, flip chart, conference phone, coffee + pulla (interiors/meetroom.ts) */
+  /** Kokoustila Poro: stand-up screen, whiteboard, flip chart, conference phone, coffee + pulla (interiors/meetroom.ts) */
   | "screen"
   | "whiteboard"
   | "flipchart"
@@ -159,12 +159,12 @@ export interface Spot {
     | "staff"
     | "dark"
     | "towel"
-    /** (clubs) student overalls (haalarit), all-black techno, glam VIP, 90s tracksuit (interiors/life.ts) */
+    /** student overalls (haalarit), all-black techno, glam VIP, 90s tracksuit (interiors/life.ts) */
     | "haalari"
     | "black"
     | "glam"
     | "retro";
-  /** (clubs) dance style for "dance" spots (life.ts dancePose: 0 fist pump, 1 wave, 2 robot, 3 techno stomp, 4 disco point, 5 humppa hop) */
+  /** dance style for "dance" spots (life.ts dancePose: 0 fist pump, 1 wave, 2 robot, 3 techno stomp, 4 disco point, 5 humppa hop) */
   dance?: number;
   /** a standing extra left out on low graphics (never a seated one: seat claims must agree on every client) */
   lowOff?: boolean;
@@ -195,7 +195,7 @@ export interface LightDef {
     | "flicker"
     | "disco"
     | "pulse"
-    /** (clubs) white strobe on the beat / moving coloured head swept over the floor (interiors/index.ts) */
+    /** white strobe on the beat / moving coloured head swept over the floor (interiors/index.ts) */
     | "strobe"
     | "sweep";
 }
@@ -220,9 +220,9 @@ export interface InteriorLayout {
   spawn: { x: number; z: number; yaw: number };
   /** default music style for the procedural soundtrack */
   music: string;
-  /** (venues) establishment style (src/sim/venueStyle.ts): picks the menu, staff lines and decor */
+  /** establishment style (src/sim/venueStyle.ts): picks the menu, staff lines and decor */
   style?: VenueStyle;
-  /** (clubs) nightclub concept (sim/clubs.ts): picks the menu, crowd, light show and signature spots */
+  /** nightclub concept (sim/clubs.ts): picks the menu, crowd, light show and signature spots */
   concept?: ClubConcept;
 }
 
@@ -393,12 +393,12 @@ export interface LayoutInput {
   area: number;
   /** "your hotel" etc. */
   own?: boolean;
-  /** (venues) establishment style; derived from kind + name when absent */
+  /** establishment style; derived from kind + name when absent */
   style?: VenueStyle;
 }
 
 export function makeLayout(inp: LayoutInput): InteriorLayout {
-  // (venues) the establishment style (après bar / pub / karaoke / pizza place / kiosk ...) shapes the room
+  // the establishment style (après bar / pub / karaoke / pizza place / kiosk ...) shapes the room
   const style = inp.style ?? venueStyle(inp.kind, inp.name);
   const lay = makeLayoutKind({ ...inp, style });
   lay.style = style;
@@ -411,29 +411,29 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   const r = new Rand(seed);
   // size proportional to the building footprint, within sensible limits
   const sz = (lo: number, hi: number, k: number) => Math.round(Math.min(hi, Math.max(lo, inp.area > 0 ? Math.sqrt(inp.area) * k : (lo + hi) / 2)) * 2) / 2;
-  if (TUIKKU_ENABLED && inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed); // (tuikku)
-  if (inp.id === MEET_ID) return meetLayout(inp, r, seed); // (meetroom)
+  if (TUIKKU_ENABLED && inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed);
+  if (inp.id === MEET_ID) return meetLayout(inp, r, seed);
   switch (inp.kind) {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));
     case "club":
       if (/areena|arena/i.test(inp.name)) return arena(inp, r, seed); // live band hall (interiors/arena.ts)
       if (CLUB_BUILDERS) {
-        // (clubs) every nightclub is its own place (sim/clubs.ts): disco / techno warehouse / après lodge
+        // every nightclub is its own place (sim/clubs.ts): disco / techno warehouse / après lodge
         const concept = clubConcept(inp.name);
         const lay = CLUB_BUILDERS[concept](inp, r, seed);
         lay.concept = concept;
         return lay;
       }
-      return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45)); // (clubs) the old shared club, kept as a fallback
+      return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45)); // the old shared club, kept as a fallback
     case "restaurant":
-      // (venues) a karaoke bar is a bar; pizza / burger places get the grill; café-restaurants the café
+      // a karaoke bar is a bar; pizza / burger places get the grill; café-restaurants the café
       if (inp.style === "karaoke") return bar(inp, r, seed, sz(13, 17, 0.6), sz(10, 12.5, 0.45));
       if (inp.style === "fastfood") return fastfood(inp, r, seed, sz(10, 13, 0.5), sz(8.5, 10, 0.4), false);
       if (inp.style === "cafe") return restaurant(inp, r, seed, sz(9, 12, 0.5), sz(8, 9.5, 0.4), true);
       return restaurant(inp, r, seed, sz(11, 16, 0.55), sz(9, 12, 0.42), false);
     case "cafe":
-      if (inp.style === "kiosk") return fastfood(inp, r, seed, sz(10, 12, 0.5), sz(8.5, 9.5, 0.4), true); // (venues) petrol-station grill
+      if (inp.style === "kiosk") return fastfood(inp, r, seed, sz(10, 12, 0.5), sz(8.5, 9.5, 0.4), true); // petrol-station grill
       return restaurant(inp, r, seed, sz(9, 12, 0.5), sz(8, 9.5, 0.4), true);
     case "hotel":
       return hotel(inp, r, seed, sz(12, 16, 0.4), sz(10, 12, 0.35));
@@ -502,7 +502,7 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   const doorX = -W / 2 + 2.6;
   exitDoor(l, doorX, D);
   // coat hooks by the door
-  l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.1, { yaw: FACE.west, n: 3 }); // (bargames) shorter: the games-room door is next to it
+  l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.1, { yaw: FACE.west, n: 3 }); // shorter: the games-room door is next to it
 
   // --- bar counter along the north wall
   const cx0 = -W / 2;
@@ -698,7 +698,7 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   l.point("jukebox", W / 2 - 1.2, D / 2 - 2.8, 1.0, "Jukebox: change the music");
   // WC behind the east wall
   toiletRoom(l, W / 2, D / 2 - 4.6, W / 2 + 2.2, D / 2 - 0.8, D / 2 - 1.6, 2.6);
-  // (bargames) games room behind the west wall: dartboard + oche, arm-wrestling table
+  // games room behind the west wall: dartboard + oche, arm-wrestling table
   gamesRoom(l, W, D, kara ? "#6a4a5a" : wood);
 
   l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 4 : 5, 14);
@@ -721,7 +721,7 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
 }
 
 /**
- * (bargames) Small games room off a bar's west wall (door between the fireplace and the coat rack):
+ * Small games room off a bar's west wall (door between the fireplace and the coat rack):
  * a dartboard on its north wall with the oche 2.37 m in front, and a table where a large local waits
  * for arm-wrestling challengers. Props "dartboard" / "oche" / "armTable" are found by
  * src/interiors/darts.ts and armwrestle.ts; the wrestler and the darts local are NPC spots.
@@ -779,7 +779,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
     });
   l.prop("mirrorBall", 0, (fz0 + fz1) / 2, { y: h - 0.6 });
   l.prop("beams", 0, (fz0 + fz1) / 2, { y: h - 0.15, n: 6 });
-  l.prop("lasers", 0, -D / 2 + 0.6, { y: h - 0.4, yaw: PI, n: 12 }); // (venues) green laser fan from above the DJ
+  l.prop("lasers", 0, -D / 2 + 0.6, { y: h - 0.4, yaw: PI, n: 12 }); // green laser fan from above the DJ
 
   // --- DJ booth (north wall centre)
   l.platforms.push({ x0: -2.6, z0: -D / 2, x1: 2.6, z1: -D / 2 + 2.2, h: 0.5 });
@@ -910,7 +910,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.solid((cx0 + cx1) / 2, cz, cx1 - cx0, 0.75);
   l.solid(cx1 + 0.3, (cz - D / 2) / 2, 0.6, cz + D / 2);
   l.solid(cx0 - 0.4, (cz - D / 2) / 2 + 0.2, 0.5, cz + D / 2);
-  l.prop("menuBoard", (cx0 + cx1) / 2, -D / 2 + 0.07, { y: 1.75, yaw: FACE.south, w: 2.2, h: 1.1, s: inp.style ?? inp.kind }); // (venues) the style's menu
+  l.prop("menuBoard", (cx0 + cx1) / 2, -D / 2 + 0.07, { y: 1.75, yaw: FACE.south, w: 2.2, h: 1.1, s: inp.style ?? inp.kind }); // the style's menu
   if (cafe) {
     l.prop("pastryCase", (cx0 + cx1) / 2 - 0.5, cz, { y: 1.05 });
     l.prop("coffeeMachine", cx1 - 0.6, -D / 2 + 0.35, { y: 0.9, yaw: FACE.south });
@@ -922,7 +922,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
 
   // tables
   const rows = cafe ? [D / 2 - 2.0, -0.2] : [D / 2 - 2.0, 0.2];
-  // (venues) restaurants: fur-lined wooden booths along the west wall (by the windows) instead of the first table column
+  // restaurants: fur-lined wooden booths along the west wall (by the windows) instead of the first table column
   if (!cafe) {
     for (const z of rows) {
       const bx = -W / 2 + 0.75;
@@ -944,7 +944,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
     }
   }
   if (!cafe) {
-    // (venues) seafood: crab tank instead of the fireplace, nets and floats; Asian fusion: paper lanterns, noren at the pass
+    // seafood: crab tank instead of the fireplace, nets and floats; Asian fusion: paper lanterns, noren at the pass
     const sea = inp.style === "seafood",
       asia = inp.style === "asian";
     for (let x = -W / 2 + 3.3; x < W / 2 - 1.0; x += 2.8) l.prop(asia ? "paperLantern" : "pendant", x, D / 2 - 2.0, { y: h, c: "#ffcf80" });
@@ -1171,7 +1171,7 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
   l.prop("bear", -W / 2 + 0.8, -D / 2 + 0.8, { yaw: -PI * 0.75 });
   l.solid(-W / 2 + 0.8, -D / 2 + 0.8, 1.0, 1.0);
   l.spot(1.5, D / 2 - 2.2, 0, "phone", 0.3, "hotel guest", { outfit: "ski" });
-  l.spot(0.6, -1.3, H_PI, "talk", 0.6, "hotel guest", { outfit: "street" }); // (venues) moved off the lobby bar
+  l.spot(0.6, -1.3, H_PI, "talk", 0.6, "hotel guest", { outfit: "street" }); // moved off the lobby bar
   l.spot(1.3, -1.0, -H_PI - 0.3, "talk", 0.6, "hotel guest", { outfit: "ski" });
   // --- (venues) lobby bar in the south-west: counter facing the windows, a free-standing back bar, stools
   {
@@ -1277,7 +1277,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     sz1 = -D / 2;
   l.room("Sauna", sx0, sz0, sx1, sz1, 2.4, "#6a4a30", "#c08850", "#a87040", { logs: true });
   l.door(-0.4, sz1, "x", 0.8, "#b07a40");
-  l.openings[l.openings.length - 1].swing = 1; // (saunaseat) closed sauna door, opens out into the changing room
+  l.openings[l.openings.length - 1].swing = 1; // closed sauna door, opens out into the changing room
   l.prop("sign", -0.4, sz1 + 0.06, { y: 2.3, yaw: PI, s: "SAUNA  ♨ 90 °C", c: "#ffe3b0", c2: "#5a2a10", w: 1.3, h: 0.3 });
   // tiered benches (lauteet) along the north wall
   l.prop("lauteet", (sx0 + sx1) / 2, sz0 + 1.0, { w: sx1 - sx0, d: 2.0 });
@@ -1372,7 +1372,7 @@ function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): 
   l.spot(-W / 2 + 1.4, 1.3, H_PI, "talk", 0.4, "skier", { outfit: "ski" });
   l.spot(2.4, 1.2, 0.3, "phone", 0.5, "skier", { outfit: "ski" });
   l.prop("poster", W / 2 - 0.06, D / 2 - 1.8, { y: 1.6, yaw: FACE.east, s: "LEVI" });
-  // (guns) the hunting & fishing corner: guns and ammo are sold at the counter (src/player/guns.ts)
+  // the hunting & fishing corner: guns and ammo are sold at the counter (src/player/guns.ts)
   l.prop("sign", W / 2 - 0.07, -0.6, { y: 2.75, w: 2.6, h: 0.42, s: "ERÄ-PÖLLÖ · HUNTING & FISHING", c: "#f2e6c8", c2: "#3d4a2a", yaw: FACE.west });
   l.light(-1.5, h - 0.2, 0, "#f4f8ff", 5, 12);
   l.light(2.5, h - 0.2, 0.5, "#f4f8ff", 4, 12);
@@ -1399,7 +1399,7 @@ function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.point("counter", ckx + 0.9, D / 2 - 2.2, 1.2, "Pay at the checkout");
   l.spot(ckx - 0.7, D / 2 - 2.0, -H_PI, "staff", 0, "cashier", { outfit: "staff" });
   l.spot(ckx + 0.8, D / 2 - 3.2, 0, "phone", 0.3, "shopper", { outfit: "street" });
-  // (venues) bottle-return machine by the door (returns are paid at the till) + the hunting-shelf notice over the checkout
+  // bottle-return machine by the door (returns are paid at the till) + the hunting-shelf notice over the checkout
   l.prop("pantti", W / 2 - 0.45, D / 2 - 0.8, { yaw: FACE.east });
   l.solid(W / 2 - 0.45, D / 2 - 0.8, 0.6, 0.9);
   l.prop("sign", W / 2 - 0.07, D / 2 - 0.8, { y: 2.3, yaw: FACE.east, s: "PANTTI", c: "#ffffff", c2: "#2a6fdb", w: 0.9, h: 0.3 });

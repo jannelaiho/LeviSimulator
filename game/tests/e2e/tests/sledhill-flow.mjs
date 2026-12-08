@@ -1,4 +1,4 @@
-// (sled) sledhill, part 4 of 5: the hill's NPCs flow for 90 game minutes (1 sim s = 1 game minute), watched at the
+// sledhill, part 4 of 5: the hill's NPCs flow for 90 game minutes (1 sim s = 1 game minute), watched at the
 // debug time scale 4 (__levi.timeScale: whole extra frames, the NPCs take the same steps as at real time): runs, through
 // the trap, no jam in the run-out, loose sleds picked up.
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
@@ -14,7 +14,7 @@ await ev(() => {
   L.state.time = 11 * 60;
   L.sled.npc.stats.jamT = 0;
 });
-// (sled2) the hill must have its full NPC count before the camera cut (this part never empties it; a part that does
+// the hill must have its full NPC count before the camera cut (this part never empties it; a part that does
 // restores maxN first). Watched for >= 90 real s (= 90 game minutes, inside 10:00-15:00), counted on stats.trap
 const maxN = await ev(() => {
   const n = window.__levi.sled.npc;

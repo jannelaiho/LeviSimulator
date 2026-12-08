@@ -13,7 +13,7 @@
  *
  * Privacy: no picker of its own. Only destinations handed in by an existing prompt, only players in the room
  * (solo / offline players are never reachable), and a player who answered your invite with "can't right now"
- * (K) is off limits for NOT_NOW_S, across reloads on either side, unless they invite you themselves.
+ * is off limits for NOT_NOW_S, across reloads on either side, unless they invite you themselves.
  * Remotes see what they already see for a taxi (you get in, then appear at the drop) or a position jump.
  * Nothing new goes over the wire. The booked trip lives only in this page: after a reload the taxi is a plain one.
  */

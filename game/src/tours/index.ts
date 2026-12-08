@@ -1,5 +1,5 @@
 /**
- * (tours) Day trips from the safari base west of Sirkka: husky safari, guided snowmobile safari, reindeer sleigh
+ * Day trips from the safari base west of Sirkka: husky safari, guided snowmobile safari, reindeer sleigh
  * ride + farm, aurora hunt. This file is the glue: booking (village kiosk, phone app, or pay on the spot), the
  * waypoint to a booked tour, the free shuttle, the tours themselves (the sims live in husky.ts / convoy.ts),
  * rewards, scores, and the hooks main.ts calls:
@@ -111,9 +111,9 @@ export interface Deer {
   /** seconds still spooked (trotting away from a running visitor) */
   spook: number;
   eatT: number;
-  /** (ride) a visitor is riding it (src/player/reindeerRide.ts): not stepped, not drawn here */
+  /** a visitor is riding it (src/player/reindeerRide.ts): not stepped, not drawn here */
   ridden?: boolean;
-  /** (ride) left outside the fence after a ride: walks home through the gate (east) */
+  /** left outside the fence after a ride: walks home through the gate (east) */
   out?: boolean;
 }
 
@@ -1435,7 +1435,7 @@ export class ToursGlue {
     );
   }
 
-  /** (ride) A paddock reindeer left outside after a ride: to the gate (east side), then in. False once it is home. */
+  /** A paddock reindeer left outside after a ride: to the gate (east side), then in. False once it is home. */
   private walkHome(d: Deer, dt: number): boolean {
     const pd = this.sites.reindeer.paddock;
     const r = Math.hypot(d.x - pd.x, d.z - pd.z);
@@ -1466,13 +1466,13 @@ export class ToursGlue {
   private updateHerd(dt: number, s: SimState, a: TourAct | null): void {
     const p = s.player;
     const pd = this.sites.reindeer.paddock;
-    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return; // (ride) a reindeer let out still walks home
+    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return; // a reindeer let out still walks home
     const lichen = a?.kind === "reindeer" && a.phase === "farm" ? a.lichen : 0;
     const pv = Math.hypot(p.vx, p.vz);
     const R = PADDOCK_R - 2.2;
     for (const d of this.herd) {
-      if (d.ridden) continue; // (ride) under a rider (src/player/reindeerRide.ts)
-      if (d.out && this.walkHome(d, dt)) continue; // (ride) let out of the paddock: home through the gate
+      if (d.ridden) continue; // under a rider (src/player/reindeerRide.ts)
+      if (d.out && this.walkHome(d, dt)) continue; // let out of the paddock: home through the gate
       d.t -= dt;
       const dx = p.x - d.x,
         dz = p.z - d.z;

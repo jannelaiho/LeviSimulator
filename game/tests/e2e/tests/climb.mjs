@@ -1,4 +1,4 @@
-// (climb) Climbing on foot (src/sim/climb.ts): Space at a fence vaults it, Space at a parked car's side jumps,
+// Climbing on foot (src/sim/climb.ts): Space at a fence vaults it, Space at a parked car's side jumps,
 // grabs the roof edge and (W) pulls up; standing on the roof holds (no push-out), walking off the far side is a
 // fall back to the ground, a tall building wall only gets a hand slap. Online: B sees A up on the car (remote
 // height + the CLIMB_TAG wire code in vcol).

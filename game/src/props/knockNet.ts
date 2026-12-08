@@ -1,5 +1,5 @@
 /**
- * (knock) Room relay for knocked props and built snowmen. No new message and no worker change: it rides the quest
+ * Room relay for knocked props and built snowmen. No new message and no worker change: it rides the quest
  * relay (["q", "mark", "knock", ints]) whose generic check is validQuest (op in QUEST_OPS, <= 8 numbers); the server
  * echoes it to everyone (we drop our own). Server budget is 3/s burst 6 per player, shared with the snowball fight,
  * pee, quests…: we keep to 0.8/s burst 2 and queue the rest briefly (newest snowman pose per key replaces older).

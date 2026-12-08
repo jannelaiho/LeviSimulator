@@ -1,7 +1,7 @@
 /**
  * Procedural songs: genre palettes, a seeded song generator (key, tempo, progression, melody motif,
  * instrumentation and an intro / verse / chorus / break / outro arrangement) and a light look-ahead scheduler
- * (SongPlayer) that plays them through the instrument bank (bank.ts). All music is original: the generator
+ * that plays them through the instrument bank (bank.ts). All music is original: the generator
  * only uses generic genre conventions (four-on-the-floor, oom-pah, habanera, one-drop, walking bass...)
  * and common diatonic progressions; melodies are random motifs.
  *
@@ -28,10 +28,10 @@ export type GenreId =
   | "karaoke"
   | "reggae"
   | "latin"
-  | "jenkka" // (congamusic) the conga line's own tune
+  | "jenkka" // the conga line's own tune
   | "ambient"
   | "joulu"
-  | "iskelma"; // (radio) Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
+  | "iskelma"; // Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
 
 export type SectionKind = "count" | "intro" | "verse" | "chorus" | "break" | "solo" | "outro";
 export interface Section {
@@ -952,7 +952,7 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.7, kind === "chorus" ? 12 : 5);
     },
   },
-  // (congamusic) letkajenkka-style conga tune: bouncy 4/4 at exactly the conga beat (player/emotes.ts CONGA_BPS = 2.2
+  // letkajenkka-style conga tune: bouncy 4/4 at exactly the conga beat (player/emotes.ts CONGA_BPS = 2.2
   // beats/s = 132 bpm), oom-pah bass, accordion "pah" on every off-beat 8th, the snare / clap on 2 & 4 (the kicks),
   // and the jenkka "hop-hop-hop" stabs closing every 4-bar phrase. Original motifs only (generic polka / jenkka idiom).
   jenkka: {
@@ -1010,7 +1010,7 @@ const G: Record<GenreId, Genre> = {
       else if (kind !== "intro" || b.k >= b.len - 2) b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
     },
   },
-  // (radio) Lapland ambient: slow pads, sub bass, sparse bell arpeggios, a shaker only when it lifts (src/radio)
+  // Lapland ambient: slow pads, sub bass, sparse bell arpeggios, a shaker only when it lifts (src/radio)
   ambient: {
     name: "Lapland ambient",
     bpm: [68, 82],
@@ -1062,7 +1062,7 @@ const G: Record<GenreId, Genre> = {
       if (kind === "verse" || kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, kind === "chorus" ? 12 : 5);
     },
   },
-  // (radio) Christmas-style shuffle: sleigh-bell 8ths (tamb + shaker), brushed kit, walking bass, piano on 2 & 4, a
+  // Christmas-style shuffle: sleigh-bell 8ths (tamb + shaker), brushed kit, walking bass, piano on 2 & 4, a
   // glockenspiel doubling the tune in the chorus. Original motifs only (no carol melodies).
   joulu: {
     name: "Christmas shuffle",
@@ -1115,7 +1115,7 @@ const G: Record<GenreId, Genre> = {
       if (b.fill && kind !== "outro" && kind !== "intro") fillSnare(b, 13, "snareSoft");
     },
   },
-  // (radio) iskelmä ballad: a wistful Finnish schlager, minor more often than not, piano arpeggios in the verse, block
+  // iskelmä ballad: a wistful Finnish schlager, minor more often than not, piano arpeggios in the verse, block
   // chords + strings in the chorus, a steady soft kit
   iskelma: {
     name: "Iskelmä",
@@ -1306,7 +1306,7 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
     genre !== "jenkka" &&
     genre !== "ambient" &&
     genre !== "joulu" &&
-    genre !== "iskelma"; // (congamusic) jenkka: straight 8ths; (radio) sung genres too
+    genre !== "iskelma"; // jenkka: straight 8ths; (radio) sung genres too
   const song: Song = {
     id: `${genre}:${seed}`,
     genre,
@@ -1371,7 +1371,7 @@ export class SongPlayer {
   /** max simultaneous sources for this player (phones) */
   maxSources = 56;
   /**
-   * (radio) melody notes (b.mel) are offered here first: return true to take the note (src/radio sings it) instead
+   * melody notes (b.mel) are offered here first: return true to take the note (src/radio sings it) instead
    * of the sample instrument. t / dur in context seconds.
    */
   melHook: ((t: number, midi: number, dur: number, vel: number, kind: SectionKind) => boolean) | null = null;
@@ -1428,7 +1428,7 @@ export class SongPlayer {
         self.inMel = !!self.melHook && (inst ?? b.song.lead) === b.song.lead;
         self.melody(inst ?? b.song.lead, vel, oct);
         self.inMel = false;
-      }, // (radio) inMel
+      }, // inMel
       sc(deg, base) {
         return self.scale(b.deg + deg, base);
       },
@@ -1473,7 +1473,7 @@ export class SongPlayer {
   }
 
   /**
-   * (congamusic) Queue the next song (or the same one again, looping) right after the current one without cutting
+   * Queue the next song (or the same one again, looping) right after the current one without cutting
    * its last notes: bar 0 at context time t0 (normally the old t0 + bars * barLen).
    */
   chain(song: Song, t0: number): void {
@@ -1487,7 +1487,7 @@ export class SongPlayer {
     this.curSec = null;
   }
 
-  /** (congamusic) context time of bar 0 of the current song */
+  /** context time of bar 0 of the current song */
   get start0(): number {
     return this.t0;
   }
@@ -1691,7 +1691,7 @@ export class SongPlayer {
   private note(inst: InstId, step: number, midi: number, len: number, vel: number): void {
     const t = this.timeOf(step);
     if (t < this.gate) return;
-    if (this.inMel && this.melHook && this.melHook(t, midi, len * this.stepLen, vel, this.bar.sec.kind)) return; // (radio)
+    if (this.inMel && this.melHook && this.melHook(t, midi, len * this.stepLen, vel, this.bar.sec.kind)) return;
     const smp = this.bank.get(inst);
     const s = this.song!;
     const rate = Math.pow(2, (midi - smp.base) / 12);

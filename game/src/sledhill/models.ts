@@ -1,5 +1,5 @@
 /**
- * (sled) What the sled hill looks like: fences, the start hut and its rack, the magic carpet, straw bales and the snow
+ * What the sled hill looks like: fences, the start hut and its rack, the magic carpet, straw bales and the snow
  * bank, the kicker, the warming fire, the parody sign, the speed trap with its display, run-out distance boards,
  * floodlights; and the instanced pools every sled in the world is drawn from (toboggans + snow tubes).
  */

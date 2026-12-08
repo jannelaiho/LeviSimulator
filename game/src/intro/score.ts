@@ -1,4 +1,4 @@
-// (intro3) The intro's own score: a 145 bpm humppa-techno on the game's instrument bank (src/audio/bank.ts).
+// The intro's own score: a 145 bpm humppa-techno on the game's instrument bank (src/audio/bank.ts).
 // Four-on-the-floor kick, a tuba oom-pah on 1 and 3 with a synth bass on every off-beat, accordion chord stabs
 // on the off-beats ("pah"), claps on 2 and 4, sixteenth hats, and a folk-dance hook in A minor over
 // Am - F - C - G. The form follows the cut: the jet roar and a filtered build, the drop on the yard sale,

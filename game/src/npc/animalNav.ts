@@ -1,5 +1,5 @@
 /**
- * (solid) Ground movement for animals that respects the world: building footprints, props, fences, parked cars
+ * Ground movement for animals that respects the world: building footprints, props, fences, parked cars
  * and the map edge (all through World.collide, the player's own collision), tree trunks (forestRegistry) and,
  * for species that have no business out on the ice, the lakes.
  *

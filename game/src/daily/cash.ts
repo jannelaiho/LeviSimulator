@@ -1,5 +1,5 @@
 /**
- * (dailycash) The daily allowance: once per Helsinki calendar day (./clock.ts, the daily challenges' day) the first
+ * The daily allowance: once per Helsinki calendar day (./clock.ts, the daily challenges' day) the first
  * calm moment in the game pays DAILY_CASH, plus DAILY_CASH_STEP per day of the daily-challenge streak (./book.ts,
  * days in a row with all three done), DAILY_CASH_MAX at most. Pure: no DOM; ./index.ts pays and stores it.
  *

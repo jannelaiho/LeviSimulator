@@ -3,7 +3,7 @@
  * hotspot, visible from far away (icon scales with distance). Fixed pool, no lights.
  */
 import * as THREE from "three";
-import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
+import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
 const POOL = 8;
 const COLORS = { event: new THREE.Color("#ffc23a"), ping: new THREE.Color("#3fd8ff"), hotspot: new THREE.Color("#ff5ad8"), quest: new THREE.Color("#7dff6a") };
@@ -34,7 +34,7 @@ function iconTex(icon: string): THREE.Texture {
   return t;
 }
 
-/** (markers) a beacon asked for this frame */
+/** a beacon asked for this frame */
 interface Req {
   x: number;
   y: number;
@@ -57,7 +57,7 @@ export class Beacons {
   readonly group = new THREE.Group();
   private slots: Slot[] = [];
   private n = 0;
-  private reqs: Req[] = []; // (markers)
+  private reqs: Req[] = [];
   private time = 0;
   constructor() {
     this.group.name = "event-beacons";
@@ -101,7 +101,7 @@ export class Beacons {
     if (this.reqs.length >= 32) return;
     this.reqs.push({ x, y, z, icon, kind, strong, d: Math.hypot(x - cam.x, z - cam.z), d3: Math.hypot(x - cam.x, y - cam.y, z - cam.z) });
   }
-  /** (markers) the old, always-on drawing; "all" mode only */
+  /** the old, always-on drawing; "all" mode only */
   private place(x: number, y: number, z: number, icon: string, kind: BeaconKind, strong: boolean, d: number): void {
     if (this.n >= POOL) return;
     const s = this.slots[this.n++];
@@ -126,7 +126,7 @@ export class Beacons {
     s.imat.opacity = strong ? 1 : 0.75;
   }
   /**
-   * (markers) Draw the buffered beacons. track = the one tracked target (the edge arrow's), key "race" = slalom /
+   * Draw the buffered beacons. track = the one tracked target (the edge arrow's), key "race" = slalom /
    * derby / big air gameplay pillars, which show even with markers off. Nearby mode: pillars only within ~600 m
    * (tracked ~800 m), at most MARK.maxBeams; floating icons only within ~115 m and depth-tested (not through hills).
    */

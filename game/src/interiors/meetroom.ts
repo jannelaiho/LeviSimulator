@@ -1,11 +1,11 @@
 /**
- * (meetroom) Kokoustila Poro: the conference room in the conference wing of your hotel (the default spawn
+ * Kokoustila Poro: the conference room in the conference wing of your hotel (the default spawn
  * building), with its own street door a few steps along the facade from the hotel entrance. Built for a real team's
  * daily stand-up over proximity voice: a long table with 12 chairs (the normal sit system), a wall screen running a
  * synced meeting board, a whiteboard, a flip chart whose burndown only goes up, a coffee corner with pulla, a
  * window with the fell, and the obligatory tangled conference speakerphone. No NPCs.
  *
- * (meetroom) Meeting board sync: rides on the existing quest relay ("q" / "Q", questId "standup"; no worker change).
+ * Meeting board sync: rides on the existing quest relay ("q" / "Q", questId "standup"; no worker change).
  * E at the screen starts a meeting: open [startedBy, run, 0]; E again (anyone) ends it: done [startedBy, run, msTotal].
  * Clients run the clock from the arrival time; who is in the room is read live from the remote players. Someone
  * walking in asks with "join"; anyone with a running meeting answers prog [startedBy, run, msElapsed] after a random
@@ -20,7 +20,7 @@ import { plane, type Ctx } from "./build";
 import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./index";
-import { voiceApi } from "../voice/flag"; // (meetroom) open mic switch + who is talking (filled by the voice chunk)
+import { voiceApi } from "../voice/flag"; // open mic switch + who is talking (filled by the voice chunk)
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -514,7 +514,7 @@ interface Meeting {
   seen: Map<number, string>;
 }
 
-/** (meetroom) the meeting board on the wall screen: E starts a meeting, E (anyone) ends it. One shared clock. */
+/** the meeting board on the wall screen: E starts a meeting, E (anyone) ends it. One shared clock. */
 export class Standup {
   private cur: Meeting | null = null;
   private lastIn = 0;
@@ -539,7 +539,7 @@ export class Standup {
   /** prompt label for one of our points (null = not ours) */
   label(p: Point, _s: SimState): string | null {
     if (!MEET_POINTS.has(p.kind)) return null;
-    if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Open mic in this room: ${voiceApi.roomOpenMic.get() ? "on" : "off"}`; // (meetroom)
+    if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Open mic in this room: ${voiceApi.roomOpenMic.get() ? "on" : "off"}`;
     if (p.kind !== "screen") return p.label;
     const c = this.cur;
     if (!c || c.done) return "Start the meeting (board + clock)";
@@ -550,7 +550,7 @@ export class Standup {
   use(p: Point, s: SimState): boolean {
     if (!MEET_POINTS.has(p.kind)) return false;
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) {
-      // (meetroom) the conference phone is the room's open-mic switch (saved; turning it on asks for the microphone)
+      // the conference phone is the room's open-mic switch (saved; turning it on asks for the microphone)
       const on = !voiceApi.roomOpenMic.get();
       if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Sound & settings first.", "info"), true);
       voiceApi.roomOpenMic.set(on);
@@ -706,7 +706,7 @@ export class Standup {
     const ids = this.present();
     if (running) for (const id of ids) c.seen.set(id, this.name(id));
     const list = running ? ids.map((id) => this.name(id)) : [...c.seen.values()];
-    const talking = running ? voiceApi.speaking?.() : undefined; // (meetroom) names of people talking light up
+    const talking = running ? voiceApi.speaking?.() : undefined; // names of people talking light up
     g.textAlign = "left";
     g.fillStyle = "#ffe7a8";
     g.font = "bold 22px 'Trebuchet MS', sans-serif";
@@ -715,7 +715,7 @@ export class Standup {
     g.font = `${Math.round(rowH * 0.75)}px 'Trebuchet MS', sans-serif`;
     g.fillStyle = "#e8eef8";
     list.slice(0, 16).forEach((nm, i) => {
-      g.fillStyle = talking?.has(ids[i]) ? "#ffd84a" : "#e8eef8"; // (meetroom) talking: yellow
+      g.fillStyle = talking?.has(ids[i]) ? "#ffd84a" : "#e8eef8"; // talking: yellow
       g.fillText(nm, 30, 116 + i * rowH, Wd * 0.42);
     });
     g.textAlign = "center";

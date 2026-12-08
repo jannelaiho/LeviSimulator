@@ -1,4 +1,4 @@
-// (slopemap) The "LEVI · RINNEKARTTA / SLOPE MAP" info board: an illustrated oblique panorama of the real
+// The "LEVI · RINNEKARTTA / SLOPE MAP" info board: an illustrated oblique panorama of the real
 // terrain (height.bin hill shading, forest mask, lakes, Sirkka village) with the real pistes, lifts and lit
 // XC trails from features.json. One CanvasTexture shared by every board; each board adds its own
 // "Olet tässä / You are here" pin as a small overlay quad (UVs into the sprite strip below the map).

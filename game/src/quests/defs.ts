@@ -79,7 +79,7 @@ export const GIVERS: Record<GiverId, GiverDef> = {
     hello: ['"Good evening! It is always evening. How can I help?"', '"Welcome back! Your room has been cleaned and the minibar has been… restocked."'],
     idle: '"Everything is in order. Enjoy the darkness!"',
   },
-  // (content) snowmobile safari guide
+  // snowmobile safari guide
   guide: {
     name: "Raimo",
     label: "Raimo (safari guide)",
@@ -127,13 +127,13 @@ export interface QuestPlaces {
   areena: Pt2 | null;
   blackTop: Pt2 | null;
   blackPistes: Set<string>;
-  /** (content) every bar door, sorted by venue id (bit index for the bar crawl) */
+  /** every bar door, sorted by venue id (bit index for the bar crawl) */
   bars: { x: number; z: number; id: string }[];
-  /** (content) top station of the Express gondola */
+  /** top station of the Express gondola */
   gondolaTop: Pt2;
-  /** (content) a terrain-park piste, if the map has one */
+  /** a terrain-park piste, if the map has one */
   funPark: Pt2 | null;
-  /** (content) the village centre (village lights) */
+  /** the village centre (village lights) */
   village: Pt2;
 }
 
@@ -164,13 +164,13 @@ export interface QCtx {
   sayAt(x: number, z: number, text: string, who?: string): void;
   /** move a follower (escort / reindeer) towards the player; returns false while it has lost you */
   follow(r: QuestRun, speed: number, lost: string[]): boolean;
-  /** (content) northern-lights strength 0..1 right now (render/weather.ts) */
+  /** northern-lights strength 0..1 right now (render/weather.ts) */
   aurora: number;
-  /** (content) push a point out of buildings */
+  /** push a point out of buildings */
   free(x: number, z: number): Pt2;
 }
 
-/** (content) somebody standing around for a quest (drawn with the event actors). */
+/** somebody standing around for a quest (drawn with the event actors). */
 export interface QuestExtra {
   key: string;
   x: number;
@@ -203,9 +203,9 @@ export interface QuestDef {
   escort?: boolean;
   /** show a reindeer at run.x/z */
   deer?: boolean;
-  /** (content) extra people to draw (stranded tourists, the one-booted guest…) */
+  /** extra people to draw (stranded tourists, the one-booted guest…) */
   extras?(r: QuestRun, c: QCtx): QuestExtra[];
-  /** (content) a dropped ski boot lying in the snow here */
+  /** a dropped ski boot lying in the snow here */
   boot?(r: QuestRun): Pt2 | null;
   start?(r: QuestRun, c: QCtx): void;
   tick?(r: QuestRun, c: QCtx): "done" | "fail" | void;
@@ -504,11 +504,11 @@ export const QUESTS: QuestDef[] = [
     title: "A nose for art",
     pitch:
       '"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is −22. It is not melting.)"',
-    steps: ["Buy a carrot at a supermarket or kiosk (it's on the menu)", "Bring it to Veikko (E)"], // (carrot)
+    steps: ["Buy a carrot at a supermarket or kiosk (it's on the menu)", "Bring it to Veikko (E)"],
     reward: { money: 20, fun: 15 },
     turnIn: 1,
     tick(r, c) {
-      // (carrot) a real item now: bought from any shop / kiosk menu (sim/items.ts "carrot"), carried in your pocket
+      // a real item now: bought from any shop / kiosk menu (sim/items.ts "carrot"), carried in your pocket
       if (r.step === 0 && (c.s.stats.carrots ?? 0) > 0) {
         r.step = 1;
         c.toast("🥕 Carrot acquired. Veikko's snowman will see again.", "good");
@@ -820,7 +820,7 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-/** (content) where safari tourist i is sitting in the snow: deterministic from the run's seed. */
+/** where safari tourist i is sitting in the snow: deterministic from the run's seed. */
 function safariSpot(r: QuestRun, c: QCtx, i: number): Pt2 {
   const g = c.giver("guide");
   const gy = c.world.heightAt(g.x, g.z);

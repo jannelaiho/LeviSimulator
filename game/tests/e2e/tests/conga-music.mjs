@@ -165,7 +165,7 @@ const own = await until(
   8000,
 );
 console.log("B conga", JSON.stringify(await info(B)), "B tune", JSON.stringify(own));
-// (split) why a join failed (seen only with other tests running in parallel: run.sh runs this job alone)
+// why a join failed (seen only with other tests running in parallel: run.sh runs this job alone)
 if (!joined || !own)
   console.log(
     "join diag B:",
@@ -230,9 +230,9 @@ const kick = (tg) =>
             d = ((((s.beat - g) % 2) + 3) % 2) - 1;
           // one press per kick: not on a kick that already has its press (the untimed Space above, or the last try)
           if (fr >= tg - 0.005 && fr < tg + 0.03 && Math.round((g - 1) / 2) !== L.conga.pressedIdx) {
-            // (congasync) at tg (was: up to 0.03 beats early)
+            // at tg (was: up to 0.03 beats early)
             L.conga.onKey("Space");
-            // (congasync) where the kick clock judged it (ms from the kick beat, - = early) vs where on the heard beat it was
+            // where the kick clock judged it (ms from the kick beat, - = early) vs where on the heard beat it was
             const judgedMs = Math.round(((g - (Math.round((g - 1) / 2) * 2 + 1)) / 2.2) * 1000),
               heardMs = Math.round(((fr - 1) / 2.2) * 1000);
             res({
@@ -266,7 +266,7 @@ const k1 = await kickOn(0.99),
 console.log("B kick tries:", JSON.stringify(tries));
 console.log("B messages:", JSON.stringify(await B.evaluate(() => window.__toasts.slice(-8))));
 console.log("B kick 0.01 beat before the heard kick:", JSON.stringify(k1), "| 0.10 before:", JSON.stringify(k2), "| on it:", JSON.stringify(k0));
-// (congasync) the heard tune and the kick clock agree: a kick on the heard beat is judged centred (was: the tune read
+// the heard tune and the kick clock agree: a kick on the heard beat is judged centred (was: the tune read
 // 67-71 ms ahead, so a kick right on it scored "Good"); output latency as the browser reports it
 const audioLat = await B.evaluate(() => {
   const c = window.__leviAudio.ctx;
@@ -289,7 +289,7 @@ check(
   `kicks on the heard beat count ("${k1?.cue}", "${k2?.cue}"; ${tries.length} tries for 2 kicks, tune vs kick clock ${tries.map((t) => t?.tuneAheadMs).join("/")} ms)`,
 );
 check(!!k1 && !!k2 && (k2.idx === k1.idx + 1 ? k2.combo === k1.combo + 1 : k2.combo >= 1), `back-to-back kicks build a combo (×${k1?.combo} → ×${k2?.combo})`);
-// (congasync) A's own heard phase vs the kick clock too (the leader, not just B)
+// A's own heard phase vs the kick clock too (the leader, not just B)
 const aOff = await A.evaluate((id) => {
   const s = window.__leviAudio.congaInfo.slots.find((q) => q.id === id);
   if (!s) return null;

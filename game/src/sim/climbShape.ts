@@ -1,5 +1,5 @@
 /**
- * (climb) Climbable shapes: plain data + pure geometry, shared by the world collision (src/world/queries.ts, which
+ * Climbable shapes: plain data + pure geometry, shared by the world collision (src/world/queries.ts, which
  * owns the static ones: street furniture boxes / circles with a height, buildings) and the sim (src/sim/climb.ts,
  * which adds vehicles and whatever the render glue feeds in: the tour bus, poliisi vans). No three.js.
  *
@@ -41,7 +41,7 @@ export function onStairs(p: { perch?: { id: number } | null }): boolean {
   return p.perch?.id === STAIR_ID;
 }
 
-/** (climb) a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones
+/** a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones
  *  register it with setThinSolids(owner, [x, z, SNOWMAN.r, 0, 0, …], [groundY, SNOWMAN.h, …]) (src/world/thinSolids.ts). */
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;
 
@@ -275,7 +275,7 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   return true;
 }
 
-/** (climb) Building wall top rule, as src/world/town.ts: floor at the uphill edge (capped 2.5 m above the low side) + 0.45, walls >= 2.4 m */
+/** Building wall top rule, as src/world/town.ts: floor at the uphill edge (capped 2.5 m above the low side) + 0.45, walls >= 2.4 m */
 export function buildingClimb(
   b: { height: number; levels: number; points: [number, number][] | number[][]; roof?: string; pitch?: number; kind: string },
   heightAt: (x: number, z: number) => number,

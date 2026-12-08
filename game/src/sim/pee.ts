@@ -10,7 +10,7 @@
  * within ~10 m, police = an officer saw it: small fine + heat). Indoors (WC): empties, or at a busy bar /
  * club late at night you queue for it first (the pee dance).
  *
- * (pee) More fun:
+ * More fun:
  *  - Snow writing: while going, W/S/A/D steer the stream (PeeAct.ax / az, metres in the player's frame:
  *    ax right, az forward). The reach is limited by the pressure left (it shrinks as you empty), drink
  *    adds a sway. Space or E stops early (not when you couldn't hold it).
@@ -31,13 +31,13 @@ export const PEE_SHOW = 50;
 /** the one-time hint, and the "Pee" action outranks the snowball scoop and stays on the prompt line */
 export const PEE_URGENT = 70;
 const PER_DRINK = 15;
-/** (pee) from here the walk wobbles and you do the pee dance standing still */
+/** from here the walk wobbles and you do the pee dance standing still */
 export const PEE_BURST = 88;
-/** (pee) stream steering speed (m/s), aim limits (m) */
+/** stream steering speed (m/s), aim limits (m) */
 const AIM_SPEED = 1.1;
 const AIM_SIDE = 0.9;
 const AIM_MIN = 0.25;
-/** (pee) public urination fine (€) when an officer saw it */
+/** public urination fine (€) when an officer saw it */
 const FINE = 40;
 
 export interface PeeCommand {
@@ -48,13 +48,13 @@ export interface PeeCommand {
   police?: boolean;
   /** the WC indoors: just empties the bladder */
   indoors?: boolean;
-  /** (pee) indoors: a bar / club WC (queues late at night) */
+  /** indoors: a bar / club WC (queues late at night) */
   busy?: boolean;
-  /** (pee) stop early (E / Space) */
+  /** stop early (E / Space) */
   stop?: boolean;
-  /** (pee) the stream reached a lamp post (render-side hit test) */
+  /** the stream reached a lamp post (render-side hit test) */
   lamp?: boolean;
-  /** (pee) distance contest result against another player (metres) */
+  /** distance contest result against another player (metres) */
   vs?: { nick: string; me: number; them: number };
 }
 
@@ -66,13 +66,13 @@ export interface PeeAct {
   auto: boolean;
   /** bladder at the start (empties linearly) */
   from: number;
-  /** (pee) aim point in the player's frame (m): ax to the right, az forward. Absent on old saves. */
+  /** aim point in the player's frame (m): ax to the right, az forward. Absent on old saves. */
   ax?: number;
   az?: number;
-  /** (pee) furthest az reached, metres drawn in the snow */
+  /** furthest az reached, metres drawn in the snow */
   reach?: number;
   drawn?: number;
-  /** (pee) the lamp post gag already happened this time */
+  /** the lamp post gag already happened this time */
   lamp?: boolean;
 }
 
@@ -81,29 +81,29 @@ export interface PeeState {
   /** s.record.drinks already counted */
   drinks: number;
   hinted: boolean;
-  /** (pee) seconds left in a WC queue (indoors), people ahead when it started */
+  /** seconds left in a WC queue (indoors), people ahead when it started */
   queue?: number;
   ahead?: number;
-  /** (pee) hidden record: pees, metres of snow writing, longest reach (m), lamp icicles, contests won */
+  /** hidden record: pees, metres of snow writing, longest reach (m), lamp icicles, contests won */
   n?: number;
   art?: number;
   best?: number;
   lamps?: number;
   wins?: number;
-  /** (pee) one-time milestones already announced */
+  /** one-time milestones already announced */
   badges?: string[];
 }
 
 function peeState(s: SimState): PeeState {
   return (s.pee ??= { drinks: s.record.drinks, hinted: false });
 }
-/** (pee) read-only view for the profile sheet / render side */
+/** read-only view for the profile sheet / render side */
 export const peeRecord = (s: SimState): PeeState | null => s.pee ?? null;
 
 export const bladderOf = (s: SimState): number => s.stats.bladder ?? 0;
 
 /**
- * (pee) Air temperature (°C), deterministic from the clock: coldest around 03:00, mildest mid-afternoon,
+ * Air temperature (°C), deterministic from the clock: coldest around 03:00, mildest mid-afternoon,
  * a slow day-to-day swing. Roughly −8 … −30.
  */
 export function tempC(s: SimState): number {
@@ -112,7 +112,7 @@ export function tempC(s: SimState): number {
   return Math.round(-18 + 6 * Math.cos(((h - 15) / 24) * Math.PI * 2) - 5 * Math.sin(d * 1.7));
 }
 
-/** (pee) how far the stream can reach right now (m), from the pressure left */
+/** how far the stream can reach right now (m), from the pressure left */
 export const peeReach = (bladder: number): number => 0.3 + 1.4 * Math.min(1, Math.max(0, bladder) / 75);
 
 /** Can you go here right now (outdoors, on foot, standing)? */
@@ -124,13 +124,13 @@ export function canPee(s: SimState): boolean {
 function start(s: SimState, auto: boolean): void {
   const p = s.player;
   const from = bladderOf(s);
-  // (pee) longer when fuller: time to write a short name
+  // longer when fuller: time to write a short name
   p.pee = { t: 0, dur: Math.max(3, 3 + 5 * (from / 100)), auto, from, ax: 0, az: Math.min(0.55, peeReach(from)), reach: 0, drawn: 0 };
   p.vx *= 0.3;
   p.vz *= 0.3;
 }
 
-/** (pee) the act is over (finished or cut short): records + milestones */
+/** the act is over (finished or cut short): records + milestones */
 function finish(s: SimState, a: PeeAct, early: boolean): void {
   const ps = peeState(s);
   const reach = a.reach ?? 0;
@@ -158,7 +158,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
   const ps = peeState(s);
   if (cmd.indoors) {
     if (!s.interior) return;
-    // (pee) a late-night bar / club WC has a queue
+    // a late-night bar / club WC has a queue
     const h = hourOfDay(s);
     const late = h >= 21 || h < 4;
     if (cmd.busy && late && bladderOf(s) >= 25) {
@@ -177,7 +177,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     ps.hinted = false;
     return;
   }
-  // (pee) mid-stream extras
+  // mid-stream extras
   if (cmd.stop) {
     const a = p.pee;
     if (a && !a.auto && a.t > 0.3) {
@@ -223,7 +223,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
   if (cmd.police) {
     addHeat(s, 6, "public urination");
     b.dignity = clamp(b.dignity - 5, 0, 100);
-    st.money = Math.max(0, st.money - FINE); // (pee) a small public-urination fine
+    st.money = Math.max(0, st.money - FINE); // a small public-urination fine
     toast(
       s,
       pick(s, [
@@ -257,7 +257,7 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
 }
 
 /**
- * (pee) Bursting: knock-kneed, a little wobbly, no sprinting half the time. Returns the input to walk with
+ * Bursting: knock-kneed, a little wobbly, no sprinting half the time. Returns the input to walk with
  * (the same object when nothing changes).
  */
 export function peeWalk(s: SimState, inp: SimInput): SimInput {
@@ -285,7 +285,7 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
   bl += dt * (0.08 + 0.1 * (st.intox / 100));
   bl = clamp(bl, 0, 100);
 
-  // (pee) WC queue
+  // WC queue
   if (ps.queue != null) {
     if (!s.interior) {
       ps.queue = undefined;
@@ -316,7 +316,7 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
       finish(s, a, true);
     } else {
       a.t += dt;
-      // (pee) steer the stream: W/S reach, A/D sideways; the pressure left caps the reach; drink sways it
+      // steer the stream: W/S reach, A/D sideways; the pressure left caps the reach; drink sways it
       const reachMax = Math.max(AIM_MIN, peeReach(bl));
       const ox = a.ax ?? 0,
         oz = a.az ?? 0.55;

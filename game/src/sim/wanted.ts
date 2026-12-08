@@ -27,8 +27,8 @@ import {
   sightRange,
   tickIntel,
   type Intel,
-} from "./policeIntel"; // (policeintel)
-import { wx } from "../weather/state"; // (policeintel) blizzard / daylight for the view range
+} from "./policeIntel";
+import { wx } from "../weather/state"; // blizzard / daylight for the view range
 
 export type WantedPhase = "none" | "chase" | "search" | "lost";
 
@@ -58,19 +58,19 @@ export interface WantedState {
   spotted?: boolean;
   /** the officers just want a word (they walk up and talk, src/player/policeTalk.ts); false = a real chase */
   talk?: boolean;
-  /** (police) an arrest being played out in the world (sim/brawl.ts stepBust); the pursuit stays on until it ends */
+  /** an arrest being played out in the world (sim/brawl.ts stepBust); the pursuit stays on until it ends */
   bust?: BustState | null;
-  /** (policeintel) what they know (sim/policeIntel.ts): LKP, last sighting, reports on their way, the door they saw you take */
+  /** what they know (sim/policeIntel.ts): LKP, last sighting, reports on their way, the door they saw you take */
   intel?: Intel;
-  /** (policeintel) current view range (m) for spotting you, refreshed every ~0.5 s; seconds to the next refresh */
+  /** current view range (m) for spotting you, refreshed every ~0.5 s; seconds to the next refresh */
   seeR?: number;
   rangeT?: number;
-  /** (policeintel) were inside last tick (detects going in through a door) */
+  /** were inside last tick (detects going in through a door) */
   inDoor?: boolean;
 }
 
 /**
- * (police) The booking after an arrest, played out where you stand instead of a cut: cuffed ("cuff"), walked
+ * The booking after an arrest, played out where you stand instead of a cut: cuffed ("cuff"), walked
  * to the side of the poliisi van ("walk", only when it's close), the talk + fine ("talk"), cuffs off
  * ("release"). The player has no control meanwhile; the officers (src/npc/police.ts) hold on to you.
  */
@@ -95,21 +95,21 @@ export const STAR1_HEAT = 25;
 export const STAR3_HEAT = 90;
 /** unseen seconds before the chase turns into a search ((policeintel) was 12: they head for the LKP first, then sweep) */
 export const SEARCH_AT = 6;
-// (policeintel) how long they search before giving up, per level: sim/policeIntel.ts SEARCH_FOR / searchFor
+// how long they search before giving up, per level: sim/policeIntel.ts SEARCH_FOR / searchFor
 
-/** (policeintel) the knowledge model of the pursuit (created on demand; old saves lack it) */
+/** the knowledge model of the pursuit (created on demand; old saves lack it) */
 export function intelOf(w: WantedState): Intel {
   return (w.intel ??= newIntel(w.lx, w.lz));
 }
 
-/** (policeintel) a pursuer can see the player right now (a sighting within policeIntel SEE_GRACE s) */
+/** a pursuer can see the player right now (a sighting within policeIntel SEE_GRACE s) */
 export function policeSee(s: SimState): boolean {
   const w = (s as SimState & { wanted?: WantedState }).wanted;
   return !!w && !!w.intel && seeing(w.intel);
 }
 
 /**
- * (policeintel) A noise the poliisi may hear about (gunshot, firecracker, horn, crash) at (x, z): during a pursuit
+ * A noise the poliisi may hear about (gunshot, firecracker, horn, crash) at (x, z): during a pursuit
  * they don't currently have eyes on, a rough position arrives a moment later. `err` = how vague (m).
  */
 export function policeNoise(s: SimState, x: number, z: number, err = 20): void {
@@ -180,7 +180,7 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   const before = heatStars(b.heat);
   b.heat = clamp(b.heat + amount * HEAT_SCALE, 0, 100);
   if (reason) w.reason = reason;
-  // (policeintel) the call: a new case starts at the crime scene; mid-pursuit (and out of their sight) a witness
+  // the call: a new case starts at the crime scene; mid-pursuit (and out of their sight) a witness
   // phones it in a few seconds later, a few metres off
   if (amount > 0) {
     const it = intelOf(w);
@@ -199,7 +199,7 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   if (w.phase === "chase" || w.phase === "search") {
     w.level = Math.max(w.level, heatStars(b.heat));
     if (amount >= 4 && w.talk) w.talk = false; // still fighting while they walk over: no more Mr. Nice Poliisi
-    // (policeintel) crimes in the middle of a search: the witness call (above) brings them over (tickWanted)
+    // crimes in the middle of a search: the witness call (above) brings them over (tickWanted)
   } else if (heatStars(b.heat) === 1 && before === 0 && w.msgCd <= 0) {
     w.msgCd = 12;
     toast(s, `★ Someone is on the phone, pointing at you${reason ? ` (${reason})` : ""}. Probably not ordering a taxi.`, "bad");
@@ -225,7 +225,7 @@ export function escalate(s: SimState, reason: string, text?: string): void {
 /** A pursuer can see the player at (x, z). */
 export function seen(s: SimState, x: number, z: number): void {
   const w = wantedOf(s);
-  sighted(intelOf(w), x, z); // (policeintel)
+  sighted(intelOf(w), x, z);
   w.lx = x;
   w.lz = z;
   if (w.phase === "search") {
@@ -257,7 +257,7 @@ export function clearWanted(s: SimState): void {
   w.t = 0;
   w.handoff = null;
   w.liftMsg = false;
-  w.bust = null; // (police)
+  w.bust = null;
   w.arrests++;
   b.heat = 0;
   b.policeComing = false;
@@ -275,7 +275,7 @@ function startChase(s: SimState): void {
   w.phase = "chase";
   w.t = 0;
   w.unseen = 0;
-  // (policeintel) they head for where the call said (the crime scene / the latest report), not where you are now
+  // they head for where the call said (the crime scene / the latest report), not where you are now
   const it = intelOf(w);
   w.lx = it.x;
   w.lz = it.z;
@@ -323,7 +323,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
     } else w.driveHeat = d.heat; // it cools on its own
   }
 
-  // (policeintel) knowledge: reports arriving, the LKP, the view range, seen going in through a door
+  // knowledge: reports arriving, the LKP, the view range, seen going in through a door
   const it = intelOf(w);
   if (tickIntel(it, dt) && w.phase === "search") {
     w.unseen = Math.min(w.unseen, SEARCH_AT); // a fresh lead: the search starts over there
@@ -356,7 +356,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   w.inDoor = inside;
 
   const busy = !!b.putka || !!s.blackout;
-  if (w.bust) return; // (police) being booked: the pursuit is frozen until the release (sim/brawl.ts stepBust)
+  if (w.bust) return; // being booked: the pursuit is frozen until the release (sim/brawl.ts stepBust)
   switch (w.phase) {
     case "none":
     case "lost":
@@ -406,7 +406,6 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
           "info",
         );
       } else if (w.phase === "search" && w.unseen > SEARCH_AT + searchFor(w.level)) {
-        // (policeintel)
         lost(s, w0);
       }
       b.policeComing = true;

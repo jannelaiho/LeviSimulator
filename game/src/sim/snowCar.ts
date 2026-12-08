@@ -1,5 +1,5 @@
 /**
- * (snowcar) Tyre-grip driving model for the wheeled vehicles (car, van, taxi, pickup, poliisi van).
+ * Tyre-grip driving model for the wheeled vehicles (car, van, taxi, pickup, poliisi van).
  * Plain TS, deterministic, no allocations per tick. Called from driveVehicle() in sim/vehicle.ts;
  * snowmobiles, kick sleds and the groomer keep their own (older) model there.
  *

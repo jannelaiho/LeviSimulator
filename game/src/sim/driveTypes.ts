@@ -6,7 +6,7 @@
 export type VehicleKind = "car" | "van" | "taxi" | "pickup" | "police" | "snowmobile" | "kicksled" | "snowcat";
 
 export interface VehicleState {
-  /** (banks) bank snow depth under / in front of it this tick (render hint: snow kicked up; sim/snowBank.ts) */
+  /** bank snow depth under / in front of it this tick (render hint: snow kicked up; sim/snowBank.ts) */
   bank?: number;
   /** driverless: you bailed out and it keeps rolling until it stops or hits something */
   rolling?: boolean;
@@ -71,9 +71,9 @@ export interface VehicleState {
   alarm?: number;
   /** how far the body has sunk into deep snow (m, render hint; see vehicleSink() in sim/vehicle.ts) */
   sink?: number;
-  /** (snowcar) yaw rate rad/s (d yaw / dt) of the tyre-grip model (sim/snowCar.ts) */
+  /** yaw rate rad/s (d yaw / dt) of the tyre-grip model (sim/snowCar.ts) */
   yawV?: number;
-  /** (snowcar) render / audio hints: driven-wheel spin over ground speed (m/s), body slip angle (rad, + = sliding right) */
+  /** render / audio hints: driven-wheel spin over ground speed (m/s), body slip angle (rad, + = sliding right) */
   wspin?: number;
   slip?: number;
   /** tumbling / lying on its side or roof (null = on its wheels) */
@@ -103,9 +103,9 @@ export interface TowState {
 }
 
 export interface PoliceState {
-  /** (police) "stop": pulled over, the van parked behind you while an officer walks up, talks, walks back */
+  /** "stop": pulled over, the van parked behind you while an officer walks up, talks, walks back */
   phase: "chase" | "stop" | "leave";
-  /** (police) the roadside stop: stage, seconds in it, walk time each way, the car to impound once you're out */
+  /** the roadside stop: stage, seconds in it, walk time each way, the car to impound once you're out */
   seq?: {
     stage: "walk" | "talk" | "back";
     t: number;
@@ -117,13 +117,13 @@ export interface PoliceState {
     carId?: number;
     foot?: boolean;
   } | null;
-  /** (police) seconds the player has stood still near the van on foot (-> a stop on foot) */
+  /** seconds the player has stood still near the van on foot (-> a stop on foot) */
   footT?: number;
-  /** (police) the car the player was in when the van started tailing them (for a stop on foot) */
+  /** the car the player was in when the van started tailing them (for a stop on foot) */
   lastCar?: number;
-  /** (police) driving off: seconds the way has been blocked by someone on foot */
+  /** driving off: seconds the way has been blocked by someone on foot */
   waitT?: number;
-  /** (police) driving off: seconds stuck (nose against a car / wall) and seconds left reversing out */
+  /** driving off: seconds stuck (nose against a car / wall) and seconds left reversing out */
   stuckT?: number;
   revT?: number;
   x: number;
@@ -143,12 +143,12 @@ export interface PoliceState {
   stuckMsg?: boolean;
   /** seconds of ignoring "stop" at speed */
   fleeT?: number;
-  /** (policeintel) next line-of-sight check (s); trail length (pairs) when it last saw you; search plan generation + spot index */
+  /** next line-of-sight check (s); trail length (pairs) when it last saw you; search plan generation + spot index */
   losT?: number;
   seenN?: number;
   sgen?: number;
   si?: number;
-  /** (crash) sideways slip velocity after a collision and yaw rate (sim/vehicle.ts) */
+  /** sideways slip velocity after a collision and yaw rate (sim/vehicle.ts) */
   svx?: number;
   svz?: number;
   w?: number;
@@ -232,11 +232,11 @@ export interface DriveState {
   snowMsgCd?: number;
   /** passenger in another player's vehicle (player mode "drive", current -1) */
   ride?: RideState | null;
-  /** (crash) Hinaus-Pertti is on his way (sim/carCrash.ts) */
+  /** Hinaus-Pertti is on his way (sim/carCrash.ts) */
   tow?: TowState | null;
-  /** (crash) vehicle id being pushed back onto its wheels (-1 = none; render hint) */
+  /** vehicle id being pushed back onto its wheels (-1 = none; render hint) */
   pushing?: number;
-  /** (crash) other players standing next to that vehicle, helping (render/net side sets it) */
+  /** other players standing next to that vehicle, helping (render/net side sets it) */
   pushHelpers?: number;
 }
 
@@ -250,7 +250,7 @@ export type DriveCommand =
   | { a: "exit" }
   | { a: "callTaxi"; name: string; x: number; z: number }
   | { a: "boardTaxi" }
-  /** (taxiphone) phone → Ruber: cancel a taxi that is still coming / waiting (nothing paid yet) */
+  /** phone → Ruber: cancel a taxi that is still coming / waiting (nothing paid yet) */
   | { a: "cancelTaxi" }
   /** move the drop of a booked taxi you have not yet got into (the person it goes to moved); the fare follows the distance */
   | { a: "moveTaxiDrop"; x: number; z: number }
@@ -263,12 +263,12 @@ export type DriveCommand =
   /** get out of the ride; why = the driver left / vanished (then we are dropped beside the car, no jumping) */
   | { a: "hopOut"; why?: string }
   | { a: "stealSkis"; itemId: number; board: boolean; x: number; z: number }
-  /** (crash) a parked car prop the player's car is about to hit becomes a real (parked) sim vehicle, no theft */
+  /** a parked car prop the player's car is about to hit becomes a real (parked) sim vehicle, no theft */
   | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string }
-  /** (crash) phone "Hinaus": tow truck comes and fixes your (most recent / nearest) damaged vehicle for a fee */
+  /** phone "Hinaus": tow truck comes and fixes your (most recent / nearest) damaged vehicle for a fee */
   | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number }
-  /** (police) render side: the departing poliisi van is out of sight -> drop it (never removed in view) */
+  /** render side: the departing poliisi van is out of sight -> drop it (never removed in view) */
   | { a: "policeGone" }
-  /** (police) render side: an impounded car is out of sight -> towed away (never vanishes in view) */
+  /** render side: an impounded car is out of sight -> towed away (never vanishes in view) */
   | { a: "towed"; id: number };

@@ -1,5 +1,5 @@
 /**
- * (profiles) Live 3D preview of a character look: its own small WebGL renderer + one-character batch,
+ * Live 3D preview of a character look: its own small WebGL renderer + one-character batch,
  * idling and slowly turning (drag to turn). Also renders still portraits for the title-screen cards.
  */
 import * as THREE from "three";

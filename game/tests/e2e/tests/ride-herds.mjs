@@ -1,4 +1,4 @@
-// (ride) ride, part 4 of 4: the safari paddock herd (the prompt names it, Antti's fee, homesick, walks home, the
+// ride, part 4 of 4: the safari paddock herd (the prompt names it, Antti's fee, homesick, walks home, the
 // fence jump) and the forest herder's herd.
 import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";

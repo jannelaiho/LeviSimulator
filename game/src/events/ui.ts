@@ -93,7 +93,7 @@ export class EventsUi {
   }
 
   renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null, wday = day): void {
-    // (clock) wday = world day online
+    // wday = world day online
     if (!this.open && !this.mirror) return;
     const rows = plan
       .filter((h) => !h.surprise || now >= h.start)
@@ -112,7 +112,7 @@ export class EventsUi {
 
   /** Point at a target: label over it when on screen, arrow at the screen edge when not. */
   updateArrow(t: ArrowTarget | null, camera: THREE.Camera, px: number, pz: number, alpha = 1): void {
-    this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2); // (markers) fades out with distance
+    this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2); // fades out with distance
     if (!t) {
       this.arrow.style.display = "none";
       return;

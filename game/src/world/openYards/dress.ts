@@ -1,4 +1,4 @@
-// (yards) Open-area dressing: makes the empty courtyards, squares, car parks and wide gaps of the villages look
+// Open-area dressing: makes the empty courtyards, squares, car parks and wide gaps of the villages look
 // lived in. find.ts locates the areas (2 m grid, nothing within 4 m); each area gets a theme from its context
 // (square, bar yard, hotel forecourt, car park, apartment yard, cabin yard, verge) and a few "vignettes" of
 // fitting things: fire circles with hide stools, ski racks with skis, light strings between posts, a hot tub,
@@ -249,7 +249,7 @@ export interface OpenYardStats {
   vignettes: Record<string, number>;
   themes: Record<string, number>;
   list: { id: number; theme: Theme; x: number; z: number; area: number; vig: string[]; at: number[] }[];
-  /** (tests) every prop the dressing placed: flat [x, z, reach (m), …] */
+  /** every prop the dressing placed: flat [x, z, reach (m), …] */
   items: number[];
 }
 export const openYardStats: OpenYardStats = { ms: 0, areas: 0, dressed: 0, areaM2: 0, vignettes: {}, themes: {}, list: [], items: [] };
@@ -360,7 +360,7 @@ class Dresser {
       keepOut: ko,
     };
     this.ko = new CircleSet(ko);
-    openYardStats.keepOut = ko; // (analysis) the reserved circles
+    openYardStats.keepOut = ko; // the reserved circles
     // door -> street lines (people walk them; the dressing keeps 2 m off)
     for (const d of k.doors) {
       const x0 = d.x + d.nx * 0.5,
@@ -572,7 +572,7 @@ class Dresser {
     this.fillCentre(grids);
     openYardStats.msFill = Math.round(performance.now() - t);
     yardHits = new CircleSet(this.hits);
-    openYardStats.spots = Object.fromEntries(this.recent); // (debug) where each kind went
+    openYardStats.spots = Object.fromEntries(this.recent); // where each kind went
   }
 
   // ------------------------------------------------------------------ context + theme

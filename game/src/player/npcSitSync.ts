@@ -1,5 +1,5 @@
 /**
- * (npcsit2) Wires the shared seat schedule (src/npc/sitSchedule.ts, presented by src/npc/sitters.ts) to the game:
+ * Wires the shared seat schedule (src/npc/sitSchedule.ts, presented by src/npc/sitters.ts) to the game:
  *
  * - clock: absolute world minutes. Online that is the shared world clock (src/weather/runtime.ts worldNow: the
  *   server's world time, the same for everyone in the room); offline the trip clock.

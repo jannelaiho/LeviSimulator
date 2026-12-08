@@ -1,5 +1,5 @@
 /**
- * (coll) The Collection view of the Bufo Album: every card you own in one scrollable grid, instead of paging set by set.
+ * The Collection view of the Bufo Album: every card you own in one scrollable grid, instead of paging set by set.
  * Header: owned / total, copies, per-rarity counts (the counts are the rarity filter chips). Then filter chips (finish,
  * duplicates, "show missing" as silhouettes), a name / № search and a sort that cycles (newest, rarity, name, set,
  * duplicates). Tapping a card opens the album's own card view; there ‹ › (and ←/→) step through the current list.

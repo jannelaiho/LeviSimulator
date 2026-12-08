@@ -1,5 +1,5 @@
 /**
- * (things) A readable notice board overlay: short, dry, useful notices (lift info, today's happenings, the weather,
+ * A readable notice board overlay: short, dry, useful notices (lift info, today's happenings, the weather,
  * the tourist avalanche warning). Closes with E / Esc / a tap or click anywhere on it. No HUD row of its own.
  */
 import { TOUCH } from "../ui/device";

@@ -1,5 +1,5 @@
 /**
- * (hunt) Hunting, the Finnish way (as gameplay, with jokes): src/npc/forestLife.ts animals, src/npc/bear.ts,
+ * Hunting, the Finnish way (as gameplay, with jokes): src/npc/forestLife.ts animals, src/npc/bear.ts,
  * src/npc/moose.ts and src/npc/reindeer.ts as targets, src/player/guns.ts as the guns (HuntHook).
  *
  *  - Licence: a metsästyskortti (hunting card, once) + a day permit at Erä-Pöllö (back counter of the Ski Rental),
@@ -33,8 +33,8 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { HUNT_QID } from "../net/protocol";
 import { audio } from "../audio";
-import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight"; // (scores) every animal has a weight
-import { reportScore } from "../scores/report"; // (scores) legal kills go to the leaderboards
+import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight"; // every animal has a weight
+import { reportScore } from "../scores/report"; // legal kills go to the leaderboards
 import { SCORES_ENABLED } from "../flags";
 
 /** game species (legal with a licence) and protected ones (heat on a kill, by severity) */
@@ -255,18 +255,18 @@ export class HuntGlue {
     this.hunters(this.pick(ANGRY), b.x, b.z);
   }
 
-  /** (scores) carcasses of my own legal kills (ForestKill.ref): only those are weighed in for the leaderboards */
+  /** carcasses of my own legal kills (ForestKill.ref): only those are weighed in for the leaderboards */
   private legal = new WeakSet<object>();
 
   /** forestLife: an animal died (ours: legality, a little blood on the snow; relayed ones: nothing to judge). */
   private kill(k: ForestKill): void {
-    this.legal.delete(k.ref); // (scores) the pool slot is reused: whatever died here before is forgotten
+    this.legal.delete(k.ref); // the pool slot is reused: whatever died here before is forgotten
     if (!k.local) return;
     const now = performance.now() / 1000;
     const gun = now - this.lastFire.t < 1.5 ? this.lastFire.gun : null;
     const s = this.o.getState();
     const p = s.player;
-    // (solid) was `|| s.drive?.current`: current is -1 on foot / on skis, which is truthy, so a skier got the driving line
+    // was `|| s.drive?.current`: current is -1 on foot / on skis, which is truthy, so a skier got the driving line
     if (!gun && (p.mode === "drive" || (s.drive?.current ?? -1) >= 0)) {
       // roadkill: sad, not poaching
       this.log.push(`roadkill ${k.kind}`);
@@ -274,7 +274,7 @@ export class HuntGlue {
       return;
     }
     if (!gun && (p.mode === "ski" || p.mode === "crashed")) {
-      // (solid) skied into it: an accident too, with its own line
+      // skied into it: an accident too, with its own line
       this.log.push(`skikill ${k.kind}`);
       this.say(`You skied straight into a ${NAME[k.kind]}. Neither of you saw that coming. Mind the wildlife off-piste.`, "bad", true);
       return;
@@ -333,7 +333,7 @@ export class HuntGlue {
     }
     const overkill = gun === "rifle" && k.kind !== "fox";
     this.log.push(`legal ${k.kind}${overkill ? " overkill" : ""}`);
-    this.legal.add(k.ref); // (scores)
+    this.legal.add(k.ref);
     if (k.hunt) {
       this.hunters(this.pick(CHEERS), k.x, k.z);
       audio.play("cheer", null, { gain: 0.35 });
@@ -356,7 +356,7 @@ export class HuntGlue {
       this.say("You don't touch it. It's evidence now. (And it's protected. Which is why it's evidence.)", "bad", true);
       return false;
     }
-    // (scores) weighed as you take it; only a legal kill of your own goes on the board
+    // weighed as you take it; only a legal kill of your own goes on the board
     const wk = k.kind as WeightKind;
     const weighed = k.kg > 0 && wk in GAME_KG;
     const fair = weighed && this.legal.has(k.ref);
@@ -372,7 +372,7 @@ export class HuntGlue {
       return true;
     }
     let kg = MEAT[k.kind] ?? 0.5;
-    if (weighed) kg = Math.max(0.1, Math.round(((kg * k.kg * 2) / (GAME_KG[wk].lo + GAME_KG[wk].hi)) * 10) / 10); // (scores) a bigger one, more meat
+    if (weighed) kg = Math.max(0.1, Math.round(((kg * k.kg * 2) / (GAME_KG[wk].lo + GAME_KG[wk].hi)) * 10) / 10); // a bigger one, more meat
     if (this.overkill.delete(k.kind)) kg *= 0.4;
     const share = this.o.npcs.forest.joinedHunt() ? 1 : 0;
     this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
@@ -438,7 +438,7 @@ export class HuntGlue {
   }
 
   private bearEvent(e: BearEvent, b: Bear): void {
-    // (scores) a charge only counts as the bear's idea if you hadn't hit it yet: a bear you shoot turns on you in the same
+    // a charge only counts as the bear's idea if you hadn't hit it yet: a bear you shoot turns on you in the same
     // instant ("chase" fires from inside the hit), which used to look like a charge. See selfDefence below.
     if ((e === "chase" || e === "swipe") && b.wound <= 0) this.bearCharged.add(b);
     if (e === "wounded") {
@@ -448,7 +448,7 @@ export class HuntGlue {
       const p = this.o.getState().player;
       this.lastKill = { kind: "bear", x: b.x, z: b.z, t: performance.now() / 1000 };
       this.o.blood.splat(b.x, b.z, 0.5);
-      // (scores) was: `&& b.wound < 7`, which is never true here (a bear dies at wound >= BEAR_KILL = 13), so every bear
+      // was: `&& b.wound < 7`, which is never true here (a bear dies at wound >= BEAR_KILL = 13), so every bear
       // was poached and the "self-defence" verdict (and the bear leaderboard) could not be reached
       const selfDefence = this.bearCharged.has(b) && !this.bearShotFirst.has(b);
       this.bearCharged.delete(b); // the pool slot is reused for the next bear
@@ -456,7 +456,7 @@ export class HuntGlue {
       this.log.push(selfDefence ? "bear selfdefence" : "bear poached");
       if (selfDefence) {
         this.heat(10, "shooting a bear (self-defence: reported)");
-        reportScore("hunt.bear", b.kg, "it charged first"); // (scores) the only bear that counts
+        reportScore("hunt.bear", b.kg, "it charged first"); // the only bear that counts
         this.say(
           `The bear is down: ${fmtKg("bear", b.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`,
           "info",
@@ -488,7 +488,7 @@ export class HuntGlue {
       const st = this.o.getState().stats;
       st.fun += 30;
       this.log.push("moose legal");
-      reportScore("hunt.moose", m.kg, m.calf ? "a calf. Really?" : m.antlers ? "young bull" : ""); // (scores)
+      reportScore("hunt.moose", m.kg, m.calf ? "a calf. Really?" : m.antlers ? "young bull" : "");
       this.hunters("HIRVI KAATUI! The moose is down! Peijaiset tonight!", m.x, m.z);
       audio.play("cheer", null, { gain: 0.5 });
       this.say(
@@ -642,7 +642,7 @@ export class HuntGlue {
     // a bear you shot before it ever charged you: no self-defence later
     for (const b of this.o.npcs.bears.list) {
       if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
-      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b); // (scores) gone: the next bear in this slot starts clean
+      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b); // gone: the next bear in this slot starts clean
     }
     const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";

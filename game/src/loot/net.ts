@@ -1,5 +1,5 @@
 /**
- * (loot) Room relay for taken loot spots. No new message and no worker change: it rides the quest relay
+ * Room relay for taken loot spots. No new message and no worker change: it rides the quest relay
  * (["q", op, "loot", ints]; the room's generic validQuest: op in QUEST_OPS, <= 8 numbers within ±1e7) and the
  * server echoes it to everyone (we drop our own). One shared client budget (Net.sendQuest); on top of it we keep
  * to 0.5 msg/s, burst 2, and queue the rest for a while.
@@ -34,7 +34,7 @@ export class LootNet {
   readonly stats = { sent: 0, recv: 0 };
   /** spots someone took (their id) */
   onTaken: ((day: number, room: number, idx: number[]) => void) | null = null;
-  /** (loot) a relayed happening: firecracker / something on the ground / it's gone (data after the kind) */
+  /** a relayed happening: firecracker / something on the ground / it's gone (data after the kind) */
   onEvent: ((from: number, kind: number, d: number[]) => void) | null = null;
   /** today's taken list for a roster answer */
   takenNow: ((day: number, room: number) => number[]) | null = null;
@@ -88,7 +88,7 @@ export class LootNet {
     this.queue.push({ op, data, until: performance.now() + life * 1000 });
   }
 
-  /** (loot) a happening others should see (kind 1..3, see above) */
+  /** a happening others should see (kind 1..3, see above) */
   event(kind: number, data: number[]): void {
     this.push("prog", [kind, ...data].slice(0, 8), 8);
   }

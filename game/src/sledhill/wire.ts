@@ -1,5 +1,5 @@
 /**
- * (sled) Sleds on the wire. WireState.vcol is free in mode "ski" (unless an XC code, bit 23) and in mode "walk"
+ * Sleds on the wire. WireState.vcol is free in mode "ski" (unless an XC code, bit 23) and in mode "walk"
  * (unless a reindeer, MOUNT_TAG 0x500000). Sledding sends SLED_TAG = 0x600000 (bits 20..23 = 0110: never an XC code,
  * never a mount code, so today's server passes it through unchanged and old clients ignore it):
  *

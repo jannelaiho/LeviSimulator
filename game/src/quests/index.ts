@@ -13,7 +13,7 @@
  *   quests.update(dt, state, camera, hidden)         after events.update (re-adds its map markers)
  */
 import * as THREE from "three";
-import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
+import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { day, type SimState } from "../sim";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
@@ -30,7 +30,7 @@ import { Coop, type CoopNet } from "./coop";
 import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
-import { weather } from "../render/weather"; // (content) aurora strength for the aurora photo quest
+import { weather } from "../render/weather"; // aurora strength for the aurora photo quest
 
 /** how many of the nearest quest givers with something new to offer show a "!" */
 const NEAREST_OFFERS = 2;
@@ -167,7 +167,7 @@ function makeDeer(): THREE.Group {
   return g;
 }
 
-/** (content) a chunky ski boot (the "one-booted man" quest), with a pulsing ring so you can spot it. */
+/** a chunky ski boot (the "one-booted man" quest), with a pulsing ring so you can spot it. */
 function makeBoot(): THREE.Group {
   const g = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: "#e8402a" });
@@ -268,7 +268,7 @@ export class QuestSystem {
       }
     }
     const P = o.events.places;
-    // (content) bars for the pub crawl, the gondola top station, a terrain park
+    // bars for the pub crawl, the gondola top station, a terrain park
     const bars = f.venues
       .filter((v) => v.kind === "bar")
       .sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -339,7 +339,7 @@ export class QuestSystem {
       herder: { ...nudge(P.field.stand[0] + 4, P.field.stand[1] + 3), yaw: 1 },
       instructor: { ...nudge(front.x + (gond.x - front.x) * 0.4, front.z + (gond.z - front.z) * 0.4 + 4), yaw: yawOf(front.x - gond.x, front.z - gond.z) },
       teemu: { ...nudge(village.x + 30, village.z + 30), yaw: 0 },
-      guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 }, // (content) next to the reindeer field
+      guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 }, // next to the reindeer field
     };
     const md = o.mokkiDoor?.();
     if (md)
@@ -919,7 +919,7 @@ export class QuestSystem {
           GIVERS[g.id].outfit,
           g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local",
           (l) => {
-            if (g.id === "guide") l.hatType = 1; // (content)
+            if (g.id === "guide") l.hatType = 1;
             if (g.id === "herder") l.hatType = 2;
           },
         );
@@ -933,7 +933,7 @@ export class QuestSystem {
       if (this.turnInReady(s, g.id)) mark = "?";
       else if (this.coop.joinable(g.id).length) mark = "👥";
       else if (offers.includes(g.id)) mark = "!";
-      // (markers) nearby mode: only close (fading 60-95 m), depth-tested; off: none; all: the old 300 m
+      // nearby mode: only close (fading 60-95 m), depth-tested; off: none; all: the old 300 m
       const mkm = markerMode();
       const ga = mkm === "all" ? 1 : mkm === "off" ? 0 : fadeBand(dc, MARK.giverNear, MARK.giverFar);
       const show = !!mark && !indoors && !hidden && !markerCtx.hide && dc < 300 && ga > 0.01;
@@ -967,7 +967,7 @@ export class QuestSystem {
           kind: "quest",
         });
     }
-    // (content) quest extras: stranded safari tourists, the one-booted guest…
+    // quest extras: stranded safari tourists, the one-booted guest…
     if (!indoors) {
       this.ctx.s = s;
       for (const r of q.active) {
@@ -981,7 +981,7 @@ export class QuestSystem {
     }
     this.actors.end();
 
-    // (content) the flying ski boot
+    // the flying ski boot
     let bootAt: Pt2 | null = null;
     for (const r of q.active) bootAt ??= QUEST_BY_ID.get(r.id)?.boot?.(r) ?? null;
     this.boot.visible = !!bootAt && !indoors;

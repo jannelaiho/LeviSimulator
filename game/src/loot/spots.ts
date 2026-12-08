@@ -1,5 +1,5 @@
 /**
- * (loot) Where things can turn up: a fixed list of candidate spots derived from the world data only (fire sites,
+ * Where things can turn up: a fixed list of candidate spots derived from the world data only (fire sites,
  * cabins' woodpiles, the back of bars, lift huts top and bottom, the ice-fishing camps and lakes, the roadside,
  * rental shops, a few flat roofs and spots in the forest). Every client builds the same list in the same order
  * (indices are the room relay's spot ids, src/loot/net.ts), so nothing here may depend on runtime state: a spot
@@ -29,7 +29,7 @@ export interface LootSpot {
   yaw: number;
   /** up on a roof (hidden; the climb reward) */
   roof?: boolean;
-  /** (loot) no clear room around it: never stocked (kept so every client numbers the spots the same) */
+  /** no clear room around it: never stocked (kept so every client numbers the spots the same) */
   dead?: boolean;
 }
 
@@ -47,7 +47,7 @@ const pointIn = (x: number, z: number, poly: [number, number][]): boolean => {
   return inside;
 };
 
-/** (loot) last build: spots moved clear of a wall, spots with no room at all (dead) */
+/** last build: spots moved clear of a wall, spots with no room at all (dead) */
 export const audit = { moved: 0, dead: 0 };
 
 export function lootSpots(world: World): LootSpot[] {
@@ -59,7 +59,7 @@ export function lootSpots(world: World): LootSpot[] {
     return seed / 2147483647;
   };
   const probe = new THREE.Vector3();
-  // (loot) a spot must have room around it (CLEAR m: nothing pushes a circle that size, so you can walk up to it):
+  // a spot must have room around it (CLEAR m: nothing pushes a circle that size, so you can walk up to it):
   // try it where it is, else the nearest clear point on rings around it; nothing clear within 3.2 m = a dead spot
   // (kept in the list so the indices stay the same for everyone, never stocked)
   const CLEAR = 0.6;
@@ -293,7 +293,7 @@ export interface Stocked {
 
 /** What spot `sp` holds on world day `day` in room `room` (null = nothing today). Same for every client. */
 export function stock(sp: LootSpot, room: number, day: number): Stocked | null {
-  if (sp.dead) return null; // (loot)
+  if (sp.dead) return null;
   const c = CAT[sp.cat];
   if (mix(room, day, sp.i * 3 + 1) >= c.p) return null;
   let tot = 0;

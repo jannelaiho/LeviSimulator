@@ -1,4 +1,4 @@
-// (spots) Where things are used: a lift is boarded from its entrance zone in front of the bottom station and not
+// Where things are used: a lift is boarded from its entrance zone in front of the bottom station and not
 // from beside the station; the front of every outdoor machine, brochure rack, kiosk, stand, shack and bar counter
 // is open ground a player can stand on, with everything placed by rule (the season's decorations included) in place.
 import { chromium } from "playwright";

@@ -1,5 +1,5 @@
 /**
- * (mobile) WebGL context loss: iOS drops the context (or the tab) when the GPU / memory budget is blown.
+ * WebGL context loss: iOS drops the context (or the tab) when the GPU / memory budget is blown.
  *
  * On loss: preventDefault (so a restore is possible), save the trip, show a short note, then reload once the
  * browser settles (three.js cannot rebuild every custom texture / render target by itself). Losses are counted

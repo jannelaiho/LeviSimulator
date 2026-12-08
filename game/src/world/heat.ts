@@ -1,5 +1,5 @@
 /**
- * (things) Heat sources in the world: fire baskets, fire circles, kotas, laavus, a lit grill, a hot tub.
+ * Heat sources in the world: fire baskets, fire circles, kotas, laavus, a lit grill, a hot tub.
  *
  * One registry any feature can add to (registerHeat). Plain data, no three.js: the sim reads it
  * (src/things/sim.ts tickThings: coat chill, XC sweat chill, wet clothes, the singe gag). Positions come from
@@ -41,7 +41,7 @@ const grid = new Map<number, number[]>();
 const key = (i: number, j: number) => j * 100003 + i;
 
 export function registerHeat(h: HeatSource): void {
-  if (!THINGS_ENABLED) return; // (things) flag off: the registry stays empty
+  if (!THINGS_ENABLED) return; // flag off: the registry stays empty
   if (ids.has(h.id) || !Number.isFinite(h.x) || !Number.isFinite(h.z)) return;
   ids.add(h.id);
   const n = list.push(h) - 1;

@@ -1,5 +1,5 @@
 /**
- * (liftexit) Leaving a lift mid-ride. Plain TS, deterministic (rand(s) only), no three.js.
+ * Leaving a lift mid-ride. Plain TS, deterministic (rand(s) only), no three.js.
  *
  *  - T-bar / platter / drag lift / carpet: let go of the bar, you're on the slope beside the track (on skis if
  *    you have them), with a balance wobble. Drunk: sometimes you just sit down.

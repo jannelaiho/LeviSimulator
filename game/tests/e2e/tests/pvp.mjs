@@ -174,7 +174,7 @@ const bInfo = () =>
     };
   });
 console.log("B before", await bInfo());
-// (freeze) fight2: a haymaker floors with p ~0.5 unless the victim is groggy; make the knock-down deterministic
+// fight2: a haymaker floors with p ~0.5 unless the victim is groggy; make the knock-down deterministic
 if (!(await B.evaluate(() => !!window.__levi.state.brawl))) {
   // the brawl state is made on first use
   await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
@@ -195,7 +195,7 @@ let hit = false,
   n = 0;
 for (; n < 8 && !hit; n++) {
   await face();
-  // (split) the knock-down, made deterministic: groggy decays 0.05/s, so it is set again before every swing; at
+  // the knock-down, made deterministic: groggy decays 0.05/s, so it is set again before every swing; at
   // >= 0.68 a head haymaker (+0.32) reaches 1 = floored for sure (sim/brawl.ts). Set once before the loop, a few
   // missed swings on a busy machine left it below that: hit, but only a coin flip for the knock-down.
   await B.evaluate(() => {
@@ -259,7 +259,7 @@ check(!!downSeen, "A sees B knocked down");
 check(heat > 0, `A's heat went up (${(heat ?? 0).toFixed(1)})`);
 await Promise.all([shot(B, "B"), shot(A, "A")]);
 
-// (fight2) kicks and the guard. B back on its feet 1.0 m in front of A; A throws a low kick: B sees the kick's move
+// kicks and the guard. B back on its feet 1.0 m in front of A; A throws a low kick: B sees the kick's move
 // code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side.
 const placeB = async (d) => {
   await B.evaluate(

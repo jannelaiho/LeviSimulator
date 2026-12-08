@@ -1,5 +1,5 @@
 /**
- * (join) Join the happenings instead of only watching them (small additions on top of src/events/rules.ts):
+ * Join the happenings instead of only watching them (small additions on top of src/events/rules.ts):
  *
  *   torch      at the top of the torchlight descent before it starts: E "Take a torch". Ski down with the line;
  *              time spent within 14 m of the line while it runs = formation score (board event.torch). A fall puts

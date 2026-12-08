@@ -1,8 +1,8 @@
 // Graphics quality tiers (Low / Medium / High / Auto), persisted in localStorage.
 // Auto picks a tier from the GPU string, then a short frame-time probe once gameplay starts.
-import { LOW_END, TOUCH } from "../ui/device"; // (mobile)
-import { addSettingToggle } from "../ui/audioSettings"; // (style)
-import { stylePrefs } from "./style"; // (style)
+import { LOW_END, TOUCH } from "../ui/device";
+import { addSettingToggle } from "../ui/audioSettings";
+import { stylePrefs } from "./style";
 
 export type Tier = "low" | "medium" | "high";
 export type TierSetting = Tier | "auto";
@@ -21,18 +21,18 @@ export interface TierSpec {
   shadowRange: number;
   /** view-distance multiplier for yard props (yards.ts: 280 / 750 / 450 m at 1) */
   yardRange: number;
-  /** (style) screen-space AO resolution scale (0 = off, 0.5 = half res) */
+  /** screen-space AO resolution scale (0 = off, 0.5 = half res) */
   ao: number;
-  /** (style) ink outlines in post */
+  /** ink outlines in post */
   outlines: boolean;
-  /** (style) toon ramp + character rim light (shader-only, nearly free) */
+  /** toon ramp + character rim light (shader-only, nearly free) */
   styleLight: boolean;
-  /** (style) layered snowfall: big soft flakes near the lens */
+  /** layered snowfall: big soft flakes near the lens */
   nearSnow: boolean;
 }
 
 export const TIERS: Record<Tier, TierSpec> = {
-  // (style) ao / outlines / styleLight / nearSnow: High only for now (Low / Medium / phones look and run as before)
+  // ao / outlines / styleLight / nearSnow: High only for now (Low / Medium / phones look and run as before)
   low: { dpr: 1, post: false, bloom: false, msaa: 0, shadow: 0, shadowRange: 0, yardRange: 0.5, ao: 0, outlines: false, styleLight: false, nearSnow: false },
   medium: {
     dpr: 1.25,
@@ -89,11 +89,11 @@ class Quality {
 
   /** Remembered probe result, else a guess from the GPU string. */
   private autoGuess(): Tier {
-    if (LOW_END) return "low"; // (mobile) phones / iOS / ≤ 4 GB: Low + the phone budget (render/budget.ts)
+    if (LOW_END) return "low"; // phones / iOS / ≤ 4 GB: Low + the phone budget (render/budget.ts)
     const saved = localStorage.getItem(AUTO_KEY);
     if (saved === "low" || saved === "medium" || saved === "high") return saved;
     const g = gpuGuess();
-    if (TOUCH && g === "high") return "medium"; // (mobile) phones / tablets start at Medium; the probe can drop to Low
+    if (TOUCH && g === "high") return "medium"; // phones / tablets start at Medium; the probe can drop to Low
     return g;
   }
 
@@ -116,7 +116,7 @@ class Quality {
     if (avg > 36)
       t = t === "high" ? "medium" : "low"; // ~30 fps is fine; only step down below ~28 fps
     else if (avg < 22 && t === "medium" && localStorage.getItem(AUTO_KEY) !== "medium" && !TOUCH)
-      t = "high"; // (mobile) never auto-raise on battery
+      t = "high"; // never auto-raise on battery
     else this.probeDone = true;
     console.info(`[gfx] auto probe ${avg.toFixed(1)} ms -> ${t}`);
     localStorage.setItem(AUTO_KEY, t);
@@ -171,7 +171,7 @@ export function mountQualitySetting(): void {
   quality.onChange(() => ((sel.options[0] as HTMLOptionElement).textContent = label()));
   l.append(sel);
   box.prepend(l);
-  // (style) player switches for the stylised render layer (render/style.ts); Low has no outlines to turn off
+  // player switches for the stylised render layer (render/style.ts); Low has no outlines to turn off
   addSettingToggle(
     "Outlines",
     () => stylePrefs.outlines,
@@ -185,7 +185,7 @@ export function mountQualitySetting(): void {
 }
 
 /**
- * (hdport) High-only world detail: extra building trim, ploughed-road ground and snow-loaded trees.
+ * High-only world detail: extra building trim, ploughed-road ground and snow-loaded trees.
  * Never on touch devices (phones keep their look and cost) and off under `?hd` (that slice has its own models).
  */
 export function hiDetail(): boolean {

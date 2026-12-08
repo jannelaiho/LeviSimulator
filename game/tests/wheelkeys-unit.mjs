@@ -1,4 +1,4 @@
-// (wheelkeys) Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
+// Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
 //   node tests/wheelkeys-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, stepDir, stepSlot, confirmsHighlight, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
 

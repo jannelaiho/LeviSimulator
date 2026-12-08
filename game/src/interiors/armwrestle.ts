@@ -1,5 +1,5 @@
 /**
- * (bargames) Arm wrestling at the games-room table (layout.ts gamesRoom: prop "armTable", NPC role "arm wrestler").
+ * Arm wrestling at the games-room table (layout.ts gamesRoom: prop "armTable", NPC role "arm wrestler").
  *
  * Stand next to the free chair, E: pick a bet, you sit down, hands lock. A pulse ring beats; press
  * Space / F / click ON the beat for a strong push, mashing between beats only twitches. The local pushes back

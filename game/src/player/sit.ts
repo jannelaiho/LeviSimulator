@@ -1,5 +1,5 @@
 /**
- * (sit) Sit on outdoor benches and chairs: street / square / venue benches, bus-shelter benches, yard hide benches,
+ * Sit on outdoor benches and chairs: street / square / venue benches, bus-shelter benches, yard hide benches,
  * picnic tables, swings, hot tubs, the XC kota logs (src/world/seats.ts) and the terrace chairs by bars (the ones
  * you can also pick up: src/player/crimeSpots.ts).
  *
@@ -8,7 +8,7 @@
  *   E / WASD / Space   stand up (to a free spot in front of the seat, sim/sit.ts)
  *
  * The sim keeps the seat (PlayerState.bench) and pins the player to it. The avatar draws the seated pose
- * (benchPose); on the wire it is mode "walk" + F.seated (bit 16, otherwise unused on foot): other clients draw the
+ * ; on the wire it is mode "walk" + F.seated (bit 16, otherwise unused on foot): other clients draw the
  * same pose with the seat height from their own copy of the seat list. Old clients just see somebody standing there.
  */
 import type { SimState } from "../sim";
@@ -16,7 +16,7 @@ import { spawnTaken } from "../sim";
 import type { World } from "../types";
 import { available, PRIORITY, registerAction } from "./actions";
 import { isHotTubSeat, seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
-import { npcSeated, seatUse } from "../world/seats"; // (npcsit) slots NPCs sit on
+import { npcSeated, seatUse } from "../world/seats"; // slots NPCs sit on
 import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
 import { HIP_H, SHIN, THIGH, type Pose } from "../npc/rig";
@@ -143,7 +143,7 @@ function find(s: SimState, force = false): Cand | null {
     for (let i = 0; i < n; i++) {
       const q = slotAt(st, i);
       const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue; // (npcsit) an NPC sits there
+      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue; // an NPC sits there
       const g = opts.world.heightAt(q.x, q.z);
       if (Math.abs(g - p.y) > 0.8) continue;
       const h = slotHeight(st, g);
@@ -159,7 +159,7 @@ function find(s: SimState, force = false): Cand | null {
     const x = c.x + Math.sin(c.yaw) * 0.03,
       z = c.z + Math.cos(c.yaw) * 0.03;
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d >= bd || spawnTaken(s, c.key) || !free(x, z) || npcSeated(c.key)) continue; // (npcsit)
+    if (d >= bd || spawnTaken(s, c.key) || !free(x, z) || npcSeated(c.key)) continue;
     bd = d;
     best = { key: c.key, x, z, yaw: c.yaw, h: 0.47, chair: true };
   }
@@ -170,7 +170,7 @@ function find(s: SimState, force = false): Cand | null {
 /** main.ts: once, after the world and the net exist. */
 export function initSitting(o: SitOpts): void {
   opts = o;
-  // (npcsit) NPC sitters (src/npc/sitters.ts) read who sits where and which terrace chairs are gone through seats.ts
+  // NPC sitters (src/npc/sitters.ts) read who sits where and which terrace chairs are gone through seats.ts
   seatUse.gone = (key) => spawnTaken(o.getState(), key);
   seatUse.players = (out) => {
     let n = 0;
@@ -201,7 +201,7 @@ export function initSitting(o: SitOpts): void {
         return c.chair ? "Sit on the chair" : isHotTubSeat(c.key) ? "Get in the hot tub" : "Sit down";
       },
       at: (s) => {
-        // (touch3) world tag over the seat
+        // world tag over the seat
         const c = canSit(s) ? find(s) : null;
         return c ? { x: c.x, z: c.z } : null;
       },
@@ -215,7 +215,7 @@ export function initSitting(o: SitOpts): void {
     });
   sitBand("sit:sit", PRIORITY.door - 20, false);
   sitBand("sit:here", PRIORITY.door + 5, true);
-  // (npcsit) right at the free half of a bench somebody (an NPC) already sits on: sitting down beats "Talk to" the sitter
+  // right at the free half of a bench somebody (an NPC) already sits on: sitting down beats "Talk to" the sitter
   registerAction({
     id: "sit:beside",
     priority: PRIORITY.talk + 5,

@@ -1,5 +1,5 @@
 /**
- * (xc) Cross-country skiers on the latu: fit locals in racing suits who overtake you ("Latu!"), slow tourists, and
+ * Cross-country skiers on the latu: fit locals in racing suits who overtake you ("Latu!"), slow tourists, and
  * Pappa Pertti (82) when you race him on the course. Drawn into the shared NPC batch through NpcSystem.extras.
  * Daytime on every trail, evenings only on the lit ones. Spawn / despawn only where the camera can't see.
  */

@@ -1,5 +1,5 @@
 /**
- * (stats) Pure aggregation for the owner stats dashboard (worker/stats.ts): no imports, no I/O, so the Node unit test
+ * Pure aggregation for the owner stats dashboard (worker/stats.ts): no imports, no I/O, so the Node unit test
  * (tests/stats-unit.mjs) can load it directly. Everything here is an anonymous counter: no names, no IPs, no ids.
  */
 

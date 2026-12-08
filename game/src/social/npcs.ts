@@ -1,5 +1,5 @@
 /**
- * (social) More than one line with an NPC. Tap E = talk (now with context small talk: weather, time of day, where
+ * More than one line with an NPC. Tap E = talk (now with context small talk: weather, time of day, where
  * they're from, tonight's happening); Hold E on the same "Talk to …" prompt = a short menu (the venue / police-card
  * menu, so it works on touch too):
  *   Come for a drink? / Ski together? / Sauna?   they may tag along (MAX_FOLLOWERS): outdoors for a few minutes, then
@@ -26,7 +26,7 @@ import { shortLabel } from "../ui/choiceLayout";
 import { mmToClock } from "../events/schedule";
 import { wxReport } from "../weather/report";
 import { actionById } from "../player/actions";
-import { seatUse } from "../world/seats"; // (freeze)
+import { seatUse } from "../world/seats";
 import { subtitles, type Sub } from "../ui/subtitles";
 import { wantedStars } from "../sim/wanted";
 import {
@@ -73,7 +73,7 @@ export interface NpcSocialDeps {
   /** the choice wheel (src/ui/choiceWheel.ts) */
   choice: ChoiceWheel;
   commands: Command[];
-  /** (bum) src/player/bum.ts: ask this person for a cigarette */
+  /** src/player/bum.ts: ask this person for a cigarette */
   bum?: { bumFrom(b: Body, s: SimState, commands: Command[]): boolean } | null;
 }
 
@@ -195,11 +195,11 @@ export class NpcSocial {
   private holdLabel(s: SimState): string | null {
     const n = this.target(s);
     if (!n) return null;
-    if (this.onChair(n.body)) return null; // (freeze) Hold E at a terrace chair someone sits on takes the chair (src/player/sit.ts)
+    if (this.onChair(n.body)) return null; // Hold E at a terrace chair someone sits on takes the chair (src/player/sit.ts)
     return this.isFollower(n.body) ? "say goodbye · give" : n.role === "kid" ? "ask the way" : "invite · give · ask the way";
   }
 
-  /** (freeze) seated on a terrace chair (a "w:chair:…" slot): Hold E there is the chair pick-up, not this menu */
+  /** seated on a terrace chair (a "w:chair:…" slot): Hold E there is the chair pick-up, not this menu */
   private onChair(b: Body): boolean {
     for (const [k, c] of seatUse.claims) if (c.who === b && c.hard && k.startsWith("w:chair")) return true;
     return false;
@@ -228,7 +228,7 @@ export class NpcSocial {
       entries.push({ id: "soc:give:drink", label: "Give your drink", full, sub: shortLabel(drinkName(c.hand.item)) });
     }
     if ((c?.cigs ?? 0) > 0 && role !== "kid") entries.push({ id: "soc:give:cig", label: "Offer a cigarette" });
-    else if (role !== "kid" && this.d.bum && !fol) entries.push({ id: "soc:bum", label: "Bum a cigarette" }); // (bum)
+    else if (role !== "kid" && this.d.bum && !fol) entries.push({ id: "soc:bum", label: "Bum a cigarette" });
     entries.push({ id: "soc:way", label: "Ask the way" });
     entries.push({ id: "soc:chat", label: "Just chat" });
     this.menuFor = b;
@@ -254,7 +254,7 @@ export class NpcSocial {
     else if (id === "soc:give:drink") this.giveDrink(s, b);
     else if (id === "soc:give:cig") this.giveCig(s, b);
     else if (id === "soc:bum")
-      this.d.bum?.bumFrom(b, s, this.d.commands); // (bum) their answer comes as the person's subtitle
+      this.d.bum?.bumFrom(b, s, this.d.commands); // their answer comes as the person's subtitle
     else if (id === "soc:bye") {
       const f = this.isFollower(b);
       if (f) this.drop(f, "See you around! Kiitos!");
@@ -345,7 +345,7 @@ export class NpcSocial {
     if (role === "police") return (this.say(b, GIVE_CIG.police), false);
     // some people just don't smoke (deterministic per person)
     if (hashBody(b) < 0.3) return (this.say(b, pickR(GIVE_CIG.quit, this.rng())), false);
-    this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } }); // (bum) sim/bum.ts: one fewer, the smoking-area friendship
+    this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } }); // sim/bum.ts: one fewer, the smoking-area friendship
     cueHand({ kind: "give", item: "cig", body: b });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "cig"));
     this.say(b, pickR(GIVE_CIG.ok, this.rng()));

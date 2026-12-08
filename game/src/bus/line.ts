@@ -1,5 +1,5 @@
 /**
- * (join) Board the buses: the village ski bus line and the tour coach from Kittilä airport.
+ * Board the buses: the village ski bus line and the tour coach from Kittilä airport.
  *
  * Ski bus ("Skibussi 1", src/bus/route.ts): three coaches run the line a third of a cycle apart (the
  * cycle is about 23 minutes, so one comes every 8 or so). Where each one is comes
@@ -450,7 +450,7 @@ export class BusLine {
       prop.v = c.v;
       prop.braking = c.v < 0.3 || (c.onTime && r.v < c.v);
       prop.hazard = door >= 0 || c.hit > 0;
-      // (join) Vehicles.busNear: shelter waiters wait for it to stand instead of shouting it went past
+      // Vehicles.busNear: shelter waiters wait for it to stand instead of shouting it went past
       const ns = this.nextStop(c.s);
       (prop as PropVehicle & { willStop?: boolean }).willStop = door >= 0 || ns.at - c.s < 50;
       if (prop.honkT > 0) prop.honkT = Math.max(0, prop.honkT - dt);
@@ -583,7 +583,7 @@ export class BusLine {
         if (i === null) return null;
         const c = i >= 0 ? this.coaches[i] : this.tourCoach();
         if (!c) return null;
-        // (prompt2) the door: big radius, so a bench in the shelter right beside you does not out-rank the bus
+        // the door: big radius, so a bench in the shelter right beside you does not out-rank the bus
         const [x, z] = this.doorAt(c.x, c.z, c.yaw, 0.5, i < 0);
         return { x, z, r: 7 };
       },

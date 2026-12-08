@@ -1,5 +1,5 @@
 /**
- * (audit) Real-place sign content, from the map data: OSM street names, direction boards pointing at real targets
+ * Real-place sign content, from the map data: OSM street names, direction boards pointing at real targets
  * with straight-line distances, OSM piste numbers for the runs a lift serves, official lift refs ("N · North").
  * Pure functions of WorldFeatures (no three.js); src/world/props.ts places the boards, src/world/signs.ts draws them.
  */

@@ -42,7 +42,7 @@ const lathe = (pts: [number, number][], seg = 14) =>
   );
 
 const DRINK_COL: Record<string, string> = { beer: "#d9961a", lonkero: "#efe3a0", glogi: "#6a0e1c", coffee: "#3b2416", water: "#cfe8ff" };
-// (venues) the per-establishment drinks (src/sim/items.ts)
+// the per-establishment drinks (src/sim/items.ts)
 Object.assign(DRINK_COL, {
   ipa: "#e0a030",
   stout: "#1e120a",
@@ -58,8 +58,8 @@ Object.assign(DRINK_COL, {
   minttu: "#5a3018",
   whitewine: "#f0e6a8",
 });
-const MUG_ITEMS = new Set(["glogi", "teraglogi", "kaakao", "avec", "minttu"]); // (venues)
-const HIGH_ITEMS = new Set(["lonkero", "gt", "revontuli", "vodkapatteri", "wine", "whitewine", "patteri", "vissy"]); // (venues)
+const MUG_ITEMS = new Set(["glogi", "teraglogi", "kaakao", "avec", "minttu"]);
+const HIGH_ITEMS = new Set(["lonkero", "gt", "revontuli", "vodkapatteri", "wine", "whitewine", "patteri", "vissy"]);
 
 /** A drink as dropped on the ground / flying out of a hand; `sips/total` = how full. Origin at the base. */
 export function drinkModel(item: string, sips: number, total: number): THREE.Group {
@@ -140,7 +140,7 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
     );
   } else {
     // glass: beer tuoppi (mug with handle), glögi (small mug), lonkero (tall highball)
-    const kind = MUG_ITEMS.has(item) ? "mug" : HIGH_ITEMS.has(item) ? "high" : "tuoppi"; // (venues) was glogi / lonkero only
+    const kind = MUG_ITEMS.has(item) ? "mug" : HIGH_ITEMS.has(item) ? "high" : "tuoppi"; // was glogi / lonkero only
     const prof: [number, number][] =
       kind === "tuoppi"
         ? [

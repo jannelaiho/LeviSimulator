@@ -1,4 +1,4 @@
-// (climb) Shared setup of the climb2-* parts (was one script, tests/climb2.mjs): one player, the recorder of climb
+// Shared setup of the climb2-* parts (was one script, tests/climb2.mjs): one player, the recorder of climb
 // acts / perch / throws, teleport + "stand on top of" helpers, and the searches for the open lane and the bench.
 import { chromium } from "playwright";
 import { GPU_ARGS, simWait, until, watchErrors, boot } from "../lib.mjs";

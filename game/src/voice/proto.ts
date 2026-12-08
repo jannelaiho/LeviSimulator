@@ -1,5 +1,5 @@
 /**
- * (voice) Shared, DOM-free rules for proximity voice chat: used by the client (src/voice) AND the worker
+ * Shared, DOM-free rules for proximity voice chat: used by the client (src/voice) AND the worker
  * (worker/voice.ts), and unit-tested in Node (tests/voice-unit.mjs).
  *
  * Privacy model: media only ever flows through TURN relays (RTCPeerConnection iceTransportPolicy "relay"), and
@@ -36,19 +36,19 @@ export const VOICE_MSG_MAX = 4200;
 export const VOICE_TTL_S = 20 * 60;
 /** one credential request per this many ms per connection */
 export const VOICE_CRED_MIN_MS = 20_000;
-/** (voice3) share of a credential's lifetime its connections actually carry voice: push-to-talk ~15 % of the time,
+/** share of a credential's lifetime its connections actually carry voice: push-to-talk ~15 % of the time,
  *  Opus DTX sends almost nothing in silence, and in the meeting room one person speaks at a time. The estimate
  *  ledger (used whenever Cloudflare's usage figure is missing or stale) counts this, not the all-talking worst case,
  *  which would end a 10-40 player day after 1.5-6 h. The caps still hold on the real figure whenever it is fresh. */
 export const VOICE_DUTY = 0.15;
 /** egress one credential is expected to cause in its lifetime, for the budget guard (bytes): TTL × peers × 2 billed
  *  legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) × VOICE_DUTY */
-export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY); // (call) + 1: a call partner on top of the nearest // (voice3) × duty
-/** (meetroom) the team meeting room (src/interiors/meetroom.ts, 12 seats): everyone at the table hears everyone */
+export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY); // + 1: a call partner on top of the nearest // × duty
+/** the team meeting room (src/interiors/meetroom.ts, 12 seats): everyone at the table hears everyone */
 export const VOICE_MEET_ROOM = "meetroom";
 export const VOICE_MEET_PEERS = 11;
 /**
- * (meetroom) Open mic in the meeting room (the player's own choice, persisted, default off): while they are inside
+ * Open mic in the meeting room (the player's own choice, persisted, default off): while they are inside
  * the room with it on and not muted (T / TALK toggles mute there) their microphone is live without holding T.
  */
 export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
@@ -121,13 +121,13 @@ export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMu
   if (roomMic || mode !== "open" || !hasMic) return "talk";
   return openMuted ? "unmute" : "mute";
 }
-/** (meetroom) how many voice connections a player keeps, by the interior they are in */
+/** how many voice connections a player keeps, by the interior they are in */
 export function voicePeerLimit(interior?: string | null): number {
   return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
 }
-/** (meetroom) the budget reservation for a credential minted for a player in this interior */
+/** the budget reservation for a credential minted for a player in this interior */
 export function voiceReserveBytes(interior?: string | null): number {
-  return Math.round(VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY); // (voice3) × duty
+  return Math.round(VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY); // × duty
 }
 /** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
 export const VOICE_MONTH_GB = 700;
@@ -246,7 +246,7 @@ export function cleanIceServers(list: unknown): { urls: string[]; username: stri
 }
 
 /**
- * (voice2) What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always.
+ * What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always.
  * Feature on: "talk" (the first press asks for the microphone) unless voice is off, the player chose listen only,
  * or the microphone was refused this session: then "none".
  */
@@ -256,7 +256,7 @@ export function tKeyAction(featureOn: boolean, trusted: boolean, voiceOn: boolea
   return "talk";
 }
 
-/** (voice2) Two players connect only if at least one of them has a microphone open (two listeners never do). */
+/** Two players connect only if at least one of them has a microphone open (two listeners never do). */
 export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
   return meTalker || themTalker;
 }
@@ -291,22 +291,22 @@ export function voiceGain(d: number, muffled: boolean): number {
 export interface BudgetState {
   /** "YYYY-MM-DD" (UTC) -> bytes reserved that day (the estimate, used alone when there is no analytics) */
   days: Record<string, number>;
-  /** (optional) real TURN egress from Cloudflare analytics: last 30 days, today (UTC), and when it was read (ms) */
+  /** real TURN egress from Cloudflare analytics: last 30 days, today (UTC), and when it was read (ms) */
   real?: number;
   realDay?: number;
   realT?: number;
-  /** (voice2) recent reservations [ms, bytes]: with analytics, the ones its last read cannot have seen yet count on top */
+  /** recent reservations [ms, bytes]: with analytics, the ones its last read cannot have seen yet count on top */
   pend?: [number, number][];
 }
 
 export const dayKey = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** (voice2) a reservation still counts on top of the real figure while its credential may be in use after that read */
+/** a reservation still counts on top of the real figure while its credential may be in use after that read */
 const PEND_SLACK_MS = VOICE_TTL_S * 1000 + 5 * 60_000;
-/** (voice3) the real figure counts alone (plus what it cannot have seen yet) while it is this fresh (read every 15 min) */
+/** the real figure counts alone (plus what it cannot have seen yet) while it is this fresh (read every 15 min) */
 export const VOICE_REAL_FRESH_MS = 3600_000;
 
-/** (voice3) which figure the guard measures with: the fresh real one, a stale real one (max with the estimate), or the estimate alone */
+/** which figure the guard measures with: the fresh real one, a stale real one (max with the estimate), or the estimate alone */
 export function budgetSource(st: BudgetState, now: number): "real" | "stale" | "estimate" {
   if (st.realT === undefined || st.real === undefined) return "estimate";
   return now - st.realT <= VOICE_REAL_FRESH_MS ? "real" : "stale";
@@ -338,7 +338,7 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
     for (const [t, b] of st.pend) if (t > st.realT! - PEND_SLACK_MS) pending += b;
     month = st.real! + pending;
     day = (dayKey(st.realT!) === today ? (st.realDay ?? 0) : 0) + pending;
-    // (voice3) a stale real figure: whichever says more, it plus what came since, or the estimate (voice keeps running)
+    // a stale real figure: whichever says more, it plus what came since, or the estimate (voice keeps running)
     if (src === "stale") (month = Math.max(month, estMonth)), (day = Math.max(day, estDay));
   }
   if (month + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
@@ -350,7 +350,7 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
 // ------------------------------------------------------------------ (call) phone calls between two players
 
 /**
- * (call) Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup"
+ * Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup"
  *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick) | "ringing" | "cancel" |
  *            "accept" | "live" | "decline" (extra "u" = not available) | "hangup" | "fail" (extra = why).
  * An accepted call lets the two exchange signalling ("d" with a 5th element "c") at any distance in the room.
@@ -402,7 +402,7 @@ export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
 }
 
 /**
- * (call) The server's call state machine for one message from `a` about `b` (null = not in the room). Mutates both
+ * The server's call state machine for one message from `a` about `b` (null = not in the room). Mutates both
  * slots; returns what to send to each side (the worker adds the caller's nick to "ring").
  */
 export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = ""): { toA?: unknown[]; toB?: unknown[] } {

@@ -1,5 +1,5 @@
 /**
- * (scores) What the leaderboards remember in this browser (localStorage "levisim.scores.v1"):
+ * What the leaderboards remember in this browser (localStorage "levisim.scores.v1"):
  *   key     a random per-browser key (never shown; the server stores only a hash of key + character id)
  *   chars   per character id (src/profiles): personal bests, what was already sent today, the ranks last seen
  *           (for "X took your #1"), and the running totals of the current night (bar crawl, fun)

@@ -1,5 +1,5 @@
 /**
- * (season) Real-date season calendar. Pure: a wall-clock time (ms since epoch) -> the season period.
+ * Real-date season calendar. Pure: a wall-clock time (ms since epoch) -> the season period.
  *
  * Time zone: Europe/Helsinki (Levi's own local time, EET/EEST). Online the wall clock is the server clock
  * (RemotePlayers.serverNow), offline Date.now(), so everyone in a room is in the same period at the same instant.

@@ -1,5 +1,5 @@
 /**
- * (cards) Pack odds, bad-luck protection and the collection score. Pure functions, no DOM: the album uses them
+ * Pack odds, bad-luck protection and the collection score. Pure functions, no DOM: the album uses them
  * to open a pack, and the odds simulation (node, outside the game) runs the same code.
  *
  * One card = one rarity roll, then one card of that rarity, then one finish roll.

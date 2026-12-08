@@ -6,14 +6,14 @@
 import type { SimState } from "../sim";
 import { toast } from "../sim/state";
 import { escalate, intelOf, policeNoise, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "../sim/wanted";
-import { SEARCH_R, WITNESS_DELAY, WITNESS_ERR, report, searchPoints } from "../sim/policeIntel"; // (policeintel)
-import { rand } from "../sim/state"; // (policeintel)
+import { SEARCH_R, WITNESS_DELAY, WITNESS_ERR, report, searchPoints } from "../sim/policeIntel";
+import { rand } from "../sim/state";
 import type { NpcSystem } from "../npc";
 import type { PoliceOrders } from "../npc/police";
 import type { World } from "../types";
 import { WantedHud } from "../ui/wanted";
 import type { Command } from "../sim/types";
-import type { VehicleState } from "../sim/driveTypes"; // (policeintel)
+import type { VehicleState } from "../sim/driveTypes";
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
@@ -49,14 +49,14 @@ export class PoliceGlue {
       if (s.brawl?.putka || s.blackout) return;
       toast(s, 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.', "bad");
     };
-    // (policeintel) a bystander phoned it in (src/npc/police.ts witness): a rough position, a few seconds later
+    // a bystander phoned it in (src/npc/police.ts witness): a rough position, a few seconds later
     npcs.police.onWitness = (x, z) => {
       const s = this.getState();
       if (!pursuitActive(s)) return;
       const err = WITNESS_ERR[0] + rand(s) * (WITNESS_ERR[1] - WITNESS_ERR[0]);
       report(intelOf(wantedOf(s)), "witness", x, z, err, rand(s) * Math.PI * 2, WITNESS_DELAY[0] + rand(s) * (WITNESS_DELAY[1] - WITNESS_DELAY[0]));
     };
-    // (policeintel) commotion (gunshots, crimes making people scatter, firecrackers…) is heard: a rough position
+    // commotion (gunshots, crimes making people scatter, firecrackers…) is heard: a rough position
     const panic = npcs.panic.bind(npcs);
     npcs.panic = (x, z, radius, lines, except) => {
       const n = panic(x, z, radius, lines, except);
@@ -71,10 +71,10 @@ export class PoliceGlue {
   }
 
   private commands: Command[] | null = null;
-  /** (police) cuffed since (performance.now() s), for the pose; null = not cuffed */
+  /** cuffed since (performance.now() s), for the pose; null = not cuffed */
   private cuffT0: number | null = null;
   private goneCd = 0;
-  /** (policeintel) search plan for the on-foot force (reused buffers) and the LKP generation it was made for */
+  /** search plan for the on-foot force (reused buffers) and the LKP generation it was made for */
   private pts: number[] = [];
   private cand: number[] = [];
   private scr: number[] = [];
@@ -82,7 +82,7 @@ export class PoliceGlue {
   private ptsPhase = "";
 
   /**
-   * (police) Hook up the rest once main.ts has them: commands (drop the departing drive van / tow impounded cars
+   * Hook up the rest once main.ts has them: commands (drop the departing drive van / tow impounded cars
    * once out of sight), the avatar (cuffed pose while being booked) and the wire (other players see the cuffs).
    */
   attach(o: {
@@ -114,10 +114,10 @@ export class PoliceGlue {
     o.unseen = q ? q.unseen : 99;
     o.lx = q ? q.lx : p.x;
     o.lz = q ? q.lz : p.z;
-    // (police) the drive-pursuit van is handling it (a stop in progress, or right there after you got out):
+    // the drive-pursuit van is handling it (a stop in progress, or right there after you got out):
     // the on-foot force stands down instead of sending a second van
     const dpo = s.drive?.police ?? null;
-    // (policeintel) at the wheel only counts once they know it (the drive van is on you, or they can see the car);
+    // at the wheel only counts once they know it (the drive van is on you, or they can see the car);
     // drive off unseen and the officers keep searching where they last had you
     o.driving =
       (p.mode === "drive" && (!!dpo || policeSee(s))) ||
@@ -127,7 +127,7 @@ export class PoliceGlue {
     const it = q ? intelOf(q) : null;
     o.gen = it ? it.gen : 0;
     if (it && (it.gen !== this.ptsGen || o.phase !== this.ptsPhase)) {
-      // (policeintel) where to look: nearby venue doors (sub = venue index, for "Check the bar!") and parked cars
+      // where to look: nearby venue doors (sub = venue index, for "Check the bar!") and parked cars
       this.ptsGen = it.gen;
       this.ptsPhase = o.phase;
       const c = this.cand;
@@ -147,14 +147,14 @@ export class PoliceGlue {
     o.drunk = s.stats.intox / 100;
     o.talk = !!q?.talk && !o.driving;
     o.door = null;
-    // (policeintel) they stake out a door only if they saw you go in through it (sim/policeIntel.ts enteredDoor)
+    // they stake out a door only if they saw you go in through it (sim/policeIntel.ts enteredDoor)
     if (p.mode === "inside" && it?.door) o.door = { x: it.door.x, z: it.door.z };
     o.handoff = null;
     if (q && q.handoff) {
       o.handoff = q.handoff;
       q.handoff = null;
     }
-    // (police) the booking, the roadside stop and the drive-pursuit van (render side shows them)
+    // the booking, the roadside stop and the drive-pursuit van (render side shows them)
     const b = q?.bust ?? null;
     o.bust = b ? { stage: b.stage, t: b.t, tx: b.tx, tz: b.tz, fine: b.fine, gun: !!b.gun, drunk: s.stats.intox >= 45 } : null;
     const cuffed = !!b && b.stage !== "release" && p.mode === "walk";
@@ -170,7 +170,7 @@ export class PoliceGlue {
         : null;
     this.npcs.police.setOrders(o);
     this.hud.update(s, playing);
-    // (police) nothing police-related is removed in view: the departing van / impounded cars go once out of sight
+    // nothing police-related is removed in view: the departing van / impounded cars go once out of sight
     this.goneCd -= 1 / 60;
     if (this.commands && d && this.goneCd <= 0) {
       this.goneCd = 0.5;

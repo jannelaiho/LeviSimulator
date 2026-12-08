@@ -1,5 +1,5 @@
 /**
- * (phoneicons) App icons for the NOKKIA phone (src/player/phone.ts home grid and app headers).
+ * App icons for the NOKKIA phone (src/player/phone.ts home grid and app headers).
  *
  * One original drawing per app on a 24 x 24 grid, flat and chunky so it reads at 36-56 base px and stays crisp
  * under the phone's zoom (it is vector). Two colours only: the glyph (--pi-g, light) and "cut-outs" drawn in the
@@ -121,7 +121,7 @@ export const ICONS: Record<string, PhoneIcon> = {
       `<path d="${star(12, 5.2, 3.6)}"/><rect x="8.7" y="10.4" width="6.6" height="10.8" rx=".5"/><rect x="2.4" y="14" width="5.8" height="7.2" rx=".5"/><rect x="15.8" y="16" width="5.8" height="5.2" rx=".5"/>` +
       `<rect class="c" x="11.3" y="12.6" width="1.4" height="4.4"/>`,
   },
-  // (guide) Visit Sirkka: a tri-fold tourist brochure with an "i"
+  // Visit Sirkka: a tri-fold tourist brochure with an "i"
   guide: {
     bg: "#8a3b2a",
     svg:

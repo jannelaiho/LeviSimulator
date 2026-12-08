@@ -1,5 +1,5 @@
 /**
- * (policeintel) What the poliisi KNOW about you, as opposed to where you are. A small, pure, deterministic
+ * What the poliisi KNOW about you, as opposed to where you are. A small, pure, deterministic
  * knowledge model used by the wanted level (sim/wanted.ts), the on-foot force (src/npc/police.ts) and the drive
  * pursuit van (sim/vehicle.ts). No imports beyond types: unit-tested in Node (tests/policeintel-unit.mjs).
  *

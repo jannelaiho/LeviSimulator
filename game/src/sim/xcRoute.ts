@@ -1,5 +1,5 @@
 /**
- * (xc) Routing the cross-country trails around the village: the OSM ski-trail lines run straight through houses,
+ * Routing the cross-country trails around the village: the OSM ski-trail lines run straight through houses,
  * car parks, roads and downhill pistes (they were drawn on a summer map). This keeps every trail corridor clear of
  * them, with 3–5 m to spare:
  *

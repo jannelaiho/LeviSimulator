@@ -1,5 +1,5 @@
 /**
- * (achv) Achievements: the glue between the game and the engine (./engine.ts).
+ * Achievements: the glue between the game and the engine (./engine.ts).
  *   - listens to what already exists: SimState (read 4× a second), commands on the queue (like src/cards does),
  *     reportScore() results, the toast stream (hud.toast is wrapped, nothing else changes), the card store, the weather
  *   - one short toast "★ Name" per batch, at most one every 15 s; achievements the game already announced with its
@@ -29,7 +29,7 @@ import { ACH_BY_ID, ACHIEVEMENTS, TIER_NAMES, type Targets } from "./catalogue";
 import { AchEngine, type CharAch, type Env, type Grant, type Owed } from "./engine";
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
-import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
+import { onFeedStat } from "../player/frostafeed"; // Frostagram posts / likes
 
 /** the slice of src/cards (Cards) used here */
 export interface CardsLike {
@@ -88,7 +88,7 @@ export class Achievements {
     this.env = this.makeEnv();
     // events: score reports, commands on the sim queue, toasts
     onScore((r) => this.live && this.engine()?.report(r.board, r.value));
-    onFeedStat((e) => this.live && this.engine()?.feedStat(e)); // (frosta)
+    onFeedStat((e) => this.live && this.engine()?.feedStat(e));
     const push = o.commands.push.bind(o.commands);
     o.commands.push = (...cs: Command[]) => {
       if (this.live) {
@@ -126,7 +126,7 @@ export class Achievements {
     return this.app.phoneApp();
   }
 
-  /** (daily) the daily challenges' Today section at the top of the app (src/daily) */
+  /** the daily challenges' Today section at the top of the app (src/daily) */
   setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
     this.app.setToday(f, bind);
   }

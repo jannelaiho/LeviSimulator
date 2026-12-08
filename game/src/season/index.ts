@@ -1,5 +1,5 @@
 /**
- * (season) Live season state: the calendar period for the shared wall clock (server clock online, Date.now()
+ * Live season state: the calendar period for the shared wall clock (server clock online, Date.now()
  * offline), Europe/Helsinki dates. Updated from weatherFrame (render/weather.ts) a few times a second.
  *
  * Debug: URL ?date=2026-12-31T23:50 (Helsinki local), or window.__leviSeason.setDate("12-24") / .clear().

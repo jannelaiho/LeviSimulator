@@ -1,5 +1,5 @@
 /**
- * (clubs) One floor plan per nightclub concept (src/sim/clubs.ts). Each club gets its own room shape,
+ * One floor plan per nightclub concept (src/sim/clubs.ts). Each club gets its own room shape,
  * dance floor, bar, DJ / stage, booths, toilets with a queue, a coat check counter (narikka: one "coat"
  * point + a "coatRack" prop within 4 m, used by src/player/coatCheck.ts) and one signature spot.
  *

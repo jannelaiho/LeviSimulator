@@ -14,10 +14,10 @@
  * Render side (src/drive/crash.ts) drains `crashEvents` for sounds, sparks, debris and camera shake.
  */
 import { clamp, pick, rand, toast } from "./state";
-import { bankAt, vehicleBankRide } from "./snowBank"; // (banks)
+import { bankAt, vehicleBankRide } from "./snowBank";
 import { crash } from "./physics";
 import { collideVehicle, driveOf, exitVehicle, VEHICLE_SPECS } from "./vehicle";
-import { addHeat as wantedHeat, policeNoise } from "./wanted"; // (policeintel) policeNoise
+import { addHeat as wantedHeat, policeNoise } from "./wanted"; // policeNoise
 import type { FlipState, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
@@ -129,7 +129,7 @@ export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number
   let glass = false;
   if (!v.cracked && VEHICLE_SPECS[v.kind].enclosed && ((zone === 0 && speed > 11) || v.damage >= 60)) v.cracked = glass = true;
   emit({ vid: v.id, kind: "hit", x: v.x, y: v.y, z: v.z, nx, nz, speed, zone, bumperOff, airbag, glass });
-  if (speed > 6 && driveOf(s).current === v.id) policeNoise(s, v.x, v.z, 25); // (policeintel) a crunch the whole street hears
+  if (speed > 6 && driveOf(s).current === v.id) policeNoise(s, v.x, v.z, 25); // a crunch the whole street hears
 
   // rollovers: a hard side hit, or a very hard frontal one at an angle
   if (v.flip || v.air) return;
@@ -188,11 +188,11 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
 /** End of driveVehicle(): follow the ground, or leave it when it drops away faster than gravity (kicker lips, crests). */
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
   const br = vehicleBankRide(v.kind, bankAt(w, v.x, v.z));
-  const g = w.heightAt(v.x, v.z) + br; // (banks) up and over snowbanks
+  const g = w.heightAt(v.x, v.z) + br; // up and over snowbanks
   const vy = v.vy ?? 0;
   const hs = Math.hypot(v.vx, v.vz);
   if (br > 0.25 && hs > 6 && v.kind !== "snowcat" && v.kind !== "kicksled") {
-    // (banks) cresting a snowbank at speed: it was a ramp. Off you go.
+    // cresting a snowbank at speed: it was a ramp. Off you go.
     const ux = v.vx / hs,
       uz = v.vz / hs;
     const ahead = vehicleBankRide(v.kind, bankAt(w, v.x + ux * 0.6, v.z + uz * 0.6));

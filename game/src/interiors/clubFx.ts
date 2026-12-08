@@ -1,5 +1,5 @@
 /**
- * (clubs) Runtime bits of the per-concept nightclubs (src/sim/clubs.ts, interiors/clubs.ts):
+ * Runtime bits of the per-concept nightclubs (src/sim/clubs.ts, interiors/clubs.ts):
  *  - strobeLevel(): the techno strobe pattern on the real music bar / beat (props + the "strobe" light agree)
  *  - the signature spots: dance-off ring, photo booth (Frostagram toast), the round bell, the ice luge,
  *    hugging the bass bin, bottle service past the velvet rope

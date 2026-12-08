@@ -1,5 +1,5 @@
 /**
- * (cards) The lazily loaded part of the bufo cards: the catalogue, card rendering (DOM + CSS, our own frame),
+ * The lazily loaded part of the bufo cards: the catalogue, card rendering (DOM + CSS, our own frame),
  * the Bufo Album phone app (sets, pages, detail; search and the full grid in ./collection.ts) and the pack opening view.
  * Loaded by src/cards/index.ts the first time the album is opened. Card images load per card, only when shown.
  * Every name goes in through esc() / textContent.
@@ -10,8 +10,8 @@ import type { CharCards, Copy } from "./store";
 import { doTrade, tradeOptions, type TradeOption } from "./trade";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
-import { collButtonHtml, createCollection } from "./collection"; // (coll)
-import { PackRip, reducedMotion, sfx } from "./rip"; // (packrip) the tear-open pack
+import { collButtonHtml, createCollection } from "./collection";
+import { PackRip, reducedMotion, sfx } from "./rip"; // the tear-open pack
 
 export interface AlbumHost {
   data: () => CharCards | null;
@@ -28,7 +28,7 @@ export interface Album {
   key: (code: string) => boolean;
   overlayKey: (code: string, e: KeyboardEvent) => boolean;
   readonly overlayOpen: boolean;
-  /** (fix3) start the pack opening now (the "open it now" offer); false when there is nothing to open */
+  /** start the pack opening now (the "open it now" offer); false when there is nothing to open */
   openPack: () => boolean;
 }
 
@@ -315,11 +315,7 @@ function tilt(el: HTMLElement): void {
 
 // ------------------------------------------------------------------ the album
 
-type View =
-  | { k: "home" }
-  | { k: "coll" } /* (coll) */
-  | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 }
-  | { k: "card"; i: number; copy: number; from: View };
+type View = { k: "home" } | { k: "coll" } | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 } | { k: "card"; i: number; copy: number; from: View };
 const PER_PAGE = 16;
 const REPORT_GAP_MS = 0; // the card boards are quiet (no toasts): report on every close of the pack view
 
@@ -341,7 +337,7 @@ export function createAlbum(h: AlbumHost): Album {
   let pendingReport = true;
 
   const owned = (c: CharCards, i: number) => c.c[ID[i]]?.length ?? 0;
-  // (coll) the Collection view (src/cards/collection.ts): every owned card in one windowed grid
+  // the Collection view (src/cards/collection.ts): every owned card in one windowed grid
   const coll = createCollection(
     { N, ID, SET, RAR, setNames: CAT.sets.map((x) => x[0]), byRarityId: BY_RARITY_ID, RNAME, nameOf, numOf, esc, cardHtml },
     { data: () => h.data(), open: (i, copy) => go({ k: "card", i, copy, from: view }), trade: (t) => trade(t), foot: (t) => setFoot(t) },
@@ -367,8 +363,7 @@ export function createAlbum(h: AlbumHost): Album {
       return;
     }
     if (view.k === "home") drawHome(body, c);
-    else if (view.k === "coll")
-      coll.draw(body, c); // (coll)
+    else if (view.k === "coll") coll.draw(body, c);
     else if (view.k === "set") drawSet(body, c, view);
     else drawCard(body, c, view);
   }
@@ -383,7 +378,7 @@ export function createAlbum(h: AlbumHost): Album {
       `<small>${c.packs ? "3 cards each. Rarer cards glow first." : "Events, records, new places, hidden packs, the shop, other people’s pockets."}</small></span></button>` +
       (luck ? `<div class="ba-luck">Luck is building: something good is due.</div>` : "") +
       tradeHtml(tradeOptions(c.c, BY_RARITY_ID)) +
-      collButtonHtml(s.distinct, N, Object.values(c.c).filter((x) => x.length > 1).length) + // (coll) one tap to the whole collection
+      collButtonHtml(s.distinct, N, Object.values(c.c).filter((x) => x.length > 1).length) + // one tap to the whole collection
       `<div class="ba-in"><input type="text" placeholder="Search your cards" maxlength="30"></div>` +
       `<div class="ph-sec">Sets</div>`;
     CAT.sets.forEach(([name], si) => {
@@ -410,14 +405,13 @@ export function createAlbum(h: AlbumHost): Album {
         }),
     );
     b.querySelector<HTMLButtonElement>("[data-a=coll]")!.onclick = () => {
-      // (coll)
       homeScroll = b.scrollTop;
       coll.enter();
       go({ k: "coll" });
     };
     const input = b.querySelector("input")!;
     guard(input, () => {
-      // (coll) search = the Collection, filtered by the query
+      // search = the Collection, filtered by the query
       if (!input.value.trim()) return;
       homeScroll = b.scrollTop;
       coll.enter(input.value.trim());
@@ -496,7 +490,7 @@ export function createAlbum(h: AlbumHost): Album {
     setFoot(TOUCH ? "Tap a card · ‹ › pages" : "←/→ page · ↑/↓ Enter · Esc back");
   }
 
-  // (coll) the paged search results are gone: the front page's search box opens the Collection with the query
+  // the paged search results are gone: the front page's search box opens the Collection with the query
 
   function drawCard(b: HTMLElement, c: CharCards, v: Extract<View, { k: "card" }>): void {
     const i = v.i;
@@ -519,7 +513,7 @@ export function createAlbum(h: AlbumHost): Album {
       : `<h3>Not found yet</h3><div><span class="k">Rarity</span> ${RNAME[RAR[i]]} · <span class="k">Set</span> ${esc(CAT.sets[SET[i]][0])}</div>` +
         `<div><span class="k">Card</span> № ${numOf(i)} / ${N} · about ${oneIn(cardP)} pulls</div>`;
     b.innerHTML = `<div class="ba-det"><button class="big" style="font-size:20px" title="${own ? "Look closer" : ""}">${cardHtml(i, { finish: f, own })}</button><div class="ba-info">${info}</div></div>`;
-    if (v.from.k === "coll") collNav(b, v); // (coll) ‹ › through the collection's current list
+    if (v.from.k === "coll") collNav(b, v); // ‹ › through the collection's current list
     const big = b.querySelector<HTMLButtonElement>(".big")!;
     tilt(big);
     if (own) big.onclick = () => showLarge(i, f);
@@ -535,7 +529,7 @@ export function createAlbum(h: AlbumHost): Album {
     if (own) big.focus({ preventScroll: true });
   }
 
-  /** (coll) a card opened from the Collection: ‹ n / total › above it, stepping through the same filtered list */
+  /** a card opened from the Collection: ‹ n / total › above it, stepping through the same filtered list */
   function collNav(b: HTMLElement, v: Extract<View, { k: "card" }>): void {
     const pos = coll.pos(v.i);
     if (!pos) return;
@@ -672,9 +666,9 @@ export function createAlbum(h: AlbumHost): Album {
     },
     key: (code) => {
       if (!body?.isConnected) return false;
-      if (view.k === "coll") return coll.key(code); // (coll) arrows move through the grid
+      if (view.k === "coll") return coll.key(code); // arrows move through the grid
       if (view.k === "card" && view.from.k === "coll" && (code === "ArrowRight" || code === "ArrowLeft"))
-        return (collStep(code === "ArrowRight" ? 1 : -1), true); // (coll)
+        return (collStep(code === "ArrowRight" ? 1 : -1), true);
       if (code === "ArrowRight" || code === "ArrowLeft") {
         if (view.k === "set") page(code === "ArrowRight" ? 1 : -1);
         return true;
@@ -685,7 +679,7 @@ export function createAlbum(h: AlbumHost): Album {
       if (!overlay) return false;
       if (code === "Space" || code === "Enter" || code === "ArrowRight" || code === "NumpadEnter") {
         e.preventDefault();
-        if (!e.repeat) overlay.advance(); // (packrip) holding Space tears once, it doesn't race through the cards
+        if (!e.repeat) overlay.advance(); // holding Space tears once, it doesn't race through the cards
       } else if (code === "Escape" || code === "KeyO") {
         e.preventDefault();
         overlay.escape();
@@ -696,7 +690,6 @@ export function createAlbum(h: AlbumHost): Album {
       return !!overlay;
     },
     openPack: () => {
-      // (fix3)
       if (overlay || (h.data()?.packs ?? 0) <= 0) return false;
       openPack();
       return !!overlay;
@@ -715,7 +708,7 @@ interface OverlayHooks {
 const RCOL = ["#cfd6db", "#7fd36d", "#7ab8ff", "#c98bff", "#ffd768"];
 
 /**
- * (packrip) The opening view. Pack: a sealed foil pack you tear open (./rip.ts), the cards come out as a face-down
+ * The opening view. Pack: a sealed foil pack you tear open (./rip.ts), the cards come out as a face-down
  * stack and turn one at a time, rarest last. Trade-up: the one new card, face down. single: one card shown large.
  * Everything shown here is already in the album and saved (openPack / trade grant first), so closing at any
  * point loses nothing and never grants twice.
@@ -755,7 +748,7 @@ class Overlay {
     const vw = window.innerWidth,
       vh = window.innerHeight;
     const pack = !single && !trade;
-    // (packrip) a short landscape screen (phone on its side): the pack / stack on the left, the turned cards beside it,
+    // a short landscape screen (phone on its side): the pack / stack on the left, the turned cards beside it,
     // both sized from the height so nothing runs off the bottom
     const wide = !single && vh < 520 && vw > vh * 1.3;
     const W = wide
@@ -951,7 +944,7 @@ class Overlay {
     const card = wrap.firstElementChild as HTMLElement;
     card.onclick = () => {
       if (!this.done) return; // mid-show the stage holds the stack
-      this.el.classList.remove("fin"); // (packrip) wide layout: the closer look sits beside the row
+      this.el.classList.remove("fin"); // wide layout: the closer look sits beside the row
       // look closer at one of them
       this.stage.innerHTML = `<div class="bco-big" style="font-size:calc(var(--W) / 10)">${cardHtml(p.card, { finish: p.finish })}</div>`;
       tilt(this.stage.firstElementChild as HTMLElement);
@@ -969,7 +962,7 @@ class Overlay {
     this.d = this.cards.length;
     this.stage.innerHTML = "";
     this.stage.classList.remove("bco-packmode");
-    this.el.classList.add("fin"); // (packrip) the wide layout drops the empty stage column
+    this.el.classList.add("fin"); // the wide layout drops the empty stage column
     this.stage.style.minHeight = "0";
     this.tag.textContent = "In your album";
     this.tag.className = "bco-tag";

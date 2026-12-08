@@ -1,4 +1,4 @@
-// (sled) sledhill, part 5 of 5, online: two players on tubes bump into each other (each sees the other's sled).
+// sledhill, part 5 of 5, online: two players on tubes bump into each other (each sees the other's sled).
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
 // shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, untilNode, shot } from "../lib.mjs";

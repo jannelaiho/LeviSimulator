@@ -1,5 +1,5 @@
 /**
- * (season) (wx) Everything you can see / do for the season calendar and the weather events, in one system:
+ * Everything you can see / do for the season calendar and the weather events, in one system:
  *
  *   Christmas (advent Dec 1–17, densest Dec 18–26, decorations through the New Year window)
  *     decorated spruces with lights by the bars and round the square, a Christmas market (stalls + vendors),
@@ -116,7 +116,7 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
     trees: [number, number, number][] = [],
     chairs: [number, number, number][] = [];
   const [sx, sz] = P.square;
-  // (looks) Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
+  // Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
   // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
   {
     const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre

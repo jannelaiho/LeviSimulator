@@ -12,7 +12,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets";
 import { STREETS_ENABLED } from "../flags";
-import { RoadDeck } from "./roadDeck"; // (roadfeet)
+import { RoadDeck } from "./roadDeck";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -53,7 +53,7 @@ export class RoadSurface {
   private roadBufs = new Map<number, Buf>();
   private pathBufs = new Map<number, Buf>();
   streets: StreetStats | null = null;
-  /** (roadfeet) the drawn deck heights above the terrain, for World.heightAt */
+  /** the drawn deck heights above the terrain, for World.heightAt */
   readonly deck: RoadDeck;
 
   constructor(
@@ -67,11 +67,11 @@ export class RoadSurface {
     detailTex: THREE.Texture,
   ) {
     this.group.name = "roads";
-    this.deck = new RoadDeck(hf.half); // (roadfeet)
+    this.deck = new RoadDeck(hf.half);
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
-      // (looks) the pedestrian core is packed snow from wall to wall: its named lanes are drawn ~8 m wide (drawing only)
+      // the pedestrian core is packed snow from wall to wall: its named lanes are drawn ~8 m wide (drawing only)
       const wide =
         k === 3 &&
         (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") &&
@@ -132,7 +132,7 @@ export class RoadSurface {
           uDetailR: tu.uDetailR,
           uGlowMap: tu.uGlowMap,
           uGlowStrength: tu.uGlowStrength,
-          uHiDetail: tu.uHiDetail, // (hdport)
+          uHiDetail: tu.uHiDetail,
           ...(STREETS_ENABLED ? streetUniforms : {}),
         });
         sh.vertexShader = sh.vertexShader
@@ -170,7 +170,7 @@ gl_Position = projectionMatrix * mvPosition;`,
             `#include <common>
 uniform sampler2D uDetail, uGlowMap;
 uniform float uGlowStrength, uHalf;
-uniform float uHiDetail; // (hdport)
+uniform float uHiDetail;
 varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
@@ -387,7 +387,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     }
     // 4. emit
     const lift0 = LIFT[kind] + ((seed * 7) % 3) * 0.004;
-    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015); // (roadfeet) the same lift (lower over the last 8 m of an open end)
+    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015); // the same lift (lower over the last 8 m of an open end)
     const mid = keep[Math.floor(keep.length / 2)];
     const b = this.buf(kind, xs[mid], zs[mid]);
     const cols = across.length;
@@ -431,7 +431,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   private pad(bay: ParkingBay): void {
     const b = this.buf(PARK, bay.x, bay.z);
     const lift = LIFT[PARK];
-    this.deck.rect(bay.x, bay.z, bay.dx, bay.dz, 1.36, 2.9, lift); // (roadfeet)
+    this.deck.rect(bay.x, bay.z, bay.dx, bay.dz, 1.36, 2.9, lift);
     const row = b.verts;
     const up = bay.dx * bay.nz - bay.dz * bay.nx > 0;
     for (const a of [-1.36, 0, 1.36])
@@ -493,7 +493,7 @@ if (kind <= 2) {
   // loose plough spill along the edges, meeting the snowbanks
   float ed = smoothstep(0.84, 0.99, abs(u) + (nf - 0.5) * 0.1);
   col = mix(col, vec3(0.68, 0.7, 0.75) * (0.95 + 0.1 * nf), ed);
-  // (hdport) High tier: grey-brown slush in the tyre ruts, a packed darker band where the plough blade ran
+  // High tier: grey-brown slush in the tyre ruts, a packed darker band where the plough blade ran
   if (uHiDetail > 0.5) {
     float sl = 0.0;
     for (int s = 0; s < 2; s++) {

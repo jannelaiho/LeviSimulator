@@ -220,7 +220,7 @@ export class VenueWindows {
     meshes[2].renderOrder = 2;
     for (const m of meshes) this.group.add(m);
     this.group.add(this.batch.group);
-    // (perf) people behind the glass are inside the building's walls: their shadows never show, skip the shadow pass
+    // people behind the glass are inside the building's walls: their shadows never show, skip the shadow pass
     this.batch.group.traverse((o) => (o.userData.noShadow = true));
 
     // other venues sharing a building (or lacking a usable front) show their guests behind the nearest storefront

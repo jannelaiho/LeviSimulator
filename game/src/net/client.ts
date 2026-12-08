@@ -1,12 +1,12 @@
 /** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
-import { validInvite, type WireInvite } from "./protocol"; // (social)
-import { validLook } from "./protocol"; // (profiles)
-import { validThrown } from "./protocol"; // (throw)
-import { FX_LOOT, weaponFull } from "./protocol"; // (loot)
+import { validInvite, type WireInvite } from "./protocol";
+import { validLook } from "./protocol";
+import { validThrown } from "./protocol";
+import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { DROPS_ENABLED } from "../flags";
-import { LOW_END, PHONE, TOUCH } from "../ui/device"; // (stats)
+import { LOW_END, PHONE, TOUCH } from "../ui/device";
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -15,9 +15,9 @@ export interface NetHandlers {
   join(id: number, nick: string, look: WireLook): void;
   leave(id: number): void;
   states(serverMs: number, list: unknown[][]): void;
-  chat(id: number, nick: string, text: string, ts?: number): void; // (chatts) ts = server send time, may be missing from old servers
+  chat(id: number, nick: string, text: string, ts?: number): void; // ts = server send time, may be missing from old servers
   rename(id: number, nick: string): void;
-  /** (profiles) another player changed outfit */
+  /** another player changed outfit */
   look?(id: number, look: WireLook): void;
   notice(code: string, text: string): void;
   /** a player hit another (ax/az: attacker position in metres) */
@@ -30,24 +30,24 @@ export interface NetHandlers {
   robbed?(robber: number, nick: string): void;
   /** the player we robbed handed over `amount` euros */
   loot?(victim: number, nick: string, amount: number): void;
-  /** (guns) another player fired a gun (ax/az metres, yaw/pitch radians) */
+  /** another player fired a gun (ax/az metres, yaw/pitch radians) */
   shot?(id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number): void;
-  /** (throw) another player threw something: item code, launch point (m), velocity (m/s) */
+  /** another player threw something: item code, launch point (m), velocity (m/s) */
   thrown?(id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): void;
-  /** (netsync) another player's sim moved a parked car (validated payload) */
+  /** another player's sim moved a parked car (validated payload) */
   parked?(id: number, p: WireParked): void;
-  /** (social) another player invited us to an activity (x/z metres) */
+  /** another player invited us to an activity (x/z metres) */
   invite?(id: number, nick: string, inv: WireInvite): void;
-  /** (social) the answer to one of our invites */
+  /** the answer to one of our invites */
   inviteAnswer?(id: number, nick: string, ok: boolean): void;
-  /** (social) player id withdrew their invite for act */
+  /** player id withdrew their invite for act */
   inviteWithdrawn?(id: number, act: string): void;
   status(s: NetStatus, why: string): void;
-  /** (feed) Frostagram push relayed by the room: ["p", id, nick] new post · ["l", postId, likerNick, likes] */
+  /** Frostagram push relayed by the room: ["p", id, nick] new post · ["l", postId, likerNick, likes] */
   feed?(m: unknown[]): void;
 }
 
-/** (voice) receiver for the voice messages "A" / "I" / "D", set by the lazy-loaded src/voice module */
+/** receiver for the voice messages "A" / "I" / "D", set by the lazy-loaded src/voice module */
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 
 /** receiver for dropped things ("M" and Welcome.drops), set by src/drops when DROPS_ENABLED */
@@ -56,16 +56,15 @@ export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Wel
 /** capability bits this client announces in its hello */
 const FX = FX_LOOT | FX_ROBBERY | (DROPS_ENABLED ? FX_DROPS : 0);
 
-const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
-/** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
+const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // first retry quickly: a dropped socket is usually a blip
+/** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
-/** (mpsync) per-page-session token sent in the hello: the room drops our own stale ghost (old socket not yet closed) on reconnect */
-// (reloadclone) kept per browser tab in sessionStorage, so a page reload says hello with the same token and the room
+/** per-page-session token sent in the hello: the room drops our own stale ghost (old socket not yet closed) on reconnect */
+// kept per browser tab in sessionStorage, so a page reload says hello with the same token and the room
 // replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
 // Never the nick: a different player with the same name has a different token. Other tabs have their own token.
-const TAB_KEY = "levisim.net.tab"; // (reloadclone)
+const TAB_KEY = "levisim.net.tab";
 function tabToken(fresh = false): string {
-  // (reloadclone)
   let t = "";
   try {
     t = (!fresh && sessionStorage.getItem(TAB_KEY)) || "";
@@ -80,10 +79,10 @@ function tabToken(fresh = false): string {
   }
   return t;
 }
-let SESSION = tabToken(); // (reloadclone) let: a duplicated tab (copied sessionStorage) mints a new one, see onclose 4003
+let SESSION = tabToken(); // let: a duplicated tab (copied sessionStorage) mints a new one, see onclose 4003
 
 /**
- * (stats) anonymous hello extra for the owner's aggregate stats (worker/stats.ts): [touch 0|1, phone 0|1, graphics
+ * anonymous hello extra for the owner's aggregate stats (worker/stats.ts): [touch 0|1, phone 0|1, graphics
  * tier 0 low · 1 medium · 2 high · -1 unknown, build id = the content hash of this chunk's file name]. No ids.
  */
 function helloInfo(): [number, number, number, string] {
@@ -118,7 +117,7 @@ export class NetClient {
   private retryTimer = 0;
   private pingTimer = 0;
   private pingSent = 0;
-  /** (mpsync) last time anything arrived on the socket; oldest unanswered ping (0 = none) */
+  /** last time anything arrived on the socket; oldest unanswered ping (0 = none) */
   private lastRx = 0;
   private pingOut = 0;
   private openTimer = 0;
@@ -129,7 +128,7 @@ export class NetClient {
     private h: NetHandlers,
     private hello: () => [string, WireLook],
   ) {
-    // (reloadclone) best-effort bye: close our socket while the page goes away (reload / leave), so the room hears it
+    // best-effort bye: close our socket while the page goes away (reload / leave), so the room hears it
     if (typeof window !== "undefined")
       window.addEventListener("pagehide", (e) => {
         if (!e.persisted) this.drop();
@@ -208,12 +207,12 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX])); // (stats) helloInfo (loot) capability bits
+      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX])); // helloInfo (loot) capability bits
       this.lastRx = performance.now();
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
         const now = performance.now();
-        // (mpsync) dead-socket watchdog (timers may be throttled in hidden tabs: only an unanswered ping counts)
+        // dead-socket watchdog (timers may be throttled in hidden tabs: only an unanswered ping counts)
         if (this.ws === ws && this.pingOut && this.pingOut > this.lastRx && now - this.pingOut > PONG_TIMEOUT_MS) return this.failed("no reply");
         if (ws.readyState === WebSocket.OPEN) {
           if (!this.pingOut || this.pingOut < this.lastRx) this.pingOut = now;
@@ -229,7 +228,7 @@ export class NetClient {
       this.ws = null;
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return; // room full: "f" already handled
-      // (reloadclone) 4003 on our live socket = another tab said hello with our token (a duplicated tab copies
+      // 4003 on our live socket = another tab said hello with our token (a duplicated tab copies
       // sessionStorage) and took this player over: carry on as a separate player with a token of our own
       if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0);
       this.failed(ev.reason || `closed ${ev.code}`);
@@ -290,38 +289,38 @@ export class NetClient {
         h.states(m[1] as number, m[2] as unknown[][]);
         break;
       case "c":
-        h.chat(m[1] as number, String(m[2]), String(m[3]), typeof m[4] === "number" ? m[4] : undefined); // (chatts) old servers may omit ts
+        h.chat(m[1] as number, String(m[2]), String(m[3]), typeof m[4] === "number" ? m[4] : undefined); // old servers may omit ts
         break;
       case "n":
         h.rename(m[1] as number, String(m[2]));
         break;
       case "O": {
-        // (profiles) outfit update
+        // outfit update
         const l = validLook(m[2]);
         if (typeof m[1] === "number" && l) h.look?.(m[1], l);
         break;
       }
       case "X":
         if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number")
-          h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? weaponFull(m[6], m[7]) : 0); // (loot) a found weapon's own index when the 8th element agrees
+          h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? weaponFull(m[6], m[7]) : 0); // a found weapon's own index when the 8th element agrees
         break;
       case "Q":
         if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5]))
           h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);
         break;
       case "K": {
-        // (netsync) parked car pose from another player
+        // parked car pose from another player
         const pk = typeof m[1] === "number" ? validParked(m, 2) : null;
         if (pk) h.parked?.(m[1] as number, pk);
         break;
       }
       case "T": {
-        // (throw) someone threw what they carried
+        // someone threw what they carried
         const tv = typeof m[1] === "number" ? validThrown(m, 2) : null;
         if (tv) h.thrown?.(m[1] as number, tv[0], tv[1] / 100, tv[2] / 100, tv[3] / 100, tv[4] / 100, tv[5] / 100, tv[6] / 100);
         break;
       }
-      case "B": // (guns) someone fired
+      case "B": // someone fired
         if (
           typeof m[1] === "number" &&
           typeof m[2] === "number" &&
@@ -343,24 +342,24 @@ export class NetClient {
           h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));
         break;
       case "V": {
-        // (social) invite from another player
+        // invite from another player
         const inv = typeof m[1] === "number" ? validInvite([0, ...m.slice(3)], 0) : null;
         if (inv) h.invite?.(m[1] as number, String(m[2] ?? "Someone"), inv);
         break;
       }
-      case "U": // (social) an invite we hold was withdrawn
+      case "U": // an invite we hold was withdrawn
         if (typeof m[1] === "number" && typeof m[2] === "string") h.inviteWithdrawn?.(m[1], m[2]);
         break;
-      case "Y": // (social) answer to our invite
+      case "Y": // answer to our invite
         if (typeof m[1] === "number") h.inviteAnswer?.(m[1], String(m[2] ?? "Someone"), m[3] === 1);
         break;
-      case "F": // (feed) Frostagram push
+      case "F": // Frostagram push
         h.feed?.(m.slice(1));
         break;
-      case "A": // (voice) voice on / off · TURN credentials · signalling (src/voice)
+      case "A": // voice on / off · TURN credentials · signalling (src/voice)
       case "I":
       case "D":
-      case "Z": // (call) phone calls (src/voice/calls.ts)
+      case "Z": // phone calls (src/voice/calls.ts)
         voiceHook.on?.(m);
         break;
       case "M":

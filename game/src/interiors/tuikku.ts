@@ -1,5 +1,5 @@
 /**
- * (tuikku) Inside Tuikkuu, laid out like the real fell restaurant: you come up into the panorama hall (upper
+ * Inside Tuikkuu, laid out like the real fell restaurant: you come up into the panorama hall (upper
  * floor) under the octagon's timber rafters converging on a round centre post. The far wall is glass from sill to
  * ceiling with the actual view out (world/tuikkuView.ts: the fells to the west and north-west, Pallas on the
  * horizon, the village lights below at night); a window bar with stools runs along it. The self-service food line

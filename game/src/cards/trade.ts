@@ -1,5 +1,5 @@
 /**
- * (cards) Trade-ups. Pure functions, no DOM: the album runs them, and the odds simulation (node) runs the same code.
+ * Trade-ups. Pure functions, no DOM: the album runs them, and the odds simulation (node) runs the same code.
  *
  *   up     5 spare copies of one rarity -> 1 card of the next rarity you don't own yet (legendary can't go up)
  *   down   10 spare uncommons -> 1 common you don't own yet (offered only while commons are missing)

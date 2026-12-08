@@ -11,7 +11,7 @@ import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
 import { skisAway } from "./skiStash";
 import type { SimState, SimWorld, Vec3 } from "./types";
-import { bankAt, bankSupport } from "./snowBank"; // (banks)
+import { bankAt, bankSupport } from "./snowBank";
 
 const G = 9.81;
 /** a step down the stairs a sliding body follows in one tick (m), as the climb's step */
@@ -85,11 +85,11 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   // clothes on snow: groomed / icy piste slides, roads are rough, off-piste powder swallows you
   let mu = piste ? 0.28 : road ? 0.5 : 0.5;
   let sink = piste ? 0.04 : road ? 0.15 : 0.75; // ploughing through deep snow, per (m/s)
-  sink += 2.5 * bankAt(w, p.x, p.z); // (banks) head first into a snowbank: it stops you
+  sink += 2.5 * bankAt(w, p.x, p.z); // head first into a snowbank: it stops you
   if (s.ice?.lakeId) {
     mu = 0.09;
     sink = 0.02;
-  } // (fight2) lake ice: a body slides a long way
+  } // lake ice: a body slides a long way
   mu += 0.38 * clamp((t - 1.2) / 2, 0, 1); // hands and boots dig in
   if (tumbling) mu += 0.15;
   const ny = Math.max(0.2, N.y);
@@ -133,7 +133,7 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   p.vx = vx;
   p.vz = vz;
   p.vy = 0;
-  p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // (banks) lying in a snowbank, not under it
+  p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // lying in a snowbank, not under it
   // down on a roof stair: the treads or the landing are the floor, a step lower at most as you slide down the flight
   if (stairsY > p.y) p.y = Math.max(p.y, stairFloor(w, p.x, p.z, stairsY + STAIR_STEP));
   p.grounded = true;
@@ -212,7 +212,7 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
     }
   } else {
     p.vx = p.vz = p.vy = 0;
-    p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // (banks)
+    p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
     p.grounded = true;
     if (f.phase === 1 && f.pt >= f.lie) {
       f.phase = 2;

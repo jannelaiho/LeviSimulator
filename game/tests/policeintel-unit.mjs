@@ -1,4 +1,4 @@
-// (policeintel) Node unit checks for src/sim/policeIntel.ts (no browser): LKP updates from sightings / reports,
+// Node unit checks for src/sim/policeIntel.ts (no browser): LKP updates from sightings / reports,
 // confidence decay, behaviour states, view range, line of sight + view cone, the door they saw you take, and the
 // search plan.   node tests/policeintel-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {

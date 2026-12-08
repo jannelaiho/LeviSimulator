@@ -1,5 +1,5 @@
 /**
- * (snowball) Snowballs anywhere + the Lumisota snowball fight. Glue between the game and src/snowball/*:
+ * Snowballs anywhere + the Lumisota snowball fight. Glue between the game and src/snowball/*:
  *
  *  Making one: on snow, on foot (or standing still on skis), hands free. R (or E) = a quick scoop (~0.8 s, you
  *  crouch and pack it); keep R held (or hold E) to pack a big one (~2 s; slower, flies flatter, hits harder).
@@ -47,7 +47,7 @@ import { BIG, Balls, H, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } f
 import { CamSnow, Splats } from "./splats";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
-import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight"; // (lumifix) RESULT_S
+import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight"; // RESULT_S
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 
@@ -67,9 +67,9 @@ export interface SnowballOptions {
   getState: () => SimState;
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
-  /** (cards) a card pack for the winners (CARDS_ENABLED) */
+  /** a card pack for the winners (CARDS_ENABLED) */
   grantPacks?: ((n: number) => number) | null;
-  /** (clock) debug fast-forward of the shared clock (ms), WorldClock.debugOffsetMs */
+  /** debug fast-forward of the shared clock (ms), WorldClock.debugOffsetMs */
   clockOffset: () => number;
   camera: THREE.Camera;
 }
@@ -355,7 +355,7 @@ export class SnowballGlue {
       run: (s) => this.startScoop(s, false, false),
       hold: (s) => void this.startScoop(s, true, false),
     });
-    // (touch) a big one in one go (for a HANDS button; silent on E)
+    // a big one in one go (for a HANDS button; silent on E)
     registerAction({
       id: "snowball:pack",
       priority: 110,
@@ -1140,7 +1140,7 @@ export class SnowballGlue {
       const key = Math.round(startMs + GATHER_S * 1000 + k * cycle);
       if (key + len > endMs) break;
       if (now >= key - GATHER_S * 1000 && now < key + len + RESULT_S * 1000)
-        this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6)); // (lumifix) was a hard 14 s
+        this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6)); // was a hard 14 s
     }
   }
 
@@ -1249,7 +1249,7 @@ export class SnowballGlue {
         }
       }
       for (let t = 0; t < 2; t++) this.forts.showFlag(t, !arena.flag[t]);
-    } else if (this.forts.active) this.forts.sinkAway(); // (lumifix) was clear(): popped out in view
+    } else if (this.forts.active) this.forts.sinkAway(); // was clear(): popped out in view
     this.forts.update(step, cam.x, cam.z);
     // my match: leaving the arena, flag home
     const m = this.myMatch();

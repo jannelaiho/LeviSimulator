@@ -1,7 +1,7 @@
 import { XC_ENABLED } from "../flags";
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
-import { HAPPY_STYLES, type VenueStyle } from "./venueStyle"; // (venues)
+import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 
 /** what kind of thing it is: a long counter groups its rows by this (src/ui/counterChoices.ts) */
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
@@ -212,7 +212,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     ],
   },
   stew: {
-    name: "Sautéed reindeer, mash & lingonberries", // (venues) poronkäristys
+    name: "Sautéed reindeer, mash & lingonberries", // poronkäristys
     price: 24,
     cat: "food",
     energy: 45,
@@ -222,7 +222,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["Sautéed reindeer, mash, lingonberries. Sorry, Rudolph.", "You feel 40% more Lappish.", "A hug from the inside."],
   },
   carrot: {
-    // (carrot) not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
+    // not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
     name: "Carrot (one, loose)",
     short: "Carrot",
     price: 1,
@@ -641,21 +641,21 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["Warm rice wine in a tiny cup. Like glögi went on a gap year.", "Kanpai! (Kippis, but further east.)"],
   },
   rental: {
-    name: "Ski rental (whole trip)", // (skis) was "(day)": rentals no longer expire at midnight
+    name: "Ski rental (whole trip)", // was "(day)": rentals no longer expire at midnight
     price: 45,
     cat: "skis",
     lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
   },
-  // (xc) cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
+  // cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
   xcclassic: {
-    name: "Cross-country skis, classic (whole trip)", // (skis)
+    name: "Cross-country skis, classic (whole trip)",
     short: "XC skis, classic",
     price: 29,
     cat: "skis",
     lines: ["Long skinny skis with grip wax, light boots, poles up to your armpits. Q to put them on, then find the latu (dashed blue on the map)."],
   },
   xcskate: {
-    name: "Cross-country skis, skate (whole trip)", // (skis)
+    name: "Cross-country skis, skate (whole trip)",
     short: "XC skis, skate",
     price: 32,
     cat: "skis",
@@ -761,7 +761,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
 };
 
-/** (clubs) The bar menu of a club, by concept (sim/clubs.ts). Shared drinks first, signatures on top. */
+/** The bar menu of a club, by concept (sim/clubs.ts). Shared drinks first, signatures on top. */
 function clubMenu(concept: string): ItemId[] {
   switch (concept) {
     case "disco":
@@ -793,7 +793,7 @@ const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntr
 
 /** Happy hour: après-ski 15–18 at bars and clubs, drinks 30% off (sim/party.ts applies the same at the till). */
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
-  if (hour === undefined || !kind || !HAPPY_STYLES.has(kind)) return false; // (venues) bar / club kinds + bar-like styles (karaoke, pub…)
+  if (hour === undefined || !kind || !HAPPY_STYLES.has(kind)) return false; // bar / club kinds + bar-like styles (karaoke, pub…)
   const h = ((hour % 24) + 24) % 24;
   return h >= 15 && h < 18;
 }
@@ -857,20 +857,20 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")]; // (xc) XC skis behind the flag
+      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")]; // XC skis behind the flag
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":
-      return [item("water"), item("carrot"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("flask"), item("smokes")]; // (carrot)
+      return [item("water"), item("carrot"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("flask"), item("smokes")];
   }
 }
 
 /**
- * (venues) Menu for an establishment style (src/sim/venueStyle.ts): 6–12 items each, then the party
+ * Menu for an establishment style (src/sim/venueStyle.ts): 6–12 items each, then the party
  * actions for bar-like places. With `hour`, drinks at happy-hour places show the discounted price.
  */
 export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
-  const club = style.startsWith("club:") ? style.slice(5) : null; // (clubs) "club:<concept>": the club's own menu
+  const club = style.startsWith("club:") ? style.slice(5) : null; // "club:<concept>": the club's own menu
   const hh = happyHour(club ? "club" : style, hour);
   const d = (id: ItemId): MenuEntry => {
     const e = item(id);
@@ -885,7 +885,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
     act("contest", "Drinking contest vs. a local (€20 stake)", { short: "Drinking contest", price: 20 }),
     act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
   ];
-  if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")]; // (clubs)
+  if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
   switch (style) {
     case "apres":
     case "bar":
@@ -1015,7 +1015,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
         item("smokes"),
         item("water"),
         item("carrot"),
-      ]; // (carrot)
+      ];
     case "hotel":
       return [
         d("wine"),
@@ -1044,7 +1044,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
         item("patteri"),
         item("flask"),
         item("smokes"),
-      ]; // (carrot)
+      ];
     case "sauna":
       return [item("beer"), item("cider"), item("lonkero"), item("makkara"), item("water")];
     default:

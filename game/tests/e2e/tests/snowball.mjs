@@ -1,4 +1,4 @@
-// (snowball) Snowballs + Lumisota, two players in one room:
+// Snowballs + Lumisota, two players in one room:
 //  - A scoops with R (B sees the crouch), throws with R at B: B sees the ball in the air, the ball is at the same
 //    place on both screens at the same shared-clock instants, B's client decides the hit and A hears about it;
 //  - A snowballs a tourist (they laugh);

@@ -23,7 +23,7 @@ interface Jump {
 const CELL = 40;
 /** the big-air event's kicker lives on this run (src/events/places.ts): leave it alone */
 const EVENT_PISTE = "piste1378406771";
-// (morejumps) was one jump every 210 m on easy+ runs, 40 in all. Now: closer together, a smaller second jump on the
+// was one jump every 210 m on easy+ runs, 40 in all. Now: closer together, a smaller second jump on the
 // other side at most stations (pick your size, or ride between them), small rollers on the novice runs, and a few
 // extra-large ones on the steep runs.
 const SPACING = 120; // metres between jump stations on one run
@@ -42,7 +42,7 @@ export class SlopeJumps {
   readonly jumps: Jump[] = [];
   private grid = new Map<number, Jump[]>();
 
-  /** (morejumps) `obstacleNear`: solid props already placed on / beside the runs (snow guns, signs…): keep landings clear */
+  /** `obstacleNear`: solid props already placed on / beside the runs (snow guns, signs…): keep landings clear */
   constructor(
     private hf: Heightfield,
     f: WorldFeatures,
@@ -60,7 +60,7 @@ export class SlopeJumps {
       return true;
     };
     const allRuns = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2);
-    // (morejumps) the take-off and the whole landing must stay clear of where people stand or cross: run ends (run-outs
+    // the take-off and the whole landing must stay clear of where people stand or cross: run ends (run-outs
     // where NPC skiers stop, lift-top starts), other runs cutting across, lift lines (towers, queues) and buildings
     const ends = allRuns.flatMap((p) => [p.points[0], p.points[p.points.length - 1]]);
     const liftBottoms = f.lifts.map((l) => {
@@ -104,7 +104,7 @@ export class SlopeJumps {
       .filter((p) => p.id !== EVENT_PISTE)
       .map((p) => ({ p, len: polylineLength(p.points), steep: p.difficulty === "advanced" || p.difficulty === "expert" }))
       .filter((r) => r.len > 260)
-      // (morejumps) steep runs first, so the cap doesn't run out before they get their large / extra-large kickers
+      // steep runs first, so the cap doesn't run out before they get their large / extra-large kickers
       .sort((a, b) => Number(b.steep) - Number(a.steep) || b.len - a.len);
     for (const { p, len } of runs) {
       // walk the run downhill
@@ -138,12 +138,12 @@ export class SlopeJumps {
         const off = park ? 6 : novice ? 6 : 7;
         // main jump: medium on easy / intermediate runs (every third one large), large on steep runs and in the park
         // (every third one extra large on the steep runs), a small roller on novice runs
-        // (morejumps) every other steep-run station is extra large, and so is a large one on a steep stretch of a red run
+        // every other steep-run station is extra large, and so is a large one on a steep stretch of a red run
         const bigHill = p.difficulty === "intermediate" && inrun >= 0.22 && land >= 0.25;
         const main: SizeKey = novice ? "s" : steep ? (n % 2 === 1 ? "xl" : "l") : park ? "l" : n % 3 === 2 ? (bigHill ? "xl" : "l") : "m";
         const x = b[0] - dz * sideSign * off,
           z = b[1] + dx * sideSign * off;
-        // (morejumps) the flight line must stay on the run: a bend would send you into the trees
+        // the flight line must stay on the run: a bend would send you into the trees
         const lands = (jx: number, jz: number) =>
           distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 &&
           distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 &&
@@ -269,7 +269,7 @@ function at(pts: Pt[], s: number): Pt {
   return pts[pts.length - 1];
 }
 
-/** (morejumps) distance to a polyline and the unit direction of its nearest segment */
+/** distance to a polyline and the unit direction of its nearest segment */
 function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
   let best = Infinity,
     bdx = 1,

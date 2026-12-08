@@ -1,5 +1,5 @@
 /**
- * (prompt2) Desktop bottom prompt: say something new, then get out of the way.
+ * Desktop bottom prompt: say something new, then get out of the way.
  *
  * Contextual parts (a door, a counter, a car to steal, a person to talk to) show while they are relevant.
  * Standing controls (the state you are in: at the wheel "Get out / Bail out" + "Horn", on a lift, on the reindeer,

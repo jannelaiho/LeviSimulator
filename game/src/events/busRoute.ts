@@ -1,5 +1,5 @@
 /**
- * (busfix) Routes for the tour bus happening (src/events/bus.ts), resolved once from the road data:
+ * Routes for the tour bus happening (src/events/bus.ts), resolved once from the road data:
  *
  *   busDrive()   the coach's drive: in from the south along the main road (the Kittilä road), the stop in the
  *                village, then on round the roundabout and out of the village on a main road. Centreline points.

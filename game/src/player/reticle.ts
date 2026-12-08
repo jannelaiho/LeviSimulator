@@ -1,5 +1,5 @@
 /**
- * (shoot) The gun reticle (src/player/guns.ts): the only thing on screen while a gun is drawn besides the existing ammo
+ * The gun reticle (src/player/guns.ts): the only thing on screen while a gun is drawn besides the existing ammo
  * plate. Four ticks whose gap is the shot's real spread projected through the camera's field of view (wide from the hip,
  * tight aimed, blooming while you move), a centre dot, and states:
  *  - muzzle blocked: a small orange ring with a slash where the bullet would really stop (a trunk, a wall, a bank)

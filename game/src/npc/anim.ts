@@ -1,5 +1,5 @@
 /** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
-import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig"; // (gait) newPose: locoPose scratch
+import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig"; // newPose: locoPose scratch
 export { boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 /** Thigh / shin lengths of the rig (src/npc/rig.ts THIGH, SHIN) and hip height above the ankle. */
@@ -10,7 +10,7 @@ const TH = 0.42,
 /** Steps per second at a ground speed (m/s): ~1.9 Hz at a 1.4 m/s walk, ~2.5 jogging, ~3.3 sprinting. */
 export function stepHz(speed: number): number {
   const s = Math.max(0, Math.min(8, speed));
-  // (gait) walking cadence a touch above the adult average: the rig's legs are short for its stride, so this keeps
+  // walking cadence a touch above the adult average: the rig's legs are short for its stride, so this keeps
   // walking steps (and the pelvis bob) natural; it fades out into the jog. Mirrored in src/sim/physics.ts gaitPhase.
   const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (s - 1.4) / 1))) * Math.min(1, s / 1.2) * (1 - Math.max(0, Math.min(1, (s - 2.45) / 0.6)) ** 2);
   return Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * s - 0.03 * s * s + wb));
@@ -61,13 +61,13 @@ function smin(a: number, b: number, k: number): number {
   const h = clamp01(0.5 + (0.5 * (b - a)) / k);
   return b + (a - b) * h - k * h * (1 - h);
 }
-// (gait) boot sole points relative to the ankle (src/npc/rig.ts bootGeo: sole bottom 0.108 below, heel 0.088 behind, toe 0.212 ahead)
+// boot sole points relative to the ankle (src/npc/rig.ts bootGeo: sole bottom 0.108 below, heel 0.088 behind, toe 0.212 ahead)
 const HEEL = 0.088,
   TOE = 0.212,
   SOLE = 0.108;
 const RK = { x: 0, y: 0 };
 /**
- * (gait) Foot rocker: ankle position (x ahead of the hip, y above its flat-foot height) of a planted foot whose flat
+ * Foot rocker: ankle position (x ahead of the hip, y above its flat-foot height) of a planted foot whose flat
  * footprint has its ankle at xr, pitched by a (+ toes up, rolling on the heel; - heel up, rolling on the toe). The
  * pivot (heel / toe) stays put while xr sweeps back at body speed, so the contact point never skates.
  */
@@ -88,7 +88,7 @@ function rocker(xr: number, a: number): void {
 const reachH = (x: number, y: number, k: number) => Math.sqrt(Math.max(0, (LEG * k) ** 2 - x * x)) + y;
 /** last walkPose's planted feet (tests) */
 export const GAIT = { stance: [false, false] };
-// (runanim) scratch for the per-leg solve (no allocation per call: runs for every walking NPC each frame)
+// scratch for the per-leg solve (no allocation per call: runs for every walking NPC each frame)
 interface LegS {
   x: number;
   y: number;
@@ -103,15 +103,15 @@ const IKA = { hip: 0, knee: 0 },
   IKB = { hip: 0, knee: 0 };
 /** current walkPose body lean (cos, sin) and hip drift, for solveLeg */
 const LN = { c: 1, s: 0, hx: 0, sy: 0 };
-/** (gait) lateral offset of a foot from the pelvis centre: the pelvis turn swings it fore-aft by this * sin(yaw) */
+/** lateral offset of a foot from the pelvis centre: the pelvis turn swings it fore-aft by this * sin(yaw) */
 const PLAT = 0.13;
 /**
- * (runanim) Leg IK for an ankle at x ahead of the hip (feet's reference frame) and y above its flat-foot height,
+ * Leg IK for an ankle at x ahead of the hip (feet's reference frame) and y above its flat-foot height,
  * with the hip h above that: the hip-relative world vector is rotated into the body frame leaned by LN.
  */
 function solveLeg(x: number, y: number, h: number, out: { hip: number; knee: number }, side: number): void {
   const Y = y - h;
-  // (gait) the pelvis turn carries this hip joint forward / back: take it out so the planted foot doesn't skate
+  // the pelvis turn carries this hip joint forward / back: take it out so the planted foot doesn't skate
   x -= LN.hx + side * PLAT * LN.sy;
   legIK(x * LN.c - Y * LN.s, x * LN.s + Y * LN.c, out);
 }
@@ -198,7 +198,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   pelvisW = hMid + (pelvisW - hMid) * amt;
   let pelvisH = pelvisW;
   let hTO = pelvisW,
-    hTD = pelvisW; // (run) pelvis height at toe-off / touchdown
+    hTD = pelvisW; // pelvis height at toe-off / touchdown
   if (run > 0) {
     // run: dips at mid-stance (knees soak it up), then a ballistic flight; heights from the contact / flight
     // times so the bounce follows the cadence (~6-9 cm peak to peak)
@@ -228,7 +228,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   LN.c = cL;
   LN.s = sL;
   LN.hx = (pelvisH - LEG * 0.93) * (sL / cL);
-  // (gait) pelvis turn (needed by the leg IK): with the forward leg (left leg forward = left hip forward = -yaw)
+  // pelvis turn (needed by the leg IK): with the forward leg (left leg forward = left hip forward = -yaw)
   const a = Math.cos(2 * Math.PI * (u0 - 0.03)); // +1: left leg forward (right arm forward)
   let pelY = -(0.07 + 0.03 * Math.min(1, sp / 2.4)) * a * amt;
   pelY += (-(0.08 + 0.02 * sprint) * a * amt - pelY) * run; // (gait v2: less hip twist, reads calmer from behind)
@@ -324,7 +324,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.armOutL = p.armOutR = 0.13 + 0.02 * run;
   p.pelvisYaw = pelY;
   p.torsoYaw = torY;
-  // (gait) feet keep pointing down the line of travel while the pelvis turns above them (no twisting on the snow)
+  // feet keep pointing down the line of travel while the pelvis turns above them (no twisting on the snow)
   p.skiYawL = p.skiYawR = -pelY;
   // the head stays facing forward while the trunk turns under it
   p.headYaw = -(pelY + torY) * 0.9;
@@ -357,7 +357,7 @@ export function mixPose(a: Pose, b: Pose, w: number): Pose {
 }
 
 /**
- * (gait) Per-character locomotion state, shared by the player, NPCs and remote players: smoothed ground speed and
+ * Per-character locomotion state, shared by the player, NPCs and remote players: smoothed ground speed and
  * acceleration, turn rate, snow softness and the distance-driven stride phase. Keep one per character.
  */
 export interface Gait {
@@ -371,7 +371,7 @@ export interface Gait {
   z: number;
   yaw: number;
   ok: boolean;
-  /** (gait) jump: airborne blend 0..1, time since takeoff (-1 = grounded), vertical speed, takeoff speed, leading leg
+  /** jump: airborne blend 0..1, time since takeoff (-1 = grounded), vertical speed, takeoff speed, leading leg
    *  (+1 right / -1 left), landing absorb amount and time since touchdown, anticipation crouch 0..1 */
   air: number;
   airT: number;
@@ -385,12 +385,12 @@ export interface Gait {
 export function newGait(phase = 0): Gait {
   return { phase, speed: 0, acc: 0, turn: 0, soft: 0, x: 0, z: 0, yaw: 0, ok: false, air: 0, airT: -1, vy: 0, vy0: 3.8, lead: 1, land: 0, landT: 9, wind: 0 };
 }
-/** (gait) forget the last position (teleports, mode changes): the next track() moves nothing */
+/** forget the last position (teleports, mode changes): the next track() moves nothing */
 export function gaitReset(g: Gait): void {
   g.ok = false;
 }
 /**
- * (gait) Feed the character's rendered (interpolated) position and facing each frame: the phase advances by the
+ * Feed the character's rendered (interpolated) position and facing each frame: the phase advances by the
  * distance actually covered (planted feet stay put whatever the frame rate / sim tick / network timing) and the
  * speed follows the real ground speed. maxSpeed caps glitches (e.g. the sim speed + a margin).
  */
@@ -407,7 +407,7 @@ export function gaitTrack(g: Gait, x: number, z: number, yaw: number, dt: number
   gaitAdvance(g, dist, dy, dt, soft, maxSpeed);
 }
 /**
- * (gait) Advance by `dist` metres covered and `dYaw` turned in dt. The speed goes through a critically damped spring
+ * Advance by `dist` metres covered and `dYaw` turned in dt. The speed goes through a critically damped spring
  * (~0.25 s, sub-stepped: no frame-rate or network jitter, no overshoot, smooth starts and stops); its rate of change
  * is the acceleration. The turn rate and softness are low-passed (mouse jitter shouldn't rock the body).
  */
@@ -427,17 +427,17 @@ export function gaitAdvance(g: Gait, dist: number, dYaw: number, dt: number, sof
   const tr = Number.isFinite(dYaw) ? dYaw / dt : 0;
   g.turn += ((Math.abs(tr) < 12 ? tr : 0) - g.turn) * (1 - Math.exp(-4 * dt));
   g.soft += ((Number.isFinite(soft) ? soft : 0) - g.soft) * (1 - Math.exp(-3 * dt));
-  // (gait) the stride holds still in the air (the jump pose takes over) and picks up again on landing
+  // the stride holds still in the air (the jump pose takes over) and picks up again on landing
   if (g.airT < 0) g.phase = (g.phase + stridePhase(dist, Math.max(0.3, g.speed), g.soft)) % (Math.PI * 200);
 }
 const LOCO = newPose();
 const LOCO_OPTS: GaitOpts = { accel: 0, turn: 0, soft: 0 };
-/** (gait) idle -> walk blend weight at a smoothed speed (0 below ~0.12 m/s, 1 above ~0.67) */
+/** idle -> walk blend weight at a smoothed speed (0 below ~0.12 m/s, 1 above ~0.67) */
 export function locoWeight(speed: number): number {
   return smooth(clamp01((speed - 0.12) / 0.55));
 }
 /**
- * (gait) Standing idle <-> walk <-> jog <-> run by the smoothed gait speed, with no pose snapping: idle below
+ * Standing idle <-> walk <-> jog <-> run by the smoothed gait speed, with no pose snapping: idle below
  * ~0.12 m/s, the cycle above ~0.67 (walkPose itself fades its stride to a neutral stance at low speed), a smooth
  * blend in between. No allocation.
  */
@@ -454,7 +454,7 @@ export function locoPose(p: Pose, g: Gait, t: number, idleVariant: number, seed:
 }
 
 /**
- * (gait) Jump state from the sim: grounded flag, vertical speed (m/s) and the standing-jump anticipation (wind 0..1,
+ * Jump state from the sim: grounded flag, vertical speed (m/s) and the standing-jump anticipation (wind 0..1,
  * from PlayerState.jumpWind). Call every frame (any mode that can jump), then jumpPose after the locomotion pose.
  */
 export function gaitAir(g: Gait, grounded: boolean, vy: number, dt: number, wind = 0): void {
@@ -482,7 +482,7 @@ export function gaitAir(g: Gait, grounded: boolean, vy: number, dt: number, wind
   }
   g.wind += (clamp01(wind) - g.wind) * (1 - Math.exp(-35 * dt));
 }
-/** (gait) both legs fold to drop the pelvis d metres with the feet staying under the hips (crouch / absorb) */
+/** both legs fold to drop the pelvis d metres with the feet staying under the hips (crouch / absorb) */
 function squat(p: Pose, d: number): void {
   if (d <= 0) return;
   const al = Math.acos(Math.max(0.3, (LEG - d) / LEG));
@@ -494,7 +494,7 @@ function squat(p: Pose, d: number): void {
 }
 const JT = { hipL: 0, hipR: 0, kneeL: 0, kneeR: 0, footL: 0, footR: 0, shL: 0, shR: 0, elL: 0, elR: 0 };
 /**
- * (gait) Jump overlay on the locomotion pose: anticipation crouch (standing jumps), takeoff extension (legs long, toes
+ * Jump overlay on the locomotion pose: anticipation crouch (standing jumps), takeoff extension (legs long, toes
  * pointed, arms swinging up), a compact tuck at the apex (standing) or a stride split led by the swing leg (running),
  * legs reaching down for the landing, then a landing absorb that settles back into the run / idle. Everything is
  * driven by the vertical speed and blended (no snapping). No allocation.

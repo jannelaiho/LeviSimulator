@@ -4,7 +4,7 @@
 // the cloth) and the shared wind uniforms, so hundreds of flags cost a few ALU ops each. The few flags close to
 // the camera are simulated as real cloth instead (render/flagSim.ts) and hidden here (uFlagHide).
 //
-// (flagfix) Behaviour: the cloth swings round the pole to point downwind, hangs limp along the pole in still
+// Behaviour: the cloth swings round the pole to point downwind, hangs limp along the pole in still
 // air (only a slow, tiny wander), rolls lazily in a breeze and only flutters fast in a strong wind, with
 // travelling waves whose amplitude grows towards the free edge. The wave phase is integrated on the CPU per
 // flag size (flagPhase) from the eased wind, so a gust or a wind change bends the wave speed smoothly: the old

@@ -1,5 +1,5 @@
 /**
- * (clubs) Every nightclub has its own identity. The map data only says "club"; the name picks the concept,
+ * Every nightclub has its own identity. The map data only says "club"; the name picks the concept,
  * which then shapes the floor plan (interiors/clubs.ts), the props and light show (interiors/clubProps.ts,
  * clubFx.ts), the playlist (audio/playlist.ts), the menu (sim/items.ts), the crowd (interiors/life.ts) and the
  * door policy (sim/commands.ts). Pure and deterministic, no imports: safe for the sim, the renderer and audio.

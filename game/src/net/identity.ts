@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import type { Look } from "../npc/rig";
 import { cleanNick, type WireLook } from "./protocol";
-import { wireExtras } from "../profiles/look"; // (profiles)
-import { SHIRT_BIT, shirtLook } from "../npc/shirt"; // (coat)
+import { wireExtras } from "../profiles/look";
+import { SHIRT_BIT, shirtLook } from "../npc/shirt";
 
 const KEY = "levisim.net.v1";
 
@@ -72,12 +72,12 @@ export function randomLook(): WireLook {
 const col = (n: number) => new THREE.Color(n);
 export function toLook(w: WireLook): Look {
   const l = toLook0(w);
-  return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l; // (coat) jacket in a coat check: the under-layer (src/npc/shirt.ts)
+  return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l; // jacket in a coat check: the under-layer (src/npc/shirt.ts)
 }
 function toLook0(w: WireLook): Look {
   return wireExtras(
     {
-      // (profiles) hair / build / height / accent + more skin tones from a character look
+      // hair / build / height / accent + more skin tones from a character look
       jacket: col(w[0]),
       pants: col(w[1]),
       hat: col(w[2]),
@@ -109,7 +109,7 @@ export function loadIdentity(): Identity {
   }
   const ident: Identity = {
     nick: cleanNick(id.nick) || randomNick(),
-    look: Array.isArray(id.look) && (id.look.length === 7 || id.look.length === 12) ? /* (profiles) */ (id.look as WireLook) : randomLook(),
+    look: Array.isArray(id.look) && (id.look.length === 7 || id.look.length === 12) ? (id.look as WireLook) : randomLook(),
     online: id.online !== false,
   };
   saveIdentity(ident);

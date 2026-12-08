@@ -1,5 +1,5 @@
 /**
- * (profiles) Character development: skills that level slowly with use, small capped bonuses, outfit
+ * Character development: skills that level slowly with use, small capped bonuses, outfit
  * rewards. Plain serialisable data in an optional `prog` field on SimState (old saves simply lack it),
  * so it travels with the character's save and recovery code.
  *
@@ -52,15 +52,15 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
   { id: "angler", name: "Angler's olive parka", need: "Fishing 3", ok: (_s, p) => levelOf(p.xp.fish) >= 3 },
   { id: "league", name: "Pub-league jacket", need: "Darts 3", ok: (_s, p) => levelOf(p.xp.darts) >= 3 },
   { id: "birch", name: "Birch-bark beanie", need: "Mölkky 3", ok: (_s, p) => levelOf(p.xp.molkky) >= 3 },
-  // (achv) unlocked only by claiming an achievement reward (src/achievements), never by this loop
-  { id: "achv_gold_skis", name: "Trophy skis", need: "Achievement: Vertical Tourist, gold", ok: () => false }, // (achv)
-  { id: "achv_gold_beanie", name: "Gold beanie", need: "Achievement: Terminal Tourist, gold", ok: () => false }, // (achv)
-  { id: "achv_bib", name: "Race-bib jacket", need: "Achievement: Send It", ok: () => false }, // (achv)
-  { id: "achv_aurora_scarf", name: "Aurora scarf", need: "Achievement: Green Sky Thinking", ok: () => false }, // (achv)
-  { id: "achv_sauna_hat", name: "Sauna hat, outdoor edition", need: "Achievement: Ice-hole Habit, silver", ok: () => false }, // (achv)
-  { id: "achv_poro_parka", name: "Poro-brown parka", need: "Achievement: Lift Spotter, gold", ok: () => false }, // (achv)
-  { id: "achv_hivis", name: "Hi-vis of shame", need: "Achievement: Known to the Poliisi, silver", ok: () => false }, // (achv)
-  { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false }, // (achv)
+  // unlocked only by claiming an achievement reward (src/achievements), never by this loop
+  { id: "achv_gold_skis", name: "Trophy skis", need: "Achievement: Vertical Tourist, gold", ok: () => false },
+  { id: "achv_gold_beanie", name: "Gold beanie", need: "Achievement: Terminal Tourist, gold", ok: () => false },
+  { id: "achv_bib", name: "Race-bib jacket", need: "Achievement: Send It", ok: () => false },
+  { id: "achv_aurora_scarf", name: "Aurora scarf", need: "Achievement: Green Sky Thinking", ok: () => false },
+  { id: "achv_sauna_hat", name: "Sauna hat, outdoor edition", need: "Achievement: Ice-hole Habit, silver", ok: () => false },
+  { id: "achv_poro_parka", name: "Poro-brown parka", need: "Achievement: Lift Spotter, gold", ok: () => false },
+  { id: "achv_hivis", name: "Hi-vis of shame", need: "Achievement: Known to the Poliisi, silver", ok: () => false },
+  { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false },
 ];
 
 export interface ProgState {

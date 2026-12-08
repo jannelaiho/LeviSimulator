@@ -311,7 +311,7 @@ export class CarryView {
     this.items.clear();
     for (const g of list) {
       const o = g.kind === "skis" ? this.skiMesh(g) : this.drinkMesh(g.item ?? "beer", g.sips ?? 0, g.total ?? 4);
-      o.position.set(g.x, this.world.heightAt(g.x, g.z) + (g.kind === "skis" ? 0.04 : 0), g.z); // (skiinv) skis sit on top of the snow, not flush with it
+      o.position.set(g.x, this.world.heightAt(g.x, g.z) + (g.kind === "skis" ? 0.04 : 0), g.z); // skis sit on top of the snow, not flush with it
       o.rotation.y = g.yaw;
       if (g.kind === "skis") {
         // skis lie flat on the slope, not level through it

@@ -1,5 +1,5 @@
 /**
- * (tuikku) Tuikkuu, the fell's famous panorama restaurant, built to read as the real one at a glance:
+ * Tuikkuu, the fell's famous panorama restaurant, built to read as the real one at a glance:
  *
  *  - an octagon (the OSM footprint) with a rough fieldstone ground floor and a dark stained timber upper floor
  *    wrapped in a ribbon of panorama windows (warm and lit from inside at dusk / night), under a low octagonal

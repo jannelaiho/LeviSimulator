@@ -1,5 +1,5 @@
 /**
- * (feed) Frostagram feed: ONE global SQLite-backed Durable Object ("Feed", name "global") for all rooms.
+ * Frostagram feed: ONE global SQLite-backed Durable Object ("Feed", name "global") for all rooms.
  *
  * Why global: rooms are small (≤ 40) and usually just sirkka-1; a per-room feed would be empty most of the
  * time and would split when the room overflows. Uploads are HTTP (not the game socket: MAX_MSG_BYTES is 1 KB

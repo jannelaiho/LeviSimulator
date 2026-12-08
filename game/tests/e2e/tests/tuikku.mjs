@@ -1,4 +1,4 @@
-// (tuikku) Tuikkuu, the panorama restaurant, two players online: A on a desktop walks up to the door and goes in
+// Tuikkuu, the panorama restaurant, two players online: A on a desktop walks up to the door and goes in
 // with E, the window view is painted and on the glass, the food line opens its choice wheel, a munkki is
 // bought by key and the wheel stays open, A sits on a chair at a table and stands up again; B on a phone sees A
 // inside from out on the snow, goes in with the on-screen USE button, sees A in the room, buys a drink at the bar by

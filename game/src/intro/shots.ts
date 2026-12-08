@@ -1,8 +1,8 @@
-// (intro2) The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
+// The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
 // (bus route, front slope, a real kicker, the lit XC track, a fishing camp on a frozen lake, the après-ski club,
 // the hotel door) and the camera, and says what the sky is doing. Locations are looked up from the world data at
 // start-up, so the intro follows the map as the game changes.
-// (intro3) These shots are built at their full length and then cut (compose / PLAN at the end): each takes a
+// These shots are built at their full length and then cut (compose / PLAN at the end): each takes a
 // few beats of the score from an offset, with the new shots of src/intro/mayhem.ts in between.
 import * as THREE from "three";
 import type { Pt, World } from "../types";
@@ -50,11 +50,11 @@ export interface Shot {
   /** place everything for shot time t; returns the focus point (shadow box) */
   run(t: number): THREE.Vector3;
   start?: number;
-  /** (intro3) screen effects at shot time t (drunk blur / double vision, black-out, a flash) */
+  /** screen effects at shot time t (drunk blur / double vision, black-out, a flash) */
   fx?: (t: number) => ShotFx;
 }
 
-/** (intro3) drunk 0..1 drives the game's drunk screen (src/player/effects.ts look) */
+/** drunk 0..1 drives the game's drunk screen (src/player/effects.ts look) */
 export type ShotFx = ScreenFx & { drunk?: number };
 
 const WX = (o: Partial<Wx>): Wx => ({ snow: 0.15, cloud: 0.2, activity: 0.1, windX: 0.6, windZ: 0.3, visibility: 1, ...o });
@@ -83,16 +83,16 @@ export class Stage {
   readonly music: MusicSeg[] = [];
   titleAt = 0;
   total = 0;
-  /** (intro2) the card beat's overlay window (cards switched on) */
+  /** the card beat's overlay window (cards switched on) */
   cardBeat: CardMomentDef | null = null;
-  /** (intro3) the score (src/intro/score.ts) and its form (section starts in beats) */
+  /** the score (src/intro/score.ts) and its form (section starts in beats) */
   score: { notes: Note[]; sweeps: Sweep[] } | null = null;
   form: Form | null = null;
-  /** (intro3) the props of the new shots (src/intro/props.ts), hidden between frames */
+  /** the props of the new shots (src/intro/props.ts), hidden between frames */
   readonly extras: { hide(): void }[] = [];
-  /** (intro3) debug notes from the build (locations picked) */
+  /** debug notes from the build (locations picked) */
   readonly info: string[] = [];
-  // (intro2) the tours' moving parts (tours switched on) and the card pack (cards switched on)
+  // the tours' moving parts (tours switched on) and the card pack (cards switched on)
   private team: DogTeam | null = null;
   private sleigh: Sleigh | null = null;
   private reki: Reki | null = null;
@@ -101,7 +101,7 @@ export class Stage {
   private pp: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
   private bus: Car;
   police: Car;
-  wash: BlueWash; // (intro2) the light bar's blue on the snow
+  wash: BlueWash; // the light bar's blue on the snow
   sled: Car;
   private taxi: Car;
   deer: Deer[];
@@ -425,7 +425,7 @@ export class Stage {
       });
       cue(0.2, "wind", 3.7, 0.8);
       cue(0.8, "bus", 3.0);
-      // (intro3) the road's card is the airport's now (src/intro/mayhem.ts touchdown)
+      // the road's card is the airport's now (src/intro/mayhem.ts touchdown)
     }
 
     // ============================================================ 2. into the village: crane up to the fell
@@ -731,7 +731,7 @@ export class Stage {
           vy = pc.vy,
           vz = pc.vz;
         let rot = pc.yaw;
-        let spin = pc.spin; // (intro2) local: the piece is re-simulated from its release every frame
+        let spin = pc.spin; // local: the piece is re-simulated from its release every frame
         const dt = 1 / 60;
         let rest = false;
         for (let k = 0; k < 400 && u > 0; k++, u -= dt) {
@@ -909,7 +909,7 @@ export class Stage {
           },
         });
         const sp = T - durP;
-        // (intro3) about a second: the album's animation at 1.75x from the cut
+        // about a second: the album's animation at 1.75x from the cut
         const sp3 = 1.75;
         this.cardBeat = { t0: sp + 0.06, t1: sp + 0.06 + 1.95 / sp3 - 0.05, speed: sp3 };
         cue(sp + 0.06 + 0.55 / sp3, "rip", 0, 1);
@@ -1274,7 +1274,7 @@ export class Stage {
           [-1251, -1659],
         ] as [number, number][],
       };
-      // (intro2) with the tours on, this is the aurora hunt: the guide's shore meadow on Immeljärvi (src/tours/sites.ts),
+      // with the tours on, this is the aurora hunt: the guide's shore meadow on Immeljärvi (src/tours/sites.ts),
       // the group staring at the sky, and one of them going for a swim. Without them, the ice-fishing camp.
       let aur: [number, number] | null = null;
       if (sites) {
@@ -1296,7 +1296,7 @@ export class Stage {
       const h2: [number, number] = [h1[0] + 3.2, h1[1] - 0.6];
       const holeY = this.gy(h1[0], h1[1]);
       // the hero walks in from the south-west, towel and felt hat (src/npc/look.ts bareLook)
-      // (intro2) sauna-flushed skin: the plain bare look under the night glow read as white plaster
+      // sauna-flushed skin: the plain bare look under the night glow read as white plaster
       const bare0 = bareLook(hero);
       const flush = new THREE.Color("#d99a7c");
       const bare: typeof bare0 = { ...bare0, skin: flush, jacket: flush, scarf: flush, glove: flush, boot: flush, accent: flush };
@@ -1328,7 +1328,7 @@ export class Stage {
           hs[0].position.set(h1[0], holeY, h1[1]);
           hs[1].position.set(h2[0], this.gy(h2[0], h2[1]), h2[1]);
           hs[1].visible = !aur;
-          cast.batch.glow.value = 0.13; // (intro2) the game's own night glow level, not the brighter intro one: skin read as plaster
+          cast.batch.glow.value = 0.13; // the game's own night glow level, not the brighter intro one: skin read as plaster
           // fisherman: sitting on the ice over his hole, back to the camera, the hero off his left shoulder;
           // entirely unmoved, apart from a small look round after the splash
           if (!aur) {
@@ -1426,7 +1426,7 @@ export class Stage {
               hz = i ? h2[1] : h1[1];
             out.pos.set(hx + (rand(Math.floor(time * 13)) - 0.5) * 0.6, holeY + 0.1, hz + (rand(Math.floor(time * 13), 2) - 0.5) * 0.6);
             out.vel.set(0.15, 0.35, -0.05);
-            // (intro2) the hole breathes harder once a body has gone in
+            // the hole breathes harder once a body has gone in
             out.rate = i === 0 && time > tSplash ? 1 : 0.7;
           };
           this.particles(this.steam, "steam", t, this.emit.steam);
@@ -1521,7 +1521,7 @@ export class Stage {
         tod: 19.4,
         wx: WX({ snow: 0.3, cloud: 0.45 }),
         run: (t) => {
-          const beat = t / BEAT; // (intro3) on the score's beat (the cut starts on a beat)
+          const beat = t / BEAT; // on the score's beat (the cut starts on a beat)
           const sh = 10.5 + vH * t;
           for (let i = 0; i < n; i++) {
             const s = sh - i * gap;
@@ -1534,7 +1534,7 @@ export class Stage {
               z = o[1];
             cast.add(x, this.gy(x, z), z, yawOf(o[2], o[3]), p, looks[i]);
           }
-          // (intro2) a three-quarter from across the street, tracking the middle of the line as it crosses the frame
+          // a three-quarter from across the street, tracking the middle of the line as it crosses the frame
           const mid = this.at(line, sh - 3.2);
           const cp = V(mid[0] + ox * 8 + cx * 2.6, 0, mid[1] + oz * 8 + cz * 2.6);
           cp.y = this.gy(cp.x, cp.z) + 1.6;
@@ -1619,10 +1619,10 @@ export class Stage {
         tod: 23.4,
         wx: WX({ snow: 0.45, cloud: 0.6, windX: 1.6 }),
         run: (t) => {
-          Deer.glow.value = 0.3; // (intro2) readable fur under the street lights, like the crowd's night glow
+          Deer.glow.value = 0.3; // readable fur under the street lights, like the crowd's night glow
           // the reindeer: stands across the lane and chews
           const dyaw = roadYaw + Math.PI / 2;
-          // (intro2) head round to the headlights once they stop, then back to chewing for the photo
+          // head round to the headlights once they stop, then back to chewing for the photo
           const lookAt = t < 1.0 ? 0.1 : 0.6 * smooth((t - 1.0) / 0.6) * (1 - 0.4 * smooth((t - 3.3) / 0.5));
           this.deer[0].place(
             world,
@@ -1677,7 +1677,7 @@ export class Stage {
           this.police.lights(true, 1);
           this.police.blue(t);
           this.wash.place((a, b) => this.gb(a, b), q[0] + qx * 0.6, q[1] + qz * 0.6, roadYaw, t, 1.1);
-          // (intro2) camera: low, just past the reindeer's shoulder, looking back down the road at what it stopped;
+          // camera: low, just past the reindeer's shoulder, looking back down the road at what it stopped;
           // the reindeer large on the right, the sled in the middle, the poliisi behind
           const cpos = this.at(bus, sR + 3.0);
           const cp = V(cpos[0] - rx * 2.4, 0, cpos[1] - rz * 2.4);
@@ -1793,7 +1793,7 @@ export class Stage {
   }
 
   /**
-   * (intro3) Cut the film from the shots built above: each plan entry takes `beats` of the score's beat grid,
+   * Cut the film from the shots built above: each plan entry takes `beats` of the score's beat grid,
    * starting `off` seconds into the built shot; the cues and cards that belong to it move with it. Shots that
    * were not built (a feature switched off) collapse, and the score's form follows the cut.
    */
@@ -1855,7 +1855,7 @@ export class Stage {
   }
 }
 
-/** (intro3) the cut: shot, beats (at 145 bpm), seconds into the built shot */
+/** the cut: shot, beats (at 145 bpm), seconds into the built shot */
 const PLAN: [string, number, number][] = [
   ["approach", 4, 0],
   ["touchdown", 3, 0],

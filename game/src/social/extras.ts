@@ -1,5 +1,5 @@
 /**
- * (social) Wiring for the NPC extras (npcs.ts) and player-to-player giving (players.ts). main.ts: construct once
+ * Wiring for the NPC extras (npcs.ts) and player-to-player giving (players.ts). main.ts: construct once
  * after registerBuiltinActions (decorates the "talk" action) and the phone, call update(dt, state, paused) per frame.
  * Debug / tests: window.__leviSocial = { npc, players } with ?debug.
  */

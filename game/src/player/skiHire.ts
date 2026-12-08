@@ -1,5 +1,5 @@
 /**
- * (skis) Getting skis without the hunt.
+ * Getting skis without the hunt.
  *
  *  1. SkiBuddy rental huts: a shipping-container hut with a counter, a clerk and a ski rack at every main lift base
  *     (one per cluster of chairlift / gondola bottoms: Front Slope, Glacier Express, Gondoli 2000, Levi Six, Levi West,
@@ -404,7 +404,7 @@ export function placeHuts(w: GameWorld): Hut[] {
   // solid: the player and the sim walk round it
   for (let i = 0; i < huts.length; i++) {
     const h = huts[i];
-    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
+    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // the container hut: a flat roof to climb onto
     const rx = h.x + Math.cos(h.yaw) * 3.6,
       rz = h.z - Math.sin(h.yaw) * 3.6;
     P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
@@ -570,7 +570,7 @@ export class SkiHire {
   onPick(e: MenuEntry): boolean {
     if (e.kind !== "action" || !e.id.startsWith("skihire:")) return false;
     if (e.id === "skihire:reissue") this.o.commands.push({ type: "skiHire", a: "reissue" });
-    if (e.id === "skihire:stash") this.o.commands.push({ type: "skiHire", a: "shopStash" }); // (skistash)
+    if (e.id === "skihire:stash") this.o.commands.push({ type: "skiHire", a: "shopStash" });
     return true;
   }
 
@@ -1206,7 +1206,7 @@ export class SkiHire {
         r.rz += ((r.trz - r.rz) / rd) * st;
         r.rphase += st * ((Math.PI * 2) / 1.4);
       }
-      // (popin) only appear once it has been out of sight
+      // only appear once it has been out of sight
       if (!r.shown && this.unseenNow(r.x, r.z)) r.shown = true;
       if (r.shown && r.phase === 3 && !r.said && !r.riderOn) {
         r.said = true;

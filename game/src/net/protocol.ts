@@ -57,7 +57,7 @@
  */
 
 export const PROTO = 1;
-/** (profiles) min ms between outfit updates ("o") */
+/** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = "sirkka-1";
 export const ROOM_CAP = 40;
@@ -82,7 +82,7 @@ export const F = {
   /** on a chair lift / gondola (seated) rather than a surface lift */
   seated: 16,
   gondola: 32,
-  /** (mpsync) inside an interior only: being carried out by the bouncer (reuses the lift-only gondola bit) */
+  /** inside an interior only: being carried out by the bouncer (reuses the lift-only gondola bit) */
   carried: 32,
   /** crashed and getting up */
   gettingUp: 64,
@@ -98,7 +98,7 @@ export const F = {
   /** outdoors on foot: sitting in a village hot tub (reuses the indoor plunge bit; old clients ignore it) */
   bathing: 2048,
   // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
-  // (crash) mode "drive" outdoors only (reuse the indoor-only sing/sleep/plunge bits; no server change):
+  // mode "drive" outdoors only (reuse the indoor-only sing/sleep/plunge bits; no server change):
   // 2-bit damage bucket (0 <25, 1 <60, 2 <100, 3 wrecked) and "rolled over / tumbling"
   carDmgA: 512,
   carDmgB: 1024,
@@ -119,14 +119,14 @@ export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): bo
  */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 14; // (tours) 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
+export const EMOTE_MAX = 14; // 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
 /** Highest valid WireState.flags value. */
 export const FLAGS_MAX = 0x3fffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT); (loot) bits 25..28 found weapon, bit 29 headlamp
 
 // ---------------------------------------------------------------- (loot) found weapons + headlamp on the wire
 
 /**
- * (loot) Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
+ * Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
  * uses the extended fields below only when the server announced FX_LOOT (an older server clamps flags to 0x1ffffff,
  * which would turn every bit on). An older client ignores them: it never reads flags bits 25+, the 8th element of "X",
  * and the server sends it the look-alike code in "T".
@@ -170,7 +170,7 @@ export const weaponWire = (full: number): number => (full >= 0 && full <= WEAPON
 /** The full index a ["X"] / ["T"] carries, given the old field and the optional extension (falls back to the old one). */
 export const weaponFull = (wire: number, ext: unknown): number =>
   typeof ext === "number" && Number.isInteger(ext) && ext > WEAPON_MAX && ext <= WEAPON_FULL_MAX && weaponWire(ext) === wire ? ext : wire;
-/** (loot) flags sanity: a found weapon only on top of its own look-alike (else the extension is dropped). */
+/** flags sanity: a found weapon only on top of its own look-alike (else the extension is dropped). */
 export function lootFlagsSafe(f: number): number {
   const ext = (f & LOOT_EXT_MASK) >>> LOOT_EXT_SHIFT;
   if (!ext) return f;
@@ -196,15 +196,15 @@ export const HIT_SHOT = 6;
 export const SHOT_RANGE_CM = 16_000;
 /** Shots fired ["b", weapon, yawMrad, pitchMrad] (relayed as "B" to everyone else; min interval per player). */
 export const SHOT_MIN_MS = 250;
-/** (throw) thrown things ["t", item, x, y, z, vx, vy, vz] (src/player/throwables.ts): item codes 1..THROWN_ITEM_MAX
+/** thrown things ["t", item, x, y, z, vx, vy, vz] (src/player/throwables.ts): item codes 1..THROWN_ITEM_MAX
  *  (weapon indices, 30 = glass, 31 = can), launch point within THROWN_RANGE_CM of the sender's last state, speed capped. */
 export const THROWN_MIN_MS = 250;
 export const THROWN_ITEM_MAX = 31;
 export const THROWN_RANGE_CM = 600;
 export const THROWN_SPEED_CM = 3000;
-/** (throw) indoors a thrown thing may hit a player across the room (HIT_THROW between two players in the same interior) */
+/** indoors a thrown thing may hit a player across the room (HIT_THROW between two players in the same interior) */
 export const INDOOR_THROW_RANGE_CM = 1800;
-/** (throw) Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
+/** Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
 export function validThrown(a: unknown[], from = 0): number[] | null {
   if (a.length - from !== 7) return null;
   const out: number[] = [];
@@ -283,7 +283,7 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
 // ---------------------------------------------------------------- (shotski) shot ski over the quest relay
 
 /**
- * (shotski) Shot ski rounds ride on the quest relay ("q" / "Q") with questId "shotski" (old clients ignore unknown
+ * Shot ski rounds ride on the quest relay ("q" / "Q") with questId "shotski" (old clients ignore unknown
  * quest ids, so no new tag and PROTO stays 1). data[0] is always the host (the buyer):
  *   open   [host, run, xCm, zCm, yaw4096, slots, interior]   host: a ski is out at the row centre (resent while gathering)
  *   join   [host, run, slot]                                 a player asks for a slot
@@ -336,7 +336,7 @@ export type WireState = [number, number, number, number, number, number, number,
 export const STATE_LEN = 12;
 
 /** [jacket, pants, hat, scarf, gear (0xRRGGBB), skin index 0..15, hatType 0..2]
- *  (profiles) + optional [hair 0xRRGGBB, feat bits, height 0..255, build 0..255, accent 0xRRGGBB] (src/profiles/look.ts) */
+ * + optional [hair 0xRRGGBB, feat bits, height 0..255, build 0..255, accent 0xRRGGBB] (src/profiles/look.ts) */
 export type WireLook = [number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
 
 export interface Welcome {
@@ -347,11 +347,11 @@ export interface Welcome {
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
   /** [nick, text, server send time ms]. (chatts) the time may be missing in old stored history: show no stamp then */
   chat: [string, string, number?][];
-  /** (netsync) latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
+  /** latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
   parked?: WireParked[];
-  /** (clock) server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
+  /** server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
   t?: number;
-  /** (loot) server capability bits (FX_LOOT); old servers omit it */
+  /** server capability bits (FX_LOOT); old servers omit it */
   fx?: number;
   /** things lying about for anyone to pick up (src/drops/proto.ts); only to clients with FX_DROPS, old servers omit it */
   drops?: import("../drops/proto").WireDrop[];
@@ -371,7 +371,7 @@ export interface Welcome {
  */
 export type WireParked = [number, number, number, number, number, number, number, number, number];
 export const PARKED_LEN = 9;
-/** (carfix) taken: a player is driving this prop car (pose = where they got in), so others hide the parked copy; the
+/** taken: a player is driving this prop car (pose = where they got in), so others hide the parked copy; the
  *  next pose without it (where they left it) shows it again. Bits 5..7 were free and validParked allows them. */
 export const PK = { moving: 1, alarm: 2, flip: 4, airbag: 8, cracked: 16, taken: 32 } as const;
 /** A car left behind by its last driver is a resting parked pose again. */
@@ -454,7 +454,7 @@ export function nextRoom(room: string): string {
 const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 export function validLook(v: unknown): WireLook | null {
-  if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null; // (profiles) 12 = with the character extras
+  if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null; // 12 = with the character extras
   for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
   if (!isInt(v[5], 0, 15) || !isInt(v[6], 0, 2)) return null;
   if (v.length === 12 && !(isInt(v[7], 0, 0xffffff) && isInt(v[8], 0, 0xffffff) && isInt(v[9], 0, 255) && isInt(v[10], 0, 255) && isInt(v[11], 0, 0xffffff)))
@@ -471,7 +471,7 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
 const emoteSafe = (f: number): number => ((f & EMOTE_MASK) >>> EMOTE_SHIFT > EMOTE_MAX ? f & ~EMOTE_MASK : f);
 
 /**
- * (xc) Cross-country skiing on the wire: in mode "ski" (no vehicle) WireState.vcol is otherwise unused, so it carries
+ * Cross-country skiing on the wire: in mode "ski" (no vehicle) WireState.vcol is otherwise unused, so it carries
  * XC_TAG | skate << 22 | technique (bits 0..2, src/sim/xc.ts XT) | stroke period in cs (bits 8..15) | sink 0..15
  * (bits 16..19). Old clients ignore it (they draw downhill skis); the server clears anything malformed (xcSafe).
  */
@@ -486,10 +486,10 @@ export const xcToWire = (tech: number, skate: boolean, period: number, sink: num
   (Math.max(0, Math.min(15, Math.round(sink * 15))) << 16);
 export const xcFromWire = (v: number): { tech: number; skate: boolean; period: number; sink: number } | null =>
   v & XC_TAG ? { tech: v & 7, skate: (v & XC_SKATE) !== 0, period: ((v >> 8) & 255) / 100, sink: ((v >> 16) & 15) / 15 } : null;
-/** (xc) vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
+/** vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
 export function xcSafe(mode: number, veh: number, vcol: number): number {
   if (!(vcol & XC_TAG)) return vcol;
-  if (veh !== 0) return vcol; // (carfix) in a vehicle vcol is the paint 0xRRGGBB: bit 23 is just a bright red channel
+  if (veh !== 0) return vcol; // in a vehicle vcol is the paint 0xRRGGBB: bit 23 is just a bright red channel
   if (MODES[mode] !== "ski") return 0;
   if (vcol & ~(XC_TAG | XC_SKATE | 0xfffff) || (vcol & 0xf8) !== 0) return 0; // bits 3..7 and 20..21 unused
   if (((vcol >> 8) & 255) < 20) return 0;
@@ -510,10 +510,10 @@ export function validState(a: unknown[], from = 0): WireState | null {
     clampInt(a[from + 4], 0, MODES.length - 1),
     clampInt(a[from + 5], 0, 30000),
     clampInt(a[from + 6], 0, 100),
-    lootFlagsSafe(emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX))), // (loot)
+    lootFlagsSafe(emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX))),
     clampInt(a[from + 8], -100, 100),
     clampInt(a[from + 9], 0, VEHICLES.length),
-    xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)), // (xc) XC code in ski mode
+    xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)), // XC code in ski mode
     interior,
   ];
 }
@@ -524,7 +524,7 @@ export const rideDriver = (vcol: number): number => vcol >> 2;
 export const rideSeat = (vcol: number): number => vcol & 3;
 
 /**
- * (ride) Riding a reindeer (src/player/reindeerRide.ts): mode "walk", veh 0, outdoors, and WireState.vcol (otherwise
+ * Riding a reindeer (src/player/reindeerRide.ts): mode "walk", veh 0, outdoors, and WireState.vcol (otherwise
  * unused there) = MOUNT_TAG | reindeer size 0..15 (bits 0..3, scale 0.7 + n * 0.025) | herd tint 0..7 (bits 4..6) |
  * bucking (bit 7) | head down grazing (bit 8). Bits 20..23 = 0101: never an XC code (bit 23), so today's servers pass it
  * through unchanged (validState / xcSafe); old clients ignore it and draw a runner. speed / steer / yaw are the
@@ -532,13 +532,13 @@ export const rideSeat = (vcol: number): number => vcol & 3;
  */
 export const MOUNT_TAG = 0x500000;
 export const MOUNT_TAG_MASK = 0xf00000;
-// (join) vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
+// vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
 // a lit torch, a sparkler, lying in the snow (mode "walk" / "ski", only when no other code is set). Never bit 23: no
 // worker change. Reserved so far: 0x100000 join, 0x500000 ride, 0x600000 sled, 0x700000 climb; 0x200000-0x400000 free.
-// (sled) vcol tag 0x600000 (bits 20..23 = 0110) is taken by the sled hill: riding a sled (mode "ski", F.seated) /
+// vcol tag 0x600000 (bits 20..23 = 0110) is taken by the sled hill: riding a sled (mode "ski", F.seated) /
 // carrying one (mode "walk"). Layout in src/sledhill/wire.ts. Like MOUNT_TAG it never sets bit 23: no worker change.
 export const mountToWire = (scale: number, tint: number, buck: boolean, graze: boolean, hop = false): number =>
-  MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0); // (ride) bit 9: jumping a fence / bank
+  MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0); // bit 9: jumping a fence / bank
 export const mountFromWire = (v: number): { scale: number; tint: number; buck: boolean; graze: boolean; hop: boolean } | null =>
   (v & MOUNT_TAG_MASK) === MOUNT_TAG
     ? { scale: 0.7 + (v & 15) * 0.025, tint: (v >> 4) & 7, buck: (v & 128) !== 0, graze: (v & 256) !== 0, hop: (v & 512) !== 0 }
@@ -552,7 +552,7 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
 
 // ---------------------------------------------------------------- (social) "do it together" invitations (src/social)
 /**
- * (social) Client -> server
+ * Client -> server
  *   ["v", to, act, x, z, interior, label, need]  invite player `to` (0 = everyone else in the room) to an activity:
  *                                            act [a-z]{2,12} (src/social ACTS; unknown ones are shown generically so new
  *                                            activities need no server change), x/z = meeting point (cm, world; within
@@ -561,7 +561,7 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
  *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
  *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
  *   ["u", act]                               withdraw my open invites for act (slots filled / activity over); <= 1 per s
- * (social) Server -> client (old clients ignore unknown tags, so PROTO stays 1)
+ * Server -> client (old clients ignore unknown tags, so PROTO stays 1)
  *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender)
  *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
  *   ["U", fromId, act]                       (to players holding an invite from fromId) that invite is withdrawn
@@ -583,7 +583,7 @@ export interface WireInvite {
   need: number;
 }
 
-/** (social) Validate an invite payload (the array after the "v" / "V…nick" prefix, starting at `from`). Null if malformed. */
+/** Validate an invite payload (the array after the "v" / "V…nick" prefix, starting at `from`). Null if malformed. */
 export function validInvite(a: unknown[], from = 1): WireInvite | null {
   if (a.length - from !== 7) return null;
   const [to, act, x, z, interior, label, need] = a.slice(from);
@@ -596,7 +596,7 @@ export function validInvite(a: unknown[], from = 1): WireInvite | null {
 
 // ---------------------------------------------------------------- (pee) snow writing over the quest relay
 /**
- * (pee) Snow writing + distance contest ride on the quest relay ("q" / "Q") with questId "pee" (old clients ignore
+ * Snow writing + distance contest ride on the quest relay ("q" / "Q") with questId "pee" (old clients ignore
  * unknown quest ids, old servers relay it as a plain quest message; PROTO stays 1). Sender outdoors on foot, peeing
  * (PEE_EMOTE_WIRE in its state flags now or within PEE_GRACE_MS), positions within PEE_RANGE_CM of its last state:
  *   mark [xCm, zCm, pts…]          stroke points around (x, z): 1..6 strings of 3-char points (PEE_ALPHABET, base 64:
@@ -611,7 +611,7 @@ export const PEE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
 /** points per stroke string (3 chars each) */
 export const PEE_PTS_PER_STR = 10;
 
-/** (pee) Server-side check of a pee message on top of validQuest. `recent` = the sender is / was just peeing. */
+/** Server-side check of a pee message on top of validQuest. `recent` = the sender is / was just peeing. */
 export function validPee(op: string, data: QuestData, s: WireState | null, recent: boolean): boolean {
   if (!s || s[11] || s[4] !== 0 || !recent) return false;
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
@@ -629,14 +629,14 @@ export function validPee(op: string, data: QuestData, s: WireState | null, recen
 }
 
 /**
- * (hunt) Hunting kills on the quest relay (qid HUNT_QID; old servers relay it as a plain quest message, PROTO stays 1):
+ * Hunting kills on the quest relay (qid HUNT_QID; old servers relay it as a plain quest message, PROTO stays 1):
  *   mark [xCm, zCm, kind]   I killed a small forest animal there (kind = index in src/npc/forestLife.ts ANIMAL_KINDS,
  *                           0..HUNT_KINDS-1), within HUNT_RANGE_CM of my last state, outdoors. Others near it see it drop.
  */
 export const HUNT_QID = "hunt";
 export const HUNT_KINDS = 10;
 export const HUNT_RANGE_CM = 20000;
-/** (hunt) Server-side check of a hunt message on top of validQuest. */
+/** Server-side check of a hunt message on top of validQuest. */
 export function validHunt(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11] || op !== "mark" || data.length !== 3) return false;
   const n = (i: number, lo: number, hi: number) =>
@@ -648,14 +648,14 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
 // ---------------------------------------------------------------- (tours) other players' tours over the quest relay
 
 /**
- * (tours) A rider tells the room where the NPCs of their tour are (src/tours/remote.ts), questId "tours":
+ * A rider tells the room where the NPCs of their tour are (src/tours/remote.ts), questId "tours":
  *   prog  [10..15, guideS, guideV, tail0S, tail0V, tail1S, tail1V]   snowmobile safari convoy (dm along the loop, cm/s)
  *   prog  [40, sled]                                                 at the lake shore on an aurora hunt
  *   leave [code]                                                     that tour is over
  * Nothing is stored; servers without this check relay it all the same (validQuest), clients ignore what they don't know.
  */
 export const TOURS_QID = "tours";
-/** (tours) Server-side check of a tours message on top of validQuest: outdoors, known shape, sane numbers. */
+/** Server-side check of a tours message on top of validQuest: outdoors, known shape, sane numbers. */
 export function validTours(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11]) return false;
   const n = (i: number, lo: number, hi: number) =>
@@ -668,7 +668,7 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
   return true;
 }
 
-/** (pee) stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
+/** stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
   const ix = Math.round(dx * 50) + 256,
     iz = Math.round(dz * 50) + 256;
@@ -690,7 +690,7 @@ export function peeDecode(str: string, out: number[]): void {
 
 // ---------------------------------------------------------------- (conga) player conga lines over the quest relay
 /**
- * (conga) Player-led conga lines (src/player/conga.ts) ride on the quest relay ("q" / "Q") with questId
+ * Player-led conga lines (src/player/conga.ts) ride on the quest relay ("q" / "Q") with questId
  * "congaline" (not "conga": that id is the co-op quest in src/quests/coop.ts). data[0] is always the head (leader):
  *   roster [head, run, m1..m6]   head: the player members in line order (resent every few s while leading = heartbeat)
  *   join   [head, run]           a player asks to join at the tail (the head checks the distance and the cap)
@@ -699,7 +699,7 @@ export function peeDecode(str: string, out: number[]): void {
  */
 export const CONGA_QID = "congaline";
 export const CONGA_MAX_PLAYERS = 6;
-/** (conga) Server-side check of a conga message on top of validQuest: on foot / indoors, host-only roster. */
+/** Server-side check of a conga message on top of validQuest: on foot / indoors, host-only roster. */
 export function validConga(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (!s || !n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather"; // snow amount / wind / particle budget
-import { quality } from "../render/quality"; // (style) near-flake layer on Medium / High
+import { quality } from "../render/quality"; // near-flake layer on Medium / High
 
 const FOG_PARS_V = "#include <fog_pars_vertex>";
 const FOG_V = "#include <fog_vertex>";
@@ -83,7 +83,7 @@ export class Snowfall {
     this.points.frustumCulled = false;
     this.points.renderOrder = 20;
     this.points.name = "snowfall";
-    this.near = this.nearLayer(); // (style)
+    this.near = this.nearLayer();
     this.points.add(this.near.points);
   }
 
@@ -154,7 +154,7 @@ export class Snowfall {
 
   setNight(n: number): void {
     this.mat.uniforms.uBright.value = 1.0 - 0.3 * n;
-    this.near.mat.uniforms.uBright.value = 0.85 - 0.3 * n; // (style)
+    this.near.mat.uniforms.uBright.value = 0.85 - 0.3 * n;
   }
 
   /** `exposure` 0..1: how windy/exposed the camera is (fell top). */
@@ -176,7 +176,7 @@ export class Snowfall {
     this.points.visible = n > 0;
     u.uDensity.value = 1;
     u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow); // big wet flakes in heavy snow
-    // (style) near layer follows the same snow amount and wind
+    // near layer follows the same snow amount and wind
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;
     this.near.points.visible = on;

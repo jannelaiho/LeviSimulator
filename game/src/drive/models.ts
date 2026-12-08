@@ -48,11 +48,11 @@ export interface VehicleModel {
   frontWheels: THREE.Object3D[];
   wheels: THREE.Object3D[];
   tail: THREE.MeshBasicMaterial;
-  /** (vehicles) headlamp lenses: dim when parked, bright (blooming) when driven at night - see setModelLights */
+  /** headlamp lenses: dim when parked, bright (blooming) when driven at night - see setModelLights */
   head: THREE.MeshBasicMaterial;
-  /** (vehicles) its own copy of VMAT.light (markers, LED signs): off while parked, see setModelLights */
+  /** its own copy of VMAT.light (markers, LED signs): off while parked, see setModelLights */
   lamp?: THREE.MeshBasicMaterial;
-  /** (vehicles) the shape it was built from (lamp positions for the low-tier glow) */
+  /** the shape it was built from (lamp positions for the low-tier glow) */
   shape?: VShape;
   blue: THREE.MeshBasicMaterial[];
   beam: THREE.Mesh | null;
@@ -117,7 +117,7 @@ function labelTexture(text: string, bg: string, fg: string, w = 256, h = 64): TH
   g.font = `bold ${Math.round(h * 0.7)}px sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, w / 2, h / 2 + 2, w - 8); // (vehicles) long labels squeeze instead of clipping
+  g.fillText(text, w / 2, h / 2 + 2, w - 8); // long labels squeeze instead of clipping
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -131,7 +131,7 @@ function labelMat(text: string, bg: string, fg: string): THREE.MeshBasicMaterial
 }
 
 /**
- * (vehicles) Build a model from a shared shape (src/drive/vehicleLook.ts). Parts are merged per material class and per
+ * Build a model from a shared shape (src/drive/vehicleLook.ts). Parts are merged per material class and per
  * crash zone (front / middle / rear) so src/drive/crash.ts can still dent, shift and drop them; bumpers, the body shell,
  * the cabin, snow slabs and steering groups stay separate meshes. Merged geometries are cached per shape and shared.
  */
@@ -444,11 +444,11 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
 }
 
 /**
- * (vehicles) Lamps: headlights dim when off, bright enough to bloom at night when on; tail lights (colour already set by
+ * Lamps: headlights dim when off, bright enough to bloom at night when on; tail lights (colour already set by
  * the caller) get the same night boost. `dark` 0 day .. 1 night.
  */
 export function setModelLights(m: VehicleModel, on: boolean, dark: number): void {
-  // (vehicles) parked = lights off: the unlit lenses follow the scene light instead of glowing in the dark
+  // parked = lights off: the unlit lenses follow the scene light instead of glowing in the dark
   const off = lensOff(dark);
   if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(0.8 + 2.8 * dark);
   else m.head.color.setHex(0xb8bcc0).multiplyScalar(off);

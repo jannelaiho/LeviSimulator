@@ -1,5 +1,5 @@
 /**
- * (voice) Proximity voice chat, server side: a validated signalling relay + short-lived TURN credentials + a hard
+ * Proximity voice chat, server side: a validated signalling relay + short-lived TURN credentials + a hard
  * zero-cost guard. The server never sees audio (media is DTLS-SRTP through Cloudflare's TURN relays, end to end),
  * nothing here is logged or stored except the byte budget ledger.
  *
@@ -16,7 +16,7 @@
  * When a cap would be crossed, no new credentials are minted ("resting") and existing ones expire within the TTL.
  */
 import {
-  activeCall, // (call)
+  activeCall,
   callLinked,
   callOp,
   validCall,
@@ -25,7 +25,7 @@ import {
   cleanIceServers,
   filterSdp,
   reserveBudget,
-  budgetSource, // (voice3)
+  budgetSource,
   validSignal,
   VOICE_CRED_MIN_MS,
   VOICE_DAY_GB,
@@ -58,7 +58,7 @@ export interface VoiceEnv {
 
 /** per-connection runtime voice state (in memory; the on/off flag itself lives in the attachment as `v`) */
 export interface VoiceConn extends CallSlot {
-  // (call) CallSlot: the player's phone call state
+  // CallSlot: the player's phone call state
   /** approved pairs: peer id -> last valid offer / answer (ms) */
   pairs: Map<number, number>;
   sigTok: number;
@@ -71,7 +71,7 @@ export interface VoiceConn extends CallSlot {
 
 /** What the room hands us (structural: room.ts's Conn / Attachment fit). */
 export interface VConn {
-  a: { id: number; s: WireState | null; v?: 1 /** (voice2) has a microphone open */; vt?: 1 /** (call) */; nick?: string };
+  a: { id: number; s: WireState | null; v?: 1 /** has a microphone open */; vt?: 1; nick?: string };
   voice?: VoiceConn;
 }
 
@@ -91,25 +91,25 @@ const ON_MIN_MS = 1500;
 
 /** Cloudflare API calls give up after this long (then: no credentials, "unavailable") */
 const API_TIMEOUT_MS = 5000;
-let fellBack = false; // (voice3) the analytics fallback warning was logged (reset once a fresh figure is back)
+let fellBack = false; // the analytics fallback warning was logged (reset once a fresh figure is back)
 /** room-wide credential bucket: burst ROOM_MINT_BURST, then one per ROOM_MINT_EVERY_MS (keyed by the room's conns map).
- *  (voice2) sized for a full room (ROOM_CAP 40) all needing one at once; each player then needs one per ~17 min */
+ * sized for a full room (ROOM_CAP 40) all needing one at once; each player then needs one per ~17 min */
 const ROOM_MINT_BURST = 40;
 const ROOM_MINT_EVERY_MS = 2000;
-/** (voice2) talker flag changes: at most one per this many ms per player (the client retries until echoed) */
+/** talker flag changes: at most one per this many ms per player (the client retries until echoed) */
 const TALK_MIN_MS = 500;
 const roomMints = new WeakMap<object, { tok: number; t: number }>();
 
 const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG_BURST, sigT: Date.now(), onT: 0, credT: 0 });
 
-const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) }); // (call)
+const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) });
 
 /** Handles "a" / "i" / "d" / "z" (call). Returns true if the tag was a voice message. */
 export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[], now: number): boolean {
   if (!VOICE_SERVER_ON) return m[0] === "a" || m[0] === "i" || m[0] === "d" || m[0] === "z"; // switched off: swallow silently
   switch (m[0]) {
     case "z": {
-      // (call) ring / cancel / accept / decline / hangup: proto.ts callOp is the state machine (same room = same DO)
+      // ring / cancel / accept / decline / hangup: proto.ts callOp is the state machine (same room = same DO)
       const v = vc(c);
       v.sigTok = Math.min(SIG_BURST, v.sigTok + ((now - v.sigT) / 1000) * SIG_RATE);
       v.sigT = now;
@@ -129,7 +129,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const v = vc(c);
       const on = m[1] === 1;
       if (m[1] !== 0 && m[1] !== 1) return (R.strike(ws, c, 1), true);
-      // (voice2) ["a", 1, talker]: talker = 1 while the player has a microphone open (only pairs with a talker connect)
+      // ["a", 1, talker]: talker = 1 while the player has a microphone open (only pairs with a talker connect)
       const talk = on && m[2] === 1 ? 1 : 0;
       const was = !!c.a.v,
         wasT = c.a.vt ? 1 : 0;
@@ -155,7 +155,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         for (const [w2, o] of R.conns) {
           if (!o.a.id) continue;
           if (o === c) {
-            R.send(ws, ["A", c.a.id, 1, c.a.vt ? 1 : 0]); // (voice2) echo: the client knows what the server has
+            R.send(ws, ["A", c.a.id, 1, c.a.vt ? 1 : 0]); // echo: the client knows what the server has
             continue;
           }
           if (o.a.v) R.send(ws, ["A", o.a.id, 1, o.a.vt ? 1 : 0]);
@@ -179,7 +179,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       rb.tok -= 1;
       v.credT = now;
       void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => {
-        // (meetroom) the interior sizes the reservation
+        // the interior sizes the reservation
         if (!c.a.v) return; // turned off meanwhile
         if (r.ok) {
           v.turnUser = r.user;
@@ -208,7 +208,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         if (approved) R.send(tw, ["D", c.a.id, "b", ""]);
         return true;
       }
-      // (call) an accepted call between exactly these two may signal at any distance in the room
+      // an accepted call between exactly these two may signal at any distance in the room
       const viaCall = m[4] === "c" && callLinked(side(c), side(t), now);
       const near = nearEnough(c.a.s, t.a.s);
       if (!(viaCall || near === true || (near === null && approved))) return true;
@@ -246,7 +246,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
     if (ws) R.save(ws, c);
   }
   if (v) {
-    // (call) a call ends when either side leaves the room or turns voice off
+    // a call ends when either side leaves the room or turns voice off
     const call = activeCall(v, Date.now());
     if (call) {
       v.call = null;
@@ -281,7 +281,7 @@ async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
     const r = await stub.fetch("https://voice/voice-budget", {
       method: "POST",
-      body: JSON.stringify({ bytes: voiceReserveBytes(interior) }) /* (meetroom) more peers there */,
+      body: JSON.stringify({ bytes: voiceReserveBytes(interior) }) /* more peers there */,
     });
     const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
     if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };
@@ -369,7 +369,7 @@ async function reserve(
 ): Promise<Response> {
   const st: BudgetState = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
   if (real !== null) (st.real = real.month), (st.realDay = real.day), (st.realT = now);
-  // (voice3) usage figure missing or stale: voice keeps running on the estimate ledger (same caps); one warning per fallback
+  // usage figure missing or stale: voice keeps running on the estimate ledger (same caps); one warning per fallback
   const src = analytics ? budgetSource(st, now) : "estimate";
   if (analytics && src !== "real" && !fellBack) console.warn("[voice] usage figure unavailable: budget on the estimate");
   if (analytics) fellBack = src !== "real";
@@ -386,7 +386,7 @@ async function realEgress(env: VoiceEnv, now: number): Promise<{ month: number; 
   if (!/^[0-9a-f]{32}$/i.test(acct)) return null;
   const d = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   // values inlined (account id checked above, dates generated here): no variable type names to get wrong
-  // (voice2) two sums via GraphQL aliases: the last 30 days and today (UTC)
+  // two sums via GraphQL aliases: the last 30 days and today (UTC)
   const q = `{viewer{accounts(filter:{accountTag:"${acct}"}){m:callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now - 29 * 86_400_000)}",date_leq:"${d(now)}"}){sum{egressBytes}} t:callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now)}",date_leq:"${d(now)}"}){sum{egressBytes}}}}}`;
   try {
     const r = await fetch("https://api.cloudflare.com/client/v4/graphql", {

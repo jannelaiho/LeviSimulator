@@ -1,5 +1,5 @@
 /**
- * (fight2) Melee moves: one table for the player, the other players and the NPCs. Pure TS (no three.js): the sim
+ * Melee moves: one table for the player, the other players and the NPCs. Pure TS (no three.js): the sim
  * (src/sim/brawl.ts) reads the timings, the render side poses them (src/combat/poses.ts) and sweeps the limbs
  * (src/combat/hit.ts).
  *

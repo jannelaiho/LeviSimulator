@@ -1,5 +1,5 @@
 /**
- * (scores) The one place game systems report a competitive result ("I skied 87 km/h", "I shot a 310 kg moose").
+ * The one place game systems report a competitive result ("I skied 87 km/h", "I shot a 310 kg moose").
  * Systems call reportScore(); the leaderboard system (src/scores) listens with onScore() and decides what is a
  * personal best, what goes to the server, and what to show. Reporting is always safe and cheap: no listener, no effect.
  *

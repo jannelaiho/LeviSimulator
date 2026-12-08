@@ -1,5 +1,5 @@
 /**
- * (scores) Kunniataulu, the leaderboards. Game systems only ever call reportScore() (./report.ts); this module
+ * Kunniataulu, the leaderboards. Game systems only ever call reportScore() (./report.ts); this module
  * listens and does the rest:
  *   - personal bests per character, kept in this browser (./store.ts): they work offline
  *   - submission to the global tables (worker/scores.ts, /api/scores) while online: batched, only scores that beat
@@ -16,7 +16,7 @@
  *   phone.scoresApp = scores.phoneApp();      and      scores.update(dt, state, playing) once a frame
  * Debug: window.__leviScores (with ?debug).
  */
-import { notify } from "../ui/notif"; // (notif)
+import { notify } from "../ui/notif";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { boardOf, BOARDS, type BoardDef } from "./boards";
@@ -163,7 +163,7 @@ export class Scores {
       this.log.push(`pb ${def.id} ${value}`);
       // worth a toast: the first mark, or a real step up (not 0.1 km/h more than yesterday)
       if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) {
-        // (cards) quiet boards: no toast
+        // quiet boards: no toast
         this.notes.set(def.id, { def, v: value, old: this.notes.get(def.id)?.old ?? old?.v });
         // online, the server's answer (rank, #1) goes in the same toast: wait for it, but not for ever
         this.noteT = this.uploads && this.o.net.client.isOnline ? 7 : 1;
@@ -264,7 +264,7 @@ export class Scores {
       if (!news) continue;
       const note = this.notes.get(def.id);
       if (note && note.v === q.v) note.rank = news;
-      else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good"); // (cards) quiet boards: chat only // a #1 without a personal best (e.g. this week's lead)
+      else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good"); // quiet boards: chat only // a #1 without a personal best (e.g. this week's lead)
     }
     this.announce();
     this.store.touch();
@@ -362,7 +362,7 @@ export class Scores {
     if (m[0] !== "s" || !def || !nick || typeof value !== "number" || !p) return;
     this.sum = null;
     const scope = p === "a" ? "the all-time record" : p === "w" ? "this week's lead" : "today's lead";
-    if (def.quiet) return; // (cards) quiet boards: no chat line, no toast (the lead changes with every pack)
+    if (def.quiet) return; // quiet boards: no chat line, no toast (the lead changes with every pack)
     this.o.net.chat.line("sys", `Kunniataulu: ${nick} takes ${scope} on ${def.title} with ${fmtScore(def, value)}.`);
     if (nick === this.o.net.id.nick) return;
     const c = this.mine();
@@ -373,7 +373,7 @@ export class Scores {
     if (p === "a") seen.a = 2;
     else seen.w = 2;
     this.store.touch();
-    if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return; // (notif) a phone notification; the toast when they're off
+    if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return; // a phone notification; the toast when they're off
     this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}. Are you going to stand for that?`, "bad");
   }
 }

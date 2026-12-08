@@ -1,5 +1,5 @@
 /**
- * (loot) Sim side of the found things: plain serialisable state on SimState.loot (optional: old saves lack it).
+ * Sim side of the found things: plain serialisable state on SimState.loot (optional: old saves lack it).
  *
  *  - taken: which of today's loot spots are gone (yours and, online, everyone's in the room); `key` = room + world
  *    day, so a new day (or another room) starts with a full world again.
@@ -157,7 +157,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
         if (--it.n <= 0) L.pocket.splice(L.pocket.indexOf(it), 1);
       };
       switch (it.id) {
-        // (loot) stats.warmth / energy are pinned at 100 every tick (sim/index.ts: "no cold, no tiredness"), so these
+        // stats.warmth / energy are pinned at 100 every tick (sim/index.ts: "no cold, no tiredness"), so these
         // work on what does vary: the chill without a jacket (sim/coat.ts), the phone battery in a cold snap
         // (weather/state.ts), how drunk you are, and getting over a beating (sim/brawl.ts)
         case "thermos":

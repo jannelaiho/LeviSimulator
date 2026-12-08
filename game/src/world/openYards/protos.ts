@@ -1,4 +1,4 @@
-// (yards) New low-poly prototypes for the open-area dressing (front = +z, x along the long side). Same style as
+// New low-poly prototypes for the open-area dressing (front = +z, x along the long side). Same style as
 // props.ts / yards.ts: flat vertex colours, snow caps on everything, merged into the props' chunk meshes.
 import * as THREE from "three";
 import { C, Proto, box, cyl, deform, rod, sphere, type Part } from "../mesh";

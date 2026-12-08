@@ -3,8 +3,8 @@
  * online players roughly agree on what is on where (no network traffic needed).
  * Times are absolute game minutes (Day 1 00:00 = 0). 1 game minute = 1 real second.
  */
-import { eventOfDay } from "../weather/events"; // (wx)
-import { season } from "../season"; // (wx)
+import { eventOfDay } from "../weather/events";
+import { season } from "../season";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import { doorFront, type Places } from "./places";
@@ -27,7 +27,7 @@ export type HappeningKind =
   | "bigair"
   | "karaoke"
   | "derby"
-  | "snowfight"; // (snowball)
+  | "snowfight";
 
 export interface Happening {
   id: string;
@@ -47,15 +47,15 @@ export interface Happening {
   /** not listed in "Today in Levi" before it starts */
   surprise?: boolean;
   /**
-   * (clock) Online: minutes from this character's clock to the shared world clock (whole days). The plan is built
+   * Online: minutes from this character's clock to the shared world clock (whole days). The plan is built
    * for the world day and shifted onto the character's clock; seeds use seedT(h) so every player draws the same.
    */
   wofs?: number;
 }
 
-/** (clock) The happening's start on the shared world clock (= h.start offline): seed everything per-event from this. */
+/** The happening's start on the shared world clock (= h.start offline): seed everything per-event from this. */
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
-/** (clock) World day number of the happening (= trip day offline). */
+/** World day number of the happening (= trip day offline). */
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
 const SEED = 0x1e71;
@@ -78,7 +78,7 @@ const KINDS: HappeningKind[] = [
   "karaoke",
   "derby",
   "snowfight",
-]; // (snowball) append only: the index salts r()
+]; // append only: the index salts r()
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -130,13 +130,13 @@ export function dayPlan(day: number, P: Places): Happening[] {
       surprise,
     });
   };
-  const storm = eventOfDay(day, season().id) || eventOfDay(day - 1, season().id)?.kind === "blizzard" ? null : stormOf(day); // (wx) no extra whiteout on a weather-event day / its powder morning
+  const storm = eventOfDay(day, season().id) || eventOfDay(day - 1, season().id)?.kind === "blizzard" ? null : stormOf(day); // no extra whiteout on a weather-event day / its powder morning
   if (storm) add("storm", "🌨️", "Whiteout warning", "on the whole fell", "lifts on hold, visibility: your own nose", P.square, storm[0] / 60, storm[1] / 60, 60);
 
   // morning bus + afternoon bus
-  // (busfix) 1 game minute = 1 real second: the coach needs about a minute to drive in and another 40 s to let 14 people
+  // 1 game minute = 1 real second: the coach needs about a minute to drive in and another 40 s to let 14 people
   // off at one every couple of seconds, so the happening lasts 1 h 45 (was 36 min: the whole thing ran at 60 x speed)
-  const wxe = eventOfDay(day, season().id); // (wx) a blizzard makes the tour bus 45 min late (the same for everyone)
+  const wxe = eventOfDay(day, season().id); // a blizzard makes the tour bus 45 min late (the same for everyone)
   const late = (h: number) => (wxe?.kind === "blizzard" && D + h * 60 >= wxe.start - 60 && D + h * 60 < wxe.end ? 0.75 : 0);
   const bus = (h: number, salt: number) =>
     add(
@@ -176,10 +176,10 @@ export function dayPlan(day: number, P: Places): Happening[] {
     12.5,
     17,
     30,
-  ); // (snowball) matches back to back (src/snowball)
+  ); // matches back to back (src/snowball)
   add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
   {
-    // (season) Christmas: Joulupukki's evening round in December (advent + Christmas weeks), twice in the densest weeks
+    // Christmas: Joulupukki's evening round in December (advent + Christmas weeks), twice in the densest weeks
     const xm = season().xmas;
     if (xm >= 0.75)
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
@@ -244,7 +244,7 @@ export function auroraForecast(plan: Happening[]): string {
 
 /** Who wins the reindeer race (deterministic per event). Underdogs win more than they should. */
 export function raceOrder(h: Happening): number[] {
-  const day = seedDay(h); // (clock)
+  const day = seedDay(h);
   const idx = REINDEER.map((_, i) => i);
   const score = idx.map((i) => r(day, "reindeer", 20 + i) * (1 + REINDEER_ODDS[i] * 0.05) + (i === 5 && r(day, "reindeer", 40) < 0.2 ? 2 : 0));
   return idx.sort((a, b) => score[b] - score[a]);

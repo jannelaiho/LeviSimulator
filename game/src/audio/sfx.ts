@@ -95,7 +95,7 @@ function voice(
 def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   const run = Math.min(1, Math.max(0, ((o.speed ?? 1.6) - 1.5) / 4)); // 0 = stroll, 1 = sprint
   if (v === 4) {
-    // (banks) boot punching into a packed plough bank: a dull whump, then the crust and grains compacting
+    // boot punching into a packed plough bank: a dull whump, then the crust and grains compacting
     burst(e, t, out, "lowpass", rnd(320, 480) * p, 0.8, 0.42 * g, 0.012, 0.16, true);
     for (let i = 0; i < 4; i++)
       burst(e, t + 0.03 + i * rnd(0.018, 0.04), out, "bandpass", rnd(900, 2400) * p, 1.4, 0.12 * g * (1 - i * 0.18), 0.003, rnd(0.03, 0.07));
@@ -178,13 +178,13 @@ def("groan", 1, 1.2, (e, t, out, g, p) => {
   voice(e, t, out, 150 * p, 95 * p, 620, 1050, 0.5 * g, 1.1);
 });
 
-// (fight2) a short effort / pain grunt (src/combat/sfx.ts); v 0 = effort ("hnh!"), 1 = hit ("oof")
+// a short effort / pain grunt (src/combat/sfx.ts); v 0 = effort ("hnh!"), 1 = hit ("oof")
 def("grunt", 3, 0.35, (e, t, out, g, p, v) => {
   const f = rnd(115, 165) * p;
   voice(e, t, out, f * (v ? 1.15 : 1), f * (v ? 0.7 : 0.9), v ? 560 : 700, v ? 950 : 1150, 0.42 * g, v ? 0.26 : 0.15);
   burst(e, t, out, "bandpass", 900, 1.5, 0.08 * g, 0.002, 0.06);
 });
-// (fight2) a block: forearm on forearm through thick jacket sleeves
+// a block: forearm on forearm through thick jacket sleeves
 def("block", 2, 0.25, (e, t, out, g, p) => {
   burst(e, t, out, "bandpass", 700 * p, 1.2, 0.5 * g, 0.001, 0.07, true);
   tone(e, t, out, "sine", 110 * p, 0.35 * g, 0.002, 0.08, 70);
@@ -613,7 +613,7 @@ def("gunshot", 6, 2.2, (e, t, out, g, p, v) => {
   burst(e, t, out, "lowpass", (v === 1 ? 700 : 1100) * p, 0.7, 0.95 * g, 0.001, v === 1 ? 0.6 : 0.42, true); // the boom
   burst(e, t + 0.012, out, "bandpass", 1800 * p, 0.9, 0.35 * g, 0.002, 0.18);
 });
-// (guns) working the bolt (v 0) / racking the pump (v 1) / an empty click (v 2)
+// working the bolt (v 0) / racking the pump (v 1) / an empty click (v 2)
 def("gunAction", 3, 0.5, (e, t, out, g, p, v) => {
   if (v === 2) {
     burst(e, t, out, "bandpass", 3800 * p, 4, 0.3 * g, 0.001, 0.025);
@@ -625,7 +625,7 @@ def("gunAction", 3, 0.5, (e, t, out, g, p, v) => {
   tone(e, t + d, out, "square", 240 * p, 0.04 * g, 0.001, 0.03);
 });
 
-// (conga) src/player/conga.ts: a soft low drum on the kicks, a crowd "HEY!" on a kick right on the beat
+// src/player/conga.ts: a soft low drum on the kicks, a crowd "HEY!" on a kick right on the beat
 def("congaDrum", 2, 0.35, (e, t, out, g, p) => {
   tone(e, t, out, "sine", 140 * p, 0.28 * g, 0.004, 0.22, 70 * p);
   burst(e, t, out, "bandpass", 900 * p, 1.2, 0.05 * g, 0.002, 0.05);
@@ -708,7 +708,7 @@ def("owlHoot", 3, 1.8, (e, t, out, g, p) => {
   tone(e, t + 1.1, out, "sine", 320 * p, 0.22 * g, 0.05, 0.45, 280 * p);
 });
 
-// (throw) a wooden chair hitting the floor: a hollow knock, then a leg or two clattering after it
+// a wooden chair hitting the floor: a hollow knock, then a leg or two clattering after it
 def("woodKnock", 6, 0.6, (e, t, out, g, p) => {
   tone(e, t, out, "triangle", rnd(190, 240) * p, 0.35 * g, 0.001, 0.09, 120 * p);
   burst(e, t, out, "bandpass", rnd(700, 950) * p, 2.5, 0.4 * g, 0.001, 0.07);
@@ -719,7 +719,7 @@ def("woodKnock", 6, 0.6, (e, t, out, g, p) => {
   }
 });
 
-// (throw) an empty can: a thin aluminium tonk and a little rattle
+// an empty can: a thin aluminium tonk and a little rattle
 def("canClank", 4, 0.4, (e, t, out, g, p) => {
   tone(e, t, out, "sine", rnd(1900, 2500) * p, 0.12 * g, 0.001, 0.12);
   tone(e, t, out, "sine", rnd(3400, 4200) * p, 0.05 * g, 0.001, 0.08);
@@ -727,6 +727,6 @@ def("canClank", 4, 0.4, (e, t, out, g, p) => {
   burst(e, t + rnd(0.06, 0.1), out, "bandpass", 4200 * p, 4, 0.06 * g, 0.001, 0.025);
 });
 
-// (season) other modules may add their own procedural one-shots (season/fireworksAudio.ts) with the same building blocks
+// other modules may add their own procedural one-shots (season/fireworksAudio.ts) with the same building blocks
 export const defSfx = def;
 export { burst as sfxBurst, tone as sfxTone };

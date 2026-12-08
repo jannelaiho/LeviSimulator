@@ -1,5 +1,5 @@
 /**
- * (daily) Which challenges a day has. Deterministic: the same build gives everybody the same three (plus the bonus)
+ * Which challenges a day has. Deterministic: the same build gives everybody the same three (plus the bonus)
  * on the same Helsinki date, with no network. Pure, no DOM.
  *
  * The days form one chain from EPOCH, each day seeded from its number:

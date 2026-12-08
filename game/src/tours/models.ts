@@ -1,5 +1,5 @@
 /**
- * (tours) Procedural models for the safari base: sled dog, dog sled, reindeer sleigh, cargo sled, kennel, kota,
+ * Procedural models for the safari base: sled dog, dog sled, reindeer sleigh, cargo sled, kennel, kota,
  * snowmobile shelter, booking kiosk, trail stakes, fences, signs. Vertex-coloured, real sizes, every model faces -z
  * with its origin on the ground. No external assets.
  */

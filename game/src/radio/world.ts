@@ -1,5 +1,5 @@
 /**
- * (radio) Reading the game for the bulletins: a snapshot (RadioWorld) taken when a speech item airs, plus small
+ * Reading the game for the bulletins: a snapshot (RadioWorld) taken when a speech item airs, plus small
  * logs of what happened recently (crashes, poliisi matters, results). Read-only, client-side, no requests.
  * The weather / season read API (src/weather/report.ts, the (wx) agent) is loaded if it exists.
  */

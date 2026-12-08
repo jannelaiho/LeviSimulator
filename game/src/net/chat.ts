@@ -5,14 +5,14 @@ const CSS = `
 .net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
 .net-chat .ln{padding:4px 9px;background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
 .net-chat .ln.fade{opacity:0}
-.net-chat .ln.gone{display:none} /* (chatfade) faded lines leave the layout; the open log shows them again */
-.net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* (chatfade) history, wheel/touch scroll */
+.net-chat .ln.gone{display:none} /* faded lines leave the layout; the open log shows them again */
+.net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* history, wheel/touch scroll */
 .net-chat.open .ln{opacity:1!important;display:block!important}
-@media (prefers-reduced-motion: reduce){.net-chat .ln{transition:none}} /* (chatfade) */
+@media (prefers-reduced-motion: reduce){.net-chat .ln{transition:none}}
 .net-chat .ln b{font-weight:700;color:var(--sign)}
 .net-chat .ln.sys{color:var(--muted);font-style:italic}
 .net-chat .ln.err{color:var(--bad)}
-.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px;font-size:12px;font-style:normal} /* (chatts) */
+.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px;font-size:12px;font-style:normal}
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
@@ -28,7 +28,7 @@ const CSS = `
 .net-title input[type=checkbox]{accent-color:var(--sign);width:15px;height:15px;margin:0}
 `;
 
-// (chatfade) on-screen life of a line (ms from when it arrives here), lines shown at once, lines kept for the open log
+// on-screen life of a line (ms from when it arrives here), lines shown at once, lines kept for the open log
 const CHAT_SHOW_MS = 20_000;
 const SYS_SHOW_MS = 8_000;
 const FADE_MS = 600; // matches the .ln opacity transition
@@ -44,7 +44,7 @@ export class ChatUi {
   isOpen = false;
   onSubmit: (text: string) => void = () => {};
   onClose: () => void = () => {};
-  private fadeTimer = 0; // (chatfade)
+  private fadeTimer = 0;
 
   constructor(parent: HTMLElement) {
     if (!document.getElementById("net-css")) {
@@ -69,7 +69,7 @@ export class ChatUi {
     parent.append(this.log, this.inWrap, this.status);
     this.log.addEventListener("mousedown", (e) => {
       if (this.isOpen) e.preventDefault();
-    }); // (chatfade) clicking the open log keeps the input focused
+    }); // clicking the open log keeps the input focused
 
     // Keep keys away from the game while typing (keyup still bubbles so held keys get released).
     this.input.addEventListener("keydown", (e) => {
@@ -94,7 +94,7 @@ export class ChatUi {
     this.isOpen = true;
     this.inWrap.classList.add("show");
     this.log.classList.add("open");
-    for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt; // (chatfade) recent history again; faded lines fade again on close
+    for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt; // recent history again; faded lines fade again on close
     this.log.scrollTop = this.log.scrollHeight;
     this.input.value = prefill;
     // focus after the current keydown finished so the opening key isn't typed
@@ -106,21 +106,21 @@ export class ChatUi {
     this.isOpen = false;
     this.inWrap.classList.remove("show");
     this.log.classList.remove("open");
-    this.refresh(); // (chatfade) expired lines fade out again
+    this.refresh(); // expired lines fade out again
     this.input.value = "";
     this.input.blur();
     this.onClose();
   }
 
   /** kind: chat (nick + text), sys (italic info), err.
-   *  (chatts) at: server epoch ms the message was sent (shown in the viewer's local time); omitted = now (local
+   * at: server epoch ms the message was sent (shown in the viewer's local time); omitted = now (local
    *  sys/err lines); null or not a sane number (old history / old server) = no timestamp rather than a wrong one. */
   line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string, at?: number | null): void {
     const ln = document.createElement("div");
     ln.className = `ln ${kind}`;
-    const t = at === undefined ? Date.now() : at; // (chatts)
+    const t = at === undefined ? Date.now() : at;
     if (typeof t === "number" && Number.isFinite(t) && t > 0) {
-      const ts = document.createElement("span"); // (chatts) local wall-clock time the message was sent
+      const ts = document.createElement("span"); // local wall-clock time the message was sent
       ts.className = "ts";
       const d = new Date(t);
       ts.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -133,14 +133,14 @@ export class ChatUi {
       ln.append(b);
     }
     ln.append(document.createTextNode(text));
-    ln.dataset.until = String(Date.now() + (kind === "chat" ? CHAT_SHOW_MS : SYS_SHOW_MS)); // (chatfade)
+    ln.dataset.until = String(Date.now() + (kind === "chat" ? CHAT_SHOW_MS : SYS_SHOW_MS));
     this.log.append(ln);
     while (this.log.children.length > KEEP_MAX) this.log.firstElementChild!.remove();
     if (this.isOpen) this.log.scrollTop = this.log.scrollHeight;
     this.refresh();
   }
 
-  /** (chatfade) While closed: the newest SHOW_MAX unexpired lines stay, everything else fades and then leaves the
+  /** While closed: the newest SHOW_MAX unexpired lines stay, everything else fades and then leaves the
    *  layout. A line that faded stays faded (until = 0) except in the open log. One timer, for the next expiry. */
   private refresh(): void {
     clearTimeout(this.fadeTimer);

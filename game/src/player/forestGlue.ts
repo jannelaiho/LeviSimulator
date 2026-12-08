@@ -1,5 +1,5 @@
 /**
- * (forest) Game-side glue for the forest life (src/npc/forestLife.ts): tells the animals how the player moves,
+ * Game-side glue for the forest life (src/npc/forestLife.ts): tells the animals how the player moves,
  * hears the horn and loud emotes, turns the story beats into one short toast each, hands out the makkara and the
  * lost-tourist reward, leaves paw prints via src/fx/tracks.ts, lets moose react to a passing wolverine, and spots
  * animals in a Frostagram selfie. Debug: window.__levi.forest (spawnNear, scene, stats, …).

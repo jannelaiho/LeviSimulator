@@ -1,4 +1,4 @@
-// (daily) Daily challenges (src/daily). Two players online in one room. A: today's three (+ a bonus) are listed in
+// Daily challenges (src/daily). Two players online in one room. A: today's three (+ a bonus) are listed in
 // the Achievements app with the reset countdown, each one done pays a pack + money with one toast, all three pay the
 // bonus with the next card rare or better, the room gets one chat line (B sees it), a reload keeps it all and grants
 // nothing again, and the next day (test clock hook) brings a new list and the streak goes to 2.

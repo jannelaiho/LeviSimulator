@@ -1,4 +1,4 @@
-// (banks) Snow kicked up ploughing through snowbanks: puffs from boots wading / clambering, ski spray over a
+// Snow kicked up ploughing through snowbanks: puffs from boots wading / clambering, ski spray over a
 // bank, a big burst for a face-plant into one, and the bow wave of a car or snowmobile hitting one.
 // Render-only (Math.random is fine here); reads the sim state + world.snowBankAt.
 import type * as THREE from "three";

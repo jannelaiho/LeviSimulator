@@ -1,4 +1,4 @@
-// (intro3) The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
+// The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
 // the house), the shooting (a rifle in the forest, the moose it wakes, a flare at night, the pistol that brings
 // the poliisi) and the fighting (a street brawl with a thrown bottle, the bouncer's carry-out, a shove, the
 // arrest), plus the drunk walk home and the blackout. Each is a pure function of its own time, like the rest of

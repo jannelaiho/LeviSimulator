@@ -1,4 +1,4 @@
-// (intro2) The intro's actors, built from the game's own models: the jointed crowd rig (src/npc/rig.ts) posed with
+// The intro's actors, built from the game's own models: the jointed crowd rig (src/npc/rig.ts) posed with
 // the shared animation library, the drivable vehicle models (src/drive/models.ts), the reindeer meshes
 // (src/npc/reindeer.ts). Everything is placed as a pure function of shot time, so a shot looks the same every run.
 import * as THREE from "three";
@@ -32,7 +32,7 @@ export class Cast {
     }
     return l;
   }
-  /** (intro2) the tours' people, seeded as src/tours/view.ts seeds them (same faces, same jackets) */
+  /** the tours' people, seeded as src/tours/view.ts seeds them (same faces, same jackets) */
   tourLook(key: "guide" | "t1" | "t2" | "herder" | "aila"): Look {
     const T: Record<string, [number, Outfit, string | null, 0 | 1 | 2]> = {
       guide: [4102, "ski", "#d9a400", 1],
@@ -126,7 +126,7 @@ export class Car {
 }
 
 /**
- * (intro2) The police light bar's blue on the snow: the game has no dynamic lights, so a terrain-hugging grid
+ * The police light bar's blue on the snow: the game has no dynamic lights, so a terrain-hugging grid
  * (draped over the ground and the ploughed banks) is tinted additively by two beacon lobes turning round the car.
  */
 export class BlueWash {
@@ -203,7 +203,7 @@ export class Deer {
   private legs: THREE.Mesh[] = [];
   private static geo: ReturnType<typeof reindeerGeometries> | null = null;
   private static mat: THREE.MeshLambertMaterial | null = null;
-  /** (intro2) night glow like the crowd shader's (the fur reads as a black cut-out under street lights otherwise) */
+  /** night glow like the crowd shader's (the fur reads as a black cut-out under street lights otherwise) */
   static readonly glow = { value: 0 };
   static material(): THREE.MeshLambertMaterial {
     if (!Deer.mat) {

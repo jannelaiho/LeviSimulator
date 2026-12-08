@@ -1,5 +1,5 @@
 /**
- * (cards) Bufo cards: collectible cards of the community bufo emoji set (game/public/cards/CREDITS.txt).
+ * Bufo cards: collectible cards of the community bufo emoji set (game/public/cards/CREDITS.txt).
  * This module is the small, always-loaded part: it hands out packs and keeps the collection. Everything you
  * look at (the catalogue, the album phone app, the pack opening) is in ./album.ts, imported on first use, and
  * card images load one by one only when a card is shown.
@@ -30,7 +30,7 @@ import { day } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { World } from "../types";
 import { audio } from "../audio";
-import { PackNudge } from "./nudge"; // (fix3)
+import { PackNudge } from "./nudge";
 import { onScore, reportScore } from "../scores/report";
 import { boardOf } from "../scores/boards";
 import { CardStore, type CharCards } from "./store";
@@ -54,20 +54,20 @@ export interface CardsOptions {
   world: World;
   commands: Command[];
   getState: () => SimState;
-  toast: (text: string, kind?: "info" | "good" | "bad", after?: boolean, life?: number) => void; // (fix3) after: waits for a clear screen; life: ms on screen
+  toast: (text: string, kind?: "info" | "good" | "bad", after?: boolean, life?: number) => void; // after: waits for a clear screen; life: ms on screen
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
   /** the leaderboards' personal bests of a character, so an old record doesn't count as a new one */
   pbs?: (charId: string) => Record<string, { v: number }>;
   /** false while the HUD hides its toasts (start-up): the "pack earned" toast waits for it */
   toastReady?: () => boolean;
-  /** (fix3) the HUD root: unopened-pack badges / chip (./nudge.ts) */
+  /** the HUD root: unopened-pack badges / chip (./nudge.ts) */
   hudRoot?: HTMLElement;
-  /** (fix3) a HUD toast with markup / a tap action (the "open it now" offer) */
+  /** a HUD toast with markup / a tap action (the "open it now" offer) */
   notice?: (t: Toast) => void;
-  /** (fix3) open the phone on the Bufo Album */
+  /** open the phone on the Bufo Album */
   openAlbum?: () => void;
-  /** (fix3) busy in a way the state does not show (riding a reindeer): no offer now */
+  /** busy in a way the state does not show (riding a reindeer): no offer now */
   busy?: () => boolean;
 }
 
@@ -93,7 +93,7 @@ export class Cards {
   private loading: Promise<Album> | null = null;
   private pickups: Pickup[] = [];
   private earnedN = 0;
-  /** (fix3) unopened-pack badges and the first-pack how-to */
+  /** unopened-pack badges and the first-pack how-to */
   private nudge: PackNudge | null = null;
   private fullN = 0;
   /** performance.now() when the pending "pack earned" toast is due (0 = none); real time, so a paused game still shows it */
@@ -117,7 +117,7 @@ export class Cards {
       return push(...cs);
     };
     this.pickups = placePickups(o.world);
-    this.nudge = o.hudRoot ? new PackNudge(o.hudRoot) : null; // (fix3)
+    this.nudge = o.hudRoot ? new PackNudge(o.hudRoot) : null;
     if (location.search.includes("debug")) Object.assign(window, { __leviCards: this });
   }
 
@@ -151,7 +151,7 @@ export class Cards {
     return true;
   }
 
-  /** (achv) Quietly add up to n packs (claimed achievement rewards, src/achievements): no toast, no cooldown. Returns how many fit under MAX_PACKS. */
+  /** Quietly add up to n packs (claimed achievement rewards, src/achievements): no toast, no cooldown. Returns how many fit under MAX_PACKS. */
   grantPacks(n: number): number {
     const c = this.mine();
     const k = c ? Math.max(0, Math.min(Math.floor(n), MAX_PACKS - c.packs)) : 0;
@@ -165,7 +165,7 @@ export class Cards {
   }
 
   private onReport(board: string, value: number): void {
-    if (board.startsWith("cards.") || board.startsWith("achv.") || board.startsWith("daily.")) return; // (daily) nor is a challenge streak // (achv) achievement points are not a personal best worth a pack
+    if (board.startsWith("cards.") || board.startsWith("achv.") || board.startsWith("daily.")) return; // nor is a challenge streak // achievement points are not a personal best worth a pack
     const c = this.mine();
     const def = boardOf(board);
     if (!c || !def || !(value >= def.min && value <= def.max)) return;
@@ -230,7 +230,7 @@ export class Cards {
     const ch = playing ? this.o.char() : null;
     const c = ch ? this.store.of(ch.id) : null;
     this.drawPickups(c, state);
-    this.nudge?.update(dt, c?.packs ?? 0, state, playing); // (fix3)
+    this.nudge?.update(dt, c?.packs ?? 0, state, playing);
     if (!c || !ch) return;
     this.seed(ch.id, c);
     // a new game day: a free pack (also the first time you play)
@@ -257,7 +257,7 @@ export class Cards {
       }
     if (this.toastAt && performance.now() >= this.toastAt && (this.o.toastReady?.() ?? true)) {
       this.toastAt = 0;
-      // (fix3) after: never on top of another toast (the day-1 pack came with the intro's ski hint). Calm: the
+      // after: never on top of another toast (the day-1 pack came with the intro's ski hint). Calm: the
       // "open it now" offer; busy (skiing, driving, riding, a weapon, a fight, a minigame…): the short notice now and
       // the offer once when you next come to rest
       if (this.earnedN && this.canOffer(state)) this.offer(c.packs);
@@ -267,7 +267,7 @@ export class Cards {
       } else if (this.fullN) this.o.toast(`Card pack bag full (${MAX_PACKS}): open some`, "info", true);
       this.earnedN = this.fullN = 0;
     }
-    // (fix3) the offer held back while busy: once, when calm and nothing else is being said
+    // the offer held back while busy: once, when calm and nothing else is being said
     if (this.offerLater && c.packs > 0 && (this.offerT += dt) > 1) {
       this.offerT = 0;
       if (this.canOffer(state) && !document.querySelector(".toast:not(.out)")) {

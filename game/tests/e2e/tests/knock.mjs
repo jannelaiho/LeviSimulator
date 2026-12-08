@@ -1,4 +1,4 @@
-// (knock) Knocking props over on foot + building snowmen, two players in one room:
+// Knocking props over on foot + building snowmen, two players in one room:
 //  - G (shove) tips a bin over; B sees it go over (the relay);
 //  - F (jab) knocks a village snowman's head off, V (kick) flattens the rest;
 //  - a standing shove doesn't move a bench, a shove with a run-up does;
@@ -184,7 +184,7 @@ try {
       window.__levi.rig.yaw = 0;
     }, spot);
     await A.waitForTimeout(1200);
-    // (freeze) tipping the bench at a run can leave you on the ground for a moment: wait until you are up
+    // tipping the bench at a run can leave you on the ground for a moment: wait until you are up
     await until(A, () => /Roll a snowball/.test(document.querySelector(".hud-prompt")?.innerText ?? "") || null, null, 4000);
     const pr = await A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
     check(/Roll a snowball/.test(pr), `prompt offers Hold E (${JSON.stringify(pr)})`);

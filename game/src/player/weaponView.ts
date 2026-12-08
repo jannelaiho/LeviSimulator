@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
-import { lootWeaponModel } from "../loot/models"; // (loot)
+import { lootWeaponModel } from "../loot/models";
 import { HIP_H, type Look, type Pose } from "../npc/rig";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
@@ -74,15 +74,15 @@ export interface WeaponModel {
   axis: THREE.Vector3;
   /** how it lies in the world: leaning upright, flat on the snow, standing (chair) */
   rest: "lean" | "flat" | "stand";
-  /** (guns) direction in the forearm frame the axis points along (default: out of the fist, forward-down) */
+  /** direction in the forearm frame the axis points along (default: out of the fist, forward-down) */
   hold?: THREE.Vector3;
-  /** (guns) muzzle point (model coords) */
+  /** muzzle point (model coords) */
   muzzle?: THREE.Vector3;
-  /** (guns) held in both hands: the barrel is laid from the right hand through the left (placeHeld) */
+  /** held in both hands: the barrel is laid from the right hand through the left (placeHeld) */
   twoHand?: boolean;
 }
 
-/** (guns) the barrel lies along the forearm (the arm pose aims it: src/combat/weapons.ts gunPose) */
+/** the barrel lies along the forearm (the arm pose aims it: src/combat/weapons.ts gunPose) */
 const ALONG_FOREARM = new THREE.Vector3(0, -1, 0);
 
 /** A fresh mesh for weapon `id` (grip at `grip`, pointing along `axis`). */
@@ -160,7 +160,7 @@ export function weaponModel(id: WeaponId): WeaponModel {
       g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
       return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
     }
-    // (guns) built along +Y (muzzle up), the top of the gun (sights / scope) towards -Z, grip at the trigger
+    // built along +Y (muzzle up), the top of the gun (sights / scope) towards -Z, grip at the trigger
     case "rifle": {
       const wood = "#6b4423",
         steel = "#2b2d31";
@@ -237,7 +237,7 @@ export function weaponModel(id: WeaponId): WeaponModel {
       return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
     }
     default:
-      return lootWeaponModel(id); // (loot) found weapons (src/loot/models.ts)
+      return lootWeaponModel(id); // found weapons (src/loot/models.ts)
   }
 }
 
@@ -364,7 +364,7 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
     if (len > 0.12 && len < 0.6 && GL.dot(GF) > 0) GA.copy(GL).normalize();
   } else {
     GA.addScaledVector(GF, 0.8 * (1 - Math.max(0, GA.dot(GF)))).normalize();
-    // (shoot) a one-handed gun aimed: the wrist lays the barrel on the aim point (at most ~50° off the forearm)
+    // a one-handed gun aimed: the wrist lays the barrel on the aim point (at most ~50° off the forearm)
     if (aimAt && aimK > 0) {
       GX.copy(aimAt).sub(GH);
       if (GX.lengthSq() > 1) {
@@ -417,7 +417,7 @@ export class WeaponView {
     scene.add(this.group);
   }
 
-  /** (shoot) src/player/guns.ts: where a one-handed gun in the right hand is aimed (null = nowhere) and how much (0..1) */
+  /** src/player/guns.ts: where a one-handed gun in the right hand is aimed (null = nowhere) and how much (0..1) */
   aimAt: THREE.Vector3 | null = null;
   aimK = 0;
 
@@ -434,29 +434,29 @@ export class WeaponView {
     if (!h.visible) return;
     this.rightHand(yaw);
     const av = this.avatar;
-    placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK); // (shoot) aimAt / aimK
+    placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK); // aimAt / aimK
   }
 
-  /** (guns) World position of the held gun's muzzle this frame (null: nothing with a muzzle in hand / hidden). */
+  /** World position of the held gun's muzzle this frame (null: nothing with a muzzle in hand / hidden). */
   muzzlePos(out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.held;
     if (!h || !h.m.muzzle || !h.holder.visible) return null;
     h.m.obj.updateMatrix();
     return out.copy(h.m.muzzle).applyMatrix4(h.m.obj.matrix).applyMatrix4(h.holder.matrix);
   }
-  /** (shoot) Hide the gun in the right hand for this frame (the scope view is from inside the head). */
+  /** Hide the gun in the right hand for this frame (the scope view is from inside the head). */
   hideHeld(): void {
     if (this.held) this.held.holder.visible = false;
   }
 
-  /** (shoot) World direction of the held gun's barrel (model +Y) this frame (null: no gun in hand / hidden). */
+  /** World direction of the held gun's barrel (model +Y) this frame (null: no gun in hand / hidden). */
   barrelDir(out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.held;
     if (!h || !h.m.muzzle || !h.holder.visible) return null;
     h.m.obj.updateMatrix();
     return out.set(0, 1, 0).transformDirection(h.m.obj.matrix).transformDirection(h.holder.matrix);
   }
-  /** (guns) muzzle of the gun in another player's hand (after updateOther this frame) */
+  /** muzzle of the gun in another player's hand (after updateOther this frame) */
   otherMuzzle(pid: number, out: THREE.Vector3): THREE.Vector3 | null {
     const h = this.others.get(pid);
     if (!h || !h.m.muzzle || !h.holder.visible) return null;

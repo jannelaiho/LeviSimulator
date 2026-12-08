@@ -1,5 +1,5 @@
 /**
- * (snowball) Lumisota: an organised snowball fight in the village square (and two other open spots).
+ * Lumisota: an organised snowball fight in the village square (and two other open spots).
  *
  *  - Two teams (red / blue), a snow fort each (src/snowball/forts.ts), 3-minute rounds with a short break in
  *    between (forts rebuilt), a hit puts you out for a few seconds (you sit in the snow), 1 point a hit and
@@ -16,7 +16,7 @@ import { modT } from "./proto";
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Ctx } from "../npc/common";
-import { lodFor, unseen } from "../npc/common"; // (lumifix) unseen: leavers despawn out of sight
+import { lodFor, unseen } from "../npc/common"; // unseen: leavers despawn out of sight
 import type { Body, NpcSystem } from "../npc";
 import { hash01, Rng } from "../npc/rng";
 import { makeLook } from "../npc/look";
@@ -32,7 +32,7 @@ export const TEAM_FI = ["Punaiset", "Siniset"] as const;
 export const TEAM_COL = ["#ff5a5a", "#5a8cff"] as const;
 /** fighters a side (players + NPCs); more players just make the sides bigger */
 export const SIDE = 6;
-// (lumifix) a whole match ~2.5 real minutes (was 20 + 2 x 180 + 12 + 14 = ~6.8 min): 10 + 2 x 60 + 8 + 8
+// a whole match ~2.5 real minutes (was 20 + 2 x 180 + 12 + 14 = ~6.8 min): 10 + 2 x 60 + 8 + 8
 export const ROUND_S = 60;
 export const BREAK_S = 8;
 export const GATHER_S = 10;
@@ -42,7 +42,7 @@ export const OUT_S = 4;
 /** points for a flag brought home */
 export const CAP_PTS = 3;
 /** how long the result stays up (s) */
-export const RESULT_S = 8; // (lumifix) was 14
+export const RESULT_S = 8; // was 14
 
 export interface Spot {
   id: number;
@@ -147,7 +147,7 @@ export class Fight {
   /** test: first/only round count override */
   debugRounds = 0;
   /**
-   * (lumifix) Fighters of a finished match walking off (the match itself is gone): each heads away from the
+   * Fighters of a finished match walking off (the match itself is gone): each heads away from the
    * arena at a stroll and is dropped only once out of view (or far off), so the crowd never pops out on screen.
    */
   readonly leavers: { b: Body & { slot: number }; dx: number; dz: number; look: Look; pose: Pose; t: number; won: number }[] = [];
@@ -729,7 +729,7 @@ export class Fight {
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
-        this.walkOff(m); // (lumifix) walk off instead of vanishing
+        this.walkOff(m); // walk off instead of vanishing
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
         continue;
@@ -831,7 +831,7 @@ export class Fight {
   }
 
   /** NpcSystem.extras: the fighters of every match near the camera */
-  /** (lumifix) a finished match's fighters start walking away from the arena */
+  /** a finished match's fighters start walking away from the arena */
   private walkOff(m: Match): void {
     const [a, b] = m.score;
     for (let slot = 0; slot < SIDE * 2; slot++) {
@@ -860,7 +860,7 @@ export class Fight {
     }
   }
 
-  /** (lumifix) draw / walk the leavers; drop each once it is out of view (or > 160 m away) */
+  /** draw / walk the leavers; drop each once it is out of view (or > 160 m away) */
   private drawLeavers(c: Ctx): void {
     for (let i = this.leavers.length - 1; i >= 0; i--) {
       const L = this.leavers[i],
@@ -899,7 +899,7 @@ export class Fight {
   draw(c: Ctx): void {
     const now = this.o.now();
     const pos = [0, 0];
-    if (this.leavers.length) this.drawLeavers(c); // (lumifix)
+    if (this.leavers.length) this.drawLeavers(c);
     for (const m of this.matches.values()) {
       if (Math.hypot(m.spot.x - c.cam.x, m.spot.z - c.cam.z) > 260) continue;
       const ph = this.phase(m, now);

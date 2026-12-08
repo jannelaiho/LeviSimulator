@@ -1,5 +1,5 @@
 /**
- * (things) Where yard props ended up: src/world/yards.ts reports every placement here (one line in Yards.put), so
+ * Where yard props ended up: src/world/yards.ts reports every placement here (one line in Yards.put), so
  * features can interact with them (src/things: mailboxes, outhouses, woodpiles, grills, shovel piles, leaning skis,
  * kotas, fire pits). Plain data, deterministic (same seeded placement on all clients). No three.js.
  */
@@ -26,7 +26,7 @@ const key = (i: number, j: number) => j * 100003 + i;
 const listeners: ((p: PlacedProp) => void)[] = [];
 
 export function placedYard(name: string, x: number, y: number, z: number, yaw: number, variant = 0): void {
-  if (!THINGS_ENABLED) return; // (things) flag off: inert
+  if (!THINGS_ENABLED) return; // flag off: inert
   const p: PlacedProp = { name, x, y, z, yaw, variant, id: `${name}:${Math.round(x * 10)}:${Math.round(z * 10)}` };
   list.push(p);
   const k = key(Math.floor(x / CELL), Math.floor(z / CELL));

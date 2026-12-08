@@ -1,5 +1,5 @@
 /**
- * (climb) Climbing on foot: step up, vault, mantle, hang, pull up, stand on top, fall off. Plain TS over
+ * Climbing on foot: step up, vault, mantle, hang, pull up, stand on top, fall off. Plain TS over
  * SimState, fixed tick, deterministic (rand(s) only). Feature flag: CLIMB_ENABLED in src/flags.ts.
  *
  * What is climbable comes from one place per kind of thing (sim/climbShape.ts ClimbShape):
@@ -1013,7 +1013,7 @@ export function aboveVehicle(s: SimState, vy: number, kind: string): boolean {
   return p.y >= vy + lo - STEP;
 }
 
-/** (climb) an officer saw you up there (render glue, src/player/climb.ts): a little heat, once per top */
+/** an officer saw you up there (render glue, src/player/climb.ts): a little heat, once per top */
 export function applyClimbCommand(s: SimState, _c: ClimbCommand): void {
   const pr = s.player.perch;
   if (!pr || pr.seen || pr.air !== undefined) return;

@@ -10,12 +10,12 @@ import { VENUE_COLOR } from "./map";
 import { DIFFICULTY_COLOR, type Pt } from "../types";
 import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
-import { BEAR_BLIPS } from "../npc/bear"; // (bear)
-import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
-import { FOREST_POIS } from "../npc/forestLife"; // (forest)
+import { BEAR_BLIPS } from "../npc/bear";
+import { MOOSE_BLIPS } from "../npc/moose";
+import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
-import { drawSkiPois, SKI_POI_RANGE } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
+import { drawSkiPois, SKI_POI_RANGE } from "./skiPois"; // rental huts + SkiBuddy courier
 
 const CSS = `
 .minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
@@ -225,9 +225,9 @@ export class Minimap {
     }
     for (const b of f.buildings) add("bld", b.points, 0, b.venueId ? "#6d7fa6" : "#4a5878", true);
     for (const l of f.lifts) add("lift", l.points, 0, "rgba(255,255,255,0.85)", false);
-    // (xc) cross-country tracks: dashed blue (lit sections brighter)
+    // cross-country tracks: dashed blue (lit sections brighter)
     for (const t of XC_ENABLED ? xcNet(f).trails : []) {
-      // (xc) feature flag
+      // feature flag
       const pts: Pt[] = [];
       for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
       pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
@@ -241,7 +241,7 @@ export class Minimap {
     const dpr = this.dpr;
     c.lineCap = c.lineJoin = "round";
     for (const pass of ["piste", "latu", "road", "bld", "lift"] as const) {
-      // (xc) latu
+      // latu
       for (const sh of this.shapes) {
         if (sh.kind !== pass || sh.x1 < cx - half || sh.x0 > cx + half || sh.z1 < cz - half || sh.z0 > cz + half) continue;
         c.beginPath();
@@ -265,12 +265,12 @@ export class Minimap {
           c.lineWidth = pass === "lift" ? 1.5 * dpr : Math.max(pass === "piste" ? 3 * dpr : 1.5 * dpr, sh.w * k);
           if (pass === "piste") c.globalAlpha = 0.75;
           if (pass === "latu") {
-            // (xc) dashed blue, a little thinner than pistes
+            // dashed blue, a little thinner than pistes
             c.lineWidth = 2.2 * dpr;
             c.setLineDash([5 * dpr, 4 * dpr]);
           }
           c.stroke();
-          if (pass === "latu") c.setLineDash([]); // (xc)
+          if (pass === "latu") c.setLineDash([]);
           c.globalAlpha = 1;
         }
       }
@@ -320,7 +320,7 @@ export class Minimap {
     }
 
     drawEventMarkers(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, false, S, S); // happenings / pings (src/events)
-    drawSkiPois(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, S, S, { range: SKI_POI_RANGE, mx: cx, mz: cz, size: 4.5 }); // (skis)
+    drawSkiPois(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, S, S, { range: SKI_POI_RANGE, mx: cx, mz: cz, size: 4.5 });
 
     // other players
     c.font = `600 ${Math.round(11 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
@@ -387,7 +387,7 @@ export class Minimap {
       c.stroke();
     };
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
-    // (forest) laavu / campfire: a small orange tent mark while near (src/npc/forestLife.ts)
+    // laavu / campfire: a small orange tent mark while near (src/npc/forestLife.ts)
     for (const b of FOREST_POIS) {
       const x = (b.x - cx) * k + R,
         y = (b.z - cz) * k + R;
@@ -403,9 +403,9 @@ export class Minimap {
       c.stroke();
     }
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
-    // (bear) a small brown dot while a bear is close and in view (src/npc/bear.ts)
+    // a small brown dot while a bear is close and in view (src/npc/bear.ts)
     for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) {
-      // (moose) moose: a darker dot
+      // moose: a darker dot
       const b = i < BEAR_BLIPS.length ? BEAR_BLIPS[i] : MOOSE_BLIPS[i - BEAR_BLIPS.length];
       c.fillStyle = i < BEAR_BLIPS.length ? "#6b4a2e" : "#3a2a1c";
       c.strokeStyle = "#fff";

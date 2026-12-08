@@ -1,5 +1,5 @@
 /**
- * (skistash) Stash your skis instead of carrying them all day (sim side: src/sim/skiStash.ts).
+ * Stash your skis instead of carrying them all day (sim side: src/sim/skiStash.ts).
  *
  *  - Hold Q (the skis action's long press, src/player/builtinActions.ts) or the equipment wheel's "Skis in the snow"
  *    slot (touch: the HANDS fan): next to a ski rack (bars, lift ticket booths: the racks of src/world/props.ts) the

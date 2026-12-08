@@ -8,17 +8,17 @@ import { tickCarry } from "./carry";
 import { tickCrime } from "./crime";
 import { tickParty } from "./party";
 import { stepIce, tickIce } from "./ice";
-import { stepPee, peeWalk } from "./pee"; // (pee) peeWalk: bursting wobble
-import { tickShotSki } from "./shotski"; // (shotski)
-import { tickXc } from "./xc"; // (xc) cross-country skiing
+import { stepPee, peeWalk } from "./pee"; // peeWalk: bursting wobble
+import { tickShotSki } from "./shotski";
+import { tickXc } from "./xc"; // cross-country skiing
 import { XC_ENABLED } from "../flags";
-import { stepLiftDrop } from "./liftExit"; // (liftexit)
-import { tickCoat } from "./coat"; // (coat) narikka: cold without the jacket, sweat with it
-import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
-import { stepSit } from "./sit"; // (sit) outdoor benches / chairs
-import { tickClimb } from "./climb"; // (climb)
+import { stepLiftDrop } from "./liftExit";
+import { tickCoat } from "./coat"; // narikka: cold without the jacket, sweat with it
+import { progressAfter, progressBefore } from "./progress"; // skills / rewards
+import { stepSit } from "./sit"; // outdoor benches / chairs
+import { tickClimb } from "./climb";
 import { CLIMB_ENABLED } from "../flags";
-import { tickThings } from "../things/sim"; // (things)
+import { tickThings } from "../things/sim";
 import { THINGS_ENABLED } from "../flags";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
@@ -26,18 +26,18 @@ export * from "./types";
 export { newState, serialize, deserialize, clockString, day, hourOfDay, TICK } from "./state";
 export { ITEMS, venueMenu } from "./items";
 export { BLACKOUT_FADE, BLACKOUT_TOTAL } from "./stats";
-export { bladderOf, canPee, PEE_SHOW, PEE_URGENT, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee"; // (pee)
+export { bladderOf, canPee, PEE_SHOW, PEE_URGENT, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee";
 export { carryOf, reachable, groundLabel, drinkName, SIPS, type CarryState, type GroundItem } from "./carry";
 export { partyOf, sweet, type PartyState } from "./party";
 export { iceOf, SWIM_LIMIT, type IceState } from "./ice";
 export { POLICE_HEAT, type BrawlState, type SwingKind } from "./brawl";
 export { crimeOf, heldWeapon, spawnTaken, type CrimeState, type CrimeCommand, type PoliceChoice } from "./crime";
-export { onXc, xcOf, XT, fmtTime, type XcState } from "./xc"; // (xc)
-export { coatOf, jacketOff, COAT_FEE, type CoatState } from "./coat"; // (coat)
+export { onXc, xcOf, XT, fmtTime, type XcState } from "./xc";
+export { coatOf, jacketOff, COAT_FEE, type CoatState } from "./coat";
 
 /** Advance one fixed step (dt = TICK). Commands are applied first. */
 export function step(s: SimState, input: SimInput, commands: Command[], w: SimWorld, dt: number): void {
-  const prog = progressBefore(s); // (profiles)
+  const prog = progressBefore(s);
   for (const c of commands) applyCommand(s, c, w);
   const p = s.player;
   stepJumpCharge(s, input, dt);
@@ -45,14 +45,14 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   for (let i = 0; i < sub; i++) {
     const stunned = stepBrawl(s, w, dt); // brawls: swings, knockdowns, heat, putka
     const swimming = stepIce(s, input, w, dt); // in a hole in the lake ice (sim/ice.ts)
-    const peeing = stepPee(s, input, dt); // (pee) bladder; standing still while going (sim/pee.ts)
+    const peeing = stepPee(s, input, dt); // bladder; standing still while going (sim/pee.ts)
     if (s.blackout) stepBlackout(s, w, dt);
     else if (!stunned && !swimming && !stepLiftDrop(s, w, dt)) {
-      // (liftexit) mid-air off a lift: sim/liftExit.ts
+      // mid-air off a lift: sim/liftExit.ts
       switch (p.mode) {
         case "walk":
-          if (stepSit(s, input, w)) break; // (sit) seated on a bench / chair: pinned to it
-          stepWalk(s, peeing ? PEE_STILL : peeWalk(s, input), w, dt); // (pee)
+          if (stepSit(s, input, w)) break; // seated on a bench / chair: pinned to it
+          stepWalk(s, peeing ? PEE_STILL : peeWalk(s, input), w, dt);
           break;
         case "ski":
           stepSki(s, input, w, dt);
@@ -73,25 +73,25 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     }
     tickStats(s, w, dt);
     tickDrive(s, input, w, dt);
-    if (CLIMB_ENABLED) tickClimb(s, w, dt); // (climb) ride along on a moving top / thrown off
+    if (CLIMB_ENABLED) tickClimb(s, w, dt); // ride along on a moving top / thrown off
     tickCarry(s, w, dt);
     tickCrime(s, dt);
     tickParty(s, w, dt);
     tickIce(s, input, w, dt);
-    tickShotSki(s, input, w, dt); // (shotski) after movement: holds the row at the ski
-    if (XC_ENABLED) tickXc(s, w, dt); // (xc) XC stamina / sweat, course timer (feature flag)
-    tickCoat(s, w, dt); // (coat)
-    if (THINGS_ENABLED) tickThings(s, w, dt); // (things) warmth from fires / hot tubs / hand warmers (src/things/sim.ts)
+    tickShotSki(s, input, w, dt); // after movement: holds the row at the ski
+    if (XC_ENABLED) tickXc(s, w, dt); // XC stamina / sweat, course timer (feature flag)
+    tickCoat(s, w, dt);
+    if (THINGS_ENABLED) tickThings(s, w, dt); // warmth from fires / hot tubs / hand warmers (src/things/sim.ts)
     // No cold, no tiredness: keep it fun. (The fields stay for old saves and code that reads them.)
     s.stats.energy = 100;
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;
-    if (p.bench && p.mode !== "walk") p.bench = null; // (sit)
-    if (p.mode !== "walk" && p.clm) p.clm = null; // (climb)
-    if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed" && p.perch) p.perch = null; // (climb)
+    if (p.bench && p.mode !== "walk") p.bench = null;
+    if (p.mode !== "walk" && p.clm) p.clm = null;
+    if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed" && p.perch) p.perch = null;
   }
   p.jumpGo = undefined;
-  progressAfter(s, prog, commands, dt); // (profiles) skills level with use, small capped bonuses
+  progressAfter(s, prog, commands, dt); // skills level with use, small capped bonuses
   if (s.interior && p.mode !== "inside") s.interior = null; // blackouts / teleports drop you outside
   // safety net: a NaN anywhere (bad impulse, divide by zero) would black out the camera for good
   let lastGood = LAST_GOOD.get(s);
@@ -112,7 +112,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   }
 }
 
-/** (pee) no movement input while peeing */
+/** no movement input while peeing */
 const PEE_STILL: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
 
 /** last finite player pose per sim state (the intro runs its own SimState) */

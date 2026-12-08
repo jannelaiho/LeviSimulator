@@ -1,5 +1,5 @@
 /**
- * (radio) Tiny API for UI code (touch buttons): no audio imports, safe to import anywhere. The radio registers
+ * Tiny API for UI code (touch buttons): no audio imports, safe to import anywhere. The radio registers
  * itself here when installed (src/radio/index.ts installRadio).
  */
 interface RadioCtl {
@@ -7,7 +7,7 @@ interface RadioCtl {
   inCab(s: unknown): boolean;
 }
 let ctl: RadioCtl | null = null;
-/** (internal) set by installRadio */
+/** set by installRadio */
 export function setRadioCtl(c: RadioCtl): void {
   ctl = c;
 }

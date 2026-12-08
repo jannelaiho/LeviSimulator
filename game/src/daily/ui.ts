@@ -1,5 +1,5 @@
 /**
- * (daily) The "Today" section at the top of the Achievements phone app: the day's three (and the multiplayer bonus)
+ * The "Today" section at the top of the Achievements phone app: the day's three (and the multiplayer bonus)
  * with progress and rewards, the time to the reset, the streak and its next milestone, packs waiting for room.
  * Redraws itself in place (#dl-today) when something changes; the Achievements app draws it with its home screen.
  */
@@ -15,7 +15,7 @@ export interface DailyUiHost {
   cards: boolean;
   online: () => boolean;
   live: boolean;
-  /** (dailycash) today's allowance line ("" before it pays) */
+  /** today's allowance line ("" before it pays) */
   cash?: () => string;
 }
 
@@ -97,7 +97,7 @@ export class DailyUi {
       html += `<div class="dl-f">All three: ${esc(rw(allReward(this.h.cards)))}. Miss a day and the streak starts again.</div>`;
     }
     if (c.bonus) html += row(c.bonus, c.bonusDone, true);
-    const cash = this.h.cash?.() ?? ""; // (dailycash)
+    const cash = this.h.cash?.() ?? "";
     if (cash) html += `<div class="dl-f">${esc(cash)}</div>`;
     const wait = b.waiting();
     if (wait) html += `<div class="dl-f">${wait} pack${wait > 1 ? "s" : ""} waiting: your pack bag is full. Open some in Bufo Album.</div>`;

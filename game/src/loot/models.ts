@@ -1,5 +1,5 @@
 /**
- * (loot) Little procedural meshes for the found things: the new weapons (WeaponModel, through
+ * Little procedural meshes for the found things: the new weapons (WeaponModel, through
  * src/player/weaponView.ts weaponModel, so they are held, thrown and lie about like the shovel) and the pocket
  * things as they lie in the snow, plus the sparkle that gives a find away from a few metres. Built in code like
  * every other model; no assets.
@@ -38,7 +38,7 @@ export function lootWeaponModel(id: string): WeaponModel {
       const blade = mesh(new THREE.BoxGeometry(0.3, 0.075, 0.016), "#1b1b1f", 0.13, 1.44);
       blade.rotation.z = -0.15;
       g.add(blade);
-      return { obj: g, grip: new THREE.Vector3(0, 0.1, 0), axis: Y, rest: "flat" }; // (loot) lying down: leaning put the blade in the air
+      return { obj: g, grip: new THREE.Vector3(0, 0.1, 0), axis: Y, rest: "flat" }; // lying down: leaning put the blade in the air
     }
     case "pan": {
       g.add(mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.3, 6), "#2b2b30", 0, 0.15));
@@ -93,7 +93,7 @@ export function lootWeaponModel(id: string): WeaponModel {
         g.add(fl);
       }
       g.add(mesh(new THREE.CylinderGeometry(0.06, 0.02, 0.06, 8), "#d21a1a", 0, 1.33));
-      return { obj: g, grip: new THREE.Vector3(0, 0.04, 0), axis: Y, rest: "flat" }; // (loot) lying down, not cutter-up
+      return { obj: g, grip: new THREE.Vector3(0, 0.04, 0), axis: Y, rest: "flat" }; // lying down, not cutter-up
     }
     case "mug": {
       g.add(mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.085, 10), "#b8bcc0", 0, 0.05));

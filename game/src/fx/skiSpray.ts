@@ -1,4 +1,4 @@
-// (skifun) Downhill speed feel, airborne snow: spray thrown off the edges on hard carves, skids and stops, a puff on
+// Downhill speed feel, airborne snow: spray thrown off the edges on hard carves, skids and stops, a puff on
 // landings, and a little fine snow dust in the air that streams past the camera at speed. The local player only.
 //
 // One Points draw call over a fixed CPU pool (no per-frame allocation). Lit like the snowfall: dimmed at night

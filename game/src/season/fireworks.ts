@@ -1,5 +1,5 @@
 /**
- * (season) New Year fireworks: physically simulated shells over the village and the front slope.
+ * New Year fireworks: physically simulated shells over the village and the front slope.
  *
  * Physics (SI units, real seconds; 1 game minute = 1 real second):
  *   shell   leaves the mortar at 85–95 m/s, gravity + quadratic drag (k ≈ 0.004 /m), bursts near apogee

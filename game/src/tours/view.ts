@@ -1,5 +1,5 @@
 /**
- * (tours) Everything you see of the tours: the safari base (kennels, paddock, kota, snowmobile shelter, signs,
+ * Everything you see of the tours: the safari base (kennels, paddock, kota, snowmobile shelter, signs,
  * lanterns, trail stakes), the lean-to on the lake shore, the booking kiosk in the village, and the moving parts:
  * dog teams, sleds, the sleigh and its reindeer, the paddock herd, the convoy's snowmobiles, guides and tourists.
  * Other players on a dog sled / in a sleigh / on the cargo sled (wire emotes, pose.ts) get their sled drawn here.
@@ -32,8 +32,8 @@ import { LAMP_H } from "./lights";
 import * as MD from "./models";
 import type { ToursGlue, SleighAct, AuroraAct } from "./index";
 import { PADDOCK_R } from "./index";
-import { addThinPole } from "../world/thinSolids"; // (solid2)
-import { addSeat } from "../world/seats"; // (sit)
+import { addThinPole } from "../world/thinSolids";
+import { addSeat } from "../world/seats";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -224,7 +224,7 @@ export class ToursView {
   /** parked / slow convoy sleds are solid (pushed into the NPC bodies each frame) */
   private sledBodies: Body[] = [];
   /** this frame: other players riding (wire emotes), found once and shared by the scene builders */
-  /** (rc) remote riders' shown positions last frame and derived speed (see remoteSpeed) */
+  /** remote riders' shown positions last frame and derived speed (see remoteSpeed) */
   private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number }>();
   private rm: { mush: Team[]; sleigh: { x: number; z: number; yaw: number; v: number }[]; reki: { x: number; z: number; yaw: number; v: number }[] } = {
     mush: [],
@@ -377,7 +377,7 @@ export class ToursView {
   private sign(title: string, lines: string[], w: number, h: number, lift: number, x: number, z: number, yaw: number, set: StaticSet, bg?: string): void {
     const y = this.gy(x, z);
     set.add(MD.signPostGeo(w, h, lift), mat(x, y - 0.05, z, yaw));
-    // (solid2) the two posts; the board too when it hangs at head height
+    // the two posts; the board too when it hangs at head height
     for (const s of [-1, 1])
       addThinPole(
         x + Math.cos(yaw) * s * (w / 2 - 0.08) + Math.sin(yaw) * 0.06,
@@ -578,7 +578,7 @@ export class ToursView {
     this.w.placement?.addBox(lv.x, lv.z, 0.5, 0.5, 0);
     const sp = t.aurora.spot;
     set.add(MD.benchLogGeo(), mat(sp.x - 2.2, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, sp.z + 1.2, 0.2));
-    // (sit) the laavu's inner bench (facing the fire, local -z) and the hide-covered log by the aurora spot (facing the spot)
+    // the laavu's inner bench (facing the fire, local -z) and the hide-covered log by the aurora spot (facing the spot)
     addSeat("tours:laavu", lv.x + Math.sin(lv.yaw) * 2.6, lv.z + Math.cos(lv.yaw) * 2.6, this.gy(lv.x, lv.z), lv.yaw, 0.42, 3.6);
     addSeat("tours:aurora", sp.x - 2.2 - Math.sin(0.2) * 0.05, sp.z + 1.2 - Math.cos(0.2) * 0.05, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, 0.2, 0.46, 2.3);
     set.add(tripodGeo(), mat(sp.x + 2.6, this.gy(sp.x + 2.6, sp.z - 0.6), sp.z - 0.6, 0.1));
@@ -782,7 +782,7 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1)); // (ride) not the one being ridden
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1)); // not the one being ridden
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     this.dogs.end();
@@ -1201,31 +1201,31 @@ export class ToursView {
     const t = this.o.sites;
     const rm = this.rm;
     rm.mush.length = rm.sleigh.length = rm.reki.length = 0;
-    for (const pid of this.rmSpeed.keys()) if (!this.o.net.remotes.map.has(pid)) this.rmSpeed.delete(pid); // (rc)
+    for (const pid of this.rmSpeed.keys()) if (!this.o.net.remotes.map.has(pid)) this.rmSpeed.delete(pid);
     for (const [pid, rp] of this.o.net.remotes.map) {
       const c = rp.cur;
       if (!c || c.mode !== "walk" || c.interior) continue;
       const id = emoteFromBits(c.flags);
       if (id !== TOUR_MUSH_EMOTE && id !== TOUR_SEAT_EMOTE) continue;
-      const spd = this.remoteSpeed(pid, c.x, c.z, c.speed, dt); // (rc) a pinned rider sends speed 0: use how fast they are shown moving
+      const spd = this.remoteSpeed(pid, c.x, c.z, c.speed, dt); // a pinned rider sends speed 0: use how fast they are shown moving
       if (id === TOUR_MUSH_EMOTE) {
         const x = c.x - Math.sin(c.yaw) * MD.SLED.footZ,
           z = c.z - Math.cos(c.yaw) * MD.SLED.footZ;
         if (pathNear(t.husky.loop, x, z, H).d > 12) continue;
         // metres run = distance along the loop (the gait only needs something that advances with them)
-        rm.mush.push({ x, z, yaw: c.yaw, roll: 0, s: H.s, v: spd, dist: H.s, mood: spd > 0.4 ? 2 : 0, calm: 0 }); // (rc)
+        rm.mush.push({ x, z, yaw: c.yaw, roll: 0, s: H.s, v: spd, dist: H.s, mood: spd > 0.4 ? 2 : 0, calm: 0 });
       } else if (id === TOUR_SEAT_EMOTE) {
         const ds = pathNear(t.reindeer.loop, c.x, c.z, H).d;
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
         if (ds < 6 && ds <= da)
-          rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd }); // (rc)
-        else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd }); // (rc)
+          rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd });
+        else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
       }
     }
   }
 
   /**
-   * (rc) Speed of a remote rider on a tour, from the change of their shown (interpolated) position between frames:
+   * Speed of a remote rider on a tour, from the change of their shown (interpolated) position between frames:
    * the rider's own client pins them to the sled and sends speed 0. Smoothed, clamped; exactly 0 when they stand still.
    * The wire speed still counts when it is higher (a sender that reports it).
    */

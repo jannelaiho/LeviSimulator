@@ -1,5 +1,5 @@
 /**
- * (coat) Narikka: the coat check. Hand in your jacket (and the hat in its sleeve) for €3 and a numbered ticket,
+ * Narikka: the coat check. Hand in your jacket (and the hat in its sleeve) for €3 and a numbered ticket,
  * collect it at the same counter. The jacket stays at that venue until you come back for it (held overnight
  * too). Plain serialisable state on SimState.coat (saved with the character; old saves lack it).
  *
@@ -109,7 +109,7 @@ export function coatStopsLeave(s: SimState, w: SimWorld): boolean {
   const it = s.interior;
   if (!c?.at || !it || c.at !== it.id || c.warned || s.brawl?.eject) return false;
   c.warned = true;
-  // (sweepfix) you stay at the door (no longer put back at the spawn, out of the exit's reach): a second E leaves
+  // you stay at the door (no longer put back at the spawn, out of the exit's reach): a second E leaves
   toast(s, `Your jacket is still in the narikka (#${c.ticket}). It's ${tempC(s)} °C outside. E again to go anyway.`, "bad");
   void w;
   return true;

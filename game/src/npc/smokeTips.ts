@@ -1,5 +1,5 @@
 /**
- * (bum2) Leaf registry: every NPC cigarette drawn this frame (src/npc/rig.ts pushes; src/npc/smoking.ts SmokeFx reads
+ * Leaf registry: every NPC cigarette drawn this frame (src/npc/rig.ts pushes; src/npc/smoking.ts SmokeFx reads
  * and clears it once per frame). Per entry: tip x y z, glow level, mouth x y z, exhale 0..1.
  */
 export const CIG_MAX = 32;

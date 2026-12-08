@@ -1,4 +1,4 @@
-// (yards) Find the empty open areas of the villages: courtyards between buildings, squares, yards in front of
+// Find the empty open areas of the villages: courtyards between buildings, squares, yards in front of
 // hotels / bars, wide gaps beside roads. A 2 m grid per building cluster; a cell is "open" when it is near
 // buildings (inside the built-up area) but not a building, road, piste, lake, steep or forest, and "empty" when
 // nothing placed so far (props occupancy, solid obstacles) is within EMPTY_R. Empty cells are flood-filled into
@@ -268,7 +268,7 @@ export function buildGrids(inp: FindInput): Grid[] {
   return out;
 }
 
-/** (Re)compute what is occupied right now, the distance to it and the empty flag. */
+/** compute what is occupied right now, the distance to it and the empty flag. */
 export function markEmpty(g: Grid, inp: Pick<FindInput, "occHit" | "q">, emptyR = EMPTY_R, only?: Uint8Array): void {
   const { nx, nz } = g;
   g.dO.fill(BIG);

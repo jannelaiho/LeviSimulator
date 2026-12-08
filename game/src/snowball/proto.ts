@@ -1,5 +1,5 @@
 /**
- * (snowball) Wire format of snowballs and the Lumisota snowball fight. Pure TS (no DOM / three.js): the Worker
+ * Wire format of snowballs and the Lumisota snowball fight. Pure TS (no DOM / three.js): the Worker
  * imports the validators (worker/room.ts) on top of the generic quest relay check (validQuest).
  *
  * Both ride on the existing quest relay ["q", op, qid, data] -> ["Q", id, nick, op, qid, data] (echoed to the
@@ -37,7 +37,7 @@ export const SNOW_SPEED_CM = 3000;
 export const FIGHT_SPOTS = 8;
 export const FIGHT_MAX_ROUNDS = 5;
 
-/** (snowball) unwrap a time sent modulo CLOCK_MOD to the instant nearest `now` (ms). */
+/** unwrap a time sent modulo CLOCK_MOD to the instant nearest `now` (ms). */
 export function unwrapT(tMod: number, now: number): number {
   const base = now - (((now % CLOCK_MOD) + CLOCK_MOD) % CLOCK_MOD);
   let t = base + tMod;
@@ -61,7 +61,7 @@ const near = (d: Data, ix: number, iz: number, s: St) =>
 /** outdoors, on foot or on skis (mode 0 walk, 1 ski) */
 const outOnFoot = (s: St) => !!s && !s[11] && (s[4] === 0 || s[4] === 1);
 
-/** (snowball) Server-side check of a "snowball" quest message (on top of validQuest). */
+/** Server-side check of a "snowball" quest message (on top of validQuest). */
 export function validSnowball(op: string, d: Data, s: St): boolean {
   if (!n(d, 0, 1, 4)) return false;
   const k = d[0] as number;
@@ -88,7 +88,7 @@ export function validSnowball(op: string, d: Data, s: St): boolean {
   return false;
 }
 
-/** (snowball) Server-side check of a "lumisota" quest message (on top of validQuest). */
+/** Server-side check of a "lumisota" quest message (on top of validQuest). */
 export function validFight(op: string, d: Data, s: St): boolean {
   if (!s || s[11]) return false;
   switch (op) {

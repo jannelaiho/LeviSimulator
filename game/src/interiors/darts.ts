@@ -1,5 +1,5 @@
 /**
- * (bargames) Darts at the oche: aim view at the board, a reticle that sways with your breathing and
+ * Darts at the oche: aim view at the board, a reticle that sways with your breathing and
  * (a lot) with your intoxication, three darts per turn, real board scoring (dartboard.ts).
  * Modes: practice, or 301 (straight out: hit exactly 0, below 0 = bust) against the local regular,
  * whose aim depends on how late (= how drunk) it is. The bet and the outcome go to the sim at the end.
@@ -12,7 +12,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Prop } from "./layout";
 import { aimPoint, scoreAt, type Hit } from "./dartboard";
 import { gauss, h01, type BarCtx, type BarGame, type BarUi } from "./bargames";
-import { aimMul } from "../sim/progress"; // (profiles) Darts skill
+import { aimMul } from "../sim/progress"; // Darts skill
 
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];
 const START = 301;
@@ -236,7 +236,7 @@ export class DartsGame implements BarGame {
     const s = this.lastS;
     const intox = s ? s.stats.intox : 0;
     const tired = s && s.stats.energy < 20 ? 0.004 : 0;
-    const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts"); // (profiles) steadier with skill
+    const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts"); // steadier with skill
     const u = this.au + this.sway.u + gauss(this.rnd) * sig;
     const v = this.av + this.sway.v + gauss(this.rnd) * sig - 0.002;
     const from = this.eye(new THREE.Vector3())
@@ -430,7 +430,7 @@ export class DartsGame implements BarGame {
     this.eye(camera.position);
     const look = this.boardPoint(0, -0.03, this.tmp2);
     camera.lookAt(look);
-    camera.updateMatrixWorld(); // (dartsaim) project() below needs this frame's view matrix, not the last render's
+    camera.updateMatrixWorld(); // project() below needs this frame's view matrix, not the last render's
     // reticle
     const ret = this.ui.ret;
     if (this.phase === "aim" && this.thrown < 3) {

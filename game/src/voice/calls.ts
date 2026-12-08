@@ -1,5 +1,5 @@
 /**
- * (call) Phone calls between two players in the same room, on top of voice chat (src/voice/index.ts).
+ * Phone calls between two players in the same room, on top of voice chat (src/voice/index.ts).
  *
  *  - WhatsSnow (the phone's friends app) gets a Calls section: every player in the room, tap to call, and a
  *    "Do not disturb" toggle (saved per character). Muted players (voice mute list) cannot call you.
@@ -13,7 +13,7 @@
  *  - Nothing is recorded. A call ends when either side hangs up, leaves the room or turns voice off.
  * Wire: proto.ts ("z" / "Z", callOp).
  */
-import { notify } from "../ui/notif"; // (notif)
+import { notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
 
@@ -196,7 +196,7 @@ export class CallManager {
         if (this.st === "out" && id === this.peer) this.end(m[3] === "u" ? "Not available right now." : "Declined.");
         return;
       case "cancel":
-        if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed(); // (notif)
+        if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed();
         return;
       case "hangup":
         if (this.st !== "idle" && id === this.peer) this.end("Call ended");
@@ -215,7 +215,7 @@ export class CallManager {
     this.render();
   }
 
-  /** (notif) a missed call as a phone notification (opens WhatsSnow → Calls) */
+  /** a missed call as a phone notification (opens WhatsSnow → Calls) */
   private missed(): void {
     notify({ app: "calls", key: "calls.missed", text: `Missed call from ${this.nick}`, many: (n) => `${n} missed calls` });
   }
@@ -244,7 +244,7 @@ export class CallManager {
     }
     if (this.st === "in" && age > RING_S) {
       this.v.net.client.send(["z", "decline", this.peer]);
-      this.missed(); // (notif)
+      this.missed();
       return this.end(`Missed call from ${this.nick}`);
     }
     this.render();

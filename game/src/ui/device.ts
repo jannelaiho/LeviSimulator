@@ -1,5 +1,5 @@
 /**
- * (mobile) Device detection, no dependencies (safe to import from anywhere: render, world, player).
+ * Device detection, no dependencies (safe to import from anywhere: render, world, player).
  *
  * TOUCH = a phone / tablet whose primary pointer is a finger. Laptops with touch screens keep the desktop
  * controls (their primary pointer is the mouse / trackpad). Force with ?touch, disable with ?notouch.
@@ -28,7 +28,7 @@ export const PHONE = TOUCH && Math.min(screen.width, screen.height) < 600;
 export const MIN_GFX_KEY = "levisim.gfx.min";
 const memGB = (typeof navigator !== "undefined" && (navigator as Navigator & { deviceMemory?: number }).deviceMemory) || 0;
 /**
- * (mobile) Tight GPU / memory budget: phones, every iOS device, devices reporting ≤ 4 GB, or after repeated
+ * Tight GPU / memory budget: phones, every iOS device, devices reporting ≤ 4 GB, or after repeated
  * context losses. The renderer then uses the phone budget (src/render/budget.ts); force with ?lowgfx.
  */
 export const LOW_END =

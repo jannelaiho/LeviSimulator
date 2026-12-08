@@ -1,12 +1,12 @@
 /**
- * (throw) What can be thrown and how it flies: per-item mass, throw speed, drag, bounce, two-handed or not,
+ * What can be thrown and how it flies: per-item mass, throw speed, drag, bounce, two-handed or not,
  * plus a mesh for it centred on its middle (the tumbling body's centre of mass). Shared by the throw system
  * (src/player/throwables.ts) and the weapons lying about after a throw (src/player/crime.ts syncWorld draws
  * a GroundWeapon with a saved pose `q` through placeThrown). No sim state, no DOM.
  */
 import * as THREE from "three";
-import { WEAPONS, isGun, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons"; // (loot) weaponAt
-import { LOOT_THROW } from "../loot/defs"; // (loot)
+import { WEAPONS, isGun, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons"; // weaponAt
+import { LOOT_THROW } from "../loot/defs";
 import { weaponModel } from "./weaponView";
 
 /** Improvised weapons (not guns) plus the drink in your hand: a glass (breaks) or a can (doesn't). */
@@ -56,7 +56,7 @@ export const THROW: Record<ThrowKind, ThrowDef> = {
   shotgun: { mass: 3.5, vmin: 5, vmax: 9, drag: 0.02, bounce: 0.2, mu: 0.5, big: true, elev: 0.4, spin: 5, charge: 1, snd: "metal" },
   flaregun: { mass: 0.8, vmin: 8, vmax: 15, drag: 0.015, bounce: 0.3, mu: 0.5, big: false, elev: 0.3, spin: 8, charge: 0.6, snd: "plastic" },
   pistol: { mass: 1, vmin: 8, vmax: 15, drag: 0.015, bounce: 0.3, mu: 0.5, big: false, elev: 0.3, spin: 8, charge: 0.6, snd: "metal" },
-  ...LOOT_THROW, // (loot) found weapons (src/loot/defs.ts)
+  ...LOOT_THROW, // found weapons (src/loot/defs.ts)
 };
 
 /** Drinks that come in a can (sim/carry.ts SIPS items); the rest are glasses / mugs. */
@@ -74,7 +74,7 @@ export function throwCode(k: ThrowKind): number {
 export function throwFromCode(c: number): ThrowKind | null {
   if (c === THROW_GLASS) return "glass";
   if (c === THROW_CAN) return "can";
-  const id = weaponAt(c); // (loot) wire codes stop at the pistol (found weapons fly as their look-alike)
+  const id = weaponAt(c); // wire codes stop at the pistol (found weapons fly as their look-alike)
   return id && !isGun(id) ? id : null;
 }
 /** Weapon index for a PvP hit with this thing (the server wants a weapon; drinks count as a bottle). */

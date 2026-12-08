@@ -1,5 +1,5 @@
 /**
- * (radio) The station feed: plays the programme (src/radio/station.ts) into one output node, scheduled a little
+ * The station feed: plays the programme (src/radio/station.ts) into one output node, scheduled a little
  * ahead on the audio clock. Everything that hears the radio (your car, a bar, a lift hut, someone else's car)
  * taps this one feed, so there is only ever one programme being synthesised: one SongPlayer (max 48 notes), one
  * singer, one presenter voice and a broadcast compressor.

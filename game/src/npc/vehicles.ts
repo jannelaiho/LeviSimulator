@@ -22,14 +22,14 @@ import {
   type VPart,
 } from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
-import { sledRidePose, SLED_ANCHOR } from "../player/ridePose"; // (sled)
-import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
+import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
+import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // spawnHidden
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
-import { wxCrowd } from "../weather/runtime"; // (wx) (season) traffic follows the weather and the season
-import { wx } from "../weather/state"; // (wx) slower traffic, ploughs out after a blizzard
+import { wxCrowd } from "../weather/runtime"; // traffic follows the weather and the season
+import { wx } from "../weather/state"; // slower traffic, ploughs out after a blizzard
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6; // car, taxi, bus, snowmobile, snowplough truck, piste groomer, police van
 const CAP = [34, 8, 4, 10, 2, 6, 2];
@@ -38,9 +38,9 @@ const MAX_GROOMERS = 5;
 const SPAWN_R = 500;
 const DESPAWN_R = 640; // past the 600 m draw distance
 const LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
-const TRAFFIC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0]; // (deer) widths, as sim/carPhysics NPC_WID
+const TRAFFIC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0]; // widths, as sim/carPhysics NPC_WID
 /**
- * (vehicles) Body footprints of the models in src/drive/vehicleLook.ts as [half width, front (local -z), rear (+z)]
+ * Body footprints of the models in src/drive/vehicleLook.ts as [half width, front (local -z), rear (+z)]
  * from the model origin - the bus overhangs, the plough's blade sticks out ~5.6 m ahead. Used for spacing.
  */
 let FOOT: [number, number, number][] = [
@@ -52,7 +52,7 @@ let FOOT: [number, number, number][] = [
   [2.1, 3.28, 4.13],
   [0.99, 2.6, 2.55],
 ]; // per row, from the models (vehicleGeos)
-/** (vehicles) a drivable car in the world (the player's, parked ones) as traffic sees it */
+/** a drivable car in the world (the player's, parked ones) as traffic sees it */
 export interface SolidCar {
   x: number;
   z: number;
@@ -63,7 +63,7 @@ export interface SolidCar {
 const rowOf = (v: Vehicle): number => (v.type === 0 && v.style !== undefined ? STYLE_ROW[v.style] : v.type);
 const footOf = (v: Vehicle): [number, number, number] => FOOT[rowOf(v)];
 /**
- * (vehicles) Distance (m, 0..40, 40 = never) box A can move along its heading before it overlaps box B - an exact
+ * Distance (m, 0..40, 40 = never) box A can move along its heading before it overlaps box B - an exact
  * separating-axis test on the swept interval. Boxes: position, yaw (forward (-sin, -cos)), footprint [hw, front, rear];
  * A gets `side` extra half width. 0 = touching now. B behind A (moving away) = 40.
  */
@@ -117,7 +117,7 @@ function sweep(
   return Math.min(40, Math.max(0, lo));
 }
 /**
- * (busfix) A scripted vehicle owned by another system (the events tour bus, src/events/bus.ts). Its owner moves it;
+ * A scripted vehicle owned by another system (the events tour bus, src/events/bus.ts). Its owner moves it;
  * while it is in Vehicles.props it is drawn with the traffic models, solid for walkers / skiers (pushOut) and for
  * the player's car (src/drive/crash.ts via npcBridge.npcCars), runs people over (src/drive/impacts.ts), and
  * traffic queues behind it (gapAhead). Same field names as a traffic Vehicle.
@@ -145,7 +145,7 @@ export interface PropVehicle {
   box: [number, number, number];
 }
 /**
- * (busfix) Push a circle (radius r) out of a vehicle's body box, through the nearest face. Returns true when it
+ * Push a circle (radius r) out of a vehicle's body box, through the nearest face. Returns true when it
  * pushed. `v` = the vehicle's forward speed: a walker shoved by the nose of a moving vehicle is also eased towards
  * the nearer side, so a slow-moving bus slides them off its corner instead of bulldozing them down the road.
  */
@@ -199,7 +199,7 @@ function boxPush(
   }
   return true;
 }
-/** (vehicles) per-instance lamp tint: braking lifts the red tail lenses (heads / ambers are already saturated in red) */
+/** per-instance lamp tint: braking lifts the red tail lenses (heads / ambers are already saturated in red) */
 const LAMP = new THREE.Color(1, 1, 1);
 const BRAKE = new THREE.Color(2.6, 1, 1);
 /** a piste centreline, ordered downhill (x,z pairs, 4 m apart) */
@@ -212,11 +212,11 @@ export interface RunLine {
 }
 
 /**
- * (vehicles) [paint (tinted), fixed (untinted), lights (unlit), see-through glass] per type, built from the
+ * [paint (tinted), fixed (untinted), lights (unlit), see-through glass] per type, built from the
  * shared shapes in src/drive/vehicleLook.ts; vehicles face -z.
  */
 /**
- * (vehicles) Instanced rows: the 7 vehicle types (row = type), then more looks for plain cars (type 0, by v.style):
+ * Instanced rows: the 7 vehicle types (row = type), then more looks for plain cars (type 0, by v.style):
  * [shape, look variant] - car variants are style + 8 x extras (src/drive/vehicleLook CAR_STYLES).
  */
 const ROWS: [ShapeKind, number][] = [
@@ -283,7 +283,7 @@ function beamTexture(): THREE.Texture {
   return t;
 }
 
-/** (deer) what reindeer see of a traffic vehicle */
+/** what reindeer see of a traffic vehicle */
 export interface TrafficCar {
   readonly active: boolean;
   readonly x: number;
@@ -323,21 +323,21 @@ interface Vehicle extends Body, NpcTrafficCar {
   look: Look | null;
   honkT: number;
   stopT: number;
-  /** (vehicles) slowing down this frame: brake lights */
+  /** slowing down this frame: brake lights */
   braking?: boolean;
-  /** (vehicles) plain cars: body style (STYLE_ROW); the paint matches it (paintForVariant) so a hijacked car keeps its look */
+  /** plain cars: body style (STYLE_ROW); the paint matches it (paintForVariant) so a hijacked car keeps its look */
   style?: number;
   /** groomers: run index and position (climbing = decreasing s) */
   run: number;
   s: number;
-  /** (crash) hit by the player: sliding / spinning to a stop, hazard lights on (src/drive/crash.ts) */
+  /** hit by the player: sliding / spinning to a stop, hazard lights on (src/drive/crash.ts) */
   wreck?: NpcWreck | null;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
   return "cur" in car;
 }
 
-/** (crash) A traffic car after a collision. `hold` s parked with hazards, then it drives on (or, `towed`, waits to vanish unseen). */
+/** A traffic car after a collision. `hold` s parked with hazards, then it drives on (or, `towed`, waits to vanish unseen). */
 export interface NpcWreck {
   vx: number;
   vz: number;
@@ -351,7 +351,7 @@ export interface NpcWreck {
 /** beacon height / offset per type (only 4, 5, 6 have beacons) */
 const BEACON: Record<number, [number, number, number]> = { 4: [3.0, -2.6, 0], 5: [3.55, -0.2, 0], 6: [2.42, -1.0, 0] };
 
-// (vehicles) winter palette: mostly white / silver / grey / black / dark blue, the odd red or green
+// winter palette: mostly white / silver / grey / black / dark blue, the odd red or green
 const PAINTS = [
   "#f2f2f2",
   "#111214",
@@ -369,7 +369,7 @@ const PAINTS = [
   "#2a2c30",
 ].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
-/** (sledturn) most a traffic snowmobile's heading turns per second */
+/** most a traffic snowmobile's heading turns per second */
 const SLED_YAW = 2.2;
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -377,7 +377,7 @@ const E = new THREE.Euler();
 const P = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Mb = new THREE.Matrix4();
-/** (popin) scratch for render(): beam / beacon offsets */
+/** scratch for render(): beam / beacon offsets */
 const _bm = new THREE.Matrix4();
 const _bs = new THREE.Vector3();
 /** beacon instances: 16 roof beacons + (crash) 4 hazard blinkers per wrecked car */
@@ -419,11 +419,11 @@ export class Vehicles {
   private groomers: Vehicle[] = [];
   private runs: RunLine[] = [];
   private beacons: THREE.InstancedMesh;
-  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; lamp?: THREE.Color }[] = []; // (busfix) lamp: brake lights
+  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; lamp?: THREE.Color }[] = []; // lamp: brake lights
   private extraPool: THREE.Matrix4[] = [];
-  /** (vehicles) drivable / parked cars traffic must not drive into (set every frame by src/drive via npcBridge) */
+  /** drivable / parked cars traffic must not drive into (set every frame by src/drive via npcBridge) */
   solids: readonly SolidCar[] = [];
-  /** (busfix) scripted vehicles other systems drive (see PropVehicle); their owners add / remove them */
+  /** scripted vehicles other systems drive (see PropVehicle); their owners add / remove them */
   readonly props: PropVehicle[] = [];
   /** the police van (one at most) */
   police: Vehicle | null = null;
@@ -449,13 +449,13 @@ export class Vehicles {
     this.net = new RoadNet(world.features.roads, ["main", "street"]);
     this.snowNet = new RoadNet(world.features.roads, ["track"]);
     const geos = vehicleGeos();
-    const mats = [paintMaterial(0xffffff, true), VMAT.matte, VMAT.light, VMAT.glass]; // (vehicles) glass = see-through
+    const mats = [paintMaterial(0xffffff, true), VMAT.matte, VMAT.light, VMAT.glass]; // glass = see-through
     for (let t = 0; t < NROWS; t++) {
       const row: THREE.InstancedMesh[] = [];
       for (let k = 0; k < 4; k++) {
         const im = new THREE.InstancedMesh(geos[t][k], mats[k], ROW_CAP[t]);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        if (k === 0 || k === 2) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROW_CAP[t] * 3), 3); // (vehicles) k 2: brake lights
+        if (k === 0 || k === 2) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROW_CAP[t] * 3), 3); // k 2: brake lights
         im.frustumCulled = false;
         im.count = 0;
         row.push(im);
@@ -480,7 +480,7 @@ export class Vehicles {
     this.beams.count = 0;
     this.beams.renderOrder = 2;
     this.group.add(this.beams);
-    this.group.add(lampGlow.points); // (vehicles) low-tier lamp halos
+    this.group.add(lampGlow.points); // low-tier lamp halos
     this.beacons = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BEACON_CAP);
     this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_CAP * 3), 3);
     this.beacons.frustumCulled = false;
@@ -530,7 +530,7 @@ export class Vehicles {
   }
 
   /**
-   * (crash) The player hit this traffic car: it gets velocity (vx, vz) and a spin, slides to a stop, sits there
+   * The player hit this traffic car: it gets velocity (vx, vz) and a spin, slides to a stop, sits there
    * with hazards for `hold` seconds, then drives on — or, if `towed`, stays until nobody is looking and vanishes.
    */
   crashCar(v: Vehicle, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): void {
@@ -546,11 +546,11 @@ export class Vehicles {
     v.v = 0;
   }
 
-  /** (crash) slide / spin / wait. Returns true when the car is gone (towed away). */
+  /** slide / spin / wait. Returns true when the car is gone (towed away). */
   private stepWreck(v: Vehicle, c: Ctx, dt: number): boolean {
     const w = v.wreck!;
     const hs = Math.hypot(w.vx, w.vz);
-    // (crash) tyre friction: rolling along its length is easy, sliding sideways is not; snow off the road stops it sooner
+    // tyre friction: rolling along its length is easy, sliding sideways is not; snow off the road stops it sooner
     const mu = this.world.isOnRoad(v.x, v.z) ? 0.35 : 0.6;
     const hfx = -Math.sin(v.yaw),
       hfz = -Math.cos(v.yaw),
@@ -669,7 +669,7 @@ export class Vehicles {
   /** Snowcats crawl up the pistes in the evening and night, grooming. */
   private updateGroomers(c: Ctx): void {
     const h = ((c.hour % 24) + 24) % 24;
-    const on = (h >= 17 || h < 8 || wx.kind === "powder") && this.runs.length > 0; // (wx) groomers out on the fresh-powder morning
+    const on = (h >= 17 || h < 8 || wx.kind === "powder") && this.runs.length > 0; // groomers out on the fresh-powder morning
     const target = on ? Math.round(MAX_GROOMERS * c.budget) : 0;
     let n = 0;
     for (const g of this.groomers) if (g.active) n++;
@@ -683,7 +683,7 @@ export class Vehicles {
           const run = this.runs[ri];
           if (Math.hypot(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
           const gs = (run.n - 1) * 4 * this.rng.range(0.3, 1);
-          // (popin) a snowcat (lit, drawn to 900 m) starts its climb out of sight, not on the slope in plain view
+          // a snowcat (lit, drawn to 900 m) starts its climb out of sight, not on the slope in plain view
           const gf = clamp(gs / 4, 0, run.n - 1.001),
             gi = Math.floor(gf),
             gt = gf - gi,
@@ -699,7 +699,7 @@ export class Vehicles {
           g.v = this.rng.range(2, 3.2);
           g.role = null;
           g.r = 3;
-          g.x = sx; // (popin) where it starts (was the run centre for its first frame: a one-frame flash there)
+          g.x = sx; // where it starts (was the run centre for its first frame: a one-frame flash there)
           g.z = sz;
           g.y = this.world.heightAt(sx, sz);
           n++;
@@ -709,7 +709,7 @@ export class Vehicles {
       }
       const run = this.runs[g.run];
       g.s -= g.v * dt;
-      // (popin) done / surplus snowcats leave only out of sight (far away: always)
+      // done / surplus snowcats leave only out of sight (far away: always)
       const gone = g.s <= 0 || n > target;
       if ((gone && (c.fill || unseen(c, g.x, g.y, g.z, 900))) || Math.hypot(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
         g.active = false;
@@ -743,7 +743,7 @@ export class Vehicles {
     return this.list.filter((v) => v.active).length;
   }
 
-  /** (deer) A moving traffic vehicle whose front half overlaps a body of radius r at (x, z) (src/npc/reindeer.ts). The live object. */
+  /** A moving traffic vehicle whose front half overlaps a body of radius r at (x, z) (src/npc/reindeer.ts). The live object. */
   trafficAt(x: number, z: number, r: number): TrafficCar | null {
     for (const v of this.list) {
       if (!v.active || v.wreck || v.v < 2) continue;
@@ -758,41 +758,41 @@ export class Vehicles {
     }
     return null;
   }
-  /** (npcsit) the nearest ski bus / tour coach (type 2, traffic or scripted) within r of (x, z), for people waiting at a shelter */
+  /** the nearest ski bus / tour coach (type 2, traffic or scripted) within r of (x, z), for people waiting at a shelter */
   busNear(x: number, z: number, r: number): TrafficCar | null {
     let best: TrafficCar | null = null,
       bd = r;
     for (const l of [this.list, this.props] as TrafficCar[][])
       for (const v of l) {
         if (!v.active || v.type !== 2 || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
-        if ((v as { willStop?: boolean }).willStop && Math.abs(v.v) >= 0.5) continue; // (join) the ski bus line (src/bus/line.ts) about to stop: noticed once it stands
+        if ((v as { willStop?: boolean }).willStop && Math.abs(v.v) >= 0.5) continue; // the ski bus line (src/bus/line.ts) about to stop: noticed once it stands
         const d = Math.hypot(v.x - x, v.z - z);
         if (d < bd) (bd = d), (best = v);
       }
     return best;
   }
-  /** (deer) length / width of a traffic vehicle type */
+  /** length / width of a traffic vehicle type */
   static dims(type: number): [number, number] {
     return [LEN[type] ?? 4.4, TRAFFIC_WID[type] ?? 1.8];
   }
 
   private lane(v: Vehicle): number {
     const road = (v.type === 3 ? this.snowNet : this.net).roads[v.cur.r];
-    // (vehicles) wide enough that two oncoming vehicles' bodies clear each other (bus / plough keep further right)
+    // wide enough that two oncoming vehicles' bodies clear each other (bus / plough keep further right)
     return v.type === 3 ? 0.8 : Math.max(1.4, road.width / 4, footOf(v)[0] + 0.5);
   }
 
-  /** (vehicles) body footprint [half width, front, rear] of a traffic vehicle (tests / overlap scans) */
+  /** body footprint [half width, front, rear] of a traffic vehicle (tests / overlap scans) */
   footprint(v: Vehicle): [number, number, number] {
     return footOf(v);
   }
-  /** (vehicles) same for a drivable / parked vehicle kind in a paint colour */
+  /** same for a drivable / parked vehicle kind in a paint colour */
   kindFootprint(kind: string, color: string): [number, number, number] {
     return shapeFoot(kind, color);
   }
 
   /**
-   * (sled) Traffic snowmobiles are solid: push a walker / skier (the player, via NpcSystem.pushPlayer) out of the
+   * Traffic snowmobiles are solid: push a walker / skier (the player, via NpcSystem.pushPlayer) out of the
    * sled's body box (the model footprint) instead of only the round body (r 1.0 left the nose / tail and a
    * fast-moving sled walk-through-able). Hard push like the poliisi vans (src/npc/police.ts pushOut).
    * Returns true when it pushed. Being run over by one is src/drive/impacts.ts traffic().
@@ -838,21 +838,21 @@ export class Vehicles {
       }
       pushed = true;
     }
-    for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true; // (busfix) the tour bus is solid
+    for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true; // the tour bus is solid
     return pushed;
   }
 
-  /** (vehicles) nothing (traffic, police, drivable cars) within `r` m of (x, z) */
+  /** nothing (traffic, police, drivable cars) within `r` m of (x, z) */
   private clearAt(x: number, z: number, r: number): boolean {
     for (const o of this.list) if (o.active && Math.hypot(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
     if (this.police && Math.hypot(this.police.x - x, this.police.z - z) < r + 6) return false;
     for (const o of this.solids) if (Math.hypot(o.x - x, o.z - z) < r + 6) return false;
-    for (const o of this.props) if (o.active && Math.hypot(o.x - x, o.z - z) < r + o.box[1] + 3) return false; // (busfix)
+    for (const o of this.props) if (o.active && Math.hypot(o.x - x, o.z - z) < r + o.box[1] + 3) return false;
     return true;
   }
 
   /**
-   * (vehicles) Free road (m) ahead of v: how far it can move along its heading before its footprint (plus a little
+   * Free road (m) ahead of v: how far it can move along its heading before its footprint (plus a little
    * side clearance) touches another vehicle's (exact swept-box test, see sweep()). Pairs that would hit each other
    * (crossing, merging, side by side, already touching) don't both wait: the one nearer the conflict - or, when
    * they already touch, the one in front - goes first. Oncoming traffic only counts when it has stopped (wrecks,
@@ -885,13 +885,13 @@ export class Vehicles {
     for (const o of this.groomers) if (o.active) obstacle(o.x, o.z, o.yaw, FOOT[5]);
     if (this.police) obstacle(this.police.x, this.police.z, this.police.yaw, FOOT[6]);
     for (const o of this.solids) if (Math.abs(o.x - v.x) < 50 && Math.abs(o.z - v.z) < 50) obstacle(o.x, o.z, o.yaw, shapeFoot(o.kind, o.color));
-    // (busfix) scripted vehicles: queue behind them; one coming the other way (in its own lane) only counts once it has stopped
+    // scripted vehicles: queue behind them; one coming the other way (in its own lane) only counts once it has stopped
     for (const o of this.props) if (o.active && (o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4)) obstacle(o.x, o.z, o.yaw, o.box);
     return free;
   }
 
   /**
-   * (sledturn) Speed a trail snowmobile can carry into what is ahead: the next bend of its own trail (braking at
+   * Speed a trail snowmobile can carry into what is ahead: the next bend of its own trail (braking at
    * ~2.5 m/s² from there), and right now while its heading still lags the trail (just past a junction turn).
    */
   private sledBendV(net: RoadNet, v: Vehicle): number {
@@ -936,19 +936,19 @@ export class Vehicles {
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
-      // (popin) out of sight now and over the next few seconds of camera travel: no car on the road ahead out of nowhere
+      // out of sight now and over the next few seconds of camera travel: no car on the road ahead out of nowhere
       if (d > SPAWN_R || (!initial && (d < 150 || !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600, 150)))) continue;
       const su = r.next();
-      const style = type === 0 ? STYLE_SPAWN.findIndex((q) => su < q) : undefined; // (vehicles) car variety
+      const style = type === 0 ? STYLE_SPAWN.findIndex((q) => su < q) : undefined; // car variety
       const sf = FOOT[type === 0 ? STYLE_ROW[style!] : type];
-      if (!this.clearAt(tmp[0] - tmp[3] * 2, tmp[1] + tmp[2] * 2, sf[1] + sf[2])) continue; // (vehicles) never on top of another
+      if (!this.clearAt(tmp[0] - tmp[3] * 2, tmp[1] + tmp[2] * 2, sf[1] + sf[2])) continue; // never on top of another
       v.type = type;
       v.style = style;
       v.cur = cur;
       v.vmax =
         type === 3
           ? r.range(7, 10.5)
-          : // (sledturn) trail sleds 25–38 km/h (were up to 43)
+          : // trail sleds 25–38 km/h (were up to 43)
             road.kind === "main"
             ? r.range(11, 15)
             : r.range(6, 9);
@@ -965,7 +965,7 @@ export class Vehicles {
               : type === 3
                 ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"]))
                 : r.pick(PAINTS);
-      if (type === 0 && style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[style!]][1])); // (vehicles) look rides on the paint
+      if (type === 0 && style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[style!]][1])); // look rides on the paint
       v.look = type === 3 ? makeLook(r, "local") : null;
       if (v.look) v.look.hatType = 1;
       v.x = tmp[0] - tmp[3] * 2;
@@ -991,11 +991,11 @@ export class Vehicles {
     const h = ((c.hour % 24) + 24) % 24;
     const traffic = h < 5 ? 0.25 : h < 7 ? 0.4 : h < 22 ? 1 : 0.6;
     const roadDensity = clamp(this.near.length / 60, 0, 1);
-    const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic"))); // (wx) (season)
+    const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic")));
     this.updateGroomers(c);
     this.updatePolice(c);
     let active = this.activeCount;
-    const initial = !!c.fill && active < target; // (popin) fill anywhere only after a camera cut (was: whenever none were active)
+    const initial = !!c.fill && active < target; // fill anywhere only after a camera cut (was: whenever none were active)
     for (let k = 0; k < (initial ? MAX_VEHICLES : 1) && active < target; k++) {
       const v = this.list.find((q) => !q.active);
       if (!v) break;
@@ -1031,16 +1031,16 @@ export class Vehicles {
       };
       for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
       check(c.px, c.pz, 1.8);
-      // (vehicles) other vehicles: swept footprint test (was: one point per car, which missed cars on curves /
+      // other vehicles: swept footprint test (was: one point per car, which missed cars on curves /
       // merging and anything crossing, so cars drove into each other)
       free = Math.min(free, this.gapAhead(v));
-      // (sled) a snowmobile that has slowed / stopped for you waits while you stand right beside it (the rider
+      // a snowmobile that has slowed / stopped for you waits while you stand right beside it (the rider
       // glares at you instead of revving off), so you can walk up and hijack it like a stopped car
       if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
-      let want = Math.min(v.vmax * wx.traffic, Math.max(0, (free - 2.2) * 0.9)); // (wx) slower in a blizzard
-      if (v.type === 3) want = Math.min(want, this.sledBendV(net, v)); // (sledturn) ease off for bends
+      let want = Math.min(v.vmax * wx.traffic, Math.max(0, (free - 2.2) * 0.9)); // slower in a blizzard
+      if (v.type === 3) want = Math.min(want, this.sledBendV(net, v)); // ease off for bends
       const acc = want < v.v ? 6 : 2;
-      v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3); // (vehicles) brake lights (held while stopped)
+      v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3); // brake lights (held while stopped)
       v.v += clamp(want - v.v, -acc * dt, acc * dt);
       if (v.v < 0.3 && free < 10) {
         v.stopT += dt;
@@ -1060,11 +1060,11 @@ export class Vehicles {
       const lane = this.lane(v);
       const tx = tmp[0] - tmp[3] * lane,
         tz = tmp[1] + tmp[2] * lane;
-      const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt); // (sledturn) sleds round the trail's corners off a bit more
+      const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt); // sleds round the trail's corners off a bit more
       let mx = (tx - v.x) * k,
         mz = (tz - v.z) * k;
       if (v.type === 3) {
-        // (sledturn) no sprinting to catch up with the trail after cutting a corner
+        // no sprinting to catch up with the trail after cutting a corner
         const ml = Math.hypot(mx, mz),
           mmax = Math.max(1, v.v) * 1.1 * dt;
         if (ml > mmax) {
@@ -1076,7 +1076,7 @@ export class Vehicles {
       v.z += mz;
       if (Math.hypot(mx, mz) > 0.001) {
         const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
-        v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy; // (sledturn) no snapping round
+        v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy; // no snapping round
       }
       const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
       const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
@@ -1087,7 +1087,7 @@ export class Vehicles {
   }
 
   render(c: Ctx): void {
-    const counts = new Array<number>(NROWS).fill(0); // (vehicles) per instanced row
+    const counts = new Array<number>(NROWS).fill(0); // per instanced row
     let nb = 0;
     let nbc = 0;
     const flash = Math.floor(c.time * 5) % 2;
@@ -1095,34 +1095,34 @@ export class Vehicles {
       const b = BEACON[t];
       if (!b || nbc >= BEACON_CAP) return;
       const on = (flash + i) % 2 === 0;
-      Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(_bs.set(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8)); // (popin) no per-frame Vector3
+      Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(_bs.set(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8)); // no per-frame Vector3
       Mb.premultiply(m);
       this.beacons.setMatrixAt(nbc, Mb);
       this.beacons.setColorAt(nbc++, t === 6 ? (on ? BLUE_ON : BLUE_OFF) : on ? ORANGE_ON : ORANGE_OFF);
     };
     const h = ((c.hour % 24) + 24) % 24;
-    const dark = skyNight(h); // (vehicles) same day/night curve as the sky
-    vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
+    const dark = skyNight(h); // same day/night curve as the sky
+    vehicleLighting(dark); // reflections fade / lamps bloom at night
     this.beamMat.opacity = 0.55 * dark;
-    lampGlow.on = !quality.spec.bloom && dark > 0.2; // (vehicles) halos only once it is actually dark
+    lampGlow.on = !quality.spec.bloom && dark > 0.2; // halos only once it is actually dark
     const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
     for (const v of all) {
       if (!v.active) continue;
       if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && Math.hypot(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
       const t = v.type;
-      E.set(v.pitch, v.yaw, v.wreck ? v.wreck.dmg * 0.05 : 0, "YXZ"); // (crash) a wrecked car sits a bit crooked
+      E.set(v.pitch, v.yaw, v.wreck ? v.wreck.dmg * 0.05 : 0, "YXZ"); // a wrecked car sits a bit crooked
       Q.setFromEuler(E);
       P.set(v.x, v.y, v.z);
       M.compose(P, Q, ONE);
-      const row = rowOf(v); // (vehicles) car styles have their own rows
+      const row = rowOf(v); // car styles have their own rows
       const i = counts[row]++;
       if (i >= ROW_CAP[row]) continue;
       for (let k = 0; k < 4; k++) this.meshes[row][k].setMatrixAt(i, M);
       this.meshes[row][0].setColorAt(i, v.color);
-      this.meshes[row][2].setColorAt(i, v.braking && !v.wreck ? BRAKE : LAMP); // (vehicles)
+      this.meshes[row][2].setColorAt(i, v.braking && !v.wreck ? BRAKE : LAMP);
       pushLamps(TSHAPES[row], M, true, dark);
       if (v.wreck) {
-        // (crash) hazard lights: four orange blinkers at the corners
+        // hazard lights: four orange blinkers at the corners
         const on = Math.floor(c.time * 2.4) % 2 === 0;
         const hl = LEN[t] / 2 + 0.02;
         for (const [sx, sz] of [
@@ -1140,14 +1140,14 @@ export class Vehicles {
       }
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 2) {
         Mb.copy(M);
-        if (t === 2 || t === 4) Mb.multiply(_bm.makeTranslation(0, 0, -3.8)); // (popin) scratch matrices, no per-frame allocation
+        if (t === 2 || t === 4) Mb.multiply(_bm.makeTranslation(0, 0, -3.8)); // scratch matrices, no per-frame allocation
         if (t === 5) Mb.multiply(_bm.makeTranslation(0, 0, -1.5).scale(_bs.set(1.6, 1, 1.3)));
         this.beams.setMatrixAt(nb++, Mb);
       }
       beacon(M, t, 0);
       if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
-        // (sled) astride, feet on the boards, hands on the grips (src/player/ridePose.ts); the rider's root at the seat anchor
+        // astride, feet on the boards, hands on the grips (src/player/ridePose.ts); the rider's root at the seat anchor
         sledRidePose(this.riderPose, {
           role: 0,
           scale: v.look.scale,
@@ -1161,7 +1161,7 @@ export class Vehicles {
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
     }
-    // (busfix) scripted vehicles: drawn like drawExtra ones, with brake lights and hazard blinkers
+    // scripted vehicles: drawn like drawExtra ones, with brake lights and hazard blinkers
     for (const q of this.props) {
       if (!q.active || (lodFor(c, q.x, q.y, q.z, 600) < 0 && Math.hypot(q.x - c.cam.x, q.z - c.cam.z) > 40)) continue;
       const m = this.drawExtra(q.type as VType, q.x, q.y, q.z, q.yaw, q.pitch, q.color);
@@ -1188,7 +1188,7 @@ export class Vehicles {
       for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
       this.meshes[e.t][0].setColorAt(i, e.color);
       this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);
-      pushLamps(TSHAPES[e.t], e.m, true, dark); // (vehicles) halos for drawExtra cars too
+      pushLamps(TSHAPES[e.t], e.m, true, dark); // halos for drawExtra cars too
       if (e.t === 6) {
         beacon(e.m, 6, 0);
         beacon(e.m, 6, 1);

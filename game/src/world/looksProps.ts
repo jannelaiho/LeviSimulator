@@ -1,4 +1,4 @@
-// (looks) Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
+// Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
 // id moves): Levin tori (the spawn hotel's square: terraced slate planters with timber bench edges, a ramp, wing
 // lamps, bins, a heater post, a statue, block paving under trodden snow) and the pedestrian core (lantern lamps,
 // A-frame boards, ski racks, picnic tables, fat bikes, light strings across the street).

@@ -1,4 +1,4 @@
-// (intro2) Debug only (loaded by window.__introLevels with ?debug, never by the game): renders the intro's
+// Debug only (loaded by window.__introLevels with ?debug, never by the game): renders the intro's
 // sound offline through the same IntroAudio code and the game's own master chain (src/audio/engine.ts limiter
 // + soft clipper), and measures it. Also renders the game's own one-shots and a venue song at the game's
 // levels for comparison. Returns plain numbers (dBFS).
@@ -142,7 +142,7 @@ export async function measure(
   const duck: Record<string, unknown>[] = [];
   for (const c of cues)
     if (["thud", "splash", "shutter", "boom", "brake", "crunch", "snore", "siren", "chime", "rip", "chirp"].includes(c.sfx) || c.duck) {
-      // (intro3) music under the hit vs. the same stretch one bar later (the groove is steady bar to bar)
+      // music under the hit vs. the same stretch one bar later (the groove is steady bar to bar)
       const bar = (4 * 60) / 145;
       const pre = stat(music, c.t + 0.04, c.t + 0.2).rms,
         post = stat(music, c.t + bar + 0.04, c.t + bar + 0.2).rms;

@@ -1,8 +1,8 @@
 /**
- * (coat) The under-layer: what a character looks like with the jacket in the narikka (coat check).
+ * The under-layer: what a character looks like with the jacket in the narikka (coat check).
  *
  * The rig has no separate sweater geometry, so the jacket parts are re-dressed: torso and sleeves in their fitted
- * (bare) shape (Look.knit), the
+ * shape (Look.knit), the
  * jacket colour swapped for a knit / hoodie colour picked to sit well with the pants, the puffer details
  * (pockets, reflective band, fur hood, lift-pass holder, backpack) dropped, bare hands (mittens go in the
  * sleeve), no scarf (in the sleeve as well). The hat goes in the sleeve too

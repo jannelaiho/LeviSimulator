@@ -1,4 +1,4 @@
-// (join) bus, part 2 of 2: the torchlight descent. A takes a torch at the top, B sees it lit, a fall puts it out,
+// bus, part 2 of 2: the torchlight descent. A takes a torch at the top, B sees it lit, a fall puts it out,
 // and the instructors gathered at the bottom are not solid.
 import { check, finish, until, untilNode, shot, worldTo, sharedClock } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";

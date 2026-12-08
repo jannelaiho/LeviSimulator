@@ -1,5 +1,5 @@
 /**
- * (xc) Cross-country skiing (hiihto): movement on XC skis (mode "ski" with stats.xcSkis set), stamina / sweat,
+ * Cross-country skiing (hiihto): movement on XC skis (mode "ski" with stats.xcSkis set), stamina / sweat,
  * and the timed course. Plain TS, deterministic, no three.js.
  *
  * Technique (XcState.tech) follows from skis, slope, lane and input:
@@ -191,7 +191,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
   p.onRoad = w.isOnRoad(p.x, p.z);
-  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // (pathski) footway / pedestrian path: packed snow, not grit
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // footway / pedestrian path: packed snow, not grit
   p.butt = false;
 
   const net = xcNet(w.features);
@@ -247,7 +247,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     const tt = clamp(v / 4, 0, 1);
     const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
     p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
-    // (xc) on the groomed corridor with no A/D input, follow the trail's bends gently (lined-up only, so
+    // on the groomed corridor with no A/D input, follow the trail's bends gently (lined-up only, so
     // crossing or turning around stays free). Keeps skaters / phone players on a curving trail.
     if (hit && (lane === 2 || lane === 3) && Math.abs(inp.right) < 0.1 && p.grounded) {
       const al = fx0 * hit.tx + fz0 * hit.tz;
@@ -325,7 +325,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       if (kt === XT.stride && lane === 2) q *= 0.9; // no tracks to push against
       if (kt === XT.skate && deep) q *= 0.3;
       stroke(s, x, kt, q, v, rise, holdKick && !wTap);
-      if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100); // (deepski) sprinting through powder tires you
+      if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100); // sprinting through powder tires you
     }
   }
   if (poleTap && tech !== XT.tuck) {
@@ -379,7 +379,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (stepping) {
       const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
       const working = x.sinceKick < 1.0;
-      // (deepski) wading through powder was ~0.4-1.2 m/s, slower than walking (2.4). Now a steady ski-wade: W ~3.5,
+      // wading through powder was ~0.4-1.2 m/s, slower than walking (2.4). Now a steady ski-wade: W ~3.5,
       // Shift ~6.7 (beats running in powder, 6.2); rhythm only adds a little here
       const deepW = tech === XT.deep;
       const base = tech === XT.herring ? 2.0 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
@@ -525,7 +525,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       return crash(s, "The latu turned. You didn't.");
     }
     if (deep && sp > 7.6 && x.sink > 0.3) {
-      // (deepski) was 6.5: Shift-wading through powder now reaches ~7
+      // was 6.5: Shift-wading through powder now reaches ~7
       x.lock = 0;
       quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
       return crash(s, "Lawn dart.");

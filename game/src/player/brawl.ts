@@ -3,7 +3,7 @@
  * input -> swing commands, swing impact -> NPC hit resolution -> "landed" command, NPC hits -> "getHit",
  * officers catching you -> arrest (the pursuit itself: src/player/police.ts). Keeps main.ts down to a few calls.
  *
- * (fight2) Inputs (desktop; touch and others call press / release with the same actions):
+ * Inputs (desktop; touch and others call press / release with the same actions):
  *   F tap = jab, cross, hook (a 3-hit string while you keep tapping), hold F = haymaker (main.ts times the hold)
  *   G tap = shove, hold G = guard; Space while guarding = dodge / step back (main.ts asks `guarding`)
  *   V tap = low kick, hold V = front push kick; running or in the air = dropkick; someone on the ground in
@@ -20,15 +20,15 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapons";
 import type { Body } from "../npc";
-import { WARN_S, type IndoorBrawl } from "../interiors/fight"; // (barfight) (barfix) WARN_S
-import { punchBonus } from "../sim/progress"; // (profiles) Brawling skill
-import { DEFAULT_MOVE, DODGE_SLIP, MOVES, STANCE, isKick, moveCode, sloppiness, type MoveId, type Zone } from "../combat/moves"; // (fight2)
-import { reachOf, sweep, type SweepTarget } from "../combat/hit"; // (fight2)
-import { remoteSwingSeen } from "../combat/remotePose"; // (fight2)
-import { effortSfx, impactSfx } from "../combat/sfx"; // (fight2)
-import { propPhysicsRegistry } from "../world/propPhysics"; // (fight2)
-import type { Knockable } from "../world/props"; // (fight2)
-import { prefs } from "../ui/prefs"; // (fight2) camera kick follows "Camera sway"
+import { WARN_S, type IndoorBrawl } from "../interiors/fight"; // WARN_S
+import { punchBonus } from "../sim/progress"; // Brawling skill
+import { DEFAULT_MOVE, DODGE_SLIP, MOVES, STANCE, isKick, moveCode, sloppiness, type MoveId, type Zone } from "../combat/moves";
+import { reachOf, sweep, type SweepTarget } from "../combat/hit";
+import { remoteSwingSeen } from "../combat/remotePose";
+import { effortSfx, impactSfx } from "../combat/sfx";
+import { propPhysicsRegistry } from "../world/propPhysics";
+import type { Knockable } from "../world/props";
+import { prefs } from "../ui/prefs"; // camera kick follows "Camera sway"
 
 /** What happened at a swing's impact frame (src/player/crime.ts: durability, blood, shovelling). */
 export interface StrikeInfo {
@@ -57,16 +57,16 @@ export interface StrikeHooks {
   playerHit(strength: number, dx: number, dz: number): void;
 }
 
-/** (fight2) The fight inputs (touch buttons, gamepads, tests): press / release on BrawlGlue. */
+/** The fight inputs (touch buttons, gamepads, tests): press / release on BrawlGlue. */
 export type CombatAction = "punch" | "haymaker" | "kick" | "guard" | "dodge" | "shove";
 
-/** (fight2) seconds a key must be held to become the hold action (guard / push kick) rather than the tap one */
+/** seconds a key must be held to become the hold action (guard / push kick) rather than the tap one */
 const HOLD_T = 0.2;
-/** (fight2) max ms a victim holds an incoming PvP hit to line it up with the wind-up it saw */
+/** max ms a victim holds an incoming PvP hit to line it up with the wind-up it saw */
 const SYNC_MAX_MS = 320;
-/** (fight2) a press this close (s) to the end of the current move is buffered, not dropped */
+/** a press this close (s) to the end of the current move is buffered, not dropped */
 const BUFFER_T = 0.22;
-/** (fight2) how far (m, victim's own position vs the attacker as drawn) a PvP blow can still land: lag slack included */
+/** how far (m, victim's own position vs the attacker as drawn) a PvP blow can still land: lag slack included */
 const PVP_REACH: Record<MoveId, number> = {
   jab: 1.9,
   cross: 1.9,
@@ -105,39 +105,39 @@ export class BrawlGlue {
   net: Net | null = null;
   /** weapons / blood (src/player/crime.ts) */
   hooks: StrikeHooks | null = null;
-  /** (barfight) fights inside bars / clubs / restaurants (src/interiors/fight.ts) */
+  /** fights inside bars / clubs / restaurants (src/interiors/fight.ts) */
   indoor: IndoorBrawl | null = null;
   /** a small info toast (weapons that don't knock you down still deserve a mention) */
   toast: ((text: string) => void) | null = null;
-  /** (fight2) a gun is drawn (src/player/guns.ts): G aims, no guard */
+  /** a gun is drawn (src/player/guns.ts): G aims, no guard */
   gunDrawn: () => boolean = () => false;
-  /** (deerhit) no punches / kicks / shoves right now (riding a reindeer: main.ts) */
+  /** no punches / kicks / shoves right now (riding a reindeer: main.ts) */
   busy: () => boolean = () => false;
-  /** (fighthint) performance.now() s of the last melee engagement: a swing thrown, a blow taken from a person (main.ts: controls hint) */
-  fightAt = -1e9; // (fighthint)
-  /** (fight2) the camera rig (a small kick when you're hit) */
+  /** performance.now() s of the last melee engagement: a swing thrown, a blow taken from a person (main.ts: controls hint) */
+  fightAt = -1e9;
+  /** the camera rig (a small kick when you're hit) */
   rig: { yaw: number; pitch: number } | null = null;
-  /** (fight2) held keys: seconds held (-1 = not held / already fired) */
+  /** held keys: seconds held (-1 = not held / already fired) */
   private kickHold = -1;
-  /** (fight2) a press that came just before the current move ended (input buffer) */
+  /** a press that came just before the current move ended (input buffer) */
   private buffered: { kind: SwingKind; move?: MoveId; t: number } | null = null;
   private guardHold = -1;
   private guardOn = false;
   private pending: PendingHit[] = [];
   /** client-side budget for "x" messages (the server allows 3/s, burst 3; over that costs strikes) */
   private hitTok = 3;
-  /** (barfix) the swing in progress is an indoor first-contact shove (a warning, not a fight) */
+  /** the swing in progress is an indoor first-contact shove (a warning, not a fight) */
   private soft = false;
-  /** (barfix) other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
+  /** other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
   private warnedRemote = new Map<number, number>();
   private hitSeen = -1;
   private swingRef: object | null = null;
   private swingId = 0;
   private camKick = { yaw: 0, pitch: 0 };
-  /** (fight2) counters for tests (window.__leviBrawl.stats) */
-  /** (fight2) tests: extra bodies the sweep considers, and the reach of a move's limb */
+  /** counters for tests (window.__leviBrawl.stats) */
+  /** tests: extra bodies the sweep considers, and the reach of a move's limb */
   testBodies: Body[] | null = null;
-  /** (freeze) knock props over (src/props/footKnock.ts): a fist / foot that met no body may still meet a prop */
+  /** knock props over (src/props/footKnock.ts): a fist / foot that met no body may still meet a prop */
   knock: {
     meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean;
   } | null = null;
@@ -153,8 +153,8 @@ export class BrawlGlue {
     };
     net.onHitByPlayer = (kind, nick, ax, az, weapon, attacker) => {
       if (kind !== "shot" && kind !== "throw" && !(weapon && kind !== "shove")) {
-        this.fightAt = performance.now() / 1000; // (fighthint) fists / feet from another player
-        // (fight2) fists / feet: line the impact up with the wind-up we saw, then apply it (frame())
+        this.fightAt = performance.now() / 1000; // fists / feet from another player
+        // fists / feet: line the impact up with the wind-up we saw, then apply it (frame())
         // (the blow is relayed at once, the wind-up rides in their ~10 Hz state: it often shows up after the blow)
         const now = Date.now();
         const h: PendingHit = {
@@ -178,7 +178,7 @@ export class BrawlGlue {
     };
   }
 
-  /** (fight2) Once the attacker's wind-up shows on our screen, the blow lands when the drawn fist / boot gets there. */
+  /** Once the attacker's wind-up shows on our screen, the blow lands when the drawn fist / boot gets there. */
   private syncPending(h: PendingHit, now: number): void {
     if (!h.waiting || h.attacker < 0) return;
     const seen = remoteSwingSeen(h.attacker);
@@ -189,7 +189,7 @@ export class BrawlGlue {
     h.due = Math.min(h.at + SYNC_MAX_MS, Math.max(now, seen.wall + MOVES[h.move].hitAt * 1000));
   }
 
-  /** (fight2) Apply a blow from another player now (shots / throws / weapons straight away; fists after the sync). */
+  /** Apply a blow from another player now (shots / throws / weapons straight away; fists after the sync). */
   private applyPvp(
     kind: "punch" | "haymaker" | "shove" | "throw" | "shot",
     nick: string,
@@ -201,9 +201,9 @@ export class BrawlGlue {
   ): void {
     const st = this.getState();
     const p = st.player;
-    // (barfight) indoors both positions are interior-local
+    // indoors both positions are interior-local
     const at = p.mode === "inside" && st.interior ? st.interior : p;
-    // (fight2) the attacker as we draw them now (the message's position is their last state on the server)
+    // the attacker as we draw them now (the message's position is their last state on the server)
     const r = attacker >= 0 ? this.net?.remotes.map.get(attacker) : undefined;
     if (move && r?.cur) {
       ax = r.cur.x;
@@ -227,7 +227,7 @@ export class BrawlGlue {
     const zone: Zone = move === "lowkick" ? "leg" : move === "pushkick" || move === "shove" || move === "dropkick" || move === "stomp" ? "body" : "head";
     const side = md?.limb === "handL" ? -1 : md?.limb === "handR" ? 1 : 0;
     const text =
-      kind === "shot" // (guns) src/player/guns.ts
+      kind === "shot" // src/player/guns.ts
         ? def
           ? `${nick} shoots you with ${def.a}. Everything goes very quiet for a moment.`
           : `${nick} shoots you.`
@@ -266,9 +266,9 @@ export class BrawlGlue {
       p.vx += dx * 1.2;
       p.vz += dz * 1.2;
     }
-    if (p.mode === "inside" && !(kind === "shove" && !move)) this.indoor?.notice(false); // (barfight) the room saw that; (barfix) we were hit: not our fault; a plain shove isn't a fight
+    if (p.mode === "inside" && !(kind === "shove" && !move)) this.indoor?.notice(false); // the room saw that; (barfix) we were hit: not our fault; a plain shove isn't a fight
     if (def && !def.blood) this.toast?.(text);
-    else if (zone === "head" || kind === "shot" || kind === "throw" || def) this.hooks?.playerHit(strength, dx, dz); // (fight2) blood only from the face
+    else if (zone === "head" || kind === "shot" || kind === "throw" || def) this.hooks?.playerHit(strength, dx, dz); // blood only from the face
     if (md) impactSfx(null, zone, strength);
     else playFx(strength > 1 ? "big" : "hit", 0.6);
   }
@@ -280,7 +280,7 @@ export class BrawlGlue {
     private getState: () => SimState,
   ) {
     npcs.onPlayerHit = (h) => {
-      if (h.by === "person" || h.by === "bouncer" || h.by === "patrol") this.fightAt = performance.now() / 1000; // (fighthint)
+      if (h.by === "person" || h.by === "bouncer" || h.by === "patrol") this.fightAt = performance.now() / 1000;
       commands.push({
         type: "brawl",
         cmd: {
@@ -296,7 +296,7 @@ export class BrawlGlue {
           breaksGuard: h.breaksGuard,
         },
       });
-      // (fight2) effects follow what the sim will decide (guard / dodge, src/sim/brawl.ts getHit)
+      // effects follow what the sim will decide (guard / dodge, src/sim/brawl.ts getHit)
       const s = this.getState(),
         b = s.brawl,
         p = s.player;
@@ -308,15 +308,15 @@ export class BrawlGlue {
       if (slipped) return void playFx("whoosh", 0.4);
       if (blocked) return void impactSfx(null, h.zone ?? "body", h.strength, true);
       if (fight) impactSfx(null, h.zone ?? "head", h.strength);
-      if (h.by !== "deer" && h.by !== "bear" && h.by !== "moose" && (h.zone ?? "head") === "head") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore; (fight2) blood only from the face
+      if (h.by !== "deer" && h.by !== "bear" && h.by !== "moose" && (h.zone ?? "head") === "head") this.hooks?.playerHit(h.strength, h.dx, h.dz); // no gore; (fight2) blood only from the face
     };
-    if (typeof location !== "undefined" && location.search.includes("debug")) Object.assign(window, { __leviBrawl: this }); // (fight2) tests
+    if (typeof location !== "undefined" && location.search.includes("debug")) Object.assign(window, { __leviBrawl: this }); // tests
     npcs.onArrest = (x, z) => {
       const s = this.getState();
       // only an officer holding on to you out in the open (src/npc/police.ts grab) gets here
       const m = s.player.mode;
       if (m === "inside" || m === "lift" || m === "drive" || s.blackout || s.brawl?.putka) return;
-      commands.push({ type: "brawl", cmd: { a: "arrested", vx: x, vz: z } }); // (police) walked to (x, z) beside the van
+      commands.push({ type: "brawl", cmd: { a: "arrested", vx: x, vz: z } }); // walked to (x, z) beside the van
       npcs.dismissPolice();
     };
   }
@@ -367,7 +367,7 @@ export class BrawlGlue {
 
   /** Kick: the move depends on what's going on (running / airborne, somebody lying in front, tap or hold). */
   kick(hold: boolean): void {
-    if (this.busy()) return; // (deerhit)
+    if (this.busy()) return;
     const s = this.getState();
     const p = s.player;
     const inside = p.mode === "inside";
@@ -506,10 +506,10 @@ export class BrawlGlue {
 
   /** Swing request from input (LMB / F = punch, Shift = haymaker, RMB / G = shove; (fight2) move = a specific move). */
   swing(kind: SwingKind, move?: MoveId): void {
-    if (this.busy()) return; // (deerhit) e.g. in the saddle: no energy spent, no step-in that would end the ride
+    if (this.busy()) return; // e.g. in the saddle: no energy spent, no step-in that would end the ride
     const s = this.getState();
     const p = s.player;
-    // (fight2) pressed in the last moments of the current move: keep it and throw it as soon as that one ends
+    // pressed in the last moments of the current move: keep it and throw it as soon as that one ends
     const cur = s.brawl?.swing;
     if (cur) {
       if (cur.dur - cur.t < BUFFER_T) this.buffered = { kind, move, t: BUFFER_T + 0.08 };
@@ -518,18 +518,18 @@ export class BrawlGlue {
     this.buffered = null;
     const kick = isKick(move);
     if (p.mode === "inside") {
-      // (barfight) indoors: only where a fight can happen (the sim checks again)
+      // indoors: only where a fight can happen (the sim checks again)
       if (!this.indoor?.canFight(s)) return;
       this.indoor.aim(s);
       const rid = this.aimIndoorRemote(s);
-      // (barfix) the first plain punch / shove indoors (not in a fight, not hit lately, no weapon) is a warning shove;
+      // the first plain punch / shove indoors (not in a fight, not hit lately, no weapon) is a warning shove;
       // a second one on the same person, a haymaker, a kick or a throw is the real thing
       const plain = !move && (kind === "punch" || kind === "shove") && !s.crime?.weapon;
       const remoteWarned = rid >= 0 && (this.warnedRemote.get(rid) ?? 0) > performance.now();
       this.soft = plain && !remoteWarned && !!this.indoor.softOk?.(s, rid >= 0);
       if (this.soft) kind = "shove";
       if (!kick && this.hooks?.swing(kind)) return;
-      this.fightAt = performance.now() / 1000; // (fighthint)
+      this.fightAt = performance.now() / 1000;
       this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: this.stepIn(s, kind, move) } });
       return;
     }
@@ -540,11 +540,11 @@ export class BrawlGlue {
       p.yaw += Math.atan2(-(t.x - p.x), -(t.z - p.z)) - rendered;
     }
     if (!kick && this.hooks?.swing(kind)) return;
-    this.fightAt = performance.now() / 1000; // (fighthint)
+    this.fightAt = performance.now() / 1000;
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: t ? this.closeGap(t.d, kind, move) : 0 } });
   }
 
-  /** (fight2) Metres to step in during the wind-up so the limb reaches someone just out of range (hit magnetism). */
+  /** Metres to step in during the wind-up so the limb reaches someone just out of range (hit magnetism). */
   private closeGap(d: number, kind: SwingKind, move?: MoveId): number {
     const m = move ?? DEFAULT_MOVE[kind];
     const ideal =
@@ -598,13 +598,13 @@ export class BrawlGlue {
     for (const b of this.npcs.bodies) {
       if (!b.role || b.role === "driver" || b.kind === "deer") continue;
       const down = !!b.fight && (b.fight.mode === "down" || b.fight.mode === "air");
-      if (down && (!downed || b.kind === "kid")) continue; // (fight2) no stomps on a downed kid
+      if (down && (!downed || b.kind === "kid")) continue; // no stomps on a downed kid
       consider(b.x, b.z, down);
     }
     return best;
   }
 
-  /** (barfight) a remote player in the same room, closer than the nearest NPC target, gets the aim. */
+  /** a remote player in the same room, closer than the nearest NPC target, gets the aim. */
   private aimIndoorRemote(s: SimState): number {
     const it = s.interior;
     if (!it || !this.net) return -1;
@@ -612,7 +612,7 @@ export class BrawlGlue {
       fz = -Math.cos(it.yaw);
     let best: { x: number; z: number } | null = null,
       bd = 1.6,
-      bid = -1; // (barfix) bid: who, for the warning shove
+      bid = -1; // bid: who, for the warning shove
     for (const r of this.net.remotes.map.values()) {
       const c = r.cur;
       if (!c || c.interior !== it.id || c.mode !== "inside") continue;
@@ -629,7 +629,7 @@ export class BrawlGlue {
     return bid;
   }
 
-  /** (fight2) Send a PvP hit within the server's rate (3/s): over it the blow is simply not counted. */
+  /** Send a PvP hit within the server's rate (3/s): over it the blow is simply not counted. */
   private sendPvp(id: number, kind: SwingKind, wi: number): boolean {
     if (!this.net || this.hitTok < 1) {
       this.stats.pvpThrottled++;
@@ -641,7 +641,7 @@ export class BrawlGlue {
   }
 
   /**
-   * (fight2) The limb sweep at the impact frame: NPC bodies (or the room's people) and other players. Returns the
+   * The limb sweep at the impact frame: NPC bodies (or the room's people) and other players. Returns the
    * touch, with the remote's id when it was a player.
    */
   private sweepNow(s: SimState, move: MoveId, x: number, y: number, z: number, yaw: number, bodies: readonly Body[], interior: string | null) {
@@ -651,7 +651,7 @@ export class BrawlGlue {
       if (Math.abs(b.x - x) > 3 || Math.abs(b.z - z) > 3) continue;
       const f = b.fight;
       if (f && f.mode === "air" && (f.hy ?? 0) > 0.6) continue;
-      if (b.kind === "kid" && f && (f.mode === "down" || f.mode === "air")) continue; // (fight2) no stomps on a downed kid
+      if (b.kind === "kid" && f && (f.mode === "down" || f.mode === "air")) continue; // no stomps on a downed kid
       const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
       TGT.push({
         x: b.x,
@@ -690,7 +690,7 @@ export class BrawlGlue {
     return h;
   }
 
-  /** (fight2) A fist / boot touched another player: send it and draw our side. */
+  /** A fist / boot touched another player: send it and draw our side. */
   private landPvp(
     s: SimState,
     id: number,
@@ -709,11 +709,11 @@ export class BrawlGlue {
     if (guarded) impactSfx(h, h.zone, MOVES[move].strength, true);
     else {
       impactSfx(h, h.zone, MOVES[move].strength);
-      // (fight2) blood (src/player/crime.ts) only from the face: other zones report as a shove
+      // blood (src/player/crime.ts) only from the face: other zones report as a shove
       this.hooks?.struck({ kind: h.zone === "head" ? kind : "shove", hit: true, knockedDown: false, pvp: true, victim: null, x: h.x, y: h.y, z: h.z, fx, fz });
     }
     if (indoor && this.soft && !((this.warnedRemote.get(id) ?? 0) > performance.now())) {
-      // (barfix) first contact: a warning shove (the other player's room doesn't kick off over a shove either)
+      // first contact: a warning shove (the other player's room doesn't kick off over a shove either)
       this.warnedRemote.set(id, performance.now() + WARN_S * 1000);
       return;
     }
@@ -738,7 +738,7 @@ export class BrawlGlue {
     void b;
   }
 
-  /** (barfight) A swing's impact frame indoors: other players in the room first, then the room's NPCs. */
+  /** A swing's impact frame indoors: other players in the room first, then the room's NPCs. */
   private strikeIndoor(s: SimState, wpn: { mod: AttackMod | null; wi: number; reach: number }): void {
     const b = s.brawl!;
     const it = s.interior!;
@@ -748,12 +748,12 @@ export class BrawlGlue {
     const venueName = this.world.features.venues.find((v) => v.id === venueId)?.name ?? null;
     const move = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
     if (!wpn.mod && this.indoor?.targets) {
-      // (fight2) fists / feet: the limb sweep over the room's people and players
+      // fists / feet: the limb sweep over the room's people and players
       const wid = (it.id ?? "").slice(0, 40).replace(/[^\w:.-]/g, "_");
       const h = b.strikeMiss ? null : this.sweepNow(s, move, it.x, it.y, it.z, it.yaw, this.indoor.targets, wid);
       const rem = h ? (h.ref as { remote?: number }).remote : undefined;
       if (h && rem !== undefined) return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, true);
-      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft }); // (barfix) warn
+      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft }); // warn
       if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
       this.commands.push({
         type: "brawl",
@@ -769,7 +769,7 @@ export class BrawlGlue {
           move,
           onDowned: r.onDowned,
         },
-      }); // (barfix) a warning shove: no ban
+      }); // a warning shove: no ban
       return;
     }
     const pvp = !b.strikeMiss ? this.net?.strikeIndoor(b.strikeKind, it.id, it.x, it.z, it.yaw, wpn.wi, wpn.reach) : null;
@@ -801,10 +801,9 @@ export class BrawlGlue {
     if (b.strikeSeq !== this.seq) {
       this.seq = b.strikeSeq;
       const move = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
-      // (fight2) kicks never use the thing in your hand
+      // kicks never use the thing in your hand
       const wpn = isKick(move) ? { mod: null, wi: 0, reach: 0 } : (this.hooks?.weapon(b.strikeKind) ?? { mod: null, wi: 0, reach: 0 });
       if (p.mode === "inside") {
-        // (barfight)
         if (s.interior && this.indoor) this.strikeIndoor(s, wpn);
         return;
       }
@@ -812,18 +811,18 @@ export class BrawlGlue {
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
       // the run-up carries into the blow (momentum-based knockback, src/npc/fight.ts); minus the lunge itself
-      const lunge = (b.strikeMove ? MOVES[b.strikeMove].lunge : b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1) - punchBonus(s); // (profiles) Brawling: a bit more weight behind it
+      const lunge = (b.strikeMove ? MOVES[b.strikeMove].lunge : b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1) - punchBonus(s); // Brawling: a bit more weight behind it
       this.npcs.brawl.attackerVx = Number.isFinite(p.vx) ? p.vx - fx * lunge : 0;
       this.npcs.brawl.attackerVz = Number.isFinite(p.vz) ? p.vz - fz * lunge : 0;
       if (!wpn.mod) {
-        // (fight2) fists and feet: the swept limb decides
+        // fists and feet: the swept limb decides
         const h = b.strikeMiss ? null : this.sweepNow(s, move, p.x, p.y, p.z, yaw, this.npcs.bodies, null);
         const rem = h ? (h.ref as { remote?: number }).remote : undefined;
         if (h && rem !== undefined) {
           this.npcs.pow("", h.x, h.y, h.z, b.strikeKind === "haymaker");
           return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, false);
         }
-        // (freeze) the limb met no body: a prop or snowman in front takes it (knock; the first call stops knock's own watcher)
+        // the limb met no body: a prop or snowman in front takes it (knock; the first call stops knock's own watcher)
         if (!h && !b.strikeMiss && this.knock && (p.mode === "walk" || p.mode === "ski")) {
           const run = Math.max(0, (Number.isFinite(p.vx) ? p.vx : 0) * fx + (Number.isFinite(p.vz) ? p.vz : 0) * fz);
           if (this.knock.meleeHitProps(p, { x: fx, z: fz }, reachOf(move), MOVES[move].push + run * 0.5, move)) this.stats.props++;
@@ -882,11 +881,11 @@ export class BrawlGlue {
         const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
         this.commands.push({
           type: "brawl",
-          // (bear) punching a bear (src/npc/bear.ts) is not brawling: no heat, no venue ban
+          // punching a bear (src/npc/bear.ts) is not brawling: no heat, no venue ban
           cmd: {
             a: "landed",
             hit: r.hit && r.victim?.kind !== "bear" && r.victim?.kind !== "moose",
-            /* (moose) */ knockedDown: r.knockedDown,
+            knockedDown: r.knockedDown,
             deer,
             venueId: servesDrinks ? v.id : null,
             venueName: servesDrinks ? v.name : null,
@@ -900,10 +899,10 @@ export class BrawlGlue {
 
   get down(): boolean {
     const b = this.getState().brawl;
-    return (b?.downT ?? 0) > 0 || !!b?.eject; // (barfight) being carried out counts
+    return (b?.downT ?? 0) > 0 || !!b?.eject; // being carried out counts
   }
 
-  /** (barfight) F / G / LMB may swing indoors right now (bars, clubs, restaurants). */
+  /** F / G / LMB may swing indoors right now (bars, clubs, restaurants). */
   get indoorOk(): boolean {
     return !!this.indoor?.canFight(this.getState());
   }

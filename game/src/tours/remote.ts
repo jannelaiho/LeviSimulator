@@ -1,5 +1,5 @@
 /**
- * (tours) What other players' tours look like from here. A rider's own client runs the tour; over the quest relay
+ * What other players' tours look like from here. A rider's own client runs the tour; over the quest relay
  * (questId "tours", old clients and servers pass it through or ignore it) it tells the room the little that cannot
  * be derived from the rider's own position:
  *

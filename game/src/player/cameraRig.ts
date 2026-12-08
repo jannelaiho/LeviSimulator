@@ -1,9 +1,9 @@
 /** Third-person orbit camera with drunk sway. */
-import { prefs } from "../ui/prefs"; // (settings)
+import { prefs } from "../ui/prefs";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
-const _eye = new THREE.Vector3(); // (shoot)
+const _eye = new THREE.Vector3();
 
 export class CameraRig {
   yaw = 0;
@@ -20,26 +20,26 @@ export class CameraRig {
 
   /** (guns, src/player/guns.ts) 0..1 aiming down the sights: over-the-shoulder, closer, narrower FOV */
   aim = 0;
-  /** (shoot) FOV multiplier at aim 1 (the gun sets it: rifle 0.75, pistol 0.85) */
+  /** FOV multiplier at aim 1 (the gun sets it: rifle 0.75, pistol 0.85) */
   aimFov = 0.72;
-  /** (shoot) which shoulder: 1 = right, -1 = left (middle mouse swaps; eased) */
+  /** which shoulder: 1 = right, -1 = left (middle mouse swaps; eased) */
   side = 1;
   private sideK = 1;
-  /** (shoot) the shoulder offset actually used after the wall test (m, + = right) */
+  /** the shoulder offset actually used after the wall test (m, + = right) */
   shoulder = 0;
-  /** (shoot) 1 = a gun is drawn (set by src/player/guns.ts only): the hip view sits a little over the shoulder, so the
+  /** 1 = a gun is drawn (set by src/player/guns.ts only): the hip view sits a little over the shoulder, so the
    * reticle is not on your own head; eased here */
   gunOut = 0;
   private gunK = 0;
-  /** (shoot) 0..1 the rifle scope is up (eased by src/player/guns.ts): first person from the eye, FOV / scopeMag */
+  /** 0..1 the rifle scope is up (eased by src/player/guns.ts): first person from the eye, FOV / scopeMag */
   scope = 0;
   scopeMag = 4;
   private fovBase = 0;
-  /** (molkky) a point to look towards (e.g. the pins): the camera rises over the right shoulder and
+  /** a point to look towards (e.g. the pins): the camera rises over the right shoulder and
    * aims between the player and it, so the body doesn't hide the target; null = normal follow */
   focus: THREE.Vector3 | null = null;
   private focusK = 0;
-  // (skifun) downhill speed feel: eased speed factor, lead into turns, carve roll, landing dip, FOV widening
+  // downhill speed feel: eased speed factor, lead into turns, carve roll, landing dip, FOV widening
   private spdK = 0;
   private lead = 0;
   private roll = 0;
@@ -92,10 +92,10 @@ export class CameraRig {
     time: number,
     intox: number,
     heightAt: (x: number, z: number) => number,
-    blocked?: (x: number, z: number, y?: number) => boolean, // (roofcam) y = height of the line of sight there
+    blocked?: (x: number, z: number, y?: number) => boolean, // y = height of the line of sight there
   ): void {
     const aim = this.aim;
-    // (shoot) aiming: look speed scales with the field of view (what moves on screen stays the same), times the
+    // aiming: look speed scales with the field of view (what moves on screen stays the same), times the
     // "Aim sensitivity" / "Scope sensitivity" settings (was 1 - 0.45 aim); the wheel is the scope's then, not the zoom
     let sm = 1;
     if (aim > 0) {
@@ -112,7 +112,7 @@ export class CameraRig {
     if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
-    // (shoot) the aiming shoulder offset is part of the collision test: shrink it where a wall is closer than that, then
+    // the aiming shoulder offset is part of the collision test: shrink it where a wall is closer than that, then
     // march the distance out from the shoulder (was: added after the test, which put the camera inside walls)
     this.sideK += (this.side - this.sideK) * (1 - Math.exp(-dt / 0.05));
     this.gunK += (this.gunOut - this.gunK) * (1 - Math.exp(-dt / 0.12));
@@ -126,7 +126,7 @@ export class CameraRig {
         const need = Math.abs(shA) + 0.3;
         for (let d = 0.1; d <= need + 1e-6; d += 0.1) {
           if (blocked(px + rx * d, pz + rz * d, py + this.lookH)) {
-            // (roofcam) at head height
+            // at head height
             shA = Math.sign(shA) * Math.min(Math.abs(shA), Math.max(0, d - 0.1 - 0.3));
             break;
           }
@@ -135,7 +135,7 @@ export class CameraRig {
     }
     this.shoulder = shA;
     const ox = px + Math.cos(this.yaw) * shA,
-      oz = pz - Math.sin(this.yaw) * shA; // (shoot) where the orbit starts (= the player at aim 0)
+      oz = pz - Math.sin(this.yaw) * shA; // where the orbit starts (= the player at aim 0)
     // skiing fast: a slightly lower, closer chase (eased, so it breathes with the speed)
     const skiing = p.mode === "ski" && !p.butt && !this.indoors;
     {
@@ -145,7 +145,7 @@ export class CameraRig {
     const sk = this.spdK;
     const pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - 0.1 * sk);
     dist *= 1 - 0.14 * sk;
-    if (aim > 0) dist += (2.1 - dist) * aim; // (guns) in close over the shoulder
+    if (aim > 0) dist += (2.1 - dist) * aim; // in close over the shoulder
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
     // steps) and stop just before the first wall, or where the line of sight dips into the terrain.
@@ -162,9 +162,9 @@ export class CameraRig {
       let free = dist;
       for (let i = 1; i <= steps; i++) {
         const d = (dist * i) / steps;
-        const x = ox + sx * d; // (shoot) from the shoulder (= px at aim 0)
+        const x = ox + sx * d; // from the shoulder (= px at aim 0)
         const z = oz + sz * d;
-        // (roofcam) tested at the line of sight's height: a car / bus / roof you stand on (or anything else whose top is
+        // tested at the line of sight's height: a car / bus / roof you stand on (or anything else whose top is
         // below the boom) is no wall; was a 2D test, so on a car roof the first step hit the car under your feet -> 0.45 m
         const wall = blocked ? blocked(x, z, y0 + slope * d) : false;
         // terrain: only beyond the first couple of metres (the slope under your own feet doesn't count)
@@ -180,7 +180,7 @@ export class CameraRig {
       dist = Math.min(dist, this.freeDist);
     }
     this.target.set(px, py + this.lookH, pz);
-    // (skifun) at speed: look a little further down the slope and lead into the turn
+    // at speed: look a little further down the slope and lead into the turn
     this.lead += ((skiing ? p.steer : 0) * sk - this.lead) * (1 - Math.exp(-3 * dt));
     if (sk > 0.001 || Math.abs(this.lead) > 0.001) {
       const fx = -Math.sin(p.yaw),
@@ -189,7 +189,7 @@ export class CameraRig {
       this.target.z += fz * 2.2 * sk - Math.sin(p.yaw) * this.lead * 1.4;
       this.target.y -= 0.2 * sk;
     }
-    // (molkky) ease in/out of the focus view
+    // ease in/out of the focus view
     this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));
     const fk = this.focusK > 0.001 ? this.focusK : 0;
     if (fk && this.focus) {
@@ -200,12 +200,12 @@ export class CameraRig {
     }
     const sh = 1.1 * fk; // sideways over the right shoulder (molkky focus; (shoot) the gun's shoulder is in ox / oz now)
     if (fk) {
-      // (molkky) shift the look point sideways with the camera: the thrower sits left of centre, the pins in the middle
+      // shift the look point sideways with the camera: the thrower sits left of centre, the pins in the middle
       this.target.x += Math.cos(this.yaw) * 1.1 * fk;
       this.target.z -= Math.sin(this.yaw) * 1.1 * fk;
     }
     if (aim > 0 || this.gunK > 0) {
-      // (guns) over the shoulder ((shoot) the wall-tested offset, either side)
+      // over the shoulder ((shoot) the wall-tested offset, either side)
       this.target.x += ox - px;
       this.target.z += oz - pz;
       this.target.y += 0.1 * aim;
@@ -214,14 +214,14 @@ export class CameraRig {
     let cx = ox + Math.sin(this.yaw) * cp * dist;
     let cz = oz + Math.cos(this.yaw) * cp * dist;
     let cy = this.target.y + Math.sin(pitch) * dist;
-    if (fk) cy = Math.max(cy, py + 1.5 + 1.0 * fk); // (molkky) look down at the target from above head height
+    if (fk) cy = Math.max(cy, py + 1.5 + 1.0 * fk); // look down at the target from above head height
     const ground = heightAt(cx, cz) + 0.8;
     if (cy < ground) cy = ground;
 
     // Drunk sway of the camera position
     const d = intox / 100;
     if (d > 0.15 && prefs.shake) {
-      // (settings) "Camera sway" off = steady camera
+      // "Camera sway" off = steady camera
       const a = (d - 0.15) * 1.2;
       cx += Math.sin(time * 0.9) * a;
       cy += Math.sin(time * 1.3 + 1) * a * 0.4;
@@ -232,7 +232,7 @@ export class CameraRig {
       this.pos.set(cx, cy, cz);
       this.initialised = true;
     } else {
-      // (shoot) aiming: the aim spring (src/player/guns.ts) is the only smoothing (no follow lag drifting the reticle for
+      // aiming: the aim spring (src/player/guns.ts) is the only smoothing (no follow lag drifting the reticle for
       // half a second after aim-in)
       const k = aim > 0 ? 1 : 1 - Math.exp(-12 * dt);
       this.pos.x += (cx - this.pos.x) * k;
@@ -251,7 +251,7 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
-    // (skifun) landing: the camera dips with the knees (damped spring kicked by the impact speed)
+    // landing: the camera dips with the knees (damped spring kicked by the impact speed)
     if (skiing && !p.grounded) {
       this.airT += dt;
       this.airVy = Math.min(this.airVy, p.vy);
@@ -269,7 +269,7 @@ export class CameraRig {
       this.target.y += this.dip * 0.6;
     }
     if (this.scope > 0 && aim > 0) {
-      // (shoot) the rifle scope: first person from the eye, looking straight down the yaw / pitch (same line as the
+      // the rifle scope: first person from the eye, looking straight down the yaw / pitch (same line as the
       // shoulder view, so the reticle doesn't jump)
       const k = Math.min(1, this.scope);
       const cp2 = Math.cos(pitch);
@@ -286,7 +286,7 @@ export class CameraRig {
       this.camera.position.z -= Math.sin(this.yaw) * sh;
     }
     this.camera.lookAt(this.target);
-    // (skifun) carve roll into the turn, plus a fine high-frequency buzz from the snow that grows with speed (rougher
+    // carve roll into the turn, plus a fine high-frequency buzz from the snow that grows with speed (rougher
     // off-piste and when skidding); off with the "camera sway" setting
     this.roll += ((skiing && p.grounded ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
     if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
@@ -299,13 +299,13 @@ export class CameraRig {
       this.camera.rotateX(a * (Math.sin(time * 71) * 0.6 + Math.sin(time * 113 + 1.3) * 0.4));
       this.camera.rotateY(a * 0.6 * (Math.sin(time * 89 + 0.7) * 0.6 + Math.sin(time * 131 + 2.1) * 0.4));
     }
-    // (guns) narrower field of view while aiming; restored when done
+    // narrower field of view while aiming; restored when done
     if (aim > 0.001) {
-      if (!this.fovBase) this.fovBase = this.camera.fov - this.fovSet; // (skifun) without the speed widening
+      if (!this.fovBase) this.fovBase = this.camera.fov - this.fovSet; // without the speed widening
       this.fovAdd = this.fovSet = 0;
-      let f = this.fovBase * (1 - (1 - this.aimFov) * aim); // (shoot) per gun (was 0.72 for all)
+      let f = this.fovBase * (1 - (1 - this.aimFov) * aim); // per gun (was 0.72 for all)
       if (this.scope > 0) {
-        // (shoot) scope: magnification against the base FOV, blended in tan space
+        // scope: magnification against the base FOV, blended in tan space
         const tS = Math.tan((f * Math.PI) / 360),
           tZ = Math.tan((this.fovBase * Math.PI) / 360) / this.scopeMag;
         f = (Math.atan(tS + (tZ - tS) * Math.min(1, this.scope)) * 360) / Math.PI;

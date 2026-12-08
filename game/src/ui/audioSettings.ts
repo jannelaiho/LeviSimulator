@@ -58,7 +58,7 @@ export function addSettingToggle(label: string, get: () => boolean, set: (on: bo
   document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get())); // re-sync on open
 }
 
-/** (notif) Add a choice row (a select) to the settings panel. */
+/** Add a choice row (a select) to the settings panel. */
 export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box) return;

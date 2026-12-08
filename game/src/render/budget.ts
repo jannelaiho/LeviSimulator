@@ -1,5 +1,5 @@
 /**
- * (mobile) Phone / low-memory render budget. Desktop: BUDGET.on = false and nothing here runs.
+ * Phone / low-memory render budget. Desktop: BUDGET.on = false and nothing here runs.
  *
  * iOS WebKit kills the WebGL context (or the tab) well before a desktop GPU would notice, so on LOW_END devices
  * (src/ui/device.ts: phones, every iOS device, ≤ 4 GB, or after two context losses):

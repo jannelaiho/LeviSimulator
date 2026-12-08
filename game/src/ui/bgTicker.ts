@@ -1,5 +1,5 @@
 /**
- * (bgtick) Keeps the game running while the tab is hidden, minimised or covered.
+ * Keeps the game running while the tab is hidden, minimised or covered.
  *
  * Browsers stop requestAnimationFrame in hidden tabs and throttle main-thread timers to about 1/s, or 1/min after a
  * while. Timers inside a dedicated Worker are not throttled like that, so a tiny inline worker posts a tick every

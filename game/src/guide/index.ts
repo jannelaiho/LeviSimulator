@@ -1,5 +1,5 @@
 /**
- * (guide) "Visit Sirkka": the things-to-do brochure for people who never found the husky safari.
+ * "Visit Sirkka": the things-to-do brochure for people who never found the husky safari.
  *
  *   phoneApp()        the phone app (src/player/phone.ts guideApp): groups, open now, price, a done tick, and
  *                     "Show on map" (the waypoint: src/events guideTarget = beacon + map marker + edge arrow),
@@ -46,7 +46,7 @@ export interface GuideOptions {
   molkky: () => Pos | null;
   fightSpot: () => Pos | null;
   fireworks: () => Pos | null;
-  meet: () => Pos | null; // (guide) meeting room door
+  meet: () => Pos | null; // meeting room door
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -441,7 +441,7 @@ export class Guide {
     const pl = w.placement;
     const V = new THREE.Vector3();
     for (const loose of [false, true, null]) {
-      // a busy doorstep: second pass only keeps it off roads and out of solids; last pass (null): only out of solids // (guide)
+      // a busy doorstep: second pass only keeps it off roads and out of solids; last pass (null): only out of solids
       for (let r = r0; r <= r1; r += 1.5) {
         for (let k = 0; k < 16; k++) {
           const a = (k / 16) * Math.PI * 2 + r * 0.7;

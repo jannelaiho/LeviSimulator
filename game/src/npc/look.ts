@@ -137,7 +137,7 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   const mouth = m < 0.6 ? FEAT.SMILE : m < 0.9 ? FEAT.FLAT : FEAT.MOUTH_O;
 
   const look: Look = {
-    // (wx) (season) named so lookTweak can dress it for the weather / season
+    // named so lookTweak can dress it for the weather / season
     jacket: vary(r, jacket),
     pants: vary(r, ski && r.chance(0.3) ? r.pick(SKI_JACKETS) : r.pick(PANTS)),
     hat: vary(r, hat),
@@ -157,10 +157,10 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
     limb,
     seed: r.next(),
   };
-  return lookTweak ? lookTweak(look, outfit) : look; // (wx) (season)
+  return lookTweak ? lookTweak(look, outfit) : look;
 }
 
-/** (wx) (season) Optional outfit tweak (Santa hats at Christmas, student caps on Vappu, bundled up at −30). Must not use the Rng. */
+/** Optional outfit tweak (Santa hats at Christmas, student caps on Vappu, bundled up at −30). Must not use the Rng. */
 let lookTweak: ((l: Look, outfit: Outfit) => Look) | null = null;
 export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): void {
   lookTweak = f;

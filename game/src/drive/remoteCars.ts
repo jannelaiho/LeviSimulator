@@ -1,5 +1,5 @@
 /**
- * (remotecar) Other players' vehicles drawn with the same detailed models as our own (src/drive/models.ts): kind and paint
+ * Other players' vehicles drawn with the same detailed models as our own (src/drive/models.ts): kind and paint
  * come off the wire (WireState veh / vcol: the paint colour, which also picks the car body style via carVariant, exactly as
  * on the driver's screen). src/net/remotes.ts calls draw() for remote drivers closer than ~150 m and uses its boxy stand-in
  * beyond that.

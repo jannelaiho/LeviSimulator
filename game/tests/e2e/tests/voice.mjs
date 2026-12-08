@@ -1,4 +1,4 @@
-// (voice) Proximity voice chat, privacy first. Two players in one browser (fake microphone):
+// Proximity voice chat, privacy first. Two players in one browser (fake microphone):
 //  - (voice2) everyone listens by default (no mic, no dialog); the first T press asks for the mic; nothing is
 //    signalled (and no credentials asked) while the players are far apart;
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
@@ -112,7 +112,7 @@ try {
     return { x: s.x, z: s.z };
   });
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 300, z }), sp);
-  // (voice2) default: in voice as a listener, no microphone, no dialog, no credentials
+  // default: in voice as a listener, no microphone, no dialog, no credentials
   const idle = await until(
     A,
     () =>

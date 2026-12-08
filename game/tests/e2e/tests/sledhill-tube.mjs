@@ -1,4 +1,4 @@
-// (sled) sledhill, part 2 of 5: a snow tube spins (Space) and is on the wire with its spin; a head-on fence hit spills
+// sledhill, part 2 of 5: a snow tube spins (Space) and is on the wire with its spin; a head-on fence hit spills
 // you and the sled slides on empty; riding into a sledder sitting in the lane takes you both down; a sled on a ski
 // piste: the patrol warns, then fines.
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;

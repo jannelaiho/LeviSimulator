@@ -1,4 +1,4 @@
-// (ride) Riding a reindeer on a phone (iPhone 13 landscape profile, offline): the touch layout switches to "mount",
+// Riding a reindeer on a phone (iPhone 13 landscape profile, offline): the touch layout switches to "mount",
 // the thumb stick walks (half a push) and trots (all the way: the rim no longer gallops), the GALLOP button gallops,
 // the stick steers, back = whoa; ReindeerRide.setGait() holds a gait without the stick. Skipped without RIDE_ENABLED.
 import { chromium, devices } from "playwright";

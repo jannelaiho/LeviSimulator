@@ -106,8 +106,8 @@ export const F = {
   swingA: 8192,
   swingB: 16384,
   down: 32768,
-  /** A player riding an AI taxi: drive-mode visuals are useful, but the taxi is not a passenger ride. */
-  taxiRide: 32768,
+  /** Drive-only AI taxi marker; reuses the ski-plough bit, which old clients do not read in drive mode. */
+  taxiRide: 4,
 } as const;
 
 /**

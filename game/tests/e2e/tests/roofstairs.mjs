@@ -163,6 +163,16 @@ try {
   });
   if (check(hl?.kind === "ladder", `the player's hotel has a wall ladder (${hl ? `${(hl.step - hl.foot).toFixed(1)} m` : "-"})`)) {
     check(await toLadder(hl), "Space at the hotel's ladder climbs it");
+    await A.keyboard.press("KeyE");
+    await A.keyboard.press("KeyQ");
+    await A.keyboard.press("KeyR");
+    const noActions = await until(
+      A,
+      () => (!window.__leviPromptAll() && window.__leviTargets().length === 0 && (window.__leviSnow?.scoop ?? null) === null ? true : null),
+      null,
+      2000,
+    );
+    check(!!noActions, "the ladder blocks context actions and snowball scooping");
     const seenClimbing = await untilNode(() => B.evaluate((id) => window.__leviNet.remotes.map.get(id)?.climbKind === 7, idA), 6000, 100);
     check(!!seenClimbing, "B draws A climbing the ladder, not hanging");
     const atop = await atTop(hl, 35000);

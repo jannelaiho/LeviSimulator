@@ -999,6 +999,11 @@ export function climbBusy(s: SimState): boolean {
   return p.mode === "walk" && (!!p.clm || (!!p.perch && p.perch.air === undefined));
 }
 
+/** The player is holding a wall ladder: movement controls climb, while unrelated actions wait. */
+export function ladderClimbing(s: SimState): boolean {
+  return s.player.clm?.k === CA.ladder;
+}
+
 /** Feet above this vehicle's lowest top (a push-out from its box must not shove you off its roof). */
 export function aboveVehicle(s: SimState, vy: number, kind: string): boolean {
   const p = s.player;

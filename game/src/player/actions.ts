@@ -29,6 +29,7 @@
  * run() may return false to fall through to the next action.
  */
 import type { Command, SimState } from "../sim";
+import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device"; // (touch3)
 
 export type ActionKey = "E" | "Q";
@@ -131,6 +132,7 @@ export function registerAction(a: ContextAction): () => void {
 }
 
 function fits(a: ContextAction, key: ActionKey, s: SimState): boolean {
+  if (ladderClimbing(s)) return false;
   if ((a.key ?? "E") !== key) return false;
   const w = a.where ?? "outdoors";
   return s.interior ? w !== "outdoors" : w !== "indoors";
@@ -404,6 +406,14 @@ const shows = (e: Avail, s: SimState): boolean => !!e.label || !!(e.a.hold && e.
 
 /** The E entry to show / run right now, with hysteresis (see above). */
 function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: boolean } | null {
+  if (ladderClimbing(s)) {
+    committed = null;
+    challenger = null;
+    lastPick = null;
+    appear = null;
+    shownE = null;
+    return null;
+  }
   const list = ranked(available("E", s), s);
   const top = list[0];
   const room = s.interior?.id ?? "";
@@ -575,6 +585,10 @@ export class ActionKeys {
   }
 
   tick(s: SimState, now = performance.now() / 1000): void {
+    if (ladderClimbing(s)) {
+      this.cancel(s);
+      return;
+    }
     pick("E", s, now); // (interact) advance the E hysteresis every frame (the HUD only samples it every 0.1 s)
     const p = this.pending;
     if (p && now - p.t0 >= HOLD_S) {

@@ -107,7 +107,7 @@ import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
 import { JOIN_ENABLED } from "./flags";
 import { CLIMB_ENABLED } from "./flags";
-import { climbBusy } from "./sim/climb"; // (climb)
+import { climbBusy, ladderClimbing } from "./sim/climb"; // (climb)
 import { THINGS_ENABLED } from "./flags";
 import { LOOT_ENABLED } from "./flags";
 import { LootGlue } from "./loot"; // (loot)
@@ -996,8 +996,8 @@ async function main(): Promise<void> {
         print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz), // (ride) hoof prints
       })
     : null;
-  if (ride) crime.guns.busy = () => ride.riding; // (shoot) no aiming / firing a gun from the saddle
-  if (ride) brawl.busy = () => ride.riding; // (deerhit) no punches / kicks / shoves from the saddle
+  crime.guns.busy = () => !!ride?.riding || ladderClimbing(state); // (shoot) no aiming / firing from a saddle or ladder
+  brawl.busy = () => !!ride?.riding || ladderClimbing(state); // (deerhit) no punches / kicks / shoves from a saddle or ladder
   impacts.ride = ride; // (deerhit) the ridden reindeer knocks people over (src/drive/impacts.ts ridePeople)
   host.provide("ride", ride);
   // (sled) the sled hill east of Lastenmaa (src/sledhill). After ride: chains avatar.emote; sets net.sledBits, the stepSki hook

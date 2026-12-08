@@ -33,6 +33,7 @@ import { XC_ENABLED } from "../flags";
 import {
   cleanNick,
   cleanRoom,
+  aiTaxiOnWire,
   F,
   MODES,
   NICK_MAX,
@@ -635,8 +636,8 @@ export class Net {
     const out: RideOffer[] = [];
     if (!this.client.isOnline) return out;
     for (const [id, r] of this.remotes.map) {
-      if ((r.cur?.flags ?? 0) & F.taxiRide) continue;
       const c = r.visible ? r.car : null;
+      if (c && aiTaxiOnWire(c.kind, r.cur?.flags ?? 0)) continue;
       if (c && Math.abs(c.x - x) < range && Math.abs(c.z - z) < range) out.push({ id, nick: r.nick, car: c, used: this.seatsTaken(id) });
     }
     return out;

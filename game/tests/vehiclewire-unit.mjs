@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { F, PK, releaseParked, validParked, validState } from "./src/net/protocol.ts";`,
+    contents: `export { aiTaxiOnWire, F, PK, releaseParked, validParked, validState } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -38,6 +38,9 @@ ok(
 
 const state = [0, 0, 0, 0, 5, 0, 0, M.F.taxiRide, 0, 3, 0x111214, ""];
 ok(M.validState(state)?.[7] === M.F.taxiRide, "new receivers retain the AI-taxi marker on the existing flags field");
+ok(M.aiTaxiOnWire("taxi", M.F.taxiRide), "a marked taxi is not offered as another player's ride");
+ok(!M.aiTaxiOnWire("snowmobile", M.F.taxiRide), "the shared ski/snowmobile bit does not mark a snowmobile as a taxi");
+ok(!M.aiTaxiOnWire("taxi", 0), "an old driver taxi remains a possible shared ride");
 const oldState = M.validState([...state.slice(0, 7), 0, ...state.slice(8)]);
 ok(oldState?.[7] === 0 && oldState?.[9] === 3, "old sender states still describe a visible taxi without the marker");
 

@@ -16,7 +16,7 @@ import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs"; // (clubs) per-club door queues
 import type { Role } from "./talk";
-import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (navcol) building collision for every walker
+import { OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls"; // (navcol) collision for every walker
 import { Sitters, type SitState } from "./sitters"; // (npcsit) walkers sit on the outdoor seats
 import type { Visit } from "./sitSchedule"; // (npcsit2)
 import { smokeOverlay } from "./smoking"; // (bum2)
@@ -36,7 +36,7 @@ const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 
-export interface Ped extends Body {
+export interface Ped extends Body, WallMem {
   /** Debug: bare state of the look last submitted to the character batch. */
   renderedLookBare?: boolean;
   // (npcsit) exported for src/npc/sitters.ts
@@ -646,7 +646,7 @@ export class Pedestrians {
       if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
         p.x += mx;
         p.z += mz;
-      } else slideMove(this.walls, p, mx, mz, 0.3, p.mode === 1 ? (p as WallMem) : null, dt);
+      } else slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
       p.y = this.world.heightAt(p.x, p.z);
       const m = Math.hypot(mx, mz);
       p.moving = dt > 0 ? m / dt : 0;
@@ -719,7 +719,7 @@ export class Pedestrians {
         }
       }
       // (navcol) followers (groups, conga trains) slide along walls instead of cutting through them
-      slideMove(this.walls, p, mx, mz, 0.3, null, dt);
+      slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
       p.y = this.world.heightAt(p.x, p.z);
       p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
       if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
@@ -1447,7 +1447,7 @@ export class Pedestrians {
       mx = (dx / d) * st;
       mz = (dz / d) * st;
     }
-    slideMove(this.walls, p, mx, mz, 0.3, null, dt);
+    slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
     const m = Math.hypot(mx, mz);
     p.moving = dt > 0 ? m / dt : 0;

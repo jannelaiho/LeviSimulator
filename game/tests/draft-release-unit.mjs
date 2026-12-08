@@ -70,7 +70,7 @@ esac
 );
 
 const calendarDraft =
-  '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]';
+  '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"id":99,"draft":true,"tag_name":"notes-preview","created_at":"2026-12-08T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]';
 const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releases = calendarDraft } = {}) => {
   const log = path.join(dir, `calls-${Math.random()}`);
   const draftStatus = path.join(dir, `draft-${Math.random()}`);
@@ -182,7 +182,7 @@ try {
   );
   check(
     missingTag.calls.includes("gh release edit v2026.12.07.1 --repo owner/repo --tag v0.1.0 --target deadbeef --title v0.1.0"),
-    "the calendar draft is retagged as a semantic version without forcing it back to draft status",
+    "the calendar release draft is retagged while an unrelated newer draft is ignored",
   );
   check(
     !missingTag.calls.includes("git push") || !missingTag.calls.includes(":refs/tags/v2026.12.07.1"),
@@ -216,6 +216,26 @@ try {
     "an existing tag is moved only with its observed value as the lease",
   );
   check(!existingTag.calls.includes("--tag v"), "an existing semantic draft keeps its version while its commit moves");
+
+  const staleSemanticDraft = JSON.stringify([
+    {
+      id: 42,
+      draft: true,
+      tag_name: "v0.1.0",
+      created_at: "2026-12-08T00:00:00Z",
+    },
+    {
+      draft: false,
+      prerelease: false,
+      tag_name: "v0.1.0",
+      published_at: "2026-12-07T18:24:46Z",
+    },
+  ]);
+  const advancedDraft = run({ releases: staleSemanticDraft });
+  check(
+    advancedDraft.calls.includes("gh release edit v0.1.0 --repo owner/repo --tag v0.1.1 --target deadbeef --title v0.1.1"),
+    "a semantic draft is advanced when the calculated next version is higher",
+  );
 
   const publishedVersions = JSON.stringify([
     {

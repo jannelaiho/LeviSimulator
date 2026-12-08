@@ -58,6 +58,18 @@ try {
       return { r, n: S.followers.length, line: S.log.at(-1) };
     });
     check(!no.r && no.n === 0, `forced refusal: no follower ("${no.line}")`);
+    const bubble = await until(
+      A,
+      (line) => {
+        const el = [...document.querySelectorAll(".chat-bubble")].find((b) => b.textContent?.endsWith(line));
+        if (!el) return null;
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(el).display !== "none";
+      },
+      no.line,
+      5000,
+    );
+    check(!!bubble, `the NPC refusal appears in an on-screen speech bubble ("${no.line}")`);
     // forced "yes": walk the NPC over next to A, then A walks away 12 m: it follows
     const yes = await A.evaluate(() => {
       const S = window.__leviSocial.npc,

@@ -34,6 +34,13 @@ try {
     5000,
   );
   check(remoteTaxi?.kind === "taxi", `A sees B's arrival taxi (${remoteTaxi?.kind ?? "none"})`);
+  check(
+    await A.evaluate((id) => {
+      const c = window.__leviNet.remotes.map.get(id)?.car;
+      return !!c && window.__leviNet.rideOffers(c.x, c.z, 1).length === 0;
+    }, idB),
+    "B's AI taxi is visible but cannot be boarded as a shared ride",
+  );
 
   await B.evaluate(() => {
     const t = window.__levi.state.drive.taxi;
@@ -73,6 +80,17 @@ try {
     ));
   check(!!released, "A restores the parked car after B leaves");
   checkNoErrors("A", A);
+
+  const C = watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
+  await boot(C, { query: "&lowgfx=1", online: true });
+  await C.evaluate(() => {
+    window.__leviNet.arrivePending = 0;
+  });
+  check(
+    !!car && (await until(C, (id) => window.__leviNet.client.status === "online" && !window.__levi.drive.netTaken.has(id), car.id, 15000)),
+    "a late-joining player receives the restored parked car from the room",
+  );
+  checkNoErrors("C", C);
 } catch (e) {
   await exception(e);
 }

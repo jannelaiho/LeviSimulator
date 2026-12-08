@@ -106,6 +106,8 @@ export const F = {
   swingA: 8192,
   swingB: 16384,
   down: 32768,
+  /** A player riding an AI taxi: drive-mode visuals are useful, but the taxi is not a passenger ride. */
+  taxiRide: 32768,
 } as const;
 
 /**

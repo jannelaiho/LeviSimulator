@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { PK, releaseParked, validParked } from "./src/net/protocol.ts";`,
+    contents: `export { F, PK, releaseParked, validParked, validState } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -35,6 +35,11 @@ ok(
   M.releaseParked(oldPose).every((n, i) => n === oldPose[i]),
   "an older claim-free parked pose passes through unchanged",
 );
+
+const state = [0, 0, 0, 0, 5, 0, 0, M.F.taxiRide, 0, 3, 0x111214, ""];
+ok(M.validState(state)?.[7] === M.F.taxiRide, "new receivers retain the AI-taxi marker on the existing flags field");
+const oldState = M.validState([...state.slice(0, 7), 0, ...state.slice(8)]);
+ok(oldState?.[7] === 0 && oldState?.[9] === 3, "old sender states still describe a visible taxi without the marker");
 
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

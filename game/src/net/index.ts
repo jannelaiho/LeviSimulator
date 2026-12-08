@@ -635,6 +635,7 @@ export class Net {
     const out: RideOffer[] = [];
     if (!this.client.isOnline) return out;
     for (const [id, r] of this.remotes.map) {
+      if ((r.cur?.flags ?? 0) & F.taxiRide) continue;
       const c = r.visible ? r.car : null;
       if (c && Math.abs(c.x - x) < range && Math.abs(c.z - z) < range) out.push({ id, nick: r.nick, car: c, used: this.seatsTaken(id) });
     }
@@ -707,6 +708,7 @@ export class Net {
       veh = VEHICLES.indexOf("taxi") + 1;
       vcol = 0x111214;
     }
+    const taxiRide = d?.taxi?.phase === "riding" && d.current < 0 && p.mode === "drive";
     let rideSpeed = -1;
     if (d?.ride && p.mode === "drive" && d.current < 0) {
       // passenger: own seat position + who we ride with (receivers sit us in the driver's car)
@@ -717,6 +719,7 @@ export class Net {
       rideSpeed = Math.abs(d.ride.speed);
     }
     let flags = 0;
+    if (taxiRide) flags |= F.taxiRide;
     if (p.grounded) flags |= F.grounded;
     // a jump being charged on skis is a tuck to everyone else too
     if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;

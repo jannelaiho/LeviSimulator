@@ -469,12 +469,12 @@ export class DriveSystem {
     if (t?.t === "own") {
       if (t.v.flip?.rest)
         return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`; // (crash)
-      if (t.v.buried) return `Dig out the ${esc(t.v.name)} (it's in there somewhere)`;
+      if (t.v.buried) return `Dig out ${esc(t.v.name)}`;
       const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
       return dirty > 0.15 ? "Brush off the snow" : null;
     }
     if (t?.t === "prop") {
-      if (t.p.kind === "mound") return "Dig out the snowed-in car (there's one under this mound)";
+      if (t.p.kind === "mound") return "Dig out the snowed-in car";
       return propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled" ? "Brush off the snow" : null;
     }
     return null;

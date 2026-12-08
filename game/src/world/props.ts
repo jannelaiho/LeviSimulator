@@ -703,6 +703,7 @@ export class Props {
   readonly sprays: number[] = [];
   square: [number, number] = [VILLAGE[0], VILLAGE[1]];
   solidMat!: THREE.MeshLambertMaterial;
+  bankMat!: THREE.MeshLambertMaterial;
   signMat!: THREE.MeshLambertMaterial;
   private smView: SlopeMapView;
   private sm: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
@@ -2230,13 +2231,15 @@ export class Props {
     const r = rng(51);
     const crossKinds = new Set(["main", "street", "service", "path"]);
     const PROF: [number, number, number, number][] = [
-      [0.0, 0.0, -0.75, 0.66],
-      [0.3, 0.72, -0.55, 0.83],
-      [0.8, 1.0, 0, 1],
-      [1.35, 0.68, 0.55, 0.83],
-      [1.95, 0.0, 0.75, 0.66],
+      [0.0, 0.0, -0.85, 0.53],
+      [0.24, 0.46, -0.72, 0.69],
+      [0.58, 0.82, -0.38, 0.92],
+      [1.0, 1.0, 0, 1],
+      [1.4, 0.81, 0.34, 0.94],
+      [1.74, 0.43, 0.68, 0.73],
+      [2.08, 0.0, 0.85, 0.53],
     ];
-    const COLS = [C("#a9a7a2"), C("#d0d3d8"), C("#eef2f8"), C("#e6edf5"), C("#dfe7f1")];
+    const COLS = [C("#a9a7a2"), C("#c5c9cf"), C("#dce2ea"), C("#f1f4f8"), C("#e9eef5"), C("#dce5ef"), C("#d2dce7")];
     const total = { m: 0 };
     this.f.roads.forEach((road, ri) => {
       const kind = road.kind;
@@ -2244,7 +2247,7 @@ export class Props {
       const mid = road.points[Math.floor(road.points.length / 2)];
       const dCentre = Math.hypot(mid[0] - VILLAGE[0], mid[1] - VILLAGE[1]);
       if (kind === "service" && dCentre > 1300) return;
-      const H = kind === "main" ? 1.15 : kind === "street" ? 0.9 : 0.6;
+      const H = kind === "main" ? 1.05 : kind === "street" ? 0.82 : 0.56;
       const Wd = kind === "main" ? 1.1 : kind === "street" ? 0.95 : 0.7;
       const step = 2.5;
       for (const side of [-1, 1]) {
@@ -2297,15 +2300,16 @@ export class Props {
       const taper = Math.min(1, (i + 0.3) / 2, (n - 1 - i + 0.3) / 2);
       for (let k = 0; k < np; k++) {
         const [d, hk, no, nu] = PROF[k];
-        const jit = k > 0 && k < np - 1 ? Math.sin(i * 2.31 + k * 1.7) * 0.5 + Math.sin(i * 0.77 + k * 4.1) * 0.5 : 0;
-        const off = edge + d * wScale + jit * 0.18;
+        const rough = k > 0 && k < np - 1 ? Math.sin(i * 1.91 + k * 1.7) * 0.5 + Math.sin(i * 0.59 + k * 3.3) * 0.5 : 0;
+        const off = edge + d * wScale + rough * 0.18;
         const x = s.x + s.nx * off,
           z = s.z + s.nz * off;
-        b.pos.push(x, this.y(x, z) - 0.05 + hk * s.h * taper * (1 + jit * 0.16), z);
+        b.pos.push(x, this.y(x, z) - 0.05 + hk * s.h * taper * (1 + rough * 0.18), z);
         const l = Math.hypot(no, nu);
         b.nor.push((s.nx * no) / l, nu / l, (s.nz * no) / l);
         const c = COLS[k];
-        b.col.push(c.r, c.g, c.b);
+        const shade = 0.96 + rough * 0.045 + Math.sin(i * 0.31 + k * 2.4) * 0.02;
+        b.col.push(c.r * shade, c.g * shade, c.b * shade);
       }
     }
     for (let i = 0; i < n - 1; i++)
@@ -2578,6 +2582,39 @@ export class Props {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
     this.solidMat = solidMat;
+    const bankMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    applyGlow(bankMat, glowU, this.hf.half, { scale: 1.1 });
+    const bankGlowCompile = bankMat.onBeforeCompile;
+    bankMat.onBeforeCompile = (shader, renderer) => {
+      bankGlowCompile.call(bankMat, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+float bankHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float bankNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(bankHash(i), bankHash(i + vec2(1.0, 0.0)), f.x),
+    mix(bankHash(i + vec2(0.0, 1.0)), bankHash(i + vec2(1.0)), f.x), f.y);
+}`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+{
+  float close = 1.0 - smoothstep(18.0, 95.0, length(vGWPos.xz - cameraPosition.xz));
+  float broad = bankNoise(vGWPos.xz * 0.42);
+  float grain = bankNoise(vGWPos.xz * 7.0);
+  float ripple = sin(dot(vGWPos.xz, normalize(vec2(0.8, 0.6))) * 11.0 + broad * 4.0);
+  diffuseColor.rgb *= mix(1.0, 0.95 + broad * 0.055 + grain * 0.035 + ripple * 0.012, close);
+}`,
+        );
+    };
+    bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
+    this.bankMat = bankMat;
     const signMat = new THREE.MeshLambertMaterial({
       map: this.atlas.texture,
       emissiveMap: this.atlas.texture,
@@ -2678,7 +2715,7 @@ export class Props {
     };
     add(this.solid, solidMat, "props-near", 0, NEAR_RANGE);
     add(this.far, solidMat, "props-far");
-    add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
+    add(this.banks, bankMat, "snowbanks", 0, BANK_RANGE);
     if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_SHOW_LOW);
     if (this.yardSignB) add(this.yardSignB, signMat, "prop-signs", 0, YARD_SHOW_LOW);
     if (this.yardGlowB) add(this.yardGlowB, glowMat, "prop-lights", 0, YARD_SHOW_LOW);
@@ -2734,6 +2771,7 @@ export class Props {
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
     this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n;
     this.solidMat.color.setScalar(1 + 0.25 * n);
+    this.bankMat.color.copy(this.solidMat.color);
     if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
   }
 

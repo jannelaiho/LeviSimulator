@@ -126,7 +126,8 @@ when authorized source data must be refreshed.
 ## Deployment
 
 Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan.
-Publishing a GitHub Release runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests
+Publishing a semantically versioned GitHub Release (`vMAJOR.MINOR.PATCH`) runs
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests
 use CI for formatting, linting, type-checks, build and unit tests; deployment is owner-managed and is not part
 of a normal contribution.
 

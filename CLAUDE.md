@@ -230,7 +230,7 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 
 ## Releases (for reference; a person runs them)
 
-`main` is released by publishing a GitHub Release tagged `vYYYY.MM.DD.N`, which triggers the deploy workflow.
+`main` is released by publishing a GitHub Release tagged `vMAJOR.MINOR.PATCH`, which triggers the deploy workflow.
 CI on pull requests checks formatting and lint, type-checks, builds and runs the unit tests, and never deploys.
 Nothing runs on `main` itself: the release runs those checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 

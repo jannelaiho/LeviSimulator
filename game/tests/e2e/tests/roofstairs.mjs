@@ -173,7 +173,11 @@ try {
     const noActions = await until(
       A,
       () =>
-        !window.__leviPromptAll() && window.__leviTargets().length === 0 && (window.__leviSnow?.scoop ?? null) === null && !window.__leviBrawl.guarding
+        !window.__leviPromptAll() &&
+        window.__leviTargets().length === 0 &&
+        (window.__leviSnow?.scoop ?? null) === null &&
+        window.__leviBrawl.guardHold < 0 &&
+        !window.__leviBrawl.guarding
           ? true
           : null,
       null,
@@ -191,16 +195,32 @@ try {
         }),
       );
     const beforeLegacyActions = await actionState();
+    await A.evaluate(() => {
+      window.__levi.state.crime ??= {};
+      window.__levi.state.crime.guns = { rifle: 3 };
+      window.__levi.state.crime.weapon = { id: "rifle", dur: 20 };
+    });
+    const beforeGunActions = await actionState();
     await A.keyboard.down("ShiftLeft");
     await A.keyboard.press("KeyQ");
     await A.keyboard.up("ShiftLeft");
     await A.keyboard.press("KeyB");
     await A.keyboard.press("Digit1");
+    await A.keyboard.press("Digit3");
+    await A.keyboard.press("KeyI");
+    await A.keyboard.press("Digit3");
+    await A.keyboard.press("KeyG");
+    await A.keyboard.press("Escape");
     await A.keyboard.down("KeyG");
     const noGuard = await A.evaluate(() => !window.__leviBrawl.guarding);
     await A.keyboard.up("KeyG");
     const stillClimbing = await A.evaluate(() => window.__levi.state.player.clm?.k === 7);
-    check(noGuard && stillClimbing && (await actionState()) === beforeLegacyActions, "the ladder blocks legacy equipment and combat inputs");
+    check(noGuard && stillClimbing && (await actionState()) === beforeGunActions, "the ladder blocks legacy equipment, gun and wheel-drop inputs");
+    await A.evaluate(() => {
+      window.__levi.state.crime.guns = {};
+      window.__levi.state.crime.weapon = null;
+    });
+    check((await actionState()) === beforeLegacyActions, "restored empty hands for the rest of the ladder climb");
     const seenClimbing = await untilNode(() => B.evaluate((id) => window.__leviNet.remotes.map.get(id)?.climbKind === 7, idA), 6000, 100);
     check(!!seenClimbing, "B draws A climbing the ladder, not hanging");
     const atop = await atTop(hl, 35000);

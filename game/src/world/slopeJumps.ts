@@ -19,10 +19,10 @@ const EVENT_PISTE = "piste1378406771";
 const SPACING = 120; // metres between jump stations on one run
 const MAX_JUMPS = 150;
 const SIZE = {
-  s: { L: 5, H: 0.8, W: 3.6 },
-  m: { L: 6, H: 1.25, W: 4 },
-  l: { L: 7, H: 1.7, W: 4.6 },
-  xl: { L: 9, H: 2.3, W: 5.2 },
+  s: { L: 5.5, H: 1, W: 3.6 },
+  m: { L: 7, H: 1.55, W: 4 },
+  l: { L: 8, H: 2.05, W: 4.6 },
+  xl: { L: 10, H: 2.8, W: 5.2 },
 } as const;
 type SizeKey = keyof typeof SIZE;
 
@@ -225,7 +225,7 @@ function shape(j: Jump, x: number, z: number, smooth = false): number {
   const lat = Math.abs(-rx * j.dz + rz * j.dx);
   const hw = j.W / 2;
   if (lat >= hw + 0.6) return 0;
-  const ramp = j.H * Math.pow((d + j.L) / j.L, 1.6);
+  const ramp = j.H * Math.pow((d + j.L) / j.L, 1.35);
   const edge = lat <= hw - 0.4 ? 1 : 1 - (lat - (hw - 0.4)) / 1.0;
   return ramp * Math.max(0, edge);
 }

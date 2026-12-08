@@ -15,7 +15,7 @@ import { applyCrimeCommand, crimeOf } from "../sim/crime";
 import { addHeat } from "../sim/wanted";
 import { brawlState } from "../sim/brawl";
 import { POCKET, POCKET_MAX, WALLET_OWNERS, isPocketId, type PocketId } from "./defs";
-import { WEAPONS } from "../combat/weapons";
+import { GUNS, WEAPONS, isGun, type GunId } from "../combat/weapons";
 import { wx } from "../weather/state";
 
 export interface PocketItem {
@@ -34,6 +34,7 @@ export interface LootState {
 export type LootCommand =
   | { a: "taken"; key: string; idx: number[] }
   | { a: "pocket"; id: PocketId; owner?: number }
+  | { a: "gun"; id: GunId }
   | { a: "use"; i: number }
   | { a: "spend"; i: number }
   | { a: "remove"; i: number }
@@ -74,6 +75,20 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
       const def = POCKET[cmd.id];
       L.pocket.push({ id: cmd.id, n: def.uses, ...(cmd.id === "wallet" ? { owner: Math.max(0, Math.min(WALLET_OWNERS.length - 1, cmd.owner ?? 0)) } : {}) });
       toast(s, `${def.found} (Hold I to use it.)`, "good");
+      return;
+    }
+    case "gun": {
+      if (!isGun(cmd.id)) return;
+      const c = crimeOf(s);
+      const g = (c.guns ??= {});
+      if (g[cmd.id] !== undefined) {
+        toast(s, `You already have ${WEAPONS[cmd.id].a}.`, "info");
+        return;
+      }
+      const def = GUNS[cmd.id];
+      g[cmd.id] = cmd.id === "flaregun" ? 1 : def.box;
+      if (def.mag) (c.loaded ??= {})[cmd.id] = Math.min(def.mag, g[cmd.id]!);
+      toast(s, `You find ${WEAPONS[cmd.id].a} with ${g[cmd.id]} ${def.ammoName}. Hold I to draw it.`, "good");
       return;
     }
     case "remove":

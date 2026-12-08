@@ -78,7 +78,7 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  const feet = CLIMB_ENABLED && p.mode === "walk" ? p.y : undefined; // (climb) what is below the feet doesn't block
+  const feet = CLIMB_ENABLED && (p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined)) ? p.y : undefined; // (climb) what is below the feet doesn't block
   let hit = w.collide(POS, r, feet);
   // (solid) on foot, lamp posts and sign / flag poles block too (trunks and lift towers: src/drive/impacts.ts walkSolid). If that push lands in a wall, the wall wins.
   if (p.mode === "walk" && w.collideThin?.(POS, r)) {
@@ -489,9 +489,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   const nx = p.x + p.vx * dt;
   const nz = p.z + p.vz * dt;
   const ny = p.y + p.vy * dt;
-  const h = w.heightAt(nx, nz) + bankK;
   p.x = nx;
   p.z = nz;
+  let h = w.heightAt(nx, nz) + bankK;
+  if (CLIMB_ENABLED && p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
     // fly off lips when the ground drops away faster than our path
     // also off rollers: when the ground falls away faster than the path, and the hop it would make is
@@ -512,6 +513,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     p.vy -= vn * N.y;
     p.vz -= vn * N.z;
     p.y = h;
+    if (CLIMB_ENABLED && p.perch?.air !== undefined && climbLand(s, h)) {
+      return;
+    }
     p.grounded = true;
     const bad = trickLand(s, true);
     if (bad) {

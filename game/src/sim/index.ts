@@ -87,8 +87,8 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;
     if (p.bench && p.mode !== "walk") p.bench = null; // (sit)
-    if (p.mode !== "walk" && p.mode !== "crashed" && (p.clm || p.perch)) p.clm = p.perch = null; // (climb)
-    if (p.mode === "crashed" && p.clm) p.clm = null; // (climb)
+    if (p.mode !== "walk" && p.clm) p.clm = null; // (climb)
+    if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed" && p.perch) p.perch = null; // (climb)
   }
   p.jumpGo = undefined;
   progressAfter(s, prog, commands, dt); // (profiles) skills level with use, small capped bonuses

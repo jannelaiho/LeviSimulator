@@ -799,7 +799,7 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   // nothing under the feet but the ground: off the edge (walked / jumped)?
   if (p.perch && p.perch.air === undefined) {
     if (!p.grounded) p.perch.air = p.y;
-    else if (p.y - ground > 0.35 && ladderBelow(s, w)) return p.y;
+    else if (p.mode === "walk" && p.y - ground > 0.35 && ladderBelow(s, w)) return p.y;
     else if (p.y - ground > 0.35) {
       p.grounded = false;
       p.vy = 0;
@@ -904,7 +904,7 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
 /** After the drive tick: carry the player along with a moving top (or the act on its side), throw them off when it gets wild. */
 export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
-  if (p.mode !== "walk") {
+  if (p.mode !== "walk" && p.mode !== "ski") {
     if (p.clm) p.clm = null;
     if (p.perch && p.mode !== "crashed") p.perch = null;
     return;
@@ -996,7 +996,7 @@ const CARRY = { id: -2, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0 };
 /** Up on something or mid-climb: render-side push-outs (NPC bodies, vans, cars, traffic) leave you alone. */
 export function climbBusy(s: SimState): boolean {
   const p = s.player;
-  return p.mode === "walk" && (!!p.clm || (!!p.perch && p.perch.air === undefined));
+  return (p.mode === "walk" || p.mode === "ski") && (!!p.clm || (!!p.perch && p.perch.air === undefined));
 }
 
 /** The player is holding a wall ladder: movement controls climb, while unrelated actions wait. */
@@ -1007,7 +1007,7 @@ export function ladderClimbing(s: SimState): boolean {
 /** Feet above this vehicle's lowest top (a push-out from its box must not shove you off its roof). */
 export function aboveVehicle(s: SimState, vy: number, kind: string): boolean {
   const p = s.player;
-  if (p.mode !== "walk" && p.mode !== "crashed") return false; // feet up there (perched, climbing, jumped / lying on it)
+  if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") return false; // feet up there (perched, skiing, jumped / lying on it)
   const h = VH[kind];
   const lo = h ? (h[1] === CK.car ? h[0] * 0.66 : h[1] === CK.van || h[1] === CK.pickup ? 1.05 : h[0]) : 1;
   return p.y >= vy + lo - STEP;

@@ -9,6 +9,9 @@
     "url": "https://github.com/jannelaiho/LeviSimulator"
   },
   "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

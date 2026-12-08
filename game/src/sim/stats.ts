@@ -131,23 +131,12 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   let x = p.x;
   let z = p.z;
   let msg: string;
-  const r = rand(s);
-  if (r < 0.3 && f.lifts.length) {
-    const lift = pick(s, f.lifts);
-    x = lift.points[0][0] + 8;
-    z = lift.points[0][1] + 8;
-    msg = `You wake up next to the ${lift.name} station, hugging a pole. It's warmer than it looks.`;
-  } else if (r < 0.55 && f.venues.length) {
-    const v = pick(s, f.venues);
+  const drinkingVenues = f.venues.filter((v) => v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
+  if (drinkingVenues.length) {
+    const v = pick(s, drinkingVenues);
     x = v.door[0] + 3;
     z = v.door[1] + 3;
     msg = `You wake up outside ${v.name}, wearing someone else's hat.`;
-  } else if (r < 0.8) {
-    const a = rand(s) * Math.PI * 2;
-    x += Math.cos(a) * 60;
-    z += Math.sin(a) * 60;
-    msg = "You wake up in a snowbank. A reindeer is sniffing your pocket.";
-    st.warmth -= 30;
   } else {
     const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0];
     if (sp) {

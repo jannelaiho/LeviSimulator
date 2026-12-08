@@ -61,9 +61,9 @@ import {
   INDOOR_THROW_RANGE_CM,
   validThrown,
   ROB_RANGE_CM,
-  ROB_MAX,
   ROB_ANSWER_MS,
   ROB_MIN_MS,
+  robberyWireAmount,
   F,
   CAR_HIT_RANGE_CM,
   MODES,
@@ -525,7 +525,7 @@ export class Room extends DurableObject<Env> {
         if (typeof rid !== "number" || typeof amt !== "number" || !Number.isFinite(amt)) return this.strike(ws, c, 1);
         if (!rb || rb.id !== rid || now - rb.t > ROB_ANSWER_MS) return;
         c.robBy = null;
-        const euros = Math.max(0, Math.min(ROB_MAX, Math.round(amt)));
+        const euros = robberyWireAmount(amt);
         for (const [w2, o] of this.conns) if (o.a.id === rid) this.send(w2, ["G", c.a.id, c.a.nick, euros]);
         return;
       }

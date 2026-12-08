@@ -7,7 +7,7 @@
  *  - on the character's state (s.dailyCash, saved with the money it paid, so a reload never pays twice);
  *  - per device (localStorage "levisim.dailycash.v1", like the daily book), so switching slots can't farm it.
  */
-export const DAILY_CASH = 500;
+export const DAILY_CASH = 600;
 export const DAILY_CASH_STEP = 100;
 export const DAILY_CASH_MAX = 1000;
 

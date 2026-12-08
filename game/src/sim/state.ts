@@ -39,7 +39,7 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
     stats: {
       energy: 90,
       warmth: 100,
-      money: 2000,
+      money: 2500,
       intox: 0,
       fun: 0,
       hangover: 0,

@@ -57,13 +57,13 @@ export interface AtmState {
 }
 
 export const ATM = {
-  BANK_START: 600,
-  WITHDRAW: 200,
+  BANK_START: 800,
+  WITHDRAW: 250,
   FEE: 2,
-  PARENTS: 80,
-  PARENTS_BELOW: 50,
-  OD_CASH: 20,
-  OD_DEBT: 25,
+  PARENTS: 100,
+  PARENTS_BELOW: 200,
+  OD_CASH: 50,
+  OD_DEBT: 60,
   EAT_INTOX: 60,
   EAT_P: 0.12,
 } as const;

@@ -222,6 +222,10 @@
       "script": "meetup.mjs",
       "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts"]
     },
+    "vehicle-visibility": {
+      "script": "vehicle-visibility.mjs",
+      "covers": ["game/src/drive/parkedSync.ts", "game/src/drive/index.ts", "game/src/net/", "game/worker/room.ts"]
+    },
     "radio": {
       "script": "radio.mjs",
       "covers": ["game/src/radio/", "game/src/audio/"]

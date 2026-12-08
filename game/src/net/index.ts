@@ -209,6 +209,7 @@ export class Net {
           this.chat.line("sys", `${nick} arrived in Sirkka`);
         },
         leave: (id) => {
+          this.onParkedLeave?.(id);
           const r = this.remotes.map.get(id);
           if (r) this.chat.line("sys", `${r.nick} flew home`);
           this.remotes.remove(id);
@@ -539,6 +540,8 @@ export class Net {
 
   /** (netsync) parked car poses from other players (src/net/parkedSync.ts); id 0 = from the room's memory on join */
   onParked?: (id: number, p: WireParked) => void;
+  /** A remote driver's left-behind car claim expires with that connection, even against an older room. */
+  onParkedLeave?: (id: number) => void;
   /** (netsync) broadcast a parked car pose our sim produced (src/net/parkedSync.ts). False when offline. */
   sendParked(p: WireParked): boolean {
     if (!this.client.isOnline) return false;
@@ -694,6 +697,15 @@ export class Net {
         veh = VEHICLES.indexOf(v.kind) + 1;
         vcol = new THREE.Color(v.color).getHex();
       }
+    }
+    if (d?.taxi?.phase === "riding" && d.current < 0 && p.mode === "drive") {
+      x = d.taxi.x;
+      y = p.y;
+      z = d.taxi.z;
+      yaw = d.taxi.yaw;
+      mode = MODES.indexOf("drive");
+      veh = VEHICLES.indexOf("taxi") + 1;
+      vcol = 0x111214;
     }
     let rideSpeed = -1;
     if (d?.ride && p.mode === "drive" && d.current < 0) {

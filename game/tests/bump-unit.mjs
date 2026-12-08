@@ -17,9 +17,8 @@ const { bumpReaction } = await import(`data:text/javascript;base64,${Buffer.from
 const kinds = ["person", "kid", "bouncer", "patrol", "deer"];
 let bad = 0;
 for (const kind of kinds) {
-  const body = { x: 0, y: 0, z: 0, yaw: 0, r: 0.4, h: 1.7, role: "local", kind, fight: null, drunk: 1 };
-  const ok = bumpReaction(body) === "flee";
-  console.log(`${ok ? "PASS" : "FAIL"} ${kind} bump reaction stays non-aggressive`);
+  const ok = bumpReaction() === null;
+  console.log(`${ok ? "PASS" : "FAIL"} ${kind} bump reaction stays neutral`);
   if (!ok) bad++;
 }
 

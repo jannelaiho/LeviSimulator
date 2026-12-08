@@ -190,7 +190,7 @@ export class Brawl {
     const f = this.start(b, "stagger", Math.min(1, 0.35 + Math.hypot(vx, vz) * k * 0.12));
     f.vx = vx * k;
     f.vz = vz * k;
-    f.after = bumpReaction(b);
+    f.after = bumpReaction();
     void c;
   }
 

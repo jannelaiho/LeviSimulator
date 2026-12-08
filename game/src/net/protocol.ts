@@ -213,19 +213,23 @@ export function validThrown(a: unknown[], from = 0): number[] | null {
   }
   return out;
 }
-/** Robbing a knocked-down player: max distance, wire max euros, how long the victim has to answer, min interval. */
+/** Robbing a knocked-down player: max distance, max euros, how long the victim has to answer, min interval. */
 export const ROB_RANGE_CM = 400;
-/** Keep the old wire ceiling so an older client and server still agree on the robbery message. */
-export const ROB_MAX = 50;
+/** The server applies this to old victim clients too; new clients only send less to an older server. */
+export const ROB_MAX = 15;
 export const ROB_LOOT_SHARE = 0.1;
-export const ROB_LOOT_MAX = 15;
 export const ROB_ANSWER_MS = 10_000;
 export const ROB_MIN_MS = 3_000;
 
 /** Cash a current client hands over from a player's balance after a successful robbery. */
 export function robberyAmount(balance: number): number {
   if (!Number.isFinite(balance) || balance <= 0) return 0;
-  return Math.min(ROB_LOOT_MAX, Math.floor(balance * ROB_LOOT_SHARE));
+  return Math.min(ROB_MAX, Math.floor(balance * ROB_LOOT_SHARE));
+}
+
+/** Clamp a victim reply for mixed-version play, including old clients that still offer up to €50. */
+export function robberyWireAmount(amount: number): number {
+  return Math.max(0, Math.min(ROB_MAX, Math.round(amount)));
 }
 
 /** Max distance (cm) for a vehicle hit (the car is big and fast, states are 10 Hz). */

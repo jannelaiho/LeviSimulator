@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/combat/weapons.ts"; export * from "./src/net/protocol.ts"; export { LOOT_WIRE, LOOT_WEAPON_IDS } from "./src/loot/defs.ts";`,
+    contents: `export * from "./src/combat/weapons.ts"; export * from "./src/net/protocol.ts"; export { applyLootCommand } from "./src/loot/sim.ts"; export { newState } from "./src/sim/state.ts"; export { CAT, LOOT_WIRE, LOOT_WEAPON_IDS } from "./src/loot/defs.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -78,6 +78,23 @@ const row = (f) => [0, 0, 0, 0, 0, 0, 0, f, 0, 0, 0, ""];
 ok(validState(row(panBits | LAMP_BIT))?.[7] === (panBits | LAMP_BIT), "server validState keeps pan + headlamp");
 ok(validState(row(forged))?.[7] === weaponIndex("shovel") << 16, "server validState drops a forged extension");
 ok(validState(row(0x7fffffff))?.[7] <= FLAGS_MAX, "server validState clamps flags to FLAGS_MAX");
+
+const gunKinds = M.GUN_IDS;
+for (const id of gunKinds) {
+  const categories = Object.entries(M.CAT).filter(([, cat]) => cat.items.some(([kind]) => kind === id));
+  ok(categories.length > 0, `${id} can be found in world loot`);
+}
+const gunCategories = gunKinds.map((id) => Object.values(M.CAT).filter((cat) => cat.items.some(([kind]) => kind === id)).length);
+ok(
+  gunCategories.every((n) => n >= 1),
+  "every gun has at least one stocked category",
+);
+
+for (const id of gunKinds) {
+  const s = M.newState(0, 0, 4242);
+  M.applyLootCommand(s, { a: "gun", id }, {});
+  ok(s.crime.guns[id] !== undefined && s.crime.guns[id] > 0, `picking up a found ${id} adds it and ammunition`);
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

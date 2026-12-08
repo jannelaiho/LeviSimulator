@@ -21,17 +21,13 @@ export interface PhoneScoresApp {
   color: string;
   title: string;
   foot: string;
-  /** fill the app screen (called when it opens) */
   render: (body: HTMLElement) => void;
-  /** Esc / the back button: true = handled inside the app (a board back to the list) */
   back: () => boolean;
-  /** other keys while the app is open: true = used */
   key: (code: string) => boolean;
 }
 
 export interface AppHost {
   online: () => boolean;
-  /** false in a ?debug / dev session: nothing is sent to the tables */
   uploads: boolean;
   char: () => { id: string; name: string } | null;
   pbs: () => Record<string, Pb>;
@@ -88,7 +84,6 @@ const EMPTY = [
   "No entries. Be the first.",
   "Blank, like a fresh piste at 9:00.",
 ];
-/** the boards the landing shows the record of first (the rest: All boards) */
 const HEADLINE = ["ski.speed", "ski.jump", "ski.trick", "hunt.moose", "fish.big", "town.karaoke", "town.crawl", "town.fun", "tours.husky", "ski.slalom"];
 const RECORDS = 5;
 const MINE = 6;
@@ -110,7 +105,6 @@ export class ScoresApp {
   private gen = 0;
   private scroll: Record<"home" | "all", number> = { home: 0, all: 0 };
   private focusBoard = "";
-  /** the last summary the landing got (picks a board's default period; no extra request) */
   private sum: SummaryReply | null = null;
 
   constructor(private h: AppHost) {}
@@ -164,7 +158,6 @@ export class ScoresApp {
   private open(id: string): void {
     if (!this.body || typeof this.view === "object") return;
     this.scroll[this.view] = this.body.scrollTop;
-    // default period: the one that has data, this week first
     const top = this.sum?.boards[id]?.top;
     this.period = !top || top.w ? "w" : top.a ? "a" : top.d ? "d" : "w";
     this.view = { board: id, from: this.view };
@@ -179,8 +172,6 @@ export class ScoresApp {
     if (typeof v === "object") void this.drawBoard(body, gen, boardOf(v.board)!);
     else void this.drawList(body, gen, v);
   }
-
-  // ------------------------------------------------------------------ landing / all boards
 
   private async drawList(body: HTMLElement, gen: number, view: "home" | "all"): Promise<void> {
     const online = this.h.online();
@@ -198,14 +189,13 @@ export class ScoresApp {
       if (this.focusBoard) body.querySelector<HTMLButtonElement>(`.sc-b[data-b="${this.focusBoard}"]`)?.focus({ preventScroll: true });
     };
     if (!online) return fill(null, [], false);
-    fill(this.sum, [], false); // at once: personal bests (and the last summary); fresh numbers when the summary lands
+    fill(this.sum, [], false);
     const s = await this.h.summary();
     if (gen !== this.gen || !body.isConnected) return;
     if (s) this.sum = s;
     fill(s, s && view === "home" ? this.h.news(s) : [], !s);
   }
 
-  /** your rank on a board: the best of the three periods (all time wins a tie) */
   private rankOf(s: SummaryReply | null, id: string): { r: number; v: number; p: Period } | null {
     const me = s?.boards[id]?.me;
     let best: { r: number; v: number; p: Period } | null = null;
@@ -221,7 +211,6 @@ export class ScoresApp {
     else if (down) html += `<div class="ph-card">The scorekeeper is in the sauna. Your bests are safe; try again in a moment.</div>`;
     if (!this.h.uploads) html += `<div class="ph-card">Practice session: scores stay on this device.</div>`;
     if (news.length) html += `<div class="sc-news">${news.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
-    // ---- you
     const mine = BOARDS.map((def) => ({ def, rank: this.rankOf(s, def.id), pb: pbs[def.id] }))
       .filter((m) => m.rank || m.pb)
       .sort((a, b) => (a.rank?.r ?? 1e9) - (b.rank?.r ?? 1e9));
@@ -233,7 +222,6 @@ export class ScoresApp {
       html += `<button class="sc-b${i === 0 && rank ? " best" : ""}" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b></span><span class="v">${val}</span>${chip}</button>`;
     });
     if (mine.length > MINE) html += `<div class="sc-quiet">and ${mine.length - MINE} more in All boards</div>`;
-    // ---- records: the all-time #1 of the headline boards (not the ones you lead: they are above)
     if (s) {
       const shown = new Set(mine.filter((m) => m.rank?.r === 1 && m.rank.p === "a").map((m) => m.def.id));
       const led = BOARDS.filter((d) => s.boards[d.id]?.top.a && !shown.has(d.id));
@@ -247,11 +235,10 @@ export class ScoresApp {
         }
       }
     }
-    // ---- up for grabs: boards nobody is on (offline: ones you have not tried), not the quiet collection boards
     if (s || !online || down) {
       const open = BOARDS.filter((d) => !d.quiet && !pbs[d.id] && (s ? !Object.keys(s.boards[d.id]?.top ?? {}).length : true));
       if (open.length) {
-        const k = Math.floor(Date.now() / 86_400_000) % open.length; // a different three each day
+        const k = Math.floor(Date.now() / 86_400_000) % open.length;
         const pick = [...open.slice(k), ...open.slice(0, k)].slice(0, 3);
         html += `<div class="ph-sec">${s ? "Up for grabs" : "Try next"}</div>`;
         for (const def of pick)
@@ -277,8 +264,6 @@ export class ScoresApp {
     }
     return html;
   }
-
-  // ------------------------------------------------------------------ one board
 
   private async drawBoard(body: HTMLElement, gen: number, def: BoardDef): Promise<void> {
     const online = this.h.online();

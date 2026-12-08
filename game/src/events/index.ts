@@ -56,7 +56,7 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule"; // seedDay / seedT
+import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
@@ -68,7 +68,6 @@ import type { Rng } from "../npc/rng";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
-/** Structural view of src/net's Net (kept loose so the two modules stay decoupled). */
 export interface EventsNet {
   selfId: number;
   readonly remotes: { readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }> };
@@ -98,7 +97,6 @@ interface Ping {
 const NEAR = 600;
 /** metres back along its road a celebrity's crowd may start walking in from (EventSystem.entrance) */
 const ENTER_MAX = 40;
-/** minutes of lag behind the shared clock a crowd counts as in place with */
 const LAG_HERE = 0.25;
 /** a crowd coming out of a bar: metres between one and the next, and minutes until the last is in its place */
 const C = (h: string) => new THREE.Color(h);
@@ -107,7 +105,6 @@ const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
 const o2 = [0, 0, 0, 0];
 const o2b = [0, 0, 0, 0];
-/** the celebrity: gold jacket, black trousers, white hat */
 const starLook = (l: Look) => {
   l.jacket = C("#d4af37");
   l.pants = C("#111111");
@@ -127,20 +124,17 @@ const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
  */
 interface Linger {
   h: Happening;
-  /** game time of the last live frame (the scene is redrawn frozen at this moment) */
   t: number;
   x: number;
   z: number;
   /** seconds spent in hold / leave */
   hold: number;
   leave: number;
-  /** props already taken away ("batch#n") */
   gone: Set<string>;
 }
 const HOLD_MAX = 180;
 const LEAVE_MAX = 120;
 const ENGAGE = 16;
-/** kinds with nothing but actors (who walk off by themselves) */
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
@@ -161,7 +155,7 @@ export class EventSystem {
   private ui: EventsUi;
   private camPos = new THREE.Vector3();
   private time = 0;
-  private targetIdx = -1; // -1 = auto (nearest)
+  private targetIdx = -1;
   private targets: ArrowTarget[] = [];
   private pings: Ping[] = [];
   private pingSentAt = -1e9;
@@ -173,51 +167,34 @@ export class EventSystem {
   private lastState: SimState | null = null;
   private at: { x: number; z: number } | null = null;
   private hidden = false;
-  /** frames drawn (stamps what was drawn in the latest one) */
   private frame = 0;
   private dt = 0;
   private frustum = new THREE.Frustum();
   private pv = new THREE.Matrix4();
   private sph = new THREE.Sphere();
-  /**
-   * The celebrity sighting this client draws: its crowd's lag behind the shared clock (minutes: walking in from out
-   * of sight, then caught up), where the celebrity is drawn and in which frame.
-   */
   private star = { id: "", lag: 0, x: 0, z: 0, frame: -1, door: -1, t0: 0 };
   private entryBest = 0;
-  /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
-  /** "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
   socialTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** SkiBuddy meeting point when the courier can't reach you (src/player/skiHire.ts): beacon + arrow like socialTarget */
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** where a booked tour starts (src/tours/index.ts): beacon + arrow like skiTarget, only while a ticket is held */
   tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** "Show on map" from Visit Sirkka (src/guide): beacon + map marker + arrow like tourTarget, cleared on arrival */
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
-  /** the target the edge arrow follows this frame, before its distance fade (the maps point at it too) */
   tracked: ArrowTarget | null = null;
-  /** karaoke night rhythm game (overlay) + where the mic is in the bar */
   readonly karaoke: KaraokeGame;
   private stage: { x: number; z: number; r: number } | null = null;
   private pendingKara: { h: Happening; res: KaraokeResult } | null = null;
-  /** keys held (reindeer sled steering) */
   private held = new Set<string>();
   private airShown = "";
-  /** happenings drawn this / last frame, and ended ones still winding down (see Linger) */
   private drawn = new Map<string, { h: Happening; t: number; x: number; z: number }>();
   private drawnPrev = new Map<string, { h: Happening; t: number; x: number; z: number }>();
   private linger = new Map<string, Linger>();
   private quiet = false;
-  /** the tour bus happening (src/events/bus.ts) */
   readonly tour: TourBus;
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
-    // the bar round is built on first use, and the ways out of its bars are slow to plan: both now, at load, not in
-    // the frame where a crowd first comes out
     planExits(this.P.barWalk, ENTOURAGE);
     this.rules = new Rules(this.P);
     this.rules.starAt = (h, out) => this.starAt(h, out);
@@ -227,7 +204,6 @@ export class EventSystem {
     g.add(this.props.group, this.flames.points, this.puffs.points, this.fireworks.points, this.aurora.mesh, this.storm.veil, this.beacons.group);
     o.scene.add(g);
     this.actors.brawl = o.npcs.brawl;
-    // the tour bus: a solid scripted coach + passengers who walk (src/events/bus.ts)
     this.tour = new TourBus({
       world: o.world,
       npcs: o.npcs,
@@ -240,7 +216,6 @@ export class EventSystem {
     });
     (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
-    // racing line through the gates (inside of the turning poles)
     const sl = this.P.slalom;
     this.slalomLine = new Path([
       sl.start,
@@ -249,7 +224,6 @@ export class EventSystem {
     ]);
     if (o.net) o.net.onPing = (id, nick, x, z, label) => this.receivePing(id, nick, x, z, label);
     this.rules.heightAt = (x, z) => o.world.heightAt(x, z);
-    // karaoke night: E at the stage of the karaoke bar starts the rhythm game (beats the plain "Grab the mic")
     this.karaoke = new KaraokeGame(o.hudRoot);
     try {
       this.stage = this.P.karaoke ? karaokeStage(o.world, this.P.karaoke.venue) : null;
@@ -261,7 +235,7 @@ export class EventSystem {
       priority: PRIORITY.interior + 10,
       where: "indoors",
       label: (s) => {
-        if (this.karaoke.visible) return ""; // the overlay owns E (closes the board)
+        if (this.karaoke.visible) return "";
         const h = this.karaokeAt(s);
         return h ? `🎤 Sing at karaoke night: "${this.songFor(s, h).title.split(" (")[0]}"` : null;
       },
@@ -270,12 +244,11 @@ export class EventSystem {
         const h = this.karaokeAt(s);
         if (!h || !this.stage) return false;
         const song = this.songFor(s, h);
-        c.push({ type: "interiorWarp", x: this.stage.x, z: this.stage.z - 0.6, yaw: Math.PI }); // on stage, facing the crowd
+        c.push({ type: "interiorWarp", x: this.stage.x, z: this.stage.z - 0.6, yaw: Math.PI });
         this.karaoke.start(song, h.start + this.sung(s, h) * 17, (res) => (this.pendingKara = { h, res }));
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
       },
     });
-    // Hold E in a slalom run / reindeer heat: give up (a DNF without standing still for 12 s)
     registerAction({
       id: "event:giveup",
       priority: PRIORITY.event + 5,
@@ -296,7 +269,6 @@ export class EventSystem {
   private songFor(s: SimState, h: Happening) {
     return SONGS[(Math.floor(hash01(seedT(h), 61) * SONGS.length) + this.sung(s, h)) % SONGS.length];
   }
-  /** Karaoke night is on, you're in the bar, near the mic and not singing already. */
   private karaokeAt(s: SimState): Happening | null {
     if (this.karaoke.visible || !this.stage || !s.interior || s.interior.seat >= 0) return null;
     const h = this.rules.karaokeHere(s);
@@ -304,8 +276,6 @@ export class EventSystem {
     return Math.hypot(s.interior.x - this.stage.x, s.interior.z - this.stage.z) <= Math.max(2.6, this.stage.r + 1) ? h : null;
   }
 
-  // ------------------------------------------------------------------ sim hooks
-  /** Once per fixed sim step, right after step(): the derby sled you are driving. */
   step(s: SimState, dt: number): void {
     const k = this.held;
     this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
@@ -329,11 +299,8 @@ export class EventSystem {
         this.karaoke.showBoard(rows);
       }
     }
-    // mirror announcements into the chat so everyone online sees the same "📣" lines
     const net = this.o.net;
-    // not any more: the chat is for people. The day's programme is on the map (M).
     void net;
-    // clean HUD: "📣 later today" announcements stay in the chat / map schedule, not as toasts
     for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
     this.togetherBonus(s);
   }
@@ -367,7 +334,6 @@ export class EventSystem {
     return false;
   }
 
-  // ------------------------------------------------------------------ pings & hotspots
   private placeLabel(s: SimState): { x: number; z: number; label: string } {
     const w = this.o.world;
     const p = s.player;
@@ -446,7 +412,6 @@ export class EventSystem {
     return out;
   }
 
-  /** Party's better together: other players near you at a live happening. */
   private togetherBonus(s: SimState): void {
     const net = this.o.net;
     if (!net?.client.isOnline || s.interior) return;
@@ -465,8 +430,6 @@ export class EventSystem {
     });
   }
 
-  // ------------------------------------------------------------------ render
-  /** at = where the player is drawn this frame (between two sim steps); the derby sled is drawn under it */
   update(dt: number, s: SimState, camera: THREE.Camera, paused: boolean, at?: { x: number; z: number }): void {
     const t0 = performance.now();
     this.lastState = s;
@@ -497,18 +460,15 @@ export class EventSystem {
     eventMarkers.length = 0;
     this.targets.length = 0;
 
-    // slalom run: pillar on the next gate (or the finish) + HUD race panel; the arrow points there
     const race = this.rules.slalomStatus(s);
     this.raceHud(race);
     if (!race) this.contestHud(s, cam);
     this.karaoke.frame();
-    // only when you leave the bar: a song still running when karaoke night ends gets finished
     if (this.karaoke.active && !(s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id)) this.karaoke.hide();
     if (race) {
       const sl = this.P.slalom;
       const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
       const side = race.next % 2 ? 1 : -1;
-      // middle of the gate (between the turning pole and the outer pole)
       const tx = g ? g.x + g.ox * side * 0.5 : sl.finish[0];
       const tz = g ? g.z + g.oz * side * 0.5 : sl.finish[1];
       const gy = w.heightAt(tx, tz);
@@ -532,12 +492,10 @@ export class EventSystem {
       const live = now >= h.start && now < h.end;
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
-      // a celebrity's marker, beacon and arrow go where this client draws it (none over an empty bar)
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      // markers + beacons + arrow targets
       if ((live || soon) && h.kind !== "storm" && h.kind !== "aurora" && star !== STAR_AWAY) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
@@ -563,7 +521,7 @@ export class EventSystem {
           break;
         case "aurora":
           auroraOn = smooth((now - h.start) / 6) * smooth((h.end - now) / 6);
-          if (!indoors) this.auroraWatchers(h, p.x, p.z, camera); // camera: watchers only appear out of sight
+          if (!indoors) this.auroraWatchers(h, p.x, p.z, camera);
           break;
         case "storm":
           stormOn = smooth((now - h.start) / 8) * smooth((h.end - now) / 8);
@@ -572,16 +530,15 @@ export class EventSystem {
           this.torch(h, now, cam);
           break;
         case "bus":
-          break; // src/events/bus.ts: this.tour.update below (it also runs after the happening's end)
+          break;
         case "sculpture":
-          break; // drawn above
+          break;
         default:
           if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
-    this.tour.update(dt, now, s, camera, list); // the tour bus and its passengers
+    this.tour.update(dt, now, s, camera, list);
     this.windDown(s, now, camera, dt);
-    // pings + hotspots
     this.pings = this.pings.filter((q) => q.until > this.time);
     for (const q of this.pings) {
       const gy = w.heightAt(q.x, q.z);
@@ -633,16 +590,13 @@ export class EventSystem {
     this.props.end();
     this.flames.end(vh);
     this.puffs.end(vh);
-    // HUD: arrow + panel
     const pick = this.pickTarget(p.x, p.z);
     this.tracked = pick;
-    this.beacons.end(indoors || paused ? null : pick); // relevance filter needs the tracked target
-    // edge arrow: only the tracked target, fading out by ~800 m (race pillars always); none in menus / games
+    this.beacons.end(indoors || paused ? null : pick);
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;
     let arrowA = 1;
     const mk = markerMode();
     if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour" && arrowT.key !== "guide") {
-      // a picked activity is led to from anywhere too (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
       arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
       if (arrowA <= 0.01) arrowT = null;
     }
@@ -656,26 +610,23 @@ export class EventSystem {
       const bet = (s as SimState & { happenings?: { bet?: { deer: number; amount: number } | null } }).happenings?.bet;
       if (bet) extra.push(`Your bet: €${bet.amount} on ${REINDEER[bet.deer]}`);
       if (this.rules.liftHold(now)) extra.push("⚠️ Lifts on hold (whiteout)");
-      extra.push(...wxPanelLines()); // today / tomorrow's weather, lift closures, the season
-      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift); // weekday of the shared world day
+      extra.push(...wxPanelLines());
+      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift);
     }
     const ms = performance.now() - t0;
     this.ms += (ms - this.ms) * 0.05;
   }
 
-  /** Mirror the "Today in Levi" schedule into another element (the trail map's side panel); null to stop. */
   showScheduleIn(el: HTMLElement | null): void {
     this.ui.mirror = el;
-    this.lastClock = 1; // re-render on the next update (also runs while paused)
+    this.lastClock = 1;
   }
 
-  /** HUD visibility (hide during title / overlays). */
   setHudVisible(on: boolean): void {
     this.ui.setVisible(on);
   }
 
   private raceEl: HTMLDivElement | null = null;
-  /** The centred race / contest panel under the clock (null hides it). */
   private hudPanel(html: string | null): void {
     if (html === null || this.karaoke.visible) {
       if (this.raceEl) this.raceEl.style.display = "none";
@@ -704,7 +655,6 @@ export class EventSystem {
     this.hudPanel(html);
   }
 
-  /** Big air / reindeer derby / karaoke: HUD panel, green beacon + arrow on the next thing to do. */
   private contestHud(s: SimState, cam: THREE.Vector3): void {
     const w = this.o.world;
     const T = (h: string) => `<div style="font-size:18px;font-weight:700">${h}</div>`;
@@ -786,25 +736,22 @@ export class EventSystem {
     if (!this.targets.length) return null;
     const race = this.targets.find((t) => t.key === "race");
     if (race) return race;
-    const soc = this.targets.find((t) => t.key === "social"); // the player just accepted it
+    const soc = this.targets.find((t) => t.key === "social");
     if (soc && this.targetIdx < 0) return Math.hypot(soc.x - px, soc.z - pz) < 8 ? null : soc;
-    const ski = this.targets.find((t) => t.key === "skis"); // SkiBuddy meeting point
+    const ski = this.targets.find((t) => t.key === "skis");
     if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
-    const tour = this.targets.find((t) => t.key === "tour"); // the start of the tour you booked
+    const tour = this.targets.find((t) => t.key === "tour");
     if (tour && this.targetIdx < 0) return Math.hypot(tour.x - px, tour.z - pz) < 6 ? null : tour;
-    const gd = this.targets.find((t) => t.key === "guide"); // the activity picked in Visit Sirkka
+    const gd = this.targets.find((t) => t.key === "guide");
     if (gd && this.targetIdx < 0) return Math.hypot(gd.x - px, gd.z - pz) < 6 ? null : gd;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
-    // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
     const quest = this.targets.find((t) => t.kind === "quest");
     if (quest) return Math.hypot(quest.x - px, quest.z - pz) < 6 ? null : quest;
     const ping = this.targets.find((t) => t.kind === "ping");
     if (ping) return ping;
-    // no automatic arrow to happenings: you pick one on the map (M) if you want to be led there
     return null;
   }
 
-  /** The happenings that set up a scene in the world (props / crowds); false = not drawn (too far). */
   private scene(h: Happening, now: number, live: boolean, pos: number[], d: number, indoors: boolean): boolean {
     const px = pos[0],
       pz = pos[1];
@@ -843,17 +790,15 @@ export class EventSystem {
         if (d < NEAR && !indoors) return (this.karaokeDoor(h, px, pz, now), true);
         break;
       case "sculpture":
-        return this.sculptures(h, now, this.camPos); // (only reached from windDown)
+        return this.sculptures(h, now, this.camPos);
     }
     return false;
   }
 
-  /** Ended happenings: hold the scene while the player is in it, then pack it away out of sight (see Linger). */
   private windDown(s: SimState, now: number, camera: THREE.Camera, dt: number): void {
     const cam = this.camPos;
-    // what was on screen last frame and has just ended starts winding down
     for (const [id, r] of this.drawnPrev) {
-      if (this.drawn.has(id) || this.linger.has(id) || now < r.h.end || now - r.t > 5) continue; // (big time skips: sleep / blackout just end it)
+      if (this.drawn.has(id) || this.linger.has(id) || now < r.h.end || now - r.t > 5) continue;
       this.linger.set(id, { h: r.h, t: r.t, x: r.x, z: r.z, hold: 0, leave: 0, gone: new Set() });
     }
     [this.drawn, this.drawnPrev] = [this.drawnPrev, this.drawn];
@@ -871,24 +816,22 @@ export class EventSystem {
     const qt = this.questTarget;
     for (const [id, L] of this.linger) {
       if (this.drawnPrev.has(id) || now < L.t - 1) {
-        this.linger.delete(id); // live again (clock wound back)
+        this.linger.delete(id);
         continue;
       }
       const pd = s.interior ? Infinity : Math.hypot(p.x - L.x, p.z - L.z);
       const engaged = pd < ENGAGE || (!!qt && Math.hypot(qt.x - L.x, qt.z - L.z) < 40 && pd < 80);
       const pos = [L.x, L.z, 0, 0];
       if (L.leave === 0 && engaged && L.hold < HOLD_MAX) {
-        // the player is in the middle of it: keep everything (and everyone) exactly as it was
         L.hold += dt;
         this.scene(L.h, L.t, L.t < L.h.end, pos, 0, false);
         continue;
       }
       L.leave += dt;
       if (ACTORS_ONLY.has(L.h.kind) || L.leave > LEAVE_MAX) {
-        this.linger.delete(id); // actors walk off by themselves (Actors.end); anything left goes now
+        this.linger.delete(id);
         continue;
       }
-      // pack away: actors leave, every prop stays until the camera can't see it (then it's gone for good)
       let kept = 0;
       const seq = new Map<InstBatch, number>();
       this.props.setGate((b, x, y, z) => {
@@ -915,7 +858,6 @@ export class EventSystem {
     }
   }
 
-  /** Santa's goodbye: wave, then the reindeer pull the sleigh off and up into the sky (the kids walk off). */
   private santaLeave(L: Linger): void {
     const sq = this.P.square;
     const x0 = L.x,
@@ -930,7 +872,7 @@ export class EventSystem {
     const lift = Math.max(0, go - 10) * 0.35;
     const y = this.y(x, z) + lift;
     this.props.sleighs.add(x, y, z, yaw, 1.3, 1.3, 1.3, -Math.min(0.35, lift * 0.02));
-    if (!this.props.sleighs.ok) return; // out of sight: gone (Santa with it)
+    if (!this.props.sleighs.ok) return;
     for (const lat of [-0.7, 0.7])
       this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y + lift * 0.15, z + fz * 4 - Math.sin(yaw) * lat, yaw, this.time * 10, go > 0 ? 1 : 0);
     this.actors.ghost = false;
@@ -942,13 +884,12 @@ export class EventSystem {
     this.quiet = true;
   }
 
-  // ------------------------------------------------------------------ helpers
   private y(x: number, z: number): number {
     return this.o.world.heightAt(x, z);
   }
 
   private say(text: string, x: number, y: number, z: number, small = true): void {
-    if (this.quiet) return; // a wind-down (Linger) says nothing
+    if (this.quiet) return;
     if (Math.hypot(x - this.camPos.x, z - this.camPos.z) > 60) return;
     this.o.npcs.bubbles.say(text, new THREE.Vector3(x, y, z), { small, seconds: 2.6 });
   }
@@ -965,10 +906,6 @@ export class EventSystem {
     this.say(lines[Math.abs(h + k) % lines.length], x, y, z);
   }
 
-  /**
-   * Gathering crowd: n actors walk in from an outer ring during the first minutes and stand in a
-   * loose ring facing the centre (or `face`).
-   */
   private spectators(
     key: string,
     n: number,
@@ -993,7 +930,7 @@ export class EventSystem {
         tz = cz + Math.sin(ang) * ri;
       const sx = cx + Math.cos(ang + 0.3) * rOut,
         sz = cz + Math.sin(ang + 0.3) * rOut;
-      const arrive = 2 + (i % 7) * 0.8; // game minutes
+      const arrive = 2 + (i % 7) * 0.8;
       const f = smooth(age / arrive);
       const x = sx + (tx - sx) * f,
         z = sz + (tz - sz) * f;
@@ -1004,7 +941,6 @@ export class EventSystem {
     }
   }
 
-  // ------------------------------------------------------------------ happenings
   private torch(h: Happening, now: number, cam: THREE.Vector3): void {
     const P = this.P.torch;
     const lead = torchS(this.P, h, now);
@@ -1016,7 +952,6 @@ export class EventSystem {
       if (s < 0) continue;
       let x: number, z: number, yaw: number;
       if (done) {
-        // gathered at the bottom in a half circle, torches up
         const [bx, bz] = P.base;
         P.path.at(P.path.total - 20, o4);
         const a = Math.atan2(o4[3], o4[2]) + Math.PI * 0.5 + (i / (N - 1) - 0.5) * 2.4;
@@ -1045,16 +980,14 @@ export class EventSystem {
         a.soft = true;
         this.actors.set(a, x, y, z, yaw, done ? "wave" : "torch", 7);
       }
-      // flame: above the raised right hand
       const rx = Math.cos(yaw),
         rz = -Math.sin(yaw);
       const fy = y + 2.35 + Math.sin(flick + i) * 0.05;
       const fl = 0.8 + 0.2 * Math.sin(flick * 1.3 + i * 2.1);
       this.flames.add(x + rx * 0.3, fy, z + rz * 0.3, (d < 300 ? 1.1 : 2.2) * fl, 1, 0.55, 0.15, 1);
       this.flames.add(x + rx * 0.3, fy + 0.25, z + rz * 0.3, 0.5 * fl, 1, 0.9, 0.5, 1);
-      if (d < 400) this.flames.add(x, y + 0.6, z, 9, 1, 0.45, 0.1, 0.18 * fl); // warm glow on the snow
+      if (d < 400) this.flames.add(x, y + 0.6, z, 9, 1, 0.45, 0.1, 0.18 * fl);
     }
-    // glögi stall + crowd at the bottom
     const [bx, bz] = P.base;
     if (Math.hypot(bx - cam.x, bz - cam.z) < NEAR) {
       P.path.at(P.path.total - 1, o4);
@@ -1096,7 +1029,7 @@ export class EventSystem {
       let s = 0;
       let run = 0;
       if (t >= RACE_BETS) {
-        const T = 10 + rank[i] * 1.4 + (i % 2) * 0.3; // game minutes to the line
+        const T = 10 + rank[i] * 1.4 + (i % 2) * 0.3;
         const k = (t - RACE_BETS) / T;
         s = Math.min(1, k * k * (1.6 - 0.6 * k) + Math.sin(k * 9 + i) * 0.015 * (1 - k)) * (L - 8);
         run = k < 1 ? 1 : 0;
@@ -1111,7 +1044,6 @@ export class EventSystem {
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
     }
-    // start / finish banners, bookie stand
     this.props.banners.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
     this.props.banners.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
     this.props.stalls.add(stand[0], this.y(stand[0], stand[1]), stand[1], yawOf(a[0] - stand[0], a[1] - stand[1]));
@@ -1131,7 +1063,6 @@ export class EventSystem {
         bz,
         5,
       );
-    // spectators along the track
     const mid: [number, number] = [a[0] + ux * L * 0.55 + lx * 16, a[1] + uz * L * 0.55 + lz * 16];
     const n = 18;
     for (let i = 0; i < n; i++) {
@@ -1177,15 +1108,12 @@ export class EventSystem {
     const fp = sl.path.at(sl.path.total - 2);
     this.props.banners.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
     if (!live) return;
-    // NPC racer doing runs through the gates every ~50 game minutes... (50 s)
-    // NPC racers: run the gates, brake past the finish into a "finish pen" slot, hang around for one
-    // more run, then walk off to the race office (so nobody pops in or out at the bottom)
     const L = this.slalomLine;
     const n = Math.floor((now - h.start) / 50);
     const cyc = (now - h.start) % 50;
     L.at(L.total, o4);
     const ex = o4[2],
-      ez = o4[3]; // finish direction
+      ez = o4[3];
     const [ofx, ofz] = sl.finish;
     const slot = (k: number): [number, number] => {
       const j = ((k % 3) + 3) % 3;
@@ -1199,7 +1127,6 @@ export class EventSystem {
       L.at(cyc * 11, o4);
       this.actors.set(racer(n), o4[0], this.y(o4[0], o4[1]), o4[1], yawOf(o4[2], o4[3]), "ski", 11);
     } else {
-      // brake from 11 m/s into the pen slot
       const [px, pz] = slot(n);
       const k = Math.min(1, (cyc - runT) / 2.4);
       const e = 1 - (1 - k) * (1 - k);
@@ -1223,7 +1150,6 @@ export class EventSystem {
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
   }
 
-  /** how far out from the foam venue's door its banner stands (off any road) */
   private foamBanner: number | undefined;
   private foam(h: Happening, now: number): void {
     const v = this.P.foam!;
@@ -1244,14 +1170,13 @@ export class EventSystem {
       const a = i * 1.7;
       this.puffs.add(cx + Math.cos(a) * 4 * k, y0 + 1 + k * 6, cz + Math.sin(a) * 4 * k, 0.35, 1, 1, 1, 0.8 * (1 - k));
     }
-    // the banner's poles are solid and NPC traffic does not dodge: nearer the door when a pole would stand on a road
     const by = yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2;
     const bd = (this.foamBanner ??= (() => {
       for (const d of [6, 5, 4, 3, 2.2]) {
         const [x, z] = doorFront(v, d);
         if (![-3, 3].some((o) => this.o.world.isOnRoad(x + Math.cos(by) * o, z - Math.sin(by) * o))) return d;
       }
-      return -1; // no room off the road: no banner
+      return -1;
     })());
     if (bd > 0) {
       const [bx, bz] = doorFront(v, bd);
@@ -1328,7 +1253,7 @@ export class EventSystem {
       const groom = i === 0;
       const a = this.actors.get(`${h.id}:p${i}`, "street", groom ? "drunk" : "partier", (l, r) => {
         if (groom) {
-          l.jacket = C("#ffe11a"); // the banana suit
+          l.jacket = C("#ffe11a");
           l.pants = C("#ffe11a");
           l.hat = C("#ffe11a");
           l.hatType = 0;
@@ -1339,7 +1264,6 @@ export class EventSystem {
         }
       });
       a.drunk = groom ? 0.8 : 0.35;
-      // each member walks the round along the roads in its own place in the file (src/events/barWalk.ts)
       const m = polttaritAt(this.P, h, now, i, o6);
       const px = m[0],
         pz = m[1];
@@ -1356,10 +1280,8 @@ export class EventSystem {
     );
   }
 
-  /** Rules.starAt: whether and where this client draws sighting h's celebrity (STAR_*, position in out). */
   private starAt(h: Happening, out: number[]): number {
     const S = this.star;
-    // drawn in the latest frame (the markers ask before this frame's crowd is placed)
     if (S.id === h.id && S.frame >= this.frame - 1) {
       out[0] = S.x;
       out[1] = S.z;
@@ -1407,10 +1329,6 @@ export class EventSystem {
     return -1;
   }
 
-  /**
-   * The stop whose bar the crowd can come out of instead (-1 = none): the group stands there now and still will once
-   * the last of them is out, and the bar's door has a clear way to the stop.
-   */
   private exitStop(h: Happening, now: number): number {
     const B = this.P.barWalk;
     let k = -1;
@@ -1433,7 +1351,6 @@ export class EventSystem {
 
   private celeb(h: Happening, now: number): void {
     const S = this.star;
-    // a crowd this client did not draw in the latest frame turns up out of sight and walks in, or else comes out of
     // the bar's door; only if neither can be, it starts as far from the camera as it can
     if (S.id !== h.id || S.frame < this.frame - 1 || !this.actors.placed(`${h.id}:star`)) {
       S.id = h.id;
@@ -1445,7 +1362,6 @@ export class EventSystem {
         S.lag = S.door >= 0 ? 0 : this.entryBest;
       }
     } else if (S.lag > 0) {
-      // catch up with the shared clock: quickly while everyone stands (it does not show), a brisk 25 % while walking
       entourageAt(this.P, h, now, 0, o6, S.lag);
       let still = o6[2] === 0 && o6[3] === 0;
       entourageAt(this.P, h, now, ENTOURAGE.n - 1, o6, S.lag);
@@ -1453,17 +1369,15 @@ export class EventSystem {
       S.lag = Math.max(0, S.lag - this.dt * (still ? 3 : 0.25));
     }
     let coming = false;
-    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts)
     for (let i = 0; i < ENTOURAGE.n; i++) {
       const star = i === 0;
       const k = i - 1;
       let m = o6;
       if (S.door >= 0) {
-        // out of the door one after another, each on its own way round the others to its place in the ring
         const r = barExit(this.P.barWalk, ENTOURAGE, S.door, i, now - S.t0, o6);
         if (r === 0) {
           coming = true;
-          continue; // still inside
+          continue;
         }
         if (r === 1) coming = true;
         else entourageAt(this.P, h, now, i, o6);
@@ -1482,11 +1396,10 @@ export class EventSystem {
       else if (star) this.actors.set(a, px, this.y(px, pz), pz, this.time * 0.3, "wave", 1.2);
       else {
         this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[4] - px, m[5] - pz), "phone", 1.2);
-        // camera flashes
         if (Math.sin(this.time * 3.1 + k * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
       }
     }
-    if (S.door >= 0 && !coming) S.door = -1; // all out and in their places: on the shared clock from here
+    if (S.door >= 0 && !coming) S.door = -1;
     const x = S.x,
       z = S.z;
     const ce = celebOf(seedDay(h));
@@ -1505,7 +1418,6 @@ export class EventSystem {
     const yaw = yawOf(sq[0] - x0, sq[1] - z0) + Math.PI / 2;
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
-    // (when the visit is over the sleigh leaves in santaLeave())
     void now;
     const x = x0,
       z = z0;
@@ -1527,7 +1439,6 @@ export class EventSystem {
       l.scale = 1.08;
     });
     this.actors.set(s, x - fx * 0.3, y + 0.55, z - fz * 0.3, yaw + Math.PI / 2, "sit");
-    // kids' queue towards the square
     const qx = Math.cos(yaw + Math.PI / 2),
       qz = -Math.sin(yaw + Math.PI / 2);
     for (let i = 0; i < 9; i++) {
@@ -1574,7 +1485,6 @@ export class EventSystem {
     return true;
   }
 
-  // ------------------------------------------------------------------ big air
   private bigair(h: Happening, now: number, live: boolean): void {
     const K = this.P.kicker;
     const [lx, lz] = K.lip;
@@ -1583,14 +1493,12 @@ export class EventSystem {
     const ly = this.y(lx, lz);
     const back = this.y(lx - dx * RAMP_L, lz - dz * RAMP_L);
     this.props.kickers.add(lx, ly, lz, yaw, 1, 1, 1, -Math.atan2(back - ly, RAMP_L));
-    // start hut at the top of the in-run, judges' table + banner at the landing
     const [sx, sz] = K.start;
     this.props.huts.add(sx - dz * 6, this.y(sx - dz * 6, sz + dx * 6), sz + dx * 6, yaw);
     const [tx, tz] = K.table,
       [ax, az] = K.land;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(ax - tx, az - tz) + Math.PI);
     this.props.banners.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
-    // three judges behind the table, holding up cards after each jump
     const fx = (ax - tx) / 16,
       fz = (az - tz) / 16;
     const rs = this.rules.airStatus(this.lastState!);
@@ -1615,7 +1523,6 @@ export class EventSystem {
     }
     this.spectators(`${h.id}:fans`, 14, ax - dz * 13, az + dx * 13, 6, 25, now - h.start, "cheer", [ax, az], "ski", "skier");
     if (!live) return;
-    // NPC demo jumpers: one every 40 s, straight down the in-run, launch, spin, land, ride out
     const field = bigairField(h);
     const cyc = 40;
     const n = Math.floor((now - h.start) / cyc);
@@ -1637,7 +1544,6 @@ export class EventSystem {
       if (d > -RAMP_L && d < 0) y += RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6);
       this.actors.set(a, o4[0], y, o4[1], yawOf(o4[2], o4[3]), "ski", v);
     } else {
-      // ballistic flight from the lip, then down the landing
       const vy = Math.min(13, 2.8 + 0.62 * v);
       const y0 = ly + RAMP_H;
       let tl = 0.2;
@@ -1686,12 +1592,10 @@ export class EventSystem {
   }
   private airCardT = -99;
 
-  // ------------------------------------------------------------------ reindeer derby
   private derby(h: Happening, now: number, live: boolean): void {
     const D = this.P.derby;
     const L = D.loop;
     const lap = L.total;
-    // course: a pole + flag pair at every marker, start/finish banner, herders' tent
     for (let k = 0; k < DERBY_CPS; k++) {
       const c = this.rules.derbyCp(k, o4);
       const nx = -c[3],
@@ -1727,10 +1631,9 @@ export class EventSystem {
       5,
     );
     const ox = (tx - sx) / 9,
-      oz = (tz - sz) / 9; // away from the track
+      oz = (tz - sz) / 9;
     this.spectators(`${h.id}:fans`, 12, tx + ox * 7 + oz * 6, tz + oz * 7 - ox * 6, 4, 22, now - h.start, "cheer", [sx, sz], "street", "tourist");
     if (!live) return;
-    // NPC sleds of the current heat (wall clock: the same heat for everyone online)
     const clock = this.rules.clock();
     const heat = Math.floor(clock / DERBY_HEAT);
     const t = clock - heat * DERBY_HEAT - DERBY_LINEUP;
@@ -1759,13 +1662,11 @@ export class EventSystem {
       }
       this.sled(`${h.id}:npc${i}`, x, z, yaw, run, i);
     });
-    // the player's own sled + reindeer
     const r = this.rules.sledStatus(this.lastState!);
     if (r) {
       const sp = Math.hypot(r.vx, r.vz);
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
-      // under the drawn player (pinned to the sled every step): the sled's own position only moves once a step
       const x = this.at ? this.at.x : r.x,
         z = this.at ? this.at.z : r.z;
       const y = this.y(x, z);
@@ -1776,7 +1677,6 @@ export class EventSystem {
       this.chant(`${h.id}:fans`, ["PORO! PORO!", "Go left! LEFT!", "Hyvä poro!", "That one's eating the course!"], tx, this.y(tx, tz) + 2.4, tz, 3.5);
   }
 
-  /** NPC sled: reindeer in front, sleigh, driver sitting in it. */
   private sled(key: string, x: number, z: number, yaw: number, run: number, i: number): void {
     const y = this.y(x, z);
     const fx = -Math.sin(yaw),
@@ -1787,7 +1687,6 @@ export class EventSystem {
     this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
   }
 
-  // ------------------------------------------------------------------ karaoke (outside the bar)
   private karaokeDoor(h: Happening, x: number, z: number, now: number): void {
     for (let i = 0; i < 5; i++) {
       const a = this.actors.get(`${h.id}:smk${i}`, "street", "partier");
@@ -1809,10 +1708,7 @@ export class EventSystem {
     void now;
   }
 
-  // Aurora watchers used to be re-placed 10-30 m around the player every time you crossed a 60 m cell: in a
   // car that was a fresh group popping up in plain view every few seconds. Now each 60 m cell has its own fixed
-  // spots (on roads, seeded by the cell); the cells around you are lit up only while their spots are out of sight
-  // (or beyond draw distance), and are let go with hysteresis (their watchers walk off and vanish unseen: Actors).
   private auroraCells = new Map<string, number[]>();
   private auroraLive = new Set<string>();
   private popFr = new THREE.Frustum();

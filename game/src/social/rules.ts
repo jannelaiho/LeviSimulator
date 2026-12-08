@@ -4,22 +4,17 @@
  */
 
 export type InviteKind = "drink" | "slopes" | "sauna";
-/** the NPC roles this module knows about (a subset of src/npc/talk.ts Role; others count as "no") */
 export type SocialRole = string;
 
-/** max NPCs tagging along at once */
 export const MAX_FOLLOWERS = 3;
 /** seconds an outdoor follower walks with you before making an excuse */
 export const FOLLOW_MIN_S = 120;
 export const FOLLOW_MAX_S = 240;
-/** after coming out of a venue with you: this much longer */
 export const AFTER_VENUE_S = 75;
 
 /** Never come along (and never get a drink from you): kids, officers, door / bar / lift staff, animals. */
 const NEVER = new Set(["kid", "police", "bouncer", "bartender", "liftop", "driver", "reindeer", "bear", "moose", "dog", "game", "lost"]);
-/** At work: they say no politely (the invite is offered, the answer is no). */
 const ON_DUTY = new Set(["police", "bouncer", "bartender", "liftop"]);
-/** Base willingness by role. */
 const BASE: Record<string, number> = {
   tourist: 0.3,
   local: 0.2,
@@ -37,11 +32,9 @@ const BASE: Record<string, number> = {
   herder: 0.1,
 };
 
-/** Is this a person you can chat / give things to at all (not an animal, not your kill)? */
 export function isPerson(role: string | null | undefined): boolean {
   return !!role && !["reindeer", "bear", "moose", "dog", "game", "driver"].includes(role);
 }
-/** Which invites the menu offers this role (kids none; staff only the drink, to say no). */
 export function invitesFor(role: string, hour: number): InviteKind[] {
   if (role === "kid" || !isPerson(role) || role === "lost") return [];
   if (ON_DUTY.has(role)) return ["drink"];
@@ -56,13 +49,11 @@ export interface InviteCtx {
   role: string;
   kind: InviteKind;
   hour: number;
-  /** the player's state */
   intox: number;
   dignity: number;
   stars: number;
   /** 0..1 per NPC (talks, gifts) */
   rapport: number;
-  /** this NPC said no to you a minute ago */
   refusedRecently: boolean;
 }
 
@@ -75,7 +66,7 @@ export function inviteChance(c: InviteCtx): number {
     p *= h >= 15 || h < 3 ? 1.4 : h >= 11 ? 0.8 : 0.4;
     if (c.role === "drunk" || c.role === "partier") p *= 1.2;
   } else if (c.kind === "slopes") {
-    p *= h >= 9 && h < 15.5 ? 1.3 : 0.15; // lifts close at 16
+    p *= h >= 9 && h < 15.5 ? 1.3 : 0.15;
     if (c.role === "skier" || c.role === "boarder" || c.role === "instructor") p *= 1.5;
     if (c.role === "drunk") p *= 0.4;
   } else {
@@ -97,8 +88,6 @@ export function rapportAfter(r: number, what: "talk" | "drink" | "cig" | "drinkT
   if (what === "talk") return r >= 0.3 ? r : Math.min(0.3, r + 0.06);
   return Math.min(1, r + (what === "drink" ? 0.35 : what === "cig" ? 0.2 : 0.1));
 }
-
-// ------------------------------------------------------------------ lines
 
 export const ACCEPT: Record<InviteKind, string[]> = {
   drink: [
@@ -172,8 +161,6 @@ export const GIVE_CIG = {
   ],
 };
 
-// ------------------------------------------------------------------ small talk
-
 const FROM = [
   "Tampere",
   "Oulu",
@@ -190,18 +177,14 @@ export interface TalkCtx {
   role: string;
   hour: number;
   tempC: number | null;
-  /** a weather event name ("Blizzard", "Powder day") or null */
   wxName: string | null;
-  /** tonight's / the next happening: "Karaoke night at 21:00" */
   next: string | null;
   /** 0..1 */
   roll: number;
-  /** second roll for picking within a category */
   roll2: number;
 }
 const pickR = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 
-/** A context line (weather, time of day, where they're from, what's on), or null = use the role's usual line. */
 export function smallTalk(c: TalkCtx): string | null {
   if (!isPerson(c.role) || c.role === "police" || c.role === "lost") return null;
   const h = ((c.hour % 24) + 24) % 24;
@@ -237,15 +220,12 @@ export function smallTalk(c: TalkCtx): string | null {
   return pickR(opts, c.roll)();
 }
 
-// ------------------------------------------------------------------ directions
-
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-/** "about 300 m north-east" from (x, z) to (tx, tz). World: x = east, z = south. */
 export function direction(x: number, z: number, tx: number, tz: number): { text: string; d: number } {
   const dx = tx - x,
     dz = tz - z;
   const d = Math.hypot(dx, dz);
-  const ang = Math.atan2(dx, -dz); // 0 = north, clockwise
+  const ang = Math.atan2(dx, -dz);
   const i = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
   const m =
     d < 60 ? "right here, a stone's throw" : d < 1000 ? `about ${Math.round(d / 50) * 50} m ${COMPASS[i]}` : `${(d / 1000).toFixed(1)} km ${COMPASS[i]}`;
@@ -264,7 +244,6 @@ export function wayLine(name: string, dir: { text: string; d: number }, role: st
   if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday. Same thing.`;
   return pickR([`I think ${name} is ${dir.text}. I think. My phone died at -20.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
 }
-/** Will they walk you there (only near, mostly locals)? */
 export function leadChance(role: string, d: number): number {
   if (d > 220 || d < 40 || NEVER.has(role)) return 0;
   return role === "local" ? 0.55 : role === "drunk" ? 0.4 : role === "tourist" ? 0.15 : 0.25;

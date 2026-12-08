@@ -1,5 +1,4 @@
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
-// plus a small pool of real PointLights that follows the camera.
 import * as THREE from "three";
 
 export interface LightSource {
@@ -9,11 +8,9 @@ export interface LightSource {
   color: THREE.Color;
   intensity: number;
   distance: number;
-  /** Fire: intensity flickers. */
   flicker?: boolean;
 }
 
-/** Uniforms shared by every material that samples the baked glow map. */
 export interface GlowUniforms {
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
@@ -73,7 +70,6 @@ uniform float uGlowStrength;`,
   mat.customProgramCacheKey = () => `glow-${scale}-${fade}-${opts.groundAttr ? 1 : 0}`;
 }
 
-/** World-space greyscale texture of light pools, sampled by the terrain shader. */
 export class GlowMap {
   private ctx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement;
@@ -113,12 +109,11 @@ export class GlowMap {
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
     t.needsUpdate = true;
-    this.canvas.width = this.canvas.height = 1; // free the big canvas
+    this.canvas.width = this.canvas.height = 1;
     return t;
   }
 }
 
-/** A fixed number of PointLights moved to the light sources closest to the camera. */
 export class LightPool {
   private lights: THREE.PointLight[] = [];
   private timer = 0;
@@ -141,7 +136,6 @@ export class LightPool {
   }
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
-    // fires flicker every frame
     this.lights.forEach((l, k) => {
       const s = this.active[k];
       if (!s || !s.flicker) return;
@@ -156,7 +150,6 @@ export class LightPool {
       const s = this.sources[i];
       return (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + (s.z - p.z) ** 2;
     };
-    // partial selection: just sort; a few thousand sources is cheap at 4 Hz
     const dist = new Float32Array(this.sources.length);
     for (let i = 0; i < dist.length; i++) dist[i] = d(i);
     this.order.sort((a, b) => dist[a] - dist[b]);
@@ -177,7 +170,6 @@ export class LightPool {
   }
 }
 
-/** Soft round sprite texture used for lamp halos. */
 export function haloTexture(): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 64;

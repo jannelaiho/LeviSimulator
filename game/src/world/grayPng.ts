@@ -7,7 +7,6 @@
 export interface GrayImage {
   width: number;
   height: number;
-  /** one byte per pixel, row 0 = the image's top */
   px: Uint8Array;
 }
 
@@ -18,7 +17,6 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
-/** Paeth predictor (PNG spec, filter type 4) */
 function paeth(a: number, b: number, c: number): number {
   const p = a + b - c,
     pa = Math.abs(p - a),
@@ -82,16 +80,10 @@ export async function decodeGrayPng(bytes: Uint8Array): Promise<GrayImage> {
   return { width, height, px };
 }
 
-/** Can this browser decode the PNG itself? DecompressionStream is missing before Safari 16.4 and Firefox 113. */
 export function canDecodeGrayPng(): boolean {
   return typeof DecompressionStream === "function";
 }
 
-/**
- * The mask's pixels: decoded from its bytes where the browser can (the same on every client), else read back from
- * the already loaded image through a canvas (`canvas`), as before, so an older browser still loads the world. A
- * broken file still throws in a browser that can decode it.
- */
 export async function readGrayPng(bytes: Uint8Array, canvas: () => GrayImage): Promise<GrayImage> {
   return canDecodeGrayPng() ? decodeGrayPng(bytes) : canvas();
 }

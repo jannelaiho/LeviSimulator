@@ -1,12 +1,8 @@
 // sledhill, part 3 of 5: a kid along on the back (Q), a race against a kid (Q at the gate); around the hill
-// the rest of the world still runs (NPC skiers, traffic, lift riders).
-// (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
-// shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { need } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
-// the hill with its NPCs (the old script had them back on since its pile-up check)
 const { browser, page, ev, sd, tp, pushOff, rideOut, fast } = await openSled({ empty: false });
 let d;
 await tp(1.5, -3.5);
@@ -15,7 +11,6 @@ need(
   "NPC sledders on the hill (for the kid checks)",
 );
 
-// ---- a kid along on the back, then a race against a kid
 await tp(1.5, -3.5);
 await sleep(1500);
 await ev(() => window.__levi.sled.start(0, 0));
@@ -54,11 +49,11 @@ await ev(() => {
       s.x = a.x;
       s.z = a.z;
     }
-}); // no hitch-hikers in the way
+});
 check(await until(page, () => /Race a kid/.test(document.body.innerText), null, 5000), "at the gate Q offers a race");
 await page.keyboard.press("KeyQ");
 check(await until(page, () => window.__levi.sled.debug().race, null, 3000), "the race is on: a kid at the other gate");
-await until(page, () => !window.__levi.sled.ride?.hold, null, 6000); // 3, 2, 1, GO
+await until(page, () => !window.__levi.sled.ride?.hold, null, 6000);
 await pushOff();
 await fast(4);
 await until(page, () => !window.__levi.sled.debug().race, null, 45000);
@@ -66,7 +61,6 @@ d = await sd();
 check(/wins|win!|first down|draw|nobody/i.test(d.raceResult), `race result: ${d.raceResult}`);
 await until(page, () => !window.__levi.sled.riding, null, 30000);
 
-// the rest of the world still runs: NPC skiers, lift riders, traffic
 const npcs = await ev(() => window.__levi.npcs.stats());
 check(npcs.skiers > 0 && npcs.vehicles > 0, `around the hill: NPC skiers ${npcs.skiers}, vehicles ${npcs.vehicles}`);
 await ev(() => {

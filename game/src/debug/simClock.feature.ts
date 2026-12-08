@@ -7,16 +7,11 @@ import { defineFeature } from "../features/context";
 import type { SimState } from "../sim";
 import { TICK } from "../sim/state";
 
-/** What tests see as window.__levi.simClock. */
 export interface SimClock {
   /** fixed sim steps run since the page loaded (never reset, also not by a new trip) */
   ticks: number;
   /** seconds of sim time per step */
   readonly dt: number;
-  /**
-   * Functions run on every step, before it: a test records what happens step by step, so nothing that lasts only
-   * a few steps is missed between two drawn frames. A probe that throws is removed.
-   */
   probes: ((s: SimState) => void)[];
 }
 

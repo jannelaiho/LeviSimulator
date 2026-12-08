@@ -55,12 +55,9 @@ export interface JoinOpts {
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   rules: Rules;
-  /** the events tour bus (src/events/bus.ts) */
   tour: unknown;
   camera: THREE.Camera;
-  /** the phone camera's last photo (changes when a new one is taken) */
   lastShot: () => string | null;
-  /** New Year show / people's rockets in the air (src/season stats.stars) */
   seasonStars: () => number;
 }
 
@@ -201,7 +198,7 @@ export class EventJoin {
     const b = bandNow();
     if (!b.playing) return;
     this.stats.claps++;
-    const ph = (b.t % 0.5) / 0.5; // 120 bpm
+    const ph = (b.t % 0.5) / 0.5;
     const on = ph < 0.16 || ph > 0.84;
     if (on) {
       this.stats.onBeat++;
@@ -233,11 +230,9 @@ export class EventJoin {
     input.run = false;
   }
 
-  /** After step(), once per sim tick. */
   tick(s: SimState, dt: number): void {
     this.time += dt;
     const p = s.player;
-    // ---- torch
     const T = this.torch;
     if (T && T.lit) {
       const h = this.o.rules.around(s.time).find((q) => q.id === T.id) ?? null;
@@ -263,9 +258,7 @@ export class EventJoin {
         if (!T.done && lead >= P.path.total - 1 && Math.hypot(p.x - P.base[0], p.z - P.base[1]) < 60) this.finishTorch(s, h);
       }
     }
-    // ---- sparkler
     if (this.time < this.sparkUntil && (s.interior || p.mode === "crashed" || p.mode === "drive" || this.bus.ride)) this.sparkUntil = 0;
-    // ---- lying in the snow
     const L = this.lie;
     if (L) {
       if (p.mode !== "walk" || s.interior || s.blackout || this.bus.ride || (!this.auroraOn(s) && L.t > 5)) {
@@ -289,7 +282,6 @@ export class EventJoin {
         this.judgePhoto(s, L);
       }
     }
-    // ---- storm: sitting it out at the bus stop / on the bus
     const st = this.o.rules.active(s.time, "storm");
     if (st) {
       if (p.bench?.key.startsWith("bus:") && this.once(st.id + ":shelter"))
@@ -362,7 +354,6 @@ export class EventJoin {
   }
 }
 
-/** Everything (join) for main.ts. */
 export function mountJoin(o: JoinOpts) {
   const bus = new BusLine({ world: o.world, npcs: o.npcs, net: o.net, getState: o.getState, toast: o.toast, tour: o.tour });
   const ev = new EventJoin(o, bus);
@@ -376,7 +367,6 @@ export function mountJoin(o: JoinOpts) {
     bus,
     ev,
     view,
-    /** true while the player is pinned (bus seat, lying in the snow): no NPC push-out, no walking */
     get busy(): boolean {
       return !!bus.ride || !!ev.lie;
     },
@@ -388,7 +378,6 @@ export function mountJoin(o: JoinOpts) {
       bus.tick(s);
       ev.tick(s, dt);
     },
-    /** camera target lift (m): above the coach roof while riding */
     camLift(): number {
       return bus.ride ? 2.2 : 0;
     },

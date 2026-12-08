@@ -11,12 +11,12 @@ import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
 import { angDiff, Rng } from "./rng";
-import { OUT as WALL, slideMove, wallsOf, type WallMem, type WallWorld } from "./walls"; // fleeing / angry NPCs round building corners
+import { OUT as WALL, slideMove, wallsOf, type WallMem, type WallWorld } from "./walls";
 import type { AttackMod } from "../combat/weapons";
 import { MOVES, isKick, type MoveId, type Zone } from "../combat/moves";
 import { guardArms, movePose, reactPose } from "../combat/poses";
 import type { SweepHit } from "../combat/hit";
-import { propPhysicsRegistry } from "../world/propPhysics"; // bodies sliding into street furniture
+import { propPhysicsRegistry } from "../world/propPhysics";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
 export interface FightWorld extends WallWorld {
@@ -29,14 +29,12 @@ export type FightCtx = Pick<Ctx, "bodies" | "dt" | "hour" | "pmode" | "px" | "py
 
 export interface AttackResult {
   hit: boolean;
-  /** text for the impact burst */
   burst: string;
   x: number;
   y: number;
   z: number;
   knockedDown: boolean;
   victim: Body | null;
-  /** where it landed; blocked by a raised guard; it was a body already on the ground */
   zone?: Zone;
   blocked?: boolean;
   onDowned?: boolean;
@@ -53,12 +51,11 @@ export function skillOf(b: Body): { guard: number; slow: number; kick: number; m
   return { guard: 0.2, slow: 1.15, kick: 0.15, miss: 0.2 };
 }
 
-/** What NPCs do to the player (main.ts turns these into sim commands). */
 export interface PlayerHit {
-  strength: number; // 1 = punch, 2 = big hit, 3 = thrown / headbutted
-  dx: number; // push direction (unit)
+  strength: number;
+  dx: number;
   dz: number;
-  by: "person" | "bouncer" | "patrol" | "deer" | "bear" | "moose"; // src/npc/bear.ts (moose) src/npc/moose.ts
+  by: "person" | "bouncer" | "patrol" | "deer" | "bear" | "moose";
   text: string;
 
   zone?: Zone;
@@ -84,34 +81,25 @@ const GETUP = ["…okay. Okay.", "Round two!", "I'm fine. I'm FINE."];
 export class Brawl {
   private list: Body[] = [];
   private rng = new Rng(777);
-  /** callbacks set by NpcSystem */
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   onBurst: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
-  /** a body slammed into the snow at (x, z) (powder puff) */
   onPuff: ((x: number, z: number, amount: number) => void) | null = null;
   /** legacy hook (knockout stars are gone); never called */
   onStars: ((b: Body, seconds: number) => void) | null = null;
   private heightAt: ((x: number, z: number) => number) | null = null;
-  /** a launched body hit the ground (final = it stays down now) */
   onLand: ((b: Body, final: boolean) => void) | null = null;
-  /** player is down / unable: NPCs stop swinging */
   playerDown = false;
   /** last time any fight happened (seconds, ctx time) */
   lastFight = -1e9;
-  /** the attacker's ground velocity at the strike (src/player/brawl.ts sets it): a run-up carries into the hit */
   attackerVx = 0;
   attackerVz = 0;
-  /** counters for tests (window.__levi.npcs.brawl.stats) */
   readonly stats = { hits: 0, blocked: 0, wallHits: 0, chain: 0, lastDv: 0, guarded: 0, props: 0, npcSwings: 0, npcKicks: 0 };
-  /** the player's swing in progress (src/player/brawl.ts sets it each frame): NPCs with some skill raise a guard */
   playerSwing: { id: number; move: MoveId; t: number; hitAt: number } | null = null;
-  /** the player's guard is up (NPCs throw more kicks / wait) */
   playerGuard = false;
 
   get active(): number {
     return this.list.length;
   }
-  /** angry NPCs (for HUD / heat) */
   get angry(): number {
     let n = 0;
     for (const b of this.list) if (b.fight && (b.fight.mode === "angry" || b.fight.mode === "charge")) n++;
@@ -129,7 +117,6 @@ export class Brawl {
     return b.fight;
   }
 
-  /** How a body reacts once the stagger is over. */
   private reaction(b: Body): FightMode {
     if (b.kind === "deer") return "charge";
     if (b.kind === "bouncer" || b.kind === "patrol") return "angry";
@@ -138,7 +125,6 @@ export class Brawl {
     return this.rng.chance(0.55 + d * 0.3) ? "angry" : "flee";
   }
 
-  /** Recruit friends / bouncers / ski patrol near a fight. */
   private escalate(c: FightCtx, b: Body): void {
     if (b.friends)
       for (const f of b.friends) {
@@ -158,7 +144,7 @@ export class Brawl {
   }
 
   private say(c: FightCtx, b: Body, text: string): void {
-    c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role), b); // who
+    c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role), b);
   }
 
   /**
@@ -166,13 +152,11 @@ export class Brawl {
    * with stars for `downFor` seconds, then gets up angry or flees. Returns false if it is already flying.
    */
   launch(c: FightCtx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
-    if (b.react) return b.react.launch(vx, vy, vz); // own reactions, no fight state
+    if (b.react) return b.react.launch(vx, vy, vz);
     if (b.fight && b.fight.mode === "air") return false;
     const was = b.fight?.mode;
     const f = this.start(b, "air", downFor);
-    // a real knock: carried along at most a bit slower than the hitter, only a little lift
     const hs0 = Math.hypot(vx, vz);
-    // momentum: a light kid is carried further than a heavy bouncer
     const hs = Math.min(12, (hs0 * 0.85) / Math.max(0.8, Math.min(1.4, massOf(b))));
     const k = hs0 > 1e-4 ? hs / hs0 : 0;
     f.vx = Number.isFinite(vx) ? vx * k : 0;
@@ -192,12 +176,11 @@ export class Brawl {
     f.hp = 0;
     f.after =
       b.kind === "deer" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(0.3 + (b.drunk ?? 0) * 0.4) ? "angry" : "flee";
-    b.yaw = Math.atan2(-vx, -vz); // facing the thing that hit them
+    b.yaw = Math.atan2(-vx, -vz);
     this.lastFight = c.time;
     return true;
   }
 
-  /** A low-speed bump: a short stagger with a push. */
   bump(c: FightCtx, b: Body, vx: number, vz: number): void {
     if (b.react) return;
     if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
@@ -210,7 +193,6 @@ export class Brawl {
     void c;
   }
 
-  /** Caught pickpocketing / robbing: b shouts and either goes for the player or runs. */
   provoke(c: FightCtx, b: Body, text: string, fightBack = 0.6): void {
     if (b.react) return;
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return;
@@ -224,15 +206,10 @@ export class Brawl {
 
   /** Bystander panic: run away from (x, z) for a few seconds. */
   scare(b: Body, seconds = 5): void {
-    if (b.fight || b.react) return; // (bear: react)
+    if (b.fight || b.react) return;
     this.start(b, "flee", seconds);
   }
 
-  /**
-   * Resolve a player attack. A body is hit when its near surface is within arm (or weapon) reach of the
-   * attacker and inside the swing's arc (a straight punch is narrow, a haymaker / weapon swing sweeps
-   * wider); nothing is hit through a wall or across a parked car. mod = an improvised weapon (src/combat/weapons.ts).
-   */
   attack(
     c: FightCtx,
     kind: AttackKind,
@@ -246,7 +223,6 @@ export class Brawl {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     if (opt?.move && !mod) {
-      // fists and feet: the victim is whoever the swept limb touched (src/combat/hit.ts)
       const res: AttackResult = { hit: false, burst: "", x: px + fx, y: 0, z: pz + fz, knockedDown: false, victim: null };
       const h = opt.sweep;
       if (!h || miss) {
@@ -273,9 +249,7 @@ export class Brawl {
         side: h.side,
       });
     }
-    // reach from the attacker's centre to the victim's surface: shoulder (~0.25 m) + arm / weapon
     const reach = mod ? Math.max(0.9, mod.range - 0.55) : kind === "haymaker" ? 1.05 : kind === "shove" ? 0.85 : 0.95;
-    // half-arc of the swing (cosine): jab narrow, shove a bit wider, haymaker / weapon swing a wide sweep
     const arc = mod ? 0.3 : kind === "haymaker" ? 0.25 : kind === "shove" ? 0.5 : 0.6;
     CAND.length = 0;
     for (const b of c.bodies) {
@@ -287,7 +261,6 @@ export class Brawl {
       const dist = Math.hypot(dx, dz);
       const d = dist - b.r;
       if (d > reach || !Number.isFinite(d)) continue;
-      // angle to the nearest part of the body (a wide body is easier to clip with a hook)
       const fwd = dx * fx + dz * fz;
       const lat = Math.abs(dx * fz - dz * fx);
       const latC = Math.max(0, lat - b.r * 0.8);
@@ -309,7 +282,6 @@ export class Brawl {
       res.burst = this.rng.pick(MISS);
       return res;
     }
-    // the blow travels along the swing, pushing the body away from the attacker
     let hx = best.x - px,
       hz = best.z - pz;
     const hl = Math.hypot(hx, hz);
@@ -327,7 +299,6 @@ export class Brawl {
     return this.strikeBody(c, best, kind, hx, hz, mod ?? null, res, Number.isFinite(av) ? Math.max(0, Math.min(8, av)) : 0);
   }
 
-  /** Nothing solid between (ax, az) and (bx, bz): no building footprint, no parked / moving car. */
   clearLine(c: FightCtx, ax: number, az: number, bx: number, bz: number, skip: Body | null): boolean {
     const dx = bx - ax,
       dz = bz - az;
@@ -346,18 +317,12 @@ export class Brawl {
     return true;
   }
 
-  /** A thrown thing (snowball, bottle) hits body b travelling along (fx, fz). */
   hitBody(c: FightCtx, b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
     const res: AttackResult = { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
     return this.strikeBody(c, b, "punch", fx, fz, mod, res);
   }
 
-  /**
-   * A blow lands on b along (fx, fz). The velocity it gets is momentum-based: the swing's (or weapon's)
-   * impulse plus part of the attacker's run-up, divided by the victim's mass. A big enough shove puts
-   * the victim on the ground even with hp left (off balance); a drunk one goes down easier.
-   */
   private strikeBody(
     c: FightCtx,
     b: Body,
@@ -370,7 +335,6 @@ export class Brawl {
     opt?: { move?: MoveId; zone?: Zone; side?: number },
   ): AttackResult {
     if (b.react) {
-      // src/npc/bear.ts handles its own hits; a bare fist does 1 (and the bear doesn't care)
       res.hit = true;
       res.x = b.x;
       res.y = b.y + b.h * 0.6;
@@ -388,7 +352,6 @@ export class Brawl {
     res.z = b.z;
     const md = opt?.move && !mod ? MOVES[opt.move] : null;
     const zone: Zone = opt?.zone ?? (kind === "shove" ? "body" : "head");
-    // a raised guard (an NPC that saw it coming) takes a jab / cross / hook on the forearms
     const g = b.fight;
     let broke = false;
     if (g && (g.guard ?? 0) > 0 && g.mode === "angry" && Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz > 0.2) {
@@ -406,7 +369,6 @@ export class Brawl {
     }
     const m = massOf(b);
     const base = md ? md.push : mod ? mod.push : kind === "shove" ? 2.6 : kind === "haymaker" ? 2.1 : 1.1;
-    // momentum carried from a run-up (shoves put the whole body into it, a jab hardly any)
     const carry = run * (opt?.move === "dropkick" ? 0.6 : kind === "shove" ? 0.55 : kind === "haymaker" ? 0.35 : 0.2);
     const dv = Math.min(9, ((base + carry) / m) * (broke ? 0.7 : 1));
     this.stats.lastDv = dv;
@@ -420,8 +382,7 @@ export class Brawl {
     f.hitT = 0;
     f.nmove = null;
     f.guard = 0;
-    b.yaw = Math.atan2(fx, fz); // face the attacker
-    // footing: on skis there's no stance at all, a kicked leg gives way, drink makes it all worse
+    b.yaw = Math.atan2(fx, fz);
     const onSkis = b.role === "skier" || b.role === "instructor";
     const offBalance = dv > 3.4 - (b.drunk ?? 0) * 1.2 - (onSkis ? 0.8 : 0) - (zone === "leg" ? 0.9 : 0) || opt?.move === "dropkick";
     if (b.kind === "deer") {
@@ -430,7 +391,6 @@ export class Brawl {
       f.hp = 99;
       this.say(c, b, "…");
     } else if (f.hp <= 0 || offBalance) {
-      // knocked down: topples backwards (head in the push direction), lies there, gets up
       this.knockDown(c, b, fx * dv * 1.1, fz * dv * 1.1, 2.1 + this.rng.next() * 2.2);
       f.after = this.reaction(b);
       res.knockedDown = true;
@@ -445,7 +405,6 @@ export class Brawl {
     return res;
   }
 
-  /** A boot-prod at somebody already on the ground: a roll in the snow, a longer lie, an outraged line. */
   private nudgeDowned(c: FightCtx, b: Body, h: SweepHit, res: AttackResult): AttackResult {
     const f = b.fight;
     if (!f || (f.mode !== "down" && f.mode !== "air") || b.kind === "kid") return res; // never a downed kid
@@ -503,11 +462,9 @@ export class Brawl {
       const toYaw = Math.atan2(-dx, -dz);
       const airborne = f.mode === "air" && ((f.hy ?? 0) > 0.001 || (f.vy ?? 0) > 0);
       if (f.mode === "air" || f.mode === "down") {
-        // on the ground: a body sliding / tumbling over snow (friction ~0.5-0.6 g, more when fast)
         if (!airborne) {
           let v = Math.hypot(f.vx, f.vz);
           if (v > 0.25 && f.t > GET_UP) {
-            // still sliding: the slope keeps pulling it downhill (kinetic friction only)
             world.normalAt(b.x, b.z, NRM);
             if (Number.isFinite(NRM.x + NRM.z) && NRM.y > 0.5) {
               f.vx += G * NRM.x * NRM.y * dt;
@@ -522,7 +479,6 @@ export class Brawl {
           }
         }
       } else if (f.mode === "stagger") {
-        // stumbling steps: the feet brake hard but snow gives (ice / packed snow ~0.4 g plus leg drag)
         const v = Math.hypot(f.vx, f.vz);
         if (v > 1e-4) {
           const nv = Math.max(0, v * Math.exp(-3 * dt) - 2 * dt);
@@ -546,7 +502,6 @@ export class Brawl {
           if ((f.hy ?? 0) <= 0 && (f.vy ?? 0) < 0) {
             const vy = f.vy ?? 0;
             f.hy = 0;
-            // a heavy body barely bounces
             f.vy = vy < -4 ? -vy * 0.12 : 0;
             if (!f.landed) {
               f.landed = true;
@@ -570,7 +525,6 @@ export class Brawl {
         case "stagger":
           if (f.t <= 0) {
             if (!f.after) {
-              // jostled by somebody else's fall: catches their balance and carries on
               b.fight = null;
               break;
             }
@@ -582,7 +536,6 @@ export class Brawl {
         case "down":
           if (f.t <= 0) {
             if (!f.after) {
-              // a bystander bowled over by somebody else's fall: dusts off and walks on
               b.fight = null;
               break;
             }
@@ -601,7 +554,6 @@ export class Brawl {
           break;
         }
         case "charge": {
-          // reindeer: lower the antlers and run at the player
           b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 5);
           if (d > 1.3) {
             mx += (dx / d) * 7 * dt;
@@ -638,7 +590,6 @@ export class Brawl {
             mx = f.vx * dt;
             mz = f.vz * dt;
           }
-          // seeing the player wind up: the ones who know how get their hands up
           const ps = this.playerSwing;
           if (ps && ps.id !== f.seenSwing && d < 2.4 && f.swing <= 0) {
             f.seenSwing = ps.id;
@@ -658,7 +609,6 @@ export class Brawl {
               const md = MOVES[mv];
               const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
               const hitReach = mv === "pushkick" ? 1.75 : mv === "lowkick" ? 1.5 : mv === "haymaker" ? 1.45 : 1.35;
-              // the blow has to reach (arm's / leg's length) and nothing solid may be in between
               if (
                 d < hitReach &&
                 !this.playerDown &&
@@ -685,11 +635,10 @@ export class Brawl {
                   breaksGuard: md.breaksGuard || by !== "person",
                 });
                 if (by === "bouncer") {
-                  f.mode = "flee"; // walk back to the door
+                  f.mode = "flee";
                   f.t = 0.01;
                 }
               } else if (by === "person" && (mv === "haymaker" || isKick(mv)) && this.rng.chance((b.drunk ?? 0) * 0.6)) {
-                // a drunk's haymaker / kick into thin air: over they go
                 this.knockDown(c, b, (dx / d) * 1.2, (dz / d) * 1.2, 1.2 + this.rng.next() * 1.5);
                 f.after = "angry";
                 if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(["Whoa—", "…I meant to do that.", "Perkele…"]));
@@ -697,7 +646,6 @@ export class Brawl {
               }
             }
           } else if (d < 1.6 && !this.playerDown && !(f.guard && f.guard > 0.3)) {
-            // pick a move (skill profile), wind up long enough to be seen and blocked
             let mv: MoveId;
             if (b.kind === "bouncer" || b.kind === "patrol") mv = "shove";
             else {
@@ -717,7 +665,7 @@ export class Brawl {
             f.nmove = mv;
             f.mt = 0;
             f.swing = Math.max(0.3, MOVES[mv].hitAt * sk.slow * (mv === "jab" || mv === "cross" ? 1.8 : 1.15));
-            f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow); // the pose holds the guard first, then runs the move into the impact
+            f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow);
             this.stats.npcSwings++;
             if (isKick(mv)) this.stats.npcKicks++;
           }
@@ -729,9 +677,6 @@ export class Brawl {
       const ox = b.x,
         oz = b.z;
       if ((mx || mz) && dt > 0 && (f.mode === "flee" || f.mode === "angry" || f.mode === "charge")) {
-        // on foot: instead of grinding straight into a wall (away from / towards the player), follow it
-        // round the corner (short wall-follow memory on the body). The resulting step then goes through the usual
-        // World.collide below (props, map edge).
         slideMove(wallsOf(c.world), b, mx, mz, Math.max(0.3, b.r), b as WallMem, dt);
         mx = b.x - ox;
         mz = b.z - oz;
@@ -739,7 +684,6 @@ export class Brawl {
         b.z = oz;
       }
       if (mx || mz) {
-        // walls: the body is pushed back out of building footprints, and a fast one bounces off with a thud
         const lying = f.mode === "down" || f.mode === "air";
         const rad = Math.max(0.3, b.r) * (lying ? 1.2 : 1);
         const tx = b.x + mx,
@@ -761,7 +705,6 @@ export class Brawl {
         }
       }
       if (b.fight && (b.fight.mode === "flee" || b.fight.mode === "angry") && dt > 0) {
-        // walk cycle driven by the ground actually covered (walls / knockback included) so the feet stay planted
         const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
         const moved = Math.hypot(b.x - ox, b.z - oz) / sc;
         const ff = b.fight;
@@ -771,10 +714,9 @@ export class Brawl {
       }
       if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
       if (b.fight) {
-        if (b.fight.hitT !== undefined) b.fight.hitT += dt; // reaction pose clock
-        if (b.kind !== "deer" && "venueNear" in c.world) this.knockProps(c, b, b.fight); // outdoors only
+        if (b.fight.hitT !== undefined) b.fight.hitT += dt;
+        if (b.kind !== "deer" && "venueNear" in c.world) this.knockProps(c, b, b.fight);
       }
-      // shoved by somebody else's momentum: still stops at the wall
       if (
         b.fight &&
         b.kind !== "deer" &&
@@ -788,10 +730,6 @@ export class Brawl {
     }
   }
 
-  /**
-   * A body sent flying / sliding / staggering into street furniture (bins, benches, fences, signs,
-   * terrace heaters, market racks: src/world/propPhysics.ts) knocks it over and loses some of its momentum.
-   */
   private knockProps(c: FightCtx, b: Body, f: FightState): void {
     if (f.mode !== "air" && f.mode !== "down" && f.mode !== "stagger") return;
     const v = Math.hypot(f.vx, f.vz);
@@ -804,7 +742,6 @@ export class Brawl {
       f.vx *= 0.65;
       f.vz *= 0.65;
       if (f.mode === "stagger" && v > 2.4 && b.kind !== "bear" && b.kind !== "moose") {
-        // tripped over it
         const after = f.after;
         this.knockDown(c, b, f.vx, f.vz, 1.5 + this.rng.next() * 1.5);
         f.after = after;
@@ -813,13 +750,11 @@ export class Brawl {
     }
   }
 
-  /** A body moving at (f.vx, f.vz) met a wall with outward normal (nx, nz). */
   private wallHit(c: FightCtx, b: Body, nx: number, nz: number): void {
     const f = b.fight;
     if (!f) return;
     const vn = f.vx * nx + f.vz * nz;
     if (vn >= 0) return;
-    // the normal part is lost (a body is soft: restitution ~0.15), the rest scrapes along the wall
     const e = 0.15;
     f.vx -= (1 + e) * vn * nx;
     f.vz -= (1 + e) * vn * nz;
@@ -830,7 +765,6 @@ export class Brawl {
       this.stats.wallHits++;
       this.onPuff?.(b.x, b.z, Math.min(0.6, hit / 10));
     }
-    // slammed into a wall while still on the feet: legs go, slide down it
     if (f.mode === "stagger" && hit > 2.6 && b.kind !== "deer") {
       const after = f.after;
       this.knockDown(c, b, f.vx * 0.5, f.vz * 0.5, 2 + this.rng.next() * 2);
@@ -838,11 +772,6 @@ export class Brawl {
     }
   }
 
-  /**
-   * A body moving under a hit (stagger / slide / tumble) runs into other people: momentum is shared
-   * (masses, restitution ~0.2), the two are separated, and a big enough bump makes the other one stagger
-   * or go down as well (a falling body taking out a bystander). Cars count as solid.
-   */
   private bodyContacts(c: FightCtx, b: Body, f: FightState): void {
     if ((f.hy ?? 0) > 1) return;
     const v = Math.hypot(f.vx, f.vz);
@@ -861,17 +790,14 @@ export class Brawl {
         nz = dz / d;
       const over = reach - d;
       if (o.r > 1.2) {
-        // a vehicle: solid
         b.x -= nx * over;
         b.z -= nz * over;
         this.wallHit(c, b, -nx, -nz);
         continue;
       }
       const of = o.fight;
-      // someone already lying in the snow is only stepped over / slid against
       if (of && (of.mode === "down" || of.mode === "air") && lying) continue;
       const mo = massOf(o);
-      // separate (by mass) so nobody ends up inside anybody
       const sb = mo / (mb + mo),
         so = mb / (mb + mo);
       b.x -= nx * over * sb;
@@ -894,7 +820,7 @@ export class Brawl {
       f.vx -= (J / mb) * nx;
       f.vz -= (J / mb) * nz;
       const dvo = J / mo;
-      if (!Number.isFinite(dvo) || !o.role || o.role === "driver" || o.react) continue; // (bear: react)
+      if (!Number.isFinite(dvo) || !o.role || o.role === "driver" || o.react) continue;
       if (of && (of.mode === "stagger" || of.mode === "down" || of.mode === "air")) {
         of.vx += dvo * nx;
         of.vz += dvo * nz;
@@ -910,7 +836,7 @@ export class Brawl {
       } else {
         const keep = of ? of.after : null;
         const g = this.start(o, "stagger", Math.min(0.9, 0.3 + dvo * 0.15));
-        g.vx = dvo * nx; // J / mo: already mass-scaled
+        g.vx = dvo * nx;
         g.vz = dvo * nz;
         g.after = keep;
         o.yaw = Math.atan2(nx, nz);
@@ -918,13 +844,11 @@ export class Brawl {
     }
   }
 
-  /** Pose for a body in a fight. Returns false if not fighting. */
   pose(b: Body, p: Pose, t: number): boolean {
     const f = b.fight;
     if (!f) return false;
     const seed = (b.x * 13.7) % 7;
     if ((f.mode === "air" || f.mode === "down") && b.kind !== "deer") {
-      // falls: the shared ragdoll (topple / tumble / slide / lie / get up)
       if (!f.fa) {
         f.fa = new FallAnim(b.yaw, Math.abs(seed) / 7, null);
         f.faT = t;
@@ -947,11 +871,9 @@ export class Brawl {
     }
     switch (f.mode) {
       case "stagger": {
-        // rocked back by the hit: head snaps back, a step backwards, hands come up
         resetPose(p);
         const a = Math.min(1, f.t * 3);
         if (f.zone) {
-          // where it landed: head snaps / body folds / leg buckles
           reactPose(p, f.zone, a * Math.min(1, 0.4 + (f.hitT ?? 1) * 12), f.side ?? 0);
           break;
         }
@@ -969,42 +891,38 @@ export class Brawl {
       }
       case "air":
       case "down":
-        resetPose(p); // deer (own animation)
+        resetPose(p);
         break;
       case "flee":
         walkPose(p, f.wph ?? seed, f.wsp ?? 0);
-        p.torsoPitch += 0.05; // leaning into the run (runanim: walkPose now leans runners itself)
-        p.headYaw = Math.sin(t * 1.7 + seed) * 0.6; // glancing back
+        p.torsoPitch += 0.05;
+        p.headYaw = Math.sin(t * 1.7 + seed) * 0.6;
         break;
       case "charge":
-        return false; // deer use their own animation
+        return false;
       case "angry": {
         walkPose(p, f.wph ?? seed, f.wsp ?? 0);
-        // boxing guard, then a big wind-up and swing
         p.shL = p.shR = 1.25;
         p.elbowL = p.elbowR = 1.9;
         p.armOutL = p.armOutR = 0.1;
         p.torsoPitch = 0.15;
-        // the move being thrown (same poses as the players'), or a raised guard
         if (f.nmove && (f.mt ?? -1) >= 0) movePose(p, f.nmove, f.mt ?? 0, skillOf(b).slow);
         else if (f.guard) guardArms(p, Math.min(1, f.guard * 4));
         break;
       }
     }
-    p.expr = 1; // shouting / "ooof"
+    p.expr = 1;
     drunkOverlay(p, (b.drunk ?? 0) * 0.5, t, seed);
     return true;
   }
 }
 
-/** Lying-frame yaw of a launched body from its slide direction (src/sim/fall.ts lieYaw). */
 function lieYawOf(f: FightState): number {
   const v = Math.hypot(f.vx, f.vz);
   const h = v > 0.3 ? Math.atan2(-f.vx, -f.vz) : 0;
   return h + ((f.feet ?? true) === (f.back ?? true) ? 0 : Math.PI);
 }
 
-/** Body mass relative to an adult in winter gear (momentum sharing). */
 export function massOf(b: Body): number {
   switch (b.kind) {
     case "kid":
@@ -1016,15 +934,14 @@ export function massOf(b: Body): number {
     case "deer":
       return 2.4;
     case "bear":
-      return 5; // ~250 kg
+      return 5;
     case "moose":
-      return 9; // ~450 kg
+      return 9;
     default:
       return 1;
   }
 }
 
-/** Distance from (px, pz) to the segment (ax, az)-(bx, bz). */
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax,
     dz = bz - az;

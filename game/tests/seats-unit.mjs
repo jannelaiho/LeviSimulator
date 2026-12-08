@@ -1,12 +1,4 @@
 // Node unit checks for the outdoor seats (src/world/seats.ts) and the seated pose (src/player/sit.ts benchLegs): the
-// legs reach the ground from any seat height a seat offers without going through it, and over the whole world as the
-// game builds it at load (town, Tuikkuu's terrace when it is on, props, yards, the hotel square's planters, the season's
-// decorations) every slot a
-// sitter can take has a seat surface right under the hips at the height it claims, nothing standing in the sitter's
-// body and no Christmas tree, market stall or deckchair on it.
-//   node tests/seats-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// Bundled in memory with esbuild like tests/keepclear-unit.mjs; a do-nothing canvas stands in while the world builds.
-// The open-area dressing (src/world/openYards) is built whatever YARDS_ENABLED says, so its seats are checked too.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -119,9 +111,7 @@ const ok = (c, m) => {
   ok(M.validState(state)?.[7] === (M.F.seated | M.F.bathing), "the wire keeps the hot-tub bathing bit");
 }
 
-// ---- the seated legs: hips on the seat, feet on the ground and never below it
 {
-  // a standing rig's straight legs end at the ankle this high: the boot's sole is on the ground then
   const ankle0 = M.HIP_H - M.THIGH - M.SHIN;
   const p = M.newPose();
   let hipOff = 0,
@@ -146,15 +136,12 @@ const ok = (c, m) => {
             below++;
             worst.below = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
           }
-          // a grown-up's resting foot is on the ground on an ordinary seat height; on a high one a short sitter's
-          // feet hang a little, and moving a foot forward lifts it only a little
           if (scale >= 1 && h <= 0.54 && sw === 0 && over > 0.01) {
             floating++;
             worst.floating = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
           }
           if (scale >= 0.88) lift = Math.max(lift, over);
           if (k > a + 1e-9) below++;
-          // the thigh's centre line stays at or above the seat surface out to the seat's front edge
           if (M.SEAT_FRONT / Math.tan(a) > M.HIP_ON_SEAT + 1e-9) {
             intoSeat++;
             worst.intoSeat = `h ${h.toFixed(2)} scale ${scale} hip angle ${a.toFixed(2)}`;
@@ -170,7 +157,6 @@ const ok = (c, m) => {
   ok(p.kneeL <= p.hipL, "a child on a bench sits with its thighs on it and its feet dangling");
 }
 
-// ---- the world as the game builds it: every slot a sitter can take is on its seat
 const W = ROOT + "public/world/";
 const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
 const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
@@ -184,7 +170,6 @@ const glow = new M.GlowMap(meta.size / 2, 8);
 const lights = [];
 const info = console.info;
 console.info = noop;
-// the same steps, in the same order, as loadWorld (src/world/index.ts) and main.ts
 const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
 const tuikku = M.TUIKKU_ENABLED ? M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group) : null;
 const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
@@ -230,7 +215,6 @@ M.placeHuts(world);
 const season = M.seasonSpots(world, places);
 console.info = info;
 
-// what is drawn: the props' and the yards' meshes, cast against straight down
 const meshes = [];
 const scene = new THREE.Group();
 for (const g of [props.group, yards.group, xc?.group, tuikku?.group]) if (g) scene.add(g);
@@ -241,7 +225,6 @@ scene.traverse((o) => {
 const rc = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
 const from = new THREE.Vector3();
-/** the highest surface under (x, z) between y0 and y1, or null */
 const topBetween = (x, z, y1, y0) => {
   from.set(x, y1, z);
   rc.set(from, down);

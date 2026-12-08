@@ -11,7 +11,6 @@
 export type BaseKind = "punch" | "haymaker" | "shove";
 export type MoveId = "jab" | "cross" | "hook" | "haymaker" | "shove" | "lowkick" | "pushkick" | "dropkick" | "stomp";
 export type Zone = "head" | "body" | "leg";
-/** which limb lands the blow: right / left hand, right foot, both hands (shove), both feet (dropkick) */
 export type Limb = "handR" | "handL" | "footR" | "hands" | "feet";
 
 export interface MoveDef {
@@ -24,28 +23,19 @@ export interface MoveDef {
   pre: number;
   post: number;
   energy: number;
-  /** forward push on the attacker at impact (m/s) */
   lunge: number;
   limb: Limb;
-  /** limb tip radius for the sweep (m) */
   tipR: number;
-  /** damage (NPC hp) and impulse (m/s on a body of mass 1) */
   dmg: number;
   push: number;
-  /** strength 1..3 when it lands on a player (PvP / sim getHit) */
   strength: number;
-  /** a raised guard doesn't stop it (haymaker, kicks): it breaks the guard instead */
   breaksGuard: boolean;
-  /** police interest when it lands (sim/brawl.ts landed) */
   heat: number;
-  /** only against someone lying down */
   downOnly?: boolean;
-  /** where it lands whatever the contact height says (kicks / shoves have a target in mind) */
   zone?: Zone;
 }
 
 export const MOVES: Record<MoveId, MoveDef> = {
-  // the 1-2-3: quick left, right, then a heavier left hook to finish the string
   jab: {
     base: "punch",
     code: 1,
@@ -133,7 +123,6 @@ export const MOVES: Record<MoveId, MoveDef> = {
     heat: 4,
     zone: "body",
   },
-  // kicks
   lowkick: {
     base: "punch",
     code: 4,
@@ -188,7 +177,6 @@ export const MOVES: Record<MoveId, MoveDef> = {
     heat: 12,
     zone: "body",
   },
-  // a boot nudge on somebody already lying there (comedic, not a curb stomp: a prod in the ribs)
   stomp: {
     base: "punch",
     code: 7,
@@ -213,12 +201,9 @@ export const MOVES: Record<MoveId, MoveDef> = {
 /** wire code -> move (index = code) */
 export const MOVE_BY_CODE: (MoveId | null)[] = [null, "jab", "cross", "hook", "lowkick", "pushkick", "dropkick", "stomp"];
 
-/** The move a legacy swing kind stands for when nothing more is known (old clients, weapons). */
 export const DEFAULT_MOVE: Record<BaseKind, MoveId> = { punch: "cross", haymaker: "haymaker", shove: "shove" };
 
 export const isKick = (m: MoveId | null | undefined): boolean => m === "lowkick" || m === "pushkick" || m === "dropkick" || m === "stomp";
-
-// ---------------------------------------------------------------- wire bits (src/net/index.ts localWire)
 
 /**
  * The 3-bit move / stance code on the wire. Outdoors (walk / ski) it uses bits 9..11 (the indoor-only
@@ -235,14 +220,11 @@ export function moveBits(code: number, inside: boolean): number {
   if (!inside) return c << OUT_SHIFT;
   return (c & 1 ? 2 : 0) | (c & 2 ? 4 : 0) | (c & 4 ? 64 : 0);
 }
-/** Read the code back (down bit 32768 clear; inside = the remote is in an interior). */
 export function moveCode(flags: number, inside: boolean): number {
   if (flags & 32768) return 0;
   if (!inside) return (flags >> OUT_SHIFT) & 7;
   return (flags & 2 ? 1 : 0) | (flags & 4 ? 2 : 0) | (flags & 64 ? 4 : 0);
 }
-
-// ---------------------------------------------------------------- drink, stun
 
 /** Drunk sloppiness: slower moves, wider misses, more self-inflicted falls (drunk 0..1). */
 export function sloppiness(drunk: number): { slow: number; aimErr: number; selfFall: number } {
@@ -250,7 +232,6 @@ export function sloppiness(drunk: number): { slow: number; aimErr: number; selfF
   return { slow: 1 + d * 0.35, aimErr: d * 0.45, selfFall: d * 0.75 };
 }
 
-/** Diminishing stun: each recent hit counts less (recent = decaying hit count). */
 export const stunScale = (recent: number): number => 1 / (1 + Math.max(0, recent) * 0.55);
 
 /** Seconds after getting up during which nothing can put you straight back down (a stagger at most). */
@@ -258,7 +239,6 @@ export const GETUP_GRACE = 1.4;
 /** Guard: seconds to raise it; a broken guard stays down this long. */
 export const GUARD_RAISE = 0.12;
 export const GUARD_BROKEN = 0.9;
-/** Dodge: total length, the slip window inside it, and the cooldown from its start. */
 export const DODGE_T = 0.42;
 export const DODGE_SLIP = [0.03, 0.32] as const;
 export const DODGE_CD = 0.85;

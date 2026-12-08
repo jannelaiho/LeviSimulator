@@ -9,14 +9,7 @@ export interface OrderNode {
   readonly after: readonly string[];
 }
 
-/**
- * Stable topological order: every node comes after all the nodes carrying an id it names; nodes with no
- * constraint between them keep their input order. Several nodes may share an id (one feature's hooks in the
- * same phase): they keep their input order among themselves. Names that are not in the list, and a node's
- * own id, are ignored (they order nothing here). Throws on a cycle, naming it.
- */
 export function topoOrder<T extends OrderNode>(nodes: readonly T[]): T[] {
-  // nodes per id not placed yet: a name is satisfied once its count reaches zero
   const left = new Map<string, number>();
   for (const n of nodes) left.set(n.id, (left.get(n.id) ?? 0) + 1);
   const placed = new Array<boolean>(nodes.length).fill(false);
@@ -28,7 +21,6 @@ export function topoOrder<T extends OrderNode>(nodes: readonly T[]): T[] {
     for (let i = 0; i < nodes.length && next < 0; i++) {
       if (placed[i]) continue;
       const n = nodes[i];
-      // an earlier node with the same id still waits: this one cannot overtake it
       if (!waiting.has(n.id) && n.after.every((a) => a === n.id || !left.get(a))) next = i;
       else waiting.add(n.id);
     }
@@ -41,11 +33,6 @@ export function topoOrder<T extends OrderNode>(nodes: readonly T[]): T[] {
   return out;
 }
 
-/**
- * The first node, in input order, that is not yet mounted and whose every `after` id is settled (published,
- * mounted, or a feature that is switched off). Mounting one node can settle others, so callers pick one at a
- * time until this returns null.
- */
 export function nextReady<T extends OrderNode>(nodes: readonly T[], mounted: ReadonlySet<string>, settled: (id: string) => boolean): T | null {
   for (const n of nodes) if (!mounted.has(n.id) && n.after.every(settled)) return n;
   return null;
@@ -62,7 +49,6 @@ export function diagnose(stuck: readonly OrderNode[], known: ReadonlySet<string>
   return describeCycle(stuck);
 }
 
-/** A cycle among nodes that wait on each other, as "a → b → a"; falls back to listing them. */
 function describeCycle(stuck: readonly OrderNode[]): string {
   const byId = new Map(stuck.map((n) => [n.id, n]));
   for (const start of stuck) {

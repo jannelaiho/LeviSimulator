@@ -27,7 +27,7 @@ export type Kind =
   | "cards"
   | "together"
   | "snow"
-  | "photo"; // photo
+  | "photo";
 export type FlagKey = "tours" | "cards" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 
@@ -36,11 +36,8 @@ export interface Tpl {
   tier: Tier;
   kind: Kind;
   name: string;
-  /** "{n}" = the day's parameter, formatted with unit / scale */
   desc: string;
-  /** metric keys; progress = their sum */
   m: string[];
-  /** parameter choices (the target) */
   n: number[];
   unit?:
     | "km"
@@ -61,7 +58,7 @@ export interface Tpl {
     | "quests"
     | "hits"
     | "likes"
-    | "photos"; // likes, photos
+    | "photos";
   /** shown value = metric × scale (metres shown as km) */
   scale?: number;
   need?: FlagKey;
@@ -80,7 +77,6 @@ const T = (id: string, tier: Tier, kind: Kind, name: string, desc: string, m: st
 const KM = { unit: "km", scale: 0.001 } as const;
 
 export const TEMPLATES: Tpl[] = [
-  // ------------------------------------------------------------------ easy: five minutes
   T("e_lifts", "easy", "lifts", "Chairlift Regular", "Ride {n}. Sitting down counts as exercise here.", "lift_rides", [2, 3, 4], { unit: "lifts" }),
   T("e_lift_mix", "easy", "lifts", "Lift Sampler", "Ride {n}, no two the same. A connoisseur of hanging chairs.", "lifts", [2, 3], { unit: "lifts" }),
   T("e_km", "easy", "slopes", "Leg Day", "Ski {n} on downhill skis.", "km_down", [1500, 2500, 4000], KM),
@@ -102,7 +98,6 @@ export const TEMPLATES: Tpl[] = [
   T("e_butt", "easy", "slopes", "Bum Sledge", "Slide {n} down the hill on your backside.", "butt_m", [40, 80], { unit: "m" }),
   T("e_drunk_bars", "easy", "nightlife", "Two-Stop Night", "Drink in {n} in one night. Pacing is for amateurs.", "crawl", [2], { unit: "bars" }),
 
-  // ------------------------------------------------------------------ medium: an activity
   T("m_fish", "medium", "water", "Hole Story", "Catch {n} through the ice. Patience, then more patience.", "fish", [2, 3], { unit: "fish" }),
   T("m_jump", "medium", "slopes", "Send It, Measured", "Land a jump of {n} on downhill skis and ski away.", "b:ski.jump", [10, 15, 20], {
     unit: "m",
@@ -147,7 +142,6 @@ export const TEMPLATES: Tpl[] = [
     need: "snowball",
   }),
 
-  // ------------------------------------------------------------------ spicy: comedic trouble
   T("s_bounce", "spicy", "law", "Escorted Exit", "Leave a bar in the arms of the bouncer.", "eject"),
   T("s_escape", "spicy", "law", "Smoke and Mirrors", "Lose a poliisi pursuit. They will say they let you go.", "escaped"),
   T("s_arrest", "spicy", "law", "Free Ride in a Van", "Get arrested. The van has heated seats.", "arrests"),
@@ -175,13 +169,11 @@ export const TEMPLATES: Tpl[] = [
   T("s_rodeo", "spicy", "wild", "Rodeo Clown", "Get bucked off a reindeer. Mid-air counts.", "deer_thrown", [1], { need: "ride" }),
   T("s_deer_throw", "spicy", "wild", "Antler Dodgeball", "Hit a reindeer with something thrown. It remembers faces.", "deer_throw"),
 
-  // ------------------------------------------------------------------ bonus: needs other players (optional fourth)
   T("b_company", "bonus", "together", "Company", "Play in a room with another player.", "mp"),
   T("b_passenger", "bonus", "together", "Passenger Princess", "Ride in another player's vehicle.", "ride"),
   T("b_together", "bonus", "together", "Group Booking", "Go to a happening together with other players.", "t:together"),
   T("b_ping", "bonus", "together", "Pin Drop", "Drop a meet-up ping while online.", "t:ping"),
   T("b_runover", "bonus", "together", "Bumper Buddies", "Get run over by another player. Forgive them.", "t:pvp_car"),
-  // Frostagram: the shared feed is online-only, so these live in the bonus tier (counted in src/player/frostafeed.ts)
   T("b_fg_post", "bonus", "photo", "Pics or It Didn't Happen", "Post a photo to Frostagram. The fell is the star; you are the frame.", "fg_posts"),
   T("b_fg_likes", "bonus", "photo", "Small-Town Famous", "Collect {n} from other people on your Frostagram posts.", "fg_likes_in", [3], { unit: "likes" }),
   T("b_fg_like", "bonus", "photo", "Double-Tap Diplomacy", "Like {n} by other people on Frostagram.", "fg_liked", [5], { unit: "photos" }),
@@ -189,15 +181,12 @@ export const TEMPLATES: Tpl[] = [
 
 export const TPL_BY_ID = new Map(TEMPLATES.map((t) => [t.id, t]));
 
-/** the templates of a build with these features on */
 export function poolOf(flags: Flags): Tpl[] {
   return TEMPLATES.filter((t) => !t.need || flags[t.need]);
 }
 
-/** every metric key any template reads */
 export const DAILY_KEYS: ReadonlySet<string> = new Set(TEMPLATES.flatMap((t) => t.m));
 
-/** "3 lifts", "2.5 km", "once" */
 export function fmtN(t: Tpl, n: number): string {
   const u = t.unit ?? "";
   const v = Math.floor(n * (t.scale ?? 1) * 10 + 1e-9) / 10;

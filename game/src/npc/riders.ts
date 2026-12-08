@@ -16,23 +16,16 @@ type CarrierKind = "chair" | "gondola" | "tbar" | "platter";
 interface CarrierSet {
   mesh: THREE.InstancedMesh;
   kind: CarrierKind;
-  /**
-   * Riders per carrier, decided once when it starts up the line (-1 = not on the uphill line). Latched so
-   * nobody pops in or out mid-ride when the hour's slope life or the NPC budget changes.
-   */
   load: Int8Array;
-  /** last uphill pose per carrier: grip x, y, z, travel dir x, z, right x, z (for the riders getting off at the top) */
   last: Float32Array;
 }
 
-/** A rider who just got off at the top station: glides away from the unload ramp, then hangs about until unseen. */
 interface Dismount {
   x: number;
   y: number;
   z: number;
   fx: number;
   fz: number;
-  /** sideways drift (m/s) so a full chair fans out */
   side: number;
   rx: number;
   rz: number;
@@ -55,7 +48,6 @@ export class LiftRiders {
   private looks: Look[] = [];
   private pose = newPose();
   private off: Dismount[] = [];
-  /** first frame: carriers may be loaded wherever they are (nothing was on screen before) */
   private primed = false;
   drawn = 0;
 
@@ -96,7 +88,7 @@ export class LiftRiders {
     const pose = this.pose;
     const arr = (s: CarrierSet) => s.mesh.instanceMatrix.array as Float32Array;
     for (const set of this.sets) {
-      if (set.kind === "gondola") continue; // cabins are opaque
+      if (set.kind === "gondola") continue;
       const a = arr(set);
       const n = set.mesh.count;
       const up = set.mesh.userData.up as Uint8Array | undefined;
@@ -104,22 +96,17 @@ export class LiftRiders {
         const x = a[i * 16 + 12],
           y = a[i * 16 + 13],
           z = a[i * 16 + 14];
-        // travel direction = carrier local +z; riders only on the uphill line
         fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
         const goingUp = up ? up[i] === 1 : this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6) > 0.2;
         if (!goingUp) {
-          // over the top bullwheel: whoever rode up gets off here instead of vanishing with the chair
           if (set.load[i] > 0) this.dismount(c, set, i);
           set.load[i] = -1;
           continue;
         }
         const h = hash01(i, set.kind.length, 31);
         if (set.load[i] < 0) {
-          // Boarding: decide once for the whole ride (lifts closed: nobody new gets on). Riders only ever get
           // seated while the carrier is off-screen / out of range, so nobody pops onto a chair at the bottom
-          // station in plain view; a carrier that leaves in view rides empty until it's out of sight.
-          if (life <= 0 || npcLiftClosedAt(x, z))
-            set.load[i] = 0; // closed lift (blizzard / early season): nobody boards
+          if (life <= 0 || npcLiftClosedAt(x, z)) set.load[i] = 0;
           else if (this.primed && !unseen(c, x, y - 3, z, FAR + 10)) {
             this.remember(set, a, i);
             continue;
@@ -135,7 +122,7 @@ export class LiftRiders {
           dz = z - c.cam.z;
         if (dx * dx + dz * dz > FAR * FAR) continue;
         m.fromArray(a, i * 16);
-        const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI; // our characters face -z
+        const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI;
         if (set.kind === "chair") {
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 7 + k * 13) % LOOKS];
@@ -149,7 +136,6 @@ export class LiftRiders {
             this.drawn++;
           }
         } else {
-          // T-bar / platter: rider stands on the snow at the end of the hanger, towed uphill
           m.decompose(p, q, sc);
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 5 + k * 11) % LOOKS];
@@ -178,7 +164,6 @@ export class LiftRiders {
     this.primed = true;
   }
 
-  /** Keep the carrier's latest uphill grip position / heading, for unloading at the top. */
   private remember(set: CarrierSet, a: Float32Array, i: number): void {
     const L = set.last,
       o = i * 7;
@@ -192,7 +177,6 @@ export class LiftRiders {
     L[o + 6] = a[i * 16 + 2] / rl;
   }
 
-  /** The carrier just went over the top: if anyone could see it, its riders step off and ski away. */
   private dismount(c: Ctx, set: CarrierSet, i: number): void {
     const L = set.last,
       o = i * 7;
@@ -200,7 +184,7 @@ export class LiftRiders {
       y = L[o + 1],
       z = L[o + 2];
     if (x === 0 && z === 0) return;
-    if (unseen(c, x, y - 3, z, FAR + 10)) return; // nobody watching: they simply leave with the chair
+    if (unseen(c, x, y - 3, z, FAR + 10)) return;
     const riders = set.load[i];
     for (let k = 0; k < riders; k++) {
       const chair = set.kind === "chair";
@@ -230,12 +214,10 @@ export class LiftRiders {
     for (let j = this.off.length - 1; j >= 0; j--) {
       const d = this.off[j];
       d.t += dt;
-      // glide off the unload ramp, slowing to a stop ~12 m on
       const v = Math.max(0, 3.2 - d.t * 0.55);
       d.x += (d.fx * v + d.rx * d.side * Math.min(1, v)) * dt;
       d.z += (d.fz * v + d.rz * d.side * Math.min(1, v)) * dt;
       const gy = this.world.heightAt(d.x, d.z);
-      // from seat height down onto the snow over the first second
       d.y = d.t < 1 && d.y > gy ? d.y + (gy - d.y) * Math.min(1, dt * 6) : gy;
       if (d.t > 2 && unseen(c, d.x, d.y, d.z, FAR)) {
         this.off[j] = this.off[this.off.length - 1];

@@ -56,12 +56,10 @@ import { CLIMB_ENABLED } from "../flags";
 import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 
-/** A remote driver you could hop in with (src/drive target picking). */
 export interface RideOffer {
   id: number;
   nick: string;
   car: CarPose;
-  /** passenger seats already taken (as seen from the remote passengers' states) */
   used: Set<number>;
 }
 
@@ -72,9 +70,7 @@ export interface NetOptions {
   bubbles: Bubbles;
   controls: Controls;
   toast: (t: Toast) => void;
-  /** Element on the title screen where the nickname / online controls go. */
   titleSlot?: HTMLElement | null;
-  /** The local Avatar: its colours are set to the chosen outfit. */
   avatar?: { root: THREE.Object3D; headAt?: (out: THREE.Vector3) => THREE.Vector3 };
 }
 
@@ -82,7 +78,6 @@ const SEND_MS = 100;
 const KEEPALIVE_MS = 20_000;
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const _hsl = { h: 0, s: 0, l: 0 };
-/** Readable chat colour from an outfit colour (lifted out of the dark). */
 const nickColor = (n: number) => {
   const c = new THREE.Color(n).getHSL(_hsl);
   return `#${new THREE.Color().setHSL(c.h, Math.min(c.s, 0.85), Math.max(c.l, 0.66)).getHexString()}`;
@@ -106,19 +101,12 @@ export class Net {
   private everOnline = false;
   private offlineToasted = false;
   private hudT = 0;
-  /** Extra F.* bits while inside an interior (dance / sing / ...), provided by src/interiors. */
   interiorFlags?: () => number;
-  /** Emote bits for WireState.flags (src/player/wheels.ts), indoors and out. */
   emoteBits?: () => number;
-  /** held improvised weapon bits (src/player/crime.ts, combat/weapons.ts weaponToBits) */
   weaponBits?: () => number;
-  /** headlamp bit (LAMP_BIT) for the state flags */
   lampBits?: () => number;
-  /** capability bits of the server we're connected to (Welcome.fx; 0 = an older server) */
   serverFx = 0;
-  /** this connection's Frostagram feed token (Welcome.ft; "" from an older server), sent with tagged posts */
   feedToken = "";
-  /** car damage / rollover bits while driving (src/drive/crash.ts; F.carDmgA/B, F.carFlip) */
   crashBits?: () => number;
   /** riding a reindeer: WireState.vcol code in mode "walk" (protocol.ts mountToWire; src/player/reindeerRide.ts), 0 = not riding */
   mountBits?: () => number;
@@ -126,28 +114,18 @@ export class Net {
   sledBits?: () => number;
   /** bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
-  /** Another player hit us (src/player/brawl turns this into a getHit command). */
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
-  /** Someone is robbing us while we're down (src/player/crime.ts answers with sendLoot). */
   onRobbed?: (robber: number, nick: string) => void;
-  /** The player we robbed handed over euros. */
   onLoot?: (victim: number, nick: string, euros: number) => void;
-  /** Weapon hit text for the POW over a remote victim (src/player/crime.ts). */
   weaponBurst?: (weapon: number) => string | null;
-  /** Comic POW at a world point + sound (NpcSystem.pow), for fights between other players. */
   pow?: (text: string, x: number, y: number, z: number, big: boolean) => void;
   private hitToastT = 0;
-  /** Chat bubble override (interiors draw their own); return true when handled. */
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   /** "Meet here" ping from any player incl. ourselves (src/events draws the beacon). x/z in metres. */
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
-  /** relayed quest / co-op messages (src/quests/coop.ts); nick is the sender's */
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
-  /** Frostagram push from the room (src/player/frostafeed.ts) */
   onFeed?: (m: unknown[]) => void;
-  /** leaderboard push from the room, sent with the feed's "F" tag: ["s", board, nick, value, period] (src/scores) */
   onScores?: (m: unknown[]) => void;
-  /** remote passengers in the local player's car (id -> nick), for "hopped in" / "jumped out" toasts */
   private passengers = new Map<number, string>();
 
   /** set (ms timestamp) on the first welcome when others are online; main.ts consumes it */
@@ -167,10 +145,10 @@ export class Net {
       {
         welcome: (w) => {
           this.selfId = w.id;
-          this.serverFx = typeof w.fx === "number" ? w.fx : 0; // what this server understands
+          this.serverFx = typeof w.fx === "number" ? w.fx : 0;
           this.feedToken = readFeedToken(w.ft);
           this.remotes.clear();
-          if (typeof w.t === "number") this.remotes.clock(w.t); // seed the server clock (shared world time)
+          if (typeof w.t === "number") this.remotes.clock(w.t);
           for (const p of w.players) {
             const r = this.remotes.add(p.id, p.nick, p.look);
             if (p.s) r.push(sampleFrom(0, p.s));
@@ -180,24 +158,20 @@ export class Net {
             saveIdentity(this.id);
           }
           this.lastSent = "";
-          // parked cars other players knocked about before we arrived
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
             if (v) this.onParked?.(0, v);
           }
-          // first connect this session with company online: main.ts drives us over by taxi
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
-          if (!this.everOnline) for (const [nick, text, at] of w.chat) this.chat.line("chat", text, nick, undefined, at ?? null); // server send time; none in old history = no stamp
+          if (!this.everOnline) for (const [nick, text, at] of w.chat) this.chat.line("chat", text, nick, undefined, at ?? null);
           this.everOnline = true;
-          // only worth a line when somebody is there to talk to
           if (w.players.length)
             this.chat.line(
               "sys",
               `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
-            ); // Enter when T is push-to-talk
+            );
         },
         join: (id, nick, look) => {
-          // same id + nick again = they reconnected (the room replaced their stale socket): keep the avatar
           if (this.remotes.map.get(id)?.nick === nick) return;
           this.remotes.add(id, nick, look);
           this.chat.line("sys", `${nick} arrived in Sirkka`);
@@ -211,7 +185,7 @@ export class Net {
         states: (ms, list) => this.remotes.ingest(ms, list, this.selfId),
         chat: (id, nick, text, at) => {
           const r = this.remotes.map.get(id);
-          this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null); // server send time
+          this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null);
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
           if (id === this.selfId && o.avatar) {
             const root = o.avatar.root;
@@ -233,7 +207,6 @@ export class Net {
           }
         },
         look: (id, look) => {
-          // another player changed outfit
           const r = this.remotes.map.get(id);
           if (r) r.look = toLook(look);
         },
@@ -263,35 +236,30 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok),
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
-        feed: (m) => (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)), // "s" = a leaderboard push
+        feed: (m) => (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
       },
-      () => [this.id.nick, this.wireLook()], // wireLook: + the "jacket in the narikka" bit
+      () => [this.id.nick, this.wireLook()],
     );
     this.applyLook();
     if (o.titleSlot) this.mountTitle(o.titleSlot);
     if (location.search.includes("debug")) Object.assign(window, { __leviNet: this });
   }
 
-  /** Call once the player is in the game (after the intro). */
   start(): void {
     if (this.started) return;
     this.started = true;
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
-    // no "single-player trip" line: you chose that on the title screen
   }
 
-  /** switched character: take the new name (renamed in the room when online; the server may make it unique) */
   sendNick(nick: string): void {
     this.id.nick = nick;
     if (this.client.isOnline) this.client.send(["n", nick]);
   }
 
-  /** tell the room our outfit changed (this.id.look); no-op offline (the next hello carries it) */
   sendLook(): void {
     if (this.client.isOnline) this.client.send(["o", this.wireLook()]);
   }
 
-  /** outgoing look filter (src/player/coatCheck.ts adds the jacket-off bit); identity.look stays untouched */
   lookWire: ((w: WireLook) => WireLook) | null = null;
   private wireLook(): WireLook {
     return this.lookWire ? this.lookWire(this.id.look) : this.id.look;
@@ -301,13 +269,11 @@ export class Net {
     return this.client.isOnline ? this.remotes.map.size + 1 : 0;
   }
 
-  /** Returns true if the key was consumed (chat opened). */
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.started || this.chat.isOpen) return this.chat.isOpen;
     if (blocked) return false;
     const enter = code === "Enter" || code === "NumpadEnter";
     if ((code === "KeyT" && !voiceTakesT(e)) || enter || code === "Slash") {
-      // with voice chat in the game, T = hold to talk (chat: Enter or /)
       e.preventDefault();
       this.o.controls.enabled = false;
       this.o.controls.unlock();
@@ -390,10 +356,6 @@ export class Net {
     }
   }
 
-  /**
-   * The local player's swing reached its impact frame: is a remote player in the cone in front of us?
-   * If so, tell the server (which checks distance and relays to everyone) and return the victim.
-   */
   strike(
     kind: (typeof SWING_KINDS)[number],
     px: number,
@@ -405,7 +367,7 @@ export class Net {
     if (!this.client.isOnline) return null;
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
-    const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.9; // + lag slack (remotes are drawn ~0.1 s late)
+    const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.9;
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
     let bd = Infinity;
     for (const [id, r] of this.remotes.map) {
@@ -422,20 +384,16 @@ export class Net {
       }
     }
     if (!best) return null;
-    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]); // xw
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
     return best;
   }
 
   /** Our swept limb touched remote player `id` (src/player/brawl.ts decided): tell the server (it checks range). */
   strikeId(id: number, kind: (typeof SWING_KINDS)[number], weapon = 0): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", id, SWING_KINDS.indexOf(kind)]); // xw
+    return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", id, SWING_KINDS.indexOf(kind)]);
   }
 
-  /**
-   * A swing inside an interior: the nearest other player in the same room (interior-local
-   * positions, same layout for everyone) in front of us. The server checks both are in that room.
-   */
   strikeIndoor(
     kind: (typeof SWING_KINDS)[number],
     interior: string,
@@ -466,15 +424,12 @@ export class Net {
       }
     }
     if (!best) return null;
-    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]); // xw
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
     return best;
   }
 
-  // ---------------------------------------------------------------- (guns) src/player/guns.ts
-
   /** Another player fired a gun (weapon index; their position; aim yaw / pitch in radians). */
   onShot?: (id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number) => void;
-  /** We fired a gun: the others see the flash and hear the bang. */
   sendShot(weapon: number, yaw: number, pitch: number): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["b", weapon, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
@@ -482,47 +437,35 @@ export class Net {
   /** Our shot hit remote player `id` (the server checks range; the victim is knocked down). */
   shotHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(["x", id, HIT_SHOT, ...xw(weapon)]); // xw
+    return this.client.send(["x", id, HIT_SHOT, ...xw(weapon)]);
   }
 
-  /** another player threw something (src/player/throwables.ts flies a copy of it). */
   onThrown?: (id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number) => void;
-  /** we threw something: launch point (m; interior-local inside) and velocity (m/s). */
   sendThrow(item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): boolean {
     if (!this.client.isOnline) return false;
     const cm = (v: number) => Math.round(v * 100);
     const sp = (v: number) => Math.max(-3000, Math.min(3000, Math.round(v * 100)));
-    if (item > WEAPON_MAX && item < 30 && !(this.serverFx & FX_LOOT)) item = weaponWire(item) || 8; // an older server: the look-alike
+    if (item > WEAPON_MAX && item < 30 && !(this.serverFx & FX_LOOT)) item = weaponWire(item) || 8;
     return this.client.send(["t", item, cm(x), cm(y), cm(z), sp(vx), sp(vy), sp(vz)]);
   }
 
-  /** A thrown snowball / bottle (weapon index) hit remote player `id`. */
   throwHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(["x", id, HIT_THROW, ...xw(weapon)]); // xw
+    return this.client.send(["x", id, HIT_THROW, ...xw(weapon)]);
   }
 
-  /** Rob a knocked-down remote player (the server checks they're down and close; they answer with euros). */
   rob(id: number): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["r", id]);
   }
 
-  /** Our answer to a robbery: hand `euros` to the robber. */
   sendLoot(robber: number, euros: number): void {
     if (this.client.isOnline) this.client.send(["g", robber, Math.max(0, Math.round(euros))]);
   }
 
-  /**
-   * The local player ran a remote player over (kind HIT_CAR) / skied into them (HIT_SKI): tell the server,
-   * which checks modes + distance and relays to everyone (the victim applies the knockdown).
-   */
   /** Broadcast a "meet here" ping (metres). False when offline. Server rate-limits to 1 per 20 s. */
-  /** Broadcast a quest / co-op message (src/quests). False when offline. Server rate-limits (3/s). */
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
     if (!this.client.isOnline) return false;
-    // one budget for every quest-relay user (snowball, knock, npcsit, social, ...), a little under the room's
-    // 3/s burst 6 (worker/room.ts): over it the server drops the message AND counts a strike (300 = disconnected)
     const t = performance.now();
     this.questTok = Math.min(5.5, this.questTok + ((t - (this.questT || t)) / 1000) * 2.9);
     this.questT = t;
@@ -533,20 +476,15 @@ export class Net {
   private questTok = 5.5;
   private questT = 0;
 
-  /** parked car poses from other players (src/net/parkedSync.ts); id 0 = from the room's memory on join */
   onParked?: (id: number, p: WireParked) => void;
-  /** A remote driver's left-behind car claim expires with that connection, even against an older room. */
   onParkedLeave?: (id: number) => void;
-  /** broadcast a parked car pose our sim produced (src/net/parkedSync.ts). False when offline. */
   sendParked(p: WireParked): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["k", ...p]);
   }
 
-  // ---------------------------------------------------------------- (social) "do it together" invites (src/social)
   /** another player invited us (inv.x/z in cm) */
   onInvite?: (id: number, nick: string, inv: WireInvite) => void;
-  /** someone answered our invite */
   onInviteAnswer?: (id: number, nick: string, ok: boolean) => void;
   /** invite player `to` (0 = everyone) to `act` at x/z (metres). False when offline. Server rate-limits. */
   sendInvite(to: number, act: string, x: number, z: number, interior: string, label: string, need: number): boolean {
@@ -554,14 +492,11 @@ export class Net {
     const it = interior.slice(0, 40).replace(/[^\w:.-]/g, "_");
     return this.client.send(["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))]);
   }
-  /** an invite we hold was withdrawn by its sender */
   onInviteWithdrawn?: (id: number, act: string) => void;
-  /** withdraw our open invites for `act`. */
   withdrawInvite(act: string): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["u", act]);
   }
-  /** answer an invite from player `id`. */
   answerInvite(id: number, ok: boolean): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["y", id, ok ? 1 : 0]);
@@ -577,7 +512,6 @@ export class Net {
     this.client.send(["x", targetId, kind, Math.max(0, Math.min(200, Math.round(kmh)))]);
     return true;
   }
-  /** A remote player ran us over / skied into us (src/drive/impacts.ts knocks the local player down). */
   onImpactByPlayer?: (kind: typeof HIT_CAR | typeof HIT_SKI, nick: string, ax: number, az: number, kmh: number) => void;
 
   private onHit(attacker: number, target: number, kind: number, ax: number, az: number, kmh = 0): void {
@@ -591,34 +525,29 @@ export class Net {
       return;
     }
     const k = kind === HIT_SHOT ? "shot" : kind === HIT_THROW ? "throw" : (SWING_KINDS[kind] ?? "punch");
-    const weapon = kind === 2 ? 0 : kmh; // swings / throws carry the improvised weapon index here
+    const weapon = kind === 2 ? 0 : kmh;
     const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
     if (target === this.selfId) {
-      this.onHitByPlayer?.(k, an, ax, az, weapon, attacker); // attacker id: its move code / wind-up timing (src/player/brawl.ts)
+      this.onHitByPlayer?.(k, an, ax, az, weapon, attacker);
       if (performance.now() - this.hitToastT > 4000 && !weapon) {
         this.hitToastT = performance.now();
         this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with LMB.`, kind: "bad" });
       }
       return;
     }
-    if (attacker === this.selfId) return; // drawn locally already
+    if (attacker === this.selfId) return;
     const r = this.remotes.map.get(target);
-    const wb = k === "shot" ? "" : weapon ? this.weaponBurst?.(weapon) : null; // no comic text for a gunshot
+    const wb = k === "shot" ? "" : weapon ? this.weaponBurst?.(weapon) : null;
     if (r?.visible && r.cur)
       this.pow?.(wb ?? (k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!"), r.cur.x, r.head.y, r.cur.z, k === "haymaker");
   }
 
-  // ---------------------------------------------------------------- riding together (src/drive uses these)
-
-  /** run right after the remote players moved this frame (src/drive seats our passenger body in their car) */
   afterRemotes: (() => void) | null = null;
 
-  /** The local player's rendered car (set by src/drive), so remote passengers are drawn in it. */
   setLocalCar(fn: (() => CarPose | null) | null): void {
     this.remotes.localCar = fn;
   }
 
-  /** A remote player's car this frame (null if they are not driving / not visible / unknown). */
   rideCar(id: number): CarPose | null {
     if (!this.client.isOnline) return null;
     const r = this.remotes.map.get(id);
@@ -637,7 +566,6 @@ export class Net {
     return out;
   }
 
-  /** Seats other passengers have claimed in this driver's vehicle (from their latest states). */
   seatsTaken(driver: number): Set<number> {
     const used = new Set<number>();
     for (const r of this.remotes.map.values()) {
@@ -647,7 +575,6 @@ export class Net {
     return used;
   }
 
-  /** Toast the driver when remote players hop in / out of the local car. */
   private watchPassengers(s: SimState): void {
     const d = (s as SimState & { drive?: DriveState }).drive;
     const driving = s.player.mode === "drive" && !!d && d.current >= 0 && this.client.isOnline;
@@ -706,7 +633,6 @@ export class Net {
     const taxiRide = d?.taxi?.phase === "riding" && d.current < 0 && p.mode === "drive";
     let rideSpeed = -1;
     if (d?.ride && p.mode === "drive" && d.current < 0) {
-      // passenger: own seat position + who we ride with (receivers sit us in the driver's car)
       mode = MODES.indexOf("ride");
       veh = 0;
       vcol = rideCode(d.ride.driver, d.ride.seat);
@@ -716,33 +642,30 @@ export class Net {
     let flags = 0;
     if (taxiRide) flags |= F.taxiRide;
     if (p.grounded) flags |= F.grounded;
-    // a jump being charged on skis is a tuck to everyone else too
     if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
     if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) {
-      flags |= F.hasSkis; // put away: on foot others see no skis on the shoulder (on skis / lifts as before)
+      flags |= F.hasSkis;
       if (s.drive?.skis?.kind === "board") flags |= F.board;
     }
-    if (s.carry?.hand) flags |= F.cup; // carried drink (sim/carry.ts), shown outdoors too
+    if (s.carry?.hand) flags |= F.cup;
     if (p.mode === "lift" && p.liftId) {
       const lt = this.liftTypes.get(p.liftId) ?? "chair_lift";
       if (lt === "chair_lift" || lt === "gondola" || lt === "other") flags |= F.seated;
       if (lt === "gondola") flags |= F.gondola;
     }
     if (p.mode === "crashed" && (p.fall ? p.fall.phase === 2 : p.crashT < 0.9)) flags |= F.gettingUp;
-    // falls (sim/fall.ts): while down, tuck = lying face down, plough = caught on hands and knees (remotes pose the same fall)
     if (p.mode === "crashed" && p.fall && !p.fall.back) flags |= F.tuck;
-    if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
+    if (p.mode === "ski" && p.butt) flags |= F.seated;
     if (p.mode === "walk" && p.bench) {
-      flags |= F.seated; // on a bench / chair outdoors (bit 16 is free on foot; old clients ignore it)
+      flags |= F.seated;
       if (isHotTubSeat(p.bench.key)) flags |= F.bathing;
     }
-    if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
+    if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole;
     const b = s.brawl;
     if (b && (!s.interior || p.mode === "inside")) {
       // swing / down bits indoors too (bits 13-15 don't clash with the indoor ones)
       if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
-      // the detailed move / stance code (src/combat/moves.ts moveBits: free bits, old clients ignore them)
       if (b.downT <= 0)
         flags |= moveBits(
           b.swing
@@ -768,27 +691,26 @@ export class Net {
     const interior = (s.interior?.id ?? "").slice(0, 40).replace(/[^\w:.-]/g, "_");
     const it = s.interior;
     if (it && interior) {
-      // inside: interior-local position (same layout for everyone), seat + activity flags
       x = it.x;
       y = it.y;
       z = it.z;
       yaw = it.yaw;
       mode = MODES.indexOf("inside");
       if (it.seat >= 0) flags |= F.seated;
-      if (s.brawl?.eject) flags |= F.carried; // others draw us over a bouncer's shoulder
+      if (s.brawl?.eject) flags |= F.carried;
       flags |= this.interiorFlags?.() ?? 0;
     }
     flags |= this.emoteBits?.() ?? 0;
-    if (veh && !interior) flags |= this.crashBits?.() ?? 0; // dents / rollover of our car
-    flags |= this.weaponBits?.() ?? 0; // held weapon, indoors too (src/interiors draws it in the hand)
-    flags |= this.lampBits?.() ?? 0; // headlamp on
-    if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT); // an older server would clamp them into garbage
+    if (veh && !interior) flags |= this.crashBits?.() ?? 0;
+    flags |= this.weaponBits?.() ?? 0;
+    flags |= this.lampBits?.() ?? 0;
+    if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT);
     // on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
     if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
       vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
-    if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol; // on a reindeer (free in walk mode)
-    if (CLIMB_ENABLED && (p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p); // climbing / up on a top (src/player/climbPose.ts CLIMB_TAG) (climb3) or knocked down up there
-    if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol; // toboggan / snow tube
+    if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol;
+    if (CLIMB_ENABLED && (p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p);
+    if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "ski") && !veh && !interior && !vcol) vcol = this.joinBits?.() || 0; // only into an empty vcol: never over XC / reindeer / climb / sled codes
     return [
       Math.round(x * 100),
@@ -815,10 +737,9 @@ export class Net {
       if (vehicle) this.localChatPos.set(vehicle.x, vehicle.y, vehicle.z);
     }
     if (this.started && this.client.isOnline && !this.holdSend) {
-      // holdSend
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
-        this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS); // steady 10 Hz cadence (was reset to 0: ~6-7 frame drift)
+        this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS);
         const w = this.localWire(s);
         const key = JSON.stringify(w);
         if (key !== this.lastSent || now - this.lastSentAt > KEEPALIVE_MS) {
@@ -838,13 +759,8 @@ export class Net {
     if (this.hudT > 0.25) {
       this.hudT = 0;
       const st = this.client.status;
-      const text =
-        st === "online"
-          ? `🟢 ${this.playerCount} online` // no room name / ping on the HUD (the room is in the chat join line)
-          : st === "connecting"
-            ? "🟡 Connecting…"
-            : "⚪ Offline mode";
-      this.chat.setStatus(text, this.started && st === "online" && this.playerCount > 1); // clean HUD: no "offline" / "connecting" pill; (minhud) nothing when you are alone
+      const text = st === "online" ? `🟢 ${this.playerCount} online` : st === "connecting" ? "🟡 Connecting…" : "⚪ Offline mode";
+      this.chat.setStatus(text, this.started && st === "online" && this.playerCount > 1);
     }
   }
 
@@ -879,7 +795,6 @@ export class Net {
     }
   }
 
-  /** Paint the local avatar in the chosen outfit (Avatar keeps its Look in a private field). */
   private applyLook(): void {
     const av = this.o.avatar as { look?: Look } | undefined;
     if (!av?.look) return;

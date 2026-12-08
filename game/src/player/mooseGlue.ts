@@ -13,7 +13,6 @@ import { driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
 import { deerThrowRider } from "../sim/impacts";
 import { audio } from "../audio";
 
-/** emotes loud enough to count as shouting (Moi!, Humppa, Jee!, Kippis!), as for the bear */
 const LOUD_EMOTES = new Set([1, 3, 4, 7]);
 
 const FIRST_SIGHT = "A moose. Two metres of knees and indifference. It has seen you. It does not care.";
@@ -84,12 +83,11 @@ export class MooseGlue {
     const now = performance.now() / 1000;
     let set = this.said.get(m);
     if (e === "sight") {
-      // a fresh encounter (the slot is reused): forget what this one said
       set = new Set();
       this.said.set(m, set);
       if (!this.firstDone) line = [FIRST_SIGHT, "info"];
       else if (m.young) line = [CALF_SIGHT, "info"];
-      else if (now - this.toastT < 120) return; // not every moose needs a toast
+      else if (now - this.toastT < 120) return;
     }
     if (!set) this.said.set(m, (set = new Set()));
     if (set.has(e) && e !== "carHit") return;
@@ -100,13 +98,9 @@ export class MooseGlue {
     this.o.toast(line[0], line[1]);
   }
 
-  // ---------------------------------------------------------------- debug (window.__levi.moose)
-
-  /** A moose `dist` m in front of you, side-on ("cow" brings a calf). */
   spawnNear(dist = 30, kind: "cow" | "lone" | "bull" = "lone"): Moose | null {
     return this.o.npcs.spawnMoose(dist, kind);
   }
-  /** A moose about to cross the nearest road ~dist m from you (it will stop on the road). */
   crossNear(dist = 60, kind: "cow" | "lone" | "bull" = "lone"): Moose | null {
     return this.o.npcs.mooseCross(dist, kind);
   }
@@ -119,19 +113,12 @@ export class MooseGlue {
   get stats() {
     return this.o.npcs.moose.stats;
   }
-  /** fast-forward the random-encounter clock */
   soon(): void {
     const h = this.o.npcs.moose;
     h.wildT = h.nextT;
   }
 }
 
-/**
- * The player's vehicle hits a moose (~450 kg, legs at bumper height, the body at windscreen height):
- * from src/drive/impacts.ts runOverNpc. The moose goes down (its react.launch: it gets up and stumbles off);
- * the car takes a heavy frontal crash through the normal crash system (dents, bumper, airbag, glass), the body
- * comes over the bonnet into the windscreen, and at ~70+ km/h the car is wrecked. A snowmobile throws its rider.
- */
 export function mooseCarHit(
   o: { npcs: NpcSystem; drive: DriveSystem; simWorld: SimWorld },
   s: SimState,
@@ -145,7 +132,6 @@ export function mooseCarHit(
   const sp = VEHICLE_SPECS[v.kind];
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
-  // the moose: knocked along the road (it rolls, lies there a moment, gets up)
   o.npcs.launch(b, ux * aspd * 0.3, 1 + aspd * 0.05, uz * aspd * 0.3, 2.5);
   const at = { x: v.x + fx * sp.len * 0.5, y: v.y + 1.2, z: v.z + fz * sp.len * 0.5 };
   if (v.kind === "kicksled") {
@@ -153,18 +139,16 @@ export function mooseCarHit(
     audio.play("thump", at, { gain: 0.8, pitch: 0.6 });
     return;
   }
-  // our own toast (glue "carHit") replaces the generic crash line ("The building is fine...")
   if (v.id === driveOf(s).current) driveOf(s).msgCd = Math.max(driveOf(s).msgCd, 4);
   if (kmh < 12) {
-    // a bump: the moose is unimpressed, the bumper less so
     registerImpact(s, v, aspd * 0.8);
     v.vx *= 0.3;
     v.vz *= 0.3;
   } else {
     registerImpact(s, v, aspd * 1.15);
-    v.damage += Math.max(0, aspd - 8) * 4; // 50 km/h: badly damaged; 75+: wrecked
+    v.damage += Math.max(0, aspd - 8) * 4;
     if (sp.enclosed && kmh >= 35 && !v.cracked) {
-      v.cracked = true; // the body comes over the bonnet into the glass
+      v.cracked = true;
       audio.play("shatter", { x: at.x - fx * 1.3, y: v.y + 1.3, z: at.z - fz * 1.3 }, { gain: 0.7, pitch: 1.0, delay: 0.06 });
     }
     const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);

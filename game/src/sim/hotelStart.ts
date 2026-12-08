@@ -10,7 +10,6 @@ import { wantedOf, wantedStars } from "./wanted";
 
 export type HotelBlock = "wanted" | "vehicle" | "stolen" | "ice" | "coat" | "busy";
 
-/** What the title shows beside the entry when it is refused. */
 export const HOTEL_BLOCK_TEXT: Record<HotelBlock, string> = {
   wanted: "not while the poliisi want you",
   vehicle: "not from a vehicle or a lift",
@@ -28,9 +27,7 @@ export function hotelStartBlock(s: SimState): HotelBlock | null {
   const mode = s.player.mode;
   if (mode === "drive" || mode === "lift" || (d && (d.current >= 0 || d.ride))) return "vehicle";
   if (d?.skis || carriedOf(s)) return "stolen";
-  // the hypothermia rescue and its bill would be skipped
   if (s.ice?.swim || s.ice?.rescue) return "ice";
-  // leaving this way would skip the door, where the coat check stops you or sends you out in a hoodie
   if (s.coat?.at && s.coat.at === s.interior?.id) return "coat";
   if (mode === "crashed" || s.brawl?.putka || s.shotski?.run) return "busy";
   return null;

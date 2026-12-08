@@ -20,7 +20,6 @@ export const STATION = {
   name: "Radio Poronkusema",
   freq: "87.6",
   slogan: "reaching you up to one poronkusema away",
-  /** the faint neighbour that bleeds in when reception is poor */
   bleed: "Radio Kelkkamäki",
 };
 
@@ -44,18 +43,14 @@ export const PRESENTERS: Record<PresenterId, Presenter> = {
 export interface RadioSong {
   genre: GenreId;
   seed: number;
-  /** length the generator aims at (s) */
   target: number;
   title: string;
   artist: string;
-  /** singer: m / f (register + formants) */
   voice: "m" | "f";
-  /** dry parody lyric lines (subtitles, sparse) */
   lyrics: string[];
   xmas?: boolean;
 }
 
-/** The record library. Every melody is a random motif from the generator: nothing here imitates a real song. */
 export const LIBRARY: RadioSong[] = [
   {
     genre: "schlager",
@@ -185,7 +180,6 @@ export const LIBRARY: RadioSong[] = [
     voice: "m",
     lyrics: ["The wheels are spinning but the road is up there", "I did not tick the insurance box"],
   },
-  // Christmas-style (from December 1st to New Year): original tunes, no carol melodies
   {
     genre: "joulu",
     seed: 10103,
@@ -229,7 +223,6 @@ export const LIBRARY: RadioSong[] = [
 ];
 
 const songCache = new Map<number, Song>();
-/** The generated song for a library entry (cached). */
 export function songOf(i: number): Song {
   let s = songCache.get(i);
   if (!s) {
@@ -240,7 +233,6 @@ export function songOf(i: number): Song {
   return s;
 }
 const bedCache = new Map<string, Song>();
-/** A short instrumental bed under speech (news, adverts). */
 export function bedOf(genre: GenreId, seed: number, seconds: number): Song {
   const k = genre + ":" + seed + ":" + Math.round(seconds);
   let s = bedCache.get(k);
@@ -252,10 +244,7 @@ export function bedOf(genre: GenreId, seed: number, seconds: number): Song {
   return s;
 }
 
-// ------------------------------------------------------------------ season (real date, Helsinki)
-
 export type RadioSeason = "xmas" | "nye" | "plain";
-/** From the real date in Europe/Helsinki (fixed UTC+2 is close enough in winter; the shared clock gives the same answer to everyone). */
 export function seasonAt(serverSec: number): RadioSeason {
   const d = new Date((serverSec + 2 * 3600) * 1000);
   const m = d.getUTCMonth() + 1,
@@ -267,21 +256,16 @@ export function seasonAt(serverSec: number): RadioSeason {
   return "plain";
 }
 
-// ------------------------------------------------------------------ the programme
-
 export const BLOCK = 900;
 export type ItemKind = "ident" | "news" | "song" | "link" | "ad" | "special";
 export type AdKind = "safari" | "bar" | "hire" | "tow" | "kiosk" | "sauna";
 export type SpecialKind = "snow" | "lost" | "reindeer" | "aurora" | "today" | "results" | "traffic";
 export interface Item {
   kind: ItemKind;
-  /** absolute programme start (s) and length */
   start: number;
   dur: number;
-  /** voice / bed seed */
   seed: number;
   presenter: PresenterId;
-  /** library index (songs; links: the song just played / next) */
   song?: number;
   prev?: number;
   next?: number;
@@ -289,7 +273,6 @@ export interface Item {
   fade?: number;
   ad?: AdKind;
   special?: SpecialKind;
-  /** bed under speech: genre + level */
   bed?: GenreId;
   block: number;
   idx: number;
@@ -301,7 +284,6 @@ const AD_BED: Record<AdKind, GenreId> = { safari: "polka", bar: "schlager", hire
 
 const blocks = new Map<number, Item[]>();
 
-/** The items of block k (deterministic). */
 export function blockItems(k: number): Item[] {
   let items = blocks.get(k);
   if (items) return items;
@@ -330,7 +312,6 @@ function rotation(day: number, season: RadioSeason): number[] {
   shuffle(plain);
   pool = plain;
   if (season !== "plain") {
-    // interleave: a Christmas song after every two others (each Christmas song twice per cycle)
     const xs = shuffle(xmas.slice());
     const x = [...xs, ...xs.slice(2), ...xs.slice(0, 2)]; // the second round in the same order, rotated: never back to back
     pool = [];
@@ -356,7 +337,6 @@ function buildBlock(k: number): Item[] {
     out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length });
     t += it.dur;
   };
-  // the rotation: one shuffle of the library per day (Christmas songs twice in the season, none outside it); each
   // block starts five records further on, so neighbouring blocks don't repeat each other
   const pool = rotation(Math.floor(k / 96), season);
   const used = new Set<number>();
@@ -388,7 +368,6 @@ function buildBlock(k: number): Item[] {
     let i = nextSong(left - 4);
     let fade: number | undefined;
     if (i < 0) {
-      // the last song of the block: fade it out early so the ident lands on the dot
       i = nextSong(1e9);
       if (i < 0) break;
       fade = songOf(i).dur + 0.4 - left;
@@ -399,7 +378,6 @@ function buildBlock(k: number): Item[] {
     prev = i;
     if (fade !== undefined) break;
     if (BLOCK - t < 60) break;
-    // between songs: link / adverts / special, rotating
     const what = slot++ % 3;
     let peek = -1;
     for (let n = 0; n < pool.length && peek < 0; n++) if (!used.has(pool[(pi + n) % pool.length])) peek = pool[(pi + n) % pool.length];
@@ -422,7 +400,6 @@ function buildBlock(k: number): Item[] {
       });
     }
   }
-  // remainder: an advert break (the last item stretches to the block end)
   while (BLOCK - t > 0.01) {
     const left = BLOCK - t;
     const d = left < 34 ? left : 17 + Math.floor(r() * 6);
@@ -432,7 +409,6 @@ function buildBlock(k: number): Item[] {
   return out;
 }
 
-/** The item on air at programme time p (s), and the one after it. */
 export function itemAt(p: number): { cur: Item; next: Item } {
   const k = Math.floor(p / BLOCK);
   const items = blockItems(k);
@@ -447,7 +423,6 @@ export function itemAt(p: number): { cur: Item; next: Item } {
   return { cur, next };
 }
 
-/** Bed song under a speech item, or null. */
 export function bedFor(it: Item): Song | null {
   if (!it.bed) return null;
   return bedOf(it.bed, it.seed % 100000, it.dur);

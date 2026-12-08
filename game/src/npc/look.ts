@@ -4,8 +4,6 @@ import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
-// Palettes picked from real resort crowds: technical shells in slightly dusty brights, lots of black /
-// navy / charcoal / olive / sand parkas, dark or neutral pants. (The crowd shader also grades colours.)
 const SKI_JACKETS = [
   "#c23a2c",
   "#d8662a",
@@ -69,13 +67,11 @@ const GEAR = ["#e8e8e6", "#141414", "#b83a3a", "#d8b04a", "#2a9a7a", "#1e6e9a", 
 const SLEDS = ["#c0392b", "#1d4ed8", "#16a34a", "#e0a020"].map(C);
 const HAIR = ["#2a1c14", "#3a2a1e", "#4a3426", "#6b4a2e", "#8a6038", "#b89060", "#d4b47a", "#7a3a1e", "#151515", "#5a4a3c"].map(C);
 const GREY_HAIR = ["#8a8a88", "#b4b2ae", "#d6d4d0", "#6e6a66"].map(C);
-/** accent colours for two-tone jackets, pom-poms, stripes, gaiters, backpacks, cans */
 const ACCENTS = ["#e6e4de", "#161616", "#d9a92e", "#c23a2c", "#2e8cc0", "#3a8a58", "#d4587e", "#24509e", "#d8662a", "#5c3f96", "#17807c", "#5e636b"].map(C);
 
 export type Outfit = "ski" | "street" | "local" | "kid";
 
 const _hsl = { h: 0, s: 0, l: 0 };
-/** a per-person copy of a palette colour: dye lot, fading, dirt (small hue / saturation / lightness jitter) */
 function vary(r: Rng, c: THREE.Color, amt = 1): THREE.Color {
   c.getHSL(_hsl);
   return new THREE.Color().setHSL(
@@ -95,7 +91,6 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   if (ski) hatType = r.chance(kid ? 0.95 : 0.8) ? 1 : 0;
   else if (local) hatType = r.chance(0.3) ? 2 : 0;
   else hatType = r.chance(0.08) ? 2 : 0;
-  // age & build
   const senior = !kid && !ski && r.chance(local ? 0.2 : 0.1);
   const scale = kid ? r.range(0.55, 0.72) : senior ? r.range(0.88, 1.0) : r.range(0.88, 1.1);
   const bulk = r.range(0.95, 1.14) * (local ? 1.04 : 1);
@@ -104,7 +99,6 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   let accent = r.pick(ACCENTS);
   if (accent.equals(jacket)) accent = r.pick(ACCENTS);
 
-  // details
   let f = 0;
   const on = (bit: number, p: number) => {
     if (r.chance(p)) f |= bit;
@@ -124,7 +118,6 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   on(FEAT.STRIPE, ski ? 0.3 : 0.18);
   on(FEAT.CARGO, !ski && !kid ? 0.25 : 0);
   on(FEAT.CAN, 0.4);
-  // hair & face
   on(FEAT.HAIR, 0.85);
   const long = r.next();
   if (long < 0.12) f |= FEAT.BRAIDS;
@@ -137,7 +130,6 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   const mouth = m < 0.6 ? FEAT.SMILE : m < 0.9 ? FEAT.FLAT : FEAT.MOUTH_O;
 
   const look: Look = {
-    // named so lookTweak can dress it for the weather / season
     jacket: vary(r, jacket),
     pants: vary(r, ski && r.chance(0.3) ? r.pick(SKI_JACKETS) : r.pick(PANTS)),
     hat: vary(r, hat),
@@ -166,7 +158,6 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
   lookTweak = f;
 }
 
-/** The player's signature outfit (orange jacket, teal beanie, as before). */
 export function playerLook(): Look {
   return {
     jacket: C("#ff5a1f"),
@@ -192,14 +183,9 @@ export function playerLook(): Look {
 
 const TOWELS = ["#f4f4f0", "#f4f4f0", "#e8eef6", "#f2e6c8", "#cfe3f0"].map(C);
 const SAUNA_HAT = C("#d8c8a0");
-/** body features a towel doesn't hide (hair, face); everything that belongs to clothes is dropped */
 const KEEP_BARE = FEAT.HAIR | FEAT.BEARD | FEAT.MUSTACHE | FEAT.BRAIDS | FEAT.PONYTAIL | FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const bareCache = new WeakMap<Look, Look>();
 
-/**
- * Finnish sauna style: bare skin, a towel wrapped round the hips (pelvis + thighs), barefoot, a felt
- * sauna hat. Cached per source look (call it every frame).
- */
 export function bareLook(look: Look): Look {
   if (look.bare) return look;
   let b = bareCache.get(look);
@@ -216,7 +202,7 @@ export function bareLook(look: Look): Look {
     hat: SAUNA_HAT,
     hatType: 0,
     bulk: Math.min(look.bulk, 1) * 0.86,
-    feat: (look.feat ?? FEAT.HAIR | FEAT.SMILE) & KEEP_BARE, // no MITTEN: the rig draws the five-finger "glove" = a bare hand
+    feat: (look.feat ?? FEAT.HAIR | FEAT.SMILE) & KEEP_BARE,
     bare: true,
   };
   bareCache.set(look, b);

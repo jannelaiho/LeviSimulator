@@ -20,8 +20,8 @@ import { idlePose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
-import { aimMul } from "../sim/progress"; // Mölkky skill
-import { addThinPole } from "../world/thinSolids"; // sign post + fire basket block a walker
+import { aimMul } from "../sim/progress";
+import { addThinPole } from "../world/thinSolids";
 import { pitchGround } from "./molkkyGround";
 import {
   clearOfPins,
@@ -40,7 +40,6 @@ import {
 } from "./molkkyPitch";
 import { COURT_REACH } from "../player/reach";
 
-/** formation rows, front (nearest the thrower) to back */
 const ROWS = [
   [1, 2],
   [3, 10, 4],
@@ -50,20 +49,16 @@ const ROWS = [
 const PIN_R = 0.04;
 const PIN_H = 0.2;
 const PIN_GAP = 0.088;
-/** A pin stands at least this far from anything solid (its own radius and a little air) (m). */
 const PIN_CLEAR_R = 0.1;
-/** The mölkky's radius against solids (m), and below what height over the ground it can hit them (a tree's skirt, a board). */
 const STICK_R = 0.06;
 const STICK_LOW_M = 1.6;
-/** What is left of the mölkky's speed when it glances back off something solid in the air. */
 const STICK_BOUNCE_KEEP = 0.25;
-/** Standing pins' centres at least this far apart: a pin's width, a little under the formation's spacing (m). */
 const PIN_SPACING = PIN_R * 2 + 0.005;
 const STICK_L = 0.24;
 const G = 9.81;
 const DRAG = 0.01;
 const H = 1 / 120;
-const ELEV = 0.42; // launch angle (underarm lob)
+const ELEV = 0.42;
 const P_MIN = 4.2,
   P_MAX = 9.5;
 const AIM_MAX = 0.6;
@@ -77,18 +72,14 @@ interface Pin {
   z: number;
   y: number;
   up: boolean;
-  /** fall direction (unit) + animation clock (-delay before it starts) */
   fx: number;
   fz: number;
   ft: number;
-  /** how far it skids along the fall direction (m) */
   slide: number;
-  /** how far its base moves before it is stood up again, cut short by whatever it runs into (m) */
   rest: number;
   g: THREE.Group;
 }
 
-/** throwing line centre (y: the ground there) + direction towards the pins */
 type Site = { x: number; z: number; y: number; dx: number; dz: number };
 
 interface Player {
@@ -117,7 +108,6 @@ const TAUNT = [
 const NPC_GOOD = ["Exactly where I wanted it.", "Hah! Birch never lies.", "That's how my grandmother did it."];
 const NPC_MISS = ["The snow moved.", "Wind.", "I was being polite."];
 
-/** Score one throw: returns the new score and whether it wins (exactly 50; over 50 drops to 25). */
 export function molkkyScore(score: number, fallen: number[]): { score: number; pts: number; win: boolean; bust: boolean } {
   const pts = fallen.length === 1 ? fallen[0] : fallen.length;
   let s = score + pts;
@@ -144,7 +134,6 @@ function pinGroup(n: number): THREE.Group {
   tex.colorSpace = THREE.SRGBColorSpace;
   const top = new THREE.Mesh(new THREE.CircleGeometry(PIN_R, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
   top.position.y = PIN_H + 0.001;
-  // the number on the side too (big, so it reads from the throwing line)
   const side = new THREE.Mesh(new THREE.PlaneGeometry(PIN_R * 1.7, PIN_R * 1.7), new THREE.MeshLambertMaterial({ map: tex }));
   side.position.set(0, PIN_H * 0.62, PIN_R + 0.002);
   side.name = "side";
@@ -157,7 +146,6 @@ const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0xd8b878 });
 
 export class Molkky implements Minigame {
   phase: Phase = "idle";
-  /** the pitch, once placed (undefined: not yet) */
   private siteAt: Site | null | undefined;
   private group = new THREE.Group();
   private pins: Pin[] = [];
@@ -167,7 +155,6 @@ export class Molkky implements Minigame {
   private spin = 0;
   private landed = false;
   private settleT = 0;
-  // the last point the stick was free at, and whether it has been put down for good (so the search runs once)
   private lastFreeX = 0;
   private lastFreeZ = 0;
   private resting = false;
@@ -190,9 +177,7 @@ export class Molkky implements Minigame {
   private throwAnim = -1;
   private pickOpts: { label: string; v: number }[] = [];
   private intox = 0;
-  /** debug (tests): next throw has no noise */
   debugExact = false;
-  /** the world as it is now, for where pins and the mölkky can go */
   private readonly live: PitchGround;
 
   constructor(private c: MgCtx) {
@@ -217,11 +202,6 @@ export class Molkky implements Minigame {
     this.registerActions();
   }
 
-  /**
-   * Throwing line centre + direction towards the pins. Placed on first use (the first frame), after everything else
-   * placed by rule at load (rental huts, the season's decorations, the tours kiosk): the pitch keeps off what they
-   * took, and none of them ever has to make room for it.
-   */
   get site(): Site | null {
     if (this.siteAt === undefined) {
       this.siteAt = this.findSite();
@@ -238,11 +218,6 @@ export class Molkky implements Minigame {
     return this.site;
   }
 
-  // ------------------------------------------------------------------ placement
-  /**
-   * A clear, flat pitch 24-80 m from the village square (molkkyPitch.ts findPitch): off roads, pistes, lakes,
-   * doors, event spots and ground other placers took, with nothing standing in it.
-   */
   private findSite(): Site | null {
     const w = this.c.world;
     const v = w.features.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
@@ -255,15 +230,13 @@ export class Molkky implements Minigame {
   private build(): void {
     const s = this.siteAt!;
     const w = this.c.world;
-    // throwing line: a row of short birch logs pressed into the snow
     const lineMat = new THREE.MeshLambertMaterial({ color: 0xcfc6b4 });
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8).rotateZ(Math.PI / 2), lineMat);
     log.position.set(s.x, w.heightAt(s.x, s.z) + 0.03, s.z);
-    log.rotation.y = Math.atan2(-s.dx, -s.dz); // across the throwing direction
+    log.rotation.y = Math.atan2(-s.dx, -s.dz);
     this.group.add(log);
     this.resetPins();
-    // scoreboard sign + a fire basket for light
-    const yaw = Math.atan2(-s.dx, -s.dz); // faces the thrower
+    const yaw = Math.atan2(-s.dx, -s.dz);
     const rx = -s.dz,
       rz = s.dx;
     const at = { x: 0, z: 0 };
@@ -307,7 +280,6 @@ export class Molkky implements Minigame {
     light.position.set(lx, ly + 1.3, lz);
     this.group.add(basket, leg, flame, light);
     addThinPole(lx, lz, 0.25, undefined, true);
-    // two locals who always fancy a game, standing to the side of the line
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
       const x = s.x - s.dx * 0.8 + rx * side * 1.5,
@@ -339,22 +311,20 @@ export class Molkky implements Minigame {
         const g = pinGroup(n);
         const y = this.c.world.heightAt(x, z);
         g.position.set(x, y, z);
-        g.rotation.y = Math.atan2(-s.dx, -s.dz); // numbers face the thrower
+        g.rotation.y = Math.atan2(-s.dx, -s.dz);
         this.group.add(g);
         this.pins.push({ n, x, z, y, up: true, fx: 0, fz: 0, ft: 0, slide: 0, rest: 0, g });
       });
     });
   }
 
-  // ------------------------------------------------------------------ actions
   private near(s: SimState): boolean {
     const st = this.site;
     const p = s.player;
-    const sg = this.signAt; // the sign says "E to play": reading it counts as being at the court
+    const sg = this.signAt;
     return !!st && !s.interior && p.mode === "walk" && (Math.hypot(st.x - p.x, st.z - p.z) < COURT_REACH || (!!sg && Math.hypot(sg.x - p.x, sg.z - p.z) < 2.2));
   }
 
-  /** where the scoreboard sign stands */
   private signAt: { x: number; z: number } | null = null;
 
   private registerActions(): void {
@@ -434,7 +404,6 @@ export class Molkky implements Minigame {
     if (this.site) this.resetPins();
   }
 
-  // ------------------------------------------------------------------ input
   key(code: string, down: boolean): void {
     if (code === "Escape") {
       if (down) this.quit();
@@ -460,7 +429,6 @@ export class Molkky implements Minigame {
     if (this.phase === "aim") this.aim = clamp(this.aim - dx * 0.0016, -AIM_MAX, AIM_MAX);
   }
 
-  // ------------------------------------------------------------------ throwing
   private hand(yaw: number, out: THREE.Vector3): THREE.Vector3 {
     const s = this.c.getState();
     const fx = -Math.sin(yaw),
@@ -477,7 +445,6 @@ export class Molkky implements Minigame {
     void from;
   }
 
-  /** flight only (no pins): landing point */
   private landing(from: THREE.Vector3, v0: THREE.Vector3, out: THREE.Vector3, dots?: (p: THREE.Vector3, i: number) => void): THREE.Vector3 {
     out.copy(from);
     const v = v0.clone();
@@ -522,7 +489,6 @@ export class Molkky implements Minigame {
     return (lo + hi) / 2;
   }
 
-  /** camera focus: the middle of the standing pins (all pins if none stand) */
   private readonly focusV = new THREE.Vector3();
   private pinFocus(): THREE.Vector3 | null {
     const up = this.pins.filter((p) => p.up);
@@ -543,14 +509,13 @@ export class Molkky implements Minigame {
     const dr = s.stats.intox / 100;
     const exact = this.debugExact;
     this.debugExact = false;
-    const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky")); // steadier with skill
+    const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky"));
     const pw = clamp(this.power + (exact ? 0 : gauss() * (0.015 + dr * 0.05)), 0, 1);
     this.throwFrom(yaw, pw, this.hand(this.baseYaw() + this.aim, new THREE.Vector3()));
     this.c.commands.push({ type: "teleport", x: s.player.x, z: s.player.z, yaw: this.baseYaw() + this.aim });
     this.throwAnim = 0;
   }
 
-  /** drunk: the aim drifts on its own */
   private wobble(): number {
     const t = performance.now() / 1000;
     return (Math.sin(t * 1.3) * 0.6 + Math.sin(t * 3.1 + 1) * 0.4) * (this.intox / 100) * 0.12;
@@ -579,7 +544,6 @@ export class Molkky implements Minigame {
     const st = this.site!;
     const need = 50 - pl.score;
     const up = this.pins.filter((p) => p.up);
-    // the pin worth going for: exactly what's needed if it stands, else the highest standing one (≤ need)
     let target = up.find((p) => p.n === need) ?? null;
     if (!target) {
       const ok = up.filter((p) => p.n <= need).sort((a, b) => b.n - a.n);
@@ -590,7 +554,6 @@ export class Molkky implements Minigame {
       tx = target.x;
       tz = target.z;
     } else {
-      // nothing fits: lob it gently past everything (a deliberate miss beats going over 50)
       tx = st.x + st.dx * (LINE_DIST + 2.2) + -st.dz * 1.2;
       tz = st.z + st.dz * (LINE_DIST + 2.2) + st.dx * 1.2;
     }
@@ -601,13 +564,11 @@ export class Molkky implements Minigame {
     const d = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dx, -dz);
     const sig = 1 - l.skill;
-    // aim to land just short: the slide carries it in
     const pw = clamp(this.powerFor(d - 0.25) + gauss() * 0.03 * sig, 0, 1);
     this.throwFrom(yaw + gauss() * 0.03 * sig, pw, from);
     l.throwT = 0;
   }
 
-  // ------------------------------------------------------------------ physics
   private step(dt: number): void {
     const v = this.sv,
       p = this.sp;
@@ -664,7 +625,6 @@ export class Molkky implements Minigame {
           v.z *= ns / hs;
         }
       }
-      // pins
       for (const pin of this.pins) {
         if (!pin.up) continue;
         if (p.y - pin.y > PIN_H + 0.03) continue;
@@ -672,7 +632,6 @@ export class Molkky implements Minigame {
           dz = pin.z - p.z;
         if (dx * dx + dz * dz > (PIN_R + STICK_L * 0.3) ** 2) continue;
         const hs = Math.hypot(v.x, v.z) || 1;
-        // a direct hit sends the pin skidding (faster stick, further)
         this.knock(pin, v.x / hs + dx * 4, v.z / hs + dz * 4, 0, clamp(0.15 + hs * 0.12, 0.15, 0.9));
         v.x *= 0.55;
         v.z *= 0.55;
@@ -683,17 +642,12 @@ export class Molkky implements Minigame {
     this.stick.rotation.x = this.landed ? 0 : this.spin;
   }
 
-  /** the mölkky fits here */
   private readonly stickFree = (x: number, z: number): boolean => this.live.free(x, z, STICK_R);
 
-  /** a knocked pin may slide on to here: still in the field */
   private readonly pinInField = (x: number, z: number): boolean => inField(this.site!, x, z);
-  /** a knocked pin stops before this: something solid within its clearance */
   private readonly pinBlocked = (x: number, z: number): boolean => !this.live.free(x, z, PIN_CLEAR_R);
-  /** a pin may stand here: in the field, clear of solids and a pin's width from every pin already standing */
   private readonly pinFree = (x: number, z: number): boolean => this.pinInField(x, z) && !this.pinBlocked(x, z) && clearOfPins(x, z, this.pins, PIN_SPACING);
 
-  /** a pin falls (direction fx,fz); falling pins topple their neighbours */
   private knock(pin: Pin, fx: number, fz: number, delay: number, slide: number): void {
     if (!pin.up) return;
     const l = Math.hypot(fx, fz) || 1;
@@ -722,7 +676,6 @@ export class Molkky implements Minigame {
   private resolve(): void {
     const pl = this.players[this.turn];
     const fallen = this.hitThisThrow.slice();
-    // fallen pins are stood up where they lie; a spot taken since (something knocked in the way) gives the nearest free one
     for (const p of this.pins) {
       if (p.up) continue;
       if (restSpot(p.x + p.fx * p.rest, p.z + p.fz * p.rest, this.pinFree, REST)) {
@@ -774,7 +727,6 @@ export class Molkky implements Minigame {
     audio.play(won ? "cheer" : "groan", null, { bus: "ui", gain: 0.4 });
   }
 
-  // ------------------------------------------------------------------ frame
   update(dt: number, s: SimState, camPos: THREE.Vector3): void {
     const st = this.site;
     if (!st) return;
@@ -784,15 +736,13 @@ export class Molkky implements Minigame {
       const fl = this.group.getObjectByName("flame");
       if (fl) fl.scale.setScalar(0.85 + Math.sin(performance.now() / 90) * 0.12);
     }
-    // pins falling
     for (const p of this.pins) {
       if (p.up) continue;
       p.ft += dt;
       const k = clamp(p.ft / 0.35, 0, 1);
       const ang = k * k * (Math.PI / 2 - 0.05);
-      AX.set(p.fz, 0, -p.fx); // horizontal axis perpendicular to the fall
+      AX.set(p.fz, 0, -p.fx);
       p.g.quaternion.setFromAxisAngle(AX, ang).multiply(Q.setFromAxisAngle(UP, this.baseYaw()));
-      // skids out, slowing, as far as it gets (the base stands up again PIN_H * 0.6 further on)
       const sk = clamp(p.ft / 0.6, 0, 1) * (2 - clamp(p.ft / 0.6, 0, 1)) * Math.max(0, p.rest - PIN_H * 0.6);
       const gx = p.x + p.fx * sk,
         gz = p.z + p.fz * sk;
@@ -823,7 +773,6 @@ export class Molkky implements Minigame {
         if (k.has("KeyD") || k.has("ArrowRight")) this.aim = clamp(this.aim - dt * 0.5, -AIM_MAX, AIM_MAX);
         if (k.has("KeyW") || k.has("ArrowUp")) this.power = clamp(this.power + dt * 0.3, 0, 1);
         if (k.has("KeyS") || k.has("ArrowDown")) this.power = clamp(this.power - dt * 0.3, 0, 1);
-        // face the aim (sim yaw via teleport in place, throttled)
         this.yawT -= dt;
         const yaw = this.baseYaw() + this.aim;
         if (this.yawT <= 0 && Math.abs(yaw - this.yawSent) > 0.01) {
@@ -831,8 +780,8 @@ export class Molkky implements Minigame {
           this.yawSent = yaw;
           this.c.commands.push({ type: "teleport", x: p.x, z: p.z, yaw });
         }
-        this.c.rig.yaw = yaw; // camera behind the throw
-        this.c.rig.focus = this.pinFocus(); // over the shoulder, looking at the pins
+        this.c.rig.yaw = yaw;
+        this.c.rig.focus = this.pinFocus();
         this.drawArc(yaw + this.wobble());
         break;
       }
@@ -884,7 +833,6 @@ export class Molkky implements Minigame {
     this.arcDots.visible = this.ring.visible = true;
   }
 
-  // ------------------------------------------------------------------ overlay
   private draw(): void {
     this.show();
     const rows = this.players
@@ -897,7 +845,6 @@ export class Molkky implements Minigame {
     this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
     this.ui.help.innerHTML = this.bet ? `Pot €${this.bet * this.players.length} · ` : "";
     this.ui.help.innerHTML += "Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit";
-    // canvas: pins from above (left), power bar (right)
     const g = this.ui.g;
     const W = 320,
       Hh = 96;
@@ -907,7 +854,6 @@ export class Molkky implements Minigame {
       cz = st.z + st.dz * (LINE_DIST + 0.15);
     const rx = -st.dz,
       rz = st.dx;
-    // fit every pin into the 200 x 96 map (zooms out as they scatter)
     let ml = 0.3,
       ma = 0.15;
     for (const p of this.pins) {
@@ -950,19 +896,16 @@ export class Molkky implements Minigame {
     }
   }
 
-  // ------------------------------------------------------------------ poses
   pose(t: Pose, time: number): number | null {
     if (!this.active || this.phase === "pick") return null;
     idlePose(t, time, 2, 0.5);
     const a = this.throwAnim;
     if (this.phase === "aim") {
-      // mölkky held low in the right hand, a little bounce in the knees
       t.shR = -0.25 + Math.sin(time * 2) * 0.05;
       t.elbowR = 0.2;
       t.torsoPitch = 0.12;
       t.kneeL = t.kneeR = 0.18;
     } else if (a >= 0 && a < 0.7) {
-      // underarm swing: back, then through to shoulder height
       const k = a / 0.7;
       t.shR = k < 0.3 ? -0.25 - k * 2.5 : -1 + (k - 0.3) * 5.5;
       t.elbowR = 0.15;
@@ -983,7 +926,6 @@ export class Molkky implements Minigame {
         z = l.z,
         yaw = l.yaw;
       if (a >= 0 && a < 1.6) {
-        // step up to the line, swing, step back
         x += st.dx * 0.5;
         z += st.dz * 0.5;
         yaw = Math.atan2(-st.dx, -st.dz);
@@ -993,14 +935,12 @@ export class Molkky implements Minigame {
         pose.torsoPitch = 0.2;
       } else if (this.active) {
         pose.shL = pose.shR = 0.3;
-        pose.elbowL = pose.elbowR = 1.6; // arms crossed, judging
+        pose.elbowL = pose.elbowR = 1.6;
       }
       b.add(x, this.c.world.heightAt(x, z), z, yaw, pose, l.look, Math.hypot(x - camPos.x, z - camPos.z) > 60 ? 1 : 0);
     }
   }
 
-  // ------------------------------------------------------------------ debug (tests)
-  /** where the pins are (up = standing) and the mölkky (shown = in play) */
   debugPins(): { n: number; x: number; y: number; z: number; up: boolean }[] {
     return this.pins.map((p) => ({ n: p.n, x: p.x, y: p.y, z: p.z, up: p.up }));
   }
@@ -1016,16 +956,13 @@ export class Molkky implements Minigame {
   debugScores(...sc: number[]): void {
     sc.forEach((v, i) => this.players[i] && (this.players[i].score = v));
   }
-  /** nobody has missed: the game goes on (tests that throw many times) */
   debugNoMisses(): void {
     for (const p of this.players) p.misses = 0;
   }
-  /** aim + power at pin n (from the player's spot), next throw without noise */
   debugAimAt(n: number): void {
     const st = this.site!;
     const pin = this.pins.find((p) => p.n === n);
     if (!pin) return;
-    // two passes: the hand position depends on the aim
     for (let k = 0; k < 2; k++) {
       const h = this.hand(this.baseYaw() + this.aim, new THREE.Vector3());
       const dx = pin.x - h.x,

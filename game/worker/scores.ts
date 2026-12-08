@@ -49,7 +49,6 @@ import {
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** per IP (memory only): looser than per key (shared NATs), stops key cycling */
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 
@@ -103,7 +102,6 @@ export class Scores extends DurableObject<Env> {
     if (room && keyOk) this.sql.exec(`INSERT INTO rooms(name, t) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET t = excluded.t`, room, now);
 
     if (req.method === "GET") {
-      // reading needs no identity; with one, "my" rows are marked
       const who = keyOk && SCORE_CHAR_RE.test(char) ? await hashWho(key, char) : "";
       if (path === "/board") return this.board(url.searchParams.get("b"), url.searchParams.get("p"), who, now);
       if (path === "/summary") return this.summary(who, now);
@@ -115,8 +113,6 @@ export class Scores extends DurableObject<Env> {
     if (path !== "/") return err(404, "Not found");
     return this.submit(req, key, now);
   }
-
-  // ------------------------------------------------------------------ submit
 
   private take(map: Map<string, Bucket>, id: string, burst: number, refill: number, now: number): boolean {
     const b = map.get(id) ?? { tok: burst, t: now };
@@ -130,7 +126,7 @@ export class Scores extends DurableObject<Env> {
   }
 
   private async submit(req: Request, key: string, now: number): Promise<Response> {
-    const wall = Date.now(); // rate limits always run on the real clock
+    const wall = Date.now();
     if (!this.take(this.keyRate, key, SCORES_BURST, SCORES_REFILL_MS, wall)) return err(429, "Easy now. The scorekeeper writes with a pencil.");
     if (!this.take(this.ipRate, req.headers.get("cf-connecting-ip") ?? "local", IP_BURST, IP_REFILL_MS, wall))
       return err(429, "Lots of records from your network. Try again in a bit.");
@@ -151,7 +147,6 @@ export class Scores extends DurableObject<Env> {
     const who = await hashWho(key, char);
     const nick = cleanNick(body.nick) || "Tourist";
     const P = periodsAt(now);
-    // a renamed player is renamed on every table
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
 
     const res: SubmitResult[] = [];
@@ -165,8 +160,6 @@ export class Scores extends DurableObject<Env> {
       }
       const r = this.put(ok.def, ok.value, cleanDetail(a[2]), who, nick, now, P);
       res.push(r);
-      // tell the rooms when a week's or the all-time #1 changed hands (not a first entry, not a day's lead: the chat is
-      // for people, so only the rare ones): the widest period only
       const p = (["a", "w"] as const).find((q) => r.took?.[q]);
       if (p) pushes.push({ board: ok.def.id, value: ok.value, period: p });
     }
@@ -175,7 +168,6 @@ export class Scores extends DurableObject<Env> {
     return json({ res } satisfies SubmitReply);
   }
 
-  /** Store a score in the three periods where it beats my old one; report my ranks. */
   private put(def: BoardDef, value: number, detail: string, who: string, nick: string, now: number, P: PeriodInfo): SubmitResult {
     const rv = def.best === "max" ? -value : value;
     const out: SubmitResult = { b: def.id, ok: true, r: {}, up: [], took: {} };
@@ -201,7 +193,6 @@ export class Scores extends DurableObject<Env> {
         );
         myRv = rv;
         myTs = now;
-        // a new row: keep only the best SCORES_KEEP
         if (!mine)
           this.sql.exec(
             `DELETE FROM scores WHERE board = ? AND period = ? AND who IN (SELECT who FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT -1 OFFSET ?)`,
@@ -213,7 +204,7 @@ export class Scores extends DurableObject<Env> {
           );
       }
       const rank = this.rank(def.id, pk, myRv, myTs);
-      if (rank > SCORES_KEEP) continue; // didn't make the cut
+      if (rank > SCORES_KEEP) continue;
       out.r![p] = rank;
       if (improved) {
         out.up!.push(p);
@@ -233,7 +224,6 @@ export class Scores extends DurableObject<Env> {
     );
   }
 
-  /** Old days / weeks go (string compare works: the keys are zero-padded). At most once an hour. */
   private prune(now: number): void {
     if (Math.abs(now - this.pruned) < HOUR) return;
     this.pruned = now;
@@ -242,10 +232,6 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
   }
 
-  /**
-   * "nick is the new #1" (this week / all time) to every room that used the boards in the last 2 h. The Room DO
-   * relays the text to its sockets through its existing Frostagram relay (worker/room.ts "/feed-notify", tag "F").
-   */
   private push(board: string, nick: string, value: number, period: Period, now: number): void {
     const rooms = this.sql
       .exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR)
@@ -262,8 +248,6 @@ export class Scores extends DurableObject<Env> {
       );
     }
   }
-
-  // ------------------------------------------------------------------ read
 
   private board(b: string | null, p: string | null, who: string, now: number): Response {
     const def = boardOf(b);
@@ -315,7 +299,6 @@ export class Scores extends DurableObject<Env> {
     return json({ left: { d: P.dLeft, w: P.wLeft }, boards } satisfies SummaryReply);
   }
 
-  /** Test hook (SCORES_DEBUG=1 only): n made-up rows on a board (all three periods), to exercise trimming and a full table. */
   private debugFill(b: string | null, n: number, now: number): Response {
     if (!this.debug) return err(404, "Not found");
     const def = boardOf(b);

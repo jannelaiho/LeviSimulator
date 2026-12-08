@@ -15,7 +15,6 @@ export interface DailyUiHost {
   cards: boolean;
   online: () => boolean;
   live: boolean;
-  /** today's allowance line ("" before it pays) */
   cash?: () => string;
 }
 
@@ -56,15 +55,12 @@ function rw(r: { packs: number; money: number; pity?: string }): string {
 export class DailyUi {
   constructor(private h: DailyUiHost) {}
 
-  /** redraw the section if it is on screen */
   refresh(): void {
     const el = document.getElementById("dl-today");
     if (el) el.outerHTML = this.html();
   }
 
-  bind(_root: HTMLElement): void {
-    /* nothing to click: the section only reads */
-  }
+  bind(_root: HTMLElement): void {}
 
   html(): string {
     if (!document.getElementById("daily-css")) {

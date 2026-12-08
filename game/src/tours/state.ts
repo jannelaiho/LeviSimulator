@@ -8,15 +8,10 @@ import { hourOfDay } from "../sim/state";
 import { AURORA_SLED_EXTRA, hourOpen, TOURS, type TourId } from "./defs";
 
 export interface ToursState {
-  /** the paid tour waiting to be started (one at a time) */
   booked: { id: TourId; sled?: boolean; paid: number } | null;
-  /** personal bests: husky lap (s), safari convoy score, aurora photo score, reindeer feeding round (s) */
   best: Partial<Record<TourId, number>>;
-  /** tours completed, per kind */
   done: Partial<Record<TourId, number>>;
-  /** trip memories earned (keys of MEMORIES) */
   memories: string[];
-  /** a free ride back to the village is owed (set when a tour ends out at the base / the shore) */
   rideHome?: boolean;
 }
 
@@ -49,14 +44,13 @@ export function isOpen(s: SimState, id: TourId): boolean {
   return hourOpen(TOURS[id], hourOfDay(s));
 }
 
-/** Why this tour can't be booked right now (null = it can). */
 export function bookBlock(s: SimState, id: TourId, sled = false): string | null {
   const t = toursOf(s);
   if (t.booked)
     return t.booked.id === id
       ? "Already booked. Go and do it."
       : `You already hold a ticket for the ${TOURS[t.booked.id].name.toLowerCase()}. One tour at a time.`;
-  const wxNo = tourWeatherBlock(id); // a blizzard cancels the tours
+  const wxNo = tourWeatherBlock(id);
   if (wxNo) return wxNo;
   if (!isOpen(s, id))
     return `The ${TOURS[id].name.toLowerCase()} runs ${String(TOURS[id].from).padStart(2, "0")}:00–${String(TOURS[id].to).padStart(2, "0")}:00.`;
@@ -65,7 +59,6 @@ export function bookBlock(s: SimState, id: TourId, sled = false): string | null 
   return null;
 }
 
-/** Pay and hold the ticket. Returns false (with nothing changed) when it can't be booked. */
 export function book(s: SimState, id: TourId, sled = false): boolean {
   if (bookBlock(s, id, sled)) return false;
   const p = priceOf(id, sled);
@@ -74,7 +67,6 @@ export function book(s: SimState, id: TourId, sled = false): boolean {
   return true;
 }
 
-/** A trip memory (once each): a little fun, like the game's achievements. Returns its text when it is new (the caller puts it in its one toast). */
 export function remember(s: SimState, key: string): string | null {
   const t = toursOf(s);
   if (t.memories.includes(key)) return null;

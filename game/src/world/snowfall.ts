@@ -1,9 +1,8 @@
 // GPU-animated particles: gentle snowfall around the camera (stronger, wind-blown on the fell top),
-// chimney smoke and snow-cannon plumes. Each is a single Points draw call animated in the vertex shader.
 import * as THREE from "three";
 import { rng } from "./util";
-import { weather } from "../render/weather"; // snow amount / wind / particle budget
-import { quality } from "../render/quality"; // near-flake layer on Medium / High
+import { weather } from "../render/weather";
+import { quality } from "../render/quality";
 
 const FOG_PARS_V = "#include <fog_pars_vertex>";
 const FOG_V = "#include <fog_vertex>";
@@ -87,11 +86,10 @@ export class Snowfall {
     this.points.add(this.near.points);
   }
 
-  // ---- (style) near layer: a few hundred big, soft, slowly tumbling flakes in a small box around the lens
   private near: { points: THREE.Points; mat: THREE.ShaderMaterial; count: number };
   private nearLayer(): { points: THREE.Points; mat: THREE.ShaderMaterial; count: number } {
     const count = 420,
-      B = 10; // 10 divides the far layer's 60 m drift wrap: no jumps
+      B = 10;
     const r = rng(29);
     const pos = new Float32Array(count * 3);
     const seed = new Float32Array(count);
@@ -163,11 +161,9 @@ export class Snowfall {
     const u = this.mat.uniforms;
     u.uTime.value = this.time;
     (u.uCam.value as THREE.Vector3).copy(camera.position);
-    // gusts: slow noise
     this.gust = 0.5 + 0.5 * Math.sin(this.time * 0.23) * Math.sin(this.time * 0.61 + 1.3);
-    // weather (render/weather.ts) sets the amount and wind; the open fell top adds gusts and spindrift
     const w = exposure * (5 + 9 * this.gust);
-    const drift = u.uWind.value as THREE.Vector3; // integrated, so changing wind doesn't teleport flakes
+    const drift = u.uWind.value as THREE.Vector3;
     drift.x = (drift.x + (weather.windX + w * 0.85) * dt) % this.box;
     drift.z = (drift.z + (weather.windZ + w * 0.5) * dt) % this.box;
     const amt = Math.min(1, weather.snow + exposure * (0.25 + 0.3 * weather.snow));
@@ -175,8 +171,7 @@ export class Snowfall {
     this.points.geometry.setDrawRange(0, n);
     this.points.visible = n > 0;
     u.uDensity.value = 1;
-    u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow); // big wet flakes in heavy snow
-    // near layer follows the same snow amount and wind
+    u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow);
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;
     this.near.points.visible = on;
@@ -190,7 +185,6 @@ export class Snowfall {
   }
 }
 
-/** Smoke rising from chimneys and snow plumes from snow cannons. */
 export class Plumes {
   readonly group = new THREE.Group();
   private smokeMat: THREE.ShaderMaterial | null = null;

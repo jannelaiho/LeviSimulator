@@ -9,7 +9,6 @@ import type { SimState } from "../sim";
 import type { AppContext, Feature, FrameHookOptions, FrameInfo, FramePhase, Handles, TickInfo, TickPhase } from "./context";
 import { diagnose, nextReady, topoOrder } from "./resolve";
 
-/** The shared services main.ts builds before any feature mounts. */
 export type CoreServices = Omit<
   AppContext,
   "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "debug" | "debugGlobal" | "onDispose"
@@ -34,7 +33,6 @@ export class FeatureHost {
   private readonly debugGlobals: [string, unknown][] = [];
   private readonly disposers: (() => void)[] = [];
   private mounting = false;
-  /** mount order, with "=name" where a system was published in between (window.__leviFeatures) */
   readonly log: string[] = [];
 
   constructor(
@@ -48,12 +46,10 @@ export class FeatureHost {
     this.features = features;
   }
 
-  /** Mount the features that wait for nothing. */
   start(): void {
     this.mountReady();
   }
 
-  /** Publish a system main.ts built; features waiting for it mount now. */
   provide<K extends keyof Handles>(name: K, value: Handles[K]): void {
     if (this.handles.has(name)) throw new Error(`"${name}" is published twice`);
     if (this.byId.has(name)) throw new Error(`"${name}" is a feature id: the feature publishes it`);
@@ -71,7 +67,6 @@ export class FeatureHost {
     return this.handles.get(name) as Handles[K] | undefined;
   }
 
-  /** For code still in main.ts that needs these features mounted first: throws if one is not. */
   require(...ids: string[]): void {
     for (const id of ids) {
       const f = this.byId.get(id);
@@ -106,7 +101,6 @@ export class FeatureHost {
     if (hooks) this.run(hooks, info);
   }
 
-  /** The first prompt override that answers, or null. */
   promptOverride(s: SimState): string | null {
     for (const p of this.prompts) {
       const t = p(s);

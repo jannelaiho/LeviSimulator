@@ -1,9 +1,4 @@
 // Node unit checks for a Hold E variant laid over an action (src/crime/holdVariant.ts, used by the ski snatch and
-// the ski threat) driven through the real key state machine (src/player/actions.ts ActionKeys): the hold lands on
-// the person offered at the key press, also when they step out of reach of the prompt during the hold or a
-// neighbour becomes the nearest; nobody is robbed when they got too far; a tap still runs the action's own tap.
-//   node tests/holdvariant-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -30,7 +25,6 @@ const ok = (cond, msg) => {
   if (!cond) failed++;
 };
 
-/** prompt reach (the pickpocket's 1.8 m) and the hold's reach for the one offered (skirob LUNGE_M) */
 const REACH = 1.8,
   LUNGE = 2.6;
 const s = { player: { x: 0, z: 0, yaw: 0, mode: "walk" }, interior: null, blackout: false };
@@ -69,7 +63,6 @@ addHoldVariant(
 );
 const keys = new ActionKeys([]);
 
-/** press E at t0, the world changes during the hold (`during`), the prompt reads the action every frame, release at t1 */
 function run(during, t1 = HOLD_S + 0.25) {
   log.length = 0;
   let t = 100 + Math.random();
@@ -77,7 +70,7 @@ function run(during, t1 = HOLD_S + 0.25) {
   for (let f = 1; t < 100 + t1 + 1; f++) {
     t += 0.05;
     during(f * 0.05);
-    void action.hold; // the prompt line and the E pick read the getters every frame
+    void action.hold;
     void action.holdLabel;
     keys.tick(s, t);
     if (f * 0.05 >= t1) break;
@@ -90,7 +83,6 @@ const reset = (...list) => {
   people.push(...list);
 };
 
-// 1. the carrier walks out of the prompt's reach during the hold: still theirs
 {
   const a = { name: "A", x: 0, z: -1.1, skis: true };
   reset(a);
@@ -105,17 +97,14 @@ const reset = (...list) => {
   ok(r.join() === "snatch A", `out of the prompt's ${REACH} m reach when the hold fires: the snatch lands on them (${r.join()})`);
 }
 
-// 2. a group: the carrier walks off, a neighbour with skis becomes the nearest back: the carrier is robbed, not them
 {
   const a = { name: "A", x: 0, z: -1.0, skis: true };
   const b = { name: "B", x: 0.9, z: -1.2, skis: true };
   reset(a, b);
-  // at the hold (0.45 s) A is 2.1 m off, B 1.6 m: B is the prompt's target by then
   const r = run((t) => (a.z = -1.0 - 2.5 * t));
   ok(r.join() === "snatch A" && b.skis, `the neighbour who became nearest keeps their skis; the one offered is robbed (${r.join()})`);
 }
 
-// 3. too far by the time the hold fires: nobody is robbed, the player is told
 {
   const a = { name: "A", x: 0, z: -1.1, skis: true };
   const b = { name: "B", x: 0.9, z: -1.3, skis: true };
@@ -124,7 +113,6 @@ const reset = (...list) => {
   ok(r.join() === "missed A" && a.skis && b.skis, `gone past ${LUNGE} m: nobody robbed (${r.join()})`);
 }
 
-// 4. a tap is still the action's own tap
 {
   const a = { name: "A", x: 0, z: -1.1, skis: true };
   reset(a);

@@ -11,13 +11,11 @@ export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
 
 export interface MushOpts {
-  /** -1..1, + = leaning right */
   lean: number;
   /** 0..1 standing on the brake */
   brake: number;
   /** kick stroke phase 0..1, -1 = both feet on the runners */
   kick: number;
-  /** running behind the sled, holding the handlebar */
   running: boolean;
   speed: number;
   /** metres travelled (drives the running stride) */
@@ -25,7 +23,6 @@ export interface MushOpts {
   time: number;
 }
 
-/** Musher: feet apart on the runner tails, hands on the drive bow, weight thrown into the bends. */
 export function mushPose(t: Pose, o: MushOpts): number {
   if (o.running) {
     walkPose(t, stridePhase(o.dist, Math.max(2.6, o.speed)), Math.max(2.6, o.speed));
@@ -56,13 +53,11 @@ export function mushPose(t: Pose, o: MushOpts): number {
   t.elbowL = t.elbowR = 0.62 - 0.3 * o.brake;
   t.armOutL = t.armOutR = 0.1;
   if (o.brake > 0.05) {
-    // one boot on the brake bar between the runners
     t.legOutR = 0.17 - 0.2 * o.brake;
     t.hipR += 0.12 * o.brake;
     t.kneeR += 0.3 * o.brake;
   }
   if (o.kick >= 0) {
-    // one leg swings back along the snow and comes forward again
     const k = Math.sin(Math.PI * Math.min(1, o.kick));
     t.legOutR = 0.05;
     t.hipR = 0.3 - 1.0 * k;
@@ -74,10 +69,6 @@ export function mushPose(t: Pose, o: MushOpts): number {
   return 12;
 }
 
-/**
- * Passenger on a bench. hipY = height of the hip joint above the character root (the vehicle's ground point).
- * cold = huddled under the hide (hands in the lap) vs. upright.
- */
 export function benchPose(t: Pose, time: number, seed: number, hipY: number, lookAround = 0.5): number {
   seatedPose(t, time, seed, false);
   t.crouch = HIP_H - hipY;
@@ -95,7 +86,6 @@ export function benchPose(t: Pose, time: number, seed: number, hipY: number, loo
   return 10;
 }
 
-/** Sleigh driver: on the front board, reins in both hands. */
 export function reinsPose(t: Pose, time: number, seed: number, hipY: number): number {
   benchPose(t, time, seed, hipY, 0.25);
   t.torsoPitch = 0.12;

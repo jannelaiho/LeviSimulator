@@ -4,9 +4,9 @@ import { rng } from "./util";
 import { YARDS_ENABLED } from "../flags";
 
 const REUSE_Y0 = 608,
-  REUSE_Y1 = 940; // the generic street / direction band, reused when real labels are given
+  REUSE_Y1 = 940;
 const W = 2048,
-  H0 = 1024; // the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)
+  H0 = 1024;
 
 export const STREET_NAMES = [
   "Levintie",
@@ -22,7 +22,6 @@ export const STREET_NAMES = [
 ];
 export const DIRECTIONS = ["↑ Eturinne · Front Slope", "← Keskusta · Centre", "→ Gondoli", "↑ Hullu Porsas", "← Hiihtobussi · Ski bus", "→ Levi Summit 6 km"];
 
-/** parody kiosk names: [name, sub line, background, text] */
 export const KIOSK_SIGNS: [string, string, string, string][] = [
   ["NAKKI-NIILO", "Makkarat · SULJETTU / closed", "#c8371f", "#fff4d0"],
   ["LÄTTYLÄ PÖPERÖ", "Lättyjä · avataan klo 18", "#f2c200", "#3a1e0e"],
@@ -30,22 +29,19 @@ export const KIOSK_SIGNS: [string, string, string, string][] = [
   ["PORO-PEKAN KOJU", "Käristys · kiinni / closed", "#4a2a1a", "#ffd34a"],
 ];
 
-export type Rect = [number, number, number, number]; // u0, v0, u1, v1
+export type Rect = [number, number, number, number];
 
 export interface SignAtlas {
   texture: THREE.CanvasTexture;
   rect: Record<string, Rect>;
 }
 
-/** real-place labels drawn into the atlas below the fixed block: OSM street names, direction boards towards
- * real targets, OSM piste numbers, official lift refs, the G.2 start banner and taxi-stand signs. Keys: see labelKey. */
 export interface SignLabels {
   streets: string[];
   dirs: { text: string; brown: boolean }[];
   pistes: { ref: string; color: string }[];
   lifts: string[];
 }
-/** atlas key of a real-place label */
 export const labelKey = {
   street: (name: string) => "st:" + name,
   dir: (text: string) => "dir:" + text,
@@ -56,7 +52,6 @@ export const labelKey = {
 };
 
 export function buildSignAtlas(labels?: SignLabels): SignAtlas {
-  // shelf-pack the real-place labels below the fixed 2048 x 1024 block, then size the canvas to fit
   type Item = { key: string; w: number; h: number; draw: (x: number, y: number) => void };
   const items: Item[] = [];
   const packed: { it: Item; x: number; y: number }[] = [];
@@ -100,7 +95,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       g.strokeRect(x + 6, y + 6, 84, 84);
       text("TAXI", x + 48, y + 51, 28, "#fff");
     });
-    // first into the band the generic street / direction boards used (y 608-940, not drawn with real labels), then below
     let x = 0,
       y = REUSE_Y0,
       rowH = 0;
@@ -137,7 +131,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.textBaseline = "middle";
     g.fillText(s, x, y, maxW);
   };
-  // a Finnish-style board: coloured, white inner border, white text
   function board(x: number, y: number, w: number, h: number, bg: string, s: string, px: number): void {
     g.fillStyle = bg;
     g.fillRect(x, y, w, h);
@@ -149,7 +142,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
   g.fillStyle = "#808080";
   g.fillRect(0, 0, W, H);
 
-  // ---- trail map (640 x 448)
   {
     const x0 = 0,
       y0 = 0,
@@ -160,7 +152,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     sky.addColorStop(1, "#eef4fb");
     g.fillStyle = sky;
     g.fillRect(x0, y0, w, h);
-    // fell silhouette
     g.fillStyle = "#f7fbff";
     g.beginPath();
     g.moveTo(x0, y0 + h);
@@ -168,7 +159,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.bezierCurveTo(x0 + 420, y0 + 95, x0 + 520, y0 + 220, x0 + w, y0 + 300);
     g.lineTo(x0 + w, y0 + h);
     g.fill();
-    // forest dots
     const r = rng(5);
     for (let i = 0; i < 900; i++) {
       const fx = r() * w,
@@ -181,7 +171,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       g.lineTo(x0 + fx + 3, y0 + fy + 3);
       g.fill();
     }
-    // pistes from the summit
     const cols = ["#2e9e44", "#1f5fd1", "#1f5fd1", "#d12a2a", "#1f5fd1", "#111", "#d12a2a", "#2e9e44", "#1f5fd1"];
     g.lineCap = "round";
     cols.forEach((col, i) => {
@@ -196,7 +185,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       g.bezierCurveTo(sx + (i - 4) * 30, sy + 120, ex + (r() - 0.5) * 80, ey - 140, ex, ey);
       g.stroke();
     });
-    // lifts
     g.strokeStyle = "#222";
     g.lineWidth = 2.5;
     g.setLineDash([10, 5]);
@@ -231,7 +219,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     reg("map", x0, y0, w, h);
   }
 
-  // ---- banners (640 x 160)
   const banner = (name: string, x: number, y: number, bg: string, fg: string, s: string, sub?: string) => {
     g.fillStyle = bg;
     g.fillRect(x, y, 640, 160);
@@ -249,11 +236,9 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
   banner("sculpture", 640, 320, "#e8eef6", "#13233f", "LUMIVEISTOS", "Snow sculpture · Do not lick");
   banner("welcome", 1280, 320, "#8b1a1a", "#fff", "HYVÄÄ JOULUA!", "Merry Christmas from Levi");
 
-  // ---- flags (192 x 128)
   {
     let x = 0;
     const y = 448;
-    // Finland
     g.fillStyle = "#ffffff";
     g.fillRect(x, y, 192, 128);
     g.fillStyle = "#003580";
@@ -261,7 +246,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.fillRect(x, y + 49, 192, 30);
     reg("flag_fi", x, y, 192, 128);
     x += 192;
-    // Levi
     g.fillStyle = "#0c2f6b";
     g.fillRect(x, y, 192, 128);
     text("LEVI", x + 96, y + 64, 62, "#ffffff");
@@ -269,21 +253,18 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.fillRect(x, y + 110, 192, 18);
     reg("flag_levi", x, y, 192, 128);
     x += 192;
-    // Lapland
     g.fillStyle = "#d8262f";
     g.fillRect(x, y, 192, 128);
     text("LAPLAND", x + 96, y + 52, 34, "#fff");
     text("kaamos · polar night", x + 96, y + 90, 20, "#ffe9a0");
     reg("flag_lapland", x, y, 192, 128);
     x += 192;
-    // FIS-style race flag
     g.fillStyle = "#ffd200";
     g.fillRect(x, y, 192, 128);
     text("WORLD CUP", x + 96, y + 64, 30, "#111");
     reg("flag_cup", x, y, 192, 128);
   }
 
-  // ---- piste signs (128 x 128) at y=448, x from 768
   {
     const cols: [string, string][] = [
       ["green", "#2e9e44"],
@@ -303,7 +284,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       text(String(3 + i * 5), x + 64, y + 66, 56, "#fff");
       reg("piste_" + n, x, y, 128, 128);
     });
-    // bus stop
     let x = 1280;
     const y = 480;
     g.fillStyle = "#ffd200";
@@ -321,7 +301,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.arc(x + 86, y + 88, 8, 0, Math.PI * 2);
     g.fill();
     reg("bus", x, y, 128, 128);
-    // parking
     x += 128;
     g.fillStyle = "#1a4ea8";
     g.fillRect(x, y, 128, 128);
@@ -330,13 +309,11 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.strokeRect(x + 8, y + 8, 112, 112);
     text("P", x + 64, y + 68, 96, "#fff");
     reg("parking", x, y, 128, 128);
-    // info
     x += 128;
     g.fillStyle = "#1a4ea8";
     g.fillRect(x, y, 128, 128);
     text("i", x + 64, y + 68, 96, "#fff");
     reg("info", x, y, 128, 128);
-    // heater-post label / no entry for cars style "kevyt liikenne"
     x += 128;
     g.fillStyle = "#1a4ea8";
     g.beginPath();
@@ -346,8 +323,7 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     reg("walk", x, y, 128, 128);
   }
 
-  // ---- street name signs (384 x 80), Finnish style: blue with white text and border
-  const real = !!labels && labels.streets.length > 0; // real labels replace the generic street / direction boards
+  const real = !!labels && labels.streets.length > 0;
   if (!real)
     STREET_NAMES.forEach((s, i) => {
       const x = (i % 5) * 384,
@@ -360,7 +336,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       text(s, x + 192, y + 42, 42, "#fff", "center", 350);
       reg("street" + i, x, y, 384, 80);
     });
-  // ---- direction signs (384 x 80), brown "service" signs / blue route signs
   if (!real)
     DIRECTIONS.forEach((s, i) => {
       const x = (i % 5) * 384,
@@ -374,7 +349,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       reg("dir" + i, x, y, 384, 80);
     });
 
-  // closed kiosk / market-hut signs (384 x 80) for the open-area dressing (src/world/openYards/dress.ts)
   if (YARDS_ENABLED)
     KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
       const x = i * 384,
@@ -389,7 +363,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       reg("kiosk" + i, x, y, 384, 80);
     });
 
-  // the real-place labels
   for (const { it, x, y } of packed) {
     it.draw(x, y);
     reg(it.key, x, y, it.w, it.h);

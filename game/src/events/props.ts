@@ -27,15 +27,11 @@ const _s = new THREE.Vector3();
 export class InstBatch {
   readonly mesh: THREE.InstancedMesh;
   n = 0;
-  /** optional filter (ended-happening wind-down: drops instances once they're out of view) */
   gate: ((b: InstBatch, x: number, y: number, z: number) => boolean) | null = null;
-  /** the last add() went in (tint() only colours added instances) */
   ok = false;
-  /** footprint in the instance frame, flat [lx, lz, hw, hd, …] (hd 0 = circle of radius hw): solid while drawn */
   solid: number[] | null = null;
   private sol: number[] = [];
   private solPub: number[] = [];
-  /** optional top height per footprint (scaled by sy; 0 = solid, not climbable): stand on / vault it */
   solidH: number[] | null = null;
   private solH: number[] = [];
   private solHPub: number[] = [];
@@ -63,7 +59,7 @@ export class InstBatch {
     this.ok = true;
     _q.setFromEuler(_e.set(pitch, yaw, roll, "YXZ"));
     this.mesh.setMatrixAt(this.n++, _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
-    const f = this.solid; // world footprint of this instance
+    const f = this.solid;
     if (f && !pitch && !roll) {
       const c = Math.cos(yaw),
         si = Math.sin(yaw);
@@ -77,14 +73,13 @@ export class InstBatch {
   }
   end(): void {
     if (this.solid) {
-      // publish this frame's footprints (double-buffered: the sim may read them between frames)
       const t = this.solPub;
       this.solPub = this.sol;
       this.sol = t;
       const th = this.solHPub;
       this.solHPub = this.solH;
       this.solH = th;
-      setThinSolids(this.mesh.name, this.solPub, this.solidH ? this.solHPub : undefined); // heights
+      setThinSolids(this.mesh.name, this.solPub, this.solidH ? this.solHPub : undefined);
     }
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
@@ -93,10 +88,8 @@ export class InstBatch {
 }
 
 const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
-/** Snow-white material that still reads at night. */
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 
-// ---------------------------------------------------------------- geometries
 function reindeerBody(): THREE.BufferGeometry {
   const brown = C("#6b4a2e"),
     light = C("#d9cbb0"),
@@ -134,7 +127,6 @@ function reindeerBody(): THREE.BufferGeometry {
   }
   return protoGeo(parts);
 }
-/** One leg, pivot at the hip (y = 0 at hip, hangs down 0.95). */
 function reindeerLeg(): THREE.BufferGeometry {
   return protoGeo([
     { geo: cyl(0.06, 0.08, 0.8, 5).translate(0, -0.4, 0), color: C("#5a3d26") },
@@ -159,11 +151,6 @@ function sleigh(): THREE.BufferGeometry {
     { geo: box(0.04, 0.04, 1.6).translate(0, 0.7, -1.7), color: wood },
   ]);
 }
-/**
- * The tour coach's open front door (the coach itself is the traffic coach model now, src/events/bus.ts):
- * the lit doorway, the two leaves folded out, the step. In the coach's own frame (origin on the road under its
- * middle, forward = -z, the door on its right at z = -5.15), so it is added at the coach's pose.
- */
 function bus(): THREE.BufferGeometry {
   const lit = C("#ffe2a8"),
     frame = C("#16181c"),
@@ -180,7 +167,6 @@ function pole(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.03, 0.03, 1.8, 5).translate(0, 0.9, 0), color: C("#ffffff") }]);
 }
 function gateFlag(): THREE.BufferGeometry {
-  // subdivided so the billow shader (render/flagCloth.ts, "gate") can bend it between the poles
   return protoGeo([{ geo: new THREE.BoxGeometry(0.9, 0.6, 0.02, 8, 4, 1).translate(0, 1.4, 0), color: C("#ffffff") }]);
 }
 function suitcase(): THREE.BufferGeometry {
@@ -214,7 +200,6 @@ function banner(): THREE.BufferGeometry {
 function snowBlock(): THREE.BufferGeometry {
   return protoGeo([{ geo: box(1, 1, 1).translate(0, 0.5, 0), color: C("#f4f8ff") }]);
 }
-/** Four sculptures, built bottom-up (scaled in y by build progress). */
 function sculptureGeos(): THREE.BufferGeometry[] {
   const w = C("#f4f8ff"),
     ice = C("#bfe4ff"),
@@ -275,7 +260,6 @@ function steamStack(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.6, 0.8, 0.9, 8).translate(0, 0.45, 0), color: C("#3a3a40") }]);
 }
 
-/** Big-air kicker: snow wedge, lip at z = 0, in-run ramp rising from z = +len; forward is -z. */
 function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   const N = 8;
   const prof: [number, number][] = [];
@@ -290,16 +274,13 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   for (let i = 0; i < N; i++) {
     const [z0, y0] = prof[i],
       [z1, y1] = prof[i + 1];
-    // top (snow), facing up/back
     tri([-hw, y0, z0], [hw, y0, z0], [hw, y1, z1]);
     tri([-hw, y0, z0], [hw, y1, z1], [-hw, y1, z1]);
-    // sides
     tri([-hw, base, z0], [-hw, y0, z0], [-hw, y1, z1]);
     tri([-hw, base, z0], [-hw, y1, z1], [-hw, base, z1]);
     tri([hw, base, z0], [hw, y1, z1], [hw, y0, z0]);
     tri([hw, base, z0], [hw, base, z1], [hw, y1, z1]);
   }
-  // vertical front face under the lip
   tri([-hw, base, 0], [-hw, H, 0], [hw, H, 0]);
   tri([-hw, base, 0], [hw, H, 0], [hw, base, 0]);
   const g = new THREE.BufferGeometry();
@@ -359,13 +340,11 @@ export class EventProps {
     this.stalls = new InstBatch(stall(), lam, 4, "ev-stalls");
     this.stoves = new InstBatch(steamStack(), lam, 2, "ev-stoves");
     this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");
-    // solid while drawn for walkers, skiers, vehicles, NPC skiers / walkers and animals (World.collide via
-    // src/world/thinSolids.ts setThinSolids); kickers, gates, sleighs and suitcases stay walk-through
     this.stalls.solid = [0, 0, 1.3, 0.45, -1.25, 0.4, 0.06, 0, 1.25, 0.4, 0.06, 0];
     this.huts.solid = [0, 0, 1.5, 1.2, 0, -1.4, 1.55, 0.25];
     this.banners.solid = [-3, 0, 0.07, 0, 3, 0, 0.07, 0];
     this.blocks.solid = [0, 0, 0.5, 0.5];
-    this.stalls.solidH = [1.0, 0, 0]; // counter top; posts / banner poles / stoves stay solid walls (a slap)
+    this.stalls.solidH = [1.0, 0, 0];
     this.huts.solidH = [2.6, 1.0];
     this.blocks.solidH = [1.0];
     this.stoves.solid = [0, 0, 0.8, 0];
@@ -393,7 +372,6 @@ export class EventProps {
       this.stoves,
       this.kickers,
     ];
-    // per-instance colours for gate flags & suitcases
     for (const b of [this.flags, this.cases]) b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3);
     for (const b of this.all) this.group.add(b.mesh);
   }
@@ -401,14 +379,12 @@ export class EventProps {
   begin(): void {
     for (const b of this.all) b.begin();
   }
-  /** Filter for every batch's add() (null = draw everything). */
   setGate(g: InstBatch["gate"]): void {
     for (const b of this.all) b.gate = g;
   }
   end(): void {
     for (const b of this.all) b.end();
   }
-  /** Per-instance colour for the instance just added. */
   tint(b: InstBatch, c: THREE.Color): void {
     const idx = b.n - 1;
     if (idx >= 0 && b.ok) {
@@ -417,7 +393,6 @@ export class EventProps {
     }
   }
 
-  /** A reindeer at (x,y,z) facing yaw, galloping with phase (0 = standing). */
   reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number): void {
     const bob = run * Math.abs(Math.sin(phase)) * 0.12;
     this.deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);

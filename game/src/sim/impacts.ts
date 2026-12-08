@@ -64,14 +64,13 @@ const FLATTENED = [
   "You're on the bonnet, then you're not. Mostly bruised pride.",
 ];
 
-/** A vehicle the player drives hit something alive at `kmh`. */
 export function runOver(s: SimState, what: HitWhat, kmh: number): void {
   const d = driveOf(s);
   const b = brawlState(s);
   const st = s.stats;
   const heat = what === "deer" ? 6 : what === "player" ? 10 : what === "patrol" ? 35 : 22;
   d.heat = clamp(d.heat + heat * (kmh > 30 ? 1.3 : 1), 0, 100);
-  if (d.heat > 55) d.policeCd = Math.min(d.policeCd, 2); // somebody called 112
+  if (d.heat > 55) d.policeCd = Math.min(d.policeCd, 2);
   st.fun += what === "deer" ? 3 : 5;
   b.dignity = clamp(b.dignity - 2, 0, 100);
   if (d.msgCd <= 0 || what === "deer") {
@@ -81,7 +80,6 @@ export function runOver(s: SimState, what: HitWhat, kmh: number): void {
   }
 }
 
-/** A driven vehicle knocked a prop over. */
 export function smashProp(s: SimState, kind: string, kmh: number): void {
   const d = driveOf(s);
   s.stats.fun += kind === "snowman" ? 2 : 1;
@@ -100,10 +98,6 @@ export function smashProp(s: SimState, kind: string, kmh: number): void {
   }
 }
 
-/**
- * The skiing / walking player crashed into something (person, reindeer, prop, tree). Big hits put the
- * player into the "crashed" tumble with a slide of (vx, vz).
- */
 export function skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): void {
   const p = s.player;
   const b = brawlState(s);
@@ -121,7 +115,7 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
       p.trip = { t: 0, dur: 0.42, ang: h };
       p.wobble = Math.max(p.wobble ?? 0, 0.55);
     }
-    void line; // falls are shown, not told
+    void line;
   }
   p.vx = vx;
   p.vz = vz;
@@ -134,18 +128,12 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   }
 }
 
-/** Fast impacts knock walkers down; ordinary bumps stay recoverable on their feet. */
 export function walkCollisionDownTime(speed: number): number {
   const impact = Number.isFinite(speed) ? Math.max(0, speed) : 0;
   if (impact < 5.8) return 0;
   return 1.1 + clamp((impact - 5.8) * 0.55, 0, 1.1);
 }
 
-/**
- * Riding a reindeer into somebody (src/drive/impacts.ts ridePeople): the skier's consequences (skiCrash's heat /
- * dignity / fun for knocking a person down, a patrol more), scaled by k (a trot bump ~0.5, bowled over at the gallop 1).
- * The rider stays up (the reindeer's own spook / buck rules decide that). Not car-level heat.
- */
 export function rideInto(s: SimState, what: HitWhat, k: number): void {
   const b = brawlState(s);
   b.dignity = clamp(b.dignity - 4 * k, 0, 100);
@@ -155,10 +143,6 @@ export function rideInto(s: SimState, what: HitWhat, k: number): void {
   b.calm = 0;
 }
 
-/**
- * The player (on foot / skis) got hit by a vehicle (NPC traffic or another player's car).
- * Skiers tumble ("crashed"), walkers get flattened like a brawl knockdown. Velocity (vx, vz) = the launch.
- */
 export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
   const p = s.player;
   const b = brawlState(s);
@@ -178,8 +162,6 @@ export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text
   p.vz = vz;
   s.stats.fun += 3;
 }
-
-// ---------------------------------------------------------------- reindeer strikes (src/drive/impacts.ts carDeer)
 
 export type DeerOutcome = "nudge" | "down" | "bonnet" | "thrown" | "kick";
 const DEER_LINES: Record<DeerOutcome, string[]> = {
@@ -217,10 +199,6 @@ export function hitDeer(s: SimState, kmh: number, outcome: DeerOutcome): void {
   toast(s, pick(s, DEER_LINES[outcome]), outcome === "nudge" ? "info" : "bad");
 }
 
-/**
- * Snowmobile vs reindeer at speed: the sled stops hard, the rider keeps going (over the handlebars), then
- * the usual "crashed" tumble (sim/fall.ts). (vx, vz) = the rider's velocity, the sled keeps (svx, svz).
- */
 export function deerThrowRider(s: SimState, w: SimWorld, v: VehicleState, vx: number, vz: number, svx: number, svz: number): void {
   const p = s.player;
   if (p.mode !== "drive") return;
@@ -229,7 +207,6 @@ export function deerThrowRider(s: SimState, w: SimWorld, v: VehicleState, vx: nu
   v.vz = svz;
   v.speed = svx * -Math.sin(v.yaw) + svz * -Math.cos(v.yaw);
   v.rolling = true;
-  // off over the handlebars
   const l = Math.hypot(vx, vz) || 1;
   p.x = v.x + (vx / l) * 1.2;
   p.z = v.z + (vz / l) * 1.2;

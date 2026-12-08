@@ -1,9 +1,4 @@
 // Road surfaces as real geometry: OSM road polylines draped on the terrain as ribbons with crisp edges,
-// round caps / joins, ploughed packed-snow material with tyre tracks along the road, sanded wheel tracks,
-// faint centre line on main roads; footpaths and snowmobile tracks as soft-edged lighter ribbons with
-// footprints; trodden paths to front doors; packed-snow parking pads beside service roads.
-//
-// Heights are recomputed in the vertex shader from the same height texture as the terrain (bilinear inside
 // the near-field detail patch, max(bilinear, coarse mesh) elsewhere) so the ribbons never sink into either.
 import * as THREE from "three";
 import type { Pt, RoadKind, WorldFeatures } from "../types";
@@ -16,9 +11,7 @@ import { RoadDeck } from "./roadDeck";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
-/** Lift above the terrain (m) by kind: wider roads on top at junctions. */
 const LIFT = [0.12, 0.1, 0.085, 0.05, 0.06, 0.075];
-/** Chunk sizes (m): roads are visible from far, paths only nearby. */
 const ROAD_CHUNK = 900,
   PATH_CHUNK = 450;
 const PATH_RANGE = 750;
@@ -36,8 +29,8 @@ export interface ParkingBay {
 class Buf {
   pos: number[] = [];
   nor: number[] = [];
-  r: number[] = []; // u across (-1..1), v along (m), kind, half width
-  d: number[] = []; // direction x, z, lift
+  r: number[] = [];
+  d: number[] = [];
   idx: number[] = [];
   get verts(): number {
     return this.pos.length / 3;
@@ -53,7 +46,6 @@ export class RoadSurface {
   private roadBufs = new Map<number, Buf>();
   private pathBufs = new Map<number, Buf>();
   streets: StreetStats | null = null;
-  /** the drawn deck heights above the terrain, for World.heightAt */
   readonly deck: RoadDeck;
 
   constructor(
@@ -71,7 +63,6 @@ export class RoadSurface {
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
-      // the pedestrian core is packed snow from wall to wall: its named lanes are drawn ~8 m wide (drawing only)
       const wide =
         k === 3 &&
         (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") &&
@@ -80,7 +71,6 @@ export class RoadSurface {
       if (k <= 2) this.counts.roadKm += km;
       else this.counts.pathKm += km;
     });
-    // trodden paths from front doors to the nearest road
     for (const d of doors) {
       let x = d.x,
         z = d.z,
@@ -111,7 +101,6 @@ export class RoadSurface {
       this.counts.doorPaths++;
     }
     for (const b of bays) this.pad(b);
-    // the worn street layer's wear map, read by the road shader
     if (STREETS_ENABLED) this.streets = buildStreetWear(f, q, doors, bays);
     this.counts.roadKm = Math.round(this.counts.roadKm);
     this.counts.pathKm = Math.round(this.counts.pathKm);
@@ -225,7 +214,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   }
 
   update(camera: THREE.Camera, dt: number): void {
-    // weather, season and graphics tier into the street layer
     if (STREETS_ENABLED) updateStreets(dt);
     const p = camera.position;
     for (const c of this.chunks) {
@@ -257,7 +245,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return b.verts - 1;
   }
 
-  /** Half-disc (or full disc) fan: rim at angle φ is p + hw (t cos φ + n sin φ), u = sin φ, v = v0 + hw cos φ * sgn. */
   private fan(b: Buf, x: number, z: number, tx: number, tz: number, hw: number, v0: number, kind: number, lift: number, full: boolean): void {
     const nx = -tz,
       nz = tx;
@@ -275,7 +262,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       prev = r;
     }
     if (full) {
-      // close the circle: angles π/2..π
       for (let i = 1; i <= 4; i++) {
         const a = Math.PI / 2 + (Math.PI / 2) * (i / 4);
         const ca = Math.cos(a),
@@ -287,10 +273,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     }
   }
 
-  /** Drape one polyline as a ribbon of half width hw; returns its length. */
   private ribbon(pts: Pt[], kind: number, hw: number, seed: number, caps = true): number {
     const hf = this.hf;
-    // 1. resample every ~2 m, always keeping the original vertices
     const xs: number[] = [],
       zs: number[] = [],
       vs: number[] = [],
@@ -319,7 +303,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     const n = xs.length;
     if (n < 2 || total < 0.5) return 0;
     const closed = Math.hypot(xs[0] - xs[n - 1], zs[0] - zs[n - 1]) < 0.5 && n > 3;
-    // 2. tangents (mitred at corners)
     const tx = new Float32Array(n),
       tz = new Float32Array(n),
       mit = new Float32Array(n),
@@ -356,7 +339,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       mit[i] = 1 / cosHalf;
       sharp.push(i > 0 && i < n - 1 && a[0] * c[0] + a[1] * c[1] < 0.8);
     }
-    // 3. simplify: keep a station only where the terrain or the direction needs it
     const across = kind <= 2 ? [-1, 0, 1] : [-1, 1];
     const H = (i: number, s: number) => hf.heightAt(xs[i] - tz[i] * hw * mit[i] * s, zs[i] + tx[i] * hw * mit[i] * s);
     const keep: number[] = [0];
@@ -385,9 +367,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       keep.push(best);
       k = best;
     }
-    // 4. emit
     const lift0 = LIFT[kind] + ((seed * 7) % 3) * 0.004;
-    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015); // the same lift (lower over the last 8 m of an open end)
+    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015);
     const mid = keep[Math.floor(keep.length / 2)];
     const b = this.buf(kind, xs[mid], zs[mid]);
     const cols = across.length;
@@ -452,7 +433,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   }
 }
 
-/** Road surface shading (replaces map_fragment). Defines `perp` and `gro` for the normal tweak. */
 const ROAD_F = `
 float u = vR.x, v = vR.y, hw = vR.w;
 int kind = int(vR.z + 0.5);

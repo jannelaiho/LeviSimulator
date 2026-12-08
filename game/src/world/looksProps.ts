@@ -1,8 +1,4 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
-// id moves): Levin tori (the spawn hotel's square: terraced slate planters with timber bench edges, a ramp, wing
-// lamps, bins, a heater post, a statue, block paving under trodden snow) and the pedestrian core (lantern lamps,
-// A-frame boards, ski racks, picnic tables, fat bikes, light strings across the street).
-// Reference photos were used for shapes and colours only.
 import * as THREE from "three";
 import type { Pt } from "../types";
 import type { YardKit } from "./openYards/dress";
@@ -24,12 +20,8 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export interface LooksExtra {
   group: THREE.Group;
   lights: LightSource[];
-  /** solid circles placed by the dressing (for counting) */
 }
 
-// ------------------------------------------------------------------ prototypes
-
-/** Extruded footprint (local x / z, front = +z) from h0 to h1. */
 function prism(poly: Pt[], h0: number, h1: number, bevel = 0): THREE.BufferGeometry {
   const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
   const g = new THREE.ExtrudeGeometry(sh, {
@@ -54,8 +46,6 @@ function ringPrism(poly: Pt[], kOut: number, kIn: number, h0: number, h1: number
   return g;
 }
 
-/** The planter's timber rim (its bench edge): outer edge as a scale of the footprint, thickness (m), and how far in
- * from the outer edge a sitter's hips are (m) so the thighs rest on it and the knees clear it. */
 const RIM_OUT = 1.06;
 const RIM_T = 0.07;
 const RIM_HIP_IN = 0.2;
@@ -77,7 +67,6 @@ function planterProto(poly: Pt[], h: number, upper: boolean, skirt: number): Pro
   return new Proto(parts);
 }
 
-/** Modern grey lamp post with two curved wing-shaped heads. */
 function wingLampProto(): { body: Proto; glow: Proto } {
   const parts: Part[] = [{ geo: cyl(0.08, 0.11, 6.4, 8, 0, 3.2, 0), color: GREY }];
   for (const s of [-1, 1]) {
@@ -102,7 +91,6 @@ function wingLampProto(): { body: Proto; glow: Proto } {
   };
 }
 
-/** Black lantern-style street lamp on a post (the pedestrian core). */
 function lanternProto(): { body: Proto; glow: Proto } {
   const body = new Proto([
     { geo: cyl(0.06, 0.09, 3.4, 8, 0, 1.7, 0), color: BLACK },
@@ -163,7 +151,6 @@ function fatBikeProto(paint: string): Proto {
   ]);
 }
 
-/** Life-size reindeer statue painted like a cow (a parody touch on the square). */
 function cowDeerProto(): Proto {
   const W = C("#f2f0ea"),
     K = C("#141414"),
@@ -191,8 +178,6 @@ function cowDeerProto(): Proto {
   return new Proto(parts);
 }
 
-// ------------------------------------------------------------------ Levin tori
-
 function tori(k: YardKit, x: LooksExtra): void {
   const road = k.f.roads.find((r) => r.name === "Levin tori");
   const home = k.f.spawns.find((s) => s.id === "village");
@@ -208,8 +193,8 @@ function tori(k: YardKit, x: LooksExtra): void {
   cz /= poly.length;
   const r = lookRng("levintori", 1);
   const keep = (px: number, pz: number, rad: number): boolean => {
-    if (Math.hypot(px - home.x, pz - home.z) < 7 + rad) return false; // spawn / hotel door
-    if (k.q.nearBuilding(px, pz, rad + 3.2)) return false; // facades: doors, meeting-room door, rack
+    if (Math.hypot(px - home.x, pz - home.z) < 7 + rad) return false;
+    if (k.q.nearBuilding(px, pz, rad + 3.2)) return false;
     for (const d of k.doors) if (Math.hypot(d.x - px, d.z - pz) < rad + 3.5) return false;
     return true;
   };
@@ -223,9 +208,7 @@ function tori(k: YardKit, x: LooksExtra): void {
     }
     return !k.occ.hit(px, pz, rad * 0.6);
   };
-  // ---- paving: concrete blocks under trodden packed snow (one textured mesh over the square)
   x.group.add(pavingMesh(poly, k.hf));
-  // ---- planters: up to three angular terraced beds where the square is free
   const spots: [number, number, number][] = [];
   for (const rad of [4.2, 3.4, 2.8]) {
     let best: [number, number] | null = null,
@@ -254,7 +237,6 @@ function tori(k: YardKit, x: LooksExtra): void {
       p.push([Math.cos(a) * rr, Math.sin(a) * rr]);
     }
     const h = 0.48;
-    // level on sloping paving: standing on the corners' mean height, the slate reaching below the lowest corner
     const gs = p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az));
     const base = gs.reduce((a, b) => a + b, 0) / gs.length;
     const dy = base - k.hf.heightAt(px, pz);
@@ -263,8 +245,6 @@ function tori(k: YardKit, x: LooksExtra): void {
     k.q.addCircle(px, pz, rad * 0.82, h + (upper ? 0.6 : 0.07));
     k.occ.add(px, pz, rad);
     k.avoid.push(px, pz, rad + 1);
-    // timber bench edges: one seat per long outer edge, the hips on the timber just in from its outer edge; the rim
-    // is level, so where the paving rises or falls under it the seat height differs along it (src/world/seats.ts)
     for (let j = 0; j < n; j++) {
       const [ax, az] = p[j],
         [bx, bz] = p[(j + 1) % n];
@@ -284,7 +264,6 @@ function tori(k: YardKit, x: LooksExtra): void {
       statue = true;
       k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
     }
-    // a low ramp alongside the first planter (decorative, the bench edge stays sit-able)
     if (i === 0) {
       const a = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]);
       const L = 6,
@@ -323,7 +302,6 @@ function tori(k: YardKit, x: LooksExtra): void {
       }
     }
   });
-  // ---- wing lamps, bins, heater post round the square
   const ring = (rad: number, n: number, fn: (px: number, pz: number) => boolean) => {
     for (let j = 0, done = 0; j < 24 && done < n; j++) {
       const a = r() * Math.PI * 2,
@@ -370,7 +348,6 @@ function tori(k: YardKit, x: LooksExtra): void {
   console.info("[looks] tori planters", JSON.stringify(spots.map((q) => q.map((v) => Math.round(v)))), "square centre", Math.round(cx), Math.round(cz));
 }
 
-/** Concrete block paving with packed snow over it, worn through along trodden lines (alpha = snow cover). */
 function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }): THREE.Mesh {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 256;
@@ -429,15 +406,12 @@ function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }):
   return m;
 }
 
-// ------------------------------------------------------------------ pedestrian core
-
 function core(k: YardKit, x: LooksExtra): void {
   const cs = new CoreStreets(k.f.roads);
   const s = cs.segs;
   const r = lookRng("corestreets", 1);
   const lan = lanternProto();
   const doorNear = (px: number, pz: number, d: number) => k.doors.some((q) => Math.hypot(q.x - px, q.z - pz) < d);
-  // lanterns: every ~16 m along the core lanes, alternating sides
   let n = 0,
     side = 1;
   for (let i = 0; i < s.length; i += 5) {
@@ -467,13 +441,12 @@ function core(k: YardKit, x: LooksExtra): void {
     }
   }
   k.count("lanterns", n);
-  // venue doors on the core lanes: A-frames, racks, picnic tables, fat bikes, light strings across the street
   let strings = 0;
   for (const d of k.doors) {
     if (!d.venue || cs.dist(d.x, d.z) > 7.5) continue;
     const h = hashStr(d.venue.id, 3);
     const ax = -d.nz,
-      az = d.nx; // along the wall
+      az = d.nx;
     const tryPut = (along: number, out: number, rad: number, fn: (px: number, pz: number, yaw: number) => void) => {
       for (const sgn of [1, -1]) {
         const px = d.x + ax * along * sgn + d.nx * out,
@@ -505,7 +478,6 @@ function core(k: YardKit, x: LooksExtra): void {
         k.put(fatBikeProto(["#c2362c", "#2f6fa8", "#e0a020", "#2b2b2b"][h % 4]), px, pz, yaw + Math.PI / 2);
         k.q.addBox(px, pz, 0.8, 0.2, yaw + Math.PI / 2, 1.0);
       });
-    // a light string from above this door across the street to the facade opposite
     if (strings < 24) {
       for (let t = 4; t <= 16; t += 0.5) {
         const px = d.x + d.nx * t,
@@ -523,7 +495,6 @@ function core(k: YardKit, x: LooksExtra): void {
   k.count("coreStrings", strings);
 }
 
-/** Entry point (props.ts, after every other prop). */
 export function placeLooks(k: YardKit, x: LooksExtra): void {
   tori(k, x);
   core(k, x);

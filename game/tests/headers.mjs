@@ -1,6 +1,4 @@
 // HTTP checks for the static-asset setup (wrangler.jsonc assets + public/_headers + worker/index.ts), no browser:
-//   node tests/headers.mjs [BASE]       BASE default http://127.0.0.1:8787 (a `wrangler dev` of a fresh build)
-// Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 const BASE = (process.argv[2] || process.env.E2E_BASE || "http://127.0.0.1:8787").replace(/\/$/, "");
 let bad = 0;
 const ok = (c, m) => {

@@ -1,7 +1,4 @@
 // Wind-blown snow heaped against buildings: soft, uneven drifts on the lee walls (prevailing wind
-// towards +x/+z, as on the fell) and smaller ones on the side walls, so houses sit *in* the snow instead of on
-// a flat plane. Built on top of town.ts's thin uniform skirt; doorways, roads and yard props are left clear.
-// Merged per 300 m chunk, hidden by distance.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -15,7 +12,6 @@ const CHUNK = 300;
 const RANGE = 650;
 const WIND = new THREE.Vector2(0.8, 0.6);
 const SNOW = C("#eef3fa");
-// across the drift: [fraction of depth, fraction of height]
 const PROF: [number, number][] = [
   [-0.03, 1],
   [0.22, 0.93],
@@ -41,7 +37,6 @@ export class WallDrifts {
     this.group.name = "wall-drifts";
     applyGlow(this.material, glowU, hf.half, { scale: 1 });
     const set = new Chunked(CHUNK, hf.half);
-    // doors in a coarse grid
     const dg = new Map<number, DoorInfo[]>();
     const dk = (x: number, z: number) => Math.floor(z / 16) * 100003 + Math.floor(x / 16);
     for (const d of doors) {
@@ -77,11 +72,10 @@ export class WallDrifts {
           nx = -nx;
           nz = -nz;
         }
-        const lee = nx * wind.x + nz * wind.y; // > 0: wall faces downwind, snow piles up here
+        const lee = nx * wind.x + nz * wind.y;
         const amount = 0.3 + 0.8 * Math.max(0, lee);
-        if (lee < -0.55) continue; // windward walls are scoured bare
+        if (lee < -0.55) continue;
         const depth = 1.3 + 2.0 * Math.max(0, lee);
-        // walk the wall, splitting into runs around doors / roads / props
         const step = 0.8;
         const n = Math.max(2, Math.ceil(len / step) + 1);
         let run: { x: number; z: number; h: number; d: number }[] = [];
@@ -95,7 +89,6 @@ export class WallDrifts {
             z = az + uz * s;
           const s2 = s + i * 13.7 + seed;
           const noise = 0.6 + 0.25 * Math.sin(s2 * 0.9) + 0.15 * Math.sin(s2 * 2.3 + 1.3);
-          // corners: the drift wraps round and thins out
           const ends = Math.min(1, 0.45 + Math.min(s, len - s) / 2.5);
           const h = 0.95 * amount * noise * ends;
           const d = depth * (0.75 + 0.35 * noise) * (0.6 + 0.4 * ends);
@@ -126,12 +119,10 @@ export class WallDrifts {
     }
   }
 
-  /** One smooth drift along a wall run: rows across the drift (PROF), vertices draped on the terrain. */
   private strip(set: Chunked, hf: Heightfield, run: { x: number; z: number; h: number; d: number }[], nx: number, nz: number): void {
     const cols = PROF.length;
     const pos: number[] = [];
     const idx: number[] = [];
-    // taper the first / last sample to nothing so runs end softly
     run[0].h *= 0.2;
     run[run.length - 1].h *= 0.2;
     run[0].d *= 0.5;
@@ -154,7 +145,6 @@ export class WallDrifts {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    // winding depends on the wall direction: make the normals point up
     const na = g.getAttribute("normal") as THREE.BufferAttribute;
     let up = 0;
     for (let i = 0; i < na.count; i++) up += na.getY(i);

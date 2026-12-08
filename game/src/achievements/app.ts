@@ -14,12 +14,9 @@ import type { CharAch, Owed } from "./engine";
 export interface AchAppHost {
   data: () => CharAch | null;
   targets: () => Targets;
-  /** hand over owed rewards; returns a short line on what arrived / what waits */
   claim: (list: Owed[]) => string;
   lookName: (id: string) => string;
-  /** false in a debug session (nothing is earned) */
   live: boolean;
-  /** the daily challenges' "Today" section (src/daily/ui.ts), drawn first on the home screen */
   today?: (() => string) | null;
   todayBind?: (root: HTMLElement) => void;
 }
@@ -64,7 +61,6 @@ html.touch .ac-btn{min-height:44px;min-width:72px}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** "25 km", "once", "10 drinks", "1 bufo pack" */
 export function fmtNeed(d: AchDef, n: number): string {
   if (!Number.isFinite(n)) return "all of them";
   const u = d.unit ?? "";
@@ -141,19 +137,16 @@ export class AchApp {
     };
   }
 
-  /** groups that have achievements in this build */
   private groups(): Group[] {
     return GROUPS.filter((g) => ACHIEVEMENTS.some((d) => d.group === g));
   }
 
-  /** plug the daily challenges' Today section in (null: take it out) */
   setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
     this.h.today = f;
     this.h.todayBind = bind;
     this.refresh();
   }
 
-  /** redraw if open (a grant / claim happened elsewhere) */
   refresh(): void {
     if (this.body?.isConnected) this.draw();
   }
@@ -175,7 +168,7 @@ export class AchApp {
     let earned = 0;
     for (const d of ACHIEVEMENTS) earned += Math.min(d.n.length, c.got[d.id] ?? 0);
     const pct = tot.tiers ? Math.floor((earned / tot.tiers) * 100) : 0;
-    let html = this.h.today ? this.h.today() : ""; // the Today section first
+    let html = this.h.today ? this.h.today() : "";
     html += `<div class="ac-top"><div class="big"><b>${pct}%</b><span>${earned} / ${tot.tiers} earned · ${c.pts} pts</span></div><div class="ac-bar"><i style="width:${pct}%"></i></div></div>`;
     if (!this.h.live) html += `<div class="ph-card">Debug session: nothing is earned here.</div>`;
     if (this.msg) html += `<div class="ac-msg">${esc(this.msg)}</div>`;
@@ -261,5 +254,4 @@ export class AchApp {
   }
 }
 
-/** for the toast: reward line of a definition's tier (tests) */
 export const tierReward = (d: AchDef, t: number): Reward => d.rw[t] ?? {};

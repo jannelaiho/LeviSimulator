@@ -1,6 +1,4 @@
 // Node unit checks for src/voice/proto.ts (no browser): the relay-only SDP filter, peer selection with
-// hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
-//   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
   filterSdp,
   isRelayCandidate,
@@ -47,7 +45,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// A Chrome-style offer with every candidate type a browser can produce (IPs are documentation ranges).
 const SDP = [
   "v=0",
   "o=- 4611731400430051336 2 IN IP4 192.168.1.20",
@@ -130,7 +127,6 @@ const ice = cleanIceServers([
 ]);
 ok(ice.length === 1 && ice[0].urls.length === 2 && ice[0].urls.every((u) => u.startsWith("turn")), "ICE servers: TURN only, STUN dropped");
 
-// hysteresis: connect at 35 m, keep until 50 m, 6 nearest
 const cur = new Set([1]);
 ok(
   pickPeers(
@@ -159,7 +155,6 @@ ok(
   "falloff + muffle",
 );
 
-// budget guard
 const st = { days: {} };
 const now = Date.UTC(2026, 11, 5, 12);
 let n = 0;
@@ -172,7 +167,6 @@ const st3 = { days: { "2000-01-01": 999e9 } };
 ok(reserveBudget(st3, now, 1e9, 700, 25) && !("2000-01-01" in st3.days), "days older than 30 are forgotten");
 const st4 = { days: {}, real: 699.5e9, realDay: 1e9, realT: now };
 ok(!reserveBudget(st4, now, 1e9, 700, 25), "analytics: the real 30-day figure is the measure (699.5 GB + 1 GB > 700)");
-// with analytics, old reservations are replaced by the real bytes: default-on voice does not run dry
 const st5 = { days: {}, real: 10e9, realDay: 2e9, realT: now };
 let n5 = 0;
 for (let i = 0; i < 1000; i++)
@@ -188,7 +182,6 @@ let n7 = 0;
 while (reserveBudget(st7, now + 1000, VOICE_RESERVE_BYTES, 700, 25)) n7++;
 ok(n7 === Math.floor(25e9 / VOICE_RESERVE_BYTES), `analytics stale (no new read): reservations since it pile up to the day cap (${n7})`);
 
-// the T key: tKeyAction(featureOn, trusted, voiceOn, mode, micDenied)
 ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", false) === "chat", "feature off: T opens chat");
 ok(tKeyAction(true, false, true, "ptt", false) === "chat", "a synthetic KeyT (touch Chat button) still opens chat");
 ok(
@@ -202,7 +195,6 @@ ok(
 ok(tKeyAction(true, true, true, "ptt", true) === "none", "microphone refused this session: T does nothing (no nagging)");
 ok(needsLink(true, false) && needsLink(false, true) && !needsLink(false, false), "two listeners never connect; a talker and a listener do");
 
-// phone calls: the server's state machine (callOp) and the checks the worker makes
 ok(validCall(["z", "ring", 5])?.op === "ring" && validCall(["z", "decline", 5, "u"])?.reason === "u", "validCall: ring / decline u");
 ok(
   !validCall(["z", "dial", 5]) &&
@@ -233,7 +225,6 @@ ok(
   ok(callLinked(A, B, T + 10 * CALL_RING_MS), "a live call does not expire");
   r = callOp("hangup", B, A, T + 60_000);
   ok(r.toB?.[1] === "hangup" && !A.s.call && !B.s.call && !callLinked(A, B, T + 60_000), "hangup ends it for both");
-  // rate: one ring per 10 s per caller
   T += 100_000;
   ok(callOp("ring", A, B, T).toA?.[1] === "ringing", "ring again later");
   ok(callOp("cancel", A, B, T + 500).toB?.[1] === "cancel" && !B.s.call, "caller cancels: callee stops ringing");
@@ -241,21 +232,18 @@ ok(
     callOp("ring", A, C, T + 2000).toA?.[3] === "rate" && callOp("ring", A, C, T + CALL_RING_MIN_MS + 1).toA?.[1] === "ringing",
     "one ring per 10 s per caller",
   );
-  // decline: no re-ring of the same callee for 30 s
   r = callOp("decline", C, A, T + CALL_RING_MIN_MS + 500);
   ok(r.toB?.[1] === "decline" && !A.s.call && !C.s.call, "decline: both free");
   const T2 = T + CALL_RING_MIN_MS + 500;
   ok(callOp("ring", A, C, T2 + 15_000).toA?.[3] === "declined", "no re-ring of a callee within 30 s of their decline");
   ok(callOp("ring", A, C, T2 + CALL_REDIAL_MS + 1).toA?.[1] === "ringing", "after 30 s: may ring again");
   ok(callOp("decline", C, A, T2 + CALL_REDIAL_MS + 2, "u").toB?.[3] === "u", "decline u (DND / muted / phone shut): caller sees unavailable");
-  // expiry: an unanswered ring stops counting; accept after it is refused
   T += 1_000_000;
   const D = side(4),
     E = side(5);
   callOp("ring", D, E, T);
   ok(!!activeCall(E.s, T + CALL_RING_MS - 1) && !activeCall(E.s, T + CALL_RING_MS + 1), "an unanswered ring expires after CALL_RING_MS");
   ok(callOp("accept", E, D, T + CALL_RING_MS + 1).toA?.[1] === "hangup" && !callLinked(D, E, T + CALL_RING_MS + 1), "accept after the ring expired: refused");
-  // voice off / not in the room
   const F = side(6, false);
   ok(callOp("ring", D, F, T + 100_000).toA?.[3] === "unavailable", "callee with voice off: unavailable");
   ok(callOp("ring", F, D, T + 100_000).toA?.[3] === "off", "caller with voice off: told to turn it on");
@@ -265,7 +253,6 @@ ok(
   );
 }
 
-// the meeting room keeps up to 11 connections (12 seats); everywhere else the nearest 6
 {
   const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5 }));
   ok(
@@ -286,14 +273,12 @@ ok(
   );
 }
 
-// open mic in the meeting room: live only inside, with the option on, not muted, with a microphone
 ok(meetMicLive(true, true, false, true), "in the room + option on + not muted: sending");
 ok(!meetMicLive(false, true, false, true), "outside the room: not sending (push-to-talk again)");
 ok(!meetMicLive(true, false, false, true), "option off (the default): not sending");
 ok(!meetMicLive(true, true, true, true), "muted with T / TALK: not sending");
 ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending");
 
-// usage figure failing / stale: voice keeps running on the estimate, the caps still hold
 {
   const T = Date.UTC(2026, 11, 6, 12);
   ok(
@@ -310,7 +295,6 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   ok(!reserveBudget(c, T, VOICE_RESERVE_BYTES, 700, 25), "stale: the old real figure near 700 GB still holds (max of the two)");
   const d = { days: { [dayKey(T)]: 24.99e9 }, real: 5e9, realDay: 1e9, realT: T - 60_000 };
   ok(reserveBudget(d, T, VOICE_RESERVE_BYTES, 700, 25), "fresh real figure: it alone is the measure (the estimate's 24.99 GB is ignored)");
-  // sizing: a realistic day of 40 players each holding a credential all the time (one per 17 min) on the estimate
   const perDay40 = 40 * ((24 * 60) / 17);
   ok(
     VOICE_DUTY === 0.15 && Math.floor(25e9 / VOICE_RESERVE_BYTES) > 10 * ((24 * 60) / 17) && 25e9 / ((VOICE_RESERVE_BYTES * 40 * 60) / 17) > 9,
@@ -324,7 +308,6 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
 }
 
 {
-  // the mic chip: micChip(canTalk, roomMic, mode, openMuted, on), its words on desktop and touch, and what a click does
   const c = (...a) => micChip(...a);
   ok(c(true, false, "open", false, true) === "open-live", "open mic, sending: live");
   ok(c(true, false, "open", false, false) === "open-quiet", "open mic, quiet: open");
@@ -362,7 +345,6 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
 }
 
 {
-  // one mute through the meeting room's door with open mic; push-to-talk has none to carry
   ok(meetMuteOnEntry("open", true), "open mic muted outside: the room mic starts muted (nothing leaves)");
   ok(!meetMuteOnEntry("open", false), "open mic live outside: the room mic starts live");
   ok(!meetMuteOnEntry("ptt", true) && !meetMuteOnEntry("listen", true), "push-to-talk: the room mic starts live as before, a stale open-mic mute is ignored");
@@ -371,7 +353,6 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
 }
 
 {
-  // a live call partner: callHearsMic(hasMic, mode, callMuted, inMeet, meetMuted, openMuted)
   ok(!callHearsMic(true, "open", false, false, false, true), "open mic muted outside: the call partner hears nothing");
   ok(callHearsMic(true, "open", false, false, false, false), "open mic live outside: the call partner hears it");
   ok(!callHearsMic(true, "open", false, true, true, true), "open mic muted, carried into the room with a call: the call partner hears nothing");

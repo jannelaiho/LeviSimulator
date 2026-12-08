@@ -8,17 +8,12 @@ import type { SimState } from "./types";
 
 type WithCarried = SimState & { skirob?: { carried: StolenSkis | null } };
 
-/** the stolen pair carried beside your own skis, if any */
 export const carriedOf = (s: SimState): StolenSkis | null => (s as WithCarried).skirob?.carried ?? null;
 
 export function setCarried(s: SimState, m: StolenSkis | null): void {
   ((s as WithCarried).skirob ??= { carried: null }).carried = m;
 }
 
-/**
- * Booked by the poliisi: every stolen pair goes back to its owner (a rack's pair to its rack). Returns the sentence
- * for the booking's toast, or null when there was nothing to take.
- */
 export function confiscateStolenSkis(s: SimState): string | null {
   const carried = carriedOf(s);
   const d = s.drive;

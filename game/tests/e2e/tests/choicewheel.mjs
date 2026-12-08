@@ -1,12 +1,9 @@
 // The choice wheel by key and by touch: a quest giver's pitch goes on the prompt line, the wheel offers Accept or
-// Not now, a blocked Accept is answered on the prompt line, and accepting starts the quest; a bar's counter is a
-// wheel of groups, a drink bought by key and by touch and the same again, greyed out when the money runs short.
 import { chromium, devices } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, waitTitle, startNew, skipIntro, BASE, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const info = (P) => P.evaluate(() => window.__levi.choice.info);
 const prompt = (P) => P.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-/** stand next to a quest giver, facing them */
 const toGiver = async (P, id) => {
   const g = await P.evaluate((id) => window.__leviQuests.giverAt(id), id);
   await P.evaluate((g) => {
@@ -16,9 +13,8 @@ const toGiver = async (P, id) => {
     L.rig.yaw = yaw;
   }, g);
   await until(P, (g) => Math.hypot(window.__levi.state.player.x - g.x - 2, window.__levi.state.player.z - g.z - 0.5) < 0.5, g, 10000);
-  await sleep(1200); // the E prompt settles on the giver
+  await sleep(1200);
 };
-/** into a bar with a walk-in interior, standing at its counter */
 const toBar = async (P) => {
   const v = await P.evaluate(() => {
     const L = window.__levi;
@@ -37,7 +33,7 @@ const toBar = async (P) => {
     it.x = pt.x;
     it.z = pt.z;
     L.state.stats.money = 100;
-    L.state.time = Math.floor(L.state.time / 1440) * 1440 + 13 * 60; // before happy hour: list prices
+    L.state.time = Math.floor(L.state.time / 1440) * 1440 + 13 * 60;
   });
   return !!inside;
 };
@@ -45,7 +41,6 @@ const toBar = async (P) => {
 const moneyAfter = (P, m0, ms = 3000) => until(P, (m0) => window.__levi.state.stats.money < m0 && window.__levi.state.stats.money, m0, ms);
 const questOn = (P, id) => P.evaluate((id) => (window.__levi.state.quests?.active ?? []).some((r) => r.id === id), id);
 try {
-  // ---------------------------------------------------------------- desktop, by key
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const P = watchErrors(await ctx.newPage());
@@ -72,7 +67,6 @@ try {
       2000,
     );
     check(!!pitch, `the pitch is on the prompt line: "${pitch || (await prompt(P))}"`);
-    // no skis: she answers on the prompt line and the offer stays up
     await P.evaluate(() => (window.__levi.state.stats.hasSkis = false));
     await P.keyboard.press("Digit1");
     const no = await until(P, () => /Skis first/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 2000);
@@ -87,19 +81,16 @@ try {
     check(!!(await until(P, () => window.__levi.choice.info.ids.includes("ask:black_run"), null, 2000)), "Esc goes back to her list");
     await P.keyboard.press(`Digit${i + 1}`);
     await until(P, () => window.__levi.choice.info.ids.includes("take:black_run"), null, 3000);
-    // move the highlight with S, then commit with E
     await P.keyboard.press("KeyS");
     check((await info(P)).sel === 0, "S highlights the first slot (Accept)");
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "E commits the highlighted slot and the wheel closes");
     check(await questOn(P, "black_run"), "the quest is accepted");
-    // E on a wheel with nothing highlighted leaves
     await P.keyboard.press("KeyE");
     await until(P, () => window.__levi.choice.info.open, null, 3000);
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "E with nothing highlighted leaves");
 
-    // ---- a long counter: the bar's wheel of groups, a purchase by key and the same again
     check(await toBar(P), "desktop: in a bar, at the counter");
     let bar = null;
     for (let k = 0; k < 8 && !bar; k++) {
@@ -137,7 +128,6 @@ try {
     await P.keyboard.press(`Digit${k + 1}`);
     await sleep(500);
     check((await P.evaluate(() => window.__levi.state.stats.money)) === m3, "and choosing it buys nothing");
-    // a line that has nothing to do with the wheel shows while it is open, clear of it; a standing tip waits for it to close
     await P.evaluate(() => {
       const ev = window.__levi.state.events;
       ev.push({ text: "Someone across the room shouts your name.", kind: "info" });
@@ -153,7 +143,7 @@ try {
         return { clear: r.top >= w.bottom || r.bottom <= w.top };
       },
       null,
-      12000, // after the purchases' own lines
+      12000,
     );
     check(!!shown?.clear, `a line from elsewhere shows with the wheel open, clear of it (${JSON.stringify(shown)})`);
     await sleep(6000);
@@ -165,7 +155,6 @@ try {
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc twice: back to the groups, then away from the counter");
 
-    // ---- going back from Ask the way when there is nobody to go back to (indoors nobody is in front of you)
     await P.evaluate(() => {
       const p = window.__levi.state.player;
       window.__leviSocial.npc.pick("soc:way", { x: p.x + 1, z: p.z, role: "tourist" });
@@ -174,7 +163,6 @@ try {
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc from Ask the way with nobody in front of you closes the wheel");
 
-    // ---- a venue without a walk-in interior (an old save): a bartending shift takes the counter's place and hands it back
     const barId = await P.evaluate(() => window.__levi.state.interior.id);
     await P.evaluate(() => window.__levi.interiors.exit());
     await until(P, () => !window.__levi.state.interior && window.__levi.state.player.mode !== "inside", null, 10000);
@@ -197,7 +185,6 @@ try {
       !!(await until(P, () => window.__levi.state.player.mode !== "inside" && !window.__levi.choice.isOpen, null, 5000)),
       "E at the counter leaves the venue",
     );
-    // lesser lines play one at a time at full length: the trip's opening tips are still ahead of it
     check(
       !!(await until(P, () => [...document.querySelectorAll(".toasts .toast")].some((e) => /can wait/.test(e.textContent)), null, 30000)),
       "the standing tip shows once the wheel closes",
@@ -206,7 +193,6 @@ try {
     await ctx.close();
   }
 
-  // ---------------------------------------------------------------- touch
   {
     const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
     const P = watchErrors(await ctx.newPage());
@@ -224,7 +210,6 @@ try {
     };
     await P.evaluate(() => (window.__levi.state.stats.hasSkis = true));
     await toGiver(P, "instructor");
-    // the on-screen E button (a tap)
     const e = await P.evaluate(() => {
       const b = document.querySelector(".tc-e");
       if (!b || b.getBoundingClientRect().width === 0) return null;
@@ -243,7 +228,6 @@ try {
       4000,
     );
     check(!!main, `touch: the E button opens Pirjo's wheel (${e ? "button" : "key event"})`);
-    // they hide on the next touch update, a frame or two after the wheel opens
     const hidden = await until(P, () => [...document.querySelectorAll(".tc-e, .tc-jump")].every((b) => b.getBoundingClientRect().width === 0), null, 2000);
     check(hidden, "touch: the touch buttons step aside");
     const i = main ? main.ids.indexOf("ask:black_run") : 0;
@@ -251,19 +235,18 @@ try {
     const offer = await until(P, () => window.__levi.choice.info.ids.includes("take:black_run") && window.__levi.choice.info, null, 3000);
     check(!!offer, "touch: tapping the quest shows Accept / Not now");
     await shot(P, "quest-offer-touch");
-    await tap(1); // Not now
+    await tap(1);
     check(!!(await until(P, () => window.__levi.choice.info.ids.includes("ask:black_run"), null, 2000)), "touch: Not now goes back to her list");
     await tap(i);
     await until(P, () => window.__levi.choice.info.ids.includes("take:black_run"), null, 3000);
-    await tap(-1); // the hub goes back
+    await tap(-1);
     check(!!(await until(P, () => window.__levi.choice.info.ids.includes("ask:black_run"), null, 2000)), "touch: tapping the hub goes back");
     await tap(i);
     await until(P, () => window.__levi.choice.info.ids.includes("take:black_run"), null, 3000);
-    await tap(0); // Accept
+    await tap(0);
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "touch: Accept closes the wheel");
     check(await questOn(P, "black_run"), "touch: the quest is accepted");
 
-    // ---- the bar by touch: tap a group, tap a drink twice, tap the hub to go back, × to leave
     check(await toBar(P), "touch: in a bar, at the counter");
     let bar = null;
     for (let k = 0; k < 8 && !bar; k++) {
@@ -307,7 +290,6 @@ try {
       check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "touch: × leaves the counter");
     }
 
-    // ---- a bartending shift: the next order stays readable while the tip for the last one shows
     let counter = null;
     for (let k = 0; k < 8 && !counter; k++) {
       await P.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", bubbles: true })));
@@ -337,7 +319,7 @@ try {
         };
       },
       line0,
-      12000, // behind the kossus' own lines
+      12000,
     );
     check(!!both?.seen && both.clear, `touch: the next order and the tip both show, apart and off the wheel (${JSON.stringify(both)})`);
     await shot(P, "shift-tip-touch");

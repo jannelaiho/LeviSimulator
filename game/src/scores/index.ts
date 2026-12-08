@@ -41,9 +41,7 @@ import { ScoresApp, type PhoneScoresApp } from "./app";
 export interface ScoresOptions {
   net: Net;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** the character being played (src/profiles Profiles.playing); null on the title screen */
   char: () => { id: string; name: string } | null;
-  /** ids of the characters that exist (bests of deleted ones are dropped) */
   charIds?: () => string[];
 }
 
@@ -51,7 +49,6 @@ interface Queued {
   char: string;
   v: number;
   d: string;
-  /** performance.now() when it was earned */
   t: number;
 }
 
@@ -59,10 +56,6 @@ const STALE_MS = 15 * 60_000;
 /** a new best is announced only if it beats the old one by this much (0.5 %); smaller gains are kept quietly */
 const REAL = 0.005;
 
-/**
- * May this session send scores to the server? Not with ?debug or a dev build: window.__levi hands out the whole
- * game state there, so a record would be one console line. Tests add &scoretest, honoured on localhost only.
- */
 function mayUpload(): boolean {
   const q = location.search;
   const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
@@ -71,7 +64,6 @@ function mayUpload(): boolean {
   return local && /[?&]scoretest\b/.test(q);
 }
 
-/** a personal best waiting to be announced (with what the server said about it, if it answered in time) */
 interface Note {
   def: BoardDef;
   v: number;
@@ -79,7 +71,6 @@ interface Note {
   rank?: string;
 }
 
-/** HTTP base: same origin as the game socket (?server= / VITE_NET_URL), else this origin (like the Frostagram feed). */
 function apiBase(): string {
   const q = new URLSearchParams(location.search).get("server");
   const env = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
@@ -99,13 +90,11 @@ export class Scores {
   private flushT = 0;
   private busy = false;
   private saveT = 0;
-  /** false in a ?debug / dev session: personal bests only, nothing is sent (see mayUpload) */
   readonly uploads = mayUpload();
   private notes = new Map<string, Note>();
   private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
-  /** tests / debug: every report that counted, the last server reply and error */
   readonly log: string[] = [];
   lastReply: SubmitReply | null = null;
   lastError = "";
@@ -131,7 +120,6 @@ export class Scores {
     return this.app.phoneApp();
   }
 
-  /** debug / tests (window.__leviScores.report): the same road every game system takes */
   report(board: string, value: number, detail?: string): void {
     reportScore(board, value, detail);
   }
@@ -141,13 +129,10 @@ export class Scores {
     return c ? this.store.of(c.id) : null;
   }
 
-  /** Server clock when we have one (the room socket keeps it), else this device's. */
   private now(): number {
     const t = this.o.net.remotes.serverNow();
     return Math.abs(t - Date.now()) < 6 * 3600_000 ? t : Date.now();
   }
-
-  // ------------------------------------------------------------------ reports
 
   private onReport(r: ScoreReport): void {
     const ch = this.o.char();
@@ -161,26 +146,21 @@ export class Scores {
       c.pb[def.id] = { v: value, d: detail, t: Date.now() };
       this.store.touch();
       this.log.push(`pb ${def.id} ${value}`);
-      // worth a toast: the first mark, or a real step up (not 0.1 km/h more than yesterday)
       if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) {
-        // quiet boards: no toast
         this.notes.set(def.id, { def, v: value, old: this.notes.get(def.id)?.old ?? old?.v });
-        // online, the server's answer (rank, #1) goes in the same toast: wait for it, but not for ever
         this.noteT = this.uploads && this.o.net.client.isOnline ? 7 : 1;
       }
     }
     if (!this.uploads) return;
-    // to the server: only what beats everything already sent (or waiting to be sent) today
     const day = periodsAt(this.now()).d;
     const sent = c.sent[def.id];
     if (sent && sent[0] === day && !better(def, value, sent[1])) return;
     const q = this.pending.get(def.id);
     if (q && q.char === ch.id && !better(def, value, q.v)) return;
     this.pending.set(def.id, { char: ch.id, v: value, d: detail, t: performance.now() });
-    if (this.flushT <= 0) this.flushT = 2.5; // a few results often come together (a run: speed + jump + trick)
+    if (this.flushT <= 0) this.flushT = 2.5;
   }
 
-  /** One toast for everything that just became a personal best. */
   private announce(): void {
     this.noteT = 0;
     if (!this.notes.size) return;
@@ -200,8 +180,6 @@ export class Scores {
     );
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) return;
@@ -214,15 +192,13 @@ export class Scores {
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.announce();
   }
 
-  // ------------------------------------------------------------------ submit
-
   private async flush(): Promise<void> {
     const ch = this.o.char();
     const now = performance.now();
     for (const [b, q] of this.pending) if (now - q.t > STALE_MS || (ch && q.char !== ch.id)) this.pending.delete(b);
     if (!this.pending.size || !ch || !this.uploads) return;
     if (this.busy || !this.o.net.client.isOnline) {
-      this.flushT = 5; // offline or a request under way: try again shortly (a score waits up to 15 minutes)
+      this.flushT = 5;
       return;
     }
     const items = [...this.pending].slice(0, SCORES_BATCH);
@@ -233,7 +209,7 @@ export class Scores {
     this.busy = false;
     if (!r || !Array.isArray(r.res)) {
       // put them back (unless something better came in meanwhile) and wait a little
-      const bad = r && r.status !== 429 && (r.status ?? 500) < 500; // 4xx: our fault, retrying won't help
+      const bad = r && r.status !== 429 && (r.status ?? 500) < 500;
       if (!bad)
         for (const [b, q] of items) {
           const def = boardOf(b);
@@ -244,7 +220,7 @@ export class Scores {
       return;
     }
     this.lastReply = r;
-    this.sum = null; // the tables changed
+    this.sum = null;
     const c = this.store.of(ch.id);
     for (const res of r.res) {
       const def = boardOf(res.b);
@@ -264,7 +240,7 @@ export class Scores {
       if (!news) continue;
       const note = this.notes.get(def.id);
       if (note && note.v === q.v) note.rank = news;
-      else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good"); // quiet boards: chat only // a #1 without a personal best (e.g. this week's lead)
+      else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good");
     }
     this.announce();
     this.store.touch();
@@ -300,8 +276,6 @@ export class Scores {
     }
   }
 
-  // ------------------------------------------------------------------ tables (for the app)
-
   private async summary(force = false): Promise<SummaryReply | null> {
     const ch = this.o.char();
     if (!ch || !this.o.net.client.isOnline) return null;
@@ -319,9 +293,6 @@ export class Scores {
     return r && Array.isArray(r.rows) ? r : null;
   }
 
-  // ------------------------------------------------------------------ rivalry
-
-  /** What changed since I last looked (then remember the new ranks): "X took your #1", "2 passed you". */
   private news(s: SummaryReply): string[] {
     const c = this.mine();
     if (!c) return [];
@@ -336,7 +307,7 @@ export class Scores {
         const was = p === "a" ? seen.a : seen.wk === wk ? seen.w : undefined;
         const now = b.me[p]?.[0];
         if (was && now && now > was && !told) {
-          told = true; // one line per board: the all-time loss says it all
+          told = true;
           const top = b.top[p];
           const scope = p === "a" ? "all time" : "this week";
           out.push(
@@ -353,7 +324,6 @@ export class Scores {
     return out.slice(0, 4);
   }
 
-  /** Room push ["s", board, nick, value, period]: someone is the new #1. Chat line for everyone; a toast if it was mine. */
   private onPush(m: unknown[]): void {
     const def = boardOf(m[1]);
     const nick = typeof m[2] === "string" ? m[2].slice(0, 16) : "";
@@ -362,7 +332,7 @@ export class Scores {
     if (m[0] !== "s" || !def || !nick || typeof value !== "number" || !p) return;
     this.sum = null;
     const scope = p === "a" ? "the all-time record" : p === "w" ? "this week's lead" : "today's lead";
-    if (def.quiet) return; // quiet boards: no chat line, no toast (the lead changes with every pack)
+    if (def.quiet) return;
     this.o.net.chat.line("sys", `Kunniataulu: ${nick} takes ${scope} on ${def.title} with ${fmtScore(def, value)}.`);
     if (nick === this.o.net.id.nick) return;
     const c = this.mine();
@@ -373,7 +343,7 @@ export class Scores {
     if (p === "a") seen.a = 2;
     else seen.w = 2;
     this.store.touch();
-    if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return; // a phone notification; the toast when they're off
+    if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return;
     this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}. Are you going to stand for that?`, "bad");
   }
 }

@@ -1,21 +1,10 @@
 // The reworked maps (src/maps), offline. Desktop: M opens the big map, a mouse drag pans it, the wheel and the
-// − / = keys zoom it, the centre button and C bring you back, a click on a place opens its card and "Set waypoint"
-// makes it the target; after M closes the map the minimap points at the target from its rim, in the right
-// direction, with the distance; the minimap steps aside while the phone is open. Teleport hotspots: a hotspot's
-// card offers Teleport, which moves you there through the sim; straight after, the card says it is recharging; on a
-// lift it says why not; an ordinary place offers no hotspot teleport. Night: at 22:00 both maps switch to the dark
 // palette, never while the big map is open, and back by day. Phone (iPhone 13 landscape): a small minimap under the
-// clock, clear of the touch buttons and the money plate, that a tap turns into the big map and that steps aside for
-// the phone and a wheel; Menu → Map opens the big map, a one-finger drag pans, a pinch zooms, the + button zooms,
-// the × closes it.
-// Unit checks: node tests/maps-unit.mjs
 import { chromium, devices } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, startNew, skipIntro, waitTitle, BASE, OUT } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
-/** in-page: the big map's view */
 const view = () => window.__levi.maps.big.debugState();
-/** Move the game clock forward to this hour (online the clock is the shared one: move its debug offset). */
 const setHour = (page, h) =>
   page.evaluate((h) => {
     const s = window.__levi.state;
@@ -28,13 +17,11 @@ const setHour = (page, h) =>
 try {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   await boot(page);
-  // the village square at noon, so the places around and the palette are the same every run
   await page.evaluate(() => window.__levi.commands.push({ type: "teleport", x: -1440, z: -1800 }));
   await setHour(page, 12);
   await until(page, () => Math.hypot(window.__levi.state.player.x + 1440, window.__levi.state.player.z + 1800) < 30);
   check(await until(page, () => window.__levi.maps.mini.debugState().shown && window.__levi.maps.mini.debugState().draws > 2), "the minimap is up and drawing");
 
-  // ---- open
   await page.keyboard.press("KeyM");
   check(await until(page, () => window.__levi.maps.big.debugState().open), "M opens the big map");
   const stage = await page.evaluate(() => document.querySelector(".map2-stage").getBoundingClientRect().toJSON());
@@ -111,7 +98,6 @@ try {
   await until(page, () => window.__levi.maps.big.debugState().settled);
   v = await page.evaluate(view);
 
-  // ---- pan with a mouse drag
   const mx = stage.x + stage.width / 2,
     my = stage.y + stage.height / 2;
   await page.mouse.move(mx, my);
@@ -126,7 +112,6 @@ try {
   );
   check((await page.evaluate(view)).picked === null, "a drag does not pick a place");
 
-  // ---- zoom: wheel at a point keeps that point, then the keys
   const wx = v1.cx + (300 - v1.w / 2) * v1.mpp;
   await page.mouse.move(stage.x + 300, my);
   await page.mouse.wheel(0, -240);
@@ -142,7 +127,6 @@ try {
   await page.click(".map2-ctl [data-a=out]");
   check((await page.evaluate(view)).mpp > z2 * 1.4, "the − button zooms out");
 
-  // ---- centre on me: the button and C
   await page.click(".map2-ctl [data-a=me]");
   v = await page.evaluate(view);
   check(Math.hypot(v.cx - me.x, v.cz - me.z) < 1, "the centre button brings the map back to you");
@@ -154,7 +138,6 @@ try {
   v = await page.evaluate(view);
   check(Math.hypot(v.cx - me.x, v.cz - me.z) < 1, "C centres on you too");
 
-  // ---- pick the farthest place on screen and make it the waypoint
   await until(page, () => window.__levi.maps.big.debugState().settled && window.__levi.maps.big.debugState().hits > 0);
   const far = await page.evaluate((me) => {
     const ps = window.__levi.maps.big.placesOnScreen().filter((p) => p.x > 40 && p.y > 40 && p.x < window.innerWidth - 420 && p.y < 560);
@@ -173,7 +156,6 @@ try {
     check(!!wp.t && Math.hypot(wp.t.x - far.wx, wp.t.z - far.wz) < 1 && wp.t.label === far.name, "Set waypoint makes it the target (the Show on map slot)");
     check(wp.btn === "Clear waypoint", "and the button offers to clear it");
 
-    // ---- close; the minimap points at it from the rim
     await page.keyboard.press("KeyM");
     check(await until(page, () => !window.__levi.maps.big.debugState().open), "M closes the big map");
     check(await until(page, () => window.__levi.maps.mini.debugState().shown), "the minimap comes back");
@@ -194,14 +176,12 @@ try {
     await shot(page, "minimap");
   }
 
-  // ---- the phone: the minimap steps aside
   await page.keyboard.press("KeyO");
   check(await until(page, () => window.__levi.phone.isOpen), "O opens the phone");
   check(await until(page, () => !window.__levi.maps.mini.debugState().shown), "the minimap steps aside while the phone is open");
   await page.keyboard.press("KeyO");
   check(await until(page, () => !window.__levi.phone.isOpen && window.__levi.maps.mini.debugState().shown), "and is back after");
 
-  // ---- teleport hotspots
   const hs = await page.evaluate(() => window.__levi.maps.hotspots.map((h) => ({ id: h.id, name: h.name, x: h.x, z: h.z })));
   check(hs.length >= 6 && hs.length <= 10, `a short list of hotspots (${hs.map((h) => h.id).join(", ")})`);
   const lands = await page.evaluate(() => window.__levi.maps.landings());
@@ -218,7 +198,6 @@ try {
     await page.mouse.click(stage.x + p.x, stage.y + p.y);
     return !!(await until(page, (n) => window.__levi.maps.big.debugState().picked === n, name));
   };
-  // the open map pauses the sim: in the air when it opens, the card says "land first" until it closes
   const standing = await until(page, () => {
     const p = window.__levi.state.player;
     return p.grounded && !p.trick && !p.liftDrop;
@@ -255,7 +234,6 @@ try {
   bs = await page.evaluate(view);
   check(bs.teleport === "off" && /^Teleport: recharging, ready in [12]:\d\d$/.test(bs.hopText), `straight after, it is recharging ("${bs.hopText}")`);
   await shot(page, "recharging");
-  // on a lift: refused for the hotel start's reason (the sim is paused under the map, so the state holds)
   await page.evaluate(() => {
     window.__levi.state.cooldown.hop = undefined;
     window.__levi.state.player.mode = "lift";
@@ -276,10 +254,8 @@ try {
     check(bs.hop === null && bs.hopText === "", `an ordinary place (${plain.name}) is no hotspot: a waypoint, and only the debug build's teleport`);
   }
 
-  // ---- night: both maps go dark, never while the big map is open
   check(!(await page.evaluate(view)).night, "by day the big map is pale");
   await setHour(page, 22);
-  // the hour has moved and a few frames have run with the map open
   await until(page, () => Math.floor((window.__levi.state.time % 1440) / 60) === 22);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
   check(!(await page.evaluate(view)).night, "the palette does not switch under the open big map");
@@ -302,7 +278,6 @@ try {
   check(await until(page, () => !window.__levi.maps.mini.debugState().night), "by day they are pale again");
   checkNoErrors("desktop", page);
 
-  // ---- a phone: menu → map, drag, pinch, the + button, ×
   const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
   const ph = watchErrors(await ctx.newPage());
   await ph.goto(`${BASE}/?debug&season=off&wx=calm&lowgfx=1`);
@@ -319,7 +294,6 @@ try {
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }, sel);
-  /** the centre of the first visible match, once there is one */
   const centreWhen = (sel) =>
     until(
       ph,
@@ -382,7 +356,6 @@ try {
   await tap(await centreOf(".tc-x"));
   check(await until(ph, () => !window.__levi.maps.big.debugState().open), "phone: × closes the map");
 
-  // ---- the phone's own small minimap
   const pm = await until(ph, () => {
     const d = window.__levi.maps.mini.debugState();
     return d.visible && d.box.w > 0 ? d : null;
@@ -403,8 +376,6 @@ try {
         }
         return out;
       });
-    // it places itself on the next frame after showing, and again a frame after a mode button comes or goes (RADIO
-    // in a car): give it a moment to settle, then report what is in the way, if anything
     await until(ph, () => window.__levi.maps.mini.debugState().box.x > 20);
     for (let i = 0; i < 20 && (await clashes()).length; i++) await ph.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
     const clash = await clashes();

@@ -1,11 +1,4 @@
 // Node unit checks for roof stairs and ladders (src/roofstairs): the pick by building id, the stair sizes, then the
-// placement on the whole world as the game builds it at load (town, props, roads, doors), twice, and what it keeps
-// clear of: doors and counters, roads and parking, props, other buildings, steep ground. Then the solids the
-// placement makes: you walk up a tower's flights, stand on its landings and step onto the roof; NPCs and cars are
-// kept out, the camera is not.
-//   node tests/roofstairs-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources are bundled in memory with esbuild. The town keeps the roof lines the placement reads only while
-// ROOFSTAIRS_ENABLED is on, so the test checks that first.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -91,7 +84,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---- the pick and the sizes
 {
   ok(M.ROOFSTAIRS_ENABLED, "ROOFSTAIRS_ENABLED is on in src/flags.ts");
   const ids = Array.from({ length: 4000 }, (_, i) => `b${1000003 * i + 17}`);
@@ -110,7 +102,6 @@ const ok = (c, m) => {
   }
 }
 
-// ---- the whole world, built as world/index.ts builds it
 const W = ROOT + "public/world/";
 const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
 const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
@@ -212,7 +203,6 @@ ok(
   "ladders with a roof ladder go on cabins and houses",
 );
 
-// ---- what each placement keeps clear of
 const footprintPts = (a) => {
   const pts = [];
   if (a.kind === "stairs") {
@@ -285,12 +275,10 @@ ok(
   "every ladder stands clear of its eave, and a roof ladder's walkway climbs to the ridge",
 );
 
-// ---- the solids: up a tower on foot, kept out of it otherwise
 {
   const solids = new M.RoofSolids(plan.list);
   const hot = stairs.reduce((m, a) => (a.top - a.foot > m.top - m.foot ? a : m), stairs[0]);
   const out = [];
-  // the highest walkable top under (x, z) at or below maxY, as the sim's climbGround reads it
   const topAt = (x, z, maxY) => {
     const n = solids.climbShapes(x, z, 0.8, out, 0);
     let y = Number.NEGATIVE_INFINITY;
@@ -301,7 +289,6 @@ ok(
     }
     return y;
   };
-  // walk the tower's path: lane A up, across each landing, lane B back, … feet following the tops
   const a = hot;
   const W = a.lane,
     D = a.land,
@@ -337,7 +324,6 @@ ok(
     `up the tallest tower's ${a.flights} flights from the ground to the roof's edge with no jump or wall in the way (worst step ${worst.toFixed(2)} m, ${blocked} pushes)`,
   );
   ok(Math.abs(y - a.top) < 0.15, `the walk ends on the bridge at the roof's edge (${y.toFixed(2)} vs ${a.top.toFixed(2)})`);
-  // a walker beside a flight is held by its rail; an NPC or a car (no feet height) is kept off the whole tower
   const [rx, rz] = P.toWorld(a, D + L / 2, a.gap + 2 * W + 0.3);
   const side = { x: rx, z: rz };
   ok(solids.collide(side, 0.4, a.foot + 0.6 * a.rise, 0), "the outer rail holds a walker on the first flight");
@@ -356,7 +342,6 @@ ok(
   );
 }
 
-// ---- what is placed after load keeps off them, and what it costs to draw
 {
   const solids = new M.RoofSolids(plan.list);
   const st = stairs[0],
@@ -382,7 +367,6 @@ ok(
   ok(low < full.visibleTriangles || full.visibleTriangles === view.stats.triangles, "the low tier draws fewer of them");
 }
 
-// ---- the sim on its own: a made-up world of boxes (no roof stairs needed for the first part)
 {
   const { climbStep, climbGround, CA, newState, STAIR_ID, onStairs } = M;
   const box = (id, ck, x, hw, base, h) => ({ id, x, z: 0, c: 1, s: 0, hw, hd: 2, circle: false, base, h, ck, slick: 0, grid: null });
@@ -401,7 +385,6 @@ ok(
     p.x = x;
     climbGround(s, w, 0, 1 / 60);
   };
-  // a roof (2.5 m up), a low top beside it at the same height (a shed under the eaves), then a roof stair
   const roof = box(-1, 0, 0, 1, 0, 2.5),
     shed = box(-1, 0, 2, 1, 1.5, 1.0),
     stair = box(STAIR_ID, 8, 4, 1, 0, 2.5);
@@ -446,7 +429,6 @@ ok(
     );
   }
 
-  // a ladder on a wall facing +z, 8 m to the eave
   const lad = { id: STAIR_ID, x: 0, z: 0.4, c: 1, s: 0, hw: 0.4, hd: 0.06, circle: false, base: 0, h: 8, ck: 9, slick: 0, grid: null };
   const w2 = mk([lad]);
   const grab = () => {
@@ -480,10 +462,8 @@ ok(
   ok(yc > 1.6 && c.player.clm?.k === CA.ladder, `but not high up it (${yc.toFixed(1)} m): no letting go into a fall`);
 }
 
-// ---- knocked down on a roof stair: the body lies on the treads, not on the ground under the tower
 {
   const { slideBody, newState, STAIR_ID } = M;
-  // a flight rising along -x: 2.5 m at x = -1, 1 m at x = 1 (a ramp grid over local x)
   const flight = {
     id: STAIR_ID,
     x: 0,

@@ -12,32 +12,27 @@ import type { World } from "../types";
 import * as THREE from "three";
 
 const CELL = 4;
-/** largest radius callers use (reindeer 0.8 * scale, moose / bears call World.collide themselves) */
 const MAXR = 1.5;
 const OFF = 32768;
 const key = (ix: number, iz: number) => (ix + OFF) * 65536 + (iz + OFF);
 export type WallWorld = { features?: Pick<World["features"], "buildings"> };
 
-/** results of the last call (no allocation) */
 export const OUT = { x: 0, z: 0, nx: 0, nz: 0 };
 const SOLID_PROBE = new THREE.Vector3();
-/** A/B switch for tests (window.__navcolWalls.off = true: NPC walls off, the old behaviour) */
 export const WALLS_DEBUG: { off: boolean; walls?: Walls; calls: number } = { off: false, calls: 0 };
 (globalThis as { __navcolWalls?: typeof WALLS_DEBUG }).__navcolWalls = WALLS_DEBUG;
 
 export class Walls {
   private cells = new Map<number, number[]>();
-  /** per building: bbox and the outline as a flat [x0, z0, x1, z1, …] */
   private x0: Float64Array;
   private z0: Float64Array;
   private x1: Float64Array;
   private z1: Float64Array;
   private pts: Float64Array[];
-  /** stats for tests: push-outs done (window.__levi.npcs.walls.hits) */
   hits = 0;
 
   constructor(world: WallWorld) {
-    const B = world.features?.buildings ?? []; // an interior's brawl world has no town footprints
+    const B = world.features?.buildings ?? [];
     const n = B.length;
     this.x0 = new Float64Array(n);
     this.z0 = new Float64Array(n);
@@ -76,10 +71,6 @@ export class Walls {
     }
   }
 
-  /**
-   * A footprint that is not a building (roof stairs, src/roofstairs), added after load; blocked() then returns an
-   * index past the buildings for it. Load time only: it copies the per-footprint arrays.
-   */
   addFootprint(points: readonly (readonly [number, number])[]): void {
     const i = this.pts.length;
     const grow = (a: Float64Array): Float64Array => {
@@ -120,7 +111,6 @@ export class Walls {
       }
   }
 
-  /** Building index whose footprint the circle overlaps (-1 = none). */
   blocked(x: number, z: number, r = 0.4): number {
     if (WALLS_DEBUG.off) return -1;
     const l = this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
@@ -152,7 +142,6 @@ export class Walls {
     return -1;
   }
 
-  /** Push the circle out of every footprint (a few passes for concave corners). True if it moved; result in OUT. */
   pushOut(x: number, z: number, r: number): boolean {
     OUT.x = x;
     OUT.z = z;
@@ -177,7 +166,6 @@ export class Walls {
     return hit;
   }
 
-  /** circle vs building i; when push, moves OUT.x / OUT.z out and sets the normal */
   private one(i: number, px: number, pz: number, r: number, push: boolean): boolean {
     const f = this.pts[i];
     const n = f.length >> 1;
@@ -264,43 +252,31 @@ export function wallsOf(world: WallWorld): Walls {
   return w;
 }
 
-/** Spawn / placement check: true when a circle of radius r at (x, z) is clear of every building footprint. */
 export function spotFree(world: World, x: number, z: number, r = 0.4): boolean {
   return wallsOf(world).blocked(x, z, r) < 0;
 }
 
-/** Push (x, z) out of the footprints; writes the result to OUT and returns true if it moved. */
 export function keepOut(world: World, x: number, z: number, r = 0.35): boolean {
   return wallsOf(world).pushOut(x, z, r);
 }
 
-/** Short wall-follow memory (optional fields on any body). */
 export interface WallMem {
   /** seconds of wall-following left */
   wallT?: number;
-  /** which way along the wall: +1 / -1 */
   wallS?: number;
-  /** the wall's outward normal */
   wallNx?: number;
   wallNz?: number;
 }
 
-/**
- * Move b by (mx, mz) without entering a building: slide along walls; with `mem`, a head-on hit starts ~1 s of
- * wall-following along the tangent (side towards the goal direction), so chasers / fleers round the corner
- * instead of grinding into the wall. Returns true if a wall was touched. dt only drives the memory timer.
- */
 export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number, mz: number, r: number, mem: WallMem | null, dt: number): boolean {
   const len = Math.sqrt(mx * mx + mz * mz);
   if (mem && (mem.wallT ?? 0) > 0) {
     mem.wallT! -= dt;
     const nx = mem.wallNx ?? 0,
       nz = mem.wallNz ?? 0;
-    // the goal direction points away from the wall again: done
     if (len > 1e-6 && (mx * nx + mz * nz) / len > 0.2) mem.wallT = 0;
     else if (len > 1e-6) {
       const s = mem.wallS ?? 1;
-      // along the wall, hugging it slightly
       const tx = -nz * s,
         tz = nx * s;
       mx = (tx - nx * 0.15) * len;
@@ -319,7 +295,6 @@ export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number,
   b.x = OUT.x;
   b.z = OUT.z;
   if (mem && len > 1e-4 && (mem.wallT ?? 0) <= 0 && moved < len * 0.5) {
-    // head-on: pick the side of the wall the goal is on (cross product), else keep the old side
     const nx = OUT.nx,
       nz = OUT.nz;
     const cr = mx * nz - mz * nx;
@@ -331,10 +306,6 @@ export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number,
   return true;
 }
 
-/**
- * Move around buildings and the world's smaller solids. A solid collision starts the same short tangent-following
- * memory as a building collision, so a pedestrian does not stop against a round prop such as a hot tub.
- */
 export function slideSolidMove(
   world: Pick<World, "collide">,
   walls: Walls,

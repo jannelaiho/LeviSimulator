@@ -1,10 +1,4 @@
 // Node unit checks for the groups doing the round of the village bars (src/events/barWalk.ts: the polttarit, and the
-// celebrity with the fans): each keeps to the roads and out of buildings, the whole group and not only its leader. First a made-up street that
-// squeezes between two buildings (a member offset to the side would touch a wall), then the real round, built from
-// public/world as the game builds it at load, walked through in steps of 0.05 game minutes.
-//   node tests/barwalk-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
-// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -87,7 +81,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-/** A body's radius as the NPCs collide (src/events/actors.ts pushes actors out at 0.3 m). */
 const BODY = 0.3;
 const STEP = 0.05;
 /** metres per game minute: a jog is about 3; a member easing out of the ring into the file may hurry a little */
@@ -121,7 +114,6 @@ function walkRound(B, T, walls) {
     }
   return { inWall, fastest, n };
 }
-/** Distance from (x, z) to the nearest building footprint, every building checked (negative inside one). */
 function wallDist(buildings, x, z) {
   let best = Infinity;
   for (const b of buildings) {
@@ -142,7 +134,6 @@ function wallDist(buildings, x, z) {
   }
   return best;
 }
-/** Room a stop needs: the standing ring, or a member easing out of it into the file, plus a body (barWalk.ts STOP_CLEAR). */
 const STOP_ROOM = 4.05;
 const where = (l) =>
   l
@@ -150,10 +141,7 @@ const where = (l) =>
     .map((s) => `member ${s.i} at ${s.x.toFixed(1)},${s.z.toFixed(1)} (${s.t.toFixed(2)} min)`)
     .join("; ");
 
-// ---- a street squeezed between two buildings
 {
-  // a street along x at z = 0; a building on each side whose walls stand 0.8 m from the middle of the street, so a
-  // member 0.6 m to the side of the middle would be inside the wall's reach; bars at either end, off the street
   const box = (x0, z0, x1, z1) => ({
     points: [
       [x0, z0],
@@ -210,7 +198,6 @@ const where = (l) =>
   }
 }
 
-// ---- the real round
 {
   const W = ROOT + "public/world/";
   const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
@@ -225,7 +212,6 @@ const where = (l) =>
   const lights = [];
   const info = console.info;
   console.info = noop;
-  // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
   const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xc)
@@ -291,14 +277,13 @@ const where = (l) =>
     ok(r.fastest < FASTEST, `${name}: nobody jumps, fastest ${r.fastest.toFixed(2)} m per game minute`);
   }
 
-  // a crowd that cannot walk in out of sight comes out of the bar's door (EventSystem.celeb): one after another, each
   // on its own way to its ring place, never through a wall, the celebrity or anyone already standing in place
   const E = M.ENTOURAGE;
   ok(M.exitTime(B, E, 0) === -1, "before the ways out are planned, nobody comes out of a door");
   const tPlan = performance.now();
   M.planExits(B, E);
   console.log(`planning the ways out of ${B.stops.length} bars took ${(performance.now() - tPlan).toFixed(1)} ms`);
-  const SPOT = 0.8; // about a body's width
+  const SPOT = 0.8;
   const o4 = [0, 0, 0, 0],
     o6 = [0, 0, 0, 0, 0, 0];
   const exits = B.doors.filter((d) => d).length;
@@ -350,7 +335,6 @@ const where = (l) =>
   ok(throughFan === 0, `coming out of a bar, nobody passes within ${SPOT} m of a fan already in place (nearest ${nearest.toFixed(2)} m)`);
   ok(exitLong === 0, `coming out of a bar, each one ends in its ring place by the exit time${exitLong ? ` (${exitLong} off)` : ""}`);
 
-  // the happenings themselves, as the game places them: the groom is where livePos says the group is
   const o = [0, 0, 0, 0, 0, 0],
     p = [0, 0, 0, 0];
   let events = 0,
@@ -373,7 +357,6 @@ const where = (l) =>
   ok(events > 0 && off === 0, `the group's live position is the groom's (${events} evenings)`);
   ok(hits === 0, `no member inside a building on any evening of two weeks${hits ? ` (${hits})` : ""}`);
 
-  // every celebrity sighting of two months (one a day), as the game places it: the live position is the celebrity's
   let seen = 0,
     starOff = 0,
     fanHits = 0;

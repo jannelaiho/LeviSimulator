@@ -13,7 +13,6 @@
  */
 export type ClubConcept = "disco" | "techno" | "lodge";
 
-/** Which concept a club venue (kind "club", not the arena) gets. Unknown names cycle deterministically. */
 export function clubConcept(name: string): ClubConcept {
   const n = name.toLowerCase();
   if (/apr[eè]s|hissi|lodge|kota|tupa/.test(n)) return "lodge";
@@ -25,11 +24,8 @@ export function clubConcept(name: string): ClubConcept {
 }
 
 export interface ClubDoor {
-  /** turned away above this intox */
   maxIntox: number;
-  /** the bouncer's no */
   refuse: string[];
-  /** outdoor queue length multiplier at peak (npc/pedestrians.ts) */
   queue: number;
 }
 export const CLUB_DOOR: Record<ClubConcept, ClubDoor> = {
@@ -54,7 +50,6 @@ export const CLUB_DOOR: Record<ClubConcept, ClubDoor> = {
   },
 };
 
-/** Bartender lines per concept (the menu's opening line). */
 export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board: string }> = {
   disco: {
     sub: "at the bar",
@@ -85,14 +80,12 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
   },
 };
 
-/** Crowd per concept (interiors/life.ts and the layout builders). */
 export const CLUB_CROWD: Record<ClubConcept, { name: string; vibe: string }> = {
   disco: { name: "students in haalarit + 90s tracksuits", vibe: "arms up, pointing, sing-alongs" },
   techno: { name: "all black, sunglasses at 2 a.m.", vibe: "stomp, nod, eyes closed, nobody talks" },
   lodge: { name: "ski boots and puffers, sweaty helmets on the rack", vibe: "humppa hops, table dancing, conga" },
 };
 
-/** The closing ritual: game hour it starts (venue closes ~03:30). */
 export const LAST_SONG_H = 3.0;
 export const LAST_SONG: Record<ClubConcept, string> = {
   disco: 'LAST SONG! The lights come up, everyone puts an arm round a stranger and sings "Porsas, Porsas, ikuisesti". Nobody knows the second verse.',

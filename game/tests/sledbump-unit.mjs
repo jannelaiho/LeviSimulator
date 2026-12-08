@@ -1,7 +1,5 @@
 // Node unit checks for the sled bump message (src/sledhill/proto.ts): the server check, the receiver check, and what
 // an old server / old client does with it.
-//   node tests/sledbump-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -53,7 +51,6 @@ const A = st(0, 0),
 const D = (to = 2, dx = 300, dz = -100) => [to, dx, dz];
 const v = (op, d, s, t, since = 10_000) => validSledBump(op, d, 1, s, t, since);
 
-// --- server
 ok(v("mark", D(), A, B), "two sleds side by side: a bump is relayed");
 ok(!v("prog", D(), A, B) && !v("join", D(), A, B), "only op mark");
 ok(!v("mark", [2, 300], A, B) && !v("mark", [2, 300, 0, 0], A, B), "exactly [to, dvx, dvz]");
@@ -68,8 +65,6 @@ ok(
   `a target standing still within ${BUMP_RANGE_CM / 100} m of the sender (a stranger across the hill is refused)`,
 );
 ok(v("mark", D(), A, st(BUMP_RANGE_CM, 0, { speed: 0 })), "at the edge of that range: relayed");
-// The sender hit a late copy of the target, on the stretch of track behind it. The targets below head -z (yaw 0), so
-// that stretch runs back towards the sender at the origin: up to its speed x BUMP_DELAY_MAX_S, at most BUMP_LEAD_MAX_M.
 const ahead = (cm, speed) => st(0, -cm, { speed });
 ok(
   v("mark", D(2, 0, -300), A, ahead(BUMP_RANGE_CM + 800 * BUMP_DELAY_MAX_S - 1, 800)) &&
@@ -134,22 +129,17 @@ const big = bumpPush(cur(1, 0), 0, 0, 0, 0, 0, 0, 0, 0, -1e7, 1e7);
 ok(!!big && Math.abs(Math.hypot(big.dvx, big.dvz) - BUMP_MAX) < 1e-9, `a huge push is clamped to ${BUMP_MAX} m/s`);
 ok(!bumpPush(cur(1, 0), 0, 0, 0, 0, 0, 0, 0, 0, "-300", 0) && !bumpPush(cur(1, 0), 0, 0, 0, 0, 0, 0, 0, 0, NaN, 0), "a push that is not a number: nothing");
 ok(onSled("ski", F.seated, tube, "") && !onSled("ski", 0, tube, ""), "riding = mode ski, seated, the sled tag");
-// the push direction: away from the sender
 ok(!bumpPush(cur(1, 0), 0, 0, 0, 0, 0, 0, 0, 0, 300, 0), "a push towards the sender: refused");
 ok(
   !bumpPush(cur(0, 1), 0, 0, 0, 0, 0, 0, 0, 0, 0, 300) && !bumpPush(cur(0, 1, { speed: 10 }), 0, 0, 300, 0, 0, 0, 0, 0, -300, 0),
   "a rider alongside: pulling us over or shoving us along the track is refused",
 );
 ok(!!bumpPush(cur(0, 1), 0, 0, 0, 0, 0, 0, 0, 0, 0, -300), "a rider alongside bumping us aside: taken");
-// a glancing bump from a fast sender drawn 3 m late: seen from where it is drawn the push points back at it, from where
-// it is along its heading it points away
 ok(
   !!bumpPush(fast(2.5, 0.87), 0, 0, 300, 0, 0, 0, 0, 0, 150, -261),
   "a glancing bump from a fast sender drawn late: taken (judged from where it is along its heading)",
 );
 // Racing alongside, both at 12 m/s heading -z, 300 ms render delay each way. On the sender's screen we were drawn
-// 3.6 m back (+z) and it hit that copy from 1 m aside; we see it drawn 3.6 m further back still: 1 m across and 7.2 m
-// behind us, over the 7.0 m the sender's lag alone allows.
 const racer = (x, z) => cur(x, z, { speed: 12, yaw: 0 });
 const R = SLED_R[0] + SLED_R[0] + BUMP_LAG_M;
 ok(Math.hypot(1, 7.2) > R + 3.6, "racing alongside: further apart than the sender's own lag allows");
@@ -175,17 +165,14 @@ ok(!v("mark", D(2, 0, -300), A, B), "server: a push across, behind a sender head
 ok(v("mark", D(2, 0, 300), A, B), "server: a push across, from where the sender is along its heading, is relayed");
 ok(v("mark", D(2, -300, 0), A, st(20, 0)), "server: closer than 30 cm the direction is not judged");
 
-// --- old / new
 // an old server checks only the shape: it relays a stranger's push from across the hill, and the receiver check refuses it
 const far = ["mark", SLED_QID, [2, 1200, 0]];
 ok(!!validQuest(...far), "an old server relays the message (a quest op, a valid quest id, small ints)");
 ok(!bumpPush(cur(300, 0), 0, 0, 0, 0, 0, 0, 0, 0, 1200, 0), "a push relayed unchecked by an old server from a sled 300 m away: refused on arrival");
 // an old client: its quest code (src/quests/coop.ts receive) drops a quest id that is not in QUEST_BY_ID; it never
-// sends one either, so a new server only ever sees these from new clients
 ok(!QUEST_BY_ID.has(SLED_QID), `an old client's quest table has no "${SLED_QID}": it drops the message unread`);
 
 // --- a toboggan sliding backwards keeps its heading (here yaw 0: pointing -z) while it goes +z, and the wire speed
-// has no sign: which way it goes comes from its moves (server) or its drawn velocity (receiver)
 const back = (x, z, o = {}) => st(x, z, { speed: 1200, ...o });
 ok(
   validSledBump("mark", [2, 0, 300], 1, st(100, -840, { speed: 0 }), back(0, 0), 10_000, 0, 0, 0, 120),

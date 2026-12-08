@@ -1,6 +1,4 @@
 // Roadside details that make rural Lapland roads read as lived-in: plough marker poles
-// ("aurausviitta": slim orange-red sticks with a reflective band, every ~50 m on both sides of roads outside
-// the built-up area) and the odd snow-buried roadside boulder. Merged per 450 m chunk, hidden by distance.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -12,7 +10,6 @@ const CHUNK = 450;
 const RANGE = 900;
 
 function poleProto(): Proto {
-  // 2.1 m above the snow + 0.3 m buried; the reflective band sits near the top
   return new Proto([
     { geo: cyl(0.018, 0.024, 2.4, 5, 0, 0.9, 0), color: C("#b8441e") },
     { geo: cyl(0.021, 0.021, 0.22, 5, 0, 1.85, 0), color: C("#f2f2ee") },
@@ -49,7 +46,6 @@ export class Roadside {
     const r = rng(616);
     for (const road of f.roads) {
       if (road.kind !== "main" && road.kind !== "street" && road.kind !== "service") continue;
-      // just beyond the outer foot of the plough bank (see Props.placeSnowbanks)
       const Wd = road.kind === "main" ? 1.1 : road.kind === "street" ? 0.95 : 0.7;
       const off = road.width / 2 + 0.15 + 2.0 * Wd + 0.5;
       const spacing = road.kind === "main" ? 50 : 60;
@@ -59,9 +55,8 @@ export class Roadside {
             nz = dx * side;
           const px = x + nx * off,
             pz = z + nz * off;
-          // rural only: no poles in the village, at junctions, on pistes or next to other things
           if (q.nearBuilding(px, pz, 22) || q.isOnRoad(px, pz) || q.pisteAt(px, pz) || q.obstacleNear(px, pz, 0.6)) return;
-          const y = hf.heightAt(px, pz); // the proto already reaches 0.3 m below the snow
+          const y = hf.heightAt(px, pz);
           // tiny lean, never perfectly plumb
           m.compose(
             new THREE.Vector3(px, y, pz),
@@ -71,7 +66,6 @@ export class Roadside {
           set.at(px, pz).add(pole, m);
           this.counts.plowPoles++;
         });
-        // occasional boulders pushed aside when the road was built, half buried in the verge
         walkPolyline(road.points, 37, 11 + side * 5, (x, z, dx, dz) => {
           if (r() > 0.22) return;
           const nx = -dz * side,

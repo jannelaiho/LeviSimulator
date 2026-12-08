@@ -1,7 +1,4 @@
 // Node unit checks for src/ui/tabWheelLayout.ts and src/ui/wheelArc.ts: the stacks of the tabbed wheel, every stacked
-// thing reached by keys alone, the routes between the tabs, and the even spacing round a wide ellipse.
-//   node tests/tabwheel-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -39,7 +36,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// even spacing: on a circle the same as equal angles; on a wide ellipse every slot gets about the same length of curve
 const circle = arcEdges(8, 100, 100);
 ok(
   circle.every((e, k) => Math.abs(e - ((k - 0.5) / 8) * Math.PI * 2) < 0.01),
@@ -72,19 +68,17 @@ for (let k = 0; k < n; k++) {
 ok(back, "the middle of each slot (any turn) maps back to that slot");
 ok(slotAtEdges(edges, 0) === 0, "straight up is slot 0");
 
-// ---------------------------------------------------------------- the tabbed wheel: stacks
-// a full inventory: the 9 fixed slots (no weapon: two guns instead), two pockets, a stolen pair, two guns
 const fx = (i, disabled = false) => ({ ...fixedMember(i), disabled });
 const ex = (label, group, disabled = false) => ({ ...extraMember(label, group), rank: 1, disabled });
 const fullMembers = [
-  fx(0), // sip beer
-  fx(1), // light up
-  fx(3), // hands free
-  fx(4), // phone
-  fx(5), // butt-slide
-  fx(6, true), // skis in the snow: not here
-  fx(7), // skis on
-  fx(8), // put skis away
+  fx(0),
+  fx(1),
+  fx(3),
+  fx(4),
+  fx(5),
+  fx(6, true),
+  fx(7),
+  fx(8),
   ex("Thermos", "food"),
   ex("Light a firecracker"),
   ex("Stolen skis in the snow", "skis"),
@@ -110,19 +104,16 @@ ok(extraMember("Light a rocket").fam === "weapon" && extraMember("Light a rocket
 const ownedRocket = { ...extraMember("Light a rocket"), rank: 1, disabled: true, showWhenDisabled: true };
 const withOwnedRocket = stackGear([fx(2), ownedRocket], new Map());
 ok(withOwnedRocket[2].members.length === 2, "owned unavailable stock stays reachable beside a usable member of its stack");
-// an empty family: a placeholder greyed (the keys of the others stay); the pockets collapse
 const bare = stackGear([fx(0, true), fx(1, true), fx(2, true), fx(3, true), fx(4), fx(5), fx(6, true), fx(7, true), fx(8, true)], new Map());
 ok(bare.length === 7 && bare[2].members.length === 1 && bare[2].members[0] === 2, "nothing usable: one greyed placeholder ('No weapon'), slot 3 stays slot 3");
 const withPocket = stackGear([...fullMembers, ex("Binoculars")], new Map());
 ok(withPocket.length === 8 && withPocket[7].fam === "pockets", "a pocket tool: the Pockets stack appears last (key 8)");
-// remembering
 const remembered = stackGear(fullMembers, new Map([["weapon", "gun:flaregun"]]));
 ok(fullMembers[remembered[2].members[remembered[2].at]].key === "gun:flaregun", "the thing chosen last is the one shown");
 const gone = stackGear(fullMembers, new Map([["weapon", "gun:pistol"]]));
 ok(gone[2].at === 0, "the thing chosen last is gone: the first is shown");
 ok(cycleAt(fam("weapon"), 1) === 1 && cycleAt(fam("weapon"), -1) === 2 && cycleAt({ ...fam("weapon"), at: 2 }, 1) === 0, "cycling wraps both ways");
 
-// keys alone reach every thing in every stack: the slot's digit, then the digit again (or Down) until it shows
 const slots = st.length;
 const stacked = (i) => st[i].members.length > 1;
 const opts = (sel, keyed = true) => ({ slots, sel, stacked, off: () => false, keyHighlighted: keyed });
@@ -135,7 +126,6 @@ for (let i = 0; i < slots; i++) {
     continue;
   }
   if (a.a !== "highlight" || a.i !== i) reachAll = false;
-  // shown: at, at+1, … by the same digit
   const seen = new Set([0]);
   let at = 0;
   for (let k = 0; k < st[i].members.length; k++) {
@@ -155,7 +145,6 @@ ok(tabKey("KeyE", opts(2, false)).a === "none" && tabKey("Enter", opts(2, false)
 ok(tabKey("Digit9", opts(-1)).a === "none", "a digit past the last slot does nothing");
 ok(tabKey("Digit3", { ...opts(-1), off: (i) => i === 2 }).a === "none", "a greyed slot's digit does nothing");
 
-// ---------------------------------------------------------------- the routes between the tabs
 ok(openTab("KeyY", false, "gear") === "emotes" && openTab("KeyI", false, "emotes") === "gear", "Y opens Emotes, I opens Gear, whatever was used last");
 ok(openTab("Tab", true, "emotes") === "gear", "Shift+Tab opens Gear");
 ok(openTab("Tab", false, "emotes") === "emotes" && openTab("Tab", false, "gear") === "gear", "plain Tab opens the tab used last");

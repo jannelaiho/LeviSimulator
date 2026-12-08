@@ -25,7 +25,6 @@ export const dirOf = (a: number): [number, number] => [Math.sin(a / 1000), Math.
 interface Pending {
   data: number[];
   until: number;
-  /** replace an older queued message with the same key */
   key?: string;
 }
 
@@ -33,10 +32,8 @@ export class KnockNet {
   private tok = 2;
   private tokT = 0;
   private queue: Pending[] = [];
-  /** prop knocks waiting to be packed (two per message) */
   private knocks: number[] = [];
   readonly stats = { sent: 0, recv: 0, dropped: 0 };
-  /** a relayed message from another player (id = sender) */
   onMsg: ((id: number, d: number[]) => void) | null = null;
 
   constructor(private net: Net) {
@@ -59,7 +56,7 @@ export class KnockNet {
   knock(id: number, dx: number, dz: number, speed: number, how: HowName): void {
     if (!this.online) return;
     this.knocks.push(id, angOf(dx, dz), Math.min(999, Math.round(speed * 10)) + HOW_CODE[how] * 1000);
-    if (this.knocks.length > 30) this.knocks.splice(0, this.knocks.length - 30); // a car through a market: the latest only
+    if (this.knocks.length > 30) this.knocks.splice(0, this.knocks.length - 30);
   }
 
   send(data: number[], key?: string, life = 6): void {

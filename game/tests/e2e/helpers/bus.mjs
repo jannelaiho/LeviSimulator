@@ -1,5 +1,4 @@
 // Shared setup of the bus-* parts (was one script, tests/bus.mjs): two players online in one room, SKIP when
-// the build has no join events (JOIN_ENABLED in src/flags.ts: run them on a VITE_FLAGS=join build), teleport and prompt helpers.
 import { chromium } from "playwright";
 import { GPU_ARGS, skipFlagOff, watchErrors, boot } from "../lib.mjs";
 

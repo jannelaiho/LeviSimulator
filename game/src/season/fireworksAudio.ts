@@ -13,11 +13,10 @@ import { rnd } from "../audio/engine";
 
 defSfx("fwBoom", 9, 3.2, (e, t, out, g, p, v) => {
   const big = 0.7 + 0.3 * v;
-  tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28); // the chest thump
-  burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true); // the crack of the burst charge
-  burst(e, t + 0.02, out, "lowpass", 260 * p, 0.7, 0.55 * g * big, 0.05, 1.6, true); // rolling rumble
-  burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.12 * g, 0.002, 0.08); // the bright edge
-  // the echo off the fells: later, duller, quieter
+  tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28);
+  burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true);
+  burst(e, t + 0.02, out, "lowpass", 260 * p, 0.7, 0.55 * g * big, 0.05, 1.6, true);
+  burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.12 * g, 0.002, 0.08);
   const echo = rnd(0.7, 1.4);
   tone(e, t + echo, out, "sine", 55 * p, 0.25 * g * big, 0.02, 0.6, 30);
   burst(e, t + echo, out, "lowpass", 220 * p, 0.7, 0.25 * g * big, 0.08, 1.2, true);
@@ -26,7 +25,7 @@ defSfx("fwBoom", 9, 3.2, (e, t, out, g, p, v) => {
 defSfx("fwLaunch", 3, 0.8, (e, t, out, g, p) => {
   tone(e, t, out, "sine", 140 * p, 0.6 * g, 0.003, 0.22, 48);
   burst(e, t, out, "lowpass", 700 * p, 0.8, 0.5 * g, 0.002, 0.12, true);
-  burst(e, t + 0.03, out, "bandpass", 2400 * p, 1.2, 0.08 * g, 0.01, 0.5); // the shell's hiss going up
+  burst(e, t + 0.03, out, "bandpass", 2400 * p, 1.2, 0.08 * g, 0.01, 0.5);
 });
 
 defSfx("fwCrackle", 24, 2.2, (e, t, out, g, p) => {

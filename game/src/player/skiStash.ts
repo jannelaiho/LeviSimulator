@@ -23,15 +23,12 @@ import { canStash, stashOf, stashName, STASH_REACH, type SkiStash } from "../sim
 
 const QID = "skistash";
 const STASH_RESEND_S = 20;
-/** how close to a rack's line counts as "at the rack" (m) */
 const RACK_NEAR = 2.4;
-/** half the usable rack length (the racks are 3.2 m between posts) */
 const RACK_HALF = 1.3;
 /** pair colours (wire index): downhill rental, XC classic, XC skate, "borrowed" */
 const COLORS = ["#d8342b", "#2f7fd8", "#22a39a", "#f2c230"];
 
 interface Rack {
-  /** centre of the rack's ski line (where the items lean), local x axis (ax, az), yaw */
   x: number;
   z: number;
   ax: number;
@@ -53,7 +50,6 @@ function rackList(): Rack[] {
   }
   const out: Rack[] = [];
   for (const l of by.values()) {
-    // items sit at lp + lx (cos, -sin) + 0.22 (sin, cos): project them on the rack axis for the centre of the line
     const yaw = l[0].yaw,
       ax = Math.cos(yaw),
       az = -Math.sin(yaw);
@@ -72,7 +68,6 @@ function rackList(): Rack[] {
   return out;
 }
 
-/** Where Hold Q would put the skis now (null = can't stash here): a rack slot, or planted in front of you. */
 export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rack: boolean } | null {
   if (!canStash(s)) return null;
   const p = s.player;
@@ -86,17 +81,16 @@ export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rac
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < bd) {
       bd = d;
-      best = { x, z, yaw: r.yaw, rack: true }; // the model leans against the front of the rack's own skis
+      best = { x, z, yaw: r.yaw, rack: true };
     }
   }
   if (best) return best;
-  if (p.onRoad !== false) return null; // planted in snow, not in the road
+  if (p.onRoad !== false) return null;
   const fx = -Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
   return { x: p.x + fx * 0.9, z: p.z + fz * 0.9, yaw: p.yaw, rack: false };
 }
 
-/** The Hold Q label / wheel slot text for stashing here, or null. */
 export function stashLabel(s: SimState): string | null {
   const sp = stashSpot(s);
   if (!sp) return null;
@@ -104,15 +98,12 @@ export function stashLabel(s: SimState): string | null {
   return sp.rack ? `stash ${gear} in the rack` : `plant ${gear} in the snow`;
 }
 
-/** The command for stashing here, or null. */
 export function stashCommand(s: SimState): Command | null {
   const sp = stashSpot(s);
   return sp ? { type: "skiHire", a: "stash", ...sp } : null;
 }
 
 const colorOf = (st: SkiStash): number => (st.stolen ? 3 : st.xc === "classic" ? 1 : st.xc === "skate" ? 2 : 0);
-
-// ---------------------------------------------------------------- model
 
 const SKI = new THREE.BoxGeometry(0.085, 1.72, 0.022);
 const BOARD = new THREE.BoxGeometry(0.28, 1.45, 0.022);
@@ -133,7 +124,6 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, 
   return o;
 }
 
-/** A pair (+ poles) in the group's frame: rack = leaning on the rack bar (local -z), else planted upright, crossed. */
 function buildPair(rack: boolean, color: number, board: boolean): THREE.Group {
   const g = new THREE.Group();
   const mat = MATS[color] ?? MATS[0];
@@ -162,7 +152,6 @@ function buildPair(rack: boolean, color: number, board: boolean): THREE.Group {
     g.add(mesh(SKI, mat, sd * 0.07, 0.86 - sink, 0, 0, sd * 0.05));
     g.add(mesh(BIND, MAT_DARK, sd * 0.065, 0.62 - sink, 0.04, 0, sd * 0.05));
   }
-  // poles crossed in an X just in front of the skis, baskets in the snow
   for (const sd of [-1, 1]) {
     const tilt = sd * 0.42;
     const pole = new THREE.Group();
@@ -175,8 +164,6 @@ function buildPair(rack: boolean, color: number, board: boolean): THREE.Group {
   }
   return g;
 }
-
-// ---------------------------------------------------------------- glue
 
 export interface SkiStashDeps {
   scene: THREE.Scene;
@@ -216,7 +203,6 @@ export class SkiStashView {
       },
     });
 
-    // remote stashes over the quest relay
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== QID) return prevQ?.(id, nick, op, qid, data);
@@ -228,7 +214,6 @@ export class SkiStashView {
     };
   }
 
-  /** your stash within E reach (outdoors, on foot / on skis standing) */
   private reach(s: SimState): SkiStash | null {
     const st = stashOf(s);
     const p = s.player;
@@ -264,7 +249,6 @@ export class SkiStashView {
   update(dt: number): void {
     const s = this.o.getState();
     const st = stashOf(s);
-    // own pair in the world
     const board = st?.stolen?.kind === "board";
     const sig = st ? `${st.x}|${st.z}|${st.yaw}|${st.rack}|${colorOf(st)}|${board}` : "";
     if ((this.mine?.sig ?? "") !== sig) {
@@ -281,7 +265,6 @@ export class SkiStashView {
         kind: "ping",
       });
 
-    // relay: on change, then every STASH_RESEND_S for joiners
     const net = this.o.net;
     const online = net.client.isOnline;
     this.resendT -= dt;
@@ -301,7 +284,6 @@ export class SkiStashView {
         this.resendT = STASH_RESEND_S;
       }
     } else if (!online) this.sentSig = "";
-    // players who left take their stash with them
     this.pruneT -= dt;
     if (this.pruneT <= 0 && this.remote.size) {
       this.pruneT = 2;

@@ -29,7 +29,6 @@ export function setTuikkuViewSource(s: ViewSource): void {
   src = s;
   // paint the view in the background, a few ms per idle slice, so walking in does not stall on it
   if (typeof window === "undefined") return;
-  // (Safari before 18 has no requestIdleCallback: a timer instead)
   const ric = "requestIdleCallback" in window ? window.requestIdleCallback.bind(window) : null;
   const tick = (dl?: IdleDeadline) => {
     if (tuikkuPanoramaStep(dl ? Math.min(10, Math.max(3, dl.timeRemaining())) : 4)) return;
@@ -44,13 +43,10 @@ export const panoStats = { ms: 0, slices: 0, done: false, syncMs: 0 };
 
 /** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6); texture size in pixels */
 export const PANO = { R: 60, y0: -40, y1: 45, eye: 1.6, W: 2048, H: 768 };
-/** the texture size on low graphics: a quarter of the pixels (2 × 1.5 MB instead of 2 × 6 MB, plus mipmaps) */
 const LOW_W = 1024,
   LOW_H = 384;
 
-/** far fells: [compass bearing °, distance km, height m, half-width °] */
 const FELLS: [number, number, number, number][] = [
-  // Pallastunturit (Taivaskero 807 m and its neighbours), NW
   [299, 50, 600, 3.2],
   [305, 46, 705, 2.4],
   [309.5, 45, 765, 2.0],
@@ -58,10 +54,8 @@ const FELLS: [number, number, number, number][] = [
   [317.5, 45, 772, 2.0],
   [321.5, 47, 718, 2.4],
   [326, 50, 640, 2.8],
-  // Ounastunturi behind them, NNW
   [338, 68, 723, 3.6],
   [344, 72, 680, 3.0],
-  // Ylläs and its neighbours, SW; Aakenus nearer, SSW
   [222, 38, 640, 2.8],
   [226, 37, 718, 2.6],
   [231, 39, 610, 3.0],
@@ -78,7 +72,6 @@ type Pano = { day: THREE.CanvasTexture; night: THREE.CanvasTexture };
 let painted: Pano | null = null;
 let job: { c: number; w: number; col: (c: number) => void; finish: () => Pano } | null = null;
 
-/** The two panorama textures (null without the world source); finishes any unpainted columns right now. */
 export function tuikkuPanorama(): Pano | null {
   if (painted) return painted;
   const t0 = performance.now();
@@ -93,7 +86,6 @@ export function tuikkuPanorama(): Pano | null {
   return painted;
 }
 
-/** Paint columns for up to `budgetMs`; true once the view is done. */
 export function tuikkuPanoramaStep(budgetMs: number): boolean {
   if (painted) return true;
   const t0 = performance.now();
@@ -130,7 +122,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
   const rowOf = (el: number) => ((y1 - (R * Math.tan(el) + eye)) / (y1 - y0)) * H;
   const elOf = (row: number) => Math.atan2(y1 - ((row + 0.5) / H) * (y1 - y0) - eye, R);
 
-  // night lights: building windows and street lamps on a coarse grid; lit pistes on a raster
   const CELL = 14;
   const lightGrid = new Map<number, number>();
   const key = (x: number, z: number) => (Math.floor((x + half) / CELL) << 12) | Math.floor((z + half) / CELL);
@@ -187,20 +178,17 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
   const farEl = Math.atan2(230 - eyeY - curv(30000), 30000);
 
   const col = (c: number): void => {
-    // direction of this column: cylinder local (sin θ, cos θ) -> world through the interior frame's yaw
     const th = ((c + 0.5) / W) * Math.PI * 2;
     const lx = Math.sin(th),
       lz = Math.cos(th);
     const wx = lx * cy + lz * sy,
       wz = -lx * sy + lz * cy;
     const bearing = ((Math.atan2(wx, -wz) * 180) / Math.PI + 360) % 360;
-    // sky first (whole column), the land paints over it
     for (let row = 0; row < H; row++) {
       const el = elOf(row),
         i = (row * W + c) * 4;
       const up = Math.max(0, el) / 0.6;
       const south = Math.max(0, Math.cos(((bearing - 180) * Math.PI) / 180));
-      // day: the game's polar-noon twilight (lavender, as world/sky.ts), peach / pink glow low in the south
       const glow = Math.exp(-Math.max(0, el) * 7) * (0.35 + 0.65 * south);
       let r = 0.5 + 0.42 * glow,
         g = 0.5 + 0.18 * glow,
@@ -209,14 +197,12 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       g = g * (1 - up) + 0.33 * up;
       b = b * (1 - up) + 0.62 * up;
       put(dd, i, r * 255, g * 255, b * 255, 255);
-      // night: navy and stars; the aurora curtain in the north goes in the alpha (1 = none), lit by the shader
       const h = Math.exp(-Math.max(0, el) * 5);
       let nr = 0.02 + 0.07 * h,
         ng = 0.04 + 0.1 * h,
         nb = 0.11 + 0.18 * h;
       const north = Math.cos(((bearing - 345) * Math.PI) / 180);
       let band = 0;
-      // low over the northern horizon, so it shows in the windows (their tops are ~11° above the eye)
       if (north > 0.1 && el > 0.02 && el < 0.4) {
         const wave = Math.sin(bearing * 0.09 + Math.sin(bearing * 0.031) * 3);
         band = (Math.exp(-(((el - 0.12 - wave * 0.035) / 0.06) ** 2)) * (north - 0.1)) / 0.9;
@@ -230,7 +216,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255 - band * AURORA_A);
     }
 
-    // far fells (behind everything on the map): exaggerated above the far horizon
     let ybuf = H;
     let fellEl = -Infinity,
       fellD = 0;
@@ -247,7 +232,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
         fellD = d;
       }
     }
-    // lowland horizon (the forested flats beyond the map edge)
     const lowRow = Math.max(0, Math.floor(rowOf(farEl)));
     const fellRow = fellEl > farEl ? Math.max(0, Math.floor(rowOf(fellEl))) : lowRow;
     for (let row = fellRow; row < H; row++) {
@@ -265,8 +249,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
     }
     void fellD;
 
-    // the map: ray-march the heightfield from the window outwards, nearest first (each sample paints the rows it
-    // newly reveals above everything nearer)
     let d = 11,
       edge = false;
     const order: { row0: number; row1: number; r: number; g: number; b: number; nr: number; ng: number; nb: number; a: number; light: number }[] = [];
@@ -281,7 +263,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       const el = Math.atan2(h - eyeY - curv(d), d);
       const row = Math.floor(rowOf(el));
       if (row < ybuf) {
-        // shading: slope toward the low southern light; forest from the mask; haze by distance
         const e = Math.max(3, d * 0.01);
         const nx = heightAt(x - e, z) - heightAt(x + e, z),
           nz = heightAt(x, z - e) - heightAt(x, z + e);
@@ -297,7 +278,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
         r = r * (1 - haze) + 0.68 * haze;
         g = g * (1 - haze) + 0.68 * haze;
         b = b * (1 - haze) + 0.85 * haze;
-        // night: moonlit blue snow, black forest, lit pistes
         const gx = Math.floor((x + half) / PC),
           gz = Math.floor((z + half) / PC);
         const onPiste = gx >= 0 && gz >= 0 && gx < pn && gz < pn && pisteR[gz * pn + gx] === 1;
@@ -326,7 +306,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       d = d * 1.008 + 0.6;
     }
     if (!edge && ybuf > lowRow) {
-      // (looking at the fell itself: nothing reaches the far horizon)
     }
     for (const s of order) {
       for (let row = Math.max(0, s.row0); row < Math.min(H, s.row1); row++) {
@@ -335,7 +314,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
         put(nd, i, s.nr * 255, s.ng * 255, s.nb * 255, 255);
       }
       if (s.light > 0 && s.row0 > 1 && s.row0 < H - 2) {
-        // a warm cluster of lit windows / a lamp, a little above the ground point
         const n = Math.min(3, Math.ceil(s.light));
         for (let k = 0; k < n; k++) {
           const row = s.row0 - 1 - k,
@@ -347,14 +325,12 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
         }
       }
     }
-    // nearest pixels (below the first sample: the deck / the snow right under the windows)
     for (let row = Math.max(0, order.length ? order[0].row1 : ybuf); row < H; row++) {
       const i = (row * W + c) * 4;
       put(dd, i, 0.8 * 255, 0.81 * 255, 0.93 * 255, 102);
       put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 255);
     }
   };
-  // soften the hard sample edges a touch: the far land rows are only a few pixels tall
   const mk = (img: ImageData): THREE.CanvasTexture => {
     const cv = document.createElement("canvas");
     cv.width = W;
@@ -369,7 +345,6 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
   return { c: 0, w: W, col, finish: () => ({ day: mk(day), night: mk(night) }) };
 }
 
-/** how far the aurora lowers the night alpha at the curtain's brightest (of 255): the shader reads it back */
 const AURORA_A = 128;
 
 export interface PanoUniforms {
@@ -382,7 +357,6 @@ export interface PanoUniforms {
   uWhite: { value: number };
 }
 
-/** The panorama material: day map, night map blended by uN; overcast / blizzard grey the distance out. */
 export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUniforms } | null {
   const tex = tuikkuPanorama();
   if (!tex) return null;

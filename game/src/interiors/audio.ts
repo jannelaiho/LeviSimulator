@@ -25,7 +25,6 @@ export const STYLES: Record<string, Style> = {
   metal: { name: "Lapland Metal: Hallelujah for Hard Snow" },
   bandrock: { name: "Live: Lapland Schlager-Rock" },
   boogie: { name: "Live: Reindeer Boogie-Woogie" },
-  // (audio polish) new jukebox genres
   polka: { name: "Accordion Polka Party (Side B)" },
   reggae: { name: "Reggae on the Fell (Dub Mix)" },
   latin: { name: "Salsa Sirkka (Hot Sauce Edition)" },
@@ -56,7 +55,6 @@ export class InteriorAudio {
     if (!this.enabled) return;
     this.styleId = styleId;
     if (styleId === "sauna") {
-      // the sauna's stove crackle is part of the main ambience (src/audio/index.ts)
       audio.setInteriorMusic(null);
       return;
     }
@@ -68,7 +66,6 @@ export class InteriorAudio {
     audio.setInteriorMusic(null);
   }
 
-  /** One-shot effects (through the main engine, so they follow the sfx volume). */
   sfx(kind: "hiss" | "splash" | "flush" | "bell" | "knock" | "lift" | "door" | "scratch" | "crunch"): void {
     switch (kind) {
       case "hiss":

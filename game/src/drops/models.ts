@@ -16,12 +16,10 @@ import type { DropThing } from "./sim";
 
 const templates = new Map<number, THREE.Object3D>();
 
-/** a weapon / gun as it rests on the ground (the same poses as weaponView.ts restAt) */
 function weaponRest(id: Parameters<typeof weaponModel>[0]): THREE.Object3D {
   const m = weaponModel(id);
   const outer = new THREE.Group();
   if (m.rest === "lean") {
-    // a long thing dropped, not stuck in a bank: it lies along the snow
     m.obj.rotation.x = Math.PI / 2;
     m.obj.position.y = 0.03;
   } else if (m.rest === "flat") {
@@ -67,7 +65,6 @@ const SCALE = 1.3;
 
 let patchGeo: THREE.PlaneGeometry | null = null;
 let patchMat: THREE.Material | null = null;
-/** where the thing pressed into the snow: a soft dark oval under it (one shared plane, a 32 px gradient) */
 function patch(): THREE.Mesh {
   if (!patchGeo) {
     patchGeo = new THREE.PlaneGeometry(1, 1);
@@ -97,18 +94,12 @@ function patch(): THREE.Mesh {
   return m;
 }
 
-/** footprint (x, z extent in m) of each kind's model, measured once */
 const footprints = new Map<number, [number, number]>();
 const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
 
-/**
- * A new object for the thing at the origin, facing +z before its yaw: lying on the snow with a pressed patch
- * under it (withPatch; low graphics goes without). Skis lie flat; the rest at a modest scale-up.
- */
 export function dropModel(t: DropThing, withPatch = true): THREE.Object3D {
   const cat = Math.floor(t.code / 100) * 100;
-  // drinks show how full they are and skis their kind: both are built from shared, cached geometry already
   let inner: THREE.Object3D;
   if (cat === CODE_DRINK) inner = drinkModel(DROP_DRINKS[t.code - cat] ?? "beer", t.a, t.b);
   else if (cat === CODE_SKIS) inner = skiModel((STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0]).kind);

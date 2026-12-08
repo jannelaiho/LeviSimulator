@@ -1,6 +1,4 @@
 // Runs every tests/*-unit.mjs at once (no unit test shares a port or a file), prints each one's output whole, in
-// name order, and exits 1 if any failed. A test still running after 120 s is stopped and fails.
-//   node tests/unit.mjs [jobs]   (npm run test:unit)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

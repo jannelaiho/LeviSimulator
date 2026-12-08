@@ -6,27 +6,20 @@
 import type { RoadData } from "../types";
 
 export interface StopKerb {
-  /** nearest point on the road centreline */
   x: number;
   z: number;
-  /** the road segment's direction there (unit) */
   dx: number;
   dz: number;
-  /** road width (m) */
   w: number;
-  /** unit normal from the road towards the stop's side */
   nx: number;
   nz: number;
-  /** the sign pole by the kerb */
   signX: number;
   signZ: number;
 }
 
-/** a stop node further than this from any road (m) gets no sign */
 const KERB_MAX = 30;
 const KINDS = new Set(["main", "street", "service"]);
 
-/** OSM marks these two as virtual stops, not marked on the ground. */
 export const isVirtualStop = (name: string): boolean => /^Hissitie [IL]$/.test(name);
 
 export function stopKerb(roads: RoadData[], x: number, z: number): StopKerb | null {

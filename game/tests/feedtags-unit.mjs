@@ -1,8 +1,5 @@
 // Node unit checks for Frostagram tags and post banners: the tag cleaning the Worker applies (cleanTags), the stored
-// tag column (old rows have ""), the feed database migrated from one written before tags (Node's SQLite), the new-post push read by new and old clients from new and old servers, whom a post
 // tells and how (postNotice), the tag picker's order and cap, and the banner queue (merging, priority, dropping).
-//   node tests/feedtags-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 import { DatabaseSync } from "node:sqlite";
 
@@ -31,7 +28,6 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// ---- what the Worker accepts as tags
 ok(FEED_TAG_MAX === 3, "at most 3 tags a post");
 ok(same(cleanTags(["Kalle", "Liisa"], "Aino"), ["Kalle", "Liisa"]), "two plain nicks stay");
 ok(same(cleanTags(["Kalle", "kalle", "KALLE"], "Aino"), ["Kalle"]), "the same nick in another case counts once");
@@ -51,20 +47,17 @@ ok(same(cleanTags([42, "", "x", "<b>Kalle</b>"], "Aino"), ["bKalleb"]), "non-str
 ok(cleanTags(["Kalle".repeat(10)], "Aino")[0].length === 16, "a long nick is clipped like a nick");
 ok(same(cleanTags(["x1", "", "", "", "", "", "y1"], "Aino"), ["x1"]), "only the first few entries are looked at");
 
-// ---- the stored column
 ok(tagsToColumn([]) === "" && same(tagsFromColumn(""), []), "no tags = an empty column, as every row from before tags");
 ok(same(tagsFromColumn(tagsToColumn(["Kalle", "Liisa"])), ["Kalle", "Liisa"]), "tags round-trip through the column");
 ok(same(tagsFromColumn(null), []) && same(tagsFromColumn(undefined), []) && same(tagsFromColumn(7), []), "a missing or odd column reads as no tags");
 ok(same(tagsFromColumn("Kalle <x> Liisa"), ["Kalle", "Liisa"]), "a garbled word in the column is skipped");
 
-// ---- a feed database written before tags existed: migrated in place, its rows listed with no tags
 {
   const db = new DatabaseSync(":memory:");
   const exec = (sql, ...args) => {
     const st = db.prepare(sql);
     return st.columns().length ? st.all(...args) : (st.run(...args), []);
   };
-  // the tables exactly as worker/feed.ts created them before tags
   exec(`CREATE TABLE posts(
       id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, col INTEGER NOT NULL,
       cap TEXT NOT NULL, filter TEXT NOT NULL, place TEXT NOT NULL, gtime TEXT NOT NULL, img BLOB NOT NULL,
@@ -97,7 +90,6 @@ ok(same(tagsFromColumn("Kalle <x> Liisa"), ["Kalle", "Liisa"]), "a garbled word 
     tagsToColumn(["Aino", "Liisa"]),
   );
   ok(same(list()[0].tags, ["Aino", "Liisa"]), "a tagged post written after lists its tags");
-  // rolled back: the code from before tags inserts without naming the column
   exec(oldInsert, 3000, "k3", "Pekka", 1, "", "Raw", "Levi", "", Buffer.from([0xff, 0xd8]));
   ok(list()[0].nick === "Pekka" && !("tags" in list()[0]), "a post written by the old code after the migration lists, with no tags");
   ok(
@@ -106,7 +98,6 @@ ok(same(tagsFromColumn("Kalle <x> Liisa"), ["Kalle", "Liisa"]), "a garbled word 
   );
 }
 
-// ---- the push: new server -> new client, old server -> new client, new server -> old client
 const pushed = postPush(41, "Aino", ["Kalle"], false);
 ok(same(pushed, ["p", 41, "Aino", ["Kalle"], 0]), "new server pushes [p, id, nick, tags, quiet]");
 ok(
@@ -126,12 +117,10 @@ ok(
   "likes and bad ids are not posts",
 );
 {
-  // the client from before tags: `m[0] === "p" && typeof m[1] === "number"`, then m[2] as the nick
   const old = (m) => (m[0] === "p" && typeof m[1] === "number" && typeof m[2] === "string" ? `${m[2]} posted #${m[1]}` : null);
   ok(old(pushed) === "Aino posted #41", "an old client reads the new push's first three fields as before");
 }
 
-// ---- the feed token: only the player on the author's connection can tag in the author's name
 {
   const tok = "abcdefghijklmnopqrstuvwx";
   const room = [{ nick: "Aino", ft: tok }, { nick: "Kalle", ft: "zzzzzzzzzzzzzzzzzzzzzzzz" }, { nick: "OldClient" }];
@@ -149,7 +138,6 @@ ok(
   ok(same(rosterFor([{ nick: "Aino" }], tok, "Aino"), []), "a connection from before tokens can never be matched");
 }
 
-// ---- the server's limits per author: by key, by nick and by network, so a fresh key per post gets round none
 {
   const now = 10_000_000;
   const ago = (ms) => now - ms;
@@ -168,7 +156,6 @@ ok(
   ok(tagTells([ago(FEED_TAG_GAP_MS + 1)], [], now), "older than the tag gap: tells again");
 }
 
-// ---- whom a post tells
 const viewer = (extra = {}) => ({ nick: "Kalle", mine: () => false, muted: () => false, seen: 0, viewOpen: false, ...extra });
 const P = (extra = {}) => ({ id: 50, nick: "Aino", tags: [], quiet: false, ...extra });
 ok(postNotice(P(), viewer()) === "post", "someone else's post: the plain line");
@@ -184,7 +171,6 @@ ok(postNotice(P(), viewer({ viewOpen: true })) === null, "the feed is open (its 
 ok(postNotice(P({ tags: ["Kalle"] }), viewer({ viewOpen: true })) === "tag", "the feed is open: the tag line still waits for later");
 ok(postNotice(P(), viewer({ seen: 50 })) === null, "a post already seen in the feed: nothing");
 
-// ---- the picker
 const room = [
   { nick: "Far", x: 500, z: 0 },
   { nick: "Kalle", x: 0, z: 0 },
@@ -201,21 +187,17 @@ ok(tagCandidates(crowd, 0, 0, "Me").length === TAG_PICK_MAX && TAG_PICK_MAX === 
   ok(toggleTag(picked, "B") && same(picked, ["A", "C"]), "picking again unpicks");
 }
 
-// ---- Tab among the tag chips: disabled chips (three already picked) cannot take focus; -1 = the caption
 {
-  // six chips, 2, 3 and 5 picked: the rest are disabled
   const en = [false, true, true, false, true, false];
   ok(chipStep(en, 1, 1) === 2 && chipStep(en, 2, 1) === 4, "Tab skips a disabled chip to the next picked one");
   ok(chipStep(en, 4, 1) === -1, "Tab past the last enabled chip goes to the caption, not a disabled chip");
   ok(chipStep(en, 4, -1) === 2 && chipStep(en, 1, -1) === -1, "Shift+Tab skips back, and from the first enabled chip reaches the caption");
   ok(chipStep([true, true], 0, 1) === 1 && chipStep([true, true], 1, 1) === -1, "with nothing disabled: chip to chip, then the caption");
-  // focus on chip 1, then 2, 3 and 4 picked: chip 1 is disabled under the focus
   ok(chipRefuge([false, true, true, true, false, false], 0) === 1, "a focused chip disabled by a number key hands focus to the next enabled chip");
   ok(chipRefuge([true, true, true, false, false, false], 5) === 2, "... or the previous one when none follows");
   ok(chipRefuge([false, false], 0) === -1, "... or the caption when no chip can take it");
 }
 
-// ---- the banner queue
 const cd = () => 0;
 {
   const q = new Map();

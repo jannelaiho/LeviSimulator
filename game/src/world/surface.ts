@@ -1,7 +1,4 @@
 // World-space surface masks for terrain shading:
-//   surface RGBA: RG = piste coverage * (cos 2θ, sin 2θ) of the grooming direction (filter-safe double angle),
-//                 B  = road "distance field" (1 on the centreline -> 0 at the edge), A = footpath distance field.
-//   lake R8:      1 on frozen lakes (perfectly flat areas of the height model).
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -20,7 +17,6 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
     x.lineCap = x.lineJoin = "round";
     return x;
   };
-  // ---- pistes: one stroke per segment with the colour encoding its direction
   const pc = mk();
   pc.fillStyle = "rgb(128,128,0)";
   pc.fillRect(0, 0, RES, RES);
@@ -33,7 +29,6 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
   for (const p of f.pistes) {
     if (p.type !== "downhill" && p.type !== "snow_park") continue;
     if (p.area) {
-      // areas: groom along the polygon's long axis
       let best = 0,
         ux = 1,
         uz = 0;
@@ -67,7 +62,6 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
       pc.stroke();
     }
   }
-  // ---- roads and paths as distance fields: concentric strokes combined with "lighten" (per-channel max)
   const rc = mk();
   rc.globalCompositeOperation = "lighten";
   for (const r of f.roads) {
@@ -104,7 +98,6 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
   return t;
 }
 
-/** Frozen lakes: samples whose height equals all 8 neighbours and belongs to a large flat level. */
 export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
   const n = hf.n;
   const h = hf.h;
@@ -134,7 +127,6 @@ export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
   return t;
 }
 
-/** Building yards: R8 "distance field" around footprints (1 at the wall -> 0 about 7 m out), for trampled snow. */
 export function buildYardMask(f: WorldFeatures, half: number, res = 2048): THREE.DataTexture {
   const s = res / (half * 2);
   const X = (v: number) => (v + half) * s;
@@ -147,7 +139,6 @@ export function buildYardMask(f: WorldFeatures, half: number, res = 2048): THREE
   x.globalCompositeOperation = "lighten";
   const STEPS = 6;
   for (const b of f.buildings) {
-    // bigger buildings get wider yards (car parks, entrances)
     const reach = b.kind === "house" || b.kind === "cabin" ? 4.5 : 7;
     for (let k = 0; k < STEPS; k++) {
       const w = reach * (1 - k / STEPS);

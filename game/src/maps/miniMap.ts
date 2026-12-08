@@ -24,17 +24,14 @@ import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 
-/** CSS px, square: small on a phone, where the 3D view needs the room */
 const SIZE = PHONE ? 88 : 168;
 /** metres across the full-size minimap, by zoom step; the phone's shows the same scale over less ground */
 const SPANS = [160, 320, 640];
 const FULL = 168;
 const DEFAULT_ZOOM = 1;
-/** redraws per second (the base is tiles, so a redraw is a few image copies and the markers) */
 const REDRAW = 1 / (LOW_END ? 8 : 12);
 /** place icons only while metres per pixel is at most this */
 const ICON_MPP = 2.4;
-/** names on the minimap: a couple at most, it is a glance */
 const MAX_LABELS = PHONE ? 1 : 3;
 const STORE = "levisim.minimap2.v1";
 const TAU = Math.PI * 2;
@@ -53,7 +50,6 @@ html.phone .minimap.mm2{display:block!important;zoom:1;left:88px;right:auto;bott
 html.phone .mm2-zoom{display:none}
 `;
 
-/** the target the minimap points at (src/events ArrowTarget fits) */
 export interface MapTarget {
   x: number;
   z: number;
@@ -64,7 +60,6 @@ export class MiniMap {
   private root: HTMLDivElement;
   private zoomTag: HTMLDivElement;
   private ctx: CanvasRenderingContext2D;
-  /** the old picture, fading out over the new one when the palette switches */
   private fade: HTMLCanvasElement;
   private pr: number;
   private tiles: MapTiles;
@@ -75,11 +70,8 @@ export class MiniMap {
   private zoom = DEFAULT_ZOOM;
   private allowed = false;
   private t = REDRAW;
-  /** phones: what is beside it may have moved (a resize, the touch layout or the clock plate changed) */
   private placeDirty = true;
-  /** other players' name widths in CSS px */
   private nickW = new Map<string, number>();
-  /** phones: watching the touch buttons and the clock plate, once they exist */
   private watching = false;
   private zoomT = 0;
   private me = { x: 0, z: 0, yaw: 0, inside: false };
@@ -97,13 +89,9 @@ export class MiniMap {
   private scaleM = [50, 100, 200];
   private fontSmall: string;
   private fontNick: string;
-  /** the tracked target (set by maps.feature.ts from src/events) */
   target: () => MapTarget | null = () => null;
-  /** more places with an icon, such as ATMs (set by maps.feature.ts) */
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
-  /** redraws so far (debug handle) */
   draws = 0;
-  /** a tap on a phone: open the big map (maps.feature.ts) */
   onTap: () => void = () => {};
 
   constructor(
@@ -137,7 +125,6 @@ export class MiniMap {
     this.zoomTag = document.createElement("div");
     this.zoomTag.className = "mm2-zoom";
     parent.append(this.root, this.zoomTag);
-    // a phone: a tap opens the big map; a tablet: a tap steps the zoom like − / =, from close to far and round again
     this.root.addEventListener("click", () => (PHONE ? this.onTap() : this.step((this.zoom + 1) % SPANS.length)));
 
     try {
@@ -146,15 +133,12 @@ export class MiniMap {
         this.on = s.on !== false;
         if (typeof s.zoom === "number" && s.zoom >= 0 && s.zoom < SPANS.length) this.zoom = s.zoom | 0;
       }
-    } catch {
-      // storage blocked: the defaults stand
-    }
+    } catch {}
 
     addEventListener("keydown", (e) => {
       if (!this.allowed || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      // the typed character, so it works on Finnish and other Nordic layouts too
       if (e.key === "-" || e.code === "NumpadSubtract") this.step(this.zoom + 1);
       else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.step(this.zoom - 1);
     });
@@ -169,7 +153,6 @@ export class MiniMap {
     return Math.round((SPANS[this.zoom] * SIZE) / FULL);
   }
 
-  /** The palette is about to switch: keep the current picture on top and fade it out over the redrawn one. */
   crossFade(): void {
     const f = this.fade;
     const c = f.getContext("2d")!;
@@ -177,7 +160,6 @@ export class MiniMap {
     c.drawImage(this.ctx.canvas, 0, 0);
     f.classList.remove("go");
     f.style.opacity = "1";
-    // the next frame starts the fade, once the full-opacity copy is on screen
     requestAnimationFrame(() => {
       f.classList.add("go");
       f.style.opacity = "0";
@@ -185,7 +167,6 @@ export class MiniMap {
     this.t = REDRAW;
   }
 
-  /** The settings-panel toggle. */
   setOn(on: boolean): void {
     this.on = on;
     this.t = REDRAW;
@@ -195,9 +176,7 @@ export class MiniMap {
   private save(): void {
     try {
       localStorage.setItem(STORE, JSON.stringify({ on: this.on, zoom: this.zoom }));
-    } catch {
-      // storage blocked: the choice lasts this session
-    }
+    } catch {}
   }
 
   private step(z: number): void {
@@ -210,7 +189,6 @@ export class MiniMap {
     this.save();
   }
 
-  /** Every frame; `allowed` = playing with no full-screen overlay (title, intro, the big map, Help). */
   update(dt: number, s: SimState, allowed: boolean): void {
     this.allowed = allowed;
     const show = allowed && this.on && !markerCtx.hide;
@@ -232,15 +210,10 @@ export class MiniMap {
     this.draw();
   }
 
-  /**
-   * Phones: in the top row, right of the clock plate and of the buttons under it (talk, radio), whichever reaches
-   * further; the touch buttons, the money plate and the toasts are on the right and the chat starts lower down.
-   */
   private placeOnPhone(): void {
     const ui = this.root.parentElement;
     if (!ui) return;
     if (!this.watching) this.watch(ui);
-    // the touch layout is not built yet: look again next frame
     if (!this.watching) this.placeDirty = true;
     const o = ui.getBoundingClientRect();
     let right = 0;
@@ -255,7 +228,6 @@ export class MiniMap {
     if (this.root.style.left !== left) this.root.style.left = left;
   }
 
-  /** Phones: place again only when something beside it changes, not every frame. */
   private watch(ui: HTMLElement): void {
     const tc = document.querySelector<HTMLElement>(".tc");
     const tl = ui.querySelector<HTMLElement>(".hud-tl");
@@ -267,8 +239,6 @@ export class MiniMap {
     addEventListener("resize", dirty);
     addEventListener("orientationchange", dirty);
     new ResizeObserver(dirty).observe(tl);
-    // the touch mode (data-m), the layout switching on and the mode buttons coming and going (talk, radio): not
-    // every button press
     new MutationObserver((list) => {
       for (const m of list)
         if (m.attributeName === "data-m" || m.target === tc || (m.target as Element).classList?.contains("x3")) {
@@ -276,11 +246,9 @@ export class MiniMap {
           return;
         }
     }).observe(tc, { attributes: true, subtree: true, attributeFilter: ["data-m", "class"] });
-    // html.tc-cov hides the mode buttons while the phone, a menu or the pack is up, and brings them back after
     new MutationObserver(dirty).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }
 
-  /** Where the local player is outdoors: the car they drive, the door of where they are inside, else on foot. */
   private locate(s: SimState): void {
     const p = s.player;
     const me = this.me;
@@ -328,16 +296,13 @@ export class MiniMap {
     c.fillRect(0, 0, S, S);
     this.tiles.drawView(c, v.cx, v.cz, v.mpp / pr, S, S, 2);
 
-    // names, keeping clear of you in the middle
     const boxes = this.boxes;
     boxes.reset();
     boxes.block(SIZE / 2 - 14, SIZE / 2 - 14, SIZE / 2 + 14, SIZE / 2 + 14);
-    // the north mark and the scale stay readable
     boxes.block(SIZE / 2 - 9, 0, SIZE / 2 + 9, 15);
     boxes.block(0, SIZE - 22, 52, SIZE);
     drawLabels(c, this.tiles.data, v, this.fonts, boxes, MAX_LABELS);
 
-    // places you can use, when close enough to tell apart
     const r = 5.5 * pr;
     const data = this.tiles.data;
     if (data.home) this.place(data.home, r);
@@ -348,7 +313,6 @@ export class MiniMap {
       for (const p of extra) this.place(p, r);
     }
 
-    // happenings, pings and hotspots (the tracked one is drawn last, on top)
     const tg = this.target();
     for (const m of eventMarkers) {
       if (tg && m.x === tg.x && m.z === tg.z) continue;
@@ -364,7 +328,6 @@ export class MiniMap {
       c.stroke();
     }
 
-    // wildlife close by, as the game already shows it
     c.lineWidth = pr;
     c.strokeStyle = "#fff";
     for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) {
@@ -376,14 +339,12 @@ export class MiniMap {
       c.stroke();
     }
 
-    // other players
     const rim = SIZE / 2 - 6;
     c.font = this.fontNick;
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
     this.net.remotes.map.forEach(this.drawRemote);
 
-    // the poliisi: flashing blue and red, pinned to the rim when far, as before
     this.flash = Math.floor(performance.now() / 250) % 2 === 0;
     for (const b of POLICE_BLIPS) this.cop(b.x, b.z, b.car, rim);
     if (this.copCar.on) this.cop(this.copCar.x, this.copCar.z, true, rim);
@@ -392,7 +353,6 @@ export class MiniMap {
     this.hasTarget = !!tg;
     if (tg) this.drawTargetOrArrow(tg);
 
-    // north and the scale, small, in the corners
     c.fillStyle = PAL.frame;
     c.fillRect(S / 2 - 8 * pr, 0, 16 * pr, 14 * pr);
     c.font = this.fontSmall;
@@ -417,7 +377,6 @@ export class MiniMap {
     haloText(c, this.scaleText[this.zoom], sx + 3 * pr, sy - 3 * pr, PAL.text, 3 * pr);
   }
 
-  /** one other player: a dot with the name, or a smaller dot on the rim pointing where they are */
   private drawRemote = (rp: RemotePlayer): void => {
     if (!spotOf(rp, this.doorOf, this.spot)) return;
     const v = this.view;
@@ -427,7 +386,6 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     drawPlayerDot(c, x, y, jacketCss(rp), (e.inside ? 4 : 3) * pr, !e.inside || this.spot.inside);
-    // names only where they fit clear of the rest; the phone's small map shows the dots alone
     if (!e.inside || PHONE) return;
     let w = this.nickW.get(rp.nick);
     if (w === undefined) {
@@ -473,7 +431,6 @@ export class MiniMap {
     c.stroke();
   }
 
-  /** On the map: the pin. Off it: an arrow on the rim pointing at it, with how far it is. */
   private drawTargetOrArrow(tg: MapTarget): void {
     const c = this.ctx;
     const pr = this.pr;
@@ -522,17 +479,13 @@ export class MiniMap {
     c.fillText(this.distText, tx, ty + 0.5 * pr);
   }
 
-  /** debug handle: what the minimap shows now */
   debugState(): {
     span: number;
     on: boolean;
     shown: boolean;
-    /** on screen: shown, and not hidden under a menu, the phone or a wheel */
     visible: boolean;
-    /** CSS px on screen */
     box: { x: number; y: number; w: number; h: number };
     night: boolean;
-    /** the old palette's picture is still fading out */
     fading: boolean;
     draws: number;
     tiles: number;

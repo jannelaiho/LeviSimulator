@@ -1,6 +1,4 @@
 // Look script: screenshots and frame measurements at one or more places, in one browser.
-//   sh tests/e2e/gate.sh node tests/e2e/look.mjs <base url> <out dir> --at square --shot square --perf 5
-// Options are in tests/e2e/README.md ("Looking at the game"). Prints one JSON line per stop; exits 1 on page errors.
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -47,9 +45,7 @@ if (!base || !outDir) {
 if (!opt.at.length) opt.at.push("square");
 fs.mkdirSync(outDir, { recursive: true });
 
-/** Named places: world data ids and the village square; x = E - 409000, z = 7521000 - N. */
 const PLACES = {
-  // 8 m off the Christmas tree: standing in its collision pulls the camera in to the player's head
   square: (L) => {
     const [x, z] = L.world.stats?.square ?? L.world.square;
     return [x, z + 8];
@@ -58,14 +54,13 @@ const PLACES = {
   frontslope: (L) => L.world.features.spawns.find((s) => s.id === "frontslope"),
   summit: (L) => L.world.features.spawns.find((s) => s.id === "summit"),
   mainroad: (L) => {
-    const r = L.world.features.roads.find((r) => r.id === "r23447651"); // Levintie
+    const r = L.world.features.roads.find((r) => r.id === "r23447651");
     return r.points[r.points.length >> 1];
   },
-  liftbottom: (L) => L.world.features.lifts[0].points[0], // Levi Six
+  liftbottom: (L) => L.world.features.lifts[0].points[0],
 };
 const WEATHER = { clear: { snow: 0, cloud: 0 }, snow: { snow: 1, cloud: 1 }, overcast: { snow: 0, cloud: 1 } };
 
-/** "square", "square@yaw=1.2,dist=20" or "-1450,-1800@dist=12" -> a stop */
 function parseStop(s) {
   const [where, extra = ""] = s.split("@");
   const stop = { label: where.replace(/[^\w.-]+/g, "_"), where };
@@ -121,7 +116,6 @@ try {
       },
       { ...target, cam },
     );
-    // the teleport is a queued command: wait until the sim has taken it
     const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
     if (!arrived) throw new Error(`the player never reached ${stop.where}`);
     await page.evaluate((cam) => {
@@ -132,7 +126,6 @@ try {
       rig.autoFollow = false;
       rig.snap();
     }, cam);
-    // drawn frames with the camera in place: the camera, streaming and fades settle on frames, not on a clock
     await page.evaluate(
       (frames) =>
         new Promise((res) => {

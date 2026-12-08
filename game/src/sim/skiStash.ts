@@ -25,9 +25,7 @@ export interface SkiStash {
   x: number;
   z: number;
   yaw: number;
-  /** leaning in a ski rack (else planted in the snow) */
   rack: boolean;
-  /** what the pair is: its XC kind, or the "borrowed" rack pair (sim/vehicle.ts stealSkis) */
   xc?: "classic" | "skate";
   stolen?: StolenSkis | null;
 }
@@ -38,27 +36,17 @@ export type SkiStashCommand =
   | { type: "skiHire"; a: "shopStash" }
   | { type: "skiHire"; a: "away"; on: boolean };
 
-/** what a rental counter charges to fetch your stashed pair */
 export const STASH_FETCH_FEE = 5;
-/** E reach to the stash (m) */
 export const STASH_REACH = 2.2;
 
 type WithStash = SimState & { skiStash?: SkiStash | null; skisAway?: boolean };
 export const stashOf = (s: SimState): SkiStash | null => (s as WithStash).skiStash ?? null;
 const setStash = (s: SimState, v: SkiStash | null): void => void ((s as WithStash).skiStash = v);
 
-// ---------------------------------------------------------------- put away (inventory)
-
-/** the saved preference (old saves: off = on the shoulder) */
 export const skisAwayPref = (s: SimState): boolean => !!(s as WithStash).skisAway;
-/** Your own pair can be put away (owned, not the "borrowed" one). */
 export const canPutAway = (s: SimState): boolean => s.stats.hasSkis && !s.drive?.skis;
-/** Skis owned but put away right now (not on the shoulder). */
 export const skisAway = (s: SimState): boolean => skisAwayPref(s) && canPutAway(s);
 
-// ---------------------------------------------------------------- stash in the world
-
-/** Can the player put their skis down right now (outdoors, on foot or standing still on skis)? */
 export function canStash(s: SimState): boolean {
   const p = s.player;
   if (s.interior || !s.stats.hasSkis || s.blackout) return false;
@@ -66,12 +54,10 @@ export function canStash(s: SimState): boolean {
   return p.mode === "walk" || (p.mode === "ski" && !p.butt && p.speed < 0.5);
 }
 
-/** a stash label: "your skis" / "your XC skis" / the borrowed pair's name */
 export function stashName(st: SkiStash): string {
   return st.stolen ? `the ${st.stolen.label}` : st.xc ? "your XC skis" : "your skis";
 }
 
-/** Take the pair currently carried / worn off the player into a stash record (hasSkis false). */
 function takeOff(s: SimState, x: number, z: number, yaw: number, rack: boolean): SkiStash {
   const st = s.stats;
   const d = s.drive;
@@ -82,7 +68,6 @@ function takeOff(s: SimState, x: number, z: number, yaw: number, rack: boolean):
   return rec;
 }
 
-/** Put a stash record back with the player (on the shoulder, or put away: the preference decides). */
 function putOn(s: SimState, rec: SkiStash): void {
   const st = s.stats;
   st.hasSkis = true;
@@ -113,7 +98,6 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     const msg = c.rack
       ? `You slot ${what} into the rack. Light as a feather now. (E at the rack: take them)`
       : `You plant ${what} upright in the snow, poles crossed, like a proper local. (E: take them)`;
-    // one stash at a time: an older one (you stashed, then rented another pair) goes back to the rental shop
     toast(s, old ? `${msg} The pair you left earlier? The rental shop collected it.` : msg, "info");
     return;
   }
@@ -123,7 +107,6 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski") || p.butt) return;
     if (Math.hypot(rec.x - p.x, rec.z - p.z) > STASH_REACH + 0.5) return;
     if (s.stats.hasSkis) {
-      // swap: the pair you carry goes where the stashed one stood
       if (p.mode === "ski") {
         p.mode = "walk";
         p.vx = p.vy = p.vz = 0;
@@ -137,7 +120,6 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     setStash(s, null);
     return toast(s, `${rec.rack ? "Out of the rack" : "Pulled out of the snow"}: ${stashName(rec)} ${whereTo(s)}. Q to put them on.`, "good");
   }
-  // shop: a rental counter sends someone for your own pair
   if (rec.stolen) return toast(s, `"Those aren't ours." The clerk won't fetch ${rec.stolen.label} for you. Go get them yourself.`, "bad");
   if (s.stats.hasSkis) return toast(s, "You already carry a pair. Get the other one yourself.", "info");
   if (s.stats.money < STASH_FETCH_FEE) return toast(s, `Fetching them is €${STASH_FETCH_FEE}. Your wallet says walk.`, "bad");

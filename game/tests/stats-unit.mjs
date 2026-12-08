@@ -1,5 +1,4 @@
 // Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
-// online totals and stale rooms.   node tests/stats-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { lenBucket, emptyAgg, mergeAgg, applyReport, onlineTotal, hourKey, hourStart, dayKey, MAP_CAP, ROOM_STALE_MS, LEN_LABELS } from "../worker/statsAgg.ts";
 
 let bad = 0;
@@ -9,7 +8,6 @@ const ok = (c, m) => {
 };
 const MIN = 60_000;
 
-// session length buckets
 ok(lenBucket(0) === 0 && lenBucket(59_999) === 0, "<1 min -> bucket 0");
 ok(lenBucket(MIN) === 1 && lenBucket(4.9 * MIN) === 1, "1–5 min -> bucket 1");
 ok(lenBucket(15 * MIN) === 3, "15 min -> bucket 3 (15–30)");
@@ -17,7 +15,6 @@ ok(lenBucket(119 * MIN) === 5 && lenBucket(120 * MIN) === 6 && lenBucket(1e9) ==
 ok(lenBucket(-5) === 0, "negative clamps to 0");
 ok(emptyAgg().len.length === LEN_LABELS.length, "one count per label");
 
-// merging: sums, pk = max, junk ignored
 const a = emptyAgg();
 mergeAgg(a, { n: 3, rc: 1, pk: 4, sec: 100, len: [1, 2], dev: { phone: 2 }, f: { chat: 5 } });
 mergeAgg(a, { n: 2, pk: 2, sec: 50, len: [0, 1, 1], dev: { phone: 1, desktop: 1 }, f: { chat: 1, "bad key!": 9, neg: -3, nan: NaN } });
@@ -37,13 +34,11 @@ for (let i = 0; i < MAP_CAP.ver + 5; i++) many["b" + i] = 1;
 mergeAgg(c, { ver: many });
 ok(Object.keys(c.ver).length <= MAP_CAP.ver + 1 && c.ver.other === 5, `ver map capped at ${MAP_CAP.ver} (+other=${c.ver.other})`);
 
-// hour keys and Finnish days
-const t0 = Date.UTC(2026, 11, 6, 21, 30); // 21:30 UTC = 23:30 Helsinki
+const t0 = Date.UTC(2026, 11, 6, 21, 30);
 ok(hourKey(t0) === "2026120621", "hourKey");
 ok(hourStart("2026120621") === Date.UTC(2026, 11, 6, 21), "hourStart");
 ok(dayKey(t0) === "2026-12-06" && dayKey(t0 + 60 * MIN) === "2026-12-07", "dayKey uses Helsinki (22:30 UTC is the next day)");
 
-// reports: online totals, peaks, roll-over
 const cur = { hk: "", h: emptyAgg(), rooms: {} };
 let done = applyReport(cur, { room: "sirkka-1", on: 3, pk: 3, a: { n: 3 } }, t0);
 ok(done === null && cur.hk === "2026120621" && cur.h.n === 3 && cur.h.pk === 3 && cur.h.rep === 1, "first report starts the hour");
@@ -58,7 +53,6 @@ done = applyReport(cur, { room: "sirkka-1", on: 1, pk: 1, a: { n: 1 } }, t0 + 40
 ok(done && done.hk === "2026120621" && done.h.n === 5 && done.h.pk === 6, "roll-over returns the finished hour");
 ok(cur.hk === "2026120622" && cur.h.n === 1 && cur.h.pk === 1, "new hour starts fresh");
 
-// stale rooms
 const rooms = { a: [2, 0], b: [3, ROOM_STALE_MS + 10] };
 ok(onlineTotal(rooms, ROOM_STALE_MS + 20) === 3 && !("a" in rooms), "rooms silent for 15 min no longer count");
 

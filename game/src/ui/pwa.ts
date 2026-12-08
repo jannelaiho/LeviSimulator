@@ -15,14 +15,12 @@ import { IOS, TOUCH } from "./device";
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
 
-/** Running as an installed home-screen app (checked once at start-up, before any page full screen). */
 export const STANDALONE =
   typeof window !== "undefined" &&
   (!!(navigator as Navigator & { standalone?: boolean }).standalone ||
     !!window.matchMedia?.("(display-mode: standalone)").matches ||
     !!window.matchMedia?.("(display-mode: fullscreen)").matches);
 
-/** The page can go full screen (not iPhone Safari, not an installed app that already is). */
 export function canFullscreen(): boolean {
   if (STANDALONE || typeof document === "undefined") return false;
   const d = document as FsDoc;
@@ -35,7 +33,6 @@ export function isFullscreen(): boolean {
   return !!(d.fullscreenElement || d.webkitFullscreenElement);
 }
 
-/** Enter (and try to lock landscape on phones / tablets) or leave full screen. Call from a click / touchend. */
 export function toggleFullscreen(): void {
   const d = document as FsDoc;
   if (isFullscreen()) {
@@ -53,7 +50,6 @@ export function toggleFullscreen(): void {
   else el.webkitRequestFullscreen?.();
 }
 
-/** Run cb now and whenever full screen is entered / left. */
 function onFsChange(cb: () => void): void {
   cb();
   document.addEventListener("fullscreenchange", cb);
@@ -62,7 +58,6 @@ function onFsChange(cb: () => void): void {
 
 const fsLabel = (short: boolean) => (isFullscreen() ? (short ? "Exit full" : "Exit full screen") : "Full screen");
 
-/** Touch Menu entry (same look / touch handling as the other utility buttons). Not created where unsupported. */
 export function touchFullscreenEntry(parent: HTMLElement, done: () => void): void {
   if (!canFullscreen()) return;
   const b = document.createElement("div");
@@ -95,14 +90,12 @@ html.touch .money-pops{right:calc(18px + env(safe-area-inset-right))}
 
 const HINT_KEY = "levisim.a2hs.hint";
 
-/** Settings-panel rows + the iPhone title hint. Call once after mountAudioSettings() and the title screen exist. */
 export function initPwa(title: HTMLElement | null): void {
   const st = document.createElement("style");
   st.textContent = CSS;
   document.head.append(st);
   if (STANDALONE) document.documentElement.classList.add("standalone");
 
-  // settings panel: Full screen (desktop: touch has it in the Menu), Reload game (installed app: no browser reload)
   const box = document.querySelector(".snd-panel .extra");
   const fs = !TOUCH && canFullscreen();
   if (box && (fs || STANDALONE)) {
@@ -119,13 +112,12 @@ export function initPwa(title: HTMLElement | null): void {
       const b = document.createElement("button");
       b.className = "pwa-reload";
       b.textContent = "Reload game";
-      b.addEventListener("click", () => location.reload()); // the trip is saved on beforeunload (main.ts)
+      b.addEventListener("click", () => location.reload());
       row.append(b);
     }
     box.append(row);
   }
 
-  // iPhone (no page full screen) in the browser: one line on the title screen, until dismissed or a trip starts
   if (!title || !IOS || STANDALONE || canFullscreen() || safeGet(HINT_KEY)) return;
   const h = document.createElement("div");
   h.className = "a2hs";
@@ -136,10 +128,9 @@ export function initPwa(title: HTMLElement | null): void {
     mo.disconnect();
   };
   h.querySelector("button")!.addEventListener("click", (e) => (e.stopPropagation(), off()));
-  h.addEventListener("click", (e) => e.stopPropagation()); // not a "start" click on the title
+  h.addEventListener("click", (e) => e.stopPropagation());
   const slot = title.querySelector(".title-slot");
   title.insertBefore(h, slot);
-  // shown once: starting a trip (title hidden) counts as seen
   const mo = new MutationObserver(() => !title.classList.contains("show") && off());
   mo.observe(title, { attributes: true, attributeFilter: ["class"] });
 }
@@ -154,7 +145,5 @@ function safeGet(k: string): string | null {
 function safeSet(k: string, v: string): void {
   try {
     localStorage.setItem(k, v);
-  } catch {
-    /* private mode */
-  }
+  } catch {}
 }

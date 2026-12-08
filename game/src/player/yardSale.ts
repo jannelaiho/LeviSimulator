@@ -20,9 +20,7 @@ interface Piece {
   vz: number;
   spin: THREE.Vector3;
   rest: boolean;
-  /** lying yaw when at rest */
   yaw: number;
-  /** on the snow, sliding (else airborne) */
   slide: boolean;
   pole: boolean;
   /** seconds since the crash */
@@ -50,7 +48,6 @@ export class YardSale {
   private collecting = 0;
   /** seconds during which the crash puff is skipped (the impact that caused the crash made its own) */
   mute = 0;
-  /** impact hook (NpcSystem.pow: a powder puff; the text is ignored) */
   pow: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
 
   constructor(
@@ -62,7 +59,6 @@ export class YardSale {
     scene.add(this.group);
   }
 
-  /** Call once per render frame after the sim steps. */
   update(s: SimState, dt: number, paused: boolean): void {
     const p = s.player;
     if (paused) return;
@@ -74,7 +70,6 @@ export class YardSale {
       this.prevSpeed = Math.hypot(p.vx, p.vz);
     }
     this.prevMode = p.mode;
-    // back on your feet: the gear (collected off-screen, so to speak) fades out where it lies
     if (this.pieces.length && p.mode !== "crashed") this.collecting += dt;
     else this.collecting = 0;
     if (this.collecting > 0) {
@@ -91,7 +86,6 @@ export class YardSale {
     for (const pc of this.pieces) {
       if (pc.rest) continue;
       pc.t += h;
-      // a runaway ski on a steep face is out of sight by now: it fetches up against something
       if (pc.t > 12) pc.rest = true;
       if (pc.slide) this.slide(pc, h);
       else this.fly(pc, h);
@@ -99,7 +93,6 @@ export class YardSale {
     }
   }
 
-  /** Airborne: gravity + light drag, tumbling; on touchdown bounce (hard landing) or start sliding. */
   private fly(pc: Piece, h: number): void {
     pc.vy -= 9.81 * h;
     const k = Math.exp(-0.15 * h);
@@ -116,14 +109,12 @@ export class YardSale {
     this.world.normalAt(pc.x, pc.z, N);
     const vn = pc.vx * N.x + pc.vy * N.y + pc.vz * N.z;
     if (vn < -3) {
-      // a pole landing tip-first spears into the snow and stays there
       if (pc.pole && vn < -5 && Math.random() < 0.35) {
         pc.rest = true;
         pc.mesh.quaternion.setFromEuler(E.set(-1.1, pc.yaw, 0.15, "YXZ"));
         pc.y = g + 0.4;
         return;
       }
-      // reflect the normal part with little restitution (snow), keep most of the slide
       pc.vx -= 1.25 * vn * N.x;
       pc.vy -= 1.25 * vn * N.y;
       pc.vz -= 1.25 * vn * N.z;
@@ -133,7 +124,6 @@ export class YardSale {
       audio.play("clack", pc, { gain: 0.35, pitch: 0.9 + Math.random() * 0.4 });
       return;
     }
-    // touch down: lie flat on the slope, keep the along-surface velocity
     pc.vx -= vn * N.x;
     pc.vz -= vn * N.z;
     pc.vy = 0;
@@ -150,7 +140,6 @@ export class YardSale {
   private slide(pc: Piece, h: number): void {
     this.world.normalAt(pc.x, pc.z, N);
     const mu = pc.pole ? 0.3 : 0.45;
-    // gravity tangent to the surface: g * (n_x n_y, -, n_z n_y) horizontal part
     pc.vx += 9.81 * N.x * N.y * h;
     pc.vz += 9.81 * N.z * N.y * h;
     const sp = Math.hypot(pc.vx, pc.vz);
@@ -163,7 +152,6 @@ export class YardSale {
     pc.z += pc.vz * h;
     const slope = Math.hypot(N.x, N.z) / Math.max(0.2, N.y);
     if (ns < 0.08 && slope < mu) pc.rest = true;
-    // slowly turn to point the way it slides
     if (ns > 0.6) {
       const want = Math.atan2(pc.vx, pc.vz);
       let d = want - pc.yaw;
@@ -173,7 +161,6 @@ export class YardSale {
     this.lie(pc);
   }
 
-  /** Lie flat on the terrain (aligned to the surface normal N) at yaw. */
   private lie(pc: Piece): void {
     pc.y = this.world.heightAt(pc.x, pc.z) + 0.01;
     Q.setFromUnitVectors(UP, N);
@@ -191,7 +178,7 @@ export class YardSale {
     audio.play("clatter", p, { gain: 0.7, delay: 0.12 });
     if (sp > 6) audio.play("groan", p, { gain: 0.7, delay: 0.7 });
     if (this.mute <= 0 && sp > 3) this.pow?.("", p.x, p.y, p.z, true);
-    if (!s.stats.hasSkis) return; // nothing to scatter (crashed while walking)
+    if (!s.stats.hasSkis) return;
     this.avatar.gearOff = true;
     const dir = sp > 0.5 ? Math.atan2(this.prevVx, this.prevVz) : p.yaw;
     const fx = sp > 0.5 ? this.prevVx / sp : -Math.sin(p.yaw),
@@ -201,7 +188,6 @@ export class YardSale {
       const mat = pole ? this.poleMat.clone() : this.mat.clone();
       if (!pole) (mat as THREE.MeshLambertMaterial).color.copy(color);
       const mesh = new THREE.Mesh(pole ? this.poleGeo : board ? this.boardGeo : this.skiGeo, mat);
-      // scatter: some keep going down the line, some fly off sideways
       const along = (0.35 + Math.random() * 0.6) * Math.min(sp, 22);
       const side = (Math.random() - 0.5) * (2 + sp * 0.25);
       const pc: Piece = {
@@ -242,7 +228,6 @@ export class YardSale {
     this.avatar.gearOff = false;
   }
 
-  /** Scattered pieces right now (tests). */
   get scattered(): number {
     return this.pieces.length;
   }

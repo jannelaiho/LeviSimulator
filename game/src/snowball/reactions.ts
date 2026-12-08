@@ -21,12 +21,10 @@ const BARTENDER = ["Hey! No terrace service for you!", "You're off my terrace li
 const POLICE = ["Poliisi. Did you just…?", "Snow. On a uniform. Really.", "That's going in the report.", "Hei! Lopeta."];
 const POLICE_CAR = ["My windscreen!", "Hei! The car!", "Who threw that?!"];
 
-/** an NPC throwing snowballs back at the player for a bit */
 interface Thrower {
   b: Body;
   left: number;
   next: number;
-  /** stop if they're this far from us */
   range: number;
 }
 
@@ -35,7 +33,6 @@ export interface ReactOptions {
   npcs: NpcSystem;
   commands: Command[];
   getState: () => SimState;
-  /** an NPC throws a snowball at (tx, ty, tz) from body b, missing by `err` (m) */
   throwFrom: (b: Body, tx: number, ty: number, tz: number, err: number) => void;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
 }
@@ -43,12 +40,10 @@ export interface ReactOptions {
 export class Reactions {
   private rng = new Rng(9182);
   private throwers: Thrower[] = [];
-  /** recently hit bodies (no repeat lines within a few s) */
   private seen = new WeakMap<Body, { n: number; t: number }>();
   private time = 0;
   private bouncerHits = 0;
   private bouncerT = -1e9;
-  /** test counters per reaction */
   readonly stats: Record<string, number> = {};
 
   constructor(private o: ReactOptions) {}
@@ -61,7 +56,6 @@ export class Reactions {
     if (this.rng.chance(p)) this.o.npcs.say(this.rng.pick(lines), b.x, b.y + b.h + 0.3, b.z);
   }
 
-  /** a gentle flinch / stagger that ends in nothing (no fight, no running off) */
   private flinch(b: Body, fx: number, fz: number, k: number): void {
     this.o.npcs.bump(b, fx * k, fz * k);
     if (b.fight) b.fight.after = null;
@@ -71,10 +65,6 @@ export class Reactions {
     this.o.commands.push({ type: "crime", cmd: { a: "heat", amount, reason } });
   }
 
-  /**
-   * A snowball hit NPC body b. mine = the local player threw it (heat, bans, throw-backs are ours); fx/fz =
-   * flight direction; big = a packed big one.
-   */
   hit(b: Body, head: boolean, fx: number, fz: number, mine: boolean, big: boolean): void {
     const s = this.o.getState();
     const rec = this.seen.get(b);
@@ -83,9 +73,8 @@ export class Reactions {
     const kind = b.kind ?? "person",
       role = b.role;
     const push = big ? 1.6 : 0.9;
-    // animals: startle (reindeer bolt; bears / moose / forest animals have their own reactions)
     if (kind === "deer") {
-      this.o.npcs.bump(b, fx * push, fz * push); // reindeer bolt after the jolt
+      this.o.npcs.bump(b, fx * push, fz * push);
       this.count("animal");
       return;
     }
@@ -95,7 +84,6 @@ export class Reactions {
       this.count("animal");
       return;
     }
-    // ski patrol / poliisi
     if (role === "police" || this.o.npcs.police.isOfficer(b)) {
       this.flinch(b, fx, fz, push);
       this.say(b, POLICE, 0.9);
@@ -127,7 +115,6 @@ export class Reactions {
       this.say(b, BARTENDER);
       this.count("bartender");
       if (mine) {
-        // a short ban from that bar's terrace (the same ban list a bar fight uses, just much shorter)
         const v = this.o.world.venueNear(b.x, b.z, 30);
         if (v) {
           const bans = brawlState(s).bans;
@@ -138,9 +125,8 @@ export class Reactions {
       }
       return;
     }
-    // skiers on the move: a wobble; a head shot or real speed puts them down
     if (role === "skier" || role === "boarder" || role === "instructor") {
-      const moving = ((b as Body & { v?: number }).v ?? 0) > 6; // (skiers carry their speed in v)
+      const moving = ((b as Body & { v?: number }).v ?? 0) > 6;
       if (head || moving || big) {
         const mod: AttackMod = { range: 0, dmg: 0.4, push: big ? 6 : 4.5, burst: "" };
         const r = this.o.npcs.hitBody(b, fx, fz, mod);
@@ -153,10 +139,8 @@ export class Reactions {
       this.say(b, SKIER, 0.7);
       return;
     }
-    // kids, tourists, party people: they laugh and throw back
     const playful = kind === "kid" || role === "kid" || role === "tourist" || role === "partier" || role === "drunk";
     if (playful) {
-      // a big packed one on a drunk tourist sits them down
       if (big && (b.drunk ?? 0) > 0.5) {
         const r = this.o.npcs.hitBody(b, fx, fz, { range: 0, dmg: 3, push: 6, burst: "" });
         if (b.fight) b.fight.after = null;
@@ -172,14 +156,12 @@ export class Reactions {
       }
       return;
     }
-    // locals & everyone else: a grumble
     this.flinch(b, fx, fz, push * 0.8);
     this.say(b, GRUMBLE, 0.8);
     this.count("grumble");
     if (big && head && (b.drunk ?? 0) > 0.6) this.o.npcs.hitBody(b, fx, fz, { range: 0, dmg: 3, push: 5, burst: "" });
   }
 
-  /** a snowball on a poliisi van */
   policeCar(x: number, y: number, z: number, mine: boolean): void {
     if (!mine) return;
     this.o.npcs.say(this.rng.pick(POLICE_CAR), x, y + 1.6, z);
@@ -187,7 +169,6 @@ export class Reactions {
     this.count("policeCar");
   }
 
-  /** NPCs throwing back (a couple each, imperfect aim) */
   update(dt: number, px: number, py: number, pz: number, canHit: boolean): void {
     this.time += dt;
     for (let i = this.throwers.length - 1; i >= 0; i--) {
@@ -201,7 +182,6 @@ export class Reactions {
       }
       t.next -= dt;
       if (t.next > 0 || (b.fight && b.fight.mode === "stagger")) continue;
-      // face us, wind up, throw: a miss by 0.4 .. 2.5 m (kids worse)
       b.yaw = Math.atan2(-(px - b.x), -(pz - b.z));
       const err = (b.kind === "kid" ? 0.9 : 0.5) + this.rng.next() * 1.6 + d * 0.04;
       this.o.throwFrom(b, px, py + 1.2, pz, this.rng.chance(0.3) ? 0.15 : err);

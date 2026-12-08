@@ -1,6 +1,4 @@
 // Snow kicked up ploughing through snowbanks: puffs from boots wading / clambering, ski spray over a
-// bank, a big burst for a face-plant into one, and the bow wave of a car or snowmobile hitting one.
-// Render-only (Math.random is fine here); reads the sim state + world.snowBankAt.
 import type * as THREE from "three";
 import type { SimState } from "../sim";
 import type { World } from "../types";
@@ -30,7 +28,6 @@ export class BankFx {
     return this.world.snowBankAt?.(x, z) ?? 0;
   }
 
-  /** distance-paced puffs for a body moving through bank snow */
   private stride(w: Walker, x: number, z: number, every: number, amount: (d: number) => number, dirX: number, dirZ: number): void {
     const d = Number.isFinite(w.x) ? Math.hypot(x - w.x, z - w.z) : 0;
     w.x = x;
@@ -60,7 +57,6 @@ export class BankFx {
       dz = sp > 0.1 ? p.vz / sp : 0;
     const crashed = p.mode === "crashed";
     if (crashed && !this.wasCrashed) {
-      // went down into a bank: a proper burst of snow
       const h = this.bank(p.x, p.z) || this.bank(p.x + dx * 0.8, p.z + dz * 0.8);
       if (h > 0.1) {
         this.puffs.spawn(p.x + dx * 0.6, p.z + dz * 0.6, 1.5, dx * 2, dz * 2);
@@ -76,7 +72,6 @@ export class BankFx {
       this.me.x = p.x;
       this.me.z = p.z;
     }
-    // vehicles ploughing into a bank: bow wave off the front
     const drive = s.drive;
     if (drive)
       for (const v of drive.vehicles) {

@@ -1,23 +1,11 @@
 // Proximity voice chat, privacy first. Two players in one browser (fake microphone):
-//  - (voice2) everyone listens by default (no mic, no dialog); the first T press asks for the mic; nothing is
-//    signalled (and no credentials asked) while the players are far apart;
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
-//    (only `typ relay` candidates, raddr blanked, no address in c=): checked on the raw WebSocket traffic;
-//  - every RTCPeerConnection is created with iceTransportPolicy "relay";
-//  - the speaking mark over a name tag, from a simulated received level: not for a click, no flicker in a pause;
-//  - open mic: T or a click on the chip mutes and unmutes it, and nothing is sent while muted;
-//  - push-to-talk lights the "mic live" chip; with a TURN server the media path connects, B hears A and sees the mark;
-//  - a muted player gets no connection and no audio element; voice off stops the microphone (track "ended")
-//    and the server refuses signalling to that player.
-// Media needs a TURN relay: the dev worker hands one out only when VOICE_DEV_TURN is set (a throwaway local TURN).
-// Without it the server answers "unavailable": the test checks that path and SKIPs the rest.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, skip, skipFlagOff, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=voice-${Date.now() % 1e6}`;
 
-// in every page: log voice traffic on the socket, every RTCPeerConnection config and every microphone stream
 const spy = () => {
   window.__vlog = [];
   window.__pcConfigs = [];
@@ -70,11 +58,10 @@ async function player() {
   const page = watchErrors(await ctx.newPage());
   page.on("console", (m) => {
     if (/\[voice\] failed to load/.test(m.text())) page.errors.push(m.text());
-  }); // a broken chunk is a failure, not a skip
+  });
   return boot(page, { online: true, query: `&lowgfx=1${room}` });
 }
 
-/** every SDP in signalling messages: relay candidates only, raddr blanked, no address in c= (same rules as src/voice/proto.ts sdpLeaks) */
 const leakOf = (sdp) => {
   for (const l of String(sdp).split(/\r?\n/)) {
     if (/^a=candidate:/i.test(l)) {
@@ -98,7 +85,6 @@ try {
   const [A, B] = await Promise.all([player(), player()]);
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other in the room");
-  // the lazy chunk is requested while the game boots, long before the HUD is up: when it is still missing a few
   // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/flags.ts)
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice, null, 2000)));
   if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e))))
@@ -106,13 +92,11 @@ try {
   check(loaded[0] && loaded[1], "voice module loaded (lazy chunk)");
   const ids = { a: await A.evaluate(() => window.__leviNet.selfId), b: await B.evaluate(() => window.__leviNet.selfId) };
 
-  // far apart: B 300 m east of A
   const sp = await A.evaluate(() => {
     const s = window.__levi.state.player;
     return { x: s.x, z: s.z };
   });
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 300, z }), sp);
-  // default: in voice as a listener, no microphone, no dialog, no credentials
   const idle = await until(
     A,
     () =>
@@ -123,7 +107,6 @@ try {
   check(!!idle, "listener by default: voice on, no microphone, no dialog");
   const knows = await until(A, (b) => window.__leviVoice.voiceOn.has(b), ids.b, 10000);
   check(!!knows, "A learns that B has voice on");
-  // A picks its voice peers from its own interpolated copy of B, which follows the teleport only after B's next
   // snapshot: until that copy is out of range, a T press would rightly ask for credentials
   const apart = await until(
     A,
@@ -136,7 +119,6 @@ try {
     15000,
   );
   check(!!apart, `A sees B far away before anyone speaks (${apart} m)`);
-  // both try to speak once (T): the microphone is requested only now
   for (const P of [A, B]) {
     await P.keyboard.down("KeyT");
     await P.waitForTimeout(300);
@@ -145,10 +127,6 @@ try {
   const on = await Promise.all([A, B].map((P) => until(P, () => window.__mics.length === 1 && window.__leviVoice.isTalker, null, 10000)));
   check(on[0] && on[1], "first T press: one microphone each (requested only now), both talkers");
 
-  // open mic on A: T and a click on the chip mute and unmute it; muted, nothing is sent; the same microphone throughout.
-  // A simulated level of A's own microphone stands in for speech (the fake device's short beeps barely pass the attack).
-  // Without a relay there is no connection here, so "sent" is the sender loop's own decision for a nearby player and
-  // for a call partner (wouldSend), the one it applies to every connection with replaceTrack
   await A.evaluate(() => window.__leviVoice.setMode("open"));
   const chipIs = (want) => until(A, (w) => (document.querySelector(".vc-chip.show span")?.textContent === w ? true : null), want, 3000);
   await A.evaluate(() => window.__leviVoice.simulateMicLevel(0));
@@ -219,7 +197,6 @@ try {
   const pttBack = await until(A, () => (document.querySelector(".vc-chip.show span")?.textContent === "Mic · hold T" ? true : null), null, 2000);
   check(!!pttBack, "back to push-to-talk: the chip says Mic · hold T");
 
-  // far: no signalling at all
   await sleep(3000);
   const farSig = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");
   check(
@@ -227,11 +204,8 @@ try {
     `300 m apart: no offer / answer, no credentials requested (${farSig.length})`,
   );
 
-  // near: B walks up to 8 m
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
 
-  // the speaking mark over A's name tag on B's screen, driven by a simulated received level (no relay needed):
-  // a click does not show it, speech with a short pause shows it once, and it goes after A stops
   const mark = await B.evaluate(async (a) => {
     const v = window.__leviVoice;
     const frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -264,7 +238,6 @@ try {
     return {
       click: click.some((s) => s.speaking || s.shown),
       shown: talk.some((s) => s.shown && s.onTag && s.opacity > 0.9),
-      // the disc's height on screen as a share of the window: at least the 5 % floor
       size: Math.max(...talk.map((s) => s.px)) / innerHeight,
       flips,
       gone: !after.at(-1).shown && !after.at(-1).speaking,
@@ -275,7 +248,6 @@ try {
   check(mark.gone, "speaking mark: gone after A stops");
   check(mark.size >= 0.049, `speaking mark: large enough to notice (${(mark.size * 100).toFixed(1)} % of the window height)`);
   await shot(B, "speaking-mark-gone");
-  // credentials (only requested once there is someone to connect to)
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
   if (cred && cred[1] !== 1) {
@@ -318,14 +290,12 @@ try {
   check(conn[0] && conn[1], "the relay-only media connection comes up on both sides (local TURN)");
   if (!(conn[0] && conn[1])) await Promise.all([diag(A, "A"), diag(B, "B")]);
 
-  // connected but nobody holds push-to-talk: nothing is sent, B hears nothing
   await sleep(1500);
   const silent = await B.evaluate((a) => {
     const p = window.__leviVoice.peers.get(a);
     return !!p && performance.now() - p.speaking > 1000;
   }, ids.a);
   check(silent, "connected, push-to-talk not held: B hears nothing from A's (live, beeping) fake microphone");
-  // PTT: the chip lights up, B hears A
   await A.keyboard.down("KeyT");
   const live = await until(A, () => document.querySelector(".vc-chip.show.live") !== null && window.__leviVoice.transmitting, null, 3000);
   check(!!live, "holding T = mic live chip on");
@@ -374,7 +344,6 @@ try {
   }, ids.b);
   check(stats.length > 0 && stats.every((t) => t === "relay"), `A's ICE agent only knows relay candidates (${[...new Set(stats)].join(",")})`);
 
-  // mute: B mutes A -> connection closed, no audio element, no new offers
   await B.evaluate((a) => window.__leviVoice.setMuted(a, true), ids.a);
   const gone = await until(B, (a) => !window.__leviVoice.peers.has(a) && document.querySelectorAll("audio.vc-remote").length === 0, ids.a, 5000);
   check(!!gone, "B muted A: connection closed, no audio element left");
@@ -387,7 +356,6 @@ try {
   check(saved, "the mute is saved for B's character");
   await B.evaluate((a) => window.__leviVoice.setMuted(a, false), ids.a);
 
-  // voice off on A (settings checkbox): mic released, peers closed, server refuses signalling to A
   await A.click(".snd-btn");
   await A.click(".vc-set [data-vc=on]");
   await A.click(".snd-btn");

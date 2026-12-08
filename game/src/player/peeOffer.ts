@@ -11,12 +11,8 @@ import type { SimState } from "../sim/types";
 
 /** seconds the offer is the E prompt on screen */
 export const OFFER_SHOW_S = 5;
-/** an offer stuck behind other E targets this long (s) is dropped and rests */
 export const OFFER_WAIT_S = 30;
-/** 3 min: at the sober rate the bladder gains about 14 of the 20 points between half full and urgent in that time,
- *  so walking about it is offered at most twice before it turns urgent; drinking fills faster than that */
 export const OFFER_REST_S = 180;
-/** shorter spells off foot (a tumble, a door bounced off) are no change of situation */
 export const AWAY_S = 2;
 
 const onFootOutdoors = (s: SimState): boolean => s.player.mode === "walk" && !s.interior;
@@ -27,7 +23,6 @@ export function peeOfferLabel(s: SimState, shown: boolean): string | null {
   return shown && b >= PEE_SHOW && b < PEE_URGENT && canPee(s) ? "Pee" : null;
 }
 
-/** The urgent "Pee": always shows. */
 export const peeUrgentLabel = (s: SimState): string | null => (bladderOf(s) >= PEE_URGENT && canPee(s) ? "Pee" : null);
 
 export class PeeOffer {
@@ -39,7 +34,6 @@ export class PeeOffer {
   /** on-screen seconds of the current offer still to go */
   private left = 0;
 
-  /** an offer is being made: the action is on E */
   shown = false;
 
   /**
@@ -50,7 +44,6 @@ export class PeeOffer {
     const dt = Math.max(0, now - this.last);
     this.last = now;
     if (bladderOf(s) < PEE_SHOW) {
-      // emptied: the next fill gets a fresh offer
       this.shown = false;
       this.quietUntil = -1;
       return;

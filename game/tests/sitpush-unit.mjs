@@ -1,9 +1,4 @@
 // Node unit checks for shoving a seated player (src/npc/index.ts NpcSystem.pushPlayer, used by main.ts): a
-// passer-by's body does not push somebody sitting on a bench, a traffic snowmobile's box still does (main.ts then
-// ends the sit), and a standing player is pushed out of a body as before.
-//   node tests/sitpush-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// Bundled in memory with esbuild like tests/keepclear-unit.mjs; the methods run on stand-in objects holding just
-// what they read.
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -46,8 +41,6 @@ globalThis.localStorage = { getItem: () => null, setItem: noop };
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.Image = class {};
 
-// the world first, as main.ts imports it: the npc and render modules import each other in a loop that only
-// settles in that order
 const out = await build({
   stdin: {
     contents: `
@@ -72,7 +65,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-/** an NpcSystem holding one walker's body and one traffic snowmobile (type 3), each optional */
 const npcs = (body, sled) => {
   const traffic = { list: sled ? [{ active: true, type: 3, yaw: 0, ...sled }] : [], props: [] };
   return {
@@ -97,7 +89,6 @@ const push = (sys, bodies) => {
   ok(!r.shoved && r.moved === 0, "a seated player is not shoved by a walker pressed against them");
 }
 {
-  // a snowmobile creeping into the seat, its box over the sitter
   const r = push(npcs({ x: 0.3, z: 0 }, { x: 0.6, z: 0 }), false);
   ok(r.shoved && r.moved > 0.1, `a traffic snowmobile's box still moves a seated player (${r.moved.toFixed(2)} m)`);
 }

@@ -7,14 +7,11 @@ import { type LabelBoxes, type MapView, screenX, screenY } from "./mapMath";
 import type { LabelCand, LabelKind, MapData } from "./mapData";
 import { FONT, PAL, haloText, pisteBadge } from "./mapPaint";
 
-/** CSS px font size per label kind */
 const SIZE: Record<LabelKind, number> = { street: 12, piste: 11, lift: 12, lake: 12, area: 20 };
 const WEIGHT: Record<LabelKind, string> = { street: "600", piste: "700", lift: "700", lake: "italic 600", area: "700" };
-/** read at draw time: the palette changes at dusk and dawn */
 const colorOf = (k: LabelKind): string =>
   k === "street" ? PAL.street : k === "piste" ? "#fff" : k === "lift" ? PAL.liftText : k === "lake" ? PAL.lakeText : PAL.area;
 
-/** font strings by kind for one pixel ratio, built once */
 export class LabelFonts {
   readonly font: Record<LabelKind, string>;
   constructor(readonly pr: number) {
@@ -31,10 +28,6 @@ function measure(c: CanvasRenderingContext2D, l: LabelCand, fonts: LabelFonts): 
   return l.w;
 }
 
-/**
- * Draw up to `max` labels of the view into c (canvas px = CSS px × fonts.pr), keeping clear of what `boxes`
- * already holds. Returns how many were drawn.
- */
 export function drawLabels(c: CanvasRenderingContext2D, data: MapData, v: MapView, fonts: LabelFonts, boxes: LabelBoxes, max: number): number {
   const pr = fonts.pr;
   let n = 0;
@@ -49,7 +42,6 @@ export function drawLabels(c: CanvasRenderingContext2D, data: MapData, v: MapVie
     if (sx < -60 || sy < -20 || sx > v.w + 60 || sy > v.h + 20) continue;
     const w = measure(c, l, fonts);
     const h = SIZE[l.kind];
-    // a rotated label's box: the bounding box of the turned text
     const cos = Math.abs(Math.cos(l.angle)),
       sin = Math.abs(Math.sin(l.angle));
     const pw = l.kind === "piste" ? w + h * 0.9 : w;

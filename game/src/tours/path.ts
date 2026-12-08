@@ -9,7 +9,6 @@ export const STEP = 2;
 export interface TPath {
   xs: Float32Array;
   zs: Float32Array;
-  /** cumulative length at each station (closed paths: the closing segment adds len - cum[n - 1]) */
   cum: Float32Array;
   len: number;
   closed: boolean;
@@ -18,20 +17,15 @@ export interface TPath {
 export interface PathPt {
   x: number;
   z: number;
-  /** unit tangent */
   tx: number;
   tz: number;
 }
 export interface PathHit {
-  /** distance along the path */
   s: number;
-  /** distance from the centre line */
   d: number;
-  /** signed lateral offset, + = right of the direction of travel (right = (-tz, tx)) */
   u: number;
 }
 
-/** Catmull-Rom through the control points, sampled roughly every `step` m. */
 export function spline(ctrl: Pt[], closed: boolean, step = STEP): Pt[] {
   const n = ctrl.length;
   const out: Pt[] = [];
@@ -58,7 +52,6 @@ export function spline(ctrl: Pt[], closed: boolean, step = STEP): Pt[] {
   return out;
 }
 
-/** Resample a polyline at a fixed step (closed: the last point does not repeat the first). */
 export function resample(pts: Pt[], closed: boolean, step = STEP): Pt[] {
   const src = closed ? [...pts, pts[0]] : pts;
   let total = 0;
@@ -97,17 +90,14 @@ export function makePath(pts: Pt[], closed: boolean): TPath {
   return { xs, zs, cum, len, closed };
 }
 
-/** s wrapped (closed) or clamped (open) into the path */
 export function wrapS(p: TPath, s: number): number {
   if (p.closed) return ((s % p.len) + p.len) % p.len;
   return s < 0 ? 0 : s > p.len ? p.len : s;
 }
 
-/** Point + tangent at distance s. */
 export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
   s = wrapS(p, s);
   const n = p.xs.length;
-  // stations are (nearly) evenly spaced: guess, then walk
   let i = Math.min(n - 1, Math.max(0, Math.floor((s / p.len) * (p.closed ? n : n - 1))));
   while (i > 0 && p.cum[i] > s) i--;
   while (i < n - 1 && p.cum[i + 1] <= s) i++;
@@ -146,10 +136,6 @@ export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
   return o;
 }
 
-/**
- * Nearest point of the path to (x, z). With `near` (a distance along the path) only stations within ±win m of it
- * are searched (cheap per-tick tracking that cannot jump to another part of a loop).
- */
 export function pathNear(p: TPath, x: number, z: number, o: PathHit, near = -1, win = 40): PathHit {
   const n = p.xs.length;
   const segs = p.closed ? n : n - 1;
@@ -185,17 +171,16 @@ export function pathNear(p: TPath, x: number, z: number, o: PathHit, near = -1, 
       const l = Math.sqrt(l2);
       o.s = p.cum[i] + t * l;
       o.d = Math.sqrt(d2);
-      o.u = (-dz * ex + dx * ez) / l; // right = (-tz, tx)
+      o.u = (-dz * ex + dx * ez) / l;
     }
   }
   return o;
 }
 
-/** signed curvature (1/m, + = turning right) around distance s, over a ±span m chord */
 export function curvatureAt(p: TPath, s: number, span = 5): number {
   pathAt(p, s - span, A);
   pathAt(p, s + span, B);
-  const cr = A.tx * B.tz - A.tz * B.tx; // sin of the heading change; + = turning right (x east, z south)
+  const cr = A.tx * B.tz - A.tz * B.tx;
   return Math.asin(Math.max(-1, Math.min(1, cr))) / (2 * span);
 }
 const A: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },

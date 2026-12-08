@@ -14,7 +14,6 @@ import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank";
 
 const G = 9.81;
-/** a step down the stairs a sliding body follows in one tick (m), as the climb's step */
 const STAIR_STEP = 0.45;
 const STAIRS: ClimbShape[] = [];
 const N: Vec3 = { x: 0, y: 1, z: 0 };
@@ -33,26 +32,19 @@ export interface FallState {
   t: number;
   /** 0..1 how bad it was */
   sev: number;
-  /** 0 sliding / tumbling, 1 lying still, 2 getting up */
   phase: 0 | 1 | 2;
   /** seconds in the current phase */
   pt: number;
   /** seconds to lie still once stopped, seconds the get-up takes */
   lie: number;
   up: number;
-  /** ends up on the back (else face down) */
   back: boolean;
-  /** slides feet first (else head first) */
   feet: boolean;
-  /** fast enough to tumble */
   roll: boolean;
-  /** heading of the slide (yaw convention) */
   h: number;
-  /** crashT as last written (someone raising it = a new impact) */
   ct: number;
 }
 
-/** Yaw of the lying frame: the direction the body faces once it gets up. */
 export function lieYaw(h: number, back: boolean, feet: boolean): number {
   return h + (feet === back ? 0 : Math.PI);
 }
@@ -82,15 +74,14 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   w.normalAt(p.x, p.z, N);
   const piste = !!w.pisteAt(p.x, p.z);
   const road = !piste && w.isOnRoad(p.x, p.z);
-  // clothes on snow: groomed / icy piste slides, roads are rough, off-piste powder swallows you
   let mu = piste ? 0.28 : road ? 0.5 : 0.5;
-  let sink = piste ? 0.04 : road ? 0.15 : 0.75; // ploughing through deep snow, per (m/s)
-  sink += 2.5 * bankAt(w, p.x, p.z); // head first into a snowbank: it stops you
+  let sink = piste ? 0.04 : road ? 0.15 : 0.75;
+  sink += 2.5 * bankAt(w, p.x, p.z);
   if (s.ice?.lakeId) {
     mu = 0.09;
     sink = 0.02;
-  } // lake ice: a body slides a long way
-  mu += 0.38 * clamp((t - 1.2) / 2, 0, 1); // hands and boots dig in
+  }
+  mu += 0.38 * clamp((t - 1.2) / 2, 0, 1);
   if (tumbling) mu += 0.15;
   const ny = Math.max(0.2, N.y);
   let vx = p.vx + G * ny * N.x * dt;
@@ -115,7 +106,6 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   if (w.collide(POS, 0.4, onStairs(p) ? p.y : undefined)) {
     p.x = POS.x;
     p.z = POS.z;
-    // slid into a wall: lose the speed going into it (a little bounce)
     const nx = p.x - (bx + vx * dt),
       nz = p.z - (bz + vz * dt);
     const nl = Math.hypot(nx, nz);
@@ -133,14 +123,12 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   p.vx = vx;
   p.vz = vz;
   p.vy = 0;
-  p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // lying in a snowbank, not under it
-  // down on a roof stair: the treads or the landing are the floor, a step lower at most as you slide down the flight
+  p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
   if (stairsY > p.y) p.y = Math.max(p.y, stairFloor(w, p.x, p.z, stairsY + STAIR_STEP));
   p.grounded = true;
   return v;
 }
 
-/** the stair treads, landings and walkways under (x, z) no higher than maxY: the highest of them, or -Infinity */
 function stairFloor(w: SimWorld, x: number, z: number, maxY: number): number {
   const n = w.climbShapes ? w.climbShapes(x, z, 0.5, STAIRS) : 0;
   let y = Number.NEGATIVE_INFINITY;
@@ -158,12 +146,10 @@ function startFall(s: SimState): FallState {
   const st = s.stats;
   const drunk = st.intox / 100;
   const v = Math.hypot(p.vx, p.vz);
-  // callers raise crashT above the 3.5 s default for harder hits (cars, bailing out of vehicles)
   const extra = clamp((p.crashT - 3.5) / 3, 0, 0.6);
   const sev = clamp((v - 1.5) / 14 + extra + Math.max(0, -p.vy) / 30, 0, 1);
   let back: boolean, feet: boolean;
   if (v < 3.5) {
-    // slow: plant into the snow (pitch forward onto the face, or sit back), barely any slide
     back = rand(s) < 0.45;
     feet = back;
     p.vx *= 0.4;
@@ -189,16 +175,14 @@ function startFall(s: SimState): FallState {
   };
 }
 
-/** Player mode "crashed". */
 export function stepFall(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   const hasSkisOn = wearingSkis(s);
   let f = p.fall;
-  if (!f || p.crashT > f.ct + 0.05) f = p.fall = startFall(s); // new fall, or hit again mid-fall
+  if (!f || p.crashT > f.ct + 0.05) f = p.fall = startFall(s);
   f.t += dt;
   f.pt += dt;
   if (f.phase > 0 && Math.hypot(p.vx, p.vz) > 1) {
-    // shoved / hit again while down: back to sliding
     f.phase = 0;
     f.pt = 0;
   }
@@ -218,7 +202,6 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
       f.phase = 2;
       f.pt = 0;
       if (hasSkisOn) {
-        // on skis you get up with the skis across the slope (or you'd just slide off again)
         w.normalAt(p.x, p.z, N);
         if (Math.hypot(N.x, N.z) > 0.05) {
           const down = Math.atan2(-N.x, -N.z);

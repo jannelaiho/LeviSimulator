@@ -53,13 +53,11 @@ export class Heightfield {
   }
 }
 
-/** Small tiling noise texture used as snow detail on the terrain. */
 function makeDetailTexture(): THREE.DataTexture {
   const s = 256;
   const data = new Uint8Array(s * s * 4);
-  // value noise from a few octaves of random grids
   const base = new Float32Array(s * s);
-  const rand = rng(4242); // deterministic: the same snow everywhere for every player
+  const rand = rng(4242);
   for (let oct = 0; oct < 4; oct++) {
     const g = 8 << oct;
     const grid = new Float32Array(g * g).map(() => rand());
@@ -98,23 +96,17 @@ function makeDetailTexture(): THREE.DataTexture {
 export interface TerrainUniforms {
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
-  /** Surface mask (see surface.ts), lake mask, forest mask. */
   uSurf: { value: THREE.Texture | null };
   uLake: { value: THREE.Texture | null };
   uForest: { value: THREE.Texture | null };
   uForestGain: { value: number };
-  /** Building-yard mask (trampled snow), see surface.ts. */
   uYard: { value: THREE.Texture | null };
-  /** Centre (snapped camera x/z) and half size of the near-field detail patch; 0 = off. */
   uOff: { value: THREE.Vector2 };
   uDetailR: { value: number };
-  /** 1 on the High tier (see hiDetail()): ploughed shoulders, trodden yards / paths with footprints. */
   uHiDetail: { value: number };
-  /** village square plaza (x, z, radius m) for trodden snow on High; radius 0 = none. */
   uHiSquare: { value: THREE.Vector3 };
 }
 
-/** GLSL: terrain height from the R32F height texture (uHeight, uN, uCell, uHalf): bilinear like heightAt, and the coarse (step 2) mesh. */
 export const HEIGHT_GLSL = `
 float Hf(ivec2 i) { i = clamp(i, ivec2(0), ivec2(int(uN) - 1)); return texelFetch(uHeight, i, 0).r; }
 float hBil(vec2 xz) {
@@ -148,12 +140,6 @@ float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 `;
 
-/**
- * High tier only (uHiDetail, a uniform branch: Low / Medium / phones skip it entirely).
- * Ploughed shoulder: a packed, slightly darker band with grit just outside the road ribbons (roads.ts draws the
- * road itself, its slush ruts are in ROAD_F there). Trodden snow in yards, on footpath fringes and on the square:
- * packed, a touch greyer, with soft footprint dimples.
- */
 const HI_GROUND_F = `
 // High-tier ground detail
 if (uHiDetail > 0.5 && dist < 320.0) {
@@ -193,7 +179,6 @@ if (uHiDetail > 0.5 && dist < 320.0) {
 }
 `;
 
-/** Surface detail: snow variation, groomed pistes, ski tracks, moguls, ice, roads, footpaths, lakes, fell top. */
 const SURFACE_F = `
 if (uIsBase > 0.5 && uDetailR > 0.0 && max(abs(vWPos.x - uOff.x), abs(vWPos.z - uOff.y)) < uDetailR - 1.5) discard;
 vec2 wp = vWPos.xz;
@@ -440,10 +425,6 @@ vWN = objectNormal;`,
   return mat;
 }
 
-/**
- * Build the terrain mesh, sampling the height grid every `step` samples, plus a camera-centred
- * near-field patch (1 m grid, heights interpolated exactly like heightAt) that replaces it close up.
- */
 export function buildTerrain(
   hf: Heightfield,
   texture: THREE.Texture,
@@ -515,7 +496,6 @@ export function buildTerrain(
   mesh.name = "terrain";
   mesh.matrixAutoUpdate = false;
 
-  // ---- near-field detail patch: positions come from the height texture in the vertex shader
   const heightTex = new THREE.DataTexture(hf.h, n, n, THREE.RedFormat, THREE.FloatType);
   heightTex.minFilter = heightTex.magFilter = THREE.NearestFilter;
   heightTex.needsUpdate = true;
@@ -532,10 +512,8 @@ export function buildTerrain(
   return { mesh, detail, uniforms, heightTex, detailTex };
 }
 
-/** Half size (m) of the near-field detail patch. */
 export const DETAIL_R = 100;
 
-/** Move the detail patch under the camera (snapped to the 1 m grid); disable it high above the ground. */
 export function updateTerrainDetail(u: TerrainUniforms, detail: THREE.Mesh, hf: Heightfield, camera: THREE.Camera): void {
   const p = camera.position;
   const above = p.y - hf.heightAt(p.x, p.z);

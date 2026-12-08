@@ -17,9 +17,8 @@ export interface NpcBody {
   role?: string | null;
 }
 
-/** NPC vehicle type index -> what the player gets. null = cannot be taken. */
 export function npcKind(type: number, style?: number): VehicleKind | null {
-  if (type === 0 && style === 8) return "pickup"; // traffic pickups / vans stay what they are
+  if (type === 0 && style === 8) return "pickup";
   if (type === 0 && style === 9) return "van";
   return type === 0 ? "car" : type === 1 ? "taxi" : type === 3 ? "snowmobile" : type === 5 ? "snowcat" : null;
 }
@@ -37,12 +36,10 @@ export function npcBodies(n: NpcSystem): NpcBody[] {
   return n.collisionBodies;
 }
 
-/** Take an NPC vehicle off the road (it respawns elsewhere later). */
 export function removeNpcCar(c: NpcCar): void {
   c.active = false;
 }
 
-/** Knock an NPC traffic car: slide + spin, hazards for `hold` s, then drive on (or get towed when unseen). */
 export function crashNpcCar(n: NpcSystem, c: NpcCar, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): boolean {
   return n.traffic.crashTrafficCar(c, vx, vz, spin, hold, towed, dmg);
 }

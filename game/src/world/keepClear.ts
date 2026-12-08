@@ -7,19 +7,15 @@ import type { VenueData } from "../types";
 
 /** Metres round a venue door that stay empty. */
 export const VENUE_DOOR_R = 3;
-/** The way out of a venue door: this far out along the door's normal, this wide either side of it. */
 export const VENUE_PATH_M = 6;
 export const VENUE_PATH_HALF = 2;
-/** The same for an ordinary building door (homes, shops' back doors). */
 export const DOOR_R = 1.5;
 export const DOOR_PATH_M = 3;
 export const DOOR_PATH_HALF = 1;
-/** How deep the queue in front of a counter is. */
 export const COUNTER_QUEUE_M = 4;
 
 const CELL = 16;
 
-/** A door as the town draws it: (x, z) on the wall, (nx, nz) the outward normal. */
 export interface DoorLike {
   x: number;
   z: number;
@@ -28,9 +24,7 @@ export interface DoorLike {
   venue?: VenueData;
 }
 
-/** Capsules (a segment and a radius) in a coarse grid. */
 export class KeepClear {
-  /** flat [ax, az, bx, bz, r] */
   private readonly caps: number[] = [];
   private readonly cells = new Map<number, number[]>();
 
@@ -38,12 +32,10 @@ export class KeepClear {
     return this.caps.length / 5;
   }
 
-  /** The capsule zones as flat [ax, az, bx, bz, r] (tests and audits). */
   get zones(): readonly number[] {
     return this.caps;
   }
 
-  /** A segment from (ax, az) to (bx, bz) with everything within r of it. */
   capsule(ax: number, az: number, bx: number, bz: number, r: number): void {
     const i = this.caps.length;
     this.caps.push(ax, az, bx, bz, r);
@@ -60,7 +52,6 @@ export class KeepClear {
       }
   }
 
-  /** A door: a circle round it and the way out along its normal. */
   door(d: DoorLike): void {
     const venue = !!d.venue;
     const r = venue ? VENUE_DOOR_R : DOOR_R;
@@ -70,10 +61,6 @@ export class KeepClear {
     this.capsule(d.x, d.z, d.x + d.nx * len, d.z + d.nz * len, half);
   }
 
-  /**
-   * Every drawn door, and the door of every venue the town draws no door for (its entrance point from the map
-   * data, facing away from the venue's centre).
-   */
   doors(drawn: readonly DoorLike[], venues: readonly VenueData[]): void {
     const hasDoor = new Set<VenueData>();
     for (const d of drawn) {
@@ -89,10 +76,6 @@ export class KeepClear {
     }
   }
 
-  /**
-   * The queue in front of a counter. (x, z, yaw) is the thing's centre and heading (the counter faces
-   * (sin yaw, cos yaw)); the counter is `front` m ahead of the centre and `halfWidth` m either side.
-   */
   counter(x: number, z: number, yaw: number, front: number, halfWidth: number, depth = COUNTER_QUEUE_M): void {
     const fx = Math.sin(yaw),
       fz = Math.cos(yaw);
@@ -101,7 +84,6 @@ export class KeepClear {
     this.capsule(ax, az, ax + fx * depth, az + fz * depth, halfWidth);
   }
 
-  /** Does a circle of radius r at (x, z) reach into any zone? */
   hit(x: number, z: number, r: number): boolean {
     const x0 = Math.floor((x - r) / CELL),
       x1 = Math.floor((x + r) / CELL),
@@ -121,10 +103,6 @@ export class KeepClear {
     return false;
   }
 
-  /**
-   * Does a box reach into any zone? Centre (x, z), heading yaw (its length along (sin yaw, cos yaw)), half
-   * width hw and half length hl. The box is covered by circles of radius hw along its length.
-   */
   hitBox(x: number, z: number, yaw: number, hw: number, hl: number): boolean {
     const fx = Math.sin(yaw),
       fz = Math.cos(yaw);
@@ -132,7 +110,6 @@ export class KeepClear {
     const n = Math.max(1, Math.ceil(reach / hw));
     for (let k = -n; k <= n; k++) {
       const s = (reach * k) / n;
-      // a circle of radius hw·√2 covers the box's full width between two centres hw apart
       if (this.hit(x + fx * s, z + fz * s, hw * Math.SQRT2)) return true;
     }
     return false;

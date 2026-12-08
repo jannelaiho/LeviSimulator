@@ -1,6 +1,4 @@
 // NPC invites (forced yes / no), a companion follows and leaves, Hold E opens the NPC menu, giving a drink
-// to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored offer times out and nothing
-// moves; bribing the poliisi: forced outcomes and the fine numbers.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -13,8 +11,6 @@ try {
   const [A, B] = await Promise.all([player(), player()]);
   check(!!(await A.evaluate(() => !!window.__leviSocial)), "social extras installed");
 
-  // ---------------------------------------------------------------- NPCs (A)
-  // a lone walker near A (the crowd may need a moment to fill in)
   const pickPed = () =>
     A.evaluate(() => {
       const L = window.__levi,
@@ -49,7 +45,6 @@ try {
   })();
   check(!!ped, `a lone walker to invite: ${JSON.stringify(ped)}`);
   if (ped) {
-    // forced "no"
     const no = await A.evaluate(() => {
       const S = window.__leviSocial.npc;
       S.force = 0.999;
@@ -70,7 +65,6 @@ try {
       5000,
     );
     check(!!bubble, `the NPC refusal appears in an on-screen speech bubble ("${no.line}")`);
-    // forced "yes": walk the NPC over next to A, then A walks away 12 m: it follows
     const yes = await A.evaluate(() => {
       const S = window.__leviSocial.npc,
         L = window.__levi;
@@ -116,7 +110,6 @@ try {
       30000,
     );
     check(!!follows, "the companion follows A 8 m along");
-    // Hold E on the companion: the NPC menu (face it first)
     await A.evaluate(() => {
       const q = window.__socPed,
         p = window.__levi.state.player;
@@ -138,7 +131,6 @@ try {
     await shot(A, "npc-menu");
     await A.keyboard.press("Escape");
     check(!!(await until(A, () => !window.__levi.choice.info.open, null, 2000)), "Esc closes it");
-    // give a drink to the companion
     const give = await A.evaluate(() => {
       const L = window.__levi,
         S = window.__leviSocial.npc;
@@ -165,7 +157,6 @@ try {
       return { ok, hand: L.state.carry.hand, line: S.log.at(-1) };
     });
     check(give.ok && !give.hand, `gave the beer to the NPC ("${give.line}")`);
-    // the companion leaves (excuse) and is back to normal street life
     const left = await A.evaluate(() => {
       const S = window.__leviSocial.npc;
       S.expireAll();
@@ -175,7 +166,6 @@ try {
     check(left && !!gone, `the companion makes an excuse and leaves (${JSON.stringify(await A.evaluate(() => window.__leviSocial.npc.log.at(-1)))})`);
   }
 
-  // ---------------------------------------------------------------- give between players
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other");
   const sp = await A.evaluate(() => {
@@ -210,9 +200,9 @@ try {
   check(offered, "A holds out the beer");
   const prompt = await until(B, () => window.__leviSocial.players.give.pendingLabel(), null, 8000);
   check(!!prompt, `B gets the prompt: ${prompt}`);
-  await B.waitForTimeout(700); // the E prompt switches over after a short hysteresis (src/player/actions.ts)
+  await B.waitForTimeout(700);
   await B.keyboard.press("KeyE");
-  await B.keyboard.press("KeyE"); // double press
+  await B.keyboard.press("KeyE");
   const moved = await untilNode(async () => {
     const a = await A.evaluate(() => window.__levi.state.carry?.hand ?? null);
     const b = await B.evaluate(() => window.__levi.state.carry?.hand ?? null);
@@ -223,9 +213,8 @@ try {
   const counts = await Promise.all([A.evaluate(() => window.__levi.state.gift), B.evaluate(() => window.__levi.state.gift)]);
   check(counts[0]?.given === 1 && counts[1]?.got === 1, `exactly once: A given ${counts[0]?.given}, B got ${counts[1]?.got}`);
   await Promise.all([shot(A, "give-A"), shot(B, "give-B")]);
-  // ignored offer: times out, nothing moves
   const m0 = await Promise.all([A.evaluate(() => window.__levi.state.stats.money), B.evaluate(() => window.__levi.state.stats.money)]);
-  await A.waitForTimeout(3200); // offer cooldown
+  await A.waitForTimeout(3200);
   const off2 = await A.evaluate((id) => {
     window.__levi.state.stats.money = Math.max(50, window.__levi.state.stats.money);
     return window.__leviSocial.players.give.offer(id, "B", { kind: "eur", n: 10 });
@@ -236,7 +225,6 @@ try {
   const m1 = await Promise.all([A.evaluate(() => window.__levi.state.stats.money), B.evaluate(() => window.__levi.state.stats.money)]);
   check(!!lapsed && m1[0] === mA && m1[1] === m0[1], `ignored offer lapsed, money unchanged (A €${m1[0]}, B €${m1[1]})`);
 
-  // ---------------------------------------------------------------- bribing the poliisi (forced outcomes)
   const bribe = (o) =>
     A.evaluate((o) => {
       const s = window.__levi.state;

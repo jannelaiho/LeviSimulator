@@ -1,18 +1,10 @@
 // Find the empty open areas of the villages: courtyards between buildings, squares, yards in front of
-// hotels / bars, wide gaps beside roads. A 2 m grid per building cluster; a cell is "open" when it is near
-// buildings (inside the built-up area) but not a building, road, piste, lake, steep or forest, and "empty" when
-// nothing placed so far (props occupancy, solid obstacles) is within EMPTY_R. Empty cells are flood-filled into
-// areas. Pure and deterministic: the same world data gives the same areas on every client (and in Node:
-// scratch analysis scripts run this over the real world builders).
 import type { BuildingData, LakeData, Pt, RoadData } from "../../types";
 import { pointInPolygon } from "../util";
 
 export const CELL = 2;
-/** how far from a building the built-up area reaches (m) */
 export const REGION_R = 34;
-/** a cell is empty when nothing placed is within this (m) */
 export const EMPTY_R = 5;
-/** smallest area worth reporting / dressing (m²) */
 export const MIN_AREA = 120;
 
 export interface FindQueries {
@@ -29,28 +21,21 @@ export interface FindInput {
   lakes?: LakeData[];
   heightAt(x: number, z: number): number;
   q: FindQueries;
-  /** anything placed within r of (x, z)? (props occupancy) */
   occHit(x: number, z: number, r: number): boolean;
   /** 0..1 forest density (cells above 0.45 are woodland, not yards) */
   forest?(x: number, z: number): number;
-  /** extra keep-out circles (x, z, r triples): the square, event sites, sled hill, tour yards */
   keepOut?: number[];
 }
 
-/** One cluster grid. Cell flags: bit0 inside region, bit1 open (placeable ground), bit2 occupied, bit3 empty. */
 export interface Grid {
   x0: number;
   z0: number;
   nx: number;
   nz: number;
   flags: Uint8Array;
-  /** distance to the nearest building cell (m, chamfer) */
   dB: Float32Array;
-  /** distance to the nearest occupied cell (m, chamfer) */
   dO: Float32Array;
-  /** distance to the nearest road (edge, m), capped at 15 */
   dR: Float32Array;
-  /** nearest road owner index (-1 none) */
   road: Int32Array;
 }
 
@@ -58,27 +43,21 @@ export interface Area {
   id: number;
   grid: Grid;
   cells: number[];
-  /** m² */
   area: number;
   cx: number;
   cz: number;
-  /** principal axis (unit) and half extents along / across it (m) */
   ax: number;
   az: number;
   halfL: number;
   halfW: number;
-  /** cell distance from the area's edge (m), parallel to cells */
   dEdge: Float32Array;
-  /** largest dEdge: the radius of the biggest disc that fits */
   inR: number;
-  /** centre of that disc */
   inX: number;
   inZ: number;
 }
 
 const BIG = 1e9;
 
-/** Spatial hash of keep-out circles (flat x, z, r triples). */
 export class CircleSet {
   private cells = new Map<number, number[]>();
   constructor(
@@ -109,7 +88,6 @@ export class CircleSet {
   }
 }
 
-/** Group buildings into clusters whose regions touch, so each grid stays small. */
 function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1: number }[] {
   const boxes = bs
     .filter((b) => b.points.length >= 3)
@@ -126,7 +104,6 @@ function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1:
       }
       return { x0: x0 - REGION_R - 4, z0: z0 - REGION_R - 4, x1: x1 + REGION_R + 4, z1: z1 + REGION_R + 4 };
     });
-  // merge overlapping boxes until stable (a few hundred buildings: quadratic is fine)
   let merged = true;
   while (merged) {
     merged = false;
@@ -147,7 +124,6 @@ function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1:
   return boxes;
 }
 
-/** Two-pass chamfer distance (m) from seed cells (dist 0) over an nx x nz grid. */
 function chamfer(d: Float32Array, nx: number, nz: number): void {
   const a = CELL,
     b = CELL * Math.SQRT2;
@@ -208,7 +184,6 @@ export function buildGrids(inp: FindInput): Grid[] {
       dR: new Float32Array(n).fill(15),
       road: new Int32Array(n).fill(-1),
     };
-    // building cells: rasterise each footprint inside this cluster
     for (const b of inp.buildings) {
       if (b.points.length < 3) continue;
       let x0 = Infinity,
@@ -241,7 +216,7 @@ export function buildGrids(inp: FindInput): Grid[] {
         g.flags[k] |= 1;
         const x = c.x0 + (i + 0.5) * CELL,
           z = c.z0 + (j + 0.5) * CELL;
-        if (g.dB[k] < 1.5) continue; // (chamfer distance: walls are within a cell of it)
+        if (g.dB[k] < 1.5) continue;
         const rd = inp.q.nearestRoad(x, z);
         if (rd) {
           g.dR[k] = Math.max(-5, Math.min(15, rd.edge));
@@ -268,7 +243,6 @@ export function buildGrids(inp: FindInput): Grid[] {
   return out;
 }
 
-/** compute what is occupied right now, the distance to it and the empty flag. */
 export function markEmpty(g: Grid, inp: Pick<FindInput, "occHit" | "q">, emptyR = EMPTY_R, only?: Uint8Array): void {
   const { nx, nz } = g;
   g.dO.fill(BIG);
@@ -280,7 +254,7 @@ export function markEmpty(g: Grid, inp: Pick<FindInput, "occHit" | "q">, emptyR 
       if (only && !only[k]) {
         g.dO[k] = 0;
         continue;
-      } // outside the cells of interest: counts as occupied
+      }
       const x = g.x0 + (i + 0.5) * CELL,
         z = g.z0 + (j + 0.5) * CELL;
       if (inp.occHit(x, z, CELL * 0.5) || inp.q.obstacleNear(x, z, CELL * 0.5)) {
@@ -292,7 +266,6 @@ export function markEmpty(g: Grid, inp: Pick<FindInput, "occHit" | "q">, emptyR 
   for (let k = 0; k < g.flags.length; k++) if (g.flags[k] & 2 && g.dO[k] >= emptyR) g.flags[k] |= 8;
 }
 
-/** Flood-fill the cells with `bit` set into areas of at least minArea m². */
 export function areasOf(g: Grid, bit = 8, minArea = MIN_AREA, idBase = 0): Area[] {
   const { nx, nz } = g;
   const seen = new Uint8Array(nx * nz);
@@ -362,7 +335,6 @@ function shape(g: Grid, cells: number[], id: number, bit: number): Area {
     w0 = Math.min(w0, v);
     w1 = Math.max(w1, v);
   }
-  // distance from the area's edge (chamfer over a local box)
   let i0 = Infinity,
     i1 = -1,
     j0 = Infinity,
@@ -418,7 +390,6 @@ function shape(g: Grid, cells: number[], id: number, bit: number): Area {
   };
 }
 
-/** All empty areas, biggest first. */
 export function findEmptyAreas(inp: FindInput, grids = buildGrids(inp), emptyR = EMPTY_R, minArea = MIN_AREA): { grids: Grid[]; areas: Area[] } {
   const areas: Area[] = [];
   for (const g of grids) {

@@ -22,14 +22,14 @@ import { idlePose, seatedPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
-import { biteMul } from "../sim/progress"; // Fishing skill
+import { biteMul } from "../sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
-import { setThinSolids } from "../world/thinSolids"; // the hut blocks a walker
+import { setThinSolids } from "../world/thinSolids";
 
-const HOLE_LIFE = 900; // s
+const HOLE_LIFE = 900;
 const MAX_HOLES = 14;
 const MIN_ICE = 18; // cm
-const BEAT = 0.9; // s
+const BEAT = 0.9;
 const BEAT_WIN = 0.14;
 const SIT_DIST = 0.78;
 
@@ -144,7 +144,7 @@ function fishMesh(sp: FishSpecies, kg: number): THREE.Group {
   tail.rotation.z = Math.PI / 2;
   tail.position.x = -len * 0.42;
   g.add(body, tail);
-  g.rotation.x = Math.PI / 2; // lying on its side
+  g.rotation.x = Math.PI / 2;
   return g;
 }
 
@@ -158,7 +158,6 @@ export class IceFishing implements Minigame {
   private pekka: { look: Look; x: number; z: number; yaw: number } | null = null;
   private group = new THREE.Group();
   private ui;
-  // session
   private hole: Hole | null = null;
   private t = 0;
   private beat0 = 0;
@@ -184,7 +183,6 @@ export class IceFishing implements Minigame {
   private drillT = 0;
   private lastFish: Hooked | null = null;
   private pb = false;
-  // 3D
   private rod = rodModel();
   private lineGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(6), 3));
   private lineObj: THREE.Line;
@@ -194,7 +192,6 @@ export class IceFishing implements Minigame {
   private flopping: { g: THREE.Group; t: number; y: number }[] = [];
   private tipW = new THREE.Vector3();
   private chatT = 6;
-  /** debug: next event is a real bite */
   forceBiteNext = false;
 
   constructor(private c: MgCtx) {
@@ -216,7 +213,6 @@ export class IceFishing implements Minigame {
     }
     this.hut = this.site();
     if (this.hut) {
-      // the counter window faces the hut's +z, 1 m out from its centre; the hut is 2.4 m wide
       const fx = Math.sin(this.hut.yaw),
         fz = Math.cos(this.hut.yaw);
       this.hutSpots.push(
@@ -240,9 +236,8 @@ export class IceFishing implements Minigame {
       );
       // the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
       const pl = (this.c.world as { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number): void } }).placement;
-      if (pl)
-        pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // its roof: 2.2 m
-      else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]); // heights
+      if (pl) pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2);
+      else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]);
     }
     this.registerActions();
   }
@@ -255,7 +250,6 @@ export class IceFishing implements Minigame {
     return this.hut;
   }
 
-  // ------------------------------------------------------------------ placement
   private site(): { x: number; z: number; y: number; yaw: number } | null {
     const f = this.c.world.features;
     const v = f.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
@@ -282,7 +276,6 @@ export class IceFishing implements Minigame {
       return !taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr);
     };
     const taken: [number, number, number][] = [[camp.x, camp.z, 3]];
-    // the hut: towards the nearest shore if possible (people walk in from there)
     let hut: { x: number; z: number; y: number; yaw: number } | null = null;
     for (let k = 0; k < 60 && !hut; k++) {
       const a = k * 0.83,
@@ -345,12 +338,10 @@ export class IceFishing implements Minigame {
     const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.15, 0.6, 3, 1).rotateY(Math.PI / 2).scale(1, 1, 1), wood);
     gable.position.y = 2.25;
     gable.scale.set(2.4 / 1.0, 1, 1);
-    // counter window facing +z (front) with warm light
     const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.55), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
     win.position.set(0, 1.25, 1.01);
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.35), dark);
     shelf.position.set(0, 0.95, 1.15);
-    // sign
     const cv = document.createElement("canvas");
     cv.width = 256;
     cv.height = 64;
@@ -367,7 +358,6 @@ export class IceFishing implements Minigame {
     tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), new THREE.MeshBasicMaterial({ map: tex }));
     sign.position.set(0, 1.78, 1.02);
-    // fish hanging to dry, a stack of buckets
     const fishA = fishMesh("hauki", 4);
     fishA.position.set(1.0, 1.4, 1.08);
     fishA.rotation.set(0, 0, Math.PI / 2);
@@ -407,13 +397,11 @@ export class IceFishing implements Minigame {
 
   private hutSpots: InteractionSpot[] = [];
   private hutReach = new SpotReach(() => this.hutSpots);
-  /** in front of the hut's counter window */
   private atHut(s: SimState): boolean {
     const p = s.player;
     return !!this.hutReach.pick(p.x, p.z, p.yaw, currentViewYaw());
   }
 
-  // ------------------------------------------------------------------ actions
   private registerActions(): void {
     const s0 = () => this.c.getState();
     registerAction({
@@ -478,7 +466,6 @@ export class IceFishing implements Minigame {
         this.startDrill(s, w.x, w.z, w.y);
       },
     });
-    // sell to a restaurant kitchen (walkable interiors)
     registerAction({
       id: "outgames:kitchen",
       priority: 400,
@@ -492,7 +479,6 @@ export class IceFishing implements Minigame {
       },
       run: (_s, cmds) => void cmds.push({ type: "minigame", cmd: { a: "sell", where: "kitchen" } }),
     });
-    // Q: show off the catch to people nearby
     registerAction({
       id: "outgames:showOff",
       key: "Q",
@@ -518,7 +504,6 @@ export class IceFishing implements Minigame {
     void s0;
   }
 
-  /** people within 5 m who could admire a fish */
   private audience(s: SimState): { x: number; y: number; z: number }[] {
     const p = s.player;
     const out: { x: number; y: number; z: number }[] = [];
@@ -578,7 +563,6 @@ export class IceFishing implements Minigame {
     return { ...out, ok: true };
   }
 
-  // ------------------------------------------------------------------ session
   private startDrill(s: SimState, x: number, z: number, y: number): void {
     const h: Hole = { x, z, y, age: 0, g: null };
     this.hole = h;
@@ -599,7 +583,7 @@ export class IceFishing implements Minigame {
     dz /= d;
     const yaw = Math.atan2(-dx, -dz);
     this.c.commands.push({ type: "teleport", x: h.x - dx * SIT_DIST, z: h.z - dz * SIT_DIST, yaw });
-    this.c.rig.yaw = yaw; // camera behind you, looking at the hole
+    this.c.rig.yaw = yaw;
     this.hole = h.own ?? { x: h.x, z: h.z, y: h.y, age: 0, g: null };
     if (h.own) h.own.age = 0;
     this.begin(s);
@@ -736,7 +720,6 @@ export class IceFishing implements Minigame {
     const d = FISH[h.sp];
     this.say(`${d.fi} (${d.en}) — ${h.kg.toFixed(2)} kg${this.pb ? " · personal best!" : ""}`, 2.6);
     audio.play(h.kg > (d.min + d.max) * 0.4 || h.sp === "kultaahven" ? "cheer" : "splash", null, { bus: "ui", gain: 0.35 });
-    // the fish flops on the ice next to the hole
     if (this.hole) {
       const g = fishMesh(h.sp, h.kg);
       const p = s.player;
@@ -745,7 +728,6 @@ export class IceFishing implements Minigame {
       this.group.add(g);
       this.flopping.push({ g, t: 0, y: this.hole.y });
     }
-    // somebody nearby has an opinion
     const big = h.kg > (d.min + d.max) * 0.35 || h.sp === "kultaahven";
     const p = s.player;
     const near = this.fishers.filter((f) => Math.hypot(f.x - p.x, f.z - p.z) < 45);
@@ -762,13 +744,11 @@ export class IceFishing implements Minigame {
     this.startJig();
   }
 
-  /** debug: force a real bite now */
   forceBite(): void {
     if (this.phase === "jig") this.eventT = 0;
     this.forceBiteNext = true;
   }
 
-  // ------------------------------------------------------------------ frame
   update(dt: number, s: SimState, camPos: THREE.Vector3): void {
     this.updateWorld(dt, camPos);
     if (!this.active) return;
@@ -821,7 +801,7 @@ export class IceFishing implements Minigame {
           } else {
             this.forceBiteNext = false;
             this.phase = "bite";
-            this.biteT = 0.62 * biteMul(this.c.getState()); // a longer strike window with skill
+            this.biteT = 0.62 * biteMul(this.c.getState());
             audio.play("toast", null, { bus: "ui", gain: 0.6, variant: 1 } as never);
           }
         }
@@ -889,7 +869,6 @@ export class IceFishing implements Minigame {
     if (h.g) this.group.remove(h.g);
   }
 
-  /** holes age, shavings fly, fish flop, NPC rods bob, ambient chatter */
   private updateWorld(dt: number, camPos: THREE.Vector3): void {
     for (const h of [...this.holes]) {
       h.age += dt;
@@ -918,7 +897,6 @@ export class IceFishing implements Minigame {
         this.flopping.splice(this.flopping.indexOf(f), 1);
       }
     }
-    // NPC rods
     const time = performance.now() / 1000;
     const near = this.hut && Math.hypot(this.hut.x - camPos.x, this.hut.z - camPos.z) < 250;
     this.group.visible = !!near || this.active;
@@ -954,7 +932,7 @@ export class IceFishing implements Minigame {
     this.rod.rotation.y = p.yaw;
     this.hopT += 1 / 60;
     let pitch = -0.55;
-    pitch += Math.max(0, 1 - this.hopT / 0.25) * 0.28; // jig hop
+    pitch += Math.max(0, 1 - this.hopT / 0.25) * 0.28;
     if (this.nibbleT > 0) pitch -= Math.sin(now * 60) * 0.04;
     if (this.phase === "bite") pitch -= 0.3 + Math.sin(now * 40) * 0.05;
     if (this.phase === "reel") pitch = -0.2 + (this.tension / 100) * -0.45 + Math.sin(now * 30) * 0.02 * (this.tension / 50);
@@ -972,7 +950,6 @@ export class IceFishing implements Minigame {
   pose(t: Pose, time: number): number | null {
     if (!this.active) return null;
     if (this.phase === "drill") {
-      // both hands on the auger crank, turning
       idlePose(t, time, 5, 0);
       t.torsoPitch = 0.45;
       t.shL = t.shR = 1.0 + Math.sin(time * 14) * 0.25;
@@ -1023,13 +1000,11 @@ export class IceFishing implements Minigame {
     }
   }
 
-  // ------------------------------------------------------------------ overlay
   private draw(now: number): void {
     const g = this.ui.g;
     const W = 340,
       H = 190;
     g.clearRect(0, 0, W, H);
-    // --- cross-section (left)
     const sx = 0,
       sw = 160;
     const wg = g.createLinearGradient(0, 22, 0, H);
@@ -1044,7 +1019,6 @@ export class IceFishing implements Minigame {
     const hx = sx + sw / 2;
     g.fillStyle = "#0a1822";
     g.fillRect(hx - 6, 0, 12, 22);
-    // line + lure
     const maxD = 10;
     const lureDepth = this.phase === "reel" ? clamp(this.line, 0, maxD) : this.phase === "drill" ? 0 : this.depth;
     const hop = Math.max(0, 1 - this.hopT / 0.25) * 10;
@@ -1061,7 +1035,6 @@ export class IceFishing implements Minigame {
       g.ellipse(hx, ly + 4, 2.5, 5, 0, 0, TAU);
       g.fill();
     }
-    // fish around the lure: more when curious; one goes for it on a bite / hooked
     const n = this.phase === "drill" ? 0 : 1 + Math.floor(this.attraction / 22);
     for (let i = 0; i < n; i++) {
       const ph = now * (0.4 + i * 0.13) + i * 2.1;

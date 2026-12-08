@@ -6,35 +6,25 @@ import type { Rng } from "./rng";
 import type { FallAnim } from "./ragdoll";
 import type { Role } from "./talk";
 
-/** "air": launched (hit by a car / a skier): airborne, then tumbling / sliding along the snow until it stops (then "down"). */
 export type FightMode = "stagger" | "down" | "angry" | "flee" | "charge" | "air";
-/** Brawl state of an NPC (set by fight.ts; owners skip their normal behaviour while it is set). */
 export interface FightState {
   mode: FightMode;
-  /** time left in this mode */
   t: number;
   hp: number;
-  /** swing timer: >0 winding up a punch, <0 cooling down */
   swing: number;
   vx: number;
   vz: number;
-  /** total time spent in the brawl (gives up eventually) */
   age: number;
-  /** what to do after a stagger / getting up */
   after: FightMode | null;
-  /** "air" only: height above the ground, vertical speed, tumble angle and spin rate */
   hy?: number;
   vy?: number;
   ang?: number;
   spin?: number;
-  /** falls (src/npc/ragdoll.ts): the tumble / lie / get-up animation, its clock, and how the body lands */
   fa?: FallAnim | null;
   faT?: number;
   back?: boolean;
   feet?: boolean;
-  /** touched the ground since the launch */
   landed?: boolean;
-  /** on foot (flee / angry): walk-cycle phase advanced by the distance actually covered, and the smoothed ground speed (src/npc/anim.ts stridePhase) */
   wph?: number;
   wsp?: number;
   /** last hit: zone, side it came from (-1..1), seconds since (reaction pose); guard up (s left); the
@@ -47,13 +37,11 @@ export interface FightState {
   mt?: number;
   seenSwing?: number;
 }
-export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild"; // src/npc/bear.ts (moose) src/npc/moose.ts (hunt) "wild": small forest animals, src/npc/forestLife.ts
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild";
 
-/** Something the player can bump into / talk to / punch. */
 export interface Body {
   yaw: number;
   fight?: FightState | null;
-  /** group members who join in */
   friends?: Body[] | null;
   kind?: BodyKind;
   /** 0..1 */
@@ -61,12 +49,10 @@ export interface Body {
   x: number;
   y: number;
   z: number;
-  /** collision radius (m) */
   r: number;
   /** height of the head (for speech bubbles), metres above y */
   h: number;
   role: Role | null;
-  /** called when the player talks to it (e.g. to stop and face the player) */
   onTalk?: (px: number, pz: number) => void;
   /** after onTalk: keep standing there, facing the player, for at least this many more seconds */
   holdTalk?: (seconds: number) => void;
@@ -79,10 +65,8 @@ export interface Body {
   react?: BodyReact | null;
 }
 
-/** See Body.react. dmg = the blow's damage (bare fist 1, weapons / projectiles their AttackMod.dmg). */
 export interface BodyReact {
   strike(dmg: number, fx: number, fz: number, weapon: boolean): void;
-  /** returns true when it took the hit (false = ignore, e.g. already down) */
   launch(vx: number, vy: number, vz: number): boolean;
 }
 
@@ -93,22 +77,16 @@ export interface Ctx {
   /** seconds since start (render clock) */
   time: number;
   dt: number;
-  /** game hour 0-24 */
   hour: number;
-  /** player */
   px: number;
   py: number;
   pz: number;
   pyaw: number;
   pmode: string;
-  /** camera */
   cam: THREE.Vector3;
   frustum: THREE.Frustum;
-  /** collected each frame: things the player can bump into / talk to */
   bodies: Body[];
-  /** dynamic obstacles vehicles should stop for (x, z pairs) */
   obstacles: number[];
-  /** NPC budget 0.35..1 from the quality scaler */
   budget: number;
   /**
    * true for a moment after the first frame / a camera cut (teleport, respawn): the crowd may then be
@@ -116,15 +94,12 @@ export interface Ctx {
    * zero (left the village, night on the slopes, low budget) refills from the edges instead of in plain view.
    */
   fill?: boolean;
-  /** camera velocity (m/s, smoothed; NpcSystem.update) for spawnHidden's look-ahead */
   camVX?: number;
   camVZ?: number;
-  /** speech-bubble hook */
-  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void; // who: speaker label
+  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void;
 }
 
 const sph = new THREE.Sphere();
-/** LOD distances (m); scaled down by the automatic quality scaler. */
 export const LOD = { near: 55, mid: 180, budget: 1 };
 /** -1 = don't draw, 0 = full detail, 1 = low-poly blocks, 2 = far single figure. */
 export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): number {
@@ -155,14 +130,13 @@ export function spawnHidden(c: Ctx, x: number, y: number, z: number, far = 380, 
   if (!unseenR(c, x, y, z, far, r)) return false;
   const vx = c.camVX ?? 0,
     vz = c.camVZ ?? 0;
-  if (vx * vx + vz * vz < 4) return true; // walking pace: the camera won't catch up with it
+  if (vx * vx + vz * vz < 4) return true;
   for (let k = 1; k <= 3; k++) {
     const t = (SPAWN_LOOKAHEAD * k) / 3;
     if (!unseenR(c, x - vx * t, y, z - vz * t, far, r)) return false;
   }
   return true;
 }
-/** unseen() for a spot of radius 4 + r */
 export function unseenR(c: Ctx, x: number, y: number, z: number, far = 380, r = 0): boolean {
   const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
   if (d2 > (far + r) * (far + r)) return true;
@@ -179,11 +153,10 @@ export function streetLife(hour: number): number {
   if (h < 7) return 0.1;
   if (h < 9) return 0.35;
   if (h < 15) return 0.7;
-  if (h < 18) return 1; // après-ski
+  if (h < 18) return 1;
   if (h < 22) return 0.75;
   return 0.65;
 }
-/** Lifts run 10:00-19:00 (floodlit evening skiing in December). */
 export function slopeLife(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (h < 9.5 || h >= 19.25) return 0;

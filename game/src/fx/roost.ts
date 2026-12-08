@@ -10,7 +10,7 @@ import { wheelPositions } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
 
 const POOL = LOW_END ? 48 : 140;
-const RATE = LOW_END ? 45 : 140; // sprites / s at full intensity
+const RATE = LOW_END ? 45 : 140;
 
 interface P {
   s: THREE.Sprite;
@@ -61,10 +61,6 @@ export class Roost {
     parent.add(this.group);
   }
 
-  /**
-   * Emit for one vehicle this frame. ground.heightAt(x, z) = terrain height; road = on ploughed road (less loose snow);
-   * ice = lake ice (only a dusting).
-   */
   emit(v: VehicleState, dt: number, ground: { heightAt(x: number, z: number): number }, road: boolean, ice: boolean): void {
     if (dt <= 0) return;
     const tr = carTraits(v);
@@ -86,7 +82,6 @@ export class Roost {
     const rx = Math.cos(v.yaw),
       rz = -Math.sin(v.yaw);
     const vs = v.vx * rx + v.vz * rz;
-    // which wheels throw: the driven ones when spinning (FWD front, RWD rear, AWD all), all four when sliding
     const drive = tr ? tr.drive : 2;
     const sgn = v.speed < -0.3 ? -1 : 1;
     let n = 0;
@@ -95,16 +90,14 @@ export class Roost {
       n++;
       const spin = iSpin >= iSlide;
       let wi = (this.next + n) & 3;
-      if (spin && drive === 0)
-        wi &= 1; // front pair
-      else if (spin && drive === 1) wi |= 2; // rear pair
+      if (spin && drive === 0) wi &= 1;
+      else if (spin && drive === 1) wi |= 2;
       const x = WP[wi * 2],
         z = WP[wi * 2 + 1];
       const p = this.ps[this.next++ % POOL];
       const r1 = Math.random() - 0.5,
         r2 = Math.random() - 0.5,
         r3 = Math.random();
-      // roost: thrown back off the tyre (harder the faster it spins); slide: sprayed out the side it's sliding to
       const back = spin ? (1.2 + wspin * 0.55) * sgn : 0.6;
       const side = spin ? 0 : Math.sign(vs) * (0.8 + drift * 0.35);
       p.vx = v.vx * 0.55 - fx * back + rx * side + r1 * 1.4;

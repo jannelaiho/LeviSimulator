@@ -4,20 +4,16 @@
  * cooldown. No DOM and no clock of its own, so a unit test can drive it.
  */
 
-/** One waiting banner (or one line of the phone's list). */
 export interface NotifItem {
   id: number;
   app: string;
   key: string;
   text: string;
-  /** the line for n merged arrivals */
   many?: (n: number) => string;
   n: number;
   item?: number | string;
   icon?: string;
-  /** higher shows first (default 0) */
   prio: number;
-  /** a waiting banner with this key is dropped when this one shows (it says the same thing less well) */
   drops?: string;
   /** first / last arrival (ms) */
   t0: number;
@@ -35,7 +31,6 @@ export interface NotifArrival {
   drops?: string;
 }
 
-/** Add an arrival: merged into the waiting banner of its key (the newest item wins), or a new one with this id. */
 export function enqueue(queue: Map<string, NotifItem>, n: NotifArrival, now: number, id: number): NotifItem {
   const q = queue.get(n.key);
   if (q) {
@@ -64,10 +59,6 @@ export function enqueue(queue: Map<string, NotifItem>, n: NotifArrival, now: num
   return it;
 }
 
-/**
- * The banner to show now, or null: gathered (no arrival of its key for gatherMs, or waiting 3 × gatherMs already),
- * past its key's cooldown since that key last showed; the highest prio wins, then the oldest.
- */
 export function pickBanner(
   queue: ReadonlyMap<string, NotifItem>,
   now: number,
@@ -84,7 +75,6 @@ export function pickBanner(
   return pick;
 }
 
-/** The banner shows: it leaves the queue, and so does the waiting one it makes redundant. */
 export function takeBanner(queue: Map<string, NotifItem>, it: NotifItem): void {
   queue.delete(it.key);
   if (it.drops) queue.delete(it.drops);

@@ -1,8 +1,6 @@
 // Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
-//   node tests/wheelkeys-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, stepDir, stepSlot, confirmsHighlight, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
 
-/** letters for keys past the tenth (any list that hands slotKey / keyIndex its own) */
 const LETTERS = "ABCDFG";
 
 let bad = 0;
@@ -11,12 +9,10 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// labels: 1–9, 0, then letters (or nothing)
 ok([...Array(10)].map((_, i) => slotKey(i)).join("") === "1234567890", "first ten keys are 1–9 then 0");
 ok(slotKey(10) === "" && slotKey(-1) === "", "no letters given: no key past ten");
 ok(slotKey(10, LETTERS) === LETTERS[0], "past ten: a letter");
 
-// every label maps back to its slot with one key
 for (const n of [3, 9, 10, 15]) {
   let all = true;
   for (let i = 0; i < n; i++) {
@@ -48,7 +44,6 @@ const keys = namedKeys(names, "OEWSAD");
 ok(keys.slice(0, 10).join("") === "1234567890" && keys[10] === "V", `phone: 11th tile = V (${keys[10]})`);
 ok(keys[11] && !"OEWSADV".includes(keys[11]), `phone: 12th tile avoids reserved / taken letters (${keys[11]})`);
 
-// grouping
 const G = [
   { id: "food", label: "Food", icon: "" },
   { id: "weapon", label: "Weapons", icon: "" },
@@ -88,7 +83,6 @@ const noEmpty = layoutWheel(
 );
 ok(noEmpty.length === 2 && noEmpty.every((n) => n.kind === "group"), "empty groups hidden (11 skis → 2 rings)");
 
-// arrows / WASD: one slot per press round the ring, so every slot is reachable
 ok(
   ["ArrowRight", "ArrowDown", "KeyD", "KeyS"].every((c) => stepDir(c) === 1) &&
     ["ArrowLeft", "ArrowUp", "KeyA", "KeyW"].every((c) => stepDir(c) === -1) &&
@@ -103,7 +97,6 @@ ok(stepSlot([false, true, true, false], 0, 1) === 3 && stepSlot([false, true, tr
 ok(stepSlot([true, false], -1, 1) === 1, "from nothing past a disabled top slot");
 ok(stepSlot([false, false, false], 7, 1) === 0, "a stale highlight past the end starts again");
 
-/** slots reached by pressing d from `from` until the walk comes round again */
 const walk = (off, from, d) => {
   const seen = new Set();
   let i = from;
@@ -114,7 +107,6 @@ const walk = (off, from, d) => {
   }
   return seen;
 };
-// 1..16 slots, every disabled pattern of the first slots and a scattered one: every enabled slot is reached from
 // every start (nothing highlighted, or each enabled slot) in both directions, and a disabled one never is
 let allReach = true;
 for (let n = 1; n <= 16; n++) {
@@ -130,7 +122,6 @@ for (let n = 1; n <= 16; n++) {
 }
 ok(allReach, "1–16 slots, with and without disabled ones: every enabled slot reachable from every other, both ways");
 
-// a grouped wheel (more than ten): step the top ring to a group, Enter opens it, step its ring to the entry
 const big = [...Array(23)].map((_, i) => ({ group: ["food", "weapon", "skis", "pockets", undefined][i % 5] }));
 const nodes = layoutWheel(big, G, REST);
 const offTop = nodes.map(() => false);
@@ -149,7 +140,6 @@ for (const ni of topSeen) {
 }
 ok(topSeen.size === nodes.length && reached.size === big.length, `23 entries in ${nodes.length} groups: every entry reached with arrows + Enter`);
 
-// Enter / E: E chooses only a highlight made with the keys (a locked mouse highlights at the slightest movement)
 const hl = (highlighted, keyHighlighted) => ({ highlighted, keyHighlighted });
 ok(confirmsHighlight("Enter", hl(true, false)) && confirmsHighlight("NumpadEnter", hl(true, true)), "Enter chooses any highlight");
 ok(!confirmsHighlight("Enter", hl(false, false)), "Enter with nothing highlighted chooses nothing");

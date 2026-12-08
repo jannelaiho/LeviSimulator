@@ -32,10 +32,6 @@ export const SKILLS: { id: SkillId; name: string; how: string; bonus: (t: number
 ];
 export const MAX_LEVEL = 10;
 
-/**
- * total XP needed for a level: 100, 303, 580, 919, 1316, … 3981. Tuned so a typical evening (≈20 km on skis,
- * a dozen drinks, a scrap or two, a few games / quests) gives a level or two in what you did most.
- */
 export const xpFor = (lvl: number): number => Math.round(100 * Math.pow(lvl, 1.6));
 export function levelOf(xp: number): number {
   let l = 0;
@@ -43,7 +39,6 @@ export function levelOf(xp: number): number {
   return l;
 }
 
-/** Outfit rewards: id, name, what earns it. The looks live in src/profiles/look.ts. */
 export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState, p: ProgState) => boolean }[] = [
   { id: "gold_suit", name: "Golden one-piece", need: "Skiing 5", ok: (_s, p) => levelOf(p.xp.ski) >= 5 },
   { id: "fur_hat", name: "Reindeer-fur hat", need: "5 quests or Reputation 3", ok: (s, p) => questTotal(s) >= 5 || levelOf(p.xp.rep) >= 3 },
@@ -66,14 +61,12 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
 export interface ProgState {
   v: 1;
   xp: Record<SkillId, number>;
-  /** counters already turned into XP (they also move outside the step, e.g. quests) */
   seen: { dist: number; drinks: number; quests: number; happen: number };
   unlocked: string[];
 }
 type PS = SimState & { prog?: ProgState; quests?: { total?: number }; happenings?: { done?: string[] } };
 
 const questTotal = (s: SimState): number => (s as PS).quests?.total ?? 0;
-/** happenings actually joined / seen up close (not the announcement / start / end bookkeeping keys) */
 const happenTotal = (s: SimState): number => ((s as PS).happenings?.done ?? []).filter((k) => !/:(a|s|e|go|res)$/.test(k)).length;
 
 export function progOf(s: SimState): ProgState {
@@ -95,12 +88,8 @@ export const skillLevel = (s: SimState, id: SkillId): number => levelOf(progOf(s
 /** 0..1 */
 export const skillT = (s: SimState | null | undefined, id: SkillId): number => (s ? skillLevel(s, id) / MAX_LEVEL : 0);
 
-// ---- bonus getters for render-side games (all small)
-/** extra forward speed (m/s) carried into a blow */
 export const punchBonus = (s: SimState | null | undefined): number => 2 * skillT(s, "brawl");
-/** multiplier on aim scatter (darts / mölkky): 1 → 0.8 */
 export const aimMul = (s: SimState | null | undefined, id: "darts" | "molkky"): number => 1 - 0.2 * skillT(s, id);
-/** multiplier on the ice-fishing strike window: 1 → 1.4 */
 export const biteMul = (s: SimState | null | undefined): number => 1 + 0.4 * skillT(s, "fish");
 
 export interface ProgPre {
@@ -148,7 +137,6 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
   const pl = s.player;
   const st = s.stats;
 
-  // ---- XP from counters
   const dist = s.record.distanceSkied - p.seen.dist;
   if (dist >= 50) {
     const n = Math.floor(dist / 50);
@@ -165,7 +153,6 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
   if (h > 0) gain(s, p, "rep", h * 20);
   p.seen.happen = happenTotal(s);
 
-  // ---- trick landed this step: XP + the skiing bonus on top of the points
   const sty = styleOf(s);
   if (sty.lastT !== pre.lastT && sty.combo > 0) {
     const pts = sty.combo > pre.combo && sty.combo > 1 ? sty.chain - pre.chain : sty.chain;
@@ -180,7 +167,6 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
     }
   }
 
-  // ---- XP from this step's commands
   for (const c of commands) {
     if (c.type === "brawl" && c.cmd.a === "landed" && c.cmd.hit) gain(s, p, "brawl", c.cmd.knockedDown ? 25 : 10);
     else if (c.type === "bargame") {
@@ -194,19 +180,15 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
     }
   }
 
-  // ---- bonuses
-  // Party: shrug off part of every intoxication rise
   if (st.intox > pre.intox) st.intox -= (st.intox - pre.intox) * 0.2 * skillT(s, "party");
-  // Reputation: regulars' discount on purchases, and a familiar greeting
   if (commands.some((c) => c.type === "buy") && st.money < pre.money) {
     const back = Math.round((pre.money - st.money) * 0.1 * skillT(s, "rep") * 100) / 100;
     if (back > 0) st.money += back;
   }
   if (skillLevel(s, "rep") >= 2 && pl.mode === "inside" && commands.some((c) => c.type === "enter")) {
-    const i = Math.floor(s.time * 7.13) % (REGULAR_LINES.length * 2); // deterministic, every other visit-ish
+    const i = Math.floor(s.time * 7.13) % (REGULAR_LINES.length * 2);
     if (i < REGULAR_LINES.length) s.venueLine = REGULAR_LINES[i];
   }
-  // Skiing: a touch less drag
   if (pl.mode === "ski" && pl.grounded && !pl.butt && pl.speed > 3) {
     const f = 1 + 0.02 * skillT(s, "ski") * dt;
     pl.vx *= f;
@@ -214,7 +196,6 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
     pl.vz *= f;
   }
 
-  // ---- outfit rewards
   for (const r of REWARDS) {
     if (p.unlocked.includes(r.id) || !r.ok(s, p)) continue;
     p.unlocked.push(r.id);

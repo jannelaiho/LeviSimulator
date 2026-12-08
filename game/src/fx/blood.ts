@@ -9,7 +9,7 @@ import type { World } from "../types";
 const KEY = "levisim.blood";
 const MAX_DROPS = 260;
 const MAX_SPLATS = 110;
-const SPLAT_LIFE = 180; // s (≈ 3 game minutes)
+const SPLAT_LIFE = 180;
 
 interface Drop {
   x: number;
@@ -44,7 +44,6 @@ function splatTexture(): THREE.Texture {
   c.width = c.height = 64;
   const g = c.getContext("2d")!;
   g.fillStyle = "#fff";
-  // an irregular stain soaked into the snow: soft-edged overlapping blobs, a couple of drips nearby
   const blob = (x: number, y: number, r: number, a: number) => {
     const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r);
     gr.addColorStop(0, `rgba(255,255,255,${a})`);
@@ -125,9 +124,6 @@ export class BloodFx {
     this.dirty = true;
   }
 
-  /**
-   * Droplet burst at (x, y, z) flying mostly along (dx, dz). amount ~ 1 (punch) .. 3 (car / chair).
-   */
   burst(x: number, y: number, z: number, dx: number, dz: number, amount = 1): void {
     if (!this.enabled || amount <= 0) return;
     const n = Math.round(2 + amount * 3);
@@ -145,7 +141,6 @@ export class BloodFx {
         life: 2.5,
       });
     }
-    // a small stain below on heavy hits
     if (amount >= 2) this.splat(x + dx * 0.5, z + dz * 0.5, 0.14 + amount * 0.06);
   }
 
@@ -156,7 +151,6 @@ export class BloodFx {
     this.bleeders.push({ pos, t: seconds, acc: 0, lastX: 1e9, lastZ: 1e9 });
   }
 
-  /** A red splat on the ground. */
   splat(x: number, z: number, size = 0.4): void {
     if (!this.enabled) return;
     if (this.splats.length >= MAX_SPLATS) this.splats.shift();
@@ -174,7 +168,6 @@ export class BloodFx {
 
   update(dt: number): void {
     if (dt <= 0 && !this.dirty) return;
-    // drops
     let n = 0;
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -197,7 +190,6 @@ export class BloodFx {
     this.dropMesh.count = n;
     if (n) this.dropMesh.instanceMatrix.needsUpdate = true;
 
-    // nosebleeds
     for (let i = this.bleeders.length - 1; i >= 0; i--) {
       const b = this.bleeders[i];
       b.t -= dt;
@@ -221,7 +213,6 @@ export class BloodFx {
           life: 2,
         });
       }
-      // a trail of tiny spots where they walk
       if (Math.hypot(p.x - b.lastX, p.z - b.lastZ) > 1.4) {
         b.lastX = p.x;
         b.lastZ = p.z;
@@ -229,7 +220,6 @@ export class BloodFx {
       }
     }
 
-    // splats: shrink + lighten in the last minute
     let k = 0;
     for (let i = this.splats.length - 1; i >= 0; i--) {
       const s = this.splats[i];
@@ -247,7 +237,6 @@ export class BloodFx {
         this.q.setFromEuler(this.e.set(0, s.rot, 0));
         this.m.compose(this.v.set(s.x, s.y, s.z), this.q, this.sc.set(sz, 1, sz));
         this.splatMesh.setMatrixAt(k, this.m);
-        // dark red soaked into the snow -> pale and faint as it fades (snow covers it)
         this.col.setRGB(0.36 + 0.12 * s.tone + 0.5 * (1 - fade), 0.03 + 0.8 * (1 - fade), 0.04 + 0.82 * (1 - fade));
         this.splatMesh.setColorAt(k, this.col);
         k++;
@@ -259,13 +248,11 @@ export class BloodFx {
     }
   }
 
-  /** debug / tests */
   stats(): { drops: number; splats: number; bleeders: number; enabled: boolean } {
     return { drops: this.drops.length, splats: this.splats.length, bleeders: this.bleeders.length, enabled: this.enabled };
   }
 }
 
-/** Adds "Blood" to the sound settings panel (src/ui/audioSettings.ts); retries until the panel exists. */
 function mountBloodToggle(onChange: (on: boolean) => void, tries = 0): void {
   const panel = document.querySelector(".snd-panel");
   if (!panel) {
@@ -284,9 +271,7 @@ function mountBloodToggle(onChange: (on: boolean) => void, tries = 0): void {
     e.stopPropagation();
     try {
       localStorage.setItem(KEY, box.checked ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
+    } catch {}
     onChange(box.checked);
   });
 }

@@ -43,17 +43,14 @@ export const GROUPS: Group[] = [
   "Multiplayer",
   "Frostagram",
   "Secrets",
-]; // Frostagram
+];
 
-/** What a tier hands over when claimed in the app. */
 export interface Reward {
   /** bufo card packs (src/cards; the unopened-pack cap applies: what doesn't fit waits) */
   packs?: number;
-  /** euros into the wallet */
   money?: number;
   /** a day lift pass (only handed over when you don't already hold one) */
   pass?: boolean;
-  /** an outfit id (src/sim/progress.ts REWARDS / src/profiles/look.ts REWARD_LOOKS), worn from the Profile app */
   look?: string;
 }
 
@@ -61,28 +58,18 @@ export interface AchDef {
   id: string;
   group: Group;
   name: string;
-  /** one line; "{n}" is replaced by the tier's threshold (shown with `unit` / `scale`) */
   desc: string;
-  /** metric key (metrics.ts) */
   m: string;
-  /** threshold(s): one = a single achievement, two or three = tiers */
   n: (number | keyof Targets)[];
-  /** points per tier (the achievement-points leaderboard) */
   pts: number[];
-  /** reward per tier */
   rw: Reward[];
-  /** shown as "???" until earned */
   hidden?: boolean;
-  /** the game already announces this moment with its own "★" toast (party / happenings / quests): no second toast */
   echo?: boolean;
-  /** display: metric value × scale, with this unit ("km", "km/h") */
   unit?: string;
   scale?: number;
-  /** the feature it belongs to is switched on */
   on?: boolean;
 }
 
-/** counts only known from the world (resolved by the glue from world data; tests pass their own) */
 export interface Targets {
   lifts: number;
   venues: number;
@@ -90,7 +77,6 @@ export interface Targets {
 
 export const TIER_NAMES = ["Bronze", "Silver", "Gold"];
 
-// ---- reward scale: easy / medium / hard / very hard
 const E: Reward = { money: 25 };
 const M: Reward = { packs: 1, money: 40 };
 const H: Reward = { packs: 2, money: 100 };
@@ -98,7 +84,6 @@ const X: Reward = { packs: 3, money: 200 };
 const T3 = [5, 10, 25];
 const R3 = [E, M, X];
 
-/** outfit unlocks (ids also listed in src/sim/progress.ts REWARDS and src/profiles/look.ts REWARD_LOOKS) */
 export const ACH_LOOKS = [
   "achv_gold_skis",
   "achv_gold_beanie",
@@ -111,7 +96,6 @@ export const ACH_LOOKS = [
 ];
 
 const DEFS: AchDef[] = [
-  // ------------------------------------------------------------------ Slopes
   {
     id: "km_down",
     group: "Slopes",
@@ -243,7 +227,6 @@ const DEFS: AchDef[] = [
     rw: [{ packs: 2, money: 60, look: "achv_bib" }],
   },
 
-  // ------------------------------------------------------------------ Cross-country
   {
     id: "xc_km",
     group: "Cross-country",
@@ -280,7 +263,6 @@ const DEFS: AchDef[] = [
     on: XC_ENABLED,
   },
 
-  // ------------------------------------------------------------------ Après-ski
   {
     id: "drinks",
     group: "Après-ski",
@@ -380,7 +362,6 @@ const DEFS: AchDef[] = [
     rw: [E, M],
   },
 
-  // ------------------------------------------------------------------ Village life
   { id: "venues", group: "Village life", name: "Door to Door", desc: "Step inside {n} different venues.", m: "venues", n: [5, 15, "venues"], pts: T3, rw: R3 },
   { id: "sauna", group: "Village life", name: "Löyly Initiate", desc: "Take a sauna. Top bench, if you dare.", m: "sauna", n: [1], pts: [5], rw: [E] },
   {
@@ -453,7 +434,6 @@ const DEFS: AchDef[] = [
   { id: "broke", group: "Village life", name: "Lapland Prices", desc: "Get down to your last euro.", m: "broke", n: [1], pts: [5], rw: [{ money: 30 }] },
   { id: "skills", group: "Village life", name: "Renaissance Tourist", desc: "Reach level 3 in every skill.", m: "skill_min", n: [3], pts: [25], rw: [X] },
 
-  // ------------------------------------------------------------------ Wilderness and hunting
   {
     id: "aurora",
     group: "Wilderness and hunting",
@@ -516,7 +496,6 @@ const DEFS: AchDef[] = [
     rw: [E],
   },
 
-  // ------------------------------------------------------------------ Fishing
   { id: "fish", group: "Fishing", name: "Pilkki Patience", desc: "Catch {n} through the ice.", m: "fish", n: [1, 20, 100], unit: "fish", pts: T3, rw: R3 },
   {
     id: "fish_kg",
@@ -531,7 +510,6 @@ const DEFS: AchDef[] = [
   },
   { id: "species", group: "Fishing", name: "Full Tackle Box", desc: "Catch five different species.", m: "species", n: [5], pts: [25], rw: [H] },
 
-  // ------------------------------------------------------------------ Vehicles
   {
     id: "drive",
     group: "Vehicles",
@@ -567,7 +545,6 @@ const DEFS: AchDef[] = [
     rw: [M],
   },
 
-  // ------------------------------------------------------------------ Trouble with the law
   {
     id: "arrests",
     group: "Trouble with the law",
@@ -624,7 +601,6 @@ const DEFS: AchDef[] = [
     rw: [E, M],
   },
 
-  // ------------------------------------------------------------------ Tours
   { id: "tour_husky", group: "Tours", name: "Mush!", desc: "Finish the husky safari.", m: "tour:husky", n: [1], pts: [5], rw: [E], on: TOURS_ENABLED },
   {
     id: "tour_safari",
@@ -694,7 +670,6 @@ const DEFS: AchDef[] = [
     on: TOURS_ENABLED,
   },
 
-  // ------------------------------------------------------------------ Collecting
   {
     id: "packs",
     group: "Collecting",
@@ -721,7 +696,6 @@ const DEFS: AchDef[] = [
   },
   { id: "cabinet", group: "Collecting", name: "Trophy Cabinet", desc: "Earn {n}.", m: "earned", n: [10, 30, 60], unit: "achievements", pts: T3, rw: [M, H, X] },
 
-  // ------------------------------------------------------------------ Multiplayer
   { id: "mp_online", group: "Multiplayer", name: "Not Alone Out Here", desc: "Play online in a room with another player.", m: "mp", n: [1], pts: [5], rw: [E] },
   { id: "coop", group: "Multiplayer", name: "Better Together", desc: "Finish a co-op quest.", m: "coop", n: [1], pts: [10], rw: [M] },
   {
@@ -746,7 +720,6 @@ const DEFS: AchDef[] = [
     rw: [M],
   },
 
-  // ------------------------------------------------------------------ (frosta) Frostagram (online: the shared feed; counted in src/player/frostafeed.ts)
   {
     id: "fg_posts",
     group: "Frostagram",
@@ -815,7 +788,6 @@ const DEFS: AchDef[] = [
     on: FOREST_LIFE,
   },
 
-  // ------------------------------------------------------------------ Secrets (hidden until earned)
   {
     id: "golden_perch",
     group: "Secrets",
@@ -910,11 +882,9 @@ const DEFS: AchDef[] = [
   },
 ];
 
-/** The catalogue for this build: features that are switched off contribute nothing. */
 export const ACHIEVEMENTS: AchDef[] = DEFS.filter((d) => d.on !== false);
 export const ACH_BY_ID = new Map(ACHIEVEMENTS.map((d) => [d.id, d]));
 
-/** Resolve a threshold (numbers, or a world count by name). */
 export function need(d: AchDef, tier: number, t: Targets): number {
   const v = d.n[tier];
   if (typeof v === "number") return v;
@@ -922,7 +892,6 @@ export function need(d: AchDef, tier: number, t: Targets): number {
   return Number.isFinite(x) && x > 0 ? x : Infinity;
 }
 
-/** total tiers (the completion percentage counts tiers) and points on offer */
 export function totals(): { tiers: number; pts: number } {
   let tiers = 0,
     pts = 0;

@@ -58,7 +58,6 @@ const SFX_SEQ = [
 ];
 
 export const SCENARIOS: Record<string, Scenario> = {
-  // (audio polish) walk up to the après bar at night from 95 m and go in: muffled thump -> door -> full mix
   bar_leak_night: {
     seconds: 28,
     setup(s, w) {
@@ -80,7 +79,6 @@ export const SCENARIOS: Record<string, Scenario> = {
       }
     },
   },
-  // (audio polish) footsteps: road stroll, road run, piste, deep snow (6 s each), far from the village
   footsteps: {
     seconds: 24,
     setup(s, w) {
@@ -98,7 +96,6 @@ export const SCENARIOS: Record<string, Scenario> = {
       p.x += p.speed / 30;
     },
   },
-  // (audio polish) the arena gig from inside (count-in, intro, verse)
   gig_inside: {
     seconds: 28,
     setup(s, w, ga) {
@@ -107,10 +104,9 @@ export const SCENARIOS: Record<string, Scenario> = {
       s.time = 22 * 60;
       s.player.mode = "inside";
       s.player.venueId = v.id;
-      ga.setScenarioTimers({ wallBase: 172 * 10000 - 0.4 }); // just before a song starts (band.ts: 150 s songs + 22 s breaks)
+      ga.setScenarioTimers({ wallBase: 172 * 10000 - 0.4 });
     },
   },
-  // (audio polish) outside the arena door at a song's end: the big ending, the crowd, then the break
   gig_door_end: {
     seconds: 20,
     setup(s, w, ga) {
@@ -132,7 +128,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     },
     step(t, s) {
       s.player.speed = t > 4 ? 5.5 : 1.6;
-      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed); // same cadence as the game (src/sim/physics.ts)
+      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed);
       s.player.x += s.player.speed / 30;
     },
   },
@@ -146,7 +142,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     },
     step(t, s) {
       s.player.speed = 1.4;
-      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed); // same cadence as the game (src/sim/physics.ts)
+      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed);
     },
   },
   ski_fast: {
@@ -270,7 +266,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       s.player.liftS = 0;
     },
     step(t, s) {
-      s.player.liftS += 20 / 30; // fast-forward so towers come every 3 s
+      s.player.liftS += 20 / 30;
     },
   },
   lift_station: {
@@ -319,7 +315,6 @@ export const SCENARIOS: Record<string, Scenario> = {
   fell_top_wind: {
     seconds: 10,
     setup(s, w) {
-      // highest terrain sample near the centre
       let bx = 0,
         bz = 0,
         by = -1;
@@ -384,7 +379,6 @@ export async function renderScenario(name: string, world: World, base: SimState,
   const tick = (t: number) => {
     sc.step?.(t, s, ga, info);
     const m = (cam as { matrixWorld: { elements: number[] } }).matrixWorld.elements;
-    // camera 4 m behind (south of) and 2 m above the player, looking north
     m[12] = s.player.x;
     m[13] = s.player.y + 2;
     m[14] = s.player.z + 4;
@@ -462,7 +456,7 @@ export async function renderSong(
   const bank = new Bank(ctx);
   const pl = new SongPlayer(ctx, bank);
   const lvl = ctx.createGain();
-  lvl.gain.value = 0.8; // a typical "inside the venue" level
+  lvl.gain.value = 0.8;
   pl.out.connect(lvl).connect(e.music);
   const song = live ? makeSong(genre, seed, { live: true, target: 148 }) : makeSong(genre, seed);
   pl.start(song, -from);

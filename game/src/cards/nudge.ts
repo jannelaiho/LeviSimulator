@@ -28,9 +28,7 @@ html.touch .cn-chip{display:none!important}
 .cn-pulse .cn-badge,.cn-chip.cn-pulse,.tc-ph.cn-pulse{animation:cnPulse 1.6s ease-in-out 1}
 `;
 
-/** a reminder pulse at most this often */
 const REMIND_MS = 4 * 60_000;
-/** standing still this long counts as idle */
 const IDLE_MS = 4000;
 const HOWTO_KEY = "levi.cards.howto";
 
@@ -56,7 +54,6 @@ export class PackNudge {
     return document.documentElement.classList.contains("touch");
   }
 
-  /** True the first time ever (per device) a pack is offered: the offer then says where packs live. */
   firstSeen(): boolean {
     try {
       if (localStorage.getItem(HOWTO_KEY)) return false;
@@ -67,8 +64,6 @@ export class PackNudge {
     }
   }
 
-  /** Calm enough to offer opening a pack: on foot or inside and slow, no weapon out, no fight / police, no minigame,
-   *  phone closed, no invite line showing, not riding (busy), HUD up (not the intro). */
   calm(s: SimState, busy = false): boolean {
     const p = s.player;
     const b = s.brawl;
@@ -80,7 +75,6 @@ export class PackNudge {
     return true;
   }
 
-  /** a pulse on the badges / chip (once) */
   pulse(): void {
     this.pulseUntil = performance.now() + 1700;
     this.lastRemind = performance.now();
@@ -93,24 +87,22 @@ export class PackNudge {
     const now = performance.now();
     const n = playing ? packs : 0;
     if (this.n >= 0 && n > this.n) {
-      this.pulse(); // a new pack: one pulse
-      notify({ app: "cards", key: "cards", text: "A bufo pack to open", many: (k) => `${k} bufo packs to open` }); // a phone notification too
+      this.pulse();
+      notify({ app: "cards", key: "cards", text: "A bufo pack to open", many: (k) => `${k} bufo packs to open` });
     }
     this.n = n;
     if (n > 0 && s && playing) this.remind(s, now);
     const pulsing = now < this.pulseUntil;
-    // desktop chip
-    const merged = setPacks(n, now < this.pulseUntil); // one chip under the clock: "Phone N · Packs M · O" (src/ui/notif.ts)
+    const merged = setPacks(n, now < this.pulseUntil);
     const show = n > 0 && !this.touch && !merged;
     this.chip.style.display = show ? "" : "none";
     if (show) {
-      const tl = this.hudRoot.querySelector(".hud-tl"); // under the clock
+      const tl = this.hudRoot.querySelector(".hud-tl");
       if (tl && this.chip.parentElement !== tl) tl.append(this.chip);
       const html = `Packs <b>${n}</b> · phone <kbd>O</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
       this.chip.classList.toggle("cn-pulse", pulsing);
     }
-    // touch phone button, the album tile, the album's "Open a pack" button
     const ph = document.querySelector<HTMLElement>(".tc-ph");
     if (ph) this.badge(ph, n, pulsing);
     for (const b of document.querySelectorAll<HTMLElement>(".ph-home .ph-app")) {
@@ -139,7 +131,6 @@ export class PackNudge {
     el.classList.toggle("cn-pulse", pulsing);
   }
 
-  /** the gentle reminder: a pulse when idle or on walking into a venue, at most every REMIND_MS */
   private remind(s: SimState, now: number): void {
     const p = s.player;
     const room = s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "inside") : null);

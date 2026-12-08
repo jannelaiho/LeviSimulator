@@ -1,31 +1,22 @@
 // Physical snowbanks: a sparse height grid of "snow above the terrain" rasterised from the very meshes
-// that draw the ploughed roadside banks (props.ts placeSnowbanks -> meshes named "snowbanks") and the wind drifts
-// against walls (wallDrifts.ts -> "wall-drifts"), so what you see is what you wade into.
-//
 //   depthAt(x, z)  metres of bank snow above the bare terrain at x, z (0 = no bank). Bilinear, ~O(1).
-//
 // Storage: 0.4 m cells, 6.4 m tiles of Uint8 centimetres in one pooled buffer + a Map of tile offsets (only
-// tiles a bank touches exist).
-// Built once at load, read-only after that: deterministic for the sim (sim/snowBank.ts).
 import type * as THREE from "three";
 import type { Heightfield } from "./terrain";
 
 const CELL = 0.4;
-const TN = 16; // samples per tile side (6.4 m tiles: banks are narrow strips, small tiles waste less)
+const TN = 16;
 const KEY_OFF = 4096;
 
 const tkey = (tx: number, tz: number) => (tz + KEY_OFF) * 8192 + (tx + KEY_OFF);
 
 export class SnowBankField {
-  /** tile key -> offset of its TN*TN samples in `pool` (one buffer: no per-tile object overhead) */
   private tiles = new Map<number, number>();
   private pool = new Uint8Array(TN * TN * 4096);
   private used = 0;
-  /** triangles rasterised (debug) */
   tris = 0;
   buildMs = 0;
 
-  /** sources: groups whose meshes named in `names` are bank surfaces (world-space vertex positions). */
   constructor(
     private hf: Heightfield,
     sources: THREE.Object3D[],
@@ -38,7 +29,7 @@ export class SnowBankField {
         if (!m.isMesh || !names.includes(m.name)) return;
         this.addGeometry(m.geometry);
       });
-    this.pool = this.pool.slice(0, this.used); // trim the build slack
+    this.pool = this.pool.slice(0, this.used);
     this.buildMs = Math.round(performance.now() - t0);
   }
 
@@ -46,7 +37,6 @@ export class SnowBankField {
     return this.tiles.size;
   }
 
-  /** bytes held by the samples (debug) */
   get bytes(): number {
     return this.pool.byteLength;
   }
@@ -57,7 +47,6 @@ export class SnowBankField {
     const n = pos.count;
     const P = pos.array as ArrayLike<number>;
     const st = (pos as THREE.BufferAttribute).itemSize ?? 3;
-    // height above the bare terrain per vertex
     const H = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = P[i * st],
@@ -117,7 +106,6 @@ export class SnowBankField {
     if (v > this.pool[o]) this.pool[o] = v;
   }
 
-  // one-tile cache: consecutive queries are almost always in the same tile
   private cK = NaN;
   private cT: number | undefined;
 
@@ -142,7 +130,6 @@ export class SnowBankField {
       gz = z / CELL;
     const i = Math.floor(gx),
       j = Math.floor(gz);
-    // fast reject: whole tile missing (the common case away from roads)
     const tx = Math.floor(i / TN),
       tz = Math.floor(j / TN);
     const k = tkey(tx, tz);
@@ -152,7 +139,6 @@ export class SnowBankField {
     }
     const fi = gx - i,
       fj = gz - j;
-    // samples on the far edge may live in the neighbouring tile
     if (this.cT === undefined && (i + 1) % TN !== 0 && (j + 1) % TN !== 0) return 0;
     const a = this.sample(i, j),
       b = this.sample(i + 1, j),

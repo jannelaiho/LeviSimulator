@@ -11,46 +11,34 @@ import { type BodyProfile, N_CAR_VARIANTS, type ShapeKind, type VPart, vehicleSh
 
 type P2 = readonly [number, number];
 
-/** distinct snow looks per body style */
 export const SNOW_LOOKS = 32;
-/** points per half cross-section (roof centre to the foot of the drift); low graphics keeps these of them */
 const HALF_POINTS = 12;
 const LOW_POINTS = [0, 2, 3, 4, 6, 9, 10, 11] as const;
-/** cross-sections from the front drift to the rear one: full / low graphics */
 const SECTIONS = { full: 18, low: 10 } as const;
 /** the drifts end this far below the ground (m), so a slope or the parking pad's edge never shows a gap */
 const FOOT_Y = -0.12;
 /** cap thickness over the bonnet and over the roof (m) */
 const CAP_BONNET = 0.11;
 const CAP_ROOF = 0.24;
-/** how fast the snow falls away past an edge (m of drop per m² of distance): softer than this reads as a blob */
 const FALL_K = 4.6;
-/** the end with a number plate showing has been brushed by passers-by: a steeper face */
 const FALL_K_PLATE = 10;
 /** lumps in the snow surface, sideways on the sides and up and down on the cap (m, either way) */
 const LUMP_SIDE = 0.012;
 const LUMP_CAP = 0.012;
-/** snow on the doors and on the side windows (m): more than the handles, trims and pillars stand out */
 const SIDE_SNOW = 0.05;
 const GLASS_SNOW = 0.04;
-/** the least snow over any part of the body, and over a ski box (m) */
 const MIN_COVER = 0.1;
 const CAP_BOX = 0.12;
-/** how far the sides carry on past the bumpers before the end bank (m) */
 const END_MARGIN = 0.1;
 /** the snow never reaches further than this from the car's origin, front or back (m): a parking bay's length, as
  *  the door and road checks for a parked car assume (world/props.ts carFoot). A body longer than that (a pickup)
  *  keeps a bank of MIN_BANK past its bumper. */
 const REACH = 2.45;
 const MIN_BANK = 0.05;
-/** spacing of the standing-height grid across and along the car (m): the sides drop away fast */
 const FOOT_STEP_X = 0.1;
 const FOOT_STEP_Z = 0.2;
-/** the collision box takes in the snow higher than this (m); lower drifts are walked over like the ground */
 const FOOT_EDGE = 0.6;
-/** the lowest standing height (m): above a step, so the snow is climbed rather than walked up from the ground */
 const FOOT_MIN = 0.5;
-/** sampling step of the profile along the car (m) */
 const STEP = 0.04;
 /** snow colour at the foot (shaded, like the ground snow beside it) and on the cap, as multipliers of the snow colour */
 const FOOT_TONE = [0.93, 0.95, 0.975] as const;
@@ -58,11 +46,8 @@ const FOOT_TONE = [0.93, 0.95, 0.975] as const;
 export interface SnowShell {
   /** the snow, indexed, with position, normal and a colour attribute (a multiplier: 1 on the cap) */
   geo: THREE.BufferGeometry;
-  /** bits of the car that show through, for a prop with no car under it (a drivable model has the real car) */
   hints: VPart[];
-  /** highest point (m above the ground) */
   top: number;
-  /** the small bits sticking out (full graphics): where each comes out of the snow, and a point of it that shows */
   details: SnowDetail[];
 }
 
@@ -70,26 +55,17 @@ export interface SnowDetail {
   name: string;
   root: readonly [number, number, number];
   tip: readonly [number, number, number];
-  /** sits on the snow's surface (a number plate peeking out of the end bank) rather than coming out of it */
   onSurface: boolean;
 }
 
-/** What a snowed-in car is to walk on and bump into, the same on every graphics tier (shell coordinates). */
 export interface SnowFoot {
-  /** highest point of the drawn snow (m above the ground) */
   top: number;
-  /** half width and half length of the collision box, and its centre along the car (m) */
   hw: number;
   hd: number;
   zc: number;
-  /** standing heights over the box, in the frame of the box turned half a turn as the parked props are */
   grid: TopGrid;
 }
 
-/**
- * Snow look 0..SNOW_LOOKS-1 of a car: from the takeable prop id it stands on when it has one, so neighbouring
- * snowed-in cars of the same paint differ, else from the paint. An FNV hash, unrelated to carVariant's style pick.
- */
 export function snowLook(color: string, propId = -1): number {
   let h = 2166136261;
   const c = propId >= 0 ? `#${propId}` : (color || "").toLowerCase();
@@ -116,11 +92,9 @@ export function snowShell(kind: ShapeKind, variant: number, look: number, low: b
 const shellKey = (kind: ShapeKind, variant: number, look: number, low: boolean): string =>
   `${kind}${kind === "car" ? variant % N_CAR_VARIANTS : 1}:${((look % SNOW_LOOKS) + SNOW_LOOKS) % SNOW_LOOKS}${low ? "L" : ""}`;
 
-/** The standing heights and collision box of a snowed-in car, from the full-detail shell on every tier. */
 export function snowFoot(kind: ShapeKind, variant: number, look: number): SnowFoot | null {
   const sh = snowShell(kind, variant, look, false, false);
   if (!sh) return null;
-  // the box: wherever the drawn snow stands higher than a step, found on a fine raster first
   const pos = sh.geo.getAttribute("position");
   let xm = 0;
   for (let i = 0; i < pos.count; i++) xm = Math.max(xm, Math.abs(pos.getX(i)));
@@ -151,10 +125,6 @@ export function snowFoot(kind: ShapeKind, variant: number, look: number): SnowFo
   return { top, hw, hd, zc, grid: g };
 }
 
-/**
- * The highest point of a mesh straight above each node of a grid over shell x -gx..gx and z zc-gz..zc+gz (about
- * `sx` and `sz` apart), laid out as the parked props are turned: half a turn, so box-local (lx, lz) = (-x, zc - z).
- */
 function raster(geo: THREE.BufferGeometry, gx: number, zc: number, gz: number, sx: number, sz: number): TopGrid {
   const nx = Math.max(2, Math.ceil((2 * gx) / sx) + 1),
     nz = Math.max(2, Math.ceil((2 * gz) / sz) + 1);
@@ -210,7 +180,6 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Highest y where the closed outline crosses z, or -1 where it does not. */
 function yAt(poly: readonly P2[], z: number): number {
   let best = -1;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -226,15 +195,10 @@ function yAt(poly: readonly P2[], z: number): number {
   return best;
 }
 
-/**
- * A stretch along the car where the snow has slid off one side: 0 outside, 1 inside, soft edges. Its upper and
- * lower edges start and stop at different places, so the bare patch is ragged rather than a clean rectangle.
- */
 interface Bare {
   side: number;
   z0: number;
   z1: number;
-  /** how far in the upper edge starts and stops, then the lower edge (m) */
   ragged: readonly [number, number, number, number];
 }
 const bareAt = (b: Bare | null, side: number, z: number, lower: boolean): number => {
@@ -257,10 +221,8 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     halfLen = (zr - zf) / 2;
   const roofY = b.roof[2];
   const cabHalfAt = (y: number, planK: number) => (b.cabinW / 2) * (1 - b.tumble[2] * sstep(b.tumble[0], b.tumble[1], y)) * planK;
-  // half the body's own corner rounding: lamps and bumpers wrap the corners a little proud of it
   const planAt = (z: number) => 1 - 0.5 * b.plan * Math.min(1, Math.abs(z - zMid) / halfLen) ** 6;
 
-  // ---- the look: which side the wind came from, what shows through
   const windSide = r() < 0.5 ? -1 : 1;
   const lee = -windSide;
   const plateEnd = r() < 0.5 ? 0 : r() < 0.5 ? -1 : 1;
@@ -283,14 +245,12 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   }
   let door: Bare | null = null;
   if (win && r() < 0.6) {
-    // the door under the bare window, one patch with it (a separate patch under a window read as a face)
     door = { side: lee, z0: win.z0 - 0.05 - 0.1 * r(), z1: win.z1 + 0.1 + 0.2 * r(), ragged: ragged() };
   }
   const aerial = car && r() < 0.35;
   const wipers = r() < 0.45;
   const capWobble = 0.02 + 0.02 * r();
 
-  // ---- the snow's top along the car: the body's top + a cap, falling away past every edge, then smoothed
   const g0 = zf - 1.2;
   const n = Math.ceil((zr - zf + 2.4) / STEP) + 1;
   const carTop = new Float32Array(n);
@@ -298,7 +258,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     const z = g0 + i * STEP;
     if (z >= zf && z <= zr) carTop[i] = Math.max(yAt(b.top, z), yAt(b.cabin, z), 0);
   }
-  // snow fills a hollow (a pickup's load bed) up to its walls
   const pre = new Float32Array(n),
     suf = new Float32Array(n);
   for (let i = 0, m = 0; i < n; i++) pre[i] = m = Math.max(m, carTop[i]);
@@ -326,15 +285,12 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     for (let j = 0; j < n; j++) {
       if (base[j] <= 0) continue;
       const d = (i - j) * STEP;
-      // falling towards the front (i before j) uses the front's steepness
       const v = base[j] - (i < j ? kF : kR) * d * d;
       if (v > best) best = v;
     }
     dil[i] = best;
   }
   const top = blur(blur(dil, 3), 3);
-  // each end bank comes down to the ground by the end of the bay: a rounded shoulder over the bumper, then a face as
-  // steep as the room left past the bumper makes it (a long body: close to the bumper's own face)
   const reachF = Math.max(REACH, -zf + MIN_BANK),
     reachR = Math.max(REACH, zr + MIN_BANK);
   const hF = sample(top, zf),
@@ -351,7 +307,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     i1 = n - 1;
   while (i0 < n - 1 && top[i0] < 0.03) i0++;
   while (i1 > 0 && top[i1] < 0.03) i1--;
-  // the end banks are cut short where they would reach out of the parking bay
   const za = Math.max(-reachF, g0 + Math.max(0, i0 - 1) * STEP),
     zb = Math.min(reachR, g0 + Math.min(n - 1, i1 + 1) * STEP);
   // a ski box makes a hump of its own in the cap, over its width only
@@ -363,7 +318,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
         (1 - sstep(rb.z + rb.len / 2 - 0.05, rb.z + rb.len / 2 + 0.3, z))
       : 0;
   const humpX = (x: number): number => (rb ? 1 - sstep(rb.w / 2 + 0.05, rb.w / 2 + 0.45, Math.abs(x - rb.x)) : 0);
-  // ---- one half cross-section, roof centre to the foot of the drift on side s (+1 = +x). Every section has the same
   // points in the same roles (cap, lip, window, sill, door, drift), so the lines they make run cleanly along the car.
   const half = (z: number, s: number, S0: number): [number, number][] => {
     let S = S0;
@@ -385,7 +339,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     const foot: [number, number] = [halfBody + dOut, FOOT_Y];
     const pts: [number, number][] = [];
     if (!inBody) {
-      // past the bumpers: a rounded bank, flattening out to the ground
       const th = Math.max(0.15, halfBody - 0.1);
       pts.push([0, S], [th * 0.5, S - 0.01], [th - 0.03, S - cap * 0.3]);
       const dx = th + sd.lip * 0.4,
@@ -427,12 +380,10 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
       );
     else for (const t of [0.25, 0.5, 0.75]) pts.push([E[0] + (I[0] - E[0]) * t, E[1] + (I[1] - E[1]) * t]);
     pts.push(I, [halfBody + SIDE_SNOW - 0.09 * edLo, dTop + 0.08], [halfBody + 0.05 + dOut * 0.35, dTop * 0.75], foot);
-    // keep the outline running downwards (low noses, high drifts): squash rather than fold back up
     for (let i = 1; i < pts.length; i++) if (pts[i][1] > pts[i - 1][1] - 0.004) pts[i][1] = pts[i - 1][1] - 0.004;
     return pts;
   };
 
-  // ---- the mesh: sections along z, each a ring from the left foot over the top to the right foot
   const pick = low ? LOW_POINTS : null;
   const M = pick ? pick.length : HALF_POINTS;
   const N = low ? SECTIONS.low : SECTIONS.full;
@@ -440,11 +391,9 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   const pos = new Float32Array(N * R * 3);
   const col = new Float32Array(N * R * 3);
   let maxY = 0;
-  // a few sections over each end bank, the rest evenly over the body, with one just past each bumper
   const nEnd = low ? 2 : 3;
   const zBody0 = Math.max(za + 0.05, zf - marginF),
     zBody1 = Math.min(zb - 0.05, zr + marginR);
-  // the drawn snow's centre line, section by section: what the details are placed against
   const midZ = new Float32Array(N),
     midY = new Float32Array(N);
   const zAt = (k: number): number => {
@@ -452,7 +401,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     if (k >= N - nEnd) return zBody1 + ((zb - zBody1) * (k - (N - nEnd))) / (nEnd - 1);
     return zBody0 + ((zBody1 - zBody0) * (k - nEnd + 1)) / (N - 2 * nEnd + 1);
   };
-  // over each end bank the snow comes down in one even face, from where the sides end to the foot of the bank
   const sF = sample(top, zBody0),
     sR = sample(top, zBody1);
   for (let k = 0; k < N; k++) {
@@ -506,7 +454,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
 
-  // ---- what shows through: always something big enough to see from the road; small bits on full graphics only
   const hints: VPart[] = [];
   const details: SnowDetail[] = [];
   // a core in the car's colours, so a gap at the edge of a bare patch never shows the sky through the shell
@@ -561,7 +508,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     }
     if (plateEnd !== 0) {
       const py = plateEnd < 0 ? b.bumperY : b.plateR[0];
-      // walk out from the bumper along the drawn snow until its face is down at the plate: the top half shows
       const zEnd = plateEnd < 0 ? zf : zr;
       const zOut = plateEnd < 0 ? midZ[0] : midZ[N - 1];
       let pz = zEnd;
@@ -569,7 +515,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
         const z = zEnd + plateEnd * d;
         if (plateEnd * (z - zOut) >= 0) break;
         if (midAt(z) <= py + 0.005) {
-          // the face is steep: halve back to where it crosses the plate's middle
           let a = pz,
             c = z;
           for (let i = 0; i < 12; i++) {
@@ -594,21 +539,17 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   return { geo, hints, top: maxY, details };
 }
 
-/** A fixed pseudo-random value in -1..1 for one vertex of one look. */
 function lump(k: number, j: number, s: number, look: number): number {
   const v = Math.sin(k * 12.9898 + j * 78.233 + s * 37.719 + look * 3.137) * 43758.5453;
   return 2 * (v - Math.floor(v)) - 1;
 }
 
-/** An end bank's height over the bumper (1) down to the ground at the end of the bay (0): rounded over the top, then
- *  an even slope, so the room there is goes to the face rather than to a shoulder. */
 function shoulder(t: number): number {
   if (t <= 0) return 1;
   if (t >= 1) return 0;
   return t < 0.25 ? 1 - 2 * t * t : (1 - t) * (0.875 / 0.75);
 }
 
-/** Box blur over r cells either side. */
 function blur(a: Float32Array, r: number): Float32Array {
   const out = new Float32Array(a.length);
   for (let i = 0; i < a.length; i++) {
@@ -623,7 +564,6 @@ function blur(a: Float32Array, r: number): Float32Array {
   return out;
 }
 
-/** A side window showing where the snow slid off: a thin pane on the cabin's side, belt to roof. */
 function windowStrip(
   b: BodyProfile,
   w: Bare,
@@ -646,7 +586,6 @@ function windowStrip(
   }
   for (let i = 0; i < steps; i++) {
     const a = i * 2;
-    // bottom, top, next bottom faces +x; mirrored for the -x side
     if (w.side > 0) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     else idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
   }
@@ -657,7 +596,6 @@ function windowStrip(
   return g;
 }
 
-/** A thin four-sided rod from a to b. */
 function stick(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): THREE.BufferGeometry {
   const a = new THREE.Vector3(ax, ay, az),
     d = new THREE.Vector3(bx - ax, by - ay, bz - az);

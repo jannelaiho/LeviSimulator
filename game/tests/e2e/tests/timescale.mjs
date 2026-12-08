@@ -1,14 +1,11 @@
 // The debug time scale (__levi.timeScale, src/main.ts), offline: at k = 1 the sim keeps real time; at k = 4 it runs
-// about four times as fast, and a fall through the air played out tick by tick lands on the same numbers as at k = 1
 // (extra frames of the same length, never a longer step). Per-frame code runs k times as often too: a paddock reindeer
-// walking home (moved on frame time in src/tours) covers the same ground in the same game time at k = 1 and k = 4.
-// Tests that use the time scale rely on this.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, watchErrors, boot, sleep } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 960, height: 540 } }));
-await page.routeWebSocket(/.*/, (ws) => ws.close()); // offline
+await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page);
 
 /** sim steps per wall second at time scale k, over `ms` */
@@ -21,10 +18,6 @@ const rate = async (k, ms) => {
   return (b[0] - a[0]) / ((b[1] - a[1]) / 1000);
 };
 
-/**
- * Drop the player from 60 m over open snow with a push sideways, set in the sim step itself, and read where they are
- * N steps later: only the fixed sim steps decide it, however the frames fall.
- */
 const N = 150;
 const fall = (k) =>
   page.evaluate(

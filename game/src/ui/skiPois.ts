@@ -8,14 +8,11 @@ export interface SkiPoi {
   name: string;
 }
 
-/** every rental point outdoors (huts + the Ski Rental shop door) */
 export const SKI_POIS: SkiPoi[] = [];
-/** the local courier while it's out */
 export const skiCourier = { x: 0, z: 0, on: false };
 /** minimap: rental icons only within this many metres of you */
 export const SKI_POI_RANGE = 650;
 
-/** A small ski-rental sign: blue square, two crossed white skis. size = half width in canvas px. */
 export function drawSkiIcon(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   const s = size;
   c.save();

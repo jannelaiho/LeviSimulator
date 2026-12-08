@@ -8,7 +8,6 @@ export class Path {
     for (let i = 1; i < pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     this.total = this.cum[this.cum.length - 1] || 1;
   }
-  /** Point at distance s (clamped); writes [x, z, dirX, dirZ]. */
   at(s: number, out: number[] = [0, 0, 0, 0]): number[] {
     s = Math.max(0, Math.min(this.total, s));
     let i = 1;

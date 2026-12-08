@@ -20,9 +20,7 @@ export class AchStore {
     let d: Partial<Data> = {};
     try {
       d = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Data>;
-    } catch {
-      /* fresh */
-    }
+    } catch {}
     this.d = { v: 1, chars: d.chars && typeof d.chars === "object" ? d.chars : {} };
     addEventListener("pagehide", () => this.flush());
   }
@@ -50,8 +48,6 @@ export class AchStore {
     this.dirty = false;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.d));
-    } catch {
-      /* private mode: achievements last for the session */
-    }
+    } catch {}
   }
 }

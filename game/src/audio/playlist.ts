@@ -12,13 +12,9 @@ export interface Palette {
   genres: [GenreId, number][];
   /** inside level (0..1) */
   level: number;
-  /** level leaking out through the door */
   leak: number;
-  /** music hours [from, to) */
   open: [number, number];
-  /** room size for the indoor reverb */
   room: "small" | "room" | "hall";
-  /** crowd cheers / applause between songs */
   applause: number;
 }
 
@@ -182,7 +178,6 @@ export const PALETTES: Partial<Record<VenueStyle, Palette>> = {
     "small",
   ),
 };
-/** a club with "après" in its name plays schlager too */
 export const CLUB_APRES = P(
   [
     ["schlager", 3],
@@ -197,7 +192,6 @@ export const CLUB_APRES = P(
   0.4,
 );
 
-/** each nightclub's own mix (sim/clubs.ts): retro disco + karaoke sing-alongs, warehouse techno, humppa-meets-house */
 export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
   disco: P(
     [
@@ -240,12 +234,10 @@ export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
 };
 
 export function paletteFor(style: VenueStyle, name: string): Palette | null {
-  if (style === "club") return CLUB_PALETTES[clubConcept(name)]; // per-club concept (the Hissi après club = "lodge")
-  // CLUB_APRES is superseded by CLUB_PALETTES.lodge (kept exported for anyone still using it)
+  if (style === "club") return CLUB_PALETTES[clubConcept(name)];
   return PALETTES[style] ?? null;
 }
 
-/** Interior style ids (jukebox, DJ, cabin stereo, band setlist) -> genre. */
 export const STYLE_GENRE: Record<string, GenreId> = {
   schlager: "schlager",
   humppa: "humppa",
@@ -301,7 +293,6 @@ export class Playlist {
     this.phase = (hashStr(id + "phase") / 4294967296) * this.cycle;
   }
 
-  /** The song playing (or about to play, if we're in a gap) at wall time w, and its wall start time. */
   at(w: number): { song: Song; start: number } {
     const pos = (((w + this.phase) % this.cycle) + this.cycle) % this.cycle;
     let i = this.songs.length - 1;
@@ -310,14 +301,12 @@ export class Playlist {
         i = k;
         break;
       }
-    // in the gap after the last song: the first song of the next cycle
     if (pos >= this.starts[i] + this.songs[i].dur) return { song: this.songs[0], start: w - pos + this.cycle };
     return { song: this.songs[i], start: w - (pos - this.starts[i]) };
   }
 }
 
 const liveCache = new Map<string, Song>();
-/** The live band's version of a setlist song (fits the band's SONG_S slot). */
 export function bandSong(style: string, name: string, seconds: number): Song {
   const k = style + "|" + name;
   let s = liveCache.get(k);

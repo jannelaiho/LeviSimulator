@@ -8,7 +8,6 @@ import { audio } from "../audio";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 
-// ---------------------------------------------------------------- sprite pool
 export class Sprites {
   readonly points: THREE.Points;
   private pos: Float32Array;
@@ -80,7 +79,6 @@ export class Sprites {
   }
 }
 
-// ---------------------------------------------------------------- fireworks
 const SHELLS = 28,
   PER = 110,
   TRAIL = 10;
@@ -163,7 +161,6 @@ export class Fireworks {
     this.points.name = "ev-fireworks";
   }
 
-  /** active: launch shells around (x, ground, z). cam for sound delay. */
   update(dt: number, active: boolean, x: number, ground: number, z: number, cam: THREE.Vector3, viewportH: number): void {
     this.time += dt;
     this.mat.uniforms.uTime.value = this.time;
@@ -194,7 +191,6 @@ export class Fireworks {
         this.dir[i * 4 + 3] = -1 - j;
         continue;
       }
-      // random direction on a sphere (or a flat ring)
       const u = Math.random() * 2 - 1,
         th = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(1 - u * u);
@@ -218,7 +214,6 @@ export class Fireworks {
     }
     const g = this.points.geometry;
     for (const k of ["position", "aT0", "aDir", "aCol"]) (g.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true;
-    // boom: delayed by the speed of sound
     const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
     if (d < 1500) {
       const delay = t0 - this.time + d / 340;
@@ -228,7 +223,6 @@ export class Fireworks {
   }
 }
 
-// ---------------------------------------------------------------- aurora
 export class Aurora {
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
@@ -276,7 +270,6 @@ export class Aurora {
       rib: number[] = [],
       idx: number[] = [];
     const R = 85;
-    // big curtains arcing across the northern half of the sky, one almost overhead
     const rs = [
       { a0: -1.7, a1: 1.6, el: 0.25, h: 0.75, w: 0.12, f: 2.5 },
       { a0: -1.3, a1: 1.9, el: 0.5, h: 0.7, w: 0.15, f: 3.3 },
@@ -325,7 +318,6 @@ export class Aurora {
   }
 }
 
-// ---------------------------------------------------------------- whiteout
 export class Storm {
   readonly veil: THREE.Mesh;
   private veilMat: THREE.MeshBasicMaterial;
@@ -341,7 +333,6 @@ export class Storm {
     this.veil.visible = false;
     this.veil.name = "ev-whiteout";
   }
-  /** Call after world.update (overrides fog & snowfall for this frame). */
   update(dt: number, target: number, cam: THREE.Vector3, night: number): void {
     this.amount += (target - this.amount) * Math.min(1, dt * 0.25);
     const a = this.amount;

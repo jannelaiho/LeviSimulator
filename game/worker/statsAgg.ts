@@ -3,37 +3,25 @@
  * (tests/stats-unit.mjs) can load it directly. Everything here is an anonymous counter: no names, no IPs, no ids.
  */
 
-/** session length bucket upper bounds in minutes (last bucket = 120 min and longer) */
 export const LEN_EDGES_MIN = [1, 5, 15, 30, 60, 120] as const;
 export const LEN_LABELS = ["<1m", "1–5m", "5–15m", "15–30m", "30–60m", "1–2h", "2h+"] as const;
-/** distinct keys kept per map in one row (more fold into "other"): a client can't grow a row without bound */
 export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 64 };
-/** a room that has not reported for this long no longer counts as online (players idle the whole time: see stats.ts) */
 export const ROOM_STALE_MS = 15 * 60_000;
 export const HOURS_KEEP = 14 * 24;
 export const DAYS_KEEP = 90;
 
-/** one hour, one day, or one room's pending delta */
 export interface Agg {
-  /** connections accepted (hellos) */
   n: number;
-  /** of those, reconnects of a page session seen moments ago (so n − rc ≈ sessions) */
   rc: number;
   /** peak concurrent players (max, never summed) */
   pk: number;
   /** finished-session seconds (sum) */
   sec: number;
-  /** finished sessions by length bucket (LEN_LABELS) */
   len: number[];
-  /** new sessions by device: desktop / tablet / phone / unknown */
   dev: Record<string, number>;
-  /** new sessions by graphics tier: low / medium / high / unknown */
   gfx: Record<string, number>;
-  /** new sessions by client build id */
   ver: Record<string, number>;
-  /** feature / error counters by name */
   f: Record<string, number>;
-  /** reports received by the stats instance (= storage writes, roughly) */
   rep: number;
 }
 
@@ -69,15 +57,12 @@ export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   return dst;
 }
 
-/** "2026120613" (UTC hour) */
 export const hourKey = (ms: number): string => new Date(ms).toISOString().slice(0, 13).replace(/[-T]/g, "");
 export const hourStart = (hk: string): number => Date.UTC(+hk.slice(0, 4), +hk.slice(4, 6) - 1, +hk.slice(6, 8), +hk.slice(8, 10));
 
 const fiDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit" });
-/** "2026-12-06": the day in Finland (the game's home) that this moment belongs to */
 export const dayKey = (ms: number): string => fiDay.format(new Date(ms));
 
-/** sum of the fresh rooms' online counts; drops stale rooms from the map */
 export function onlineTotal(rooms: Record<string, [number, number]>, now: number): number {
   let t = 0;
   for (const [k, [on, at]] of Object.entries(rooms)) {
@@ -87,7 +72,6 @@ export function onlineTotal(rooms: Record<string, [number, number]>, now: number
   return t;
 }
 
-/** What a room sends: its name, players online now, the most online since the last report, and the counter delta. */
 export interface Report {
   room: string;
   on: number;
@@ -95,17 +79,12 @@ export interface Report {
   a: Partial<Agg>;
 }
 
-/** The stats instance's working state (one storage row "cur"). */
 export interface Cur {
   hk: string;
   h: Agg;
   rooms: Record<string, [number, number]>;
 }
 
-/**
- * Apply one report. Returns the finished hour (to be stored as its own row and folded into its day) when the hour
- * rolled over, else null.
- */
 export function applyReport(cur: Cur, r: Report, now: number): { hk: string; h: Agg } | null {
   let done: { hk: string; h: Agg } | null = null;
   const hk = hourKey(now);

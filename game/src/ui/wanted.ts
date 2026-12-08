@@ -1,6 +1,6 @@
 /** Wanted HUD: stars + pursuit state (top centre). Reads the sim's wanted state (src/sim/wanted.ts). */
 import type { SimState } from "../sim";
-import { policeSee, wantedOf, wantedStars } from "../sim/wanted"; // policeSee
+import { policeSee, wantedOf, wantedStars } from "../sim/wanted";
 
 const CSS = `
 .wanted{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:6px 16px 6px;text-align:center;pointer-events:none;transition:opacity .4s;min-width:150px}
@@ -46,7 +46,6 @@ export class WantedHud {
     let label = "";
     let cls = "";
     if (phase === "chase") {
-      // pulsing only while they actually see you; on their way / lost sight = steady
       const sees = policeSee(s);
       cls = sees ? "chase" : "search";
       label =

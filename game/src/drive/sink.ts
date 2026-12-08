@@ -18,7 +18,6 @@ interface SinkLook {
   stuckT: number;
 }
 
-/** 4 wheel berms + 1 bow wave in front, children of the model root (made once per model). */
 function sinkLook(m: VehicleModel, v: VehicleState): SinkLook {
   const ud = m.root.userData as { sink?: SinkLook };
   if (ud.sink) return ud.sink;
@@ -42,10 +41,6 @@ function sinkLook(m: VehicleModel, v: VehicleState): SinkLook {
   return (ud.sink = { berms, stuckT: v.stuckT });
 }
 
-/**
- * After place(): lower the model, size the berms, and spray snow from spinning wheels.
- * puff(at, vx, vy, vz, life) = the drive system's snow puff pool.
- */
 export function applySink(
   m: VehicleModel,
   v: VehicleState,
@@ -64,20 +59,18 @@ export function applySink(
     b.visible = s > 0.03 && (car || i === 4);
     if (!b.visible) continue;
     const bow = i === 4;
-    // the berm sits on the original snow surface (the root is lowered by s)
     b.position.y = s - 0.02;
     b.scale.set(bow ? sp.wid * 0.55 : 0.42 + 0.1 * k, (bow ? 0.22 : 0.16) * k + 0.03, bow ? 0.45 : 0.55 + 0.15 * k);
   }
-  // wheels spinning while stuck (stuckT climbs only while throttling in deep snow)
   const spinning = v.stuckT > lk.stuckT + 1e-4 && Math.abs(v.speed) < 1.5;
   lk.stuckT = v.stuckT;
   if (spinning && dt > 0 && Math.random() < dt * 30) {
     wheelPositions(v, WP);
-    const back = v.kind === "snowmobile" ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0); // rear wheels / track throw it
+    const back = v.kind === "snowmobile" ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0);
     const i = v.kind === "snowmobile" ? 2 : back;
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
-    const dir = v.speed < -0.1 ? 1 : -1; // thrown backwards from the drive direction
+    const dir = v.speed < -0.1 ? 1 : -1;
     V.set(WP[i * 2], m.root.position.y + s + 0.1, WP[i * 2 + 1]);
     puff(
       V,

@@ -1,7 +1,4 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
-// snowbanks, parked cars, benches, bins, signs, bus stops, ski racks, fires, Christmas lights, kick sleds,
-// snowmobiles, snowmen, fences, lift-base dressing, snow cannons and the village square centrepiece.
-// Everything static is merged per 300 m chunk and per material (vertex colours), so draw calls stay low.
 import { placeLooks } from "./looksProps";
 import * as THREE from "three";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
@@ -28,23 +25,21 @@ import {
 } from "../drive/vehicleLook";
 import { type SnowFoot, snowFoot, snowLook, snowShell } from "../drive/snowShell";
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
-import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // near flags as simulated cloth
+import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
 import { BUDGET } from "../render/budget";
 import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap";
 import { LOW_END } from "../ui/device";
-import { addThinPole, thinPoles } from "./thinSolids"; // poles a walker bumps into; (solid2) addThinPole
+import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import { YARDS_ENABLED } from "../flags";
-import { dressOpenYards, type YardKit } from "./openYards/dress"; // open-area dressing
-import { registerHeat } from "./heat"; // fire baskets warm you
+import { dressOpenYards, type YardKit } from "./openYards/dress";
+import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING } from "./spots";
-/** parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
 const PAD_DECK = 0.075;
-/** Half the width a ticket booth's customer can be served from: its front wall is 2.6 m wide. */
 const BOOTH_HALF_M = 1.25;
 
 const CHUNK = 300;
@@ -54,13 +49,8 @@ const NEAR_CHUNK = 75;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
 const BANK_RANGE = 850;
-/** Low graphics: the open-area dressing's props (src/world/openYards; not its snow banks) draw in their own smaller
- * chunks and only this near (m), so they cost little beyond the street you are in. Drawing only: what it places is
- * the same on every tier. */
 export const YARD_CHUNK = 60;
 export const YARD_RANGE_LOW = 70;
-/** A chunk shows while the camera is this near its centre (m): YARD_RANGE_LOW plus the chunk's half-diagonal, so
- * everything within YARD_RANGE_LOW of the camera is drawn wherever the camera stands in a chunk. */
 export const YARD_SHOW_LOW = YARD_RANGE_LOW + YARD_CHUNK * Math.SQRT1_2;
 const SNOW = C("#eef3fa");
 const SNOW2 = C("#dfe7f1");
@@ -70,7 +60,6 @@ const METAL = C("#3a3f46");
 const STEEL = C("#9aa1a8");
 const BLACK = C("#16181b");
 
-// Lapland winter palette: mostly white, silver, grey, black and dark blue; the odd red / green / beige
 const CAR_COLORS = [
   "#ececec",
   "#f2f2ee",
@@ -88,17 +77,11 @@ const CAR_COLORS = [
   "#3b5e3a",
   "#c8c2b2",
 ];
-/** rental crossovers by the hotels: white / silver / grey */
 const RENTAL_COLORS = ["#ececec", "#f2f2ee", "#c9ccd1", "#b0b4ba", "#8a9099"];
-/** parked car body styles (src/drive/vehicleLook CAR_STYLES) - cumulative weights: village / hotel lots */
-const STYLE_W = [0.17, 0.3, 0.5, 0.63, 0.73, 0.83, 0.94, 1]; // hatch, saloon, estate, crossover, 4x4, minivan, old saloon, coupe
+const STYLE_W = [0.17, 0.3, 0.5, 0.63, 0.73, 0.83, 0.94, 1];
 const STYLE_W_HOTEL = [0.12, 0.2, 0.28, 0.75, 0.87, 0.97, 0.99, 1];
 const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2bb673", "#ff4fa3", "#7b3fbf", "#ff8a00", "#14b8c8"];
 
-// ---------------------------------------------------------------- prototypes
-// Local frame: origin on the ground, +z = front (faces the street / viewer), x = across.
-// parked cars / vans / snowmobiles use the same shapes as the drivable models (src/drive/vehicleLook.ts),
-// low-detail, turned to face +z. The variant (roof box, rims) follows the paint colour so a taken car looks the same.
 function shapeProto(kind: ShapeKind, variant = 1): Proto {
   const sh = vehicleShape(kind, variant, true);
   const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => keepParkedPart(p, BUDGET.on));
@@ -109,7 +92,6 @@ function shapeProto(kind: ShapeKind, variant = 1): Proto {
   return new Proto(parts);
 }
 const carProtos = new Map<string, Proto>();
-/** parked car / van / pickup; a car's body style + extras follow its paint (carVariant) like the drivable model */
 function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
   const v = kind !== "car" ? 1 : carVariant("#" + (paint ?? C("#c9ccd1")).getHexString()) % N_CAR_VARIANTS;
   const k = kind + v;
@@ -118,12 +100,6 @@ function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
   return p;
 }
 
-/**
- * A car parked all winter: the snow follows the car's body (drive/snowShell.ts), with a few bits of the car
- * showing. The car under it is the one a player digs out: its body style follows the paint, its snow the prop id,
- * as on the car's own model (drive/models.ts). Kept only while the parked cars are placed: their vertices are copied
- * into the chunks, and the collision keeps only the standing heights.
- */
 const snowedInProtos = new Map<string, { proto: Proto; foot: SnowFoot }>();
 function snowedInProto(hex: string, id: number): { proto: Proto; foot: SnowFoot } {
   const variant = carVariant(hex) % N_CAR_VARIANTS;
@@ -136,7 +112,6 @@ function snowedInProto(hex: string, id: number): { proto: Proto; foot: SnowFoot 
   for (const h of shell.hints)
     parts.push({ geo: h.geo.rotateY(Math.PI), color: h.role === "paint" ? PAINT : h.role === "snow" ? SNOW : new THREE.Color(ROLE_HEX[h.role]) });
   const foot = snowFoot("car", variant, look)!;
-  // standing heights over the drawn pad the prop sits on
   for (let k = 0; k < foot.grid.h.length; k++) foot.grid.h[k] += PAD_DECK;
   foot.top += PAD_DECK;
   const out = { proto: new Proto(parts), foot };
@@ -152,7 +127,6 @@ function heaterPostProto(): Proto {
   ]);
 }
 
-// (vehicles/props) slatted park bench with cast-iron side frames and armrests; front = +z
 function benchProto(fur: boolean): Proto {
   const WOOD2 = C("#6b4c36");
   const IRON = C("#24272b");
@@ -167,13 +141,13 @@ function benchProto(fur: boolean): Proto {
       color: i % 2 ? WOOD : WOOD2,
     });
   for (const sx of [-0.74, 0.74]) {
-    parts.push({ geo: rod(V(sx, 0, 0.2), V(sx, 0.45, 0.18), 0.025, 5), color: IRON }); // front leg
-    parts.push({ geo: rod(V(sx, 0, -0.18), V(sx, 0.45, -0.2), 0.025, 5), color: IRON }); // rear leg
-    parts.push({ geo: rod(V(sx, 0.45, -0.2), V(sx, 0.9, -0.32), 0.022, 5), color: IRON }); // back support
-    parts.push({ geo: box(0.05, 0.04, 0.46, sx, 0.43, 0), color: IRON }); // seat rail
-    parts.push({ geo: rod(V(sx, 0.45, 0.18), V(sx, 0.66, 0.16), 0.02, 5), color: IRON }); // arm post
-    parts.push({ geo: box(0.07, 0.035, 0.44, sx, 0.67, -0.02), color: WOOD }); // armrest
-    for (const z of [0.2, -0.18]) parts.push({ geo: box(0.09, 0.02, 0.09, sx, 0.01, z), color: IRON }); // feet
+    parts.push({ geo: rod(V(sx, 0, 0.2), V(sx, 0.45, 0.18), 0.025, 5), color: IRON });
+    parts.push({ geo: rod(V(sx, 0, -0.18), V(sx, 0.45, -0.2), 0.025, 5), color: IRON });
+    parts.push({ geo: rod(V(sx, 0.45, -0.2), V(sx, 0.9, -0.32), 0.022, 5), color: IRON });
+    parts.push({ geo: box(0.05, 0.04, 0.46, sx, 0.43, 0), color: IRON });
+    parts.push({ geo: rod(V(sx, 0.45, 0.18), V(sx, 0.66, 0.16), 0.02, 5), color: IRON });
+    parts.push({ geo: box(0.07, 0.035, 0.44, sx, 0.67, -0.02), color: WOOD });
+    for (const z of [0.2, -0.18]) parts.push({ geo: box(0.09, 0.02, 0.09, sx, 0.01, z), color: IRON });
   }
   if (fur) {
     parts.push({
@@ -189,7 +163,6 @@ function benchProto(fur: boolean): Proto {
   return new Proto(parts);
 }
 
-// (vehicles/props) Finnish street bin: dark green body on a post, rain hood over the slot, steel rim
 function binProto(): Proto {
   const GREEN = C("#2c4f37");
   const DARK = C("#1d2023");
@@ -201,7 +174,6 @@ function binProto(): Proto {
     { geo: cyl(0.225, 0.2, 0.58, 14, 0, 0.72, 0), color: GREEN },
     { geo: cyl(0.232, 0.232, 0.05, 14, 0, 0.42, 0), color: DARK },
     { geo: cyl(0.235, 0.235, 0.045, 14, 0, 1.02, 0), color: STEEL },
-    // hood: squashed dome, slot opening at the front
     { geo: deform(sphere(0.25, 12, 5), (v) => v.set(v.x, Math.max(v.y, 0) * 0.62, v.z)).translate(0, 1.04, 0), color: GREEN },
     { geo: box(0.26, 0.09, 0.04, 0, 1.1, 0.2).rotateX(0), color: BLACK },
     { geo: deform(sphere(0.2, 10, 4), (v) => v.set(v.x, Math.max(v.y, 0) * 0.45, v.z)).translate(0, 1.18, -0.02), color: SNOW },
@@ -242,7 +214,6 @@ function bikeRackProto(): Proto {
       d = new THREE.Vector3(x, -0.1, 0.25);
     parts.push({ geo: rod(a, b, 0.025), color: STEEL }, { geo: rod(b, c, 0.025), color: STEEL }, { geo: rod(c, d, 0.025), color: STEEL });
   }
-  // a forgotten bike, half buried
   parts.push({
     geo: cyl(0.33, 0.33, 0.05, 10)
       .rotateZ(Math.PI / 2)
@@ -272,7 +243,7 @@ function skiRackProto(seed: number): Proto {
     if (r() < 0.12) {
       x += 0.3;
       continue;
-    } // empty slot
+    }
     items.push({ p0: parts.length, p1: 0, board, lx: x + (board ? 0.14 : 0.04), color: "#" + col.getHexString() });
     const lean = -0.2 - r() * 0.06;
     const side = (r() - 0.5) * 0.1;
@@ -293,7 +264,6 @@ function skiRackProto(seed: number): Proto {
         parts.push({ geo: box(0.07, 1.78, 0.025).applyMatrix4(tilt), color: col });
       }
       if (r() < 0.6) {
-        // poles leaning next to the skis
         tilt.makeRotationX(lean * 0.8).setPosition(x + 0.2, 0.7, 0.2);
         parts.push({ geo: box(0.025, 1.3, 0.025).applyMatrix4(tilt), color: C("#aab0b8") });
         x += 0.07;
@@ -302,7 +272,6 @@ function skiRackProto(seed: number): Proto {
     }
     items[items.length - 1].p1 = parts.length;
   }
-  // vertex ranges per item (for stealing single pairs of skis, see Props.takeables)
   const vstart: number[] = [0];
   for (const pt of parts) vstart.push(vstart[vstart.length - 1] + pt.geo.getAttribute("position").count);
   return Object.assign(new Proto(parts), {
@@ -323,7 +292,7 @@ function fireBasketProto(): Proto {
   parts.push({ geo: cyl(0.22, 0.22, 0.02, 8, 0, 0.73, 0), color: C("#2a2420") });
   parts.push({ geo: box(0.55, 0.09, 0.09, 0, 0.95, 0).rotateY(0.5), color: C("#4a2f1c") });
   parts.push({ geo: box(0.55, 0.09, 0.09, 0, 0.97, 0).rotateY(-0.7), color: C("#4a2f1c") });
-  parts.push({ geo: cyl(0.3, 0.3, 0.05, 10, 0, 0.92, 0), color: C("#ff5a10") }); // embers (lit by glow material? no: Lambert) -> bright orange
+  parts.push({ geo: cyl(0.3, 0.3, 0.05, 10, 0, 0.92, 0), color: C("#ff5a10") });
   return new Proto(parts);
 }
 
@@ -385,7 +354,6 @@ function snowmanProto(kind: number): Proto {
     const k: number[] = Array.from({ length: 6 }, () => r());
     return deform(g, (v) => v.multiplyScalar(1 + 0.05 * Math.sin(v.x * 9 + k[0] * 6) * Math.sin(v.z * 7 + k[1] * 6) + 0.03 * Math.sin(v.y * 11 + k[2] * 6)));
   };
-  // kind 0 = classic, 1 = lopsided, 2 = tiny, 3 = head fell off
   const lean = kind === 1 ? 0.22 : 0;
   const s = kind === 2 ? 0.55 : 1;
   const p: Part[] = [];
@@ -424,7 +392,6 @@ function fenceProto(): Proto {
   const wood = C("#6b5844");
   return new Proto([
     { geo: box(0.1, 1.15, 0.1, -1.0, 0.45, 0), color: wood },
-    // traditional Lapland "riukuaita": slanted poles between the posts
     ...[-0.75, -0.35, 0.05, 0.45, 0.85].map((x) => ({ geo: box(0.06, 1.25, 0.06, x, 0.55, 0.06).rotateZ(0.6), color: wood })),
     { geo: box(2.1, 0.07, 0.07, 0, 0.95, -0.04), color: wood },
     { geo: box(2.1, 0.06, 0.12, 0, 1.0, -0.04), color: SNOW },
@@ -509,11 +476,6 @@ function cannonProto(): Proto {
   return new Proto(parts);
 }
 
-/**
- * The pile of fresh snow in front of a cannon. Placed on its own, tilted to the ground under it
- * : baked into the cannon at the cannon's base height it floated over downhill
- * slopes and showed its flat, dark, faceted underside from the distant-props layer.
- */
 function snowPileProto(): Proto {
   const mound = (w: number, h: number, d: number, x: number, y: number, z: number, phase: number) =>
     deform(sphere(1, 10, 4), (v) => {
@@ -597,7 +559,7 @@ function reindeerSculptureProto(): Proto {
     { geo: deform(sphere(1, 14, 10), (v) => v.set(v.x * 1.5, v.y * 1.15, v.z * 2.6)).translate(0, 3.4, 0), color: s },
     { geo: rod(new THREE.Vector3(0, 3.8, 1.8), new THREE.Vector3(0, 5.6, 3.0), 0.55, 10), color: s },
     { geo: deform(sphere(1, 12, 8), (v) => v.set(v.x * 0.6, v.y * 0.6, v.z * 1.15)).translate(0, 5.9, 3.7), color: s },
-    { geo: sphere(0.28, 8, 6, 0, 5.75, 4.85), color: C("#d12a2a") }, // Rudolph, obviously
+    { geo: sphere(0.28, 8, 6, 0, 5.75, 4.85), color: C("#d12a2a") },
   ];
   for (const [x, z] of [
     [-0.8, 1.6],
@@ -625,15 +587,12 @@ function iceBarProto(): Proto {
   return new Proto(parts);
 }
 
-// ---------------------------------------------------------------- placement helpers
-
 interface Circle {
   x: number;
   z: number;
   r: number;
 }
 
-/** A parking bay beside a service road: centre, direction along the road, outward normal, place in its run. */
 interface Bay {
   cx: number;
   cz: number;
@@ -643,7 +602,6 @@ interface Bay {
   nz: number;
   run: number;
 }
-/** What was dealt to a parking bay, every random draw already made. */
 interface ParkedCar {
   kind: "car" | "van" | "pickup" | "mound";
   pc: THREE.Color;
@@ -654,7 +612,6 @@ interface ParkedCar {
 const SPARE_HW = 1.05;
 const SPARE_HL = 2.7;
 
-/** Very small spatial hash of occupied circles. */
 class Occupancy {
   private cells = new Map<number, Circle[]>();
   private k(cx: number, cz: number) {
@@ -691,17 +648,14 @@ export interface PropStats {
   [name: string]: number;
 }
 
-/** A parked vehicle or rack item the player can take (see src/drive/). Front of a vehicle = +z of the prop frame. */
-export type TakeableKind = "car" | "van" | "pickup" | "snowmobile" | "kicksled" | "skis" | "board" | "mound"; // + pickup
+export type TakeableKind = "car" | "van" | "pickup" | "snowmobile" | "kicksled" | "skis" | "board" | "mound";
 export interface Takeable {
   id: number;
   kind: TakeableKind;
   x: number;
   z: number;
-  /** prop yaw (rotation about +y; the prop's front faces +z, i.e. direction (sin yaw, cos yaw)) */
   yaw: number;
   color: string;
-  /** ski rack this item belongs to (rack items only) */
   rack: number;
 }
 interface TakeableRec extends Takeable {
@@ -712,22 +666,17 @@ interface TakeableRec extends Takeable {
   hidden: boolean;
   saved: Float32Array | null;
 }
-/** Street furniture a car / skier can knock over (see src/world/propPhysics.ts). */
 export type KnockKind = "bench" | "bin" | "snowman" | "sign" | "rack" | "fence" | "sledge" | "heater" | "lamp";
 export interface Knockable {
   id: number;
   kind: KnockKind;
   x: number;
   z: number;
-  /** ground height at the base */
   y: number;
-  /** hit radius (m) around the centre line */
   r: number;
-  /** half length of the centre line along the prop's local x axis (cos yaw, -sin yaw); 0 = round */
   hw: number;
   yaw: number;
 }
-/** Geometry of a knocked-over prop, relative to its base point (x, y, z). */
 export interface KnockedParts {
   parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[];
 }
@@ -743,7 +692,6 @@ interface KnockRec extends Knockable {
   down: boolean;
   lamp: number;
 }
-/** The live Props instance (set by its constructor) so gameplay code can reach the takeables API. */
 export const propsRegistry: { current: Props | null } = { current: null };
 
 export class Props {
@@ -751,22 +699,17 @@ export class Props {
   readonly counts: PropStats = {};
   /** Circles the forest must keep clear of (x, z, r triples). */
   readonly avoid: number[] = [];
-  /** Parking bays beside service roads: centre, direction along the road, outward normal (for the road surface pads). */
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
-  /** Snow-cannon nozzles that are running: [x, y, z, dirX, dirZ] each. */
   readonly sprays: number[] = [];
-  /** The village square (Christmas tree), for debugging/spawns. */
   square: [number, number] = [VILLAGE[0], VILLAGE[1]];
   solidMat!: THREE.MeshLambertMaterial;
   signMat!: THREE.MeshLambertMaterial;
-  // the real-data slope map boards: own hi-res texture, own builders (board face + per-board "you are here" pin)
   private smView: SlopeMapView;
   private sm: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
   private mapB: Chunked;
   private pinB: Chunked;
   private mapMat!: THREE.MeshLambertMaterial;
   private pinMat!: THREE.MeshLambertMaterial;
-  /** board positions (world x, z of the board, its facing yaw) */
   readonly slopeMaps: { x: number; z: number; yaw: number }[] = [];
   glowMat!: THREE.MeshBasicMaterial;
   flameMat!: THREE.MeshBasicMaterial;
@@ -774,21 +717,18 @@ export class Props {
   private chunks: PropChunk[] = [];
   private xmasMat: THREE.PointsMaterial | null = null;
 
-  private solid: Chunked; // small props: hidden beyond NEAR_RANGE
-  private far: Chunked; // big props: hidden beyond FAR_RANGE
-  private banks: Chunked; // snowbanks: hidden beyond BANK_RANGE
+  private solid: Chunked;
+  private far: Chunked;
+  private banks: Chunked;
   private glowB: Chunked;
   private signB: Chunked;
   private flameB: Chunked;
-  /** the open-area dressing's snow and props on low graphics (null: they go in with the other props) */
   private yardB: Chunked | null;
-  /** on low graphics, the dressing's kiosk signs, glow and bulb strings, drawn as near as its props */
   private yardSignB: Chunked | null;
   private yardGlowB: Chunked | null;
   private yardBulbs: Map<number, { pos: number[]; col: number[] }> | null;
-  private flagB: Chunked; // station flag cloth: textured, aExtra = pole base + yaw for the flutter shader
+  private flagB: Chunked;
   private flagMat!: THREE.MeshLambertMaterial;
-  /** Occupied circles (also used by yards.ts so yard dressing keeps clear of props). */
   readonly occ = new Occupancy();
   private atlas: SignAtlas;
   private m = new THREE.Matrix4();
@@ -825,13 +765,12 @@ export class Props {
     this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half) : null;
     this.yardBulbs = this.yardB ? new Map() : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
-    this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE)); // + real street / direction / piste / lift labels
+    this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE));
     this.mapB = new Chunked(NEAR_CHUNK, half, true);
     this.pinB = new Chunked(NEAR_CHUNK, half, true);
     this.smView = slopeMapView(hf, f);
-    this.sm = slopeMapTexture(LOW_END ? 0.5 : 1); // drawn later by drawSlopeMap()
+    this.sm = slopeMapTexture(LOW_END ? 0.5 : 1);
 
-    // reserve doorways and lamp posts first
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
     for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
     for (const l of f.lifts) this.occ.add(l.points[0][0], l.points[0][1], l.type === "gondola" ? 12 : 8);
@@ -850,9 +789,7 @@ export class Props {
     this.placeSnowCannons();
     this.placeEaveLights();
     this.addLampKnockables();
-    // after every other prop, so no existing id moves; the open-area dressing comes after it for the same reason
     placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
-    // with the open-area dressing on, build() waits for finishOpenYards() (world/index.ts, after yards.ts)
     if (YARDS_ENABLED) this.yardGlowU = glowU;
     else {
       this.placeFellSkiRacks();
@@ -863,8 +800,6 @@ export class Props {
   }
 
   private yardGlowU: GlowUniforms | null = null;
-  /** Open-area dressing (src/world/openYards), then build the meshes. Runs after yards.ts and the street looks, so
-   * those come out exactly as without it, and its takeable / knockable ids come after every existing one. */
   finishOpenYards(): void {
     const g = this.yardGlowU;
     if (!g) return;
@@ -874,7 +809,6 @@ export class Props {
     this.build(g);
   }
 
-  /** the placement internals src/world/openYards/dress.ts needs (called before build()) */
   private yardKit(dressing = false): YardKit {
     const yardB = dressing ? this.yardB : null;
     const yardGlow = dressing ? this.yardGlowB : null;
@@ -896,7 +830,6 @@ export class Props {
           paint: o.paint,
           s: o.s,
           dy: o.dy,
-          // banks stay in "snowbanks": the bank field (snowBanks.ts) the sim walks on is read from those meshes
           builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? (yardGlow ?? this.glowB) : (yardB ?? undefined),
         }),
       sign: (name, w, h, x, z, y, yaw) =>
@@ -928,8 +861,6 @@ export class Props {
     };
   }
 
-  // ---------------------------------------------------------------- takeables (parked vehicles, rack skis)
-  /** Register the prop placed by the last put() as takeable. hasObstacle: the next q.addBox belongs to it. */
   private takeable(kind: TakeableKind, hasObstacle: boolean, rack = -1, reserved = -1): TakeableRec | null {
     const lp = this.lastPut;
     if (!lp) return null;
@@ -951,7 +882,6 @@ export class Props {
     this.takeRecs[rec.id] = rec;
     return rec;
   }
-  /** Register every pair of skis / board on the rack placed by the last put(). */
   private takeRack(): void {
     const lp = this.lastPut;
     // biome-ignore lint/correctness/noUnsafeOptionalChaining: left as it is; with no lastPut this throws, and changing that is a behaviour change for its own fix
@@ -978,12 +908,10 @@ export class Props {
       });
     }
   }
-  /** Everything the player can take: parked cars, vans, snowmobiles, kick sleds and skis/boards on racks. */
   takeables(): readonly Takeable[] {
     return (this.takePublic ??= this.takeRecs.map(({ id, kind, x, z, yaw, color, rack }) => ({ id, kind, x, z, yaw, color, rack })));
   }
   private takePublic: Takeable[] | null = null;
-  /** Hide (taken) or show (returned) one takeable: collapses its vertices and disables its collision box. */
   setTakeableHidden(id: number, hidden: boolean): void {
     const t = this.takeRecs[id];
     if (!t || t.hidden === hidden) return;
@@ -1004,7 +932,6 @@ export class Props {
     attr.needsUpdate = true;
     t.hidden = hidden;
     if (t.obs >= 0) {
-      // WorldQueries keeps obstacles private; a negative half-size makes collide() skip it.
       const o = this.q.obstacleAt(t.obs);
       if (o) {
         if (hidden) {
@@ -1019,8 +946,6 @@ export class Props {
     }
   }
 
-  // ---------------------------------------------------------------- knockables (benches, bins, snowmen, signs, lamps...)
-  /** Start recording the geometry + obstacles of one knockable prop placed at (x, z). */
   private kBegin(x: number, z: number): void {
     const lens = new Map<MeshBuilder, number>();
     for (const set of [this.solid, this.far, this.signB]) {
@@ -1029,7 +954,6 @@ export class Props {
     }
     this.kSnap = { x, z, lens, obs: this.q.obstacleCount };
   }
-  /** Finish recording: everything added since kBegin() is one knockable. */
   private kEnd(kind: KnockKind, r: number, yaw = 0, hw = 0): void {
     const sn = this.kSnap;
     this.kSnap = null;
@@ -1044,7 +968,6 @@ export class Props {
     for (let i = sn.obs; i < this.q.obstacleCount; i++) obs.push(i);
     this.knockRecs.push({ id: this.knockRecs.length, kind, x: sn.x, z: sn.z, y: this.y(sn.x, sn.z), r, hw, yaw, ranges, obs, down: false, lamp: -1 });
   }
-  /** Street lamps (instanced in the town) count as knockables too. */
   private addLampKnockables(): void {
     const t = this.town;
     for (let i = 0; i < t.lamps.length / 2; i++) {
@@ -1066,17 +989,12 @@ export class Props {
       });
     }
   }
-  /** Everything that can be knocked over (static list; check knockedDown() for the current state). */
   knockables(): readonly Knockable[] {
     return (this.knockPublic ??= this.knockRecs.map(({ id, kind, x, z, y, r, hw, yaw }) => ({ id, kind, x, z, y, r, hw, yaw })));
   }
   knockedDown(id: number): boolean {
     return !!this.knockRecs[id]?.down;
   }
-  /**
-   * Knock a prop over: hide its static geometry, drop its collision and return a copy of its geometry
-   * (relative to its base point) for the caller to animate. Null if it is already down.
-   */
   detachKnockable(id: number): KnockedParts | null {
     const k = this.knockRecs[id];
     if (!k || k.down) return null;
@@ -1088,7 +1006,6 @@ export class Props {
       for (const im of [lm.poles, lm.heads]) {
         im.getMatrixAt(k.lamp, m);
         const geo = im.geometry.clone();
-        // instance matrix minus the base translation (keeps the yaw)
         m.elements[12] = m.elements[13] = m.elements[14] = 0;
         geo.applyMatrix4(m);
         parts.push({ geo, mat: im.material as THREE.Material });
@@ -1131,7 +1048,6 @@ export class Props {
         if (index) {
           const idx: number[] = [];
           const ia = index.array;
-          // triangles of one prop are contiguous in the index buffer: find the first, then walk
           for (let t = 0; t < ia.length; t += 3) {
             const a = ia[t];
             if (a < lo || a >= hi) continue;
@@ -1141,7 +1057,6 @@ export class Props {
         }
         ng.computeBoundingSphere();
         parts.push({ geo: ng, mat: mesh.material as THREE.Material });
-        // collapse the static copy
         rg.saved = arr.slice(lo * 3, hi * 3);
         for (let i = lo * 3; i < hi * 3; i += 3) {
           arr[i] = rg.saved[0];
@@ -1163,7 +1078,6 @@ export class Props {
     k.down = true;
     return { parts };
   }
-  /** Put a knocked-over prop back where it was. */
   restoreKnockable(id: number): void {
     const k = this.knockRecs[id];
     if (!k || !k.down) return;
@@ -1192,7 +1106,6 @@ export class Props {
       (pos.array as Float32Array).set(rg.saved, rg.v0 * 3);
       rg.saved = null;
       pos.needsUpdate = true;
-      // rack items that were taken meanwhile stay hidden
       for (const t of this.takeRecs) {
         if (!t.hidden || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
         t.hidden = false;
@@ -1209,14 +1122,12 @@ export class Props {
     }
   }
 
-  // ---------------------------------------------------------------- generic helpers
   private count(name: string, n = 1): void {
     this.counts[name] = (this.counts[name] ?? 0) + n;
   }
   private y(x: number, z: number): number {
     return this.hf.heightAt(x, z);
   }
-  /** Free spot: not on a road, not in a building, not on another prop. */
   private free(x: number, z: number, r: number, roadMargin = 0.4, allowPiste = false, wallR = r): boolean {
     if (this.occ.hit(x, z, r)) return false;
     if (this.q.nearBuilding(x, z, wallR + 0.3)) return false;
@@ -1237,7 +1148,6 @@ export class Props {
     this.lastPut = { b, v0: b.pos.length / 3, p, x, z, yaw, paint: opts.paint ?? null };
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
   }
-  /** Double-sided textured sign quad (front faces +z of the prop frame). */
   private signQuad(
     name: string,
     w: number,
@@ -1254,24 +1164,20 @@ export class Props {
     const b = (into?.sign ?? this.signB).at(x, z);
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
-    // front, nudged forward
     b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
     if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
-    // thin backing board
     (into?.solid ?? this.solid).at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c;
     void s;
   }
-  /** A direction finger board on a post: the label quad turned so its right end (with a pointed tip in the board
-   * colour) points at the target (tx, tz). Text reads left to right from the side the arrow points to the right. */
   private fingerBoard(label: string, brown: boolean, x: number, z: number, y: number, tx: number, tz: number): void {
     const l = Math.hypot(tx - x, tz - z) || 1;
     const ux = (tx - x) / l,
       uz = (tz - z) / l;
-    const yaw = Math.atan2(-uz, ux); // local +x -> (cos yaw, -sin yaw) = towards the target
+    const yaw = Math.atan2(-uz, ux);
     const w = 1.7,
       h = 0.35,
-      ox = w / 2 + 0.05; // board centred off the post, towards the target
+      ox = w / 2 + 0.05;
     const cx = x + ux * ox,
       cz = z + uz * ox;
     this.signQuad(labelKey.dir(label), w, h, cx, cz, y, yaw);
@@ -1291,14 +1197,12 @@ export class Props {
     );
   }
 
-  // ---------------------------------------------------------------- (audit) real ski-bus stops and taxi stands (OSM)
   private placeRealBusStops(): void {
     for (const st of this.f.busStops ?? []) {
       if (isVirtualStop(st.name)) continue;
       const best = stopKerb(this.f.roads, st.x, st.z);
       if (!best) continue;
       const { dx, dz, w, nx, nz } = best;
-      // open side / sign face towards the road
       const yaw = Math.atan2(-nx, -nz);
       let placedShelter = false;
       if (st.shelter) {
@@ -1314,7 +1218,6 @@ export class Props {
           break;
         }
       }
-      // the stop sign on a pole by the kerb
       const px = best.signX,
         pz = best.signZ;
       if (!placedShelter && !this.free(px, pz, 0.4, 0.2, true)) continue;
@@ -1351,7 +1254,6 @@ export class Props {
     }
   }
 
-  /** A glass bus shelter at (sx, sz), open side facing yaw (shared by the procedural and the real stops). */
   private busShelterAt(sx: number, sz: number, yaw: number): void {
     this.put(P.busShelter, sx, sz, yaw, { builder: this.far });
     const c = Math.cos(yaw),
@@ -1363,7 +1265,7 @@ export class Props {
     box2(0, -0.42, 1.2, 0.21, 0.5);
     this.q.addTop(sx, sz, 1.8, 0.9, yaw, 2.55, 5);
     for (const lx of [-1.6, 1.6]) addThinPole(sx + lx * c + 0.7 * s, sz - lx * s + 0.7 * c, 0.05, undefined, true);
-    addSeat(`bus:${Math.round(sx)}:${Math.round(sz)}`, sx - 0.47 * s, sz - 0.47 * c, this.y(sx, sz), yaw + Math.PI, 0.49, 2.4); // the ski-bus line stops at "bus:" seats
+    addSeat(`bus:${Math.round(sx)}:${Math.round(sz)}`, sx - 0.47 * s, sz - 0.47 * c, this.y(sx, sz), yaw + Math.PI, 0.49, 2.4);
     this.glowB
       .at(sx, sz)
       .add(new Proto([{ geo: box(0.05, 1.5, 1.1, 1.64, 1.2, -0.05), color: C("#d9e6f0") }]), place(sx, this.y(sx, sz), sz, yaw, 1, 1, 1, this.m));
@@ -1372,7 +1274,6 @@ export class Props {
     this.avoid.push(sx, sz, 4);
   }
 
-  /** Slope map face (3.0 x 2.1 m, front faces +z of the prop frame) + this board's own "you are here" pin. */
   private slopeMapBoard(x: number, z: number, y: number, yaw: number, wx: number, wz: number): void {
     const w = 3.0,
       h = 2.1,
@@ -1392,20 +1293,17 @@ export class Props {
       .at(x, z)
       .add(new Proto([{ geo: atlasQuad(sw, sh, rect, lx, ly + sh / 2, 0.045), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
   }
-  /** Paint the slope map texture, time-sliced (call once the forest density is known). */
   drawSlopeMap(forestDensity: (x: number, z: number) => number): void {
     const xc = XC_ENABLED ? xcNet(this.f).trails : [];
     drawSlopeMapSliced(this.sm.canvas, { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1 }, (ms) => {
       this.sm.texture.needsUpdate = true;
-      (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms }; // debug handle
+      (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms };
       console.info("[world] slope map board texture", Math.round(ms), "ms main-thread work (time-sliced)");
     });
   }
-  /** debug: the board canvas */
   get slopeMapCanvas(): HTMLCanvasElement {
     return this.sm.canvas;
   }
-  /** Textured cloth flag hoisted on a pole at (x, y, z) (y = middle of the hoist), flying along the prop frame's +x. */
   private flagCloth(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void {
     const rect = this.atlas.rect[name];
     if (!rect) return;
@@ -1414,7 +1312,6 @@ export class Props {
     place(x, y, z, yaw, 1, 1, 1, this.m);
     b.add(new Proto([{ geo: clothQuad(w, h, rect, 12, 4, w / 2 + 0.02, 0, 0.006), color: C("#ffffff") }], true), this.m, null, null, ex);
     b.add(new Proto([{ geo: clothQuad(w, h, rect, 12, 4, w / 2 + 0.02, 0, -0.006, Math.PI), color: C("#ffffff") }], true), this.m, null, null, ex);
-    // simulated as cloth when close (render/flagSim.ts): station pole 8 m, hoist 7.2 m up its 0.05 m pole
     registerPoleFlag({ kind: "station", x, y, z, yaw, L: w, H: h, u0: 0.02, poleR: 0.05, top: y + 0.8, base: y - 7.2, rect });
   }
   private flame(x: number, y: number, z: number, r: number, h: number, seed: number): void {
@@ -1429,7 +1326,7 @@ export class Props {
       this.avoid.push(x, z, 1.5);
       this.glow.add(x, z, 6, 0.42);
       if (light) this.lights.push({ x, y: g + 1.6, z, color: new THREE.Color("#ff8a3a"), intensity: 45, distance: 14, flicker: true });
-      registerHeat({ id: `basket:${Math.round(x * 10)}:${Math.round(z * 10)}`, kind: "basket", x, z, r: 3.6, power: 1, flame: true }); // warm your hands (src/world/heat.ts)
+      registerHeat({ id: `basket:${Math.round(x * 10)}:${Math.round(z * 10)}`, kind: "basket", x, z, r: 3.6, power: 1, flame: true });
     } else if (kind === "candle") {
       this.put(P.candle(), x, z, seed * 6);
       this.flame(x, g + 0.76, z, 0.17, 0.55 + seed * 0.2, seed);
@@ -1442,7 +1339,6 @@ export class Props {
     this.occ.add(x, z, kind === "basket" ? 0.8 : 0.4);
     this.count(kind === "basket" ? "fireBaskets" : kind === "candle" ? "logCandles" : "torches");
   }
-  /** yard: an open-area dressing string, which on low graphics goes in the near yard chunks with its posts */
   private xmasString(a: THREE.Vector3, b: THREE.Vector3, spacing: number, palette: THREE.Color[], sag = 0.12, yard = false): void {
     let pos = this.xmasPos,
       col = this.xmasCol;
@@ -1480,14 +1376,11 @@ export class Props {
     this.occ.add(x, z, h * 0.22);
     this.avoid.push(x, z, h * 0.3);
     this.glow.add(x, z, h * 0.8, 0.25);
-    thinPoles.push(x, z, 0.12 + h * 0.02); // the trunk, not the skirt of branches
+    thinPoles.push(x, z, 0.12 + h * 0.02);
     this.count("decoratedTrees");
   }
 
-  // ---------------------------------------------------------------- village square
   private placeSquare(): [number, number] {
-    // find the most open spot near the centre (far from buildings and roads)
-    // anchored at Zero Point (audit B5): the open square east of it, towards the front slopes and the Express
     const ZP: [number, number] = [-1345, -1668];
     let best: [number, number] = [ZP[0], ZP[1]],
       bestScore = -1;
@@ -1509,7 +1402,7 @@ export class Props {
             break;
           }
         }
-        const score = clear - Math.hypot(dx, dz) * 0.06; // stay close to Zero Point
+        const score = clear - Math.hypot(dx, dz) * 0.06;
         if (score > bestScore) {
           bestScore = score;
           best = [x, z];
@@ -1517,7 +1410,6 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    // the big tree
     this.put(P.spruce(7), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
@@ -1537,7 +1429,6 @@ export class Props {
     this.glow.add(x, z, 12, 0.65);
     this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: 80, distance: 20 });
     this.count("christmasTree");
-    // ring of fire baskets and fur benches
     for (let i = 0; i < 4; i++) {
       const a = i * (Math.PI / 2) + 0.4;
       const fx = x + Math.cos(a) * 6.2,
@@ -1549,13 +1440,12 @@ export class Props {
         const yaw = Math.atan2(x - bx, z - bz);
         this.kBegin(bx, bz);
         this.put(P.benchFur, bx, bz, yaw);
-        this.q.addBox(bx, bz, 0.9, 0.3, yaw, 0.85); // bench back height
+        this.q.addBox(bx, bz, 0.9, 0.3, yaw, 0.85);
         this.kEnd("bench", 0.35, yaw, 0.85);
         this.occ.add(bx, bz, 1.0);
         this.count("benches");
       }
     }
-    // snow sculpture and ice bar nearby
     for (const [kind, rad] of [
       ["sculpture", 5],
       ["icebar", 4.5],
@@ -1573,7 +1463,7 @@ export class Props {
           this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
           this.q.addCircle(sx, sz, 3.2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
-          this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0); // the name plate at waist height ((climb) vaultable)
+          this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
           this.glowB
             .at(sx, sz)
             .add(
@@ -1583,7 +1473,7 @@ export class Props {
           this.glow.add(sx, sz, 8, 0.45);
         } else {
           this.glowB.at(sx, sz).add(P.iceBar, place(sx, gy, sz, yaw, 1, 1, 1, this.m));
-          this.q.addBox(sx, sz, 3.5, 0.6, yaw, 1.15); // the ice bar counter
+          this.q.addBox(sx, sz, 3.5, 0.6, yaw, 1.15);
           this.signQuad("icebar", 3.6, 0.9, sx - Math.sin(yaw) * 0.25, sz - Math.cos(yaw) * 0.25, gy + 3.2, yaw);
           this.lights.push({ x: sx + Math.sin(yaw) * 2, y: gy + 2, z: sz + Math.cos(yaw) * 2, color: new THREE.Color("#7fd0ff"), intensity: 50, distance: 14 });
           this.glow.add(sx, sz, 7, 0.4);
@@ -1596,7 +1486,6 @@ export class Props {
         done = true;
       }
     }
-    // "Hyvää joulua" banner and a couple of snowmen
     const bx = x - 9,
       bz = z + 3;
     if (this.free(bx, bz, 2, 0.5)) {
@@ -1615,7 +1504,7 @@ export class Props {
       if (this.free(sx, sz, 0.8, 0.5)) {
         this.kBegin(sx, sz);
         this.put(P.snowman[i % 4], sx, sz, Math.atan2(x - sx, z - sz) + (r() - 0.5));
-        this.q.addCircle(sx, sz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck); // a snowman: 1.6 m, slippery
+        this.q.addCircle(sx, sz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
         this.kEnd("snowman", 0.5);
         this.occ.add(sx, sz, 0.9);
         this.count("snowmen");
@@ -1624,12 +1513,11 @@ export class Props {
     return [x, z];
   }
 
-  // ---------------------------------------------------------------- bus stops on the main road
   private placeBusStops(): void {
     if (this.f.busStops?.length) {
       this.placeRealBusStops();
       return;
-    } // real stops from OSM; old data: the procedural ones
+    }
     const r = rng(11);
     let n = 0;
     this.f.roads.forEach((road) => {
@@ -1644,35 +1532,30 @@ export class Props {
           sz = z + nz * off;
         if (!this.free(sx, sz, 2.2, 0.6)) return;
         if (this.q.crossingRoad(sx, sz, dx, dz, -1, 6)) return;
-        const yaw = Math.atan2(-nx, -nz); // open side faces the road
+        const yaw = Math.atan2(-nx, -nz);
         this.put(P.busShelter, sx, sz, yaw, { builder: this.far });
-        // was one 3.6 x 1.8 m box over the whole shelter (the bench could not be reached): now the glass back
-        // and the two side panels, the bench, and the front roof posts; the front stays open
         {
           const c = Math.cos(yaw),
             s = Math.sin(yaw);
-          const box = (lx: number, lz: number, hw: number, hd: number, h?: number) => this.q.addBox(sx + lx * c + lz * s, sz - lx * s + lz * c, hw, hd, yaw, h); // h
-          box(0, -0.7, 1.64, 0.06, 2.45); // glass back ((climb) heights: under the roof)
-          box(-1.6, -0.05, 0.06, 0.7, 2.45); // glass side
-          box(1.64, -0.05, 0.06, 0.6, 2.45); // advert panel
-          box(0, -0.42, 1.2, 0.21, 0.5); // bench
-          this.q.addTop(sx, sz, 1.8, 0.9, yaw, 2.55, 5); // the snowy roof: stand on it
-          for (const lx of [-1.6, 1.6]) addThinPole(sx + lx * c + 0.7 * s, sz - lx * s + 0.7 * c, 0.05, undefined, true); // front posts
+          const box = (lx: number, lz: number, hw: number, hd: number, h?: number) => this.q.addBox(sx + lx * c + lz * s, sz - lx * s + lz * c, hw, hd, yaw, h);
+          box(0, -0.7, 1.64, 0.06, 2.45);
+          box(-1.6, -0.05, 0.06, 0.7, 2.45);
+          box(1.64, -0.05, 0.06, 0.6, 2.45);
+          box(0, -0.42, 1.2, 0.21, 0.5);
+          this.q.addTop(sx, sz, 1.8, 0.9, yaw, 2.55, 5);
+          for (const lx of [-1.6, 1.6]) addThinPole(sx + lx * c + 0.7 * s, sz - lx * s + 0.7 * c, 0.05, undefined, true);
           addSeat(`bus:${Math.round(sx)}:${Math.round(sz)}`, sx - 0.47 * s, sz - 0.47 * c, this.y(sx, sz), yaw + Math.PI, 0.49, 2.4);
         }
-        // bus stop sign on a pole by the kerb
         const px = x + nx * (road.width / 2 + 1.0) + dx * 2.6,
           pz = z + nz * (road.width / 2 + 1.0) + dz * 2.6;
         this.kBegin(px, pz);
         this.put(P.pole(2.9), px, pz, 0);
         this.signQuad("bus", 0.55, 0.55, px, pz, this.y(px, pz) + 2.6, yaw);
         this.kEnd("sign", 0.25);
-        // lit advert panel
         this.glowB
           .at(sx, sz)
           .add(new Proto([{ geo: box(0.05, 1.5, 1.1, 1.64, 1.2, -0.05), color: C("#d9e6f0") }]), place(sx, this.y(sx, sz), sz, yaw, 1, 1, 1, this.m));
         this.glow.add(sx, sz, 5, 0.35);
-        // keep the bank open in front of the shelter
         this.occ.add(sx, sz, 2.6);
         this.occ.add(x + nx * (road.width / 2 + 1), z + nz * (road.width / 2 + 1), 4.0);
         this.avoid.push(sx, sz, 4);
@@ -1682,7 +1565,6 @@ export class Props {
     });
   }
 
-  // ---------------------------------------------------------------- lift bases
   private placeLiftBases(): void {
     const r = rng(21);
     const boothDone: [number, number][] = [];
@@ -1692,10 +1574,10 @@ export class Props {
       const [cx, cz] = lift.points[1];
       const l = Math.hypot(cx - bx, cz - bz) || 1;
       const dx = (cx - bx) / l,
-        dz = (cz - bz) / l; // up the lift
+        dz = (cz - bz) / l;
       const sx = -dz,
-        sz = dx; // sideways
-      const yawDown = Math.atan2(-dx, -dz); // facing skiers arriving from below
+        sz = dx;
+      const yawDown = Math.atan2(-dx, -dz);
       if (lift.type === "magic_carpet") {
         this.placeSkiSchool(lift);
         continue;
@@ -1703,7 +1585,6 @@ export class Props {
       const big = lift.type === "gondola" || lift.type === "chair_lift";
       const halfL = lift.type === "gondola" ? 11 : big ? 7 : 2;
       const halfW = big ? (lift.type === "gondola" ? 6.2 : 6) : 2.5;
-      // --- queue maze: lanes parallel to the lift, in front of the station
       const lanes = big ? 4 : 2;
       const laneW = 1.5,
         depth = big ? 12 : 7;
@@ -1713,7 +1594,6 @@ export class Props {
         const off = (k - lanes / 2) * laneW;
         let prev: THREE.Vector3 | null = null;
         for (let s = 0; s <= depth; s += 2.5) {
-          // alternate lanes leave a gap at alternating ends to form the snake
           if (k > 0 && k < lanes && ((k % 2 === 0 && s === 0) || (k % 2 === 1 && s >= depth - 0.1))) {
             prev = null;
             continue;
@@ -1726,7 +1606,7 @@ export class Props {
           }
           const py = this.y(px, pz);
           this.put(P.stanchion, px, pz, 0);
-          addThinPole(px, pz, 0.05, "stanchion"); // the post (the rope you duck under)
+          addThinPole(px, pz, 0.05, "stanchion");
           const top = new THREE.Vector3(px, py + 0.92, pz);
           if (prev) this.solid.at(px, pz).add(new Proto([{ geo: rod(prev, top, 0.02, 4), color: ropeCol }]), this.m.identity());
           prev = top;
@@ -1734,17 +1614,15 @@ export class Props {
         }
       }
       this.occ.add(bx - dx * (q0 + depth / 2), bz - dz * (q0 + depth / 2), depth / 2 + 1.5);
-      // --- trail map board + piste signs beside the queue
       const mx = bx - dx * (q0 + depth + 3) + sx * (halfW + 4),
         mz = bz - dz * (q0 + depth + 3) + sz * (halfW + 4);
       if (this.free(mx, mz, 2.0, 0.5, true)) {
         this.put(P.trailMap, mx, mz, yawDown, { builder: this.far });
-        this.slopeMapBoard(mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, mx, mz); // was signQuad("map")
+        this.slopeMapBoard(mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, mx, mz);
         this.q.addBox(mx, mz, 1.75, 0.25, yawDown);
         this.occ.add(mx, mz, 2.2);
         this.count("trailMaps");
       }
-      // the OSM numbers of the runs this lift serves (its top station), in their colours; the lift's official ref
       const served = servedPistes(lift, this.f.pistes);
       served.forEach(({ p }, k) => {
         const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
@@ -1772,7 +1650,7 @@ export class Props {
       }
       if (served.length) this.placeTopPisteSigns(lift, served);
       for (const [k, col] of (["green", "blue", "red"] as const).entries()) {
-        if (served.length) break; // real numbers above; generic ones only for lifts without OSM refs
+        if (served.length) break;
         if (!big && k > 0) break;
         const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
           pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
@@ -1784,7 +1662,6 @@ export class Props {
         this.occ.add(px, pz, 0.5);
         this.count("pisteSigns");
       }
-      // --- flags along the station side
       if (big) {
         const flags = ["flag_fi", "flag_levi", "flag_lapland", "flag_cup", "flag_levi", "flag_fi"];
         for (let i = 0; i < flags.length; i++) {
@@ -1794,15 +1671,13 @@ export class Props {
           if (!this.free(px, pz, 0.3, 0.3, true)) continue;
           const py = this.y(px, pz);
           this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
-          thinPoles.push(px, pz, 0.06); // flag pole
+          thinPoles.push(px, pz, 0.06);
           const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
-          // flag hangs off the pole, offset along its own x (cloth: flutters in the wind, see render/flagCloth.ts)
           this.flagCloth(flags[i], 1.8, 1.2, px, pz, py + 7.2, yaw);
           this.occ.add(px, pz, 0.4);
           this.count("flags");
         }
       }
-      // --- ticket booth (one per base area)
       if (big && !boothDone.some(([x, z]) => Math.hypot(x - bx, z - bz) < 120)) {
         for (const sgn of [-1, 1]) {
           const px = bx - dx * (q0 + depth + 5) + sx * sgn * (halfW + 9),
@@ -1812,9 +1687,8 @@ export class Props {
           this.put(P.booth, px, pz, yawDown, { builder: this.far });
           this.glowB.at(px, pz).add(new Proto([{ geo: box(1.6, 0.8, 0.05, 0, 1.55, 1.12), color: C("#ffcf88") }]), place(px, py, pz, yawDown, 1, 1, 1, this.m));
           this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
-          this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7); // ticket booth roof
+          this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7);
           this.keep.counter(px, pz, yawDown, 1.15, 1.6);
-          // its window: the booth's front wall is 1.1 m ahead of its centre, the ledge 1.9 m wide
           const fx = Math.sin(yawDown),
             fz = Math.cos(yawDown);
           interactionSpots.add(
@@ -1847,14 +1721,13 @@ export class Props {
           this.avoid.push(px, pz, 4);
           boothDone.push([bx, bz]);
           this.count("ticketBooths");
-          // ski racks next to the booth
           const rx = px + sx * sgn * 4.5,
             rz = pz + sz * sgn * 4.5;
           if (this.free(rx, rz, 1.7, 0.5, true)) {
             this.kBegin(rx, rz);
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
             this.takeRack();
-            this.q.addBox(rx, rz, 1.6, 0.35, yawDown, 1.25); // ski rack
+            this.q.addBox(rx, rz, 1.6, 0.35, yawDown, 1.25);
             this.kEnd("rack", 0.4, yawDown, 1.5);
             this.occ.add(rx, rz, 1.8);
             this.count("skiRacks");
@@ -1862,13 +1735,10 @@ export class Props {
           break;
         }
       }
-      // --- slow-zone banners where pistes arrive at this base
       if (big) this.placeSlowBanners(lift);
     }
   }
 
-  /** Extra takeable gear at the lift tops and at the venues away from the village. Placed after the open yards so
-   * every existing takeable id remains stable. */
   private placeFellSkiRacks(): void {
     const r = rng(37);
     const putRack = (x: number, z: number, yaw: number, kind: "lift" | "venue"): boolean => {
@@ -1934,7 +1804,6 @@ export class Props {
     }
   }
 
-  /** Piste number signs where the served runs leave the lift's top station, ~18 m down each run, to its side. */
   private placeTopPisteSigns(lift: LiftData, served: { p: PisteData; end: [number, number] }[]): void {
     for (const { p, end } of served) {
       const pts = Math.hypot(p.points[0][0] - end[0], p.points[0][1] - end[1]) < 1 ? p.points : p.points.slice().reverse();
@@ -1946,7 +1815,7 @@ export class Props {
           const px = x - dz * side * 9,
             pz = z + dx * side * 9;
           if (!this.free(px, pz, 0.4, 0.3, true)) continue;
-          const yaw = Math.atan2(-dx, -dz); // facing skiers coming from the lift (uphill)
+          const yaw = Math.atan2(-dx, -dz);
           this.kBegin(px, pz);
           this.put(P.pole(2.4), px, pz, 0);
           this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.6, 0.6, px, pz, this.y(px, pz) + 2.15, yaw);
@@ -1960,7 +1829,6 @@ export class Props {
     void lift;
   }
 
-  /** Start banner over the top of G.2 Levi Black (the World Cup slalom slope); parody wording, no logos. */
   private placeLeviBlackBanner(): void {
     const g2 = this.f.pistes.filter((p) => p.ref === "G.2" && !p.area && p.points.length >= 2);
     let top: { x: number; z: number; y: number; p: PisteData; first: boolean } | null = null;
@@ -1978,7 +1846,7 @@ export class Props {
     walkPolyline(pts, 1000, 25, (x, z, dx, dz) => {
       if (done) return;
       done = true;
-      const yaw = Math.atan2(dx, dz); // faces down the slope (towards the cameras); double-sided
+      const yaw = Math.atan2(dx, dz);
       const hw = 5.2,
         c = Math.cos(yaw),
         s = Math.sin(yaw);
@@ -2002,20 +1870,19 @@ export class Props {
       if (p.type !== "downhill" || p.area || p.points.length < 2 || n >= 2) continue;
       const last = p.points[p.points.length - 1];
       if (Math.hypot(last[0] - bx, last[1] - bz) > 70) continue;
-      // walk back up the piste ~35 m
       const pts = p.points.slice().reverse();
       let found = false;
       walkPolyline(pts, 1000, 35, (x, z, dx, dz) => {
         if (found) return;
         found = true;
-        const yaw = Math.atan2(dx, dz); // facing skiers coming down (they move along -d)
+        const yaw = Math.atan2(dx, dz);
         for (const side of [-1, 1]) {
           const ox = x - dz * side * 12,
             oz = z + dx * side * 12;
           if (!this.free(ox, oz, 1.8, 0.5, true)) continue;
           const gy = this.y(ox, oz);
           for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#222")), ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0);
-          for (const s of [-1.6, 1.6]) thinPoles.push(ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0.05); // banner poles
+          for (const s of [-1.6, 1.6]) thinPoles.push(ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0.05);
           this.signQuad("slow", 3.2, 0.8, ox, oz, gy + 1.65, yaw);
           this.occ.add(ox, oz, 1.8);
           this.count("slowBanners");
@@ -2026,7 +1893,6 @@ export class Props {
   }
 
   private placeSkiSchool(lift: LiftData): void {
-    // orange fence rectangle around the beginner carpet, open at the bottom
     const pts = lift.points;
     const [ax, az] = pts[0],
       [bx, bz] = pts[pts.length - 1];
@@ -2053,7 +1919,6 @@ export class Props {
         const t = s / el;
         const [x, z] = P0(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t);
         if (this.q.nearBuilding(x, z, 0.5) || this.q.isOnRoad(x, z)) continue;
-        // the net is now a barrier, so it is left open where a marked run comes through (NPC skiers follow the runs' centrelines)
         let onRun = false;
         for (const ps of this.f.pistes) {
           if (onRun || ps.type !== "downhill" || ps.area) continue;
@@ -2063,7 +1928,7 @@ export class Props {
         if (onRun) continue;
         const yaw = Math.atan2((u1 - u0) * dx + (v1 - v0) * sx, (u1 - u0) * dz + (v1 - v0) * sz) + Math.PI / 2;
         this.put(P.schoolFence, x, z, yaw);
-        this.q.addBox(x, z, 1.25, 0.06, yaw, 1.1); // vaultable; (solid) the orange net is a barrier; the bottom side of the rectangle is open
+        this.q.addBox(x, z, 1.25, 0.06, yaw, 1.1);
         this.count("skiSchoolFence");
       }
     }
@@ -2075,26 +1940,24 @@ export class Props {
       this.signQuad("skischool", 3.2, 0.8, hx, hz, this.y(hx, hz) + 1.7, yaw);
       this.occ.add(hx, hz, 1.8);
     }
-    // a snowman to supervise
     const [mx, mz] = P0(L0 + 4, -W + 3);
     if (this.free(mx, mz, 0.8, 0.5, true)) {
       this.kBegin(mx, mz);
       this.put(P.snowman[1], mx, mz, Math.atan2(sx, sz));
-      this.q.addCircle(mx, mz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck); // a snowman: 1.6 m, slippery
+      this.q.addCircle(mx, mz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
       this.kEnd("snowman", 0.5);
       this.count("snowmen");
     }
   }
 
-  // ---------------------------------------------------------------- venue entrances
   private placeVenueDressing(): void {
     const r = rng(31);
     for (const d of this.town.doors) {
       const v = d.venue;
       if (!v) continue;
       const tx = -d.nz,
-        tz = d.nx; // along the wall
-      const yawOut = Math.atan2(d.nx, d.nz); // facing the street
+        tz = d.nx;
+      const yawOut = Math.atan2(d.nx, d.nz);
       const at = (along: number, out: number): [number, number] => [d.x + tx * along + d.nx * out, d.z + tz * along + d.nz * out];
       const tryPut = (along: number, out: number, rad: number, fn: (x: number, z: number) => void, wallR = 0.45) => {
         for (const a of [along, along * 1.25, along * 0.8])
@@ -2109,7 +1972,6 @@ export class Props {
       };
       const drinks = v.kind === "bar" || v.kind === "club" || v.kind === "restaurant";
       if (drinks || v.kind === "hotel" || v.kind === "rental") {
-        // ski racks, full of skis (après-ski is serious business)
         const nr = v.kind === "club" || v.kind === "hotel" || v.kind === "rental" ? 2 : 1;
         for (let k = 0; k < nr; k++) {
           const side = k === 0 ? 1 : -1;
@@ -2117,7 +1979,7 @@ export class Props {
             this.kBegin(x, z);
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yawOut);
             this.takeRack();
-            this.q.addBox(x, z, 1.6, 0.35, yawOut, 1.25); // ski rack
+            this.q.addBox(x, z, 1.6, 0.35, yawOut, 1.25);
             this.kEnd("rack", 0.4, yawOut, 1.5);
             this.occ.add(x, z, 1.8);
             this.avoid.push(x, z, 2.5);
@@ -2126,7 +1988,6 @@ export class Props {
         }
       }
       if (drinks) {
-        // fire baskets either side of the door
         for (const side of [-1, 1]) tryPut(side * 2.4, 1.6, 0.5, (x, z) => this.fire(x, z, "basket", r(), side > 0));
       } else if (v.kind === "hotel" || v.kind === "cafe" || v.kind === "sauna") {
         for (const side of [-1, 1]) tryPut(side * 1.6, 1.3, 0.3, (x, z) => this.fire(x, z, v.kind === "hotel" ? "torch" : "candle", r()));
@@ -2135,7 +1996,7 @@ export class Props {
         tryPut(-4.6, 1.2, 1.0, (x, z) => {
           this.kBegin(x, z);
           this.put(P.benchFur, x, z, yawOut);
-          this.q.addBox(x, z, 0.9, 0.3, yawOut, 0.85); // bench
+          this.q.addBox(x, z, 0.9, 0.3, yawOut, 0.85);
           this.kEnd("bench", 0.35, yawOut, 0.85);
           this.occ.add(x, z, 1.0);
           this.count("benches");
@@ -2146,7 +2007,7 @@ export class Props {
           tryPut(-6 - k * 0.6, 1.5, 0.5, (x, z) => {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
             this.takeable("kicksled", false);
-            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35); // step up onto the runners
+            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35);
             this.occ.add(x, z, 0.4);
             this.count("kickSleds");
           });
@@ -2156,12 +2017,11 @@ export class Props {
           tryPut(7 + k * 1.3, 2.5, 0.8, (x, z) => {
             this.put(P.snowmobile, x, z, yawOut + Math.PI / 2, { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111"][k]) });
             this.takeable("snowmobile", true);
-            this.q.addBox(x, z, 0.5, 1.3, yawOut + Math.PI / 2, 1.0); // snowmobile
+            this.q.addBox(x, z, 0.5, 1.3, yawOut + Math.PI / 2, 1.0);
             this.occ.add(x, z, 1.4);
             this.count("snowmobiles");
           });
       }
-      // Christmas lights over the entrance
       const g = d.y;
       const a = new THREE.Vector3(d.x + tx * -1.6 + d.nx * 0.1, g + 3.3, d.z + tz * -1.6 + d.nz * 0.1);
       const b = new THREE.Vector3(d.x + tx * 1.6 + d.nx * 0.1, g + 3.3, d.z + tz * 1.6 + d.nz * 0.1);
@@ -2169,11 +2029,10 @@ export class Props {
     }
   }
 
-  // ---------------------------------------------------------------- parked cars
   private placeParking(): void {
     const r = rng(41);
     const hubs: [number, number][] = [];
-    const hotels: [number, number][] = []; // rental-car lots
+    const hotels: [number, number][] = [];
     for (const b of this.f.buildings) {
       if (b.kind !== "apartments" && b.kind !== "hotel" && b.kind !== "commercial") continue;
       const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length;
@@ -2186,11 +2045,9 @@ export class Props {
     const post = heaterPostProto();
     const moved: { car: ParkedCar; bay: Bay; id: number }[] = [];
     const spare: Bay[] = [];
-    // footprints of the cars parked so far (bays of neighbouring service roads used to overlap):
-    // [x, z, yaw]; a van's body is ~1.0 x 2.5 m half size, cars a bit less - one box for all, with a little air
     const parked: number[] = [];
     const fits = (x: number, z: number, yaw: number): boolean => {
-      const ax = [Math.cos(yaw), -Math.sin(yaw), Math.sin(yaw), Math.cos(yaw)]; // right, forward of this box
+      const ax = [Math.cos(yaw), -Math.sin(yaw), Math.sin(yaw), Math.cos(yaw)];
       for (let i = 0; i < parked.length; i += 3) {
         const dx = parked[i] - x,
           dz = parked[i + 1] - z;
@@ -2250,10 +2107,8 @@ export class Props {
           }
           run++;
           this.parkingBays.push({ x: cx, z: cz, dx, dz, nx, nz });
-          // nose towards the heater post (away from the road)
           const yaw = Math.atan2(nx, nz);
           const occupied = r() < 0.72;
-          // heater posts between every other bay
           if (run % 2 === 0) {
             const px = cx + nx * 2.75 + dx * 1.35,
               pz = cz + nz * 2.75 + dz * 1.35;
@@ -2267,15 +2122,10 @@ export class Props {
           const bay: Bay = { cx, cz, dx, dz, nx, nz, run };
           if (occupied && fits(cx, cz, yaw)) {
             parked.push(cx, cz, yaw);
-            // every random draw happens here, in the same order, wherever the car ends up: the cars after it
-            // keep their looks and every takeable keeps its id
             const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
             let car: ParkedCar;
             if (r() < 0.13) car = { kind: "mound", pc: paint, yawJitter: (r() - 0.5) * 0.1, cable: false };
             else {
-              // what is parked here: small delivery vans, pickups, and 8 car body styles (rental
-              // crossovers by the hotels); the style + extras ride on the paint (paintForVariant), so the drivable
-              // car you take from this bay, and every other client, agree
               const kr = r();
               const kind = kr < 0.12 ? "van" : kr < 0.19 ? "pickup" : "car";
               let pc = paint;
@@ -2293,7 +2143,6 @@ export class Props {
               car = { kind, pc, yawJitter, cable: r() < 0.45 };
             }
             if (this.carBlocksDoor(car, bay)) {
-              // in front of a door: the id is kept, the car goes to a free bay once every bay is known
               const id = this.takeRecs.length;
               this.takeRecs.length = id + 1;
               moved.push({ car, bay, id });
@@ -2303,7 +2152,6 @@ export class Props {
         });
       }
     });
-    // the cars that stood in front of a door: the nearest empty bay where they fit, else where they were
     const used = new Set<Bay>();
     for (const m of moved) {
       let best: Bay | null = null,
@@ -2325,7 +2173,6 @@ export class Props {
     }
   }
 
-  /** The drawn car's centre and reach: longer bodies sit a bit further from the road so their tails stay off it. */
   private carFoot(car: ParkedCar): { back: number; front: number; reach: number; hw: number } {
     if (car.kind === "mound") return { back: 0, front: 2.35, reach: 2.4, hw: 1.0 };
     const sh = car.kind === "car" ? vehicleShape("car", carVariant("#" + car.pc.getHexString())) : vehicleShape(car.kind, 1);
@@ -2339,19 +2186,15 @@ export class Props {
     return this.keep.hitBox(bay.cx + bay.nx * ft.back, bay.cz + bay.nz * ft.back, Math.atan2(bay.nx, bay.nz), ft.hw, ft.reach);
   }
 
-  /** Put a parked car in a bay. id < 0: a new takeable; else the id reserved for it. cable: run the heater cable. */
   private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean): void {
     const { cx, cz, dx, dz, nx, nz, run } = bay;
-    // nose towards the heater post (away from the road)
     const yaw = Math.atan2(nx, nz);
     if (car.kind === "mound") {
       const { proto, foot } = snowedInProto("#" + car.pc.getHexString(), id >= 0 ? id : this.takeRecs.length);
       const yw = yaw + car.yawJitter;
-      // on the drawn pad, like the parked cars
       this.put(proto, cx, cz, yw, { paint: car.pc, dy: PAD_DECK });
       this.takeable("mound", true, -1, id);
       this.count("snowedInCars");
-      // the box lies under the drawn snow (turned half a turn, as the prop is) and you stand on the snow's own heights
       this.q.addBox(cx - Math.sin(yw) * foot.zc, cz - Math.cos(yw) * foot.zc, foot.hw, foot.hd, yw, foot.top, 5, foot.grid);
       this.avoid.push(cx, cz, 3);
       return;
@@ -2360,10 +2203,9 @@ export class Props {
     const ft = this.carFoot(car);
     const px0 = cx + nx * ft.back,
       pz0 = cz + nz * ft.back;
-    this.put(carProto(kind, car.pc), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK }); // wheels on the drawn pad
+    this.put(carProto(kind, car.pc), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
     this.takeable(kind, true, -1, id);
     this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
-    // engine-heater cable to the post (only in the bay the car was dealt: a moved car's bay may have no post)
     if (cable && car.cable) {
       const gy = this.y(cx, cz);
       const a = new THREE.Vector3(cx + nx * (ft.front - 0.05), gy + 0.62, cz + nz * (ft.front - 0.05));
@@ -2378,18 +2220,15 @@ export class Props {
         this.m.identity(),
       );
     }
-    // roof / bonnet heights (sim/climbShape.ts, CK.van / pickup / car); the box follows the drawn car
     const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
     const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
     this.q.addBox(px0, pz0, 0.95, 2.3, yaw, parkH, parkCk);
     this.avoid.push(cx, cz, 3);
   }
 
-  // ---------------------------------------------------------------- snowbanks
   private placeSnowbanks(): void {
     const r = rng(51);
     const crossKinds = new Set(["main", "street", "service", "path"]);
-    // profile across the bank: [offset from road edge (scaled by width), height factor, normal (out, up)]
     const PROF: [number, number, number, number][] = [
       [0.0, 0.0, -0.75, 0.66],
       [0.3, 0.72, -0.55, 0.83],
@@ -2432,7 +2271,6 @@ export class Props {
             flush();
             return;
           }
-          // smooth random height along the road
           const s = run.length + phase;
           const h = H * (0.75 + 0.18 * Math.sin(s * 0.37) + 0.12 * Math.sin(s * 1.13 + 2.0) + 0.06 * (r() - 0.5));
           run.push({ x, z, nx, nz, h });
@@ -2456,7 +2294,6 @@ export class Props {
     const n = run.length;
     for (let i = 0; i < n; i++) {
       const s = run[i];
-      // taper the ends
       const taper = Math.min(1, (i + 0.3) / 2, (n - 1 - i + 0.3) / 2);
       for (let k = 0; k < np; k++) {
         const [d, hk, no, nu] = PROF[k];
@@ -2475,21 +2312,18 @@ export class Props {
       for (let k = 0; k < np - 1; k++) {
         const a = base + i * np + k,
           c = a + np;
-        // winding: we want normals facing up/outwards; orientation depends on side, so emit both consistently
         const ax = run[i].x,
           az = run[i].z,
           bx = run[i + 1].x,
           bz = run[i + 1].z;
-        const along = (bx - ax) * run[i].nz - (bz - az) * run[i].nx; // sign of cross(along, n)
+        const along = (bx - ax) * run[i].nz - (bz - az) * run[i].nx;
         if (along > 0) b.idx.push(a, a + 1, c, a + 1, c + 1, c);
         else b.idx.push(a, c, a + 1, a + 1, c, c + 1);
       }
   }
 
-  // ---------------------------------------------------------------- benches, bins, signs, bike racks, decorated trees
   private placeStreetFurniture(): void {
     const r = rng(61);
-    // along streets in the village
     this.f.roads.forEach((road, ri) => {
       if (road.kind !== "main" && road.kind !== "street" && road.kind !== "path") return;
       walkPolyline(road.points, road.kind === "path" ? 70 : 55, 10 + r() * 30, (x, z, dx, dz, i) => {
@@ -2501,14 +2335,14 @@ export class Props {
         const off = road.width / 2 + (road.kind === "path" ? 1.0 : 2.9);
         const px = x + nx * off,
           pz = z + nz * off;
-        const yaw = Math.atan2(-nx, -nz); // face the road
+        const yaw = Math.atan2(-nx, -nz);
         const what = r();
         if (what < 0.45) {
           if (!this.free(px, pz, 1.0, 0.4)) return;
           const fur = r() < 0.45 && dc < 450;
           this.kBegin(px, pz);
           this.put(fur ? P.benchFur : P.benchSnow, px, pz, yaw);
-          this.q.addBox(px, pz, 0.9, 0.3, yaw, 0.85); // bench
+          this.q.addBox(px, pz, 0.9, 0.3, yaw, 0.85);
           this.kEnd("bench", 0.35, yaw, 0.85);
           this.occ.add(px, pz, 1.0);
           this.count("benches");
@@ -2517,7 +2351,7 @@ export class Props {
           if (r() < 0.6 && this.free(bx, bz, 0.35, 0.3)) {
             this.kBegin(bx, bz);
             this.put(P.bin, bx, bz, yaw);
-            this.q.addCircle(bx, bz, 0.3, 1.05); // bin
+            this.q.addCircle(bx, bz, 0.3, 1.05);
             this.kEnd("bin", 0.3);
             this.occ.add(bx, bz, 0.4);
             this.count("bins");
@@ -2526,18 +2360,17 @@ export class Props {
           if (!this.free(px, pz, 0.4, 0.3)) return;
           this.kBegin(px, pz);
           this.put(P.bin, px, pz, yaw);
-          this.q.addCircle(px, pz, 0.3, 1.05); // bin
+          this.q.addCircle(px, pz, 0.3, 1.05);
           this.kEnd("bin", 0.3);
           this.occ.add(px, pz, 0.4);
           this.count("bins");
         } else if (what < 0.72 && road.kind !== "path" && dc < 600) {
           if (!this.free(px, pz, 1.8, 0.4)) return;
           this.put(P.bikeRack, px, pz, yaw);
-          this.q.addBox(px, pz, 1.45, 0.28, yaw, 0.7); // hoops at knee height in a snow mound
+          this.q.addBox(px, pz, 1.45, 0.28, yaw, 0.7);
           this.occ.add(px, pz, 2.0);
           this.count("bikeRacksBuried");
         } else if (what < 0.86 && dc < 550) {
-          // decorated village spruce
           const tx = x + nx * (off + 1.5),
             tz = z + nz * (off + 1.5);
           if (!this.free(tx, tz, 1.4, 0.8)) return;
@@ -2545,7 +2378,6 @@ export class Props {
         }
       });
     });
-    // street-name signs at the start of streets, direction signs at main-road junctions
     let dirN = 0;
     this.f.roads.forEach((road, ri) => {
       if (road.kind !== "street" && road.kind !== "main") return;
@@ -2558,20 +2390,18 @@ export class Props {
       const off = road.width / 2 + 1.3;
       const px = x0 + dx * 6 - dz * off,
         pz = z0 + dz * 6 + dx * off;
-      if (road.kind === "street" && this.f.busStops && !road.name) return; // unnamed way: no name post
+      if (road.kind === "street" && this.f.busStops && !road.name) return;
       if (!this.free(px, pz, 0.4, 0.4)) return;
-      const yaw = Math.atan2(dz, -dx) + Math.PI / 2; // board parallel to the road
+      const yaw = Math.atan2(dz, -dx) + Math.PI / 2;
       const gy = this.y(px, pz);
       this.kBegin(px, pz);
       this.put(P.pole(3.0, 0.045), px, pz, 0);
       if (road.kind === "street") {
-        // the street's real OSM name (old data without names: the generic list)
         if (this.f.busStops) {
           if (road.name) this.signQuad(labelKey.street(road.name), 1.5, 0.31, px, pz, gy + 2.75, yaw);
         } else this.signQuad("street" + (ri % STREET_NAMES.length), 1.5, 0.31, px, pz, gy + 2.75, yaw);
         this.count("streetSigns");
       } else if (this.f.busStops) {
-        // finger boards pointing at real targets, straight-line distances (src/world/realSigns.ts)
         void dirN;
         dirBoards(x0, z0, ri).forEach((bd, j) => this.fingerBoard(bd.label, bd.brown, px, pz, gy + 2.75 - j * 0.45, bd.tx, bd.tz));
         this.count("directionSigns");
@@ -2586,7 +2416,6 @@ export class Props {
     });
   }
 
-  // ---------------------------------------------------------------- cabins and houses: sleds, snowmobiles, snowmen, fences, moloks
   private placeYards(): void {
     const r = rng(71);
     const molokDone: [number, number][] = [];
@@ -2604,17 +2433,17 @@ export class Props {
           if (this.free(x, z, 0.5, 0.3)) {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.4);
             this.takeable("kicksled", false);
-            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35); // step up onto the runners
+            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35);
             this.occ.add(x, z, 0.6);
             this.count("kickSleds");
           }
         } else if (roll < 0.48 && dc > 250) {
           const [x, z] = at(-(4 + r() * 2), 3.5);
           if (this.free(x, z, 1.3, 0.5)) {
-            const sy = yawOut + (r() < 0.5 ? 0.4 : -2.6); // the collision box turns with the sled (was: yawOut, ~25° off)
+            const sy = yawOut + (r() < 0.5 ? 0.4 : -2.6);
             this.put(P.snowmobile, x, z, sy, { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111", "#e8e8e8", "#2a8a3a"][Math.floor(r() * 6)]) });
             this.takeable("snowmobile", true);
-            this.q.addBox(x, z, 0.5, 1.3, sy, 1.0); // snowmobile
+            this.q.addBox(x, z, 0.5, 1.3, sy, 1.0);
             this.occ.add(x, z, 1.4);
             this.avoid.push(x, z, 2);
             this.count("snowmobiles");
@@ -2624,7 +2453,7 @@ export class Props {
           if (this.free(x, z, 0.8, 0.8)) {
             this.kBegin(x, z);
             this.put(P.snowman[Math.floor(r() * 4)], x, z, yawOut + (r() - 0.5));
-            this.q.addCircle(x, z, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck); // a snowman: 1.6 m, slippery
+            this.q.addCircle(x, z, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
             this.kEnd("snowman", 0.5);
             this.occ.add(x, z, 0.9);
             this.avoid.push(x, z, 1.5);
@@ -2641,7 +2470,6 @@ export class Props {
           }
         }
         if (r() < 0.25) this.fire(...at(-1.4, 1.2), "candle", r());
-        // split-rail fence across the front yard, leaving the path to the door open
         if (r() < 0.22) {
           const fo = 7 + r() * 3;
           for (let s = -9; s <= 9; s += 2.1) {
@@ -2650,16 +2478,13 @@ export class Props {
             if (!this.free(x, z, 1.0, 0.6)) continue;
             this.kBegin(x, z);
             this.put(P.fence, x, z, yawOut + Math.PI);
-            // a wooden fence blocks: walkers, slow skiers, animals. Inside kBegin / kEnd, so a car or a fast
-            // skier that knocks the segment over also removes its box. The door path (|s| < 2) stays open.
-            this.q.addBox(x, z, 1.05, 0.1, yawOut + Math.PI, 1.1); // vault the fence
+            this.q.addBox(x, z, 1.05, 0.1, yawOut + Math.PI, 1.1);
             this.kEnd("fence", 0.3, yawOut + Math.PI, 1.0);
             this.occ.add(x, z, 0.9);
             this.count("fenceSegments");
           }
         }
       } else if ((d.kind === "apartments" || d.kind === "hotel") && !molokDone.some(([x, z]) => Math.hypot(x - d.x, z - d.z) < 60)) {
-        // deep-collection waste containers (molok), a Finnish courtyard staple
         for (const along of [6, -6]) {
           const [x, z] = at(along, 4.5);
           if (!this.free(x, z, 2.6, 0.6)) continue;
@@ -2667,7 +2492,7 @@ export class Props {
             const mx = x + tx * k * 1.8,
               mz = z + tz * k * 1.8;
             this.put(P.molok, mx, mz, 0);
-            this.q.addCircle(mx, mz, 0.8, 1.3); // molok lid
+            this.q.addCircle(mx, mz, 0.8, 1.3);
           }
           this.occ.add(x, z, 2.8);
           this.avoid.push(x, z, 3);
@@ -2675,20 +2500,18 @@ export class Props {
           this.count("moloks", 3);
           break;
         }
-        // kick sleds at apartment doors
         for (let k = 0; k < 2; k++) {
           const [x, z] = at(2.2 + k * 0.6, 1.4);
           if (r() < 0.5 && this.free(x, z, 0.4, 0.3)) {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
             this.takeable("kicksled", false);
-            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35); // step up onto the runners
+            if (this.lastPut) this.q.addTop(this.lastPut.x, this.lastPut.z, 0.3, 0.95, this.lastPut.yaw, 0.35);
             this.occ.add(x, z, 0.4);
             this.count("kickSleds");
           }
         }
       }
     }
-    // a few lost snowmen and sledges on open snow around the centre
     for (let i = 0; i < 60; i++) {
       const a = r() * Math.PI * 2,
         dd = 60 + r() * 600;
@@ -2697,7 +2520,7 @@ export class Props {
       if (!this.free(x, z, 0.9, 2.5)) continue;
       this.kBegin(x, z);
       this.put(P.snowman[Math.floor(r() * 4)], x, z, r() * 6.28);
-      this.q.addCircle(x, z, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck); // a snowman: 1.6 m, slippery
+      this.q.addCircle(x, z, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
       this.kEnd("snowman", 0.5);
       this.occ.add(x, z, 0.9);
       this.avoid.push(x, z, 1.5);
@@ -2705,7 +2528,6 @@ export class Props {
     }
   }
 
-  // ---------------------------------------------------------------- snow cannons
   private placeSnowCannons(): void {
     const r = rng(81);
     this.f.pistes.forEach((p: PisteData, pi) => {
@@ -2718,12 +2540,10 @@ export class Props {
         const cx = x - dz * side * off,
           cz = z + dx * side * off;
         if (this.occ.hit(cx, cz, 2) || this.q.nearBuilding(cx, cz, 2) || this.q.isOnRoad(cx, cz)) return;
-        // aim across and down the piste
         const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
         const lance = r() < 0.3;
         this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
         if (!lance) {
-          // snow pile 2.2 m in front, sitting on (and tilted to) the ground there
           const sx = cx + Math.sin(yaw) * 2.2,
             sz = cz + Math.cos(yaw) * 2.2;
           const n = this.hf.normalAt(sx, sz, new THREE.Vector3());
@@ -2745,7 +2565,6 @@ export class Props {
     this.count("activeCannons", this.sprays.length / 5);
   }
 
-  // ---------------------------------------------------------------- Christmas lights on eaves
   private placeEaveLights(): void {
     const r = rng(91);
     for (const e of this.town.eaves) {
@@ -2755,7 +2574,6 @@ export class Props {
     this.count("christmasBulbs", this.xmasPos.length / 3);
   }
 
-  // ---------------------------------------------------------------- build meshes
   private build(glowU: GlowUniforms): void {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
@@ -2768,7 +2586,6 @@ export class Props {
     });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
     this.signMat = signMat;
-    // board face + pins: same lit-sign look, own texture; pins cut out with alphaTest
     this.sm.texture.anisotropy = 8;
     this.mapMat = new THREE.MeshLambertMaterial({
       map: this.sm.texture,
@@ -2785,7 +2602,6 @@ export class Props {
       alphaTest: 0.5,
     });
     applyGlow(this.pinMat, glowU, this.hf.half, { scale: 0.8 });
-    // same look as the signs, plus the cloth flutter
     const flagMat = new THREE.MeshLambertMaterial({
       map: this.atlas.texture,
       emissiveMap: this.atlas.texture,
@@ -2796,7 +2612,6 @@ export class Props {
     applyFlagCloth(flagMat, "world", { L: 1.8 });
     this.flagMat = flagMat;
     {
-      // the same look for the simulated near copies (render/flagSim.ts mirrors the night tweaks)
       const simMat = new THREE.MeshLambertMaterial({
         map: this.atlas.texture,
         emissiveMap: this.atlas.texture,
@@ -2876,7 +2691,6 @@ export class Props {
     add(this.flameB, flameMat, "flames", 5);
     this.chunks = [...chunks.values()];
 
-    // Christmas bulbs: one Points object, and on low graphics one per yard chunk for the dressing's strings
     if (this.xmasPos.length || this.yardBulbs?.size) {
       const m = new THREE.PointsMaterial({
         size: 0.42,
@@ -2888,13 +2702,10 @@ export class Props {
         sizeAttenuation: true,
         toneMapped: false,
       });
-      // keep tiny far bulbs from vanishing entirely
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
       };
       this.xmasMat = m;
-      // one parent for every bulb object: the season (season/mount.ts) switches "christmas-lights" off out of
-      // season, which then holds for the yard chunks too while their own visibility follows the camera
       const bulbs = new THREE.Group();
       bulbs.name = "christmas-lights";
       this.group.add(bulbs);
@@ -2921,7 +2732,7 @@ export class Props {
   setNight(n: number): void {
     this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
-    this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n; // a touch brighter: it is read up close
+    this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n;
     this.solidMat.color.setScalar(1 + 0.25 * n);
     if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
   }
@@ -2937,7 +2748,6 @@ export class Props {
   }
 }
 
-// ---------------------------------------------------------------- shared prototype instances
 const WARM = [C("#ffd890"), C("#ffe2a8"), C("#ffc870")].map((c) => c.multiplyScalar(1.6));
 const MULTI = [C("#ff3030"), C("#30ff60"), C("#3a7bff"), C("#ffd030"), C("#ff60d0")].map((c) => c.multiplyScalar(1.5));
 
@@ -2993,5 +2803,4 @@ const P = {
   reindeer: reindeerSculptureProto(),
   iceBar: iceBarProto(),
 };
-// unused type import guard
 export type { DoorInfo, RoadData };

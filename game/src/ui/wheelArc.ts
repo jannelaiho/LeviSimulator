@@ -12,7 +12,6 @@
 export function arcEdges(n: number, rx: number, ry: number, steps = 720): number[] {
   const out: number[] = [];
   if (n <= 0) return out;
-  // cumulative length along the curve from the top, sampled
   const cum = new Float64Array(steps + 1);
   for (let i = 1; i <= steps; i++) {
     const a = ((i - 0.5) / steps) * Math.PI * 2;
@@ -20,7 +19,6 @@ export function arcEdges(n: number, rx: number, ry: number, steps = 720): number
   }
   const total = cum[steps];
   const at = (len: number): number => {
-    // len may be negative (the edge before slot 0) or past the end: wrap into [0, total)
     const turns = Math.floor(len / total);
     const l = len - turns * total;
     let lo = 0,
@@ -37,7 +35,6 @@ export function arcEdges(n: number, rx: number, ry: number, steps = 720): number
   return out;
 }
 
-/** The slot whose edges hold parametric angle a (any turn), given arcEdges' list. */
 export function slotAtEdges(edges: readonly number[], a: number): number {
   const n = edges.length - 1;
   if (n <= 0) return -1;

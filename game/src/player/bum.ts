@@ -14,8 +14,8 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import { ROLE_LABEL, type Role } from "../npc/talk";
-import { actionById, aimAt, PRIORITY, registerAction } from "./actions"; // actionById
-import { isSmoker, smokeClock, smokingPose } from "../npc/smoking"; // the visible smokers
+import { actionById, aimAt, PRIORITY, registerAction } from "./actions";
+import { isSmoker, smokeClock, smokingPose } from "../npc/smoking";
 import { cueHand } from "../hands/cue";
 
 /** roles you can ask at all (kids, animals, drivers, a shot animal: never) */
@@ -54,9 +54,7 @@ export class Bum {
   private ids = new WeakMap<Body, number>();
   private nextId = 1;
   private seenSeq = 0;
-  /** who was asked last (for the subtitle position) */
   private asked: Body | null = null;
-  /** an NPC asking you for one right now */
   private asker: { b: Body; until: number } | null = null;
   private askCd = 60 + Math.random() * 120;
   private v = new THREE.Vector3();
@@ -70,16 +68,14 @@ export class Bum {
     };
     registerAction({
       id: "bum",
-      priority: PRIORITY.talk + 5, // just above "Talk to": only for smokers, only when you're out
+      priority: PRIORITY.talk + 5,
       focus: "mobile",
       label: (s) => {
         const c = s.carry;
         if (c?.smoke || (c?.cigs ?? 0) > 0) return null;
         const n = near(s);
-        return n && this.smokingNow(n.body) ? "Bum a cigarette" : null; // only at someone visibly smoking (others: the talk menu)
+        return n && this.smokingNow(n.body) ? "Bum a cigarette" : null;
       },
-      // the same person as "Talk to": Hold E is still talk's own hold (the social menu: invite · give, say
-      // goodbye to a companion); without it a smoking companion's menu could not be opened at all
       holdLabel: (s) => actionById("talk")?.holdLabel?.(s) ?? null,
       hold: (s, c) => actionById("talk")?.hold?.(s, c),
       release: (s, c) => actionById("talk")?.release?.(s, c),
@@ -125,32 +121,28 @@ export class Bum {
       },
       aim: (s) => {
         const a = this.asking(s);
-        return a ? Math.max(0.95, aimAt(s.player.x, s.player.z, s.player.yaw, a.x, a.z)) : 0; // they came to you: it's what E means now
+        return a ? Math.max(0.95, aimAt(s.player.x, s.player.z, s.player.yaw, a.x, a.z)) : 0;
       },
       at: () => (this.asker ? { x: this.asker.b.x, y: this.asker.b.y, z: this.asker.b.z } : null),
     });
   }
 
-  /** a stable per-session id for a body (the sim's per-person cooldown key) */
   idOf(b: Body): number {
     let id = this.ids.get(b);
     if (!id) this.ids.set(b, (id = this.nextId++));
     return id;
   }
 
-  /** next to a bar / club door (the smoking area) */
   private atBar(x: number, z: number, r = 18): boolean {
     for (const v of this.o.world.features.venues) if ((v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - x, v.door[1] - z) < r) return true;
     return false;
   }
 
-  /** Smokes? Fixed per person (src/npc/smoking.ts isSmoker: the same trait that makes them visibly smoke). */
   smoker(b: Body): boolean {
     if (!b.role || NEVER_SMOKE.has(b.role) || b.kind === "kid" || !ASKABLE.has(b.role)) return false;
     return isSmoker(b);
   }
 
-  /** visibly smoking right now (a cigarette in hand) */
   smokingNow(b: Body): boolean {
     return this.smoker(b) && smokingPose(b, smokeClock.t) > 0;
   }
@@ -188,7 +180,6 @@ export class Bum {
     this.o.npcs.bubbles.say(text, this.v.set(b.x, b.y + b.h + 0.25, b.z), { who });
   }
 
-  /** an NPC outside a bar asks you for one: debug / tests force it with force = true */
   npcAsksPlayer(s: SimState, force = false): boolean {
     const p = s.player;
     const c = s.carry;
@@ -196,7 +187,6 @@ export class Bum {
     let best: Body | null = null,
       bd = 4;
     for (const b of this.o.npcs.bodies) {
-      // only someone who can stop and wait for the answer
       if (!b.role || !ASKABLE.has(b.role) || NEVER_SMOKE.has(b.role) || b.kind === "kid" || b.fight || !b.holdTalk) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
@@ -218,18 +208,14 @@ export class Bum {
     return true;
   }
 
-  /** every frame (main.ts): the answer as a subtitle; now and then an NPC asks you */
   update(dt: number, s: SimState, paused: boolean): void {
     const b = s.carry?.bum;
     if (b && b.seq !== this.seenSeq) {
       if (this.asked && b.line) this.say(this.asked, b.line);
-      // they hand it over (lit for you when your hands are free: then it goes to your lips, not a pocket)
       if (this.asked && b.ok) cueHand({ kind: "take", item: "cig", body: this.asked, pocket: !s.carry?.smoke });
       this.seenSeq = b.seq;
     }
     if (paused) return;
-    // The asker waits for your answer, stopped and facing you: onTalk stops them for about 5 s and the ask lasts 9 s,
-    // and they walked off out of reach while you read the prompt. Once you walk away or go in, they go on.
     if (this.asker) {
       const w = this.asking(s);
       if (w) w.holdTalk?.(1);

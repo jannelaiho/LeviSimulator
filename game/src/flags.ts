@@ -17,62 +17,33 @@
  * override build therefore does not cover: JOIN_ENABLED, ACHIEVEMENTS_ENABLED and DAILY_ENABLED (which
  * leaderboards the Worker accepts, src/scores/boards.ts) and VOICE_ENABLED (whether the Worker relays voice).
  */
-// ---- Held back: off in production until the feature is finished
 
-/** Open-area dressing (src/world/openYards): seeded furniture and life in courtyards, squares, car parks and village gaps. */
 export const YARDS_ENABLED: boolean = true;
-/** Worn winter street surfaces (src/world/streets.ts: wear map and road shader layer). */
 export const STREETS_ENABLED: boolean = true;
-/** Tuikkuu, the panorama restaurant on the fell's north shoulder (src/world/tuikku.ts, src/interiors/tuikku.ts, src/tuikku). Off = the plain venue building. */
 export const TUIKKU_ENABLED: boolean = true;
-/** Things that do something: warmth from fires, usable yard props, readable trail maps and boards, the Rahaa ATM and vending machines (src/things). */
 export const THINGS_ENABLED: boolean = true;
-/** Board the buses (src/bus) and join the happenings (src/events/join.ts). */
 export const JOIN_ENABLED: boolean = true;
-/** "Get there": prompts that suggest going to another player offer a taxi there or a paid beam. Off = the old prompts. */
 export const MEETUP_ENABLED: boolean = true;
-/** Steel stairs and wall ladders up to the roofs of some buildings (src/roofstairs): walk up, look around, try not to slide off. */
 export const ROOFSTAIRS_ENABLED: boolean = true;
-/** One wheel with Gear and Emotes tabs and stacks of similar gear (src/player/tabWheel.ts): Y, I and the touch buttons open it. Off = two wheels that swap in place. */
 export const ONEWHEEL_ENABLED: boolean = true;
-/** The reworked minimap and big map (src/maps): a pale piste-and-town map with names, icons, a waypoint and a target arrow. Off = the old maps. */
 export const MAPREWORK_ENABLED: boolean = true;
-/** Dropping weapons and other things for anyone to pick up (src/drops): G on the equipment wheel, E to pick up; the room decides who gets it. */
 export const DROPS_ENABLED: boolean = true;
 
-// ---- Live: on in production
-
-/** Contextual movement guides outside vehicles. */
 export const CONTEXT_HINTS_ENABLED: boolean = true;
-/** Interaction marks (src/marks): a small quiet sign over nearby counters, machines, lift gates, games, boards and doors. */
 export const MARKS_ENABLED: boolean = true;
-/** Proximity voice chat (src/voice, lazy chunk; players opt in). Also the Worker's switch (worker/voice.ts VOICE_SERVER_ON). */
 export const VOICE_ENABLED: boolean = true;
-/** Findable items around the world (src/loot): melee weapons, throwables, rare ranged finds, pocket things. */
 export const LOOT_ENABLED: boolean = true;
-/** "Visit Sirkka": the things-to-do phone app, map icons, brochure racks and suggestions (src/guide). */
 export const GUIDE_ENABLED: boolean = true;
-/** Achievements: tracker, toasts, the Achievements phone app, claimable rewards, the points leaderboard (lazy chunk). */
 export const ACHIEVEMENTS_ENABLED: boolean = true;
-/** Daily challenges in the Achievements app: goals, rewards, streak, the daily.streak board. Needs ACHIEVEMENTS_ENABLED. */
 export const DAILY_ENABLED: boolean = true;
-/** Bufo cards: packs, the Bufo Album phone app, hidden packs, the shop entry, the collection leaderboards. */
 export const CARDS_ENABLED: boolean = true;
-/** Leaderboards: personal bests, the Kunniataulu phone app, /api/scores submissions, "#1 taken" chat lines. */
 export const SCORES_ENABLED: boolean = true;
-/** Snowballs anywhere (scoop, throw, splats, reactions) and the Lumisota snowball fight. */
 export const SNOWBALL_ENABLED: boolean = true;
-/** The sled hill (src/sledhill): toboggans, snow tubes, NPC sledders, the speed trap. */
 export const SLEDHILL_ENABLED: boolean = true;
-/** Day trips: husky safari, reindeer sleigh ride, guided snowmobile safari, aurora hunt (src/tours). */
 export const TOURS_ENABLED: boolean = true;
-/** Riding reindeer (src/player/reindeerRide.ts): E on a reindeer to mount it. */
 export const RIDE_ENABLED: boolean = true;
-/** Climbing and vaulting on foot (src/sim/climb.ts, src/player/climb.ts). */
 export const CLIMB_ENABLED: boolean = true;
 /** Cross-country skiing: rental items, tracks, XC movement, NPCs, wire bits (src/sim/xcTrack.ts). */
 export const XC_ENABLED: boolean = true;
-/** Deterministic weather events: blizzard, cold snap, bluebird day. */
 export const WEATHER_EVENTS_ENABLED: boolean = true;
-/** The real-date season calendar: Christmas, New Year, spring and so on. */
 export const SEASON_ENABLED: boolean = true;

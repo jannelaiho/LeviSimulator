@@ -9,24 +9,18 @@ import type { RemotePlayer } from "../net/remotes";
 import { newSpeakState, SPEAK_LEVEL, type SpeakState, speakStep } from "./speaking";
 
 const ICON_PX = 96;
-/** the disc fills the icon: its diameter as a share of the icon (2 px margin each side) */
 const DISC_OF_ICON = 92 / ICON_PX;
-/** the tag's canvas is 64 px tall; its plate spans 10..54 of it (net/remotes.ts and interiors/index.ts makeTag) */
 const TAG_PLATE_OF_TAG = 44 / 64;
 const TAG_TOP_OF_TAG = 54 / 64;
-/** the disc is this many times the height of the tag's plate ... */
 const DISC_OF_PLATE = 2;
 /** ... but never smaller or larger than this share of the screen height */
 const DISC_MIN_OF_SCREEN = 0.05;
 const DISC_MAX_OF_SCREEN = 0.085;
-/** gap between the tag's plate and the disc, in disc heights */
 const GAP_OF_DISC = 0.12;
-/** fade rates (per second): in quickly, out a little slower */
 const FADE_IN = 14;
 const FADE_OUT = 7;
 /** how often players who left the room are cleared out (ms) */
 const SWEEP_MS = 1000;
-/** the game's sign yellow and ink (src/ui/style.css --sign, --ink) */
 const SIGN = "#ffc400";
 const INK = "#11161c";
 
@@ -42,11 +36,9 @@ export interface TalkIconOptions {
   camera: THREE.PerspectiveCamera;
   /** level heard from this player this frame (RMS 0..1), 0 when not heard */
   level: (id: number) => number;
-  /** this player's name tag in the interior we are in, if they are drawn there */
   interiorTag: (id: number) => THREE.Sprite | null;
 }
 
-/** the icon with 1, 2 or 3 sound arcs lit (the others drawn faint, so the shape does not jump) */
 function drawIcon(arcs: number): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
   cv.width = ICON_PX;
@@ -54,7 +46,6 @@ function drawIcon(arcs: number): THREE.CanvasTexture {
   const g = cv.getContext("2d");
   if (g) {
     const c = ICON_PX / 2;
-    // a dark rim keeps the disc apart from bright snow; the yellow keeps it apart from dusk and dark walls
     g.fillStyle = INK;
     g.beginPath();
     g.arc(c, c, 46, 0, Math.PI * 2);
@@ -93,14 +84,12 @@ const _tag = new THREE.Vector3();
 const _cam = new THREE.Vector3();
 
 export class TalkIcons {
-  /** index = arcs lit - 1 */
   private readonly tex: THREE.CanvasTexture[];
   private readonly marks = new Map<number, Mark>();
   private now = 0;
   private dt = 0;
   private lastT = -1;
   private sweptT = 0;
-  /** world height of the whole screen at 1 m from the camera, this frame */
   private screenPerM = 1;
 
   constructor(private readonly o: TalkIconOptions) {
@@ -122,11 +111,9 @@ export class TalkIcons {
     }
   }
 
-  /** the mark's state for one player (tests) */
   state(id: number): { speaking: boolean; shown: boolean; opacity: number; onTag: boolean; arcs: number; px: number } {
     const m = this.marks.get(id);
     const tag = m?.sprite.parent;
-    // the disc's height on screen in CSS pixels, from its world height and distance
     let px = 0;
     if (m && tag) {
       _tag.setFromMatrixPosition(tag.matrixWorld);
@@ -143,7 +130,6 @@ export class TalkIcons {
     };
   }
 
-  /** the icon sprite for one player, if it was ever made (look scripts) */
   sprite(id: number): THREE.Sprite | null {
     return this.marks.get(id)?.sprite ?? null;
   }
@@ -152,7 +138,6 @@ export class TalkIcons {
     const level = this.o.level(id);
     let m = this.marks.get(id);
     if (!m) {
-      // nothing is built for a player until they are first heard
       if (level <= SPEAK_LEVEL) return;
       m = this.make();
       this.marks.set(id, m);
@@ -175,9 +160,7 @@ export class TalkIcons {
     const tagH = tag.scale.y;
     const disc = Math.min(DISC_MAX_OF_SCREEN * screenH, Math.max(DISC_MIN_OF_SCREEN * screenH, DISC_OF_PLATE * TAG_PLATE_OF_TAG * tagH));
     const icon = disc / DISC_OF_ICON;
-    // the parent's scale (the tag's, 4 h by h) multiplies in: divide it out
     m.sprite.scale.set(icon / tag.scale.x, icon / tagH, 1);
-    // a negative anchor lifts the icon in screen space above the tag's plate, however the camera is tilted
     m.sprite.center.set(0.5, -(TAG_TOP_OF_TAG * tagH + GAP_OF_DISC * disc - (icon - disc) / 2) / icon);
     m.sprite.visible = true;
     m.mat.opacity = m.fade * (tag.material as THREE.SpriteMaterial).opacity;

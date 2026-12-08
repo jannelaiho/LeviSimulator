@@ -1,11 +1,9 @@
 // bus, part 2 of 2: the torchlight descent. A takes a torch at the top, B sees it lit, a fall puts it out,
-// and the instructors gathered at the bottom are not solid.
 import { check, finish, until, untilNode, shot, worldTo, sharedClock } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openPair } from "../helpers/bus.mjs";
 const { browser, A, B, tp, prompt } = await openPair();
 
-// ---- torchlight descent: A takes a torch at the top, B sees it
 await sharedClock(A);
 const torch = await A.evaluate(() => {
   const r = window.__levi.events.rules;
@@ -16,8 +14,6 @@ const torch = await A.evaluate(() => {
 });
 if (check(!!torch, "a torchlight descent is on the plan")) {
   for (const P of [A, B]) await worldTo(P, torch.start - 6);
-  // a spot by the top with nothing lying at your feet: a found item there takes E first, by design (src/loot, which
-  // stocks the spots around the player: go there first, then look)
   await tp(A, torch.x + 3, torch.z + 3, 0);
   await until(A, () => {
     const l = window.__levi.loot;
@@ -25,7 +21,6 @@ if (check(!!torch, "a torchlight descent is on the plan")) {
   });
   await A.waitForTimeout(800);
   const spot = await A.evaluate(({ x, z }) => {
-    // the torch is offered within 30 m of the top: of a ring of spots there, the one furthest from any find (a
     // player put on the slope slides a few metres before stopping)
     const items = window.__levi.loot?.debug().list ?? [];
     let best = [x + 3, z + 3],
@@ -59,12 +54,10 @@ if (check(!!torch, "a torchlight descent is on the plan")) {
   );
   check(!!seenT, "B sees A's lit torch (join code, torch drawn in the hand)");
   await shot(B, "torch_seen");
-  // a fall puts it out
   await A.evaluate(() => {
     window.__levi.state.player.mode = "crashed";
   });
   check(!!(await until(A, () => !window.__join.ev.torch?.lit, null, 3000)), "a fall puts the torch out");
-  // the instructors' half circle at the bottom is no body: a torch bearer arriving there at speed is not knocked down
   await worldTo(B, (torch.start + Math.ceil(torch.dur * 0.85)) % 1440);
   await tp(B, torch.bx, torch.bz + 16, 0);
   const end = await untilNode(

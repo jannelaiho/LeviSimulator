@@ -6,7 +6,6 @@ import { defineFeature } from "../features/context";
 import { CoatGlue } from "./coatCheck";
 
 export default defineFeature("coat", {
-  // after pee: its lines are appended to the top-left HUD panel, whose order follows mount order
   after: ["interiors", "net", "pee"],
   mount(ctx) {
     const coat = new CoatGlue({

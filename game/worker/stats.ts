@@ -36,10 +36,10 @@ import {
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
 import { VOICE_SERVER_ON } from "./voice";
-import STATS_PAGE from "./stats.html"; // text module (wrangler default rule for *.html)
+import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
-export const STATS_BUDGET_ROOM = "~voice-budget"; // read-only use here (worker/voice.ts BUDGET_ROOM)
+export const STATS_BUDGET_ROOM = "~voice-budget";
 const REPORT_MIN_MS = 60_000;
 const FORCED_MIN_MS = 1_000;
 const HEARTBEAT_MS = 5 * 60_000;
@@ -51,9 +51,6 @@ export interface StatsEnv {
   VOICE_DAY_GB?: string;
 }
 
-// ------------------------------------------------------------------ room side
-
-/** hello field 5 (src/net/client.ts): [touch 0|1, phone 0|1, gfx 0 low · 1 medium · 2 high · -1 unknown, build id] */
 export function helloInfo(v: unknown): { dev: string; gfx: string; ver: string } {
   if (!Array.isArray(v)) return { dev: "unknown", gfx: "unknown", ver: "unknown" };
   const dev = v[1] === 1 ? "phone" : v[0] === 1 ? "tablet" : v[0] === 0 ? "desktop" : "unknown";
@@ -62,7 +59,6 @@ export function helloInfo(v: unknown): { dev: string; gfx: string; ver: string }
   return { dev, gfx, ver };
 }
 
-/** what survives hibernation: the room stashes it in one socket attachment (free, no storage write) */
 export interface StatsSnap {
   a: Agg;
   d: boolean;
@@ -71,10 +67,6 @@ export interface StatsSnap {
   p: number;
 }
 
-/**
- * One per Room: the pending delta. Hibernation drops a room's memory, so after every change the room stashes
- * snapshot() in one player's socket attachment (Room.stStash) and restore()s it on wake-up.
- */
 export class StatsPend {
   private a: Agg = emptyAgg();
   private dirty = false;
@@ -86,7 +78,6 @@ export class StatsPend {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private env: StatsEnv;
   private ctx: DurableObjectState;
-  /** called after every change (the room stashes snapshot()) */
   onChange: () => void = () => {};
 
   constructor(env: StatsEnv, ctx: DurableObjectState) {
@@ -107,9 +98,7 @@ export class StatsPend {
       this.last = Number(s.l) || 0;
       this.lastOn = Number(s.o) || 0;
       this.pk = Number(s.p) || 0;
-    } catch {
-      /* start fresh */
-    }
+    } catch {}
   }
 
   private get on(): boolean {
@@ -127,7 +116,6 @@ export class StatsPend {
     }
   }
 
-  /** a hello was accepted; ghost = it replaced its own stale socket */
   join(info: unknown, tok: string | undefined, ghost: boolean): void {
     if (!this.on) return;
     try {
@@ -168,7 +156,6 @@ export class StatsPend {
     }
   }
 
-  /** Called on room traffic / joins / leaves with the current player count; sends a report when one is due. */
   tick(room: string, online: number, force = false): void {
     if (!this.on || !room) return;
     try {
@@ -177,7 +164,6 @@ export class StatsPend {
       const since = now - this.last;
       const changed = this.dirty || online !== this.lastOn;
       if (force && since < FORCED_MIN_MS) {
-        // the room just emptied right after a report: one short retry so "online now" does not stick (memory only)
         if (!this.retry) this.retry = setTimeout(() => ((this.retry = null), this.tick(room, 0, true)), FORCED_MIN_MS - since + 50);
         return;
       }
@@ -203,12 +189,9 @@ export class StatsPend {
   }
 }
 
-// ------------------------------------------------------------------ ledger side ("~stats" Room instance; DO-to-DO only)
-
 const H = "h:";
 const D = "d:";
 
-/** POST /stats-add: one room report. */
 export async function statsAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
   let r: Report;
   try {
@@ -240,7 +223,6 @@ async function prune(storage: DurableObjectStorage, now: number): Promise<void> 
   }
 }
 
-/** GET /stats-get: everything the dashboard shows (without voice). */
 export async function statsGet(storage: DurableObjectStorage): Promise<Response> {
   const now = Date.now();
   const cur: Cur = (await storage.get<Cur>("cur")) ?? { hk: "", h: emptyAgg(), rooms: {} };
@@ -267,7 +249,6 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
   });
 }
 
-/** GET /stats-voice (in the "~voice-budget" instance): the TURN ledger, read only. */
 export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): Promise<Response> {
   const st = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
   const now = Date.now();
@@ -287,8 +268,6 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
   });
 }
 
-// ------------------------------------------------------------------ worker routes: /stats and /api/stats
-
 const BASE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
   "x-robots-tag": "noindex, nofollow, noarchive",
@@ -303,7 +282,6 @@ async function keyOk(given: string, want: string): Promise<boolean> {
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
-/** Returns a response for /stats and /api/stats, or null for any other path. */
 export async function statsRoute(req: Request, env: StatsEnv, path: string): Promise<Response | null> {
   if (path !== "/stats" && path !== "/api/stats") return null;
   if (!env.STATS_KEY) return new Response("Not found", { status: 404, headers: BASE_HEADERS });

@@ -13,15 +13,11 @@ export const COMPANY_SLOGAN = '"Nature guarantees nothing. Neither do we."';
 export interface TourDef {
   id: TourId;
   name: string;
-  /** one line for the menu / app */
   blurb: string;
   price: number;
-  /** open from..to (game hours; to < from wraps past midnight) */
   from: number;
   to: number;
-  /** leaderboard id (src/scores/boards.ts) */
   board: string;
-  /** where it starts, for the waypoint label */
   startLabel: string;
 }
 
@@ -67,7 +63,6 @@ export const TOURS: Record<TourId, TourDef> = {
     startLabel: "Aurora hunt: the sled",
   },
 };
-/** aurora hunt by snowmobile sled instead of the minibus: surcharge */
 export const AURORA_SLED_EXTRA = 15;
 
 export const BOARD_DEFS = {
@@ -89,7 +84,6 @@ export const HERDER = "Antti";
 export const MUSHER = "Kaisa";
 export const AURORA_GUIDE = "Aila";
 
-/** the dogs, lead pair first */
 export const DOGS = ["Räyh", "Möly", "Pulla", "Kossu", "Nakki", "Sisu"];
 
 export const HERDER_LINES = [

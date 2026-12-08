@@ -13,10 +13,8 @@ import type { WireLook } from "../net/protocol";
 
 /** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
-/** skin indices in display order (light → deep) */
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
 export const HAIR_COLOURS = [0x151515, 0x2a1c14, 0x3a2a1e, 0x4a3426, 0x6b4a2e, 0x8a6038, 0xb89060, 0xd4b47a, 0x7a3a1e, 0xa4532a, 0x8a8a88, 0xd6d4d0];
-/** dusty technical brights + muted parkas (same mood as the NPC crowd) */
 export const JACKET_COLOURS = [
   0xc23a2c, 0xd8662a, 0xd9a92e, 0x2e8cc0, 0x24509e, 0x3a8a58, 0xa8336a, 0x5c3f96, 0xe6e4de, 0x17807c, 0x1c1f26, 0x2b3a52, 0x8a2a2e, 0x46525e, 0x3a4436,
   0xb8ae98,
@@ -32,13 +30,11 @@ export const PANTS_STYLES = ["Plain", "Cargo"];
 export const HAT_STYLES = ["Beanie", "Helmet & goggles", "Fur hat"];
 
 export interface CharLook {
-  skin: number; // index into SKIN_TONES
+  skin: number;
   hair: number;
   hairStyle: number;
   face: number;
-  /** 0.9 .. 1.1 */
   height: number;
-  /** 0.95 .. 1.18 */
   build: number;
   jacket: number;
   jacketStyle: number;
@@ -47,11 +43,9 @@ export interface CharLook {
   pantsStyle: number;
   hat: number;
   hatType: 0 | 1 | 2;
-  /** goggles pushed up on the beanie (the helmet always has goggles) */
   goggles: boolean;
   scarf: number;
   gear: number;
-  /** equipped reward ids (src/sim/progress.ts REWARDS) */
   wear: string[];
 }
 
@@ -82,7 +76,6 @@ export function randomCharLook(): CharLook {
 
 const clampN = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const colour = (v: unknown, d: number): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : d);
-/** Repair anything loaded from storage / a recovery code. */
 export function cleanCharLook(v: unknown): CharLook {
   const o = (v && typeof v === "object" ? v : {}) as Partial<CharLook>;
   const d = randomCharLook();
@@ -107,9 +100,7 @@ export function cleanCharLook(v: unknown): CharLook {
   };
 }
 
-/** What each reward changes (applied over the base look while worn). */
 export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "scarf" | "gear"; apply: (l: CharLook) => void }> = {
-  // + "gear" (skis / poles colour)
   gold_suit: { slot: "suit", apply: (l) => ((l.jacket = 0xc9a23a), (l.pants = 0xb8922f), (l.accent = 0x1c1f26), (l.jacketStyle = 2)) },
   fur_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0x7a5a3e)) },
   leather: { slot: "jacket", apply: (l) => ((l.jacket = 0x1e1714), (l.jacketStyle = 0)) },
@@ -128,7 +119,6 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 
-/** The look with worn rewards applied (only those still unlocked). */
 export function effectiveLook(l: CharLook, unlocked?: string[]): CharLook {
   const o = { ...l, wear: [...l.wear] };
   for (const id of l.wear) if (REWARD_LOOKS[id] && (!unlocked || unlocked.includes(id))) REWARD_LOOKS[id].apply(o);
@@ -151,7 +141,6 @@ function featOf(l: CharLook): number {
   return f;
 }
 
-/** Rig look for the avatar / preview (worn rewards already applied by the caller via effectiveLook). */
 export function toRigLook(l: CharLook): Look {
   const c = (n: number) => new THREE.Color(n);
   return {

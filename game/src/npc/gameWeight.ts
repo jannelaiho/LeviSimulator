@@ -11,9 +11,7 @@ export interface WeightDef {
   /** usual range, kg */
   lo: number;
   hi: number;
-  /** the heaviest there can be (a made-up but believable record) */
   rec: number;
-  /** decimals when shown */
   digits: number;
 }
 
@@ -31,16 +29,14 @@ export type WeightKind = keyof typeof GAME_KG;
 
 const TROPHY = 0.04;
 
-/** A weight for one animal, and its size next to an average one (0.93..1.07 usual, up to ~1.17 for a record). */
 export function rollWeight(kind: WeightKind, rnd: () => number = Math.random): { kg: number; size: number } {
   const w: WeightDef = GAME_KG[kind];
   const k = 10 ** w.digits;
   if (rnd() < TROPHY) {
-    // a trophy: past the usual maximum, squared so the record itself is a once-in-a-season animal
     const t = rnd() ** 2;
     return { kg: Math.round((w.hi + (w.rec - w.hi) * t) * k) / k, size: 1.07 + 0.1 * t };
   }
-  const t = (rnd() + rnd()) / 2; // most are middling
+  const t = (rnd() + rnd()) / 2;
   return { kg: Math.round((w.lo + (w.hi - w.lo) * t) * k) / k, size: 0.93 + 0.14 * t };
 }
 

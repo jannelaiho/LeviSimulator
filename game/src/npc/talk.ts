@@ -19,9 +19,8 @@ export type Role =
   | "bouncer"
   | "bartender"
   | "police"
-  | "bear" // src/npc/bear.ts
-  | "moose" // src/npc/moose.ts
-  // people + the hunting dog in the woods: src/npc/forestLife.ts
+  | "bear"
+  | "moose"
   | "hunter"
   | "herder"
   | "guide"
@@ -30,7 +29,7 @@ export type Role =
   | "camper"
   | "lost"
   | "dog"
-  | "game"; // a shot animal lying in the snow: E takes it (src/npc/forestLife.ts, src/player/hunting.ts)
+  | "game";
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -63,7 +62,6 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 const LINES: Record<Role, string[]> = {
-  // src/npc/forestLife.ts: dry Finnish woods humour
   hunter: [
     "Hare's been laughing at us since October.",
     "Orange vest. Not fashion. It's so Pekka doesn't think you're a moose.",
@@ -120,13 +118,11 @@ const LINES: Record<Role, string[]> = {
     "*a curly tail wags at you, then the dog remembers it's working*",
     "The spitz barks at a spruce. There is a bird in it. Probably.",
   ],
-  // E on a carcass (src/player/hunting.ts does the taking)
   game: [
     "(It is very still. You thank it, quietly, the way the hunters do.)",
     "(Still warm. The snow is very quiet.)",
     "(You crouch next to it. The forest waits.)",
   ],
-  // src/npc/moose.ts onTalk: a calm voice settles it a little
   moose: [
     "*chews a birch twig, slowly, at you*",
     "The moose looks at you the way a Finn looks at small talk.",
@@ -134,7 +130,6 @@ const LINES: Record<Role, string[]> = {
     "The moose regards you from a great height and goes back to its willow.",
     "Hirvi says nothing. It has said nothing for nine thousand years.",
   ],
-  // talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
   bear: [
     "*huff*",
     "The bear listens. It does not reply. Bears don't do small talk.",
@@ -262,11 +257,8 @@ LINES.reindeer = [
   "The reindeer has right of way. The reindeer ALWAYS has right of way.",
 ];
 
-/** Short random ambient chatter (no interaction needed). */
 const AMBIENT = ["Moi!", "Kippis!", "Haha!", "Brrr…", "Joo joo.", "Perkele…", "Hei!", "No niin.", "Ihana!", "Kylmä!", "Okei."];
 
-// ---------------------------------------------------------------- (content) more chatter
-// Finnish-flavoured humour; parody brands only.
 const MORE: Partial<Record<Role, string[]>> = {
   local: [
     "In Finland we have two seasons. Winter, and the green winter.",
@@ -324,7 +316,6 @@ const MORE: Partial<Record<Role, string[]>> = {
 };
 for (const k of Object.keys(MORE) as Role[]) LINES[k].push(...MORE[k]!);
 
-/** late-night / early-morning lines (21:00–04:00): aurora, cold, last kebab. */
 const NIGHT: Partial<Record<Role, string[]>> = {
   local: [
     "Look up. No, UP. Revontulet. Don't whistle.",
@@ -346,7 +337,6 @@ const NIGHT: Partial<Record<Role, string[]>> = {
   kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
 };
 
-/** Short ambient chatter, extra (content) */
 const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
 
 export function lineFor(role: Role, rng: Rng, hour?: number): string {
@@ -354,10 +344,9 @@ export function lineFor(role: Role, rng: Rng, hour?: number): string {
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
   return rng.pick(LINES[role]);
 }
-/** Speaker label for a role, capitalised for the subtitle name ("Ski instructor"). */
 export function roleName(role: Role | null | undefined): string | undefined {
   if (!role) return undefined;
-  const l = role === "partier" ? "après-skier" : role === "drunk" ? "happy tourist" : ROLE_LABEL[role]; // one speaker, short
+  const l = role === "partier" ? "après-skier" : role === "drunk" ? "happy tourist" : ROLE_LABEL[role];
   return l.charAt(0).toUpperCase() + l.slice(1);
 }
 export function ambientLine(rng: Rng): string {
@@ -368,7 +357,6 @@ export function ambientLine(rng: Rng): string {
 // of the screen (src/ui/subtitles.ts). Followed speakers show the same line in a world bubble unless a caller opts out.
 
 interface Bubble {
-  /** The cue or chat bubble projected over the speaker. */
   el: HTMLDivElement;
   width: number;
   height: number;
@@ -381,7 +369,6 @@ interface Bubble {
   key: string;
   speaker: object | number | string | null;
   pos: THREE.Vector3;
-  /** follow this getter while alive (NPC may move) */
   follow: (() => THREE.Vector3 | null) | null;
 }
 
@@ -391,32 +378,25 @@ export interface SayOpts {
   small?: boolean;
   cls?: string;
   follow?: () => THREE.Vector3 | null;
-  /** Stable identity used to keep repeated lines attached to the same speaker. */
   speaker?: object | number | string;
-  /** ambient crowd chatter: heavily rate-limited */
   ambient?: boolean;
-  /** explicit priority 0..2 (see src/ui/subtitles.ts); default from ambient / small / who */
   prio?: number;
   /** hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
-  /** Override the world bubble default (followed speakers show one). */
   worldBubble?: boolean;
 }
 
 const v = new THREE.Vector3();
-/** "Name: line" written into the text itself (event commentators, judges) */
 const NAMED = /^([A-ZÅÄÖ][\p{L}.'-]*(?: [A-ZÅÄÖ][\p{L}.'-]*)?): (.+)$/u;
 
 export class Bubbles {
   readonly root: HTMLDivElement;
-  /** where the player hears from (outdoor: set by NpcSystem); null = the camera position */
   listener: { x: number; y: number; z: number } | null = null;
   private list: Bubble[] = [];
   private cam = new THREE.Vector3();
   private hasCam = false;
   private viewportW = 0;
   private viewportH = 0;
-  /** say() is ignored until then (this set was just cleared, e.g. outdoor speech while inside a building) */
   private mutedUntil = 0;
 
   constructor(parent: HTMLElement) {
@@ -428,7 +408,6 @@ export class Bubbles {
 
   say(text: string, pos: THREE.Vector3, opts: SayOpts = {}): void {
     if (performance.now() < this.mutedUntil) return;
-    // "pow" / "stars" effect text is not speech (unused since impacts became snow puffs)
     if (opts.cls === "pow" || opts.cls === "stars") return;
     text = text.trim();
     if (!text) return;
@@ -468,7 +447,6 @@ export class Bubbles {
           b.life = Math.max(b.life, bubbleLife);
           return;
         }
-    // one cue per speaker position: retire the older line from (almost) the same spot
     for (const b of this.list)
       if ((opts.speaker !== undefined && b.speaker === opts.speaker) || b.pos.distanceToSquared(pos) < 1) {
         if (b.world) b.ttl = Math.min(b.ttl, 0.25);

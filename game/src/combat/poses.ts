@@ -38,7 +38,6 @@ export function guardArms(p: Pose, k: number): void {
   p.crouch = Math.max(p.crouch, 0.06 * k);
 }
 
-/** Boxing stance under a swing: left foot a little forward, knees soft. */
 function stance(p: Pose, k: number): void {
   p.hipL += (0.22 - p.hipL) * k;
   p.kneeL += (0.25 - p.kneeL) * k;
@@ -53,15 +52,14 @@ function stance(p: Pose, k: number): void {
  */
 export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false): number {
   const { w, s, r } = phases(m, t, slow);
-  const ext = s * (1 - r); // how far out the limb is
-  const back = w * (1 - s); // wound back
+  const ext = s * (1 - r);
+  const back = w * (1 - s);
   p.expr = 1;
   switch (m) {
     case "jab":
     case "cross":
     case "hook": {
       stance(p, 1 - r * 0.5);
-      // the other hand stays up
       const L = m !== "cross";
       if (L) {
         p.shR = 1.3;
@@ -72,9 +70,8 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
         p.elbowL = 2.35;
         p.armOutL = 0.12;
       }
-      const sg = L ? -1 : 1; // torso turns the punching shoulder forward
+      const sg = L ? -1 : 1;
       if (m === "hook") {
-        // elbow out, arm bent ~90°, swung round across
         const sh = 1.25 + 0.3 * back,
           out = 0.95 - 0.5 * ext + 0.3 * back,
           el = 1.55 - 0.2 * ext;
@@ -92,7 +89,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
         p.torsoYaw = sg * (-0.55 * back + 0.75 * ext);
         p.pelvisYaw = sg * 0.25 * ext;
       } else {
-        // the fist travels on the centre line: the arm angles in as the shoulder comes round
         const sh = 1.3 + 0.27 * ext - 0.2 * back,
           el = 2.3 - 2.18 * ext + 0.1 * back,
           out = 0.12 - 0.22 * ext;
@@ -107,7 +103,7 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
         }
         p.torsoYaw = sg * (-0.2 * back + (m === "cross" ? 0.55 : 0.3) * ext);
         p.hipL += 0.15 * ext;
-        p.kneeR += 0.15 * ext; // weight onto the front foot
+        p.kneeR += 0.15 * ext;
       }
       p.torsoPitch += 0.2 * ext;
       p.headPitch += 0.12;
@@ -119,7 +115,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
       p.elbowL = 2.0;
       p.armOutL = 0.2;
       if (s <= 0) {
-        // big telegraphed wind-up: arm way back, lean back
         p.shR = -0.4 - 0.4 * w;
         p.elbowR = 1.2;
         p.armOutR = 1.3;
@@ -129,7 +124,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
         p.kneeR += 0.25;
       } else {
         const k = 1 - r;
-        // a wide looping swing: the fist comes round from the right and crosses the centre line at impact
         p.shR = -0.8 + 2.45 * s;
         p.elbowR = 0.35 + 0.4 * (1 - s);
         p.armOutR = 1.3 - 1.2 * s + 0.15 * r;
@@ -160,7 +154,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
       return 30;
     }
     case "lowkick": {
-      // a low round kick to the thigh: hips turn, the right shin swings across low
       guardArms(p, 0.8);
       p.hipL = 0.05;
       p.kneeL = 0.3;
@@ -175,7 +168,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
       return 30;
     }
     case "pushkick": {
-      // chamber the knee high, then drive the sole straight out; lean back to keep balance
       guardArms(p, 0.7);
       p.hipL = 0.05;
       p.kneeL = 0.35 + 0.1 * ext;
@@ -191,11 +183,10 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
       p.shL += 0.15;
       p.armOutL += 0.3 * ext;
       p.armOutR += 0.3 * ext;
-      if (miss) p.rootPitch -= 0.12 * Math.sin(Math.min(1, r * 1.3) * Math.PI); // falls into the empty space
+      if (miss) p.rootPitch -= 0.12 * Math.sin(Math.min(1, r * 1.3) * Math.PI);
       return 26;
     }
     case "dropkick": {
-      // a leap: body goes flat in the air, both feet out in front, then gravity
       const air = Math.min(1, w + s);
       p.rootY = 0.55 * Math.sin(Math.min(1, t / (MOVES.dropkick.hitAt * slow * 1.6)) * Math.PI);
       p.rootPitch = 0.6 * air;
@@ -211,7 +202,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
       return 24;
     }
     case "stomp": {
-      // a prod with the boot at somebody on the ground: knee up, look down, push the sole down and away
       guardArms(p, 0.4);
       p.headPitch += 0.55;
       p.torsoPitch += 0.2;
@@ -272,7 +262,6 @@ export function reactPose(p: Pose, zone: Zone, k: number, side = 0): void {
     p.armOutL -= 0.1 * k;
     p.armOutR -= 0.1 * k;
   } else {
-    // the kicked leg buckles (right as default; side < 0 = left)
     const L = side < 0;
     if (L) {
       p.kneeL += 1.0 * k;

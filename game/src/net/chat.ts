@@ -31,7 +31,7 @@ const CSS = `
 // on-screen life of a line (ms from when it arrives here), lines shown at once, lines kept for the open log
 const CHAT_SHOW_MS = 20_000;
 const SYS_SHOW_MS = 8_000;
-const FADE_MS = 600; // matches the .ln opacity transition
+const FADE_MS = 600;
 const SHOW_MAX = 6;
 const KEEP_MAX = 30;
 const reducedMotion = (): boolean => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -69,9 +69,8 @@ export class ChatUi {
     parent.append(this.log, this.inWrap, this.status);
     this.log.addEventListener("mousedown", (e) => {
       if (this.isOpen) e.preventDefault();
-    }); // clicking the open log keeps the input focused
+    });
 
-    // Keep keys away from the game while typing (keyup still bubbles so held keys get released).
     this.input.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.isComposing) return;
@@ -94,10 +93,9 @@ export class ChatUi {
     this.isOpen = true;
     this.inWrap.classList.add("show");
     this.log.classList.add("open");
-    for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt; // recent history again; faded lines fade again on close
+    for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt;
     this.log.scrollTop = this.log.scrollHeight;
     this.input.value = prefill;
-    // focus after the current keydown finished so the opening key isn't typed
     setTimeout(() => this.input.focus(), 0);
   }
 
@@ -106,7 +104,7 @@ export class ChatUi {
     this.isOpen = false;
     this.inWrap.classList.remove("show");
     this.log.classList.remove("open");
-    this.refresh(); // expired lines fade out again
+    this.refresh();
     this.input.value = "";
     this.input.blur();
     this.onClose();
@@ -120,7 +118,7 @@ export class ChatUi {
     ln.className = `ln ${kind}`;
     const t = at === undefined ? Date.now() : at;
     if (typeof t === "number" && Number.isFinite(t) && t > 0) {
-      const ts = document.createElement("span"); // local wall-clock time the message was sent
+      const ts = document.createElement("span");
       ts.className = "ts";
       const d = new Date(t);
       ts.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -140,8 +138,6 @@ export class ChatUi {
     this.refresh();
   }
 
-  /** While closed: the newest SHOW_MAX unexpired lines stay, everything else fades and then leaves the
-   *  layout. A line that faded stays faded (until = 0) except in the open log. One timer, for the next expiry. */
   private refresh(): void {
     clearTimeout(this.fadeTimer);
     if (this.isOpen) return;

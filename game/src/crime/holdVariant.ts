@@ -8,13 +8,10 @@ import type { ContextAction } from "../player/actions";
 import type { Command, SimState } from "../sim";
 
 export interface HoldVariant<T> {
-  /** who the variant is for right now; null = the action's own hold */
   target(s: SimState): T | null;
-  /** can the hold still land on `t`, the one it was offered for at the key press */
   stillThere(s: SimState, t: T): boolean;
   label(t: T): string;
   act(s: SimState, t: T, c: Command[]): void;
-  /** `t` was out of reach by the time the hold fired */
   missed(s: SimState, t: T): void;
 }
 
@@ -40,7 +37,6 @@ export function addHoldVariant<T>(a: ContextAction, v: HoldVariant<T>, getState:
     offered = v.target(s);
     pressed0?.call(a, s);
   };
-  // getters: the variant exists only while it has someone; setters: a later (re-)decoration by the action's owner
   // replaces the original underneath, never throws
   Object.defineProperty(a, "hold", {
     configurable: true,

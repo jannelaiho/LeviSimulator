@@ -26,83 +26,62 @@ import { addHeat } from "./wanted";
 import { VEHICLE_SPECS } from "./vehicle";
 import type { DriveState } from "./driveTypes";
 
-/** act kinds */
 export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6, ladder: 7 } as const;
 
 export interface ClimbAct {
   k: number;
   t: number;
   dur: number;
-  /** start / end of the move (end of a leap = the hang spot; of a pull / onto = on the top) */
   x0: number;
   y0: number;
   z0: number;
   x1: number;
   y1: number;
   z1: number;
-  /** edge (hand) height, absolute */
   ey: number;
-  /** where the body goes up the face (hands on the edge above it) */
   fx: number;
   fz: number;
-  /** face normal (out of the thing, towards you) */
   nx: number;
   nz: number;
-  /** shape id it is on (moving vehicles carry the act along), -1 static */
   id: number;
-  /** ends badly (drunk / icy edge) */
   fail?: boolean;
-  /** vault: speed to carry on with */
   sv?: number;
-  /** slap: falling speed */
   vy?: number;
 }
 
 export interface Perch {
-  /** shape id (-1 static) */
   id: number;
-  /** last pose of the moving thing (to carry you along) and its velocity */
   px: number;
   pz: number;
   pyaw: number;
   vx: number;
   vz: number;
-  /** what it is (heat / slipping) */
   car: boolean;
   roof: boolean;
   cop: boolean;
   slick: number;
-  /** an officer already saw you up here */
   seen?: boolean;
-  /** walked / thrown off: the height you fell from (set while in the air) */
   air?: number;
-  /** thrown off a moving vehicle (lands hard at speed) */
   thrown?: boolean;
-  /** the momentum you were thrown with (kept while airborne: no air control against it) */
   tvx?: number;
   tvz?: number;
 }
 
 export type ClimbCommand = { type: "climbSeen" };
 
-/** fed by the render glue every frame (src/player/climb.ts): moving things the sim does not own (tour bus, NPC poliisi vans) */
 export const climbExtra: { list: ClimbShape[]; n: number } = { list: [], n: 0 };
 
-const STEP = 0.45; // = queries.ts CLIMB_STEP
-const VAULT_MAX = 1.3; // over / onto without a jump
-const REACH = 2.25; // fingertips above the feet, arms up
-const HANG = 2.05; // feet below the edge when hanging
-const LEAP_MAX = 2.7; // a standing jump-and-grab
+const STEP = 0.45;
+const VAULT_MAX = 1.3;
+const REACH = 2.25;
+const HANG = 2.05;
+const LEAP_MAX = 2.7;
 const G = 9.81;
-/** how far from a ladder's rails the body is while on it (m) */
 const LADDER_STAND = 0.38;
-/** climbing speed on a ladder (m/s); down is a little quicker */
 const LADDER_SPEED = 0.9;
 /** horizontal speed cap on stair treads and landings (m/s): a brisk run up, not a sprint */
 const STAIR_PACE = 3.6;
-/** on a ladder this long (s) before Space lets go or S turns you round: the press that grabbed it is not a let-go */
 const LADDER_GRIP = 0.25;
-/** Space lets go of a ladder only this close above its foot (m): a hop down, not a fall */
 const LADDER_DROP = 1.6;
 
 const SH: ClimbShape[] = [];
@@ -124,7 +103,6 @@ function drive(s: SimState): DriveState | undefined {
   return (s as SimState & { drive?: DriveState }).drive;
 }
 
-/** Everything climbable within r of (x, z): world + sim vehicles + extras. */
 function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): number {
   shN = w.climbShapes ? w.climbShapes(x, z, r, SH) : 0;
   const d = drive(s);
@@ -197,22 +175,21 @@ interface Hit {
 }
 const HIT: Hit = { d: 0, depth: 0, top: 0, nx: 0, nz: 0, hx: 0, hz: 0, id: -1, slick: 0, sh: null };
 
-/** The nearest climbable face ahead (dir unit) within maxD whose top is above a step. */
 function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): Hit | null {
   const p = s.player;
   const n = gather(s, w, p.x, p.z, maxD + 1.5);
   let best: Hit | null = null;
   for (let i = 0; i < n; i++) {
     const sh = SH[i];
-    if (sh.ck === CK.stair) continue; // walked up, not climbed
-    if (onShape(sh, p.x, p.z, 0)) continue; // standing on / in it
+    if (sh.ck === CK.stair) continue;
+    if (onShape(sh, p.x, p.z, 0)) continue;
     if (!rayShape(sh, p.x, p.z, dx, dz, R4) || R4[0] > maxD) continue;
     if (best && R4[0] >= best.d) continue;
     const hx = p.x + dx * R4[0],
       hz = p.z + dz * R4[0];
     const depth = R4[1] - R4[0];
     let top = surfaceAt(sh, hx + dx * Math.min(0.3, depth * 0.5), hz + dz * Math.min(0.3, depth * 0.5), 0.05);
-    if (sh.ck === CK.wall) top = p.y + 9; // not climbable: only ever a slap
+    if (sh.ck === CK.wall) top = p.y + 9;
     if (!Number.isFinite(top) || top - p.y <= STEP) continue;
     best = HIT;
     HIT.d = R4[0];
@@ -227,7 +204,6 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
     HIT.sh = sh;
   }
   if (best) return best;
-  // a big snowbank face (sim/snowBank.ts): the bank field is the shape
   if (w.snowBankAt) {
     for (let d = 0.35; d <= maxD + 0.3; d += 0.25) {
       const x = p.x + dx * d,
@@ -251,7 +227,6 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
   return null;
 }
 
-/** top under (x, z) among the gathered shapes (<= maxY), and which */
 function topUnder(x: number, z: number, maxY: number): { y: number; sh: ClimbShape | null } {
   let y = -Infinity,
     best: ClimbShape | null = null;
@@ -297,15 +272,11 @@ function start(s: SimState, k: number, dur: number, x1: number, y1: number, z1: 
     ...extra,
   };
   p.jumpWind = undefined;
-  p.yaw = Math.atan2(h.nx, h.nz); // face the thing (forward = -normal)
+  p.yaw = Math.atan2(h.nx, h.nz);
   p.trip = null;
   s.stats.fun += 0.5;
 }
 
-/**
- * Onto a ladder (sh: CK.ladder, its local z axis the wall's outward normal, base + h the roof edge you step off at):
- * up from the foot, or down from the roof edge beside it.
- */
 function ladderStart(s: SimState, w: SimWorld, sh: ClimbShape, up: boolean): void {
   const p = s.player;
   const nx = sh.s,
@@ -334,14 +305,13 @@ function ladderStart(s: SimState, w: SimWorld, sh: ClimbShape, up: boolean): voi
     id: sh.id,
   };
   p.jumpWind = undefined;
-  p.yaw = Math.atan2(nx, nz); // face the wall
+  p.yaw = Math.atan2(nx, nz);
   p.trip = null;
   p.vx = p.vz = 0;
   if (!up) p.perch = null;
   s.stats.fun += 0.5;
 }
 
-/** Walked off a roof edge right beside a ladder's top: climb down it instead of falling. */
 function ladderBelow(s: SimState, w: SimWorld): boolean {
   const p = s.player;
   for (let i = 0; i < shN; i++) {
@@ -354,7 +324,6 @@ function ladderBelow(s: SimState, w: SimWorld): boolean {
   return false;
 }
 
-/** Called first thing in stepWalk: runs an act in progress or starts one. True = this tick is handled. */
 export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): boolean {
   const p = s.player;
   if (p.clm) {
@@ -365,7 +334,6 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   const b = s.brawl;
   if (b && (b.downT > 0 || b.swing)) return false;
   const drunk = s.stats.intox / 100;
-  // which way: the keys (camera relative), else where you face
   let dx = -Math.sin(p.yaw),
     dz = -Math.cos(p.yaw);
   const len = Math.hypot(inp.forward, inp.right);
@@ -384,7 +352,7 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     if (!jump && !runVault) return false;
     const h = probe(s, w, dx, dz, jump ? 0.95 : 0.45 + sp * 0.09);
     if (!h) return false;
-    if (-(h.nx * dx + h.nz * dz) < 0.7) return false; // only when heading into it (within ~45°): beside a bench Space is a hop
+    if (-(h.nx * dx + h.nz * dz) < 0.7) return false;
     if (h.sh?.ck === CK.ladder) {
       if (!jump || !handsFree(s)) return false;
       ladderStart(s, w, h.sh, true);
@@ -392,7 +360,6 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     }
     const rel = h.top - p.y;
     if (rel <= VAULT_MAX) {
-      // over it (thin, free behind) or onto it; only with the keys pointing into it (standing still, Space is a hop)
       if (len <= 0.1 && !runVault) return false;
       const land = h.depth + 0.5;
       const lx = h.hx + dx * land,
@@ -401,7 +368,6 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       POS.x = lx;
       POS.y = gy;
       POS.z = lz;
-      // thin enough (a car bonnet is slid across), lower ground and room behind it
       const free = h.sh && h.depth <= (rel <= 1.05 ? 2.1 : 1.15) && gy < h.top - 0.2 && !w.collide(POS, 0.35, gy) && !(w.collideThin?.(POS, 0.35) ?? false);
       if (free) {
         start(s, CA.vault, 0.32 + 0.1 * rel + 0.12 * h.depth, lx, gy, lz, h, {
@@ -424,28 +390,25 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       start(s, CA.leap, 0.22 + 0.1 * rel, h.hx + h.nx * off, Math.max(p.y, h.top - HANG), h.hz + h.nz * off, h);
       return true;
     }
-    return false; // a normal jump (the air check below may grab or slap)
+    return false;
   }
-  // in the air: grab an edge your hands reach, or slap the wall
   if (!handsFree(s)) return false;
   const mvx = sp > 0.5 ? p.vx / sp : dx,
     mvz = sp > 0.5 ? p.vz / sp : dz;
   const h = probe(s, w, mvx, mvz, 0.85) ?? probe(s, w, dx, dz, 0.85);
   if (!h) return false;
   if (h.sh?.ck === CK.ladder) {
-    // jumped at a ladder: hands on a rung
     ladderStart(s, w, h.sh, true);
     return true;
   }
   const rel = h.top - p.y;
   if (rel <= VAULT_MAX * 0.8 && p.vy <= 0 && sp > 0.5 && -(h.nx * mvx + h.nz * mvz) > 0.7) {
-    // knee height on the way down: a scramble onto it
     const inn = Math.min(0.45, h.depth * 0.5);
     start(s, CA.onto, 0.35, h.hx - h.nx * inn, h.top, h.hz - h.nz * inn, h);
     return true;
   }
   if (rel <= REACH + 0.12) {
-    if (rel < 1.0) return false; // feet nearly up there: the landing handles it
+    if (rel < 1.0) return false;
     const off = 0.33;
     start(s, CA.leap, 0.12, h.hx + h.nx * off, Math.max(w.heightAt(p.x, p.z), h.top - HANG), h.hz + h.nz * off, h);
     return true;
@@ -467,7 +430,6 @@ function end(s: SimState): void {
   p.vy = 0;
 }
 
-/** Stand on top at the act's end point. */
 function landOnTop(s: SimState, w: SimWorld, a: ClimbAct): void {
   const p = s.player;
   p.x = a.x1;
@@ -533,7 +495,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         end(s);
         setPerch(s, w);
         if (a.fail) {
-          // the trailing foot catches the top: down onto the hands on the far side
           const b = brawlState(s);
           if (b.downT <= 0) {
             b.downT = b.downTotal = 1.5;
@@ -549,9 +510,8 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     }
     case CA.onto:
     case CA.pull: {
-      // hands on the edge: body up to the edge (chest / hips), then a knee over and stand up on top
       const split = a.k === CA.pull ? 0.55 : 0.45;
-      const sy = Math.max(a.y0, a.ey - (a.k === CA.pull ? 1.05 : 0.7)); // hips / chest at the edge
+      const sy = Math.max(a.y0, a.ey - (a.k === CA.pull ? 1.05 : 0.7));
       if (u < split) {
         const k = ease(u / split);
         p.x = a.x0 + (a.fx - a.x0) * k;
@@ -565,7 +525,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       }
       if (u >= 1) {
         if (a.fail) {
-          // the snowy / icy edge goes from under your boots: slide back off it
           start(s, CA.slip, 0.5, a.x1 + a.nx * 0.8, a.y1 - 0.4, a.z1 + a.nz * 0.8, { ...HIT, top: a.ey, nx: a.nx, nz: a.nz, id: a.id });
           return;
         }
@@ -581,7 +540,7 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       if (u >= 1) {
         a.k = CA.hang;
         a.t = 0;
-        a.dur = 6.5 * (1 - 0.4 * Math.max(0, s.stats.intox / 100 - 0.3)); // arms give out after this
+        a.dur = 6.5 * (1 - 0.4 * Math.max(0, s.stats.intox / 100 - 0.3));
         a.x0 = a.x1;
         a.y0 = a.y1;
         a.z0 = a.z1;
@@ -592,7 +551,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       p.x = a.x0;
       p.z = a.z0;
       p.y = a.y0;
-      // forward (towards the wall) or Space: pull up; back: let go
       const len = Math.hypot(inp.forward, inp.right);
       let into = 0;
       if (len > 0.1) {
@@ -610,7 +568,7 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           tz = a.z0 - a.nz * (0.33 + inn);
         gather(s, w, tx, tz, 0.5);
         const on = topUnder(tx, tz, a.ey + 0.8);
-        const ty = on.sh ? on.y : groundAt(s, w, tx, tz, a.ey + 0.8); // no shape: a snowbank
+        const ty = on.sh ? on.y : groundAt(s, w, tx, tz, a.ey + 0.8);
         const slick = on.sh ? (on.sh.slick ?? 0) : 0.5;
         const fail = rand(s) < slick * 0.3 + Math.max(0, drunk - 0.35) * 0.5;
         p.clm = {
@@ -635,7 +593,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         return;
       }
       if (into < -0.4 || u >= 1) {
-        // drop
         p.clm = null;
         p.grounded = false;
         p.vy = 0;
@@ -647,7 +604,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       return;
     }
     case CA.slap: {
-      // hands flat on a wall that is too high: slide down it, step back
       a.vy = (a.vy ?? 0) - G * dt;
       p.y += a.vy * dt;
       p.x = a.x1;
@@ -670,7 +626,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     case CA.ladder: {
       const foot = w.heightAt(a.x1, a.z1);
       if (a.t > LADDER_GRIP) {
-        // Space near the bottom: let go and drop to the ground
         if (inp.jump && p.y - foot < LADDER_DROP) {
           p.x = a.x1;
           p.z = a.z1;
@@ -680,7 +635,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           end(s);
           return;
         }
-        // back (S) on the way up: climb down from where you are
         if (inp.forward < -0.5 && a.y1 > a.y0 && p.y - foot > 0.05) {
           a.x0 = p.x;
           a.y0 = p.y;
@@ -691,14 +645,12 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           return;
         }
       }
-      // onto the ladder's line in the first moments, then rung by rung
       const k = ease(Math.min(1, u * 4));
       p.x = a.x0 + (a.x1 - a.x0) * k;
       p.z = a.z0 + (a.z1 - a.z0) * k;
       p.y = a.y0 + (a.y1 - a.y0) * u;
       if (u < 1) return;
       if (a.y1 < a.y0 - 0.01 || a.y1 < a.ey - 1.2) {
-        // down at the foot
         p.y = a.y1;
         p.grounded = true;
         p.vx = a.nx * 0.6;
@@ -707,7 +659,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         end(s);
         return;
       }
-      // at the top: over the edge onto the roof (its walkway) behind the ladder
       const tx = a.x1 - a.nx * (LADDER_STAND + 0.75),
         tz = a.z1 - a.nz * (LADDER_STAND + 0.75);
       gather(s, w, tx, tz, 0.5);
@@ -742,7 +693,7 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         p.vy = 0.5;
         p.vx = a.nx * 2;
         p.vz = a.nz * 2;
-        p.perch = { id: a.id, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 1, air: a.ey + 1.5 }; // lands as a fall
+        p.perch = { id: a.id, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 1, air: a.ey + 1.5 };
         s.stats.fun += 3;
       }
       return;
@@ -751,10 +702,6 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   p.clm = null;
 }
 
-/**
- * stepWalk, after the move + collision: the ground under the feet including climbable tops (steps up onto
- * low ones smoothly), walking off an edge (you fall), slippery pitched roofs. Returns the ground height.
- */
 export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number): number {
   const p = s.player;
   const n = gather(s, w, p.x, p.z, 0.8);
@@ -763,7 +710,6 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   if (t.sh && t.y > ground + 0.02) {
     let y = t.y;
     const stair = t.sh.ck === CK.stair;
-    // step up, not a pop; a stair's ramp is followed as it is
     if (p.grounded && y > p.y + 0.02 && !stair) y = Math.min(y, p.y + 3.2 * dt);
     if (p.grounded && stair) {
       const sp = Math.hypot(p.vx, p.vz);
@@ -774,7 +720,6 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
     }
     if (p.grounded) {
       if (!p.perch || p.perch.id !== t.sh.id || p.perch.air !== undefined) setPerch(s, w);
-      // pitched snowy roof: your feet creep downhill; drunk, they go
       const sl = slopeAt(t.sh, p.x, p.z);
       const slick = t.sh.slick ?? 0;
       if (sl > 0.3 && slick > 0.2) {
@@ -796,7 +741,6 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
     }
     return y;
   }
-  // nothing under the feet but the ground: off the edge (walked / jumped)?
   if (p.perch && p.perch.air === undefined) {
     if (!p.grounded) p.perch.air = p.y;
     else if (p.mode === "walk" && p.y - ground > 0.35 && ladderBelow(s, w)) return p.y;
@@ -809,16 +753,13 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   return ground;
 }
 
-/**
- * stepWalk landing (before vy is zeroed): a fall from a top. Returns true when it knocked you down (stepWalk returns).
- */
 export function climbLand(s: SimState, ground: number): boolean {
   const p = s.player;
   const pr = p.perch;
   if (!pr || pr.air === undefined) return false;
   const drop = pr.air - ground;
   p.perch = null;
-  const hs = pr.thrown && pr.tvx !== undefined ? Math.hypot(pr.tvx, pr.tvz ?? 0) : Math.hypot(p.vx, p.vz); // thrown: the speed you left it with
+  const hs = pr.thrown && pr.tvx !== undefined ? Math.hypot(pr.tvx, pr.tvz ?? 0) : Math.hypot(p.vx, p.vz);
   if (pr.thrown && pr.tvx !== undefined) {
     p.vx = pr.tvx;
     p.vz = pr.tvz ?? 0;
@@ -842,11 +783,6 @@ export function climbLand(s: SimState, ground: number): boolean {
   return false;
 }
 
-/**
- * Mode "crashed" while up on a top (knocked down on a roof / car): lie / slide on it with the normal fall
- * (sim/fall.ts) on the top's surface; slid or shoved off the edge: drop, and the fall starts again where you land.
- * Returns true when it handled the tick (stepCrashed skips its own stepFall).
- */
 export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
   const p = s.player;
   const pr = p.perch;
@@ -858,7 +794,6 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
       p.perch = null;
       return false;
     }
-    // the fall, with the top as its floor and the top itself not a wall
     const top = (x: number, z: number): number => {
       gather(s, w, x, z, 0.5);
       const t = topUnder(x, z, y0 + STEP + 0.02);
@@ -869,15 +804,13 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
     wt.collide = (pos, r) => w.collide(pos, r, y0);
     stepFall(s, wt, dt);
     const g = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
-    if (top(p.x, p.z) > g + 0.3) return true; // still on it
-    // off the edge (or it drove away): drop from up there
+    if (top(p.x, p.z) > g + 0.3) return true;
     p.y = y0;
     pr.air = y0;
     p.grounded = false;
     p.vy = Math.min(p.vy, 0);
     return true;
   }
-  // airborne off a top, still down: ballistic until the ground, then a fresh fall (sim/fall.ts) from the landing
   p.vy -= G * dt;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
@@ -898,10 +831,9 @@ export function climbCrashed(s: SimState, w: SimWorld, dt: number): boolean {
   p.perch = null;
   p.fall = null;
   p.crashT = Math.max(p.crashT, 3.5 + Math.min(3, Math.max(0, drop - 1)));
-  return false; // the landing tick runs the normal fall
+  return false;
 }
 
-/** After the drive tick: carry the player along with a moving top (or the act on its side), throw them off when it gets wild. */
 export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   if (p.mode !== "walk" && p.mode !== "ski") {
@@ -911,7 +843,7 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
   }
   const tp = p.perch;
   if (tp && tp.thrown && tp.air !== undefined && !p.grounded && tp.tvx !== undefined) {
-    p.vx = tp.tvx; // flying off it: the momentum carries you, the walk's air control does not
+    p.vx = tp.tvx;
     p.vz = tp.tvz ?? 0;
   }
   const id = p.clm ? p.clm.id : p.perch && p.perch.air === undefined ? p.perch.id : -1;
@@ -919,7 +851,6 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
   const sh = findShape(s, w, id);
   const pr = p.perch;
   if (!sh) {
-    // it drove off / despawned under you
     if (pr && !p.clm) {
       p.grounded = false;
       pr.air = p.y;
@@ -927,7 +858,6 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
     return;
   }
   const yaw = Math.atan2(sh.s, sh.c);
-  // the act keeps its own last pose in a perch-like record
   const ref = pr && pr.id === id && pr.air === undefined ? pr : null;
   const last = ref ?? (CARRY.id === id ? CARRY : null);
   if (!last) {
@@ -951,7 +881,6 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
       rz = z - last.pz;
     const c = Math.cos(dyaw),
       sn = Math.sin(dyaw);
-    // rotation about +y by dyaw (yaw convention: rotation.y)
     return [sh.x + rx * c + rz * sn, sh.z - rx * sn + rz * c];
   };
   if (mx !== 0 || mz !== 0 || dyaw !== 0) {
@@ -977,7 +906,6 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
   last.pz = sh.z;
   last.pyaw = yaw;
   const spd = Math.hypot(vx, vz);
-  // standing on a moving car: hard braking / swerving / speed throws you off
   if (ref && !p.clm && p.grounded && (acc > 7 || (spd > 7 && rand(s) < dt * 0.35 * (spd - 7)) || (Math.abs(dyaw) / Math.max(dt, 1e-3)) * spd > 9)) {
     p.grounded = false;
     p.vy = 1.6;
@@ -993,13 +921,11 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
 }
 const CARRY = { id: -2, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0 };
 
-/** Up on something or mid-climb: render-side push-outs (NPC bodies, vans, cars, traffic) leave you alone. */
 export function climbBusy(s: SimState): boolean {
   const p = s.player;
   return (p.mode === "walk" || p.mode === "ski") && (!!p.clm || (!!p.perch && p.perch.air === undefined));
 }
 
-/** The player is holding a wall ladder: movement controls climb, while unrelated actions wait. */
 export function ladderClimbing(s: SimState): boolean {
   return s.player.clm?.k === CA.ladder;
 }
@@ -1007,13 +933,12 @@ export function ladderClimbing(s: SimState): boolean {
 /** Feet above this vehicle's lowest top (a push-out from its box must not shove you off its roof). */
 export function aboveVehicle(s: SimState, vy: number, kind: string): boolean {
   const p = s.player;
-  if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") return false; // feet up there (perched, skiing, jumped / lying on it)
+  if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") return false;
   const h = VH[kind];
   const lo = h ? (h[1] === CK.car ? h[0] * 0.66 : h[1] === CK.van || h[1] === CK.pickup ? 1.05 : h[0]) : 1;
   return p.y >= vy + lo - STEP;
 }
 
-/** an officer saw you up there (render glue, src/player/climb.ts): a little heat, once per top */
 export function applyClimbCommand(s: SimState, _c: ClimbCommand): void {
   const pr = s.player.perch;
   if (!pr || pr.seen || pr.air !== undefined) return;

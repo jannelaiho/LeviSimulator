@@ -19,7 +19,6 @@
  *                                                (DropTable.vouch); absent = it cannot say, and a drop in doubt is lost
  */
 
-/** [id, dropper, code, x, y, z, yaw, a, b, ageMs] */
 export type WireDrop = [number, number, number, number, number, number, number, number, number, number];
 export const DROP_TAG = "m";
 export const DROP_TAG_S = "M";
@@ -29,9 +28,7 @@ export const OP_GONE = 1;
 export const OP_REFUSED = 2;
 export const OP_NOGRAB = 3;
 
-/** items a room keeps at most; past this the oldest goes (out of sight on the clients when they can) */
 export const DROP_CAP = 24;
-/** items one player can have lying about; their own oldest goes first */
 export const DROP_PER_PLAYER = 8;
 /** clients clear an item away out of sight after this (ms) */
 export const DROP_LIFE_MS = 15 * 60_000;
@@ -40,34 +37,24 @@ export const DROP_HARD_MS = 20 * 60_000;
 /** a drop lies within this of the dropper's last state (cm); a grab reaches this far (lag slack) */
 export const DROP_RANGE_CM = 400;
 export const GRAB_RANGE_CM = 600;
-/** token buckets: drops per second (burst), grabs per second (burst) */
 export const DROP_RATE = 1;
 export const DROP_BURST = 3;
 export const GRAB_RATE = 4;
 export const GRAB_BURST = 4;
 
-// ---------------------------------------------------------------- what may lie about
-
 /** code = category base + index. Weapons: 100 + the weapon's wire-table index (src/combat/weapons.ts weaponIndex). */
 export const CODE_WEAPON = 100;
-/** guns: 200 + index in GUN_IDS */
 export const CODE_GUN = 200;
-/** a take-away drink: 300 + index in DROP_DRINKS */
 export const CODE_DRINK = 300;
-/** a pack of cigarettes */
 export const CODE_CIGS = 400;
-/** a pocket thing: 500 + index in POCKET_IDS (src/loot/defs.ts) */
 export const CODE_POCKET = 500;
-/** a stolen pair of skis (a = its item id, b = its model: index in src/sim/vehicle.ts STOLEN_MODELS) */
 export const CODE_SKIS = 600;
 
-/** how many entries WEAPON_IDS has (tests/drops-unit.mjs checks it against src/combat/weapons.ts) */
 export const WEAPON_N = 24;
 /** weapon indices that never lie about: the snowball (snow again), the four guns (CODE_GUN) and the pebble */
 export const NO_WEAPON: readonly number[] = [8, 11, 12, 13, 14, 24];
 export const GUN_N = 4;
 export const POCKET_N = 10;
-/** the take-away drinks (src/sim/carry.ts SIPS, same order; tests/drops-unit.mjs checks) */
 export const DROP_DRINKS: readonly string[] = [
   "beer",
   "lonkero",
@@ -92,30 +79,21 @@ export const DROP_DRINKS: readonly string[] = [
   "patteri",
   "whitewine",
 ];
-/** stolen ski and board models (src/sim/vehicle.ts STOLEN_MODELS; tests/drops-unit.mjs checks) */
 export const SKI_MODEL_N = 10;
 
-// The room cannot see inventories, so a modified client could put anything from the fixed list down. These caps
-// keep what it can mint to what the game itself hands out (tests/drops-unit.mjs checks them against the game data).
 /** most wear left on each weapon (by wire index): a new one's durability (src/combat/weapons.ts) */
 export const WEAPON_DUR: readonly number[] = [0, 8, 6, 10, 1, 12, 99, 4, 1, 3, 5, 0, 0, 0, 0, 9, 20, 10, 6, 15, 8, 1, 1, 15, 0];
-/** most rounds that travel with a dropped gun (three boxes) and its magazine, by GUN_IDS index */
 export const GUN_ROUNDS: readonly number[] = [30, 30, 9, 45];
 export const GUN_MAG: readonly number[] = [5, 5, 0, 8];
-/** sips in a full drink, by DROP_DRINKS index (src/sim/carry.ts SIPS) */
 export const DROP_SIPS: readonly number[] = [5, 4, 4, 4, 3, 5, 4, 4, 4, 4, 6, 8, 5, 5, 4, 4, 4, 4, 4, 4, 3, 4];
-/** uses left in a pocket thing (at least 1 for a tool), by POCKET_IDS index; wallet owners */
 export const POCKET_USES: readonly number[] = [2, 1, 1, 1, 1, 3, 1, 1, 2, 1];
 /** the wallet's POCKET_IDS index: it never lies about (dropCodeOk) */
 export const WALLET_INDEX = 6;
-/** most cigarettes in one dropped pack (two packs' worth); the rest stay in the dropper's pocket */
 export const DROP_CIGS = 20;
-/** most cigarettes a player picks up into (src/drops/sim.ts canTake) */
 export const CIGS_MAX = 60;
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
-/** A code from the fixed list. */
 export function dropCodeOk(code: unknown): code is number {
   if (!int(code, 100, 699)) return false;
   const cat = Math.floor(code / 100) * 100,
@@ -137,7 +115,6 @@ export function dropCodeOk(code: unknown): code is number {
   return false;
 }
 
-/** The two data numbers make sense for the code and stay within what the game hands out (the caps above). */
 export function dataOk(code: number, a: unknown, b: unknown): boolean {
   const cat = Math.floor(code / 100) * 100,
     i = code - cat;
@@ -227,21 +204,15 @@ export function validWireDrop(v: readonly unknown[], from = 0): WireDrop | null 
   return d as WireDrop;
 }
 
-// ---------------------------------------------------------------- the room's table (worker/room.ts)
-
-/** page tokens the room keeps a drop record for, and accepted nonces per token (older ones: no longer vouched for) */
 const REC_TOKENS = 32;
 const REC_ACC = 8;
-/** One page token's drops as this room saw them: every drop message from nonce lo up to hi was handled here. */
 interface DropRec {
   lo: number;
   hi: number;
-  /** the nonces in [lo, hi] the room took */
   acc: number[];
 }
 export interface DropSnap {
   v: number[];
-  /** [token, lo, hi, ...accepted] per page token */
   k: (string | number)[][];
 }
 
@@ -268,16 +239,9 @@ export type GrabResult = { ok: true; item: WireDrop } | { ok: false; why: "gone"
 export class DropTable {
   items: Stored[] = [];
   nextId = 1;
-  /** bumped on every change: of several stashed copies (a socket that died with an old one), the newest wins */
   ver = 0;
-  /** per page token: which drop messages this room handled (see vouch) */
   recs = new Map<string, DropRec>();
 
-  /**
-   * A drop message from page token `tok` was handled: taken or refused. A page's nonces only grow, so the record
-   * covers every nonce from its first one on; anything that breaks that (a nonce out of order, an accepted nonce
-   * pushed out by newer ones) narrows what the room can vouch for instead of guessing.
-   */
   note(tok: string | undefined, nonce: number, took: boolean): void {
     if (!tok) return;
     let r = this.recs.get(tok);
@@ -306,7 +270,6 @@ export class DropTable {
     return r ? [r.lo, r.hi, ...r.acc] : null;
   }
 
-  /** Put a validated drop down. Returns the item and the ids cleared away to make room (oldest first). */
   add(by: number, d: DropIn, now: number, tok?: string): { item: WireDrop; removed: number[] } {
     this.note(tok, d.nonce, true);
     const removed = this.sweep(now);
@@ -337,7 +300,6 @@ export class DropTable {
     return { ok: true, item: wire(q, now) };
   }
 
-  /** Forget items past DROP_HARD_MS; their ids. */
   sweep(now: number): number[] {
     const out: number[] = [];
     for (let i = this.items.length - 1; i >= 0; i--)
@@ -353,12 +315,10 @@ export class DropTable {
     return this.items.map((q) => wire(q, now));
   }
 
-  /** Anything worth keeping through hibernation: items or drop records. */
   get empty(): boolean {
     return !this.items.length && !this.recs.size;
   }
 
-  /** For a hibernating room's socket attachment: [ver, nextId, ...each item's 10 fields] and the drop records. */
   snapshot(): DropSnap {
     const v = [this.ver, this.nextId];
     for (const q of this.items) v.push(q.id, q.by, q.code, q.x, q.y, q.z, q.yaw, q.a, q.b, q.t);

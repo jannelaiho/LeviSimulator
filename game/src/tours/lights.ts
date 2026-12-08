@@ -7,7 +7,6 @@ import type { WorldFeatures } from "../types";
 import type { LightSource } from "../world/lights";
 import { tourSites } from "./sites";
 
-/** lantern height on its post (m), also used by the view */
 export const LAMP_H = 2.62;
 
 export function tourLights(f: WorldFeatures, heightAt: (x: number, z: number) => number): LightSource[] {

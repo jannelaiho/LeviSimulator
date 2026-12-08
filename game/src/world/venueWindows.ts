@@ -1,14 +1,4 @@
 // See-through shop windows on venue buildings: the ground floor of each venue's street wall gets a
-// glass storefront with a lit room behind it and people inside (a few NPC patrons by hour, plus remote
-// players who are in that venue's interior, mapped from their interior-local position).
-//
-// How it stays cheap:
-//  - the wall itself is not rebuilt: the shared town wall/log material gets a tiny fragment `discard`
-//    for the nearest few storefronts (uniform list, refreshed each frame), so the window band becomes a hole;
-//  - behind every storefront sits a static "room box" (back wall with light pools, floor, ceiling,
-//    pendant lamps); rooms, frames and glass of ALL venues are merged into 3 meshes, and storefronts
-//    that are not cut this frame are collapsed in the vertex shader (per-venue on/off uniform);
-//  - figures use one CharacterBatch (instanced), only for venues within ~80 m that face the camera.
 import * as THREE from "three";
 import type { Town, VenueFront } from "./town";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
@@ -21,7 +11,6 @@ import type { InteriorLayout } from "../interiors/layout";
 import type { RemoteLike } from "../interiors";
 import type { VenueData, VenueKind } from "../types";
 
-/** storefronts cut into the walls at once (nearest first) */
 const MAX_CUT = 16;
 const CUT_RANGE = 150;
 const FIG_RANGE = 80;
@@ -35,7 +24,6 @@ interface Slot {
   seed: number;
   th: number;
   sit: boolean;
-  /** facing: angle from the inward normal */
   face: number;
   pose: Pose;
 }
@@ -50,7 +38,6 @@ interface Win {
   uz: number;
   nx: number;
   nz: number;
-  /** two window runs along the wall either side of the door: [a0,a1], [b0,b1] (empty = [0,0]) */
   segs: [number, number, number, number];
   doorS: number;
   y0: number;
@@ -81,7 +68,6 @@ class Geo {
   uv: number[] = [];
   ven: number[] = [];
   v = 0;
-  /** quad a-b-c-d (any winding; materials are double sided or normals given) */
   quad(a: number[], b: number[], c: number[], d: number[], ca: THREE.Color, cb = ca, cc = cb, cd = ca, n = [0, 1, 0], uv?: number[][]): void {
     const P = [a, b, c, a, c, d];
     const C = [ca, cb, cc, ca, cc, cd];
@@ -106,7 +92,6 @@ class Geo {
   }
 }
 
-/** Collapse vertices of storefronts that are not cut this frame (and scale their colour by the on value). */
 function venueSwitch(mat: THREE.Material, act: { value: Float32Array }, key: string, extra?: (sh: THREE.WebGLProgramParametersWithUniforms) => void): void {
   const n = act.value.length;
   mat.onBeforeCompile = (sh) => {
@@ -130,7 +115,6 @@ function glassTexture(): THREE.CanvasTexture {
   const g = c.getContext("2d")!;
   g.fillStyle = "#3a3a3a";
   g.fillRect(0, 0, 128, 128);
-  // a couple of soft diagonal reflection streaks
   g.translate(64, 64);
   g.rotate(-0.6);
   for (const [x, w, a] of [
@@ -165,7 +149,6 @@ export class VenueWindows {
   private pv = new THREE.Matrix4();
   private sph = new THREE.Sphere();
   private spans = new Map<string, [number, number]>();
-  /** x extent of the walkable ground-floor rooms around the entrance */
   private roomSpan(id: string, lay: InteriorLayout): [number, number] {
     let r = this.spans.get(id);
     if (!r) {
@@ -181,7 +164,6 @@ export class VenueWindows {
     }
     return r;
   }
-  /** venues cut / figures drawn last frame (debug) */
   stats = { cut: 0, figures: 0, remotes: 0 };
 
   constructor(town: Town, venues: readonly VenueData[]) {
@@ -223,7 +205,6 @@ export class VenueWindows {
     // people behind the glass are inside the building's walls: their shadows never show, skip the shadow pass
     this.batch.group.traverse((o) => (o.userData.noShadow = true));
 
-    // other venues sharing a building (or lacking a usable front) show their guests behind the nearest storefront
     for (const v of venues) {
       if (this.byVenue.has(v.id)) continue;
       let best: Win | null = null,
@@ -241,7 +222,6 @@ export class VenueWindows {
     this.cutWalls(town.logMat);
   }
 
-  /** Let the nearest storefronts through the shared building wall material (fragment discard). */
   private cutWalls(mat: THREE.Material): void {
     const prev = mat.onBeforeCompile;
     const prevKey = mat.customProgramCacheKey;
@@ -249,7 +229,6 @@ export class VenueWindows {
       prev.call(mat, sh, r);
       sh.uniforms.uVwCut = this.cut;
       sh.uniforms.uVwCutN = this.cutN;
-      // vGWPos (world position) comes from applyGlow (lights.ts)
       sh.fragmentShader = sh.fragmentShader.replace(
         "void main() {",
         `uniform vec4 uVwCut[${MAX_CUT * 3}];
@@ -280,7 +259,6 @@ void main() {
       uz = (bz - az) / len;
     const nx = -uz,
       nz = ux;
-    // building depth behind this wall
     let inward = 0;
     for (const [x, z] of pts) inward = Math.max(inward, -((x - ax) * nx + (z - az) * nz));
     if (inward < 2.2) return null;
@@ -372,12 +350,10 @@ void main() {
       if (s1 - s0 < 0.5) continue;
       const e0 = s0 - 0.05,
         e1 = s1 + 0.05;
-      // floor, ceiling, side walls
       room.quad(P(e0, yb, 0), P(e1, yb, 0), P(e1, yb, D), P(e0, yb, D), floorC, floorC, floorC.clone().multiplyScalar(0.6), floorC.clone().multiplyScalar(0.6));
       room.quad(P(e0, yt, 0), P(e1, yt, 0), P(e1, yt, D), P(e0, yt, D), ceil);
       room.quad(P(e0, yb, 0), P(e0, yb, D), P(e0, yt, D), P(e0, yt, 0), side, dark, dark, side);
       room.quad(P(e1, yb, 0), P(e1, yb, D), P(e1, yt, D), P(e1, yt, 0), side, dark, dark, side);
-      // back wall in strips: light pools under each pendant
       const n = Math.max(1, Math.round((e1 - e0) / 1.6));
       for (let k = 0; k < n; k++) {
         const sa = e0 + ((e1 - e0) * k) / n,
@@ -388,14 +364,12 @@ void main() {
         room.quad(P(sm, yb, D), P(sb, yb, D), P(sb, ym, D), P(sm, ym, D), dark, dark, wallC, lit);
         room.quad(P(sa, ym, D), P(sm, ym, D), P(sm, yt, D), P(sa, yt, D), wallC, lit, ceil, ceil);
         room.quad(P(sm, ym, D), P(sb, ym, D), P(sb, yt, D), P(sm, yt, D), lit, wallC, ceil, ceil);
-        // pendant lamp
         const lc = (k % 2 ? acc2 : acc).clone().multiplyScalar(2.2);
         const ly = w.y1 - 0.12,
           ld = Math.min(1.1, D * 0.45);
         room.quad(P(sm - 0.16, ly, ld), P(sm + 0.16, ly, ld), P(sm + 0.12, ly + 0.14, ld), P(sm - 0.12, ly + 0.14, ld), lc);
         room.quad(P(sm - 0.01, ly + 0.14, ld), P(sm + 0.01, ly + 0.14, ld), P(sm + 0.01, yt, ld), P(sm - 0.01, yt, ld), ceil);
       }
-      // back bar shelf / menu board: a lit band on the back wall
       if (w.kind !== "shop" && w.kind !== "rental") {
         const sh = acc.clone().multiplyScalar(w.kind === "club" ? 1.6 : 1.1);
         const sh2 = acc2.clone().multiplyScalar(w.kind === "club" ? 1.6 : 0.8);
@@ -410,7 +384,6 @@ void main() {
           sh,
         );
       } else {
-        // shelves with goods
         for (const y of [1.0, 1.5, 2.0]) {
           const c = acc.clone().multiplyScalar(0.9);
           room.quad(
@@ -423,12 +396,10 @@ void main() {
           );
         }
       }
-      // window counter just inside the glass (hides legs, holds drinks)
       const wood = floorC.clone().multiplyScalar(1.3);
       room.quad(P(e0, w.y0 - 0.02, 0.02), P(e1, w.y0 - 0.02, 0.02), P(e1, w.y0 - 0.02, 0.32), P(e0, w.y0 - 0.02, 0.32), wood);
       room.quad(P(e0, yb, 0.32), P(e1, yb, 0.32), P(e1, w.y0 - 0.02, 0.32), P(e0, w.y0 - 0.02, 0.32), floorC.clone().multiplyScalar(0.5));
 
-      // frame: sill, head, jambs, mullions (boxes straddling the wall plane)
       const bx = (sa: number, sb: number, ya: number, yb2: number, out: number, inn: number) => {
         const f = (s: number, y: number, d: number) => P(s, y, d);
         const sidesN = [-w.ux, 0, -w.uz];
@@ -438,8 +409,8 @@ void main() {
         frame.quad(f(sa, ya, -out), f(sa, yb2, -out), f(sa, yb2, inn), f(sa, ya, inn), frameC, frameC, frameC, frameC, sidesN);
         frame.quad(f(sb, ya, -out), f(sb, yb2, -out), f(sb, yb2, inn), f(sb, ya, inn), frameC, frameC, frameC, frameC, [w.ux, 0, w.uz]);
       };
-      bx(s0 - 0.08, s1 + 0.08, w.y0 - 0.1, w.y0 + 0.02, 0.14, 0.05); // sill
-      bx(s0 - 0.08, s1 + 0.08, w.y1 - 0.02, w.y1 + 0.1, 0.06, 0.05); // head
+      bx(s0 - 0.08, s1 + 0.08, w.y0 - 0.1, w.y0 + 0.02, 0.14, 0.05);
+      bx(s0 - 0.08, s1 + 0.08, w.y1 - 0.02, w.y1 + 0.1, 0.06, 0.05);
       bx(s0 - 0.08, s0 + 0.04, w.y0, w.y1, 0.06, 0.05);
       bx(s1 - 0.04, s1 + 0.08, w.y0, w.y1, 0.06, 0.05);
       const panes = Math.max(1, Math.round((s1 - s0) / 1.5));
@@ -459,7 +430,6 @@ void main() {
   }
 
   setNight(n: number): void {
-    // rooms read darker than the snow by day, warm and bright at night
     this.roomMat.color.setScalar(0.5 + 0.85 * n);
     this.glassMat.opacity = 0.32 - 0.2 * n;
     this.batch.glow.value = 0.12 + 0.3 * n;
@@ -472,7 +442,6 @@ void main() {
   private lastT = 0;
   update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
     const cp = camera.position;
-    // ---- which storefronts are cut this frame
     const near: { w: Win; d: number }[] = [];
     for (const w of this.wins) {
       const d = Math.hypot(w.cx - cp.x, w.cz - cp.z);
@@ -486,7 +455,7 @@ void main() {
     for (let i = 0; i < near.length; i++) {
       const w = near[i].w;
       const occ = occupancy(w.kind, hour);
-      act[w.idx] = 0.45 + 0.55 * Math.min(1, occ * 1.6); // closed-ish places are dimmer
+      act[w.idx] = 0.45 + 0.55 * Math.min(1, occ * 1.6);
       const o = i * 12;
       cut[o] = w.ax;
       cut[o + 1] = w.az;
@@ -504,19 +473,17 @@ void main() {
     this.cutN.value = near.length;
     this.stats.cut = near.length;
 
-    // ---- people behind the glass
     const b = this.batch;
     b.begin();
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pv);
     const t = performance.now() / 1000;
-    const fdt = Math.max(0, Math.min(0.1, t - (this.lastT || t))); // frame time for the remotes' walk cycles
+    const fdt = Math.max(0, Math.min(0.1, t - (this.lastT || t)));
     this.lastT = t;
     const nightlife = hour % 24 >= 22 || hour % 24 < 3.5;
     const shown = new Set<Win>();
     for (const { w, d } of near) {
       if (d > FIG_RANGE) break;
-      // from behind the building you can't see in
       if ((cp.x - w.cx) * w.nx + (cp.z - w.cz) * w.nz < 0.3) continue;
       this.sph.center.set(w.cx, w.base + 1.5, w.cz);
       this.sph.radius = w.radius;
@@ -536,7 +503,6 @@ void main() {
         const s = sl.s + (sit ? 0 : Math.sin(t * 0.07 + sl.seed) * 0.25);
         const x = w.ax + w.ux * s - w.nx * sl.d,
           z = w.az + w.uz * s - w.nz * sl.d;
-        // facing: angle `face` from the outward normal (towards the street) around y
         const c = Math.cos(sl.face),
           sn = Math.sin(sl.face);
         const fx = w.nx * c + w.ux * sn,
@@ -545,7 +511,6 @@ void main() {
       }
     }
 
-    // ---- remote players inside venues
     let nr = 0;
     if (remotes) {
       for (const r of remotes) {
@@ -556,10 +521,9 @@ void main() {
         const lay = layoutOf(c.interior);
         if (!lay) continue;
         const dx = c.x - lay.spawn.x;
-        if (Math.abs(dx) > 25) continue; // hotel rooms upstairs etc.
+        if (Math.abs(dx) > 25) continue;
         let rp = this.remotePoses.get(r.id);
         if (!rp) this.remotePoses.set(r.id, (rp = { pose: newPose(), phase: 0 }));
-        // interior +x -> along the window runs (room width spread over them), +z (towards the entrance) -> towards the glass
         const [x0, x1] = this.roomSpan(c.interior, lay);
         const [a0, a1, b0, b1] = w.segs;
         const la = Math.max(0, a1 - a0 - 0.6),
@@ -573,10 +537,9 @@ void main() {
         if (c.flags & NF.dance) dancePose(p, t, r.id * 0.37, Math.floor(t / 3) % 3, 0);
         else if (seated) sitPose(p, t, r.id, 0.46, (c.flags & NF.cup) !== 0);
         else if (c.speed > 0.25) {
-          rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200); // distance-driven (src/npc/anim.ts)
+          rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200);
           walkPose(p, rp.phase, c.speed);
         } else idlePose(p, t, c.flags & NF.cup ? 1 : 0, r.id);
-        // interior facing -> world facing (yaw 0 faces -z)
         const ix = -Math.sin(c.yaw),
           iz = -Math.cos(c.yaw);
         const fx = ix * w.ux + iz * w.nx,

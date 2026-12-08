@@ -5,7 +5,6 @@ import type { Heightfield } from "./terrain";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { polylineLength, walkPolyline } from "./util";
 
-/** the brightest-lit runs (levi.fi: G.2 Levi Black, W.2, W.3 and the Front Slopes) */
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
 
 export class PisteExtras {
@@ -24,14 +23,11 @@ export class PisteExtras {
       const len = polylineLength(p.points);
       const color = DIFFICULTY_COLOR[p.difficulty];
       walkPolyline(p.points, 24, 10, (x, z, dx, dz, i) => {
-        // dense edge poles stream past at speed
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
         markers.push({ x: mx, y: hf.heightAt(mx, mz), z: mz, c: color });
       });
-      // floodlights follow OSM lit=yes/no (Levi lights 26 slopes; lifts 5, 7B, 12 are unlit natural-snow runs);
-      // the difficulty rule is only the fallback for segments without the tag. Brightest runs get denser lamps.
       if (p.lit === false) continue;
       if (p.lit === undefined && (len < 200 || p.difficulty === "advanced" || p.difficulty === "expert" || p.difficulty === "freeride")) continue;
       if (p.lit && len < 60) continue;
@@ -41,13 +37,11 @@ export class PisteExtras {
         const fx = x - dz * side,
           fz = z + dx * side;
         const y = hf.heightAt(fx, fz);
-        // lamp head faces back towards the piste centre
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
         glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 38, 0.5);
       });
     }
 
-    // ---- marker poles (instanced, coloured per instance)
     const mGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.7, 5, 1, true).translate(0, 0.75, 0);
     const mMesh = new THREE.InstancedMesh(mGeo, new THREE.MeshLambertMaterial({ emissive: "#222222" }), markers.length);
     const m = new THREE.Matrix4();
@@ -60,14 +54,13 @@ export class PisteExtras {
     mMesh.computeBoundingSphere();
     this.markerCount = markers.length;
 
-    // ---- floodlights: tall pole + bright head
     const poleGeo = new THREE.CylinderGeometry(0.12, 0.2, 13, 6, 1, true).translate(0, 6.5, 0);
     const headGeo = new THREE.BoxGeometry(1.4, 0.5, 0.35).rotateX(-0.6).translate(0, 13, 0.3);
     const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: "#5d636b" }), floods.length);
-    this.floodHeadMat = new THREE.MeshBasicMaterial({ color: "#f2f6ff", toneMapped: false }); // cool-white LED heads (was #fff4dc)
+    this.floodHeadMat = new THREE.MeshBasicMaterial({ color: "#f2f6ff", toneMapped: false });
     const heads = new THREE.InstancedMesh(headGeo, this.floodHeadMat, floods.length);
     const halo: number[] = [];
-    const flColor = new THREE.Color("#e9f0ff"); // cool white, as in photos of the lit slopes (was #ffe9c4)
+    const flColor = new THREE.Color("#e9f0ff");
     floods.forEach((fl, i) => {
       m.makeRotationY(fl.yaw).setPosition(fl.x, fl.y, fl.z);
       poles.setMatrixAt(i, m);
@@ -80,6 +73,6 @@ export class PisteExtras {
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
     this.floodCount = floods.length;
-    this.group.add(mMesh, poles, heads, haloPoints(halo, "#eef3ff", 9)); // cool halo (was #fff0d0)
+    this.group.add(mMesh, poles, heads, haloPoints(halo, "#eef3ff", 9));
   }
 }

@@ -12,20 +12,16 @@
 const NS = "http://www.w3.org/2000/svg";
 
 export interface ReticleView {
-  /** a gun is drawn */
   on: boolean;
   /** 0..1 shouldered */
   aim: number;
-  /** half-gap of the ticks (px) */
   gap: number;
   dashed: boolean;
   /** -1 = no ring, else 0..1 filled */
   ring: number;
-  /** where the bullet would stop instead (px from the screen centre), or null */
   blocked: { x: number; y: number } | null;
   /** 0..1 the scope is up */
   scope: number;
-  /** the gun is lowered (the muzzle against a wall) */
   lowered: boolean;
 }
 
@@ -89,14 +85,12 @@ export class Reticle {
     parent.append(this.scopeEl, this.root);
   }
 
-  /** A hit (0.2 s) or a knock-down / kill (0.5 s), shown at the reticle. */
   hit(kill: boolean): void {
-    if (this.hitT > 0 && this.hitKill && !kill) return; // a kill tick is not cut short by a plain hit
+    if (this.hitT > 0 && this.hitKill && !kill) return;
     this.hitKill = kill;
     this.hitDur = this.hitT = kill ? 0.5 : 0.2;
   }
 
-  /** Upgrade the tick still showing to a kill (the knock-down is known a moment later). */
   killed(): void {
     if (this.hitKill) return;
     this.hitKill = true;
@@ -115,7 +109,6 @@ export class Reticle {
     if (key === this.last) return;
     this.last = key;
     this.root.style.opacity = String(op);
-    // ticks (hidden in the scope: its own cross-hair)
     this.tickG.style.display = scoped ? "none" : "";
     const [t, b, l, r] = this.ticks;
     t.setAttribute("x1", "0"), t.setAttribute("x2", "0"), t.setAttribute("y1", String(-g - len)), t.setAttribute("y2", String(-g));
@@ -126,7 +119,6 @@ export class Reticle {
     this.tickG.setAttribute("stroke-width", v.dashed ? "2" : "2.5");
     this.dot.style.display = scoped ? "none" : "";
     this.dot.setAttribute("fill", v.aim > 0.5 && !v.dashed ? "#ff5a3a" : "#fff");
-    // bolt / reload ring
     const ringOn = v.ring >= 0;
     this.ringBg.style.display = this.ringArc.style.display = ringOn ? "" : "none";
     if (ringOn) {
@@ -137,14 +129,12 @@ export class Reticle {
         y = -Math.cos(a) * R;
       this.ringArc.setAttribute("d", v.ring <= 0 ? "" : `M0 ${-R} A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`);
     }
-    // where the bullet would really stop
     this.blockG.style.display = v.blocked ? "" : "none";
     if (v.blocked) {
       const bx = Math.max(-190, Math.min(190, v.blocked.x)),
         by = Math.max(-190, Math.min(190, v.blocked.y));
       this.blockG.setAttribute("transform", `translate(${bx.toFixed(1)} ${by.toFixed(1)})`);
     }
-    // hit / kill ticks
     this.hitG.style.display = this.hitT > 0 ? "" : "none";
     if (this.hitT > 0) {
       const k = this.hitKill;

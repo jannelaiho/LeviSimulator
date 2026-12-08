@@ -1,5 +1,4 @@
 // Node unit checks for blackout recovery in src/sim/stats.ts: drinking venues only, stable seeded choices and a safe
-// fallback for world data without drinking venues. The simulation sources are bundled in memory with esbuild.
 import { build } from "esbuild";
 
 const out = await build({

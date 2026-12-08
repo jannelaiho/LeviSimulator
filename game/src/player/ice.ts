@@ -28,7 +28,6 @@ function radialTexture(inner: string, outer: string): THREE.Texture {
   return t;
 }
 
-/** Branching crack lines on transparent. */
 function crackTexture(seed: number): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
@@ -60,7 +59,6 @@ function crackTexture(seed: number): THREE.Texture {
   };
   const n = 5 + Math.floor(r() * 4);
   for (let k = 0; k < n; k++) branch(128, 128, (k / n) * Math.PI * 2 + r() * 0.6, 70 + r() * 50, 1.8, 0);
-  // a ring crack
   g.strokeStyle = "rgba(30,55,80,0.5)";
   g.lineWidth = 1.5;
   g.beginPath();
@@ -180,7 +178,6 @@ export class IceView {
   private steamRemainingS = 0;
   private creakT = 0;
 
-  /** debug / tests */
   get field() {
     return iceField(this.world.features);
   }
@@ -195,7 +192,6 @@ export class IceView {
     this.spray = new Particles(260, 0xe8f2fa, 0.14, 0.9, 9.8, puff);
     this.steam = new Particles(120, 0xf4f6f8, 0.5, 0.3, -0.6, puff);
     this.group.add(this.spray.points, this.steam.points);
-    // crack decal pool
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < 28; i++) {
       const m = new THREE.Mesh(
@@ -214,7 +210,6 @@ export class IceView {
     this.buildStatic();
   }
 
-  /** Thin-ice tint patches and the ice-fishing camps. */
   private buildStatic(): void {
     const field = iceField(this.world.features);
     const spots = field.lakes.flatMap((L) => L.spots.map((s) => ({ s, level: L.lake.level, base: L.base })));
@@ -231,7 +226,6 @@ export class IceView {
         const d = s.r * 1.9;
         m4.makeScale(d, 1, d).setPosition(s.x, level + 0.05, s.z);
         im.setMatrixAt(i, m4);
-        // thinner = darker grey-blue (thin ice shows the water through it)
         const k = Math.min(1, s.t / base);
         c.setRGB(0.32 + 0.35 * k, 0.42 + 0.33 * k, 0.52 + 0.28 * k);
         im.setColorAt(i, c);
@@ -241,7 +235,6 @@ export class IceView {
       this.tint = im;
       this.group.add(im);
     }
-    // ice-fishing camps
     const dark = new THREE.MeshLambertMaterial({ color: 0x0c1a24 });
     const slush = new THREE.MeshLambertMaterial({ color: 0xb9c9d4 });
     const jacket = new THREE.MeshLambertMaterial({ color: 0x3d5a2a });
@@ -279,9 +272,8 @@ export class IceView {
       add(new THREE.BoxGeometry(0.12, 0.4, 0.12), pants, 0.09, 0.22, -0.36);
       add(new THREE.SphereGeometry(0.11, 10, 8), skin, 0, 1.08, -0.04);
       add(new THREE.CylinderGeometry(0.13, 0.13, 0.13, 10), fur, 0, 1.18, -0.03);
-      add(new THREE.BoxGeometry(0.1, 0.32, 0.1), jacket, 0.12, 0.72, -0.18, -1.2); // arm holding the rod
+      add(new THREE.BoxGeometry(0.1, 0.32, 0.1), jacket, 0.12, 0.72, -0.18, -1.2);
       add(new THREE.CylinderGeometry(0.008, 0.012, 0.45, 5), dark, 0.13, 0.62, -0.48, -1.9);
-      // his own hole right in front of the bucket, and a thermos
       add(holeGeo, dark, 0.13, 0.04, -0.75);
       add(ringGeo, slush, 0.13, 0.035, -0.75);
       add(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 8), new THREE.MeshLambertMaterial({ color: 0x8a9aa8 }), -0.35, 0.14, 0.1);
@@ -293,10 +285,9 @@ export class IceView {
     const g = new THREE.Group();
     g.position.set(h.x, h.level, h.z);
     const water = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), this.waterMat);
-    water.position.y = 0.09; // above the thin-ice tint and the cracks
+    water.position.y = 0.09;
     water.scale.setScalar(h.r);
     water.renderOrder = 4;
-    // jagged broken rim
     const rimShape = new THREE.Shape();
     const n = 22;
     for (let i = 0; i <= n; i++) {
@@ -376,7 +367,6 @@ export class IceView {
     if (!ice) return;
     const level = this.levelAt(s);
 
-    // events -> sounds and effects
     if (this.seen.crack < 0) {
       this.seen = {
         crack: ice.crackSeq,
@@ -414,7 +404,7 @@ export class IceView {
         gain: 1.3,
         pitch: ice.plungeHeavy ? 0.6 : 0.9,
       });
-      audio.play("groan", null, { delay: 0.3, pitch: 1.9, gain: 0.8 }); // the yelp
+      audio.play("groan", null, { delay: 0.3, pitch: 1.9, gain: 0.8 });
       if (ice.plungeHeavy) audio.play("thump", null, { delay: 0.1, gain: 0.9, pitch: 0.6 });
     }
     if (ice.climbSeq !== this.seen.climb) {
@@ -429,14 +419,12 @@ export class IceView {
       });
     }
     this.steamRemainingS = Math.max(0, this.steamRemainingS - dt);
-    // swimming: constant little splashes, a wobbly body, an occasional creak of the ice edge
     if (ice.swim) {
       if (Math.random() < dt * 14) this.splash(p.x, level, p.z, 2, 1.2);
       avatar.rotation.z = Math.sin(time * 5.3) * 0.12;
       avatar.rotation.x = Math.sin(time * 3.7) * 0.08;
     }
     if (ice.skim && Math.random() < dt * 60) {
-      // rooster tail behind the skis
       const a = Math.atan2(p.vx, p.vz);
       this.spray.emit(
         p.x,
@@ -448,13 +436,11 @@ export class IceView {
         0.8,
       );
     }
-    // creak under stress even between cracks
     this.creakT -= dt;
     if (ice.stress > 0.3 && this.creakT <= 0 && !ice.swim) {
       this.creakT = 1.2 + Math.random();
       audio.play("creak", { x: p.x, y: level, z: p.z }, { pitch: 0.35, gain: (drunk ? 0.3 : 0.6) * ice.stress, ref: 8 });
     }
-    // soaked: steam and drips
     if (ice.wet > 0 && p.mode !== "inside" && !ice.swim) {
       this.steamT -= dt;
       if (this.steamT <= 0) {
@@ -474,7 +460,6 @@ export class IceView {
       }
     }
 
-    // holes
     const live = new Set<number>();
     for (const h of ice.holes) {
       live.add(h.id);
@@ -486,7 +471,6 @@ export class IceView {
       }
       v.hole = h;
       const age = s.time - h.t0;
-      // refreezing: water turns grey-white over time
       (v.group.children[0] as THREE.Mesh).visible = age < 300;
       for (const c of v.chunks) {
         const ph = c.userData.ph as number;
@@ -501,7 +485,6 @@ export class IceView {
         this.holes.delete(id);
       }
 
-    // wrecks: sink nose-first, then stay frozen in with the tail up
     for (let i = this.wrecks.length - 1; i >= 0; i--)
       if (!ice.wrecks.includes(this.wrecks[i].wreck)) {
         disposeModel(this.wrecks[i].model);
@@ -528,7 +511,6 @@ export class IceView {
       r.rotation.z = e * 0.12;
       r.position.set(w.x, w.level - e * (small ? 1.1 : 1.6) + Math.sin(time * 1.7) * 0.03 * (1 - k * 0.7), w.z);
       if (t < 7 && Math.random() < dt * 25) {
-        // bubbles
         this.spray.emit(w.x + (Math.random() - 0.5) * 2, w.level + 0.05, w.z + (Math.random() - 0.5) * 2, 0, 1 + Math.random(), 0, 0.4);
         if (Math.random() < dt * 4) audio.play("splash", { x: w.x, y: w.level, z: w.z }, { gain: 0.4, pitch: 0.5 + Math.random() * 0.3, ref: 10 });
       }
@@ -542,7 +524,6 @@ export class IceView {
     return L ? L.level : this.world.heightAt(ice.crackX, ice.crackZ);
   }
 
-  /** HUD prompt while in the water / skimming / on cracking ice (null = nothing to say). */
   prompt(s: SimState): string | null {
     const ice = s.ice;
     if (!ice) return null;

@@ -70,21 +70,17 @@ export interface NpcSocialDeps {
   events: EventSystem;
   interiors: InteriorSystem;
   getState: () => SimState;
-  /** the choice wheel (src/ui/choiceWheel.ts) */
   choice: ChoiceWheel;
   commands: Command[];
-  /** src/player/bum.ts: ask this person for a cigarette */
   bum?: { bumFrom(b: Body, s: SimState, commands: Command[]): boolean } | null;
 }
 
 interface Follower {
   p: Ped;
   kind: InviteKind | "lead";
-  /** clock time it makes its excuse */
   until: number;
   lead?: { x: number; z: number; name: string };
   lineT: number;
-  /** reacted to the current fight */
   fought?: boolean;
 }
 interface Inside {
@@ -98,16 +94,13 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export class NpcSocial {
   readonly followers: Follower[] = [];
-  /** companions who went into the venue with you */
   readonly inside: Inside[] = [];
   private rapport = new WeakMap<Body, number>();
   private refused = new WeakMap<Body, number>();
   private said = new WeakMap<Body, string>();
   private t = 0;
   private rng = mulberry(Date.now() >>> 0);
-  /** tests: force every roll (0 = always yes, 0.999 = always no); null = random */
   force: number | null = null;
-  /** tests: last lines said (plain) */
   readonly log: string[] = [];
   private lastIntox = 0;
   private kippisT = -1e9;
@@ -141,28 +134,24 @@ export class NpcSocial {
     return n && isPerson(n.role) ? n : null;
   }
 
-  // ------------------------------------------------------------------ talking
-
   private say(b: Body, text: string, who?: string): void {
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
     this.d.npcs.bubbles.say(text, pos, { who: who ?? roleName(b.role) ?? "Someone", speaker: b, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
     this.log.push(text);
     if (this.log.length > 40) this.log.shift();
   }
-  /** indoors: a subtitle line from a companion (their figure stays outside the room's crowd) */
   private sayInside(text: string, who: string): void {
     const sub = subtitles.offer(text, who, 2, 4);
     if (sub) this.subs.push(sub);
     this.log.push(text);
   }
 
-  /** Tap E: sometimes a context line instead of the role's stock line (null-ish → the old talk). */
   private talkRun(s: SimState): boolean {
     const n = this.target(s);
     if (!n) return false;
     const b = n.body;
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "talk"));
-    if ((this.force === null ? this.rng() : 0) > 0.45) return false; // tests (force set): always the context line
+    if ((this.force === null ? this.rng() : 0) > 0.45) return false;
     const w = safeWx();
     const line = smallTalk({
       role: n.role,
@@ -195,11 +184,10 @@ export class NpcSocial {
   private holdLabel(s: SimState): string | null {
     const n = this.target(s);
     if (!n) return null;
-    if (this.onChair(n.body)) return null; // Hold E at a terrace chair someone sits on takes the chair (src/player/sit.ts)
+    if (this.onChair(n.body)) return null;
     return this.isFollower(n.body) ? "say goodbye · give" : n.role === "kid" ? "ask the way" : "invite · give · ask the way";
   }
 
-  /** seated on a terrace chair (a "w:chair:…" slot): Hold E there is the chair pick-up, not this menu */
   private onChair(b: Body): boolean {
     for (const [k, c] of seatUse.claims) if (c.who === b && c.hard && k.startsWith("w:chair")) return true;
     return false;
@@ -209,7 +197,6 @@ export class NpcSocial {
     return this.followers.find((f) => f.p === b);
   }
 
-  /** Hold E: the menu for the NPC in front of you. */
   openFor(s: SimState): boolean {
     const n = this.target(s);
     if (!n) return false;
@@ -241,7 +228,6 @@ export class NpcSocial {
     return true;
   }
 
-  /** A menu pick (also callable from tests: pick("soc:inv:drink")). */
   pick(id: string, body?: Body): void {
     const s = this.d.getState();
     const b = body ?? this.menuFor;
@@ -253,8 +239,7 @@ export class NpcSocial {
     if (id.startsWith("soc:inv:")) this.invite(s, b, id.slice(8) as InviteKind);
     else if (id === "soc:give:drink") this.giveDrink(s, b);
     else if (id === "soc:give:cig") this.giveCig(s, b);
-    else if (id === "soc:bum")
-      this.d.bum?.bumFrom(b, s, this.d.commands); // their answer comes as the person's subtitle
+    else if (id === "soc:bum") this.d.bum?.bumFrom(b, s, this.d.commands);
     else if (id === "soc:bye") {
       const f = this.isFollower(b);
       if (f) this.drop(f, "See you around! Kiitos!");
@@ -275,8 +260,6 @@ export class NpcSocial {
       );
     }
   }
-
-  // ------------------------------------------------------------------ invites
 
   invite(s: SimState, b: Body, kind: InviteKind): boolean {
     const role = (b.role ?? "") as string;
@@ -321,8 +304,6 @@ export class NpcSocial {
     if (f.p.soc) this.peds.socialRelease(f.p, door);
   }
 
-  // ------------------------------------------------------------------ giving to NPCs
-
   giveDrink(s: SimState, b: Body): boolean {
     const role = (b.role ?? "") as string;
     const h = s.carry?.hand;
@@ -345,14 +326,12 @@ export class NpcSocial {
     if (role === "police") return (this.say(b, GIVE_CIG.police), false);
     // some people just don't smoke (deterministic per person)
     if (hashBody(b) < 0.3) return (this.say(b, pickR(GIVE_CIG.quit, this.rng())), false);
-    this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } }); // sim/bum.ts: one fewer, the smoking-area friendship
+    this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } });
     cueHand({ kind: "give", item: "cig", body: b });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "cig"));
     this.say(b, pickR(GIVE_CIG.ok, this.rng()));
     return true;
   }
-
-  // ------------------------------------------------------------------ directions
 
   private wayList(s: SimState): { name: string; x: number; z: number; d: number }[] {
     const p = s.player;
@@ -379,8 +358,6 @@ export class NpcSocial {
       choices: entries,
       idle: "Ask the way",
       onPick: (e) => this.pick(e.id, b),
-      // back to what else you could say to them
-      // (they may have walked on: then there is nobody to go back to)
       onBack: () => {
         if (!this.openFor(this.d.getState())) this.d.choice.close();
       },
@@ -403,8 +380,6 @@ export class NpcSocial {
     this.say(b, wayLine(v.name, dir, role, this.rng()));
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, s: SimState, paused: boolean): void {
     for (let i = this.subs.length - 1; i >= 0; i--) {
       const u = this.subs[i];
@@ -419,7 +394,6 @@ export class NpcSocial {
     this.t += dt;
     const p = s.player;
     const inside = s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "in") : "");
-    // went in through a door: companions near you come in too
     if (inside && !this.wasInside) {
       const door = this.enteredAt ?? { x: p.x, z: p.z };
       for (const f of this.followers.slice()) {
@@ -438,7 +412,6 @@ export class NpcSocial {
       if (this.inside.length)
         this.sayInside(pickR(["Nice place! First round's on you.", "Ooh, warm. I can feel my face again."], this.rng()), this.inside[0].label);
     }
-    // came out: they step out after you and stay a little longer
     if (!inside && this.wasInside && this.inside.length) {
       for (const c of this.inside.splice(0)) {
         const q = this.peds.socialRevive(p.x + (this.rng() - 0.5) * 1.5, p.z + (this.rng() - 0.5) * 1.5, c.who);
@@ -462,7 +435,6 @@ export class NpcSocial {
         continue;
       }
       if (q.conga) {
-        // joined your conga line (pedestrians recruit)
         q.soc = null;
         this.followers.splice(this.followers.indexOf(f), 1);
         this.say(q, pickR(CONGA, this.rng()));
@@ -470,7 +442,6 @@ export class NpcSocial {
       }
       const dPl = Math.hypot(q.x - p.x, q.z - p.z);
       if (dPl > 70 || p.mode === "lift" || p.mode === "drive") {
-        // lost you (lift, taxi, skiing off)
         this.drop(f, dPl < 25 ? (p.mode === "lift" ? "See you at the top! (I'm not going up there.)" : "I'll… catch up. Moi!") : null);
         continue;
       }
@@ -491,8 +462,7 @@ export class NpcSocial {
       if (this.t - this.fightT > 10) f.fought = false;
       if (!f.fought && this.t - this.fightT < 0.5 && dPl < 25) {
         f.fought = true;
-        if (this.roll() < (q.role === "drunk" || q.role === "partier" ? 0.5 : 0.15))
-          this.say(q, pickR(BACK_UP, this.rng())); // stays: verbal back-up only (no ally notion in the brawl yet)
+        if (this.roll() < (q.role === "drunk" || q.role === "partier" ? 0.5 : 0.15)) this.say(q, pickR(BACK_UP, this.rng()));
         else {
           this.drop(f, pickR(FLEE, this.rng()));
           continue;
@@ -502,7 +472,6 @@ export class NpcSocial {
         this.cheerT = this.t + 6 + this.rng() * 5;
         this.say(q, pickR(CHEER, this.rng()));
       }
-      // walk beside / behind you
       const side = k % 2 === 0 ? 1 : -1,
         back = 1.4 + Math.floor(k / 2) * 0.9;
       const tx = p.x - fx * back + fz * side * 0.9,
@@ -532,7 +501,6 @@ export class NpcSocial {
     if (!this.inside.length) return;
     const up = s.stats.intox - this.lastIntox;
     this.lastIntox = s.stats.intox;
-    // you had a drink: they have one with you
     if (up >= 3 && this.t - this.kippisT > 20) {
       this.kippisT = this.t;
       const c = this.inside[Math.floor(this.rng() * this.inside.length)];
@@ -545,7 +513,6 @@ export class NpcSocial {
     }
   }
 
-  /** debug / tests */
   debug(): unknown {
     return {
       followers: this.followers.map((f) => ({
@@ -561,7 +528,6 @@ export class NpcSocial {
       log: this.log.slice(-6),
     };
   }
-  /** tests: make followers leave now */
   expireAll(): void {
     for (const f of this.followers) f.until = this.t - 1;
   }

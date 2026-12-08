@@ -16,37 +16,26 @@ import { sledFromWire } from "./wire";
 export const SLED_QID = "sled";
 /** sled radius by kind (toboggan, tube), metres */
 export const SLED_R = [0.45, 0.62] as const;
-/** the largest push a bump can give, m/s */
 export const BUMP_MAX = 12;
 /** server: the target within this of the sender in their last states (cm); states come about 10 times a second */
 export const BUMP_RANGE_CM = 500;
-/** the longest render delay a client draws another player with (s); see INTERP_MS and the jitter buffer in net/remotes.ts */
 export const BUMP_DELAY_MAX_S = 0.7;
 /** server: at most one bump from a sender this often (ms) */
 export const BUMP_GAP_MS = 250;
-/** server: how far ahead (s of its speed) the sender may really be past its last state, for the push direction */
 export const BUMP_AHEAD_S = 0.2;
-/** receiver: on top of the two radii, how far apart the sender's drawn sled may be (m) */
 export const BUMP_LAG_M = 2.5;
-/** the longest stretch of its track a sled drawn late can lie behind where it is (m): 12 m/s at half a second */
 export const BUMP_LEAD_MAX_M = 6;
 
 const SKI = MODES.indexOf("ski");
 const int = (d: QuestData, i: number, lo: number, hi: number) =>
   typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
 
-/** Riding a sled of one's own (not carrying it, not sitting behind someone), outdoors. */
 export function onSled(mode: number | string, flags: number, vcol: number, interior: string): boolean {
   if ((mode !== SKI && mode !== "ski") || interior || !(flags & F.seated)) return false;
   const w = sledFromWire(vcol);
   return !!w && !w.carry && !w.passenger;
 }
 
-/**
- * A bounce pushes the one hit away from the one who hit them: the push (jx, jz) points away from the sender at (sx, sz),
- * or from where the sender is `ahead` further along its heading `yaw` (it is seen late). Closer than `near` nobody can
- * tell the direction. Lenient on purpose: it only stops a rider alongside shoving someone towards them or uphill.
- */
 export function pushedAway(px: number, pz: number, sx: number, sz: number, yaw: number, ahead: number, near: number, jx: number, jz: number): boolean {
   if (Math.hypot(px - sx, pz - sz) < near || (px - sx) * jx + (pz - sz) * jz > 0) return true;
   const ex = sx - Math.sin(yaw) * ahead,
@@ -54,13 +43,8 @@ export function pushedAway(px: number, pz: number, sx: number, sz: number, yaw: 
   return (px - ex) * jx + (pz - ez) * jz > 0;
 }
 
-/** closest points found by segGap: [ax, az, bx, bz] */
 export const SEG = [0, 0, 0, 0];
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-/**
- * Distance between segments a0-a1 and b0-b1 on the ground, with the closest points left in SEG (Ericson, Real-Time
- * Collision Detection 5.1.9). A segment may be a single point.
- */
 export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: number, b0z: number, b1x: number, b1z: number): number {
   const d1x = a1x - a0x,
     d1z = a1z - a0z,
@@ -95,7 +79,6 @@ export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: 
   return Math.hypot(SEG[0] - SEG[2], SEG[1] - SEG[3]);
 }
 
-/** the way a sled goes, as a unit vector, written by travelDir: [x, z] */
 export const DIR = [0, 0];
 /**
  * Which way a sled travels, into DIR: along its last move (mx, mz) when that is at least `min` long, else along its
@@ -114,7 +97,6 @@ export function travelDir(mx: number, mz: number, min: number, yaw: number): voi
 }
 /** server: a move between two states at least this long (cm) tells which way a sled is going */
 export const MOVE_MIN_CM = 20;
-/** receiver: a drawn velocity at least this fast (m/s) tells which way a sled is going */
 export const VEL_MIN = 0.5;
 
 /**
@@ -138,8 +120,6 @@ export function validSledBump(
   if (!int(d, 1, -lim, lim) || !int(d, 2, -lim, lim) || Math.hypot(d[1] as number, d[2] as number) > lim) return false;
   if (sinceMs < BUMP_GAP_MS || !s || !t) return false;
   if (!onSled(s[4], s[7], s[10], s[11]) || !onSled(t[4], t[7], t[10], t[11])) return false;
-  // The sender bounced off a late copy of the target, drawn up to BUMP_DELAY_MAX_S behind where its last state puts
-  // it: somewhere on the stretch of track just behind the target, the way it came, not anywhere around it.
   const back = Math.min(BUMP_LEAD_MAX_M * 100, Math.abs(t[5]) * BUMP_DELAY_MAX_S);
   travelDir(tMx, tMz, MOVE_MIN_CM, wireToYaw(t[3]));
   const gap = segGap(s[0], s[2], s[0], s[2], t[0], t[2], t[0] - DIR[0] * back, t[2] - DIR[1] * back);

@@ -1,9 +1,4 @@
 // Node unit checks for the ski bus coaches (src/bus/line.ts) through slow frames and stalls: they move by the
-// shared clock, so after a 2 s or a 30 s gap every coach is where the timetable has it; a player standing in the
-// lane is not jumped through; a rider who wanted off at a stop passed in the gap gets off there. And riders sit
-// on seats of their own, the same seats on every client.
-//   node tests/busline-stall-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// Bundled in memory with esbuild; the modules that need the browser game around them are stubbed.
 import { build } from "esbuild";
 import fs from "node:fs";
 
@@ -68,7 +63,6 @@ const frames = (n, dt = 1 / 60) => {
     bus.tick(s);
   }
 };
-// the frame after a stall: main.ts caps dt at 0.1 s whatever the gap was
 const stall = (sec) => {
   T += sec;
   bus.update(0.1, s);
@@ -101,7 +95,6 @@ for (const sec of [0.4, 2, 30]) {
   );
 }
 
-// the clock stepping back (a clock correction): a little, the coaches wait; a long way, they go back onto the timetable
 T -= 0.5;
 frames(1);
 ok(
@@ -116,7 +109,6 @@ for (const sec of [30, 120]) {
   frames(60);
 }
 
-// a player standing in the lane of a coach that a 30 s gap would carry past them
 const L = bus.route;
 const o = [0, 0, 0, 0];
 let found = null;
@@ -145,7 +137,6 @@ if (found) {
   ok(worst() < 0.5, "a later gap puts it back on the timetable");
 }
 
-// a rider who wants off: a long gap that passes stops puts them off at the first one passed
 {
   const c = bus.coaches[1];
   frames(10);
@@ -159,7 +150,6 @@ if (found) {
   ok(d < 1, `at the first stop the coach passed (${firstAfter.name}, ${d.toFixed(1)} m from where people wait)`);
 }
 
-// seats: three players whose ids point at the same seat (1, 15 and 29 of 14 seats), each seen from each client
 {
   const c0 = bus.coaches[0];
   const ids = [1, 15, 29];

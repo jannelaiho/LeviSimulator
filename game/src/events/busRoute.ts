@@ -14,20 +14,12 @@ import type { Pt, RoadData, RoadKind } from "../types";
 export interface Graph {
   x: number[];
   z: number[];
-  /** per node: [neighbour, length, road width, …] */
   adj: number[][];
-  /** undirected segments for attach(): a, b, width */
   seg: number[];
 }
 
 const keyOf = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`;
 
-/**
- * Graph over the road polylines of the given kinds within `radius` of (cx, cz). Vertices shared between roads
- * (same 0.5 m cell, as src/npc/roads.ts) are junctions. `oneWayLoops`: closed roads (roundabouts) only run
- * anticlockwise on the map (right-hand traffic); `clockwise` turns that round, for a route that is traced
- * backwards from its end.
- */
 export function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number, radius: number, oneWayLoops: boolean, clockwise = false): Graph {
   const g: Graph = { x: [], z: [], adj: [], seg: [] };
   const ids = new Map<string, number>();
@@ -52,7 +44,6 @@ export function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: 
     let fwd = true,
       back = true;
     if (loop) {
-      // signed area with z pointing south: > 0 = clockwise on the map
       let area = 0;
       for (let i = 0; i < n - 1; i++) area += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1];
       fwd = area < 0 !== clockwise;
@@ -71,7 +62,6 @@ export function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: 
   return g;
 }
 
-/** Node nearest (x, z), or -1 beyond `max` m. */
 function nearestNode(g: Graph, x: number, z: number, max = 60): number {
   let best = -1,
     bd = max;
@@ -85,7 +75,6 @@ function nearestNode(g: Graph, x: number, z: number, max = 60): number {
   return best;
 }
 
-/** Add a node at the point of the network nearest (x, z) (within `max` m), linked both ways to its segment's ends. -1 = none. */
 export function attach(g: Graph, x: number, z: number, max = 45): number {
   let bd = max,
     ba = -1,
@@ -129,7 +118,6 @@ export function attach(g: Graph, x: number, z: number, max = 45): number {
   return id;
 }
 
-/** Dijkstra from `from`; `skip` nodes are not entered. Returns dist + prev (+ the width of the edge into each node). */
 export function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Array; prev: Int32Array; wid: Float32Array } {
   const n = g.x.length;
   const dist = new Float64Array(n).fill(Infinity);
@@ -137,7 +125,6 @@ export function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Fl
   const wid = new Float32Array(n).fill(6);
   const done = new Uint8Array(n);
   dist[from] = 0;
-  // the graphs are a few hundred nodes: a plain scan for the minimum is fine (runs once per route at start-up)
   for (;;) {
     let u = -1,
       ud = Infinity;
@@ -177,38 +164,26 @@ export function trace(g: Graph, r: { prev: Int32Array; wid: Float32Array }, to: 
 }
 
 export interface BusDrive {
-  /** centreline of the whole drive */
   pts: Pt[];
-  /** road width at each point */
   wid: number[];
-  /** the stop (a point on the centreline) */
   stop: Pt;
 }
 
-/**
- * The coach's drive. It comes from the Kittilä side: up the main road from the south-west, round the roundabouts
- * and into the village main road, where it stops at the point nearest the centre (where it always stopped) with
- * its door towards the village. Then it carries on north-east along the main road and out of the village.
- * (It used to come the other way, down from the north, and popped up 270 m short of the stop.)
- */
 export function busDrive(roads: RoadData[], village: { x: number; z: number }): BusDrive {
   const road = (id: string) => roads.find((r) => r.id === id);
-  // the village main road past the centre, north-east end first, with the road north out of the village before it
   const core: { pts: Pt[]; wid: number[] } = { pts: [], wid: [] };
   for (const id of ["r10743837", "r1015672969", "r50918622"]) {
     const r = road(id);
     if (!r) continue;
     let p = r.points;
     if (core.pts.length) {
-      // join end to end whichever way round the data has it
       const e = core.pts[core.pts.length - 1];
       const d0 = Math.hypot(p[0][0] - e[0], p[0][1] - e[1]),
         d1 = Math.hypot(p[p.length - 1][0] - e[0], p[p.length - 1][1] - e[1]);
-      if (Math.min(d0, d1) > 30) continue; // not connected: leave it out
+      if (Math.min(d0, d1) > 30) continue;
       if (d1 < d0) p = p.slice().reverse();
       p = p.slice(1);
     } else if (id === "r10743837") {
-      // its village end last
       const nx = road("r1015672969")?.points[0];
       if (nx && Math.hypot(p[0][0] - nx[0], p[0][1] - nx[1]) < Math.hypot(p[p.length - 1][0] - nx[0], p[p.length - 1][1] - nx[1])) p = p.slice().reverse();
     }
@@ -224,7 +199,6 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     ];
     core.wid = [7.5, 7.5];
   }
-  // the stop: the point of the village stretch nearest the centre (sampled every 4 m, as before)
   const v0 = road("r1015672969")?.points[0];
   let i0 = 1;
   if (v0) for (let i = 0; i < core.pts.length; i++) if (Math.hypot(core.pts[i][0] - v0[0], core.pts[i][1] - v0[1]) < 0.5) i0 = Math.max(1, i + 1);
@@ -245,7 +219,6 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     }
   }
   // the way in: main roads leading to the south-west end of that stretch (never along the stretch itself), from the
-  // farthest point they come from. Traced from the village end, so roundabouts count the other way round.
   const end = core.pts[core.pts.length - 1];
   const g = roadGraph(roads, ["main"], end[0], end[1], 2600, true, true);
   const from = nearestNode(g, end[0], end[1], 25);
@@ -260,7 +233,6 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     let best = -1,
       bd = 0;
     for (let i = 0; i < g.x.length; i++) {
-      // far enough to arrive from out of sight, no further: the coach has a timetable
       if (!Number.isFinite(r.dist[i]) || r.dist[i] > 1500) continue;
       const d = Math.hypot(g.x[i] - stop[0], g.z[i] - stop[1]);
       if (d > bd) {
@@ -270,14 +242,12 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     }
     if (best >= 0) inn = trace(g, r, best);
   }
-  // in (far end first) + the village stretch and the road north, driven the other way round
   const pts = [...inn.pts.slice(1).reverse(), ...core.pts.slice().reverse()];
   const wid = [...inn.wid.slice(1).reverse(), ...core.wid.slice().reverse()];
   return { pts, wid, stop };
 }
 
 export interface WalkRoute {
-  /** the walking line itself (already on the road edge), from beside the coach door to the door */
   pts: Pt[];
   /** metres */
   length: number;
@@ -302,7 +272,6 @@ export function walkRoutes(roads: RoadData[], from: Pt, fwd: Pt, dests: { front:
 
 function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: number, from: Pt, fwd: Pt, front: Pt, door: Pt): WalkRoute {
   const { pts: mid, wid } = trace(g, r, b);
-  // drop vertices closer than 1 m (junction clusters) so the offsets below stay sane
   const cl: Pt[] = [],
     cw: number[] = [];
   for (let i = 0; i < mid.length; i++) {
@@ -312,7 +281,6 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
   }
   const pts: Pt[] = [];
   if (cl.length >= 2) {
-    // the door side of the coach's road: right of the coach = right of the walker if they set off the coach's way
     const d0x = cl[1][0] - cl[0][0],
       d0z = cl[1][1] - cl[0][1];
     const side = d0x * fwd[0] + d0z * fwd[1] >= 0 ? 1 : -1;
@@ -320,7 +288,6 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
       const p = cl[i],
         q0 = cl[Math.max(0, i - 1)],
         q1 = cl[Math.min(cl.length - 1, i + 1)];
-      // unit directions of the segments either side, the mitre normal between them (right-hand = (-dz, dx))
       let ax = p[0] - q0[0],
         az = p[1] - q0[1],
         bx = q1[0] - p[0],
@@ -335,7 +302,6 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
         bx /= bl;
         bz /= bl;
       }
-      // the ends have one neighbour only
       if (al <= 1e-6) {
         ax = bx;
         az = bz;
@@ -348,21 +314,19 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
         nz = ax + bx;
       const nl = Math.hypot(nx, nz);
       if (nl < 0.3) {
-        // a hairpin: use the incoming segment's normal
         nx = -az;
         nz = ax;
       } else {
         nx /= nl;
         nz /= nl;
       }
-      const cos = Math.max(0.6, nx * -az + nz * ax); // mitre length, capped
+      const cos = Math.max(0.6, nx * -az + nz * ax);
       const w = Math.min(cw[i], cw[Math.min(cw.length - 1, i + 1)]);
       const off = (Math.max(0.9, w / 2 - 0.45) * side) / cos;
       pts.push([p[0] + nx * off, p[1] + nz * off]);
     }
   } else pts.push([from[0] - fwd[1] * 3.3, from[1] + fwd[0] * 3.3]);
   pts.push(front, door);
-  // tidy: no doubled points
   const outPts: Pt[] = [];
   for (const p of pts) if (!outPts.length || Math.hypot(p[0] - outPts[outPts.length - 1][0], p[1] - outPts[outPts.length - 1][1]) > 0.3) outPts.push(p);
   let length = 0;

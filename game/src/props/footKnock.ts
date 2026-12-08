@@ -47,15 +47,10 @@ import { setThinSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
 
 interface FootSpec {
-  /** impulse that takes it down (full topple) */
   need: number;
-  /** a lesser hit that bends it (signs / heaters) */
   bend?: number;
-  /** kicking it hurts when it doesn't move */
   heavy: boolean;
-  /** poliisi interest when somebody saw */
   heat: number;
-  /** collision height for the melee sweep (m) */
   h: number;
 }
 const FOOT: Partial<Record<KnockKind, FootSpec>> = {
@@ -69,11 +64,9 @@ const FOOT: Partial<Record<KnockKind, FootSpec>> = {
   rack: { need: 5.5, heavy: true, heat: 3, h: 1.3 },
   lamp: { need: Infinity, heavy: true, heat: 5, h: 5 },
 };
-/** yards / future kinds without a row: a middling prop */
 const DEFAULT_SPEC: FootSpec = { need: 3.5, heavy: true, heat: 2, h: 1.2 };
 export const footSpec = (k: KnockKind): FootSpec => FOOT[k] ?? DEFAULT_SPEC;
 
-/** what a move does to a prop (independent of what it does to people: kicks are good at bins) */
 const PROP_PUSH: Record<MoveId, number> = {
   jab: 1.1,
   cross: 1.4,
@@ -123,9 +116,7 @@ export interface FootKnockOptions {
   commands: Command[];
   net: Net | null;
   avatar: Avatar;
-  /** the snowball glue, if any: we chain its balls.onHit */
   snowball?: SnowballGlue | null;
-  /** the reindeer: gait and speed */
   ride?: { riding: boolean; gaitState(): { gait: string; v: number } } | null;
 }
 
@@ -133,20 +124,15 @@ export class FootKnock {
   readonly snowmen: Snowmen;
   readonly relay: KnockNet | null;
   private seq = -1;
-  /** an outside caller (fight2) uses meleeHitProps(): our strikeSeq watcher stands down */
   private external = false;
   /** applying a remote knock: don't relay it back */
   private applying = false;
-  /** recent speed (the run-up), decays */
   private runV = 0;
-  /** the run-up as it was just before the swing: fight2's shove stops you dead before its impact frame */
   private peakV = 0;
   private peakT = -9;
-  /** strain from other players' shoves (heavy props): id -> [amount, time] */
   private strain = new Map<number, [number, number]>();
   private sayT = 0;
   private hitCd = new Map<number, number>();
-  /** sim effects to apply on the next fixed step */
   private pending: ((s: SimState) => void)[] = [];
   private known = new Set<number>();
   private time = 0;
@@ -156,7 +142,6 @@ export class FootKnock {
     this.relay = o.net ? new KnockNet(o.net) : null;
     this.snowmen = new Snowmen({ scene: o.scene, world: o.world, getState: o.getState, net: this.relay, busy: () => !!o.ride?.riding });
     if (this.relay) this.relay.onMsg = (id, d) => this.receive(id, d);
-    // every local knock goes to the room
     const hook = (): boolean => {
       const pp = propPhysicsRegistry.current;
       if (!pp) return false;
@@ -168,10 +153,8 @@ export class FootKnock {
     if (!hook()) {
       const t = setInterval(() => hook() && clearInterval(t), 500);
     }
-    // the rolling pose
     const prevToss = o.avatar.toss;
     o.avatar.toss = (t, mode) => this.snowmen.pose(t, mode) ?? prevToss?.(t, mode) ?? null;
-    // snowballs
     const sb = o.snowball;
     if (sb) {
       const prev = sb.balls.onHit;
@@ -186,14 +169,6 @@ export class FootKnock {
     }
   }
 
-  // ------------------------------------------------------------------ the one call for (fight2)
-
-  /**
-   * A melee move's live fist / foot volume reached `origin` going along `dir` (horizontal) and touched no body: knock
-   * whatever prop is there. reach = how far ahead of origin the limb still sweeps (m), impulse = the blow's push
-   * (m/s on a body of mass 1, incl. run-up), kind = the MoveId ("jab" … "dropkick") or a base kind ("punch",
-   * "shove", "haymaker"). Returns true if a prop took it. Consequences (heat, lines, sore foot) included.
-   */
   meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean {
     this.external = true;
     const dl = Math.hypot(dir.x, dir.z) || 1;
@@ -201,7 +176,6 @@ export class FootKnock {
       uz = dir.z / dl;
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
-    // the run-up as our own watcher measured it (the recent speed: a shove has already braked you by the impact frame)
     if (kind in PROP_PUSH) impulse = Math.max(impulse, PROP_PUSH[kind as MoveId] + Math.max(this.runV, this.peakV) * RUNUP);
     const tx = origin.x + ux * reach * 0.5,
       tz = origin.z + uz * reach * 0.5;
@@ -214,11 +188,10 @@ export class FootKnock {
       const d = knockDist(k, tx, tz);
       if (d < r && d < bd) (bd = d), (best = k);
     }
-    if (!best) return this.meleeNear(origin.x, origin.z, ux, uz, reach + 0.25, impulse, kind); // as the old watcher: a prop right in front still takes it
+    if (!best) return this.meleeNear(origin.x, origin.z, ux, uz, reach + 0.25, impulse, kind);
     return this.hitProp(best, ux, uz, impulse, kind, true);
   }
 
-  /** a prop / built snowman whose edge is within `reach` straight ahead (±0.35 m) */
   private meleeNear(x: number, z: number, fx: number, fz: number, reach: number, imp: number, move: string): boolean {
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
@@ -233,9 +206,6 @@ export class FootKnock {
     return false;
   }
 
-  // ------------------------------------------------------------------ hits
-
-  /** impulse on a world prop. local = our own doing (consequences + relay). True if it moved / broke. */
   hitProp(k: Knockable, ux: number, uz: number, impulse: number, kind: string, local: boolean): boolean {
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
@@ -259,7 +229,6 @@ export class FootKnock {
     if (!how) {
       if (local && sp.heavy && kick && impulse < sp.need) this.ouch(k.kind);
       else if (local && sp.heavy && Number.isFinite(sp.need) && impulse >= 1.5) {
-        // a wobble: maybe somebody else is pushing too
         this.relay?.send([5, k.id, Math.round(impulse * 10)]);
         this.stats.strainSent++;
         audio.play("thump", { x: k.x, y: k.y + 0.5, z: k.z }, { gain: 0.5, pitch: 0.8 });
@@ -279,7 +248,6 @@ export class FootKnock {
     return true;
   }
 
-  /** a player-built snowman */
   private hitBuilt(c: Snowman, ux: number, uz: number, impulse: number, kind: string, local: boolean): boolean {
     if (impulse < 0.8) return false;
     const keep = c.down === 0 && c.stage >= 3 && (isPunch(kind) || impulse < footSpec("snowman").need) ? 2 : 0;
@@ -314,7 +282,6 @@ export class FootKnock {
     });
   }
 
-  /** heat, lines, fun: only for what we did ourselves */
   private consequences(kind: KnockKind, x: number, y: number, z: number, how: KnockHow, by: string, others: boolean, spd: number): void {
     const n = this.o.npcs;
     n.pow(how === "head" ? "POP!" : pick(POW[kind] ?? ["THUD!"]), x, y + 1.2, z, spd > 6);
@@ -324,7 +291,6 @@ export class FootKnock {
       { gain: 0.8 },
     );
     if (how === "head") this.stats.heads++;
-    // who saw it
     let kid: Body | null = null,
       adult: Body | null = null,
       seen = false;
@@ -356,8 +322,6 @@ export class FootKnock {
     void by;
   }
 
-  // ------------------------------------------------------------------ snowballs
-
   private snowballHit(big: boolean, vx: number, vz: number, x: number, y: number, z: number): void {
     const v = Math.hypot(vx, vz) || 1;
     const ux = vx / v,
@@ -386,8 +350,6 @@ export class FootKnock {
     }
   }
 
-  // ------------------------------------------------------------------ relay
-
   private receive(id: number, d: number[]): void {
     this.stats.remote++;
     if (d[0] === 1) {
@@ -414,9 +376,6 @@ export class FootKnock {
     } else this.snowmen.receive(id, d);
   }
 
-  // ------------------------------------------------------------------ per step / per frame
-
-  /** fixed step (main.ts, after the sim step) */
   tick(s: SimState, dt: number): void {
     this.time += dt;
     for (const f of this.pending.splice(0)) f(s);
@@ -425,9 +384,8 @@ export class FootKnock {
     if (s.interior || p.mode === "inside") return;
     const v = Math.hypot(p.vx, p.vz);
     this.runV = Math.max(v, this.runV * Math.exp(-dt / 0.35));
-    if (v >= this.peakV || this.time - this.peakT > 0.5) (this.peakV = v), (this.peakT = this.time); // top speed of the last half second
+    if (v >= this.peakV || this.time - this.peakT > 0.5) (this.peakV = v), (this.peakT = this.time);
     const downT = s.brawl?.downT ?? 0;
-    // a reindeer at the gallop
     const ride = this.o.ride;
     if (ride?.riding) {
       const g = ride.gaitState();
@@ -439,7 +397,6 @@ export class FootKnock {
       return;
     }
     if (p.mode === "drive") {
-      // built snowmen are not Knockables: our own car goes through them here (impacts.ts handles the rest)
       const car = currentVehicle(s);
       if (car && Math.abs(car.speed) > 2) {
         const cl = Math.hypot(car.vx, car.vz) || 1;
@@ -458,17 +415,14 @@ export class FootKnock {
         p.vz *= 0.7;
       }
     } else if (p.mode === "ski" && v >= 4.2) {
-      // fast skiing into a built snowman (world props: src/drive/impacts.ts)
       for (const c of this.snowmen.near2(p.x + ux * 0.4, p.z + uz * 0.4, 0.4, SM)) this.hitBuilt(c, ux, uz, v * 0.8, "ski", true);
     } else if (p.mode === "walk" && downT <= 0 && this.runV >= 5) {
-      // sprinting into light things (the prop's solid stopped us: use the recent speed and where we face)
       const fx = -Math.sin(p.yaw),
         fz = -Math.cos(p.yaw);
       if (this.sweepAt(p.x + fx * 0.4, p.z + fz * 0.4, 0.4, fx, fz, this.runV * 0.6, 2.2)) this.stats.run++;
     }
   }
 
-  /** knock what's at (x, z) within r: props with need <= maxNeed (built snowmen always). */
   private sweepAt(x: number, z: number, r: number, ux: number, uz: number, impulse: number, maxNeed: number): boolean {
     const c = this.snowmen.near2(x, z, r, SM)[0];
     if (c) return this.hitBuilt(c, ux, uz, impulse, "tackle", true);
@@ -491,7 +445,6 @@ export class FootKnock {
     this.snowmen.frame(dt);
     this.relay?.flush();
     this.headlessSolids(s);
-    // somebody new in the room: show them our snowmen
     const net = this.o.net;
     if (net && net.client.isOnline) {
       let fresh = false;
@@ -500,7 +453,6 @@ export class FootKnock {
     }
   }
 
-  /** a beheaded village snowman's body still stands: keep it solid (its static obstacle went with the knock) */
   private headSig = "";
   private headlessSolids(s: SimState): void {
     const pp = propPhysicsRegistry.current;
@@ -515,7 +467,6 @@ export class FootKnock {
     setThinSolids("knock:headless", sol);
   }
 
-  /** (temporary until fight2 calls meleeHitProps) a swing reached its impact frame: did the limb meet a prop? */
   private watchStrikes(s: SimState): void {
     const b = s.brawl;
     if (!b) return;
@@ -525,19 +476,17 @@ export class FootKnock {
     if (this.external || b.strikeMiss) return;
     const p = s.player;
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski")) return;
-    if (s.crime?.weapon && !isKick(b.strikeMove ?? "jab")) return; // a weapon swing: (crime) resolves that
+    if (s.crime?.weapon && !isKick(b.strikeMove ?? "jab")) return;
     const move: MoveId = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
     const pp = propPhysicsRegistry.current;
     if (!pp) return;
     TGT.length = 0;
-    // people first (BrawlGlue hits them): they block the prop behind them
     for (const q of this.o.npcs.bodies) {
       if (!q.role || q.role === "driver" || Math.abs(q.x - p.x) > 3 || Math.abs(q.z - p.z) > 3) continue;
       TGT.push({ x: q.x, y: q.y, z: q.z, r: Math.max(0.22, Math.min(0.45, q.r)), h: Math.max(0.8, q.h), ref: q });
     }
-    const near = [...pp.near(p.x, p.z, 2.8, NEAR), ...pp.partial(p.x, p.z, 2.8, HALF)]; // beheaded / bent ones too
+    const near = [...pp.near(p.x, p.z, 2.8, NEAR), ...pp.partial(p.x, p.z, 2.8, HALF)];
     for (const k of near) {
-      // the closest point of the prop's centre line to us
       let cx = k.x,
         cz = k.z;
       if (k.hw > 0) {
@@ -557,7 +506,6 @@ export class FootKnock {
     const h = sweep(move, p.x, p.y, p.z, p.yaw, TGT, { slow: b.swing?.slow ?? 1, advance: MOVES[move].lunge * 0.05 + run });
     const imp = PROP_PUSH[move] + this.runV * RUNUP;
     if (!h) {
-      // the drawn limb just missed (props are boxes and posts, not capsules): a prop right in front still takes it,
       // unless somebody stands in between
       const reach = reachOf(move) + 0.25 + run;
       for (const t of TGT) {

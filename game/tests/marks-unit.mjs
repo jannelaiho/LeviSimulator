@@ -1,9 +1,5 @@
 // Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
 // range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
-// out where each thing's own E prompt starts (src/player/reach.ts, or its zone in src/world/spots.ts), one mark where a quest giver already shows its
-// own, marks at the counter, not the hut, none where a room's order prompt shows in any room of the world, hidden
-// for a whole tour, and by speed only when carried, on skis or driving.
-//   node tests/marks-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
@@ -26,7 +22,6 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { selectMarks, markStrength, reachGap, tooFast, riding, MARKS, interactionPoints, roomPoints, R, S } = M;
-/** a spot used from in front, facing (nx, nz) from its face at (x, z) */
 const spot = (kind, ref, x, z, yaw, half, depth) =>
   S.makeSpot({ kind, ref, name: ref, room: "", x, z, nx: Math.sin(yaw), nz: Math.cos(yaw), half, depth, back: S.COUNTER_LEAN_M, aim: S.ANY_FACING });
 
@@ -37,7 +32,6 @@ const ok = (c, m) => {
 };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 
-// the player at the origin, the camera 4 m behind, looking along -z
 const view = { px: 0, pz: 0, cx: 0, cz: 4, fx: 0, fz: -1 };
 const picks = () => Array.from({ length: MARKS.max }, () => ({ i: -1, alpha: 0, glyph: 0, dist: 0 }));
 const run = (pts, levelOf = () => 1, quest = new Float32Array(0), qn = 0) => {
@@ -47,7 +41,6 @@ const run = (pts, levelOf = () => 1, quest = new Float32Array(0), qn = 0) => {
 };
 const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reach });
 
-// ---- range
 {
   const r = run([P(0, -10), P(0, -40), P(0, -MARKS.far - 1)]);
   ok(r.length === 1 && r[0].i === 0, `only the point in range gets a mark (${JSON.stringify(r.map((q) => q.i))})`);
@@ -55,13 +48,11 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   ok(door.length === 1 && door[0].i === 1, "a door has a shorter range than a machine");
 }
 
-// ---- in view
 {
   const r = run([P(0, 12), P(12, 0), P(0, -12)]);
   ok(r.length === 1 && r[0].i === 2, `points behind the camera or off to the side get none (${JSON.stringify(r.map((q) => q.i))})`);
 }
 
-// ---- cap, nearest first, in front first
 {
   const pts = [];
   for (let k = 0; k < 9; k++) pts.push(P(0, -(6 + k * 2)));
@@ -71,15 +62,12 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
     r.every((q, k) => q.i === k),
     `the nearest win, best first (${JSON.stringify(r.map((q) => q.i))})`,
   );
-  // two at the same distance: the one straight ahead beats the one at the edge of view
   const side = run([P(9, -9 + 1e-3), P(0, -12.7)]);
   ok(side.length === 2 && side[0].i === 1, `straight ahead ranks before the edge of view (${JSON.stringify(side.map((q) => q.i))})`);
-  // a door ranks behind a counter at the same distance
   const door = run([P(-0.5, -10, "door"), P(0.5, -10, "buy")]);
   ok(door[0].i === 1, "a door gives way to a counter at the same distance");
 }
 
-// ---- usable / no help / not usable
 {
   const level = (i) => [1, 0, MARKS.dim][i];
   const r = run([P(-1, -10), P(0, -10), P(1, -10)], level);
@@ -92,7 +80,6 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   ok(asked === 1, "usability is only asked for points in range and in view");
 }
 
-// ---- fades in reach (the prompt takes over), strongest at mid range
 {
   ok(markStrength(5, -0.1) === 0 && markStrength(5, 0) === 0, "no mark inside reach");
   ok(markStrength(5, 1) > 0 && markStrength(5, 1) < markStrength(8, 4), "fading out as you walk up to it");
@@ -104,14 +91,12 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   ok(g[0].glyph === 1 && g[1].glyph === 0, "the kind glyph shows only close up");
 }
 
-// ---- a quest giver who also sells shows one mark
 {
   const q = new Float32Array([0.8, -10.5]);
   const r = run([P(0, -10), P(4, -14)], () => 1, q, 1);
   ok(r.length === 1 && r[0].i === 1, "no second mark where a quest giver's mark already is");
 }
 
-// ---- nothing allocated per call: the same pick objects come back
 {
   const o = picks();
   const before = [...o];
@@ -122,7 +107,6 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   );
 }
 
-// ---- places: at the counter, the machine front and the lift entrance
 {
   const hut = spot("hut", "0", 101.5, 50, Math.PI / 2, 1.9, S.COUNTER_REACH_M);
   const atm = spot("machine", "atm:1:1", 10, 10.33, 0, 0.67, 1.4);
@@ -160,8 +144,6 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   ok(!pts.some((p) => p.id.includes("bar:1") || p.id.includes("b1")), "room counters and ticket booths make no outdoor mark here");
 }
 
-// ---- every kind: no mark anywhere its own E prompt shows (each E action's zone with the slack a shown prompt
-//      keeps, or its circle with the constant it imports), and a mark further out
 {
   const lift = {
     id: "L2",
@@ -191,7 +173,6 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   };
   const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const held = (sp) => (q) => S.inSpot(sp, q[0], q[1], sp.kind === "lift" ? S.LIFT_SLACK : S.SPOT_SLACK);
-  // where each E action offers its prompt (mirrors its own check, with the zone or the constant it uses)
   const prompt = {
     "things:atm:0:0": held(spots[0]),
     "things:vend:0:0": held(spots[1]),
@@ -240,23 +221,18 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   ok(lp.zone === spots[7] && S.inSpot(spots[7], lp.x, lp.z), "the lift's mark stands in the entrance zone it is boarded from");
 }
 
-// ---- speed: a sprint on foot keeps the marks; skis, a ride or a car going fast hide them
 ok(!tooFast("walk", 7.8, false) && !tooFast("walk", 12, false), "on foot no speed hides the marks, a sprint included");
 ok(tooFast("walk", 7.8, true) && !tooFast("walk", 4, true), "carried (a reindeer, a tour sled, a sled) above 5.5 m/s hides them, a slow ride does not");
 ok(tooFast("ski", 6, false) && !tooFast("ski", 5, false) && tooFast("ski", -6, false), "on skis above 5.5 m/s hides them, either way along");
 ok(tooFast("drive", 3.5, false) && !tooFast("drive", 2, false), "at the wheel above 3 m/s hides them");
 
-// ---- a tour pins the player with no speed: hidden for the whole ride, not by speed
 ok(riding("walk", true) && !tooFast("walk", 0, false), "on a tour the marks hide though the pinned player reports no speed");
 ok(
   riding("lift", false) && riding("crashed", false) && !riding("walk", false) && !riding("ski", false),
   "a lift and a crash hide them; walking and skiing alone do not",
 );
 
-// ---- every room of the world (the panorama restaurant's included): no mark at a counter where its prompt
-//      shows, held prompt included; the old circle round the point did show one past it
 {
-  // the room layouts pull in modules that touch the browser as they load (a canvas, audio): just enough of one
   const noop = () => {};
   const ctx2d = () =>
     new Proxy(

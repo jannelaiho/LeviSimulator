@@ -1,14 +1,11 @@
 // Sanity round: minimal HUD (clock is time only, the money plate hides and comes back), skis are inventory,
-// downhill skiing on a piste, driving a car on snow (name plate shows on entry, then hides).
 import { chromium } from "playwright";
 import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page);
-/** in-page: every queued command has been taken by a sim step */
 const drained = () => until(page, () => window.__levi.commands.length === 0, null, 5000);
 
-// ---- HUD: small clock, money hides
 const clock = await page.evaluate(() => document.querySelector(".hud-clock").textContent);
 check(/^\d\d:\d\d$/.test(clock), `clock is time only ("${clock}")`);
 check(!!(await until(page, () => document.querySelector(".hud-tr").classList.contains("idle"), null, 15000)), "money plate hidden after a few seconds");
@@ -17,7 +14,6 @@ await page.evaluate(() => {
 });
 check(!!(await until(page, () => !document.querySelector(".hud-tr").classList.contains("idle"), null, 5000)), "money plate shows when the amount changes");
 
-// ---- skis are inventory: "put down" keeps your own skis
 await page.evaluate(() => {
   const L = window.__levi;
   L.state.stats.hasSkis = true;
@@ -31,7 +27,6 @@ const inv = await page.evaluate(() => ({
 }));
 check(inv.has && inv.ground === 0, `hold Q keeps own skis (hasSkis ${inv.has}, on the ground ${inv.ground})`);
 
-// ---- downhill: ski a piste (W to push off, a turn in the middle) until 15 km/h, at least 5 s
 const start = await page.evaluate(() => {
   const L = window.__levi;
   const pi = L.world.features.pistes.filter((p) => p.points.length > 20)[0];
@@ -59,7 +54,6 @@ const skied = () =>
     return Math.hypot(p.x - s.x, p.z - s.z);
   }, start);
 let top = 0;
-// (until fast enough and far enough: on a slow machine the simulation covers the distance in more real time)
 for (let i = 0; i < 60 * SLOW && (i < 10 || top <= 15 || (await skied()) <= 10); i++) {
   await page.waitForTimeout(500);
   if (i === 5) await page.keyboard.down("KeyD");
@@ -74,7 +68,6 @@ const sk = await page.evaluate((s) => {
 check(top > 15 && Number.isFinite(sk.y) && sk.moved > 10, `skied downhill ${sk.moved.toFixed(0)} m, top ${top.toFixed(0)} km/h, mode ${sk.mode}`);
 await shot(page, "ski");
 
-// ---- driving on snow
 await page.evaluate(() => {
   const L = window.__levi;
   if (L.state.player.mode === "ski") L.commands.push({ type: "toggleSkis" });

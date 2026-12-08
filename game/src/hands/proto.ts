@@ -49,7 +49,6 @@ export const VESSEL = {
 export type Vessel = (typeof VESSEL)[keyof typeof VESSEL];
 export const VESSEL_MAX = 17;
 
-/** flags bit 0: the item goes into a pocket at the end of a take (else it stays in the hand) */
 export const HAND_POCKET = 1;
 
 /** Modes (protocol.ts MODES index) a hand action can be sent from: walk, ski (standing), lift, inside. */
@@ -58,7 +57,6 @@ const MODES_OK = new Set([0, 1, 2, 3]);
 type St = readonly unknown[] | null;
 const isInt = (v: unknown, lo: number, hi: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
-/** Server-side check of a "hands" quest message (on top of validQuest). `s` = the sender's last state. */
 export function validHands(op: string, d: readonly unknown[], s: St): boolean {
   if (op !== "pass" || d.length !== 4 || !s || !MODES_OK.has(s[4] as number)) return false;
   if (!isInt(d[0], 1, ACT_MAX) || !isInt(d[1], 0, VESSEL_MAX) || !isInt(d[2], -1, 4095) || !isInt(d[3], 0, HAND_POCKET)) return false;
@@ -80,7 +78,6 @@ export function handsToWire(m: HandMsg): number[] {
   return [ACT[m.act], m.vessel, face, m.pocket ? HAND_POCKET : 0];
 }
 
-/** Client-side read of a relayed "hands" message; null if it is nothing this client knows. */
 export function handsFromWire(op: string, d: readonly unknown[]): HandMsg | null {
   if (op !== "pass" || d.length < 4) return null;
   const act = actName(Number(d[0]));

@@ -1,7 +1,4 @@
 // Node unit checks for the e2e impact map (tests/e2e/covers.json) and the picker that reads it (tests/e2e/affected.mjs):
-// every e2e script has an entry and every entry a script and a job in run.sh, every mapped path exists, every flag
-// named exists in src/flags.ts, and a few changes pick the tests they should. Keeps the map from rotting silently.
-//   node tests/covers-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +14,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---- the map against the files
 const scripts = fs.readdirSync(path.join(game, "tests/e2e/tests")).filter((f) => f.endsWith(".mjs"));
 const entries = Object.entries(map.tests);
 const mapped = entries.map(([, t]) => t.script);
@@ -46,7 +42,6 @@ const flagsTs = fs.readFileSync(path.join(game, "src/flags.ts"), "utf8");
 const noFlag = Object.keys(map.flags).filter((f) => !flagsTs.includes(`export const ${f.toUpperCase()}_ENABLED`));
 ok(noFlag.length === 0, `every flag in the map is in src/flags.ts (unknown: ${noFlag.join(" ") || "none"})`);
 
-// ---- picking
 const pick = (files, opt) => affected(files, map, opt);
 const names = (r) => [...r.tests.keys()].sort().join(" ");
 const smoke = [...map.smoke].sort().join(" ");

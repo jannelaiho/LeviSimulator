@@ -1,6 +1,4 @@
 // Where things are used: a lift is boarded from its entrance zone in front of the bottom station and not
-// from beside the station; the front of every outdoor machine, brochure rack, kiosk, stand, shack and bar counter
-// is open ground a player can stand on, with everything placed by rule (the season's decorations included) in place.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
@@ -18,10 +16,8 @@ try {
       { x, z, yaw },
     );
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-  /** is the lift among what E could do here (a skier in the queue can outrank it on the prompt) */
   const liftOffered = () => A.evaluate(() => window.__leviTargets().some((t) => t.id === "lift"));
 
-  // ---- a lift: E in the entrance zone boards it; nothing from beside the station
   const lift = await A.evaluate(() => {
     const ls = window.__levi.world.features.lifts.filter((l) => l.type === "chair_lift" && l.points.length >= 2);
     const l = ls.find((q) => window.__levi.spots.get(`lift:${q.id}`)) ?? ls[0];
@@ -32,7 +28,6 @@ try {
   await A.evaluate(() => {
     window.__levi.state.stats.hasLiftPass = true;
   });
-  // from 9 m beside the station, facing it
   const [[bx, bz], [cx, cz]] = lift.points;
   const ul = Math.hypot(cx - bx, cz - bz);
   const sx = bx + (-(cz - bz) / ul) * 9,
@@ -44,7 +39,6 @@ try {
   await A.keyboard.press("KeyE");
   await A.waitForTimeout(800);
   check((await A.evaluate(() => window.__levi.state.player.mode)) !== "lift", "and E there does not board it");
-  // in the queue, facing the station: offered everywhere along it; E boards where nothing nearer outranks it
   let offered = 0,
     atGate = "";
   for (const st of lift.stands) {
@@ -60,7 +54,6 @@ try {
   const riding = await until(A, () => window.__levi.state.player.mode === "lift", null, 6000);
   check(!!riding, "E there boards the lift");
 
-  // ---- the front of every outdoor thing used from one side is ground a player can stand on
   const free = await A.evaluate(() => {
     const L = window.__levi,
       W = L.world,
@@ -73,7 +66,6 @@ try {
           (s.kind === "machine" || s.kind === "kiosk" || s.kind === "stand" || s.kind === "shack" || (s.kind === "board" && /^(rack|hunt):/.test(s.ref))),
       )
       .map((s) => ({ ...s }));
-    // the outdoor bar counters: every bar's bartender post (src/npc/pedestrians.ts makeGroup, the same for any hour)
     const peds = L.npcs.pedestrians;
     W.features.venues.forEach((v, vi) => {
       if (v.kind !== "bar") return;
@@ -87,7 +79,6 @@ try {
         c = Math.abs(-dx * s.nz + dz * s.nx);
       return a >= -s.back && a <= s.depth && c <= s.half;
     };
-    /** standable: no solid pushes a walker, no placed thing keeps the ground (one standing behind the face is the thing itself), not a cliff */
     const stand = (s, x, z) => {
       const y = W.heightAt(x, z);
       const p = { x, y, z };
@@ -128,7 +119,6 @@ try {
     `machines, racks, the tours kiosk, the fireworks stand, the ice-fishing hut and the outdoor bars found (${free.n})`,
   );
   check(free.bad.length === 0, `every one has open ground in front${free.bad.length ? `: not ${free.bad.join(", ")}` : ""}`);
-  // and a walker put there stays there
   if (free.first) {
     await tp(free.first.x, free.first.z, free.first.yaw);
     await A.waitForTimeout(800);

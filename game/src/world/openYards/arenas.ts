@@ -1,9 +1,4 @@
 // Keep-clear zones for things that pick their spot after the world has loaded by looking for open snow:
-// the Lumisota snowball arenas (src/snowball/fight.ts findSpots) and Santa / the snow sculptures on the square
-// (src/events/places.ts). Their finders run against World.collide, so props placed on their spots would move them.
-// The open-area dressing runs before those finders; this replays them on the same world (everything static, the
-// dressing not yet in it) and returns circles to keep clear, so the arenas land where they would without it.
-// Mirrors fight.ts / places.ts at the time of writing (keep in step if those change).
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../../types";
 import type { WorldQueries } from "../queries";
@@ -17,12 +12,10 @@ interface W {
 
 const v = new THREE.Vector3();
 
-/** keep-out circles (x, z, r triples) over the arenas and the square's event plots */
 export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z: number; ax: number; az: number }[] } {
   const { f, q } = w;
   const collide = (x: number, z: number, r: number) => (v.set(x, 0, z), q.collide(v, r));
   const sq = w.square;
-  // places.ts: Santa + the sculpture plots round the square
   const ring = (r0: number, count: number, spacing: number, ok?: (x: number, z: number) => boolean): Pt[] => {
     const out: Pt[] = [];
     for (let r = r0; r < r0 + 30 && out.length < count; r += 3)
@@ -50,7 +43,6 @@ export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z
       [3.2, 2],
     ].every(([dx, dz]) => !q.isOnRoad(x + dx, z + dz));
   const sculptures = ring(19, 4, 9, offRoad).filter((p) => Math.hypot(p[0] - santa[0], p[1] - santa[1]) > 8);
-  // places.ts anchors: the first hotel near the village spawn (1.5 m out of its door), the torchlight run's bottom
   const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
   const anchors: Pt[] = [sq];
   const hv = f.venues.find((h) => h.kind === "hotel" && Math.hypot(h.door[0] - village.x, h.door[1] - village.z) < 500);
@@ -66,7 +58,6 @@ export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z
       b = tp.points[tp.points.length - 1];
     anchors.push(w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? b : a);
   }
-  // fight.ts findSpots
   const avoid: Pt[] = [...sculptures, santa];
   const ok = (cx: number, cz: number, ax: number, az: number): number => {
     const g0 = w.heightAt(cx, cz);
@@ -116,7 +107,6 @@ export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z
     }
   }
   const circles: number[] = [];
-  // the arena (34 x 16 m) + ~5 m round it: circles along its long axis
   for (const a of arenas) for (let u = -18; u <= 18; u += 6) circles.push(a.x + a.ax * u, a.z + a.az * u, 13);
   for (const p of [santa, ...sculptures]) circles.push(p[0], p[1], 7);
   return { circles, arenas };

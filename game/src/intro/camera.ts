@@ -17,7 +17,6 @@ export const easeInOut = (t: number) => {
 
 const _v = new THREE.Vector3();
 
-/** Place camera at `pos`, aim at `target`, set fov; keeps the camera clear of the terrain. */
 export function lookFrom(world: World, cam: THREE.PerspectiveCamera, pos: THREE.Vector3, target: THREE.Vector3, fov = 50, roll = 0, minClear = 0.6): void {
   const g = world.heightAt(pos.x, pos.z) + minClear;
   cam.position.set(pos.x, Math.max(pos.y, g), pos.z);
@@ -37,12 +36,10 @@ export function chasePos(out: THREE.Vector3, target: THREE.Vector3, heading: num
   return out.set(target.x - fx * back + fz * side, target.y + up, target.z - fz * back - fx * side);
 }
 
-/** Orbit position around a centre. angle 0 = +z side. */
 export function orbitPos(out: THREE.Vector3, c: THREE.Vector3, radius: number, height: number, angle: number): THREE.Vector3 {
   return out.set(c.x + Math.sin(angle) * radius, c.y + height, c.z + Math.cos(angle) * radius);
 }
 
-/** Polyline on the ground (x,z) with arc-length parametrisation; y sampled from terrain on demand. */
 export class GroundPath {
   readonly pts: THREE.Vector2[];
   readonly cum: number[] = [0];
@@ -52,7 +49,6 @@ export class GroundPath {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
     this.length = this.cum[this.cum.length - 1];
   }
-  /** Position (x,z) and heading at arc length s (clamped). */
   at(s: number, out: THREE.Vector2): number {
     s = Math.min(this.length, Math.max(0, s));
     let i = 1;
@@ -72,7 +68,6 @@ export class GroundPath {
     this.at(s + win, b);
     return Math.atan2(b.x - a.x, b.y - a.y);
   }
-  /** Sub-path starting at the vertex closest to `from` and ending at the vertex closest to `to`. */
   static slice(points: Pt[], from: Pt, to: Pt): Pt[] {
     const near = (p: Pt) => {
       let bi = 0,
@@ -92,7 +87,6 @@ export class GroundPath {
   }
 }
 
-/** Place a ground vehicle/creature at (x,z) with heading; pitch it to the terrain slope. */
 export function placeOnGround(world: World, obj: THREE.Object3D, x: number, z: number, heading: number, len = 4): void {
   const fx = Math.sin(heading),
     fz = Math.cos(heading);
@@ -105,7 +99,6 @@ export function placeOnGround(world: World, obj: THREE.Object3D, x: number, z: n
   obj.rotation.x = -Math.atan2(yf - yb, len);
 }
 
-/** Catmull-Rom through 3D keypoints, u in [0,1]. */
 export function spline(points: THREE.Vector3[]): (u: number, out: THREE.Vector3) => THREE.Vector3 {
   const c = new THREE.CatmullRomCurve3(points, false, "centripetal");
   return (u, out) => out.copy(c.getPoint(clamp01(u)));

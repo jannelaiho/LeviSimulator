@@ -49,7 +49,6 @@ export class EventsUi {
   private html = "";
   private v = new THREE.Vector3();
   open = false;
-  /** extra element showing the same schedule (the trail map's side panel), rendered even when the HUD panel is closed */
   mirror: HTMLElement | null = null;
 
   constructor(parent: HTMLElement) {
@@ -71,9 +70,7 @@ export class EventsUi {
     parent.append(this.panel, this.arrow);
     try {
       this.open = localStorage.getItem("levisim.events.panel") === "1";
-    } catch {
-      /* ignore */
-    }
+    } catch {}
     this.panel.classList.toggle("show", this.open);
   }
 
@@ -82,9 +79,7 @@ export class EventsUi {
     this.panel.classList.toggle("show", this.open);
     try {
       localStorage.setItem("levisim.events.panel", this.open ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
 
   setVisible(on: boolean): void {
@@ -93,7 +88,6 @@ export class EventsUi {
   }
 
   renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null, wday = day): void {
-    // wday = world day online
     if (!this.open && !this.mirror) return;
     const rows = plan
       .filter((h) => !h.surprise || now >= h.start)
@@ -110,9 +104,8 @@ export class EventsUi {
     if (this.mirror && this.mirror.innerHTML !== html) this.mirror.innerHTML = html;
   }
 
-  /** Point at a target: label over it when on screen, arrow at the screen edge when not. */
   updateArrow(t: ArrowTarget | null, camera: THREE.Camera, px: number, pz: number, alpha = 1): void {
-    this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2); // fades out with distance
+    this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2);
     if (!t) {
       this.arrow.style.display = "none";
       return;

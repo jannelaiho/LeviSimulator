@@ -51,11 +51,8 @@ export interface ThingsOptions {
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
   choice: ChoiceWheel;
-  /** the trail map view (M) */
   openMap: () => void;
-  /** today's happenings (src/events rules.around) */
   happenings?: (now: number) => { title: string; place: string; start: number; end: number; surprise?: boolean }[];
-  /** cards: a pack from a mailbox (src/cards give) */
   givePack?: (reason: string) => boolean;
 }
 
@@ -66,13 +63,11 @@ interface Board {
   name: string;
 }
 
-/** a machine is used from its front: this far out, and this much wider than its body each side (m) */
 const MACHINE_REACH_M = 1.4;
 const MACHINE_SIDE_M = 0.25;
 /** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
-/** what a log can go on */
 const FIRE_KINDS: HeatSource["kind"][] = ["basket", "firepit", "laavu", "kota", "grill"];
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
@@ -83,17 +78,12 @@ export class ThingsGlue {
   private view: MachineView;
   private overlay: BoardOverlay;
   private fedFlame: FedFlame;
-  /** a menu we opened: which machine (closed when you walk off) */
   private menuAt: MachineSpot | null = null;
   private poiT = 0;
-  /** last command tag handed out (see nextTag) */
   private tag = 0;
-  /** an ATM choice on its way through the sim: show the menu again when it is done */
   private atmWait: { tag: number; show: () => void } | null = null;
-  /** a mailbox peek on its way: hand out the card pack it may find */
   private mailWait = 0;
   private tubsDone = false;
-  /** the machine ids placed in this world, and a jam already handed back (see update) */
   private readonly machineIds = new Set<string>();
   private unjamSent: string | null = null;
 
@@ -116,8 +106,6 @@ export class ThingsGlue {
     );
   }
 
-  // ================================================================ heat
-
   private registerWorldHeat(): void {
     const f = this.o.world.features;
     onPlaced((p) => {
@@ -139,7 +127,6 @@ export class ThingsGlue {
     }
   }
 
-  /** open-yard hot tubs: openYardStats.list (vignette names in order, one slot each; a car row adds "pile" without a slot) */
   private registerTubs(): void {
     this.tubsDone = true;
     for (const a of openYardStats.list) {
@@ -153,8 +140,6 @@ export class ThingsGlue {
       });
     }
   }
-
-  // ================================================================ machines
 
   private placeMachines(): void {
     const w = this.o.world;
@@ -182,7 +167,6 @@ export class ThingsGlue {
       this.machines.push(m);
       return true;
     };
-    /** a ring round a point, facing it */
     const ring = (kind: MachineSpot["kind"], name: string, x0: number, z0: number, radii: number[]): boolean => {
       for (const r of radii)
         for (let k = 0; k < 24; k++) {
@@ -193,7 +177,6 @@ export class ThingsGlue {
         }
       return false;
     };
-    /** beside a door, off its path: sideways 2.8-5 m, a little out, facing out */
     const byDoor = (kind: MachineSpot["kind"], name: string, door: [number, number], cx: number, cz: number): boolean => {
       let ox = door[0] - cx,
         oz = door[1] - cz;
@@ -203,18 +186,16 @@ export class ThingsGlue {
       const yaw = Math.atan2(ox, oz);
       for (const side of [3.0, -3.0, 3.8, -3.8, 4.8, -4.8, 6, -6, 7.5, -7.5])
         for (const out of [0.9, 1.4, 2.0, 2.8]) if (add(kind, name, door[0] + ox * out - oz * side, door[1] + oz * out + ox * side, yaw)) return true;
-      return ring(kind, name, door[0] + ox * 2, door[1] + oz * 2, [6, 8, 10]); // the door opens onto a street: across the way, facing it
+      return ring(kind, name, door[0] + ox * 2, door[1] + oz * 2, [6, 8, 10]);
     };
     const village = f.spawns.find((s) => s.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
     const dv = (x: number, z: number) => Math.hypot(x - village.x, z - village.z);
-    // ATMs: the village square (the "bank" side), the shop nearest the square, the hotel nearest the village spawn
     const sq = propsRegistry.current?.square ?? [village.x, village.z];
     ring("atm", "Rahaa ATM · Village square", sq[0], sq[1], [11.5, 13, 15]);
     const shop = f.venues.filter((v) => v.kind === "shop").sort((a, b) => Math.hypot(a.x - sq[0], a.z - sq[1]) - Math.hypot(b.x - sq[0], b.z - sq[1]))[0];
     if (shop) byDoor("atm", `Rahaa ATM · ${shop.name}`, shop.door, shop.x, shop.z);
     const hotels = f.venues.filter((v) => v.kind === "hotel").sort((a, b) => dv(a.x, a.z) - dv(b.x, b.z));
     if (hotels[0]) byDoor("atm", `Rahaa ATM · ${hotels[0].name}`, hotels[0].door, hotels[0].x, hotels[0].z);
-    // vending: the hotel front, the two busiest lift bases, a bus stop near the village
     if (hotels[0]) byDoor("vend", `Automaatti · ${hotels[0].name}`, hotels[0].door, hotels[0].x, hotels[0].z);
     if (hotels[1]) byDoor("vend", `Automaatti · ${hotels[1].name}`, hotels[1].door, hotels[1].x, hotels[1].z);
     const bases: { x: number; z: number; n: number; name: string }[] = [];
@@ -269,7 +250,6 @@ export class ThingsGlue {
     }
   }
 
-  /** the machine of this kind whose front the player stands at, or null */
   private machineNear(s: SimState, kind: MachineSpot["kind"]): MachineSpot | null {
     const p = s.player;
     const sp = (kind === "atm" ? this.atmReach : this.vendReach).pick(p.x, p.z, p.yaw, currentViewYaw());
@@ -281,7 +261,6 @@ export class ThingsGlue {
   private atmReach = new SpotReach(() => this.atmSpots);
   private vendReach = new SpotReach(() => this.vendSpots);
 
-  /** the machine a kick / shove at (x, z) hits, if any: then call kicked(m) */
   machineAt(x: number, z: number, r = 1.2): MachineSpot | null {
     let best: MachineSpot | null = null,
       bd = r;
@@ -295,12 +274,10 @@ export class ThingsGlue {
     return best;
   }
 
-  /** the hook a kick lands on: same as the E thump (a vending machine holding a snack drops it 60 % of the time) */
   kicked(m: MachineSpot): void {
     this.o.commands.push({ type: "things", cmd: { a: "thump", machine: m.id } });
   }
 
-  /** a tag for a command whose outcome update() waits for (unique against what the state last reported) */
   private nextTag(s: SimState): number {
     this.tag = Math.max(this.tag, T.thingsView(s).res?.tag ?? 0) + 1;
     return this.tag;
@@ -322,7 +299,6 @@ export class ThingsGlue {
         onPick: (c) => {
           const tag = this.nextTag(this.o.getState());
           this.o.commands.push({ type: "things", cmd: { a: "atm", id: c.id, tag } });
-          // update() refreshes the wheel with the new balance once the sim has run it
           this.atmWait = { tag, show };
         },
         onLeave: () => (this.menuAt = null),
@@ -356,14 +332,10 @@ export class ThingsGlue {
     if (this.o.choice.openKey === `machine:${m.id}`) this.o.choice.close();
   }
 
-  // ================================================================ boards
-
   private findBoards(): void {
     const f = this.o.world.features;
-    // a slope map's face looks along +z of its frame and stands 0.25 m out from its post; it is 3 m wide
     for (const b of propsRegistry.current?.slopeMaps ?? [])
       this.addBoard({ kind: "map", x: b.x, z: b.z, name: "Slope map" }, Math.sin(b.yaw), Math.cos(b.yaw), 0.25, 1.5);
-    // a ski trail map's face looks along -z of its frame (world/xcTracks.ts); 1.84 m wide
     if (XC_ENABLED)
       for (const b of xcNet(f).boards) this.addBoard({ kind: "xcmap", x: b.x, z: b.z, name: "Ski trail map" }, -Math.sin(b.yaw), -Math.cos(b.yaw), 0.05, 0.92);
   }
@@ -393,7 +365,6 @@ export class ThingsGlue {
   private boardBySpot = new Map<InteractionSpot, Board>();
   private boardReach = new SpotReach(() => this.boardSpots);
 
-  /** the map board the player stands in front of, else a notice board close by */
   private boardNear(s: SimState): Board | null {
     const p = s.player;
     const sp = this.boardReach.pick(p.x, p.z, p.yaw, currentViewYaw());
@@ -411,7 +382,6 @@ export class ThingsGlue {
     return best;
   }
 
-  /** the village notice: useful, dry */
   notice(s: SimState): BoardNotice {
     const lines: BoardNotice["lines"] = [];
     let wx: ReturnType<typeof wxReport> | null = null;
@@ -454,13 +424,10 @@ export class ThingsGlue {
     return { title: "LEVI · ILMOITUKSET / NOTICES", lines, foot: "Kylätoimikunta (the village committee)" };
   }
 
-  // ================================================================ actions
-
   private registerActions(): void {
     const o = this.o;
     const walking = (s: SimState) => s.player.mode === "walk" && !s.player.bench;
 
-    // ---- ATM / vending
     registerAction({
       id: "things:atm",
       priority: PRIORITY.door + 12,
@@ -500,7 +467,6 @@ export class ThingsGlue {
       },
     });
 
-    // ---- boards
     registerAction({
       id: "things:board",
       priority: PRIORITY.door - 15,
@@ -527,7 +493,6 @@ export class ThingsGlue {
       },
     });
 
-    // ---- yard props
     const near = (s: SimState, names: readonly string[], r = 1.2) => {
       const p = s.player;
       const q = placedNear(p.x, p.z, r + 1.3, names);
@@ -642,7 +607,6 @@ export class ThingsGlue {
       },
       2.5,
     );
-    // grills: light / grill a makkara
     yard(
       "things:grill",
       ["grills"],
@@ -660,7 +624,6 @@ export class ThingsGlue {
       },
       0.6,
     );
-    // a log onto any fire (fire pits, baskets, laavus, kotas)
     registerAction({
       id: "things:feed",
       priority: PRIORITY.door - 10,
@@ -675,11 +638,6 @@ export class ThingsGlue {
     });
   }
 
-  /**
-   * Where the fire you would feed stands, for the E arbitration. A heat source's r is how far its warmth reaches,
-   * not its size: passed on as the target's radius it made every fire within reach count as touching you, so the
-   * fire outranked a bench you were facing.
-   */
   private fireAt(s: SimState): { x: number; z: number; r: number } | null {
     const h = this.fireNear(s);
     if (!h) return null;
@@ -695,10 +653,7 @@ export class ThingsGlue {
     return h;
   }
 
-  // ================================================================ per frame
-
   update(dt: number, s: SimState, playing: boolean): void {
-    // a save's snack stuck in a machine that stands somewhere else now (its id is its spot): give the money back
     const jam = s.things?.jam;
     if (jam && jam.id !== this.unjamSent && !this.machineIds.has(jam.id)) {
       this.unjamSent = jam.id;
@@ -709,13 +664,11 @@ export class ThingsGlue {
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.view.setNight(dark);
     this.fedFlame.update(dt, s);
-    // forest laavus: positions show up in FOREST_POIS while near (deterministic sites)
     if ((this.poiT -= dt) <= 0) {
       this.poiT = 2;
       for (const q of FOREST_POIS)
         registerHeat({ id: `laavu:${Math.round(q.x)}:${Math.round(q.z)}`, kind: "laavu", x: q.x, z: q.z, r: 4.2, power: 0.9, flame: true, hours: [7, 1] });
     }
-    // outcomes of commands the sim has run since
     const res = s.things?.res;
     if (this.atmWait && res && res.tag >= this.atmWait.tag) {
       const show = this.atmWait.show;
@@ -727,7 +680,6 @@ export class ThingsGlue {
       if (res.tag === this.mailWait && res.pack) this.o.givePack?.("mailbox");
       this.mailWait = 0;
     }
-    // walked away from the machine: close its menu
     if (this.menuAt) {
       const p = s.player;
       if (this.o.choice.openKey !== `machine:${this.menuAt.id}`) this.menuAt = null;
@@ -739,7 +691,6 @@ export class ThingsGlue {
     }
   }
 
-  /** debug / tests */
   get boardOpen(): boolean {
     return this.overlay.isOpen;
   }
@@ -754,14 +705,12 @@ export class ThingsGlue {
   }
 }
 
-/** leaning skis: a stable synthetic item id for the stolen-skis path (sim/vehicle.ts stealSkis / skiLabel) */
 function skiId(q: PlacedProp): number {
   let h = 2166136261;
   for (let i = 0; i < q.id.length; i++) h = Math.imul(h ^ q.id.charCodeAt(i), 16777619);
   return 700000 + ((h >>> 0) % 100000);
 }
 
-/** an ATM row on the wheel: a short label, the small print as its second line */
 function atmChoice(e: MenuEntry): Choice {
   const aside = /\(([^)]*)\)/.exec(e.label)?.[1];
   switch (e.id) {

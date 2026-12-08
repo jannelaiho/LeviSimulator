@@ -33,9 +33,7 @@ export interface GuideOptions {
   commands: Command[];
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   places: Places | null;
-  /** the waypoint slot (src/events guideTarget) */
   target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
-  /** open the phone at this guide entry (undefined = the list) */
   openGuide: (id?: string) => void;
   closePhone: () => void;
   openApp: (app: GuideApp) => void;
@@ -46,7 +44,7 @@ export interface GuideOptions {
   molkky: () => Pos | null;
   fightSpot: () => Pos | null;
   fireworks: () => Pos | null;
-  meet: () => Pos | null; // meeting room door
+  meet: () => Pos | null;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -59,7 +57,6 @@ export interface MapPoi {
   name: string;
 }
 
-/** a brochure rack or a sign is used from this far in front of it (m) */
 const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
@@ -98,7 +95,6 @@ export class Guide {
   private tips = 0;
   private checkT = 0;
   private d: { tipped: string[] } = { tipped: [] };
-  /** tests: suggestion lines sent */
   readonly log: string[] = [];
   private racks: { x: number; z: number; kind: "rack" | "hunt" }[] = [];
 
@@ -106,9 +102,7 @@ export class Guide {
     try {
       const v = JSON.parse(localStorage.getItem(STORE) ?? "{}") as { tipped?: unknown };
       if (Array.isArray(v.tipped)) this.d.tipped = v.tipped.filter((x): x is string => typeof x === "string");
-    } catch {
-      /* fresh */
-    }
+    } catch {}
     if (!document.getElementById("guide-css")) {
       const st = document.createElement("style");
       st.id = "guide-css";
@@ -122,10 +116,8 @@ export class Guide {
     }
     this.placeProps();
     this.registerActions();
-    (globalThis as { __leviGuide?: Guide }).__leviGuide = this; // debug / tests
+    (globalThis as { __leviGuide?: Guide }).__leviGuide = this;
   }
-
-  // ------------------------------------------------------------------ context
 
   private seenPrompts: Set<string> | null = null;
   ctx(): GuideCtx {
@@ -223,9 +215,6 @@ export class Guide {
     return `${m} ${dir}`;
   }
 
-  // ------------------------------------------------------------------ phone app
-
-  /** open at an entry next time the app renders */
   focus(id?: string | number): void {
     this.sel = typeof id === "string" && activeEntries().some((e) => e.id === id) ? id : null;
   }
@@ -335,8 +324,6 @@ export class Guide {
     body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
   }
 
-  // ------------------------------------------------------------------ actions
-
   private setWaypoint(e: GuideEntry, p: Pos): void {
     this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
     this.o.target({ x: p.x, z: p.z, label: e.name, icon: e.icon });
@@ -359,9 +346,6 @@ export class Guide {
     window.setTimeout(() => this.o.openApp("taxi"), 150);
   }
 
-  // ------------------------------------------------------------------ map
-
-  /** start points for the big map (merged where several share a spot) */
   mapPois(): MapPoi[] {
     if (this.pois) return this.pois;
     const c = this.ctx();
@@ -373,11 +357,9 @@ export class Guide {
       if (near) near.name += ` · ${e.name}`;
       else out.push({ x: p.x, z: p.z, icon: e.icon, name: e.name });
     }
-    if (out.length) this.pois = out; // positions are fixed once the world is built
+    if (out.length) this.pois = out;
     return out;
   }
-
-  // ------------------------------------------------------------------ per frame
 
   update(dt: number, playing: boolean, paused: boolean): void {
     if (!playing) return;
@@ -418,12 +400,9 @@ export class Guide {
     this.d.tipped.push(best.e.id);
     try {
       localStorage.setItem(STORE, JSON.stringify(this.d));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
 
-  /** the one-time line after the first arrival; true = shown */
   firstHint(touch: boolean): string | null {
     try {
       if (localStorage.getItem(HINT_KEY)) return null;
@@ -434,14 +413,11 @@ export class Guide {
     return touch ? "New here? Phone → Visit Sirkka lists everything there is to do." : "New here? Phone (O) → Visit Sirkka lists everything there is to do.";
   }
 
-  // ------------------------------------------------------------------ brochure racks + signs
-
   private freeSpot(cx: number, cz: number, r0: number, r1: number): { x: number; z: number } | null {
     const w = this.o.world;
     const pl = w.placement;
     const V = new THREE.Vector3();
     for (const loose of [false, true, null]) {
-      // a busy doorstep: second pass only keeps it off roads and out of solids; last pass (null): only out of solids
       for (let r = r0; r <= r1; r += 1.5) {
         for (let k = 0; k < 16; k++) {
           const a = (k / 16) * Math.PI * 2 + r * 0.7;
@@ -469,7 +445,7 @@ export class Guide {
       const q = this.freeSpot(base.x, base.z, r0, r1);
       if (q) spots.push({ ...q, kind, fx: base.x, fz: base.z });
     };
-    const home = w.features.spawns.find((q) => q.id === "village"); // a new trip starts here, at your hotel's door
+    const home = w.features.spawns.find((q) => q.id === "village");
     if (home) add({ x: home.x, z: home.z }, "rack", 3, 9);
     else if (P?.hotels[0]) add({ x: P.hotels[0][0], z: P.hotels[0][1] }, "rack", 2, 8);
     const [sx, sz] = w.stats.square;
@@ -505,7 +481,7 @@ export class Guide {
     for (const sp of spots) {
       const s = new THREE.Group();
       s.position.set(sp.x, w.heightAt(sp.x, sp.z), sp.z);
-      s.rotation.y = Math.atan2(sp.x - sp.fx, sp.z - sp.fz); // the board faces away from what it stands next to
+      s.rotation.y = Math.atan2(sp.x - sp.fx, sp.z - sp.fz);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), wood);
       post.position.y = 0.85;
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.62, 0.05), sp.kind === "rack" ? rackM : huntM);
@@ -521,7 +497,6 @@ export class Guide {
       g.add(s);
       const rack = { x: sp.x, z: sp.z, kind: sp.kind };
       this.racks.push(rack);
-      // the board faces away from what it stands next to; the brochure box is 0.2 m out from the post, 1 m wide
       const fx = Math.sin(s.rotation.y),
         fz = Math.cos(s.rotation.y);
       const spot = interactionSpots.add(
@@ -546,7 +521,6 @@ export class Guide {
     this.o.scene.add(g);
   }
 
-  /** the rack or sign the player stands in front of */
   private rackNear(s: SimState): { x: number; z: number; kind: "rack" | "hunt" } | null {
     const p = s.player;
     const sp = this.rackReach.pick(p.x, p.z, p.yaw, currentViewYaw());

@@ -17,7 +17,6 @@ import type { Net } from "../net";
 import type { WireLook } from "../net/protocol";
 import { LOOK_MIN_MS } from "../net/protocol";
 
-/** The local player's look as the indoor figure should draw it (main.ts InteriorSystem playerLook). */
 export function coatLook(l: Look | undefined): Look | undefined {
   return l && playerShirt.on ? shirtLook(l) : l;
 }
@@ -69,7 +68,6 @@ export class CoatGlue {
       },
       use: (s) => o.push({ type: "coat", cmd: s.coat?.at === s.interior?.id ? "collect" : "check" }),
     };
-    // HUD: inside the top-left panel (under the clock / intoxication bar)
     const tl = (o.hudRoot.querySelector(".hud-tl") as HTMLElement | null) ?? o.hudRoot;
     this.line = document.createElement("div");
     this.line.className = "hud-coat";
@@ -93,7 +91,6 @@ export class CoatGlue {
     const s = this.o.getState();
     const off = jacketOff(s);
     playerShirt.on = off;
-    // live outfit for the others (the server drops "o" faster than LOOK_MIN_MS: resend once it's allowed)
     const now = performance.now();
     if (off !== this.wasOff) {
       this.wasOff = off;
@@ -127,7 +124,6 @@ export class CoatGlue {
     } else if (this.chillBar.style.display !== "none") this.chillBar.style.display = "none";
   }
 
-  // ------------------------------------------------------------------ jackets on the rack
   private racks(s: SimState): void {
     const id = s.interior?.id ?? null;
     if (id !== this.room) {
@@ -154,17 +150,15 @@ export class CoatGlue {
       disposeGroup(h.g);
       this.hung.delete(k);
     }
-    // rack frame: the jackets hang behind the counter, in a row along the wall, facing the customer
     const rack = lay.props.find((p) => p.t === "coatRack" && Math.hypot(p.x - pt.x, p.z - pt.z) < 4);
     const bx = rack ? rack.x : pt.x - 1.2,
       bz = rack ? rack.z : pt.z;
-    // facing: from the rack toward the coat point (the customer)
     const fx = pt.x - bx,
       fz = pt.z - bz;
     const yaw = Math.atan2(fx, fz);
     const ax = Math.cos(yaw),
-      az = -Math.sin(yaw); // along the wall
-    const depth = 0.24; // just in front of the rack's own coats
+      az = -Math.sin(yaw);
+    const depth = 0.24;
     // hang them on the side of the rack away from the attendant (who'd otherwise stand in front of them)
     const att = lay.spots.find((q) => q.role === "coat check" && Math.hypot(q.x - bx, q.z - bz) < 3);
     const side = att && (att.x - bx) * ax + (att.z - bz) * az > 0 ? -1 : 1;
@@ -205,23 +199,19 @@ function disposeGroup(g: THREE.Object3D): void {
   });
 }
 
-/** A puffer jacket on a wooden hanger (front = +z of the group), hat stuffed in the sleeve, ticket on the hook. */
 export function hangingJacket(look: Look, ticket: number): THREE.Group {
   const g = new THREE.Group();
   g.name = "hung-jacket";
-  // a touch of emissive: clubs are dark and the jacket should read from the counter
   const mat = (c: THREE.ColorRepresentation, r = 0.85) =>
     new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0, emissive: new THREE.Color(c).multiplyScalar(0.22) });
   const jm = mat(look.jacket);
   const acc = (look.feat ?? 0) & FEAT.TWO_TONE && look.accent ? mat(look.accent) : jm;
   const top = 1.6;
-  // hook + hanger
   const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 5, 10, Math.PI * 1.4), mat("#9a9a9a", 0.4));
   hook.position.set(0, top + 0.03, 0);
   hook.rotation.z = Math.PI * 0.8;
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 0.03), mat("#8a5a32", 0.6));
   bar.position.set(0, top - 0.02, 0);
-  // body: a quilted puffer (stacked, slightly bulging baffles) with a yoke
   const body = new THREE.Group();
   const n = 5;
   for (let k = 0; k < n; k++) {
@@ -233,13 +223,11 @@ export function hangingJacket(look: Look, ticket: number): THREE.Group {
     seg.position.set(0, y, 0);
     body.add(seg);
   }
-  // shoulders slope from the hanger
   for (const sx of [-1, 1]) {
     const sh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), acc);
     sh.position.set(sx * 0.19, top - 0.08, 0);
     sh.scale.set(1, 0.8, 0.9);
     body.add(sh);
-    // sleeve hanging down along the side
     const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.42, 3, 8), acc);
     sl.position.set(sx * 0.255, top - 0.36, 0.01);
     sl.rotation.z = sx * 0.08;
@@ -248,12 +236,10 @@ export function hangingJacket(look: Look, ticket: number): THREE.Group {
     cuff.position.set(sx * 0.272, top - 0.62, 0.01);
     body.add(cuff);
   }
-  // hat in the sleeve (hattu hihaan): a bit of beanie poking out of the right cuff
   const hat = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(look.hatType === 1 ? "#d8d8d8" : look.hat, 0.95));
   hat.position.set(0.272, top - 0.67, 0.01);
   hat.scale.set(1, 0.9, 1);
   body.add(hat);
-  // collar, zip, hem
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.07, 12, 1, true), acc);
   collar.position.set(0, top - 0.035, 0);
   (collar.material as THREE.Material).side = THREE.DoubleSide;
@@ -261,7 +247,6 @@ export function hangingJacket(look: Look, ticket: number): THREE.Group {
   zip.position.set(0, top - 0.37, 0.07);
   const hem = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.13), mat("#1d1d1f", 0.9));
   hem.position.set(0, top - 0.68, 0);
-  // the paper ticket on the hook
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.06), new THREE.MeshBasicMaterial({ map: ticketTex(ticket), side: THREE.DoubleSide }));
   tag.position.set(0.05, top - 0.05, 0.075);
   tag.rotation.z = -0.25;

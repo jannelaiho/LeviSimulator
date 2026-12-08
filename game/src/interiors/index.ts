@@ -47,31 +47,27 @@ import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
-/** the bartender on the fourth, eighth... song skip in a row */
 const JUKE_QUIP = [
   'The bartender: "Pick one. Any one. Please."',
   'The bartender: "That machine has feelings, you know."',
   'The bartender: "If you change it again I\'m putting on the tango. Forever."',
 ];
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
-import { BarGames } from "./bargames"; // darts in the bar games room
-import { BarFight } from "./fight"; // fights in bars / clubs / restaurants
-import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions"; // stable E target
-import { toLook } from "../net/identity"; // stand-in bouncer carrying a remote player out
+import { BarGames } from "./bargames";
+import { BarFight } from "./fight";
+import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";
+import { toLook } from "../net/identity";
 import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom";
 
-/** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 
 export interface InteriorHooks {
   push(cmd: Command): void;
   toast(text: string, kind?: ToastKind): void;
   openCounter(title: string, sub: string, entries: MenuEntry[], line: string): void;
-  /** called once the camera should snap back outside */
   exited?(): void;
 }
 
-/** Loose view of a remote player (src/net/remotes.ts RemotePlayer). */
 export interface RemoteLike {
   id: number;
   nick: string;
@@ -84,16 +80,13 @@ export interface InteriorOptions {
   outdoor: THREE.Scene;
   parent: HTMLElement;
   hooks: InteriorHooks;
-  /** outdoor speech bubbles (cleared while inside) */
   outdoorBubbles?: { clear(): void };
-  /** the local player's current outfit (so the indoor character matches the outdoor avatar) */
   playerLook?: () => Look | undefined;
 }
 
-/** what E points at indoors */
 type ITarget =
   | { kind: "point"; p: Point }
-  | { kind: "seat"; i: number; budge?: boolean } // budge: someone sits there, E asks them to make room
+  | { kind: "seat"; i: number; budge?: boolean }
   | { kind: "npc"; label: string; say: (r: () => number) => string; x: number; z: number; aim: number }
   | { kind: "stand" };
 
@@ -110,7 +103,6 @@ interface ExtraDoor {
   yaw: number;
 }
 
-/** A character drawn in the current interior (see InteriorSystem.afterDraw). id -1 = the local player. */
 export interface IndoorFigure {
   id: number;
   x: number;
@@ -125,7 +117,6 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
-/** outfit of the stand-in bouncer drawn under a remote player who is being carried out */
 let BOUNCER_LOOK: Look | null = null;
 
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
@@ -163,7 +154,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   towel: [
     "You grab a towel. It is small. It is very, very small.",
     "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered.",
-  ], // no towel item: no "acquired"
+  ],
   bell: ['Ding! The receptionist looks up slowly. "Yes?" You panic and ask about the weather. "Cold."'],
 
   coat: [
@@ -196,7 +187,6 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   ],
 };
 
-/** DJ request lines + the two genres the DJ flips between, per club concept (sim/clubs.ts) */
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
@@ -248,7 +238,6 @@ export class InteriorSystem {
   private snapCam = true;
   private anim = { kind: "", t: 0, dur: 0 };
   private hasCup = 0;
-  /** arena band state on this client: "" (unknown), "off", "break", "song:<idx>" */
   private bandMode = "";
   private bandTalkT = 0;
   private jukeIdx = -1;
@@ -279,14 +268,8 @@ export class InteriorSystem {
       carrier?: { pose: Pose; phase: number; x: number; z: number };
     }
   >();
-  /**
-   * Called at the end of frame() while inside, once everybody is posed: hand-held props (weapons,
-   * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
-   */
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
-  /** the coat check counter: prompt label + E (src/player/coatCheck.ts) */
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
-  /** Kokoustila Poro points (stand-up screen etc., interiors/meetroom.ts Standup): label null / use false = not ours */
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -297,11 +280,8 @@ export class InteriorSystem {
   private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; room: string; generation: number }[] = [];
   private lastLocal = { x: 0, y: 0, z: 0 };
   private lastLocalHead = new THREE.Vector3();
-  /** darts (interiors/bargames.ts) */
   readonly bar: BarGames;
-  /** bar fights (interiors/fight.ts) */
   readonly fight: BarFight;
-  /** per-club signature spots, last song (interiors/clubFx.ts) */
   private clubFx: ClubFx;
   private musicBar0 = 0;
   private musicIdle = 99;
@@ -331,14 +311,13 @@ export class InteriorSystem {
           speaker,
           follow: speaker ? () => pos.set(speaker.x, speaker.y + speaker.h + 0.35, speaker.z) : undefined,
         });
-      }, // who, prio
+      },
       seatTaken: (i) => this.life.seatsTaken.has(i),
-      basePrompt: (s) => this.prompt(s), // "E: Sit down · Hold E: Grab the chair"
+      basePrompt: (s) => this.prompt(s),
     });
     this.scene.add(this.fight.group);
     this.life.npcFight = this.fight.npcHook;
     this.life.pFight = this.fight.playerHook;
-    // per-club signature spots + the last-song ritual (interiors/clubFx.ts)
     this.clubFx = new ClubFx({
       push: (c) => this.o.hooks.push(c),
       toast: (t, k) => this.o.hooks.toast(t, k),
@@ -352,14 +331,12 @@ export class InteriorSystem {
     );
   }
 
-  /** Connect multiplayer: remotes in the same interior are drawn inside. */
   connectNet(remotes: () => Iterable<RemoteLike>, remoteById: (id: number) => RemoteLike | undefined, selfId: () => number): void {
     this.remotes = remotes;
     this.remoteById = remoteById;
     this.selfId = selfId;
   }
 
-  // ------------------------------------------------------------------ data
   private entry(id: string): Entry | null {
     let e = this.entries.get(id);
     if (e) return e;
@@ -395,12 +372,10 @@ export class InteriorSystem {
     return e;
   }
 
-  /** a remote player's name tag in the interior we are in, while they are drawn here */
   remoteTag(id: number): THREE.Sprite | null {
     return this.remotePoses.get(id)?.tag ?? null;
   }
 
-  /** For the sim (SimWorld.interior). */
   interiorWorld(id: string): InteriorWorld | null {
     return this.entry(id)?.iw ?? null;
   }
@@ -409,9 +384,7 @@ export class InteriorSystem {
     return this.entry(id)?.lay ?? null;
   }
 
-  /** Enterable door near (x,z): venues plus extra places (the mökki). */
   doorNear(x: number, z: number, max: number): { id: string; name: string; door?: [number, number] } | null {
-    // + door (world tags)
     const v = this.o.world.venueNear(x, z, max);
     let best: { id: string; name: string; door?: [number, number] } | null = v ? { id: v.id, name: v.name, door: [v.door[0], v.door[1]] } : null;
     let bd = v ? Math.hypot(v.door[0] - x, v.door[1] - z) : max;
@@ -425,7 +398,6 @@ export class InteriorSystem {
     return best;
   }
 
-  /** the conference wing door of your hotel: Kokoustila Poro (interiors/meetroom.ts) */
   private setupMeet(): void {
     const m = meetDoor(this.o.world);
     if (!m) return;
@@ -433,7 +405,6 @@ export class InteriorSystem {
     this.o.outdoor.add(meetMarker(this.o.world, m));
   }
 
-  /** Pick a cabin near the village as your friend's mökki, with a lantern and a sign outside. */
   private setupMokki(): void {
     const f = this.o.world.features;
     const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
@@ -453,7 +424,6 @@ export class InteriorSystem {
     }
     if (!best) return;
     const c = centroid(best.points);
-    // door: midpoint of the footprint edge facing the village, pushed outward
     let ex = c[0],
       ez = c[1],
       el = Infinity;
@@ -484,7 +454,6 @@ export class InteriorSystem {
     }
     const yaw = Math.atan2(-(ox / ol), -(oz / ol));
     this.extra.push({ id: "mokki", name: "your friend's mökki (cabin party!)", kind: "cabin", door: [dx, dz], yaw });
-    // outdoor marker: glowing lantern + sign (no lights: keeps the outdoor shaders unchanged)
     const g = new THREE.Group();
     const y = this.o.world.heightAt(dx, dz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshLambertMaterial({ color: "#2a2a2a" }));
@@ -519,7 +488,6 @@ export class InteriorSystem {
     this.o.outdoor.add(g);
   }
 
-  // ------------------------------------------------------------------ enter / exit
   private fade(mid: () => void, holdMs = 80, onDone?: () => void): void {
     this.busy = true;
     this.fadeEl.style.opacity = "1";
@@ -535,7 +503,6 @@ export class InteriorSystem {
     }, 180);
   }
 
-  /** Fade out, then ask the sim to enter (the fade lifts once the sim has put us inside). */
   requestEnter(id: string): void {
     if (this.busy || this.pending) return;
     const e = this.entry(id);
@@ -561,7 +528,6 @@ export class InteriorSystem {
     b.root.visible = false;
     this.scene.add(b.root);
     this.built.set(id, b);
-    // keep a small cache
     if (this.built.size > 6) {
       for (const [k, v] of this.built) {
         if (k === id || k === this.cur) continue;
@@ -648,26 +614,21 @@ export class InteriorSystem {
     );
   }
 
-  // ------------------------------------------------------------------ interaction
-  // The E target indoors, kept stable. rawTarget() scores counters / seats / people by distance and by
   // how centred they are in your view; target() keeps the shown one while it's still in reach unless another is
-  // clearly better (score < 65 %) for SWITCH_S in a row. People only take over from a counter / seat / door when
-  // you look right at them (AIM_STEAL). interact() runs the target the prompt shows (no fresh pick).
   private focus: { key: string; room: string; t: ITarget; chal: string | null; since: number } | null = null;
   private shownAt = -1;
   private rawTarget(s: SimState): { t: ITarget; key: string; score: number } | null {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
     if (!it || !e) return null;
-    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z)); // prefer what you look at
+    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z));
     let best: { kind: "point"; p: Point } | { kind: "seat"; i: number; budge?: boolean } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      // a counter or machine from its customer side, within reach; anything else within its circle
       if (!pointReach(p, it.x, it.z)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
-      if (p.kind === "bed" && this.inBed(it, e)) continue; // lying in bed: E stands you up (not "sleep" again)
+      if (p.kind === "bed" && this.inBed(it, e)) continue;
       const sc = (d / p.r) * fac(p.x, p.z);
       if (sc < bs) {
         bs = sc;
@@ -676,10 +637,10 @@ export class InteriorSystem {
     }
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
-    const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // ordering beats a nearby stool…
+    const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter");
     let bud = -1,
       budS = Infinity,
-      freeNear = false; // the nearest occupied seat, any free seat within 3 m
+      freeNear = false;
     e.lay.seats.forEach((st, i) => {
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
@@ -693,13 +654,12 @@ export class InteriorSystem {
       if (st.type !== "bed" && d < 3) freeNear = true;
       if (order && d > 0.45) return; // …unless you're standing right at the stool
       if (d > r) return;
-      const sc = (d / r) * 0.5 * fac(st.x, st.z); // seats win when you're right next to them
+      const sc = (d / r) * 0.5 * fac(st.x, st.z);
       if (sc < bs) {
         bs = sc;
         best = { kind: "seat", i };
       }
     });
-    // every seat round here is taken: ask the nearest sitter to shuffle along (beats talking to them)
     if (bud >= 0 && !freeNear && !order && budS < bs) {
       bs = budS;
       best = { kind: "seat", i: bud, budge: true };
@@ -722,7 +682,6 @@ export class InteriorSystem {
     return it.seat >= 0 && e.lay.seats[it.seat]?.type === "bed";
   }
 
-  /** is the shown target still in reach? Its current score (lower = better), or null. */
   private rescore(s: SimState, t: ITarget): number | null {
     const it = s.interior!;
     const e = this.entry(it.id);
@@ -731,14 +690,13 @@ export class InteriorSystem {
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
       const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      // the shown counter keeps a little slack at its zone's edge
       if (!pointReach(t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null;
       return (d / t.p.r) * fac(t.p.x, t.p.z);
     }
-    if (it.seat >= 0) return null; // seated: only points / stand up
+    if (it.seat >= 0) return null;
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
-      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null; // budge
+      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
@@ -765,7 +723,6 @@ export class InteriorSystem {
           f.chal = null;
           return f.t;
         }
-        // a person only takes over from a counter / seat / door when you look right at them
         const steal = raw.t.kind !== "npc" || f.t.kind === "npc" || raw.t.aim >= AIM_STEAL;
         const better = steal && (raw.score < 0.65 * cur || f.t.kind === "stand");
         if (!better) f.chal = null;
@@ -801,10 +758,6 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
-  /**
-   * touch world tags indoors: the counters / seats / doors in reach right now (room coords, y = floor), the one
-   * the prompt shows marked `top`. touchPick(key) makes one of them the E target (then E runs it).
-   */
   touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean }[] {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
@@ -819,7 +772,7 @@ export class InteriorSystem {
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
-        const taken = this.life.seatsTaken.has(i); // a full bench: the "shuffle along" target shows as a tag too
+        const taken = this.life.seatsTaken.has(i);
         if ((taken && fk !== `s${i}`) || st.type === "bed") return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
@@ -837,7 +790,6 @@ export class InteriorSystem {
     return out.slice(0, n).map(({ d: _d, ...r }) => r);
   }
 
-  /** make a touchTargets() entry the E target (true = it is). */
   touchPick(s: SimState, key: string): boolean {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
@@ -852,14 +804,13 @@ export class InteriorSystem {
           : null
         : e.lay.seats[i]
           ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) }
-          : null; // budge
+          : null;
     if (!t || this.rescore(s, t) === null) return false;
     this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
     this.shownAt = performance.now() / 1000;
     return true;
   }
 
-  /** a random staff line for a menu */
   private pickLine(lines: string[]): string {
     return lines[Math.floor(this.rnd.next() * lines.length) % lines.length];
   }
@@ -868,12 +819,10 @@ export class InteriorSystem {
     return ids.map((id) => ({ kind: "item" as const, id, label: ITEMS[id].name, price: ITEMS[id].price }));
   }
 
-  /** E pressed while inside. */
   interact(s: SimState): void {
     if (this.busy || !s.interior) return;
     const e = this.entry(s.interior.id)!;
     const lay = e.lay;
-    // act on what the prompt shows: the stable target from this frame (prompt() runs every frame)
     const now = performance.now() / 1000;
     const t =
       this.focus && this.focus.room === s.interior.id && now - this.shownAt < 0.3 && this.rescore(s, this.focus.t) !== null
@@ -882,7 +831,6 @@ export class InteriorSystem {
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
-    // line picked on E; (subtitles) shown as a subtitle with the speaker's label, not a toast
     if (t.kind === "npc")
       return this.bubbles.say(
         t.say(() => this.rnd.next()),
@@ -900,9 +848,8 @@ export class InteriorSystem {
       const lines = POINT_LINES[k] ?? ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
-    if (this.meetHook?.use(p, s)) return; // stand-up screen, whiteboard, flip chart, phone, pulla
+    if (this.meetHook?.use(p, s)) return;
     if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
-      // its own food line and bar menus
       const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
       return H.openCounter(lay.name, m.sub, m.items, m.line);
     }
@@ -910,10 +857,9 @@ export class InteriorSystem {
       case "exit":
         return this.exit();
       case "bar": {
-        // the menu and the bartender's line follow the establishment style (sim/venueStyle.ts)
         const st = lay.style ?? (kind === "club" ? "club" : "apres");
-        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // each club's own bar
-        const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
+        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st];
+        const sub = kind === "hotel" ? "lobby bar" : "at the bar";
         return H.openCounter(
           lay.name,
           sub,
@@ -928,17 +874,16 @@ export class InteriorSystem {
             "reception · ski storage",
             [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
             '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
-          ); // hotel ski storage
+          );
         if (kind === "rental")
           return H.openCounter(
             lay.name,
             "rental counter",
             [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
             '"Boot size?" the teenager asks, without looking up from a phone.',
-          ); // + re-issue of lost rental skis
+          );
         if (kind === "shop")
           return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.');
-        // restaurant / café / fast food / kiosk menus by style
         const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
         const copy = STYLE_COPY[st];
         return H.openCounter(
@@ -949,7 +894,6 @@ export class InteriorSystem {
         );
       }
       case "fridge":
-        // the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
         if (kind === "sauna")
           return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
         if (lay.style === "fastfood" || lay.style === "kiosk")
@@ -1009,7 +953,7 @@ export class InteriorSystem {
         return H.push({ type: "act", action: "sauna" });
       case "avanto":
         this.startAnim("plunge", 3.5);
-        window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 800); // as the body hits the water (life.ts plunge)
+        window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 800);
         return H.push({ type: "act", action: "avanto" });
       case "jukebox": {
         this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
@@ -1017,7 +961,6 @@ export class InteriorSystem {
         audio.venueMusicGain = 0;
         this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
         this.music.sfx("scratch");
-        // skipping songs over and over: a line from the bartender, nothing more
         const nowMs = performance.now();
         this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
         this.jukeT = nowMs;
@@ -1026,7 +969,7 @@ export class InteriorSystem {
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
-        H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" }); // empties the bladder (src/sim/pee.ts; busy: a late-night queue); the jokes stay
+        H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" });
         if (kind === "club") {
           this.music.sfx("knock");
           return say("toilet");
@@ -1044,7 +987,6 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        // the arena's live band (band.ts / sim/party.ts)
         if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
         H.push({ type: "act", action: "request" });
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1065,7 +1007,7 @@ export class InteriorSystem {
       case "dj": {
         if (lay.concept) H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info");
         else say("dj");
-        const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"]; // the club's own genres
+        const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"];
         const id = this.music.currentId === pair[0] ? pair[1] : pair[0];
         audio.venueMusicGain = 0;
         this.music.play(id, 0.9);
@@ -1074,18 +1016,17 @@ export class InteriorSystem {
       case "salmiakki":
         audio.play("gulp", null, { gain: 0.6 });
         return say("salmiakki");
-      case "slots": // €1 a spin, charged by the sim (sim/party.ts "slots")
+      case "slots":
         return H.push({ type: "act", action: "slots" });
-      case "coat": // the narikka hands in / gives back your jacket (src/player/coatCheck.ts)
+      case "coat":
         if (this.coatHook) return this.coatHook.use(s);
         return say("coat");
       default:
-        if (this.clubFx.interact(p, lay, s)) return; // dance-off, photo booth, round bell, ice luge, bass bin, bottle service
+        if (this.clubFx.interact(p, lay, s)) return;
         return say(p.kind);
     }
   }
 
-  /** Live band at the arena: music per song, banter between songs, crowd jumping (band.ts). */
   private bandFrame(dt: number, s: SimState, e: Entry): void {
     if (e.lay.music !== "arena") {
       this.life.bandPlaying = false;
@@ -1102,7 +1043,7 @@ export class InteriorSystem {
       }
       return;
     }
-    audio.venueMusicGain = 0; // the band replaces the house music
+    audio.venueMusicGain = 0;
     if (b.playing) {
       const m = "song:" + b.idx;
       if (this.bandMode !== m) {
@@ -1134,7 +1075,6 @@ export class InteriorSystem {
     this.bubbles.say(text, pos, { who: "Pertti (singer)", seconds: 5, worldBubble: true, speaker: "singer" });
   }
 
-  /** A menu entry was picked (drink animation). */
   onPick(e: MenuEntry): void {
     if (this.cur && (e.id === "kippis" || e.id === "metri")) {
       audio.play("kippis", null, { gain: 0.9 });
@@ -1142,8 +1082,6 @@ export class InteriorSystem {
     }
     if (!this.cur || e.kind !== "item") return;
     const def = ITEMS[e.id as ItemId];
-    // shots are downed at the counter (a glass in the hand a while after); take-away drinks go into your hand
-    // (sim/carry.ts). Drinking and eating themselves are hand actions (src/hands), played from the sim's hints.
     if (def && (def.intox ?? 0) > 0 && !SIPS[e.id as ItemId]) this.hasCup = 40;
   }
 
@@ -1153,22 +1091,18 @@ export class InteriorSystem {
     this.anim.dur = dur;
   }
 
-  /** Emote layer on the local player's indoor pose (src/player/wheels.ts). */
   set playerOverlay(fn: ((p: Pose) => void) | null) {
     this.life.pOverlay = fn;
   }
 
-  /** Hand actions on the local player's indoor figure (src/hands), standing, walking or seated. */
   set playerHand(fn: ((p: Pose, yaw: number, turn: boolean) => void) | null) {
     this.life.pHand = fn;
   }
 
-  /** The local player's indoor animation that owns the whole body ("" = none: dancing, singing, sleeping, …). */
   get playerAnim(): string {
     return this.anim.kind;
   }
 
-  /** Held-weapon arm pose on the local player's indoor figure when standing / walking (src/player/crime.ts). */
   set playerHold(fn: ((p: Pose) => void) | null) {
     this.life.pHold = fn;
   }
@@ -1185,7 +1119,6 @@ export class InteriorSystem {
     return f;
   }
 
-  /** Chat bubble while inside (returns true if handled, i.e. the local player is inside). */
   chatBubble(id: number, nick: string, text: string, self: boolean): boolean {
     if (!this.cur) return false;
     const room = this.cur;
@@ -1227,14 +1160,8 @@ export class InteriorSystem {
     return true;
   }
 
-  // ------------------------------------------------------------------ per frame
-  /**
-   * Call every frame (after the outdoor camera / net update). Returns true when an interior is active
-   * and should be rendered instead of the outdoor scene (camera already placed).
-   */
   frame(dt: number, s: SimState, rig: CameraRig, clock: number, camera: THREE.PerspectiveCamera): boolean {
     const it = s.interior ?? null;
-    // pending enter: lift the fade once the sim has put us inside (or the bouncer said no)
     if (this.pending) {
       if (it && it.id === this.pending.id) {
         this.activate(it.id, s, rig);
@@ -1250,7 +1177,6 @@ export class InteriorSystem {
       }
     }
     if (it && this.cur !== it.id && !this.pending) {
-      // loaded a save while inside, or warped by something else
       if (this.entry(it.id)) this.activate(it.id, s, rig);
     }
     if (!it && this.cur) this.deactivate(rig, s);
@@ -1274,7 +1200,6 @@ export class InteriorSystem {
     }
     this.bandFrame(dt, s, e);
 
-    // render position: smoothed toward the sim (snap on warps)
     const fp = this.fp;
     const far = Math.abs(it.x - fp.x) + Math.abs(it.z - fp.z) > 3;
     const k = far ? 1 : 1 - Math.exp(-28 * dt);
@@ -1286,12 +1211,9 @@ export class InteriorSystem {
     fp.yaw += dy * (far ? 1 : 1 - Math.exp(-16 * dt));
     if (far) this.snapCam = true;
 
-    // walked out through the street door?
     if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject)
       for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
 
-    // beat: the music you actually hear (the venue playlist or the jukebox / DJ override, audio.musicBeat /
-    // musicBar); a 126 bpm clock only while no music plays (audio not started / muted / the sauna)
     const mBar = audio.musicBar();
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
@@ -1299,8 +1221,8 @@ export class InteriorSystem {
     const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
     const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
     for (const a of b.anims) a({ t, dt, beat, bar });
-    if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440)); // last song + house lights
-    const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1; // the show dims when the house lights come up
+    if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
+    const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
     for (const L of b.lights) {
       if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));
       else if (L.fx === "disco") {
@@ -1308,10 +1230,8 @@ export class InteriorSystem {
         L.light.intensity = L.base * (0.5 + 0.7 * beat);
         L.light.position.x += Math.sin(t * 0.9 + L.phase) * dt * 1.5;
       } else if (L.fx === "pulse") L.light.intensity = L.base * (0.3 + 0.9 * beat);
-      else if (L.fx === "strobe")
-        L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // techno strobe
+      else if (L.fx === "strobe") L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house;
       else if (L.fx === "sweep") {
-        // a moving head: fixed colour, swept round its home position, punching on the kick
         const o = (L.light.userData.home ??= L.light.position.clone()) as THREE.Vector3;
         L.light.position.set(o.x + Math.sin(t * 0.7 + L.phase) * 3, o.y, o.z + Math.cos(t * 0.53 + L.phase) * 2.2);
         L.light.intensity = L.base * (0.35 + 0.8 * beat) * house;
@@ -1322,9 +1242,8 @@ export class InteriorSystem {
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
 
-    // NPCs + player + remote players
     try {
-      this.fight.update(dt, s, this.life.activeSpots); // before the NPCs are posed
+      this.fight.update(dt, s, this.life.activeSpots);
     } catch (err) {
       // a bar-fight bug must not stop the frame (the screen froze: nothing after this point drew)
       if (!this.fightErr) console.error("[barfight]", err);
@@ -1335,7 +1254,6 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
-    // undressed in the public sauna (changing room, löyly, avanto); clothes back on outside
     const bare = e.lay.kind === "sauna";
     this.life.pBare = bare;
     const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
@@ -1363,7 +1281,6 @@ export class InteriorSystem {
     this.updateRemotes(dt, clock, beat, e.lay);
     this.flushRemoteChat();
     if (this.afterDraw) {
-      // hand-held props: local figure + remotes in this room
       const f = this.figs;
       f.length = 0;
       const d = this.life.pDrawn;
@@ -1372,11 +1289,10 @@ export class InteriorSystem {
       this.afterDraw(f);
     }
 
-    // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
-    this.bar.frame(dt, s, camera, rig); // darts aim view overrides the camera
-    this.life.see(camera, e.col); // this frame's view: hour changes move people in / out of the room out of it (life.ts churn)
+    this.bar.frame(dt, s, camera, rig);
+    this.life.see(camera, e.col);
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
   }
@@ -1481,7 +1397,6 @@ export class InteriorSystem {
     L.players = n;
   }
 
-  /** E on an occupied seat: the sitter makes room with a line, gets up and goes; you sit down a moment later */
   private makeRoom(s: SimState, i: number): void {
     const who = this.life.makeRoom(i, this.t);
     if (!who) return;
@@ -1517,11 +1432,10 @@ export class InteriorSystem {
       if (!by) by = this.life.walkerNear(d.x, d.z, 1.0);
       const was = d.open;
       d.open = by ? Math.min(1, d.open + dt * 3.5) : Math.max(0, d.open - dt * 2.2);
-      if (was > 0 && d.open === 0) this.music.sfx("door"); // shut: thunk
+      if (was > 0 && d.open === 0) this.music.sfx("door");
       const k = d.open;
       const ease = k * k * (3 - 2 * k);
       d.pivot.rotation.y = (d.pivot.userData.base as number) + (d.full - (d.pivot.userData.base as number)) * ease;
-      // standing in the doorway with the door open: "Ovi kiinni!"
       d.held = by && d.open > 0.9 ? d.held + dt : 0;
       d.nagT -= dt;
       if (d.held > 4 && d.nagT <= 0 && lay.kind === "sauna") {
@@ -1549,7 +1463,6 @@ export class InteriorSystem {
     const rb = this.remoteBatch;
     rb.begin();
     // remote players in the same sauna are undressed too (their interior id is on the wire already);
-    // the avanto (NF.plunge) puts them in the middle of the ice hole instead of sinking where they stand
     const bare = lay.kind === "sauna";
     const hole = bare ? lay.props.find((q) => q.t === "iceHole") : undefined;
     const seen = new Set<number>();
@@ -1584,7 +1497,6 @@ export class InteriorSystem {
         p.shL = 1.6 + Math.sin(time * 2) * 0.6;
         p.armOutL = 1.0;
       } else if (c.flags & NF.seated) {
-        // find the seat it sits on (layouts are identical for everyone)
         let sy = 0.46,
           best = 1.2;
         for (const st of lay.seats) {
@@ -1597,7 +1509,7 @@ export class InteriorSystem {
         sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
         y = c.y - sy;
       } else if (c.speed > 0.25) {
-        rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200); // distance-driven (src/npc/anim.ts)
+        rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
@@ -1615,13 +1527,11 @@ export class InteriorSystem {
       const look = bare ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
-      // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
-      if (!busy) remoteSkiPose(r.id, p, time); // gripping / tipping a shot ski
+      if (!busy) remoteSkiPose(r.id, p, time);
       clearHeld(p);
       if (remoteHands.pose) {
-        // hand actions (src/hands): handing over, eating, drinking; seated too, not while dancing / fighting / carried
         const g = INDOOR_GATE;
         g.mode = "inside";
         g.speed = c.speed;
@@ -1634,9 +1544,8 @@ export class InteriorSystem {
         g.cup = (c.flags & NF.cup) !== 0;
         remoteHands.pose(r.id, p, g);
       }
-      if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id); // + guard / move bits 2|4|64 (src/combat/moves.ts moveBits) (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
+      if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id);
       if (c.flags & 32) {
-        // being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });
         const step = Math.min(0.5, Math.hypot(c.x - k.x, c.z - k.z));
         k.x = c.x;
@@ -1644,7 +1553,7 @@ export class InteriorSystem {
         k.phase = (k.phase + stridePhase(step, 2.4)) % (Math.PI * 200);
         if (step > 0.002) walkPose(k.pose, k.phase, 2.4);
         else idlePose(k.pose, time, 2, r.id);
-        k.pose.shL = k.pose.shR = 2.6; // hands up on the load
+        k.pose.shL = k.pose.shR = 2.6;
         k.pose.elbowL = k.pose.elbowR = 1.2;
         rb.add(c.x, c.y, c.z, c.yaw + Math.PI, k.pose, (BOUNCER_LOOK ??= toLook([0x1c1f26, 0x15171c, 0x111111, 0x111111, 0x2a2a2a, 3, 0])), 0);
         cx += Math.sin(c.yaw) * 0.25;
@@ -1676,7 +1585,6 @@ export class InteriorSystem {
     }
   }
 
-  // ------------------------------------------------------------------ steam (löyly)
   private setupSteam(lay: InteriorLayout): void {
     if (this.steam) {
       this.steam.removeFromParent();
@@ -1713,7 +1621,6 @@ export class InteriorSystem {
     this.steamT = Math.max(0, this.steamT - dt);
     const a = Math.min(1, this.steamT / 2);
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
-    // the whole sauna room goes foggy for a moment
     const fa = inRoom ? a : 0;
     this.fog.color.set("#d8ccbc");
     this.fog.near = 0.5 + (1 - fa) * 500;
@@ -1729,20 +1636,17 @@ export class InteriorSystem {
     pos.needsUpdate = true;
   }
 
-  /** Debug / tests. */
   get currentId(): string | null {
     return this.cur;
   }
   get npcCount(): number {
     return this.life.count;
   }
-  /** the room's people + the local figure's pose hooks (src/player/shotski.ts) */
   get lifeView(): InteriorLife {
     return this.life;
   }
 }
 
-// ------------------------------------------------------------------ helpers
 function polyArea(pts: [number, number][]): number {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {

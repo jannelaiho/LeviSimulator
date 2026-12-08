@@ -17,7 +17,6 @@ export interface TradeDef {
   to: Rarity;
   need: number;
 }
-/** index = trade id */
 export const TRADES: readonly TradeDef[] = [
   { from: 0, to: 1, need: 5 },
   { from: 1, to: 2, need: 5 },
@@ -26,20 +25,18 @@ export const TRADES: readonly TradeDef[] = [
   { from: 1, to: 0, need: 10 },
 ];
 
-/** what a trade reads and writes: the copies by card id, and the serial counter */
 export interface TradeCol {
   c: Record<string, Copy[]>;
   pulls: number;
 }
 
-/** The spare copies of these cards, oldest serial first: [card id, serial]. */
 export function spareCopies(c: Record<string, Copy[]>, pool: readonly string[]): [string, number][] {
   const out: [string, number][] = [];
   for (const id of pool) {
     const copies = c[id];
     if (!copies || copies.length < 2) continue;
     const plain = copies.filter((x) => x[1] === 0).sort((a, b) => a[0] - b[0]);
-    const n = Math.min(plain.length, copies.length - 1); // keep one copy (a special one if there is one)
+    const n = Math.min(plain.length, copies.length - 1);
     for (let k = 0; k < n; k++) out.push([id, plain[k][0]]);
   }
   return out.sort((a, b) => a[1] - b[1]);
@@ -52,7 +49,6 @@ export interface TradeOption {
   missing: number;
 }
 
-/** The trades possible right now (enough spares, and something missing to get). byRarity = card ids per rarity. */
 export function tradeOptions(c: Record<string, Copy[]>, byRarity: readonly (readonly string[])[]): TradeOption[] {
   const out: TradeOption[] = [];
   const spare = new Map<number, number>();
@@ -70,14 +66,9 @@ export interface TradeResult {
   id: string;
   rarity: Rarity;
   finish: number;
-  /** the copies given away: [card id, serial] */
   gave: [string, number][];
 }
 
-/**
- * Do trade `t` on `col` in memory, all at once: the spares go and the new card comes in the same step, so one save
- * writes both. Returns null (and changes nothing) if the trade isn't possible.
- */
 export function doTrade(rng: () => number, col: TradeCol, t: number, byRarity: readonly (readonly string[])[], day: number): TradeResult | null {
   const def = TRADES[t];
   if (!def) return null;

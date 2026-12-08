@@ -5,20 +5,13 @@
 export interface Prefs {
   invertY: boolean;
   invertX: boolean;
-  /** mouse sensitivity multiplier, 0.3..2.5 */
   sens: number;
-  /** vertical field of view in degrees */
   fov: number;
-  /** camera wobble when drunk / hit */
   shake: boolean;
-  /** look speed while a gun is shouldered / through the scope (on top of the FOV scaling), 0.3..2 */
   aimSens: number;
   scopeSens: number;
-  /** right mouse toggles the aim instead of holding it */
   aimToggle: boolean;
-  /** start of a session: false = where you left off (default), true = next to other players (src/social/spawnNear.ts) */
   spawnNear: boolean;
-  /** the last player picked in the "near players" list ("" = anyone) */
   spawnWho: string;
 }
 
@@ -34,7 +27,7 @@ const DEFAULTS: Prefs = {
   aimToggle: false,
   spawnNear: false,
   spawnWho: "",
-}; // aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
+};
 const subs: ((p: Prefs) => void)[] = [];
 
 function load(): Prefs {
@@ -51,9 +44,7 @@ export function setPrefs(p: Partial<Prefs>): void {
   Object.assign(prefs, p);
   try {
     localStorage.setItem(KEY, JSON.stringify(prefs));
-  } catch {
-    /* private mode: keep for this session */
-  }
+  } catch {}
   for (const f of subs) f(prefs);
 }
 
@@ -61,7 +52,6 @@ export function onPrefs(f: (p: Prefs) => void): void {
   subs.push(f);
 }
 
-/** Raw mouse movement → look movement (sensitivity + inversion). */
 export function lookDelta(dx: number, dy: number): { dx: number; dy: number } {
   return { dx: dx * prefs.sens * (prefs.invertX ? -1 : 1), dy: dy * prefs.sens * (prefs.invertY ? -1 : 1) };
 }

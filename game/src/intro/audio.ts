@@ -1,9 +1,4 @@
 // The intro's sound: the score is the game's own procedural music (src/audio/songs.ts SongPlayer on the
-// game's instrument bank: muzak for the sensible part of the holiday, après-ski schlager, the conga jenkka), plus a
-// few synthesised one-shots (engine, brakes, siren, splash, thud...). It plays on the game's AudioContext, after
-// the game's master gain (which is ducked to 0 on the title screen), with the player's volume settings applied.
-// The score is now the intro's own (src/intro/score.ts, notes on the bank's samples through a filter for
-// the builds), and cues can be the game's own one-shots (src/audio/sfx.ts recipes: gunshots, punches, glass).
 import { audio } from "../audio";
 import { makeSong, SongPlayer, type GenreId, type Song } from "../audio/songs";
 import type { Bank } from "../audio/bank";
@@ -11,14 +6,12 @@ import type { AudioSettings, Engine } from "../audio/engine";
 import { playRecipe } from "../audio/sfx";
 import type { Note, Sweep } from "./score";
 
-/** where the intro plays: the game's live context, or an offline one (src/intro/levels.ts measures the mix) */
 export interface AudioEnv {
   ctx: BaseAudioContext;
   bank: Bank;
   dest: AudioNode;
   settings: AudioSettings;
   noise: AudioBuffer;
-  /** the game's sound engine (its one-shot recipes: gunshots, punches, glass...) */
   engine: Engine;
 }
 
@@ -31,7 +24,7 @@ const DUCK: Partial<Record<Sfx, [number, number]>> = {
   shutter: [0.25, 0.6],
   snore: [0.8, 0.55],
   boom: [1.2, 0.6],
-  siren: [0, 0.75], // held for the cue's length
+  siren: [0, 0.75],
   chime: [0.7, 0.6],
   rip: [0.2, 0.7],
   chirp: [0.3, 0.6],
@@ -56,7 +49,6 @@ export type Sfx =
   | "bells"
   | "chime"
   | "rip"
-  // the jet: a passing roar (pitched on the score's A), the tyres, reverse thrust; and the game's own one-shots
   | "jet"
   | "reverse"
   | "chirp"
@@ -68,7 +60,6 @@ export interface Cue {
   /** seconds (looping-ish sounds: engine, wind, siren) */
   dur?: number;
   vol?: number;
-  /** "game": the recipe name in src/audio/sfx.ts, its variant / pitch, and the music dip [hold s, gain] */
   name?: string;
   variant?: number;
   pitch?: number;
@@ -92,7 +83,6 @@ interface Playing {
   gain: GainNode;
 }
 
-/** score note level (the bank's samples are normalised hot; the mix sits near the game's venue music) */
 const NOTE_GAIN = 0.5;
 
 export class IntroAudio {
@@ -104,7 +94,7 @@ export class IntroAudio {
   private duck: GainNode | null = null;
   private sfx: GainNode | null = null;
   private noise: AudioBuffer | null = null;
-  private offset = NaN; // ctx time = intro time + offset
+  private offset = NaN;
   private cueIdx = 0;
   private playing: Playing[] = [];
   private songs = new Map<MusicSeg, Song>();
@@ -116,7 +106,6 @@ export class IntroAudio {
   private sweepIdx = 0;
   private notes: Note[] = [];
   private sweeps: Sweep[] = [];
-  /** debug: audio clock minus picture clock (s) at the last update, and how many times it re-anchored */
   drift = 0;
   anchors = 0;
 
@@ -136,8 +125,6 @@ export class IntroAudio {
     this.ctx = ctx;
     this.bank = env.bank;
     const s = env.settings;
-    // after the game's master (ducked on the title screen): apply master / music / sfx volumes ourselves
-    // (the same factors as src/audio/engine.ts applySettings)
     this.out = ctx.createGain();
     this.out.gain.value = s.muted ? 0 : s.master * 0.8;
     this.out.connect(env.dest);
@@ -151,7 +138,6 @@ export class IntroAudio {
     this.sfx.connect(this.out);
     this.noise = env.noise;
     this.engine = env.engine;
-    // the score's own bus: a low-pass for the builds, into the (ducked) music gain
     this.scoreIn = ctx.createBiquadFilter();
     this.scoreIn.type = "lowpass";
     this.scoreIn.Q.value = 0.9;
@@ -168,7 +154,6 @@ export class IntroAudio {
     return !!this.ctx && (this.offline || this.ctx.state === "running");
   }
 
-  /** Synthesise the instrument samples the score needs before the intro starts (no hitch on the first note). */
   warm(): void {
     const bank = this.bank;
     if (!bank) return;
@@ -181,7 +166,6 @@ export class IntroAudio {
     const ctx = this.ctx;
     if (!ctx || !this.running) return;
     const now = ctx.currentTime;
-    // re-anchor when the visuals and the audio clock drift apart (slow frames, a hidden tab)
     this.drift = Number.isFinite(this.offset) ? now - (T + this.offset) : 0;
     if (!Number.isFinite(this.offset) || Math.abs(now - (T + this.offset)) > 0.25) {
       this.anchors++;
@@ -195,7 +179,6 @@ export class IntroAudio {
       }
     }
     this.lastT = T;
-    // music segments
     for (const seg of this.segs) {
       const on = this.playing.find((p) => p.seg === seg);
       if (!on && T >= seg.t0 - 0.05 && T < seg.t1 - 0.3) this.startSeg(seg, T);
@@ -204,7 +187,6 @@ export class IntroAudio {
       if (T >= p.seg.t1) this.endSeg(p, 0.12);
       else p.player.tick(now);
     }
-    // the score: notes and filter sweeps up to 0.2 s ahead
     while (this.noteIdx < this.notes.length && this.notes[this.noteIdx].t <= T + 0.2) {
       const n = this.notes[this.noteIdx++];
       if (n.t < T - 0.05) continue;
@@ -214,10 +196,9 @@ export class IntroAudio {
       const w = this.sweeps[this.sweepIdx++];
       this.scoreIn!.frequency.setTargetAtTime(w.f, Math.max(now, w.t + this.offset), w.tc);
     }
-    // one-shots up to 0.15 s ahead
     while (this.cueIdx < this.cues.length && this.cues[this.cueIdx].t <= T + 0.15) {
       const c = this.cues[this.cueIdx++];
-      if (c.t < T - 0.3) continue; // missed (seek)
+      if (c.t < T - 0.3) continue;
       this.play(c, Math.max(now, c.t + this.offset));
     }
   }
@@ -279,18 +260,12 @@ export class IntroAudio {
     this.playing.splice(this.playing.indexOf(p), 1);
   }
 
-  /**
-   * The intro time the audio is at (what is being heard now), or null before it is anchored / when not
-   * running. The picture follows it gently, so the conga's kicks stay on the jenkka's beats even when the frame
-   * clock and the audio clock drift apart.
-   */
   heardT(): number | null {
     const ctx = this.ctx;
     if (!ctx || !this.running || this.offline || !Number.isFinite(this.offset)) return null;
     return ctx.currentTime - this.offset;
   }
 
-  /** Fade everything out and let go of the nodes. */
   stop(fade = 0.3): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -303,9 +278,7 @@ export class IntroAudio {
         for (const s of srcs) {
           try {
             s.stop();
-          } catch {
-            /* already stopped */
-          }
+          } catch {}
         }
         out.disconnect();
       },
@@ -314,15 +287,12 @@ export class IntroAudio {
     this.ctx = null;
   }
 
-  // ------------------------------------------------------------ one-shots (synthesised)
-
   private play(c: Cue, when: number): void {
     const out = this.sfx!;
     const v = c.vol ?? 1;
     const dur = c.dur ?? 1;
     const dk = c.duck ?? DUCK[c.sfx];
     if (dk && this.duck) {
-      // the score steps back for the hits (a quick dip, a slower recovery)
       const g = this.duck.gain,
         hold = dk[0] || dur;
       g.setTargetAtTime(dk[1], Math.max(this.ctx!.currentTime, when - 0.04), 0.025);
@@ -334,7 +304,6 @@ export class IntroAudio {
         break;
       }
       case "jet": {
-        // a jet passing low: the fan whine (on the score's A), a broadband roar, a Doppler drop at the pass
         const pass = when + dur * 0.62;
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
@@ -361,7 +330,6 @@ export class IntroAudio {
         break;
       }
       case "reverse": {
-        // reverse thrust: a deep roar swelling and dying away
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(0.5 * v, when + dur * 0.35);
@@ -371,7 +339,6 @@ export class IntroAudio {
         break;
       }
       case "chirp": {
-        // tyres spinning up on touchdown (two quick squeals and a thump)
         for (let k = 0; k < 2; k++) {
           const g = this.gain(out);
           this.env(g, when + k * 0.09, 0.14 * v, 0.004, 0.12);
@@ -396,7 +363,6 @@ export class IntroAudio {
         break;
       }
       case "bus": {
-        // diesel coach passing: low rumble with a Doppler drop
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(0.3 * v, when + dur * 0.75);
@@ -409,7 +375,6 @@ export class IntroAudio {
         break;
       }
       case "engine": {
-        // two-stroke snowmobile: buzzy, rising
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(0.13 * v, when + 0.15);
@@ -423,7 +388,6 @@ export class IntroAudio {
         break;
       }
       case "siren": {
-        // Finnish two-tone (hi-lo), ~0.9 s per pair
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(0.09 * v, when + 0.1);
@@ -444,7 +408,7 @@ export class IntroAudio {
       case "brake": {
         const g = this.gain(out);
         this.env(g, when, 0.25 * v, 0.03, 0.6);
-        this.noiseSrc(when, 0.8, this.filter("bandpass", 1800, 0.8, g)); // skis / tracks scrubbing on packed snow
+        this.noiseSrc(when, 0.8, this.filter("bandpass", 1800, 0.8, g));
         break;
       }
       case "crunch": {
@@ -467,7 +431,7 @@ export class IntroAudio {
       }
       case "splash": {
         const g = this.gain(out);
-        this.env(g, when, 0.36 * v, 0.005, 0.7); // level-matched to the game's own splash (+4 dB: it is the gag)
+        this.env(g, when, 0.36 * v, 0.005, 0.7);
         const bp = this.filter("bandpass", 1200, 0.6, g);
         bp.frequency.setValueAtTime(2600, when);
         bp.frequency.exponentialRampToValueAtTime(380, when + 0.6);
@@ -497,7 +461,6 @@ export class IntroAudio {
         break;
       }
       case "boom": {
-        // the title hit: low sine drop + a soft cymbal
         const g = this.gain(out);
         this.env(g, when, 0.8 * v, 0.005, 2.4);
         const o = this.osc("sine", 82, when, 2.6, g);
@@ -521,7 +484,6 @@ export class IntroAudio {
         break;
       }
       case "bark": {
-        // sled dogs: two quick yips (a falling saw through a throat-ish band)
         for (let k = 0; k < 2; k++) {
           const w = when + k * 0.17;
           const g = this.gain(out);
@@ -532,7 +494,6 @@ export class IntroAudio {
         break;
       }
       case "bells": {
-        // sleigh bells: little bright pings, in the reindeer's walking rhythm
         for (let k = 0; k * 0.16 < dur; k++) {
           const w = when + k * 0.16 + (k % 3) * 0.013;
           const g = this.gain(out);
@@ -544,7 +505,6 @@ export class IntroAudio {
         break;
       }
       case "chime": {
-        // the card sparkle: a quick rising arpeggio
         [1318.5, 1760, 2637].forEach((f, k) => {
           const g = this.gain(out);
           this.env(g, when + k * 0.07, 0.11 * v, 0.004, 0.7);
@@ -554,7 +514,6 @@ export class IntroAudio {
         break;
       }
       case "rip": {
-        // foil tearing
         const g = this.gain(out);
         this.env(g, when, 0.32 * v, 0.004, 0.2);
         const bp = this.filter("bandpass", 1800, 1.4, g);
@@ -566,7 +525,7 @@ export class IntroAudio {
       case "cheer": {
         const g = this.gain(out);
         g.gain.setValueAtTime(0.0001, when);
-        g.gain.exponentialRampToValueAtTime(0.07 * v, when + 0.25); // near the game's crowd cheer level
+        g.gain.exponentialRampToValueAtTime(0.07 * v, when + 0.25);
         g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
         const bp = this.filter("bandpass", 1100, 0.8, g);
         for (let i = 0; i < 8; i++) {

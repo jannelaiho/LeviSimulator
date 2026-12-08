@@ -28,19 +28,12 @@ import { enqueue, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
 export type NotifApp = "feed" | "scores" | "cards" | "calls" | (string & {});
 export interface NotifIn {
   app: NotifApp;
-  /** batching / cooldown key, e.g. "feed.post" */
   key: string;
-  /** one line, e.g. "Kalle posted a photo" */
   text: string;
-  /** the line for n merged arrivals, e.g. (n) => `${n} new photos on Frostagram` */
   many?: (n: number) => string;
-  /** what to open: a post id, a board id … (the newest of a batch wins) */
   item?: number | string;
-  /** icon id of src/player/phoneIcons.ts (default: the app's) */
   icon?: string;
-  /** a banner with a higher prio shows before waiting ones (default 0) */
   prio?: number;
-  /** the key of a waiting banner this one makes redundant: it is dropped when this one shows */
   drops?: string;
 }
 type Item = NotifItem;
@@ -50,15 +43,13 @@ export const BATCH_MS = 20_000;
 export const BANNER_GAP_MS = 15_000;
 export const BANNER_MS = 4_000;
 export const MAX_WAIT_MS = 120_000;
-/** short gather before a banner shows, so a burst becomes one line */
 export const GATHER_MS = 1_500;
 export const LIST_MAX = 10;
 /** per-key banner cooldowns (ms); the prefix before the first "." also matches */
 export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, cards: 4 * 60_000, calls: 0 };
 
 const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", cards: "cards", calls: "friends" };
-APP_ICON.guide = "guide"; // Visit Sirkka suggestions (src/guide)
-/** tile names on the phone's home screen */
+APP_ICON.guide = "guide";
 const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, cards: /Bufo Album/i, calls: /WhatsSnow/i };
 APP_TILE.guide = /Visit Sirkka/i;
 const MODE_KEY = "levi.notif.mode";
@@ -97,19 +88,13 @@ html.touch .nt-chip{display:none!important}
 
 export interface NotifierOptions {
   hudRoot: HTMLElement;
-  /** open the phone at an app (and item) */
   open: (app: NotifApp, item?: number | string) => void;
   phoneOpen: () => boolean;
-  /**
-   * Something covers the game, as the rest of the HUD counts it (main.ts overlayOpen: a choice wheel, the map,
-   * Help, the phone, a board) or an equipment / emote wheel is open: a banner waits, and one showing goes.
-   */
   covered: () => boolean;
 }
 
 let inst: Notifier | null = null;
 
-/** the unopened-pack count for the one chip under the clock; true = shown there (the nudge hides its own chip) */
 export function setPacks(n: number, pulse = false): boolean {
   if (!inst || inst.mode === "off") return false;
   inst.packs = n;
@@ -117,18 +102,14 @@ export function setPacks(n: number, pulse = false): boolean {
   return true;
 }
 
-/** Raise a phone notification. False = notifications are Off (or not mounted yet): the caller may toast instead. */
 export function notify(n: NotifIn): boolean {
   return inst ? inst.push(n) : false;
 }
 
 export class Notifier {
   mode: NotifMode = loadMode();
-  /** the phone's Do-not-disturb (src/voice/calls.ts): banners become badges */
   dnd: () => boolean = () => false;
-  /** unread, newest last (the list on the phone's home screen) */
   readonly items: Item[] = [];
-  /** waiting for a banner, by key */
   private queue = new Map<string, Item>();
   private seq = 0;
   private lastBanner = -1e9;
@@ -137,12 +118,9 @@ export class Notifier {
   private ban: HTMLDivElement;
   private chip: HTMLDivElement;
   private t = 0;
-  /** items shown in the home screen's list (dropped once that list is gone) */
   private listed = new Set<number>();
-  /** unopened bufo packs (src/cards/nudge.ts setPacks), shown on the same chip */
   packs = 0;
   packPulse = false;
-  /** tests: banners shown */
   readonly log: string[] = [];
 
   constructor(private o: NotifierOptions) {
@@ -173,20 +151,16 @@ export class Notifier {
         this.mode = v as NotifMode;
         try {
           localStorage.setItem(MODE_KEY, this.mode);
-        } catch {
-          /* private mode */
-        }
+        } catch {}
         if (this.mode === "off") this.clear();
         else if (this.mode === "badges") this.queue.clear();
       },
     );
   }
 
-  /** a new arrival */
   push(n: NotifIn): boolean {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
-    // the list: merge into an unread line of the same key from the last BATCH_MS
     const last = [...this.items].reverse().find((x) => x.key === n.key && now - x.t < BATCH_MS && !!n.many && !this.listed.has(x.id));
     if (last) {
       last.n++;
@@ -197,9 +171,8 @@ export class Notifier {
       this.items.push({ id: ++this.seq, app: n.app, key: n.key, text: n.text, many: n.many, n: 1, item: n.item, icon: n.icon, prio: 0, t0: now, t: now });
       if (this.items.length > LIST_MAX) this.items.splice(0, this.items.length - LIST_MAX);
     }
-    // the banner queue: merge into a waiting one of the same key
     if (this.mode === "on") enqueue(this.queue, n, now, ++this.seq);
-    this.t = 1; // redraw badges now
+    this.t = 1;
     return true;
   }
 
@@ -216,7 +189,6 @@ export class Notifier {
     this.t = 1;
   }
 
-  /** O while a banner shows: open the phone there. True = handled. */
   openKey(): boolean {
     if (!this.shown) return false;
     this.openShown();
@@ -236,7 +208,6 @@ export class Notifier {
     setTimeout(() => !this.shown && this.ban.remove(), 300);
   }
 
-  /** the home screen's list (phone.ts calls this after drawing the tiles); what it shows counts as seen */
   fillHome(scr: HTMLElement): void {
     if (!this.items.length || this.mode === "off") return;
     const box = document.createElement("div");
@@ -253,20 +224,15 @@ export class Notifier {
     const foot = scr.querySelector(".ph-foot");
     if (foot) foot.before(box);
     else scr.append(box);
-    // seen: gone once the home screen is left (the tiles keep their badges while it shows)
     for (const it of this.items) this.listed.add(it.id);
   }
 
-  /** opening an app counts its notifications as seen */
   seen(app: NotifApp): void {
     if (this.items.some((x) => x.app === app)) this.clear(app);
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, s: SimState | null, playing: boolean): void {
     const now = Date.now();
-    // a banner showing when something opens goes at once: on touch it would sit on the choice wheel's top strip
     if (this.shown && (now >= this.shown.until || this.o.covered())) this.hide();
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
@@ -276,9 +242,8 @@ export class Notifier {
     }
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
-    for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k); // too old for a banner; the list keeps it
+    for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);
     if (this.shown || !this.queue.size || this.dnd() || now - this.lastBanner < BANNER_GAP_MS || !this.calm(s)) return;
-    // the most important, then the oldest, that is ready (gathered, past its cooldown)
     const pick = pickBanner(this.queue, now, this.lastKey, cooldownOf, GATHER_MS);
     if (!pick) return;
     takeBanner(this.queue, pick);
@@ -301,13 +266,12 @@ export class Notifier {
     audio.play("beep", null, { bus: "ui", gain: 0.18, pitch: 0.55, delay: 0.16 });
   }
 
-  /** calm enough for a banner */
   private calm(s: SimState): boolean {
     if (this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
     if (this.o.hudRoot.classList.contains("pregame")) return false;
     const p = s.player;
     if (p.airTime > 0.05 || p.liftDrop || p.clm) return false;
-    if (p.mode === "drive" && Math.max(Math.abs(p.speed), Math.hypot(p.vx, p.vz)) > 6) return false; // driving fast
+    if (p.mode === "drive" && Math.max(Math.abs(p.speed), Math.hypot(p.vx, p.vz)) > 6) return false;
     if (p.mode === "crashed") return false;
     const b = s.brawl;
     if (b && (b.heat > 0.5 || b.policeComing || b.downT > 0 || b.swing)) return false;
@@ -316,9 +280,8 @@ export class Notifier {
     return true;
   }
 
-  /** the count on the chip (desktop) / touch phone button and on the apps' tiles */
   private badges(playing: boolean): void {
-    const n = playing && this.mode !== "off" ? this.unread() - this.unread("cards") : 0; // packs have their own count (and badge on the Bufo Album tile)
+    const n = playing && this.mode !== "off" ? this.unread() - this.unread("cards") : 0;
     const pk = playing && this.mode !== "off" ? this.packs : 0;
     const touch = document.documentElement.classList.contains("touch");
     const show = (n > 0 || pk > 0) && !touch && (pk > 0 || !this.o.phoneOpen());
@@ -329,14 +292,14 @@ export class Notifier {
       const html =
         [n > 0 ? `Phone <b>${n > 9 ? "9+" : n}</b>` : "", pk > 0 ? `Packs <b class="pk">${pk}</b>` : ""].filter(Boolean).join(" · ") + ` · <kbd>O</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
-      this.chip.classList.toggle("cn-pulse", this.packPulse); // the pack nudge's pulse (its keyframes: src/cards/nudge.ts)
+      this.chip.classList.toggle("cn-pulse", this.packPulse);
     }
     const ph = document.querySelector<HTMLElement>(".tc-ph");
-    if (ph) badge(ph, n); // (the touch phone button keeps the pack count of src/cards/nudge.ts at its other corner)
+    if (ph) badge(ph, n);
     for (const t of document.querySelectorAll<HTMLElement>(".ph-home .ph-app")) {
       const name = t.querySelector("b")?.textContent ?? "";
       const app = Object.keys(APP_TILE).find((a) => APP_TILE[a].test(name));
-      badge(t, app && app !== "cards" && this.mode !== "off" ? this.unread(app) : 0); // Bufo Album: the nudge's own pack badge
+      badge(t, app && app !== "cards" && this.mode !== "off" ? this.unread(app) : 0);
     }
   }
 }

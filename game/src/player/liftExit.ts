@@ -23,7 +23,7 @@ function emptyChair(): THREE.Group {
   const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.5, 0.07), metal);
   hanger.position.set(0, 1.3, 0.3);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.05), metal);
-  bar.position.set(0, 0.6, -0.45); // safety bar left up: someone left in a hurry
+  bar.position.set(0, 0.6, -0.45);
   bar.rotation.x = -0.9;
   g.add(seat, back, hanger, bar);
   g.name = "liftexit-chair";
@@ -89,7 +89,7 @@ export class LiftExitGlue {
     }
     this.chairS += liftSpeed(path.type) * dt;
     if (this.chairS >= path.total - 2) {
-      c.visible = false; // into the top station: the lifties can deal with the empty chair
+      c.visible = false;
       return;
     }
     const pts = path.points;
@@ -100,7 +100,6 @@ export class LiftExitGlue {
     const f = Math.min(1, Math.max(0, (this.chairS - path.cum[i]) / (path.cum[i + 1] - path.cum[i] || 1)));
     const x = a.x + (b.x - a.x) * f,
       z = a.z + (b.z - a.z) * f;
-    // same seat height as the rider's (sim stepLift)
     const y = Math.max(this.o.simWorld.heightAt(x, z) + 0.5, a.y + (b.y - a.y) * f - 2.5);
     c.position.set(x, y, z);
     c.rotation.y = Math.atan2(-(b.x - a.x), -(b.z - a.z));

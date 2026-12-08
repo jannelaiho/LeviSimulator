@@ -1,11 +1,5 @@
 // Node unit checks for dropping things for anyone to pick up (src/drops): the wire codes agree with the game's
-// data, what may and may not be dropped, a thing moves out of one state and into another exactly once (and stays
-// on the ground when it does not fit), stolen skis stay stolen for whoever picks them up and dropping them does not
-// lower a wanted level, a save made after a drop does not have the thing, the room's table hands an item to one
 // grabber only, caps and lifetime, capability bits old and new both ways, and the pick-up never takes Hold E from a
-// door's own hold.
-//   node tests/drops-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
@@ -34,8 +28,6 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-// the glue in a bundle of its own, with a plain stand-in for its models (the real ones pull in the avatar and NPC
-// graph, whose module cycles only settle in the game's own import order)
 const stubModels = {
   name: "stub-models",
   setup(b) {
@@ -67,7 +59,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---------------------------------------------------------------- the wire codes agree with the game's data
 ok(M.WEAPON_N === M.WEAPON_IDS.length, `WEAPON_N (${M.WEAPON_N}) = the weapon table (${M.WEAPON_IDS.length})`);
 const never = M.NO_WEAPON.map((i) => M.WEAPON_IDS[i - 1]);
 ok(JSON.stringify(never) === JSON.stringify(["snowball", "rifle", "shotgun", "flaregun", "pistol", "pebble"]), `never as a weapon: ${never.join(", ")}`);
@@ -80,7 +71,6 @@ ok(
 );
 ok(!M.dropCodeOk(700) && !M.dropCodeOk(0) && !M.dropCodeOk("101") && !M.dropCodeOk(M.CODE_CIGS + 1), "codes: nothing outside the fixed list");
 
-// ---------------------------------------------------------------- what may be dropped
 const fresh = () => {
   const s = M.newState(0, 0, 4242);
   s.player.mode = "walk";
@@ -119,7 +109,6 @@ const out1 = (s, what) => {
   ok("why" in M.dropSource(s, "weapon"), "skiing fast: refused");
 }
 
-// ---------------------------------------------------------------- one move, exactly once
 {
   const a = fresh(),
     b = fresh();
@@ -162,7 +151,6 @@ const out1 = (s, what) => {
   ok(/full/.test(M.canTake(b, { code: M.CODE_POCKET, a: 2, b: 0 })), "full pockets: refused with a reason");
 }
 
-// ---------------------------------------------------------------- stolen stays stolen
 {
   const a = fresh(),
     b = fresh();
@@ -205,7 +193,6 @@ const out1 = (s, what) => {
   }
 }
 
-// ---------------------------------------------------------------- the room's table
 {
   const T = new M.DropTable();
   const d = (nonce, x = 0, code = M.CODE_WEAPON + 3) => ({ nonce, code, x, y: 0, z: 0, yaw: 0, a: 5, b: 0 });
@@ -241,7 +228,6 @@ const out1 = (s, what) => {
   ok(T6.items.length === 0, "a restored item with a code off the list is dropped");
 }
 
-// ---------------------------------------------------------------- validation
 {
   const m = ["m", 0, 5, M.CODE_GUN, 100, 0, -200, 4000, 12, 4];
   ok(!!M.validDrop(m), "a well-formed drop passes");
@@ -255,7 +241,6 @@ const out1 = (s, what) => {
   ok(!M.validDrop([...m, 1]), "an extra field is refused");
 }
 
-// ---------------------------------------------------------------- old and new, both ways
 {
   ok((M.helloFx(M.FX_LOOT) & M.FX_DROPS) === 0, "an old client (FX_LOOT only) is never sent dropped things");
   ok(M.helloFx(undefined) === 0 && M.helloFx("2") === 0, "a hello without bits: none");
@@ -273,7 +258,6 @@ const out1 = (s, what) => {
   );
 }
 
-// ---------------------------------------------------------------- caps on what the room takes
 {
   const off = [];
   for (let i = 1; i <= M.WEAPON_N; i++) if (!M.NO_WEAPON.includes(i) && M.WEAPON_DUR[i] !== M.WEAPONS[M.weaponAt(i)].dur) off.push(M.weaponAt(i));
@@ -313,7 +297,6 @@ const out1 = (s, what) => {
   const p = M.validDrop(["m", 0, 9, M.CODE_POCKET + 1, 0, 0, 0, 0, 9, 3]);
   ok(p?.a === 1 && p.b === 0, "a sausage with 9 bites and a stray number lands as one sausage");
   ok(M.validDrop(["m", 0, 9, M.CODE_SKIS, 0, 0, 0, 0, 5, 40])?.b === M.SKI_MODEL_N - 1, "a ski make off the list comes down to the list");
-  // the honest client already sends within the caps, and keeps what does not go
   const s = fresh();
   s.crime = { weapon: null, ground: [], nextId: 1, guns: { rifle: 50 }, loaded: { rifle: 5 } };
   s.carry = { hand: null, cigs: 35, ground: [], nextId: 1 };
@@ -327,7 +310,6 @@ const out1 = (s, what) => {
   ok(M.dataOk(o.code, o.a, o.b) && M.dataOk(k.code, k.a, k.b), "what the game sends passes the room's check unchanged");
 }
 
-// ---------------------------------------------------------------- waking up: the newest copy, live sockets only
 {
   const d = (nonce) => ({ nonce, code: M.CODE_WEAPON + 3, x: 0, y: 0, z: 0, yaw: 0, a: 5, b: 0 });
   const T = new M.DropTable();
@@ -368,7 +350,6 @@ const out1 = (s, what) => {
   ok(/this\.drops\.wake\(atts\)/.test(room) && !/a\?\.dp && !this\.dpHolder/.test(room), "the room restores through wake()");
 }
 
-// ---------------------------------------------------------------- the glue: late answers, lost lines, fading
 {
   const sent = [];
   let sendOk = true;
@@ -403,7 +384,6 @@ const out1 = (s, what) => {
   tick();
   const wire = (id, code = M.CODE_CIGS, a = 5) => ["M", 0, 0, id, 2, code, 0, 0, 0, 0, a, 0, 0];
 
-  // (2) the room's answer after our wait ran out
   G.onWire(wire(41));
   const g41 = G.items.find((q) => q.id === 41);
   s.carry.cigs = 0;
@@ -415,7 +395,6 @@ const out1 = (s, what) => {
   run();
   ok(s.carry.cigs === 5 && !G.items.includes(g41), "the room's late answer still hands it over (it does not vanish for everyone)");
 
-  // (3) the line goes while a drop is on its way
   s.carry.cigs = 12;
   M.applyDropCommand(s, { a: "out", what: "cigs" });
   sendOk = false;
@@ -433,9 +412,7 @@ const out1 = (s, what) => {
   G.onWelcome({ fx: M.FX_DROPS, room: "sirkka" });
   run();
 
-  // Back in a room after the line went with a drop on its way. Whatever happened, at most one copy exists: the
   // dropper's (given back), the room's (lying there) or a picker's. Given back only when the room vouches it never
-  // took it; anything it cannot vouch for is lost.
   const TOK = "tok12345";
   const limbo = (label, room, want) => {
     s.carry.cigs = 12;
@@ -448,7 +425,6 @@ const out1 = (s, what) => {
     net.client.isOnline = true;
     const r = room(M.validDrop(m));
     G.onWelcome({ fx: M.FX_DROPS, room: r.room ?? "sirkka", ...(r.dv ? { dv: r.dv } : {}) });
-    // the next case's drop goes to the room this one ended in: start each from the same room
     if (r.room) G.onWelcome({ fx: M.FX_DROPS, room: "sirkka" });
     run();
     const back = s.carry.cigs === 12 ? 1 : 0;
@@ -456,7 +432,7 @@ const out1 = (s, what) => {
   };
   const roomWith = () => {
     const T = new M.DropTable();
-    T.note(TOK, 1, true); // this page dropped something here before: the room's record of it starts there
+    T.note(TOK, 1, true);
     return T;
   };
   limbo(
@@ -576,7 +552,6 @@ const out1 = (s, what) => {
     "lost",
   );
 
-  // offline, or a room without the drops bit: nothing can be dropped, and nothing becomes a thing the save lost
   for (const [label, set, unset] of [
     ["offline", () => (net.client.isOnline = false), () => (net.client.isOnline = true)],
     ["a server without drops", () => (net.serverFx = 0), () => (net.serverFx = M.FX_DROPS)],
@@ -598,7 +573,6 @@ const out1 = (s, what) => {
   }
   ok(G.wheel.label(s, "cigs") === "drop it", "online again: drop it");
 
-  // a grab the room will not hand over from there: answered, and the thing is there to try again
   G.onWire(wire(70));
   const g70 = G.items.find((q) => q.id === 70);
   s.carry.cigs = 0;
@@ -611,7 +585,6 @@ const out1 = (s, what) => {
   );
   G.onWire(["M", M.OP_GONE, 70, 3]);
 
-  // (4) cleared away by the room: off the screen only out of sight
   commands.length = 0;
   G.onWire(wire(60));
   tick();
@@ -635,7 +608,6 @@ const out1 = (s, what) => {
   ok(!G.items.some((q) => q.id === 61), "picked up by someone else: it goes with them");
   G.dispose();
 
-  // low graphics: no pressed patch, and only the nearest few drawn
   const L = new GL.DropGlue({
     scene: new GL.Scene(),
     camera,
@@ -665,7 +637,6 @@ const out1 = (s, what) => {
   L.dispose();
 }
 
-// ---------------------------------------------------------------- the pick-up and Hold E
 {
   const glue = readFileSync(new URL("../src/drops/glue.ts", import.meta.url), "utf8");
   ok(

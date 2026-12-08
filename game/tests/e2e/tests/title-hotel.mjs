@@ -1,6 +1,4 @@
 // "Start at <hotel>" on the title screen, full graphics: a saved trip left far from the hotel resumes at the hotel's
-// door with K (money, quests and items as saved), and the other player in the room only ever sees them arrive there;
-// refused (shown, K does nothing) while wanted and from a vehicle. Then the same by tap on a phone in landscape.
 import { chromium, devices } from "playwright";
 import {
   BASE,
@@ -20,9 +18,7 @@ import {
   checkNoErrors,
 } from "../lib.mjs";
 
-/** the hotel's door (world data spawn "village"): where a new trip starts */
 const HOTEL = { x: -1433.3, z: -1826.6 };
-/** far from it: the Front Slope base (spawn "frontslope"), ~235 m away */
 const FAR = { x: -1415.4, z: -1592.9 };
 
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -31,7 +27,6 @@ try {
     const p = window.__levi?.state?.player;
     return !!p && Math.hypot(p.x - h.x, p.z - h.z) < 3;
   };
-  /** in game: walk away to FAR, then back to the title by the "Switch character" path (it saves) */
   const leaveFarAndQuit = async (page, edit = "") => {
     await page.evaluate((f) => window.__levi.commands.push({ type: "teleport", x: f.x, z: f.z }), FAR);
     check(
@@ -72,7 +67,6 @@ try {
       return b ? { text: b.textContent.trim(), disabled: b.disabled } : null;
     });
 
-  // ---- A: a trip left far away
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const A = watchErrors(await ctxA.newPage());
   await A.goto(`${BASE}/?debug&season=off&wx=calm`);
@@ -84,10 +78,8 @@ try {
   const nickA = await A.evaluate(() => window.__leviNet.id.nick);
   await A.evaluate(() => (window.__levi.state.stats.money = 432));
   await leaveFarAndQuit(A);
-  // ---- B: someone in the room when A comes back (alone before, so no arrival taxi took A to them)
   const B = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   await boot(B, { online: true });
-  // a fresh visit: reload, the title, the hotel entry
   await A.reload();
   await waitTitle(A);
   const e1 = await entry(A);
@@ -96,8 +88,6 @@ try {
   const save = await saved(A);
   check(Math.hypot(save.player.x - FAR.x, save.player.z - FAR.z) < 10, "the save is far from the hotel");
 
-  // B watches where A shows up
-  // (only A's new connection: the one from before the reload may linger a moment)
   await B.evaluate((nick) => {
     const old = new Set(window.__leviNet.remotes.map.keys());
     window.__seenA = [];
@@ -138,7 +128,6 @@ try {
   const nearHotel = (seen ?? []).every(([x, z]) => Math.hypot(x - HOTEL.x, z - HOTEL.z) < 60);
   check(!!seen && nearHotel, `B sees A only at the hotel (${seen?.length ?? 0} sightings)`);
 
-  // ---- refused while wanted, then from a vehicle
   await quit(A, "wanted");
   await waitTitle(A);
   const e2 = await entry(A);
@@ -159,7 +148,6 @@ try {
   checkNoErrors("A", A);
   checkNoErrors("B", B);
 
-  // ---- phone, landscape: by tap
   const ctxP = await browser.newContext({ ...devices["iPhone 13 landscape"] });
   const P = watchErrors(await ctxP.newPage());
   await P.goto(`${BASE}/?debug&season=off&wx=calm`);
@@ -167,7 +155,6 @@ try {
   await startNew(P);
   check(await skipIntro(P, { synthetic: true }), "phone: in the game");
   await leaveFarAndQuit(P);
-  // a returning player: a fresh page load (Switch character leaves the touch buttons drawn over the title)
   await P.reload();
   await waitTitle(P);
   const e4 = await entry(P);

@@ -9,11 +9,10 @@ import { brawlState } from "./brawl";
 import { applyCrimeCommand } from "./crime";
 import { clamp, day, pick, rand, toast } from "./state";
 import { applyBumCommand } from "./bum";
-import { wx } from "../weather/state"; // wind / cold make lighting up harder
+import { wx } from "../weather/state";
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 
-/** Sips per take-away drink. Anything not listed (shots, stew…) is consumed at the counter as before. */
 export const SIPS: Partial<Record<ItemId, number>> = {
   beer: 5,
   lonkero: 4,
@@ -39,11 +38,10 @@ export const SIPS: Partial<Record<ItemId, number>> = {
   whitewine: 4,
 };
 export const CIGS_PER_PACK = 10;
-export const DRAGS = 7; // exported
-export const BURN_S = 150; // ~2.5 game minutes
+export const DRAGS = 7;
+export const BURN_S = 150;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
-/** pick-up reach (m) */
 export const REACH = 2.2;
 
 export interface HeldDrink {
@@ -59,13 +57,11 @@ export interface GroundItem {
   y: number;
   z: number;
   yaw: number;
-  /** game minute it was put down */
   t: number;
   day: number;
   item?: ItemId;
   sips?: number;
   total?: number;
-  /** skis "borrowed" from a rack (sim/vehicle.ts): keeps the rack slot empty and the label */
   stolen?: StolenSkis | null;
 }
 
@@ -84,28 +80,20 @@ export interface CarryState {
   litSeq: number;
   coughSeq: number;
   spillSeq: number;
-  /** a drink that just flew out of your hand: lands as ground item `id` */
   fly: { seq: number; id: number; x: number; y: number; z: number } | null;
   spillCd: number;
   emptyT: number;
-  /** who you asked for a cigarette lately, the answer to show (sim/bum.ts); absent until the first ask */
   bum?: import("./bum").BumState;
-  /** render hint: what the hands just did (src/hands plays it), see noteHand(); absent until the first */
   act?: HandHints;
 }
 
 export type HandHintKind = "eat" | "drink" | "give" | "take";
-/** The last few hand actions: seq counts them, ring[seq % HAND_RING] = "kind:item" (an item id, "cig", "eur", …). */
 export interface HandHints {
   seq: number;
   ring: string[];
 }
 export const HAND_RING = 4;
 
-/**
- * Note that the player ate / drank / handed over / was handed `item` just now, for the renderer to animate (the
- * effect has already been applied). Several in one tick are all kept (up to HAND_RING).
- */
 export function noteHand(s: SimState, kind: HandHintKind, item: string): void {
   const h = (carryOf(s).act ??= { seq: 0, ring: [] });
   h.seq++;
@@ -116,10 +104,9 @@ export function noteHand(s: SimState, kind: HandHintKind, item: string): void {
 export type CarryCommand =
   | { a: "use"; smoke?: boolean }
   | { a: "drop"; put?: boolean }
-  /** the drink left your hand (src/player/throwables.ts) … and landed intact at (x, y, z) outdoors */
   | { a: "toss" }
   | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number }
-  | import("./bum").BumCommand; // bum / give a cigarette (sim/bum.ts)
+  | import("./bum").BumCommand;
 
 export function carryOf(s: SimState): CarryState {
   if (!s.carry) {
@@ -162,7 +149,6 @@ export function drinkName(id: ItemId): string {
   }
 }
 
-/** Nearest ground item you could pick up right now (outdoors, on foot / on skis), or null. */
 export function reachable(s: SimState): GroundItem | null {
   const c = s.carry;
   const p = s.player;
@@ -187,7 +173,6 @@ export function groundLabel(g: GroundItem): string {
   return `your ${drinkName(g.item ?? "beer")}`;
 }
 
-/** Hooked into buy(): take-away drinks go into your hand, smokes into your pocket. True = handled. */
 export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boolean {
   const c = carryOf(s);
   const st = s.stats;
@@ -201,8 +186,8 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
   }
   const n = SIPS[id];
   if (!n) return false;
-  if (s.crime?.weapon) return false; // one hand holds a weapon (sim/crime.ts): down it at the counter
-  if (c.hand && c.hand.sips > 0) return false; // hands full: down it at the counter like before
+  if (s.crime?.weapon) return false;
+  if (c.hand && c.hand.sips > 0) return false;
   st.money -= price;
   if ((def.intox ?? 0) > 0) s.record.drinks++;
   const swap = c.hand ? " The bartender takes your empty glass with a sigh." : "";
@@ -222,7 +207,6 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
 export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): void {
   if (cmd.a === "bum" || cmd.a === "giveCig" || cmd.a === "gotCig") return applyBumCommand(s, cmd);
   if (cmd.a === "toss") {
-    // whatever was left in it goes everywhere
     const c = carryOf(s);
     if (!c.hand) return;
     if (c.hand.sips > 0) c.spillSeq++;
@@ -231,7 +215,6 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
     return;
   }
   if (cmd.a === "tossLand") {
-    // an intact glass / can lying in the snow: E picks it up again (empty)
     if (!ITEMS[cmd.item] || s.interior || ![cmd.x, cmd.y, cmd.z, cmd.yaw].every(Number.isFinite)) return;
     addGround(s, {
       kind: "drink",
@@ -255,8 +238,6 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
   drop(s, cmd.put);
 }
 
-// ------------------------------------------------------------------ drinking
-
 function sip(s: SimState): void {
   const c = carryOf(s);
   const h = c.hand!;
@@ -266,7 +247,6 @@ function sip(s: SimState): void {
   if (p.mode === "crashed" || c.sipT > 0) return;
   if (h.sips <= 0) return toast(s, "It's empty. You check twice. Still empty. Q to put the glass down.");
   if (h.item === "kuohari" && h.sips === h.total) {
-    // podium finish: the first press sprays half a bottle over everyone
     h.sips -= 2;
     c.sipT = SIP_T;
     c.spillSeq++;
@@ -317,7 +297,6 @@ function spill(s: SimState, line: string): void {
   toast(s, line, "drunk");
 }
 
-/** The drink leaves your hand at speed and lands somewhere ahead as an empty glass. */
 function fling(s: SimState, line: string): void {
   const c = carryOf(s);
   const p = s.player;
@@ -336,8 +315,6 @@ function fling(s: SimState, line: string): void {
   toast(s, line, "bad");
 }
 
-// ------------------------------------------------------------------ smoking
-
 const LIGHT_FAIL = [
   "Click. Click. The wind laughs at you in Finnish.",
   "Click… click… the lighter produces one sad spark.",
@@ -352,7 +329,6 @@ const LIGHT_FAIL_DRUNK = [
   "You drop the cigarette in the snow, fish it out, blow on it. Try again.",
 ];
 
-/** chance a light-up works: ~0.92 calm and sober outdoors; wind, deep cold, drink, a moving lift or skiing fast cost. */
 export function lightChance(s: SimState): number {
   const p = s.player;
   if (p.mode === "inside") return 0.95;
@@ -360,8 +336,8 @@ export function lightChance(s: SimState): number {
   const sheltered = p.mode === "drive";
   let chance = 0.92 - (s.stats.intox / 100) * 0.4;
   if (!sheltered) {
-    chance -= clamp((wx.windMs - 3) * 0.04, 0, 0.35); // gusts
-    chance -= clamp((-wx.tempC - 20) * 0.01, 0, 0.15); // −30: stiff fingers, frozen flint
+    chance -= clamp((wx.windMs - 3) * 0.04, 0, 0.35);
+    chance -= clamp((-wx.tempC - 20) * 0.01, 0, 0.15);
   }
   if (p.mode === "lift") chance -= 0.15;
   return clamp(chance, 0.08, 0.95);
@@ -400,10 +376,9 @@ function smoke(s: SimState, w: SimWorld): void {
       c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.",
     );
   const inside = p.mode === "inside";
-  const chance = lightChance(s); // calm + sober mostly works; wind, deep cold and drink make it hard
+  const chance = lightChance(s);
   c.lightSeq++;
   if (rand(s) > chance) {
-    // every miss says so (the lighter fumble on screen is subtle)
     const windy = !inside && p.mode !== "drive" && wx.windMs > 6;
     toast(s, windy ? pick(s, LIGHT_FAIL_WIND) : st.intox > 50 ? pick(s, LIGHT_FAIL_DRUNK) : pick(s, LIGHT_FAIL), "drunk");
     return;
@@ -429,7 +404,6 @@ function butt(s: SimState): void {
   );
 }
 
-/** Lit up indoors: the staff walk you out to the smoking area (and the bar holds a grudge for a bit). */
 function throwOut(s: SimState, w: SimWorld): void {
   const p = s.player;
   const id = s.interior?.id ?? p.venueId;
@@ -450,8 +424,6 @@ function throwOut(s: SimState, w: SimWorld): void {
     );
   } else toast(s, 'Teemu opens the door for you: "Porch, my friend. The curtains are new."', "bad");
 }
-
-// ------------------------------------------------------------------ drop / pick up
 
 function addGround(s: SimState, g: Omit<GroundItem, "id" | "t" | "day">): GroundItem {
   const c = carryOf(s);
@@ -489,7 +461,7 @@ function drop(s: SimState, put = false): void {
     );
     return;
   }
-  if (put && c.smoke) return butt(s); // hold Q: the cigarette goes before the skis do
+  if (put && c.smoke) return butt(s);
   if (st.hasSkis) {
     // your own skis are inventory: they never go on the ground, you just carry them. Only stolen pairs get dropped.
     if (!s.drive?.skis)
@@ -506,7 +478,6 @@ function drop(s: SimState, put = false): void {
     const d = s.drive;
     const stolen = d?.skis ?? null;
     if (d && stolen && d.chaser && d.chaser.itemId === stolen.itemId) {
-      // ditching hot skis: the owner gets them back and stops chasing you
       d.taken = d.taken.filter((q) => q !== stolen.itemId);
       d.skis = null;
       d.chaser = null;
@@ -542,8 +513,6 @@ function pickUp(s: SimState, g: GroundItem): void {
       : "You pick up an empty glass. Why? Nobody knows.",
   );
 }
-
-// ------------------------------------------------------------------ per tick
 
 const SKI_SPILL = [
   "Beer-skiing! Half a sip just left the glass at 50 km/h.",
@@ -609,7 +578,6 @@ export function tickCarry(s: SimState, w: SimWorld, dt: number): void {
     } else if (c.smoke.burn <= 0) butt(s);
   }
 
-  // ground items age; unattended skis attract "borrowers"
   if (c.ground.length) {
     const today = day(s);
     for (let i = c.ground.length - 1; i >= 0; i--) {

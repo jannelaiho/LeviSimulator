@@ -1,12 +1,5 @@
 // Node unit checks for the mölkky pitch (src/minigames/molkkyPitch.ts, molkkyGround.ts): a knocked pin or the mölkky
 // sliding into something stops short of it, a lob coming down into something lands beside it, a pin is never stood up
-// inside anything, another pin or off the field, a pitch with something in it is passed over; then the pitch the game
-// picks in the world built from public/world as the game builds it, after the rental huts and the season's
-// decorations: checked clear without the game's own tests, the sign beside it, and those placed where they always were.
-// The forest (trees) needs the browser's image decoding: the e2e test (tests/e2e/tests/molkky.mjs) covers trees.
-//   node tests/molkky-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
-// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -99,7 +92,6 @@ const rng = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// ---- a knocked pin sliding into something
 {
   const tree = { x: 1, z: 0, r: 0.3 };
   const CLEAR = 0.1;
@@ -132,7 +124,6 @@ const rng = (seed) => () => {
   ok(P.inField(f, P.PITCH_HALF - 0.6 + s, 5) && s < 0.25, "and at its side");
 }
 
-// ---- pins never stand inside anything: many knocks in a field with things in it
 {
   const r = rng(7);
   let inside = 0,
@@ -144,7 +135,6 @@ const rng = (seed) => () => {
     const f = { x: r() * 100 - 50, z: r() * 100 - 50, dx: Math.cos(yaw), dz: Math.sin(yaw) };
     const rx = -f.dz,
       rz = f.dx;
-    // round things (trunks, poles) and boxes (benches, boards) inside the field, as if something came in since
     const things = [];
     for (let i = 0; i < 4; i++) {
       const a = P.FIELD_NEAR + r() * (P.PITCH_FRONT - P.FIELD_NEAR),
@@ -165,7 +155,6 @@ const rng = (seed) => () => {
     const free = (x, z) => field(x, z) && !blocked(x, z);
     const spot = { x: 0, z: 0 };
     for (let k = 0; k < 20; k++) {
-      // a standing pin somewhere free, knocked any way, as far as a hard throw sends one
       const a = P.FIELD_NEAR + r() * (P.PITCH_FRONT - P.FIELD_NEAR),
         l = (r() * 2 - 1) * P.PITCH_HALF;
       const x = f.x + f.dx * a + rx * l,
@@ -178,7 +167,6 @@ const rng = (seed) => () => {
       n++;
       if (hit(ex, ez, 0)) inside++;
       if (!field(ex, ez)) off++;
-      // the stand-up rule when the spot is taken anyway: a pin wanted inside a thing goes to the nearest free spot
       const wx = things[k % 4].x,
         wz = things[k % 4].z;
       if (P.restSpot(wx, wz, free, spot) && !free(spot.x, spot.z)) unfree++;
@@ -196,7 +184,6 @@ const rng = (seed) => () => {
   ok(a.x === b.x && a.z === b.z && Math.abs(Math.hypot(a.x - 3, a.z - 3) - 0.8) < 0.01, "the free spot is the nearest one, the same every time");
 }
 
-// ---- the mölkky lobbed over a spruce's skirt comes down beside it, not in it
 {
   const f = { x: 0, z: 0, dx: 0, dz: 1 };
   const LOW = 1.6;
@@ -207,9 +194,6 @@ const rng = (seed) => () => {
   ok(P.stickStep(f, 0, 4.3, 0.03, 0, 4.5, 0.03, true, LOW, free) === P.STICK_STOP, "sliding into it stops");
   ok(P.stickStep(f, 0, 4.3, 3, 0, 4.5, 2.8, false, LOW, free) === P.STICK_MOVE, "high above it, it flies on");
   ok(P.stickStep(f, 3.1, 2, 0.03, 3.3, 2, 0.03, true, LOW, () => true) === P.STICK_STOP, "sliding off the pitch's side stops at the edge");
-  // whole lobs, as molkky.ts steps them, launched at every power over the tree: none comes to rest inside it. A lob
-  // tops out about 1.3 m over flat ground, so the skirt here counts as low only under 0.8 m (as over ground that falls
-  // away), which sends most of them over it and down into it
   const LOB_LOW = 0.8;
   let inside = 0,
     settled = 0;
@@ -252,11 +236,9 @@ const rng = (seed) => () => {
   ok(settled > 0 && inside === 0, `no lob over the spruce comes to rest inside its skirt (${inside} of 41; ${settled} came down into it)`);
 }
 
-// ---- a mölkky lobbed deep into a big roof goes back to where it was last free
 {
   const f = { x: 0, z: 0, dx: 0, dz: 1 };
   const LOW = 0.8;
-  // a roof 40 m wide, 20 m deep: the middle is far further in than restSpot searches (3 m)
   const roof = { x0: -20, x1: 20, z0: 4, z1: 24 };
   const inRoof = (x, z) => x > roof.x0 - 0.06 && x < roof.x1 + 0.06 && z > roof.z0 - 0.06 && z < roof.z1 + 0.06;
   const free = (x, z) => !inRoof(x, z);
@@ -273,7 +255,6 @@ const rng = (seed) => () => {
     settles = 0,
     searches = 0;
   const out = { x: 0, z: 0 };
-  // as molkky.ts steps it: the search is counted by wrapping the ok test it is given
   const counted = (px, pz) => (searches++, free(px, pz));
   let searchRuns = 0;
   for (let t = 0; t < 4; t += 1 / 120) {
@@ -281,7 +262,6 @@ const rng = (seed) => () => {
     const nx = x + vx / 120,
       nz = z + vz / 120,
       ny = y + vy / 120;
-    // the roof deck is 4 m up: the stick is "over the ground" only by its own height here, as over a roof it comes down into it
     const what = resting ? P.STICK_STOP : P.stickStep(f, x, z, y, nx, nz, ny, landed, LOW, free);
     if (what === P.STICK_SETTLE) {
       settles++;
@@ -319,11 +299,9 @@ const rng = (seed) => () => {
   ok(inRoof(0, 4.5) && !inRoof(o2.x, o2.z) && Math.hypot(o2.x, o2.z - 4.5) <= 3, "near an edge it still takes the nearest free spot");
 }
 
-// ---- pins stood up at the same spot keep a pin's width between them
 {
   const f = { x: 0, z: 0, dx: 0, dz: 1 };
   const SPACING = 0.085;
-  // all twelve skid against the same trunk at the far edge of the field
   const trunk = { x: 0.5, z: P.PITCH_FRONT - 0.2, r: 0.4 };
   const pins = Array.from({ length: 12 }, (_, i) => ({ n: i + 1, x: 0.5, z: P.PITCH_FRONT - 0.9, up: false }));
   const solid = (x, z) => Math.hypot(x - trunk.x, z - trunk.z) < trunk.r + 0.1;
@@ -352,19 +330,16 @@ const rng = (seed) => () => {
   );
 }
 
-// ---- the pitch search passes over a pitch with something in it
 {
   const flat = { open: () => true, free: () => true, height: () => 0 };
   const f = { x: 0, z: 0, dx: 0, dz: 1 };
   ok(P.pitchClear(flat, f), "an empty flat pitch is clear");
-  // the tree in the report: a snow-loaded spruce 1.6 m behind the pins
   const tree = (tx, tz, r) => ({ ...flat, free: (x, z, pr) => Math.hypot(x - tx, z - tz) >= pr + r });
   ok(!P.pitchClear(tree(0.4, 5.1, 1.5), f), "a spruce behind the pins rules the pitch out");
   ok(!P.pitchClear(tree(P.PITCH_HALF + 0.3, 7, 0.06), f), "so does a sign post at its side");
   ok(P.pitchClear(tree(P.PITCH_HALF + 1.5, 4, 0.06), f), "a post well beside it does not");
   ok(!P.pitchClear({ ...flat, height: (x, z) => z * 0.05 }, f), "a slope over 0.45 m along the pitch rules it out");
   ok(!P.pitchClear({ ...flat, open: (x, z) => !(z > -2.3 && z < -1.6) }, f), "a road across the back of it rules it out");
-  // only one corner of the ring is clear: the search finds it, and the pitch it gives is clear
   const okAt = (x, z) => Math.hypot(x - 40, z - 0) < 14;
   const g = { open: (x, z) => okAt(x, z), free: () => true, height: () => 0 };
   const p = P.findPitch(g, 0, 0);
@@ -377,7 +352,6 @@ const rng = (seed) => () => {
   ok(!P.onPitch(f, sign.x, sign.z, -0.3), `the sign stands outside the pitch (${sign.x.toFixed(2)}, ${sign.z.toFixed(2)})`);
 }
 
-// ---- the world: the pitch the game picks
 {
   const buildWorld = () => {
     const W = ROOT + "public/world/";
@@ -392,7 +366,6 @@ const rng = (seed) => () => {
     const glow = new M.GlowMap(meta.size / 2, 8);
     const info = console.info;
     console.info = noop;
-    // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
     const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
     if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group);
     const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
@@ -439,12 +412,10 @@ const rng = (seed) => () => {
       },
     };
   };
-  /** the placers that run before the pitch, as the game runs them, reporting the ground they take as they do there */
   const placeTheRest = (world) => {
     const info = console.info;
     console.info = noop;
     const places = M.buildPlaces(world);
-    // skiHire.ts SkiHire: each hut keeps 4 m; season/mount.ts SeasonWx: stall 1.7, spruce 1.3, deckchair 0.6, stand 1.4
     const huts = M.placeHuts(world);
     for (const h of huts) M.takeSpot(h.x, h.z, 4);
     const season = M.seasonSpots(world, places);
@@ -485,7 +456,6 @@ const rng = (seed) => () => {
         probe.z = z;
         if (q.collide(probe, 0.05)) solid++;
         for (const k of kn) {
-          // a knockable's centre line (benches, boards, signs, bins, fences, parked cars): its hit radius round it
           const c = Math.cos(k.yaw),
             s = -Math.sin(k.yaw);
           const t = Math.max(-k.hw, Math.min(k.hw, (x - k.x) * c + (z - k.z) * s));
@@ -507,13 +477,11 @@ const rng = (seed) => () => {
       for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF; l += 0.5) if (world.keepClear.hit(f.x + f.dx * a + rx * l, f.z + f.dz * a + rz * l, 0)) door++;
     ok(door === 0, "the pitch is not in front of a door or a counter");
 
-    // the sign beside it
     const sign = { x: 0, z: 0 };
     M.P.signSpot(M.pitchGround(world, false), f, sign);
     ok(!M.P.onPitch(f, sign.x, sign.z, -0.3), "the mölkky sign stands outside the pitch");
     ok(!kn.some((k) => Math.hypot(k.x - sign.x, k.z - sign.z) < k.r + k.hw + 0.3), "and not in another sign, board or bench");
 
-    // what was placed before it is where it was, and keeps its room
     const on = (list, r) => list.filter(([x, z]) => M.P.onPitch(f, x, z, -r)).length;
     ok(season.trees.length >= 20 && on(season.trees, 1.5) === 0, `no Christmas spruce on the pitch (${on(season.trees, 1.5)} of ${season.trees.length})`);
     ok(on(season.chairs, 0.6) === 0 && on(season.stalls, 1.7) === 0 && on([season.stand], 1.4) === 0, "no deckchair, market stall or fireworks stand on it");
@@ -527,7 +495,6 @@ const rng = (seed) => () => {
       !!front && Math.hypot(front.x + 1346.0, front.z + 1646.6) < 0.1,
       `the Front Slope hut stands where it always did, -1346.0, -1646.6 (${front ? `${front.x.toFixed(1)}, ${front.z.toFixed(1)}` : "none"})`,
     );
-    // and the huts in a world with no mölkky at all land in the same places
     M.clearTakenSpots();
     const plain = placeTheRest(buildWorld().world);
     ok(

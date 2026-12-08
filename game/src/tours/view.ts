@@ -64,7 +64,6 @@ function mat(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, 
   return out.compose(TR.set(x, y, z), Q, SC.set(sx, sy, sz));
 }
 
-/** A dynamic InstancedMesh filled every frame. */
 class Inst {
   readonly mesh: THREE.InstancedMesh;
   n = 0;
@@ -99,7 +98,6 @@ class Inst {
   }
 }
 
-/** Collects placed copies of vertex-coloured geometries and merges them into one static mesh. */
 class StaticSet {
   private gs: THREE.BufferGeometry[] = [];
   add(g: THREE.BufferGeometry, m: THREE.Matrix4): void {
@@ -126,9 +124,7 @@ class StaticSet {
   }
 }
 
-/** how a dog team is drawn this frame */
 interface Team {
-  /** sled pose */
   x: number;
   z: number;
   yaw: number;
@@ -137,13 +133,10 @@ interface Team {
   s: number;
   v: number;
   dist: number;
-  /** 0 resting at the start · 1 mad to go (on the hook) · 2 running · 3 out of breath */
   mood: number;
-  /** nobody near: the resting team sits / lies */
   calm: number;
 }
 
-/** a guide / tourist who walks between a seat and a spot by the fire */
 interface Walker {
   x: number;
   z: number;
@@ -187,7 +180,6 @@ const DEER_TINT = [
   [1.25, 1.24, 1.22],
   [0.8, 0.76, 0.72],
 ];
-/** dog pairs: distance ahead of the sled's tow point (wheel, team, lead) and half the spacing across */
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 
@@ -195,7 +187,6 @@ export class ToursView {
   readonly group = new THREE.Group();
   private o: ViewOptions;
   private w: GameWorld;
-  // dynamic instanced things
   private dogs: Inst;
   private dogLegs: Inst;
   private lines: Inst;
@@ -211,27 +202,22 @@ export class ToursView {
   private glowMat: THREE.MeshBasicMaterial;
   private poolMat: THREE.MeshBasicMaterial;
   private signMats: THREE.MeshLambertMaterial[] = [];
-  // characters
   private pose: Pose = newPose();
   private looks: Record<string, Look>;
-  /** convoy people on foot: set 0 = our own convoy / the waiting display, 1.. = other players' convoys */
   private walkerSets: Walker[][] = Array.from({ length: 1 + MAX_REMOTE_CONVOYS }, () =>
     [0, 1, 2].map(() => ({ x: 0, z: 0, yaw: 0, dist: 0, moving: false, init: false })),
   );
   private get walkers(): Walker[] {
     return this.walkerSets[0];
   }
-  /** parked / slow convoy sleds are solid (pushed into the NPC bodies each frame) */
   private sledBodies: Body[] = [];
   /** this frame: other players riding (wire emotes), found once and shared by the scene builders */
-  /** remote riders' shown positions last frame and derived speed (see remoteSpeed) */
   private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number }>();
   private rm: { mush: Team[]; sleigh: { x: number; z: number; yaw: number; v: number }[]; reki: { x: number; z: number; yaw: number; v: number }[] } = {
     mush: [],
     sleigh: [],
     reki: [],
   };
-  // this frame's scene (filled in update(), read by draw())
   private teams: Team[] = [];
   private rides: { x: number; z: number; yaw: number; v: number; graze: number; local: boolean }[] = [];
   private rekiAt: { x: number; z: number; yaw: number; v: number; local: boolean; parked: boolean }[] = [];
@@ -268,7 +254,6 @@ export class ToursView {
       clerk: r(4107, "street", "#20382c", 0),
     };
 
-    // ---- dynamic meshes
     this.dogs = new Inst(MD.huskyGeo(), lit, 40, "tours-dogs", true);
     this.dogLegs = new Inst(MD.legGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xe4dfd6 }), 160, "tours-dog-legs");
     this.lines = new Inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x2a2622 }), 60, "tours-lines");
@@ -310,8 +295,6 @@ export class ToursView {
       this.rekis.push(m);
       this.group.add(m);
     }
-    // snowmobiles: 0 guide, 1-2 tourists, 3 the rental (parked), 4-6 aurora guide's (local / parked + remote riders),
-    // 7.. other players' convoys (guide + 2 tourists each)
     const cols = ["#b3262b", "#1f5fae", "#3f8f5a", "#d9a400", "#2b2f38", "#2b2f38", "#2b2f38"];
     for (let k = 0; k < MAX_REMOTE_CONVOYS; k++) cols.push("#b3262b", k ? "#7a4a9a" : "#c7682a", k ? "#2a8a8a" : "#5a6470");
     for (const c of cols) {
@@ -321,7 +304,6 @@ export class ToursView {
       this.group.add(m.root);
     }
 
-    // ---- static props
     this.poolMat = new THREE.MeshBasicMaterial({
       color: 0xffb469,
       transparent: true,
@@ -372,12 +354,9 @@ export class ToursView {
     return this.w.heightAt(x, z);
   }
 
-  // ================================================================ static: the base
-
   private sign(title: string, lines: string[], w: number, h: number, lift: number, x: number, z: number, yaw: number, set: StaticSet, bg?: string): void {
     const y = this.gy(x, z);
     set.add(MD.signPostGeo(w, h, lift), mat(x, y - 0.05, z, yaw));
-    // the two posts; the board too when it hangs at head height
     for (const s of [-1, 1])
       addThinPole(
         x + Math.cos(yaw) * s * (w / 2 - 0.08) + Math.sin(yaw) * 0.06,
@@ -418,7 +397,6 @@ export class ToursView {
     const pools: THREE.Matrix4[] = [];
     const box = (x: number, z: number, hw: number, hd: number, yaw: number) => this.w.placement?.addBox(x, z, hw, hd, yaw);
 
-    // ---- welcome board at the end of the lane
     const e = t.entrance;
     this.sign(
       COMPANY.toUpperCase(),
@@ -433,7 +411,6 @@ export class ToursView {
     );
     for (const l of t.lamps) this.lamp(l[0], l[1], set, glow, pools);
 
-    // ---- kennel yard: two rows of kennels, a stake in front of each
     const yd = t.husky.yard;
     const kennel = MD.kennelGeo(),
       stake = MD.stakeGeo();
@@ -442,7 +419,7 @@ export class ToursView {
       const k = i % 4;
       const x = yd.x - 5.4 + k * 3.6 + row * 1.6,
         z = yd.z - 4.2 + row * 6.0 - (k % 2) * 0.5;
-      const yaw = row ? Math.PI : 0; // rows face each other across the yard
+      const yaw = row ? Math.PI : 0;
       const y = this.gy(x, z);
       set.add(kennel, mat(x, y - 0.04, z, yaw));
       box(x, z, 0.5, 0.6, yaw);
@@ -464,17 +441,14 @@ export class ToursView {
       Math.atan2(-P.tx, -P.tz) + Math.PI,
       set,
     );
-    // the musher stands on the other side of the start line
     this.musher.x = P.x - P.tz * 2.3 + P.tx * 0.6;
     this.musher.z = P.z + P.tx * 2.3 + P.tz * 0.6;
     this.musher.yaw = Math.atan2(-(P.x - this.musher.x), -(P.z - this.musher.z));
 
-    // ---- reindeer paddock: a ring fence with a gate on the east side, the lichen trough outside the gate
     const pd = t.reindeer.paddock;
     const N = 22;
     const pts: [number, number, number][] = [];
     for (let i = 0; i < N; i++) {
-      // post 0 and post 1 flank the gate (due east)
       const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / N;
       const x = pd.x + Math.cos(a) * PADDOCK_R,
         z = pd.z + Math.sin(a) * PADDOCK_R;
@@ -502,7 +476,6 @@ export class ToursView {
       set,
     );
 
-    // ---- kota
     const k = t.reindeer.kota;
     const ky = this.gy(k.x, k.z);
     set.add(MD.kotaGeo(), mat(k.x, ky - 0.08, k.z, k.yaw));
@@ -521,7 +494,6 @@ export class ToursView {
       set,
     );
 
-    // ---- snowmobile shelter
     const sh = t.safari.shed;
     set.add(MD.shedGeo(), mat(sh.x, this.gy(sh.x, sh.z) - 0.08, sh.z, sh.yaw));
     box(sh.x + Math.sin(sh.yaw) * 1.5, sh.z + Math.cos(sh.yaw) * 1.5, 3.2, 0.15, sh.yaw);
@@ -540,7 +512,6 @@ export class ToursView {
       set,
     );
 
-    // ---- aurora hunt: a board where the sled waits
     const as = t.aurora.start;
     this.sign(
       "AURORA HUNT",
@@ -559,7 +530,6 @@ export class ToursView {
     if (mesh) this.group.add(mesh);
     const gm = glow.build(this.glowMat, "tours-base-glow");
     if (gm) this.group.add(gm);
-    // soft light pools on the snow under the lanterns
     const pool = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 20).rotateX(-Math.PI / 2), this.poolMat, pools.length);
     pools.forEach((m, i) => pool.setMatrixAt(i, m));
     pool.name = "tours-pools";
@@ -573,12 +543,10 @@ export class ToursView {
     const set = new StaticSet();
     const lv = t.safari.laavu;
     set.add(laavuGeo(), mat(lv.x, this.gy(lv.x, lv.z) - 0.05, lv.z, lv.yaw));
-    // shelter walls (behind the fire, +z in its frame)
     this.w.placement?.addBox(lv.x + Math.sin(lv.yaw) * 3.3, lv.z + Math.cos(lv.yaw) * 3.3, 2.2, 0.5, lv.yaw);
     this.w.placement?.addBox(lv.x, lv.z, 0.5, 0.5, 0);
     const sp = t.aurora.spot;
     set.add(MD.benchLogGeo(), mat(sp.x - 2.2, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, sp.z + 1.2, 0.2));
-    // the laavu's inner bench (facing the fire, local -z) and the hide-covered log by the aurora spot (facing the spot)
     addSeat("tours:laavu", lv.x + Math.sin(lv.yaw) * 2.6, lv.z + Math.cos(lv.yaw) * 2.6, this.gy(lv.x, lv.z), lv.yaw, 0.42, 3.6);
     addSeat("tours:aurora", sp.x - 2.2 - Math.sin(0.2) * 0.05, sp.z + 1.2 - Math.cos(0.2) * 0.05, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, 0.2, 0.46, 2.3);
     set.add(tripodGeo(), mat(sp.x + 2.6, this.gy(sp.x + 2.6, sp.z - 0.6), sp.z - 0.6, 0.1));
@@ -598,7 +566,6 @@ export class ToursView {
     if (mesh) this.group.add(mesh);
     const gm = glow.build(this.glowMat, "tours-kiosk-glow");
     if (gm) this.group.add(gm);
-    // the name over the hatch, a price list beside it
     const tex = MD.signTexture("OVERPROMISE SAFARIS", ["tours desk"], 2.5, 0.42);
     const m = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 });
     this.signMats.push(m);
@@ -609,7 +576,6 @@ export class ToursView {
     this.group.add(face);
   }
 
-  /** Trail stakes: orange crosses along the snowmobile route, blue tops along the dog and sleigh trails. */
   private buildStakes(lit: THREE.Material): void {
     const t = this.o.sites;
     const put = (geo: THREE.BufferGeometry, paths: [TPath, number, number][], name: string) => {
@@ -655,10 +621,6 @@ export class ToursView {
     );
   }
 
-  /**
-   * The packed trails: a soft darker band draped on the snow along each route (the dog and sleigh trails narrow,
-   * the snowmobile route wider), so the bends ahead can be read from the sled.
-   */
   private buildTrails(): void {
     const t = this.o.sites;
     const pos: number[] = [],
@@ -672,7 +634,6 @@ export class ToursView {
       const rows = p.closed ? n : n + 1;
       for (let i = 0; i < rows; i++) {
         pathAt(p, (i / n) * p.len, P);
-        // fade the open ends out
         const fade = p.closed ? 1 : Math.min(1, i / 4, (rows - 1 - i) / 4);
         for (let k = 0; k < 5; k++) {
           const x = P.x - P.tz * cross[k],
@@ -717,8 +678,6 @@ export class ToursView {
     this.group.add(m);
   }
 
-  // ================================================================ where the guides are (for speech)
-
   musherAt(): { x: number; z: number } {
     return this.musher;
   }
@@ -733,8 +692,6 @@ export class ToursView {
     return this.aila;
   }
 
-  // ================================================================ per frame
-
   update(dt: number, s: SimState, pos: THREE.Vector3, camera: THREE.Camera, off: boolean): void {
     void off;
     const t = this.o.sites;
@@ -747,7 +704,6 @@ export class ToursView {
     this.glowMat.color.setRGB(0.5 + 0.95 * this.dark, 0.42 + 0.62 * this.dark, 0.3 + 0.26 * this.dark);
     this.poolMat.opacity = 0.2 * this.dark;
     for (const m of this.signMats) m.emissiveIntensity = 0.06 + 0.2 * this.dark;
-    // nothing of the base is near: skip the moving parts (the static meshes cull themselves by distance fog)
     const cx = camera.position.x,
       cz = camera.position.z;
     const nearBase = Math.hypot(cx - t.base[0], cz - t.base[1]) < 700 || Math.hypot(cx - t.safari.fire[0], cz - t.safari.fire[1]) < 500;
@@ -767,7 +723,6 @@ export class ToursView {
     for (const m of this.sledModels) m.root.visible = false;
     this.flame.visible = this.fireGlow.visible = nearBase;
     if (nearBase) {
-      // ---- fire flicker
       const fl = 0.85 + 0.15 * Math.sin(this.time * 11) + 0.1 * Math.sin(this.time * 17.3 + 1);
       this.flame.scale.set(1.5 * fl, 1.9 * (0.9 + 0.2 * Math.sin(this.time * 7.1)), 1.5 * fl);
       this.flame.rotation.y = this.time * 0.7;
@@ -782,7 +737,7 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1)); // not the one being ridden
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     this.dogs.end();
@@ -792,8 +747,6 @@ export class ToursView {
     this.deerHead.end();
     this.deerLegs.end();
   }
-
-  // ---------------------------------------------------------------- dog teams
 
   private sceneTeams(s: SimState, pos: THREE.Vector3, dt: number): void {
     const t = this.o.sites;
@@ -805,7 +758,6 @@ export class ToursView {
       let x = r.x,
         z = r.z;
       if (r.phase !== "off" && p.mode === "walk") {
-        // hang the sled on the interpolated avatar position so rider and sled move as one
         const back = r.running ? 1.75 : MD.SLED.footZ;
         x = pos.x - Math.sin(r.yaw) * back;
         z = pos.z - Math.cos(r.yaw) * back;
@@ -814,7 +766,6 @@ export class ToursView {
       const mood = r.phase === "ready" ? 1 : r.v < 0.3 && r.phase !== "run" ? 0 : r.tired ? 3 : 2;
       this.teams.push({ x, z, yaw: r.yaw, roll: r.roll, s: H.s, v: r.v, dist: a.dist, mood, calm: 0 });
     } else if (!this.rm.mush.some((m) => m.s < 12 || m.s > loop.len - 12)) {
-      // the team waiting on the start line: sits about until somebody comes near (not while another player's team stands there)
       pathAt(loop, 0, P);
       const d = Math.hypot(p.x - P.x, p.z - P.z);
       this.nearYard += ((d < 14 ? 1 : 0) - this.nearYard) * Math.min(1, dt * 2);
@@ -836,7 +787,6 @@ export class ToursView {
       sled.position.set(tm.x, y + 0.02, tm.z);
       sled.rotation.set(pitch, tm.yaw, -tm.roll, "YXZ");
     }
-    // the gangline runs from the sled's bow to the lead pair, along the trail
     let lx = tm.x + fx * 1.3,
       lz = tm.z + fz * 1.3,
       ly = y + 0.3;
@@ -854,7 +804,6 @@ export class ToursView {
         const dx = P.x - P.tz * PAIR_X * side,
           dz = P.z + P.tx * PAIR_X * side;
         this.drawDog(dx, this.gy(dx, dz), dz, dyaw, slope, tm, i + idx * 6);
-        // tug line from the gangline back to the harness
         this.line(P.x - P.tx * 0.55, py + 0.36, P.z - P.tz * 0.55, dx + P.tx * 0.2, py + 0.6, dz + P.tz * 0.2, 0.008);
       }
     }
@@ -869,10 +818,6 @@ export class ToursView {
     this.lines.push(mat((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, r * 2, r * 2, L));
   }
 
-  /**
-   * One dog. mood: 0 resting (calm 1 = sitting / lying, 0 = up and wagging), 1 lunging in the harness, 2 running,
-   * 3 out of breath.
-   */
   private drawDog(x: number, y: number, z: number, yaw: number, slope: number, tm: { v: number; dist: number; mood: number; calm: number }, i: number): void {
     const L = MD.DOG_LEG;
     const t = this.time;
@@ -887,7 +832,6 @@ export class ToursView {
       sit = 0;
     const seed = i * 1.37;
     if (tm.mood === 1) {
-      // lunging and leaping against the hook
       const j = Math.max(0, Math.sin(t * (6.5 + (i % 3) * 0.8) + seed * 3));
       dy = j * 0.17;
       pitch += j * 0.38;
@@ -899,7 +843,6 @@ export class ToursView {
         sitK = tm.calm * (i % 3 === 1 ? 1 : 0);
       lie = down;
       sit = sitK;
-      // up: a little weight-shifting and tail-end wiggle
       yaw += Math.sin(t * 1.3 + seed * 2) * 0.1 * (1 - tm.calm);
       dy = Math.abs(Math.sin(t * 4 + seed)) * 0.015 * (1 - tm.calm);
     } else {
@@ -914,7 +857,6 @@ export class ToursView {
     const bodyY = y + dy - lie * 0.3 - sit * 0.02;
     const bpitch = pitch + sit * 0.5;
     mat(x, bodyY, z, yaw, bpitch, 0, 1, 1, 1, M2);
-    // sitting: the haunches drop (pivot about the front feet)
     if (sit > 0.01) M2.multiply(M3.makeTranslation(0, -0.1 * sit, 0.05 * sit));
     const tint = DOG_TINT[i % DOG_TINT.length];
     this.dogs.push(M2, COL.setRGB(tint[0], tint[1], tint[2]));
@@ -923,7 +865,6 @@ export class ToursView {
         side = k % 2 ? 1 : -1;
       let ang: number;
       if (tm.mood >= 2) {
-        // trot: diagonal pairs together; gallop: fronts then hinds, sides a beat apart
         const trot = ph + (front === side > 0 ? 0 : Math.PI);
         const gal = ph + (front ? 0 : Math.PI * 0.85) + side * 0.3;
         ang = Math.sin(trot * (1 - gallop) + gal * gallop) * amp;
@@ -946,8 +887,6 @@ export class ToursView {
       this.drawDog(d.x, this.gy(d.x, d.z), d.z, d.yaw, 0, { v: 0, dist: 0, mood, calm }, d.k + 24);
     }
   }
-
-  // ---------------------------------------------------------------- reindeer + sleigh
 
   private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number): void {
     const fx = -Math.sin(yaw),
@@ -998,7 +937,6 @@ export class ToursView {
     g.visible = true;
     g.position.set(r.x, y + 0.01, r.z);
     g.rotation.set(Math.atan2(this.gy(r.x + fx, r.z + fz) - this.gy(r.x - fx, r.z - fz), 2), r.yaw, 0, "YXZ");
-    // the reindeer between the shafts
     const d = -MD.SLEIGH.deerZ;
     this.drawDeer(
       r.x + fx * d,
@@ -1017,8 +955,6 @@ export class ToursView {
     }
   }
 
-  // ---------------------------------------------------------------- aurora: snowmobile + cargo sled
-
   private sceneAurora(s: SimState, pos: THREE.Vector3, a: AuroraAct | null): void {
     const t = this.o.sites.aurora;
     const sp = t.spot;
@@ -1029,11 +965,9 @@ export class ToursView {
       this.rekiAt.push({ x, z, yaw: a.yaw, v: riding ? a.v : 0, local: true, parked: !riding });
       this.aila.riding = riding;
     } else if (this.rm.reki.length) {
-      // another player is being driven out: the one cargo sled (and Aila) is theirs
       this.rekiAt.push({ ...this.rm.reki[0], local: false, parked: false });
       this.aila.riding = true;
     } else {
-      // parked: at the shore while someone who came by sled is out there watching, else at the start
       let shore = false;
       for (const w of this.o.glue.remotes.watchers.values()) shore ||= w.sled;
       pathAt(t.route, shore ? t.route.len - MD.REKI.hitch - 2.5 : 0, P);
@@ -1082,7 +1016,6 @@ export class ToursView {
     m.visible = true;
     m.position.set(r.x, y + 0.01, r.z);
     m.rotation.set(Math.atan2(this.gy(r.x + fx, r.z + fz) - this.gy(r.x - fx, r.z - fz), 2), r.yaw, 0, "YXZ");
-    // the snowmobile sits a drawbar ahead (its hitch is ~1.3 m behind its middle)
     const d = MD.REKI.hitch + 1.25;
     this.placeSled(sm, r.x + fx * d, r.z + fz * d, r.yaw, !r.parked, r.v);
     if (idx === 0 && this.aila.riding) {
@@ -1092,8 +1025,6 @@ export class ToursView {
     }
   }
 
-  // ---------------------------------------------------------------- snowmobile convoy
-
   private sceneConvoy(s: SimState, dt: number): void {
     const t = this.o.sites.safari;
     const g = this.o.glue;
@@ -1102,7 +1033,6 @@ export class ToursView {
     const remote = g.remotes.convoys;
     if (run) this.layConvoy(0, [run.guide, run.tail[0], run.tail[1]], run.phase, run.holdT <= 0, s, dt);
     else if (remote.size === 0) {
-      // nobody is out: Jorma and the two sleds of the next group wait on the start line
       const sleds: ConvoySled[] = [];
       for (const ps of [0, -(START_GAP + TAIL_GAP), -(START_GAP + 2 * TAIL_GAP)]) {
         pathAt(t.loop, ps, P);
@@ -1110,14 +1040,12 @@ export class ToursView {
       }
       this.layConvoy(0, sleds, "idle", false, s, dt);
     } else for (const w of this.walkerSets[0]) w.init = false;
-    // other players' convoys (src/tours/remote.ts): while one is out the waiting display is gone with it
     const used = new Set<number>();
     for (const c of remote.values()) {
       used.add(c.slot);
       this.layConvoy(1 + c.slot, c.sleds, c.phase, c.hold <= 0, s, dt);
     }
     for (let k = 0; k < MAX_REMOTE_CONVOYS; k++) if (!used.has(k)) for (const w of this.walkerSets[1 + k]) w.init = false;
-    // the rental: parked in its slot until someone rides it (then the drive system draws the real one)
     const d = driveOf(s);
     const real = a ? d.vehicles.some((v) => v.id === a.vehId) : false;
     if (!real) {
@@ -1125,7 +1053,6 @@ export class ToursView {
       if (left) this.placeSled(this.sledModels[3], left.x, left.z, left.yaw, false, 0);
       else {
         pathAt(t.loop, -START_GAP, P);
-        // not while another player sits on theirs in that very slot
         let taken = false;
         for (const rp of this.o.net.remotes.map.values()) if (rp.cur && !rp.cur.interior && Math.hypot(rp.cur.x - P.x, rp.cur.z - P.z) < 3.2) taken = true;
         if (!taken) this.placeSled(this.sledModels[3], P.x, P.z, Math.atan2(-P.tx, -P.tz), false, 0);
@@ -1133,14 +1060,12 @@ export class ToursView {
     }
   }
 
-  /** One convoy's three NPC sleds and their people. set 0 = ours / the waiting display, 1.. = other players'. */
   private layConvoy(set: number, sleds: ConvoySled[], phase: string, moving: boolean, s: SimState, dt: number): void {
     const t = this.o.sites.safari;
     const walkers = this.walkerSets[set];
     const idle = phase === "idle";
     const atFire = phase === "break";
     const going = (phase === "out" || phase === "back") && moving;
-    // fire-side spots, on the open (lake) side; each convoy has its own
     const fire = t.fire;
     const lv = t.laavu;
     const fwd = [-Math.sin(lv.yaw), -Math.cos(lv.yaw)],
@@ -1149,7 +1074,6 @@ export class ToursView {
     sleds.forEach((c, i) => {
       this.placeSled(this.sledModels[set === 0 ? i : 7 + (set - 1) * 3 + i], c.x, c.z, c.yaw, going || phase === "brief", c.v);
       const wk = walkers[i];
-      // seat (on the sled) or the place to stand
       let tx = c.x + Math.sin(c.yaw) * SLED_ANCHOR[0][1],
         tz = c.z + Math.cos(c.yaw) * SLED_ANCHOR[0][1];
       let seat = true;
@@ -1158,7 +1082,6 @@ export class ToursView {
         tz = fire[1] + fwd[1] * spots[i][0] + right[1] * spots[i][1];
         seat = false;
       } else if (idle && i === 0) {
-        // the guide waits on foot beside his sled
         tx = c.x - Math.cos(c.yaw) * 1.3;
         tz = c.z + Math.sin(c.yaw) * 1.3;
         seat = false;
@@ -1185,7 +1108,6 @@ export class ToursView {
       const arrived = Math.hypot(tx - wk.x, tz - wk.z) < 0.15;
       this.convoy.push({ ...c, seated: seat && arrived, wk, li: i, fire: atFire });
       if (!wk.moving && !seat) {
-        // standing: face the fire / the customer
         const lx = atFire ? fire[0] : s.player.x,
           lz = atFire ? fire[1] : s.player.z;
         if (atFire || Math.hypot(lx - wk.x, lz - wk.z) < 12) wk.yaw = Math.atan2(-(lx - wk.x), -(lz - wk.z));
@@ -1193,8 +1115,6 @@ export class ToursView {
       }
     });
   }
-
-  // ---------------------------------------------------------------- other players on tour
 
   /** Other players on a dog sled / in the sleigh / on the cargo sled (wire emotes): found once per frame. */
   private scanRemotes(dt: number): void {
@@ -1207,7 +1127,7 @@ export class ToursView {
       if (!c || c.mode !== "walk" || c.interior) continue;
       const id = emoteFromBits(c.flags);
       if (id !== TOUR_MUSH_EMOTE && id !== TOUR_SEAT_EMOTE) continue;
-      const spd = this.remoteSpeed(pid, c.x, c.z, c.speed, dt); // a pinned rider sends speed 0: use how fast they are shown moving
+      const spd = this.remoteSpeed(pid, c.x, c.z, c.speed, dt);
       if (id === TOUR_MUSH_EMOTE) {
         const x = c.x - Math.sin(c.yaw) * MD.SLED.footZ,
           z = c.z - Math.cos(c.yaw) * MD.SLED.footZ;
@@ -1237,8 +1157,7 @@ export class ToursView {
     k.z = z;
     if (dt > 0) {
       const inst = d / dt;
-      if (inst > 25)
-        k.v = 0; // a teleport / snap, not a ride
+      if (inst > 25) k.v = 0;
       else k.v += (inst - k.v) * (1 - Math.exp(-5 * dt));
       k.still = d < 1e-3 ? k.still + dt : 0;
       if (k.still > 0.3 || k.v < 0.1) k.v = 0;
@@ -1246,8 +1165,6 @@ export class ToursView {
     }
     return Math.max(k.v, Math.max(0, wire));
   }
-
-  // ================================================================ characters (NpcSystem extras)
 
   private figure(c: Ctx, x: number, y: number, z: number, yaw: number, look: Look): void {
     const lod = lodFor(c, x, y, z, 420);
@@ -1271,21 +1188,18 @@ export class ToursView {
       return;
     }
     const L = this.looks;
-    // ---- the musher by the start line
     {
       const m = this.musher;
       idlePose(this.pose, c.time, 2, 4.1);
       const hype = a?.kind === "husky" && a.run.phase === "ready";
       this.musherWave += ((hype ? 1 : 0) - this.musherWave) * Math.min(1, c.dt * 3);
       if (this.musherWave > 0.02) {
-        // arm up: "wait for it"
         this.pose.shR = 2.6 * this.musherWave;
         this.pose.elbowR = 0.3;
         this.pose.armOutR = 0.25;
       }
       this.figure(c, m.x, this.gy(m.x, m.z), m.z, m.yaw, L.musher);
     }
-    // ---- other players' sleds have no local rider to draw (the remote player is the rider); the NPC sleigh driver:
     this.rides.forEach((r, i) => {
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
@@ -1294,30 +1208,26 @@ export class ToursView {
       this.pose.headYaw = r.v < 0.2 && i === 0 ? Math.sin(c.time * 0.3) * 0.5 + 0.9 : Math.sin(c.time * 0.2) * 0.2;
       this.figure(c, r.x + fx * dz, this.gy(r.x, r.z), r.z + fz * dz, r.yaw, L.herder);
     });
-    // ---- the aurora guide
     {
       const al = this.aila;
       if (al.riding) this.rider(c, al.x, al.z, al.yaw, 6, 0, L.aila, 5.5);
       else {
         idlePose(this.pose, c.time, 1, 6.3);
-        if (a?.kind === "aurora" && a.phase === "watch") this.pose.headPitch = -0.45; // watching the sky
+        if (a?.kind === "aurora" && a.phase === "watch") this.pose.headPitch = -0.45;
         this.figure(c, al.x, this.gy(al.x, al.z), al.z, al.yaw, L.aila);
       }
-      // riders for other players' cargo sleds
       this.rekiAt.forEach((r, i) => {
         if (i === 0 || r.parked) return;
         const d = MD.REKI.hitch + 1.25;
         this.rider(c, r.x - Math.sin(r.yaw) * d, r.z - Math.cos(r.yaw) * d, r.yaw, r.v, 0, L.aila, 5.5 + i);
       });
     }
-    // ---- convoy: the guide and the two tourists
     let nb = 0;
     this.convoy.forEach((cs, n) => {
       const i = cs.li;
       const look = i === 0 ? L.guide : i === 1 ? L.t1 : L.t2;
       const wk = cs.wk;
       // a parked or crawling sled is solid; one at speed is not (it must not shove bystanders about: only the rider's
-      // own client knows exactly where it is)
       if (cs.v < 1.2) {
         const b = (this.sledBodies[nb] ??= {
           x: 0,
@@ -1343,7 +1253,6 @@ export class ToursView {
         else {
           idlePose(this.pose, c.time, i, 2.2 + i);
           if (cs.fire) {
-            // holding a stick over the fire
             this.pose.shR = 0.9;
             this.pose.elbowR = 0.5;
             this.pose.headPitch = 0.25;

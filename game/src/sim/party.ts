@@ -10,22 +10,18 @@ import { venueStyle } from "./venueStyle";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
 
-export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots"; // slots: the €1 slot machine
+export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots";
 
 export interface PartyState {
   day: number;
-  /** alcoholic drinks today (bought, rounds, contest shots, free DJ shots) */
   today: number;
   shotsToday: number;
-  /** venue id -> drinks bought there (regulars get discounts) */
   regular: Record<string, number>;
-  /** achievement ids already announced */
   ach: string[];
   contest: { t: number; round: number; opp: string; oppIntox: number; oppTol: number; venue: string } | null;
   /** seconds until the next DJ / bar announcement */
   djT: number;
   sweetDay: number;
-  /** render hints */
   surfSeq: number;
   cheerSeq: number;
 }
@@ -43,20 +39,18 @@ export function partyOf(s: SimState): PartyState {
 
 const venueOf = (s: SimState, w: SimWorld) => (s.player.venueId ? w.features.venues.find((v) => v.id === s.player.venueId) : undefined);
 
-/** Price at the till: happy hour (bars / clubs 15–18) and regulars' discount. */
 export function priceOf(s: SimState, id: ItemId, w: SimWorld): number {
   const def = ITEMS[id];
   if ((def.intox ?? 0) <= 0) return def.price;
   const v = venueOf(s, w);
   let k = 1;
-  if (happyHour(v ? venueStyle(v.kind, v.name) : undefined, hourOfDay(s))) k *= HAPPY; // by establishment style
+  if (happyHour(v ? venueStyle(v.kind, v.name) : undefined, hourOfDay(s))) k *= HAPPY;
   const n = v ? (s.party?.regular[v.id] ?? 0) : 0;
   if (n >= 12) k *= 0.8;
   else if (n >= 5) k *= 0.9;
   return Math.max(1, Math.round(def.price * k));
 }
 
-/** Intox sweet spot: 40–75 is where the magic happens. */
 export function sweet(intox: number): number {
   return intox < 15 ? 0 : intox < 40 ? 0.4 : intox <= 75 ? 1 : 0.35;
 }
@@ -69,7 +63,6 @@ function award(s: SimState, id: string, text: string, fun = 5): void {
   toast(s, `★ ${text}`, "good");
 }
 
-/** Count one alcoholic drink (any source) and hand out achievements. */
 export function countDrink(s: SimState, shot: boolean, venueId: string | null, venueName?: string): void {
   const P = partyOf(s);
   P.today++;
@@ -88,7 +81,6 @@ export function countDrink(s: SimState, shot: boolean, venueId: string | null, v
   if (P.shotsToday === 5) award(s, "s5:" + d, "Shot o'Clock: 5 shots today. Kippis kippis kippis!", 6);
 }
 
-/** After a purchase went through (commands.ts buy()). */
 export function onBought(s: SimState, id: ItemId, w: SimWorld): void {
   const def = ITEMS[id];
   if ((def.intox ?? 0) <= 0) return;
@@ -100,8 +92,6 @@ export function onBought(s: SimState, id: ItemId, w: SimWorld): void {
     countDrink(s, true, null);
   }
 }
-
-// ------------------------------------------------------------------ actions
 
 const LOCALS = [
   "Jussi (reindeer herder)",
@@ -139,7 +129,6 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       );
     }
     case "slots": {
-      // the slot machine really takes the euro now; a small payout now and then
       if (st.money < 1) return say("You pat your pockets for a euro. The slot machine waits. It has all night.", "bad");
       st.money -= 1;
       st.fun += 1;
@@ -227,8 +216,6 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
   }
 }
 
-// ------------------------------------------------------------------ per tick
-
 const DJ_SHOUTS: { text: string; free?: boolean; fun?: number }[] = [
   { text: 'DJ: "SHOTS FOR EVERYONE WEARING SKI BOOTS!" You are wearing ski boots. A shot appears in your hand.', free: true },
   { text: 'Bartender rings the bell: "Next round of kossu is on the birthday boy!" Nobody knows the birthday boy. Kippis!', free: true },
@@ -242,7 +229,6 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
   const P = s.party;
   const p = s.player;
   const st = s.stats;
-  // sweet-spot fun (only once you've started partying; old saves without party state skip it)
   if (!P) return;
   const sw = sweet(st.intox);
   if (sw > 0) {
@@ -254,7 +240,6 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
     }
   }
 
-  // DJ / bartender announcements in bars and clubs during après and at night
   const v = p.mode === "inside" ? venueOf(s, w) : undefined;
   if (v && (v.kind === "bar" || v.kind === "club")) {
     const h = hourOfDay(s);
@@ -275,7 +260,6 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
     }
   }
 
-  // drinking contest
   const c = P.contest;
   if (c) {
     if (p.mode !== "inside" || p.venueId !== c.venue) {

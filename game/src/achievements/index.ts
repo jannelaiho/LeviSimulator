@@ -29,9 +29,8 @@ import { ACH_BY_ID, ACHIEVEMENTS, TIER_NAMES, type Targets } from "./catalogue";
 import { AchEngine, type CharAch, type Env, type Grant, type Owed } from "./engine";
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
-import { onFeedStat } from "../player/frostafeed"; // Frostagram posts / likes
+import { onFeedStat } from "../player/frostafeed";
 
-/** the slice of src/cards (Cards) used here */
 export interface CardsLike {
   readonly store: { of(id: string): { packs: number; earned: number; c: Record<string, unknown>; got: number[]; ven: string[] } };
   grantPacks(n: number): number;
@@ -46,9 +45,7 @@ export interface AchOptions {
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
   cards?: CardsLike | null;
-  /** the leaderboards' personal bests of a character (first run: records already set count) */
   pbs?: (charId: string) => Record<string, { v: number }>;
-  /** save the game (after a claim moved money / a pass / an outfit into the state) */
   save: () => void;
 }
 
@@ -57,7 +54,6 @@ const TOAST_GAP = 15_000;
 const ROOM_GAP = 60_000;
 const QID = "achv";
 
-/** May this session earn achievements? Not with ?debug or a dev build (console / debug commands); tests: &achvtest on localhost. */
 function mayEarn(): boolean {
   const q = location.search;
   const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
@@ -79,14 +75,12 @@ export class Achievements {
   private lastRoom = -1e9;
   private app: AchApp;
   private playingId = "";
-  /** tests / debug: every tier earned (id:tier, q = quiet) */
   readonly log: string[] = [];
 
   constructor(private o: AchOptions) {
     const ids = o.charIds?.();
     if (ids && ids.length) this.store.keepOnly(ids);
     this.env = this.makeEnv();
-    // events: score reports, commands on the sim queue, toasts
     onScore((r) => this.live && this.engine()?.report(r.board, r.value));
     onFeedStat((e) => this.live && this.engine()?.feedStat(e));
     const push = o.commands.push.bind(o.commands);
@@ -102,7 +96,6 @@ export class Achievements {
       if (this.live && t && typeof t.text === "string") this.engine()?.toast(t.text);
       toast(t);
     };
-    // a rare one earned by somebody else in the room
     const prev = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       prev?.(id, nick, op, qid, data);
@@ -126,7 +119,6 @@ export class Achievements {
     return this.app.phoneApp();
   }
 
-  /** the daily challenges' Today section at the top of the app (src/daily) */
   setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
     this.app.setToday(f, bind);
   }
@@ -136,7 +128,6 @@ export class Achievements {
     return c ? this.store.of(c.id) : null;
   }
 
-  /** the engine of the character being played */
   engine(): AchEngine | null {
     const c = this.o.char();
     if (!c) return null;
@@ -173,8 +164,6 @@ export class Achievements {
     return { opened: Math.max(0, c.earned - c.packs), distinct: Object.keys(c.c).length, pickups: c.got.length, ven: c.ven };
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) return;
@@ -191,7 +180,6 @@ export class Achievements {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     env.cards = this.cardsOf(ch.id);
-    // outfits already handed over stay unlocked on every trip
     const un = progOf(state).unlocked;
     for (const l of c.looks) if (!un.includes(l)) un.push(l);
     if (!this.live) {
@@ -199,7 +187,6 @@ export class Achievements {
       return this.tick(dt);
     }
     if (!c.init) {
-      // first run: count what is there, grant quietly, rewards wait in the app
       e.seed(state, env);
       for (const [b, pb] of Object.entries(this.o.pbs?.(ch.id) ?? {})) e.report(b, pb.v);
       e.observe(state, step, env);
@@ -227,7 +214,6 @@ export class Achievements {
         this.toastAt ||= Math.max(performance.now() + 1500, this.lastToast + TOAST_GAP);
       }
     }
-    // a rare one: one line for the room (gold tier or hidden), not more than once a minute
     const rare = got.find((g) => !g.quiet && (g.def.hidden || g.tier === 2));
     const now = performance.now();
     if (rare && this.o.net.client.isOnline && now - this.lastRoom > ROOM_GAP) {
@@ -260,9 +246,6 @@ export class Achievements {
     }
   }
 
-  // ------------------------------------------------------------------ rewards
-
-  /** Hand over owed rewards (one, or "Claim all"); one save, one sound, one line for the app. */
   private claim(list: Owed[]): string {
     const e = this.engine();
     const st = this.o.getState();
@@ -309,7 +292,6 @@ export class Achievements {
       .join(" ");
   }
 
-  /** debug / tests: the catalogue size and what this character has */
   summary(): { tiers: number; earned: number; pts: number; owed: number } {
     const c = this.mine();
     let tiers = 0;

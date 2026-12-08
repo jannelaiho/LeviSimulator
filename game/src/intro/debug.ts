@@ -1,6 +1,5 @@
 // Dev harness for the intro: open /intro-debug.html with `npm run dev` and click PLAY.
 // URL params: ?t=<seconds> start time, &autoplay=1 (no click; muted unless the browser allows audio),
-// &freeze=1 hold the clock at t (for screenshots; window.__introSetTime(s) moves it), &mute=1.
 import * as THREE from "three";
 import { loadWorld } from "../world/index";
 import { playIntro } from "./index";
@@ -23,7 +22,6 @@ const status = document.getElementById("status")!;
 const world = await loadWorld(scene, renderer);
 world.setTimeOfDay(11);
 
-// idle view between runs: the Front Slope
 let idle = true;
 function idleLoop() {
   if (!idle) return;

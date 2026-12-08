@@ -4,14 +4,14 @@ import type { LiftData, LiftType, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
 
-const STEP = 2; // resample spacing of cable lines (m)
+const STEP = 2;
 
 interface LiftSpec {
-  cable: number; // cable height above ground at towers (m)
-  gap: number; // half distance between up and down lines (m)
-  speed: number; // m/s
-  spacing: number; // distance between carriers (m)
-  carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null; // bubble = chair with a bubble shell
+  cable: number;
+  gap: number;
+  speed: number;
+  spacing: number;
+  carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null;
   surface: boolean;
 }
 
@@ -33,16 +33,14 @@ function specFor(t: LiftType): LiftSpec {
   }
 }
 
-/** Per-lift looks from the audit (D1, D2, D9): bubble chairs (tint), cabin groups, tower count. */
 const LIFT_LOOKS: Record<string, { bubble?: string; groups?: [number, number]; towers?: number }> = {
   "Levi West": { bubble: "#3f7fc4" },
   "South tuolihissi": { bubble: "#4a4f57" },
   "Levi Six": { bubble: "#c8742a" },
   "Sunny Express": { bubble: "#e0a020" },
-  "Express gondoli": { groups: [2, 3], towers: 4 }, // a pulse shuttle: 2 groups of 3 cabins, 4 towers
+  "Express gondoli": { groups: [2, 3], towers: 4 },
 };
 
-/** A polyline resampled at uniform STEP spacing (x,y,z triples). */
 class Line {
   constructor(
     readonly p: Float32Array,
@@ -66,15 +64,15 @@ class Line {
 interface LiftRuntime {
   data: LiftData;
   spec: LiftSpec;
-  up: Line; // bottom -> top (right-hand side)
-  down: Line; // top -> bottom (other side)
+  up: Line;
+  down: Line;
   towers: THREE.Vector3[];
   path: THREE.Vector3[];
-  carrierStart: number; // first instance index in the carrier mesh
+  carrierStart: number;
   carrierCount: number;
-  offset: number; // loop position of carrier 0
-  groups?: [number, number]; // [groups, cabins per group]: cabins bunched, groups evenly round the loop
-  tint?: string; // bubble tint
+  offset: number;
+  groups?: [number, number];
+  tint?: string;
 }
 
 /** Ground track of a lift resampled every STEP metres: [x, z, groundY] triples. */
@@ -88,7 +86,6 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
     if (len < 1e-6) continue;
     const dx = (bx - ax) / len,
       dz = (bz - az) / len;
-    // offset sideways: right of travel direction is (-dz, dx)
     const ox = -dz * side,
       oz = dx * side;
     for (let s = carry; s < len; s += STEP) {
@@ -108,16 +105,11 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
   return out;
 }
 
-/**
- * Cable heights for a ground track: towers every ~60 m at ground + cable height, straight
- * (slightly sagging) spans in between; extra towers wherever a span would come too close to the ground.
- */
 function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Float32Array; towers: number[] } {
   const n = track.length / 3;
   const g = (i: number) => track[i * 3 + 2];
   const y = new Float32Array(n);
   if (spec.surface) {
-    // follow the ground, smoothed
     for (let i = 0; i < n; i++) {
       let s = 0,
         c = 0;
@@ -134,8 +126,7 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Flo
   }
   const per = Math.round(60 / STEP);
   const towers: number[] = [0];
-  if (towerCount > 0)
-    for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1))); // fixed count
+  if (towerCount > 0) for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1)));
   else for (let i = per; i < n - per / 2; i += per) towers.push(i);
   towers.push(n - 1);
   const minClear = spec.cable * 0.55;
@@ -187,13 +178,10 @@ function makeLine(track: number[], y: Float32Array, reverse: boolean): Line {
     p[i * 3 + 1] = y[j];
     p[i * 3 + 2] = track[j * 3 + 1];
   }
-  // true 3D length is close to (n-1)*STEP horizontally; we parametrise by horizontal distance
   return new Line(p, (n - 1) * STEP);
 }
 
-// ---------- carrier geometries (origin = cable grip point) ----------
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // tiny merge for non-indexed position/normal only geometries
   const pos: number[] = [],
     nor: number[] = [],
     col: number[] = [];
@@ -238,8 +226,8 @@ function chairGeo(): THREE.BufferGeometry {
 function gondolaGeo(): THREE.BufferGeometry {
   return merge([
     colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333"),
-    colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"), // dark cabins (audit D1)
-    colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"), // tinted glass band
+    colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
+    colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"),
     colored(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
   ]);
 }
@@ -256,7 +244,6 @@ function platterGeo(): THREE.BufferGeometry {
   ]);
 }
 
-/** Lift tower bases [x, z, radius, ...] (no stations), for collisions with skiers and vehicles. */
 export const liftTowers: number[] = [];
 
 export class Lifts {
@@ -291,14 +278,12 @@ export class Lifts {
       const downTrack = groundTrack(data.points, hf, -spec.gap);
       const centre = groundTrack(data.points, hf, 0);
       const cu = cableHeights(centre, spec, look?.towers ?? 0);
-      // both lines share the centreline heights so the cables stay parallel
       const n = Math.min(upTrack.length, downTrack.length, centre.length) / 3;
       const yUp = cu.y.slice(0, n),
         yDown = cu.y.slice(0, n);
       const up = makeLine(upTrack.slice(0, n * 3), yUp, false);
       const down = makeLine(downTrack.slice(0, n * 3), yDown, true);
       const path: THREE.Vector3[] = [];
-      // surface lifts: the rider is towed at ~1 m, not at the overhead cable height
       const drop = spec.surface ? spec.cable - 1 : 0;
       const pushPath = (i: number) => path.push(new THREE.Vector3(up.p[i * 3], up.p[i * 3 + 1] - drop, up.p[i * 3 + 2]));
       for (let i = 0; i < n; i += 2) pushPath(i);
@@ -328,13 +313,11 @@ export class Lifts {
       this.byId.set(data.id, rt);
 
       if (spec.carrier === null) {
-        // magic carpet: a dark conveyor strip on the ground
         for (let i = 0; i < n; i++) carpetPts.push(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]);
         carpetPts.push(NaN, NaN, NaN);
         continue;
       }
 
-      // towers (skip both ends: the stations sit there)
       for (let t = 1; t < towers.length - 1; t++) {
         const p = towers[t];
         const top = cu.y[cu.towers[t]];
@@ -343,16 +326,13 @@ export class Lifts {
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         towerMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 1, p.z), rot, new THREE.Vector3(1, h + 1, 1)));
         barMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, top + 0.5, p.z), rot, new THREE.Vector3(spec.gap * 2 + 1, 1, 1)));
-        // crash padding around the base of towers that stand near skiers
         if (!spec.surface) padMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.3, p.z), rot, new THREE.Vector3(1, 1, 1)));
       }
-      // cables: up and down lines as segments every ~10 m
       for (const line of [up, down]) {
         const k = 5;
         for (let i = 0; i + k < n; i += k)
           cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);
       }
-      // stations at both ends
       for (const end of [0, n - 1]) {
         const dir = this.dirAt(centre, end);
         const x = centre[end * 3],
@@ -374,7 +354,6 @@ export class Lifts {
       }
     }
 
-    // ---- instanced towers
     const lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
     const towers = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.22, 0.32, 1, 8, 1, true).translate(0, 0.5, 0),
@@ -401,7 +380,6 @@ export class Lifts {
       this.group.add(pads);
     }
 
-    // ---- stations: box body + snowy roof slab
     const bodyGeo = merge([
       colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
       colored(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
@@ -414,13 +392,11 @@ export class Lifts {
     this.stationMat = stationMat;
     this.group.add(stations);
 
-    // ---- cables
     const cg = new THREE.BufferGeometry();
     cg.setAttribute("position", new THREE.Float32BufferAttribute(cablePts, 3));
     const cables = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: "#1d1f24" }));
     this.group.add(cables);
 
-    // ---- magic carpets
     if (carpetPts.length) {
       const pos: number[] = [];
       for (let i = 0; i + 5 < carpetPts.length; i += 3) {
@@ -446,7 +422,6 @@ export class Lifts {
       this.group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: "#2a2d33", side: THREE.DoubleSide })));
     }
 
-    // ---- carriers
     const geos: Record<string, () => THREE.BufferGeometry> = {
       chair: chairGeo,
       gondola: gondolaGeo,
@@ -458,13 +433,11 @@ export class Lifts {
       if (!counts[k]) continue;
       const im = new THREE.InstancedMesh(geos[k](), lambertVC, counts[k]);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.frustumCulled = false; // they move; bounding sphere would go stale
-      im.userData.up = new Uint8Array(counts[k]); // 1 = carrier on the uphill line (read by src/npc/riders.ts)
+      im.frustumCulled = false;
+      im.userData.up = new Uint8Array(counts[k]);
       this.carriers.set(k, im);
       this.group.add(im);
     }
-    // bubble shells over the bubble chairs: tinted, see-through; static usage so src/npc/riders.ts (which takes
-    // dynamic instanced meshes as carriers) does not count them as chairs; matrices follow the chairs every frame
     if (counts.bubble) {
       const shellGeo = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
       shellGeo.rotateX(-Math.PI / 2 + 0.35);
@@ -502,7 +475,6 @@ export class Lifts {
     return rt ? rt.path.map((p) => p.clone()) : [];
   }
 
-  /** Bottom station position of a lift (centreline). */
   bottom(lift: LiftData): [number, number] {
     return lift.points[0];
   }
@@ -520,7 +492,7 @@ export class Lifts {
       const loop = L * 2;
       const surface = rt.spec.surface;
       for (let k = 0; k < rt.carrierCount; k++) {
-        const g = rt.groups; // cabin groups: evenly round the loop, cabins 3.5 m apart inside a group
+        const g = rt.groups;
         let s = (rt.offset + this.time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
         const line = goingUp ? rt.up : rt.down;
@@ -528,7 +500,6 @@ export class Lifts {
         line.at(s, this.tmp);
         line.at(s + 2, this.tmp2);
         const yaw = Math.atan2(this.tmp2.x - this.tmp.x, this.tmp2.z - this.tmp.z);
-        // surface lift hangers trail behind going up; chairs hang straight down
         this.e.set(surface && goingUp ? -0.5 : 0, yaw, 0, "YXZ");
         this.q.setFromEuler(this.e);
         this.m.compose(this.tmp, this.q, this.one);

@@ -3,12 +3,10 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 
-/** what kind of thing it is: a long counter groups its rows by this (src/ui/counterChoices.ts) */
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
 
 export interface ItemDef {
   name: string;
-  /** the label on a counter's wheel, when cutting the name down would not read well */
   short?: string;
   price: number;
   cat: ItemCat;
@@ -16,7 +14,6 @@ export interface ItemDef {
   warmth?: number;
   energy?: number;
   fun?: number;
-  /** Random comedic lines when consumed */
   lines: string[];
 }
 
@@ -212,7 +209,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     ],
   },
   stew: {
-    name: "Sautéed reindeer, mash & lingonberries", // poronkäristys
+    name: "Sautéed reindeer, mash & lingonberries",
     price: 24,
     cat: "food",
     energy: 45,
@@ -222,7 +219,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["Sautéed reindeer, mash, lingonberries. Sorry, Rudolph.", "You feel 40% more Lappish.", "A hug from the inside."],
   },
   carrot: {
-    // not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
     name: "Carrot (one, loose)",
     short: "Carrot",
     price: 1,
@@ -268,7 +264,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "The cashier hands them over without looking up. A silent judgement.",
     ],
   },
-  // ---------------------------------------------------------------- (venues) food: sobers you a little, gives energy
   lohikeitto: {
     name: "Salmon soup (lohikeitto) & rye bread",
     price: 17,
@@ -450,7 +445,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "Battery charged. Brain: not included.",
     ],
   },
-  // ---------------------------------------------------------------- (venues) drinks
   ipa: {
     name: "Kaamos IPA (local craft beer)",
     price: 10,
@@ -545,7 +539,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "Very civilised. You almost put on a cardigan.",
     ],
   },
-  // ---------------------------------------------------------------- (venues) seafood + Asian fusion
   kingcrab: {
     name: "King crab legs, garlic butter",
     price: 42,
@@ -641,12 +634,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["Warm rice wine in a tiny cup. Like glögi went on a gap year.", "Kanpai! (Kippis, but further east.)"],
   },
   rental: {
-    name: "Ski rental (whole trip)", // was "(day)": rentals no longer expire at midnight
+    name: "Ski rental (whole trip)",
     price: 45,
     cat: "skis",
     lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
   },
-  // cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
   xcclassic: {
     name: "Cross-country skis, classic (whole trip)",
     short: "XC skis, classic",
@@ -661,7 +653,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "skis",
     lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
   },
-  // ---------------------------------------------------------------- (clubs) club signature drinks (sim/clubs.ts)
   haalarikalja: {
     name: 'Student beer ("haalarikalja", plastic cup)',
     price: 4,
@@ -761,7 +752,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
 };
 
-/** The bar menu of a club, by concept (sim/clubs.ts). Shared drinks first, signatures on top. */
 function clubMenu(concept: string): ItemId[] {
   switch (concept) {
     case "disco":
@@ -780,26 +770,21 @@ export interface MenuEntry {
   id: string;
   label: string;
   price?: number;
-  /** the label on a counter's wheel (default: the item's short name, or the label cut down) */
   short?: string;
-  /** the counter group it sits in (default: the item's category, or the action's usual group) */
   group?: string;
-  /** a small second line on the wheel when there is no price */
   note?: string;
 }
 
 const item = (id: ItemId): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
 const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ kind: "action", id, label, ...more });
 
-/** Happy hour: après-ski 15–18 at bars and clubs, drinks 30% off (sim/party.ts applies the same at the till). */
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
-  if (hour === undefined || !kind || !HAPPY_STYLES.has(kind)) return false; // bar / club kinds + bar-like styles (karaoke, pub…)
+  if (hour === undefined || !kind || !HAPPY_STYLES.has(kind)) return false;
   const h = ((hour % 24) + 24) % 24;
   return h >= 15 && h < 18;
 }
 export const HAPPY = 0.7;
 
-/** Menu for a venue kind. With `hour`, drinks at bars / clubs show happy-hour prices. */
 export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[] {
   const hh = happyHour(kind, hour);
   const d = (id: ItemId): MenuEntry => {
@@ -857,7 +842,7 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")]; // XC skis behind the flag
+      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")];
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":
@@ -865,12 +850,8 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
   }
 }
 
-/**
- * Menu for an establishment style (src/sim/venueStyle.ts): 6–12 items each, then the party
- * actions for bar-like places. With `hour`, drinks at happy-hour places show the discounted price.
- */
 export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
-  const club = style.startsWith("club:") ? style.slice(5) : null; // "club:<concept>": the club's own menu
+  const club = style.startsWith("club:") ? style.slice(5) : null;
   const hh = happyHour(club ? "club" : style, hour);
   const d = (id: ItemId): MenuEntry => {
     const e = item(id);

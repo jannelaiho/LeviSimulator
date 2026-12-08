@@ -6,15 +6,12 @@ import { TOUCH } from "../ui/device";
 export class Controls {
   private keys = new Set<string>();
   private jumpPulse = false;
-  /** the Space press now held was given to jumping (armJump); a menu, a blur or cancelJump takes it back */
   private jumpArmed = false;
-  /** Space came up while armed: the charged jump goes on the next tick */
   private jumpRelease = false;
   mouseDX = 0;
   mouseDY = 0;
   wheel = 0;
   private on = true;
-  /** When false (menus open), movement keys are ignored and a jump being charged is dropped. */
   get enabled(): boolean {
     return this.on;
   }
@@ -24,14 +21,9 @@ export class Controls {
   }
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};
-  /** Something covers the game (menu, phone, wheel, Help, map): letting go of Space then is not a jump. Checked when
-   *  Space comes up, as a menu can open and the key come up before the next frame drops the charge. */
   jumpBlocked: () => boolean = () => false;
-  /** Mouse button pressed while the pointer is locked (0 = left, 2 = right). */
   onMouse: (button: number, e: MouseEvent) => void = () => {};
-  /** virtual joystick (src/ui/touch.ts): x = right, y = forward, -1..1; null = not touched */
   stick: { x: number; y: number; run: boolean } | null = null;
-  /** no pointer lock on touch: "locked" = the game (not a menu) has the input */
   private touchLock = false;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -83,15 +75,12 @@ export class Controls {
 
   lock(): void {
     if (TOUCH) return void (this.touchLock = true);
-    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true); // iOS: no Pointer Lock API
+    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true);
     if (!this.locked) {
-      // requestPointerLock returns a promise in modern browsers; ignore failures (no user gesture)
       try {
         const r = this.canvas.requestPointerLock() as Promise<void> | undefined;
         r?.catch?.(() => {});
-      } catch {
-        /* unsupported / not allowed */
-      }
+      } catch {}
     }
   }
 
@@ -101,19 +90,15 @@ export class Controls {
     if (this.locked) document.exitPointerLock?.();
   }
 
-  /** The Space press now down is for jumping: holding charges, letting go jumps (sim/jumpCharge.ts). Called by the
-   *  key handler once nothing else (menu, phone, wheel, minigame, dodge) took the press. */
   armJump(): void {
     this.jumpArmed = this.enabled && this.keys.has("Space");
   }
 
-  /** Swallow the jump the last Space press queued or is charging (Space while guarding = dodge; a touch slid off JUMP). */
   cancelJump(): void {
     this.jumpPulse = false;
     this.dropCharge();
   }
 
-  /** Drop a jump being charged without jumping (a menu, the phone or a wheel came up, the game paused). */
   dropCharge(): void {
     this.jumpArmed = false;
     this.jumpRelease = false;
@@ -123,7 +108,6 @@ export class Controls {
     return this.enabled && this.keys.has(code);
   }
 
-  /** Continuous input for one sim tick. The jump is a one-tick pulse. */
   sample(camYaw: number, out: SimInput): SimInput {
     out.forward = (this.down("KeyW") || this.down("ArrowUp") ? 1 : 0) - (this.down("KeyS") || this.down("ArrowDown") ? 1 : 0);
     out.right = (this.down("KeyD") || this.down("ArrowRight") ? 1 : 0) - (this.down("KeyA") || this.down("ArrowLeft") ? 1 : 0);
@@ -134,12 +118,11 @@ export class Controls {
       out.forward = st.y;
       out.right = st.x;
       out.run ||= st.run;
-      out.xcAuto = st.y > 0.5; // stick held forward: XC strides keep their own rhythm (sim/xc.ts)
+      out.xcAuto = st.y > 0.5;
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
     out.jumpHeld = this.enabled && this.down("Space");
-    // a press and its release can both land between two ticks: the press still counts as given to jumping
     out.jumpCharge = this.jumpArmed || this.jumpRelease;
     out.jumpRelease = this.jumpRelease;
     this.jumpRelease = false;
@@ -150,7 +133,7 @@ export class Controls {
   }
 
   consumeMouse(): { dx: number; dy: number; wheel: number } {
-    const l = lookDelta(this.mouseDX, this.mouseDY); // sensitivity / invert (src/ui/prefs.ts)
+    const l = lookDelta(this.mouseDX, this.mouseDY);
     const r = { dx: l.dx, dy: l.dy, wheel: this.wheel };
     this.mouseDX = this.mouseDY = this.wheel = 0;
     return r;

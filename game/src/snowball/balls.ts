@@ -14,17 +14,13 @@ import { VEHICLE_SPECS } from "../sim/vehicle";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 
-/** fixed integration step (s) */
 export const H = 1 / 120;
 export const G = 9.81;
 
 export interface BallSpec {
-  /** collision radius (m), a little more than the ball for a forgiving hit */
   r: number;
-  /** drawn radius (m) */
   draw: number;
   mass: number;
-  /** quadratic drag k = rho Cd A / 2m (1/m) */
   k: number;
   vmin: number;
   vmax: number;
@@ -34,9 +30,7 @@ export const SMALL: BallSpec = { r: 0.06, draw: 0.045, mass: 0.16, k: 0.013, vmi
 /** packed big one: ~0.5 kg, 15 cm across: slower, flatter-falling, hits harder */
 export const BIG: BallSpec = { r: 0.09, draw: 0.075, mass: 0.5, k: 0.0095, vmin: 8, vmax: 14 };
 
-/** One integration step (deterministic: the same inputs give the same numbers on every client). */
 export function stepBall(b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, k: number, wx: number, wz: number): void {
-  // drag acts on the velocity relative to the air
   let ux = b.vx - wx,
     uy = b.vy,
     uz = b.vz - wz;
@@ -64,7 +58,6 @@ export interface BallHit {
   x: number;
   y: number;
   z: number;
-  /** surface normal (walls, cars, ground) / the direction back towards the thrower (bodies) */
   nx: number;
   ny: number;
   nz: number;
@@ -72,16 +65,12 @@ export interface BallHit {
   body?: Body;
   remote?: number;
   slot?: number;
-  /** fort: which block */
   block?: number;
-  /** speed at impact (m/s) */
   speed: number;
 }
 
 export interface Ball {
-  /** owner player id (0 = an NPC) */
   owner: number;
-  /** -1 = a player's; 0..15 = fighter slot in the match; -2 = an NPC throwing back (local only) */
   npc: number;
   big: boolean;
   spec: BallSpec;
@@ -97,27 +86,17 @@ export interface Ball {
   wx: number;
   wz: number;
   done: boolean;
-  /** thrown by the local player */
   mine: boolean;
-  /** match NPC throw that was decided as a hit on another NPC: flies over the forts (it was a lob) */
   lob: boolean;
-  /** NPC throws: the fighter it was decided to hit (lob) */
   aim: number;
-  /** match the ball belongs to (fight key) or 0 */
   match: number;
-  /** NPC throwing back at us: which body (not hit by its own ball) */
   from: Body | null;
-  /** the hit / miss outcome was handled */
   hit: BallHit | null;
 }
 
-/** What the fight module offers to the balls (forts + NPC fighters). */
 export interface BallTargets {
-  /** a fort block hit along this step? returns the block index or -1 (writes the normal) */
   fortHit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number;
-  /** inside a fort's footprint (World.collide sees the fort solids there: the fort test decides) */
   inFort(x: number, z: number): boolean;
-  /** a fighter hit? (slot or -1); `skip` = the thrower's slot; only: -1 any, -2 none, >= 0 just that one */
   fighterHit(x: number, y: number, z: number, r: number, skip: number, only: number, out: { head: boolean }): number;
 }
 
@@ -126,9 +105,7 @@ export interface BallOptions {
   world: World;
   npcs: NpcSystem;
   getState: () => SimState;
-  /** the local player's body as drawn (null = can't be hit: inside, out of the fight, …) */
   self: () => { x: number; y: number; z: number; h: number } | null;
-  /** other players as drawn: id, feet position, height */
   others: () => Iterable<{ id: number; x: number; y: number; z: number; h: number }>;
   selfId: () => number;
   targets: BallTargets | null;
@@ -151,11 +128,8 @@ export class Balls {
   private bodies: Body[] = [];
   private all: Body[] = [];
   private vans: { x: number; z: number }[] = [];
-  /** test counters */
   readonly stats = { thrown: 0, remote: 0, npc: 0, hits: {} as Record<string, number>, late: 0 };
-  /** Debug / tests: called after every simulation step of every ball. */
   onStep: ((b: Ball) => void) | null = null;
-  /** called for every impact (the ball is done after it) */
   onHit: ((b: Ball, h: BallHit) => void) | null = null;
 
   constructor(private o: BallOptions) {
@@ -168,7 +142,6 @@ export class Balls {
     o.scene.add(this.mesh);
   }
 
-  /** A new ball in the air (launch values already quantised for players' throws). */
   launch(p: Omit<Ball, "steps" | "done" | "hit" | "spec">): Ball {
     const b: Ball = { ...p, spec: p.big ? BIG : SMALL, steps: 0, done: false, hit: null };
     if (this.list.length >= MAX) this.list.shift();
@@ -189,20 +162,17 @@ export class Balls {
   update(now: number): void {
     const s = this.o.getState();
     if (this.list.length) {
-      this.o.npcs.hittables(this.all); // people + moving skiers
+      this.o.npcs.hittables(this.all);
       for (const o of this.o.npcs.bodies) if ((o.kind === "bear" || o.kind === "moose" || o.kind === "wild") && !this.all.includes(o)) this.all.push(o);
       this.vans.length = 0;
       try {
         for (const v of this.o.npcs.police.debug().vans) this.vans.push({ x: v.x, z: v.z });
-      } catch {
-        /* no police */
-      }
+      } catch {}
     }
     for (const b of this.list) {
       if (b.done) continue;
       const want = Math.floor((now - b.t0) / 1000 / H);
       if (want - b.steps > 2.5 / H) {
-        // the message came in very late: it has landed somewhere long ago
         this.stats.late++;
         b.done = true;
         continue;
@@ -223,7 +193,6 @@ export class Balls {
       }
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].done) this.list.splice(i, 1);
-    // draw
     let n = 0;
     for (const b of this.list) {
       if (b.steps === 0) continue;
@@ -236,7 +205,6 @@ export class Balls {
     if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  /** NPC bodies that could be in this ball's way this frame */
   private gather(b: Ball): void {
     this.bodies.length = 0;
     for (const o of this.all) {
@@ -256,15 +224,13 @@ export class Balls {
     const bx = -b.vx / hl,
       bz = -b.vz / hl;
     const mk = (kind: HitKind, nx: number, ny: number, nz: number, head = false): BallHit => ({ kind, x, y, z, nx, ny, nz, head, speed: sp });
-    const fresh = b.steps < 6; // leaving the hand: not the thrower
-    // the local player (not their own ball)
+    const fresh = b.steps < 6;
     const me = this.o.self();
     if (me && !(b.mine && b.npc === -1) && !(fresh && b.owner === this.o.selfId() && b.npc === -1)) {
       if (Math.abs(me.x - x) < 0.5 && Math.abs(me.z - z) < 0.5 && Math.hypot(me.x - x, me.z - z) < 0.3 + r && y > me.y - 0.05 && y < me.y + me.h + 0.08) {
         return mk("self", bx, 0, bz, y > me.y + me.h * 0.8);
       }
     }
-    // other players as drawn
     for (const o of this.o.others()) {
       if (o.id === b.owner && b.npc === -1) continue;
       if (Math.abs(o.x - x) < 0.5 && Math.abs(o.z - z) < 0.5 && Math.hypot(o.x - x, o.z - z) < 0.3 + r && y > o.y - 0.05 && y < o.y + o.h + 0.08) {
@@ -276,7 +242,6 @@ export class Balls {
     const T = this.o.targets;
     if (T) {
       const out = { head: false };
-      // NPC balls: a decided hit only meets its target, a decided miss meets no fighter (the score is the seeded coin's)
       const slot = T.fighterHit(x, y, z, r, b.npc, b.npc >= 0 ? (b.lob ? b.aim : -2) : -1, out);
       if (slot >= 0) {
         const h = mk("fighter", bx, 0, bz, out.head);
@@ -292,7 +257,6 @@ export class Balls {
         }
       }
     }
-    // NPCs
     for (const o of this.bodies) {
       if (o.fight && (o.fight.mode === "down" || o.fight.mode === "air")) continue;
       if (Math.hypot(o.x - x, o.z - z) > o.r + r || y < o.y - 0.1 || y > o.y + o.h + 0.2) continue;
@@ -301,7 +265,6 @@ export class Balls {
       return h;
     }
     const g = this.o.world.heightAt(x, z);
-    // cars (sides; roofs count as the car too)
     const cars = s.drive?.vehicles;
     if (cars)
       for (const v of cars) {
@@ -317,7 +280,6 @@ export class Balls {
         const ha = spc.len / 2 + r,
           hc = spc.wid / 2 + r;
         if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
-        // which face: the roof when coming down onto it, else the nearest side
         if (y > v.y + roofH(v.kind) - 0.2 && b.vy < 0) return mk(v.kind === "police" ? "police" : "car", 0, 1, 0);
         if (ha - Math.abs(a) < hc - Math.abs(c)) return mk(v.kind === "police" ? "police" : "car", fx * Math.sign(a || 1), 0, fz * Math.sign(a || 1));
         return mk(v.kind === "police" ? "police" : "car", -fz * Math.sign(c || 1), 0, fx * Math.sign(c || 1));
@@ -329,19 +291,16 @@ export class Balls {
         return mk("police", (x - v.x) / d, 0, (z - v.z) / d);
       }
     }
-    // walls (buildings, stalls); fort solids are the fort test's business
     if (y < g + 12 && !(T && T.inFort(x, z))) {
       _p.set(x, 0, z);
       if (this.o.world.collide(_p, r)) {
         const nx = _p.x - x,
           nz = _p.z - z,
           l = Math.hypot(nx, nz) || 1;
-        // a parked poliisi van's own solid: that's the van
         for (const v of this.vans) if (Math.hypot(v.x - x, v.z - z) < 3.6 && y < this.o.world.heightAt(v.x, v.z) + 2.3) return mk("police", nx / l, 0, nz / l);
         return mk("wall", nx / l, 0, nz / l);
       }
     }
-    // lamp posts, signs, benches…
     const pp = propPhysicsRegistry.current;
     if (pp && y < g + 5) {
       for (const k of pp.near(x, z, r, NEAR)) {

@@ -22,16 +22,12 @@ import { hashStr, makeSong, SongPlayer, type Song } from "./songs";
 import { CONGA_BPS, congaClock } from "../player/emotes";
 
 export interface CongaLine {
-  /** stable across clients: "p:<host id>:<run>" for player lines, "n:<seed>" for NPC lines (local only) */
   id: string;
   x: number;
   y: number;
   z: number;
-  /** interior id ("" outdoors) */
   room: string;
-  /** you are in this line (leading or following) */
   mine: boolean;
-  /** people in the line (chants need a few) */
   n: number;
 }
 
@@ -46,7 +42,6 @@ interface CSlot {
   /** seconds with the gain target at 0 (released after a while) */
   idle: number;
   target: number;
-  /** last absolute bar we chanted on */
   heiBar: number;
   line: CongaLine | null;
 }
@@ -70,10 +65,8 @@ export class CongaMusic {
   private slots: CSlot[] = [];
   private lines: CongaLine[] = [];
   private room = "";
-  /** venue-music duck (both venue slots go through it) */
   private duckS: Smooth;
   readonly duckNode: GainNode;
-  /** sfx hook (GameAudio.play) for the "hei!" chant */
   hey: ((x: number, y: number, z: number, delay: number, gain: number) => void) | null = null;
 
   constructor(
@@ -105,7 +98,6 @@ export class CongaMusic {
         heiBar: -1,
         line: null,
       };
-      // loop the line's song seamlessly (the last notes ring on)
       player.onEnd = (song, t) => {
         if (slot.id && slot.song === song) player.chain(song, t);
       };
@@ -119,7 +111,6 @@ export class CongaMusic {
     this.room = room;
   }
 
-  /** a conga tune is playing (audible) right now */
   get audible(): boolean {
     return this.slots.some((s) => s.id && s.target > 0.05);
   }
@@ -138,7 +129,7 @@ export class CongaMusic {
   private heardNow(): number {
     const c = this.e.ctx as AudioContext;
     const pNow = performance.now() / 1000;
-    let off: number | null = null; // heard context time - performance time (s)
+    let off: number | null = null;
     const ts = typeof c.getOutputTimestamp === "function" ? c.getOutputTimestamp() : null;
     if (ts && (ts.contextTime ?? 0) > 0 && (ts.performanceTime ?? 0) > 0) {
       const o = ts.contextTime! - ts.performanceTime! / 1000;
@@ -177,7 +168,6 @@ export class CongaMusic {
       if (d < da) (b = a), (db = da), (a = l), (da = d);
       else if (d < db) (b = l), (db = d);
     }
-    // keep a line on the slot that already plays it
     for (const s of this.slots) s.line = null;
     for (const l of [a, b]) {
       if (!l) continue;
@@ -186,7 +176,6 @@ export class CongaMusic {
     }
     for (const l of [a, b]) {
       if (!l || this.slots.some((q) => q.line === l)) continue;
-      // a free slot, else one that is only fading out
       const s = this.slots.find((q) => !q.id) ?? this.slots.find((q) => !q.line);
       if (!s) continue;
       if (s.id) s.player.stop(0.3);
@@ -199,7 +188,7 @@ export class CongaMusic {
     }
     let duck = 1;
 
-    const heard = this.heardNow(); // context time being heard now
+    const heard = this.heardNow();
     for (const s of this.slots) {
       if (!s.id) continue;
       const l = s.line;
@@ -208,21 +197,19 @@ export class CongaMusic {
         s.target = (l.mine ? 0.8 : 0.7) * (1 - clamp01((d - 50) / (RANGE - 50)));
         s.pan.refDistance = l.mine ? 11 : 6;
         setPos(s.pan, l.x, l.y + 1.4, l.z);
-        s.lp.set(this.room ? 14000 : 6500); // outdoors: a little speaker / people singing; inside the room's full sound
+        s.lp.set(this.room ? 14000 : 6500);
         s.idle = 0;
         if (this.room) duck = Math.min(duck, 1 - 0.75 * clamp01(s.target / 0.6));
         else if (l.mine) duck = Math.min(duck, 0.6);
         this.sync(s, now, false);
-        // "hei!" from the line on the last kick of each 4-bar phrase (the hop bar), timed on the beat
         if (l.n >= 3 && this.hey && s.song) {
           const barLen = s.song.barLen;
-          const bar = Math.floor((heard - s.player.start0) / barLen + 0.15); // the bar being heard
+          const bar = Math.floor((heard - s.player.start0) / barLen + 0.15);
 
           if (bar !== s.heiBar && ((bar % 4) + 4) % 4 === 3) {
             s.heiBar = bar;
-            const at = s.player.start0 + bar * barLen + barLen * 0.75; // beat 4 (step 12)
+            const at = s.player.start0 + bar * barLen + barLen * 0.75;
             // sfx play() starts at currentTime + 0.005 + delay and only goes through the limiter (6 ms), the
-            // tune through its glue compressor as well: the shout lands on the snare as heard
             const delay = at + CONGA_GRAPH_DELAY / 2 - now - 0.005;
             if (delay > 0 && delay < 1.5) this.hey(l.x, l.y + 1.7, l.z, delay, Math.min(0.45, 0.2 + l.n * 0.02));
           }
@@ -243,14 +230,11 @@ export class CongaMusic {
     this.duckS.set(duck, duck < 1 ? 0.35 : 0.6);
   }
 
-  /** keep the slot's song on the shared beat grid (start, or re-align after a clock correction) */
   private sync(s: CSlot, now: number, fresh: boolean): void {
     const song = s.song!;
     const cyc = song.bars * song.barLen;
     const sec = congaClock.now() / 1000;
     const k = Math.floor(sec / cyc);
-    // bar 0 of the current loop is HEARD when the conga clock reads k * cyc: schedule it at that heard
-    // context time (heardNow() maps the conga clock's "now" to what is coming out of the speaker now)
     const want = this.heardNow() + (k * cyc - sec);
     void now;
     if (!fresh && s.player.playing) {
@@ -262,7 +246,6 @@ export class CongaMusic {
     s.player.start(song, want, fresh ? 0 : 0.12);
   }
 
-  /** debug / tests */
   get info(): {
     duck: number;
     slots: {
@@ -294,8 +277,6 @@ export class CongaMusic {
           bars: s.song?.bars ?? 0,
           gain: +s.gain.gain.value.toFixed(3),
           target: +s.target.toFixed(3),
-          // song position (beats) being heard right now, and the clocks at this moment (to compare clients)
-          // was (currentTime + latency - start0): that added the latency instead of taking it off, so the
           // "heard" beat read 2x the output latency (~70 ms) ahead of what was actually coming out of the speaker
           beat: (heard - s.player.start0) * CONGA_BPS,
           wall: Date.now(),

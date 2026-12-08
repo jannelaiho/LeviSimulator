@@ -8,23 +8,15 @@ import type { InteractionKind } from "./points";
 
 /** Tunables (metres unless said otherwise). */
 export const MARKS = {
-  /** marks on screen at once */
   max: 4,
-  /** nothing beyond this from the player */
   far: 26,
   /** venue doors only within this (a street of doors would otherwise fill the cap) */
   doorFar: 16,
-  /** fully faded in this far inside `far` */
   fadeFar: 6,
-  /** full strength this far beyond the point's own E reach (gone at the reach, where the prompt takes over) */
   fadeIn: 3,
-  /** cos of the half-angle of the view cone (≈ 65°); outside it a point is out of view */
   coneCos: 0.42,
-  /** strength of a point that can be used but is no help right now */
   dim: 0.45,
-  /** a quest mark within this of a point stands in for it */
   questR: 3,
-  /** the kind glyph fades in between these */
   glyphFar: 9,
   glyphNear: 6,
 } as const;
@@ -33,20 +25,16 @@ export interface SelectablePoint {
   x: number;
   z: number;
   kind: InteractionKind;
-  /** where its E action measures from, and its reach (m) */
   ax: number;
   az: number;
   reach: number;
-  /** used from in front: E is offered in this zone instead of within `reach` of (ax, az) */
   zone?: InteractionSpot;
 }
 
-/** How far (x, z) is from where the point's E prompt can show: 0 or below is in reach. */
 export function reachGap(p: SelectablePoint, x: number, z: number): number {
   return p.zone ? spotGap(p.zone, x, z) : Math.hypot(p.ax - x, p.az - z) - p.reach;
 }
 
-/** Where the player is and where the camera looks (horizontal, unit length). */
 export interface MarkView {
   px: number;
   pz: number;
@@ -56,7 +44,6 @@ export interface MarkView {
   fz: number;
 }
 
-/** One chosen mark; `out` entries are reused objects. */
 export interface MarkPick {
   i: number;
   alpha: number;
@@ -70,17 +57,11 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/**
- * Whether the player is being carried along a set path, where nothing can be used: a chairlift, a crash, or a
- * tour (husky, reindeer or aurora sled), which pins the player and reports no speed of its own.
- */
 export function riding(mode: string, onTour: boolean): boolean {
   return onTour || mode === "lift" || mode === "crashed";
 }
 
-/** carried (skis, a sled, a reindeer) faster than this, m/s, the marks would be noise */
 const FAST = 5.5;
-/** at the wheel faster than this, m/s, nothing outside is usable */
 const FAST_CAR = 3;
 
 /**
@@ -141,7 +122,6 @@ export function selectMarks(
     if (byQuest) continue;
     const level = levelOf(i);
     if (level <= 0) continue;
-    // nearer and more in front ranks first; doors and dim points give way to the rest
     const score = (d / (0.35 + 0.65 * facing)) * (p.kind === "door" ? 1.6 : 1) * (level < 1 ? 1.4 : 1);
     if (n === cap && score >= _score[n - 1]) continue;
     let k = n < cap ? n++ : n - 1;

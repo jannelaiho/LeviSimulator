@@ -17,7 +17,6 @@ export type IntelSource = "crime" | "sight" | "witness" | "noise";
 export type IntelPhase = "none" | "respond" | "pursue" | "search" | "giveup";
 
 export interface Intel {
-  /** intel clock (s), advanced by tickIntel */
   now: number;
   /** last known position, when it was learned (intel clock), confidence when learned (0..1), error radius (m), source */
   x: number;
@@ -26,21 +25,16 @@ export interface Intel {
   conf: number;
   err: number;
   src: IntelSource;
-  /** velocity last seen (m/s; 0 = unknown / standing) */
   vx: number;
   vz: number;
   /** last sighting (intel clock; -1e9 = never) */
   seenAt: number;
-  /** queued reports: [due, x, z, err, kind(1 witness / 2 noise)] repeated, at most MAX_PEND */
   pend: number[];
-  /** the venue door they saw the suspect go in through (null = didn't see) */
   door: { x: number; z: number; id: string } | null;
   /** bumps whenever the LKP moves by more than a few metres (consumers regenerate search plans) */
   gen: number;
 }
 
-// ---------------------------------------------------------------- tunables
-/** a sighting younger than this = they can see you (pursue) */
 export const SEE_GRACE = 1.5;
 /** base view range (m), clear day, on foot in the village */
 export const VIEW_BASE = 110;
@@ -49,41 +43,28 @@ export const VIEW_MIN = 30;
 export const VIEW_MAX = 190;
 /** within this range they notice you whichever way they face */
 export const NEAR_SENSE = 18;
-/** half-angle of an officer's view cone (rad); vans see further round (mirrors, two people) */
 export const CONE_OFFICER = 1.9;
 export const CONE_VAN = 2.2;
-/** line-of-sight sample spacing (m) */
 export const LOS_STEP = 2;
-/**
- * the line counts as blocked after this many blocked samples in a row (a building, a wall of parked cars) or this
- * many in total (a stand of trees); a lone lamp post / sign / bench doesn't hide you
- */
 export const LOS_RUN = 2;
 export const LOS_TOTAL = 3;
-/** confidence half-life-ish (s): conf * exp(-age / CONF_TAU) */
 export const CONF_TAU = 25;
-/** confidence of a fresh report by source */
 export const CONF_OF: Record<IntelSource, number> = { sight: 1, crime: 0.85, witness: 0.6, noise: 0.35 };
 /** witness phone-call delay range (s) and how far off the reported spot is (m) */
 export const WITNESS_DELAY: [number, number] = [2, 4.5];
 export const WITNESS_ERR: [number, number] = [5, 14];
-/** Roadside checks are a hazard per second, only once the player has a long enough trail. */
 export const ROAD_CHECK_BASE = 0.0004;
-/** Drive heat below this remains consequential but does not make a roadside check likelier. */
 export const ROAD_CHECK_HEAT_FROM = 12;
 export const ROAD_CHECK_HEAT_SCALE = 0.0008;
 export const ROAD_CHECK_SNOWY = 0.0015;
 export const ROAD_CHECK_SPEED = 0.01;
-/** A separate, higher hazard once the driver is appreciably intoxicated. */
 export const ROAD_CHECK_DRUNK_BASE = 0.008;
 export const ROAD_CHECK_DRUNK_SCALE = 0.03;
 export const ROAD_CHECK_DRUNK_FROM = 15;
 /** seen going through a door within this many seconds / metres of the last sighting = they know where you went */
 export const DOOR_SEEN_S = 2.5;
 export const DOOR_SEEN_M = 25;
-/** search: how long they sweep before giving up, by pursuit level (0..3) */
 export const SEARCH_FOR = [0, 10, 20, 36];
-/** search spots: candidates (doors, cars) within this of the LKP count */
 export const SEARCH_R = 45;
 const MAX_PEND = 4;
 
@@ -91,7 +72,6 @@ export function newIntel(x: number, z: number): Intel {
   return { now: 0, x, z, at: 0, conf: CONF_OF.crime, err: 0, src: "crime", vx: 0, vz: 0, seenAt: -1e9, pend: [], door: null, gen: 0 };
 }
 
-/** Confidence in the LKP right now. */
 export function confidence(it: Intel): number {
   return it.conf * Math.exp(-Math.max(0, it.now - it.at) / CONF_TAU);
 }
@@ -103,7 +83,6 @@ export interface RoadCheckConditions {
   speed: number;
 }
 
-/** Per-second chance that a visible driving offence brings a roadside check. */
 export function roadCheckRate(c: RoadCheckConditions): number {
   let rate =
     c.intox > ROAD_CHECK_DRUNK_FROM
@@ -115,7 +94,6 @@ export function roadCheckRate(c: RoadCheckConditions): number {
   return rate;
 }
 
-/** They can see the suspect right now (a sighting within SEE_GRACE s). */
 export function seeing(it: Intel): boolean {
   return it.now - it.seenAt < SEE_GRACE;
 }
@@ -131,7 +109,6 @@ function moveTo(it: Intel, x: number, z: number): void {
   it.z = z;
 }
 
-/** An officer / police vehicle sees the suspect at (x, z): exact LKP, fresh, velocity estimated from the last sighting. */
 export function sighted(it: Intel, x: number, z: number): void {
   const dt = it.now - it.seenAt;
   if (dt > 0.05 && dt < 2) {
@@ -149,10 +126,9 @@ export function sighted(it: Intel, x: number, z: number): void {
   it.src = "sight";
   it.seenAt = it.now;
   it.door = null;
-  it.pend.length = 0; // fresher than any call still on its way
+  it.pend.length = 0;
 }
 
-/** The original crime scene when heat is first raised (no pursuit yet): the call comes in straight away. */
 export function crimeScene(it: Intel, x: number, z: number): void {
   moveTo(it, x, z);
   it.at = it.now;
@@ -191,7 +167,6 @@ export function applyReport(it: Intel, src: IntelSource, x: number, z: number, e
   return true;
 }
 
-/** Advance the clock; deliver due reports. Returns true if a report changed the LKP this tick. */
 export function tickIntel(it: Intel, dt: number): boolean {
   it.now += dt;
   let changed = false;
@@ -219,7 +194,6 @@ export function enteredDoor(it: Intel, id: string, x: number, z: number): boolea
   return false;
 }
 
-/** Behaviour state from the wanted phase + knowledge. */
 export function intelPhase(phase: "none" | "chase" | "search" | "lost", spotted: boolean, it: Intel | null | undefined): IntelPhase {
   if (phase === "none") return "none";
   if (phase === "lost") return "giveup";
@@ -228,20 +202,15 @@ export function intelPhase(phase: "none" | "chase" | "search" | "lost", spotted:
   return spotted ? "search" : "respond";
 }
 
-/** Search duration (s) before they give up, by pursuit level. */
 export function searchFor(level: number): number {
   return SEARCH_FOR[Math.max(1, Math.min(3, level | 0))];
 }
 
-/** Conditions that set how far they can see. */
 export interface ViewCond {
-  /** dark (night / polar night) */
   night: boolean;
   /** blizzard intensity 0..1 */
   blizzard: number;
-  /** the suspect is in a vehicle (with its lights on after dark) */
   driving: boolean;
-  /** the suspect is out on an open piste */
   piste: boolean;
 }
 
@@ -249,8 +218,8 @@ export interface ViewCond {
 export function sightRange(c: ViewCond): number {
   let r = VIEW_BASE;
   if (c.night) r *= 0.6;
-  if (c.driving) r *= c.night ? 1.9 : 1.25; // headlights carry
-  if (c.piste) r *= 1.35; // nothing to hide behind on a white slope
+  if (c.driving) r *= c.night ? 1.9 : 1.25;
+  if (c.piste) r *= 1.35;
   r *= 1 - 0.55 * Math.max(0, Math.min(1, c.blizzard));
   return Math.max(VIEW_MIN, Math.min(VIEW_MAX, r));
 }
@@ -293,7 +262,6 @@ export function canSeeFrom(
   return true;
 }
 
-/** Search spot kinds (searchPoints output, every 4th number). */
 export const SP_LKP = 0,
   SP_AHEAD = 1,
   SP_DOOR = 2,
@@ -309,12 +277,6 @@ function hash01(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-/**
- * Where to look, in order: the LKP, ahead along the direction last seen moving, the candidate spots (doors /
- * parked cars, flat [x, z, kind, sub] in `cand`) within SEARCH_R of the LKP, nearest-and-ahead first, then a
- * ring round the LKP. Writes up to `max` spots as [x, z, kind, sub] into `out` (cleared first; no other
- * allocation). Returns the count.
- */
 export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, seed: number, out: number[], scratch: number[]): number {
   out.length = 0;
   const lx = it.x,
@@ -328,7 +290,6 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
     out.push(lx + hx * reach * 0.5, lz + hz * reach * 0.5, SP_AHEAD, 0);
     if (max > 2) out.push(lx + hx * reach, lz + hz * reach, SP_AHEAD, 0);
   }
-  // candidates: score = distance, minus a bonus for being ahead of the suspect's heading
   scratch.length = 0;
   for (let i = 0; i + 3 < cand.length; i += 4) {
     const cx = cand[i],
@@ -338,7 +299,6 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
     const ahead = d > 0.1 ? ((cx - lx) * hx + (cz - lz) * hz) / d : 0;
     scratch.push(d - ahead * 15, i);
   }
-  // insertion sort by score (few candidates)
   for (let a = 2; a < scratch.length; a += 2) {
     const s0 = scratch[a],
       i0 = scratch[a + 1];
@@ -351,7 +311,6 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
     scratch[b + 2] = s0;
     scratch[b + 3] = i0;
   }
-  // the door they were seen going through comes first after the LKP
   if (it.door && out.length / 4 < max) {
     out.push(it.door.x, it.door.z, SP_DOOR, -1);
   }
@@ -359,10 +318,9 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
     const i = scratch[a + 1];
     out.push(cand[i], cand[i + 1], cand[i + 2], cand[i + 3]);
   }
-  // ring
   const base = hash01(Math.round(lx) * 31 + seed, Math.round(lz)) * Math.PI * 2;
   for (let k = 0; out.length / 4 < max; k++) {
-    const a = base + k * 2.399963; // golden angle: spreads out
+    const a = base + k * 2.399963;
     const r = 10 + 14 * hash01(k + seed, Math.round(lx + lz));
     out.push(lx + Math.cos(a) * r, lz + Math.sin(a) * r, SP_RING, 0);
   }

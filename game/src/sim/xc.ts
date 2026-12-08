@@ -28,13 +28,9 @@ export const XT = { glide: 0, stride: 1, dpole: 2, skate: 3, herring: 4, tuck: 5
 export const XT_MAX = 7;
 
 export interface XcRace {
-  /** elapsed s */
   t: number;
-  /** index of the next gate in course.gates */
   next: number;
-  /** racing Pappa Pertti (the local grandpa) */
   pappa: boolean;
-  /** s spent off skis / far off the course (abandons the run) */
   away: number;
 }
 
@@ -42,56 +38,43 @@ export interface XcState {
   tech: number;
   /** animation phase 0..1: stride / skate = two strokes (left + right), double-pole = one stroke */
   phase: number;
-  /** leg of the last kick (0 left, 1 right) */
   leg: number;
-  /** s since the last kick / pole stroke */
   sinceKick: number;
   sincePole: number;
   /** smoothed interval between strokes (s): animation pace + wire cadence */
   period: number;
-  /** remaining push time and its acceleration (m/s²) */
   push: number;
   pushA: number;
   /** quality of the last stroke 0..1 (HUD) and rhythm streak 0..1 */
   q: number;
   flow: number;
-  /** HUD flash: 1 = good stroke just now, -1 = slipped / mashed (decays) */
   flash: number;
   prevF: number;
   prevJ: boolean;
-  /** W held (s): a long hold shuffles automatically */
   hold: number;
   /** stamina 0..100, heat -1..1 (effort), sweat 0..1, chill 0..1 */
   stam: number;
   heat: number;
   sweat: number;
   chill: number;
-  /** soft lock in the classic tracks: direction along the trail (+1 / -1), 0 = free */
   lock: number;
-  /** A/D held against the lock (s) */
   stepT: number;
-  /** no re-lock until this runs out (s) */
   relock: number;
-  /** lane under the skis (xcTrack XcHit.lane), lit section */
   lane: number;
   lit: boolean;
   /** 0..1 sinking into deep snow (render) */
   sink: number;
   /** balance stress on fast corners 0..1 (render: wobble) */
   wob: number;
-  /** personal best on the course (s) and Pappa wins */
   pb?: number;
   beatPappa?: number;
   race?: XcRace | null;
-  /** last finish (HUD): time, and whether Pappa was beaten (null = solo) */
   last?: { t: number; pappa: boolean | null; pb: boolean } | null;
 }
 
 export type XcCommand = { op: "start"; pappa?: boolean } | { op: "abort" } | { op: "drink" } | { op: "style"; style: XcStyle };
 
-/** Pappa Pertti's average pace on the course (m/s), with a little surge / fade (see pappaAt). */
 export const PAPPA_PACE = 4.35;
-/** hot blueberry juice at the kota */
 export const KOTA_PRICE = 4;
 
 export function xcOf(s: SimState): XcState {
@@ -130,12 +113,10 @@ export function xcOf(s: SimState): XcState {
   return x;
 }
 
-/** On XC skis right now (mode "ski", not on the butt). */
 export function onXc(s: SimState): boolean {
   return s.player.mode === "ski" && !!s.stats.xcSkis && s.stats.hasSkis && !s.player.butt;
 }
 
-/** Glide friction coefficient for the air temperature: ~0.02 around -5 °C, "sticky" 0.05 at -28 °C. */
 export function glideMu(t: number): number {
   return 0.02 + Math.max(0, -5 - t) * 0.0013 + Math.max(0, t + 2) * 0.004;
 }
@@ -157,29 +138,22 @@ function angleDiff(a: number, b: number): number {
   return d;
 }
 
-/** Ideal interval between strokes (s) per technique. */
 const IDEAL = [0.8, 0.72, 1.05, 0.82, 0.5, 1, 1, 0.75];
-/** Speed where a stroke stops adding anything (m/s) */
 const VMAX = [0, 7.2, 8.6, 9.2, 2.2, 0, 0, 2.4];
-/** Stroke strength (Δv at zero speed, perfect timing, full stamina) */
 const KICK = [0, 0.72, 0.86, 0.9, 0.55, 0, 0, 0.42];
-/** stamina cost per stroke */
 const COST = [0, 0.75, 1.0, 1.25, 0.95, 0, 0, 1.1];
 
-/** Lateral demand allowed before balance starts failing; a downhill edge gets more room to recover. */
 export function xcBalanceLimit(plough: boolean, drunk: number, rise: number): number {
   const downhill = clamp(-rise, 0, 0.35);
   return (plough ? 9.5 : 6.3) + downhill * 5 - clamp(drunk, 0, 1) * 1.6;
 }
 
-/** stroke quality from the time since the previous one: rhythm beats mashing; a long pause is fine */
 function quality(dt: number, ideal: number): number {
-  if (dt < 0.2) return 0; // faster than a body can move: ignored
+  if (dt < 0.2) return 0;
   const a = clamp((dt - 0.3 * ideal) / (0.62 * ideal), 0, 1);
   return 0.14 + 0.86 * a * a * (3 - 2 * a);
 }
 
-// ---------------------------------------------------------------- MOVEMENT
 export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
   const st = s.stats;
@@ -191,7 +165,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
   p.onRoad = w.isOnRoad(p.x, p.z);
-  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // footway / pedestrian path: packed snow, not grit
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z);
   p.butt = false;
 
   const net = xcNet(w.features);
@@ -205,20 +179,18 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   w.normalAt(p.x, p.z, N);
   let v = Math.hypot(p.vx, p.vy, p.vz);
 
-  // ---- heading: soft lock in the classic tracks, A/D steps out
   x.relock = Math.max(0, x.relock - dt);
   const fx0 = -Math.sin(p.yaw),
     fz0 = -Math.cos(p.yaw);
   if (hit && lane === 1 && style === "classic" && !x.lock && x.relock <= 0 && p.grounded) {
     const al = fx0 * hit.tx + fz0 * hit.tz;
-    if (Math.abs(al) > 0.88) x.lock = al > 0 ? 1 : -1; // lined up with the tracks: drop into them
+    if (Math.abs(al) > 0.88) x.lock = al > 0 ? 1 : -1;
   }
   if (x.lock && (!hit || lane === 0 || Math.abs(hit.u - hit.uc) > 0.9 || style !== "classic")) x.lock = 0;
   p.steer += (inp.right - p.steer) * (1 - Math.exp(-(12 * (1 - 0.8 * drunk) + 0.8) * dt));
   if (x.lock && hit) {
     const ty = Math.atan2(-hit.tx * x.lock, -hit.tz * x.lock);
     p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 7 * dt);
-    // the tracks hold the skis: pull onto the groove centre
     const rx = -hit.tz,
       rz = hit.tx;
     const off = hit.uc - hit.u;
@@ -228,13 +200,12 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (Math.abs(inp.right) > 0.5) {
       x.stepT += dt;
       if (x.stepT > 0.32) {
-        // step out of the tracks, sideways towards the input
         x.lock = 0;
         x.relock = 1.2;
         x.stepT = 0;
         const side = Math.sign(inp.right);
         const sx = Math.cos(p.yaw) * side,
-          sz = -Math.sin(p.yaw) * side; // right of the heading
+          sz = -Math.sin(p.yaw) * side;
         p.x += sx * 0.35;
         p.z += sz * 0.35;
         p.vx += sx * 0.8;
@@ -243,17 +214,13 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     } else x.stepT = 0;
   } else {
     x.stepT = 0;
-    // free steering: long skis, no edges to speak of. Pivot when slow, wide arcs when fast.
     const tt = clamp(v / 4, 0, 1);
     const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
     p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
-    // on the groomed corridor with no A/D input, follow the trail's bends gently (lined-up only, so
-    // crossing or turning around stays free). Keeps skaters / phone players on a curving trail.
     if (hit && (lane === 2 || lane === 3) && Math.abs(inp.right) < 0.1 && p.grounded) {
       const al = fx0 * hit.tx + fz0 * hit.tz;
       if (Math.abs(al) > 0.9) {
         const sg = Math.sign(al);
-        // aim a little back towards the middle of your lane (skate lane / classic pair)
         const ut = style === "skate" && hit.wide ? (hit.uc - 0.65 - hit.hw) / 2 : hit.uc;
         const ty = Math.atan2(-hit.tx * sg, -hit.tz * sg) - sg * clamp((ut - hit.u) * 0.15, -0.2, 0.2);
         p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 3 * dt);
@@ -262,7 +229,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (drunk > 0.3) p.yaw += (drunk - 0.3) * 0.5 * Math.sin(s.time * 2.1) * dt;
   }
 
-  // ---- slope along the heading
   const fx = -Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
   const fn = fx * N.x + fz * N.z;
@@ -273,28 +239,23 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   dx /= dl;
   dy /= dl;
   dz /= dl;
-  const rise = dy / Math.max(0.2, Math.hypot(dx, dz)); // + = uphill along the skis (grade)
+  const rise = dy / Math.max(0.2, Math.hypot(dx, dz));
 
-  // ---- input edges
   const wDown = inp.forward > 0.5;
   const wTap = wDown && x.prevF <= 0.5;
   x.prevF = inp.forward;
   x.hold = wDown ? x.hold + dt : 0;
   const poleTap = inp.jump && !x.prevJ;
-  x.prevJ = false; // jump is a one-tick pulse already
+  x.prevJ = false;
   x.sinceKick += dt;
   x.sincePole += dt;
   x.flash *= Math.exp(-3 * dt);
 
-  // ---- technique
-  // steep enough to herringbone? the local normal plus a short look ahead along the skis (a short, steep
-  // pitch reads early), with a little hysteresis so it doesn't flicker in and out on an uneven climb
   const hx = p.x + fx * 2.5,
     hz = p.z + fz * 2.5,
     rbx = p.x - fx,
     rbz = p.z - fz;
   const riseAhead = (w.heightAt(hx, hz) - w.heightAt(rbx, rbz)) / 3.5;
-  // stalled on a climb with poor strokes (mashing, holding W): herringbone already from a gentler grade
   const stalled = v < 1 && x.q < 0.6;
   const climbAt = (style === "skate" ? 0.14 : 0.115) - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled ? 0.045 : 0);
   const climbing = Math.max(rise, riseAhead) > climbAt;
@@ -311,9 +272,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   x.tech = tech;
   p.tuck = tech === XT.tuck;
 
-  // ---- strokes
   const auto = !!inp.xcAuto;
-  // held W: auto strokes (a shuffle on the keyboard; the touch stick strides properly)
   const holdKick = wDown && !fastDown && x.hold > 0.45 && x.sinceKick > (auto ? (IDEAL[tech] ?? 0.8) : 0.55);
   if ((wTap && !fastDown) || holdKick) {
     const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
@@ -322,34 +281,31 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       // classic grip: on a steep bit the wax lets go unless you herringbone; skating on classic tracks is cramped
       if (kt === XT.stride && rise > 0.105) q *= 0.7;
       if (kt === XT.skate && lane === 1 && !hit?.wide) q *= 0.75;
-      if (kt === XT.stride && lane === 2) q *= 0.9; // no tracks to push against
+      if (kt === XT.stride && lane === 2) q *= 0.9;
       if (kt === XT.skate && deep) q *= 0.3;
       stroke(s, x, kt, q, v, rise, holdKick && !wTap);
-      if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100); // sprinting through powder tires you
+      if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100);
     }
   }
   if (poleTap && tech !== XT.tuck) {
     const q = quality(x.sincePole, IDEAL[XT.dpole]);
     if (q > 0) {
       x.tech = tech = XT.dpole;
-      // double-poling loses its bite uphill
       const qq = q * clamp(1 - Math.max(0, rise - 0.03) * 7, 0.15, 1) * (deep ? 0.35 : 1);
       stroke(s, x, XT.dpole, qq, v, rise, false);
       x.sincePole = 0;
     }
   }
-  // animation phase: each stroke is half a cycle (stride / skate / herringbone), double-pole one cycle
   const per = clamp(x.period, 0.42, 1.4);
   if (tech === XT.dpole) x.phase = Math.min(0.98, x.phase + dt / Math.max(0.6, per));
   else if (tech === XT.stride || tech === XT.skate || tech === XT.herring || tech === XT.deep) {
-    const end = x.leg ? 1 : 0.5; // phase where this half-cycle ends (feet together, gliding)
+    const end = x.leg ? 1 : 0.5;
     const start = end - 0.5;
     let ph = x.phase;
     if (ph < start - 1e-3 || ph > end) ph = start;
     x.phase = Math.min(end - 0.02, ph + dt * (0.5 / per)) % 1;
   }
 
-  // ---- forces
   if (p.grounded) {
     const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
     p.vx -= vn * N.x;
@@ -360,7 +316,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       az = G * N.y * N.z;
     const stepping = tech === XT.herring || tech === XT.deep;
     if (stepping) {
-      // herringbone / wading through powder: steps, not glide. Gravity along the slope is what the legs work against.
       ax = G * N.y * N.x * 0.15;
       ay = (-G + G * N.y * N.y) * 0.15;
       az = G * N.y * N.z * 0.15;
@@ -379,8 +334,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (stepping) {
       const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
       const working = x.sinceKick < 1.0;
-      // wading through powder was ~0.4-1.2 m/s, slower than walking (2.4). Now a steady ski-wade: W ~3.5,
-      // Shift ~6.7 (beats running in powder, 6.2); rhythm only adds a little here
       const deepW = tech === XT.deep;
       const base = tech === XT.herring ? 2.0 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
       const vt = working ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1) : 0;
@@ -399,7 +352,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       p.vz = p.vz - dz * along0 * (1 - k);
     }
 
-    // sideways: tracks hold, skate edges hold-ish, deep snow holds, packed corridor skids a little
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0.01) {
       const along = p.vx * dx + p.vy * dy + p.vz * dz;
@@ -421,13 +373,12 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       }
     }
 
-    // friction: cold snow is slow; tracks are fast; deep snow is a swamp; plough brakes
     v = Math.hypot(p.vx, p.vy, p.vz);
     const T = tempC(s);
     let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
     x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
     if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
-    else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4; // gritted road: ouch, the bases ((pathski) footpaths are packed snow: normal glide)
+    else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4;
     if (p.plough) mu += 0.32;
     const drag = tech === XT.tuck ? 0.0034 : tech === XT.dpole ? 0.0052 : 0.0062;
     let nm = v - (mu * G * N.y + drag * v * v) * dt;
@@ -441,7 +392,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     }
     v = nm;
     if (inp.jump && tech === XT.tuck && v > 7) {
-      // a little hop in a tuck (no tricks on skinny skis)
       p.vx += N.x * 2.6;
       p.vy += N.y * 2.6;
       p.vz += N.z * 2.6;
@@ -453,7 +403,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     p.airTime += dt;
   }
 
-  // ---- move (snowbanks as for downhill skis)
   const bankK = bankSki(s, w, dt, p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt);
   if (Number.isNaN(bankK)) {
     p.vx *= 0.35;
@@ -486,7 +435,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     p.airTime = 0;
   } else p.y = ny;
 
-  // buildings
   const bx = p.x,
     bz = p.z;
   const pos = { x: p.x, y: p.y, z: p.z };
@@ -509,7 +457,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   void ox;
   void oz;
 
-  // ---- falls: fast corners without a plough, or tips diving into deep snow at speed
   const sp = Math.hypot(p.vx, p.vz);
   if (p.grounded) {
     let lat = 0;
@@ -525,7 +472,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       return crash(s, "The latu turned. You didn't.");
     }
     if (deep && sp > 7.6 && x.sink > 0.3) {
-      // was 6.5: Shift-wading through powder now reaches ~7
       x.lock = 0;
       quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
       return crash(s, "Lawn dart.");
@@ -539,11 +485,9 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   if (p.speed > 4) st.fun += p.speed * 0.006 * dt;
 }
 
-/** One kick / skate stroke / pole stroke: a short push, rhythm streak, stamina. */
 function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, rise: number, held: boolean): void {
   const ideal = IDEAL[tech];
   const since = tech === XT.dpole ? x.sincePole : x.sinceKick;
-  // rhythm streak: in time = up, mashing = down
   const inTime = !held && since > 0.7 * ideal && since < 1.6 * ideal;
   x.flow = clamp(x.flow + (inTime ? 0.2 : held ? -0.08 : -0.3), 0, 1);
   x.flash = q > 0.75 ? 1 : q < 0.3 ? -1 : 0.3;
@@ -552,10 +496,9 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   const vm = VMAX[tech] * (1 - Math.min(0.6, up * 3));
   const fade = vm > 0 ? clamp(1 - (v / vm) ** 2, 0, 1) : 0;
   const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
-  // legs and arms also carry you up the hill: some of the gravity lost since the last stroke comes back
   const aid = tech === XT.dpole ? 0.5 : 0.82;
   let dv = (KICK[tech] * q * (1 + 0.15 * x.flow) * fade + (0.4 + 0.6 * q) * G * up * clamp(since, 0.4, 1.3 * ideal) * aid) * tired;
-  if (tech === XT.herring || tech === XT.deep) dv = 0; // stepping: stepXc holds a walking pace instead
+  if (tech === XT.herring || tech === XT.deep) dv = 0;
   const dur = tech === XT.dpole ? 0.3 : 0.22;
   x.push = dv > 0 ? dur : 0;
   x.pushA = dv / dur;
@@ -573,20 +516,16 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   if (tech === XT.dpole) x.period += (clamp(since, 0.5, 1.5) - x.period) * 0.3;
 }
 
-// ---------------------------------------------------------------- PER TICK (all modes)
-/** Stamina recovery, sweat and chill, the course timer. Runs every tick (any mode). */
 export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   const st = s.stats;
-  if (!st.hasSkis && st.xcSkis) st.xcSkis = undefined; // skis expired / sold / lost: they were the XC pair
+  if (!st.hasSkis && st.xcSkis) st.xcSkis = undefined;
   const x = s.xc;
   if (!x) return;
   const p = s.player;
   const on = onXc(s);
   const moving = on && p.speed > 1.5;
-  // recover when not working (gliding counts as resting a little)
   const working = on && x.sinceKick < 1.2 && x.tech !== XT.glide;
   x.stam = clamp(x.stam + (working ? 0.7 : moving ? 3.5 : 6) * (1 - 0.5 * x.chill) * dt, 0, 100);
-  // effort heats you up; standing still in the cold cools you; sweat builds when hot and chills you when you stop
   const T = tempC(s);
   const cool = p.mode === "inside" || p.mode === "drive" ? -0.08 : 0.012 * (1 + Math.max(0, -T - 10) * 0.05);
   x.heat = clamp(x.heat - (working ? 0.004 : moving ? cool * 0.5 : cool) * dt * 10, -1, 1);
@@ -602,14 +541,12 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   x.lock = on ? x.lock : 0;
   x.wob = on ? x.wob : 0;
 
-  // ---- course timer
   const r = x.race;
   const c = xcNet(w.features).course;
   if (!r || !c) return;
   r.t += dt;
   const total = 2 * c.out;
   const P = TMP;
-  // off skis, or far from the course: count down, then the run is off
   xcNet(w.features).coursePoint(c.gates[Math.min(r.next, c.gates.length - 1)], P);
   const far = Math.hypot(p.x - P.x, p.z - P.z) > 650;
   r.away = !on || far ? r.away + dt : 0;
@@ -624,7 +561,6 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   if (Math.hypot(p.x - P.x, p.z - P.z) < (r.next === c.gates.length - 1 ? 9 : 12)) {
     r.next++;
     if (r.next >= c.gates.length) {
-      // finish
       const t = r.t;
       const pb = x.pb === undefined || t < x.pb;
       if (pb) x.pb = t;
@@ -657,7 +593,6 @@ export function fmtTime(t: number): string {
   return `${m}:${sec < 10 ? "0" : ""}${sec.toFixed(1)}`;
 }
 
-// ---------------------------------------------------------------- COMMANDS
 export function applyXcCommand(s: SimState, c: XcCommand, w: SimWorld): void {
   const x = xcOf(s);
   const p = s.player;

@@ -19,46 +19,28 @@ import { stripEmoji } from "./theme";
 import type { WheelSlot } from "./radialWheel";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
-import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes"; // per-mode layouts, pads, world tags
+import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 
 export interface TouchCtx {
-  /** a trip is running (not the title screen / intro) */
   playing: boolean;
-  /** a menu / map / help / phone covers the game */
   overlay: boolean;
-  /** the emote / equipment wheel is open */
   wheel: boolean;
-  /** a minigame owns the keyboard (darts, arm wrestling, mölkky, ice fishing, karaoke) */
   game: null | "game" | "karaoke";
-  /** current E / Q prompt (HTML from promptFor) */
   e: string;
   q: string;
-  /** a gun is drawn: show aim */
   gun: boolean;
-  /** holding something throwable: show the Throw button (hold to wind up, release to throw) */
   throw?: boolean;
-  /** player mode: walk / ski / lift / drive / inside / crashed */
   mode: string;
-  /** holding a shot ski: Space = drink on "now" */
   shotski?: boolean;
-  /** on cross-country skis: the Jump button double-poles */
   xc?: boolean;
-  /** which minigame owns the input: darts / arm / molkky / ice / karaoke / pick (a bet picker) */
   mg?: string | null;
-  /** on a reindeer */
   ride?: boolean;
-  /** on a tour sled: "husky" (you drive it) or "seat" (sleigh / aurora sled, a passenger) */
   tour?: "husky" | "seat" | null;
-  /** driving a sled in the reindeer derby */
   derby?: boolean;
-  /** in a conga line */
   conga?: boolean;
-  /** sitting (bench outdoors, a seat indoors) */
   seated?: boolean;
-  /** the card pack opening view is up */
   pack?: boolean;
-  /** a car radio to toggle here (src/radio/api radioAvailable) */
   radio?: boolean;
 }
 
@@ -67,7 +49,6 @@ export interface PadKey {
   label: string;
 }
 
-/** A module that owns the input can put its own keys on screen (replaces the default minigame pad). */
 export const touchPad = {
   reqs: new Map<string, PadKey[]>(),
   rev: 0,
@@ -95,7 +76,6 @@ const KEY_OF: Record<string, string> = {
 const keyOf = (code: string): string => (/^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : /^Digit\d$/.test(code) ? code[5] : (KEY_OF[code] ?? code));
 
 const held = new Set<string>();
-/** Synthetic key (same listeners as a real keyboard: window / document, capture + bubble). */
 export function sendKey(code: string, down: boolean): void {
   if (down) held.add(code);
   else if (!held.delete(code)) return;
@@ -110,7 +90,7 @@ function releaseAll(): void {
 }
 function mouse(type: string, target: EventTarget, x: number, y: number, extra: Record<string, number> = {}): void {
   const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === "mouseup" ? 0 : 1 });
-  for (const k in extra) Object.defineProperty(ev, k, { value: extra[k] }); // movementX / Y (not settable via init on Safari)
+  for (const k in extra) Object.defineProperty(ev, k, { value: extra[k] });
   target.dispatchEvent(ev);
 }
 
@@ -236,8 +216,6 @@ html.phone .ph{top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(sa
 html.phone .ph .ph-top{padding-bottom:4px}
 `;
 
-// Phone has its own button; items and emotes are the HANDS / emote fan
-/** the Sound & settings panel (src/ui/audioSettings.ts) toggles through its speaker button, hidden on touch */
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
 const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
 
@@ -245,20 +223,17 @@ const UTIL: [string, string][] = [
   ["KeyM", "Map"],
   ["KeyT", "Chat"],
   ["KeyH", "?"],
-  ["", "Options"], // opens the Sound & settings panel (its own button is hidden on touch)
+  ["", "Options"],
 ];
 
-/** what main.ts hands over for the HANDS / emote fan (src/player/wheels.ts) */
 export interface TouchWheels {
   touchSlots(which: "equip" | "emote"): WheelSlot[] | null;
-  touchRun(which: "equip" | "emote", i: number): boolean | void; // true = a group / back: open the page again
+  touchRun(which: "equip" | "emote", i: number): boolean | void;
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
-  /** the tabbed wheel (src/player/tabWheel.ts) in place of the fan; false = it is off or can't open now */
   touchOne?(page: FanPage): boolean;
   touchSlide?(x: number, y: number): void;
   touchLift?(x: number, y: number): boolean;
-  /** a long touch on a fan slot with a second action (WheelSlot.alt: drop it); true = done */
   touchDrop?(which: "equip" | "emote", i: number): boolean;
 }
 type FanPage = "equip" | "emote";
@@ -272,11 +247,10 @@ export class TouchControls {
   private pad: HTMLDivElement;
   private xBtn: HTMLDivElement;
   private eBtn: HTMLDivElement;
-  private hBtn: HTMLDivElement; // HANDS (Q): tap = the Q action, hold / slide = the equipment fan
-  private emoBtn: HTMLDivElement; // emotes (only when you could emote)
-  private phBtn: HTMLDivElement; // the phone
+  private hBtn: HTMLDivElement;
+  private emoBtn: HTMLDivElement;
+  private phBtn: HTMLDivElement;
   private fanEl: HTMLDivElement;
-  /** the open fan: which page, the anchor (button centre), slots + their centres, the finger driving it */
   private fan: {
     page: FanPage;
     ax: number;
@@ -289,14 +263,13 @@ export class TouchControls {
     from: HTMLElement;
   } | null = null;
   private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
-  /** the finger that opened the one wheel from a button and has not lifted yet (-1 = none) */
   private oneId = -1;
-  private wordsT = 0; // keyboard wording sweep
+  private wordsT = 0;
   private jumpLabel = "Jump";
   private gBtn: HTMLDivElement;
   private tBtn: HTMLDivElement;
   private jumpBtn: HTMLDivElement;
-  private fBtn: HTMLDivElement; // hidden at the wheel
+  private fBtn: HTMLDivElement;
   private menuBtn: HTMLDivElement;
   private menuOpen = false;
   private menuT = 0;
@@ -304,11 +277,9 @@ export class TouchControls {
   private looks = new Map<number, { x: number; y: number; x0: number; y0: number; t0: number; moved: boolean }>();
   private c: TouchCtx = { playing: false, overlay: false, wheel: false, game: null, e: "", q: "", gun: false, mode: "walk" };
   private padSig = "";
-  /** a wheel button is "held" until the wheel closes */
   private wheelKey: string | null = null;
   private home = { x: 0, y: 0 };
 
-  /** per-mode layouts (src/ui/touchModes.ts) and the left thumb's own vector (before the mode filters it) */
   private m3: TouchModes;
   private stickV: { x: number; y: number; run: boolean } | null = null;
   private eDanger = false;
@@ -338,7 +309,6 @@ export class TouchControls {
     this.knob = document.createElement("i");
     this.stickEl.append(this.knob);
     this.top = div("tc-top", this.el);
-    // one Menu button; the utility row (map, phone, items…) only shows while it is open
     this.menuBtn = div("b tc-menu", this.top);
     this.menuBtn.textContent = "Menu";
     const swallow = (e: TouchEvent) => {
@@ -348,15 +318,14 @@ export class TouchControls {
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
-    touchFullscreenEntry(this.top, () => this.setMenu(false)); // Full screen / Exit full (not on iPhone Safari or the installed app)
+    touchFullscreenEntry(this.top, () => this.setMenu(false));
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
     this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
-    this.eBtn.innerHTML = `<span class="ic"></span><span class="tx"><span class="t"></span><span class="h"></span></span><i class="ring"></i>`; // ring: hold to confirm
-    // HANDS, emote and phone buttons (their own touch handling: tap vs hold-and-slide)
+    this.eBtn.innerHTML = `<span class="ic"></span><span class="tx"><span class="t"></span><span class="h"></span></span><i class="ring"></i>`;
     this.hBtn = div("b tc-h round", this.act);
     this.hBtn.innerHTML = `<span class="ic"></span><span class="cap"></span>`;
     this.emoBtn = div("b tc-emo round", this.act);
@@ -382,7 +351,6 @@ export class TouchControls {
     this.fanEl.addEventListener("touchstart", this.onFanTap, { passive: false });
     this.fanEl.addEventListener("touchend", this.onFanTapEnd, { passive: false });
     this.pad = div("tc-pad", this.el);
-    // mode layouts: pedals, gun cluster, ride / derby buttons, minigame pads, world tags
     this.m3 = new TouchModes({
       root: this.el,
       send: sendKey,
@@ -410,21 +378,18 @@ export class TouchControls {
     cv.addEventListener("touchmove", this.onMove, { passive: false });
     cv.addEventListener("touchend", this.onEnd, { passive: false });
     cv.addEventListener("touchcancel", this.onEnd, { passive: false });
-    // no page zoom / pull-to-refresh / long-press menus; iOS pinch-zoom gestures
     document.addEventListener("gesturestart", (e) => e.preventDefault());
     document.addEventListener("contextmenu", (e) => e.preventDefault());
     document.addEventListener("dblclick", (e) => e.preventDefault());
-    // audio unlock: iOS wants the AudioContext resumed inside a touchend
     document.addEventListener("touchend", () => audio.start(), { capture: true, passive: true });
     document.addEventListener("touchend", this.firstTap, { capture: true, passive: true });
-    // tappable keycaps (pickers, "U go · K skip") and the map (drag to pan, pinch to zoom)
     document.addEventListener("touchstart", this.onDocStart, { capture: true, passive: false });
     document.addEventListener("touchmove", this.onDocMove, { capture: true, passive: false });
     document.addEventListener("touchend", this.onDocEnd, { capture: true, passive: false });
     const lose = () => {
       this.endStick();
       this.looks.clear();
-      this.m3.reset(); // pedals, gallop, breath, pad holds
+      this.m3.reset();
       this.cancelConfirm();
       if (this.press) clearTimeout(this.press.timer), (this.press = null);
       if (this.fan) this.closeFan();
@@ -433,12 +398,10 @@ export class TouchControls {
     };
     addEventListener("blur", lose);
     document.addEventListener("visibilitychange", () => document.hidden && lose());
-    // robustness: the page going away / the phone turning lose every touch (iOS sends no touchend then)
     addEventListener("pagehide", lose);
     addEventListener("orientationchange", lose);
     screen.orientation?.addEventListener?.("change", lose);
     patchTexts();
-    // "Press T to chat" (net / quests lines) → touch wording
     new MutationObserver((recs) => {
       for (const r of recs)
         for (const n of r.addedNodes) {
@@ -461,19 +424,18 @@ export class TouchControls {
       if (this.stick) this.endStick();
       return;
     }
-    // the emote / equipment wheel was closed (slot tapped / Esc): let go of its key, give the game the input back
     if (this.wheelKey && !c.wheel) {
       sendKey(this.wheelKey, false);
       this.wheelKey = null;
     }
     if (!c.wheel && !c.overlay) this.o.controls.lock();
     const game = !!c.game || !!c.mg || touchPad.reqs.size > 0;
-    const covered = c.overlay || c.wheel || !!c.pack; // the pack opening view covers the game too
-    const mode = this.m3.update(c, covered); // data-m on .tc drives the layout (src/ui/touchModes.ts)
+    const covered = c.overlay || c.wheel || !!c.pack;
+    const mode = this.m3.update(c, covered);
     show(this.top, !covered && !game);
     show(this.act, !covered && !game);
     show(this.pad, !covered && game && !this.m3.padOwned);
-    show(this.xBtn, covered || sndOpen()); // Sound & settings is not an overlay, but × closes it too
+    show(this.xBtn, covered || sndOpen());
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
@@ -482,15 +444,12 @@ export class TouchControls {
       this.setE(c.e);
       this.setHands(c);
       const foot = c.mode === "walk" || c.mode === "inside";
-      show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow()); // only when you could emote
+      show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
       show(this.tBtn, !!c.throw && !c.gun);
-      show(this.fBtn, foot || c.gun); // nothing to punch at the wheel; (touch2) nor on skis / the lift (a gun still fires)
-      // the bottom prompt is hidden when it is only keyboard hints for things the buttons already do
-      // (E, Q, Space) or that a touch screen has no key for (mouse wheel). Lines with real information stay.
-      // "Hold <b>Space</b> to …" counts too
+      show(this.fBtn, foot || c.gun);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
-      const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]); // touchWords() may have renamed Space already
+      const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]);
       const dup =
         !!pr &&
         pr.innerHTML.split(" · ").every((h) => {
@@ -510,12 +469,12 @@ export class TouchControls {
                 ? "Brake"
                 : c.mode === "drive"
                   ? "Brake"
-                  : "Jump"; // Kick / Brake
+                  : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
       this.jumpLabel = jl;
     }
-    const now = performance.now(); // keyboard wording → touch wording, a few times a second
+    const now = performance.now();
     if (now - this.wordsT > 250) {
       this.wordsT = now;
       touchWords(this.jumpLabel);
@@ -526,19 +485,15 @@ export class TouchControls {
     if (!this.stick) this.placeHome();
   }
 
-  /** phones: the minimap hangs under the clock plate (which grows with the quest tracker) */
   private placeMinimap(): void {
     const mm = document.querySelector<HTMLElement>(".minimap");
     const tl = document.querySelector<HTMLElement>(".hud-tl");
-    // the reworked minimap places itself (src/maps/miniMap.ts)
     if (!mm || !tl || mm.classList.contains("mm2")) return;
-    const zoom = 0.5; // html.phone .minimap{zoom}
+    const zoom = 0.5;
     const ui = tl.parentElement!.getBoundingClientRect();
     const top = `${Math.round((tl.getBoundingClientRect().bottom - ui.top + 6) / zoom)}px`;
     if (mm.style.top !== top) mm.style.top = top;
   }
-
-  // ------------------------------------------------------------------ buttons
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {
     const b = div(`b ${cls}`, parent);
@@ -548,11 +503,10 @@ export class TouchControls {
       e.preventDefault();
       e.stopPropagation();
       b.classList.add("dn");
-      if (b === this.eBtn && this.eDanger) return this.startConfirm(); // cannot be taken back: hold until the ring is full
+      if (b === this.eBtn && this.eDanger) return this.startConfirm();
       if (kind === "hold") sendKey(code, true);
     };
     const up = (e: TouchEvent) => {
-      // a touchcancel cannot be cancelled; trying logs a browser intervention
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
@@ -561,14 +515,12 @@ export class TouchControls {
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
       else if (b === this.xBtn && !this.c.overlay && sndOpen()) closeSnd();
-      else if (kind === "tap")
-        tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code); // × closes the phone in one tap
+      else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false);
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
-    // a cancelled touch (an edge swipe, a notification) is not a finger lifted: no jump
     b.addEventListener(
       "touchcancel",
       (e) => {
@@ -581,7 +533,6 @@ export class TouchControls {
     return b;
   }
 
-  /** JUMP jumps when the finger lifts; a finger slid off the button lets go without jumping */
   private slideOff(b: HTMLDivElement, e: TouchEvent): void {
     if (b !== this.jumpBtn || !b.classList.contains("dn")) return;
     const r = b.getBoundingClientRect();
@@ -596,7 +547,6 @@ export class TouchControls {
     }
   }
 
-  /** hold-to-confirm on the USE capsule: the ring fills, then E is tapped once */
   private startConfirm(): void {
     this.cancelConfirm();
     this.eBtn.classList.add("conf");
@@ -622,8 +572,6 @@ export class TouchControls {
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
   }
 
-  // ------------------------------------------------------------------ (touch2) E plate, HANDS, fan
-
   /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
   private eSig = "";
   private setE(html: string): void {
@@ -632,11 +580,8 @@ export class TouchControls {
     const { label, hold } = parsePrompt(html);
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
-    // a hold-only action ("Hold E: dig out the car"): its name on the plate, "hold" underneath
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
     this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
-    // an action that cannot be taken back (jump off, give up, steal…) asks for a hold; long labels get smaller
-    // type over two lines instead of being cut off (the capsule keeps its size)
     this.eDanger = !!label && DANGER.test(label);
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);
@@ -646,13 +591,11 @@ export class TouchControls {
     this.eBtn.classList.toggle("xlong", len > 36);
   }
 
-  /** HANDS: what you hold (icon) + a short word for the tap (the Q action). */
   private hSig = "";
   private setHands(c: TouchCtx): void {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
     const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    // at the wheel HANDS is just the horn (hold: wipers); hidden when there is nothing to do with it
     const vis = drive ? !!label : c.mode !== "crashed";
     const sig = `${vis}|${hand}|${label}`;
     if (sig === this.hSig) return;
@@ -663,7 +606,6 @@ export class TouchControls {
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
   }
 
-  /** A fan button: tap = its own action, hold (or slide off) = the fan under the thumb, lift on a slot = use it. */
   private fanButton(b: HTMLDivElement, page: FanPage): void {
     b.addEventListener(
       "touchstart",
@@ -673,7 +615,7 @@ export class TouchControls {
         const t = e.changedTouches[0];
         if (this.press || this.fan) return;
         b.classList.add("dn");
-        if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true); // the horn: a plain hold key
+        if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
         this.press = {
           id: t.identifier,
           x0: t.clientX,
@@ -705,7 +647,6 @@ export class TouchControls {
       if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", false);
       const p = this.press;
       if (p) {
-        // a tap: the button's own action (HANDS: the Q action; without one, or the emote button: the fan to tap in)
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
@@ -726,7 +667,6 @@ export class TouchControls {
       this.selectAt(t.clientX, t.clientY);
       if (f.sel >= 0) this.choose(f.sel);
       else if (Math.hypot(t.clientX - f.ax, t.clientY - f.ay) < 40) {
-        // held without sliding: leave the fan open to tap a slot
         f.tap = true;
         this.fanEl.classList.add("tapmode");
       } else this.closeFan();
@@ -754,7 +694,6 @@ export class TouchControls {
       root = this.el.getBoundingClientRect();
     const ax = r.left + r.width / 2 - root.left,
       ay = r.top + r.height / 2 - root.top;
-    // the other page's tab (emotes from the equipment fan and back), when it can open now
     const other: FanPage = page === "equip" ? "emote" : "equip";
     const tab = !!this.o.wheels?.touchSlots(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
     const pos = fanLayout(slots.length, ax, ay, tab, root.width);
@@ -777,7 +716,6 @@ export class TouchControls {
     this.paintFan();
   }
 
-  /** The slot under (x, y) (client coords), or the cancel zone around the button. */
   private selectAt(x: number, y: number): void {
     const f = this.fan;
     if (!f) return;
@@ -822,13 +760,13 @@ export class TouchControls {
     const f = this.fan;
     if (!f) return;
     const q = f.pos[i];
-    if (q.tab) return this.openFan(q.tab, f.from, -1, true); // switch pages, stay open to tap
+    if (q.tab) return this.openFan(q.tab, f.from, -1, true);
     if (f.slots[i]?.disabled) {
       if (!f.tap) this.closeFan();
       return;
     }
     this.closeFan();
-    if (this.o.wheels?.touchRun(f.page, i)) this.openFan(f.page, f.from, -1, true); // a group's things (or back), to tap
+    if (this.o.wheels?.touchRun(f.page, i)) this.openFan(f.page, f.from, -1, true);
   }
 
   private closeFan(): void {
@@ -840,9 +778,7 @@ export class TouchControls {
     this.emoBtn.classList.remove("dn");
   }
 
-  /** tap mode: a touch on a slot picks it (on release), anywhere else closes the fan */
   private fanTouch = -1;
-  /** tap mode: a touch held on a slot with a second action (drop it) runs that instead of the slot */
   private altTimer = 0;
   private onFanTap = (e: TouchEvent): void => {
     e.preventDefault();
@@ -876,7 +812,6 @@ export class TouchControls {
     if (i >= 0) this.choose(i);
   };
 
-  /** the phone button sits just left of the money plate (top right; the toasts hang below it) */
   private placePhone(): void {
     const tr = document.querySelector<HTMLElement>(".hud-tr");
     const r = tr?.getBoundingClientRect(),
@@ -888,7 +823,6 @@ export class TouchControls {
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
   }
 
-  /** Y / I: open the wheel and keep it open until a slot is tapped (pointer "unlocked" so taps are clicks). */
   private wheel(code: string): void {
     if (this.c.wheel) return tapKey("Escape");
     this.o.controls.unlock();
@@ -920,8 +854,6 @@ export class TouchControls {
     for (const k of keys) this.button(this.pad, k.code === "Space" ? "big" : "", k.label, k.code, "hold");
   }
 
-  // ------------------------------------------------------------------ canvas: joystick + look
-
   private placeHome(): void {
     const r = this.el.getBoundingClientRect();
     const x = Math.max(80, Math.min(140, r.width * 0.13));
@@ -936,21 +868,19 @@ export class TouchControls {
   private onStart = (e: TouchEvent): void => {
     e.preventDefault();
     const c = this.c;
-    if (c.playing && c.overlay && document.querySelector(".ph.show") && !document.querySelector(".ph-sf.show")) return void tapKey("KeyO"); // tap outside the phone = put it away
-    if (c.playing && !c.overlay && sndOpen()) return closeSnd(); // tap outside Sound & settings = close it
-    const ae = document.activeElement; // tap on the game while chat has the keyboard = cancel chat (its blur closes it)
+    if (c.playing && c.overlay && document.querySelector(".ph.show") && !document.querySelector(".ph-sf.show")) return void tapKey("KeyO");
+    if (c.playing && !c.overlay && sndOpen()) return closeSnd();
+    const ae = document.activeElement;
     if (c.playing && ae instanceof HTMLInputElement && ae.closest(".net-chat-in")) return void ae.blur();
     if (!c.playing || c.overlay || c.wheel) return;
-    this.dropLost(e); // touches the browser forgot to end
+    this.dropLost(e);
     const r = this.el.getBoundingClientRect();
     for (const t of e.changedTouches) {
       const x = t.clientX - r.left,
         y = t.clientY - r.top;
-      // palm rejection: a big contact patch, or a third finger on the view, is a hand resting, not a thumb
       if ((t.radiusX || 0) > PALM_R || (t.radiusY || 0) > PALM_R) continue;
       if (this.looks.size >= 2 && !(x < r.width * 0.42 && !this.stick)) continue;
       if (!this.stick && x < r.width * 0.42) {
-        // floating stick: centred where the thumb lands (kept on screen)
         const cx = Math.max(60, Math.min(r.width * 0.42, x)),
           cy = Math.max(60, Math.min(r.height - 60, y));
         this.stick = { id: t.identifier, x0: cx, y0: cy, keys: new Set() };
@@ -962,7 +892,6 @@ export class TouchControls {
     }
   };
 
-  /** drop the stick / look touches that are no longer on the screen (a lost touchend) */
   private dropLost(e: TouchEvent): void {
     const live = new Set<number>();
     for (const t of e.touches) live.add(t.identifier);
@@ -989,10 +918,9 @@ export class TouchControls {
       if (Math.abs(l.x - l.x0) + Math.abs(l.y - l.y0) > 10) l.moved = true;
     }
     if (!dx && !dy) return;
-    if (this.c.game)
-      mouse("mousemove", document, 0, 0, { movementX: dx * GAME_AIM, movementY: dy * GAME_AIM }); // minigame aim (applies lookDelta itself)
+    if (this.c.game) mouse("mousemove", document, 0, 0, { movementX: dx * GAME_AIM, movementY: dy * GAME_AIM });
     else {
-      const k = LOOK * this.m3.lookScale(); // slower while aimed / scoped
+      const k = LOOK * this.m3.lookScale();
       this.o.controls.mouseDX += dx * k;
       this.o.controls.mouseDY += dy * k;
     }
@@ -1008,7 +936,6 @@ export class TouchControls {
       const l = this.looks.get(t.identifier);
       if (!l) continue;
       this.looks.delete(t.identifier);
-      // a quick tap during a minigame = a left click on the canvas (throw, pull, strike)
       if (e.type === "touchend" && !l.moved && performance.now() - l.t0 < 350 && this.c.game) {
         mouse("mousedown", this.o.canvas, t.clientX, t.clientY);
         mouse("mouseup", this.o.canvas, t.clientX, t.clientY);
@@ -1028,12 +955,10 @@ export class TouchControls {
     const len = Math.min(1, raw);
     this.knob.style.transform = `translate(${vx * R}px,${vy * R}px)`;
     const run = raw > 0.92;
-    this.stickEl.classList.toggle("run", run && !this.c.game && (this.m3.mode === "foot" || this.m3.mode === "ski")); // only where the rim means "run"
+    this.stickEl.classList.toggle("run", run && !this.c.game && (this.m3.mode === "foot" || this.m3.mode === "ski"));
     if (this.c.game || this.m3.stickKeys) {
-      // the derby sled reads keys too
       this.stickV = null;
       this.restick();
-      // minigame: the stick presses direction keys
       const want = new Set<string>();
       const kar = this.c.game === "karaoke";
       if (len > 0.45) {
@@ -1047,12 +972,11 @@ export class TouchControls {
       s.keys = want;
       return;
     }
-    const k = len < DEAD ? 0 : (len - DEAD) / (1 - DEAD) / len; // rescale past the dead zone
-    this.stickV = { x: vx * k, y: -vy * k, run }; // the mode filters it (drive: pedals throttle; mount: no rim gallop)
+    const k = len < DEAD ? 0 : (len - DEAD) / (1 - DEAD) / len;
+    this.stickV = { x: vx * k, y: -vy * k, run };
     this.restick();
   }
 
-  /** Controls.stick = the left thumb as the current mode wants it (pedals / gallop work without the stick too) */
   private restick(): void {
     this.o.controls.stick = this.m3.stick(this.stickV);
   }
@@ -1069,8 +993,6 @@ export class TouchControls {
     this.placeHome();
   }
 
-  // ------------------------------------------------------------------ document: keycaps + map
-
   private keycap: { el: HTMLElement; code: string } | null = null;
   private mapT = new Map<number, { x: number; y: number }>();
   private pinch = 0;
@@ -1084,7 +1006,7 @@ export class TouchControls {
       for (const p of e.changedTouches) this.mapT.set(p.identifier, { x: p.clientX, y: p.clientY });
       if (this.mapT.size === 1) mouse("mousedown", map, e.changedTouches[0].clientX, e.changedTouches[0].clientY);
       else {
-        mouse("mousemove", map, -9999, -9999); // cancel the drag-as-click
+        mouse("mousemove", map, -9999, -9999);
         this.pinch = this.pinchDist();
       }
       return;
@@ -1127,7 +1049,7 @@ export class TouchControls {
         const q = this.mapT.get(p.identifier);
         this.mapT.delete(p.identifier);
         if (map && !this.mapT.size && q) {
-          if (wasPinch) mouse("mousemove", map, -9999, -9999); // dragged = no click on release
+          if (wasPinch) mouse("mousemove", map, -9999, -9999);
           mouse("mouseup", map, q.x, q.y);
           this.pinch = 0;
         }
@@ -1147,7 +1069,6 @@ export class TouchControls {
     return p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
   }
 
-  /** Android: go fullscreen + landscape on the first tap (iOS Safari has no element fullscreen on phones). */
   private firstTap = (): void => {
     document.removeEventListener("touchend", this.firstTap, true);
     const d = document.documentElement as HTMLElement & { requestFullscreen?: (o?: FullscreenOptions) => Promise<void> };
@@ -1158,12 +1079,10 @@ export class TouchControls {
   };
 }
 
-/** look: px of finger travel → "mouse" px (the rig turns 0.0025 rad per px; a thumb swipe should turn ~100°) */
 const LOOK = 2.4;
 const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
-/** a contact patch wider than this (px radius) is a palm / the side of a hand */
 const PALM_R = 38;
 
 function textNodes(el: Node): Text[] {
@@ -1182,14 +1101,9 @@ function show(el: HTMLElement, on: boolean): void {
   if (el.classList.contains("hide") === on) el.classList.toggle("hide", !on);
 }
 
-// ------------------------------------------------------------------ (touch2) helpers
-
-/** hold this long on HANDS / emote before the fan opens (sliding off the button opens it at once) */
 const HOLD_MS = 260;
-/** hold a slot of an open fan this long for its second action (drop it) */
 const ALT_HOLD_MS = 600;
 
-/** "<b>E</b>: Enter Hotel · <b>Hold E</b>: knock" → { label: "Enter Hotel", hold: "knock" } (raw labels as they are) */
 function parsePrompt(html: string): { label: string; hold: string } {
   let label = "",
     hold = "";
@@ -1205,7 +1119,6 @@ function parsePrompt(html: string): { label: string; hold: string } {
   return { label, hold };
 }
 
-/** the HANDS caption: one short word or two for the Q action */
 function shortQ(label: string): string {
   if (!label) return "";
   if (/^put\b/i.test(label)) return "Put down";
@@ -1215,7 +1128,6 @@ function shortQ(label: string): string {
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 
-/** line icons (the HUD is emoji-free, src/ui/theme.ts stripEmoji) */
 export const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
@@ -1245,7 +1157,7 @@ export const ICON = {
 };
 export type IconName = keyof typeof ICON;
 const E_ICONS: [RegExp, IconName][] = [
-  [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"], // get off / stand up too
+  [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
   [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
   [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],
   [/\b(enter|go in|go inside|walk in|knock|leave|exit|go out|head out|door)\b/, "door"],
@@ -1279,38 +1191,27 @@ export function slotIcon(label: string): IconName {
   return "smile";
 }
 
-/**
- * Fan slot centres (inside the .tc layer): up to 4 slots in one ring, more in two (inner / outer), from just left of
- * the anchor round to just right of straight up; the optional page tab goes last, past the outer ring's end.
- */
 function fanLayout(n: number, ax: number, ay: number, tab: boolean, w: number): { x: number; y: number; r: number; tab?: FanPage }[] {
   const out: { x: number; y: number; r: number; tab?: FanPage }[] = [];
   const inner = n <= 4 ? n : Math.ceil(n / 2),
     outer = n - inner;
-  // down-left … up-left (screen y grows down): was 0.98π … 1.52π, whose top slot sat by the phone button now
-  // that HANDS is further right; the same spread, turned down a little
   const a0 = Math.PI * 0.86,
     a1 = Math.PI * 1.4;
   const ring = (k: number, R: number, r: number) => {
     for (let i = 0; i < k; i++) {
       const a = k === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (k - 1);
-      out.push({ x: ax + Math.cos(a) * R, y: Math.max(r + 58, ay + Math.sin(a) * R), r }); // below the top row
+      out.push({ x: ax + Math.cos(a) * R, y: Math.max(r + 58, ay + Math.sin(a) * R), r });
     }
   };
   const Ri = inner > 4 ? 124 : 108;
   ring(inner, Ri, inner > 4 ? 25 : 27);
   if (outer) ring(outer, Ri + 78, 30);
   if (tab) {
-    // the page tab just above the button, right of the rings' top (was further up, by the phone button)
     out.push({ x: Math.min(w - 48, ax + 40), y: Math.max(84, ay - Ri - 10), r: 24 });
   }
   return out;
 }
 
-/**
- * Keyboard words → touch words in the HUD (toasts, the bottom prompt, phone footers). Pure key-hint toasts
- * ("W pole · A/D carve · S plough · Space jump") are hidden; key-hint parts of footers are dropped.
- */
 const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
 const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
 function fix(t: string): string {
@@ -1348,7 +1249,6 @@ function touchWords(jump: string): void {
   }
 }
 
-/** a tapped keycap in a game panel / picker / suggestion line → its key code */
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   const row = t.closest<HTMLElement>(".bg-hud .opt, .mg .extra > div");
   const cap = row ? row.querySelector("b") : t.closest<HTMLElement>(".bg-hud b, .mg .help b, .mg .extra b, .so-line b");
@@ -1363,13 +1263,11 @@ function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   return code ? { el: row ?? cap, code } : null;
 }
 
-/** Touch wording for the title and the help card. */
 function patchTexts(): void {
   const b = document.querySelector<HTMLElement>(".title [data-a=new]:only-child");
   if (b && /click/i.test(b.textContent ?? "")) b.textContent = "Tap to start";
   const tbl = document.querySelector<HTMLElement>(".overlay.help table");
   if (tbl) {
-    // controls only; anything situational is on the buttons themselves
     const rows: [string, string][] = [
       ["Left thumb", "Move · push to the rim to run"],
       ["Right thumb", "Drag to look around"],
@@ -1385,7 +1283,6 @@ function patchTexts(): void {
   }
   const foot = document.querySelector<HTMLElement>(".overlay.help .menu-foot span:last-child");
   if (foot) foot.textContent = "Tap to close";
-  // settings: "mouse" rows steer the touch look too
   for (const l of document.querySelectorAll<HTMLElement>(".snd-panel label"))
     for (const n of l.childNodes) if (n.nodeType === 3 && /mouse/i.test(n.textContent ?? "")) n.textContent = n.textContent!.replace(/mouse/i, "look");
 }

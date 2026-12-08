@@ -20,7 +20,6 @@ export interface PlayerGiveDeps {
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   commands: Command[];
-  /** the choice wheel (src/ui/choiceWheel.ts) */
   choice: ChoiceWheel;
 }
 
@@ -44,19 +43,18 @@ export class PlayerGive {
       selfId: () => net.selfId,
       getState: d.getState,
       toast: d.toast,
-      cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }), // sim/bum.ts
+      cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }),
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),
     });
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
-      // a hand-over is also passed on: every screen plays it (src/hands watches the same messages)
       this.give.receive(id, nick, op, qid, data);
       prev?.(id, nick, op, qid, data);
     };
 
     registerAction({
       id: "social:take",
-      priority: PRIORITY.pickUp + 20, // an offer in your face beats what's lying at your feet
+      priority: PRIORITY.pickUp + 20,
       where: "both",
       label: () => {
         const l = this.give.pendingLabel();
@@ -71,7 +69,7 @@ export class PlayerGive {
       focus: "mobile",
       label: (s) => {
         const n = this.nearest(s);
-        if (!n || this.give.out || this.give.pendingLabel() || !giveables(s).length) return null; // an offer to you: E is "Take"
+        if (!n || this.give.out || this.give.pendingLabel() || !giveables(s).length) return null;
         return `Give something to ${escapeHtml(n.nick)}`;
       },
       run: (s) => this.openFor(s),
@@ -87,7 +85,6 @@ export class PlayerGive {
     });
   }
 
-  /** The other player you face within reach (same room / both outdoors). */
   nearest(s: SimState): Near | null {
     const p = s.player;
     if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "inside") return null;

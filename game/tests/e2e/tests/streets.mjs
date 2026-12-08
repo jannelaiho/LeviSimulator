@@ -1,14 +1,8 @@
 // Worn winter streets (src/world/streets.ts): the wear map is built and the road shader with the layer compiles
-// and draws without an error, and the layer is rendering only: the ground height on roads (World.heightAt, which
-// has the drawn road deck in it) is exactly what a build without the layer gives, and a player stands on it.
 // SKIP unless `streets` is on (VITE_FLAGS=streets).
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
-/**
- * Road points with World.heightAt and the road deck, recorded on a build with STREETS_ENABLED off (main, 2026-12-06).
- * Record them again when the world data or the road deck (src/world/roadDeck.ts, roads.ts LIFT) changes.
- */
 const GOLDEN = {
   "village main road": [-1680.7, -1804.7, 200.60194570225298, 0.124],
   "side street": [-1410.5, -1690.8, 203.12844268510483, 0.089],
@@ -37,7 +31,6 @@ try {
     `junctions ${info.junctions}, crossings ${info.crossings}, bus bays ${info.busBays}, venue doors ${info.doors}`,
   );
 
-  // heights at fixed road points: the same as without the layer, with the layer drawn and with it switched off
   const got = await page.evaluate((G) => {
     const W = window.__levi.world,
       U = window.__leviStreets.uniforms.uStreetBox.value;
@@ -57,7 +50,6 @@ try {
     );
   }
 
-  // stand on the village main road and draw it: the shader compiles, the player stands on the deck
   const [mx, mz] = GOLDEN["village main road"];
   await page.evaluate(([x, z]) => window.__levi.commands.push({ type: "teleport", x, z, yaw: 0.4 }), [mx, mz]);
   const stood = await until(

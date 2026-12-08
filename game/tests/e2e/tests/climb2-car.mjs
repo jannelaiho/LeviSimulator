@@ -1,6 +1,4 @@
 // climb2, part 2 of 3: a sim car moved by script (tick-exactly via window.__climb.glue.onTick) along an
-// open lane. No steal / drive prompt on its roof; carried along on the moving roof; thrown off by braking and by a
-// hard turn; knocked down on the parked roof you lie there and get up there; shoved off it you fall from the top.
 import { check, finish, shot } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
@@ -8,7 +6,6 @@ import { openClimb, findLane } from "../helpers/climb2.mjs";
 const { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn, wait, fast } = await openClimb();
 const lane = await findLane(A);
 
-// ---- 1/3/5. a sim car (state.drive.vehicles) moved by script along the lane
 const car =
   lane &&
   (await A.evaluate((L) => {
@@ -27,7 +24,6 @@ const car =
     return { id: q.id, kind: q.kind };
   }, lane));
 if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
-  // baseline: next to it on the ground, E offers it
   await tp(lane.x, lane.z + 2.2, Math.PI);
   await A.evaluate((L) => {
     const q = window.__carQ;
@@ -49,10 +45,8 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   check(!/steal|drive|get in|break in/i.test(pr1), `on its roof E offers no steal / drive (${JSON.stringify(pr1)}; beside: ${JSON.stringify(pr0)})`);
   await shot(A, "ride_roof");
   // the rides are scripted on the sim step and timed in sim seconds: played at time scale 4 (the prompts above are read
-  // at real time, as the prompt line settles over drawn frames)
   await fast(4);
 
-  // ride: accelerate 0 -> 5 m/s over 2 s, cruise; the player goes along
   await A.evaluate(() => {
     window.__ride = { v: 0, t: 0, brake: false, turn: 0 };
   });
@@ -73,7 +67,6 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
     moved > 5 && Math.abs(moved - went) < 0.6 && s1.perch && s1.up > 1.2,
     `carried along on the moving roof (car ${moved.toFixed(1)} m, player ${went.toFixed(1)} m)`,
   );
-  // slam the brakes
   await A.evaluate(() => {
     window.__ride.brake = true;
   });
@@ -85,7 +78,6 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await setTick(null);
   await wait(4);
 
-  // hard turn at speed
   await A.evaluate((L) => {
     const q = window.__carQ;
     q.x = L.x;
@@ -107,7 +99,6 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   check(r.thrown && !q.perch, `a hard turn at speed throws you off (thrown ${r.thrown})`);
   await wait(4);
 
-  // 5. knocked down on the (parked) roof: lie there; shoved off it: a fall from the top
   await A.evaluate((L) => {
     const q = window.__carQ;
     q.x = L.x;

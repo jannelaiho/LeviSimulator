@@ -22,7 +22,6 @@ export function localFightPose(t: Pose, b: BrawlState, time: number): number | n
     guardArms(t, Math.min(1, b.guard ?? 0));
     rate = 24;
   } else if (b.calm < 2.5) {
-    // fists up, bouncing on the toes
     t.shL = 1.15;
     t.elbowL = 2.1;
     t.armOutL = 0.25;
@@ -35,7 +34,6 @@ export function localFightPose(t: Pose, b: BrawlState, time: number): number | n
   }
   const r = b.react;
   if (r && r.t < 0.7) {
-    // snaps in fast, eases out
     const k = r.k * Math.min(1, r.t / 0.05) * Math.max(0, 1 - r.t / 0.7) * (r.blocked ? 0.5 : 1);
     reactPose(t, r.zone, k, r.side);
     rate = Math.max(rate ?? 0, 22);

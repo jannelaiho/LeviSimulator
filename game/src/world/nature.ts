@@ -1,6 +1,4 @@
 // Natural terrain clutter: rime-covered boulders and outcrops on the barren fell top, the summit cairn,
-// snow fences and wind drifts, dwarf birches and junipers at the treeline, snow-buried stumps and fallen
-// trees in the forest. Merged per 300 m chunk (vertex colours), hidden by distance.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -14,7 +12,7 @@ import { addThinPole } from "./thinSolids";
 const CHUNK = 300;
 const NEAR = 480;
 const FAR = 1600;
-const WIND = new THREE.Vector2(0.8, 0.6); // prevailing wind (towards +x/+z)
+const WIND = new THREE.Vector2(0.8, 0.6);
 
 const SNOW = C("#eef3fa");
 const RIME = C("#dde6ef");
@@ -22,7 +20,6 @@ const ROCK = C("#4a4744");
 const ROCK2 = C("#6b6863");
 const BARK = C("#4a3626");
 
-/** Low-poly boulder; colours by facing: snow/rime on top, frosty flanks, dark rock underneath. */
 function rockProto(seed: number, detail: number, flat: number): Proto {
   const r = rng(seed);
   const k = Array.from({ length: 6 }, () => r() * 6.28);
@@ -31,7 +28,7 @@ function rockProto(seed: number, detail: number, flat: number): Proto {
       1 + 0.22 * Math.sin(v.x * 2.7 + k[0]) * Math.sin(v.y * 3.1 + k[1]) + 0.14 * Math.sin(v.z * 4.3 + k[2]) + 0.08 * Math.sin(v.x * 7 + v.z * 5 + k[3]);
     v.multiplyScalar(n);
     v.y *= flat;
-    v.y -= 0.25 * flat; // sink a bit
+    v.y -= 0.25 * flat;
   });
   const p = new Proto([{ geo: g, color: ROCK }]);
   const c = new THREE.Color();
@@ -95,11 +92,9 @@ function snowFenceProto(): Proto {
     { geo: box(0.12, 2.0, 0.12, -1.25, 0.7, 0), color: wood },
     { geo: box(0.12, 2.0, 0.12, 1.25, 0.7, 0), color: wood },
   ];
-  // vertical slats with gaps (the fence lets ~50 % of the wind through)
   for (let i = 0; i < 9; i++) parts.push({ geo: box(0.1, 1.4, 0.03, -1.12 + i * 0.28, 0.95, 0.07), color: wood });
   parts.push({ geo: box(2.6, 0.08, 0.06, 0, 1.55, 0.07), color: wood }, { geo: box(2.6, 0.08, 0.06, 0, 0.5, 0.07), color: wood });
   parts.push({ geo: box(2.6, 0.06, 0.14, 0, 1.62, 0.07), color: SNOW });
-  // lee-side drift
   parts.push({
     geo: deform(sphere(1, 10, 5), (v) => v.set(v.x * 1.5, Math.max(v.y, -0.1) * 0.75, v.z * 2.6 * (v.z > 0 ? 1 : 0.3))).translate(0, 0, 0.3),
     color: SNOW,
@@ -113,7 +108,7 @@ function driftProto(seed: number): Proto {
   return new Proto([
     {
       geo: deform(sphere(1, 12, 5), (v) => {
-        const lee = v.z > 0 ? 1 : 0.45; // long gentle tail on the lee side, steeper windward face
+        const lee = v.z > 0 ? 1 : 0.45;
         v.set(v.x * (1 + 0.15 * Math.sin(v.z * 3 + k)), Math.max(v.y, -0.15), v.z * lee);
       }),
       color: SNOW,
@@ -121,7 +116,6 @@ function driftProto(seed: number): Proto {
   ]);
 }
 
-/** Summit sign texture: one small canvas. */
 function summitSign(): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -167,7 +161,7 @@ export class Nature {
   private far: Chunked;
   private m = new THREE.Matrix4();
   private liftSegs: number[] = [];
-  private placed: number[] = []; // x, z, r of big things
+  private placed: number[] = [];
 
   constructor(
     private hf: Heightfield,
@@ -185,7 +179,7 @@ export class Nature {
 
     const summit = this.findSummit();
     this.placeCairn(summit);
-    this.placeMasts(); // audit A4
+    this.placeMasts();
     this.placeFellRocks(summit);
     this.placeSnowFences(summit);
     this.placeDrifts(summit);
@@ -231,7 +225,6 @@ export class Nature {
     for (let i = 0; i < p.length; i += 3) if ((p[i] - x) ** 2 + (p[i + 1] - z) ** 2 < (p[i + 2] + r) ** 2) return false;
     return true;
   }
-  /** Place a prototype tilted to follow the slope. */
   private putTilted(set: Chunked, p: Proto, x: number, z: number, yaw: number, s: number, sy = s, dy = 0): void {
     const n = this.hf.normalAt(x, z, new THREE.Vector3());
     const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
@@ -247,7 +240,6 @@ export class Nature {
     return [-hf.half + (bi % hf.n) * hf.cell, -hf.half + Math.floor(bi / hf.n) * hf.cell];
   }
 
-  // ---- summit cairn with a sign
   private placeCairn([sx, sz]: [number, number]): void {
     let at: [number, number] | null = null;
     for (let k = 0; k < 60 && !at; k++) {
@@ -261,7 +253,6 @@ export class Nature {
     const [x, z] = at;
     const g = this.y(x, z);
     const r = rng(531);
-    // stacked stones, narrowing towards the top
     for (let layer = 0; layer < 5; layer++) {
       const n = 7 - layer,
         rad = 1.3 - layer * 0.25;
@@ -291,13 +282,11 @@ export class Nature {
     sign.rotation.y = Math.atan2(-WIND.x, -WIND.y);
     this.group.add(sign);
     this.q.addCircle(x, z, 1.6);
-    addThinPole(x + 2.2, z, 0.06, undefined, true); // the summit sign post
+    addThinPole(x + 2.2, z, 0.06, undefined, true);
     this.placed.push(x, z, 4);
     this.count("cairn");
   }
 
-  // ---- (looks) summit masts (audit A4, OSM positions): a 30 m green guyed lattice mast with a dark log hut by the
-  // peak, a 62 m one nearby; small red lights on top (lit at night by the light material, always on)
   private placeMasts(): void {
     const red: number[] = [];
     for (const [mx, mz, H, hut] of [
@@ -330,14 +319,12 @@ export class Nature {
           parts.push({ geo: rod(leg(k, f0), leg((k + 1) % 3, f1), 0.02, 3), color: green });
         }
       }
-      // antennas and dishes near the top
       for (let k = 0; k < 3; k++) {
         const p = leg(k, 0.93);
         parts.push({ geo: box(0.3, 2.2, 0.12, p.x * 1.6, H - 3, p.z * 1.6), color: C("#d9dcdf") });
       }
       parts.push({ geo: cyl(0.45, 0.45, 0.2, 10, 0, H * 0.62, w0 * 0.5).rotateX(Math.PI / 2), color: C("#d9dcdf") });
       parts.push({ geo: box(0.05, 4, 0.05, 0, H + 2, 0), color: C("#9aa0a6") });
-      // guy wires: three directions, two heights
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + 0.5,
           R = H * 0.55;
@@ -372,11 +359,9 @@ export class Nature {
     this.group.add(lights);
   }
 
-  // ---- boulders and outcrops on the open fell top
   private placeFellRocks([sx, sz]: [number, number]): void {
     const r = rng(77);
     const protos = Array.from({ length: 10 }, (_, i) => rockProto(i + 1, i % 3 === 0 ? 1 : 0, 0.55 + (i % 4) * 0.12));
-    // outcrops: clusters of big rocks
     let outcrops = 0;
     for (let tries = 0; tries < 900 && outcrops < 26; tries++) {
       const x = sx + (r() - 0.5) * 2200,
@@ -397,7 +382,6 @@ export class Nature {
       outcrops++;
     }
     this.count("outcrops", outcrops);
-    // scattered boulders, clustered by low-frequency noise
     let n = 0;
     for (let tries = 0; tries < 14000 && n < 900; tries++) {
       const x = sx + (r() - 0.5) * 2600,
@@ -417,13 +401,12 @@ export class Nature {
     this.count("boulders", n);
   }
 
-  // ---- slatted snow fences across the wind, with lee drifts
   private placeSnowFences([sx, sz]: [number, number]): void {
     const r = rng(88);
     const proto = snowFenceProto();
-    const yaw = Math.atan2(WIND.x, WIND.y); // fence faces the wind; drift forms on its lee (+z local)
+    const yaw = Math.atan2(WIND.x, WIND.y);
     const ax = Math.cos(yaw),
-      az = -Math.sin(yaw); // local x axis in world
+      az = -Math.sin(yaw);
     let fences = 0,
       segs = 0;
     for (let tries = 0; tries < 400 && fences < 8; tries++) {
@@ -447,7 +430,6 @@ export class Nature {
     this.count("snowFenceSegments", segs);
   }
 
-  // ---- wind drifts on the open fell
   private placeDrifts([sx, sz]: [number, number]): void {
     const r = rng(99);
     const protos = Array.from({ length: 4 }, (_, i) => driftProto(i + 3));
@@ -472,7 +454,6 @@ export class Nature {
     this.count("drifts", n);
   }
 
-  // ---- dwarf birches and junipers poking through the snow around the treeline
   private placeTreeline(): void {
     const r = rng(111);
     const birch = [dwarfBirchProto(1), dwarfBirchProto(2), dwarfBirchProto(3)];
@@ -501,7 +482,6 @@ export class Nature {
     this.count("junipers", nj);
   }
 
-  // ---- snow-buried stumps and fallen trees in the forest
   private placeForestFloor(forest: Forest): void {
     const r = rng(222);
     const stumps = [stumpProto(1), stumpProto(2), stumpProto(3)];
@@ -530,7 +510,6 @@ export class Nature {
           { geo: rod(A, B, rad, 6), color: BARK },
           { geo: rod(A.clone().setY(A.y + rad * 0.75), B.clone().setY(B.y + rad * 0.7), rad * 0.8, 5), color: SNOW },
         ];
-        // broken branch stubs
         for (let k = 0; k < 3; k++) {
           const t = 0.3 + k * 0.22;
           const P = A.clone().lerp(B, t);

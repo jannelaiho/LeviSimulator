@@ -6,7 +6,7 @@
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
-import { reportScore } from "../scores/report"; // slalom / big air / derby / karaoke results
+import { reportScore } from "../scores/report";
 import { Path, type Places } from "./places";
 import { barFirst, barMember, ENTOURAGE, STAG } from "./barWalk";
 import {
@@ -28,23 +28,17 @@ import {
 
 export interface HappState {
   v: 1;
-  /** ids (and id:tag pairs) already handled: announced, started, ended, rewards claimed */
   done: string[];
-  /** kinds attended (achievement) */
   kinds: string[];
   ach: string[];
   bet?: { id: string; deer: number; amount: number } | null;
   vote?: { id: string; pick: number } | null;
   /** slalom run in progress (t = seconds) */
   run?: { id: string; t: number; next: number; missed: number; still: number } | null;
-  /** best slalom result per event */
   best?: { id: string; t: number; paid: boolean } | null;
   dares?: { id: string; n: number; cd: number } | null;
-  /** big air: registered rider (phase ready = in-run, air = flying, result = waiting for another go) */
   air?: AirRun | null;
-  /** reindeer sled derby: the sled you're driving (heat = wall-clock heat index, see DERBY_HEAT) */
   sled?: SledRun | null;
-  /** karaoke night: your best score + whether the bar-tab prize was paid */
   kara?: { id: string; best: number; paid: boolean; sung: number } | null;
 }
 
@@ -80,7 +74,6 @@ export interface SledRun {
   vx: number;
   vz: number;
   stam: number;
-  /** lichen break (s) */
   stop: number;
   next: number;
   missed: number;
@@ -90,16 +83,13 @@ export interface SledRun {
   place: number;
 }
 
-/** Big air: jumps per rider per contest. */
 export const AIR_TRIES = 3;
-/** Kicker ramp: length before the lip (m) and lip height (m). */
 export const RAMP_L = 7,
   RAMP_H = 1.9;
 export const rampH = (d: number) => (d <= -RAMP_L || d >= 0 ? 0 : RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6));
 export const JUDGES = ["Kaarina (FIN)", "Hansi (AUT)", "Ludvig (SWE)"] as const;
 const TAU = Math.PI * 2;
 
-/** Reindeer derby heats run on the wall clock so everyone online races the same heat. */
 export const DERBY_HEAT = 100,
   DERBY_LINEUP = 12,
   DERBY_LAPS = 2,
@@ -107,7 +97,6 @@ export const DERBY_HEAT = 100,
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
-/** The three NPC sleds of a heat: who, their finish time (s after the start) and a lichen stop. */
 export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
   const out: { name: string; T: number; stopAt: number }[] = [];
   const off = Math.floor(hash01(heat, 91) * DERBY_NPCS.length);
@@ -117,14 +106,13 @@ export function derbyHeat(heat: number, lapLen: number): { name: string; T: numb
   }
   return out;
 }
-/** Distance along the race (0..laps*lap) an NPC sled has covered t s after the start. */
 export function derbyNpcS(n: { T: number; stopAt: number }, t: number, total: number): number {
   if (t <= 0) return 0;
-  const stop = n.stopAt > 0 ? 3 : 0; // stood eating lichen for 3 s
+  const stop = n.stopAt > 0 ? 3 : 0;
   const T = n.T;
   const run = (tt: number) => {
     const k = Math.min(1, tt / (T - stop));
-    return (k < 0.08 ? (k * k) / 0.16 : k - 0.04) / 0.96; // short acceleration
+    return (k < 0.08 ? (k * k) / 0.16 : k - 0.04) / 0.96;
   };
   let tt = t;
   if (stop && t > n.stopAt * T) tt = Math.max(n.stopAt * T, t - stop);
@@ -194,35 +182,24 @@ const dayOfTime = (t: number) => Math.floor(t / 1440) + 1;
 const o4 = [0, 0, 0, 0];
 const o4b = [0, 0, 0, 0];
 
-/** Torch descent: lead skier distance along the path. */
 export const torchS = (P: Places, h: Happening, now: number) => clamp((now - h.start) / ((h.end - h.start) * 0.75), 0, 1) * P.torch.path.total;
 
-/** Reindeer race phases: bets until +20 min, race +20..+42, results after. */
 export const RACE_BETS = 20,
   RACE_END = 42;
 
-/** Member i of the polttarit group (0 = the groom, who leads): [x, z, dirX, dirZ, ringX, ringZ], see barMember. */
 export function polttaritAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
   return barMember(P.barWalk, STAG, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
 }
-/**
- * Member i of a celebrity sighting (0 = the celebrity, then the fans), as polttaritAt. Starts at the bar the
- * straight-line round started at. `lag`: minutes behind the shared clock (a client's crowd walking in from out of
- * sight, EventSystem.celeb); a lag at the start puts them on the road into the first bar.
- */
 export function entourageAt(P: Places, h: Happening, now: number, i: number, out: number[], lag = 0): number[] {
   return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start) - lag, i, out);
 }
 
-/** Where this client draws a celebrity: STAR_FAR = not drawn, too far away to be; STAR_AWAY = near but not drawn
- * ; STAR_COMING = drawn, still walking in or catching up with the shared clock; STAR_HERE = drawn in place. */
 export const STAR_FAR = -1,
   STAR_AWAY = 0,
   STAR_COMING = 1,
   STAR_HERE = 2;
 const o6 = [0, 0, 0, 0, 0, 0];
 
-/** Live position of a happening (moving ones follow their route). */
 export function livePos(P: Places, h: Happening, now: number, out: number[] = [0, 0, 0, 0]): number[] {
   switch (h.kind) {
     case "polttarit":
@@ -251,30 +228,18 @@ export class Rules {
   }
   private lastNow = -1;
 
-  /** derby sled controls (set by EventSystem from the keyboard each frame): f = W/S, r = D/A */
   sledIn = { f: 0, r: 0 };
   /** wall clock in seconds (derby heats are synced on it, like the arena band's setlist) */
   clock: () => number = () => Date.now() / 1000;
 
-  /**
-   * Set by EventSystem: whether and where (out[0], out[1]) this client draws sighting h's celebrity (STAR_*). The
-   * selfie is offered only at a drawn celebrity, and the sighting's toast waits until it is in place. Without a
-   * renderer it is where the shared clock puts it.
-   */
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
 
   constructor(readonly P: Places) {}
 
-  /** livePos for this round's places (debug handle and tests: __levi.events.rules.at(h, t)). */
   at(h: Happening, now: number): number[] {
     return livePos(this.P, h, now, [0, 0, 0, 0]);
   }
 
-  /**
-   * Online: world day − trip day (set every frame by main.ts from WorldClock.dayShift; 0 offline). The plan
-   * for trip day d is the shared world day d + shift, moved onto this character's clock, so everyone online gets
-   * the same happenings, fields and winners.
-   */
   shift = 0;
   setShift(n: number): void {
     if (n === this.shift) return;
@@ -286,10 +251,8 @@ export class Rules {
     let p = this.plans.get(day);
     if (!p) {
       // the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
-      // whose late happenings still run just after world midnight
       p = day + this.shift >= 1 ? dayPlan(day + this.shift, this.P) : [];
       if (this.shift) {
-        // world day → this character's clock
         const k = this.shift * 1440;
         for (const h of p) {
           h.start -= k;
@@ -304,7 +267,6 @@ export class Rules {
     return p;
   }
 
-  /** Happenings relevant around `now` (yesterday's late ones + today's). */
   around(now: number): Happening[] {
     const d = dayOfTime(now);
     return [...this.plan(d - 1).filter((h) => h.end > now - 60), ...this.plan(d)];
@@ -347,7 +309,6 @@ export class Rules {
     }
   }
 
-  /** True while lifts are stopped (whiteout). */
   liftHold(now: number): boolean {
     return !!this.active(now, "storm");
   }
@@ -356,12 +317,11 @@ export class Rules {
   tick(s: S, dt: number, commands: Command[]): void {
     const now = s.time;
     const hs = this.state(s);
-    const jump = this.lastNow >= 0 && Math.abs(now - this.lastNow) > 30; // sleep / blackout / dev skip
+    const jump = this.lastNow >= 0 && Math.abs(now - this.lastNow) > 30;
     this.lastNow = now;
     const st = s.stats;
     const out = outdoors(s);
     for (const h of this.around(now)) {
-      // announcement
       if (h.announce >= 0 && now >= h.announce && now < h.start && this.once(hs, h.id + ":a"))
         this.toast(s, `📣 ${mmToClock(h.start)} ${h.title}${h.title.includes(h.place.replace(/^(at|on|in) /, "")) ? "" : " " + h.place} — ${h.blurb}`);
       if (now < h.start || now >= h.end + 3) continue;
@@ -421,7 +381,6 @@ export class Rules {
           break;
         case "bus":
           if (live && now - h.start > 68 && close(40) && this.once(hs, h.id + ":hi")) {
-            // once people are actually off the coach (it arrives a minute in)
             st.fun += 4;
             this.toast(s, "A tourist with three suitcases asks you where Santa lives. You point vaguely north. Everyone is happy.");
           }
@@ -451,14 +410,12 @@ export class Rules {
     }
     this.tickSlalom(s, dt, commands);
     this.tickAir(s, dt);
-    // forget handled keys from more than 2 days ago
     if (hs.done.length > 200) {
-      const d = dayOfTime(now) + this.shift; // ids carry the (world) plan day
+      const d = dayOfTime(now) + this.shift;
       hs.done = hs.done.filter((k) => Number(k.split(":")[0]) >= d - 1);
     }
   }
 
-  /** A sighting's toast ("a crowd is forming") waits until this client shows the crowd in place, or cannot see it. */
   private starShown(h: Happening): boolean {
     const c = this.starAt(h, o4b);
     return c === STAR_FAR || c === STAR_HERE;
@@ -479,9 +436,9 @@ export class Rules {
       case "storm":
         return this.toast(s, "🌨️ WHITEOUT. Lifts are on hold until it blows over. Visibility: your own nose, on a good day.", "bad");
       case "bus":
-        return; // you see the bus
+        return;
       default:
-        return; // no "Happening now" toasts: the light pillar in the world and the map (M) show what is on
+        return;
     }
   }
 
@@ -500,7 +457,6 @@ export class Rules {
     }
   }
 
-  // ------------------------------------------------------------------ reindeer race
   private tickRace(s: S, h: Happening, now: number, close: boolean): void {
     const hs = this.state(s);
     const t = now - h.start;
@@ -532,7 +488,6 @@ export class Rules {
     }
   }
 
-  // ------------------------------------------------------------------ sculptures
   private tickSculpture(s: S, h: Happening, now: number, close: boolean): void {
     const hs = this.state(s);
     const n = Math.max(1, this.P.sculptures.length);
@@ -554,7 +509,6 @@ export class Rules {
     }
   }
 
-  // ------------------------------------------------------------------ slalom
   private tickSlalom(s: S, dt: number, commands: Command[]): void {
     const hs = this.state(s);
     const run = hs.run;
@@ -572,7 +526,6 @@ export class Rules {
     run.t += dt;
     if (p.mode !== "ski" && p.mode !== "crashed") run.still += dt;
     else run.still = 0;
-    // gates: pass within 5 m on the correct side of the turning pole
     while (run.next < sl.gates.length) {
       const g = sl.gates[run.next];
       const d = Math.hypot(p.x - g.x, p.z - g.z);
@@ -580,7 +533,6 @@ export class Rules {
         run.next++;
         continue;
       }
-      // skipped? (already nearer the next gate)
       const g2 = sl.gates[run.next + 1];
       if (g2 && Math.hypot(p.x - g2.x, p.z - g2.z) < 5.5) {
         run.missed++;
@@ -625,7 +577,6 @@ export class Rules {
     void commands;
   }
 
-  /** Hold E label while racing: give up the slalom run / the reindeer heat (null = nothing to give up). */
   giveUpLabel(s: S): string | null {
     const hs = this.state(s);
     if (hs.run) return "give up the run";
@@ -633,7 +584,6 @@ export class Rules {
     return null;
   }
 
-  /** Hold E while racing: DNF on purpose. */
   giveUp(s: S): boolean {
     const hs = this.state(s);
     if (hs.run) {
@@ -649,7 +599,6 @@ export class Rules {
     return false;
   }
 
-  /** Live slalom run for the HUD (null when not racing). */
   slalomStatus(s: S): { next: number; total: number; t: number; missed: number; started: boolean } | null {
     const run = this.state(s).run;
     if (!run) return null;
@@ -667,8 +616,6 @@ export class Rules {
       this.toast(s, `🏁 Slalom final standings: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(2)}`).join(" · ")}`, "info");
   }
 
-  // ------------------------------------------------------------------ big air
-  /** Signed distance along the kicker direction (+ = past the lip) and lateral offset. */
   kickerRel(x: number, z: number): [number, number] {
     const K = this.P.kicker;
     const rx = x - K.lip[0],
@@ -693,14 +640,12 @@ export class Rules {
       if (p.mode === "ski" && Math.abs(lat) < 3) {
         const gy = this.wy(p.x, p.z);
         if (d > -RAMP_L && d < 0 && (p.grounded || p.y < gy + RAMP_H + 0.6)) {
-          // riding up the kicker: keep the rider glued to the ramp (the sim only knows the terrain)
           p.y = gy + rampH(d);
           p.grounded = true;
           p.trick = null;
           p.airTime = 0;
         }
         if (a.prevD < 0 && a.prevD > -30 && d >= 0 && d < 12) {
-          // LAUNCH: the lip throws you up; speed decides how big
           const v = Math.hypot(p.vx, p.vz);
           p.vy = Math.min(13, 2.8 + 0.62 * Math.max(v, 5));
           p.y = this.wy(p.x, p.z) + RAMP_H;
@@ -755,9 +700,9 @@ export class Rules {
     if (!landed) raw *= 0.25;
     const judges = JUDGES.map((_, i) => {
       let b = (hash01(seedT(h), a.tries * 7 + i, 33) - 0.5) * 1.2;
-      if (i === 1 && halfSpins) b += 0.5; // Hansi loves a spin
+      if (i === 1 && halfSpins) b += 0.5;
       if (i === 2) b -= 0.4; // Ludvig is never impressed
-      if (i === 0 && st.intox > 40) b -= 0.5; // Kaarina saw you at the bar
+      if (i === 0 && st.intox > 40) b -= 0.5;
       return clamp(Math.round((raw + b) * 2) / 2, 0, 10);
     });
     const total = judges.reduce((q, j) => q + j, 0);
@@ -765,7 +710,7 @@ export class Rules {
     a.best = Math.max(a.best, total);
     const place = field.filter((f) => f.score > a.best).length + 1;
     const name = landed ? airName(flips, Math.sign(a.flip), halfSpins) : "Spectacular bail";
-    if (landed) reportScore("ski.bigair", total, name); // a bail gets sympathy, not a place on the board
+    if (landed) reportScore("ski.bigair", total, name);
     a.last = { air, flips, halfSpins, name, landed, judges, total, place };
     a.phase = "result";
     st.fun += 6 + total * 0.6;
@@ -804,16 +749,13 @@ export class Rules {
   private wy(x: number, z: number): number {
     return this.heightAt ? this.heightAt(x, z) : 0;
   }
-  /** terrain height (set by EventSystem; rules stay three.js-free) */
   heightAt: ((x: number, z: number) => number) | null = null;
 
-  // ------------------------------------------------------------------ reindeer sled derby
   derbyGrid(lane: number): [number, number] {
     const D = this.P.derby;
     const l = DERBY_LANES[lane] ?? 0;
     return [D.start[0] - D.dir[0] * 4 - D.dir[1] * l, D.start[1] - D.dir[1] * 4 + D.dir[0] * l];
   }
-  /** Checkpoint k (0 .. laps*cps-1): the last one of every lap is the start/finish line. */
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
     const L = this.P.derby.loop;
     return L.at((((k % DERBY_CPS) + 1) / DERBY_CPS) * L.total - (k % DERBY_CPS === DERBY_CPS - 1 ? 0.5 : 0), out);
@@ -881,13 +823,12 @@ export class Rules {
           this.toast(s, "Your reindeer is out of puff and stops to eat lichen. Ease off the W!", "bad");
         }
       } else r.stam = Math.min(100, r.stam + 9 * dt);
-      if (this.offCourse(r.x, r.z) > 8) target *= 0.45; // deep snow off the track
+      if (this.offCourse(r.x, r.z) > 8) target *= 0.45;
       const sp = Math.hypot(r.vx, r.vz);
       const ns = sp + (target - sp) * (1 - Math.exp(-(target > sp ? 0.8 : 1.6) * dt));
       r.yaw -= inp.r * 1.6 * dt * Math.min(1, 0.35 + sp / 6);
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
-      // ice: the sled slides, its velocity only slowly follows where the reindeer points
       const k = 1 - Math.exp(-(D.lake ? 2.2 : 5) * dt);
       let ux = sp > 0.2 ? r.vx / sp : fx,
         uz = sp > 0.2 ? r.vz / sp : fz;
@@ -944,7 +885,7 @@ export class Rules {
     }
     p.x = r.x;
     p.z = r.z;
-    p.y = this.wy(r.x, r.z) + 0.5; // standing in the sleigh
+    p.y = this.wy(r.x, r.z) + 0.5;
     p.yaw = r.yaw;
     p.vx = p.vy = p.vz = 0;
     p.speed = 0;
@@ -958,15 +899,12 @@ export class Rules {
     return { ...r, wait, lap: Math.min(DERBY_LAPS, Math.floor(r.next / DERBY_CPS) + 1), laps: DERBY_LAPS, cps: DERBY_CPS };
   }
 
-  // ------------------------------------------------------------------ karaoke
-  /** Inside the karaoke bar during karaoke night? */
   karaokeHere(s: S): Happening | null {
     const K = this.P.karaoke;
     if (!K || !s.interior || s.interior.id.split(":")[0] !== K.id) return null;
     return this.active(s.time, "karaoke");
   }
 
-  /** Result of a song (applied from EventSystem.tick). */
   karaokeResult(s: S, h: Happening, res: { score: number; acc: number; combo: number; song: string; quit: boolean }): void {
     const hs = this.state(s);
     const st = s.stats;
@@ -1011,15 +949,13 @@ export class Rules {
       this.toast(s, `🎤 Karaoke night final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t}`).join(" · ")}`, "info");
   }
 
-  // ------------------------------------------------------------------ P: join in
-  /** What P would do here (null = nothing). */
   action(s: S): { label: string; h: Happening } | null {
     if (!outdoors(s) || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;
     const now = s.time;
     const hs = this.state(s);
     for (const h of this.around(now)) {
       const pos = livePos(this.P, h, now, o4);
-      const pre = h.kind === "reindeer" || h.kind === "slalom" ? 45 : 0; // bets/registration open with the announcement
+      const pre = h.kind === "reindeer" || h.kind === "slalom" ? 45 : 0;
       if (now < h.start - pre || now >= h.end) continue;
       const t = now - h.start;
       switch (h.kind) {
@@ -1087,7 +1023,6 @@ export class Rules {
     return best;
   }
 
-  /** P pressed: do the action. Returns true if something happened. */
   act(s: S, commands: Command[], rnd: () => number = Math.random): boolean {
     const a = this.action(s);
     if (!a) return false;
@@ -1126,7 +1061,7 @@ export class Rules {
         a.t = 0;
         a.prevD = -99;
         const K = this.P.kicker;
-        commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) }); // facing the kicker
+        commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
         if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
         if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
         this.toast(
@@ -1177,7 +1112,7 @@ export class Rules {
         const [x, z] = this.P.slalom.start;
         const sp = this.P.slalom.path;
         const o = sp.at(3);
-        commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) }); // facing down the course
+        commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) });
         if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
         hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
         this.toast(

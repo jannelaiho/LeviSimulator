@@ -8,7 +8,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { SimState } from "../sim";
 import { heatSources, type HeatSource } from "../world/heat";
 
-/** flame base above the ground (m) and size, by kind */
 const SHAPE: Partial<Record<HeatSource["kind"], { y: number; r: number; h: number }>> = {
   basket: { y: 0.95, r: 0.38, h: 1.25 },
   firepit: { y: 0.12, r: 0.5, h: 1.1 },
@@ -40,7 +39,6 @@ export class FedFlame {
   private clock = 0;
 
   constructor(private heightAt: (x: number, z: number) => number) {
-    // unit height: scaled to the fire's size when placed (same three-layer flame as the world's fire baskets)
     const parts = [cone(1, 1, 7, "#c83c08"), cone(0.75, 0.8, 6, "#e0640e", 0.5, 0.15), cone(0.45, 0.5, 6, "#ffc04a")];
     const geo = mergeGeometries(parts, false)!;
     for (const p of parts) p.dispose();
@@ -71,7 +69,6 @@ export class FedFlame {
       return;
     }
     const shape = SHAPE[h.kind]!;
-    // a fresh log roars, then sinks back towards the ordinary flame over the last FADE_S
     const k = Math.min(1, left / FADE_S);
     const flick = 1 + 0.16 * Math.sin(this.clock * 11) + 0.08 * Math.sin(this.clock * 23 + 1.3);
     const r = shape.r * (0.75 + 0.25 * k);
@@ -81,7 +78,6 @@ export class FedFlame {
     this.mesh.visible = true;
   }
 
-  /** the nearest fire with a log still burning that this mesh can draw */
   private scan(s: SimState): void {
     this.target = null;
     const fed = s.things?.fed;

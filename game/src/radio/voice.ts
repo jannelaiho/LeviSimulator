@@ -12,7 +12,6 @@
 import type { Bank, InstId, DrumId } from "../audio/bank";
 import { rng } from "../audio/songs";
 
-/** vowel formants (Hz): a e i o u ä ö y */
 const VOW: [number, number, number][] = [
   [750, 1220, 2600],
   [480, 1900, 2550],
@@ -23,7 +22,6 @@ const VOW: [number, number, number][] = [
   [450, 1500, 2400],
   [300, 1650, 2200],
 ];
-/** Finnish-ish vowel frequencies (a, e, i, o, u, ä, ö, y) */
 const VW = [0.24, 0.17, 0.2, 0.1, 0.1, 0.1, 0.04, 0.05];
 const pickVowel = (x: number): number => {
   for (let i = 0; i < VW.length; i++) if ((x -= VW[i]) <= 0) return i;
@@ -57,7 +55,6 @@ function glottalWave(c: BaseAudioContext): PeriodicWave {
   return glottal;
 }
 
-/** The shared voice body: source -> 3 formants (+ noise) -> out. */
 class Tract {
   readonly out: GainNode;
   readonly f0: AudioParam;
@@ -95,7 +92,6 @@ class Tract {
       this.F.push(bp.frequency);
       this.nodes.push(bp, g);
     }
-    // a little of the raw source, low-passed (body)
     const body = c.createBiquadFilter();
     body.type = "lowpass";
     body.frequency.value = 900;
@@ -129,9 +125,7 @@ class Tract {
     try {
       this.osc.stop(at + 0.2);
       this.nsrc.stop(at + 0.2);
-    } catch {
-      /* already stopped */
-    }
+    } catch {}
     const all = [this.osc, this.nsrc, ...this.nodes, this.out];
     this.osc.onended = () => {
       for (const n of all) n.disconnect();
@@ -139,17 +133,13 @@ class Tract {
   }
 }
 
-// ------------------------------------------------------------------ presenters
-
 interface Syl {
   t: number;
   d: number;
   v: number;
-  /** consonant: 0 none, 1 fricative (s / h), 2 plosive (k / p / t), 3 nasal / liquid (m n l r) */
   c: number;
   f0: number;
   amp: number;
-  /** last syllable of a word (gap after it) */
   end: boolean;
 }
 
@@ -193,12 +183,11 @@ export function syllables(seed: number, dur: number, v: VoiceSpec, from = 0.25):
       }
       t += 0.025 + r() * 0.05;
     }
-    t += 0.28 + r() * 0.35; // breath
+    t += 0.28 + r() * 0.35;
   }
   return out;
 }
 
-/** A presenter's voice reading a syllable stream from `t0` (context time). Schedules ~0.6 s ahead. */
 export class Talker {
   private tract: Tract | null = null;
   private syl: Syl[] = [];
@@ -212,7 +201,6 @@ export class Talker {
     private level = 0.5,
   ) {}
 
-  /** speak a new stream starting at context time t0 (may be in the past: joins mid-sentence) */
   say(key: string, t0: number, seed: number, dur: number, v: VoiceSpec): void {
     this.hush(Math.max(this.c.currentTime, Math.min(t0, this.c.currentTime + 0.5)));
     this.key = key;
@@ -228,7 +216,6 @@ export class Talker {
     tr.f0.value = v.f0;
   }
 
-  /** stop talking (fade) at context time `at` */
   hush(at = this.c.currentTime): void {
     if (this.tract) this.tract.stop(at);
     this.tract = null;
@@ -249,7 +236,6 @@ export class Talker {
       const A = s.amp;
       tr.f0.setTargetAtTime(s.f0, T, 0.035);
       if (s.c === 2) {
-        // plosive: closure, burst, then the vowel
         tr.amp.setTargetAtTime(0, T - 0.02, 0.006);
         tr.nFreq.setValueAtTime(2200, T);
         tr.nAmp.setTargetAtTime(0.55 * A, T, 0.002);
@@ -264,7 +250,6 @@ export class Talker {
         tr.vowel(s.v, T + 0.05, this.form);
         tr.amp.setTargetAtTime(A, T + 0.06, 0.015);
       } else if (s.c === 3) {
-        // nasal / liquid: a low, closed formant first
         tr.amp.setTargetAtTime(0.45 * A, T, 0.012);
         for (let k = 0; k < 3; k++) tr.F[k].setTargetAtTime([260, 1100, 2400][k] * this.form, T, 0.012);
         tr.vowel(s.v, T + 0.045, this.form, 0.02);
@@ -273,20 +258,15 @@ export class Talker {
         tr.vowel(s.v, T, this.form);
         tr.amp.setTargetAtTime(A, T, 0.015);
       }
-      // syllable decay; silence after a word end
       tr.amp.setTargetAtTime(s.end ? 0 : 0.35 * A, T + s.d * 0.78, s.end ? 0.02 : 0.03);
     }
     if (this.i >= this.syl.length && this.syl.length && now > this.t0 + this.syl[this.syl.length - 1].t + 1) this.hush(now);
   }
 }
 
-// ------------------------------------------------------------------ singer
-
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
-/** debug: sung notes so far */
 export const singStats = { notes: 0 };
 
-/** The vocal line of a song (fed by SongPlayer.melHook). */
 export class Singer {
   private tract: Tract | null = null;
   private dbl: Tract | null = null;
@@ -309,12 +289,10 @@ export class Singer {
     this.out.connect(dest);
   }
 
-  /** set up for a song: m / f, the song's seed (vowel choice) */
   begin(voice: "m" | "f", seed: number): void {
     this.end();
     const c = this.c;
     this.form = voice === "f" ? 1.14 : 0.98;
-    // the generator's melodies sit around C5..C6: women an octave down, men two
     this.shift = voice === "f" ? -12 : -24;
     this.seed = seed;
     const pre = c.createGain();
@@ -323,7 +301,6 @@ export class Singer {
     db.out.gain.value = 0;
     tr.out.connect(pre);
     db.out.connect(pre);
-    // delayed vibrato (cents) on both
     const vib = (this.vib = c.createOscillator());
     vib.frequency.value = 5.4;
     const vg = (this.vibG = c.createGain());
@@ -333,7 +310,6 @@ export class Singer {
     vg.connect(db.detune);
     db.detune.value = 9;
     vib.start();
-    // presence + slap echo
     const pk = c.createBiquadFilter();
     pk.type = "peaking";
     pk.frequency.value = 3000;
@@ -354,7 +330,6 @@ export class Singer {
     this.lastEnd = 0;
   }
 
-  /** a melody note: true = sung (verse / chorus), false = leave it to the instrument */
   note(t: number, midi: number, dur: number, vel: number, kind: string): boolean {
     const tr = this.tract,
       db = this.dbl;
@@ -365,7 +340,6 @@ export class Singer {
     const v = pickVowel(r());
     const A = 0.55 + 0.45 * vel;
     const legato = t - this.lastEnd < 0.03;
-    // consonant onset on most notes
     const cons = !legato && r() < 0.7;
     if (cons) {
       tr.amp.setTargetAtTime(0.05, t - 0.03, 0.008);
@@ -396,9 +370,7 @@ export class Singer {
     if (this.vib) {
       try {
         this.vib.stop(at + 0.3);
-      } catch {
-        /* stopped */
-      }
+      } catch {}
       const nodes = [this.vib, ...this.nodes];
       this.vib.onended = () => {
         for (const n of nodes) n.disconnect();
@@ -413,7 +385,6 @@ export class Singer {
     return !!this.tract;
   }
 
-  /** sing a short fixed phrase (the ident): notes [midi, dur] from t */
   phrase(t: number, notes: [number, number][]): void {
     let x = t;
     for (const [m, d] of notes) {
@@ -422,8 +393,6 @@ export class Singer {
     }
   }
 }
-
-// ------------------------------------------------------------------ the ident sting
 
 function sample(c: BaseAudioContext, bank: Bank, out: AudioNode, id: InstId | DrumId, t: number, midi: number, dur: number, vel: number): void {
   const smp = bank.get(id);
@@ -448,7 +417,6 @@ function sample(c: BaseAudioContext, bank: Bank, out: AudioNode, id: InstId | Dr
   };
 }
 
-/** Station ident: drum hit, brass chord, a rising bell run and a held chord (about 3.2 s). Key from the seed. */
 export function sting(c: BaseAudioContext, bank: Bank, out: AudioNode, t: number, seed: number): number {
   const key = 55 + (seed % 5);
   sample(c, bank, out, "kickBig", t, 36, 0.3, 0.9);

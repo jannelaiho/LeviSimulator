@@ -9,7 +9,6 @@ import type { World } from "../types";
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
 export const BAND_ROLES = new Set(["band singer", "guitarist", "bassist", "drummer", "keyboardist"]);
 
-/** Parody setlist; style = procedural style id in interiors/audio.ts. */
 export const SETLIST: { name: string; style: string }[] = [
   { name: "Levi Levi Levi", style: "bandrock" },
   { name: "Sauna on kuuma (The Sauna Is Hot)", style: "humppa" },
@@ -33,7 +32,6 @@ export const BANTER = [
   "Hands up if you can't feel your toes!",
 ];
 
-/** Gig hours (game time): 21:00–01:00. */
 export function gigOn(hour: number): boolean {
   const h = ((hour % 24) + 24) % 24;
   return h >= 21 || h < 1;
@@ -48,7 +46,6 @@ export interface BandNow {
   next: { name: string; style: string };
 }
 
-/** What the band is doing right now (synced by wall clock). */
 export function bandNow(nowMs = Date.now()): BandNow {
   const sec = nowMs / 1000;
   const cyc = SONG_S + BREAK_S;
@@ -59,7 +56,6 @@ export function bandNow(nowMs = Date.now()): BandNow {
   return { idx, playing, t: playing ? t : t - SONG_S, song: SETLIST[idx], next: SETLIST[(idx + 1) % SETLIST.length] };
 }
 
-/** "Live tonight" poster on a stand next to the arena door (outdoors). */
 export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   const v = world.features.venues.find((q) => /areena|arena/i.test(q.name));
   if (!v) return;
@@ -97,7 +93,6 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
     grp.add(leg);
   }
   grp.add(board);
-  // beside the door, facing away from the building
   const dx = v.door[0] - v.x,
     dz = v.door[1] - v.z;
   const l = Math.hypot(dx, dz) || 1;

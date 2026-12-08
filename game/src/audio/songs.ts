@@ -28,24 +28,20 @@ export type GenreId =
   | "karaoke"
   | "reggae"
   | "latin"
-  | "jenkka" // the conga line's own tune
+  | "jenkka"
   | "ambient"
   | "joulu"
-  | "iskelma"; // Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
+  | "iskelma";
 
 export type SectionKind = "count" | "intro" | "verse" | "chorus" | "break" | "solo" | "outro";
 export interface Section {
   kind: SectionKind;
   bars: number;
-  /** first bar index of the section within the song */
   at: number;
-  /** 0..3 */
   energy: number;
-  /** key shift in semitones (karaoke-style lift in the last chorus) */
   shift: number;
 }
 interface Motif {
-  /** step (0..31 over two bars), length (steps), scale-degree offset from the chord root */
   s: Int8Array;
   l: Int8Array;
   d: Int8Array;
@@ -56,7 +52,6 @@ export interface Song {
   seed: number;
   title: string;
   bpm: number;
-  /** tonic pitch class 0..11 */
   key: number;
   minor: boolean;
   /** seconds per bar */
@@ -64,19 +59,15 @@ export interface Song {
   bars: number;
   dur: number;
   sections: Section[];
-  /** chord degree per bar (absolute song bar) */
   chords: Int8Array;
   lead: InstId;
   chord: InstId;
   bass: InstId;
   pad: InstId;
-  /** small per-song pattern variation 0..3 */
   v: number;
   live: boolean;
   motifs: { verse: Motif; chorus: Motif };
 }
-
-// ------------------------------------------------------------------ helpers
 
 export function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -96,50 +87,35 @@ const pick = <T>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.le
 const MAJ = [0, 2, 4, 5, 7, 9, 11];
 const MIN = [0, 2, 3, 5, 7, 8, 10];
 
-// ------------------------------------------------------------------ the bar context handed to genre patterns
-
 export interface Bar {
   song: Song;
   sec: Section;
-  /** bar within the section, bars in the section */
   k: number;
   len: number;
-  /** absolute bar */
   abs: number;
   r: () => number;
-  /** last bar of the section (fills), first bar of a section */
   fill: boolean;
   first: boolean;
-  /** chord degree of this bar */
   deg: number;
-  /** bass root (MIDI, ~E1..E2), next bar's bass root */
   root: number;
   next: number;
-  /** chord tones of this bar (MIDI, close voicing around 60), 3 or 4 notes */
   ch: number[];
-  /** drum hit at a 16th step (0..15, fractions allowed) */
   d(id: DrumId, step: number, vel?: number): void;
-  /** pitched note: step, MIDI, length in steps */
   n(inst: InstId, step: number, midi: number, len: number, vel?: number): void;
-  /** the bar's chord on an instrument, octave offset */
   c(inst: InstId, step: number, len: number, vel?: number, oct?: number): void;
-  /** the song's melody for this bar */
   mel(inst?: InstId, vel?: number, oct?: number): void;
-  /** scale note: degree (0-based, can exceed 6) from the bar's chord root, octave anchor */
   sc(deg: number, base: number): number;
 }
 
 interface Genre {
   name: string;
   bpm: [number, number];
-  /** probability of a minor key */
   minor: number;
   swing8?: number;
   swing16?: number;
   progs: number[][];
   progsMinor?: number[][];
   sevenths?: boolean;
-  /** bars per chord */
   harm?: number;
   phrase: number;
   leads: InstId[];
@@ -149,16 +125,12 @@ interface Genre {
   /** melody: note density verse / chorus (0..1), register */
   dens: [number, number];
   reg: number;
-  /** loudness trim (measured offline so genres sit within a few dB) */
   trim: number;
-  /** gap after a song (s) */
   gap: number;
   /** song length range (s) */
   len?: [number, number];
   bar(b: Bar): void;
 }
-
-// ------------------------------------------------------------------ shared pattern bits
 
 const fillSnare = (b: Bar, from: number, kit: DrumId = "snare") => {
   for (let s = from; s < 16; s++) b.d(s % 3 === 0 && from < 10 ? "tomHi" : kit, s, 0.45 + 0.5 * ((s - from) / (16 - from)));
@@ -182,7 +154,6 @@ const liveFill = (b: Bar) => {
   }
   return true;
 };
-/** big ending on the last bar of the outro: one long chord + crash */
 const ending = (b: Bar, inst: InstId, kick: DrumId = "kick") => {
   if (!(b.sec.kind === "outro" && b.fill)) return false;
   b.d(kick, 0, 1);
@@ -196,10 +167,7 @@ const crashOnFirst = (b: Bar, vel = 0.7) => {
   if (b.first && b.sec.energy >= 2) b.d("crash", 0, vel);
 };
 
-// ------------------------------------------------------------------ genres
-
 const G: Record<GenreId, Genre> = {
-  // après-ski party: four on the floor, disco octave bass, off-beat accordion / brass, sing-along tune
   schlager: {
     name: "Après-ski schlager",
     bpm: [118, 132],
@@ -252,7 +220,6 @@ const G: Record<GenreId, Genre> = {
       liveFill(b);
     },
   },
-  // humppa: fast two-beat, bass on 1 & 3, chord + snare on 2 & 4, clarinet / accordion runs
   humppa: {
     name: "Humppa",
     bpm: [176, 200],
@@ -297,7 +264,6 @@ const G: Record<GenreId, Genre> = {
       if (b.fill && kind !== "outro") fillSnare(b, 13, "snareSoft");
     },
   },
-  // accordion polka: oom-pah tuba on 8ths, accordion chords on the off-beats, accordion melody
   polka: {
     name: "Accordion polka",
     bpm: [108, 126],
@@ -331,7 +297,6 @@ const G: Record<GenreId, Genre> = {
       if (kind === "chorus") for (let i = 0; i < 16; i += 4) b.d("tamb", i + 2, 0.5);
     },
   },
-  // Finnish-tango-ish: minor, habanera bass, staccato chords, a wistful accordion / strings line
   tango: {
     name: "Tango",
     bpm: [100, 120],
@@ -360,7 +325,6 @@ const G: Record<GenreId, Genre> = {
       const s = b.song,
         kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
-      // habanera: dotted 8th + 16th + two 8ths
       b.n(s.bass, 0, b.root, 2.6, 1);
       b.n(s.bass, 3, b.root + 7, 0.9, 0.7);
       b.n(s.bass, 4, b.root + 7, 1.8, 0.8);
@@ -384,7 +348,6 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.9, kind === "chorus" ? 12 : 0);
     },
   },
-  // Euro dance: 4otf, off-beat octave bass, supersaw stabs, minor, big chorus lead, snare-roll build
   eurodance: {
     name: "Euro dance",
     bpm: [132, 142],
@@ -431,7 +394,6 @@ const G: Record<GenreId, Genre> = {
       if (kind === "chorus" || (kind === "break" && b.k >= b.len / 2)) b.mel(s.lead, 0.75, 12);
     },
   },
-  // techno: rolling 16th bass between the kicks, off-beat open hats, dub stabs, a pluck arp
   techno: {
     name: "Techno",
     bpm: [124, 130],
@@ -481,7 +443,6 @@ const G: Record<GenreId, Genre> = {
       }
     },
   },
-  // house: piano chords on the off-beats, organ-ish bass, shaker
   house: {
     name: "House",
     bpm: [120, 126],
@@ -523,7 +484,6 @@ const G: Record<GenreId, Genre> = {
       if (kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, 12);
     },
   },
-  // bossa lounge: rim clave, shaker, dotted bass, syncopated e-piano comping, flute / vibes melody
   lounge: {
     name: "Bossa lounge",
     bpm: [118, 136],
@@ -567,7 +527,6 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.75, kind === "chorus" ? 12 : 5);
     },
   },
-  // swing jazz trio: ride + feathered kick, walking bass, piano comping, vibes / piano lines
   jazz: {
     name: "Swing trio",
     bpm: [104, 150],
@@ -613,7 +572,6 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.7, kind === "chorus" || kind === "solo" ? 12 : 5);
     },
   },
-  // shop / kiosk background: soft bossa-lite with vibes and pads
   muzak: {
     name: "Muzak",
     bpm: [92, 108],
@@ -652,7 +610,6 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.7, 5);
     },
   },
-  // rock pub: driving kit, eighth-note bass, power chords and chugs, organ / lead guitar
   rockpub: {
     name: "Pub rock",
     bpm: [112, 148],
@@ -694,7 +651,7 @@ const G: Record<GenreId, Genre> = {
       }
       for (let i = 0; i < 16; i += 2) b.d(e >= 3 ? "ride" : "hatC", i, i % 4 ? 0.55 : 0.8);
       for (let i = 0; i < 16; i += 2) b.n(s.bass, i, b.root, 1.7, i % 4 ? 0.8 : 1);
-      const pr = b.ch[0] - 12; // power chords on the chord root
+      const pr = b.ch[0] - 12;
       if (kind === "verse" && !(s.v & 2)) for (let i = 0; i < 16; i += 2) b.n("gtrChug", i, pr - 12, 1.5, 0.7);
       else {
         b.n("gtrPower", 0, pr - 12, 7, 0.85);
@@ -706,7 +663,6 @@ const G: Record<GenreId, Genre> = {
       if (!liveFill(b) && b.fill && kind !== "outro") fillSnare(b, 12);
     },
   },
-  // shuffle boogie: 12-bar blues, piano left-hand boogie, swung kit
   boogie: {
     name: "Boogie",
     bpm: [130, 156],
@@ -746,7 +702,6 @@ const G: Record<GenreId, Genre> = {
       if (!liveFill(b) && b.fill && kind !== "outro") fillSnare(b, 13);
     },
   },
-  // "Lapland metal": double kick, chugging 16ths, power chords, lead guitar
   metal: {
     name: "Lapland metal",
     bpm: [140, 168],
@@ -793,7 +748,6 @@ const G: Record<GenreId, Genre> = {
       if (!liveFill(b) && b.fill && kind !== "outro") fillSnare(b, 12);
     },
   },
-  // karaoke backing track: pop / power ballad, piano + strings, a soft guide melody, a key change at the end
   karaoke: {
     name: "Karaoke backing",
     bpm: [72, 112],
@@ -845,7 +799,6 @@ const G: Record<GenreId, Genre> = {
       if (b.fill && e >= 2 && kind !== "outro") fillSnare(b, 12, "snareSoft");
     },
   },
-  // reggae one-drop: kick + rim on 3, guitar skank on the off-beats, organ bubble, melodic bass
   reggae: {
     name: "Reggae",
     bpm: [72, 84],
@@ -877,7 +830,6 @@ const G: Record<GenreId, Genre> = {
       b.d("rim", 8, 0.7);
       for (let i = 0; i < 16; i += 2) b.d("hatC", i, i % 4 ? 0.4 : 0.25);
       if (b.fill && kind !== "outro") b.d("snare", 14, 0.5);
-      // skank on beats 2 and 4 + organ bubble
       b.c("gtrMute", 4, 1, 0.8);
       b.c("gtrMute", 12, 1, 0.8);
       if (kind !== "intro") for (const i of [2, 3, 6, 7, 10, 11, 14, 15]) b.n("organ", i, b.ch[i % b.ch.length], 0.8, i % 2 ? 0.3 : 0.45);
@@ -901,7 +853,6 @@ const G: Record<GenreId, Genre> = {
       if (kind === "chorus" || kind === "solo" || kind === "verse") b.mel(s.lead, 0.7, kind === "chorus" ? 12 : 5);
     },
   },
-  // latin / cumbia: son clave, congas, guiro-ish shaker, piano montuno, anticipated bass
   latin: {
     name: "Latin",
     bpm: [92, 108],
@@ -939,7 +890,6 @@ const G: Record<GenreId, Genre> = {
       if (s.v & 1) b.d("cowbell", 0, 0.45), b.d("cowbell", 8, 0.4);
       b.d("kickSoft", 0, 0.6);
       b.d("kickSoft", 8, 0.5);
-      // tumbao bass: anticipations on the "and of 2" and beat 4
       b.n(s.bass, 6, b.root + 7, 5, 0.95);
       b.n(s.bass, 12, b.next, 4, 0.9);
       if (kind !== "intro" || b.k >= 1) {
@@ -952,9 +902,6 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.7, kind === "chorus" ? 12 : 5);
     },
   },
-  // letkajenkka-style conga tune: bouncy 4/4 at exactly the conga beat (player/emotes.ts CONGA_BPS = 2.2
-  // beats/s = 132 bpm), oom-pah bass, accordion "pah" on every off-beat 8th, the snare / clap on 2 & 4 (the kicks),
-  // and the jenkka "hop-hop-hop" stabs closing every 4-bar phrase. Original motifs only (generic polka / jenkka idiom).
   jenkka: {
     name: "Conga jenkka",
     bpm: [132, 132],
@@ -984,14 +931,12 @@ const G: Record<GenreId, Genre> = {
         e = b.sec.energy;
       if (ending(b, s.chord, "kickSoft")) return;
       crashOnFirst(b, 0.45);
-      const hop = b.k % 4 === 3 && kind !== "intro"; // the "hop-hop-hop" bar
-      // oom-pah: root / fifth on the beats 1 & 3, a walk-up into the next chord on the 4-and
+      const hop = b.k % 4 === 3 && kind !== "intro";
       b.n(s.bass, 0, b.root, 3, 1);
       if (!hop) b.n(s.bass, 8, b.r() < 0.7 ? b.root + 7 : b.root - 5, 3, 0.9);
       if (b.fill || b.r() < 0.25) b.n(s.bass, 14, b.next + (b.next > b.root ? -2 : 2), 1.6, 0.7);
       b.d("kickSoft", 0, 0.9);
       if (!hop) b.d("kickSoft", 8, 0.75);
-      // the kicks (2 & 4): snare + clap in the busy sections
       b.d("snare", 4, 0.62);
       b.d("snare", 12, hop ? 0.8 : 0.62);
       if (e >= 3 || s.v & 1) {
@@ -999,7 +944,6 @@ const G: Record<GenreId, Genre> = {
         b.d("clap", 12, 0.55);
       }
       for (let i = 2; i < 16; i += 4) b.d(kind === "chorus" ? "tamb" : "hatC", i, 0.45);
-      // accordion "pah" on every off-beat 8th (the bounce), short and dry
       if (kind !== "intro" || b.k >= 2) for (let i = 2; i < 16; i += 4) if (!(hop && i >= 8)) b.c(s.chord, i, 1.1, 0.72);
       if (hop)
         for (const i of [8, 10, 12]) {
@@ -1010,7 +954,6 @@ const G: Record<GenreId, Genre> = {
       else if (kind !== "intro" || b.k >= b.len - 2) b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
     },
   },
-  // Lapland ambient: slow pads, sub bass, sparse bell arpeggios, a shaker only when it lifts (src/radio)
   ambient: {
     name: "Lapland ambient",
     bpm: [68, 82],
@@ -1062,8 +1005,6 @@ const G: Record<GenreId, Genre> = {
       if (kind === "verse" || kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, kind === "chorus" ? 12 : 5);
     },
   },
-  // Christmas-style shuffle: sleigh-bell 8ths (tamb + shaker), brushed kit, walking bass, piano on 2 & 4, a
-  // glockenspiel doubling the tune in the chorus. Original motifs only (no carol melodies).
   joulu: {
     name: "Christmas shuffle",
     bpm: [104, 124],
@@ -1115,8 +1056,6 @@ const G: Record<GenreId, Genre> = {
       if (b.fill && kind !== "outro" && kind !== "intro") fillSnare(b, 13, "snareSoft");
     },
   },
-  // iskelmä ballad: a wistful Finnish schlager, minor more often than not, piano arpeggios in the verse, block
-  // chords + strings in the chorus, a steady soft kit
   iskelma: {
     name: "Iskelmä",
     bpm: [90, 108],
@@ -1181,8 +1120,6 @@ const G: Record<GenreId, Genre> = {
 export const GENRES = Object.keys(G) as GenreId[];
 export const genreName = (g: GenreId) => G[g].name;
 
-// ------------------------------------------------------------------ the generator
-
 const TITLE_A = [
   "Tunturi",
   "Lumi",
@@ -1211,7 +1148,6 @@ function genMotif(r: () => number, dens: number, sync: boolean): Motif {
     const strong = st % 8 === 0;
     const p = strong ? dens + 0.25 : st % 4 === 0 ? dens : st % 2 === 0 ? dens * (sync ? 0.8 : 0.5) : sync ? dens * 0.25 : 0;
     if (r() < p && !(st >= 28 && st % 16 >= 12)) {
-      // step size: mostly small intervals; chord tones on strong beats
       if (s.length) deg += pick(r, [-2, -1, -1, 1, 1, 2, 0, 3, -3]);
       if (strong) deg = Math.round(deg / 2) * 2;
       deg = Math.max(-3, Math.min(7, deg));
@@ -1268,7 +1204,6 @@ export interface SongOpts {
   target?: number;
 }
 
-/** Make a song: deterministic for (genre, seed, opts). */
 export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Song {
   const g = G[genre];
   const r = rng(Math.imul(seed, 7919) ^ hashStr(genre));
@@ -1282,7 +1217,6 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
   const live = !!opts.live;
   const sections = arrange(g, r, bars, live);
   const total = sections.reduce((a, s) => a + s.bars, 0);
-  // karaoke: the classic lift into the last chorus
   if (genre === "karaoke" && r() < 0.6) {
     const last = [...sections].reverse().find((s) => s.kind === "chorus");
     if (last) for (let i = sections.indexOf(last); i < sections.length; i++) sections[i].shift = r() < 0.5 ? 1 : 2;
@@ -1306,7 +1240,7 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
     genre !== "jenkka" &&
     genre !== "ambient" &&
     genre !== "joulu" &&
-    genre !== "iskelma"; // jenkka: straight 8ths; (radio) sung genres too
+    genre !== "iskelma";
   const song: Song = {
     id: `${genre}:${seed}`,
     genre,
@@ -1334,8 +1268,6 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
 export const genreTrim = (g: GenreId) => G[g].trim;
 export const genreGap = (g: GenreId) => G[g].gap;
 
-// ------------------------------------------------------------------ the player
-
 type NoteSrc = AudioBufferSourceNode & { g?: GainNode };
 const LANES = [0.15, 0.3, 0.5, 0.7, 0.85, 1];
 type Role = "drums" | "bass" | "chords" | "lead" | "pad";
@@ -1344,21 +1276,14 @@ const ROLE_GAIN: Record<Role, number> = { drums: 0.9, bass: 0.85, chords: 0.55, 
 const roleOf = (inst: InstId, s: Song): Role =>
   inst === s.bass || inst === "tuba" || inst.startsWith("bass") ? "bass" : inst === s.lead ? "lead" : inst === s.pad && inst !== s.chord ? "pad" : "chords";
 
-/** Live music nodes across all players (debug / leak check). */
 export const musicStats = { sources: 0, peak: 0 };
 
-/**
- * Plays one song at a time into `out`. Call tick() every frame; it schedules whole bars a little ahead.
- * Use start(song, t0) with t0 = context time of the song's bar 0 (may lie in the past: joins mid-song).
- */
 export class SongPlayer {
-  /** output (after the per-genre trim and a gentle glue compressor) */
   readonly out: GainNode;
   private inp: GainNode;
   song: Song | null = null;
   private t0 = 0;
   private nextBar = 0;
-  /** notes before this context time are dropped (joining mid-song / after a stop) */
   private gate = 0;
   private roles = new Map<Role, { bus: GainNode; lanes: GainNode[] }>();
   private live = new Set<NoteSrc>();
@@ -1368,7 +1293,6 @@ export class SongPlayer {
   private chTones = [0, 0, 0, 0];
   private curSec: Section | null = null;
   private trim = 1;
-  /** max simultaneous sources for this player (phones) */
   maxSources = 56;
   /**
    * melody notes (b.mel) are offered here first: return true to take the note (src/radio sings it) instead
@@ -1376,7 +1300,6 @@ export class SongPlayer {
    */
   melHook: ((t: number, midi: number, dur: number, vel: number, kind: SectionKind) => boolean) | null = null;
   private inMel = false;
-  /** called when the last bar of a song has been scheduled (t = its end time) */
   onEnd: ((song: Song, t: number) => void) | null = null;
   private ended = true;
 
@@ -1386,7 +1309,6 @@ export class SongPlayer {
   ) {
     this.out = ctx.createGain();
     this.inp = ctx.createGain();
-    // glue: evens out arrangement / instrument differences between songs (one compressor per player)
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -22;
     comp.knee.value = 10;
@@ -1394,7 +1316,7 @@ export class SongPlayer {
     comp.attack.value = 0.012;
     comp.release.value = 0.25;
     this.inp.connect(comp).connect(this.out);
-    this.out.gain.value = 1.4; // make-up
+    this.out.gain.value = 1.4;
     const self = this;
     const b: Bar = {
       get song() {
@@ -1428,7 +1350,7 @@ export class SongPlayer {
         self.inMel = !!self.melHook && (inst ?? b.song.lead) === b.song.lead;
         self.melody(inst ?? b.song.lead, vel, oct);
         self.inMel = false;
-      }, // inMel
+      },
       sc(deg, base) {
         return self.scale(b.deg + deg, base);
       },
@@ -1458,7 +1380,6 @@ export class SongPlayer {
     return x;
   }
 
-  /** Start a song whose bar 0 is at context time t0 (past = join mid-song). */
   start(song: Song, t0: number, fade = 0.25): void {
     const now = this.ctx.currentTime;
     this.stopNotes(now + fade);
@@ -1472,10 +1393,6 @@ export class SongPlayer {
     this.curSec = null;
   }
 
-  /**
-   * Queue the next song (or the same one again, looping) right after the current one without cutting
-   * its last notes: bar 0 at context time t0 (normally the old t0 + bars * barLen).
-   */
   chain(song: Song, t0: number): void {
     this.song = song;
     this.trim = genreTrim(song.genre);
@@ -1487,12 +1404,10 @@ export class SongPlayer {
     this.curSec = null;
   }
 
-  /** context time of bar 0 of the current song */
   get start0(): number {
     return this.t0;
   }
 
-  /** Stop scheduling and fade out what is playing. */
   stop(fade = 0.25): void {
     this.stopNotes(this.ctx.currentTime + fade);
     this.song = null;
@@ -1507,9 +1422,7 @@ export class SongPlayer {
           s.g.gain.setTargetAtTime(0, this.ctx.currentTime, Math.max(0.01, (at - this.ctx.currentTime) / 3));
         }
         s.stop(at);
-      } catch {
-        /* not started / already stopped */
-      }
+      } catch {}
     }
   }
 
@@ -1532,7 +1445,6 @@ export class SongPlayer {
     return best;
   }
 
-  /** Bars since the song started (fractional). */
   barPos(now = this.ctx.currentTime): number {
     return this.song ? Math.max(0, (now - this.t0) / this.song.barLen) : 0;
   }
@@ -1549,8 +1461,6 @@ export class SongPlayer {
       this.onEnd?.(s, this.t0 + s.bars * s.barLen);
     }
   }
-
-  // ---- scheduling internals
 
   private barT = 0;
   private stepLen = 0;
@@ -1590,7 +1500,6 @@ export class SongPlayer {
     return this.song!.key + this.shift;
   }
 
-  /** scale degree (from the tonic) -> MIDI in the register around `base` */
   private scale(deg: number, base: number): number {
     const s = this.song!;
     const sc = s.minor ? MIN : MAJ;
@@ -1600,7 +1509,6 @@ export class SongPlayer {
     while (tonic < base - 6) tonic += 12;
     while (tonic >= base + 6) tonic -= 12;
     let m = tonic + sc[d] + o * 12;
-    // minor keys: raise the leading tone over the V chord
     if (s.minor && d === 6 && this.bar.deg === 4) m += 1;
     while (m > base + 15) m -= 12;
     while (m < base - 9) m += 12;
@@ -1616,7 +1524,6 @@ export class SongPlayer {
     return m;
   }
 
-  /** close voicing of the bar's chord around 60 (7ths for jazzy genres, major V in minor keys, dominant 7ths in a boogie) */
   private voice(deg: number): void {
     const s = this.song!;
     const g = G[s.genre];
@@ -1632,7 +1539,7 @@ export class SongPlayer {
     for (let i = 0; i < n; i++) {
       const dd = deg + i * 2;
       let m = this.keyRoot() + sc[dd % 7] + Math.floor(dd / 7) * 12;
-      if (s.minor && deg === 4 && i === 1) m += 1; // harmonic-minor V
+      if (s.minor && deg === 4 && i === 1) m += 1;
       t.push(fold(m));
     }
     if (s.genre === "boogie") t.push(fold(this.keyRoot() + sc[deg % 7] + 10));
@@ -1648,12 +1555,11 @@ export class SongPlayer {
     const q = b.k % P;
     const base = G[s.genre].reg + oct;
     if (q === P - 1) {
-      // cadence: one long chord tone
       this.note(inst, 0, this.scale(b.deg + (b.r() < 0.6 ? 0 : 2), base), 12, vel);
       return;
     }
     const half = (b.k % 2) * 16;
-    const seq = q >= P / 2 && q < P / 2 + 2 ? 1 : 0; // sequence the motif up a step in the middle of the phrase
+    const seq = q >= P / 2 && q < P / 2 + 2 ? 1 : 0;
     for (let i = 0; i < m.s.length; i++) {
       const st = m.s[i] - half;
       if (st < 0 || st >= 16) continue;
@@ -1679,7 +1585,6 @@ export class SongPlayer {
       this.kickI = (this.kickI + 1) & 7;
     }
     if (this.song!.live) vel *= 0.85 + 0.3 * this.bar.r();
-    // nearest velocity lane
     let li = 0;
     for (let i = 1; i < LANES.length; i++) if (Math.abs(LANES[i] - vel) < Math.abs(LANES[li] - vel)) li = i;
     const src = this.src(id, 1);
@@ -1705,7 +1610,6 @@ export class SongPlayer {
     src.g = g;
     src.connect(g).connect(this.role(roleOf(inst, s)).bus);
     src.start(t);
-    // stop when silent (or at the end of a one-shot sample)
     const natural = t + (smp.buf.duration - 0.001) / rate;
     src.stop(smp.loop ? end + smp.rel * 6 : Math.min(natural, end + smp.rel * 6));
   }

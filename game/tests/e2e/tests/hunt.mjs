@@ -1,29 +1,19 @@
 // Hunting (offline): what the game makes of each kill. With a licence a hare is legal game and its meat can be
-// taken; the hunting party lets you join and a moose shot with them (and a permit) is legal; without a licence
-// a hare is poaching; a wolverine is protected; a reindeer is somebody's; a pistol only wounds a bear.
-// Where a shot is fired decides whether people hearing it matters: in the woods walkers 20-45 m away
 // (a snowshoe group pinned there) do not turn a legal hare or moose into a police matter; the same shot with the
-// same walkers in the village square, outside a bar, on a piste and beside a road still does; and a shot that
-// passes 3 m from a person is an offence even in the woods.
-//
-// Shots are aimed, not fired from the hip: the test points the game camera at the animal from 3 m away on the
-// player's line of fire and fires down the crosshair (the game's own aimed-fire path), so trees, slopes and
-// spread cannot make a shot miss. A shot that still fails is repeated.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
-await page.routeWebSocket(/.*/, (ws) => ws.close()); // offline: state.time is ours, nobody else in the woods
+await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page);
 
-const SPOT = { x: -1294, z: -914 }; // forest west of the village
+const SPOT = { x: -1294, z: -914 };
 const hunt = () =>
   page.evaluate(() => {
     const L = window.__levi;
     return { ...L.hunt.debug(), heat: +(L.state.brawl?.heat ?? 0).toFixed(1) };
   });
 const logged = (h, re) => h.log.some((l) => re.test(l));
-/** in-page: the hunt log has an entry matching the source of `re` */
 const untilLogged = (re, timeout = 5000) => until(page, (src) => window.__levi.hunt.debug().log.some((l) => new RegExp(src).test(l)), re.source, timeout);
 
 /**
@@ -40,7 +30,6 @@ async function reset(at) {
       s.time = 12 * 60;
       s.stats.money = 2000;
       L.forest.clear();
-      // a bear left from an earlier case (the wounded one charges) would walk into the next case's line of fire
       for (const b of L.npcs.bears.list) b.active = false;
       if (s.brawl) s.brawl.heat = 0;
       if (s.wanted) Object.assign(s.wanted, { phase: "none", level: 0, unseen: 0, t: 0, handoff: null, bust: null });
@@ -85,7 +74,6 @@ async function reset(at) {
   );
   return to;
 }
-/** Buy the gun and a box of ammunition, draw it. */
 async function arm(w) {
   await page.evaluate((w) => {
     const L = window.__levi;
@@ -93,11 +81,6 @@ async function arm(w) {
   }, w);
   return (await until(page, (w) => window.__levi.crime.guns.drawn() === w, w, 5000)) === true;
 }
-/**
- * Aimed shots at a target until the hunt log has an entry matching `done` (or `max` shots are gone).
- * target: { animal: kind } (small forest animal, held still) | { reindeer: true } | { bear: true } | { moose: true }.
- * Returns { shots, hits: [what each shot hit], found }.
- */
 const fire = (target, done, max = 6) =>
   page.evaluate(
     async ({ target, done, max }) => {
@@ -114,16 +97,15 @@ const fire = (target, done, max = 6) =>
           if (a) {
             a.v = 0;
             a.state = "stand";
-          } // hold still
+          }
           return a ? (a.body ?? a) : null;
         }
         if (target.reindeer) return near(L.npcs.bodies.filter((b) => b.role === "reindeer" && b.active !== false && !b.fight));
         if (target.bear) return near(L.npcs.bears.list.filter((b) => b.active && b.state !== "killed"));
         if (target.moose) return near(L.npcs.moose.list.filter((m) => m.active && m.state !== "killed"));
-        if (target.point) return { x: target.point.x, y: L.world.heightAt(target.point.x, target.point.z), z: target.point.z, h: 0.3 }; // a patch of snow
+        if (target.point) return { x: target.point.x, y: L.world.heightAt(target.point.x, target.point.z), z: target.point.z, h: 0.3 };
         return null;
       };
-      // who the game counts as a witness of a shot: anyone but animals and hunters within 50 m (or the village)
       const heard = new Set();
       const witnesses = () => {
         if (L.world.venueNear(p.x, p.z, 170)) heard.add("the village");
@@ -142,14 +124,13 @@ const fire = (target, done, max = 6) =>
         found = false,
         last = null;
       for (let i = 0; i < max && !ok(); i++) {
-        // the gun cycles or reloads; an empty magazine is reloaded first, as its trigger would only start the reload
         for (let f = 0; f < 400; f++) {
           const st = g.debug();
           if (st.cd <= 0 && !st.reloading && st.loaded !== 0) break;
           if (st.loaded === 0 && !st.reloading) g.reloadKey();
           await frame();
         }
-        window.__pin?.(); // walkers pinned where the case wants them
+        window.__pin?.();
         await frame();
         await frame();
         const b = find();
@@ -158,7 +139,6 @@ const fire = (target, done, max = 6) =>
           continue;
         }
         found = true;
-        // turn to it; camera on the line of fire, 3 m short of it, looking at the middle of the body
         const dx = b.x - p.x,
           dz = b.z - p.z,
           d = Math.hypot(dx, dz) || 1;
@@ -172,10 +152,7 @@ const fire = (target, done, max = 6) =>
         cam.lookAt(b.x, b.y + h * 0.5, b.z);
         cam.updateMatrixWorld(true);
         witnesses();
-        g.aim = 1; // shouldered: the shot goes down the crosshair
-        // the shot flies from the chest, not the camera: a trunk between you and it eats every round (the spot
-        // is picked away from people, so the forest in between changes run to run). Step aside like a hunter would
-        // (up to ±3 m, sideways to the line of fire) until the line is clear.
+        g.aim = 1;
         if (target.animal || target.moose || target.bear) {
           const clear = () => {
             const sv = g.solve();
@@ -211,9 +188,7 @@ const fire = (target, done, max = 6) =>
     },
     { target, done: done.source, max },
   );
-/** in the woods nobody's hearing makes a legal shot a crime: no heat, unconditionally */
 const quiet = (r, h) => h.heat === 0;
-/** Heat reaches the sim a step after the kill is judged: wait for it. */
 const heatOver = (n) => until(page, (n) => (window.__levi.state.brawl?.heat ?? 0) > n, n, 5000);
 const told = (r) =>
   `${r.shots} shot${r.shots === 1 ? "" : "s"}: ${r.hits.join(", ") || "none"}${r.heard.length ? `; heard by ${r.heard.join(", ")}` : ""}; place ${r.place || "?"}${r.danger ? `, endangering ${r.danger}` : ""}`;
@@ -246,7 +221,7 @@ async function walkers(to, rel) {
       });
       window.__pin = () => {
         sc.c = 1;
-        sc.st = 0; // the guide has stopped to point out tracks
+        sc.st = 0;
         sc.people.forEach((q, i) => {
           const w = at[i % at.length];
           q.x = q.tx = w.x + (i >= at.length ? 1.5 : 0);
@@ -265,9 +240,7 @@ const unpin = () =>
   page.evaluate(() => {
     window.__pin = null;
   });
-/** the people the shot counted as within earshot (50 m) include the pinned walkers */
 const walkersHeard = (r) => r.heard.some((w) => /^(guide|snowshoer) /.test(w));
-/** where the next shot goes: 14 m ahead of the player */
 const ahead = () =>
   page.evaluate(() => {
     const p = window.__levi.state.player;
@@ -278,8 +251,7 @@ const BEHIND = [
   { d: 30, a: 2.2 },
   { d: 38, a: -2.4 },
   { d: 44, a: 1.7 },
-]; // 20-45 m, off the line of fire
-/** Spawn a small animal `dist` m away and wait until it stands there. */
+];
 async function spawn(kind, dist) {
   await page.evaluate(([kind, dist]) => window.__levi.forest.spawnNear(kind, dist), [kind, dist]);
   return until(page, (kind) => window.__levi.npcs.forest.animals.some((a) => a.active && a.kind === kind), kind, 5000);
@@ -305,7 +277,6 @@ check(
 );
 await unpin();
 await shot(page, "hare");
-// walk up to the carcass and take it (E)
 const carcass = await page.evaluate(() => {
   const L = window.__levi,
     p = L.state.player;
@@ -339,7 +310,6 @@ if (carcass) {
 h = await hunt();
 check(logged(h, /^take hare .* legal$/) && h.meat > 0, `took the hare: ${h.meat} kg of game (log: ${h.log.filter((l) => /hare/.test(l)).join(" | ")})`);
 
-// ---- 2. the hunting party: join with a moose permit, shoot the bull they drive across
 await reset();
 await page.evaluate(() => {
   const L = window.__levi;
@@ -369,7 +339,6 @@ if (hunter) {
     hunter,
     5000,
   );
-  // E to the nearest hunter (they walk: face them again on every try)
   for (let i = 0; i < 8 && !(await until(page, () => window.__levi.hunt.debug().joined, null, 400)); i++)
     await page.evaluate(() => {
       const L = window.__levi,
@@ -387,13 +356,10 @@ if (hunter) {
 h = await hunt();
 check(h.joined && logged(h, /^joined$/), "joined the hunting party (E to a hunter)");
 await shot(page, "party");
-// face away from the party first: joining faced a hunter, and a bull driven out right behind them would
-// be a shot past a person (the game calls that endangerment)
 await page.evaluate(() => {
   const L = window.__levi,
     p = L.state.player;
   const hs = L.npcs.forest.people.filter((q) => q.active && q.body.role === "hunter");
-  // the heading (of 32) furthest in angle from every hunter: forward = (-sin y, -cos y)
   let best = p.yaw,
     bestA = -1;
   for (let k = 0; k < 32; k++) {
@@ -413,8 +379,7 @@ await page.evaluate(() => {
   p.yaw = best;
   L.rig.yaw = best;
 });
-// and let the line form abreast (src/npc/forestLife.ts stepJoined): nobody within 35 degrees of the muzzle
-await page.waitForTimeout(1500); // the NPC side picks up the new heading, the party turns with it
+await page.waitForTimeout(1500);
 await until(
   page,
   () => {
@@ -453,7 +418,6 @@ await unpin();
 check(h.meat > 2.5, `a share of the moose meat (${h.meat} kg of game now)`);
 await shot(page, "moose");
 
-// ---- 3. no licence: the same hare is poaching
 await reset();
 await page.evaluate(() => window.__levi.hunt.reset());
 check(!(await hunt()).licensed && (await arm("shotgun")), "no licence, shotgun drawn");
@@ -463,7 +427,6 @@ await heatOver(10);
 h = await hunt();
 check(logged(h, /^nolicence hare/) && h.heat > 10, `hare without a licence is poaching (${told(r)}; heat ${h.heat})`);
 
-// ---- 4. protected: a wolverine, licence or not
 await reset();
 await page.evaluate(() => window.__levi.hunt.licence());
 check(await arm("rifle"), "licence again, rifle drawn");
@@ -474,7 +437,6 @@ h = await hunt();
 check(logged(h, /^protected wolverine/) && h.heat > 50, `wolverine is protected: heavy heat (${told(r)}; heat ${h.heat})`);
 await shot(page, "wolverine");
 
-// ---- 5. somebody's reindeer
 const deer = await page.evaluate(() => {
   const L = window.__levi,
     p = L.state.player;
@@ -496,7 +458,6 @@ if (deer) {
   );
 }
 
-// ---- 6. a bear and a pistol: wounded, not dead
 await reset();
 check(await arm("pistol"), "pistol drawn");
 await page.evaluate(() => void window.__levi.npcs.spawnBear(14));
@@ -513,7 +474,6 @@ check(
 );
 await shot(page, "bear");
 
-// ---- 7. (huntheat) the place decides: the same shot with the same walkers around, in settled places = the police
 const places = await page.evaluate(() => {
   const L = window.__levi,
     f = L.world.features,
@@ -537,7 +497,6 @@ const places = await page.evaluate(() => {
       break;
     }
   }
-  // beside the main road, as near the village as it gets without being in it
   let best = 1e9;
   for (const rd of f.roads) {
     if (rd.kind !== "main") continue;
@@ -567,7 +526,6 @@ for (const [name, at] of Object.entries(places)) {
 }
 check(Object.keys(places).length === 4, `settled places found: ${Object.keys(places).join(", ")}`);
 
-// ---- 8. (huntheat) in the woods, nobody near: no heat; a walker 3 m beside the line of fire: endangerment
 await reset();
 await arm("shotgun");
 let tgt = await ahead();

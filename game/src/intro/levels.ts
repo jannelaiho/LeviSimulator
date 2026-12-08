@@ -1,7 +1,4 @@
 // Debug only (loaded by window.__introLevels with ?debug, never by the game): renders the intro's
-// sound offline through the same IntroAudio code and the game's own master chain (src/audio/engine.ts limiter
-// + soft clipper), and measures it. Also renders the game's own one-shots and a venue song at the game's
-// levels for comparison. Returns plain numbers (dBFS).
 import { Engine, DEFAULT_SETTINGS } from "../audio/engine";
 import { Bank } from "../audio/bank";
 import { playRecipe } from "../audio/sfx";
@@ -51,7 +48,6 @@ function stat(buf: AudioBuffer, t0: number, t1: number): Stat {
 
 const SETTINGS = { ...DEFAULT_SETTINGS };
 
-/** Render the whole intro offline. mode: which stems sound, and whether through the game's limiter. */
 async function renderIntro(cues: Cue[], segs: MusicSeg[], total: number, mode: "music" | "sfx" | "mix" | "out", score: Score): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * (total + 1.5)), SR);
   const e = new Engine(ctx);
@@ -75,7 +71,6 @@ async function renderIntro(cues: Cue[], segs: MusicSeg[], total: number, mode: "
   return ctx.startRendering();
 }
 
-/** One intro one-shot alone, at the bus levels the intro uses. */
 async function renderCue(c: Cue): Promise<AudioBuffer> {
   const len = (c.dur ?? 1) + 3;
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * len), SR);
@@ -85,7 +80,6 @@ async function renderCue(c: Cue): Promise<AudioBuffer> {
   return ctx.startRendering();
 }
 
-/** One of the game's own one-shots, through the game's sfx bus + master levels. */
 async function renderGameSfx(name: string): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * 3), SR);
   const e = new Engine(ctx);
@@ -96,7 +90,6 @@ async function renderGameSfx(name: string): Promise<AudioBuffer> {
   return ctx.startRendering();
 }
 
-/** A game venue song (the level src/audio/offline.ts renderSong calls typical inside a venue), music bus + master. */
 async function renderGameSong(): Promise<AudioBuffer> {
   const secs = 12;
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * secs), SR);
@@ -138,11 +131,9 @@ export async function measure(
     out: stat(out, s.start, s.start + s.dur),
   }));
   const whole = { music: stat(music, 0, total), sfx: stat(sfx, 0, total), mix: stat(mix, 0, total), out: stat(out, 0, total) };
-  // ducking: music RMS in the 0.25 s before each key hit vs. the 0.3 s after it
   const duck: Record<string, unknown>[] = [];
   for (const c of cues)
     if (["thud", "splash", "shutter", "boom", "brake", "crunch", "snore", "siren", "chime", "rip", "chirp"].includes(c.sfx) || c.duck) {
-      // music under the hit vs. the same stretch one bar later (the groove is steady bar to bar)
       const bar = (4 * 60) / 145;
       const pre = stat(music, c.t + 0.04, c.t + 0.2).rms,
         post = stat(music, c.t + bar + 0.04, c.t + bar + 0.2).rms;
@@ -154,7 +145,6 @@ export async function measure(
         dip: Math.round((pre - post) * 10) / 10,
       });
     }
-  // each one-shot alone (first cue of each kind, with its intro duration and volume)
   const seen = new Set<string>();
   const oneShots: Record<string, Stat & { dur: number }> = {};
   for (const c of cues) {

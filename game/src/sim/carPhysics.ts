@@ -14,27 +14,21 @@ export interface Body {
   yaw: number;
   vx: number;
   vz: number;
-  /** yaw rate rad/s */
   w: number;
-  /** kg; Infinity = immovable */
   m: number;
   len: number;
   wid: number;
 }
 
 export interface Contact {
-  /** unit normal pointing from B towards A */
   nx: number;
   nz: number;
   depth: number;
-  /** contact point (world) */
   cx: number;
   cz: number;
 }
 
-/** Vehicle masses (kg). */
 export const MASS: Record<string, number> = { car: 1400, van: 2000, taxi: 1600, pickup: 1900, police: 2300, snowmobile: 320, kicksled: 90, snowcat: 8500 };
-/** NPC traffic types (src/npc/vehicles.ts): car, taxi, bus, snowmobile, plough, groomer, police van. */
 export const NPC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
 export const NPC_LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
 export const NPC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0];
@@ -59,7 +53,6 @@ function corners(b: Body, out: number[]): void {
     }
 }
 
-/** depth of point (px, pz) inside box b (>0 inside), as min distance to its faces */
 function inside(b: Body, px: number, pz: number): number {
   const dx = px - b.x,
     dz = pz - b.z;
@@ -68,7 +61,6 @@ function inside(b: Body, px: number, pz: number): number {
   return Math.min(b.len / 2 - Math.abs(lf), b.wid / 2 - Math.abs(lr));
 }
 
-/** SAT test of two oriented boxes. Null when apart. */
 export function obbContact(a: Body, b: Body): Contact | null {
   const dx = b.x - a.x,
     dz = b.z - a.z;
@@ -90,12 +82,11 @@ export function obbContact(a: Body, b: Body): Contact | null {
     if (o <= 0) return null;
     if (o < best) {
       best = o;
-      const sg = d > 0 ? -1 : 1; // from B towards A
+      const sg = d > 0 ? -1 : 1;
       nx = ux * sg;
       nz = uz * sg;
     }
   }
-  // contact point: corners of one box inside the other (averaged), else the midpoint
   corners(a, VA);
   corners(b, VB);
   let cx = 0,
@@ -118,7 +109,6 @@ export function obbContact(a: Body, b: Body): Contact | null {
     cx /= n;
     cz /= n;
   } else {
-    // edge on edge: the deepest point of B along the normal, pulled half the depth back
     let bestD = -Infinity;
     for (let i = 0; i < 8; i += 2) {
       const dd = (VB[i] - b.x) * nx + (VB[i + 1] - b.z) * nz;
@@ -132,15 +122,10 @@ export function obbContact(a: Body, b: Body): Contact | null {
   return { nx, nz, depth: best, cx, cz };
 }
 
-/**
- * Separate and exchange impulses at the contact. Returns the closing speed along the normal (m/s, 0 if they
- * were already separating) — use it for damage / sound.
- */
 export function resolve(a: Body, b: Body, c: Contact, e = 0.2, mu = 0.35): number {
   const ia = a.m === Infinity ? 0 : 1 / a.m,
     ib = b.m === Infinity ? 0 : 1 / b.m;
   if (ia + ib === 0) return 0;
-  // positional correction by inverse mass
   const k = (c.depth * 0.9) / (ia + ib);
   a.x += c.nx * k * ia;
   a.z += c.nz * k * ia;
@@ -159,7 +144,6 @@ export function resolve(a: Body, b: Body, c: Contact, e = 0.2, mu = 0.35): numbe
   const ran = raz * c.nx - rax * c.nz,
     rbn = rbz * c.nx - rbx * c.nz;
   const j = (-(1 + e) * vn) / (ia + ib + ran * ran * Ia + rbn * rbn * Ib);
-  // friction along the contact tangent
   const tx = -c.nz,
     tz = c.nx;
   const vt = pvx * tx + pvz * tz;

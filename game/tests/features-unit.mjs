@@ -1,8 +1,4 @@
 // Node unit checks for the feature mechanism (src/features): mount order from `after`, publishing, flags,
-// hook order within a phase, and the startup errors for a cycle or a missing name. Also checks the real
-// feature files: unique ids, and every `after` names a feature or a system main.ts publishes.
-//   node tests/features-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -37,7 +33,6 @@ const throws = (fn, re, m) => {
   }
 };
 
-// ---- resolve.ts
 const n = (id, ...after) => ({ id, after });
 ok(
   topoOrder([n("a"), n("b"), n("c")])
@@ -63,7 +58,6 @@ ok(nextReady([n("a", "x")], new Set(), () => false) === null, "nextReady: nothin
 ok(/"a" needs "nope"/.test(diagnose([n("a", "nope")], new Set(["a"]))), "diagnose: missing name");
 ok(/cycle/.test(diagnose([n("a", "b"), n("b", "a")], new Set(["a", "b"]))), "diagnose: cycle");
 
-// ---- host.ts
 const core = () => ({ debugOn: false });
 const trace = [];
 const feat = (id, after, extra = {}) => defineFeature(id, { after, mount: (ctx) => (trace.push(id), extra.mount ? extra.mount(ctx) : undefined) });
@@ -109,7 +103,6 @@ const feat = (id, after, extra = {}) => defineFeature(id, { after, mount: (ctx) 
 }
 throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined twice/, "duplicate feature id");
 {
-  // hooks: in mount order, moved by `after`; a throwing hook is dropped, the others keep running
   const ran = [];
   const hook = (id, after, opts) => defineFeature(id, { after, mount: (ctx) => ctx.onFrame("sky", () => ran.push(id), opts) });
   const host = new FeatureHost(
@@ -149,7 +142,6 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   throws(() => new FeatureHost([hook("q", [], { after: ["nobody"] })], core()).start(), /unknown feature "nobody"/, "hook after an unknown feature");
 }
 {
-  // one feature, several hooks in one phase: registration order kept, and `after` waits for all of them
   const ran = [];
   const host = new FeatureHost(
     [
@@ -187,7 +179,6 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   ok(done.join() === "3,2,1", "dispose runs newest first");
 }
 
-// ---- the real feature files: ids unique, `after` names known (feature ids or names main.ts publishes)
 const files = [];
 const walk = (d) => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -210,8 +201,6 @@ for (const f of files) {
   for (const m of src.matchAll(/after: \[([^\]]*)\]/g)) for (const a of m[1].matchAll(/"(\w+)"/g)) afters.push([path.relative(ROOT, f), a[1]]);
 }
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
-// ctx.get() at mount time only works for names in the feature's own `after` (the one before `mount(`, not a
-// hook's). Code after the first `.then(` runs later, once a lazily loaded chunk arrives, so it is not counted.
 const unlisted = [];
 for (const f of files) {
   const src = fs.readFileSync(f, "utf8");

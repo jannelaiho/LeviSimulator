@@ -36,22 +36,18 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
   canvas.addEventListener(
     "webglcontextlost",
     (e) => {
-      e.preventDefault(); // allows webglcontextrestored
+      e.preventDefault();
       try {
         save();
-      } catch {
-        /* keep going */
-      }
+      } catch {}
       const list = [...losses(), Date.now()];
       try {
         localStorage.setItem(LOST_KEY, JSON.stringify(list));
         if (list.length >= 2) {
-          localStorage.setItem(MIN_GFX_KEY, "1"); // lowest settings from now on (ui/device.ts LOW_END, render/budget.ts)
+          localStorage.setItem(MIN_GFX_KEY, "1");
           localStorage.setItem("levisim.gfx", "low");
         }
-      } catch {
-        /* private mode: no memory, still reload once */
-      }
+      } catch {}
       console.warn(`[gfx] WebGL context lost (${list.length} in 10 min)`);
       if (list.length >= 3) {
         show(

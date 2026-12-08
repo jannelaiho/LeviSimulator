@@ -168,7 +168,6 @@ export const LOOT_WEAPONS: Record<LootWeaponId, WeaponDef> = {
     blood: 0.5,
   },
   slingshot: {
-    // dur = pebbles left (src/loot/index.ts fires them; a swing is only the fallback indoors)
     name: "Slingshot",
     a: "a slingshot",
     dmg: 0.5,
@@ -204,7 +203,6 @@ export const LOOT_WEAPONS: Record<LootWeaponId, WeaponDef> = {
   },
 };
 
-/** throw physics (src/player/throwProps.ts THROW) */
 export const LOOT_THROW: Record<LootWeaponId, ThrowDef> = {
   hockey: { mass: 0.6, vmin: 8, vmax: 17, drag: 0.01, bounce: 0.3, mu: 0.4, big: false, elev: 0.3, spin: 6, charge: 0.7, snd: "wood" },
   pan: { mass: 1.4, vmin: 7, vmax: 14, drag: 0.02, bounce: 0.3, mu: 0.5, big: false, elev: 0.34, spin: 8, charge: 0.7, snd: "metal" },
@@ -217,27 +215,20 @@ export const LOOT_THROW: Record<LootWeaponId, ThrowDef> = {
   slingshot: { mass: 0.2, vmin: 8, vmax: 15, drag: 0.02, bounce: 0.3, mu: 0.5, big: false, elev: 0.3, spin: 8, charge: 0.6, snd: "wood" },
   pebble: { mass: 0.05, vmin: 20, vmax: 29, drag: 0.004, bounce: 0.3, mu: 0.4, big: false, elev: 0.12, spin: 4, charge: 0.4, snd: "can" },
 };
-/** launch speed (m/s) for the simple throw (src/player/throwArc.ts throwSpeed) */
 export const LOOT_THROW_SPEED: Partial<Record<LootWeaponId, number>> = { pebble: 29, mug: 16, ice: 15, log: 12 }; // pebble under the throw relay's 30 m/s cap (protocol.ts THROWN_SPEED_CM)
 export const LOOT_THROW_DRAG: Partial<Record<LootWeaponId, number>> = { pebble: 0.003, mug: 0.011, ice: 0.01, log: 0.02 };
-
-// ---------------------------------------------------------------- pocket things
 
 export const POCKET_IDS = ["thermos", "sausage", "pulla", "headlamp", "binoculars", "firecrackers", "wallet", "skipass", "warmers", "sled"] as const;
 export type PocketId = (typeof POCKET_IDS)[number];
 export const isPocketId = (v: unknown): v is PocketId => typeof v === "string" && (POCKET_IDS as readonly string[]).includes(v);
-/** how many small things fit in your pockets (each shows as an equipment-wheel slot) */
 export const POCKET_MAX = 2;
 
 export interface PocketDef {
   name: string;
   a: string;
   icon: string;
-  /** uses (cups, packs…); 0 = not used up (a tool) */
   uses: number;
-  /** wheel sub-line verb */
   verb: string;
-  /** the pick-up line */
   found: string;
 }
 
@@ -303,7 +294,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   },
 };
 
-/** who loses wallets (the owner you can return it to: an NPC with this role) */
 export const WALLET_OWNERS: readonly { role: string; label: string; name: string }[] = [
   { role: "instructor", label: "ski instructor", name: "Marjatta" },
   { role: "tourist", label: "tourist", name: "Dieter" },
@@ -313,14 +303,10 @@ export const WALLET_OWNERS: readonly { role: string; label: string; name: string
   { role: "partier", label: "party animal", name: "Jani" },
 ];
 
-// ---------------------------------------------------------------- what turns up where
-
-/** everything a loot spot can hold: a weapon (crime.weapon), a pocket thing, a bufo card pack, a flare pistol + 1 flare */
 export type LootKind = LootWeaponId | "pole" | "shovel" | PocketId | "cards" | "flare";
 
 export type SpotCat = "fire" | "cabin" | "bar" | "lift" | "top" | "ice" | "road" | "rental" | "roof" | "forest" | "door";
 
-/** per category: chance a spot is stocked on a given day, and what it holds (weights) */
 export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = {
   fire: {
     p: 0.65,
@@ -442,7 +428,6 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
   },
 };
 
-/** Display name / article for any loot kind ("a frozen pike"). */
 export function lootName(k: LootKind, weapons: Record<WeaponId, WeaponDef>): { name: string; a: string } {
   if (k === "cards") return { name: "Bufo card pack", a: "a sealed bufo card pack" };
   if (k === "flare") return { name: "Flare pistol", a: "an orange flare pistol (one flare)" };

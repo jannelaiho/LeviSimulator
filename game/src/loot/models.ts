@@ -28,17 +28,16 @@ const mesh = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, o?: { opa
 };
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** A found weapon (grip at `grip`, pointing along +y). Unknown ids get a plain stick. */
 export function lootWeaponModel(id: string): WeaponModel {
   const g = new THREE.Group();
   switch (id as LootWeaponId) {
     case "hockey": {
       g.add(mesh(new THREE.BoxGeometry(0.032, 1.42, 0.022), "#c9a36a", 0, 0.71));
-      g.add(mesh(new THREE.BoxGeometry(0.036, 0.22, 0.026), "#1b1b1f", 0, 0.12)); // grip tape
+      g.add(mesh(new THREE.BoxGeometry(0.036, 0.22, 0.026), "#1b1b1f", 0, 0.12));
       const blade = mesh(new THREE.BoxGeometry(0.3, 0.075, 0.016), "#1b1b1f", 0.13, 1.44);
       blade.rotation.z = -0.15;
       g.add(blade);
-      return { obj: g, grip: new THREE.Vector3(0, 0.1, 0), axis: Y, rest: "flat" }; // lying down: leaning put the blade in the air
+      return { obj: g, grip: new THREE.Vector3(0, 0.1, 0), axis: Y, rest: "flat" };
     }
     case "pan": {
       g.add(mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.3, 6), "#2b2b30", 0, 0.15));
@@ -74,7 +73,6 @@ export function lootWeaponModel(id: string): WeaponModel {
       return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "flat" };
     }
     case "cone": {
-      // held by the tip, the base out
       const c = mesh(new THREE.ConeGeometry(0.14, 0.5, 12, 1, true), "#ff6a13", 0, 0.25);
       c.rotation.x = Math.PI;
       const band = mesh(new THREE.CylinderGeometry(0.068, 0.095, 0.08, 12, 1, true), "#f4f4f4", 0, 0.25);
@@ -93,7 +91,7 @@ export function lootWeaponModel(id: string): WeaponModel {
         g.add(fl);
       }
       g.add(mesh(new THREE.CylinderGeometry(0.06, 0.02, 0.06, 8), "#d21a1a", 0, 1.33));
-      return { obj: g, grip: new THREE.Vector3(0, 0.04, 0), axis: Y, rest: "flat" }; // lying down, not cutter-up
+      return { obj: g, grip: new THREE.Vector3(0, 0.04, 0), axis: Y, rest: "flat" };
     }
     case "mug": {
       g.add(mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.085, 10), "#b8bcc0", 0, 0.05));
@@ -127,7 +125,6 @@ export function lootWeaponModel(id: string): WeaponModel {
   }
 }
 
-/** A pocket thing / card pack lying in the snow (bottom at y = 0). */
 export function pocketModel(id: PocketId | "cards"): THREE.Group {
   const g = new THREE.Group();
   switch (id) {
@@ -181,7 +178,7 @@ export function pocketModel(id: PocketId | "cards"): THREE.Group {
     }
     case "wallet":
       g.add(mesh(new THREE.BoxGeometry(0.11, 0.02, 0.08), "#5a3a22", 0, 0.01));
-      g.add(mesh(new THREE.BoxGeometry(0.06, 0.004, 0.04), "#e8e2d0", 0.02, 0.022, 0)); // a card sticking out
+      g.add(mesh(new THREE.BoxGeometry(0.06, 0.004, 0.04), "#e8e2d0", 0.02, 0.022, 0));
       break;
     case "skipass":
       g.add(mesh(new THREE.BoxGeometry(0.085, 0.004, 0.055), "#f4f4f4", 0, 0.003));
@@ -208,8 +205,6 @@ export function pocketModel(id: PocketId | "cards"): THREE.Group {
   return g;
 }
 
-// ---------------------------------------------------------------- sparkle
-
 let sparkTex: THREE.Texture | null = null;
 function sparkTexture(): THREE.Texture {
   if (sparkTex) return sparkTex;
@@ -222,7 +217,6 @@ function sparkTexture(): THREE.Texture {
   gr.addColorStop(1, "rgba(255,240,200,0)");
   x.fillStyle = gr;
   x.fillRect(0, 0, 64, 64);
-  // a four-point star
   x.fillStyle = "rgba(255,255,255,0.9)";
   x.beginPath();
   x.moveTo(32, 2);
@@ -239,7 +233,6 @@ function sparkTexture(): THREE.Texture {
   return sparkTex;
 }
 
-/** A small twinkle (additive sprite); the caller sets scale / opacity each frame. */
 export function sparkle(): THREE.Sprite {
   const s = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: sparkTexture(), color: "#fff6d8", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
@@ -248,7 +241,6 @@ export function sparkle(): THREE.Sprite {
   return s;
 }
 
-/** A soft round additive disc lying flat (headlamp / flare light on the snow). */
 export function glowDisc(color: string): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = c.height = 64;

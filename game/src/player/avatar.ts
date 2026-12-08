@@ -29,9 +29,9 @@ import {
   skiPose,
   skisOnShoulder,
   type Gait,
-} from "../npc/anim"; // Gait driver
+} from "../npc/anim";
 import { snowSoftness } from "../fx/snowDepth";
-import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // cross-country poses
+import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
 import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -81,7 +81,6 @@ const NUM_KEYS = [
   "xcSkiL",
   "xcSkiR",
 ] as const;
-/** body-frame fields the ragdoll drives directly (no smoothing while falling) */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, nx: 0, ny: 1, nz: 0 };
 const _fq = new THREE.Quaternion();
@@ -139,7 +138,6 @@ export class Avatar {
   private renderedHead = new THREE.Vector3();
   private target: Pose = newPose();
   pose: Pose = newPose();
-  /** Current outdoor hot-tub state, exposed for the debug handle's rendered avatar. */
   private bathing = false;
   private lean = 0;
   private tuckAmt = 0;
@@ -148,44 +146,28 @@ export class Avatar {
   private equipmentT = 1;
   private equipmentOn = false;
   private prevButt = false;
-  /** falls / knockdowns (src/npc/ragdoll.ts) */
   private fall: FallAnim | null = null;
   private fallKey = "";
   private fallT = 0;
   private prevDownT = 0;
   private lastYaw = 0;
-  // landing absorb (knees soak up the impact)
   private airVy = 0;
   private wasGrounded = true;
   private absorbA = 0;
   private absorbT = 9;
-  // gait (walkPose): distance-driven phase, smoothed ground speed / acceleration / turn rate, idle<->walk blend
-  // one shared driver (src/npc/anim.ts Gait): speed spring, turn / softness filters, distance-driven phase
   private gt: Gait = newGait();
-  /** terrain height (main.ts): falls follow the slope */
   heightAt: ((x: number, z: number) => number) | null = null;
   /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
   gearOff = false;
-  /** set by main.ts each frame: your skis are put away (owned, not on the shoulder; src/sim/skiStash.ts) */
   skisAway = false;
-  /** true when the pair in the player's equipment is a snowboard */
   board = false;
-  /** legacy: how long the crash tumble lasted (the ragdoll now follows the sim's slide speed) */
   rollFor = 0.45;
   private chair = chairProp();
   private gondola = gondolaProp();
   private liftTypes = new Map<string, string>();
-  /** brawl state (swings, knockdowns); set by main.ts each frame */
   fight: BrawlState | null = null;
-  /** emote overlay on the target pose (src/player/wheels.ts) */
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
-  /** wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
   toss: ((t: Pose, mode: string) => number | null) | null = null;
-  /**
-   * Hand actions (src/hands): handing over, taking, eating, drinking (sips of a carried drink included), layered on
-   * the stance; gets the body yaw and whether an emote / ride / climb owns the arms this frame. Returns the smoothing
-   * rate, or null when the hands are free.
-   */
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; drag 0..1 raises it to the mouth */
   hold = {
@@ -201,7 +183,7 @@ export class Avatar {
     twist: 0,
     legYaw: 0,
     pitchAdj: 0,
-  }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
+  };
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -211,22 +193,18 @@ export class Avatar {
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
-  /** Ski / pole colour (yard sale gear on the snow). */
   get gearColor(): THREE.Color {
     return this.look.gear;
   }
 
-  /** Current rendered snow equipment for the debug handle / browser tests. */
   get equipment(): { skis: 0 | 1 | 2 | 3; poles: boolean; board: boolean; boardCarry: boolean } {
     return { skis: this.pose.skis, poles: this.pose.poles, board: this.pose.board, boardCarry: this.pose.boardCarry };
   }
 
-  /** World yaw of the rendered body, including the sideways snowboard stance. */
   get renderedYaw(): number {
     return this.drawYaw;
   }
 
-  /** The local character's current visual outfit, including temporary states such as coat check and hot tub. */
   get renderedLook() {
     const look = playerShirt.on ? shirtLook(this.look) : this.look;
     return this.bathing ? bareLook(look) : look;
@@ -240,13 +218,10 @@ export class Avatar {
   /**
    * @param slopePitch pitch of the terrain along the facing direction (radians, + = uphill)
    */
-  /** set by main.ts while driving / riding: the vehicle kind (null = not riding) */
   rideKind: string | null = null;
-  /** set by main.ts with rideKind: 0 = at the controls, 1 = passenger; the handlebar steer -1..1 */
   rideRole = 0;
   rideSteer = 0;
   rideSpeed = 0;
-  /** set by src/player/xc.ts while on XC skis: technique, phase, sink, fatigue (null = not XC) */
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
   private xcAnim: XcAnim = newXcAnim();
 
@@ -259,18 +234,15 @@ export class Avatar {
     const mode = p.mode;
     this.bathing = mode === "walk" && !!p.bench && isHotTubSeat(p.bench.key);
     this.root.visible = mode !== "inside";
-    // orientation a mid-air trick left the body in (main.ts applyTrickRotation): a crash starts from it
     const trickQ = _fq2.copy(this.root.quaternion);
     this.root.rotation.set(0, 0, 0);
     const drunk = st.intox / 100;
     const k = 1 - Math.exp(-8 * dt);
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
-    // a jump being charged on skis sinks into the tuck, deeper the longer it is held
     const skiCharge = mode === "ski" && p.jumpCharge ? 0.45 + 0.55 * jumpLevel(p.jumpCharge.t) : 0;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : skiCharge) - this.tuckAmt) * k;
     const liftType = mode === "lift" && p.liftId ? (this.liftTypes.get(p.liftId) ?? "chair_lift") : "";
-    // snap the pose only between unrelated modes (lifts, interiors, vehicles); falls and get-ups blend
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
     const previousMode = this.prevMode;
     const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
@@ -283,7 +255,6 @@ export class Avatar {
     if (!st.hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
     this.prevButt = !!p.butt;
-    // landing: knees soak up the impact (bigger drop = deeper)
     if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
     else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
       this.absorbA = Math.min(1.2, Math.max(0, -this.airVy - 1.5) / 7);
@@ -299,24 +270,18 @@ export class Avatar {
     let rate = 14;
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
-    if (mode !== "walk") gaitReset(this.gt); // re-anchor when walking resumes (no speed spike)
+    if (mode !== "walk") gaitReset(this.gt);
     if (mode === "walk") {
-      // standing: relaxed (hands on hips when drunk, arms crossed when freezing)
       this.gait(p, dt);
-      // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping (gait: locoPose)
       locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
-      // jumps: anticipation crouch (standing), takeoff, tuck / stride split, landing absorb, by vertical speed
-      // a charging jump holds the anticipation crouch, sinking deeper as it charges
       const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
       gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
       jumpPose(t, this.gt);
-      // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
       if (st.hasSkis && !this.skisAway) {
         if (this.board) boardOnShoulder(t);
-        else skisOnShoulder(t); // put away: owned, not carried
+        else skisOnShoulder(t);
       }
-      // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
       const fx = -Math.sin(p.yaw),
         fz = -Math.cos(p.yaw);
@@ -331,7 +296,7 @@ export class Avatar {
       t.armOutR += flail * 0.8;
       t.shL += flail * 0.45;
       t.shR += flail * 0.35;
-      if (p.climb) bankClimb(t, p.climb, time); // clambering up a snowbank
+      if (p.climb) bankClimb(t, p.climb, time);
       if (p.trip)
         tripStep(
           t,
@@ -344,7 +309,6 @@ export class Avatar {
       buttPose(t, p.speed, p.steer, time);
       rate = 12;
     } else if (mode === "ski" && this.xc && st.xcSkis) {
-      // cross-country technique blend (src/npc/xcAnim.ts); the cycle is already smooth: follow it closely
       const x = this.xc;
       xcPose(
         t,
@@ -383,7 +347,6 @@ export class Avatar {
           t.poles = false;
         }
       } else {
-        // T-bar / platter / carpet: standing, towed, leaning back slightly, one hand up on the bar
         if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);
         else skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
         if (!st.hasSkis || this.gearOff) {
@@ -398,38 +361,33 @@ export class Avatar {
       }
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
-      // a passenger in a car / van / on the kick sled seat: seated like remote passengers (src/net/remotes.ts)
       seatedPose(t, time, 0.9, false);
       t.crouch = 0.5;
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      // at the wheel of a see-through car: the remote driver pose (src/net/remotes.ts), hands forward to the wheel
       seatedPose(t, time, 0.9, false);
       t.crouch = 0.5;
-      t.shL = t.shR = 0.45; // hands on the wheel (as src/net/remotes.ts)
+      t.shL = t.shR = 0.45;
       t.elbowL = t.elbowR = 1.7;
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
-      kickSledPose(t, this.rideSpeed || p.speed, time); // shared with remote riders (src/player/ridePose.ts)
+      kickSledPose(t, this.rideSpeed || p.speed, time);
       rate = 10;
     } else if (mode === "drive") {
-      // astride the snowmobile: IK onto the grips / the driver's waist (src/player/ridePose.ts)
       sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
       rate = 14;
     } else {
       idlePose(t, time, 5, 0);
     }
     if (mode === "walk" && p.bench) {
-      // on a bench or a chair outdoors (src/player/sit.ts)
       benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }
-    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk); // vault / hang / pull-up (src/player/climbPose.ts)
+    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk);
 
     const h = this.hold;
     if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
       if (h.cup) {
-        // drink held up in front (a sip is a hand action, src/hands); on skis the right pole is tucked under the arm
         t.cup = true;
         t.shR = 0.35;
         t.elbowR = 1.5;
@@ -444,24 +402,21 @@ export class Avatar {
       }
     }
     if (h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
-      // improvised weapon (src/player/weaponView.ts): carried in the right fist, ready to swing
       t.shR = 0.45;
       t.elbowR = 1.15;
       t.armOutR = 0.25;
       if (mode === "ski") t.poleR = 2.9;
     }
     if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
-      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj); // low ready .. shouldered
-      t.pelvisYaw += h.legYaw; // hips and legs keep to the walking direction
-      t.torsoYaw += h.twist - h.legYaw; // the upper body turns with the aim
+      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj);
+      t.pelvisYaw += h.legYaw;
+      t.torsoYaw += h.twist - h.legYaw;
     }
     if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
-      // throwing a snowball / bottle (src/player/crime.ts): wind-up, release, follow-through
       throwPose(t, h.throwAt);
       rate = 24;
     }
     if (h.busk > 0 && mode === "walk") {
-      // busking: arms out, head back, belting it out (src/player/crime.ts)
       t.shL = t.shR = 1.0 + 0.25 * Math.sin(time * 3);
       t.armOutL = t.armOutR = 0.7;
       t.elbowL = t.elbowR = 0.5;
@@ -472,7 +427,6 @@ export class Avatar {
     const fr = this.fight;
     if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
     if (fallen && this.fall) {
-      // falling / lying / getting up: the ragdoll owns the whole pose
       const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
       this.fall.apply(t, p.yaw, 1, time);
       t.skis = skis;
@@ -482,7 +436,6 @@ export class Avatar {
       rate = 16;
     }
     if (!fallen && (mode === "walk" || mode === "ski")) {
-      // landing absorb + balance wobble after a sketchy landing ((gait) on foot: jumpPose does the absorb)
       if (mode === "ski" && this.absorbA > 0.02 && this.absorbT < 1) {
         const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
         t.crouch += 0.16 * c;
@@ -507,12 +460,10 @@ export class Avatar {
         rate = Math.max(rate, 18);
       }
     }
-    // winding up / throwing what you carry (src/player/throwables.ts)
     if (!fallen) {
       const tr = this.toss?.(t, mode);
       if (tr != null) rate = tr;
     }
-    // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
     const ht = t as HandPose;
@@ -522,19 +473,18 @@ export class Avatar {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
       if (hr != null) rate = Math.max(rate, hr);
     }
-    if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // src/sim/pee.ts
+    if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 
-    // smooth towards the target pose (snaps on mode change)
     const cur = this.pose;
     const tgt = t;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
-    if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key]; // the ragdoll smooths its own body frame
+    if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;
     this.pose.board = t.board;
@@ -559,11 +509,10 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead); // jacket in the narikka; hot tubs temporarily use the towel look
+    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
   }
 
-  /** Advance the fall animation (crash / knockdown / trip). Returns true while the body is down. */
   private fallFrame(p: PlayerState, dt: number, trickQ: THREE.Quaternion): boolean {
     const b = this.fight;
     const crashed = p.mode === "crashed";
@@ -579,7 +528,6 @@ export class Avatar {
     const again = (crashed && !!f && f.t < this.fallT - 1e-3) || (down && b!.downT > this.prevDownT + 0.05);
     if (!this.fall || key !== this.fallKey || again) {
       if (!this.fall) {
-        // start from standing (or from the trick rotation the landing went wrong in)
         const tricked = Math.abs(trickQ.w) < 0.9999;
         const from = tricked ? _fq.copy(trickQ).multiply(_fq2.setFromAxisAngle(_UP, this.lastYaw)) : null;
         this.fall = new FallAnim(this.lastYaw, Math.random(), from);
@@ -591,7 +539,7 @@ export class Avatar {
     this.prevDownT = b?.downT ?? 0;
     FIN.vx = p.vx;
     FIN.vz = p.vz;
-    FIN.air = crashed && !p.grounded && this.heightAt ? Math.max(0, p.y - this.heightAt(p.x, p.z)) : 0; // flailing on the way down off a chairlift
+    FIN.air = crashed && !p.grounded && this.heightAt ? Math.max(0, p.y - this.heightAt(p.x, p.z)) : 0;
     FIN.lieYaw = p.yaw;
     if (crashed) {
       FIN.back = f ? f.back : null;
@@ -621,16 +569,13 @@ export class Avatar {
    */
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
-    // the rendered (interpolated) position main.ts placed the root at, not the raw 60 Hz sim position: on a
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
-    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0); // high knees wading a bank
+    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
     gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
   }
 
-  /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */
   private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
-    if (b.downT > 0) return rate; // knocked down: the ragdoll poses it (fallFrame)
-    // moves, guard, dodge, hit reactions (src/combat/localPose.ts; the old punch / haymaker / shove arms live there now)
+    if (b.downT > 0) return rate;
     return localFightPose(t, b, time) ?? rate;
   }
 }
@@ -646,7 +591,6 @@ export function poleStroke(t: Pose, phase: number): void {
   t.crouch += 0.05 * push;
 }
 
-/** Skiing through the air: balanced, knees up a little, arms forward; a slow arm circle on big air. */
 export function airPose(t: Pose, airTime: number, time: number): void {
   const f = Math.min(1, airTime * 3);
   t.shL += 0.35 * f;
@@ -677,7 +621,6 @@ export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: nu
   t.rootPitch -= sf * lean;
   t.rootRoll -= sr * lean;
   t.torsoPitch += 0.2 * k * Math.max(0, sf);
-  // the catching leg: the one on the side we're falling towards (forward: alternate by the step phase)
   const right = sr > 0.2 || (Math.abs(sr) <= 0.2 && u < 0.5);
   const step = 0.75 * k * Math.max(0.3, Math.abs(sf));
   if (right) {

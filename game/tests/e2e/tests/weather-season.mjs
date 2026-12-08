@@ -1,6 +1,4 @@
 // Two online clients agree on the weather event and the season period at the same instant:
-// the live state now, then both fast-forwarded (same debug clock offset) into the next blizzard, and the
-// season from the real date (no override) and from a ?date= override (New Year window).
 import { chromium } from "playwright";
 import { GPU_ARGS, sleep, check, exception, finish, watchErrors, checkNoErrors, boot, sharedClock, until } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -34,7 +32,6 @@ const same = (a, b, keys) => keys.every((k) => a[k] === b[k]);
 let A, B;
 try {
   [A, B] = await Promise.all([player(), player()]);
-  // 1) now, no overrides: the real date and the shared world clock
   const [a, b] = await Promise.all([snap(A), snap(B)]);
   console.log("A", JSON.stringify(a));
   console.log("B", JSON.stringify(b));
@@ -42,7 +39,6 @@ try {
     same(a, b, ["day", "kind", "phase", "today", "tomorrow", "season", "date", "upper"]),
     `same weather + season now (day ${a.day}, ${a.kind ?? "no event"}, ${a.season} ${a.date})`,
   );
-  // 2) both jump to 60 game minutes into the next blizzard (same offset on both clocks)
   const ev = await A.evaluate(() => window.__leviWx.next("blizzard"));
   check(!!ev, "a blizzard is scheduled within 400 world days");
   if (ev) {
@@ -63,13 +59,10 @@ try {
       `both in the same blizzard (day ${a2.day}, upper lifts closed: ${a2.upper})`,
     );
   }
-  // 3) the same ?date= on a fresh pair: the New Year window on both
   await Promise.all([A, B].map((P) => P.evaluate(() => window.__leviSeason.setDate("2026-12-31T22:00"))));
   await sleep(1200);
   const [a3, b3] = await Promise.all([snap(A), snap(B)]);
   check(a3.season === "nye" && b3.season === "nye" && a3.date === b3.date, `date override: both ${a3.season} on ${a3.date}`);
-  // the seasonal field is the only rocket quantity: the normal Gear inventory reads it and spends it through the
-  // same action as E
   await A.evaluate(() => {
     window.__levi.state.seasonRockets = 2;
     window.__levi.state.player.mode = "walk";

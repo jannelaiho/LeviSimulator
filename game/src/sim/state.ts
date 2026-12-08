@@ -1,9 +1,8 @@
 import type { SimState, ToastKind } from "./types";
 
 export const TICK = 1 / 60; // seconds per sim step
-/** Game minutes per real second */
 export const TIME_SCALE = 1;
-export const START_TIME = 11 * 60; // Day 1, 11:00
+export const START_TIME = 11 * 60;
 
 export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0): SimState {
   return {
@@ -40,7 +39,7 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
     stats: {
       energy: 90,
       warmth: 100,
-      money: 2000, // was 400: day one affords skis, a pass, a safari or two, a gun and a night out
+      money: 2000,
       intox: 0,
       fun: 0,
       hangover: 0,
@@ -55,7 +54,6 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
   };
 }
 
-/** Deterministic RNG (mulberry32), state stored in SimState so it serialises. */
 export function rand(s: SimState): number {
   let t = (s.rng = (s.rng + 0x6d2b79f5) | 0);
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -78,10 +76,6 @@ export function quip(s: SimState, text: string, kind: ToastKind = "info", cd = 4
   toast(s, text, kind);
 }
 
-/**
- * Skip game time (dance +15, sauna +20, taxi ride…). Online the clock is shared and locked to the world
- * (s.clockShared), so the skip is a no-op there: callers keep applying their effects. Returns the minutes skipped.
- */
 export function skipTime(s: SimState, minutes: number): number {
   if (s.clockShared) return 0;
   s.time += minutes;
@@ -98,7 +92,6 @@ export function clockString(s: SimState): string {
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
-/** Serialise for saving (drops transient UI events). */
 export function serialize(s: SimState): string {
   return JSON.stringify({ ...s, events: [] });
 }
@@ -109,7 +102,7 @@ export function deserialize(json: string): SimState | null {
     if (s.version !== 1 || !s.player || !s.stats) return null;
     s.events = [];
     s.blackout = null;
-    s.clockShared = false; // re-derived from the connection every frame
+    s.clockShared = false;
     return s;
   } catch {
     return null;

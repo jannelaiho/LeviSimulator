@@ -1,34 +1,23 @@
 // Permanent snow kickers along the downhill pistes.
-// They are part of the ground: World.heightAt / normalAt add the kicker shape, so the ski physics
-// rides up the ramp and flies off the lip on its own (sim/physics.ts "fly off lips"), and
-// walkers, vehicles and NPC skiers follow it too. The mesh sits on the terrain to show them.
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
 
 interface Jump {
-  /** lip position */
   x: number;
   z: number;
-  /** unit downhill direction (riders travel along it) */
   dx: number;
   dz: number;
-  /** ramp length before the lip, lip height, width (m) */
   L: number;
   H: number;
   W: number;
 }
 
 const CELL = 40;
-/** the big-air event's kicker lives on this run (src/events/places.ts): leave it alone */
 const EVENT_PISTE = "piste1378406771";
-// was one jump every 210 m on easy+ runs, 40 in all. Now: closer together, a smaller second jump on the
-// other side at most stations (pick your size, or ride between them), small rollers on the novice runs, and a few
-// extra-large ones on the steep runs.
 const SPACING = 120; // metres between jump stations on one run
 const MAX_JUMPS = 150;
-/** ramp length before the lip, lip height, width (m) */
 const SIZE = {
   s: { L: 5, H: 0.8, W: 3.6 },
   m: { L: 6, H: 1.25, W: 4 },
@@ -42,7 +31,6 @@ export class SlopeJumps {
   readonly jumps: Jump[] = [];
   private grid = new Map<number, Jump[]>();
 
-  /** `obstacleNear`: solid props already placed on / beside the runs (snow guns, signs…): keep landings clear */
   constructor(
     private hf: Heightfield,
     f: WorldFeatures,
@@ -61,7 +49,6 @@ export class SlopeJumps {
     };
     const allRuns = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2);
     // the take-off and the whole landing must stay clear of where people stand or cross: run ends (run-outs
-    // where NPC skiers stop, lift-top starts), other runs cutting across, lift lines (towers, queues) and buildings
     const ends = allRuns.flatMap((p) => [p.points[0], p.points[p.points.length - 1]]);
     const liftBottoms = f.lifts.map((l) => {
       const a = l.points[0],
@@ -90,7 +77,6 @@ export class SlopeJumps {
         for (const pts of lifts) if (distToPolyline(pts, x, z) < 14) return false;
         for (const [x0, x1, z0, z1] of boxes) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
         if (d >= -2 && obstacleNear) for (let lat = -hw; lat <= hw; lat += hw) if (obstacleNear(x - dz * lat, z + dx * lat, 1.5)) return false;
-        // another run crossing (not merely sharing the slope in the same direction)
         if (d >= 0)
           for (const p of allRuns) {
             if (p.points === own) continue;
@@ -107,7 +93,6 @@ export class SlopeJumps {
       // steep runs first, so the cap doesn't run out before they get their large / extra-large kickers
       .sort((a, b) => Number(b.steep) - Number(a.steep) || b.len - a.len);
     for (const { p, len } of runs) {
-      // walk the run downhill
       let pts = p.points;
       if (hf.heightAt(pts[0][0], pts[0][1]) < hf.heightAt(pts[pts.length - 1][0], pts[pts.length - 1][1])) pts = [...pts].reverse();
       const park = p.type === "snow_park";
@@ -124,7 +109,6 @@ export class SlopeJumps {
           ul = Math.hypot(ux, uz) || 1;
         const dx = ux / ul,
           dz = uz / ul;
-        // straight-ish run, in-run steep enough to carry speed, landing at least as steep, not a cliff
         const ox = c[0] - b[0],
           oz = c[1] - b[1],
           ol = Math.hypot(ox, oz) || 1;
@@ -132,13 +116,9 @@ export class SlopeJumps {
         const inrun = (hf.heightAt(a[0], a[1]) - hf.heightAt(b[0], b[1])) / 30;
         const land = (hf.heightAt(b[0], b[1]) - hf.heightAt(c[0], c[1])) / 35;
         if (inrun < (novice ? 0.06 : 0.09) || inrun > 0.45 || land < inrun * 0.8 || land > 0.6) continue;
-        // jumps sit off to the sides of the centre line, so you can always ride past (or between) them
         const n = station++;
         const sideSign = n % 2 ? 1 : -1;
         const off = park ? 6 : novice ? 6 : 7;
-        // main jump: medium on easy / intermediate runs (every third one large), large on steep runs and in the park
-        // (every third one extra large on the steep runs), a small roller on novice runs
-        // every other steep-run station is extra large, and so is a large one on a steep stretch of a red run
         const bigHill = p.difficulty === "intermediate" && inrun >= 0.22 && land >= 0.25;
         const main: SizeKey = novice ? "s" : steep ? (n % 2 === 1 ? "xl" : "l") : park ? "l" : n % 3 === 2 ? (bigHill ? "xl" : "l") : "m";
         const x = b[0] - dz * sideSign * off,
@@ -150,7 +130,6 @@ export class SlopeJumps {
           clearLine(p.points, jx, jz, dx, dz, 3);
         if (!ok(x, z, 55) || !lands(x, z)) continue;
         this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
-        // a smaller one on the other side (not on novice runs: those keep one roller per station)
         if (!novice && this.jumps.length < MAX_JUMPS) {
           const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
           const x2 = b[0] + dz * sideSign * off,
@@ -170,7 +149,7 @@ export class SlopeJumps {
         }
     }
     this.buildMesh();
-    this.group.userData.jumps = this.jumps; // debug / tests
+    this.group.userData.jumps = this.jumps;
     console.info(`[world] ${this.jumps.length} slope jumps`);
   }
 
@@ -184,7 +163,6 @@ export class SlopeJumps {
     return h;
   }
 
-  /** Is (x, z) on or right next to a kicker (normals need the bumped height)? */
   near(x: number, z: number): boolean {
     const l = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return false;
@@ -194,7 +172,7 @@ export class SlopeJumps {
 
   private buildMesh(): void {
     const NA = 14,
-      NL = 8; // segments along / across
+      NL = 8;
     const pos: number[] = [],
       col: number[] = [],
       idx: number[] = [];
@@ -205,7 +183,7 @@ export class SlopeJumps {
       const base = pos.length / 3;
       const hw = j.W / 2 + 0.6;
       for (let i = 0; i <= NA; i++) {
-        const d = -j.L + (j.L + 0.25) * (i / NA); // to just past the lip (vertical-ish face)
+        const d = -j.L + (j.L + 0.25) * (i / NA);
         for (let k = 0; k <= NL; k++) {
           const lat = -hw + (2 * hw * k) / NL;
           const x = j.x + j.dx * d - j.dz * lat,
@@ -238,11 +216,10 @@ export class SlopeJumps {
   }
 }
 
-/** Kicker height at (x, z): ramp rising to the lip, sloped side walls, sheer drop past the lip. */
 function shape(j: Jump, x: number, z: number, smooth = false): number {
   const rx = x - j.x,
     rz = z - j.z;
-  let d = rx * j.dx + rz * j.dz; // + = past the lip
+  let d = rx * j.dx + rz * j.dz;
   if (smooth && d >= 0 && d < 0.6) d = -1e-3;
   if (d >= 0 || d <= -j.L) return 0;
   const lat = Math.abs(-rx * j.dz + rz * j.dx);
@@ -255,7 +232,6 @@ function shape(j: Jump, x: number, z: number, smooth = false): number {
 
 const key = (cx: number, cz: number) => (cx + 1000) * 4096 + (cz + 1000);
 
-/** Point at distance s along a polyline, clamped to its ends. */
 function at(pts: Pt[], s: number): Pt {
   if (s <= 0) return pts[0];
   for (let i = 1; i < pts.length; i++) {
@@ -269,7 +245,6 @@ function at(pts: Pt[], s: number): Pt {
   return pts[pts.length - 1];
 }
 
-/** distance to a polyline and the unit direction of its nearest segment */
 function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
   let best = Infinity,
     bdx = 1,

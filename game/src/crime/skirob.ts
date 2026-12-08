@@ -46,14 +46,11 @@ import type { EquipSlot, Wheels } from "../player/wheels";
 export interface SkiRobDeps {
   npcs: NpcSystem;
   getState: () => SimState;
-  /** the equipment wheel / touch HANDS fan: ditching the carried pair has a slot there (touch has no Hold Q) */
   wheels: Wheels;
-  /** a HUD line with key caps (hud.toast) */
   notice: (t: Toast) => void;
 }
 
 type Owner = "ped" | "stander" | "queue" | "skier";
-/** the fields that tell the NPC structs apart (Ped, Stander in pedestrians.ts; Skier, QueueMember in skiers.ts) */
 interface Loose {
   look?: Look;
   carry?: boolean;
@@ -99,9 +96,7 @@ const HAND_OVER = ["O-okay! Take them!", "Just… take them. They pinch anyway."
 const REFUSE = ["You and whose army?", "With THAT? No.", "Ha! Go rent your own.", "Nope. Come here!"];
 const DOWN_SAD = ["…my skis…", "Not the skis…", "Ow. And now no skis.", "*sad groan*"];
 const SILLY: WeaponId[] = ["chicken", "baguette", "fish", "snowball"];
-/** a threat without a weapon works on someone you knocked down this recently (s, render clock) */
 const BEATEN_S = 90;
-/** a victim can take their skis back for this long (s) */
 const GRUDGE_S = 60;
 /**
  * A snatch or threat started on someone still goes through if they step away during the hold (m from the player):
@@ -113,14 +108,12 @@ let seq = 0;
 const rnd = (): number => api.force ?? Math.random();
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
-/** debug / tests (window.__leviSkirob) */
 export const api = {
   /** fixed roll 0..1 for the snatch / threat chance (null = random) */
   force: null as number | null,
   stats: { took: 0, snatched: 0, snatchFailed: 0, threatened: 0, threatFailed: 0, takenBack: 0 },
   /** the last attempt; d = metres between you and them when it happened */
   last: null as null | { how: string; ok: boolean; chance?: number; heat: number; label: string; d: number },
-  /** the last person whose skis were taken */
   victim: null as Body | null,
 };
 
@@ -133,7 +126,6 @@ function ownerOf(b: Body): Owner | null {
   return null;
 }
 
-/** a person (no officers, patrol, bouncers, instructors) who still has skis / a board */
 function hasSkis(b: Body): boolean {
   const q = b as B;
   if (!b.role || b.react || !q.look || skiless.has(q.look)) return false;
@@ -146,13 +138,8 @@ const isBoard = (b: Body): boolean => !!(b as B).board;
 const gear = (b: Body): string => (isBoard(b) ? "board" : "skis");
 const nameOf = (b: Body): string => (b.role ? ROLE_LABEL[b.role] : "skier");
 
-/** stopped on skis (a fallen skier's pair can be taken without stepping out of your bindings) */
 const stoppedOnSkis = (s: SimState): boolean => s.player.mode === "ski" && !s.player.butt && s.player.speed < 0.5;
 
-/**
- * Not knocked down, outdoors, and on foot (or stopped on skis when `onSkis`). Without a pair of your own the stolen
- * one becomes yours (as from a rack); with one, it is carried beside it: one carried pair at a time.
- */
 function canTake(s: SimState, onSkis = false): boolean {
   if (s.interior || (s.brawl?.downT ?? 0) > 0) return false;
   if (s.player.mode !== "walk" && !(onSkis && stoppedOnSkis(s))) return false;
@@ -170,12 +157,10 @@ export function initSkiRob(d: SkiRobDeps): void {
   const say = (b: Body, text: string) => npcs.say(text, b.x, b.y + b.h + 0.3, b.z);
   const witnesses = (b: Body): number => Math.min(6, npcs.panic(b.x, b.z, 14, BYSTANDER, b) * 2);
 
-  /** the skis change hands: the player's stolen pair, the NPC drawn without */
   const takeFrom = (s: SimState, b: Body): StolenSkis => {
     const id = 900000 + (++seq % 99999);
     const m = isBoard(b) ? { itemId: id, ...skiLabel(id, true) } : b.kind === "kid" ? { ...KID_SKIS, itemId: id } : { ...pick(SKIS), itemId: id };
-    if (s.stats.hasSkis)
-      setCarried(s, m); // your own pair stays yours (Q); this one is carried
+    if (s.stats.hasSkis) setCarried(s, m);
     else {
       driveOf(s).skis = m;
       s.stats.hasSkis = true;
@@ -195,7 +180,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     if (o === "ped") q.carry = false;
     else if (o === "stander") q.skis = false;
     else if (o === "skier") {
-      // on foot now: the run-out walk (skiers.ts runOut, out 3), away from the thief; despawns once unseen
       const p = s.player;
       let ux = b.x - p.x,
         uz = b.z - p.z;
@@ -216,8 +200,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     }
   };
 
-  // The first carried pair of the session gets a lesser line after the robbery's own toast: what to do with it.
-  // The worn pair needs none (the prompt line offers Q). Touch has no Hold Q: there it is the HANDS fan slot.
   let hinted = false,
     hintDue = false;
   const CARRY_HINT: Toast = TOUCH
@@ -235,12 +217,8 @@ export function initSkiRob(d: SkiRobDeps): void {
     const o = typeof q.carry === "boolean" && typeof q.sled === "boolean" ? "ped" : typeof q.sk === "string" ? "stander" : null;
     if (o === "ped") q.carry = true;
     else if (o === "stander") q.skis = true;
-    // a skier keeps walking off, skis back on the shoulder (out 3 draws them there)
   };
 
-  // ------------------------------------------------------------------ targets
-
-  /** knocked down (fight) or wiped out (a slope skier's fall) within reach */
   const downTarget = (s: SimState): Body | null => {
     if (!canTake(s, true)) return null;
     const p = s.player;
@@ -259,7 +237,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     return best;
   };
 
-  /** the pickpocket prompt's own person (crime:pickpocket at()), if they carry skis */
   const snatchTarget = (s: SimState, pp: ContextAction): Body | null => {
     if (!canTake(s) || !pp.at) return null;
     let at: { x: number; z: number } | null = null;
@@ -273,7 +250,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     return null;
   };
 
-  /** the Talk prompt's person, if they carry skis and you have a weapon out (or flattened them recently) */
   const threatTarget = (s: SimState): Body | null => {
     if (!canTake(s)) return null;
     const p = s.player;
@@ -283,8 +259,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     const t = beaten.get(b);
     return s.crime?.weapon || (t !== undefined && now - t < BEATEN_S) ? b : null;
   };
-
-  // ------------------------------------------------------------------ the three ways
 
   const takeDown = (s: SimState, b: Body, c: Command[]) => {
     const kid = b.kind === "kid";
@@ -342,7 +316,7 @@ export function initSkiRob(d: SkiRobDeps): void {
       const m = takeFrom(s, b);
       const h = (gun ? 35 : w ? (silly ? 10 : 25) : 14) + witnesses(b);
       say(b, pick(HAND_OVER));
-      npcs.brawl.scare(b, 8); // hands them over and runs (fight2 flee)
+      npcs.brawl.scare(b, 8);
       heat(c, h, gun ? "armed robbery (skis)" : w ? "robbing a skier at weapon-point" : "shaking down a skier");
       toast(
         s,
@@ -363,11 +337,9 @@ export function initSkiRob(d: SkiRobDeps): void {
     api.last = { how: "threat", ok: false, chance, heat: h, label: "", d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
   };
 
-  // ------------------------------------------------------------------ actions
-
   registerAction({
     id: "skirob:take",
-    priority: PRIORITY.pickUp - 5, // just above crime:rob (their wallet is the next E)
+    priority: PRIORITY.pickUp - 5,
     label: (s) => {
       const b = downTarget(s);
       if (!b) return null;
@@ -385,7 +357,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     },
   });
 
-  /** Hold variants on existing actions (src/crime/holdVariant.ts): present only while they have someone to rob. */
   const stillThere = (s: SimState, b: Body): boolean => !b.fight && hasSkis(b) && canTake(s) && Math.hypot(b.x - s.player.x, b.z - s.player.z) < LUNGE_M;
   const missed = (s: SimState, b: Body): void => toast(s, `Too slow: the ${nameOf(b)} has wandered off with their ${gear(b)}.`, "info");
   const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) =>
@@ -403,7 +374,6 @@ export function initSkiRob(d: SkiRobDeps): void {
       );
     const talk = actionById("talk");
     if (talk) decorate(talk, threatTarget, (b) => `Demand their ${gear(b)}`, threaten);
-    // the fence buys the carried pair first (your worn stolen pair, if any, is the next E: crime.ts / sim fence)
     const fence = actionById("crime:fence");
     if (fence) {
       const label0 = fence.label.bind(fence),
@@ -433,7 +403,6 @@ export function initSkiRob(d: SkiRobDeps): void {
         return true;
       };
     }
-    // Hold Q (the quiet put-down on the skis action) ditches the carried pair in the snow first
     const skisQ = actionById("skis");
     if (skisQ) {
       let hold0 = skisQ.hold,
@@ -449,7 +418,6 @@ export function initSkiRob(d: SkiRobDeps): void {
   };
 
   const canDitch = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
-  /** the carried pair goes in the snow in front of you, where E picks it up again */
   const ditch = (s: SimState): void => {
     const m = carriedOf(s);
     if (!m || !canDitch(s)) return;
@@ -462,14 +430,12 @@ export function initSkiRob(d: SkiRobDeps): void {
     setCarried(s, null);
     toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
   };
-  // the same on the equipment wheel, the only way to do it on touch; shown only while you carry a pair
   const NO_SLOTS: EquipSlot[] = [];
   const ditchNow = () => ditch(getState());
   wheels.equipExtras.push((s) => {
     const m = carriedOf(s);
     if (!m) return NO_SLOTS;
     const ok = canDitch(s);
-    // "skis in the snow" in the label: the touch fan picks its icon from the words (the put-down arrow)
     return [
       {
         icon: "⛷️",
@@ -483,7 +449,6 @@ export function initSkiRob(d: SkiRobDeps): void {
     ];
   });
 
-  /** a stolen pair lying in the snow while you have your own: E carries it (sim pick-up only takes skis with none) */
   const groundPair = (s: SimState) => {
     if (!s.stats.hasSkis || carriedOf(s) || s.interior || (s.player.mode !== "walk" && !stoppedOnSkis(s))) return null;
     const p = s.player;
@@ -521,8 +486,7 @@ export function initSkiRob(d: SkiRobDeps): void {
   // per frame: who got knocked down (threats work on them for a while), victims taking their skis back
   npcs.extras.push((c: Ctx) => {
     now = c.time;
-    if (!decorated) decorateAll(); // after the social menu decorated talk (src/social/npcs.ts)
-    // the robbery's own toast has reached the HUD (the sim's events are drained every frame): the hint queues behind it
+    if (!decorated) decorateAll();
     if (hintDue && !getState().events.length) {
       hintDue = false;
       hinted = true;
@@ -564,7 +528,6 @@ export function initSkiRob(d: SkiRobDeps): void {
 
   (window as { __leviSkirob?: unknown }).__leviSkirob = {
     api,
-    /** NPCs within r m that still have skis (tests): [x, z, owner, role, fightMode, fallen] */
     carriers: (r = 40) => {
       const p = getState().player;
       return npcs.bodies

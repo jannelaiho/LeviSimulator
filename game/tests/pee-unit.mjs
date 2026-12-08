@@ -1,8 +1,4 @@
 // Node unit checks for how often the game talks about the bladder (src/sim/pee.ts, src/player/peeOffer.ts): the labels
-// of the two "Pee" E actions, when they first show, the one hint per fill, the accident, and the early offer: on E now
-// and then (counted only while it is the E prompt on screen, given up after a while), off E in between.
-//   node tests/pee-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -34,7 +30,6 @@ const ok = (c, m) => {
 const STILL = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
 const HINT_RE = /You need to pee/;
 
-/** Fills the bladder from empty on foot outdoors: a drink every `every` s (0 = none). Returns the crossing times (s). */
 function fill(every = 0) {
   const s = newState(0, 0, 1);
   s.stats.intox = 0;
@@ -55,7 +50,6 @@ function fill(every = 0) {
   return at;
 }
 
-// ---- the labels of the two registered "Pee" actions (src/player/pee.ts registers exactly these)
 {
   const s = newState(0, 0, 1);
   const at = (b) => ((s.stats.bladder = b), JSON.stringify([peeOfferLabel(s, true), peeOfferLabel(s, false), peeUrgentLabel(s)]));
@@ -69,19 +63,16 @@ function fill(every = 0) {
   ok(peeOfferLabel(s, true) === null && peeUrgentLabel(s) === null, "indoors neither (the WC is the room's own action)");
 }
 
-// ---- sober, no drinks: 0.08 a second (a game minute a second)
 const sober = fill();
 ok(Math.abs(sober.show - 625) < 2, `sober: "Pee" first offered after ~625 s (${sober.show.toFixed(0)} s; was ~438 s at 35)`);
 ok(Math.abs(sober.hint - 875) < 2 && sober.hint === sober.urgent, `sober: the hint comes once the urgent prompt does, ~875 s (${sober.hint.toFixed(0)} s)`);
 ok(sober.hints === 1, `sober: one hint per fill, not repeated while you hold it (${sober.hints})`);
 ok(Math.abs(sober.accident - 1250) < 2, `sober: the accident at 100 is still ~1250 s (${sober.accident.toFixed(0)} s)`);
 
-// ---- drinking: +15 a drink on top of the slow rise
 const night = fill(60);
 ok(Math.abs(night.show - 180) < 2 && Math.abs(night.hint - 240) < 2, `a drink a minute: "Pee" at ~180 s, the hint at ~240 s (${night.show}, ${night.hint})`);
 ok(night.hints === 1 && night.accident > 0 && night.accident < 320, `a drink a minute: one hint, then the accident by ~300 s (${night.accident.toFixed(0)} s)`);
 
-// ---- the hint re-arms only once the bladder has really gone down
 {
   const s = newState(0, 0, 1);
   s.stats.bladder = PEE_URGENT;
@@ -97,12 +88,10 @@ ok(night.hints === 1 && night.accident > 0 && night.accident < 320, `a drink a m
   ok(s.pee.hinted === false, "after a pee it re-arms for the next fill");
 }
 
-// ---- the early offer: on E now and then, off E in between, whatever else holds the prompt line
 {
   const s = newState(0, 0, 1);
   s.stats.bladder = 60;
   const o = new PeeOffer();
-  // the same registration as src/player/pee.ts, and a lower E action (like the shovelling hint) to see past it
   registerAction({ id: "pee", priority: 110, label: (st) => peeOfferLabel(st, o.shown), run: () => {} });
   registerAction({ id: "low", priority: 40, label: () => "Admire the view", run: () => {} });
   const topE = () => available("E", s)[0]?.a.id ?? null;

@@ -7,15 +7,12 @@
 import { THINGS_ENABLED } from "../flags";
 
 export interface PlacedProp {
-  /** yards.ts item name: "mailboxes", "outhouses", "woodpiles", "grills", "shovelPiles", "leaningSkis", "kotas", "firePits"… */
   name: string;
   x: number;
   y: number;
   z: number;
   yaw: number;
-  /** index of the proto variant (firePits: 0 = the lit one) */
   variant: number;
-  /** stable id: name + rounded position */
   id: string;
 }
 
@@ -26,7 +23,7 @@ const key = (i: number, j: number) => j * 100003 + i;
 const listeners: ((p: PlacedProp) => void)[] = [];
 
 export function placedYard(name: string, x: number, y: number, z: number, yaw: number, variant = 0): void {
-  if (!THINGS_ENABLED) return; // flag off: inert
+  if (!THINGS_ENABLED) return;
   const p: PlacedProp = { name, x, y, z, yaw, variant, id: `${name}:${Math.round(x * 10)}:${Math.round(z * 10)}` };
   list.push(p);
   const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
@@ -36,7 +33,6 @@ export function placedYard(name: string, x: number, y: number, z: number, yaw: n
   for (const f of listeners) f(p);
 }
 
-/** Every placement so far, then each new one as it comes. */
 export function onPlaced(f: (p: PlacedProp) => void): void {
   for (const p of list) f(p);
   listeners.push(f);
@@ -44,7 +40,6 @@ export function onPlaced(f: (p: PlacedProp) => void): void {
 
 export const placedList = (): readonly PlacedProp[] => list;
 
-/** Nearest placed prop of these names within r of (x, z). */
 export function placedNear(x: number, z: number, r: number, names: readonly string[]): PlacedProp | null {
   let best: PlacedProp | null = null,
     bd = r;

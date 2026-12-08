@@ -6,20 +6,16 @@ import type { WxEvent, WxKind, WxPhase } from "./events";
 import { seasonAt, type Season } from "../season/calendar";
 
 export interface WxLive {
-  /** live event kind ("powder" = the morning after a blizzard) */
   kind: WxKind | "powder" | null;
   phase: WxPhase | null;
   /** intensity 0..1 (eased in / out) */
   k: number;
   ev: WxEvent | null;
-  /** world game minutes now */
   now: number;
   tempC: number;
   windMs: number;
-  /** wind direction (unit vector, x / z) */
   windX: number;
   windZ: number;
-  /** blizzard: upper lifts closed now */
   upperClosed: boolean;
   /** blizzard warning: game minutes until the upper lifts close (null otherwise) */
   closingIn: number | null;
@@ -30,9 +26,7 @@ export interface WxLive {
   ice: number;
   /** extra daylight 0..1 (bluebird sun, spring days): how strong the sun is */
   daylight: number;
-  /** length of the sunny day 0 (kaamos: a low sun around noon only) .. 1 (May: sun from early morning to evening) */
   dayLen: number;
-  /** multipliers */
   skiMu: number;
   traffic: number;
   barFill: number;
@@ -41,7 +35,6 @@ export interface WxLive {
   carFrost: number;
   windGain: number;
   squeak: boolean;
-  /** phone battery 0..100 (drains outdoors in a cold snap, recharges indoors) */
   battery: number;
   today: string;
   tomorrow: string;
@@ -79,5 +72,4 @@ export const wx: WxLive = {
   season: seasonAt(Date.now()),
 };
 
-/** terrain shader uniform: fresh snow on the pistes (world/terrain.ts), = wx.powder */
 export const wxPowderU = { value: 0 };

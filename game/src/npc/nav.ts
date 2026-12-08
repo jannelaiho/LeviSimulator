@@ -14,7 +14,6 @@ const key = (ix: number, iz: number) => (ix + OFF) * 65536 + (iz + OFF);
 export class GridNav {
   private blocked = new Map<number, boolean>();
   private probe = new THREE.Vector3();
-  /** A* runs this frame (budget) */
   private runs = 0;
   private frame = -1;
 
@@ -35,7 +34,6 @@ export class GridNav {
     return b;
   }
 
-  /** Is the straight line a -> b free of buildings (sampled every ~0.8 m)? */
   clear(ax: number, az: number, bx: number, bz: number, r = 0.3): boolean {
     const d = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.ceil(d / 0.8));
@@ -47,22 +45,17 @@ export class GridNav {
     return true;
   }
 
-  /**
-   * A* from (ax, az) to (bx, bz) over free 2 m cells (8-connected, no corner cutting). Returns waypoints
-   * [x0, z0, x1, z1, …] ending at the goal, or null (no path within maxNodes / budget spent this frame).
-   */
   path(ax: number, az: number, bx: number, bz: number, frameNo: number, maxNodes = 2500): number[] | null {
     if (frameNo !== this.frame) {
       this.frame = frameNo;
       this.runs = 0;
     }
-    if (this.runs >= 3) return null; // spread the cost over frames
+    if (this.runs >= 3) return null;
     this.runs++;
     const sx = Math.floor(ax / CELL),
       sz = Math.floor(az / CELL);
     let gx = Math.floor(bx / CELL),
       gz = Math.floor(bz / CELL);
-    // goal inside a footprint (player at a door): use the nearest free cell
     if (this.isBlocked(gx, gz)) {
       let found = false;
       for (let r = 1; r <= 3 && !found; r++)
@@ -78,7 +71,7 @@ export class GridNav {
       if (!found) return null;
     }
     const gk = key(gx, gz);
-    const open: [number, number][] = []; // [f, key]
+    const open: [number, number][] = [];
     const g = new Map<number, number>();
     const from = new Map<number, number>();
     const h = (ix: number, iz: number) => {
@@ -153,7 +146,6 @@ export class GridNav {
           push(ng + h(nx, nz), nk);
         }
     }
-    // no full path: head for the closest cell we found (better than standing still)
     if (best === sk) return null;
     const cells: number[] = [];
     let k: number | undefined = best;

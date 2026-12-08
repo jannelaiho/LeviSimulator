@@ -11,23 +11,18 @@ const KEY = "levisim.scores.v1";
 
 export interface Pb {
   v: number;
-  /** detail (the animal, the song…) */
   d: string;
   /** when (ms) */
   t: number;
 }
 export interface Night {
-  /** party day: floor((game minutes − 06:00) / 1440) */
   g: number;
   fun: number;
-  /** venue ids where a drink went down */
   bars: string[];
 }
 export interface CharScores {
   pb: Record<string, Pb>;
-  /** board -> [server day key, best value sent that day] */
   sent: Record<string, [string, number]>;
-  /** board -> my rank last seen: all time, and this week (wk = that week's key) */
   seen: Record<string, { a?: number; w?: number; wk?: string }>;
   night?: Night;
 }
@@ -47,9 +42,7 @@ export class ScoreStore {
     let d: Partial<Data> = {};
     try {
       d = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Data>;
-    } catch {
-      /* fresh */
-    }
+    } catch {}
     const fresh = !(typeof d.key === "string" && SCORE_KEY_RE.test(d.key));
     this.d = { v: 1, key: fresh ? newKey() : d.key!, chars: d.chars && typeof d.chars === "object" ? d.chars : {} };
     if (fresh) this.flush(true); // the key must be the same next time
@@ -68,7 +61,6 @@ export class ScoreStore {
     return c;
   }
 
-  /** Forget characters that no longer exist (deleted in the title screen). */
   keepOnly(ids: readonly string[]): void {
     for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
   }
@@ -82,8 +74,6 @@ export class ScoreStore {
     this.dirty = false;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.d));
-    } catch {
-      /* private mode: bests last for the session */
-    }
+    } catch {}
   }
 }

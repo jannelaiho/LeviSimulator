@@ -21,7 +21,6 @@ import type { Net } from "../net";
 export const LOOT_QID = "loot";
 const BITS = 23;
 const MASKS = 6;
-/** spots the roster can carry */
 export const ROSTER_SPOTS = BITS * MASKS;
 
 export class LootNet {
@@ -32,11 +31,8 @@ export class LootNet {
   private answerDay = -1;
   private wasOnline = false;
   readonly stats = { sent: 0, recv: 0 };
-  /** spots someone took (their id) */
   onTaken: ((day: number, room: number, idx: number[]) => void) | null = null;
-  /** a relayed happening: firecracker / something on the ground / it's gone (data after the kind) */
   onEvent: ((from: number, kind: number, d: number[]) => void) | null = null;
-  /** today's taken list for a roster answer */
   takenNow: ((day: number, room: number) => number[]) | null = null;
 
   constructor(private net: Net) {
@@ -69,9 +65,8 @@ export class LootNet {
         for (let k = 0; k < BITS; k++) if (m & (1 << k)) idx.push(j * BITS + k);
       }
       if (idx.length) this.onTaken?.(day, room, idx);
-      if (this.answerDay === day) this.answerAt = 0; // somebody answered: no need
+      if (this.answerDay === day) this.answerAt = 0;
     } else if (op === "join") {
-      // the lowest id in the room (not the asker) answers
       let low = this.net.selfId;
       for (const id of this.net.remotes.map.keys()) if (id !== from && id < low) low = id;
       if (low !== this.net.selfId) return;
@@ -88,7 +83,6 @@ export class LootNet {
     this.queue.push({ op, data, until: performance.now() + life * 1000 });
   }
 
-  /** a happening others should see (kind 1..3, see above) */
   event(kind: number, data: number[]): void {
     this.push("prog", [kind, ...data].slice(0, 8), 8);
   }
@@ -112,7 +106,6 @@ export class LootNet {
   flush(day: number, room: number): void {
     const on = this.online;
     if (on && !this.wasOnline) {
-      // arrived (or reconnected): ask for today's list, and share what we have
       this.push("join", [day, room]);
       const mine = this.takenNow?.(day, room) ?? [];
       if (mine.length) this.roster(day, room, mine);
@@ -134,7 +127,7 @@ export class LootNet {
       const q = this.queue.shift();
       if (!q) break;
       if (!this.net.sendQuest(q.op, LOOT_QID, q.data)) {
-        this.queue.unshift(q); // the shared budget is spent: try again next frame
+        this.queue.unshift(q);
         break;
       }
       this.tok -= 1;

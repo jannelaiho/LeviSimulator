@@ -72,12 +72,11 @@ export function randomLook(): WireLook {
 const col = (n: number) => new THREE.Color(n);
 export function toLook(w: WireLook): Look {
   const l = toLook0(w);
-  return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l; // jacket in a coat check: the under-layer (src/npc/shirt.ts)
+  return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l;
 }
 function toLook0(w: WireLook): Look {
   return wireExtras(
     {
-      // hair / build / height / accent + more skin tones from a character look
       jacket: col(w[0]),
       pants: col(w[1]),
       hat: col(w[2]),
@@ -104,9 +103,7 @@ export function loadIdentity(): Identity {
   let id: Partial<Identity> = {};
   try {
     id = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Identity>;
-  } catch {
-    /* fresh */
-  }
+  } catch {}
   const ident: Identity = {
     nick: cleanNick(id.nick) || randomNick(),
     look: Array.isArray(id.look) && (id.look.length === 7 || id.look.length === 12) ? (id.look as WireLook) : randomLook(),
@@ -119,7 +116,5 @@ export function loadIdentity(): Identity {
 export function saveIdentity(id: Identity): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(id));
-  } catch {
-    /* private mode */
-  }
+  } catch {}
 }

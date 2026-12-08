@@ -12,7 +12,6 @@ declare module "../features/context" {
 }
 
 export default defineFeature("season", {
-  // after the rental huts: the decorations keep their counters clear
   after: ["events", "skiHire", "wheels", "hands"],
   mount(ctx) {
     const events = ctx.get("events");
@@ -27,7 +26,6 @@ export default defineFeature("season", {
       hands: ctx.get("hands").local,
     });
     const canvas = ctx.renderer.domElement;
-    // after the sky set its light: firework flashes add to it
     ctx.onFrame("sky", (f) => {
       const still = f.paused || !f.playing;
       season.update(still ? 0 : f.dt, f.state, ctx.camera, canvas.height, still);

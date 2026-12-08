@@ -1,28 +1,21 @@
 // The "LEVI · RINNEKARTTA / SLOPE MAP" info board: an illustrated oblique panorama of the real
-// terrain (height.bin hill shading, forest mask, lakes, Sirkka village) with the real pistes, lifts and lit
-// XC trails from features.json. One CanvasTexture shared by every board; each board adds its own
-// "Olet tässä / You are here" pin as a small overlay quad (UVs into the sprite strip below the map).
 import * as THREE from "three";
 import type { Heightfield } from "./terrain";
 import { DIFFICULTY_COLOR, type Difficulty, type LiftData, type PisteData, type Pt, type WorldFeatures } from "../types";
 
-/** logical canvas size (drawn at this scale on desktop, half on LOW_END) */
 export const SM_W = 2048;
-/** the board face is SM_W x SM_BOARD_H (aspect 3.0 : 2.1); below it, the pin sprite strip */
 export const SM_BOARD_H = 1434;
 export const SM_H = 1536;
-/** pin sprite in the strip: [x, y, w, h] in logical px; the pin tip is at the bottom centre */
 export const SM_PIN: [number, number, number, number] = [0, SM_BOARD_H + 2, 360, 98];
 
-const HEAD = 132; // header band height
-const FOOT = 34; // attribution strip
+const HEAD = 132;
+const FOOT = 34;
 const MAP_TOP = HEAD,
   MAP_BOT = SM_BOARD_H - FOOT;
 const FONT = "'Trebuchet MS', 'Segoe UI', Arial, sans-serif";
 const font = (px: number, w: "bold" | "normal" | "italic" | "bold italic" = "bold") => `${w} ${px}px ${FONT}`;
 
 export interface SlopeMapView {
-  /** canvas px (logical) of a world point; h defaults to the terrain height. [x, y, depth] */
   project(x: number, z: number, h?: number): [number, number, number];
   /** texture UV (0..1, v up, as THREE uses it with flipY) of a world point */
   uv(x: number, z: number): [number, number];
@@ -38,19 +31,17 @@ interface ViewOpts {
   exag?: number;
 }
 
-/** Deterministic view of the ski area: needs only the heightfield and the features (boards use it before the map is drawn). */
 export function slopeMapView(hf: Heightfield, f: WorldFeatures, o: ViewOpts = {}): SlopeMapView {
   const az = o.az ?? 0.62,
     elev = o.elev ?? 0.56,
     exag = o.exag ?? 2.4;
   const fx = Math.sin(az),
-    fz = Math.cos(az); // looking direction (az = 0: due south)
+    fz = Math.cos(az);
   const rx = -Math.cos(az),
-    rz = Math.sin(az); // screen right
+    rz = Math.sin(az);
   const se = Math.sin(elev),
     ce = Math.cos(elev) * exag;
   const h0 = 180;
-  // fit the ski area (+ the village) into the map area
   const pts: Pt[] = [];
   for (const p of f.pistes) if (p.type === "downhill" || p.type === "snow_park") pts.push(...p.points);
   for (const l of f.lifts) pts.push(...l.points);
@@ -86,7 +77,6 @@ export function slopeMapView(hf: Heightfield, f: WorldFeatures, o: ViewOpts = {}
     },
     S,
     az,
-    // internals for the renderer
     ...{ _: { fx, fz, rx, rz, se, ce, h0, ox, oy } },
   };
 }
@@ -116,7 +106,6 @@ export interface SlopeMapInput {
   /** forest density 0..1 (Forest.densityAt) */
   forest: (x: number, z: number) => number;
   xc: XcLine[];
-  /** canvas scale: 1 = 2048 x 1536, 0.5 on LOW_END */
   scale: number;
 }
 
@@ -156,11 +145,10 @@ export function drawSlopeMapSliced(canvas: HTMLCanvasElement, inp: SlopeMapInput
   setTimeout(tick, 0);
 }
 
-/** The drawing, as a generator that yields between slices of work (see drawSlopeMapSliced). */
 function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generator<void, number> {
   const t0 = performance.now();
   let paused = 0,
-    tp = 0; // time spent between slices is not work
+    tp = 0;
   const { hf, f, view, scale } = inp;
   const V = view._;
   const cw = Math.round(SM_W * scale),
@@ -187,7 +175,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     tm += t - tp;
   };
 
-  // ------------------------------------------------------------ world-space masks: piste corridors (R), lakes (B)
   const G = 512,
     cellG = (2 * half) / G;
   const mc = document.createElement("canvas");
@@ -221,12 +208,11 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("mask");
   yield;
   resumed();
-  // ------------------------------------------------------------ colour grid (G+1)^2: hill shading, snow, forest, lakes
   const GN = G + 1;
   const cr = new Float32Array(GN * GN),
     cgr = new Float32Array(GN * GN),
     cb = new Float32Array(GN * GN);
-  const hs = hf.n > 1 ? (hf.n - 1) / G : 1; // hf samples per colour cell
+  const hs = hf.n > 1 ? (hf.n - 1) / G : 1;
   const hn = hf.n,
     hh = hf.h;
   const hAt = (gx: number, gz: number) => {
@@ -236,7 +222,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     iz = iz < 0 ? 0 : iz > hn - 1 ? hn - 1 : iz;
     return hh[iz * hn + ix];
   };
-  // light from the upper left of the picture (screen left, a little towards the viewer)
   let lx = -V.rx * 0.62 - V.fx * 0.25,
     lz = -V.rz * 0.62 - V.fz * 0.25,
     ly = 0.62;
@@ -254,7 +239,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       let d = (-dx * lx + ny0 * ly - dz * lz) * nl;
       d = d < 0 ? 0 : d;
       const lit = d * (0.85 + 0.15 * d) * 1.08;
-      // snow: blue shadows, warm-white light
       let r = 122 + 133 * lit,
         gg = 146 + 107 * lit,
         b = 196 + 54 * lit;
@@ -264,7 +248,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
         lake = mpx[mi + 2] / 255;
       const fd = Math.min(1, inp.forest(x, z) * 1.1) * (1 - piste);
       if (fd > 0.02) {
-        // forest floor: dark spruce green with snow sprinkled through, shaded too
         const k = 0.35 + 0.65 * lit;
         const cov = fd * 0.8;
         r = lerp(r, 44 * k + 34, cov);
@@ -296,8 +279,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("grid");
   yield;
   resumed();
-  // ------------------------------------------------------------ voxel-space panorama raster (half res), front to back
-  const RS = 0.5 * scale; // raster px per logical px
+  const RS = 0.5 * scale;
   const RW = Math.round(SM_W * RS),
     RH = Math.round(SM_BOARD_H * RS);
   const img = new ImageData(RW, RH);
@@ -354,7 +336,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       if (y >= ybuf) continue;
       const yTop = y > 0 ? Math.ceil(y) : 0;
       if (yTop >= ybuf) continue;
-      // colour: bilinear in the grid + aerial haze with distance + fade out towards the data edge
       let gx = (x + half) * inv,
         gz = (z + half) * inv;
       gx = gx < 0 ? 0 : gx > G - 0.001 ? G - 0.001 : gx;
@@ -398,14 +379,12 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("raster");
   yield;
   resumed();
-  // ------------------------------------------------------------ sky + distant fells, then the terrain raster
   const sky = g.createLinearGradient(0, MAP_TOP, 0, MAP_TOP + 520);
   sky.addColorStop(0, "#5f8fc9");
   sky.addColorStop(0.55, "#a9c6e6");
   sky.addColorStop(1, "#e3edf7");
   g.fillStyle = sky;
   g.fillRect(0, MAP_TOP, SM_W, MAP_BOT - MAP_TOP);
-  // far fell silhouettes (Kätkätunturi / Pallas direction, painterly, not to scale)
   for (const [base, amp, col, seed] of [
     [MAP_TOP + 250, 60, "rgba(160,184,214,0.85)", 1.3],
     [MAP_TOP + 300, 44, "rgba(186,205,228,0.95)", 2.7],
@@ -431,12 +410,10 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("blit");
   yield;
   resumed();
-  // visibility against the terrain depth buffer
   const visible = (x: number, y: number, t: number): boolean => {
     const i = Math.floor(x * RS),
       j = Math.floor(y * RS);
     if (i < 0 || j < 0 || i >= RW || j >= RH) return false;
-    // look a couple of raster px down too: lines lie ON the surface
     const o = j * RW + i;
     const zb = Math.max(zbuf[o], j + 1 < RH ? zbuf[o + RW] : 0, j + 2 < RH ? zbuf[o + 2 * RW] : 0);
     return t <= zb + 45;
@@ -444,8 +421,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   const P = (x: number, z: number, h?: number) => view.project(x, z, h);
   const inMap = (y: number) => y > MAP_TOP + 4 && y < MAP_BOT - 2;
 
-  // ------------------------------------------------------------ trees: little snowy spruces, rasterised in JS at
-  // full resolution into their own layer (thousands of tiny canvas paths are slow on software canvases)
   {
     let seed = 12345;
     const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -455,7 +430,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     const timg = new ImageData(TW, TH);
     const tpx = new Uint32Array(timg.data.buffer);
     const ts = Math.max(3.2, S * 9) * scale;
-    const pal = [0xff3a5a2f, 0xff2c4822, 0xfff7f3ee, 0xffe6d6c6]; // ABGR: lit green, shade green, lit snow, shade snow
+    const pal = [0xff3a5a2f, 0xff2c4822, 0xfff7f3ee, 0xffe6d6c6];
     const trees: number[] = [];
     let rowsN = 0;
     for (let z = -half + step; z < half - step; z += step) {
@@ -483,7 +458,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     tp = performance.now();
     yield;
     resumed();
-    // far to near so nearer trees overlap farther ones
     const idx = Array.from({ length: trees.length / 4 }, (_, i) => i).sort((a, b) => trees[b * 4] - trees[a * 4]);
     for (const k of idx) {
       const cx = trees[k * 4 + 1],
@@ -495,7 +469,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
         const yy = by - th + r;
         if (yy < 0 || yy >= TH) continue;
         const fr = (r + 1) / th;
-        // tiers: the outline steps in a little twice, like a drawn spruce
         const tier = fr > 0.66 ? (fr - 0.66) / 0.34 : fr > 0.33 ? ((fr - 0.33) / 0.33) * 0.8 + 0.1 : (fr / 0.33) * 0.7;
         const w = hw * (0.25 + 0.75 * fr) * (0.8 + 0.2 * tier);
         const x0 = Math.max(0, Math.round(cx - w)),
@@ -515,10 +488,8 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("trees");
   yield;
   resumed();
-  // ------------------------------------------------------------ polylines with occlusion (hidden parts dashed + faint)
   const line = (pts: Pt[], style: (hidden: boolean) => void, drawHidden = true) => {
     if (pts.length < 2) return;
-    // resample so occlusion changes are caught
     const q: [number, number, boolean][] = [];
     for (let k = 1; k < pts.length; k++) {
       const [x0, z0] = pts[k - 1],
@@ -550,7 +521,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   };
   g.lineCap = g.lineJoin = "round";
 
-  // ------------------------------------------------------------ lakes (flat ice), roads, village
   for (const l of f.lakes ?? []) {
     if (l.area < 1500) continue;
     g.beginPath();
@@ -581,7 +551,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     );
   }
   {
-    // buildings: little extruded blocks, painter's order far to near
     const bl = f.buildings
       .map((b) => {
         let cx = 0,
@@ -610,7 +579,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       g.beginPath();
       foot.forEach(([x, y], i) => (i ? g.lineTo(x, y - up) : g.moveTo(x, y - up)));
       g.closePath();
-      g.fillStyle = "#f4f6f9"; // snowy roof
+      g.fillStyle = "#f4f6f9";
       g.fill();
       g.strokeStyle = roofs[(b.id.length + b.points.length) % roofs.length];
       g.lineWidth = 1;
@@ -621,7 +590,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("lakes/roads/bld");
   yield;
   resumed();
-  // ------------------------------------------------------------ XC trails (latu): lit = orange dashes
   for (const tr of inp.xc) {
     const pts: Pt[] = [];
     for (let i = 0; i < tr.xs.length; i += 2) pts.push([tr.xs[i], tr.zs[i]]);
@@ -640,7 +608,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("xc");
   yield;
   resumed();
-  // ------------------------------------------------------------ pistes
   const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && p.points.length >= 2);
   const order: Difficulty[] = ["novice", "easy", "intermediate", "advanced", "expert"];
   const col = (d: Difficulty) => DIFFICULTY_COLOR[d] ?? "#888";
@@ -648,8 +615,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   const transfer = (p: PisteData) => /siirtym/i.test(p.name);
   for (const p of downhill) {
     const pts = p.area ? [...p.points, p.points[0]] : p.points;
-    if (p.area) continue; // areas are already in the raster as groomed snow; their centrelines carry the colour
-    // white halo, then the colour
+    if (p.area) continue;
     line(
       pts,
       (hid) => {
@@ -674,7 +640,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("pistes");
   yield;
   resumed();
-  // ------------------------------------------------------------ lifts
   const isBig = (l: LiftData) => l.type === "gondola" || l.type === "chair_lift";
   for (const l of f.lifts) {
     if (l.type === "magic_carpet") {
@@ -686,7 +651,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     }
     const [x0, z0] = l.points[0],
       [x1, z1] = l.points[l.points.length - 1];
-    // lifts run straight between stations: draw them as a cable above the ground (no occlusion breaks)
     const a = P(x0, z0),
       b = P(x1, z1);
     const hid = !visible(a[0], a[1], a[2]) && !visible(b[0], b[1], b[2]);
@@ -709,7 +673,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       ux = (b[0] - a[0]) / L,
       uy = (b[1] - a[1]) / L;
     if (l.type === "gondola") {
-      // little cabins hanging off the rope
       g.fillStyle = "#c4161c";
       for (let s = 30; s < L - 20; s += 46) {
         const cx = a[0] + ux * s,
@@ -744,7 +707,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("lifts");
   yield;
   resumed();
-  // ------------------------------------------------------------ labels (collision-checked)
   const boxes: [number, number, number, number][] = [];
   const free = (x0: number, y0: number, x1: number, y1: number) => {
     if (y0 < MAP_TOP + 6 || y1 > MAP_BOT - 6 || x0 < 8 || x1 > SM_W - 8) return false;
@@ -752,7 +714,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     return true;
   };
   const reserve = (x0: number, y0: number, x1: number, y1: number) => boxes.push([x0, y0, x1, y1]);
-  // reserve the legend / compass / title blocks first (drawn last)
   const LEG = { x: 26, y: MAP_BOT - 290, w: 520, h: 270 };
   reserve(LEG.x - 6, LEG.y - 6, LEG.x + LEG.w + 6, LEG.y + LEG.h + 6);
   const NA = { x: SM_W - 96, y: MAP_TOP + 84 };
@@ -788,7 +749,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     return [x - w / 2, y - px * 0.65, x + w / 2, y + px * 0.65] as const;
   };
 
-  // place names first (they matter most)
   const place = (s: string, sub: string | null, x: number, z: number, px: number, color: string, dy = 0, h?: number) => {
     const [sx, sy0] = P(x, z, h);
     const sy = sy0 + dy;
@@ -797,7 +757,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     haloText(s, sx, sy, px, color);
     if (sub) haloText(sub, sx, sy + px * 0.95, px * 0.62, color, "bold italic");
   };
-  // summit: highest grid sample
   let best = -Infinity,
     bx = 0,
     bz = 0;
@@ -849,7 +808,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     haloText(l.name, sx, sy, 17, "#2a5d8f", "bold italic", 0, "rgba(235,244,252,0.85)");
   }
 
-  // big lift names along the line
   const liftNo = new Map<LiftData, number>();
   const smallLifts = f.lifts.filter((l) => !isBig(l) && l.type !== "magic_carpet");
   smallLifts.sort((a, b) => P(...a.points[0])[0] - P(...b.points[0])[0]).forEach((l, i) => liftNo.set(l, i + 1));
@@ -865,7 +823,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
         const mx = lerp(a[0], b[0], fr),
           my = lerp(a[1], b[1], fr);
         const nx = -Math.sin(ang) * 13,
-          ny = Math.cos(ang) * 13; // offset beside the rope
+          ny = Math.cos(ang) * 13;
         const tx = mx - nx,
           ty = my - ny;
         g.font = font(17);
@@ -878,7 +836,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
         break;
       }
     } else if (liftNo.has(l)) {
-      // numbered square badge near the top station
       const n = String(liftNo.get(l));
       for (const fr of [0.82, 0.7, 0.92, 0.58]) {
         const bx2 = lerp(a[0], b[0], fr) + 12,
@@ -900,7 +857,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     }
   }
 
-  // piste numbers: long-enough runs, numbered left to right
   const runs = downhill.filter((p) => !p.area && !transfer(p) && len(p.points) >= 260);
   const runPos = runs
     .map((p) => {
@@ -911,7 +867,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   let num = 0;
   const named: { s: string; p: PisteData }[] = [];
   for (const { p } of runPos) {
-    // sample positions along the run; first free & visible one wins
     const L = len(p.points);
     let placed = false;
     for (const fr of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
@@ -948,7 +903,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     }
     void placed;
   }
-  // named parks / runs: small italic names
   const seenNames = new Set<string>();
   for (const p of downhill) {
     if (!p.name || transfer(p) || seenNames.has(p.name)) continue;
@@ -975,7 +929,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("labels");
   yield;
   resumed();
-  // ------------------------------------------------------------ header
   {
     const hg = g.createLinearGradient(0, 0, 0, HEAD);
     hg.addColorStop(0, "#0b2347");
@@ -1008,7 +961,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     g.fillStyle = "#b9cdee";
     g.fillText("Sirkka · Kittilä · Lappi / Lapland", SM_W - 48, 98);
   }
-  // footer
   {
     g.fillStyle = "#0b2347";
     g.fillRect(0, MAP_BOT, SM_W, FOOT);
@@ -1025,9 +977,7 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     g.fillText("Kartta ei ole mittakaavassa · Panorama not to scale", SM_W - 24, MAP_BOT + FOOT / 2);
   }
 
-  // ------------------------------------------------------------ north arrow + scale bar
   {
-    // north on the picture: direction of world -z
     const n0 = P(0, 0, 300),
       n1 = P(0, -100, 300);
     let nx = n1[0] - n0[0],
@@ -1088,7 +1038,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     g.fillText("vaakasuunnassa / horizontal", sx + wpx / 2, sy - 8);
   }
 
-  // ------------------------------------------------------------ legend
   {
     const { x, y, w, h } = LEG;
     g.fillStyle = "rgba(255,255,255,0.93)";
@@ -1132,7 +1081,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       g.fillText(" / " + en, x + 80 + fw, yy);
       yy += 30;
     }
-    // right column: lifts, xc, symbols
     let y2 = y + 58;
     const cx = x + 268;
     const sym = (draw: () => void, fi: string, en: string) => {
@@ -1224,7 +1172,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
       "Siirtymäreitti",
       "Connecting route",
     );
-    // under the difficulty list: piste number + you-are-here
     yy += 8;
     g.beginPath();
     g.arc(x + 43, yy, 12, 0, Math.PI * 2);
@@ -1253,10 +1200,8 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     g.font = font(13, "italic");
     g.fillStyle = "#4a5a72";
     g.fillText("You are here", x + 80, yy + 9);
-    // lift list for the numbered badges
     void h;
   }
-  // numbered small-lift key, top-left of the map area
   {
     const list = [...liftNo.entries()].sort((a, b) => a[1] - b[1]);
     const cols = 2,
@@ -1293,7 +1238,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
     });
   }
 
-  // frame
   g.strokeStyle = "#0b2347";
   g.lineWidth = 10;
   g.strokeRect(5, 5, SM_W - 10, SM_BOARD_H - 10);
@@ -1301,13 +1245,11 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   mark("deco");
   yield;
   resumed();
-  // ------------------------------------------------------------ the pin sprite (transparent strip below the board)
   {
     const [x, y, w, hh] = SM_PIN;
     g.clearRect(0, SM_BOARD_H, SM_W, SM_H - SM_BOARD_H);
     const tipX = x + w / 2,
       tipY = y + hh - 2;
-    // tag
     g.fillStyle = "#c8102e";
     rr(g, x + 4, y + 2, w - 8, 52, 10);
     g.fill();
@@ -1330,7 +1272,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   return tAll;
 }
 
-/** red map pin with its tip at (x, y) */
 function drawPin(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
   g.save();
   g.translate(x, y);
@@ -1363,7 +1304,6 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   g.closePath();
 }
 
-/** Texture for the boards (mipmapped, anisotropic). Draw into its canvas later with drawSlopeMap(). */
 export function slopeMapTexture(scale: number): { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture } {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(SM_W * scale);

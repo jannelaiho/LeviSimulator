@@ -21,62 +21,47 @@ import { makePath, pathAt, pathNear, resample, spline, STEP, type PathHit, type 
 export interface Spot {
   x: number;
   z: number;
-  /** facing (sim yaw: forward = (-sin, -cos)) */
   yaw: number;
 }
 
 export interface TourSites {
-  /** centre of the base clearing */
   base: Pt;
-  /** where the transfer drops you / the welcome sign stands */
   entrance: Spot;
   husky: {
     loop: TPath;
-    /** kennel yard centre (dogs on stake-out lines, kennels, the musher's hut) */
     yard: Spot;
-    /** half width of the trail corridor (trees are cleared to this + a little) */
     hw: number;
   };
   reindeer: {
     loop: TPath;
     paddock: Spot;
-    /** the kota (fire hut): hot juice */
     kota: Spot;
-    /** the feeding fence */
     feed: Spot;
     hw: number;
   };
   safari: {
     loop: TPath;
     shed: Spot;
-    /** the lean-to and its fire; stopS = where the convoy parks (distance along the loop) */
     laavu: Spot;
     fire: Pt;
     stopS: number;
     hw: number;
   };
   aurora: {
-    /** the sled's way out (open path, base -> shore meadow) */
     route: TPath;
-    /** where you stand and wait for the sky */
     spot: Spot;
-    /** where the minibus lets you out */
     drop: Pt;
-    /** where the trip leaves from at the base */
     start: Spot;
   };
-  /** lantern posts (real light sources: src/tours/lights.ts) */
   lamps: Pt[];
   /** circles trees / forest dressing must keep clear of: [x, z, r, ...] */
   clear: number[];
 }
 
-/** the world's invisible wall is at size / 2 - 25; keep trails well inside */
 const EDGE = 2645;
 
 const yawTo = (fromX: number, fromZ: number, toX: number, toZ: number): number => Math.atan2(-(toX - fromX), -(toZ - fromZ));
 
-// ---- control points (x east, z south). See the header for how they were chosen.
 const BASE: Pt = [-2505, -1612];
 const HUSKY: Pt[] = [
   [-2533, -1572],
@@ -136,7 +121,6 @@ const SAFARI: Pt[] = [
   [-2456, -1570],
   [-2458, -1622],
 ];
-/** index of the SAFARI control point where the convoy stops for the break */
 const SAFARI_STOP = 12;
 const AURORA: Pt[] = [
   [-2452, -1628],
@@ -151,7 +135,6 @@ const AURORA: Pt[] = [
 
 const PR: Probe = { px: 0, pz: 0, clr: 0, cat: -1, id: -1 };
 
-/** Spline through the control points, pushed off buildings / lift stations / pistes (and off roads it would run along). */
 function route(obs: Obstacles, ctrl: Pt[], closed: boolean, hw: number): TPath {
   let pts = resample(spline(ctrl, closed, STEP), closed, STEP);
   for (let it = 0; it < 30; it++) {
@@ -205,7 +188,6 @@ export function tourSites(f: WorldFeatures): TourSites {
   const stopS = pathNear(safari, stop[0], stop[1], H).s;
   const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 
-  // kennel yard: north of the loop's top bend, between the trail and the middle of the base; the sled waits on the start line
   pathAt(husky, 0, P);
   const yard: Spot = { x: -2503, z: -1603, yaw: yawTo(0, 0, P.tx, P.tz) };
   pathAt(sleigh, 0, P);
@@ -213,15 +195,12 @@ export function tourSites(f: WorldFeatures): TourSites {
   const kota: Spot = { x: -2520, z: -1634, yaw: yawTo(-2520, -1634, -2532, -1622) };
   const feed: Spot = { x: -2549, z: -1611, yaw: yawTo(-2549, -1611, -2566, -1608) };
   const shed: Spot = { x: -2458, z: -1657, yaw: yawTo(-2458, -1657, -2470, -1650) };
-  // lean-to on the shore meadow (the flattest patch there): the fire and the open side towards the lake and the fell (east)
   const fire: Pt = [-2369, -1262];
   const laavu: Spot = { x: fire[0], z: fire[1], yaw: -Math.PI / 2 };
-  // the aurora watchers stand north-west of it, facing north across the meadow
   const spot: Spot = { x: -2379, z: -1243, yaw: 0 };
   const entrance: Spot = { x: -2446, z: -1606, yaw: yawTo(-2446, -1606, BASE[0], BASE[1]) };
   const start: Spot = { x: AURORA[0][0] + 3, z: AURORA[0][1] + 6, yaw: yawTo(0, 0, 0, 1) };
 
-  // ---- keep-clear circles for the forest: trail corridors + the yards
   const clear: number[] = [];
   const along = (p: TPath, r: number) => {
     for (let s = 0; s < p.len; s += 2.5) {
@@ -259,10 +238,6 @@ export function tourSites(f: WorldFeatures): TourSites {
   return sites;
 }
 
-/**
- * True when (x, z) + r lies inside a tour corridor / yard (forest dressing keeps logs, saplings and huts out).
- * False until tourSites() has been built for the world.
- */
 let grid: Map<number, number[]> | null = null;
 const CELL = 16;
 const gkey = (cx: number, cz: number): number => (cx + 512) * 1024 + (cz + 512);
@@ -291,22 +266,14 @@ export function tourKeepClear(x: number, z: number, r = 0): boolean {
   return false;
 }
 
-// ---------------------------------------------------------------- audit (tests)
-
 export interface TourAudit {
   name: string;
   len: number;
-  /** stations inside a building footprint (+ margin) / on a lift station / on a downhill piste */
   solid: number;
-  /** stations on lake ice */
   lake: number;
-  /** stations running along (not crossing) a street / service road */
   road: number;
-  /** stations outside the playable area */
   edge: number;
-  /** steepest gradient along the path (rise / run over 6 m) */
   maxGrade: number;
-  /** tightest turn radius (m) */
   minRadius: number;
 }
 

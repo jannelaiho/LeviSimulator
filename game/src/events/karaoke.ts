@@ -26,7 +26,7 @@ interface Note {
   lane: number;
   line: number;
   word: number;
-  hit: 0 | 1 | 2 | 3 | -1; // 0 = pending, 1 ok, 2 good, 3 perfect, -1 miss
+  hit: 0 | 1 | 2 | 3 | -1;
 }
 
 const LANE_KEYS: Record<string, number> = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
@@ -81,7 +81,6 @@ const CSS = `
 .kar tr.me td{color:var(--good);font-weight:700}
 `;
 
-/** Where the karaoke point (mic) is in the bar's interior (local coords), from the same deterministic layout. */
 export function karaokeStage(world: World, v: VenueData): { x: number; z: number; r: number } | null {
   const b = world.features.buildings.find((q) => q.venueId === v.id);
   let area = 0;
@@ -129,9 +128,7 @@ export class KaraokeGame {
   private missRow = 0;
   private closeAt = 0;
   private lastLy = "";
-  /** song running (keys captured) */
   active = false;
-  /** overlay visible (song or the result board) */
   get visible(): boolean {
     return this.el.classList.contains("show");
   }
@@ -165,7 +162,6 @@ export class KaraokeGame {
     return c && c.state === "running" ? c.currentTime : performance.now() / 1000;
   }
 
-  /** Start a song; seed varies the note chart. */
   start(song: Song, seed: number, onDone: (r: KaraokeResult) => void): void {
     this.stopAudio();
     this.song = song;
@@ -174,7 +170,6 @@ export class KaraokeGame {
     this.notes = [];
     song.lyrics.forEach((line, li) => {
       const words = line.split(" ");
-      // one note per word, spread over the line's 8 beats (half beats when the line is wordy)
       const n = words.length;
       const step = Math.max(0.5, Math.min(1, (BEATS_PER_LINE - 1) / n));
       let prev = -1;
@@ -203,7 +198,6 @@ export class KaraokeGame {
     this.backing(song);
   }
 
-  /** Show the leaderboard after the song (closes itself). */
   showBoard(rows: { name: string; score: number; me: boolean }[]): void {
     this.boardEl.innerHTML = `<table>${rows.map((r, i) => `<tr class="${r.me ? "me" : ""}"><td>${i + 1}.</td><td>${r.name}</td><td>${r.score}</td></tr>`).join("")}</table>`;
     this.helpEl.textContent = "Karaoke night leaderboard · Esc / E to close";
@@ -219,7 +213,6 @@ export class KaraokeGame {
   private onKey = (e: KeyboardEvent): void => {
     if (!this.visible) return;
     if (!this.active) {
-      // result board: Esc / E closes it
       if (e.code === "Escape" || e.code === "KeyE") {
         this.hide();
         e.stopImmediatePropagation();
@@ -237,7 +230,6 @@ export class KaraokeGame {
     this.press(lane);
   };
 
-  /** Lane key pressed. */
   press(lane: number): void {
     const t = this.now() - this.t0;
     let best: Note | null = null,
@@ -251,7 +243,6 @@ export class KaraokeGame {
       }
     }
     if (!best) {
-      // off-key: nothing to sing here
       this.pts = Math.max(0, this.pts - 10);
       this.combo = 0;
       this.judge("off-key!");
@@ -275,13 +266,11 @@ export class KaraokeGame {
     this.judgeAt = this.now();
   }
 
-  /** Accuracy so far (hits / notes due). */
   private accNow(t: number): number {
     const due = this.notes.filter((n) => n.t < t - WIN).length;
     return due ? this.notes.filter((n) => n.t < t - WIN && n.hit > 0).length / due : 0.6;
   }
 
-  /** Per-frame: draw, detect misses, end of song. */
   frame(): void {
     if (!this.visible) return;
     if (!this.active) {
@@ -298,7 +287,6 @@ export class KaraokeGame {
         this.judge("miss");
         if (this.missRow === 3) audio.play("laugh", null, { bus: "ui", gain: 0.4 });
       }
-    // crowd mood
     const acc = this.accNow(t);
     let ci = 0;
     for (let i = 0; i < CROWD.length; i++) if (acc >= CROWD[i].at) ci = i;
@@ -308,7 +296,6 @@ export class KaraokeGame {
       this.crowdIdx = ci;
       this.crowdEl.textContent = `${CROWD[ci].face} ${CROWD[ci].line}`;
     }
-    // lyrics: current line, sung words highlighted
     const li = Math.max(0, Math.min(song.lyrics.length - 1, Math.floor((t / this.beat - COUNT_IN + 0.5) / BEATS_PER_LINE)));
     const words = song.lyrics[li].split(" ");
     const sung = this.notes.filter((n) => n.line === li && n.t <= t + 0.05).length;
@@ -334,7 +321,6 @@ export class KaraokeGame {
     const lw = 84,
       x0 = (W - lw * 4) / 2,
       hitY = H - 38;
-    // beat pulse
     const ph = (((t / this.beat) % 1) + 1) % 1;
     g.fillStyle = `rgba(255,79,163,${0.12 * (1 - ph)})`;
     g.fillRect(0, 0, W, H);
@@ -342,7 +328,6 @@ export class KaraokeGame {
       const x = x0 + l * lw;
       g.fillStyle = l % 2 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.07)";
       g.fillRect(x + 2, 0, lw - 4, H);
-      // hit target
       const fl = this.flash.filter((f) => f.lane === l && this.now() - f.at < 0.18).length;
       g.strokeStyle = LANE_COL[l];
       g.lineWidth = fl ? 5 : 2;
@@ -371,7 +356,6 @@ export class KaraokeGame {
       g.globalAlpha = 1;
     }
     this.flash = this.flash.filter((f) => this.now() - f.at < 0.3);
-    // judgement text
     const ja = this.now() - this.judgeAt;
     if (ja < 0.6 && this.judgeTxt) {
       g.globalAlpha = 1 - ja / 0.6;
@@ -397,14 +381,11 @@ export class KaraokeGame {
     this.onDone = null;
   }
 
-  // ------------------------------------------------------------------ audio
   private stopAudio(): void {
     for (const n of this.nodes)
       try {
         n.stop();
-      } catch {
-        /* already stopped */
-      }
+      } catch {}
     this.nodes.length = 0;
   }
 
@@ -453,7 +434,6 @@ export class KaraokeGame {
       const at = this.t0 + i * this.beat;
       const bar = Math.floor(i / 4) % 4;
       const r = root * Math.pow(2, prog[bar] / 12);
-      // kick on every beat (humppa-ish), hat on the off-beat
       const k = c.createOscillator();
       const kg = c.createGain();
       k.frequency.setValueAtTime(130, at);
@@ -469,7 +449,6 @@ export class KaraokeGame {
         continue;
       }
       this.tone(c, out, "triangle", i % 2 ? r * 1.5 : r, at, this.beat * 0.8, 0.22);
-      // off-beat chord stab
       for (const s of [12, 12 + third, 19]) this.tone(c, out, "sawtooth", r * Math.pow(2, s / 12), at + this.beat / 2, this.beat * 0.3, 0.025);
     }
   }

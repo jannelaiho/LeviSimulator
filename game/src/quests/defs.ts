@@ -15,11 +15,9 @@ export type GiverId = "bartender" | "tourist" | "teemu" | "instructor" | "sculpt
 
 export interface GiverDef {
   name: string;
-  /** "Jonna the bartender" style label for prompts */
   label: string;
   outfit: Outfit;
   hello: string[];
-  /** said when nothing is left to offer today */
   idle: string;
 }
 
@@ -79,7 +77,6 @@ export const GIVERS: Record<GiverId, GiverDef> = {
     hello: ['"Good evening! It is always evening. How can I help?"', '"Welcome back! Your room has been cleaned and the minibar has been… restocked."'],
     idle: '"Everything is in order. Enjoy the darkness!"',
   },
-  // snowmobile safari guide
   guide: {
     name: "Raimo",
     label: "Raimo (safari guide)",
@@ -92,22 +89,17 @@ export const GIVERS: Record<GiverId, GiverDef> = {
   },
 };
 
-/** Saved per active quest (plain numbers so it serialises). */
 export interface QuestRun {
   id: string;
   step: number;
   /** counter (metres, drinks…) */
   n: number;
-  /** timer / cooldown */
   t: number;
-  /** escort / reindeer position */
   x: number;
   z: number;
-  /** misc state (lost flag, bolts…) */
   k: number;
   a: number;
   b: number;
-  /** game day accepted */
   day: number;
 }
 
@@ -116,7 +108,6 @@ export interface Pt2 {
   z: number;
 }
 
-/** Fixed places quests refer to (resolved once from world features in QuestSystem). */
 export interface QuestPlaces {
   gondola: Pt2;
   summit: Pt2;
@@ -127,32 +118,23 @@ export interface QuestPlaces {
   areena: Pt2 | null;
   blackTop: Pt2 | null;
   blackPistes: Set<string>;
-  /** every bar door, sorted by venue id (bit index for the bar crawl) */
   bars: { x: number; z: number; id: string }[];
-  /** top station of the Express gondola */
   gondolaTop: Pt2;
-  /** a terrain-park piste, if the map has one */
   funPark: Pt2 | null;
-  /** the village centre (village lights) */
   village: Pt2;
 }
 
-/** Per-frame observations + helpers handed to quest ticks. */
 export interface QCtx {
   s: SimState;
   dt: number;
   world: World;
   places: QuestPlaces;
   giver(id: GiverId): Pt2;
-  /** alcoholic drinks counted this frame (sim/party.ts tracker) */
   drinks: number;
   /** metres moved this frame (0 on teleports) */
   moved: number;
-  /** went into a yard sale this frame */
   crashed: boolean;
-  /** landed a flip this frame: +1 back, -1 front, 0 none */
   landed: number;
-  /** ice-hole dip / fell through lake ice this frame */
   plunged: boolean;
   contestWon: boolean;
   selfie: boolean;
@@ -162,15 +144,12 @@ export interface QCtx {
   nearestBar(): Pt2 | null;
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
   sayAt(x: number, z: number, text: string, who?: string): void;
-  /** move a follower (escort / reindeer) towards the player; returns false while it has lost you */
   follow(r: QuestRun, speed: number, lost: string[]): boolean;
   /** northern-lights strength 0..1 right now (render/weather.ts) */
   aurora: number;
-  /** push a point out of buildings */
   free(x: number, z: number): Pt2;
 }
 
-/** somebody standing around for a quest (drawn with the event actors). */
 export interface QuestExtra {
   key: string;
   x: number;
@@ -191,29 +170,20 @@ export interface QuestDef {
   id: string;
   giver: GiverId;
   title: string;
-  /** the giver's pitch (dialog line) */
   pitch: string;
   steps: string[];
   reward: { money: number; fun: number };
-  /** co-op: minimum players (incl. the host) */
   coop?: { min: number; max?: number };
-  /** step index that completes by talking to the giver (E) */
   turnIn?: number;
-  /** the giver walks with you (escort) */
   escort?: boolean;
-  /** show a reindeer at run.x/z */
   deer?: boolean;
-  /** extra people to draw (stranded tourists, the one-booted guest…) */
   extras?(r: QuestRun, c: QCtx): QuestExtra[];
-  /** a dropped ski boot lying in the snow here */
   boot?(r: QuestRun): Pt2 | null;
   start?(r: QuestRun, c: QCtx): void;
   tick?(r: QuestRun, c: QCtx): "done" | "fail" | void;
   target?(r: QuestRun, c: QCtx): Target | null;
   progress?(r: QuestRun, c: QCtx): string;
-  /** turn-in line (may consume items); returns the giver's thanks */
   onTurnIn?(r: QuestRun, c: QCtx): string;
-  /** reason the quest can't be accepted right now */
   blocked?(c: QCtx): string | null;
   done: string;
 }
@@ -223,7 +193,6 @@ const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id)
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 export const QUESTS: QuestDef[] = [
-  // ------------------------------------------------------------------ Günther, the lost tourist
   {
     id: "lost_tourist",
     giver: "tourist",
@@ -245,7 +214,6 @@ export const QUESTS: QuestDef[] = [
     progress: (r, c) => `${Math.round(d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z))} m to go${r.k ? " · he lost you! go back" : ""}`,
     done: 'Günther hugs the gondola station. Then you. "Danke! I will tell everyone in Bielefeld about you."',
   },
-  // ------------------------------------------------------------------ Teemu at the mökki
   {
     id: "lonkero",
     giver: "teemu",
@@ -302,7 +270,6 @@ export const QUESTS: QuestDef[] = [
     onTurnIn: () => "\"You did it! Now you are 4% Finnish.\" Teemu writes it in a notebook titled 'Tourists who are 4% Finnish'.",
     done: "Avanto survived. Your blood is now 30% löyly.",
   },
-  // ------------------------------------------------------------------ Pirjo, ski instructor
   {
     id: "black_run",
     giver: "instructor",
@@ -356,7 +323,6 @@ export const QUESTS: QuestDef[] = [
     progress: (r) => `${Math.floor(r.n)} / 200 m`,
     done: "200 m on your butt! Your trousers have achieved a new level of wet.",
   },
-  // ------------------------------------------------------------------ Sanna, hotel reception
   {
     id: "ski_pole",
     giver: "reception",
@@ -388,7 +354,6 @@ export const QUESTS: QuestDef[] = [
     progress: (r, c) => (c.celebPos ? "the celebrity is out right now!" : c.celebToday ? "a celebrity is in town today" : "no celebrity today: maybe tomorrow"),
     done: "Selfie secured. Sanna frames it next to a photo of a reindeer wearing sunglasses.",
   },
-  // ------------------------------------------------------------------ Jonna, bartender
   {
     id: "happy_hour",
     giver: "bartender",
@@ -434,7 +399,6 @@ export const QUESTS: QuestDef[] = [
     },
     done: "You drank a Finn under the table. Jonna adds your name to the chalkboard. Spelled wrong, but there.",
   },
-  // ------------------------------------------------------------------ Jouni, reindeer herder
   {
     id: "reindeer",
     giver: "herder",
@@ -463,10 +427,9 @@ export const QUESTS: QuestDef[] = [
       const p = c.s.player;
       const d = d2(p.x, p.z, r.x, r.z);
       if (r.n > 0) {
-        // bolting
         r.n -= c.dt;
         const v = 9 * c.dt;
-        r.x += r.a * v; // QuestSystem keeps followers out of buildings
+        r.x += r.a * v;
         r.z += r.b * v;
         return;
       }
@@ -497,7 +460,6 @@ export const QUESTS: QuestDef[] = [
     target: (r, c) => (r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : giverT(c, "herder", "🦌")),
     done: 'Rudolf-Pekka is back. Jouni says "Mm." It\'s the warmest "Mm" you\'ve ever heard.',
   },
-  // ------------------------------------------------------------------ Veikko, snow sculptor
   {
     id: "carrot",
     giver: "sculptor",
@@ -508,7 +470,6 @@ export const QUESTS: QuestDef[] = [
     reward: { money: 20, fun: 15 },
     turnIn: 1,
     tick(r, c) {
-      // a real item now: bought from any shop / kiosk menu (sim/items.ts "carrot"), carried in your pocket
       if (r.step === 0 && (c.s.stats.carrots ?? 0) > 0) {
         r.step = 1;
         c.toast("🥕 Carrot acquired. Veikko's snowman will see again.", "good");
@@ -521,7 +482,6 @@ export const QUESTS: QuestDef[] = [
     done: "The snowman has a nose. Art history is made.",
   },
 
-  // ================================================================== CO-OP (coop.ts runs these)
   {
     id: "group_photo",
     giver: "tourist",
@@ -573,7 +533,7 @@ export const QUESTS: QuestDef[] = [
     pitch: '"Gig at the Areena tonight! Somebody drives, everybody else rides along, all in ONE car. Taxis are for people with money."',
     steps: ["One member drives, the others ride in that car, to the Areena"],
     reward: { money: 30, fun: 30 },
-    coop: { min: 2, max: 4 }, // a car has 4 seats,
+    coop: { min: 2, max: 4 },
     done: "🚗 Everyone arrived in one car! Nobody threw up. Teemu calls it a miracle.",
   },
   {
@@ -587,7 +547,6 @@ export const QUESTS: QuestDef[] = [
     done: "🏆 Butt race over! Your trousers will never be dry again.",
   },
 
-  // ================================================================== (content) more solo quests
   {
     id: "lost_boot",
     giver: "reception",
@@ -605,7 +564,6 @@ export const QUESTS: QuestDef[] = [
     tick(r, c) {
       const p = c.s.player;
       if (r.step === 0 && c.crashed) {
-        // the boot keeps your momentum and then some
         const sp = Math.hypot(p.vx, p.vz);
         const ux = sp > 0.5 ? p.vx / sp : Math.cos(rand(c.s) * 6.283),
           uz = sp > 0.5 ? p.vz / sp : Math.sin(rand(c.s) * 6.283);
@@ -820,7 +778,6 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-/** where safari tourist i is sitting in the snow: deterministic from the run's seed. */
 function safariSpot(r: QuestRun, c: QCtx, i: number): Pt2 {
   const g = c.giver("guide");
   const gy = c.world.heightAt(g.x, g.z);

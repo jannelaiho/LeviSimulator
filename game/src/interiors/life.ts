@@ -8,17 +8,16 @@ import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { clearHeld } from "../hands/pose";
 import { roomBusy } from "../hands/timing";
-import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // stridePhase
+import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
-import { FEAT } from "../npc/rig"; // club outfits
+import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
 
-/** occupancy by club concept: the lodge is an après place first; the techno warehouse fills late and stays full */
 function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (c === "lodge") return h >= 15 && h < 19 ? 1 : h >= 19 && h < 22 ? 0.6 : o;
@@ -27,7 +26,6 @@ function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
 }
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
-/** pizza / grill / kiosk: lunch, dinner, and packed after the bars close */
 function lateNight(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   return h >= 1 && h < 4.5 ? 1 : h >= 22 || h < 1 ? 0.75 : h >= 17 && h < 21 ? 0.6 : h >= 11 && h < 14.5 ? 0.6 : h >= 4.5 && h < 9 ? 0.1 : 0.3;
@@ -49,7 +47,6 @@ export function occupancy(kind: InteriorKind, hour: number): number {
     case "hotel":
       return h >= 7 && h < 10 ? 0.7 : apres ? 0.6 : 0.3;
     case "sauna":
-      // busy after skiing / early evening, a late crowd, nearly empty in the morning (was 0.9 all 16-23)
       return h >= 16.5 && h < 20.5 ? 0.9 : h >= 20.5 && h < 23 ? 0.6 : h >= 14 && h < 16.5 ? 0.45 : h >= 11 && h < 14 ? 0.25 : h >= 23 || h < 1.5 ? 0.3 : 0.1;
     case "shop":
     case "rental":
@@ -63,7 +60,6 @@ const C = (h: string) => new THREE.Color(h);
 const STAFF_SHIRT = [C("#111111"), C("#f2f2f2"), C("#2a2a2a"), C("#7a1f2a")];
 function lookFor(r: Rng, outfit: Spot["outfit"]): Look {
   const base = makeLook(r, outfit === "ski" ? "ski" : outfit === "local" ? "local" : "street");
-  // indoors: hats mostly off-ish (beanies), helmets definitely off
   const look: Look = { ...base, hatType: base.hatType === 1 ? 0 : base.hatType };
   if (outfit === "staff") {
     look.jacket = r.pick(STAFF_SHIRT);
@@ -80,14 +76,13 @@ function lookFor(r: Rng, outfit: Spot["outfit"]): Look {
     look.bulk = 1.12;
     look.scale = 1.08;
   } else if (outfit === "towel") {
-    return bareLook(look); // bare skin, towel round the hips, felt sauna hat
+    return bareLook(look);
   } else if (outfit === "haalari" || outfit === "black" || outfit === "glam" || outfit === "retro") {
     return clubLook(r, outfit, look);
   }
   return look;
 }
 
-/** club dress codes: jacket in the narikka (shirtLook) then re-dressed */
 const HAALARI = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b", "#1a1a1a"].map(C);
 const TEES = ["#f2f2f2", "#111111", "#2a2a2a", "#f2f2f2"].map(C);
 const RETRO = ["#ff2fae", "#2fe6ff", "#ffd23a", "#7a3aff", "#36ff7a", "#ff6a2a"].map(C);
@@ -95,7 +90,6 @@ const GLAM = ["#111111", "#1a1a1a", "#c9a456", "#6e2430", "#1d2433", "#4a0a24"].
 function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: Look): Look {
   const look: Look = { ...shirtLook(base) };
   if (outfit === "haalari") {
-    // student overalls: top half tied round the waist, a T-shirt, badges and patches (STICKERS)
     look.pants = r.pick(HAALARI);
     look.jacket = r.chance(0.3) ? look.pants : r.pick(TEES);
     look.accent = look.pants;
@@ -118,7 +112,6 @@ function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: 
     look.accent = C("#c9a456");
     look.bulk = 0.9;
   } else {
-    // 90s tracksuit: loud two-tone top, contrast trousers with a stripe
     look.jacket = r.pick(RETRO);
     look.accent = C("#f2f2f2");
     look.pants = r.chance(0.5) ? r.pick(RETRO) : C("#1a1a2a");
@@ -129,13 +122,11 @@ function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: 
   return look;
 }
 
-/** in clubs about half the guests have their jackets in the narikka (src/npc/shirt.ts); deterministic per spot */
 function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
   if (lay.kind !== "club" || (spot.outfit !== "street" && spot.outfit !== "ski")) return look;
   return (Math.imul(i + 7, 2654435761) >>> 0) % 100 < 55 ? shirtLook(look) : look;
 }
 
-/** Dancing: bounce, arm pumps, hip sway. style 0 fist pump, 1 wave, 2 ski-boot robot, (clubs) 3 techno stomp, 4 disco point, 5 humppa hop. */
 export function dancePose(p: Pose, t: number, seed: number, style: number, beat: number): Pose {
   idlePose(p, t, 0, seed);
   const ph = t * Math.PI * 2 * (126 / 60) * 0.5 + seed;
@@ -163,7 +154,6 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.armOutR = 0.5 - Math.sin(ph) * 0.4;
     p.elbowL = p.elbowR = 0.3;
   } else if (style === 3) {
-    // techno: knees pumping, fists low at the chest, head nodding hard, eyes on the DJ
     p.pelvisYaw *= 0.3;
     p.torsoYaw *= 0.3;
     p.torsoRoll *= 0.4;
@@ -175,7 +165,6 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.elbowL = p.elbowR = 1.9;
     p.armOutL = p.armOutR = 0.15;
   } else if (style === 4) {
-    // disco: point up to the mirror ball, then down across the body
     const k = Math.floor(t * (126 / 60) + seed) % 2;
     p.shR = k ? 2.9 : 0.5;
     p.armOutR = k ? 0.45 : -0.35;
@@ -187,7 +176,6 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.torsoRoll = k ? -0.15 : 0.1;
     p.headPitch = k ? -0.35 : 0.1;
   } else if (style === 5) {
-    // humppa: a bouncy two-step, arms swinging bent like a polka couple
     const hop = Math.abs(Math.sin(ph * 2));
     p.crouch = 0.03 + hop * 0.15;
     p.kneeL = 0.2 + hop * 0.5;
@@ -209,7 +197,6 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
   return p;
 }
 
-/** Live band poses: singer with the mic, guitar / bass strumming, drummer, keys. Between songs: chatting, waving. */
 export function bandPose(p: Pose, act: string, t: number, seed: number, beat: number, playing: boolean): Pose {
   if (act === "drums") {
     sitPose(p, t, seed, 0.5, false);
@@ -223,14 +210,13 @@ export function bandPose(p: Pose, act: string, t: number, seed: number, beat: nu
       p.headPitch = 0.1 + beat * 0.25;
       p.kneeR += beat * 0.2;
     } else {
-      p.shR = 1.9 + Math.sin(t * 3) * 0.3; // twirling a stick
+      p.shR = 1.9 + Math.sin(t * 3) * 0.3;
       p.elbowR = 0.6;
     }
     return p;
   }
   idlePose(p, t, 0, seed);
   if (!playing) {
-    // between songs: waving, sipping, the singer talks with big gestures
     if (act === "mic") {
       p.shR = 1.4;
       p.elbowR = 2.0;
@@ -265,7 +251,7 @@ export function bandPose(p: Pose, act: string, t: number, seed: number, beat: nu
     p.armOutR = 0.25;
     p.torsoPitch = 0.12;
     if (Math.sin(t * 0.37 + seed) > 0.85) {
-      p.torsoPitch = -0.25; // guitar hero lean-back
+      p.torsoPitch = -0.25;
       p.headPitch = -0.4;
     }
   } else {
@@ -283,7 +269,6 @@ export function sitPose(p: Pose, t: number, seed: number, seatY: number, drink: 
   p.crouch = HIP_H - seatY - 0.1;
   p.footPitch = 0;
   if (seatY > 0.65) {
-    // bar stool: feet on the rail
     p.kneeL = p.kneeR = 1.7;
   }
   if (drink) {
@@ -302,18 +287,14 @@ interface Npc {
   seed: number;
   pose: Pose;
   style: number;
-  /** small wander offset for dancers */
   ox: number;
   oz: number;
-  /** where it was drawn last frame, after the minigame / fight / shot ski hooks (NaN = not drawn yet) */
   dx?: number;
   dy?: number;
   dz?: number;
-  /** walking in from / out through the entrance door (life.ts churn / walkAt) */
   walk?: CrowdWalk;
 }
 
-/** a straight walk between the entrance door and a spot; out = leaving (waves first, gone at the door) */
 interface CrowdWalk {
   x0: number;
   z0: number;
@@ -378,7 +359,6 @@ const ROLE_LINES: Record<string, string[]> = {
   bassist: ['"Nobody notices the bass player. Thanks for noticing."', "*nods to the beat. Says nothing. A true Finnish bassist.*"],
   drummer: ["\"WHAT? I CAN'T HEAR YOU! I'M THE DRUMMER!\"", "*twirls a stick, drops it, pretends that was the plan*"],
   keyboardist: ["\"This keyboard has a 'humppa' button. I'm not allowed to press it. Yet.\""],
-  // interiors/darts.ts, armwrestle.ts
   "arm wrestler": [
     "\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"",
     "*cracks knuckles one at a time. It takes a while. He has big knuckles.*",
@@ -390,7 +370,6 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Teemu is 30! Teemu, say something! ...Teemu is asleep."',
     '"Have a sausage. Have two. It\'s a mökki law."',
   ],
-  // new roles + per-style lines ("<style>:<role>" wins over the plain role)
   "coat check": ['"€3. Number 666. Don\'t lose it. Nobody finds anything here after 2 a.m."', '"Is that a jacket or a sleeping bag? Either way, €3."'],
   "lobby bartender": [
     '"A lakka by the fire? It\'s what the Finnish grandparents drink. They live to 100."',
@@ -418,7 +397,6 @@ const ROLE_LINES: Record<string, string[]> = {
   ],
   "karaoke:singer": ['"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪" (It\'s an original.)', '"I\'m warming up. This IS the warm-up."'],
   "karaoke:patron": ['"Who keeps choosing tango? Show yourself."', '"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points."'],
-  // per-club concept lines (sim/clubs.ts)
   "disco:clubber": [
     '"Our guild\'s overalls are orange. Our sauna is orange. Our future is orange."',
     '"Seventeen badges on my haalarit. This one is for surviving Wappu."',
@@ -490,15 +468,12 @@ const ROLE_LINES: Record<string, string[]> = {
 const CHURN_STEP = 0.35,
   CHURN_STEP_SEEN = 0.9,
   CHURN_FORCE = 40;
-/** walkers through the door: at most this many at once, one starting every WALK_GAP s, at WALK_V m/s; leavers wave for WAVE_T s first */
 const MAX_WALK = 3,
   WALK_GAP = 1.1,
   WALK_V = 1.3,
   WAVE_T = 0.9;
 
-/** rooms closer than this (m) count as touching: a wall between them may have a door or a window in it */
 const ROOM_TOUCH = 0.5;
-/** Each room's group: rooms that touch, directly or through others, share one (InteriorLife.roomGroup). */
 export function roomGroups(rooms: readonly Rect[]): number[] {
   const g = rooms.map((_, i) => i);
   const root = (i: number): number => (g[i] === i ? i : (g[i] = root(g[i])));
@@ -522,22 +497,11 @@ export class InteriorLife {
   }
   private active: Npc[] = [];
   private occ = -1;
-  // Hour changes (gig over at 01, closing at 03:30, après filling up) used to swap the whole crowd in one
-  // frame, so most of a packed room vanished in front of you (it looked like the shot ski "ate" the gig crowd).
-  // Now setHour() only sets the target set; churn() moves people in / out one at a time while the camera isn't
   // looking at them (after CHURN_FORCE s it stops waiting), and never someone drawn away from their spot (a shot
-  // ski guest, a fight). Entering a room still fills it at once.
-  /** the room's view as placed last frame (see(); false = no view check) */
   private viewOk = false;
   private readonly viewPos = new THREE.Vector3();
-  /** the room's collider (see()): is the straight line to the door clear? null = nobody walks */
   private col: Collider | null = null;
   private readonly colTmp = { x: 0, z: 0 };
-  /**
-   * Rooms that lie apart from each other (a floor downstairs, hotel rooms down the corridor) cannot be seen from
-   * one another: each room's group of touching rooms, and the group the player stands in. People in another group
-   * are not drawn (the panorama restaurant's buffet floor is 20 people nobody upstairs can see).
-   */
   private roomGroup: number[] = [];
   private playerGroup = -1;
   private want: Set<Npc> | null = null;
@@ -548,30 +512,17 @@ export class InteriorLife {
   private readonly frusM = new THREE.Matrix4();
   private readonly frusS = new THREE.Sphere();
   pLook: Look = playerLook();
-  /** draw the player undressed: bareLook(pLook) */
   pBare = false;
-  /** centre of the avanto ice hole the "plunge" animation jumps into (null = sink in place) */
   pPlungeAt: { x: number; z: number } | null = null;
-  /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
   pOverlay: ((p: Pose) => void) | null = null;
-  /**
-   * hand actions on the player's pose (src/hands: handing over, eating, drinking), standing, walking or seated;
-   * gets the body yaw and whether the whole body may turn
-   */
   pHand: ((p: Pose, yaw: number, turn: boolean) => void) | null = null;
-  /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
   pHold: ((p: Pose) => void) | null = null;
-  /** minigame layer on the player's pose + drawn position (last word, darts / arm wrestling) */
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
-  /** minigame layer on an NPC's pose + drawn position (by spot role) */
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
-  /** last word on an NPC's pose + drawn position (fights: interiors/fight.ts) */
   npcFight: ((spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => void) | null = null;
-  /** last layer on the player's pose (swings, knockdowns, carried out); true = show as is (no smoothing) */
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
-  /** where / how the player figure was drawn this frame (hand-held props: src/player/weaponView.ts) */
   readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
   readonly pHead = new THREE.Vector3();
   get playerPose(): Pose {
@@ -584,7 +535,6 @@ export class InteriorLife {
   readonly playerSeats = new Set<number>();
   /** NPCs that made room for a player this visit (they don't come back until you re-enter) */
   private readonly evicted = new Set<Npc>();
-  /** set each frame by the interior system: the arena band is mid-song (else: between songs / no gig) */
   bandPlaying = false;
 
   constructor() {
@@ -597,11 +547,10 @@ export class InteriorLife {
     const r = new Rng(lay.seed ^ 0x9e3779b9);
     this.npcs = lay.spots.map((spot, i) => ({
       spot,
-      // the public sauna: everyone but the staff undressed (towel, sauna hat)
-      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)), // coatOff
+      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)),
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
-      style: spot.dance ?? r.int(3), // the club's dance style
+      style: spot.dance ?? r.int(3),
       ox: 0,
       oz: 0,
     }));
@@ -613,15 +562,12 @@ export class InteriorLife {
     this.viewOk = false;
   }
 
-  /** Re-evaluate who is here (call when the hour changes noticeably). */
   setHour(hour: number): void {
     if (!this.lay) return;
-    const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // grills fill up after the bars
-    let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
-    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o); // the lodge fills up at après, techno later
-    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20); // bars fill up in a blizzard / the holidays
-    // no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
-    // band used to stay on stage until closing time
+    const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk";
+    let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20;
+    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o);
+    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20);
     const first = this.occ < 0;
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
@@ -630,20 +576,18 @@ export class InteriorLife {
       .filter((n) => {
         if (n.spot.role === "DJ") return djOn;
         if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
-        if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
+        if (BAND_ROLES.has(n.spot.role)) return gigOn(h);
         if (n.spot.lowOff && n.spot.seat === undefined && quality.tier === "low") return false;
         return n.spot.p <= 0 || o >= n.spot.p;
       })
-      .filter((n) => !this.evicted.has(n)); // made room for a player: gone until the next visit
+      .filter((n) => !this.evicted.has(n));
     this.reserveSeats(want);
     if (first) {
-      // just walked in: the room is as busy as the hour says
       this.active = want;
       this.want = null;
       this.takeSeats();
       return;
     }
-    // later hour changes: reached gradually by churn()
     const same = want.length === this.active.length && want.every((n, i) => n === this.active[i]);
     if (same) this.want = null;
     else {
@@ -652,10 +596,6 @@ export class InteriorLife {
     }
   }
 
-  /**
-   * InteriorSystem.frame, after the indoor camera is placed: remember what it sees. (Earlier in the frame
-   * the shared camera still holds the outdoor rig's placement.)
-   */
   see(cam: THREE.Camera, col?: Collider): void {
     this.col = col ?? null;
     cam.updateMatrixWorld();
@@ -666,7 +606,7 @@ export class InteriorLife {
 
   private takeSeats(): void {
     this.seatsTaken.clear();
-    for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat); // a leaver's seat is free
+    for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat);
   }
 
   /**
@@ -697,7 +637,7 @@ export class InteriorLife {
         drop.add(n);
         continue;
       }
-      if (lay.kind !== "sauna") continue; // the free-seat reserve is for the sauna only; other venues fill up at peak
+      if (lay.kind !== "sauna") continue;
       const k = roomOf(n.spot.x, n.spot.z),
         tot = total.get(k) ?? 0;
       const reserve = tot <= 2 ? 1 : Math.min(tot, Math.max(2, tot <= 10 ? Math.ceil(tot / 3) : 0, this.players + 1));
@@ -708,28 +648,21 @@ export class InteriorLife {
     if (drop.size) for (let i = want.length - 1; i >= 0; i--) if (drop.has(want[i])) want.splice(i, 1);
   }
 
-  /** seat i has a sitter who can make room (not an always-on spot, not already leaving) */
   canMakeRoom(seat: number): boolean {
     const n = this.active.find((q) => q.spot.seat === seat && !q.walk);
     return !!n && n.spot.p > 0;
   }
 
-  /** someone walking in / out is within r of (x, z) (the sauna door opens for them) */
   walkerNear(x: number, z: number, r: number): boolean {
     for (const n of this.active) if (n.walk && n.dx !== undefined && Math.hypot(n.dx - x, (n.dz ?? 0) - z) < r) return true;
     return false;
   }
 
-  /**
-   * A player wants seat i and someone sits on it: they make room ("Mahtuu!"), get up and leave through
-   * the room's door (or the entrance). Returns where they sat, or null (nobody there / can't move: always-on spots).
-   */
   makeRoom(seat: number, t: number): { x: number; z: number; role: string } | null {
     const n = this.active.find((q) => q.spot.seat === seat && !q.walk);
     if (!n || n.spot.p <= 0 || !this.lay) return null;
     this.evicted.add(n);
     const s = n.spot;
-    // the nearest walkable inner door of the room they sit in, else the entrance
     let door: { x: number; z: number } | null = null,
       bd = Infinity;
     for (const o of this.lay.openings) {
@@ -778,7 +711,7 @@ export class InteriorLife {
             z1: n.spot.z,
             len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)),
             t0: t,
-          }; // changed their mind: back to the spot
+          };
         continue;
       }
       if (isOn === want.has(n)) continue;
@@ -787,7 +720,6 @@ export class InteriorLife {
       const x = isOn && n.dx !== undefined ? n.dx : s.x,
         y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
         z = isOn && n.dz !== undefined ? n.dz : s.z;
-      // someone drawn away from their spot (a shot ski guest, a fight) stays until they're back
       if (isOn && Math.hypot(x - (s.x + n.ox), z - (s.z + n.oz)) > 1.2) continue;
       const door = this.doorFor(x, y, z);
       if (door) {
@@ -813,8 +745,8 @@ export class InteriorLife {
         seen = this.frus.intersectsSphere(this.frusS);
         d = this.viewPos.distanceTo(this.frusS.center);
       }
-      if (seen && (!force || door)) continue; // in view: wait (for a walk slot, or CHURN_FORCE when there's no way to the door)
-      const sc = (seen ? 0 : 1000) + d; // out of view first, then the farthest
+      if (seen && (!force || door)) continue;
+      const sc = (seen ? 0 : 1000) + d;
       if (sc > best) (best = sc), (pick = n);
     }
     if (!left && !walking) {
@@ -832,11 +764,10 @@ export class InteriorLife {
     this.churnT = force ? CHURN_STEP_SEEN : CHURN_STEP;
   }
 
-  /** the entrance door nearest to (x, z) if the straight line from there is clear (walls, furniture), else null */
   private doorFor(x: number, y: number, z: number): { x: number; z: number } | null {
     const col = this.col,
       lay = this.lay;
-    if (!col || !lay || y > 0.35) return null; // on a stage / platform: no stairs to walk
+    if (!col || !lay || y > 0.35) return null;
     let door: { x: number; z: number } | null = null,
       bd = Infinity;
     for (const q of lay.points) {
@@ -845,7 +776,6 @@ export class InteriorLife {
       if (d < bd) (bd = d), (door = q);
     }
     if (!door || bd > 40) return null;
-    // sample the line; the first / last 0.6 m may brush a stool or the door frame
     const n = Math.ceil(bd / 0.3);
     for (let i = 1; i < n; i++) {
       const u = i / n,
@@ -862,15 +792,13 @@ export class InteriorLife {
     return { x: door.x, z: door.z };
   }
 
-  /** pose + place of a walker this frame (null = not walking any more) */
   private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
     const w = n.walk!;
     let a = t - w.t0;
     const dx = w.x1 - w.x0,
       dz = w.z1 - w.z0;
-    const yawTo = w.len > 0.05 ? Math.atan2(-dx, -dz) : n.spot.yaw; // forward = (-sin, -cos)
+    const yawTo = w.len > 0.05 ? Math.atan2(-dx, -dz) : n.spot.yaw;
     if (w.out && a < WAVE_T) {
-      // a wave goodbye to the room before heading for the door
       idlePose(p, t, 0, n.seed);
       p.shR = 2.7;
       p.elbowR = 0.5 + Math.sin(a * 14) * 0.35;
@@ -895,12 +823,10 @@ export class InteriorLife {
     return this.active.length;
   }
 
-  /** the spots of the people in the room right now */
   get activeSpots(): Spot[] {
-    return this.active.filter((n) => !n.walk).map((n) => n.spot); // walkers in / out aren't up for shot skis, invites, fights
+    return this.active.filter((n) => !n.walk).map((n) => n.spot);
   }
 
-  /** Nearest talkable NPC in front of (x,z). */
   nearest(x: number, z: number, yaw: number, max = 1.7): { label: string; line: (r: () => number) => string; x: number; z: number } | null {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
@@ -920,7 +846,7 @@ export class InteriorLife {
     }
     if (!best) return null;
     const role = best.spot.role;
-    const lines = ROLE_LINES[`${this.lay?.concept}:${role}`] ?? ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // style lines first, (clubs) club concept before that
+    const lines = ROLE_LINES[`${this.lay?.concept}:${role}`] ?? ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron;
     return { label: role, line: (r) => lines[Math.floor(r() * lines.length) % lines.length], x: best.spot.x, z: best.spot.z };
   }
 
@@ -935,7 +861,7 @@ export class InteriorLife {
       let x = s.x,
         z = s.z,
         yaw = s.yaw;
-      const wk = n.walk ? this.walkAt(n, t, p) : null; // walking in / out through the door
+      const wk = n.walk ? this.walkAt(n, t, p) : null;
       if (wk) {
         x = wk.x;
         z = wk.z;
@@ -960,7 +886,6 @@ export class InteriorLife {
           }
           case "dance":
             if (this.bandPlaying && n.style !== 1) {
-              // gig crowd: everyone jumps on the beat
               y += Math.max(0, Math.sin(t * Math.PI * 2 * 1.15 + n.seed)) * 0.22;
             }
             n.ox = Math.sin(t * 0.3 + n.seed) * 0.3;
@@ -973,7 +898,6 @@ export class InteriorLife {
           case "staff":
             idlePose(p, t, 0, n.seed);
             if (Math.sin(t * 0.3 + n.seed) > 0.2) {
-              // wiping the counter / plating
               p.shR = 0.9;
               p.elbowR = 1.0;
               p.armOutR = 0.1;
@@ -1016,7 +940,7 @@ export class InteriorLife {
             break;
           case "queue":
             idlePose(p, t, 2, n.seed);
-            p.legOutL = p.legOutR = -0.1; // legs crossed: needs to go
+            p.legOutL = p.legOutR = -0.1;
             p.crouch += Math.abs(Math.sin(t * 5 + n.seed)) * 0.02;
             p.headYaw = Math.sin(t * 0.8 + n.seed) * 0.6;
             break;
@@ -1067,7 +991,6 @@ export class InteriorLife {
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
-    // leavers who reached the door are gone
     const gone = this.active.filter((n) => n.walk?.done);
     if (gone.length) {
       for (const n of gone) (n.walk = undefined), (n.dx = n.dy = n.dz = undefined);
@@ -1076,7 +999,6 @@ export class InteriorLife {
     }
   }
 
-  /** the group of the room at (x, z), -1 outside every room (then nobody is hidden) */
   private groupAt(x: number, z: number): number {
     const rooms = this.lay?.rooms;
     if (!rooms) return -1;
@@ -1087,9 +1009,6 @@ export class InteriorLife {
     return -1;
   }
 
-  /**
-   * Player character. anim: current one-shot animation ("" = none) with elapsed time.
-   */
   updatePlayer(
     x: number,
     y: number,
@@ -1130,7 +1049,6 @@ export class InteriorLife {
       p.kneeL = p.kneeR = 0.1;
       p.headYaw = 0;
     } else if (anim === "surf") {
-      // crowd-surfing: flat on your back, carried over the heads towards the stage (maybe dropped)
       crashPose(p, 0, t, 0.3);
       p.armOutL = p.armOutR = 1.2;
       p.shL = p.shR = 2.6 + Math.sin(t * 6) * 0.3;
@@ -1139,14 +1057,13 @@ export class InteriorLife {
       rx -= Math.sin(yaw) * at * 0.9 * k;
       rz -= Math.cos(yaw) * at * 0.9 * k;
     } else if (anim === "plunge") {
-      // avanto: wind up, jump into the middle of the ice hole (pPlungeAt), bob in the water, climb back out
       idlePose(p, t, 2, 1);
       const H = this.pPlungeAt;
       const hx = H ? H.x : x,
         hz = H ? H.z : z;
       const dx = hx - x,
         dz = hz - z;
-      if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(-dx, -dz); // forward = (-sin, -cos): face the hole
+      if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(-dx, -dz);
       const T0 = 0.3,
         T1 = 0.8,
         T2 = 1.05,
@@ -1172,10 +1089,8 @@ export class InteriorLife {
         ry = y - 0.35 - (DEEP - 0.35) * u + (at > T2 ? Math.sin((at - T2) * 5) * 0.06 : 0);
         p.shL = p.shR = 2.6 + Math.sin(t * 14) * 0.4;
         p.armOutL = p.armOutR = 0.6;
-        p.expr = 1; // the scream
+        p.expr = 1;
       } else {
-        // climb back out towards where we jumped from (the ladder side)
-        // haul up inside the hole first, then step out onto the ice
         const u = Math.min(1, (at - T3) / (T4 - T3));
         const k = Math.max(0, (u - 0.35) / 0.65);
         rx = hx - dx * k;
@@ -1196,12 +1111,11 @@ export class InteriorLife {
       sitPose(p, t, 0.3, seatY, hasCup);
       rx -= Math.sin(yaw) * -0.08;
       rz -= Math.cos(yaw) * -0.08;
-      ry = y - seatY; // y passed in = seat height; feet go to the floor
+      ry = y - seatY;
       if (seatType === "bench" && y > 0.8) ry = y - seatY;
     } else if (speed > 0.25) {
       walkPose(p, walkPhase, speed);
       if (hasCup) {
-        // carrying a drink through the room
         p.cup = true;
         p.shR = 0.35;
         p.elbowR = 1.5;
@@ -1240,7 +1154,6 @@ export class InteriorLife {
       rz = d.z;
       ryaw = d.yaw;
     }
-    // smooth
     const cur = this.pPose;
     const tgt = p;
     const curPose = cur as BlendPose,

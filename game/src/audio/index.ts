@@ -4,13 +4,12 @@
  * one-shots (footsteps, crashes, lift clacks, ravens, cash...). Other modules can fire one-shots with
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
-import { wx } from "../weather/state"; // wind bed + squeaky cold snow
+import { wx } from "../weather/state";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
 import { clamp01, Engine, loadSettings, rnd, saveSettings, setPos, Smooth, type AudioSettings } from "./engine";
 import { crackleBuffer, renderBabble } from "./music";
-// (audio polish) procedural songs per venue genre, playlists on the wall clock, live band
 import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
@@ -21,7 +20,6 @@ import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic";
-// The reindeer does the running, so the rider does not pant.
 import { rideNow } from "../player/rideNow";
 
 export type { AudioSettings } from "./engine";
@@ -36,24 +34,18 @@ export interface Vec3Like {
 export interface PlayOpts extends SfxOpts {
   /** seconds from now */
   delay?: number;
-  /** bus: "sfx" (default), "amb", "ui" (not affected by the drunk filter), "music" */
   bus?: "sfx" | "amb" | "ui" | "music";
-  /** distance (m) at which a positioned sound is at full volume (default 5) */
   ref?: number;
   /** extra reverb send 0..1 for positioned sounds (distant ravens, dogs) */
   reverb?: number;
 }
 
-/** Extra per-frame info from main.ts (UI state; the NPC system is probed read-only). */
 export interface AudioFrameInfo {
-  /** in the game proper (not on the title screen) */
   playing: boolean;
-  /** help / map open etc. (sim paused) */
   paused?: boolean;
   menu?: boolean;
   map?: boolean;
   help?: boolean;
-  /** NpcSystem (optional; positions of traffic / pedestrians are read from it) */
   npcs?: unknown;
 }
 
@@ -62,11 +54,8 @@ interface VenueEmitter {
   x: number;
   y: number;
   z: number;
-  /** (audio polish) genre palette / levels (null = no music) */
   pal: Palette | null;
-  /** the live-music hall (band gigs 21-01) */
   arena: boolean;
-  /** loudness outside the door */
   leak: number;
   open: [number, number];
   fire: boolean;
@@ -75,11 +64,8 @@ interface VenueEmitter {
 }
 
 interface MusicSlot {
-  /** (audio polish) the song scheduler feeding this slot */
   player: SongPlayer;
-  /** venue id, "jb" (interior override: jukebox / DJ / stereo / band) or "" */
   key: string;
-  /** song id + start of what the player was told to play */
   songKey: string;
   v: VenueEmitter | null;
   inside: boolean;
@@ -123,7 +109,6 @@ type VLike = {
 };
 type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 
-/** length of one band song (interiors/band.ts SONG_S) */
 const BAND_SONG_S = 150;
 const BAND_STYLES = /^(bandrock|boogie|humppa|tango|schlager|metal)$/;
 const CHATTER: Partial<Record<VenueKind, number>> = {
@@ -145,7 +130,6 @@ const hash = (s: string) => {
   return (h >>> 0) / 4294967296;
 };
 
-/** what src/radio/index.ts provides (kept structural: no import from src/radio here) */
 export interface RadioHook {
   update(dt: number, s: SimState, world: World, inside: boolean, hour: number): void;
   takesVenue(v: VenueData, hour: number): boolean;
@@ -165,10 +149,8 @@ export class GameAudio {
   private listeners: ((s: AudioSettings) => void)[] = [];
   private ready = false;
   private buffers: Partial<Record<"babble" | "babble2" | "crackle", AudioBuffer>> = {};
-  /** (audio polish) instrument samples for the procedural songs */
   bank: Bank | null = null;
   private playlists = new Map<string, Playlist>();
-  /** interior music override (interiors/audio.ts: jukebox, DJ, cabin stereo, the arena band) */
   private override: {
     style: string;
     genre: GenreId;
@@ -183,7 +165,6 @@ export class GameAudio {
   private warmT = 0;
   private gestured = false;
 
-  // layers (created in build())
   private L!: {
     windBP: Smooth;
     wind: Smooth;
@@ -225,13 +206,11 @@ export class GameAudio {
   private music: MusicSlot[] = [];
   private veh: VSlot[] = [];
 
-  // world caches
   private worldRef: World | null = null;
   private venues: VenueEmitter[] = [];
   private stations: Station[] = [];
   private liftType = new Map<string, LiftType>();
 
-  // polling state
   private clock = 0;
   private slowT = 0;
   private lastMode = "";
@@ -251,7 +230,6 @@ export class GameAudio {
   private dogT = 40;
   private crowdT = 6;
   private insideT = 2;
-  /** Inside-venue music level multiplier (0 while an interior jukebox plays its own track). */
   venueMusicGain = 1;
   private loylyT = 10;
   private heartT = 0;
@@ -290,14 +268,10 @@ export class GameAudio {
       if (!this.ctx) return;
       if (document.hidden) {
         if (TOUCH) void this.ctx.suspend().catch(() => undefined);
-      } // desktop: the game keeps running in a hidden tab, so does its sound
-      else if (this.gestured) void this.ctx.resume().catch(() => undefined);
+      } else if (this.gestured) void this.ctx.resume().catch(() => undefined);
     });
   }
 
-  // ------------------------------------------------------------------ public API
-
-  /** Create / resume the AudioContext. Call from a user gesture (done automatically on the first click/key). */
   start(): void {
     this.gestured = true;
     try {
@@ -315,12 +289,11 @@ export class GameAudio {
     return this.ctx ? this.ctx.state : "none";
   }
 
-  /** Build the graph on a context (an OfflineAudioContext works too: used for the WAV previews). */
   async attach(ctx: BaseAudioContext): Promise<void> {
     this.e = new Engine(ctx, this.settings);
     this.bank = new Bank(ctx);
     this.build();
-    this.ready = true; // noise beds and music run right away; babble joins when rendered
+    this.ready = true;
     const [babble, babble2] = await Promise.all([renderBabble(ctx, 7, 8, 7), renderBabble(ctx, 5, 7, 99)]);
     Object.assign(this.buffers, {
       babble,
@@ -330,7 +303,6 @@ export class GameAudio {
     this.startBeds();
   }
 
-  /** Fire a one-shot. pos = world position (spatialised), else non-positional. Returns false if skipped. */
   play(name: string, pos?: Vec3Like | null, opts: PlayOpts = {}): boolean {
     const e = this.e;
     if (!e || !hasSfx(name)) return false;
@@ -372,12 +344,10 @@ export class GameAudio {
     return Math.sqrt(s / this.abuf!.length);
   }
 
-  /** Debug: number of transient voices playing. */
   get voices(): number {
     return this.e ? this.e.activeVoices : 0;
   }
 
-  /** All one-shot names. */
   get names(): string[] {
     return SFX_NAMES();
   }
@@ -405,8 +375,6 @@ export class GameAudio {
     this.listeners.push(fn);
   }
 
-  // ------------------------------------------------------------------ graph
-
   private loopSrc(buf: AudioBuffer, out: AudioNode, offset = 0): AudioBufferSourceNode {
     const s = this.e!.ctx.createBufferSource();
     s.buffer = buf;
@@ -422,7 +390,6 @@ export class GameAudio {
     const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
     const g0 = (to: AudioNode) => e.gain(0, to);
 
-    // shared noise sources (one white, one brown) feed all noise layers through their own filters
     const white = e.gain(1);
     const brown = e.gain(1);
     this.loopSrc(e.white, white);
@@ -442,7 +409,6 @@ export class GameAudio {
     const hissBP = e.filter("bandpass", 1800, 0.6, e.filter("highpass", 350, 0.7, hissG));
     white.connect(hissBP);
 
-    // edge scrape with chatter (amplitude modulated by a ~32 Hz LFO)
     const scrapeG = g0(e.sfx);
     const scrapeAM = e.gain(1, scrapeG);
     const scrapeBP = e.filter("bandpass", 2800, 2.5, scrapeAM);
@@ -474,7 +440,6 @@ export class GameAudio {
     const fireG = g0(firePan);
     const fireIn = e.gain(1, e.filter("lowpass", 5000, 0.7, fireG));
 
-    // lift station machinery: bull-wheel rumble + motor hum
     const machPan = e.panner(0, 0, 0, 8, 1);
     machPan.connect(e.amb);
     const machG = g0(machPan);
@@ -484,7 +449,6 @@ export class GameAudio {
     motor.frequency.value = 47;
     motor.connect(e.filter("lowpass", 220, 1, e.gain(0.25, machG)));
     motor.start();
-    // (audio polish) the drive's gearbox whine and 50 Hz electrical hum under the bull-wheel rumble
     const whine = c.createOscillator();
     whine.frequency.value = 612;
     whine.connect(e.gain(0.012, machG));
@@ -494,7 +458,6 @@ export class GameAudio {
     hum.connect(e.gain(0.05, machG));
     hum.start();
 
-    // police siren (two-tone)
     const sirenPan = e.panner(0, 0, 0, 10, 1);
     sirenPan.connect(e.sfx);
     const sirenG = g0(sirenPan);
@@ -504,7 +467,6 @@ export class GameAudio {
     sirenOsc.connect(e.filter("lowpass", 2200, 0.7, sirenG));
     sirenOsc.start();
 
-    // tinnitus (post drunk chain)
     const tinG = g0(e.post);
     const tin = c.createOscillator();
     tin.frequency.value = 6100;
@@ -550,11 +512,11 @@ export class GameAudio {
       villageIn,
     };
 
-    this.congaM = new CongaMusic(e, this.bank!); // the conga lines' tune; ducks the venue music below
+    this.congaM = new CongaMusic(e, this.bank!);
     this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
       const pan = e.panner(0, 0, 0, 7, 1.1, 2000);
-      pan.connect(this.congaM.duckNode); // was e.music: venue music goes through the conga duck
+      pan.connect(this.congaM.duckNode);
       const g = g0(pan);
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
@@ -574,7 +536,6 @@ export class GameAudio {
       this.music.push(slot);
     }
 
-    // (audio polish) engine timbres: firing-order harmonics instead of a raw sawtooth
     const wave = (amps: number[]) => {
       const re = new Float32Array(amps.length + 1),
         im = new Float32Array(amps.length + 1);
@@ -582,9 +543,9 @@ export class GameAudio {
       return c.createPeriodicWave(re, im);
     };
     this.waves = {
-      car: wave([0.6, 1, 0.35, 0.7, 0.2, 0.4, 0.12, 0.25, 0.08, 0.14, 0.05, 0.08]), // 4-cylinder: strong 2nd (firing) harmonic
-      diesel: wave([0.8, 0.9, 0.7, 0.75, 0.5, 0.55, 0.4, 0.4, 0.3, 0.3, 0.22, 0.22, 0.15, 0.15]), // clattery and dense
-      twostroke: wave([1, 0.25, 0.75, 0.2, 0.55, 0.18, 0.4, 0.15, 0.3, 0.12, 0.22, 0.1, 0.16]), // buzzy, odd-heavy
+      car: wave([0.6, 1, 0.35, 0.7, 0.2, 0.4, 0.12, 0.25, 0.08, 0.14, 0.05, 0.08]),
+      diesel: wave([0.8, 0.9, 0.7, 0.75, 0.5, 0.55, 0.4, 0.4, 0.3, 0.3, 0.22, 0.22, 0.15, 0.15]),
+      twostroke: wave([1, 0.25, 0.75, 0.2, 0.55, 0.18, 0.4, 0.15, 0.3, 0.12, 0.22, 0.1, 0.16]),
     };
     for (let i = 0; i < 3; i++) {
       const pan = e.panner(0, 0, 0, 6, 1, 2000);
@@ -626,12 +587,9 @@ export class GameAudio {
     if (b.crackle) L.crackleSrc = this.loopSrc(b.crackle, L.fireIn);
   }
 
-  // ------------------------------------------------------------------ world caches
-
   private cacheWorld(world: World): void {
     this.worldRef = world;
     const f = world.features;
-    // (audio polish) each venue's genre palette follows its establishment style (sim/venueStyle.ts)
     this.venues = f.venues.map((v) => {
       const pal = paletteFor(venueStyle(v.kind, v.name), v.name);
       const h = hash(v.id);
@@ -664,8 +622,6 @@ export class GameAudio {
     }
   }
 
-  // ------------------------------------------------------------------ per frame
-
   update(dt: number, state: SimState, camera: THREE.Camera, world: World, info: AudioFrameInfo = { playing: true }): void {
     const e = this.e;
     if (!e || !this.ready) return;
@@ -682,14 +638,12 @@ export class GameAudio {
     const inside = p.mode === "inside" || !!state.interior;
     const mode = p.mode;
 
-    // listener = camera
     const m = camera.matrixWorld.elements;
     this.cam[0] = m[12];
     this.cam[1] = m[13];
     this.cam[2] = m[14];
     e.setListener(m[12], m[13], m[14], -m[8], -m[9], -m[10], m[4], m[5], m[6]);
 
-    // ---- mix: title / intro / pause / blackout
     let duck = info.playing ? (info.paused ? 0.55 : 1) : 0;
     const b = state.blackout;
     let blackFade = 0;
@@ -697,7 +651,6 @@ export class GameAudio {
     duck *= 1 - 0.75 * blackFade;
     e.setDuck(duck, info.playing ? 0.4 : 0.05);
 
-    // ---- drunk / hangover master filter
     const intox = st.intox;
     const d = clamp01((intox - 15) / 70);
     const hang = intox < 20 ? clamp01((st.hangover - 25) / 60) : 0;
@@ -709,7 +662,6 @@ export class GameAudio {
     L.dry.set(1 - 0.3 * d);
     L.wobble.set(0.0045 * d);
     L.sway.set(0.55 * d);
-    // tinnitus: rises as you black out, rings on while waking up; faint during a bad hangover
     L.tin.set(b ? (b.t < 1.5 ? 0.04 * (b.t / 1.5) : b.t < 3 ? 0.045 : 0.045 * Math.max(0, 1 - (b.t - 3) / 1.5)) : hang > 0.6 ? 0.004 : 0, 0.3);
     if (intox > 68 || (b && b.t < 3)) {
       this.heartT -= dt;
@@ -723,7 +675,6 @@ export class GameAudio {
       }
     }
 
-    // ---- UI transitions
     this.uiSounds(info);
     this.statEvents(state, inside);
 
@@ -732,18 +683,15 @@ export class GameAudio {
       return;
     }
 
-    // (audio polish) synthesise the instrument samples a few per second while nothing much happens
     this.warmT -= dt;
     if (this.warmT <= 0 && this.bank) this.warmT = this.bank.warm() ? 0.12 : 1e9;
 
-    // ---- slow polling (10 Hz): neighbourhood
     this.slowT -= dt;
     if (this.slowT <= 0) {
       this.slowT = 0.1;
       this.slowScan(p.x, p.z, info.npcs);
     }
 
-    // ---- environment
     const fell = clamp01((p.y - 300) / 200);
     const gust = 0.5 + 0.5 * Math.sin(this.clock * 0.31) * Math.sin(this.clock * 0.173 + 1) + 0.2 * Math.sin(this.clock * 1.3);
     const spd = mode === "drive" ? 0 : p.speed;
@@ -751,11 +699,10 @@ export class GameAudio {
     const lt = p.liftId ? this.liftType.get(p.liftId) : undefined;
     const inCabin = onLift && lt === "gondola";
     const out = inside ? 0.08 : inCabin ? 0.35 : mode === "drive" ? 0.3 : 1;
-    const wg = wx.windGain; // blizzard howl (also through walls a little), the dead still of −30
+    const wg = wx.windGain;
     L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust) * wg + (inside && wg > 1.5 ? 0.02 * (wg - 1) : 0));
     L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell) + (wg > 1.2 ? 300 * (wg - 1) * gust : 0));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
-    // downhill: the wind rush rises sooner and higher with speed
     const skiRush = mode === "ski" && !p.butt;
     const rushAmt = skiRush ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
     L.rush.set(out * 0.32 * rushAmt);
@@ -767,14 +714,11 @@ export class GameAudio {
     L.traffic.set((inside ? 0.15 : mode === "drive" ? 0.3 : 1) * 0.06 * v);
     L.village.set(inside ? 0 : 0.09 * v * (hour >= 9 || hour < 2 ? 1 : 0.4));
 
-    // ---- player
     this.playerSounds(dt, state, inside, lt);
 
-    // ---- venues: music leak / inside music + chatter + fire
     this.venueSounds(dt, state, inside, hour, night);
     this.congaM?.update(dt, this.cam);
     if (this.radio) {
-      // Radio Poronkusema (src/radio): cars, radio venues, lift huts
       try {
         this.radio.update(dt, state, world, inside, hour);
       } catch (err) {
@@ -782,10 +726,8 @@ export class GameAudio {
       }
     }
 
-    // ---- lifts: station machinery, tower clacks, creaks
     this.liftSounds(dt, state, lt);
 
-    // ---- traffic & NPC crowd
     this.trafficSounds(dt, state, info.npcs);
     if (!inside) {
       const n = this.crowdN;
@@ -804,7 +746,6 @@ export class GameAudio {
       }
     }
 
-    // ---- nature: frozen trees, ravens, distant dogs
     if (!inside) {
       this.forestT -= dt;
       if (this.forestT <= 0) {
@@ -835,7 +776,6 @@ export class GameAudio {
             });
         }
       }
-      // (audio polish) a snowmobile somewhere out on the fell (daytime / evening, away from the village)
       this.sledT -= dt;
       if (this.sledT <= 0) {
         this.sledT = rnd(45, 130);
@@ -891,7 +831,6 @@ export class GameAudio {
     }
     this.village = clamp01(dens / 5);
     this.nearBar = bar;
-    // NPC crowd (read-only probe of the NPC system's per-frame body list)
     const bodies = (npcs as { ctx?: { bodies?: BodyLike[] } } | undefined)?.ctx?.bodies;
     this.bodies.length = 0;
     let n = 0,
@@ -926,7 +865,6 @@ export class GameAudio {
         this.lastUiSound = now;
       }
     }
-    // toasts (observed in the HUD's toast feed)
     if (!this.toastObs && typeof document !== "undefined") {
       const feed = document.querySelector(".toasts");
       if (feed) {
@@ -998,7 +936,6 @@ export class GameAudio {
     const kicksled = vehicleKind === "kicksled";
     const leavingKicksled = prev === "drive" && this.lastDriveKind === "kicksled";
 
-    // mode transitions
     if (prev && prev !== mode) {
       if (mode === "crashed") {
         this.play("tumble", null, { gain: 0.9 });
@@ -1036,7 +973,6 @@ export class GameAudio {
     else if (prev === "drive") this.lastDriveKind = null;
     if (mode === "lift") this.lastLiftType = lt;
 
-    // ---- skiing
     const skiing = mode === "ski" || (mode === "lift" && !!lt && lt !== "gondola" && lt !== "chair_lift");
     let hiss = 0,
       hissF = 1500,
@@ -1062,7 +998,6 @@ export class GameAudio {
         scrapeF = p.plough ? 1500 : 2600 + spd * 30;
         chatter = Math.min(0.9, hard * turn * 1.2);
         if (mode === "ski" && !p.butt && spd > 1) {
-          // edge load: a clean carve hisses brighter the harder it's loaded; a skid scrapes and chatters
           const sl = clamp01((Math.abs(Math.sin(p.yaw) * p.vz - Math.cos(p.yaw) * p.vx) / spd - 0.12) / 0.3);
           const carve = turn * sN * (1 - sl);
           hiss += 0.14 * carve * (offPiste ? 0.3 : 1);
@@ -1075,7 +1010,6 @@ export class GameAudio {
         powder = offPiste ? 0.3 * sN + 0.2 * turn * sN + 0.05 : 0;
       }
       if (mode === "ski") {
-        // air & landing
         if (!p.grounded) {
           this.airT += dt;
           if (this.airT > 0.22 && !this.whooshed) {
@@ -1090,7 +1024,6 @@ export class GameAudio {
           this.airT = 0;
           this.whooshed = false;
         }
-        // poling / skating on the flat
         if (p.grounded && spd > 0.4 && spd < 5 && !p.plough) {
           this.poleT -= dt;
           if (this.poleT <= 0) {
@@ -1114,9 +1047,7 @@ export class GameAudio {
     L.chatter.set(chatter);
     L.powder.set(powder);
 
-    // ---- walking: footsteps + breathing
     if (mode === "walk" || (inside && mode === "inside")) {
-      // walkable interiors keep their own local coordinates in state.interior
       const ix = s.interior ? s.interior.x : p.x,
         iz = s.interior ? s.interior.z : p.z;
       const moved = Math.hypot(ix - this.stepX, iz - this.stepZ);
@@ -1129,8 +1060,8 @@ export class GameAudio {
         step = Math.floor(this.stepDist / 0.7);
       }
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
-        const wade = inside ? 0 : (p.wade ?? 0); // wading a snowbank: deep crunchy steps
-        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1; // −30: every step squeaks
+        const wade = inside ? 0 : (p.wade ?? 0);
+        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1;
         this.play("step", null, {
           variant,
           gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3,
@@ -1139,8 +1070,7 @@ export class GameAudio {
         });
       }
       this.lastStep = step;
-      if (spd > 4.2 && !rideNow.me)
-        this.runT += dt; // the reindeer does the running
+      if (spd > 4.2 && !rideNow.me) this.runT += dt;
       else this.runT = Math.max(0, this.runT - dt * 2);
       if (this.runT > 2.5) {
         this.breathT -= dt;
@@ -1181,7 +1111,6 @@ export class GameAudio {
     wspin?: number;
     drift?: number;
   } | null {
-    // wspin / drift
     const dr = s.drive;
     if (!dr || dr.current < 0) return null;
     return dr.vehicles.find((v) => v.id === dr.current) ?? null;
@@ -1199,20 +1128,16 @@ export class GameAudio {
     const wall = this.wall();
     const gig = gigOn(hour);
 
-    // ---- (audio polish) which music do we want? inside: the venue (or the jukebox / band override);
-    // outside: the two nearest open venues leaking through their doors
     const want = this.wantKey,
       wantV = this.wantV;
     want[0] = want[1] = "";
     wantV[0] = wantV[1] = null;
     let da = 1e9,
       db = 1e9;
-    // the arena band (interiors' override with a band style during a gig) stays on the venue's own slot, so the
-    // song you heard from the street carries on seamlessly inside
     const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
     if (inside) {
       if (this.override && !bandOv) want[0] = "jb";
-      else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id; // the radio plays here now
+      else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id;
       wantV[0] = ins;
     }
     let fireV: VenueEmitter | null = null,
@@ -1226,7 +1151,7 @@ export class GameAudio {
         fireV = v;
       }
       if (inside || !v.pal || v.leak <= 0 || d2 > 110 * 110 || !(inHours(hour, v.open) || (v.arena && gig))) continue;
-      if (this.radio?.takesVenue(v.v, hour)) continue; // its radio leaks instead (src/radio)
+      if (this.radio?.takesVenue(v.v, hour)) continue;
       if (d2 < da) {
         want[1] = want[0];
         wantV[1] = wantV[0];
@@ -1241,7 +1166,6 @@ export class GameAudio {
       }
     }
 
-    // ---- assign slots: a venue stays on the slot that already plays it (seamless from the street to the bar)
     for (const slot of this.music) if (slot.key && slot.key !== want[0] && slot.key !== want[1]) this.releaseSlot(slot);
     for (let k = 0; k < 2; k++) {
       if (!want[k] || this.music.some((q) => q.key === want[k])) continue;
@@ -1268,7 +1192,7 @@ export class GameAudio {
         const ov = this.override?.vol ?? 1;
         const lvl = slot.key === "jb" ? (pal?.level ?? 0.75) * ov * 0.85 : bandOv ? 0.68 * ov : (pal?.level ?? 0) * late * this.venueMusicGain;
         slot.g.set(lvl, 0.4);
-        slot.lpS.set(v?.v.kind === "sauna" ? 300 : 16000, 0.35); // the door swings open: muffled -> full
+        slot.lpS.set(v?.v.kind === "sauna" ? 300 : 16000, 0.35);
         setPos(slot.pan, m[0], m[1], m[2]);
         continue;
       }
@@ -1277,14 +1201,12 @@ export class GameAudio {
         continue;
       }
       const dist = Math.hypot(v.x - lx, v.z - lz);
-      // busier venues are louder (same occupancy curve as the interior crowd); bars thump harder at night
       const occ = v.arena && gig ? 1 : occupancy(v.v.kind as InteriorKind, hour);
       const busy = 0.35 + 0.65 * occ;
       const boost = night && (v.v.kind === "bar" || v.v.kind === "club") ? 1.25 : 1;
       // (never louder at the door than inside: the leak tops out a few dB under the inside level)
-      const leak = v.arena && gig ? 1.3 : v.leak; // the band is loud through the arena doors
+      const leak = v.arena && gig ? 1.3 : v.leak;
       slot.g.set(Math.min(leak * busy * boost, v.arena && gig ? 0.9 : (v.pal?.level ?? 0.5) * 0.75 + 0.15) * (1 - clamp01((dist - 80) / 30)) * 0.62);
-      // through the walls only the bass gets out; it opens up as you reach the door
       const near = clamp01(1 - dist / 35);
       const door = clamp01(1 - dist / 6);
       slot.lpS.set(170 + 2300 * Math.pow(near, 2.2) + 2500 * door * door);
@@ -1294,7 +1216,6 @@ export class GameAudio {
     if (inside) {
       const kind = ins?.v.kind;
       e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
-      // chatter scales with how full the place is (interiors/life.ts occupancy)
       const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
       L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * 1.3);
       L.crowdLP.set(3600);
@@ -1344,22 +1265,18 @@ export class GameAudio {
       return;
     }
     e.setSpace("out");
-    // fire basket crackle by bar / club doors
     if (fireV) {
       L.fire.set(0.5);
       setPos(L.firePan, fireV.x + 2.4, fireV.y - 0.8, fireV.z);
     } else L.fire.set(0);
   }
 
-  /** (audio polish) Keep a slot's player on the right song: venue playlist / band (wall clock) or the override. */
   private feedSlot(slot: MusicSlot, v: VenueEmitter | null, wall: number, now: number, hour: number): void {
     let song: Song | null = null;
     let start = 0;
     const o = this.override;
-    // in the arena during a gig, the band's styles mean "the live band" (interiors/index.ts bandFrame)
     const band = !!v?.arena && gigOn(hour) && (!o || BAND_STYLES.test(o.style));
     if (slot.key === "jb" && o && !band) {
-      // jukebox / DJ / stereo: an endless "album" of the chosen genre, starting now
       if (!o.song || now > o.t0 + o.song.dur + 2) {
         o.song = makeSong(o.genre, o.seed++);
         o.t0 = now + 0.15;
@@ -1367,7 +1284,6 @@ export class GameAudio {
       song = o.song;
       start = wall + (o.t0 - now);
     } else if (v && band) {
-      // the arena band, synced to interiors/band.ts (same song for everyone)
       const bn = bandNow((wall + 0.5) * 1000);
       if (bn.playing) {
         song = bandSong(bn.song.style, bn.song.name, BAND_SONG_S);
@@ -1398,16 +1314,15 @@ export class GameAudio {
     slot.g.set(0);
   }
 
-  /** (audio polish) A song is about to end: party venues cheer / clap (outside: near the door only). */
   private songEnded(slot: MusicSlot, song: Song, t: number): void {
     const v = slot.v;
     const e = this.e!;
     const delay = Math.max(0, t - e.ctx.currentTime) + 0.25;
-    if (slot.key === "jb" && !song.live) return; // nobody claps for the jukebox
+    if (slot.key === "jb" && !song.live) return;
     const amt = song.live ? 1 : (v?.pal?.applause ?? 0);
     if (amt <= 0) return;
     if (slot.inside) {
-      if (song.live) return; // interiors/index.ts cheers for the band inside
+      if (song.live) return;
       this.play("applause", null, { delay, gain: 0.35 * amt, bus: "amb" });
       if (Math.random() < amt)
         this.play("cheer", null, {
@@ -1441,13 +1356,6 @@ export class GameAudio {
   /** Debug: seconds added to the music wall clock (skip ahead in playlists). */
   wallSkip = 0;
 
-  // ------------------------------------------------------------------ (audio polish) interior music API
-
-  /**
-   * Interior music override, used by interiors/audio.ts: a style id ("schlager", "humppa", "techno", "eurodance",
-   * "tango", "jazz", "metal", "bandrock", "boogie", ...) plays instead of the venue's house playlist until
-   * setInteriorMusic(null). In the arena during a gig the band styles play the synced live band song.
-   */
   setInteriorMusic(style: string | null, vol = 1): void {
     if (!style) {
       this.override = null;
@@ -1468,38 +1376,28 @@ export class GameAudio {
     for (const sl of this.music) if (sl.key === "jb") sl.songKey = "";
   }
 
-  // ------------------------------------------------------------------ (radio) Radio Poronkusema hooks (src/radio)
-  /** installed by src/radio (installRadio); updated every frame after the venue / conga music */
   radio: RadioHook | null = null;
-  /** the venue-music duck (conga lines) for the radio's venue speaker */
   get musicDuck(): GainNode | null {
     return this.congaM?.duckNode ?? null;
   }
-  /** listener (camera) position [x, y, z] */
   get listenerPos(): number[] {
     return this.cam;
   }
-  /** an interior jukebox / DJ / stereo / band / karaoke override is playing */
   get interiorMusicOn(): boolean {
     return !!this.override;
   }
 
-  // ------------------------------------------------------------------ (congamusic) conga line tunes
   private congaM: CongaMusic | null = null;
-  /** player/conga.ts, every frame: the conga lines around you and your room ("" outdoors) */
   congaLines(lines: CongaLine[], room: string): void {
     this.congaM?.setLines(lines, room);
   }
-  /** a conga tune is audible (player/conga.ts drops its plain kick drum then) */
   get congaAudible(): boolean {
     return !!this.congaM?.audible && !this.settings.muted && this.settings.music > 0.02;
   }
-  /** debug / tests */
   get congaInfo(): CongaMusic["info"] | null {
     return this.congaM?.info ?? null;
   }
 
-  /** The player of the music you are hearing inside (or the nearest venue outside). */
   private mainPlayer(): SongPlayer | null {
     const s = this.music.find((q) => q.key && q.inside) ?? this.music.find((q) => q.key);
     return s ? s.player : null;
@@ -1509,12 +1407,10 @@ export class GameAudio {
     const p = this.mainPlayer();
     return p ? p.beat() : 0;
   }
-  /** Bars into the current song. */
   musicBar(): number {
     const p = this.mainPlayer();
     return p ? p.barPos() : 0;
   }
-  /** Debug: what the music slots are playing. */
   get nowPlaying(): {
     key: string;
     inside: boolean;
@@ -1543,7 +1439,6 @@ export class GameAudio {
       };
     });
   }
-  /** Debug: live music sources (leak check). */
   get musicSources(): { now: number; peak: number } {
     return { now: musicStats.sources, peak: musicStats.peak };
   }
@@ -1555,7 +1450,6 @@ export class GameAudio {
   private liftSounds(dt: number, s: SimState, lt: LiftType | undefined): void {
     const L = this.L;
     const p = s.player;
-    // nearest station
     let best: Station | null = null,
       bd = 80 * 80;
     for (const st of this.stations) {
@@ -1619,12 +1513,11 @@ export class GameAudio {
             props?: VLike[];
           };
         }
-      | undefined; // props
+      | undefined;
     const list = vs?.vehicles?.list;
     const groomers = vs?.vehicles?.groomers;
     const police = vs?.vehicles?.police ?? null;
 
-    // pick up to 3 nearest NPC vehicles (slot 0 is the player's own vehicle when driving)
     const own = p.mode === "drive" ? this.playerVehicle(s) : null;
     const want = this.want;
     const wd = this.wd;
@@ -1636,7 +1529,6 @@ export class GameAudio {
       const dx = v.x - lx,
         dz = v.z - lz;
       const d2 = dx * dx + dz * dz;
-      // honks
       if (typeof v.honkT === "number") {
         const last = this.honks.get(v) ?? v.honkT;
         if (v.honkT > last + 1 && d2 < 90 * 90)
@@ -1664,15 +1556,13 @@ export class GameAudio {
     };
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
-    if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v); // the events tour bus: engine + horn
+    if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v);
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];
       if (i === 0 && own) {
-        // the player's own vehicle
         const kind =
           own.kind === "snowmobile" ? 3 : own.kind === "snowcat" ? 5 : own.kind === "kicksled" ? -2 : own.kind === "van" || own.kind === "police" ? 2 : 0;
-        // wheelspin revs the engine past the road speed; a slide scrubs the tyres
         this.driveSlot(slot, own, kind, Math.abs(own.speed) + (own.wspin ?? 0) * 1.3, dt, true, own.drift ?? 0, own.wspin ?? 0);
         continue;
       }
@@ -1687,7 +1577,6 @@ export class GameAudio {
       this.driveSlot(slot, v, kind === 6 ? 2 : kind, Math.abs(v.v ?? 0), dt, false);
     }
 
-    // police siren
     if (police && police.active !== false) {
       this.sirenT -= dt;
       if (this.sirenT <= 0) {
@@ -1709,7 +1598,6 @@ export class GameAudio {
   private sledT = 30;
   private wd = [0, 0, 0];
 
-  /** kind: 0 car/taxi, 2 bus/van, 3 snowmobile, 4 plough truck, 5 groomer, -2 kicksled (no engine) */
   private driveSlot(slot: VSlot, v: { x: number; y: number; z: number }, kind: number, spd: number, dt: number, own: boolean, slide = 0, wspin = 0): void {
     const m = this.camPos();
     if (slot.ref !== v) {
@@ -1727,7 +1615,6 @@ export class GameAudio {
       if (w) slot.osc.setPeriodicWave(kind === 3 ? w.twostroke : kind === 2 || kind === 4 || kind === 5 ? w.diesel : w.car);
       else slot.osc.type = kind === 3 ? "sawtooth" : kind === 2 || kind === 4 || kind === 5 ? "square" : "sawtooth";
     }
-    // doppler from the change of distance to the listener
     const dist = Math.hypot(v.x - m[0], v.z - m[2]);
     if (dt > 0) slot.vr += ((dist - slot.ld) / dt - slot.vr) * Math.min(1, dt * 6);
     slot.ld = dist;
@@ -1739,7 +1626,6 @@ export class GameAudio {
       tyre = 0,
       tyreF = 500;
     if (kind === 3) {
-      // two-stroke whine
       f = 70 + Math.min(200, spd * 8);
       lp = 1800;
       eng = 0.22;
@@ -1761,7 +1647,6 @@ export class GameAudio {
       tyre = 0.12 * clamp01(spd / 6);
       tyreF = 2500;
     } else {
-      // car: fake gearbox so the pitch climbs and drops
       const gear = Math.min(4, Math.floor(spd / 7));
       const frac = (spd - gear * 7) / 7;
       f = 30 + 26 * clamp01(frac) + gear * 6;
@@ -1775,7 +1660,6 @@ export class GameAudio {
     slot.lp.set(lp);
     slot.eng.set(own ? eng * 0.6 : eng);
     if (slide > 1 || wspin > 0.5) {
-      // sideways scrub (low, gritty) and spinning studs chewing snow (higher hiss)
       const sc = Math.min(1, Math.max(0, (slide - 1) / 6)),
         sp = Math.min(1, wspin / 8);
       tyre += 0.16 * sc + 0.12 * sp;
@@ -1786,7 +1670,6 @@ export class GameAudio {
   }
 }
 
-/** The game's audio singleton. */
 export const audio = new GameAudio();
 
 if (typeof location !== "undefined" && (location.search.includes("debug") || import.meta.env?.DEV)) Object.assign(window, { __leviAudio: audio });

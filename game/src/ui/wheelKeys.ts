@@ -10,12 +10,10 @@
  * Pure (no DOM): tests/wheelkeys-unit.mjs runs it in Node.
  */
 
-/** a flat ring up to this many entries (keys 1–9 then 0) */
 export const FLAT_MAX = 10;
 /** a ring in a grouped wheel never shows more than this */
 export const RING_MAX = 9;
 
-/** The key shown on entry i (0-based). "" = no key (reach it with arrows / the mouse). */
 export function slotKey(i: number, letters = ""): string {
   if (i < 0) return "";
   if (i < 9) return String(i + 1);
@@ -23,7 +21,6 @@ export function slotKey(i: number, letters = ""): string {
   return letters[i - 10] ?? "";
 }
 
-/** Entry index for a key code (inverse of slotKey), or -1. */
 export function keyIndex(code: string, letters = ""): number {
   const d = /^(?:Digit|Numpad)([0-9])$/.exec(code);
   if (d) return (Number(d[1]) + 9) % 10;
@@ -35,11 +32,6 @@ export function keyIndex(code: string, letters = ""): number {
   return -1;
 }
 
-/**
- * Ring step for a key: arrows and WASD walk the highlight one slot at a time instead of pointing at an angle, so
- * every slot is reachable whatever the slot count. Right / Down / D / S = clockwise (+1), Left / Up / A / W = back
- * (-1), the same as the venue choice wheel. 0 = not a step key.
- */
 export function stepDir(code: string): 1 | -1 | 0 {
   switch (code) {
     case "ArrowRight":
@@ -56,7 +48,6 @@ export function stepDir(code: string): 1 | -1 | 0 {
   return 0;
 }
 
-/** The next enabled slot from `from` in direction d, wrapping (from -1 = nothing highlighted yet), or -1 if none is enabled. */
 export function stepSlot(disabled: readonly boolean[], from: number, d: 1 | -1): number {
   const n = disabled.length;
   if (!n) return -1;
@@ -78,12 +69,10 @@ export function confirmsHighlight(code: string, o: { highlighted: boolean; keyHi
   return code === "KeyE" && o.keyHighlighted;
 }
 
-/** "1–4", "1–9 · 0" … for hint lines. */
 export function keysHint(n: number): string {
   return n <= 0 ? "" : n === 1 ? "1" : n <= 9 ? `1–${n}` : "1–9 · 0";
 }
 
-/** Per-entry keys for a list (phone tiles): 1–9, 0, then a letter from each name (first free one not reserved), or "". */
 export function namedKeys(names: string[], reserved = ""): string[] {
   const used = new Set(reserved.toUpperCase());
   return names.map((n, i) => {
@@ -104,14 +93,8 @@ export interface WheelGroup {
   icon: string;
 }
 
-/** A node on the top ring of a grouped wheel: one entry (a group of one collapses to its entry) or a group. */
 export type WheelNode = { kind: "item"; item: number } | { kind: "group"; id: string; label: string; icon: string; items: number[] };
 
-/**
- * Group entries for the top ring, or null = keep the wheel flat (FLAT_MAX or fewer entries).
- * Entries are placed by their `group` id (unknown / missing → `fallback`), groups in the order given, empty groups
- * hidden, a group of one shown as its entry, a group of more than RING_MAX split ("Pockets 1/2", "Pockets 2/2").
- */
 export function layoutWheel(entries: readonly { group?: string }[], groups: readonly WheelGroup[], fallback: WheelGroup): WheelNode[] | null {
   if (entries.length <= FLAT_MAX) return null;
   const order = [...groups.filter((g) => g.id !== fallback.id), fallback];

@@ -1,7 +1,4 @@
 // Node unit checks for the choice wheel's decisions (src/ui/choiceLayout.ts): short labels, the grouped layout of
-// long lists (every slot one key away), what each key does, stepping the highlight.
-//   node tests/choicewheel-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
@@ -33,7 +30,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---------------------------------------------------------------- short labels
 ok(shortLabel("Bye!") === "Bye!", "a short label stays as it is");
 ok(shortLabel("Salmari shot (salty liquorice vodka)") === "Salmari shot", "an aside in brackets goes");
 ok(shortLabel("Sautéed reindeer, mash & lingonberries") === "Sautéed reindeer", "a list after a comma goes");
@@ -44,7 +40,6 @@ ok(long.length <= LABEL_MAX && long.endsWith("…"), `nothing to cut at: cut at 
 for (const l of ["Pohjantähti Lights (10)", "Kossu-vissy (shot + mineral water)", "Bottle service: Kuohari magnum with sparklers (VIP)"])
   ok(shortLabel(l).length <= LABEL_MAX, `"${l}" → "${shortLabel(l)}" fits`);
 
-// ---------------------------------------------------------------- grouped layout
 const G = [
   { id: "beer", label: "Beer & cider" },
   { id: "shot", label: "Shots" },
@@ -77,7 +72,6 @@ ok(
   !!bar && bar.length === 4 && bar[0].kind === "group" && bar[0].label === "Beer & cider" && bar[3].kind === "item",
   "groups in the order given, a lone entry on the top ring",
 );
-// a list with many lone entries: the top ring is capped so 1–9 and 0 reach every slot
 const crowd = list([["beer", 2], ["shot", 2], ["party", 2], ...Array.from({ length: 9 }, (_, i) => [`x${i}`, 1])]);
 const capped = layoutChoices(crowd, [...G, ...Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, label: `X${i}` }))], REST);
 ok(!!capped && capped.length <= FLAT_MAX, `lone entries crowding the top ring move into "Other" (${capped?.length} on the ring)`);
@@ -95,7 +89,6 @@ ok(
   "every top-ring slot has a key",
 );
 
-// ---------------------------------------------------------------- counters
 const known = new Set(COUNTER_GROUPS.map((g) => g.id));
 ok(
   Object.entries(ITEMS).every(([, d]) => known.has(d.cat)),
@@ -105,7 +98,6 @@ const longLabels = Object.entries(ITEMS).filter(
   ([id]) => counterChoices([{ kind: "item", id, label: ITEMS[id].name }], 1e9, () => 1)[0].label.length > LABEL_MAX,
 );
 ok(!longLabels.length, `every item's wheel label fits (${longLabels.map(([id]) => id).join(", ") || "all"})`);
-// the rows other systems add at a counter (src/player/crime.ts, guns.ts, hunting.ts, shotski.ts, src/cards)
 const act = (id, label, more = {}) => ({ kind: "action", id, label, ...more });
 const guns = (group, seller) =>
   ["pistol", "rifle", "shotgun", "flaregun"].map((g) => act(`crime:gun:buy:${g}`, `${seller}: ${g} + 10 rounds`, { short: g, group, price: 100 }));
@@ -188,7 +180,6 @@ ok(
   "buying keeps the counter open; starting something leaves it",
 );
 
-// ---------------------------------------------------------------- keys
 const st = (o = {}) => ({ highlighted: false, keyHighlighted: false, canBack: false, slots: 6, ...o });
 ok(choiceKey("Digit3", st()).a === "pick" && choiceKey("Digit3", st()).i === 2, "3 picks the third slot");
 ok(choiceKey("Digit0", st({ slots: 10 })).i === 9 && choiceKey("Digit0", st()).a === "none", "0 is the tenth, only if there is one");
@@ -202,20 +193,17 @@ ok(choiceKey("Escape", st()).a === "leave" && choiceKey("Escape", st({ canBack: 
 ok(choiceKey("Backspace", st()).a === "none" && choiceKey("Backspace", st({ canBack: true })).a === "back", "Backspace only goes back");
 ok(choiceKey("KeyX", st()).a === "none" && choiceKey("Space", st()).a === "none", "other keys do nothing");
 
-// ---------------------------------------------------------------- stepping
 ok(stepSlot([false, false, false], -1, 1) === 0 && stepSlot([false, false, false], -1, -1) === 2, "first step: the top slot, or the last");
 ok(stepSlot([false, true, false], 0, 1) === 2, "steps over a disabled slot");
 ok(stepSlot([false, false, false], 2, 1) === 0, "wraps round");
 ok(stepSlot([true, true], -1, 1) === -1, "nothing enabled: nothing");
 
-// ---------------------------------------------------------------- the toast line while a wheel is open
 {
   const q = [];
   const join = (t) => q.splice(joinAt(q, t), 0, t);
   join({ id: "tip2", after: true });
-  join({ id: "served" }); // an ordinary line goes ahead of the waiting tip
+  join({ id: "served" });
   ok(q.map((t) => t.id).join() === "served,tip2", "an ordinary line joins ahead of a waiting tip");
-  // a tip on screen when a wheel opens goes back ahead of the other tips, behind the ordinary line
   q.splice(backAt(q), 0, { id: "tip1", after: true });
   ok(q.map((t) => t.id).join() === "served,tip1,tip2", `the tip on screen goes back behind the ordinary line (${q.map((t) => t.id)})`);
   ok(nextAt(q, true) === 0, "with the wheel open the ordinary line shows next");

@@ -46,7 +46,6 @@ export interface DropThing {
   b: number;
 }
 
-/** A thing that just left the inventory, where it was put (world x / z, facing). local: only this player sees it. */
 export interface DropOut extends DropThing {
   x: number;
   z: number;
@@ -57,7 +56,6 @@ export interface DropOut extends DropThing {
 export interface DropsState {
   /** left the inventory this tick, not yet on the ground (the glue drains it every frame; never meaningful in a save) */
   out: DropOut[];
-  /** the last line for the prompt line, and a counter the glue watches */
   say: string;
   saySeq: number;
 }
@@ -68,15 +66,9 @@ export interface DropsState {
  */
 export type DropWhat = string;
 
-export type DropCommand =
-  /** put that inventory entry on the ground in front of you */
-  | { a: "out"; what: DropWhat }
-  /** a thing picked up (the room said it is ours); back = a drop of ours that was refused: if it no longer fits, it stays here */
-  | { a: "in"; thing: DropThing; back?: boolean };
+export type DropCommand = { a: "out"; what: DropWhat } | { a: "in"; thing: DropThing; back?: boolean };
 
-/** how far in front of the player a thing lands (m) */
 const DROP_AHEAD = 0.9;
-/** moving faster than this on skis, a drop is refused (m/s) */
 const STOP_SPEED = 1.5;
 
 export function dropsOf(s: SimState): DropsState {
@@ -91,14 +83,10 @@ function say(s: SimState, text: string): void {
 
 const clampInt = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, Math.round(v) || 0));
 
-/** What sort of thing it is, for anything that marks or sorts things on the ground. */
 export type DropKind = "weapon" | "gun" | "drink" | "cigs" | "pocket" | "skis";
 const KINDS: readonly DropKind[] = ["weapon", "gun", "drink", "cigs", "pocket", "skis"];
 export const dropKind = (code: number): DropKind => KINDS[Math.max(0, Math.min(5, Math.floor(code / 100) - 1))];
 
-// ---------------------------------------------------------------- names
-
-/** "a ski pole", "the rifle", "your beer"-free wording for prompts: what the thing is, with an article. */
 export function thingName(t: DropThing): string {
   const cat = Math.floor(t.code / 100) * 100,
     i = t.code - cat;
@@ -124,9 +112,6 @@ export function thingName(t: DropThing): string {
   return "something";
 }
 
-// ---------------------------------------------------------------- what may be dropped
-
-/** Outdoors on your own two feet or stopped on skis: null, else why not. */
 function placeWhy(s: SimState): string | null {
   const p = s.player;
   if (s.interior || p.mode === "inside") return "Not in here. Outside, on the snow.";
@@ -138,10 +123,6 @@ function placeWhy(s: SimState): string | null {
   return null;
 }
 
-/**
- * What dropping that inventory entry would put on the ground: the thing, why not, or null when the entry is
- * nothing that could ever be dropped (the phone, a butt-slide). Pure: the wheel asks it to show the route.
- */
 export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | { why: string } | null {
   const c = s.carry;
   const cr = s.crime;
@@ -180,7 +161,6 @@ export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | 
     const it = s.loot?.pocket[Number(what.slice(7))];
     if (!it) return null;
     const i = POCKET_IDS.indexOf(it.id);
-    // a wallet has no drop route: its cash would turn the ground into a way to hand out money
     if (i === WALLET_INDEX) return null;
     return at({ code: CODE_POCKET + i, a: clampInt(it.n, 0, POCKET_USES[i]), b: 0 });
   }
@@ -200,13 +180,11 @@ export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | 
   return null;
 }
 
-/** rounds a dropped gun cannot take along (past GUN_ROUNDS): they are gone */
 function spiltRounds(s: SimState, what: DropWhat, t: DropThing): number {
   if (!what.startsWith("gun:")) return 0;
   return Math.max(0, (s.crime?.guns?.[what.slice(4) as GunId] ?? 0) - t.a);
 }
 
-/** Take the entry out of the inventory (after dropSource said yes). */
 function takeOut(s: SimState, what: DropWhat, t: DropThing): void {
   if (what === "drink") carryOf(s).hand = null;
   else if (what === "cigs") {
@@ -226,7 +204,6 @@ function takeOut(s: SimState, what: DropWhat, t: DropThing): void {
     L.pocket.splice(i, 1);
   } else if (what === "skis") {
     const d = driveOf(s);
-    // the rack slot or the robbed NPC stays without them: they are still stolen, now lying in the snow
     d.skis = null;
     s.stats.hasSkis = false;
     if (s.player.mode === "ski") {
@@ -236,12 +213,6 @@ function takeOut(s: SimState, what: DropWhat, t: DropThing): void {
   } else if (what === "carried") setCarried(s, null);
 }
 
-// ---------------------------------------------------------------- what may be picked up
-
-/**
- * Could you take this thing now? null = yes, else the reason for the prompt line. `place`: also check you stand
- * outdoors on your feet (a pick-up you start; not a thing the room already handed you).
- */
 export function canTake(s: SimState, t: DropThing, place = true): string | null {
   if (!dropCodeOk(t.code) || !dataOk(t.code, t.a, t.b)) return "That's not something you can pick up.";
   if (place) {
@@ -277,7 +248,6 @@ export function canTake(s: SimState, t: DropThing, place = true): string | null 
   return "That's not something you can pick up.";
 }
 
-/** Put the thing into the inventory (after canTake said yes). */
 function putIn(s: SimState, t: DropThing): void {
   const cat = Math.floor(t.code / 100) * 100,
     i = t.code - cat;
@@ -287,8 +257,8 @@ function putIn(s: SimState, t: DropThing): void {
     case CODE_WEAPON: {
       const id = weaponAt(i);
       if (!id) return;
-      if (c.weapon && isGun(c.weapon.id)) c.weapon = null; // slung over the shoulder
-      if (carry.hand) carry.hand = null; // an empty glass: it goes on the snowbank
+      if (c.weapon && isGun(c.weapon.id)) c.weapon = null;
+      if (carry.hand) carry.hand = null;
       c.weapon = { id, dur: t.a };
       return;
     }

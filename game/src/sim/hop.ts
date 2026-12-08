@@ -9,12 +9,10 @@ import { hotelStartBlock, HOTEL_BLOCK_TEXT, type HotelBlock } from "./hotelStart
 import { pick, toast } from "./state";
 import type { SimState } from "./types";
 
-/** game minutes between teleports: two real minutes at TIME_SCALE 1 */
 export const HOP_COOLDOWN = 120;
 
 export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "carried" | "fight" | "air" | "seated" | "race" | "cooldown";
 
-/** the reason on the map's card and in the toast, after "Teleport: " */
 export const HOP_BLOCK_TEXT: Record<HopBlock, string> = {
   ...HOTEL_BLOCK_TEXT,
   down: "not while you are down",
@@ -28,21 +26,18 @@ export const HOP_BLOCK_TEXT: Record<HopBlock, string> = {
   cooldown: "recharging",
 };
 
-/** the fields of the race state (src/events/rules.ts HappState) that say you are in one */
 interface RaceFields {
   run?: unknown;
   sled?: { done: boolean } | null;
   air?: { phase: string } | null;
 }
 
-/** in a slalom run, a sled derby heat or a big-air session, or on a cross-country time trial */
 function racing(s: SimState): boolean {
   const h = (s as SimState & { happenings?: RaceFields }).happenings;
   if (h && (h.run || (h.sled && !h.sled.done) || (h.air && h.air.phase !== "result"))) return true;
   return !!s.xc?.race;
 }
 
-/** Game minutes until the next teleport (0 = ready). A clock that went back (a new world clock) does not lock it. */
 export function hopWait(s: SimState): number {
   const at = s.cooldown.hop;
   if (at === undefined) return 0;
@@ -50,7 +45,6 @@ export function hopWait(s: SimState): number {
   return d < 0 || d >= HOP_COOLDOWN ? 0 : HOP_COOLDOWN - d;
 }
 
-/** null = the teleport may go now. Reads the state and changes nothing. */
 export function hopBlock(s: SimState): HopBlock | null {
   const p = s.player;
   const b = hotelStartBlock(s);
@@ -62,11 +56,9 @@ export function hopBlock(s: SimState): HopBlock | null {
   if (b) return b;
   if (s.blackout || p.pee) return "busy";
   const br = s.brawl;
-  // the bouncer's carry ends in the ban, the confiscation and the snow; a knockdown ends in getting up
   if (br?.eject) return "carried";
   if ((br?.downT ?? 0) > 0 || p.fall) return "down";
   if (br?.swing || br?.dodge) return "fight";
-  // a trick lives only in the air: a leftover one on the ground (teleported mid-jump) is no reason to refuse
   if (p.liftDrop || (p.mode !== "inside" && !p.grounded)) return "air";
   if (p.bench) return "seated";
   if (racing(s)) return "race";
@@ -74,7 +66,6 @@ export function hopBlock(s: SimState): HopBlock | null {
   return null;
 }
 
-/** The command arrived: true = go (the cooldown starts now); false = refused, with the reason as a toast. */
 export function hopStart(s: SimState): boolean {
   const b = hopBlock(s);
   if (b) {

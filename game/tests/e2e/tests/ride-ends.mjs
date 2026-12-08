@@ -1,18 +1,15 @@
 // ride, part 3 of 4: interruptions while mounted (punch, crash, police, conga, short / long teleport,
-// vehicle, ice, blackout) end the ride cleanly; a failed mount bolts; a rodeo mount bucks.
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide, goTo } from "../helpers/ride.mjs";
 import { need } from "../helpers/part.mjs";
 const { browser, page, ev } = await openRide();
-// as the old script left it after its village bench: smart animal on, the rider on foot by the village square
 await ev(() => {
   window.__levi.ride.smart = true;
 });
 const sq = await ev(() => window.__levi.world.stats.square);
 need(await goTo(page, sq[0], sq[1]), "at the village square (where the old script started this section)");
 
-// helpers: mount the nearest grown roadside reindeer directly (the dice already tested above), off cleanly
 const mountWild = () =>
   ev(() => {
     const L = window.__levi,
@@ -47,8 +44,6 @@ const clean = () =>
     };
   });
 
-// ---- interruptions while mounted end the ride cleanly (reindeer back in its herd, no figure, no lifted camera,
-//      nobody floating)
 const after = async (what, wantMode) => {
   await sleep(1200);
   const c = await clean();
@@ -58,12 +53,10 @@ const after = async (what, wantMode) => {
   );
   await until(page, () => window.__levi.state.player.mode === "walk" && !(window.__levi.state.brawl?.downT > 0), null, 20000);
 };
-// a punch that knocks you down (brawl getHit, as a bouncer / a thrown bottle)
 if (await mountWild()) {
   await ev(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "getHit", strength: 2, dx: 1, dz: 0, by: "test", text: "Bonk." } }));
   await after("knocked down by a punch");
 }
-// hit by a car / shot: the sim crashes you (mode crashed)
 if (await mountWild()) {
   await ev(() => {
     const p = window.__levi.state.player;
@@ -73,7 +66,6 @@ if (await mountWild()) {
   });
   await after("car hit (crash)");
 }
-// the police booking (cuffs)
 if (await mountWild()) {
   const money = await ev(() => window.__levi.state.stats.money);
   await ev(() => {
@@ -104,7 +96,6 @@ if (await mountWild()) {
   }, money);
   await after("police cuff you");
 }
-// a conga line grabs you (busy)
 if (await mountWild()) {
   await ev(() => {
     window.__levi.conga.mode = 1;
@@ -115,7 +106,6 @@ if (await mountWild()) {
   });
   await after("a conga line / minigame / tour takes you");
 }
-// a short teleport (a minigame spot) and a long one (a taxi drop, the hypothermia rescue, a world event)
 for (const [what, d] of [
   ["put 3 m away (minigame spot)", 3],
   ["teleported far (taxi / rescue / event)", 300],
@@ -128,7 +118,6 @@ for (const [what, d] of [
     await after(what);
   }
 }
-// into a vehicle (phone taxi / a car): mode change
 if (await mountWild()) {
   await ev(() => {
     const L = window.__levi,
@@ -139,7 +128,6 @@ if (await mountWild()) {
   });
   await after("into a vehicle");
 }
-// through the ice (swimming) / blackout
 if (await mountWild()) {
   const ok = await ev(() => {
     const L = window.__levi,
@@ -165,13 +153,10 @@ if (await mountWild()) {
 }
 console.log("ends:", JSON.stringify((await clean()).ends));
 
-// ---- failed mounts: it bolts; or it lets you on to buck you off (rodeo)
 await ev(() => {
   const s = window.__levi.state;
   s.stats.intox = 0;
 });
-// E only tries the mount when the ride is E's action there: another E target next to the reindeer (a door,
-// "Talk to the reindeer") took the key press in a run. Face it; up to 3 reindeer, nearest first.
 const near = async () => {
   for (let k = 0; k < 3; k++) {
     const to = await ev((k) => {
@@ -182,12 +167,11 @@ const near = async () => {
         .filter((d) => d.active && d.scale >= 0.8 && !d.crash && !d.ridden && !(d.spookT > 0))
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[k];
       if (!d) return null;
-      L.commands.push({ type: "teleport", x: d.x + 1.6, z: d.z, yaw: Math.PI / 2 }); // facing it (west)
+      L.commands.push({ type: "teleport", x: d.x + 1.6, z: d.z, yaw: Math.PI / 2 });
       L.rig.yaw = Math.PI / 2;
       return { x: d.x + 1.6, z: d.z };
     }, k);
     if (!to) return null;
-    // the teleport has happened (not just some other reindeer near where we stood)
     const there = await until(
       page,
       (to) => {
@@ -198,7 +182,7 @@ const near = async () => {
       },
       to,
       6000,
-    ); // not spooked when E goes: the rolls below assume a calm one
+    );
     if (!there) {
       if (k === 2) return null;
       continue;
@@ -209,7 +193,7 @@ const near = async () => {
       null,
       1500,
     );
-    if (mine || k === 2) return true; // the third one is tried as it is (the check then says what happened)
+    if (mine || k === 2) return true;
     console.log("E is not the ride here:", JSON.stringify(await ev(() => window.__leviPromptAll?.() ?? document.querySelector(".hud-prompt")?.innerText)));
   }
   return null;

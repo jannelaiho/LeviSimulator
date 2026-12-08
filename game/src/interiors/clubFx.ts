@@ -65,7 +65,6 @@ export class ClubFx {
     h.parent.append(this.flashEl);
   }
 
-  /** E on a club signature point. Returns true when handled. */
   interact(p: Point, lay: InteriorLayout, s: SimState): boolean {
     const H = this.h;
     switch (p.kind) {
@@ -77,7 +76,6 @@ export class ClubFx {
         H.toast("DANCE-OFF! The ring clears. A challenger steps up. The DJ drops the beat...", "info");
         this.dancing = 6;
         const intox = s.stats.intox;
-        // the sweet spot (tipsy, not wrecked) wins more often
         const win = Math.random() < (intox > 25 && intox < 75 ? 0.65 : 0.35);
         window.setTimeout(() => {
           const lines = win ? DANCEOFF_WIN : DANCEOFF_LOSE;
@@ -128,7 +126,6 @@ export class ClubFx {
         H.toast(BASSBIN[Math.floor(Math.random() * BASSBIN.length)], "info");
         return true;
       case "bottle": {
-        // VIP gallery: €120 bottle service and the rope opens (techno club)
         const g = lay.points.find((q) => q.kind === "lift");
         if (s.stats.money < 120) {
           H.toast('The VIP bouncer looks at your wallet. Then at you. "Bottle service is €120. The dance floor is free."', "bad");
@@ -141,7 +138,7 @@ export class ClubFx {
         H.push({ type: "buy", item: "magnum" });
         audio.play("cheer", null, { gain: 0.7, delay: 0.4 });
         if (g) {
-          const plat = lay.platforms.reduce<(typeof lay.platforms)[number] | null>((a, q) => (!a || q.h > a.h ? q : a), null); // the gallery deck (highest)
+          const plat = lay.platforms.reduce<(typeof lay.platforms)[number] | null>((a, q) => (!a || q.h > a.h ? q : a), null);
           const x = plat ? (plat.x0 + plat.x1) / 2 - 0.6 : g.x,
             z = plat ? (plat.z0 + plat.z1) / 2 + 0.8 : g.z - 2;
           window.setTimeout(() => H.push({ type: "interiorWarp", x, z, yaw: -Math.PI / 2 }), 400);
@@ -168,7 +165,6 @@ export class ClubFx {
       this.h.toast(LAST_SONG[c], "info");
       audio.play("cheer", null, { gain: 0.7 });
     }
-    // house lights: up over the last 20 game minutes and while closed (03:30–06)
     const want = last ? Math.max(0, (h - LAST_SONG_H - 0.15) / 0.35) : h >= LAST_SONG_H + 0.5 && h < 6 ? 1 : 0;
     this.houseK += (want - this.houseK) * Math.min(1, dt * 0.8);
     const hemi = this.hemi(built);

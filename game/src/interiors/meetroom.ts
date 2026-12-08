@@ -20,7 +20,7 @@ import { plane, type Ctx } from "./build";
 import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./index";
-import { voiceApi } from "../voice/flag"; // open mic switch + who is talking (filled by the voice chunk)
+import { voiceApi } from "../voice/flag";
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -29,21 +29,15 @@ export const MEET_ID = "meetroom";
 export const MEET_NAME = "Kokoustila Poro (meeting room)";
 export const STANDUP_QID = "standup";
 
-// room size (m)
 const W = 9,
   D = 10,
   HGT = 2.9;
 const TX = 0.3,
   TZ = -0.4,
   TW = 1.3,
-  TL = 5.2; // the table: centre, width (x), length (z)
+  TL = 5.2;
 const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 1.78, w: 2.8, h: 1.575 };
 
-// ------------------------------------------------------------------ outdoor door
-/**
- * The conference wing door: on the spawn hotel's facade, ~9 m along the wall from the hotel entrance, pushed out of
- * the wall until it's free. Null if the hotel can't be found (then there is simply no meeting room).
- */
 export function meetDoor(world: World): { door: [number, number]; yaw: number; wall: [number, number]; along: [number, number] } | null {
   const f = world.features;
   const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
@@ -63,7 +57,6 @@ export function meetDoor(world: World): { door: [number, number]; yaw: number; w
   for (const p of pts) (cx += p[0]), (cz += p[1]);
   cx /= pts.length;
   cz /= pts.length;
-  // the facade edge the hotel entrance is on
   let bi = 0,
     bd = Infinity,
     bt = 0;
@@ -83,13 +76,11 @@ export function meetDoor(world: World): { door: [number, number]; yaw: number; w
   const len = Math.hypot(q[0] - a[0], q[1] - a[1]);
   const ux = (q[0] - a[0]) / len,
     uz = (q[1] - a[1]) / len;
-  // ~9 m along the wall, towards the side with more room (stay 1.5 m off the corners)
   const s0 = bt * len;
   let s = s0 + 9 <= len - 1.5 ? s0 + 9 : s0 - 9 >= 1.5 ? s0 - 9 : len - s0 > s0 ? Math.min(len - 1.5, s0 + 6) : Math.max(1.5, s0 - 6);
   if (Math.abs(s - s0) < 4) s = len / 2;
   const wx = a[0] + ux * s,
     wz = a[1] + uz * s;
-  // outward normal: away from the footprint centre
   let nx = -uz,
     nz = ux;
   if (nx * (wx - cx) + nz * (wz - cz) < 0) (nx = -nx), (nz = -nz);
@@ -105,14 +96,12 @@ export function meetDoor(world: World): { door: [number, number]; yaw: number; w
   return { door: [dx, dz], yaw: Math.atan2(-nx, -nz), wall: [wx, wz], along: [ux, uz] };
 }
 
-/** Outdoor look of the door: a dark office door leaf on the wall, a lit name plate above it, a small hint sign. */
 export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDoor>>): THREE.Group {
   const g = new THREE.Group();
   g.name = "meetroom-marker";
   const [wx, wz] = m.wall;
   const y = world.heightAt(wx, wz);
   g.position.set(wx, y, wz);
-  // face outward: local +z = the outward normal
   g.rotation.y = m.yaw + PI;
   const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.12), new THREE.MeshLambertMaterial({ color: "#3e444c" }));
   leaf.position.set(0, 1.07, 0.08);
@@ -168,44 +157,37 @@ function textTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => vo
   return t;
 }
 
-// ------------------------------------------------------------------ layout
 export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
   l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea");
   const doorX = -2.8;
   exitDoor(l, doorX, D, 1.3, "#555c64");
-  // the table + 12 chairs (5 a side, one at each end; the north one has its back to the screen, naturally)
   l.prop("mtTable", TX, TZ, { w: TW, d: TL });
   l.solid(TX, TZ, TW, TL);
   for (const side of [-1, 1])
     for (let i = 0; i < 5; i++) {
       const x = TX + side * (TW / 2 + 0.42),
         z = TZ - 2.0 + i * 1.0;
-      const yaw = Math.atan2(side, 0); // face the table
+      const yaw = Math.atan2(side, 0);
       l.prop("chair", x, z, { yaw, c: "#2f3a4a" });
       l.seat(x, z, yaw, 0.47, "chair");
     }
   l.prop("chair", TX, TZ + TL / 2 + 0.5, { yaw: 0, c: "#2f3a4a" });
   l.seat(TX, TZ + TL / 2 + 0.5, 0, 0.47, "chair");
-  l.prop("chair", TX, TZ - TL / 2 - 0.5, { yaw: PI, c: "#5a2a2a" }); // the boss chair
+  l.prop("chair", TX, TZ - TL / 2 - 0.5, { yaw: PI, c: "#5a2a2a" });
   l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair");
-  // the wall screen: reachable from the whole room (seated too) so "next" is one key for everyone
   l.prop("mtScreen", SCREEN.x, SCREEN.z, { yaw: FACE.south, y: SCREEN.y, w: SCREEN.w, h: SCREEN.h });
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
   l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 2.78, w: 1.9, h: 0.22, s: "KOKOUSTILA PORO · max 12 hlö", c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
-  // speakerphone on the table (drawn by mtTable), poked from beside the table
-  l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone"); // r 1.6: reachable from the two chairs beside it (1.07 m; standing there the chairs win)
-  // whiteboard (west wall) + flip chart (north-west corner)
+  l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone");
   l.prop("mtWhiteboard", -W / 2 + 0.05, -1.4, { yaw: FACE.west });
   l.point("whiteboard", -W / 2 + 0.8, -1.4, 1.2, "Read the whiteboard");
   l.prop("mtFlip", -W / 2 + 0.9, -D / 2 + 0.9, { yaw: -PI * 0.75 });
   l.solid(-W / 2 + 0.9, -D / 2 + 0.9, 0.7, 0.7);
   l.point("flipchart", -W / 2 + 1.5, -D / 2 + 1.5, 1.0, "Study the burndown chart");
-  // coffee corner (east wall, by the door side) with pulla
   l.prop("mtCoffee", W / 2 - 0.32, 2.7, { yaw: FACE.east });
   l.solid(W / 2 - 0.32, 2.7, 0.6, 1.8);
   l.point("pulla", W / 2 - 1.1, 2.7, 1.1, "Coffee and pulla");
-  // window with the fell (east wall), plants, a wall clock that is five minutes fast
   l.prop("window", W / 2 - 0.05, -1.4, { yaw: FACE.east, w: 2.4, h: 1.35, y: 0.95, s: "view" });
   l.prop("plant", -W / 2 + 0.45, D / 2 - 0.45);
   l.solid(-W / 2 + 0.45, D / 2 - 0.45, 0.5, 0.5);
@@ -223,13 +205,10 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   });
 }
 
-// ------------------------------------------------------------------ props
 type PropFn = (c: Ctx, p: Prop) => void;
 
-/** the wall screen's canvas: one per page (there is one meeting room); the stand-up draws into it */
 let screenCv: HTMLCanvasElement | null = null;
 let screenDirty = true;
-/** called every frame while the meeting room is shown (the screen's animator) */
 let screenTick: (() => void) | null = null;
 function screenCanvas(): HTMLCanvasElement {
   if (!screenCv) {
@@ -249,7 +228,6 @@ export const MEET_PROPS: Record<string, PropFn> = {
     b.box(p.x, 0.715, p.z, w + 0.02, 0.012, d + 0.02, "#7a7f86");
     for (const s of [-1, 1]) b.box(p.x, 0, p.z + s * (d / 2 - 0.5), w - 0.3, 0.72, 0.08, "#5a5f66");
     b.box(p.x, 0.05, p.z, 0.08, 0.06, d - 1, "#5a5f66");
-    // the speakerphone: a squat triangle with three glowing dots, and its cable doing its best impression of spaghetti
     const sx = p.x,
       sz = p.z + 1.9;
     b.cyl(sx, 0.745, sz, 0.17, 0.035, "#2a2d31", 3);
@@ -270,8 +248,7 @@ export const MEET_PROPS: Record<string, PropFn> = {
       cx = nx;
       cz = nz;
     }
-    b.box(p.x + w / 2 - 0.02, 0.1, cz, 0.012, 0.64, 0.012, "#1a1a1a"); // … and down over the edge
-    // laptops nobody closed, a mug, a lone marker
+    b.box(p.x + w / 2 - 0.02, 0.1, cz, 0.012, 0.64, 0.012, "#1a1a1a");
     b.push(p.x - 0.35, 0.745, p.z - 1.2, H_PI);
     b.box(0, 0, 0, 0.34, 0.015, 0.24, "#9aa0a8");
     b.box(0, 0.015, 0.11, 0.34, 0.22, 0.012, "#9aa0a8", "solid", -0.25);
@@ -286,7 +263,7 @@ export const MEET_PROPS: Record<string, PropFn> = {
       y = p.y ?? 1.8;
     c.b.push(p.x, y, p.z, p.yaw);
     c.b.box(0, -h / 2 - 0.05, 0.02, w + 0.1, h + 0.1, 0.06, "#121417");
-    c.b.box(0, -h / 2 - 0.25, 0.05, 0.1, 0.2, 0.02, "#2a2d31"); // the HDMI cable nobody can find the adapter for
+    c.b.box(0, -h / 2 - 0.25, 0.05, 0.1, 0.2, 0.02, "#2a2d31");
     c.b.pop();
     const t = new THREE.CanvasTexture(screenCanvas());
     t.colorSpace = THREE.SRGBColorSpace;
@@ -307,7 +284,7 @@ export const MEET_PROPS: Record<string, PropFn> = {
       y = 0.95;
     c.b.push(p.x, y, p.z, p.yaw);
     c.b.box(0, -0.04, -0.02, w + 0.08, h + 0.08, 0.03, "#b8bcc2");
-    c.b.box(0, -0.06, -0.08, w * 0.8, 0.03, 0.1, "#b8bcc2"); // pen tray
+    c.b.box(0, -0.06, -0.08, w * 0.8, 0.03, 0.1, "#b8bcc2");
     c.b.box(-0.3, -0.03, -0.08, 0.12, 0.02, 0.02, "#c0302a");
     c.b.pop();
     const [x, z] = wposP(p, 0, -0.04);
@@ -409,7 +386,6 @@ export const MEET_PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, 1.8, 0.88, 0.58, "#e8e4da");
     b.box(0, 0.88, 0, 1.84, 0.04, 0.62, "#4a4e56");
-    // coffee machine, a thermos, cups, the pulla plate
     b.box(-0.55, 0.92, 0.05, 0.36, 0.42, 0.34, "#2a2d31");
     b.box(-0.55, 1.12, -0.13, 0.2, 0.08, 0.02, "#40ff70", "glow");
     b.cyl(-0.1, 0.92, 0.05, 0.07, 0.3, "#c0c4c8", 8);
@@ -457,7 +433,6 @@ function wposP(p: Prop, lx: number, lz: number): [number, number] {
   return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
 }
 
-// ------------------------------------------------------------------ the stand-up
 export interface StandupNet {
   selfId: number;
   readonly id: { nick: string };
@@ -492,7 +467,6 @@ const LINES: Partial<Record<Point["kind"], string[]>> = {
   ],
 };
 
-/** the board's clock turns amber after this long (it's a daily) */
 const AMBER_MS = 15 * 60_000;
 const AGENDA = [
   "1. Agree on the agenda",
@@ -504,17 +478,14 @@ const AGENDA = [
 
 interface Meeting {
   run: number;
-  /** who pressed start */
   host: number;
   /** performance.now() ms the meeting started (from the elapsed time in the message) */
   t0: number;
   /** total ms once ended (0 = running) */
   done: number;
-  /** everyone seen in the room during the meeting (id -> name), for the summary */
   seen: Map<number, string>;
 }
 
-/** the meeting board on the wall screen: E starts a meeting, E (anyone) ends it. One shared clock. */
 export class Standup {
   private cur: Meeting | null = null;
   private lastIn = 0;
@@ -535,8 +506,6 @@ export class Standup {
     this.draw();
   }
 
-  // ---------------------------------------------------------------- hook for the interior system
-  /** prompt label for one of our points (null = not ours) */
   label(p: Point, _s: SimState): string | null {
     if (!MEET_POINTS.has(p.kind)) return null;
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Open mic in this room: ${voiceApi.roomOpenMic.get() ? "on" : "off"}`;
@@ -546,11 +515,9 @@ export class Standup {
     return `End the meeting (running ${clock((performance.now() - c.t0) / 1000)})`;
   }
 
-  /** E on one of our points: true = handled */
   use(p: Point, s: SimState): boolean {
     if (!MEET_POINTS.has(p.kind)) return false;
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) {
-      // the conference phone is the room's open-mic switch (saved; turning it on asks for the microphone)
       const on = !voiceApi.roomOpenMic.get();
       if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Sound & settings first.", "info"), true);
       voiceApi.roomOpenMic.set(on);
@@ -564,7 +531,7 @@ export class Standup {
     }
     if (s.interior?.id !== MEET_ID) return true;
     const now = performance.now();
-    if (now - this.pressT < 1500) return true; // a double E / two people at once
+    if (now - this.pressT < 1500) return true;
     this.pressT = now;
     const c = this.cur;
     if (!c || c.done) this.send("open", [this.self(), 1 + Math.floor(this.r() * 9_000_000), 0]);
@@ -572,7 +539,6 @@ export class Standup {
     return true;
   }
 
-  /** online: through the relay (the echo applies it, same for everyone); offline: straight in */
   private send(op: string, data: (number | string)[]): void {
     const net = this.o.net;
     if (net.client.isOnline && net.selfId) {
@@ -594,7 +560,6 @@ export class Standup {
     if (r) this.names.set(id, r.nick);
     return r?.nick ?? this.names.get(id) ?? `Player ${id}`;
   }
-  /** who is in the room right now: self first, then by id */
   private present(): number[] {
     const me = this.self();
     const ids: number[] = [];
@@ -603,14 +568,11 @@ export class Standup {
     return [me, ...ids];
   }
 
-  // ---------------------------------------------------------------- messages
-  // open [host, run, 0] · prog [host, run, msElapsed] (answer to a "join") · done [host, run, msTotal] · join [0, 0]
   private onMsg(from: number, _nick: string, op: string, data: unknown[]): void {
     if (!this.inRoom()) return;
     const now = performance.now();
     const c = this.cur;
     if (op === "join") {
-      // someone walked in: whoever has a running meeting answers after a short random delay (first one wins)
       if (from !== this.self() && c && !c.done) this.replyT = { at: now + 200 + this.r() * 1300, run: c.run };
       return;
     }
@@ -627,19 +589,17 @@ export class Standup {
       return;
     }
     if (op === "prog") {
-      if (this.replyT && this.replyT.run === run) this.replyT = null; // someone else answered
-      if (c && !c.done) return; // we already have a running meeting
+      if (this.replyT && this.replyT.run === run) this.replyT = null;
+      if (c && !c.done) return;
     } else if (op !== "open") return;
     this.cur = { run, host: Number.isFinite(host) ? host : from, t0: now - ms, done: 0, seen: new Map() };
     if (op === "open") this.o.toast(`Meeting started by ${this.name(this.cur.host)}. Speak whenever you like; the clock is watching.`, "good");
     this.draw();
   }
 
-  // ---------------------------------------------------------------- per frame (while the room is shown)
   private tick(): void {
     const now = performance.now();
     if (now - this.lastIn > 1500) {
-      // just walked in: an old finished meeting goes away; ask the room whether one is running
       if (this.cur && (this.cur.done || now - this.cur.t0 > 6 * 3_600_000)) this.cur = null;
       this.replyT = null;
       if (this.o.net.client.isOnline && this.o.net.selfId) this.o.net.sendQuest("join", STANDUP_QID, [0, 0]);
@@ -654,7 +614,6 @@ export class Standup {
     if (now - this.drawT > 250) this.draw();
   }
 
-  /** (tests / debug) the current meeting as plain data */
   get debug(): { run: number; host: number; elapsed: number; done: number; present: number[] } | null {
     const c = this.cur;
     return c ? { run: c.run, host: c.host, elapsed: Math.round(performance.now() - c.t0), done: c.done, present: this.present() } : null;
@@ -694,7 +653,6 @@ export class Standup {
       screenDirty = true;
       return;
     }
-    // the clock (right half)
     g.textAlign = "center";
     g.fillStyle = amber ? "#ffb02e" : c.done ? "#cfe3ff" : "#ffffff";
     g.font = "bold 92px 'Trebuchet MS', sans-serif";
@@ -702,11 +660,10 @@ export class Standup {
     g.font = "22px 'Trebuchet MS', sans-serif";
     g.fillStyle = amber ? "#ffb02e" : "#9fb6d6";
     g.fillText(c.done ? "total" : amber ? "it's a daily…" : `started by ${this.name(c.host)}`, Wd * 0.72, 236);
-    // who's here (left half), live; the summary lists everyone who came
     const ids = this.present();
     if (running) for (const id of ids) c.seen.set(id, this.name(id));
     const list = running ? ids.map((id) => this.name(id)) : [...c.seen.values()];
-    const talking = running ? voiceApi.speaking?.() : undefined; // names of people talking light up
+    const talking = running ? voiceApi.speaking?.() : undefined;
     g.textAlign = "left";
     g.fillStyle = "#ffe7a8";
     g.font = "bold 22px 'Trebuchet MS', sans-serif";
@@ -715,7 +672,7 @@ export class Standup {
     g.font = `${Math.round(rowH * 0.75)}px 'Trebuchet MS', sans-serif`;
     g.fillStyle = "#e8eef8";
     list.slice(0, 16).forEach((nm, i) => {
-      g.fillStyle = talking?.has(ids[i]) ? "#ffd84a" : "#e8eef8"; // talking: yellow
+      g.fillStyle = talking?.has(ids[i]) ? "#ffd84a" : "#e8eef8";
       g.fillText(nm, 30, 116 + i * rowH, Wd * 0.42);
     });
     g.textAlign = "center";

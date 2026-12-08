@@ -23,7 +23,6 @@ export default defineFeature("forest", {
       emote: () => wheels.emote,
       toast: ctx.toast,
       print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s),
-      // the phone is built later; there is no snapshot before it exists
       lastShot: () => ctx.maybe("phone")?.lastShot ?? null,
     });
     ctx.debug("forest", forest);

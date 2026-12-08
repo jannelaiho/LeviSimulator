@@ -17,21 +17,16 @@ import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 let minGfx = false;
 try {
   minGfx = localStorage.getItem(MIN_GFX_KEY) === "1";
-} catch {
-  /* private mode */
-}
+} catch {}
 
 export const BUDGET = {
   on: LOW_END,
-  /** lowest settings (after two context losses) */
   min: minGfx,
   /** metres: merged world chunks whose bounding sphere is beyond this are skipped */
   range: minGfx ? 130 : 180,
   /** fog far cap (m) */
   fogFar: minGfx ? 1100 : 1600,
-  /** max NPC crowd budget (npc/index.ts, 1 = desktop) */
   npc: minGfx ? 0.35 : 0.5,
-  /** terrain mesh step (2 = full) */
   terrainStep: minGfx ? 8 : 4,
 };
 
@@ -50,19 +45,18 @@ function collect(scene: THREE.Scene): void {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.geometry || KEEP.test(m.name) || KEEP.test(m.parent?.name ?? "")) return;
-      if (!m.frustumCulled) return; // custom-placed (shader / instancing tricks): leave alone
+      if (!m.frustumCulled) return;
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-      if (!m.geometry.boundingSphere || m.geometry.boundingSphere.radius > 1500) return; // map-wide sets
+      if (!m.geometry.boundingSphere || m.geometry.boundingSphere.radius > 1500) return;
       list.push(m);
     });
   }
 }
 
-/** Before the main render: hide far chunks (the shadow pass, if any, skips them too). */
 export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = performance.now()): void {
   if (!BUDGET.on) return;
   if (now - listT > 2000) {
-    collect(scene); // systems add meshes lazily (LODs, yards, events)
+    collect(scene);
     listT = now;
   }
   const p = camera.position;
@@ -78,13 +72,11 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
   }
 }
 
-/** After the render: put everything back exactly as its owner left it. */
 export function restoreCull(): void {
   for (const m of hidden) m.visible = true;
   hidden.length = 0;
 }
 
-/** Fog closes in a little on phones (call after the sky updated it this frame). */
 export function capFog(scene: THREE.Scene): void {
   if (!BUDGET.on) return;
   const f = scene.fog as THREE.Fog | null;

@@ -73,33 +73,23 @@ export const BATCH_MS = 100;
 export const MODES = ["walk", "ski", "lift", "inside", "crashed", "drive", "ride"] as const;
 export const VEHICLES = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
 
-/** Bit flags in WireState.flags */
 export const F = {
   grounded: 1,
   tuck: 2,
   plough: 4,
   hasSkis: 8,
-  /** on a chair lift / gondola (seated) rather than a surface lift */
   seated: 16,
   gondola: 32,
-  /** inside an interior only: being carried out by the bouncer (reuses the lift-only gondola bit) */
   carried: 32,
-  /** crashed and getting up */
   gettingUp: 64,
   board: 128,
-  // inside an interior (interior != ""): seated reuses bit 16, plus one-shot activity bits
   dance: 256,
   sing: 512,
   sleep: 1024,
   plunge: 2048,
-  /** double-poling (mode "ski" outdoors only; reuses the indoor-only dance bit, so no server change is needed) */
   pole: 256,
   cup: 4096,
-  /** outdoors on foot: sitting in a village hot tub (reuses the indoor plunge bit; old clients ignore it) */
   bathing: 2048,
-  // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
-  // mode "drive" outdoors only (reuse the indoor-only sing/sleep/plunge bits; no server change):
-  // 2-bit damage bucket (0 <25, 1 <60, 2 <100, 3 wrecked) and "rolled over / tumbling"
   carDmgA: 512,
   carDmgB: 1024,
   carFlip: 2048,
@@ -112,18 +102,10 @@ export const F = {
 
 export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): boolean => kind === "taxi" && (flags & F.taxiRide) !== 0;
 
-/**
- * Emotes (src/player/emotes.ts): emote id 1..EMOTE_MAX in flags bits 20..23 (0 = none). Bits 16..19: held
- * improvised weapon (src/combat/weapons.ts weaponToBits: 1..13 carried (11..13 guns), 14..15 mid-throw, 0 = none). Old servers clamp flags to 16 bits (the emote is simply not shown); old clients
- * ignore the bits.
- */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
 export const EMOTE_MAX = 14; // 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
-/** Highest valid WireState.flags value. */
-export const FLAGS_MAX = 0x3fffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT); (loot) bits 25..28 found weapon, bit 29 headlamp
-
-// ---------------------------------------------------------------- (loot) found weapons + headlamp on the wire
+export const FLAGS_MAX = 0x3fffffff;
 
 /**
  * Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
@@ -141,14 +123,8 @@ export const FLAGS_MAX = 0x3fffffff; // bit 24: mid-throw (src/combat/weapons.ts
  *                      the server sends the look-alike code to clients without FX_LOOT
  */
 export const FX_LOOT = 1;
-/**
- * Capability bit: understands things dropped for others to pick up (src/drops/proto.ts: "m" / "M", Welcome.drops).
- * A client sends "m" only to a server that announced it; a server sends "M" only to a client that announced it.
- */
 export const FX_DROPS = 2;
-/** Client and server support balanced player robbery amounts. */
 export const FX_ROBBERY = 4;
-/** every capability bit this server understands (Welcome.fx) */
 export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
@@ -156,7 +132,6 @@ export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBE
 export const LOOT_EXT_SHIFT = 25;
 export const LOOT_EXT_MASK = 0xf << LOOT_EXT_SHIFT;
 export const LAMP_BIT = 1 << 29;
-/** found weapons after the pistol (src/loot/defs.ts LOOT_WEAPON_IDS order) */
 export const LOOT_N = 10;
 export const WEAPON_FULL_MAX = 14 + LOOT_N;
 /**
@@ -167,10 +142,8 @@ export const WEAPON_FULL_MAX = 14 + LOOT_N;
 export const LOOT_ALIAS: readonly number[] = [1, 3, 5, 4, 7, 9, 8, 8, 7, 8];
 /** Wire-safe index for a full weapon index (found weapons -> their look-alike; 0 if unknown). */
 export const weaponWire = (full: number): number => (full >= 0 && full <= WEAPON_MAX ? full : (LOOT_ALIAS[full - WEAPON_MAX - 1] ?? 0));
-/** The full index a ["X"] / ["T"] carries, given the old field and the optional extension (falls back to the old one). */
 export const weaponFull = (wire: number, ext: unknown): number =>
   typeof ext === "number" && Number.isInteger(ext) && ext > WEAPON_MAX && ext <= WEAPON_FULL_MAX && weaponWire(ext) === wire ? ext : wire;
-/** flags sanity: a found weapon only on top of its own look-alike (else the extension is dropped). */
 export function lootFlagsSafe(f: number): number {
   const ext = (f & LOOT_EXT_MASK) >>> LOOT_EXT_SHIFT;
   if (!ext) return f;
@@ -181,7 +154,6 @@ export function lootFlagsSafe(f: number): number {
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
 /** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
 export const HIT_RANGE_CM = 700;
-/** Hit kinds beyond the swings: run over by a vehicle (attacker mode "drive"), skied into (attacker "ski"/"crashed"). */
 export const HIT_CAR = 3;
 export const HIT_SKI = 4;
 /** A thrown snowball / bottle (weapon index in m[3]); generous range: it flies. */
@@ -194,15 +166,11 @@ export const GUN_MIN = 11;
 /** A gunshot hit ["x", target, HIT_SHOT, weapon] (weapon must be a gun): long range, capped. */
 export const HIT_SHOT = 6;
 export const SHOT_RANGE_CM = 16_000;
-/** Shots fired ["b", weapon, yawMrad, pitchMrad] (relayed as "B" to everyone else; min interval per player). */
 export const SHOT_MIN_MS = 250;
-/** thrown things ["t", item, x, y, z, vx, vy, vz] (src/player/throwables.ts): item codes 1..THROWN_ITEM_MAX
- *  (weapon indices, 30 = glass, 31 = can), launch point within THROWN_RANGE_CM of the sender's last state, speed capped. */
 export const THROWN_MIN_MS = 250;
 export const THROWN_ITEM_MAX = 31;
 export const THROWN_RANGE_CM = 600;
 export const THROWN_SPEED_CM = 3000;
-/** indoors a thrown thing may hit a player across the room (HIT_THROW between two players in the same interior) */
 export const INDOOR_THROW_RANGE_CM = 1800;
 /** Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
 export function validThrown(a: unknown[], from = 0): number[] | null {
@@ -216,21 +184,17 @@ export function validThrown(a: unknown[], from = 0): number[] | null {
   }
   return out;
 }
-/** Robbing a knocked-down player: max distance, max euros, how long the victim has to answer, min interval. */
 export const ROB_RANGE_CM = 400;
-/** The server applies this to old victim clients too; new clients only send less to an older server. */
 export const ROB_MAX = 15;
 export const ROB_LOOT_SHARE = 0.1;
 export const ROB_ANSWER_MS = 10_000;
 export const ROB_MIN_MS = 3_000;
 
-/** Cash a current client hands over from a player's balance after a successful robbery. */
 export function robberyAmount(balance: number): number {
   if (!Number.isFinite(balance) || balance <= 0) return 0;
   return Math.min(ROB_MAX, Math.floor(balance * ROB_LOOT_SHARE));
 }
 
-/** Clamp a victim reply for mixed-version play, including old clients that still offer up to €50. */
 export function robberyWireAmount(amount: number): number {
   return Math.max(0, Math.min(ROB_MAX, Math.round(amount)));
 }
@@ -242,20 +206,12 @@ export const PING_LABEL_MAX = 40;
 export const PING_MIN_MS = 20_000;
 export const PING_RANGE_CM = 30_000;
 
-/**
- * A "meet here" ping is about where its sender is: within PING_RANGE_CM of their last state, or, inside a building
- * (that state is in the interior's own coordinates), of where they last stood outdoors, which is that building's
- * door. The server knows no doors, so a sender it has not seen outdoors on this connection (one who joined or
- * reloaded indoors) is let through inside as it always was, rather than have an honest ping vanish while their
- * client says it was sent. The message itself is unchanged.
- */
 export function pingInRange(s: WireState | null, lastOut: readonly [number, number] | null | undefined, x: number, z: number): boolean {
   if (!s) return false;
   if (!s[11]) return Math.hypot(s[0] - x, s[2] - z) <= PING_RANGE_CM;
   return !lastOut || Math.hypot(lastOut[0] - x, lastOut[1] - z) <= PING_RANGE_CM;
 }
 
-/** Co-op quest messages (src/quests/coop.ts): data[0] is always the group's host id. */
 export const QUEST_OPS = ["open", "roster", "join", "leave", "done", "pass", "mark", "prog"] as const;
 export type QuestOp = (typeof QUEST_OPS)[number];
 export type QuestData = (number | string)[];
@@ -279,8 +235,6 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
   }
   return { op: op as QuestOp, qid, data: out };
 }
-
-// ---------------------------------------------------------------- (shotski) shot ski over the quest relay
 
 /**
  * Shot ski rounds ride on the quest relay ("q" / "Q") with questId "shotski" (old clients ignore unknown
@@ -335,8 +289,6 @@ export function validShotski(op: string, data: QuestData, sender: number, s: Wir
 export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string];
 export const STATE_LEN = 12;
 
-/** [jacket, pants, hat, scarf, gear (0xRRGGBB), skin index 0..15, hatType 0..2]
- * + optional [hair 0xRRGGBB, feat bits, height 0..255, build 0..255, accent 0xRRGGBB] (src/profiles/look.ts) */
 export type WireLook = [number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
 
 export interface Welcome {
@@ -347,21 +299,13 @@ export interface Welcome {
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
   /** [nick, text, server send time ms]. (chatts) the time may be missing in old stored history: show no stamp then */
   chat: [string, string, number?][];
-  /** latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
   parked?: WireParked[];
-  /** server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
   t?: number;
-  /** server capability bits (FX_LOOT); old servers omit it */
   fx?: number;
-  /** things lying about for anyone to pick up (src/drops/proto.ts); only to clients with FX_DROPS, old servers omit it */
   drops?: import("../drops/proto").WireDrop[];
-  /** what the room vouches for about this page's drops, [lo, hi, ...taken] (src/drops/proto.ts DropTable.vouch); only to clients with FX_DROPS, absent when it cannot say */
   dv?: number[];
-  /** this connection's Frostagram feed token (src/net/feedProto.ts readFeedToken); only to this player; old servers omit it */
   ft?: string;
 }
-
-// ---------------------------------------------------------------- (netsync) parked cars knocked about
 
 /**
  * [propId, x, z, yaw, damage, dent, roll, pitch, flags]: a parked car (world takeable prop id, src/world/props.ts)
@@ -371,10 +315,7 @@ export interface Welcome {
  */
 export type WireParked = [number, number, number, number, number, number, number, number, number];
 export const PARKED_LEN = 9;
-/** taken: a player is driving this prop car (pose = where they got in), so others hide the parked copy; the
- *  next pose without it (where they left it) shows it again. Bits 5..7 were free and validParked allows them. */
 export const PK = { moving: 1, alarm: 2, flip: 4, airbag: 8, cracked: 16, taken: 32 } as const;
-/** A car left behind by its last driver is a resting parked pose again. */
 export function releaseParked(p: WireParked): WireParked {
   const out = [...p] as WireParked;
   out[8] &= ~PK.taken;
@@ -382,9 +323,7 @@ export function releaseParked(p: WireParked): WireParked {
 }
 /** Max distance (cm) between the sender's last state and the car (it may have driven on a bit). */
 export const PARK_RANGE_CM = 30_000;
-/** Parked-car messages per second per player (burst 2x). */
 export const PARK_RATE = 15;
-/** How many resting car poses a room remembers for joiners. */
 export const PARK_KEEP = 96;
 
 /** Validate a parked-car payload (the array after the tag). Null if malformed. */
@@ -410,12 +349,9 @@ export function validParked(a: unknown[], from = 0): WireParked | null {
   return out as WireParked;
 }
 
-// ---------------------------------------------------------------- validation helpers (both sides)
-
 const NICK_CHAR = /[\p{L}\p{N}_.-]/u;
 const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu;
 
-/** Keep only allowed nickname characters and clip to NICK_MAX. May return "" (too short). */
 export function cleanNick(raw: unknown): string {
   if (typeof raw !== "string") return "";
   let out = "";
@@ -426,7 +362,6 @@ export function cleanNick(raw: unknown): string {
   return [...out].length >= NICK_MIN ? out : "";
 }
 
-/** Strip control/format chars, collapse whitespace, clip to CHAT_MAX code points. */
 export function cleanChat(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const s = raw
@@ -445,7 +380,6 @@ export function cleanRoom(raw: unknown): string {
   return /^[a-z0-9][a-z0-9-]{0,31}$/.test(s) ? s : "";
 }
 
-/** "sirkka-1" -> "sirkka-2", "party" -> "party-2" */
 export function nextRoom(room: string): string {
   const m = /^(.*)-(\d{1,4})$/.exec(room);
   return m ? `${m[1]}-${Number(m[2]) + 1}` : `${room.slice(0, 29)}-2`;
@@ -454,7 +388,7 @@ export function nextRoom(room: string): string {
 const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 export function validLook(v: unknown): WireLook | null {
-  if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null; // 12 = with the character extras
+  if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null;
   for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
   if (!isInt(v[5], 0, 15) || !isInt(v[6], 0, 2)) return null;
   if (v.length === 12 && !(isInt(v[7], 0, 0xffffff) && isInt(v[8], 0, 0xffffff) && isInt(v[9], 0, 255) && isInt(v[10], 0, 255) && isInt(v[11], 0, 0xffffff)))
@@ -486,12 +420,11 @@ export const xcToWire = (tech: number, skate: boolean, period: number, sink: num
   (Math.max(0, Math.min(15, Math.round(sink * 15))) << 16);
 export const xcFromWire = (v: number): { tech: number; skate: boolean; period: number; sink: number } | null =>
   v & XC_TAG ? { tech: v & 7, skate: (v & XC_SKATE) !== 0, period: ((v >> 8) & 255) / 100, sink: ((v >> 16) & 15) / 15 } : null;
-/** vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
 export function xcSafe(mode: number, veh: number, vcol: number): number {
   if (!(vcol & XC_TAG)) return vcol;
-  if (veh !== 0) return vcol; // in a vehicle vcol is the paint 0xRRGGBB: bit 23 is just a bright red channel
+  if (veh !== 0) return vcol;
   if (MODES[mode] !== "ski") return 0;
-  if (vcol & ~(XC_TAG | XC_SKATE | 0xfffff) || (vcol & 0xf8) !== 0) return 0; // bits 3..7 and 20..21 unused
+  if (vcol & ~(XC_TAG | XC_SKATE | 0xfffff) || (vcol & 0xf8) !== 0) return 0;
   if (((vcol >> 8) & 255) < 20) return 0;
   return vcol;
 }
@@ -513,12 +446,11 @@ export function validState(a: unknown[], from = 0): WireState | null {
     lootFlagsSafe(emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX))),
     clampInt(a[from + 8], -100, 100),
     clampInt(a[from + 9], 0, VEHICLES.length),
-    xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)), // XC code in ski mode
+    xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)),
     interior,
   ];
 }
 
-/** Passenger packing in WireState.vcol while mode is "ride": driver id and seat 1..3. */
 export const rideCode = (driver: number, seat: number): number => driver * 4 + (seat & 3);
 export const rideDriver = (vcol: number): number => vcol >> 2;
 export const rideSeat = (vcol: number): number => vcol & 3;
@@ -534,11 +466,9 @@ export const MOUNT_TAG = 0x500000;
 export const MOUNT_TAG_MASK = 0xf00000;
 // vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
 // a lit torch, a sparkler, lying in the snow (mode "walk" / "ski", only when no other code is set). Never bit 23: no
-// worker change. Reserved so far: 0x100000 join, 0x500000 ride, 0x600000 sled, 0x700000 climb; 0x200000-0x400000 free.
-// vcol tag 0x600000 (bits 20..23 = 0110) is taken by the sled hill: riding a sled (mode "ski", F.seated) /
 // carrying one (mode "walk"). Layout in src/sledhill/wire.ts. Like MOUNT_TAG it never sets bit 23: no worker change.
 export const mountToWire = (scale: number, tint: number, buck: boolean, graze: boolean, hop = false): number =>
-  MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0); // bit 9: jumping a fence / bank
+  MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0);
 export const mountFromWire = (v: number): { scale: number; tint: number; buck: boolean; graze: boolean; hop: boolean } | null =>
   (v & MOUNT_TAG_MASK) === MOUNT_TAG
     ? { scale: 0.7 + (v & 15) * 0.025, tint: (v >> 4) & 7, buck: (v & 128) !== 0, graze: (v & 256) !== 0, hop: (v & 512) !== 0 }
@@ -550,7 +480,6 @@ export const yawToWire = (yaw: number): number => {
 };
 export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
 
-// ---------------------------------------------------------------- (social) "do it together" invitations (src/social)
 /**
  * Client -> server
  *   ["v", to, act, x, z, interior, label, need]  invite player `to` (0 = everyone else in the room) to an activity:
@@ -594,7 +523,6 @@ export function validInvite(a: unknown[], from = 1): WireInvite | null {
   return { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
 }
 
-// ---------------------------------------------------------------- (pee) snow writing over the quest relay
 /**
  * Snow writing + distance contest ride on the quest relay ("q" / "Q") with questId "pee" (old clients ignore
  * unknown quest ids, old servers relay it as a plain quest message; PROTO stays 1). Sender outdoors on foot, peeing
@@ -608,10 +536,8 @@ export const PEE_EMOTE_WIRE = 9;
 export const PEE_GRACE_MS = 2500;
 export const PEE_RANGE_CM = 400;
 export const PEE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
-/** points per stroke string (3 chars each) */
 export const PEE_PTS_PER_STR = 10;
 
-/** Server-side check of a pee message on top of validQuest. `recent` = the sender is / was just peeing. */
 export function validPee(op: string, data: QuestData, s: WireState | null, recent: boolean): boolean {
   if (!s || s[11] || s[4] !== 0 || !recent) return false;
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
@@ -628,15 +554,9 @@ export function validPee(op: string, data: QuestData, s: WireState | null, recen
   return false;
 }
 
-/**
- * Hunting kills on the quest relay (qid HUNT_QID; old servers relay it as a plain quest message, PROTO stays 1):
- *   mark [xCm, zCm, kind]   I killed a small forest animal there (kind = index in src/npc/forestLife.ts ANIMAL_KINDS,
- *                           0..HUNT_KINDS-1), within HUNT_RANGE_CM of my last state, outdoors. Others near it see it drop.
- */
 export const HUNT_QID = "hunt";
 export const HUNT_KINDS = 10;
 export const HUNT_RANGE_CM = 20000;
-/** Server-side check of a hunt message on top of validQuest. */
 export function validHunt(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11] || op !== "mark" || data.length !== 3) return false;
   const n = (i: number, lo: number, hi: number) =>
@@ -644,8 +564,6 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
   if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || !n(2, 0, HUNT_KINDS - 1)) return false;
   return Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) <= HUNT_RANGE_CM;
 }
-
-// ---------------------------------------------------------------- (tours) other players' tours over the quest relay
 
 /**
  * A rider tells the room where the NPCs of their tour are (src/tours/remote.ts), questId "tours":
@@ -655,7 +573,6 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
  * Nothing is stored; servers without this check relay it all the same (validQuest), clients ignore what they don't know.
  */
 export const TOURS_QID = "tours";
-/** Server-side check of a tours message on top of validQuest: outdoors, known shape, sane numbers. */
 export function validTours(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11]) return false;
   const n = (i: number, lo: number, hi: number) =>
@@ -688,7 +605,6 @@ export function peeDecode(str: string, out: number[]): void {
   }
 }
 
-// ---------------------------------------------------------------- (conga) player conga lines over the quest relay
 /**
  * Player-led conga lines (src/player/conga.ts) ride on the quest relay ("q" / "Q") with questId
  * "congaline" (not "conga": that id is the co-op quest in src/quests/coop.ts). data[0] is always the head (leader):
@@ -699,11 +615,10 @@ export function peeDecode(str: string, out: number[]): void {
  */
 export const CONGA_QID = "congaline";
 export const CONGA_MAX_PLAYERS = 6;
-/** Server-side check of a conga message on top of validQuest: on foot / indoors, host-only roster. */
 export function validConga(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (!s || !n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
-  if (op !== "leave" && s[4] !== 0 && s[4] !== 3) return false; // walk / inside only (a leave always goes through)
+  if (op !== "leave" && s[4] !== 0 && s[4] !== 3) return false;
   const host = data[0] === sender;
   switch (op) {
     case "roster": {

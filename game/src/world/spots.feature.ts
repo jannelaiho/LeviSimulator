@@ -21,16 +21,11 @@ const COLOURS: Record<SpotKind, string> = {
 };
 
 export interface SpotsDebug {
-  /** every spot registered so far */
   all(): readonly InteractionSpot[];
   get(id: string): InteractionSpot | null;
-  /** where to stand to use a spot, `d` m out from its face */
   stand(id: string, d?: number): { x: number; z: number; yaw: number } | null;
-  /** the customer side of an outdoor bar counter whose bartender's post is (x, z), facing yaw (src/player/shotski.ts) */
   outdoorBar(x: number, z: number, yaw: number): InteractionSpot;
-  /** the ground kept by things placed by rule (decorations, kiosks, huts), flat [x, z, r, …] */
   taken(): readonly number[];
-  /** outline the outdoor zones on the ground (and a post at each face's middle), or take them away */
   show(on: boolean): void;
 }
 
@@ -66,7 +61,6 @@ export default defineFeature("spots", {
             tz = sp.nx;
           const corner = (a: number, s: number): [number, number] => [sp.x + sp.nx * a + tx * s * sp.half, sp.z + sp.nz * a + tz * s * sp.half];
           const ring = [corner(-sp.back, -1), corner(sp.depth, -1), corner(sp.depth, 1), corner(-sp.back, 1)];
-          // the outline, drawn in short pieces so it follows the ground
           for (let k = 0; k < 4; k++) {
             const [ax, az] = ring[k],
               [bx, bz] = ring[(k + 1) % 4];
@@ -80,7 +74,6 @@ export default defineFeature("spots", {
               col.push(c.r, c.g, c.b, c.r, c.g, c.b);
             }
           }
-          // the face's middle: a post
           pos.push(sp.x, h(sp.x, sp.z), sp.z, sp.x, h(sp.x, sp.z) + 2.5, sp.z);
           col.push(c.r, c.g, c.b, c.r, c.g, c.b);
         }

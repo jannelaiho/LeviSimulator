@@ -36,7 +36,6 @@ import {
 
 const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
-/** A canvas texture with centred text lines. */
 export function textTexture(
   lines: string[],
   w: number,
@@ -79,7 +78,6 @@ export function textTexture(
   return { tex, ctx, draw };
 }
 
-// ---------------------------------------------------------------- sled geometry (shared by the pools and the rack)
 export function tobogganGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const tub = new THREE.BoxGeometry(0.52, 0.06, 1.05).translate(0, 0.05, 0.05);
@@ -103,7 +101,6 @@ export function tubeGeo(): THREE.BufferGeometry {
   return mergeGeos([ring, seat, handle, handle2]);
 }
 function mergeGeos(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // tiny merge (position + normal only, non-indexed)
   let n = 0;
   const flat = gs.map((g) => {
     const q = g.index ? g.toNonIndexed() : g;
@@ -130,7 +127,6 @@ function mergeGeos(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
 export const TOBOGGAN_COLORS = ["#d8262b", "#1d5fd6", "#16a34a", "#f97316", "#e11d74", "#facc15", "#7c3aed"].map((c) => new THREE.Color(c));
 export const TUBE_COLORS = ["#1f2937", "#2563eb", "#dc2626", "#0d9488", "#f59e0b"].map((c) => new THREE.Color(c));
 
-/** Every sled drawn this frame (NPCs', loose ones, the player's, other players'): two instanced meshes. */
 export class SledPool {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[];
@@ -152,7 +148,6 @@ export class SledPool {
       this.group.add(m);
     }
   }
-  /** start of a frame: empty (draws come from the NPC extras and the remote players during the frame) */
   begin(): void {
     this.n[0] = this.n[1] = 0;
     this.meshes[0].count = this.meshes[1].count = 0;
@@ -184,7 +179,6 @@ export class SledPool {
   }
 }
 
-/** Slope pitch / roll of something with heading `yaw` sitting on the ground at (x, z). */
 export function groundTilt(heightAt: (x: number, z: number) => number, x: number, z: number, yaw: number, len = 0.6): { pitch: number; roll: number } {
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw),
@@ -197,7 +191,6 @@ export function groundTilt(heightAt: (x: number, z: number) => number, x: number
   return { pitch: Math.atan2(hf - hb, 2 * len), roll: Math.atan2(hl - hr, 0.6) };
 }
 
-// ---------------------------------------------------------------- the hill
 export class HillView {
   readonly group = new THREE.Group();
   private trap: ReturnType<typeof textTexture>;
@@ -216,7 +209,6 @@ export class HillView {
       return new THREE.Vector3(p.x, h(p.x, p.z), p.z);
     };
 
-    // ---- fences: posts + orange safety net panels between them
     const posts: THREE.Vector3[] = [];
     const panels: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
     for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
@@ -252,7 +244,6 @@ export class HillView {
     netMesh.computeBoundingSphere();
     this.group.add(postMesh, netMesh);
 
-    // ---- start area: gates over each lane, a little platform of packed snow
     for (const l of LANES) {
       const g = new THREE.Group();
       const c = at(GATE_S, l.u);
@@ -278,7 +269,6 @@ export class HillView {
       this.group.add(g);
     }
 
-    // ---- the start hut (kelkkamaja) and the rack of sleds and tubes
     {
       const c = at(HUT.s, HUT.u);
       const g = new THREE.Group();
@@ -300,7 +290,6 @@ export class HillView {
       door.position.set(0.85, 0.9, HUT.d / 2 + 0.015);
       g.add(wall, roofL, roofR, snowL, snowR, win, plate, door);
       this.group.add(g);
-      // rack: two rails, sleds standing on end, tubes stacked
       const r = at(RACK.s, RACK.u);
       const rack = new THREE.Group();
       rack.position.copy(r);
@@ -328,7 +317,6 @@ export class HillView {
       this.group.add(rack);
     }
 
-    // ---- magic carpet: a belt that follows the slope, low side walls; stripes scroll while it runs
     {
       const cv = document.createElement("canvas");
       cv.width = 16;
@@ -375,7 +363,6 @@ export class HillView {
       walls.computeVertexNormals();
       const wallMesh = new THREE.Mesh(walls, lam("#dfe6ee", { side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
       this.group.add(beltMesh, wallMesh);
-      // little cabin at the top end, path marker poles
       const top = at(CARPET.s1 - 1, CARPET.u);
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 1.2).translate(0, 0.55, 0), lam("#2f6fb5"));
       cab.position.copy(top);
@@ -389,7 +376,6 @@ export class HillView {
       this.group.add(mm);
     }
 
-    // ---- straw bales + the soft snow bank behind them
     {
       const bl = bales();
       const geo = new THREE.BoxGeometry(1.9, 0.75, 0.9).translate(0, 0.37, 0);
@@ -413,7 +399,6 @@ export class HillView {
       this.group.add(bank);
     }
 
-    // ---- the kicker: a snow mesh on the terrain that follows bumpAt
     {
       const ns = 14,
         nu = 8;
@@ -438,7 +423,6 @@ export class HillView {
       this.group.add(new THREE.Mesh(g, lam("#f7fafd", { side: THREE.DoubleSide })));
     }
 
-    // ---- warming fire with log benches
     {
       const c = at(FIRE.s, FIRE.u);
       const g = new THREE.Group();
@@ -473,7 +457,6 @@ export class HillView {
       this.group.add(g);
     }
 
-    // ---- the parody sign at the bottom
     {
       const c = at(SIGN.s, SIGN.u);
       const g = new THREE.Group();
@@ -505,7 +488,6 @@ export class HillView {
       this.group.add(g);
     }
 
-    // ---- speed trap: two posts, a banner over the lanes, a display board on the west post
     {
       const a = at(TRAP_S, FENCE_W - 1.8),
         b = at(TRAP_S, FENCE_E + 1.8);
@@ -531,7 +513,6 @@ export class HillView {
       const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.4), lam("#e5e7eb"));
       camBox.position.copy(a).add(new THREE.Vector3(0, 2.7, 0));
       this.group.add(p1, p2, banner, disp, dpost, camBox);
-      // run-out distance boards on the east side, every 10 m past the trap line
       for (let d = 10; d <= 50; d += 10) {
         const c = at(TRAP_S + d, RUNOUT_U1 + 1.2);
         const t = textTexture([`${d} m`], 192, 96, "#ffffff", "#1d4ed8", "bold 64px sans-serif", "#1d4ed8");
@@ -544,7 +525,6 @@ export class HillView {
       }
     }
 
-    // ---- floodlights
     {
       const fl = floods();
       const poleGeo = new THREE.CylinderGeometry(0.09, 0.14, 9, 6, 1, true).translate(0, 4.5, 0);
@@ -580,7 +560,6 @@ export class HillView {
     for (const m of this.nightMats) m.color.set(night > 0.3 ? "#ffcf7a" : "#3a3020");
   }
 
-  /** speed-trap display */
   showSpeed(kmh: number | null, who = ""): void {
     this.trap.draw(kmh === null ? ["--", "~km/h"] : [kmh.toFixed(1), who ? `~km/h · ${who}` : "~km/h"]);
   }
@@ -595,14 +574,12 @@ export class HillView {
   }
 }
 
-/** Solids the hill registers with the world (walkers, skiers, vehicles): fences, bales, the hut, the rack, the carpet cabin, the sign, the trap posts. */
 export function hillSolids(): { x: number; z: number; hw: number; hd: number; yaw: number }[] {
   const out: { x: number; z: number; hw: number; hd: number; yaw: number }[] = [];
-  const yawAlong = Math.atan2(-D.z, D.x); // box local x along the hill
+  const yawAlong = Math.atan2(-D.z, D.x);
   for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
     const s0 = u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0,
       s1 = u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1;
-    // in 12 m pieces (the obstacle grid likes small boxes)
     for (let s = s0; s < s1 - 0.01; s += 12) {
       const e = Math.min(s1, s + 12);
       const c = toWorld((s + e) / 2, u);

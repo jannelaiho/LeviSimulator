@@ -1,6 +1,6 @@
 /** Stats, clock, ski patrol, blackouts, sleeping. */
 import { PATROL_LINES } from "./items";
-import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state"; // skipTime
+import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state";
 import type { SimState, SimWorld } from "./types";
 
 export const BLACKOUT_AT = 85;
@@ -9,7 +9,7 @@ export const BLACKOUT_TOTAL = 4.5;
 
 /** Advance clock and stats by dt real seconds. */
 export function tickStats(s: SimState, w: SimWorld, dt: number): void {
-  const m = dt * TIME_SCALE; // game minutes
+  const m = dt * TIME_SCALE;
   const p = s.player;
   const st = s.stats;
   s.time += m;
@@ -19,16 +19,14 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   const h = hourOfDay(s);
   const night = h < 9.5 || h > 15;
 
-  // Warmth
   if (inside) st.warmth += 3 * m;
   else {
     let loss = 0.12 + (night ? 0.08 : 0);
     if (p.mode === "ski") loss += p.speed * 0.006;
-    if (p.mode === "lift") loss += 0.1; // chairlift wind
+    if (p.mode === "lift") loss += 0.1;
     st.warmth -= loss * m;
   }
 
-  // Energy
   if (p.mode === "ski") st.energy -= 0.1 * m;
   else if (p.mode === "walk") st.energy -= (p.speed > 4 ? 0.08 : 0.03) * m;
   else if (p.mode === "lift") st.energy += 0.02 * m;
@@ -57,7 +55,6 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
     }
   }
 
-  // Intoxication & hangover decay
   st.intox -= 0.25 * m;
   st.hangover -= 0.12 * m;
 
@@ -69,12 +66,10 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   for (const k of ["patrol", "stumbleMsg"] as const) s.cooldown[k] -= m;
   if (s.cooldown.quip) s.cooldown.quip = Math.max(0, s.cooldown.quip - m);
 
-  // Ski patrol
   if (p.mode === "ski" && p.pisteId && st.intox > 60 && s.cooldown.patrol <= 0) {
     if (rand(s) < m * (0.06 + 0.25 * ((st.intox - 60) / 40))) skiPatrol(s);
   }
 
-  // Blackout
   if (!s.blackout && st.intox >= BLACKOUT_AT && p.mode !== "lift") {
     s.blackout = { t: 0, applied: false };
     toast(s, "Everything is spinning…", "drunk");
@@ -85,7 +80,6 @@ function checkNewDay(s: SimState): void {
   const d = day(s);
   if (d <= s.lastDay) return; // "<=": the online clock may step back a few minutes when it syncs; never re-run a day
   s.lastDay = d;
-  // rental skis are yours for the whole trip (sim/skiHire.ts); only the lift pass is a day pass
   if (s.stats.hasLiftPass) {
     s.stats.hasLiftPass = false;
     toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
@@ -107,7 +101,6 @@ function skiPatrol(s: SimState): void {
   s.player.vx = s.player.vy = s.player.vz = 0;
 }
 
-/** Blackout sequence: fade out, skip 1–3 h, wake somewhere funny, fade in. */
 export function stepBlackout(s: SimState, w: SimWorld, dt: number): void {
   const b = s.blackout;
   if (!b) return;
@@ -127,7 +120,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   const st = s.stats;
   const f = w.features;
   const skip = 60 + Math.floor(rand(s) * 120);
-  const shared = !skipTime(s, skip); // online: no time passes (effects below still scale with `skip`)
+  const shared = !skipTime(s, skip);
   let x = p.x;
   let z = p.z;
   let msg: string;
@@ -161,12 +154,12 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   st.hangover = clamp(st.hangover + 15, 0, 100);
   st.energy = clamp(st.energy - 15, 0, 100);
   st.warmth = clamp(st.warmth - 20, 0, 100);
-  st.fun += 10; // a story was made
+  st.fun += 10;
   toast(s, shared ? `BLACKOUT. The night went on without your memory. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
 }
 
 export function sleep(s: SimState): void {
-  if (s.clockShared) return nap(s); // online: the world clock does not skip
+  if (s.clockShared) return nap(s);
   const st = s.stats;
   const h = hourOfDay(s);
   let target = (day(s) - 1) * 1440 + 9 * 60;
@@ -186,10 +179,6 @@ export function sleep(s: SimState): void {
   }
 }
 
-/**
- * Sleeping online: a power nap at the current shared time (no skip). At night (22–06) it is a full rest
- * (same conversion as sleep()); in the day a partial one: half the booze becomes hangover, energy part-restored.
- */
 function nap(s: SimState): void {
   const st = s.stats;
   const h = hourOfDay(s);

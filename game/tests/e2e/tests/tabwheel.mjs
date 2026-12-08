@@ -1,21 +1,4 @@
 // The tabbed wheel (ONEWHEEL_ENABLED): Gear and Emotes as two tabs of one wheel, similar gear stacked in one slot.
-// One player, offline, desktop with real key presses and a free mouse, then a phone in landscape with real touches:
-//   - tabs: Y, I, Tab, Q, a second tap of the opening key, a right click, a click on a tab and a sideways drag across
-//     the middle all switch; a quick tap of I leaves the wheel open, a hold let go with nothing chosen closes it;
-//     plain Tab opens on the tab used last, Y and I on their own tab
-//   - a held Y: the arrows step the wheel, the player stays put and Space is no jump; letting go plays the emote
-//     highlighted; Up walks once it is closed. On skis Y opens nothing and a tap of I closes on release; a wheel a
-//     tap left open closes once something moves the player, and the keys walk again
-//   - stacks: the same digit again, ↑ ↓, the mouse wheel and a click on ‹ › show the next thing in a stack; a drag
-//     from a stack onto another slot chooses that slot
-//   - every Gear slot, every thing in every stack and every emote can be reached with keys alone
-//   - E uses only a highlight made with keys; a free cursor resting on the wheel does not take that highlight away
-//   - a gun drawn from the weapon stack with empty hands, and that stack remembered at the next opening; a shovel in
-//     hand shares the stack with the guns; the stolen pair sits in the Skis stack; a pocket tool in Pockets
-//   - closed wheel: digits 1–8 use what slots 1–8 show
-//   - phone: tabs tapped and swiped, a stack cycled by ‹ › and by a swipe (a slanted drag uses nothing), tabs and ‹ › at least 44 px to tap, no slot
-//     under the ×, the money plate or off the screen; × closes
-// Skipped when ONEWHEEL_ENABLED is off (build with VITE_FLAGS=onewheel); wheels.mjs covers the two old wheels.
 import { chromium, devices } from "playwright";
 import {
   BASE,
@@ -38,7 +21,6 @@ import {
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
-  // ================================================================ desktop
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
@@ -50,16 +32,14 @@ try {
   const info = () => P.evaluate(() => window.__levi.wheels.info);
   const isOpen = () => P.evaluate(() => window.__levi.wheels.isOpen);
   const focus = async () => (await info()).focus;
-  const park = () => P.mouse.move(1270, 12); // the free cursor away from the wheel
+  const park = () => P.mouse.move(1270, 12);
   const tap = (code) => P.keyboard.press(code);
-  /** wait (up to 3 s) for a condition in the page */
   const til = (fn, arg) => until(P, fn, arg, 3000).then((v) => !!v);
   const focusIs = (f) => til((f) => window.__levi.wheels.info.focus === f && window.__levi.wheels.isOpen, f);
   const close = async () => {
     if (await isOpen()) await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.wheels.isOpen, null, 3000)), "Escape closes the wheel");
   };
-  /** open with a quick tap of `code` (the wheel stays open until something is chosen or Escape) */
   const tapOpen = async (code) => {
     await tap(code);
     return !!(await until(P, () => window.__levi.wheels.info.open === "tabs", null, 3000));
@@ -75,7 +55,6 @@ try {
 
   await park();
   check(!!(await until(P, () => window.__levi.wheels.canEmoteNow())), "emotes possible (both tabs can open)");
-  // ---- tabs
   check(await tapOpen("KeyI"), "a tap of I opens the wheel and it stays open");
   let w = await info();
   check(w.focus === "gear" && w.sel === -1, "I opens on Gear, nothing highlighted");
@@ -110,7 +89,6 @@ try {
   check(await focusIs("emotes"), "a sideways drag across the middle switches the tab instead of closing");
   await park();
   await close();
-  // plain Tab: the tab used last; Y and I their own
   check((await tapOpen("Tab")) && (await focus()) === "emotes", "plain Tab opens on the tab used last (Emotes)");
   await close();
   check((await tapOpen("KeyI")) && (await focus()) === "gear", "I opens on Gear whatever was used last");
@@ -119,14 +97,12 @@ try {
   await close();
   check((await tapOpen("KeyY")) && (await focus()) === "emotes", "Y opens on Emotes");
   await close();
-  // a hold let go with nothing chosen closes
   await P.keyboard.down("KeyI");
   check(!!(await until(P, () => window.__levi.wheels.isOpen, null, 3000)), "hold I opens the wheel");
-  await sleep(450); // a hold: longer than the wheel's tap limit, which is wall-clock time
+  await sleep(450);
   await P.keyboard.up("KeyI");
   check(await til(() => !window.__levi.wheels.isOpen), "letting go of a held I with nothing highlighted closes it");
 
-  // a held Y: the arrows and Space drive the wheel, not the player; letting go uses the highlight; walking after
   const me = () => P.evaluate(() => [window.__levi.state.player.x, window.__levi.state.player.z, window.__levi.state.player.y]);
   const here = await me();
   await P.keyboard.down("KeyY");
@@ -146,8 +122,6 @@ try {
   await P.keyboard.up("ArrowUp");
   check(!!walked, "Up walks again once the wheel is closed");
 
-  // a wheel a tap left open while standing closes once something else moves the player (a reindeer, a conga, a
-  // shove: here a push on the velocity, kept up until the wheel's refresh sees it), and the keys walk again
   await untilSim(P, () => window.__levi.state.player.speed < 0.2, null, 5);
   check(await tapOpen("KeyI"), "a tap of I standing still leaves the wheel open");
   await simWait(P, 0.6);
@@ -170,7 +144,6 @@ try {
   await P.keyboard.up("ArrowUp");
   check(!!again, "and the movement keys work again");
 
-  // on skis: Y only says emotes can't play, and a tap of I closes on release so the steering stays
   await P.evaluate(() => {
     window.__levi.state.stats.hasSkis = true;
     window.__levi.commands.push({ type: "toggleSkis" });
@@ -186,7 +159,6 @@ try {
   await P.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
   check(!!(await untilSim(P, () => window.__levi.state.player.mode === "walk", null, 5)), "skis off");
 
-  // ---- a full kit: a beer, smokes, own skis, two guns, a thermos and a headlamp, a stolen pair
   await P.evaluate(() => {
     for (const id of ["thermos", "headlamp"]) window.__levi.commands.push({ type: "loot", cmd: { a: "pocket", id } });
     window.__levi.commands.push({ type: "crime", cmd: { a: "take", w: "shovel" } });
@@ -229,7 +201,6 @@ try {
     "the thermos in Food & drink",
   );
 
-  // every usable slot by the arrows
   const usable = w.off.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
   const seen = new Set();
   for (let k = 0; k <= w.labels.length; k++) {
@@ -237,7 +208,6 @@ try {
     seen.add((await info()).sel);
   }
   check(usable.every((i) => seen.has(i)) && [...seen].every((i) => usable.includes(i)), `→ visits every usable Gear slot (${[...seen].join(",")})`);
-  // every thing in every stack: its digit highlights the stack, the same digit again shows the next thing
   for (let i = 0; i < 8; i++) {
     const st = w.stacks[i];
     if (st.of < 2) continue;
@@ -253,7 +223,6 @@ try {
       `${i + 1} again reaches every thing in the ${st.fam} stack (${[...shown].join(" · ")})`,
     );
   }
-  // ↑ ↓, the mouse wheel and ‹ › on the weapon stack
   await tap("Digit3");
   const at0 = (await info()).stacks[2].at;
   await tap("ArrowDown");
@@ -278,7 +247,6 @@ try {
   }
   await park();
 
-  // E: only a key-made highlight
   const s5 = await slotXY(4);
   await P.mouse.move(s5.x, s5.y);
   check(await til(() => window.__levi.wheels.info.sel === 4), "the free cursor highlights the slot under it");
@@ -298,7 +266,6 @@ try {
   check(!!(await until(P, (n) => (window.__levi.state.carry.hand?.sips ?? 0) < n, sips, 3000)), "a sip taken");
   await park();
 
-  // a drag from a stack (Food & drink) onto another slot (the phone) chooses that slot
   await untilSim(P, () => !(window.__levi.state.carry.sipT > 0), null, 5);
   check(await tapOpen("KeyI"), "the wheel opens again");
   const s1 = await slotXY(0);
@@ -313,7 +280,6 @@ try {
   check(await til(() => !window.__levi.phone.isOpen), "the phone closes");
   await park();
 
-  // the emotes: every one reachable with the arrows
   check(await tapOpen("KeyY"), "Y opens on Emotes");
   w = await info();
   const eUsable = w.off.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
@@ -325,7 +291,6 @@ try {
   check(eUsable.length > 5 && eUsable.every((i) => eSeen.has(i)), `→ visits every emote (${w.labels.length}: ${w.labels.join(" · ")})`);
   await close();
 
-  // a gun drawn from the stack with empty hands, remembered at the next opening
   await P.evaluate(() => {
     window.__levi.state.carry.hand = null;
   });
@@ -339,7 +304,6 @@ try {
   check(/flare/i.test((await info()).labels[2]), `slot 3 shows the flare gun at the next opening (${(await info()).labels[2]})`);
   await close();
 
-  // a shovel in hand and two guns: one stack
   await P.evaluate(() => {
     window.__levi.state.crime.weapon = { id: "shovel", dur: 20 };
   });
@@ -355,7 +319,6 @@ try {
   check(!!(await until(P, () => window.__levi.state.crime.weapon?.id === "rifle", null, 3000)), "drawing the rifle from there swaps the shovel for it");
   await park();
 
-  // ---- the closed wheel: 1–8 use what slots 1–8 show
   await kit();
   await simWait(P, 0.2);
   await tapOpen("KeyI");
@@ -364,7 +327,6 @@ try {
   const runs = await P.evaluate(() => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => window.__levi.wheels.one.hotkeyEntry(n)?.label ?? ""));
   check(shows.join() === runs.join(), `1–8 with the wheel closed are what the slots show (${shows.join(" · ")})`);
   const sip0 = await P.evaluate(() => window.__levi.state.carry.hand?.sips ?? 0);
-  // a sip or a drag takes a moment: the last one (E above) has to be over first
   const sipFree = () => untilSim(P, () => !(window.__levi.state.carry.sipT > 0), null, 5);
   await sipFree();
   if (/^Sip/.test(shows[0])) {
@@ -373,7 +335,6 @@ try {
   }
   await sipFree();
   if (/Light up/.test(shows[1])) {
-    // lighting up can fail (wind, cold, drink): the try is what 2 does
     const lit0 = await P.evaluate(() => window.__levi.state.carry.lightSeq);
     await tap("Digit2");
     check(!!(await until(P, (n) => window.__levi.state.carry.lightSeq > n, lit0, 3000)), "2: tries to light up");
@@ -412,7 +373,6 @@ try {
   checkNoErrors("tabwheel desktop", P);
   await ctx.close();
 
-  // ================================================================ phone landscape
   const pc = await browser.newContext({ ...devices["iPhone 13 landscape"] });
   const T = watchErrors(await pc.newPage());
   await T.routeWebSocket(/.*/, (ws) => ws.close());
@@ -460,7 +420,6 @@ try {
   const ttil = (fn, arg) => until(T, fn, arg, 3000).then((v) => !!v);
   const tfocus = (f) => ttil((f) => window.__levi.wheels.info.focus === f && window.__levi.wheels.isOpen, f);
   const tat = (a) => ttil((a) => window.__levi.wheels.info.stacks[2]?.at === a && window.__levi.wheels.isOpen, a);
-  // hold HANDS, slide onto the middle and lift: the wheel stays open
   const hands = await tcentre(".tc-h");
   await touch("touchStart", [hands]);
   const thub = await until(T, () => window.__levi.wheels.oneSlotPoint(-1), null, 5000);
@@ -476,7 +435,6 @@ try {
   check(await tfocus("emotes"), "phone: a swipe across the middle switches the tab and does not close");
   await swipe({ x: thub.x + 40, y: thub.y + 20 }, -80);
   check(await tfocus("gear"), "phone: and back");
-  // a stack: ‹ › and a swipe; hands empty, so using the weapon slot by mistake would draw a gun
   await T.evaluate(() => {
     window.__levi.state.carry.hand = null;
   });
@@ -490,7 +448,6 @@ try {
   const s3 = await T.evaluate(() => window.__levi.wheels.oneSlotPoint(2));
   await swipe({ x: s3.x - 20, y: s3.y }, 50);
   check(await tat(nextAt), "phone: a swipe across the stack shows the next gun and uses nothing");
-  // a slanted drag that stays on the stack (from its label, above the ‹ ›): no swipe, and no use of the slot either
   await swipe({ x: s3.x - 10, y: s3.y - 14 }, 22, 20);
   await simWait(T, 0.3);
   const dragged = await tinfo();
@@ -499,7 +456,6 @@ try {
     `phone: a slanted drag on a stack leaves it as it was and the wheel open (open ${dragged.open}, at ${dragged.stacks[2]?.at} of ${nextAt})`,
   );
   check(!(await T.evaluate(() => window.__levi.state.crime.weapon)), "phone: nothing drawn by cycling or dragging");
-  // sizes and room
   const geo = await T.evaluate(() => {
     const el = document.querySelector(".rwheel.one.tabbed");
     const box = (e) => {
@@ -508,7 +464,6 @@ try {
     };
     const slots = [...el.querySelectorAll(".slot")].map(box);
     const hit = (b) => !!b && slots.some((r) => r.l < b.r && r.r > b.l && r.t < b.b && r.b > b.t);
-    // a 44 px square round the middle of a target: every corner hits that target
     const reach = (e, sel) => {
       const r = e.getBoundingClientRect();
       const x = r.left + r.width / 2,

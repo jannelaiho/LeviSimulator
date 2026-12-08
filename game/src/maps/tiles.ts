@@ -14,17 +14,14 @@ import { pickBand } from "./mapMath";
 /** metres per tile pixel of each band, finest first */
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
-/** tiles kept: 256 KB each, so 96 = 24 MB; on low graphics or a low-end device 40 = 10 MB */
 const CAPACITY = 96;
 const CAPACITY_LOW = 40;
 const capFor = (): number => (LOW_END || quality.tier === "low" ? CAPACITY_LOW : CAPACITY);
-/** what is kept while the big map is closed: the minimap needs at most 9 */
 const IDLE_KEEP = 16;
 const KEY_OFF = 500;
 
 export class MapTiles {
   readonly data: MapData;
-  /** pixel ratio the tiles' line widths are drawn for */
   readonly pr: number;
   private relief: HTMLCanvasElement | null = null;
   private forest: HTMLImageElement | null = null;
@@ -32,11 +29,8 @@ export class MapTiles {
   private used = new Float64Array(CAPACITY);
   private tiles: (HTMLCanvasElement | null)[] = new Array(CAPACITY).fill(null);
   private clock = 0;
-  /** slots in use: fewer on low graphics */
   private cap = capFor();
-  /** tiles drawn so far (for the debug handle) */
   drawn = 0;
-  /** the one band currently published to a view */
   private visibleBand = -1;
   private visibleComplete = false;
 
@@ -54,7 +48,6 @@ export class MapTiles {
     quality.onChange(() => this.setCap(capFor()));
   }
 
-  /** Use this many slots; tiles in the slots given up are freed. */
   private setCap(n: number): void {
     for (let i = n; i < this.cap; i++) this.free(i);
     this.cap = n;
@@ -78,7 +71,6 @@ export class MapTiles {
     return -1;
   }
 
-  /** A tile, drawn now if `render` and missing; null when missing and not drawn. */
   tile(band: number, ix: number, iz: number, render: boolean): HTMLCanvasElement | null {
     const key = this.key(band, ix, iz);
     let i = this.find(key);
@@ -195,7 +187,6 @@ export class MapTiles {
     return across * down;
   }
 
-  /** Free tiles beyond the few the minimap needs (the big map closed). */
   trim(): void {
     const order: number[] = [];
     for (let i = 0; i < this.cap; i++) if (this.tiles[i]) order.push(i);
@@ -203,15 +194,10 @@ export class MapTiles {
     for (let j = IDLE_KEEP; j < order.length; j++) this.free(order[j]);
   }
 
-  /** the palette the tiles are drawn in */
   get night(): boolean {
     return PAL.night;
   }
 
-  /**
-   * Switch the palette. Every tile is dropped and redrawn on demand into the canvases it already has (no new memory;
-   * the views borrow the coarsest band for the first frames), and the hill shading is redone in the new colours.
-   */
   setNight(night: boolean): void {
     if (night === PAL.night) return;
     setMapNight(night);
@@ -221,27 +207,22 @@ export class MapTiles {
     this.epoch++;
   }
 
-  /** bumped by every palette switch, so an open view knows to redraw its base */
   epoch = 0;
 
-  /** tiles held right now */
   get held(): number {
     let n = 0;
     for (const t of this.tiles) if (t) n++;
     return n;
   }
 
-  /** the one band used for the last published view */
   get visibleBandIndex(): number {
     return this.visibleBand;
   }
 
-  /** whether the last published band covered every tile in its viewport */
   get visibleBandComplete(): boolean {
     return this.visibleComplete;
   }
 
-  /** the sharpest useful band that can keep its complete fallback in the cache */
   bandFor(devMpp: number, W: number, H: number): number {
     const first = pickBand(BANDS, devMpp);
     for (let b = first; b < BANDS.length; b++) {
@@ -254,7 +235,6 @@ export class MapTiles {
 }
 
 let shared: MapTiles | null = null;
-/** The one tile cache of the page (the minimap and the big map share tiles at the zoom bands they both use). */
 export function mapTiles(world: World): MapTiles {
   if (!shared) shared = new MapTiles(world);
   return shared;

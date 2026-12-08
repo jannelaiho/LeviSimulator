@@ -1,7 +1,7 @@
 /** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning and the taxi fade. */
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
-import { carTraits } from "../sim/snowCar"; // drivetrain tag
+import { carTraits } from "../sim/snowCar";
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
@@ -92,7 +92,6 @@ export class DriveHud {
     root.parentElement?.insertBefore(this.screen, root);
   }
 
-  /** Brushing progress ring (null = hidden). */
   setBrush(progress: number | null, label = ""): void {
     if (progress === null) {
       if (this.ring.style.display !== "none") this.ring.style.display = "none";
@@ -110,7 +109,6 @@ export class DriveHud {
   private wiperPhase = 0;
   private lastT = 0;
   setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0): void {
-    // wiper phase integrates speed so going to max (hold B) doesn't jump
     this.wiperPhase += Math.max(0, Math.min(0.1, time - this.lastT)) * (3.2 + 7 * turbo);
     this.lastT = time;
     if (!active || (screen < 0.03 && frost < 0.03)) {
@@ -129,7 +127,6 @@ export class DriveHud {
     const W = 640,
       H = 360;
     g.clearRect(0, 0, W, H);
-    // snow outside, with the wiper arcs cut out
     if (screen > 0.03) {
       g.globalAlpha = Math.min(1, 0.55 + screen * 0.45);
       g.drawImage(this.snow(), 0, 0);
@@ -144,7 +141,6 @@ export class DriveHud {
         g.fill();
       }
       g.globalCompositeOperation = "source-over";
-      // the wiper blades
       const a = Math.PI * (1.12 + 0.38 * (0.5 + 0.5 * Math.sin(this.wiperPhase)));
       g.strokeStyle = "#111";
       g.lineWidth = 5;
@@ -155,9 +151,7 @@ export class DriveHud {
         g.stroke();
       }
     }
-    // ice on the inside: the blower clears an oval from the bottom
     if (frost > 0.03) {
-      // separate layer, so the blower hole doesn't also clear the snow outside
       const fc = (this.frostLayer ??= document.createElement("canvas"));
       fc.width = W;
       fc.height = H;
@@ -204,7 +198,6 @@ export class DriveHud {
     g.fillRect(0, 0, 640, 360);
     g.strokeStyle = "rgba(255,255,255,0.55)";
     for (let i = 0; i < 260; i++) {
-      // ice ferns
       let x = Math.random() * 640,
         y = Math.random() * 360,
         a = Math.random() * Math.PI * 2;
@@ -227,7 +220,7 @@ export class DriveHud {
     if (this.fade.style.opacity !== s) this.fade.style.opacity = s;
   }
 
-  private nameFor = -1; // vehicle whose name is being shown
+  private nameFor = -1;
   private nameUntil = 0;
   update(s: SimState): void {
     const d = driveOf(s);
@@ -318,7 +311,6 @@ export class DriveHud {
     } else this.heat.style.display = "none";
 
     this.police.style.display = d.police && d.police.phase === "chase" ? "block" : "none";
-    // taxi fade
     let f = 0;
     const t = d.taxi;
     if (t && t.phase === "riding" && !t.arrive) f = t.t < 1 ? 0 : t.t < 2 ? t.t - 1 : t.t < 3 ? 3 - t.t : 0;

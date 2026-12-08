@@ -20,16 +20,13 @@ export interface Actor extends Body {
   seed: number;
   phase: number;
   speed: number;
-  /** seen this frame (else dropped) */
   live: boolean;
-  /** for "point": world target direction (yaw) */
   aim: number;
   variant: number;
   /** never a body: a scripted figure that cannot step aside, on a line players ski along (the torchlight descent) */
   soft?: boolean;
   /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
   leaving?: number;
-  /** last drawn position and the smoothed ground speed measured from it (drives the walk cycle) */
   lx?: number;
   lz?: number;
   gsp?: number;
@@ -39,14 +36,11 @@ export class Actors {
   private map = new Map<string, Actor>();
   private pose = newPose();
   brawl: Brawl | null = null;
-  /** true while an ended happening's props are drawn: get() places nobody, set() is a no-op (its actors walk off) */
   ghost = false;
   private stub: Actor | null = null;
 
-  /** Get (or create) the actor for key. `make` decides the outfit on first use. */
   get(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
     let a = this.map.get(key);
-    // wind-down of an ended happening (EventSystem linger): hand out a throwaway, nobody gets placed
     if (this.ghost) return a ?? (this.stub ??= this.make("stub", "street", "tourist"));
     if (!a) {
       a = this.make(key, outfit, role, tweak);
@@ -86,7 +80,6 @@ export class Actors {
     };
   }
 
-  /** Place an actor this frame. Skips position updates while it is in a brawl (fight.ts moves it). */
   set(a: Actor, x: number, y: number, z: number, yaw: number, act: Act, speed = 0): void {
     if (a.fight || this.ghost) return;
     a.x = x;
@@ -97,23 +90,19 @@ export class Actors {
     a.speed = speed;
   }
 
-  /** Take an actor out at once: it went in through a door (like a pedestrian entering a venue), no walking off. */
   remove(key: string): void {
     const a = this.map.get(key);
     if (a && !a.fight) this.map.delete(key);
   }
 
-  /** Was the actor for key placed in the latest frame (not new, not walking off)? Ask before get() this frame. */
   placed(key: string): boolean {
     const a = this.map.get(key);
     return !!a && a.leaving === undefined;
   }
 
-  /** Start of frame: mark everything stale. */
   begin(): void {
     for (const a of this.map.values()) a.live = false;
   }
-  /** End of frame: actors nobody placed walk off (draw() removes them once out of view, or after 60 s). */
   end(): void {
     for (const a of this.map.values()) if (!a.live && !a.fight && a.leaving === undefined) a.leaving = 0;
   }
@@ -122,7 +111,6 @@ export class Actors {
     return this.map.size;
   }
 
-  /** NpcSystem.extras callback. */
   draw = (c: Ctx): void => {
     const pose = this.pose;
     for (const [k, a] of this.map) {
@@ -139,22 +127,17 @@ export class Actors {
         a.x += -Math.sin(a.yaw) * 1.3 * c.dt;
         a.z += -Math.cos(a.yaw) * 1.3 * c.dt;
         if (wallsOf(c.world).pushOut(a.x, a.z, 0.35)) {
-          // walked into a wall: slide along it and turn away from it
           a.x = WALL.x;
           a.z = WALL.z;
           a.yaw = Math.atan2(-WALL.nx, -WALL.nz) + (a.seed % 1 < 0.5 ? 0.9 : -0.9);
         }
         a.y = c.world.heightAt(a.x, a.z);
       } else if (!a.live && !a.fight) continue;
-      // scripted spots / routes (spectator rings, polttarit, celebrity entourage) can clip a facade: push out.
-      // Kinematic placement each frame, so this is visual only (positions stay deterministic for multiplayer).
       if (!a.fight && a.act !== "ski" && wallsOf(c.world).pushOut(a.x, a.z, 0.3)) {
         a.x = WALL.x;
         a.z = WALL.z;
         a.y = c.world.heightAt(a.x, a.z);
       }
-      // skiing past on a scripted line, or soft, they are not bodies: a player skiing with them is not knocked down
-      // by someone who cannot step aside
       if (!a.soft && a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;
@@ -163,12 +146,10 @@ export class Actors {
         continue;
       }
       const t = c.time;
-      // walk cycle: happenings place actors by game time, so measure the ground actually covered (smoothed,
-      // the placement can step with the sim ticks) and advance the phase by it: feet stay planted (src/npc/anim.ts)
       const sc = a.look.scale || 1;
       if (c.dt > 0) {
         const moved = a.lx === undefined ? 0 : Math.hypot(a.x - a.lx, a.z - (a.lz ?? a.z));
-        const v = Number.isFinite(moved) && moved < 15 * c.dt + 0.5 ? moved / c.dt : a.speed; // teleport: nominal
+        const v = Number.isFinite(moved) && moved < 15 * c.dt + 0.5 ? moved / c.dt : a.speed;
         a.gsp = Math.min(8, (a.gsp ?? a.speed) + (v - (a.gsp ?? a.speed)) * Math.min(1, c.dt * 4));
         a.lx = a.x;
         a.lz = a.z;
@@ -180,12 +161,10 @@ export class Actors {
           walkPose(pose, a.phase, gsp);
           break;
         case "ski":
-          // carving sway only while actually moving: a racer braking into the finish pen / standing used
-          // to keep rocking ±20° at a standstill
           skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0.1, 0, -0.25, t, a.seed);
           break;
         case "torch":
-          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed); // no sway when stopped
+          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed);
           pose.shR = 2.7;
           pose.elbowR = 0.2;
           pose.armOutR = 0.15;

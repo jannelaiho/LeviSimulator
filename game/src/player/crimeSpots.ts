@@ -16,11 +16,8 @@ export interface WeaponSpot {
   x: number;
   z: number;
   yaw: number;
-  /** buying instead of taking */
   price?: number;
-  /** "the bargain bin at K-Shop" */
   where?: string;
-  /** respawn, game minutes */
   respawn: number;
 }
 export interface Spot {
@@ -37,7 +34,6 @@ export interface CrimeSpots {
   driveways: Spot[];
   busk: Spot[];
   fence: Spot | null;
-  /** village centre */
   cx: number;
   cz: number;
 }
@@ -53,7 +49,6 @@ export function crimeSpots(world: World): CrimeSpots {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  /** push a point out of buildings; null if it ends up far away (inside a big block) */
   const free = (x: number, z: number, r = 0.5): [number, number] | null => {
     probe.set(x, 0, z);
     world.collide(probe, r);
@@ -114,7 +109,6 @@ export function crimeSpots(world: World): CrimeSpots {
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
-    // poles stuck in the snowbank beside the queue, a lost ski a bit further down
     add(`w:pole:${l.id}`, "pole", b[0] - dx * 9 + dz * 5, b[1] - dz * 9 - dx * 5, Math.atan2(dx, dz), 200);
     if (rnd() < 0.6) add(`w:ski:${l.id}`, "ski", b[0] - dx * 14 - dz * 6, b[1] - dz * 14 + dx * 6, Math.atan2(dz, -dx), 300);
   }
@@ -133,7 +127,6 @@ export function crimeSpots(world: World): CrimeSpots {
     });
   }
 
-  // empty cans / bottles: outside bars, clubs, the shop, a few by the hotels
   const litter: Spot[] = [];
   let li = 0;
   for (const v of venues) {
@@ -149,7 +142,6 @@ export function crimeSpots(world: World): CrimeSpots {
     }
   }
 
-  // driveways / steps to shovel: in front of hotels and a few restaurants
   const driveways: Spot[] = [];
   for (const v of venues) {
     if (driveways.length >= 14) break;
@@ -161,13 +153,11 @@ export function crimeSpots(world: World): CrimeSpots {
     driveways.push({ key: `drive:${v.id}`, x: q[0], z: q[1], yaw: Math.atan2(-fr.ox, -fr.oz), name: v.name });
   }
 
-  // busking: the street outside the three busiest bars
   const busk: Spot[] = [];
   for (const v of venues) {
     if (busk.length >= 3) break;
     if (v.kind !== "bar" && v.kind !== "club") continue;
     const fr = frame(v);
-    // on the pavement by the wall, not in the street
     let q: [number, number] | null = null;
     for (const [out, side] of [
       [2.2, 3.5],
@@ -185,7 +175,6 @@ export function crimeSpots(world: World): CrimeSpots {
     busk.push({ key: `busk:${v.id}`, x: q[0], z: q[1], yaw: Math.atan2(-fr.ox, -fr.oz), name: v.name });
   }
 
-  // the fence: behind the shop nearest to the village (round the back, by the bins)
   let fence: Spot | null = null;
   for (const v of venues) {
     if (v.kind !== "shop") continue;

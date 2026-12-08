@@ -85,7 +85,6 @@ export interface ToursOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** the last photo taken with the phone camera (data URL) */
   lastShot: () => string | null;
   closePhone: () => void;
   choice: ChoiceWheel;
@@ -93,7 +92,6 @@ export interface ToursOptions {
 
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
-/** radius of the paddock fence (m) and how far inside it the herd keeps */
 export const PADDOCK_R = 12.5;
 
 export interface Deer {
@@ -111,9 +109,7 @@ export interface Deer {
   /** seconds still spooked (trotting away from a running visitor) */
   spook: number;
   eatT: number;
-  /** a visitor is riding it (src/player/reindeerRide.ts): not stepped, not drawn here */
   ridden?: boolean;
-  /** left outside the fence after a ride: walks home through the gate (east) */
   out?: boolean;
 }
 
@@ -128,7 +124,6 @@ export interface SafariAct {
   kind: "safari";
   run: ConvoyRun;
   vehId: number;
-  /** the result is in; waiting for the player to be off the sled */
   over: boolean;
   age: number;
 }
@@ -154,14 +149,12 @@ export interface SleighAct {
 }
 export interface AuroraAct {
   kind: "aurora";
-  /** sled: riding out · bus: in the minibus · watch: at the shore */
   phase: "sled" | "bus" | "watch";
   sled: boolean;
   s: number;
   v: number;
   t: number;
   lineT: number;
-  /** best photo score so far, photos taken, the strongest aurora seen while waiting */
   best: number;
   shots: number;
   seen: number;
@@ -175,13 +168,10 @@ export type TourAct = HuskyAct | SafariAct | SleighAct | AuroraAct;
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const V = new THREE.Vector3();
-/** Room the booking kiosk keeps from other solids (m). */
 const DESK_CLEAR_M = 3.2;
-/** The kiosk's own footprint, as a circle round its 2.8 x 2.2 m body (m). */
 const DESK_BODY_M = 1.8;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
-/** the short name of a trip memory for a toast (the phone app shows the whole line) */
 const tag = (m: string | null) => (m ?? "").split(":")[0];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -189,15 +179,10 @@ export class ToursGlue {
   readonly sites: TourSites;
   readonly view: ToursView;
   active: TourAct | null = null;
-  /** the paddock herd */
   readonly herd: Deer[] = [];
-  /** booking kiosk in the village (null = no free spot found) */
   desk: { x: number; z: number; yaw: number } | null = null;
-  /** where a finished / killed safari left the rental snowmobile (drawn parked until you walk away) */
   leftSled: { x: number; z: number; yaw: number } | null = null;
-  /** debug / tests: results of finished tours, newest last */
   readonly log: { id: TourId; board: string; value: number | null; detail: string }[] = [];
-  /** other players' tours as far as they are not implied by the player's own position (src/tours/remote.ts) */
   readonly remotes = new TourRemotes();
   /** what we last told the room: tour code (0 = nothing), seconds until the next message */
   private sentCode = 0;
@@ -214,10 +199,8 @@ export class ToursGlue {
     const w = o.world;
     this.sites = tourSites(w.features);
     this.desk = this.placeDesk();
-    // what is placed after the kiosk keeps the room it was given
     if (this.desk) takeSpot(this.desk.x, this.desk.z, DESK_CLEAR_M);
     if (this.desk) {
-      // the kiosk's hatch faces its local -z; its front wall is 1 m from the centre, 2.6 m wide
       const fx = -Math.sin(this.desk.yaw),
         fz = -Math.cos(this.desk.yaw);
       this.deskSpots.push(
@@ -261,14 +244,12 @@ export class ToursGlue {
     this.view = new ToursView({ scene: o.scene, world: w, npcs: o.npcs, net: o.net, sites: this.sites, desk: this.desk, glue: this });
     this.registerActions();
 
-    // ---- other players' convoys / aurora watchers arrive over the quest relay
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
       if (qid === TOURS_QID) {
         if (id !== o.net.selfId) this.remotes.receive(id, op, data);
       } else prevQ?.(id, nick, op, qid, data);
     };
-    // ---- other players see the pose (wire-only emote ids), the avatar wears it locally
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () => {
       const id = this.wireEmote(o.getState());
@@ -299,7 +280,6 @@ export class ToursGlue {
     return 0;
   }
 
-  /** True while the player is pinned to a sled / sleigh (no walking, no jumping). */
   get riding(): boolean {
     const a = this.active;
     if (!a) return false;
@@ -309,9 +289,6 @@ export class ToursGlue {
     return false;
   }
 
-  // ================================================================ booking
-
-  /** A free, flat spot for the kiosk near the village square (deterministic: the same on every client). */
   private placeDesk(): { x: number; z: number; yaw: number } | null {
     const w = this.o.world;
     const pl = w.placement;
@@ -324,7 +301,6 @@ export class ToursGlue {
           z = sz + Math.sin(a) * r;
         if (pl && (pl.nearBuilding(x, z, 4.5) || pl.roadEdge(x, z) < 3.5 || pl.occHit(x, z, 3.4) || pl.obstacleNear(x, z, DESK_CLEAR_M))) continue;
         if (w.isOnRoad(x, z) || w.pisteAt(x, z)) continue;
-        // not on the season's decorations or the huts, nor in front of a door or a counter (the fireworks stand's)
         if (spotTaken(x, z, DESK_BODY_M) || w.keepClear.hit(x, z, DESK_BODY_M)) continue;
         V.set(x, 0, z);
         if (w.collide(V, 2.6)) continue;
@@ -342,13 +318,11 @@ export class ToursGlue {
       if (best && r >= 32) break;
     }
     if (!best) return null;
-    // the hatch faces the square
     const yaw = Math.atan2(-(sx - best.x), -(sz - best.z));
     pl?.addBox(best.x, best.z, 1.4, 1.1, yaw);
     return { x: best.x, z: best.z, yaw };
   }
 
-  /** Where a booked tour starts (the spot the player has to walk to). */
   startOf(id: TourId): { x: number; z: number } {
     const t = this.sites;
     if (id === "husky") return pathAt(t.husky.loop, 0, { x: 0, z: 0, tx: 0, tz: 0 });
@@ -427,12 +401,10 @@ export class ToursGlue {
     const id = m[1] as TourId,
       sled = !!m[2];
     const why = bookBlock(s, id, sled);
-    // the desk answers on the prompt line and stays open
     if (why) return this.deskMenu(s, `"${why}"`);
     this.buy(s, id, sled);
   }
 
-  /** Pay for a tour (kiosk, phone, or on the spot). One toast. */
   buy(s: SimState, id: TourId, sled = false): boolean {
     if (!book(s, id, sled)) {
       const why = bookBlock(s, id, sled);
@@ -444,8 +416,6 @@ export class ToursGlue {
     this.o.toast(`Booked: ${TOURS[id].name}, €${priceOf(id, sled)}.${far ? " Free shuttle: phone → Safaris." : ""}`, "good");
     return true;
   }
-
-  // ================================================================ shuttle (a free taxi ride)
 
   private driveIn(s: SimState, name: string, x: number, z: number): boolean {
     const d = driveOf(s);
@@ -482,7 +452,6 @@ export class ToursGlue {
     return true;
   }
 
-  /** The included transfer: to the base (or, for the aurora minibus, straight to the lake shore: that starts the tour). */
   shuttleToTour(s: SimState): boolean {
     const t = toursOf(s);
     const b = t.booked;
@@ -506,11 +475,8 @@ export class ToursGlue {
     return true;
   }
 
-  // ================================================================ context actions
-
   private deskSpots: InteractionSpot[] = [];
   private deskReach = new SpotReach(() => this.deskSpots);
-  /** at the kiosk's hatch, in front of it */
   private atDesk(s: SimState): boolean {
     const p = s.player;
     return !s.interior && p.mode === "walk" && !!this.deskReach.pick(p.x, p.z, p.yaw, currentViewYaw());
@@ -521,7 +487,6 @@ export class ToursGlue {
     return !s.interior && p.mode === "walk" && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
   }
 
-  /** Label for "start this tour here" (also sells the ticket on the spot). null = not here / not now. */
   private startLabel(s: SimState, id: TourId): string | null {
     if (this.active) return null;
     const b = toursOf(s).booked;
@@ -538,7 +503,7 @@ export class ToursGlue {
     const t = toursOf(s);
     if (this.active) return;
     if (!isOpen(s, id)) return;
-    if (id === "safari" && this.remotes.startBusy()) return; // one group on the start line at a time
+    if (id === "safari" && this.remotes.startBusy()) return;
     if (t.booked?.id !== id) {
       if (t.booked || !this.buy(s, id, id === "aurora")) return;
     }
@@ -551,7 +516,6 @@ export class ToursGlue {
   private registerActions(): void {
     const t = this.sites;
     const gs = () => this.o.getState();
-    // ---- the kiosk in the village
     registerAction({
       id: "tours:desk",
       priority: PRIORITY.door + 20,
@@ -560,7 +524,6 @@ export class ToursGlue {
       at: (s) => (this.atDesk(s) ? this.deskSpots[0] : null),
       run: (s) => this.deskMenu(s),
     });
-    // ---- starts (and tickets on the spot)
     const starts: [TourId, () => { x: number; z: number }, number][] = [
       ["husky", () => this.startOf("husky"), 4.5],
       ["safari", () => this.startOf("safari"), 5],
@@ -577,7 +540,6 @@ export class ToursGlue {
         run: (s) => this.startHere(s, id),
       });
     }
-    // ---- husky: hike / back on / give up
     registerAction({
       id: "tours:husky",
       priority: PRIORITY.seat,
@@ -613,7 +575,6 @@ export class ToursGlue {
       },
       run: () => {},
     });
-    // ---- safari: the sausage at the lean-to
     registerAction({
       id: "tours:makkara",
       priority: PRIORITY.event,
@@ -636,7 +597,6 @@ export class ToursGlue {
         if (m) this.o.toast(`Trip memory: ${m}`, "good");
       },
     });
-    // ---- reindeer farm: lichen, feeding, the kota
     registerAction({
       id: "tours:lichen",
       priority: PRIORITY.event,
@@ -700,7 +660,6 @@ export class ToursGlue {
         this.o.toast(`Hot blackcurrant juice by the fire. Your toes report back for duty.${m ? ` Memory: ${tag(m)}.` : ""}`, "good");
       },
     });
-    // ---- aurora: call it a night
     registerAction({
       id: "tours:aurora:end",
       priority: PRIORITY.event,
@@ -719,7 +678,6 @@ export class ToursGlue {
         if (a?.kind === "aurora") this.endAurora(s, a);
       },
     });
-    // ---- the ride back
     registerAction({
       id: "tours:home",
       priority: PRIORITY.talk - 10,
@@ -748,9 +706,6 @@ export class ToursGlue {
     return best;
   }
 
-  // ================================================================ input
-
-  /** Before step(): on a sled the keys drive the sled, not the legs. */
   steer(s: SimState, input: SimInput): void {
     const a = this.active;
     if (!a || s.player.mode !== "walk" || !this.riding) {
@@ -759,10 +714,10 @@ export class ToursGlue {
     }
     if (a.kind === "husky") {
       const fwd = input.forward > 0.35;
-      this.inp.steer = clamp(input.right * (TOUCH ? 1.6 : 1), -1, 1); // touch: a full lean well before the rim of the stick
+      this.inp.steer = clamp(input.right * (TOUCH ? 1.6 : 1), -1, 1);
       this.inp.brake = input.forward < -0.35 || !!input.handbrake;
       this.inp.kick = fwd;
-      this.inp.run = input.run && !this.inp.brake && (!TOUCH || input.forward > 0.6); // touch: only a hard push forward is "run"
+      this.inp.run = input.run && !this.inp.brake && (!TOUCH || input.forward > 0.6);
       this.inp.go = this.goEdge || (fwd && !this.wasFwd);
       this.goEdge = false;
       this.wasFwd = fwd;
@@ -774,9 +729,6 @@ export class ToursGlue {
     input.jumpHeld = false;
   }
 
-  // ================================================================ sim tick
-
-  /** After step(): the active tour. */
   tick(s: SimState, dt: number): void {
     const a = this.active;
     this.cleanT -= dt;
@@ -791,7 +743,6 @@ export class ToursGlue {
     else this.tickAurora(s, a, dt);
   }
 
-  /** A tour snowmobile left over from a reload mid-safari: take it back. */
   private cleanup(s: SimState): void {
     const d = driveOf(s);
     const i = d.vehicles.findIndex((v) => v.name === TOUR_SLED_NAME);
@@ -839,8 +790,6 @@ export class ToursGlue {
     return pb;
   }
 
-  // ---------------------------------------------------------------- husky
-
   private startHusky(s: SimState): void {
     toursOf(s).booked = null;
     const run = newHuskyRun(this.sites.husky.loop);
@@ -858,7 +807,6 @@ export class ToursGlue {
     const w = this.o.world;
     a.age += dt;
     if (r.phase !== "off" && p.mode !== "walk") {
-      // knocked over / arrested / anything else: that counts as falling off
       r.phase = "off";
       r.falls++;
       r.offT = 0;
@@ -922,13 +870,10 @@ export class ToursGlue {
       `Husky loop: ${fmtLap(r.time)}${r.falls ? `, ${r.falls} fall${r.falls > 1 ? "s" : ""}` : ", clean run"}.${mem.length ? ` Memory: ${mem.map(tag).join(", ")}.` : ""}`,
       "good",
     );
-    // step off to the side of the sled
     const p = s.player;
     V.set(p.x - Math.cos(r.yaw) * 1.1, 0, p.z + Math.sin(r.yaw) * 1.1);
     this.pin(s, V.x, V.z, r.yaw);
   }
-
-  // ---------------------------------------------------------------- snowmobile safari
 
   private startSafari(s: SimState): void {
     const d = driveOf(s);
@@ -966,7 +911,6 @@ export class ToursGlue {
     };
     d.vehicles.push(v);
     this.leftSled = null;
-    // stand next to it, then swing a leg over (the sim's own enter command)
     this.pin(s, x - Math.cos(yaw) * 1.0, z + Math.sin(yaw) * 1.0, yaw);
     this.o.commands.push({ type: "drive", cmd: { a: "enterOwn", id: v.id } });
     this.active = { kind: "safari", run: newConvoy(loop, 0), vehId: v.id, over: false, age: 0 };
@@ -996,7 +940,6 @@ export class ToursGlue {
     a.age += dt;
     const v = d.vehicles.find((q) => q.id === a.vehId) ?? null;
     if (a.over) {
-      // result is in: off the sled, then it goes back to the fleet
       if (p.mode !== "drive" || d.current !== a.vehId) {
         this.dropSled(s, a);
         this.active = null;
@@ -1032,7 +975,7 @@ export class ToursGlue {
     const i = d.vehicles.findIndex((q) => q.id === a.vehId);
     if (i < 0) return;
     const v = d.vehicles[i];
-    if (d.current === v.id) return; // still sitting on it (cleanup() takes it later)
+    if (d.current === v.id) return;
     this.leftSled = { x: v.x, z: v.z, yaw: v.yaw };
     d.vehicles.splice(i, 1);
   }
@@ -1065,8 +1008,6 @@ export class ToursGlue {
             : `"I have guided reindeer with more discipline."`;
     this.o.toast(`Convoy score ${r.score}/100. ${GUIDE}: ${verdict}${mem.length ? ` Memory: ${mem.map(tag).join(", ")}.` : ""}`, "good");
   }
-
-  // ---------------------------------------------------------------- reindeer sleigh + farm
 
   private startSleigh(s: SimState): void {
     toursOf(s).booked = null;
@@ -1111,12 +1052,11 @@ export class ToursGlue {
     const loop = this.sites.reindeer.loop;
     if (a.phase === "ride") {
       if (p.mode !== "walk") {
-        a.phase = "farm"; // knocked out of the sleigh: the ride is over, the farm is still yours
+        a.phase = "farm";
         return;
       }
       const left = loop.len - 0.3 - a.s;
       let want = left <= 0 ? 0 : Math.min(2.8, Math.sqrt(2 * 0.5 * left) + 0.1);
-      // one stop on the way: lichen under the snow
       if (!a.stopped && a.s > loop.len * 0.55) {
         a.stopped = true;
         a.stopT = 6.5;
@@ -1130,7 +1070,7 @@ export class ToursGlue {
       a.s += a.v * dt;
       this.placeSleigh(a);
       this.pinSeat(s, a.x, a.z, a.yaw, SLEIGH.guestZ);
-      s.stats.warmth = clamp(s.stats.warmth + 0.6 * dt, 0, 100); // under the hide
+      s.stats.warmth = clamp(s.stats.warmth + 0.6 * dt, 0, 100);
       a.lineT -= dt;
       if (a.lineT <= 0 && a.stopT <= 0 && left > 18) {
         a.lineT = 11;
@@ -1149,17 +1089,15 @@ export class ToursGlue {
         a.phase = "farm";
         a.v = 0;
         this.finish(s, "reindeer", null, "ride", () => false);
-        this.log.pop(); // the farm round is the scored part; the ride is logged with it
+        this.log.pop();
         s.stats.fun += 20;
         const m = remember(s, "sleigh");
         this.say(HERDER, HERDER_END, this.view.herderAt(a), 30);
         if (m) this.o.toast(`Trip memory: ${m}`, "good");
-        // out on the right-hand side
         this.pin(s, a.x + Math.sin(a.yaw) * SLEIGH.guestZ + Math.cos(a.yaw) * 1.15, a.z + Math.cos(a.yaw) * SLEIGH.guestZ - Math.sin(a.yaw) * 1.15, a.yaw);
       }
       return;
     }
-    // ---- the farm: lichen round on the clock, juice in the kota
     a.farmT += dt;
     if (a.feedT >= 0 && !a.fedAll) a.feedT += dt;
     const pd = this.sites.reindeer.paddock;
@@ -1183,8 +1121,6 @@ export class ToursGlue {
     const m = remember(s, "lichen");
     this.o.toast(`Whole herd fed in ${time.toFixed(1)} s.${m ? ` Memory: ${tag(m)}.` : ""}`, "good");
   }
-
-  // ---------------------------------------------------------------- aurora hunt
 
   private startAurora(s: SimState, sled: boolean): boolean {
     const t = this.sites.aurora;
@@ -1217,7 +1153,6 @@ export class ToursGlue {
     return true;
   }
 
-  /** the cargo sled's place on the route: the snowmobile leads by the drawbar, so the sled starts a little in */
   private placeReki(a: AuroraAct): void {
     pathAt(this.sites.aurora.route, a.s, P);
     a.x = P.x;
@@ -1251,7 +1186,6 @@ export class ToursGlue {
       } else if (p.mode !== "drive") return this.abort(s, "You left the minibus. The aurora hunt went on without you.");
       return;
     }
-    // ---- watching the sky
     a.t += dt;
     a.seen = Math.max(a.seen, weather.aurora);
     a.lineT -= dt;
@@ -1276,13 +1210,11 @@ export class ToursGlue {
     if (near > 170 || a.t > 540) this.endAurora(s, a);
   }
 
-  /** Every frame while watching: a new phone photo is judged on the spot. */
   private judgeShot(s: SimState, a: AuroraAct): void {
     const shot = this.o.lastShot();
     if (shot === a.lastShot) return;
     a.lastShot = shot;
     if (!shot || a.phase !== "watch") return;
-    // how much of the northern sky the lens saw: looking north (-z) and upwards
     this.o.camera.getWorldDirection(V);
     const north = clamp(-V.z / Math.max(0.2, Math.hypot(V.x, V.z)), 0, 1);
     const up = clamp((V.y + 0.1) / 0.45, 0, 1);
@@ -1333,15 +1265,12 @@ export class ToursGlue {
     }
   }
 
-  // ================================================================ frame
-
   private say(who: string, text: string, at: { x: number; z: number } | null, range = 26): void {
     if (!at) return;
     V.set(at.x, this.o.world.heightAt(at.x, at.z) + 2, at.z);
     this.o.npcs.bubbles.say(text, V.clone(), { who, seconds: Math.min(6, 2.4 + text.length * 0.045), range, prio: 2 });
   }
 
-  /** Before avatar.update(): stand on the runners / sit on the bench at the sled's height, not sunk into the snow. */
   pose(root: THREE.Object3D, pos: THREE.Vector3): void {
     if (!this.riding) return;
     const a = this.active!;
@@ -1350,12 +1279,10 @@ export class ToursGlue {
     else root.position.y = g;
   }
 
-  /** Every frame. pos = the interpolated player position main.ts draws the avatar at. */
   update(dt: number, s: SimState, pos: THREE.Vector3, camera: THREE.Camera, off: boolean): void {
     const a = this.active;
     const p = s.player;
     const t = this.sites;
-    // ---- the waypoint: only for a booked tour that has not started, and for a team that left without you
     let target: { x: number; z: number; label: string; icon: string } | null = null;
     const b = toursOf(s).booked;
     if (!off) {
@@ -1379,10 +1306,6 @@ export class ToursGlue {
     this.view.update(dt, s, pos, camera, off);
   }
 
-  /**
-   * Tell the room what cannot be seen from our own position: where the convoy's NPC sleds are, and that we are at
-   * the shore on an aurora hunt (so the guide is there for everybody). Format in src/tours/remote.ts.
-   */
   private syncRoom(dt: number): void {
     const a = this.active;
     let code = 0,
@@ -1435,7 +1358,6 @@ export class ToursGlue {
     );
   }
 
-  /** A paddock reindeer left outside after a ride: to the gate (east side), then in. False once it is home. */
   private walkHome(d: Deer, dt: number): boolean {
     const pd = this.sites.reindeer.paddock;
     const r = Math.hypot(d.x - pd.x, d.z - pd.z);
@@ -1443,7 +1365,6 @@ export class ToursGlue {
       d.out = false;
       return false;
     }
-    // outside: to a point 3 m out from the gate; at the gate: straight in
     const gx = pd.x + PADDOCK_R + 3,
       gz = pd.z;
     const atGate = Math.hypot(d.x - gx, d.z - gz) < 2.5 || (r < PADDOCK_R + 1 && d.x > pd.x + PADDOCK_R - 3);
@@ -1454,7 +1375,7 @@ export class ToursGlue {
     d.yaw += da * Math.min(1, dt * 2.5);
     d.v += ((r > 40 ? 2.6 : 1.2) - d.v) * Math.min(1, dt * 2);
     const P = new THREE.Vector3(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
-    if (this.o.world.collide(P, 0.45)) d.yaw += dt * 1.2; // round the fence / whatever is in the way
+    if (this.o.world.collide(P, 0.45)) d.yaw += dt * 1.2;
     if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
     d.phase += d.v * dt * 4.2;
     d.graze = Math.max(0, d.graze - dt);
@@ -1462,17 +1383,16 @@ export class ToursGlue {
     return true;
   }
 
-  /** The paddock herd: wander, come for lichen, shy away from anyone running at them. */
   private updateHerd(dt: number, s: SimState, a: TourAct | null): void {
     const p = s.player;
     const pd = this.sites.reindeer.paddock;
-    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return; // a reindeer let out still walks home
+    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return;
     const lichen = a?.kind === "reindeer" && a.phase === "farm" ? a.lichen : 0;
     const pv = Math.hypot(p.vx, p.vz);
     const R = PADDOCK_R - 2.2;
     for (const d of this.herd) {
-      if (d.ridden) continue; // under a rider (src/player/reindeerRide.ts)
-      if (d.out && this.walkHome(d, dt)) continue; // let out of the paddock: home through the gate
+      if (d.ridden) continue;
+      if (d.out && this.walkHome(d, dt)) continue;
       d.t -= dt;
       const dx = p.x - d.x,
         dz = p.z - d.z;
@@ -1489,7 +1409,6 @@ export class ToursGlue {
       if (pv > 3.3 && pdist < 7 && p.mode === "walk") d.spook = 3.5;
       if (d.spook > 0) {
         d.spook -= dt;
-        // away from the runner, but inside the fence
         tx = d.x - (dx / (pdist || 1)) * 6;
         tz = d.z - (dz / (pdist || 1)) * 6;
         speed = 3.4;
@@ -1509,7 +1428,6 @@ export class ToursGlue {
         }
         speed = Math.hypot(tx - d.x, tz - d.z) > 0.6 ? 0.75 : 0;
       }
-      // keep the target inside the fence
       const tr = Math.hypot(tx - pd.x, tz - pd.z);
       if (tr > R) (tx = pd.x + ((tx - pd.x) / tr) * R), (tz = pd.z + ((tz - pd.z) / tr) * R);
       const ex = tx - d.x,
@@ -1527,13 +1445,10 @@ export class ToursGlue {
       const rr = Math.hypot(d.x - pd.x, d.z - pd.z);
       if (rr > R + 0.6) (d.x = pd.x + ((d.x - pd.x) / rr) * (R + 0.6)), (d.z = pd.z + ((d.z - pd.z) / rr) * (R + 0.6));
       d.phase += d.v * dt * 4.2;
-      // idle animals graze now and then
       const wantGraze = d.v < 0.1 && d.spook <= 0 && !(lichen > 0 && !d.fed && pdist < 6) && Math.sin(d.t * 0.7 + d.phase * 0.1) > 0.2 ? 1 : 0;
       d.graze += (wantGraze - d.graze) * Math.min(1, dt * 1.5);
     }
   }
-
-  // ================================================================ phone app
 
   phoneApp(): { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } {
     let key = "";
@@ -1618,7 +1533,6 @@ export class ToursGlue {
 }
 
 const IDLE: HuskyInput = { steer: 0, brake: false, kick: false, run: false, go: false };
-/** the timed part of the husky loop ends this far before the start line */
 export const HUSKY_FINISH_BEFORE = FINISH_BEFORE;
 void pathNear;
 void H;

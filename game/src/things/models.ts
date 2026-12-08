@@ -16,7 +16,6 @@ export interface MachineSpot {
   x: number;
   y: number;
   z: number;
-  /** front faces (sin yaw, cos yaw) */
   yaw: number;
 }
 
@@ -37,7 +36,6 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
   return g;
 }
 
-/** a quad facing +z with the uv rect [u0, v0, u1, v1] of the atlas */
 function face(w: number, h: number, x: number, y: number, z: number, uv: [number, number, number, number]): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(w, h).translate(x, y, z);
   const a = g.getAttribute("uv") as THREE.BufferAttribute;
@@ -48,27 +46,23 @@ function face(w: number, h: number, x: number, y: number, z: number, uv: [number
 function bodyParts(kind: MachineKind): THREE.BufferGeometry[] {
   if (kind === "atm")
     return [
-      box(0.78, 1.55, 0.6, 0, 0.775, 0, "#4e5f4c"), // kiosk
-      box(0.84, 0.12, 0.66, 0, 1.6, 0, "#8f978c"), // grey lid
-      box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e6e7e2"), // sign board
-      box(0.6, 0.06, 0.18, 0, 1.0, 0.36, "#2a2e33"), // keypad shelf
-      box(0.9, 0.12, 0.7, 0, 1.69, 0.02, "#f2f4f6"), // snow on the lid
+      box(0.78, 1.55, 0.6, 0, 0.775, 0, "#4e5f4c"),
+      box(0.84, 0.12, 0.66, 0, 1.6, 0, "#8f978c"),
+      box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e6e7e2"),
+      box(0.6, 0.06, 0.18, 0, 1.0, 0.36, "#2a2e33"),
+      box(0.9, 0.12, 0.7, 0, 1.69, 0.02, "#f2f4f6"),
     ];
   return [
-    box(1.0, 1.9, 0.78, 0, 0.95, 0, "#b3202a"), // cabinet
-    box(0.92, 0.18, 0.06, 0, 0.22, 0.4, "#202326"), // pick-up flap
-    box(1.06, 0.1, 0.84, 0, 1.95, 0, "#f2f4f6"), // snow
-    box(0.18, 0.5, 0.04, 0.33, 0.95, 0.4, "#2a2e33"), // coin panel
+    box(1.0, 1.9, 0.78, 0, 0.95, 0, "#b3202a"),
+    box(0.92, 0.18, 0.06, 0, 0.22, 0.4, "#202326"),
+    box(1.06, 0.1, 0.84, 0, 1.95, 0, "#f2f4f6"),
+    box(0.18, 0.5, 0.04, 0.33, 0.95, 0.4, "#2a2e33"),
   ];
 }
 
 function faceParts(kind: MachineKind): THREE.BufferGeometry[] {
-  if (kind === "atm")
-    return [
-      face(0.78, 0.32, 0, 1.86, -0.225, [0, 0, 0.5, 0.25]), // RAHAA sign
-      face(0.44, 0.34, 0, 1.25, 0.305, [0, 0.25, 0.5, 0.5]), // screen
-    ];
-  return [face(0.62, 1.3, -0.12, 1.15, 0.395, [0.5, 0, 1, 1])]; // glass front with the snacks
+  if (kind === "atm") return [face(0.78, 0.32, 0, 1.86, -0.225, [0, 0, 0.5, 0.25]), face(0.44, 0.34, 0, 1.25, 0.305, [0, 0.25, 0.5, 0.5])];
+  return [face(0.62, 1.3, -0.12, 1.15, 0.395, [0.5, 0, 1, 1])];
 }
 
 let tex: THREE.CanvasTexture | null = null;
@@ -80,7 +74,6 @@ function atlas(): THREE.CanvasTexture {
   cv.width = W;
   cv.height = H;
   const g = cv.getContext("2d")!;
-  // ATM sign (v 0..0.25 = bottom quarter of the left half; canvas y is flipped)
   g.fillStyle = "#ecede8";
   g.fillRect(0, H * 0.75, W / 2, H * 0.25);
   g.fillStyle = "#2b302b";
@@ -88,7 +81,6 @@ function atlas(): THREE.CanvasTexture {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText("RAHAA", W / 4, H * 0.875);
-  // ATM screen
   g.fillStyle = "#3f6a6c";
   g.fillRect(0, H * 0.5, W / 2, H * 0.25);
   g.fillStyle = "#e9f4ff";
@@ -96,7 +88,6 @@ function atlas(): THREE.CanvasTexture {
   g.fillText("TERVETULOA", W / 4, H * 0.59);
   g.font = "22px sans-serif";
   g.fillText("insert card · syötä kortti", W / 4, H * 0.67);
-  // vending glass: shelves of colourful snacks
   g.fillStyle = "#1a2430";
   g.fillRect(W / 2, 0, W / 2, H);
   const cols = ["#2a6cff", "#ffcf33", "#ff5a3c", "#3cc46a", "#ff7ad9", "#e8e8e8", "#8a4f2a"];
@@ -108,9 +99,8 @@ function atlas(): THREE.CanvasTexture {
     for (let c = 0; c < 4; c++) {
       g.fillStyle = cols[(k++ * 3 + row) % cols.length];
       const x = W / 2 + 20 + c * 58;
-      if ((row + c) % 3 === 0)
-        g.fillRect(x + 8, y + 6, 30, 52); // cans
-      else g.fillRect(x, y + 22, 46, 36); // packets
+      if ((row + c) % 3 === 0) g.fillRect(x + 8, y + 6, 30, 52);
+      else g.fillRect(x, y + 22, 46, 36);
     }
   }
   g.fillStyle = "rgba(200,230,255,0.12)";
@@ -145,7 +135,6 @@ export class MachineView {
     }
     for (const g of [...bodies, ...faces]) g.dispose();
   }
-  /** 0 = day … 1 = night: the lit faces brighten */
   setNight(n: number): void {
     const k = 0.62 + 0.5 * n;
     this.faceMat.color.setRGB(k, k, k);

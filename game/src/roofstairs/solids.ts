@@ -10,23 +10,16 @@
 import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
-/** a walker's body above the feet: below this is stepped over, above it is over the head (m) */
 const KNEE = 0.45;
 const HEAD = 1.75;
-/** rail and post thickness (m) */
 const RAIL_T = 0.06;
-/** rails reach this far under a flight: nobody walks in under the low end (m) */
 const RAIL_SKIRT = 1;
 const CELL = 8;
-/** the ground in front of a stair's entry or a ladder's foot that later placements leave free: its radius (m) */
 const APPROACH = 1;
-/** how far in over the roof's edge a plain ladder's walkway reaches (m) */
 const PLAIN_IN = 0.6;
-/** items are filed in every cell within this of their box (m): a lookup reads its own cell only */
 const REACH = 3;
 /** fields per layered box: x, z, c, s, hw, hd, y0, y1, k (y0 / y1 at its centre, k: their rise per metre along it) */
 const LB = 9;
-/** fields per footprint box: x, z, c, s, hw, hd */
 const FB = 6;
 
 const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
@@ -35,9 +28,7 @@ export class RoofSolids {
   private readonly layers: number[] = [];
   private readonly feet: number[] = [];
   readonly shapes: ClimbShape[] = [];
-  /** outlines (x, z corners) of every footprint, for the NPCs' wall hash */
   readonly outlines: [number, number][][] = [];
-  /** the ground kept free to get on: x, z, r of each stair entry and ladder foot */
   readonly approaches: number[] = [];
   private readonly cells = new Map<number, number[]>();
   private readonly footCells = new Map<number, number[]>();
@@ -50,9 +41,6 @@ export class RoofSolids {
     }
   }
 
-  // ---------------------------------------------------------------- queries
-
-  /** Push pos out (World.collide's rules; see the module comment). True if it moved. */
   collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean {
     if (minPost > 0) return false;
     let hit = false;
@@ -81,7 +69,6 @@ export class RoofSolids {
     return hit;
   }
 
-  /** Does a circle overlap a tower, a ladder or the ground in front of one? For things placed after load. */
   near(x: number, z: number, r: number): boolean {
     const l = this.footCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (l)
@@ -101,7 +88,6 @@ export class RoofSolids {
     return false;
   }
 
-  /** Append the climb shapes near (x, z) to out from n; returns the new count. Reuses out's objects. */
   climbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number): number {
     const l = this.shapeCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return n;
@@ -132,8 +118,6 @@ export class RoofSolids {
     return n;
   }
 
-  // ---------------------------------------------------------------- building
-
   private stairs(a: StairPlan): void {
     const W = a.lane,
       D = a.land,
@@ -145,7 +129,6 @@ export class RoofSolids {
       const up = k % 2 === 0;
       const d0 = up ? g + W : g,
         d1 = d0 + W;
-      // the flight's ramp: y at s = D and at s = D + L
       const yD = up ? H(k) : H(k + 1),
         yE = up ? H(k + 1) : H(k);
       const mid = (yD + yE) / 2,
@@ -155,7 +138,6 @@ export class RoofSolids {
       this.shape(a, D + L / 2, (d0 + d1) / 2, L / 2, W / 2, CK.stair, mid, { nx: 2, nz: 2, gx: W / 2, gz: L / 2, h: new Float32Array([rD, rD, rE, rE]) });
       for (const d of [d0, d1]) this.rail(a, D, d, D + L, d, mid - RAIL_SKIRT, mid + STAIR.rail, slope);
       this.slab(a, D + L / 2, (d0 + d1) / 2, L / 2, W / 2, mid - 0.25, mid - 0.02, slope);
-      // the landing it arrives at: the far end going up the s axis, the near end coming back
       const y = H(k + 1);
       const top = k === a.flights - 1;
       const sa = up ? D + L : 0,
@@ -169,13 +151,11 @@ export class RoofSolids {
         this.rail(a, sa, g, sb, g, y - 0.3, y + STAIR.rail, 0);
         continue;
       }
-      // the top: the other lane is a drop to the flight below; the wall side is the bridge onto the roof
       const edge = up ? D + L : D;
       this.rail(a, edge, up ? g : g + W, edge, up ? g + W : g + 2 * W, y - 0.3, y + STAIR.rail, 0);
       this.shape(a, (sa + sb) / 2, (g + 0.05 - 0.6) / 2, D / 2, (g + 0.65) / 2, CK.stair, y);
       for (const s of [sa, sb]) this.rail(a, s, 0, s, g, y - 0.3, y + STAIR.rail, 0);
     }
-    // corner columns, ground to handrail
     for (const s of [0, TL]) for (const d of [g, g + 2 * W]) this.rail(a, s - 0.04, d, s + 0.04, d, a.foot - 1, a.top + STAIR.rail, 0);
     this.footprint(a, TL / 2, (g + 2 * W + 0.05) / 2, TL / 2 + 0.05, (g + 2 * W + 0.05) / 2);
     const [ex, ez] = toWorld(a, -APPROACH, g + 1.5 * W);
@@ -183,17 +163,13 @@ export class RoofSolids {
   }
 
   private ladder(l: LadderPlan): void {
-    // the ladder: local z along the wall's outward normal
     const [x, z] = toWorld(l, 0, l.off);
     this.put({ id: STAIR_ID, x, z, c: l.nz, s: l.nx, hw: 0.4, hd: 0.06, circle: false, base: l.foot, h: l.step - l.foot, ck: CK.ladder, slick: 0, grid: null });
-    // the walkway: flat from the ladder to the eave's edge, then up the roof to the ridge; a plain ladder's stays
-    // flat a little way in over the edge
     const out = l.off + 0.1;
     if (l.ridge > 0) {
       this.walkway(l, (out + l.eave) / 2, (out - l.eave) / 2 + 0.05, l.step, l.step, l.foot);
       this.walkway(l, (l.eave - l.ridge) / 2, (l.eave + l.ridge) / 2, l.ridgeY, l.step, l.foot);
     } else this.walkway(l, (out - PLAIN_IN) / 2, (out + PLAIN_IN) / 2, l.step, l.step, l.foot);
-    // the rails and brackets: solid to a walker up to just under the eave (the top is stepped over onto the roof)
     const hn = l.off / 2 + 0.04;
     this.layer(l, 0, hn, LADDER.half + 0.08, hn, l.foot - 1, l.step - 0.5, 0);
     this.footprint(l, 0, hn, LADDER.half + 0.08, hn);
@@ -201,18 +177,15 @@ export class RoofSolids {
     this.approaches.push(fx, fz, APPROACH);
   }
 
-  /** a walkway top along n from d = dc - hn (y = yIn) to dc + hn (y = yOut) */
   private walkway(l: LadderPlan, dc: number, hn: number, yIn: number, yOut: number, base: number): void {
     const [x, z] = toWorld(l, 0, dc);
     const grid: TopGrid = { nx: 2, nz: 2, gx: 0.35, gz: hn, h: new Float32Array([yIn - base, yIn - base, yOut - base, yOut - base]) };
     this.put({ id: STAIR_ID, x, z, c: l.nz, s: l.nx, hw: 0.35, hd: hn, circle: false, base, h: Math.max(yIn, yOut) - base, ck: CK.stair, slick: 0, grid });
   }
 
-  /** a top centred at (s, d), half sizes hs along u and hn along n: flat at y, or following grid (heights above the foot) */
   private shape(a: StairPlan, s: number, d: number, hs: number, hn: number, ck: number, y: number, grid?: TopGrid): void {
     const [x, z] = toWorld(a, s, d);
     const h = grid ? Math.max(...grid.h) : y - a.foot;
-    // local z along the wall (u): c = cos yaw = uz, s = sin yaw = ux
     this.put({ id: STAIR_ID, x, z, c: a.uz, s: a.ux, hw: hn, hd: hs, circle: false, base: a.foot, h, ck, slick: 0, grid: grid ?? null });
   }
 
@@ -233,12 +206,10 @@ export class RoofSolids {
     this.layerAt((ax + bx) / 2, (az + bz) / 2, dz, dx, RAIL_T / 2, len / 2 + RAIL_T / 2, y0, y1, k);
   }
 
-  /** a flight's or landing's underside: centred at (s, d), half sizes hs along u and hn along n */
   private slab(f: StairPlan, s: number, d: number, hs: number, hn: number, y0: number, y1: number, k: number): void {
     this.layer(f, s, d, hs, hn, y0, y1, k);
   }
 
-  /** a layered box centred at (s, d), half sizes hs along u (its length, where k applies) and hn along n */
   private layer(f: StairPlan | LadderPlan, s: number, d: number, hs: number, hn: number, y0: number, y1: number, k: number): void {
     const [x, z] = toWorld(f, s, d);
     this.layerAt(x, z, f.uz, f.ux, hn, hs, y0, y1, k);
@@ -251,7 +222,6 @@ export class RoofSolids {
     file(this.cells, i, x - e, z - e, x + e, z + e);
   }
 
-  /** the solid footprint for everything without feet: centred at (s, d), half sizes hs along u and hn along n */
   private footprint(f: StairPlan | LadderPlan, s: number, d: number, hs: number, hn: number): void {
     const [x, z] = toWorld(f, s, d);
     const i = this.feet.length;
@@ -262,7 +232,6 @@ export class RoofSolids {
     this.outlines.push([corner(-hs, -hn), corner(hs, -hn), corner(hs, hn), corner(-hs, hn)]);
   }
 
-  /** counts for the debug handle and tests */
   get counts(): { layers: number; footprints: number; shapes: number } {
     return { layers: this.layers.length / LB, footprints: this.feet.length / FB, shapes: this.shapes.length };
   }
@@ -278,7 +247,6 @@ function file(cells: Map<number, number[]>, i: number, x0: number, z0: number, x
     }
 }
 
-/** Push a circle out of an oriented box (src/world/queries.ts convention: local z axis = (s, c)). */
 function pushBox(pos: { x: number; z: number }, r: number, ox: number, oz: number, c: number, s: number, hw: number, hd: number): boolean {
   const rx = pos.x - ox,
     rz = pos.z - oz;

@@ -8,18 +8,12 @@ import { VESSEL, type ActKind, type Vessel } from "./proto";
 /** Seconds per action. Hand-overs ~1 s, eating ~2 s, drinking by vessel (a shot is quick, a mug is a sip). */
 export const GIVE_S = 1.0;
 export const TAKE_S = 1.05;
-/** a hand-over: the giver lets go at this share of GIVE_S, the taker's fingers close at this share of TAKE_S */
 export const RELEASE_AT = 0.55;
 export const GRIP_AT = 0.48;
-/** a take into a pocket: the item is gone (in the pocket) at this share */
 export const STOW_AT = 0.9;
-/** longest a player holds something out waiting for the other player to take it (src/social/give.ts offer + slack) */
 export const OFFER_MAX_S = 10;
-/** at most this many actions wait behind the one playing */
 export const QUEUE_MAX = 3;
-/** on foot faster than this (m/s, a brisk walk is ~3) the action stops: running, sprinting */
 export const WALK_MAX = 3.4;
-/** on skis only when nearly standing (m/s) */
 export const SKI_MAX = 1.5;
 
 const DRINK_S: Partial<Record<Vessel, number>> = {
@@ -36,7 +30,6 @@ const EAT_S: Partial<Record<Vessel, number>> = {
   [VESSEL.sausage]: 1.7,
   [VESSEL.meal]: 2.4,
 };
-/** bites per kind of food */
 const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausage]: 2, [VESSEL.meal]: 3 };
 
 /** Seconds an action takes (an offer has no end of its own: OFFER_MAX_S). */
@@ -50,13 +43,11 @@ export function actDur(kind: ActKind | "offer", v: Vessel): number {
 }
 export const bitesOf = (v: Vessel): number => BITES[v] ?? 2;
 
-/** How far the drink tilts back at the top of the sip (rad) and how far the head goes back with it. */
 export interface DrinkTilt {
   tilt: number;
   head: number;
 }
 
-/** Fills `out` for vessel `v` and returns it (posed every frame: no allocation). */
 export function drinkTilt(v: Vessel, out: DrinkTilt): DrinkTilt {
   let tilt = 1.0,
     head = 0.3;
@@ -91,15 +82,10 @@ export function drinkTilt(v: Vessel, out: DrinkTilt): DrinkTilt {
   return out;
 }
 
-/**
- * Does an indoor whole-body animation (src/interiors/index.ts playerAnim, "" = none) own the arms? Löyly is thrown
- * with the right arm (src/interiors/life.ts), so the left one can still drink or eat: see roomSide().
- */
 export function roomBusy(anim: string): boolean {
   return anim !== "" && anim !== "loyly";
 }
 
-/** The hand an action uses during room animation `anim`: the left one while the right throws löyly, else `side`. */
 export function roomSide(anim: string, side: number): number {
   return anim === "loyly" ? -1 : side;
 }
@@ -126,10 +112,6 @@ const SAUSAGES = new Set(["makkara", "sausage", "makkaraperunat", "kebab"]);
 const MEALS = new Set(["stew", "lohikeitto", "nieria", "poropizza", "kingcrab", "muikku", "loimulohi", "ramen", "sushi", "gyoza"]);
 const CARDS = new Set(["liftpass", "rental", "xcclassic", "xcskate", "card"]);
 
-/**
- * What an item looks like in the hand: an item id (src/sim/items.ts), a found pocket thing (src/loot/defs.ts) or a
- * hand-over kind (src/social/give.ts: cig, pack, eur). Anything unknown is a glass if it is a drink, else a card.
- */
 export function vesselOf(item: string): Vessel {
   if (SHOTS.has(item)) return VESSEL.shot;
   if (MUGS.has(item)) return VESSEL.mug;
@@ -151,7 +133,6 @@ export function vesselOf(item: string): Vessel {
   return VESSEL.glass;
 }
 
-/** Drinks are drunk, food is eaten; anything else (a pass, skis, a carrot) is only taken. */
 export function consumeKind(item: string): "eat" | "drink" | null {
   const v = vesselOf(item);
   if (item === "carrot" || v >= VESSEL.cig) return null;
@@ -166,18 +147,12 @@ export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket:
   return true;
 }
 
-/** What the actor is doing right now, for the gate. */
 export interface GateIn {
-  /** sim mode: walk, ski, lift, inside, crashed, drive, ride */
   mode: string;
-  /** ground speed, m/s */
   speed: number;
   grounded: boolean;
-  /** a swing / move is being thrown, or a hit is being taken */
   fighting: boolean;
-  /** knocked down, crashed, getting up */
   down: boolean;
-  /** climbing, on a reindeer, on a sled, dancing / sleeping in a venue: anything that owns the arms */
   busy: boolean;
 }
 
@@ -206,17 +181,11 @@ export interface Act {
   dur: number;
   /** seconds since it started */
   t: number;
-  /** take: into a pocket at the end (else it stays in the hand) */
   pocket: boolean;
-  /** world yaw to turn to, NaN = keep facing ahead */
   face: number;
-  /** a key that ties it to whatever started it (a give relay offer id, an NPC), "" = none */
   key: string;
-  /** give: the hand is already held out (it follows an offer), so it does not reach again */
   out: boolean;
-  /** which hand: 1 = right, -1 = left (the right one is holding a drink or a weapon) */
   side: number;
-  /** what it is drunk / eaten like (timing, tilt): usually the vessel, but a carried drink is drawn as the usual cup */
   style: Vessel;
 }
 
@@ -245,7 +214,6 @@ export class ActQueue {
     return null;
   }
 
-  /** Advance by dt. ok = canPlay() now: when false everything is dropped. */
   step(dt: number, ok: boolean): Act | null {
     if (!ok) {
       this.clear();
@@ -259,7 +227,6 @@ export class ActQueue {
     return this.cur;
   }
 
-  /** End the action tied to `key` (an offer taken back, a hand-over that fell through). */
   end(key: string): void {
     if (this.cur && this.cur.key === key) this.cur = this.wait.shift() ?? null;
   }

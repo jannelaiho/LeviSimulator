@@ -1,23 +1,5 @@
 // Worn winter street surfaces: packed, polished grey-brown snow with darker wheel tracks that wear through to
-// damp asphalt in patches (more on the busy main road, at junctions, in braking zones, at crossings and bus bays),
-// a dirty centre ridge, brown slush at the edges, sand grit ("hiekoitus") on pavements and crossings, faint zebra
-// paint where worn, tyre tracks into parking bays, wet patches under lamps and by heated venue doors, manhole covers
-// in a melted ring, and a lamp / sky sheen on wet and icy patches (Medium / High only).
-//
-// One extra layer on the existing road ribbon material (world/roads.ts): no meshes, draw calls or passes of its
 // own, and it never changes a height (World.heightAt reads the road deck, not this). Inputs: road-space u / v of
-// the ribbons, world-space noise (the terrain detail texture) and a small "street wear" map built here once at
-// load from world data only (features, doors, bus stops), the same on every client. The maths is in streetWear.ts.
-//
-//   wear map RGBA (1024², 1.56 m/texel over the village; 512² on Low):
-//     R  extra wear: junctions, braking zones before them, bus-stop bays
-//     G  zebra crossing field (nested rectangles -> thresholded in the shader for crisp-ish edges)
-//     B  wet / melted: heated venue doors, bus bays
-//     A  traffic of the road there (0 = no data -> default by road class)
-//
-// Weather / season (weather/state.ts `wx`) and falling snow (render/weather.ts) modulate it through uStreetWx:
-// spring / vappu = more bare asphalt, puddles and brown slush; blizzard / fresh powder / heavy snowfall = whiter
-// with faint tracks; cold = more ice.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
@@ -44,21 +26,16 @@ import {
 
 export const streetUniforms = {
   uStreetWear: { value: null as THREE.Texture | null },
-  /** x0, z0, 1 / size, on */
   uStreetBox: { value: new THREE.Vector4(WEAR_X0, WEAR_Z0, 1 / WEAR_SIZE, 0) },
-  /** melt (bare + slush), fresh snow, ice, wet */
   uStreetWx: { value: new THREE.Vector4(0, 0, 0.25, 0) },
-  /** 0 low (colour only), 1 medium, 2 high */
   uStreetTier: { value: 1 },
 };
 
-/** Debug / screenshots: ?streets=spring|vappu|powder|cold|winter forces the weather input. */
 let forced: string | null = null;
 let forceChecked = false;
 let snapped = false;
 
 export interface StreetStats {
-  /** wear map texels per side */
   res: number;
   junctions: number;
   crossings: number;
@@ -68,12 +45,10 @@ export interface StreetStats {
   hash: number;
 }
 
-/** Build the wear map (once, at load). Deterministic from world data. */
 export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
   const t0 = performance.now();
   const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
   if (!STREETS_ENABLED || typeof document === "undefined") return stats;
-  // Low graphics gets a quarter of the texture memory; the tier is read once, at load
   const RES = quality.tier === "low" || LOW_END ? WEAR_RES_LOW : WEAR_RES;
   const s = RES / WEAR_SIZE;
   const X = (x: number) => (x - WEAR_X0) * s,
@@ -97,7 +72,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   const deg = new Float32Array(f.roads.length);
   const junc: { x: number; z: number; w: number; owner: number; end: 0 | 1 }[] = [];
 
-  // ---- junctions: road ends that touch another road
   f.roads.forEach((r, i) => {
     if (!isRoad(r.kind) || r.points.length < 2) return;
     for (const end of [0, 1] as const) {
@@ -112,7 +86,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   });
   stats.junctions = junc.length;
 
-  // ---- traffic per road (A): class, distance to the village, connections, a stable per-road wobble
   t.globalCompositeOperation = "lighten";
   f.roads.forEach((r, i) => {
     if (!isRoad(r.kind) || r.points.length < 2) return;
@@ -128,7 +101,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     t.stroke();
   });
 
-  // ---- junction wear blobs + braking zones on the approach (R, additive)
   a.globalCompositeOperation = "lighter";
   const blob = (x: number, z: number, r: number, rv: number, bv: number) => {
     const px = X(x),
@@ -143,7 +115,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   };
   for (const j of junc) {
     blob(j.x, j.z, j.w + 7, 190, 0);
-    // braking zone: back along the road from the junction
     const seq = f.roads[j.owner].points;
     const line = brakingLine(seq, j.end);
     const p0 = line[0];
@@ -157,8 +128,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     line.forEach(([x, z], k) => (k ? a.lineTo(X(x), Z(z)) : a.moveTo(X(x), Z(z))));
     a.stroke();
   }
-  // bus-stop bays: the stretch of road beside each stop, where the coach stops and pulls away. Taken from the
-  // world's bus stops (not the shelter seats, which are not all placed yet when this runs)
   for (const st of f.busStops ?? []) {
     if (!inBox(st.x, st.z)) continue;
     const bay = roadBeside(q, st.x, st.z, roadKinds);
@@ -166,14 +135,12 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     blob(bay[0], bay[1], 10, 170, 70);
     stats.busBays++;
   }
-  // heated venue doorways: melted, wet
   for (const d of doors) {
     if (!d.venue || !inBox(d.x, d.z)) continue;
     blob(d.x + d.nx * 1.5, d.z + d.nz * 1.5, 4.5, 60, 170);
     stats.doors++;
   }
 
-  // ---- zebra crossings (G): footpaths crossing main roads / streets near their centreline
   a.globalCompositeOperation = "lighten";
   const crossKinds = new Set(["main", "street"]);
   const cross: [number, number][] = [];
@@ -194,7 +161,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
         if (Math.abs(dx * hit.dx + dz * hit.dz) > 0.6) continue;
         if (cross.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < 144)) continue;
         cross.push([x, z]);
-        // rectangle across the road (long axis = road normal), 3.6 m along the road
         const nx = -hit.dz,
           nz = hit.dx;
         const half = hit.width / 2 + 0.6;
@@ -216,13 +182,12 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
           a.closePath();
           a.fill();
         }
-        break; // one crossing per path segment
+        break;
       }
     }
   });
   stats.crossings = cross.length;
 
-  // ---- pack
   const ad = a.getImageData(0, 0, RES, RES).data,
     td = t.getImageData(0, 0, RES, RES).data;
   const out = new Uint8Array(RES * RES * 4);
@@ -235,7 +200,7 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   A.c.width = A.c.height = T.c.width = T.c.height = 1;
   let h = 2166136261;
   for (let i = 0; i < out.length; i += 7) h = Math.imul(h ^ out[i], 16777619);
-  stats.hash = h >>> 0; // same on every client (debug / tests)
+  stats.hash = h >>> 0;
   const tex = new THREE.DataTexture(out, RES, RES, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -245,8 +210,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   streetUniforms.uStreetBox.value.w = 1;
   stats.ms = Math.round(performance.now() - t0);
   stats.res = RES;
-  // debug handle for screenshots and tests: where the interesting bits are
-  // node unit tests build the world without Vite (no import.meta.env) and without a location
   const debug = import.meta.env?.DEV || (typeof location !== "undefined" && location.search.includes("debug"));
   if (typeof window !== "undefined" && debug)
     (globalThis as { __leviStreets?: unknown }).__leviStreets = {
@@ -260,7 +223,6 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   return stats;
 }
 
-/** Nearest point within 12 m of (x, z) that is well inside a road of `kinds`, or null. */
 function roadBeside(q: WorldQueries, x: number, z: number, kinds: Set<string>): [number, number] | null {
   for (let r = 0; r <= 12; r += 1.5)
     for (let k = 0; k < (r ? 16 : 1); k++) {
@@ -305,15 +267,12 @@ export function updateStreets(dt = 1 / 60): void {
   streetUniforms.uStreetWx.value.lerp(_target, k);
 }
 
-// ------------------------------------------------------------------ GLSL
-
 const COMMON = `
 uniform sampler2D uStreetWear;
 uniform vec4 uStreetBox, uStreetWx;
 uniform float uStreetTier;
 `;
 
-/** Runs after ROAD_F (which leaves col / u / v / ax / hw / kind / wp / n1 / n3 / nf / gro in scope). */
 const FRAG = `
 // worn winter street layer
 float stWet = 0.0, stIce = 0.0, stBare = 0.0;
@@ -465,7 +424,6 @@ if (uStreetBox.w > 0.5 && kind != 4) {
 }
 `;
 
-/** Emissive add-on: a little lamp / sky sheen on wet and icy patches (Medium / High). */
 const EMIS = `
 // worn street sheen
 if (uStreetTier > 0.5 && uStreetBox.w > 0.5) {

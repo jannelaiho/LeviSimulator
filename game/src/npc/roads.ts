@@ -5,10 +5,8 @@ import type { Rng } from "./rng";
 export interface NetRoad {
   kind: RoadKind;
   width: number;
-  /** x,z pairs */
   pts: Float32Array;
   n: number;
-  /** per vertex: junction node id (vertices shared with other roads), or -1 */
   node: Int32Array;
 }
 
@@ -24,9 +22,7 @@ const CELL = 100;
 
 export class RoadNet {
   readonly roads: NetRoad[] = [];
-  /** node id -> list of [road, vertex] */
   readonly links: number[][] = [];
-  /** segment table for spawning: road, vertex, centre x, centre z, length */
   readonly segR: number[] = [];
   readonly segI: number[] = [];
   readonly segX: number[] = [];
@@ -87,7 +83,6 @@ export class RoadNet {
     return Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
   }
 
-  /** Segment indices whose centre lies within radius of (x,z). */
   segmentsNear(x: number, z: number, radius: number, out: number[] = []): number[] {
     out.length = 0;
     const r2 = radius * radius;
@@ -111,7 +106,6 @@ export class RoadNet {
     return Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]);
   }
 
-  /** Writes [x, z, dirX, dirZ] of the cursor's position into out (on the centreline). */
   sample(c: Cursor, out: Float64Array | number[]): void {
     const p = this.roads[c.r].pts;
     const a = c.i * 2,
@@ -141,7 +135,6 @@ export class RoadNet {
       const road = this.roads[c.r];
       const v = c.i + c.dir;
       const node = road.node[v];
-      // candidate continuations
       let choice: Cursor | null = null;
       if (node >= 0) {
         const ln = this.links[node];
@@ -156,7 +149,7 @@ export class RoadNet {
           for (const d of [1, -1] as const) {
             const j = i2 + d;
             if (j < 0 || j >= rr.n) continue;
-            if (r2 === c.r && j === c.i) continue; // straight back
+            if (r2 === c.r && j === c.i) continue;
             const straight = r2 === c.r ? 2.5 : 1;
             cands.push(r2, i2, d, w * straight);
             total += w * straight;
@@ -180,7 +173,6 @@ export class RoadNet {
         c.i = choice.i;
         c.dir = choice.dir;
       } else {
-        // dead end: turn around
         c.i = v;
         c.dir = -c.dir as 1 | -1;
         ok = false;
@@ -189,7 +181,6 @@ export class RoadNet {
     return ok;
   }
 
-  /** Cursor at the start of segment s (random direction). */
   cursorAt(s: number, rng: Rng): Cursor {
     const r = this.segR[s],
       i = this.segI[s];
@@ -198,7 +189,6 @@ export class RoadNet {
     return { r, i: i + 1, dir: -1, t: this.segL[s] - t };
   }
 
-  /** Nearest vertex cursor to a point (within radius), or null. */
   nearest(x: number, z: number, radius: number): Cursor | null {
     const segs = this.segmentsNear(x, z, radius + 50);
     let best: Cursor | null = null,

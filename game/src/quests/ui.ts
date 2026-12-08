@@ -29,7 +29,6 @@ export class QuestTracker {
   readonly el: HTMLDivElement;
   private html = "";
   onClick: (() => void) | null = null;
-  /** the "✖ quit" link in the header */
   onQuit: (() => void) | null = null;
 
   constructor(hudRoot: HTMLElement) {

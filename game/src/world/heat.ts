@@ -16,32 +16,25 @@ import { THINGS_ENABLED } from "../flags";
 export type HeatKind = "basket" | "firepit" | "kota" | "laavu" | "grill" | "tub" | "heater";
 
 export interface HeatSource {
-  /** stable id (same on all clients): kind + rounded position is fine */
   id: string;
   kind: HeatKind;
   x: number;
   z: number;
-  /** radius (m) where the warmth fades to 0 */
   r: number;
-  /** 0..~2: warmth at the centre (1 = a fire basket) */
   power: number;
-  /** burning between these game hours [from, to) (wraps past midnight); absent = always */
   hours?: [number, number];
-  /** only burns when something local lit it (grills): see src/things/sim.ts */
   manual?: boolean;
-  /** an open flame you can singe yourself on (not a hot tub) */
   flame?: boolean;
 }
 
 const list: HeatSource[] = [];
 const ids = new Set<string>();
-/** 32 m grid of indices for quick lookups */
 const CELL = 32;
 const grid = new Map<number, number[]>();
 const key = (i: number, j: number) => j * 100003 + i;
 
 export function registerHeat(h: HeatSource): void {
-  if (!THINGS_ENABLED) return; // flag off: the registry stays empty
+  if (!THINGS_ENABLED) return;
   if (ids.has(h.id) || !Number.isFinite(h.x) || !Number.isFinite(h.z)) return;
   ids.add(h.id);
   const n = list.push(h) - 1;
@@ -68,18 +61,12 @@ export function burningAt(h: HeatSource, hour: number): boolean {
 }
 
 export interface HeatHit {
-  /** summed warmth 0..~2 at the point */
   heat: number;
-  /** the nearest burning source and how far its centre is */
   near: HeatSource | null;
   dist: number;
 }
 const HIT: HeatHit = { heat: 0, near: null, dist: Infinity };
 
-/**
- * Warmth at (x, z) at this game hour. `boost(id)` = local multiplier for a source (fed log, lit grill: 0 = not lit).
- * Falloff: smooth (1 - d/r)^2 * power. Returns a shared object (copy what you keep).
- */
 export function heatAt(x: number, z: number, hour: number, boost?: (h: HeatSource) => number): HeatHit {
   HIT.heat = 0;
   HIT.near = null;
@@ -105,7 +92,6 @@ export function heatAt(x: number, z: number, hour: number, boost?: (h: HeatSourc
   return HIT;
 }
 
-/** Nearest registered source (lit or not) within r of (x, z), optionally of some kinds. */
 export function heatNear(x: number, z: number, r: number, kinds?: HeatKind[]): HeatSource | null {
   let best: HeatSource | null = null,
     bd = r;
@@ -130,7 +116,6 @@ export function heatNear(x: number, z: number, r: number, kinds?: HeatKind[]): H
   return best;
 }
 
-/** tests / hot reload */
 export function clearHeat(): void {
   list.length = 0;
   ids.clear();

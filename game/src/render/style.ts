@@ -1,28 +1,15 @@
 // Stylised render layer, the "key art" look on top of the base pipeline (render/index.ts):
-//  - painterly light: a soft three-step toon ramp on the direct light (moon / glow / lamp pools) for every
-//    Lambert, Phong and Standard material, patched into three's shader chunks once at start-up;
-//  - a cool rim light on materials that opt in with the STYLE_RIM define (characters), so they pop
-//    against the snow and the sky;
-//  - StylePass, which replaces the composer's RenderPass on High / Medium: the scene goes into its own MSAA HDR
-//    target with a depth texture, then
-//      ambient occlusion: a depth-only SAO at half (or quarter) resolution with normals rebuilt from depth,
-//        bilateral-blurred, multiplied into the ambient-lit colour (lamps and lit windows keep their light);
-//      ink outlines: the Laplacian of 1/z picks out silhouettes and creases in one go (flat and gently curved
-//        surfaces give zero), gated by colour contrast so snow-on-snow edges stay quiet, fading with distance.
-// Strength values live in shared Float32Arrays referenced by every material's uniforms (like render/atmosphere.ts),
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 /** x: toon ramp amount 0..1, y: rim amount, zw: unused */
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
-/** rgb: rim colour (linear), w: unused */
 export const STYLE_RIM = new Float32Array([0.45, 0.6, 1.0, 0]);
 
 const C = THREE.ShaderChunk as Record<string, string>;
 
-// ---- painterly ramp: replaces the clamped N.L of the direct lights
-C.lights_pars_begin += /* glsl */ `
+C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
 float styleRamp( float x ) {
@@ -37,8 +24,7 @@ for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
   else console.warn("[style] ramp chunk not found in", k);
 }
-// ---- rim light (opt-in per material: defines.STYLE_RIM)
-C.lights_fragment_end += /* glsl */ `
+C.lights_fragment_end += `
 #ifdef STYLE_RIM
 {
   float rimF = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
@@ -54,14 +40,12 @@ for (const lib of Object.values(THREE.ShaderLib)) {
   if (lib.uniforms && "directionalLights" in lib.uniforms) Object.assign(lib.uniforms, extra());
 }
 
-/** Opt a material into the rim light. */
 export function styleRim(m: THREE.Material): void {
   m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
 }
 
-// ---------------------------------------------------------------- post: AO + outlines
-const VS = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const DEPTH_FNS = /* glsl */ `
+const VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const DEPTH_FNS = `
 uniform sampler2D tDepth;
 uniform vec4 uProj; // 1/P00, 1/P11, near, far
 uniform vec2 uDepthSize; // depth texture size in texels
@@ -75,7 +59,7 @@ vec2 depthUV( vec2 uv ) { return ( floor( uv * uDepthSize ) + 0.5 ) / uDepthSize
 vec3 viewPosAt( vec2 uv ) { vec2 c = depthUV( uv ); return viewPos( c, viewZ( texture2D( tDepth, c ).r ) ); }
 `;
 
-const AO_FS = /* glsl */ `
+const AO_FS = `
 ${DEPTH_FNS}
 uniform vec2 uTexel;     // AO target texel (uv)
 uniform float uRadius, uIntensity, uFar;
@@ -115,8 +99,7 @@ void main() {
   gl_FragColor = vec4( ao, z, 0.0, 1.0 );
 }`;
 
-/** 4x4 depth-aware blur (the AO noise repeats every 4 pixels). */
-const BLUR_FS = /* glsl */ `
+const BLUR_FS = `
 uniform sampler2D tAO;
 uniform vec2 uTexel;
 varying vec2 vUv;
@@ -132,7 +115,7 @@ void main() {
   gl_FragColor = vec4( sum / max( wsum, 1e-4 ), c.y, 0.0, 1.0 );
 }`;
 
-const COMP_FS = /* glsl */ `
+const COMP_FS = `
 ${DEPTH_FNS}
 uniform sampler2D tColor, tAO;
 uniform vec2 uTexel;       // full-res texel (uv)
@@ -180,12 +163,10 @@ void main() {
 
 const _p = new THREE.Vector4();
 
-/** Scene -> own MSAA HDR target with depth -> (AO) -> composite (AO + outlines) into the composer's read buffer. */
 export class StylePass extends Pass {
   scene: THREE.Scene = new THREE.Scene();
   camera: THREE.Camera = new THREE.PerspectiveCamera();
   rt: THREE.WebGLRenderTarget;
-  /** 0 = off, else AO resolution scale (0.5 half, 0.25 quarter) */
   aoScale = 0.5;
   ao = 1;
   line = 1;
@@ -215,7 +196,7 @@ export class StylePass extends Pass {
     this.aoRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     this.blurRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     const proj = { value: new THREE.Vector4() };
-    const dsize = { value: new THREE.Vector2(1, 1) }; // shared depth texture size
+    const dsize = { value: new THREE.Vector2(1, 1) };
     const common = { depthTest: false, depthWrite: false, vertexShader: VS };
     this.aoMat = new THREE.ShaderMaterial({
       ...common,
@@ -269,7 +250,6 @@ export class StylePass extends Pass {
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
-    // ~1 css px lines whatever the pixel ratio
     this.compMat.uniforms.uLineW.value = Math.max(1, Math.round(h / 900));
   }
 
@@ -312,7 +292,6 @@ export class StylePass extends Pass {
     this.quad.material = this.compMat;
     renderer.setRenderTarget(this.renderToScreen ? null : read);
     this.quad.render(renderer);
-    // keep the frame stats about the scene, not the full-screen passes
     renderer.info.render.calls = info.calls;
     renderer.info.render.triangles = info.tris;
     renderer.autoClear = oldAuto;
@@ -330,7 +309,6 @@ export class StylePass extends Pass {
   }
 }
 
-// ---------------------------------------------------------------- player settings
 const KEY_LINES = "levisim.gfx.outlines";
 const KEY_LIGHT = "levisim.gfx.stylit";
 const read = (k: string) => {
@@ -340,7 +318,6 @@ const read = (k: string) => {
     return true;
   }
 };
-/** Player switches (Settings panel). The tier decides what each one can turn on. */
 export const stylePrefs = {
   outlines: read(KEY_LINES),
   lighting: read(KEY_LIGHT),
@@ -350,8 +327,6 @@ export const stylePrefs = {
     for (const f of this.listeners) f();
     try {
       localStorage.setItem(k === "outlines" ? KEY_LINES : KEY_LIGHT, on ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   },
 };

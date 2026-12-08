@@ -16,12 +16,12 @@ import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
 import { TOURS_ENABLED } from "../flags";
-import { tourKeepClear } from "../tours/sites"; // no logs / saplings / huts on the tour trails
+import { tourKeepClear } from "../tours/sites";
 import { SLEDHILL_ENABLED } from "../flags";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { YARDS_ENABLED } from "../flags";
-import { openYardHit } from "./openYards/dress"; // no saplings / shrubs through the open-area dressing
+import { openYardHit } from "./openYards/dress";
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
@@ -64,7 +64,6 @@ CAP[K.Rail] = LOW ? 200 : 500;
 CAP[K.Woodpile] = 24;
 CAP[K.Sign] = 24;
 
-// ---------------------------------------------------------------- geometry
 function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
   const col = new THREE.Color(c);
@@ -82,7 +81,6 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 const SNOW = 0xedf2f9,
   SNOW2 = 0xdfe7f2;
-/** a snow mound: flattened hemisphere */
 const mound = (r: number, h: number, c = SNOW, x = 0, z = 0) =>
   prep(new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), c)
     .scale(r, h, r)
@@ -100,7 +98,6 @@ function rr(seed: number): () => number {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-/** willow / shrub tuft poking through the snow: reddish twigs fanning out of a small drift */
 function shrubGeo(birch = false): THREE.BufferGeometry {
   const r = rr(birch ? 5 : 3);
   const parts = [mound(birch ? 0.55 : 0.4, birch ? 0.16 : 0.2)];
@@ -119,11 +116,10 @@ function shrubGeo(birch = false): THREE.BufferGeometry {
         prep(new THREE.SphereGeometry(0.06, 5, 3), SNOW)
           .scale(1, 0.5, 1)
           .translate(tx * 0.7, h * 0.7, tz * 0.7),
-      ); // snow caught in the twigs
+      );
   }
   return merge(parts);
 }
-/** young spruce (unit height): narrow snowy tiers half-buried */
 function saplingGeo(): THREE.BufferGeometry {
   const G = new THREE.Color(0x16301f);
   const parts: THREE.BufferGeometry[] = [mound(0.32, 0.12)];
@@ -137,7 +133,7 @@ function saplingGeo(): THREE.BufferGeometry {
     const pos = g.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
-      const k = (pos.getY(i) - y0) / h; // 0 base .. 1 tip
+      const k = (pos.getY(i) - y0) / h;
       const c = G.clone().lerp(new THREE.Color(SNOW), Math.min(1, 0.25 + k * 0.9));
       col.set([c.r, c.g, c.b], i * 3);
     }
@@ -148,7 +144,6 @@ function saplingGeo(): THREE.BufferGeometry {
   parts.push(prep(new THREE.ConeGeometry(0.035, 0.12, 4), SNOW).translate(0, 0.98, 0));
   return merge(parts);
 }
-/** a snow-capped lump: buried boulder or stump (rock showing on one side) */
 function moundGeo(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 1);
   const p = g.getAttribute("position");
@@ -178,7 +173,6 @@ function moundGeo(): THREE.BufferGeometry {
   out.deleteAttribute("uv");
   return out;
 }
-/** a fallen spruce, snow along its top, along x, length 1 (scaled) */
 function logGeo(): THREE.BufferGeometry {
   return merge([
     prep(new THREE.CylinderGeometry(0.16, 0.2, 1, 7), 0x4a3626)
@@ -193,7 +187,6 @@ function logGeo(): THREE.BufferGeometry {
       .translate(0.2, 0.3, 0.05),
   ]);
 }
-/** wilderness hut (autiotupa / kämppä), ~4 x 3 m, door on -z */
 function hutGeo(): THREE.BufferGeometry {
   const L = 0x5a3e2a,
     L2 = 0x4c3424;
@@ -220,7 +213,6 @@ function hutGeo(): THREE.BufferGeometry {
         .translate(2, 0.24 + i * 0.24, 0),
     );
   }
-  // gables + roof with a heavy snow load
   const gable = new THREE.Shape([new THREE.Vector2(-1.6, 0), new THREE.Vector2(1.6, 0), new THREE.Vector2(0, 1.3)]);
   for (const x of [-2.05, 2.05])
     parts.push(
@@ -240,14 +232,13 @@ function hutGeo(): THREE.BufferGeometry {
         .translate(0, 3.02, s * 0.96),
     );
   }
-  parts.push(prep(new THREE.BoxGeometry(0.4, 1.0, 0.4), 0x6a6460).translate(1.1, 3.4, 0.5)); // chimney
+  parts.push(prep(new THREE.BoxGeometry(0.4, 1.0, 0.4), 0x6a6460).translate(1.1, 3.4, 0.5));
   parts.push(prep(new THREE.BoxGeometry(0.45, 0.12, 0.45), SNOW).translate(1.1, 3.95, 0.5));
-  parts.push(prep(new THREE.BoxGeometry(0.85, 1.75, 0.08), 0x2a1c14).translate(-0.8, 0.95, -1.62)); // door
-  parts.push(prep(new THREE.BoxGeometry(0.7, 0.55, 0.08), 0x1a2030).translate(0.9, 1.35, -1.62)); // window
+  parts.push(prep(new THREE.BoxGeometry(0.85, 1.75, 0.08), 0x2a1c14).translate(-0.8, 0.95, -1.62));
+  parts.push(prep(new THREE.BoxGeometry(0.7, 0.55, 0.08), 0x1a2030).translate(0.9, 1.35, -1.62));
   parts.push(mound(1.4, 0.6, SNOW, 2.4, 1.2), mound(1.2, 0.5, SNOW, -2.4, 1.0));
   return merge(parts);
 }
-/** hunting tower (passitorni): splayed legs, a ladder, a small roofed cabin ~4 m up */
 function towerGeo(): THREE.BufferGeometry {
   const W = 0x7a6450,
     W2 = 0x5e4a38;
@@ -263,7 +254,6 @@ function towerGeo(): THREE.BufferGeometry {
     parts.push(g.translate(x * 0.75, 0, z * 0.75));
   }
   parts.push(prep(new THREE.BoxGeometry(1.6, 0.1, 1.6), W).translate(0, 4.2, 0));
-  // cabin: low walls, open slit facing -z, roof
   parts.push(prep(new THREE.BoxGeometry(1.5, 0.9, 0.06), W).translate(0, 4.7, 0.75));
   parts.push(prep(new THREE.BoxGeometry(0.06, 0.9, 1.5), W).translate(0.75, 4.7, 0), prep(new THREE.BoxGeometry(0.06, 0.9, 1.5), W).translate(-0.75, 4.7, 0));
   parts.push(prep(new THREE.BoxGeometry(1.5, 0.55, 0.06), W).translate(0, 4.52, -0.75));
@@ -282,7 +272,6 @@ function towerGeo(): THREE.BufferGeometry {
       .rotateX(0.15)
       .translate(0, 5.82, 0),
   );
-  // ladder at the back
   for (const x of [-0.25, 0.25])
     parts.push(
       prep(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 4), W2)
@@ -320,10 +309,9 @@ function woodpileGeo(): THREE.BufferGeometry {
           .translate((c - (8 - r) / 2) * 0.21, 0.1 + r * 0.18, 0),
       );
   parts.push(prep(new THREE.BoxGeometry(2.0, 0.16, 1.0), SNOW).translate(0, 0.8, 0));
-  parts.push(prep(new THREE.BoxGeometry(2.2, 0.06, 1.2), 0x3a3a40).translate(0, 0.74, 0)); // tarp
+  parts.push(prep(new THREE.BoxGeometry(2.2, 0.06, 1.2), 0x3a3a40).translate(0, 0.74, 0));
   return merge(parts);
 }
-/** trail sign: a post with an orange-tipped arrow board */
 function signGeo(): THREE.BufferGeometry {
   return merge([
     prep(new THREE.CylinderGeometry(0.05, 0.06, 2.0, 5), 0x6a5a48).translate(0, 1.0, 0),
@@ -338,7 +326,6 @@ function signGeo(): THREE.BufferGeometry {
       .translate(0, 2.02, 0),
   ]);
 }
-/** a soft dimple decal (flat quad, unit) */
 function decalGeo(): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   return g;
@@ -357,9 +344,6 @@ function dimpleTexture(): THREE.Texture {
   return t;
 }
 
-// ---------------------------------------------------------------- system
-
-/** one cell's items: per kind, a flat list of 16-float matrices */
 type CellItems = Float32Array[];
 const M = new THREE.Matrix4(),
   Q = new THREE.Quaternion(),
@@ -388,7 +372,6 @@ export class ForestDressing {
   private fcx = 1e9;
   private fcz = 1e9;
   private signs: number[] = [];
-  /** live instance counts (debug) */
   readonly counts: Record<string, number> = {};
   private tmp: number[][] = [];
 
@@ -428,7 +411,7 @@ export class ForestDressing {
       const m = new THREE.InstancedMesh(geos[k], k === K.Print || k === K.Groove ? decal : lit, CAP[k]);
       m.count = 0;
       m.visible = false;
-      m.frustumCulled = false; // spans the ring round the camera; cheap to just draw
+      m.frustumCulled = false;
       m.name = "forest-dressing";
       m.matrixAutoUpdate = false;
       if (k === K.Print || k === K.Groove) m.renderOrder = 1;
@@ -436,7 +419,6 @@ export class ForestDressing {
       this.group.add(m);
       this.tmp.push([]);
     }
-    // trail signs along the paths / tracks (every ~180 m, outside the village)
     for (const rd of f.roads) {
       if (rd.kind !== "path" && rd.kind !== "track") continue;
       let acc = 90;
@@ -453,7 +435,7 @@ export class ForestDressing {
           z = z1 + nz * (rd.width / 2 + 1.2);
         if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 150) continue;
         this.signs.push(x, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2);
-        addThinPole(x, z, 0.06, "trailSign", true); // the sign post
+        addThinPole(x, z, 0.06, "trailSign", true);
       }
     }
   }
@@ -463,7 +445,7 @@ export class ForestDressing {
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
     if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false;
-    if (SLEDHILL_ENABLED && sledOnSite(x, z, 8 + r)) return false; // no reindeer fences / huts / tracks on the sled hill
+    if (SLEDHILL_ENABLED && sledOnSite(x, z, 8 + r)) return false;
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
     if (YARDS_ENABLED && openYardHit(x, z, r + 0.3)) return false;
     return true;
@@ -489,7 +471,6 @@ export class ForestDressing {
     for (let i = 0; i < 16; i++) a.push(M.elements[i]);
   }
 
-  /** near cell content (deterministic) */
   private buildNear(cx: number, cz: number): CellItems {
     const out: number[][] = [];
     for (let k = 0; k < K.N; k++) out.push([]);
@@ -512,7 +493,6 @@ export class ForestDressing {
       if (r > 0.3 && !this.clearOfTrunks(x, z, r)) return;
       f(x, z, rnd);
     };
-    // willow tufts at edges / everywhere in the woods; saplings in the stand; snow mounds; the odd fallen log
     for (let i = 0; i < 4; i++)
       tryPut(K.Shrub, 0.12 + woods * 0.45 * (1 - fell), 0.2, (x, z, r) => this.put(out, K.Shrub, x, z, r * 6.28, 0.7 + r * 0.8, 0.6 + r * 0.9, 0.7 + r * 0.8));
     for (let i = 0; i < 3; i++)
@@ -528,13 +508,11 @@ export class ForestDressing {
     tryPut(K.Log, woods * 0.28 * (1 - fell), 1.2, (x, z, r) => {
       const L = 3 + r * 5,
         yaw = r * 31;
-      // both ends clear
       const ex = Math.cos(yaw) * L * 0.5,
         ez = -Math.sin(yaw) * L * 0.5;
       if (!this.ok(x + ex, z + ez, 0.3) || !this.ok(x - ex, z - ez, 0.3)) return;
       this.put(out, K.Log, x, z, yaw, L, 1 + r * 0.4, 1 + r * 0.4, 0.9, -0.08);
     });
-    // dwarf birch thickets on the open fell and at the treeline
     for (let i = 0; i < 5; i++)
       tryPut(K.Birch, fell * 0.6 + (e > 380 ? 0.12 : 0), 0.3, (x, z, r) => this.put(out, K.Birch, x, z, r * 6.28, 0.8 + r, 0.7 + r * 0.7, 0.8 + r, 0, -0.04));
     const items: CellItems = [];
@@ -542,7 +520,6 @@ export class ForestDressing {
     return items;
   }
 
-  /** far cell content: animal track lines and human traces */
   private buildFar(cx: number, cz: number, key: number): CellItems {
     const out: number[][] = [];
     for (let k = 0; k < K.N; k++) out.push([]);
@@ -555,10 +532,9 @@ export class ForestDressing {
     const e = this.hf.heightAt(mx, mz);
     const woods = dens > 0.08 || e > 400;
     if (!woods || Math.hypot(mx - VILLAGE.x, mz - VILLAGE.z) < VILLAGE.r) return this.pack(out);
-    // --- animal track lines: hare (bounding groups of four), fox (a neat single file), moose (deep pairs)
     const lines = 1 + Math.floor(h(1) * 3 * DENS);
     for (let l = 0; l < lines; l++) {
-      const kind = h(10 + l) < 0.5 ? 0 : h(10 + l) < 0.82 ? 1 : 2; // hare, fox, moose
+      const kind = h(10 + l) < 0.5 ? 0 : h(10 + l) < 0.82 ? 1 : 2;
       let x = x0 + h(20 + l) * FAR_CELL,
         z = z0 + h(30 + l) * FAR_CELL,
         yaw = h(40 + l) * 6.28;
@@ -574,7 +550,6 @@ export class ForestDressing {
         const rx = -fz,
           rz = fx;
         if (kind === 0) {
-          // hare: the two big hind feet side by side in front of the two small fore feet
           this.put(out, K.Print, x + rx * 0.09, z + rz * 0.09, yaw, 0.1, 1, 0.19);
           this.put(out, K.Print, x - rx * 0.09, z - rz * 0.09, yaw, 0.1, 1, 0.19);
           this.put(out, K.Print, x - fx * 0.3, z - fz * 0.3, yaw, 0.07, 1, 0.08);
@@ -587,7 +562,6 @@ export class ForestDressing {
         }
       }
     }
-    // --- an old ski track: two shallow parallel grooves, a little wavy
     if (h(60) < 0.18 * DENS) {
       let x = x0 + h(61) * FAR_CELL,
         z = z0 + h(62) * FAR_CELL,
@@ -616,7 +590,7 @@ export class ForestDressing {
         if (!this.solid.has(key))
           this.q.addBox(ax, az, 2.2, 1.7, ayaw),
             this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2, 1.2),
-            this.solid.add(key); // + its woodpile ((climb) 1.2 m)
+            this.solid.add(key);
       }
     } else if (r < 0.04) {
       if (this.ok(ax, az, 1.6) && this.clearOfTrunks(ax, az, 1.4)) {
@@ -624,7 +598,6 @@ export class ForestDressing {
         if (!this.solid.has(key)) this.q.addBox(ax, az, 0.9, 0.9, ayaw), this.solid.add(key);
       }
     } else if (r < 0.085) {
-      // a reindeer fence line across the cell
       const fenceNew = !this.solid.has(key); // the wire fence blocks (boxes added once per cell); walk round its end
       this.solid.add(key);
       let x = ax,
@@ -650,7 +623,7 @@ export class ForestDressing {
           S.set(l, 1, 1);
           M.compose(P, Q, S);
           for (let i = 0; i < 16; i++) out[K.Rail].push(M.elements[i]);
-          if (fenceNew) this.q.addBox((x + px) / 2, (z + pz) / 2, l / 2, 0.06, Math.atan2(-(z - pz), x - px), 1.1); // vaultable
+          if (fenceNew) this.q.addBox((x + px) / 2, (z + pz) / 2, l / 2, 0.06, Math.atan2(-(z - pz), x - px), 1.1);
         }
         px = x;
         pz = z;
@@ -658,7 +631,7 @@ export class ForestDressing {
     } else if (r < 0.12) {
       if (this.ok(ax, az, 1.2) && this.clearOfTrunks(ax, az, 1.1)) {
         this.put(out, K.Woodpile, ax, az, ayaw, 1, 1, 1, 0, -0.05);
-        if (!this.solid.has(key)) this.q.addBox(ax, az, 1.0, 0.5, ayaw, 1.2), this.solid.add(key); // a stacked woodpile ((climb) 1.2 m)
+        if (!this.solid.has(key)) this.q.addBox(ax, az, 1.0, 0.5, ayaw, 1.2), this.solid.add(key);
       }
     }
     return this.pack(out);
@@ -678,7 +651,6 @@ export class ForestDressing {
     return items;
   }
 
-  /** Rebuild the instance buffers when the camera crosses into a new cell. */
   update(camera: THREE.Camera): void {
     if (!FOREST_DRESSING) return;
     const cx = Math.floor(camera.position.x / CELL),
@@ -731,7 +703,6 @@ export class ForestDressing {
           write(k, it[k]);
         }
       }
-    // signs
     const sg = this.signs;
     for (let i = 0; i < sg.length; i += 3) {
       if (Math.hypot(sg[i] - px, sg[i + 1] - pz) > FAR_R || n[K.Sign] >= CAP[K.Sign]) continue;
@@ -749,7 +720,6 @@ export class ForestDressing {
     }
     const names = ["shrub", "sapling", "mound", "log", "dwarfBirch", "print", "groove", "hut", "tower", "post", "rail", "woodpile", "sign"];
     for (let k = 0; k < K.N; k++) this.counts[names[k]] = n[k];
-    // forget cells far away
     if (this.near.size > 900) for (const k of this.near.keys()) if (this.near.size > 500) this.near.delete(k);
     if (this.far.size > 400) for (const k of this.far.keys()) if (this.far.size > 200) this.far.delete(k);
   }

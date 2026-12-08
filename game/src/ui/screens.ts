@@ -9,7 +9,6 @@ function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement
   return o;
 }
 
-/** "W A S D · Shift" → keycaps for the single keys / key names, the rest stays text. */
 function keycaps(k: string): string {
   return k.replace(/\b([A-Z]|Space|Shift|Esc|Backspace)\b/g, "<kbd>$1</kbd>");
 }
@@ -68,7 +67,6 @@ export class TitleScreen {
   hide(): void {
     this.o.classList.remove("show");
   }
-  /** Container for extra title-screen controls (nickname / online toggle from src/net). */
   get slot(): HTMLElement {
     return this.o.querySelector<HTMLElement>(".title-slot")!;
   }
@@ -78,13 +76,11 @@ export class HelpScreen {
   private o: HTMLDivElement;
   isOpen = false;
   constructor(parent: HTMLElement) {
-    // Short on purpose: the prompt at the bottom of the screen always says what E / Q do right now.
-    // keys only. Anything that depends on where you are (lifts, hunting, ski hire, bar games, conga, XC
     // technique…) is NOT listed here: the on-screen prompt explains it when it applies. Don't add contextual rows.
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run"],
       ["Space", "Jump (hold: higher) · handbrake"],
-      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // what hold E really does
+      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"],
       ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
       ["R (hold)", "Throw what you carry · with a gun: reload"],
@@ -99,7 +95,6 @@ export class HelpScreen {
       ["H / Esc", "Help · close menus"],
     ];
     if (VOICE_ENABLED) {
-      // T = hold to talk, chat on Enter (user-requested rows)
       const chat = rows.findIndex(([, v]) => v === "Chat");
       if (chat >= 0) rows[chat] = ["Enter", "Chat"];
       rows.splice(chat >= 0 ? chat + 1 : rows.length - 2, 0, ["T", "Hold to talk (voice chat)"]);

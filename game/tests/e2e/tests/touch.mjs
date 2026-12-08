@@ -1,7 +1,4 @@
 // Touch smoke test: Chromium with an iPhone 13 landscape profile: touch UI comes up (html.touch.phone, on-screen buttons),
-// the intro skips, the player stands in the village.
-// then the per-mode layouts with real (CDP) touches: the on-foot thumb arc, driving with the GAS / BRAKE pedals
-// while the stick steers, the reindeer layout (GALLOP), a minigame pad (karaoke lanes + Flee needs a hold).
 import { chromium, devices } from "playwright";
 import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -10,9 +7,8 @@ const page = watchErrors(await ctx.newPage());
 await page.goto(`${BASE}/?debug&season=off&wx=calm`);
 await waitTitle(page);
 await startNew(page);
-// skip the intro with the key event (no keyboard on a phone) until the HUD is live
 check(await skipIntro(page, { synthetic: true }), "character made, intro skipped, HUD up");
-await page.waitForTimeout(1500); // first frames of the game for the screenshot
+await page.waitForTimeout(1500);
 await shot(page, "game");
 const st = await page.evaluate(() => ({
   touch: document.documentElement.className,
@@ -24,7 +20,6 @@ check(/\btouch\b/.test(st.touch) && /\bphone\b/.test(st.touch), `touch + phone l
 check(st.btns > 0, `${st.btns} on-screen buttons`);
 check(st.mode === "walk", "player on foot");
 
-// ---- (touch3) layouts per mode, driven with real touch events
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id ?? 0, radiusX: 8, radiusY: 8, force: 1 })) });
@@ -35,7 +30,6 @@ const center = (sel) =>
     const r = e.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, sel);
-/** visible touch buttons: none under 44 px, none overlapping, none in the middle of the view */
 const layoutOk = async (name) => {
   const r = await page.evaluate(() => {
     const out = [];
@@ -74,7 +68,6 @@ try {
   check((await layoutOk("on foot")) === "foot", "on-foot layout");
   check(!!(await center(".tc-e, .tc-h")), "USE / HANDS in the thumb arc");
 
-  // JUMP charges while the finger is down and jumps when it lifts; a finger slid off the button lets go without a jump
   const jb = await center(".tc-jump");
   if (check(!!jb, "JUMP on screen")) {
     const takeoffs = () =>
@@ -109,7 +102,6 @@ try {
     await touch("touchEnd", []);
     await sleep(1000);
     check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
-    // a touch the system cancels (an edge swipe, a notification) is not a jump either
     await takeoffs();
     await touch("touchStart", [{ ...jb, id: 6 }]);
     await sleep(600);
@@ -120,7 +112,6 @@ try {
     await page.evaluate(() => (window.__tj.stop = true));
   }
 
-  // driving: GAS pedal (no stick needed), the stick only steers, BRAKE slows then reverses
   await page.evaluate(() => {
     const L = window.__levi;
     const c = L.drive.takeables().filter((t) => t.kind === "car")[0];
@@ -177,7 +168,6 @@ try {
   }
   check(await until(page, () => window.__levi.state.player.mode === "walk", null, 5000), "the small USE pill gets out");
 
-  // a reindeer: GALLOP and JUMP buttons, HANDS = pat, no HIT
   if (await page.evaluate(() => !!window.__levi.ride)) {
     await page.evaluate(() => {
       const L = window.__levi,
@@ -186,7 +176,6 @@ try {
       window.__deer = d;
       if (d) L.commands.push({ type: "teleport", x: d.x + 1.5, z: d.z + 1.5 });
     });
-    // arrived beside it, then a moment for the world around to stream in
     await until(page, () => {
       const p = window.__levi.state.player,
         d = window.__deer;
@@ -203,7 +192,7 @@ try {
     await sleep(700);
     if (await page.evaluate(() => window.__levi.ride.riding)) {
       check((await layoutOk("reindeer")) === "mount", "mounted layout");
-      check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown"); // the reindeer jumps
+      check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown");
       await page.evaluate(() => {
         const L = window.__levi;
         L.ride.ride.v = 0;
@@ -219,7 +208,6 @@ try {
     } else console.log("no reindeer to mount here");
   }
 
-  // a minigame pad: karaoke lanes for both thumbs, Flee wants a hold (a tap is ignored). Karaoke runs in the karaoke bar.
   const kv = await page.evaluate(() => {
     const L = window.__levi,
       K = L.events.P.karaoke;

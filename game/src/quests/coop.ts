@@ -49,29 +49,23 @@ export interface Group {
   host: number;
   members: number[];
   nicks: Map<number, string>;
-  /** relay */
   holder: number;
   legs: Map<number, number>;
   myLeg: number;
-  /** shared round: member -> venue + local receive time (s) */
   marks: Map<number, { venue: string; t: number }>;
   /** butt race metres per member / conga metres (host's entry) */
   prog: Map<number, number>;
   myProg: number;
   progT: number;
   congaBreak: number;
-  /** conga / butt race: local "not counting" time (for the warning toast) */
   warnT: number;
   warned: boolean;
   rosterT: number;
-  /** local time last heard of (non-member groups expire) */
   seen: number;
   started: boolean;
   doneSent: boolean;
   doneT: number;
-  /** member id -> local time they vanished from the room (reconnect grace) */
   away: Map<number, number>;
-  /** we rejoined after a reconnect: local time, until another member confirms (0 = confirmed) */
   rejoinT: number;
   /** member id -> local time their join arrived (stale rosters don't kick them) */
   joinedAt: Map<number, number>;
@@ -83,7 +77,6 @@ interface MemberState {
   mode: string;
   interior: string;
   butt: boolean;
-  /** driving their own vehicle (not a taxi / passenger) */
   driving: boolean;
   rideDriver: number;
 }
@@ -99,29 +92,22 @@ const RELAY_LEG = 100;
 const BUTT_GOAL = 150;
 const BUTT_NEAR = 50;
 const CONGA_GOAL = 150;
-/** conga spacing: the quest text says 8 m; remote positions lag a little, so allow a bit more */
 const CONGA_GAP = 9.5;
 const CONGA_GRACE = 6;
 const PHOTO_R = 35;
 const CARPOOL_R = 60;
-/** a member who vanished from the room stays in the group this long (s) */
 const AWAY_GRACE = 45;
-/** we rejoin our group after a reconnect if we were gone less than this (s) */
 const REJOIN_MAX = 40;
 const TOMB_S = 60;
-/** a roster that doesn't list a member who joined this recently is older than their join */
 const JOIN_FRESH = 5;
 
 export class Coop {
   readonly groups = new Map<string, Group>();
   private s: SimState | null = null;
-  /** finished / left group keys -> local time until which late messages about them are ignored */
   private tombs = new Map<string, number>();
-  /** last non-zero self id + when we went offline (0 = online) */
   private lastSelf = 0;
   private offSince = 0;
   private offToasted = false;
-  /** "open" / "join" sent, waiting for the server echo */
   private pending: { op: string; qid: string; t: number } | null = null;
   private known = new Set<number>();
 
@@ -135,12 +121,10 @@ export class Coop {
   get online(): boolean {
     return !!this.net?.client.isOnline && !!this.net.sendQuest;
   }
-  /** our id; while offline the last id we had (our group is kept for a reconnect) */
   get self(): number {
     return this.net?.selfId || this.lastSelf;
   }
 
-  /** The group the local player is in (at most one). */
   mine(): Group | null {
     const self = this.self;
     if (!self) return null;
@@ -148,7 +132,6 @@ export class Coop {
     return null;
   }
 
-  /** Open groups for a giver that the local player could join. */
   joinable(giver: string): Group[] {
     const out: Group[] = [];
     for (const g of this.groups.values())
@@ -179,7 +162,7 @@ export class Coop {
     const g = this.mine();
     if (!g) return;
     this.send("leave", g.qid, [g.host]);
-    this.bury(g, 5); // short: a roster already in flight still lists us; after that we may join again
+    this.bury(g, 5);
     this.h.toast(`You left '${g.def.title}'.`, "info");
   }
 
@@ -205,11 +188,9 @@ export class Coop {
     g.host = host;
     g.key = `${host}:${g.qid}`;
     this.groups.set(g.key, g);
-    // the new conga leader carries on from the last count we heard
     if (g.qid === "conga" && host === this.self) g.myProg = Math.max(g.myProg, g.prog.get(old) ?? 0);
   }
 
-  /** Replace a member id (reconnect): members, host, baton, legs, progress, marks. */
   private swapId(g: Group, oldId: number, id: number): void {
     g.members = g.members.map((m) => (m === oldId ? id : m)).filter((m, i, a) => a.indexOf(m) === i);
     if (!g.members.includes(id)) g.members.push(id);
@@ -225,7 +206,6 @@ export class Coop {
     if (g.host === oldId) this.rekey(g, id);
   }
 
-  /** The group a message is about: by key, else (host changed hands meanwhile) by quest + sender. */
   private resolve(host: number, qid: string, sender: number, alt: number): Group | undefined {
     const g = this.groups.get(`${host}:${qid}`);
     if (g) return g;
@@ -234,7 +214,6 @@ export class Coop {
     return undefined;
   }
 
-  // ------------------------------------------------------------------ messages
   private receive(id: number, nick: string, op: string, qid: string, data: unknown[]): void {
     const def = QUEST_BY_ID.get(qid);
     if (!def?.coop) return;
@@ -243,7 +222,7 @@ export class Coop {
     const key = `${host}:${qid}`;
     const self = this.self;
     if (id === self && this.pending && this.pending.op === op && this.pending.qid === qid) this.pending = null;
-    if (op !== "open" && (this.tombs.get(key) ?? 0) > now() && !this.groups.has(key)) return; // late message for a finished / left group
+    if (op !== "open" && (this.tombs.get(key) ?? 0) > now() && !this.groups.has(key)) return;
     let g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, op === "join" && typeof data[1] === "number" ? data[1] : 0);
     const mk = (): Group => {
       const ng: Group = {
@@ -278,7 +257,6 @@ export class Coop {
     if (g) {
       g.seen = now();
       g.nicks.set(id, nick);
-      // a message from another member confirms our rejoin
       if (g.rejoinT && id !== self && g.members.includes(id)) g.rejoinT = 0;
     }
     switch (op) {
@@ -297,7 +275,6 @@ export class Coop {
         if (id !== host) return;
         const list = data.slice(1).filter((v): v is number => typeof v === "number");
         if (!list.includes(host)) return;
-        // we're already in another group for this quest: ignore (a stale re-announcement)
         const mineG = this.mine();
         if (mineG && mineG !== g && list.includes(self)) return;
         if (!g) g = mk();
@@ -326,12 +303,10 @@ export class Coop {
         if (!g) return;
         const oldId = typeof data[1] === "number" ? data[1] : 0;
         if (oldId && oldId !== id && g.members.includes(oldId)) {
-          // reconnect: same player, new id
           if (id !== self) {
             this.swapId(g, oldId, id);
             if (g.members.includes(self)) {
               this.h.toast(`📡 ${nick} is back in '${def.title}'.`, "good");
-              // the rejoiner leads: confirm with a (harmless) re-join of our own, else the host re-announces
               if (g.host === id) this.send("join", qid, [g.host]);
             }
           }
@@ -341,7 +316,7 @@ export class Coop {
         const max = def.coop.max ?? 99;
         const was = g.members.includes(id);
         if (!was && g.members.length >= max) {
-          if (g.host === self) this.send("roster", qid, [g.host, ...g.members]); // tells the joiner it's full
+          if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
           return;
         }
         if (!was) g.members.push(id);
@@ -360,7 +335,7 @@ export class Coop {
       }
       case "leave": {
         if (!g) return;
-        if (id === self) return; // we already dropped it locally
+        if (id === self) return;
         const wasHost = id === g.host;
         g.members = g.members.filter((m) => m !== id);
         g.away.delete(id);
@@ -449,7 +424,6 @@ export class Coop {
     if (g.members.includes(this.self)) this.h.toast(`👥 '${g.def.title}' is ON with ${g.members.length} players! ${g.def.steps[0]}.`, "good");
   }
 
-  // ------------------------------------------------------------------ per-frame
   private member(id: number): MemberState | null {
     const s = this.s;
     if (id === this.self && s) {
@@ -479,13 +453,11 @@ export class Coop {
     };
   }
 
-  /** Offline / reconnect bookkeeping. False = skip the rest of the tick. */
   private connection(t: number): boolean {
     const net = this.net;
     if (!net) return false;
     const id = net.selfId;
     if (!this.online || !id) {
-      // offline: drop announcements, keep our own group a while for the reconnect
       for (const g of [...this.groups.values()]) if (!g.members.includes(this.lastSelf)) this.groups.delete(g.key);
       const g = this.mine();
       if (!g) {
@@ -509,7 +481,6 @@ export class Coop {
     this.offToasted = false;
     this.lastSelf = id;
     if (old && old !== id) {
-      // new connection, new id: rejoin our group if we were only gone briefly
       let g: Group | null = null;
       for (const o of this.groups.values()) if (o.members.includes(old)) g = o;
       if (g) {
@@ -544,7 +515,6 @@ export class Coop {
     if (!this.connection(t)) return;
     const self = this.self;
     const remotes = this.net!.remotes.map;
-    // somebody new arrived: hosts re-announce right away so they see the group
     let arrived = false;
     for (const id of remotes.keys())
       if (!this.known.has(id)) {
@@ -554,7 +524,6 @@ export class Coop {
     for (const id of this.known) if (!remotes.has(id)) this.known.delete(id);
 
     for (const g of [...this.groups.values()]) {
-      // members who vanished from the room: away for a grace period (reconnects), then dropped
       const before = g.members.length;
       const mineG = g.members.includes(self);
       for (const m of g.members) {
@@ -578,18 +547,16 @@ export class Coop {
         continue;
       }
       if (!g.members.includes(g.host)) {
-        // host gone for good: the lowest id takes over (every client agrees)
         this.rekey(g, Math.min(...g.members));
         if (mineG) this.h.toast(`👥 ${g.host === self ? "You lead" : `${this.name(g, g.host)} leads`} '${g.def.title}' now.`, "info");
       }
       if (g.holder > 0 && !g.members.includes(g.holder)) g.holder = g.host;
       if (!mineG) {
-        if (t - g.seen > 60) this.groups.delete(g.key); // stale announcement
+        if (t - g.seen > 60) this.groups.delete(g.key);
         continue;
       }
       g.seen = t;
       if (g.rejoinT && t - g.rejoinT > 8) {
-        // nobody answered our rejoin: the group finished or broke up while we were away
         this.bury(g);
         this.h.toast(`👥 '${g.def.title}' finished or broke up while you were offline. Talk to ${GIVERS[g.def.giver].name} to start again.`, "bad");
         continue;
@@ -601,10 +568,10 @@ export class Coop {
           this.send("roster", g.qid, [g.host, ...g.members]);
         }
       }
-      if (g.doneSent && t - g.doneT > 5) g.doneSent = false; // no echo: send it again
+      if (g.doneSent && t - g.doneT > 5) g.doneSent = false;
       if (!g.started || g.doneSent || g.rejoinT) continue;
-      if (g.members.length < (g.def.coop?.min ?? 2)) continue; // paused: somebody left
-      if (g.away.size) continue; // paused: waiting for a reconnect
+      if (g.members.length < (g.def.coop?.min ?? 2)) continue;
+      if (g.away.size) continue;
       this.evaluate(g, s, c);
     }
   }
@@ -617,7 +584,6 @@ export class Coop {
     }
   }
 
-  /** Conga: is the line OK? why not (for the tracker / warnings). */
   private congaCheck(g: Group): { ok: boolean; why: string } {
     const ms = g.members.map((m) => this.member(m));
     const bad: string[] = [];
@@ -632,7 +598,6 @@ export class Coop {
     return { ok: !bad.length, why: bad.slice(0, 2).join(" · ") };
   }
 
-  /** Throttled "this doesn't count right now" toast for the local member. */
   private warn(g: Group, bad: boolean, dt: number, text: string): void {
     if (!bad) {
       g.warnT = 0;
@@ -737,7 +702,6 @@ export class Coop {
     }
   }
 
-  // ------------------------------------------------------------------ E: relay hand-off
   passTarget(s: SimState): { id: number; nick: string } | null {
     const g = this.mine();
     if (!g || g.qid !== "relay" || !g.started || g.holder !== this.self || s.interior || !this.online) return null;
@@ -766,7 +730,6 @@ export class Coop {
     return ok;
   }
 
-  // ------------------------------------------------------------------ tracker
   lines(c: QCtx): { title: string; step: string; prog: string; who: string; target: Target | null } | null {
     const g = this.mine();
     if (!g) return null;

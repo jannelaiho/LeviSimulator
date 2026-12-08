@@ -39,12 +39,10 @@ import { remoteSeat } from "../net/remotes";
 import { stopShown } from "./stopNames";
 
 export const FARE = 4;
-/** coach floor above the road (low-floor ski bus / tour coach) and seat height above the floor */
 export const BUS_FLOOR = 0.42;
 export const COACH_FLOOR = 0.95;
 const COLOR = new THREE.Color("#2f8f4e");
 const REACH = 6;
-/** coaches on the line, evenly spread over the timetable */
 const COACHES = 3;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -72,20 +70,14 @@ const COACH_OFF = [
 
 interface Coach {
   prop: PropVehicle;
-  /** unwrapped distance along the route (cycles * total + s) */
   s: number;
   v: number;
   init: boolean;
-  /** standing at a stop after arriving late (s) */
   hold: number;
-  /** stuck after hitting someone (s) */
   hit: number;
-  /** stop index it stands at with the doors open (-1 = none) */
   door: number;
-  /** following the timetable exactly (false = held up / catching up) */
   onTime: boolean;
   blockedT: number;
-  /** the first stop it went past while a gap in the updates was skipped, for a rider who wanted off there (-1 = none) */
   skipped: number;
   x: number;
   y: number;
@@ -94,14 +86,11 @@ interface Coach {
 }
 
 interface Ride {
-  /** coach index, -1 = the tour coach */
   ci: number;
   seat: number;
   want: boolean;
   slept: boolean;
-  /** stop the coach stood at last frame (-1 = moving) */
   lastDoor: number;
-  /** where the tour coach was boarded */
   bx: number;
   bz: number;
   t: number;
@@ -113,14 +102,11 @@ export interface BusLineOpts {
   net: Net | null;
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** the events tour bus (src/events/bus.ts TourBus) */
   tour: unknown;
 }
 
-/** what we read of the tour bus (src/events/bus.ts keeps its runs private; read-only here) */
 type TourCoach = { phase: string; door: number; x: number; y: number; z: number; yaw: number; v: number };
 
-/** seat i inside the coach, written to `out`: [along (forward +), across (right +)] */
 function seatLocal(i: number, coach: boolean, out: number[]): number[] {
   const row = Math.floor(i / 2),
     side = i % 2 ? 1 : -1;
@@ -131,9 +117,7 @@ function seatLocal(i: number, coach: boolean, out: number[]): number[] {
 const _seat = [0, 0];
 const byId = (a: number, b: number) => a - b;
 const SEATS = 14;
-/** a remote passenger this close to one of our coaches (m) is drawn on its seat: a late sender trails the coach */
 const SEAT_SNAP = 25;
-/** a gap between updates longer than this (s of the shared clock: a stalled tab, a pause) is skipped, not driven */
 const GAP = 1;
 
 export class BusLine {
@@ -169,7 +153,6 @@ export class BusLine {
     remoteSeat.at = (id, s) => this.seatRemote(id, s);
   }
 
-  /** Another player riding the ski bus: on a seat of our coach nearest where they are (src/net/remotes.ts remoteSeat). */
   private seatRemote(id: number, s: { x: number; z: number; yaw: number; vcol: number }): void {
     if ((s.vcol & JOIN_TAG_MASK) !== JOIN_TAG || (s.vcol & 15) !== JK.bus || !this.route) return;
     let best: Coach | null = null,
@@ -192,11 +175,6 @@ export class BusLine {
     s.yaw = yaw;
   }
 
-  /**
-   * The seat of rider `id` on coach c. Every player riding it (the other players near it, and us when we ride it)
-   * takes the seat their id points at, in id order, or the next free one after it: every client sees the same
-   * riders and so seats them alike, and nobody is drawn in someone's lap.
-   */
   private seatOf(id: number, c: Coach): number {
     const ids = this._ids;
     ids.length = 0;
@@ -220,7 +198,6 @@ export class BusLine {
   }
   private readonly _ids: number[] = [];
 
-  // ------------------------------------------------------------------ line
   private build(): void {
     if (this.built) return;
     this.built = true;
@@ -229,9 +206,7 @@ export class BusLine {
       this.box[0] = f[0];
       this.box[1] = f[1];
       this.box[2] = f[2];
-    } catch {
-      /* defaults */
-    }
+    } catch {}
     const roads = this.o.world.features.roads;
     const benches = seatsNear(-1650, -1900, 1500).filter((st) => st.key.startsWith("bus:"));
     const stops: StopSpot[] = [];
@@ -239,7 +214,6 @@ export class BusLine {
       if (isVirtualStop(b.name)) continue;
       const kerb = stopKerb(roads, b.x, b.z);
       if (!kerb) continue;
-      // people wait on the shelter bench where there is one, else by the sign
       let wx = kerb.signX,
         wz = kerb.signZ;
       for (const st of benches) if (Math.hypot(st.x - b.x, st.z - b.z) < 14) (wx = st.x), (wz = st.z);
@@ -253,7 +227,6 @@ export class BusLine {
     }
   }
 
-  /** shared clock at the last update that ran (-1 = none yet) */
   private lastClock = -1;
   /** tests only: seconds added to the clock (set the same on every client to keep them together) */
   offset = 0;
@@ -263,7 +236,6 @@ export class BusLine {
     return (n && n.client.isOnline ? n.remotes.serverNow() : Date.now()) / 1000 + this.offset;
   }
 
-  /** timetable time of coach i */
   private ttOf(i: number): number {
     const L = this.route!;
     return this.clock() + i * (L.cycle / COACHES);
@@ -274,7 +246,6 @@ export class BusLine {
     return L ? stopShown(L.stops[((j % L.stops.length) + L.stops.length) % L.stops.length].name) : "";
   }
 
-  /** index of the next stop at / after unwrapped s */
   private nextStop(s: number): { j: number; at: number } {
     const L = this.route!;
     const cyc = Math.floor(s / L.total),
@@ -286,7 +257,7 @@ export class BusLine {
   private pose(c: Coach): void {
     const L = this.route!,
       w = this.o.world;
-    const sw = ((c.s % L.total) + L.total) % L.total; // the timetable's wrap (the polyline is up to DS longer)
+    const sw = ((c.s % L.total) + L.total) % L.total;
     pathAt(L.pts, L.cum, sw + AXLE_F, o4);
     const fx = o4[0],
       fz = o4[1];
@@ -308,7 +279,6 @@ export class BusLine {
     c.prop.pitch = Math.atan2(hf - hr, AXLE_F + AXLE_R);
   }
 
-  /** free road ahead of the nose (m): the player (not riding), other players (not passengers), NPCs, cars */
   private freeAhead(c: Coach, s: SimState): number {
     const fx = -Math.sin(c.yaw),
       fz = -Math.cos(c.yaw);
@@ -345,15 +315,11 @@ export class BusLine {
     return free;
   }
 
-  // ------------------------------------------------------------------ per frame
-  /** Every frame (dt = 0 while paused). */
   update(dt: number, s: SimState): void {
     this.build();
     const L = this.route;
     if (!L) return;
-    // the coaches move by the shared clock, not by the frame time (capped in main.ts): a slow frame or a stalled tab
     // must not leave them behind the timetable the other clients run. Paused (dt 0) they stand; the time missed is
-    // made up when the game runs again.
     const now = this.clock();
     let el = 0,
       jump = false;
@@ -378,7 +344,6 @@ export class BusLine {
       const prop = c.prop;
       if (jump || Math.abs(target - c.s) > 400) this.skip(c, target, r.v, s);
       else if (el > 0) {
-        // run someone over (src/drive/impacts.ts zeroes the prop's speed): stop, hazards, a look from the driver
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
           c.v = 0;
@@ -393,7 +358,6 @@ export class BusLine {
           c.hit -= el;
           c.v = 0;
         } else if (c.onTime && free > 12 + r.v * 1.2 && Math.abs(diff) < 3 + r.v * el) {
-          // on the timetable: exactly where it says (same on every client)
           c.s = target;
           c.v = r.v;
           c.blockedT = 0;
@@ -402,7 +366,6 @@ export class BusLine {
           if (c.hold > 0) {
             c.hold -= el;
             c.v = 0;
-            // done: just past the stop, so the next one is ahead (standing on it, it arrived there again and again)
             if (c.hold <= 0) c.s += 0.4;
           } else {
             const ns = this.nextStop(c.s);
@@ -422,7 +385,6 @@ export class BusLine {
             const step = Math.min(c.v * el, Math.max(0, toStop));
             c.s += step;
             if (toStop - step < 0.05 && toStop >= 0 && c.v * el >= toStop - 0.05) {
-              // arrived (late): stand the rest of the dwell, at least 6 s
               c.s = ns.at;
               c.v = 0;
               const tw = ((tt % L.cycle) + L.cycle) % L.cycle;
@@ -432,11 +394,9 @@ export class BusLine {
               c.door = ns.j;
             }
           }
-          // caught up again
           if (Math.abs(target - c.s) < 0.6 && c.hold <= 0 && free > 15) c.onTime = true;
         }
       }
-      // doors: standing at a stop
       const w = ((c.s % L.total) + L.total) % L.total;
       let door = -1;
       if (c.v < 0.3) for (let j = 0; j < L.stops.length; j++) if (Math.abs(L.stops[j].s - w) < 0.6 && (c.onTime ? r.stop === j : c.hold > 0)) door = j;
@@ -450,7 +410,6 @@ export class BusLine {
       prop.v = c.v;
       prop.braking = c.v < 0.3 || (c.onTime && r.v < c.v);
       prop.hazard = door >= 0 || c.hit > 0;
-      // Vehicles.busNear: shelter waiters wait for it to stand instead of shouting it went past
       const ns = this.nextStop(c.s);
       (prop as PropVehicle & { willStop?: boolean }).willStop = door >= 0 || ns.at - c.s < 50;
       if (prop.honkT > 0) prop.honkT = Math.max(0, prop.honkT - dt);
@@ -471,14 +430,12 @@ export class BusLine {
     if (target < from - 0.6) {
       c.onTime = from - target > 30;
       if (c.onTime) {
-        // the clock stepped back a long way (a test, a clock correction): back where the timetable has it
         c.s = target;
         c.v = v;
-      } else c.v = 0; // a little ahead of the timetable: wait for it
+      } else c.v = 0;
       return;
     }
     if (target <= from) {
-      // standing at a stop through the gap
       c.s = target;
       c.v = v;
       c.onTime = true;
@@ -520,7 +477,6 @@ export class BusLine {
     this.o.npcs.bubbles.say(text, new THREE.Vector3(c.x, c.y + 2.6, c.z), { seconds: 3.2, who, prio: 2 });
   }
 
-  // ------------------------------------------------------------------ the tour coach
   private tourCoach(): TourCoach | null {
     const runs = (this.o.tour as { runs?: Map<string, { coach: TourCoach | null }> } | null)?.runs;
     if (!runs) return null;
@@ -528,7 +484,6 @@ export class BusLine {
     return null;
   }
 
-  /** world door point of a coach pose (kerb side = right), `out` m out from the body */
   private doorAt(x: number, z: number, yaw: number, out: number, tour: boolean): [number, number] {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw),
@@ -538,8 +493,6 @@ export class BusLine {
     return [x + fx * along + rx * (this.box[0] + out), z + fz * along + rz * (this.box[0] + out)];
   }
 
-  // ------------------------------------------------------------------ boarding / riding
-  /** a coach standing with its doors open that the player can reach: index, or -1 = the tour coach, null = none */
   private boardable(s: SimState): number | null {
     const p = s.player;
     if (this.ride || s.interior || s.blackout || (p.mode !== "walk" && p.mode !== "ski")) return null;
@@ -562,7 +515,7 @@ export class BusLine {
   private actions(): void {
     registerAction({
       id: "join:bus-board",
-      priority: PRIORITY.seat + 10, // above "Stand up" on the shelter bench
+      priority: PRIORITY.seat + 10,
       focus: "static",
       label: (s) => {
         const i = this.boardable(s);
@@ -583,7 +536,6 @@ export class BusLine {
         if (i === null) return null;
         const c = i >= 0 ? this.coaches[i] : this.tourCoach();
         if (!c) return null;
-        // the door: big radius, so a bench in the shelter right beside you does not out-rank the bus
         const [x, z] = this.doorAt(c.x, c.z, c.yaw, 0.5, i < 0);
         return { x, z, r: 7 };
       },
@@ -617,7 +569,6 @@ export class BusLine {
     });
   }
 
-  /** Before step(): no walking while riding. */
   steer(input: SimInput): void {
     if (!this.ride) return;
     input.forward = 0;
@@ -627,7 +578,6 @@ export class BusLine {
     input.jumpHeld = false;
   }
 
-  /** After step(): board, pin to the seat, stops, interruptions. */
   tick(s: SimState): void {
     const p = s.player;
     const pb = this.pendingBoard;
@@ -638,7 +588,6 @@ export class BusLine {
     const r = this.ride;
     if (!r) return;
     r.t += 1 / 60;
-    // something else took the player: off the bus where it is
     if (s.blackout || p.mode !== "walk" || s.interior || (s.brawl?.downT ?? 0) > 0 || p.bench) {
       this.alight(s, s.blackout ? "" : "You're off the bus. Not how you planned it.");
       return;
@@ -652,9 +601,7 @@ export class BusLine {
     } else {
       const c = this.coaches[r.ci];
       ({ x: cx, y: cy, z: cz, yaw } = c);
-      // another rider who boarded can move us along by a seat: the same on every client
       r.seat = this.seatOf(this.o.net?.selfId ?? 0, c);
-      // the coach went past the stop we wanted while a gap was skipped: we got off there, as the timetable has it
       if (c.skipped >= 0) {
         const st = this.route!.stops[c.skipped];
         c.skipped = -1;
@@ -666,7 +613,6 @@ export class BusLine {
           return;
         }
       }
-      // arriving at / leaving a stop
       if (c.door !== r.lastDoor) {
         if (c.door >= 0) {
           if (r.want) {
@@ -750,7 +696,6 @@ export class BusLine {
     void p;
   }
 
-  /** off the bus: on the kerb beside the door */
   alight(s: SimState, line: string): void {
     const r = this.ride;
     if (!r) return;
@@ -775,7 +720,6 @@ export class BusLine {
     return r.ci < 0 ? { kind: JK.coach, lift: COACH_FLOOR } : { kind: JK.bus, lift: BUS_FLOOR };
   }
 
-  /** tests / debug */
   debug(): unknown {
     const L = this.route;
     return {

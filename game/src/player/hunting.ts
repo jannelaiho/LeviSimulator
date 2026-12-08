@@ -33,14 +33,12 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { HUNT_QID } from "../net/protocol";
 import { audio } from "../audio";
-import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight"; // every animal has a weight
-import { reportScore } from "../scores/report"; // legal kills go to the leaderboards
+import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight";
+import { reportScore } from "../scores/report";
 import { SCORES_ENABLED } from "../flags";
 
-/** game species (legal with a licence) and protected ones (heat on a kill, by severity) */
 const GAME = new Set<AnimalKind>(["hare", "ptarmigan", "capercaillie", "fox"]);
 const PROTECTED_HEAT: Partial<Record<AnimalKind, number>> = { wolverine: 92, owl: 40, jay: 35, squirrel: 30, raven: 30 };
-/** kg of meat a carcass gives (the fox: a pelt, no meat) */
 const MEAT: Partial<Record<AnimalKind, number>> = { hare: 2.2, ptarmigan: 0.4, capercaillie: 2.6 };
 const NAME: Record<AnimalKind, string> = {
   hare: "mountain hare",
@@ -57,7 +55,6 @@ const NAME: Record<AnimalKind, string> = {
 const CARD_PRICE = 25;
 const PERMIT_PRICE = 15;
 const MOOSE_PRICE = 60;
-/** €/kg the restaurant kitchens pay for game meat */
 const MEAT_EURO = 12;
 
 const CHEERS = ["Hyvä! Clean shot.", "Nice. The dog says thank you.", "That's dinner. Well done.", "Kippis later. Good shot.", "Hyvä laukaus! (Good shot!)"];
@@ -90,7 +87,6 @@ const SELFIE_KILL = [
 
 interface Saved {
   card: boolean;
-  /** game day (s.time / 1440) the day permit / moose permit is for (-1 = none) */
   permitDay: number;
   mooseDay: number;
   meat: number;
@@ -108,10 +104,8 @@ export class HuntGlue {
   private deerDmg = new Map<Body, number>();
   private hud: HTMLDivElement;
   private hudKey = "";
-  /** a bear that charged you before you shot (self-defence) */
   private bearCharged = new Set<Bear>();
   private toastT = -99;
-  /** tests / debug: the last verdicts */
   readonly log: string[] = [];
 
   constructor(
@@ -130,9 +124,7 @@ export class HuntGlue {
     try {
       const raw = localStorage.getItem("levisim.hunt");
       if (raw) Object.assign(this.d, JSON.parse(raw));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
     const f = o.npcs.forest;
     o.guns.hunt = {
       shot: (x, z, gun, remote) => this.shot(x, z, gun, remote),
@@ -141,7 +133,6 @@ export class HuntGlue {
     };
     f.onKill = (k) => this.kill(k);
     f.onTake = (k) => this.take(k);
-    // chain the forest / bear / moose events (their glues set them first: construct after ForestGlue)
     const prevF = f.onEvent;
     f.onEvent = (e, x, z) => {
       prevF?.(e, x, z);
@@ -157,7 +148,6 @@ export class HuntGlue {
       prevM?.(e, m);
       this.mooseEvent(e, m);
     };
-    // the licence plate (only when it matters: a gun out in the woods / a hunt / meat in the pack)
     const st = document.createElement("style");
     st.textContent = `.hunt-lic{position:fixed;right:16px;bottom:300px;padding:5px 9px 3px;background:var(--plate);font:700 13px/1.1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--paper);pointer-events:none;z-index:30;display:none}
 .hunt-lic b{color:#ff8a3a;font-weight:700}`;
@@ -167,10 +157,7 @@ export class HuntGlue {
     o.hudRoot.append(this.hud);
   }
 
-  /** this shot already got a word from us (road / scared the woods) */
   private spoke = false;
-
-  // ------------------------------------------------------------------ licence
 
   private day(s = this.o.getState()): number {
     return Math.floor(s.time / 1440);
@@ -184,12 +171,8 @@ export class HuntGlue {
   private save(): void {
     try {
       localStorage.setItem("levisim.hunt", JSON.stringify(this.d));
-    } catch {
-      /* private mode */
-    }
+    } catch {}
   }
-
-  // ------------------------------------------------------------------ verdicts
 
   /** heat on the wanted meter's own scale (0..100: 25 = ★, 90 = ★★★; src/sim/wanted.ts scales "heat" amounts by 0.3) */
   private heat(final: number, reason: string): void {
@@ -209,7 +192,6 @@ export class HuntGlue {
     return a[Math.floor(Math.random() * a.length)];
   }
 
-  /** guns.ts: every shot. Scare the woods; next to a road is its own offence. */
   private shot(x: number, z: number, gun: GunId, remote: boolean): void {
     const f = this.o.npcs.forest;
     f.noise(x, z, gun === "flaregun" ? 60 : 150);
@@ -219,7 +201,7 @@ export class HuntGlue {
     this.spoke = false;
     const w = this.o.world;
     const s = this.o.getState();
-    if (s.interior || gun === "flaregun" || w.venueNear(x, z, 170)) return; // the village: guns.ts escalates already
+    if (s.interior || gun === "flaregun" || w.venueNear(x, z, 170)) return;
     let road = w.isOnRoad(x, z);
     for (let k = 0; k < 8 && !road; k++) road = w.isOnRoad(x + Math.cos(k * 0.785) * 18, z + Math.sin(k * 0.785) * 18);
     if (road) {
@@ -237,7 +219,6 @@ export class HuntGlue {
     }
   }
 
-  /** guns.ts: a reindeer took a hit. A solid rifle hit (or a lot of shot) and it stays down. */
   private deer(b: Body, k: number, gun: GunId, fx: number, fz: number): void {
     const dmg = (this.deerDmg.get(b) ?? 0) + k * (gun === "rifle" ? 1.4 : gun === "pistol" ? 0.5 : gun === "shotgun" ? 0.15 : 0);
     this.deerDmg.set(b, dmg);
@@ -255,26 +236,21 @@ export class HuntGlue {
     this.hunters(this.pick(ANGRY), b.x, b.z);
   }
 
-  /** carcasses of my own legal kills (ForestKill.ref): only those are weighed in for the leaderboards */
   private legal = new WeakSet<object>();
 
-  /** forestLife: an animal died (ours: legality, a little blood on the snow; relayed ones: nothing to judge). */
   private kill(k: ForestKill): void {
-    this.legal.delete(k.ref); // the pool slot is reused: whatever died here before is forgotten
+    this.legal.delete(k.ref);
     if (!k.local) return;
     const now = performance.now() / 1000;
     const gun = now - this.lastFire.t < 1.5 ? this.lastFire.gun : null;
     const s = this.o.getState();
     const p = s.player;
-    // was `|| s.drive?.current`: current is -1 on foot / on skis, which is truthy, so a skier got the driving line
     if (!gun && (p.mode === "drive" || (s.drive?.current ?? -1) >= 0)) {
-      // roadkill: sad, not poaching
       this.log.push(`roadkill ${k.kind}`);
       this.say(`You hit a ${NAME[k.kind]}. It's a small one, and it was fast, and now it isn't. Drive slower in the woods.`, "bad", true);
       return;
     }
     if (!gun && (p.mode === "ski" || p.mode === "crashed")) {
-      // skied into it: an accident too, with its own line
       this.log.push(`skikill ${k.kind}`);
       this.say(`You skied straight into a ${NAME[k.kind]}. Neither of you saw that coming. Mind the wildlife off-piste.`, "bad", true);
       return;
@@ -291,7 +267,6 @@ export class HuntGlue {
     this.lastKill = { kind: k.kind, x: k.x, z: k.z, t: now };
     this.d.kills[k.kind] = (this.d.kills[k.kind] ?? 0) + 1;
     this.save();
-    // online: the others near it see it drop
     const net = this.net;
     if (net?.client.isOnline) net.sendQuest("mark", HUNT_QID, [Math.round(k.x * 100), Math.round(k.z * 100), ANIMAL_KINDS.indexOf(k.kind)]);
     const name = NAME[k.kind];
@@ -356,7 +331,6 @@ export class HuntGlue {
       this.say("You don't touch it. It's evidence now. (And it's protected. Which is why it's evidence.)", "bad", true);
       return false;
     }
-    // weighed as you take it; only a legal kill of your own goes on the board
     const wk = k.kind as WeightKind;
     const weighed = k.kg > 0 && wk in GAME_KG;
     const fair = weighed && this.legal.has(k.ref);
@@ -372,7 +346,7 @@ export class HuntGlue {
       return true;
     }
     let kg = MEAT[k.kind] ?? 0.5;
-    if (weighed) kg = Math.max(0.1, Math.round(((kg * k.kg * 2) / (GAME_KG[wk].lo + GAME_KG[wk].hi)) * 10) / 10); // a bigger one, more meat
+    if (weighed) kg = Math.max(0.1, Math.round(((kg * k.kg * 2) / (GAME_KG[wk].lo + GAME_KG[wk].hi)) * 10) / 10);
     if (this.overkill.delete(k.kind)) kg *= 0.4;
     const share = this.o.npcs.forest.joinedHunt() ? 1 : 0;
     this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
@@ -422,7 +396,6 @@ export class HuntGlue {
     } else if (e === "huntLeft") {
       this.say("You wandered off from the hunting party. They carry on without you, the way Finns carry on without everyone.", "info", true);
     } else if (e === "makkara" && this.d.meat >= 0.4) {
-      // grill your own game at the laavu too
       const kg = Math.min(1, this.d.meat);
       this.d.meat = Math.round((this.d.meat - kg) * 10) / 10;
       this.save();
@@ -438,8 +411,6 @@ export class HuntGlue {
   }
 
   private bearEvent(e: BearEvent, b: Bear): void {
-    // a charge only counts as the bear's idea if you hadn't hit it yet: a bear you shoot turns on you in the same
-    // instant ("chase" fires from inside the hit), which used to look like a charge. See selfDefence below.
     if ((e === "chase" || e === "swipe") && b.wound <= 0) this.bearCharged.add(b);
     if (e === "wounded") {
       this.say("You wounded the bear. It is not running away. It is coming for you. Shoot straight or run like you mean it.", "bad", true);
@@ -449,14 +420,13 @@ export class HuntGlue {
       this.lastKill = { kind: "bear", x: b.x, z: b.z, t: performance.now() / 1000 };
       this.o.blood.splat(b.x, b.z, 0.5);
       // was: `&& b.wound < 7`, which is never true here (a bear dies at wound >= BEAR_KILL = 13), so every bear
-      // was poached and the "self-defence" verdict (and the bear leaderboard) could not be reached
       const selfDefence = this.bearCharged.has(b) && !this.bearShotFirst.has(b);
-      this.bearCharged.delete(b); // the pool slot is reused for the next bear
+      this.bearCharged.delete(b);
       this.bearShotFirst.delete(b);
       this.log.push(selfDefence ? "bear selfdefence" : "bear poached");
       if (selfDefence) {
         this.heat(10, "shooting a bear (self-defence: reported)");
-        reportScore("hunt.bear", b.kg, "it charged first"); // the only bear that counts
+        reportScore("hunt.bear", b.kg, "it charged first");
         this.say(
           `The bear is down: ${fmtKg("bear", b.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`,
           "info",
@@ -509,9 +479,6 @@ export class HuntGlue {
     );
   }
 
-  // ------------------------------------------------------------------ the Erä-Pöllö counter / restaurants
-
-  /** main.ts passes counter / venue menus through here (after crime.extendMenu). */
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
     const s = this.o.getState();
     const extra: MenuEntry[] = [];
@@ -557,7 +524,6 @@ export class HuntGlue {
     return v?.kind === "restaurant" || sub === "restaurant";
   }
 
-  /** A menu pick: true if it was ours. */
   onPick(e: MenuEntry): boolean {
     if (!e.id.startsWith("hunt:")) return false;
     const s = this.o.getState();
@@ -615,8 +581,6 @@ export class HuntGlue {
     return true;
   }
 
-  // ------------------------------------------------------------------ online
-
   private net: Net | null = null;
   connectNet(net: Net): void {
     this.net = net;
@@ -633,16 +597,13 @@ export class HuntGlue {
     };
   }
 
-  // ------------------------------------------------------------------ per frame (HUD, trophy selfies)
-
   update(): void {
     const s = this.o.getState();
     const f = this.o.npcs.forest;
     const gun = this.o.guns.drawn(s);
-    // a bear you shot before it ever charged you: no self-defence later
     for (const b of this.o.npcs.bears.list) {
       if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
-      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b); // gone: the next bear in this slot starts clean
+      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b);
     }
     const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";
@@ -652,7 +613,6 @@ export class HuntGlue {
       this.hud.style.display = show && (lic || this.d.meat > 0) ? "block" : "none";
       this.hud.innerHTML = [lic, f.joinedHunt() ? "hunting party" : "", this.d.meat > 0 ? `game ${this.d.meat} kg` : ""].filter(Boolean).join(" · ");
     }
-    // Frostagram: a selfie with your kill
     const shot = this.o.lastShot?.() ?? null;
     if (shot && shot !== this.lastShot && this.lastKill) {
       const k = this.lastKill;
@@ -672,19 +632,15 @@ export class HuntGlue {
     this.lastShot = shot;
   }
 
-  // ------------------------------------------------------------------ debug (window.__levi.hunt)
-
   debug(): Record<string, unknown> {
     return { ...this.d, licensed: this.licensed, moosePermit: this.moosePermit, joined: !!this.o.npcs.forest.joinedHunt(), log: this.log.slice(-12) };
   }
-  /** debug: licence (and moose permit) for today, for free */
   licence(moose = false): void {
     this.d.card = true;
     this.d.permitDay = this.day();
     if (moose) this.d.mooseDay = this.day();
     this.save();
   }
-  /** debug: clear the licence / meat */
   reset(): void {
     this.d = { card: false, permitDay: -1, mooseDay: -1, meat: 0, pelts: 0, kills: {} };
     this.save();

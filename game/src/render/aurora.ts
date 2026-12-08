@@ -1,8 +1,4 @@
 // Northern lights: folded curtains low over the northern sky (towards -z), animated entirely in shaders.
-// Each curtain is a strip on a sky sphere (radius 80, drawn at the far plane by the sky group); the
-// vertex shader sways and folds it, the fragment shader draws the ragged bright lower edge, the vertical
-// rays drifting along the curtain, and the green -> violet colour with height.
-// Low quality: fewer segments, two curtains, a single noise octave.
 import * as THREE from "three";
 
 const R = 80;
@@ -14,7 +10,6 @@ interface Curtain {
   /** base elevation (radians) and height (radians) */
   base: number;
   height: number;
-  /** fold amplitude (fraction of R) and number of folds */
   fold: number;
   freq: number;
 }
@@ -36,7 +31,7 @@ export class Aurora {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uStrength: { value: 1 }, uActivity: { value: 0.8 } },
       defines: low ? { AURORA_LOW: 1 } : {},
-      vertexShader: /* glsl */ `
+      vertexShader: `
         attribute vec4 curtain; // a0, a1, base, height
         attribute vec3 shape;   // fold, freq, index
         uniform float uTime;
@@ -64,7 +59,7 @@ export class Aurora {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_Position.z = gl_Position.w * 0.999999;
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: `
         uniform float uTime, uStrength, uActivity;
         varying vec2 vUv;
         varying float vIdx;
@@ -133,7 +128,7 @@ export class Aurora {
   private geometry(): THREE.BufferGeometry {
     const list = this.low ? CURTAINS.slice(0, 2) : CURTAINS;
     const segs = this.low ? 64 : 180;
-    const rows = this.low ? 1 : 3; // a few rows so the vertical profile isn't stretched across 2 vertices
+    const rows = this.low ? 1 : 3;
     const pos: number[] = [],
       uv: number[] = [],
       cur: number[] = [],
@@ -143,7 +138,7 @@ export class Aurora {
       const start = pos.length / 3;
       for (let i = 0; i <= segs; i++) {
         for (let j = 0; j <= rows; j++) {
-          pos.push(0, 0, 0); // placed in the vertex shader
+          pos.push(0, 0, 0);
           uv.push(i / segs, j / rows);
           cur.push(c.a0, c.a1, c.base, c.height);
           shp.push(c.fold, c.freq, k);
@@ -166,7 +161,6 @@ export class Aurora {
     return g;
   }
 
-  /** Switch between the simple (low tier) and full curtains. */
   setLow(low: boolean): void {
     if (low === this.low) return;
     this.low = low;
@@ -178,11 +172,9 @@ export class Aurora {
 
   /** strength: visible amount 0..1 (already includes darkness / clouds); activity 0..1 shapes the colours. */
   update(dt: number, strength: number, activity: number): void {
-    // more active = faster motion
     this.time += dt * (0.6 + 0.9 * activity);
     const u = this.mat.uniforms;
     u.uTime.value = this.time;
-    // slow breathing, plus brief brightenings during strong activity
     const s = this.time;
     const breathe = 0.7 + 0.3 * Math.sin(s * 0.05) * Math.sin(s * 0.13 + 1.0);
     const surge = activity > 0.6 ? 1 + 0.5 * Math.max(0, Math.sin(s * 0.021) * Math.sin(s * 0.17)) : 1;

@@ -1,5 +1,4 @@
 // New low-poly prototypes for the open-area dressing (front = +z, x along the long side). Same style as
-// props.ts / yards.ts: flat vertex colours, snow caps on everything, merged into the props' chunk meshes.
 import * as THREE from "three";
 import { C, Proto, box, cyl, deform, rod, sphere, type Part } from "../mesh";
 import { rng } from "../util";
@@ -16,7 +15,6 @@ const DARK = C("#1d1f22");
 const ICE = C("#cfe6f3");
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pt = (geo: THREE.BufferGeometry, color: THREE.Color): Part => ({ geo, color });
-/** Plain box with optional rotation about its own centre and segments (for lumpy snow). */
 function bx(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, seg?: number[]): THREE.BufferGeometry {
   const g = seg ? new THREE.BoxGeometry(w, h, d, seg[0], seg[1], seg[2]) : new THREE.BoxGeometry(w, h, d);
   if (rx) g.rotateX(rx);
@@ -26,7 +24,6 @@ function bx(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0
 }
 const lumpy = (g: THREE.BufferGeometry, s: number, k = 0.05) => deform(g, (v) => v.multiplyScalar(1 + k * Math.sin(v.x * 7 + s) * Math.sin(v.z * 6 + s * 2)));
 
-/** Stump stool with a reindeer hide on top (seat 0.45 m). */
 export function hideStoolProto(seed: number): Proto {
   const r = rng(seed);
   const hide = r() < 0.5 ? HIDE : HIDE_L;
@@ -51,7 +48,6 @@ export function barrelTableProto(): Proto {
   ]);
 }
 
-/** Split firewood stack on two rails (2 x 1.1 m), front = log ends. */
 export function logStackProto(seed: number): Proto {
   const r = rng(seed);
   const p: Part[] = [pt(box(2.0, 1.0, 0.45, 0, 0.55, 0), C("#5b4129"))];
@@ -79,7 +75,6 @@ export function lightPostProto(): Proto {
   ]);
 }
 
-/** Outdoor wood-fired hot tub (r 1.05, rim 0.95 m) with a step and a lid leaning on it; front (+z) = step side. */
 export function hotTubProto(): Proto {
   const p: Part[] = [];
   const n = 16;
@@ -106,22 +101,21 @@ export function hotTubProto(): Proto {
       ),
     );
   }
-  p.push(pt(cyl(1.0, 1.0, 0.04, 16, 0, 0.82, 0), C("#2e6f7a"))); // water (bright teal so it reads at night too)
-  p.push(pt(cyl(0.13, 0.13, 1.6, 6, 0.72, 1.3, -0.72), DARK)); // stove pipe
+  p.push(pt(cyl(1.0, 1.0, 0.04, 16, 0, 0.82, 0), C("#2e6f7a")));
+  p.push(pt(cyl(0.13, 0.13, 1.6, 6, 0.72, 1.3, -0.72), DARK));
   p.push(pt(cyl(0.16, 0.16, 0.06, 6, 0.72, 2.12, -0.72), SNOW));
-  p.push(pt(box(0.9, 0.3, 0.5, 0, 0.15, 1.35), WOOD_L)); // step
+  p.push(pt(box(0.9, 0.3, 0.5, 0, 0.15, 1.35), WOOD_L));
   p.push(pt(lumpy(bx(0.95, 0.1, 0.5, 0, 0.33, 1.35, 0, 0, 0, [2, 1, 1]), 2), SNOW));
-  p.push(pt(bx(1.7, 0.08, 1.3, -1.55, 0.62, 0.0, 0, 0, 1.15), WOOD_D)); // lid leaning on the side
+  p.push(pt(bx(1.7, 0.08, 1.3, -1.55, 0.62, 0.0, 0, 0, 1.15), WOOD_D));
   p.push(
     pt(
       deform(sphere(1.6, 10, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.14, v.z)),
       SNOW2,
     ),
-  ); // trodden snow ring
+  );
   return new Proto(p);
 }
 
-/** Kids' slide: ladder, platform, chute (3.2 m long, along +z), all snow-capped. Paint = the chute colour. */
 export function slideProto(paint: THREE.Color): Proto {
   const p: Part[] = [];
   for (const x of [-0.3, 0.3]) {
@@ -140,7 +134,6 @@ export function slideProto(paint: THREE.Color): Proto {
   return new Proto(p);
 }
 
-/** Small outdoor rink: flat ice sheet (w x d) inside 0.55 m boards with a gate gap on the +z side (gap at x 0). */
 export function rinkProto(w: number, d: number, gate: number): Proto {
   const p: Part[] = [pt(box(w, 0.06, d, 0, 0.03, 0), ICE)];
   const hb = 0.55,
@@ -175,7 +168,7 @@ export function rinkProto(w: number, d: number, gate: number): Proto {
         ),
         SNOW,
       ),
-    ); // ploughed snow outside the boards
+    );
   };
   side(w, 0, -d / 2, 0);
   const seg = (w - gate) / 2;
@@ -183,12 +176,10 @@ export function rinkProto(w: number, d: number, gate: number): Proto {
   side(seg, gate / 2 + seg / 2, d / 2, 0);
   side(d, -w / 2, 0, Math.PI / 2);
   side(d, w / 2, 0, Math.PI / 2);
-  // painted centre line and circle under the ice
   p.push(pt(box(0.12, 0.065, d - 0.4, 0, 0.032, 0), C("#d84a4a")));
   p.push(pt(new THREE.RingGeometry(1.4, 1.52, 16).rotateX(-Math.PI / 2).translate(0, 0.066, 0), C("#3a6fd0")));
   return new Proto(p);
 }
-/** World-space footprint pieces of rinkProto's boards in its frame: [lx, lz, hw, hd] each. */
 export function rinkBoards(w: number, d: number, gate: number): [number, number, number, number][] {
   const seg = (w - gate) / 2;
   return [
@@ -200,7 +191,6 @@ export function rinkBoards(w: number, d: number, gate: number): [number, number,
   ];
 }
 
-/** Notice board on two posts with a snow-capped roof (village info board, no text). */
 export function noticeBoardProto(): Proto {
   const p: Part[] = [];
   for (const x of [-0.75, 0.75]) p.push(pt(box(0.1, 2.1, 0.1, x, 1.05, 0), WOOD_D));
@@ -212,7 +202,6 @@ export function noticeBoardProto(): Proto {
   return new Proto(p);
 }
 
-/** Half-built snow wall: a short row of packed blocks, one being carried in a toboggan. */
 export function snowWallProto(seed: number): Proto {
   const r = rng(seed);
   const p: Part[] = [];
@@ -224,31 +213,21 @@ export function snowWallProto(seed: number): Proto {
   return new Proto(p);
 }
 
-// ---------------------------------------------------------------- (yards2) cabin-yard and plaza pieces
-
-/** Closed market hut / kiosk (2.4 x 2.0 m, 2.7 m): shutter down over the counter (+z), sign board above it. */
 export function kioskProto(seed: number): Proto {
   const r = rng(seed);
   const wall = [C("#8b2b22"), C("#2f5a3a"), C("#6b4a30"), C("#24456e")][Math.floor(r() * 4)];
-  const p: Part[] = [
-    pt(box(2.4, 2.15, 2.0, 0, 1.075, 0), wall),
-    pt(box(2.5, 0.12, 2.1, 0, 0.06, 0), WOOD_D),
-    pt(box(2.1, 0.08, 0.35, 0, 0.98, 1.12), WOOD_L), // counter ledge
-  ];
-  // roller shutter: thin grey slats over the hatch
+  const p: Part[] = [pt(box(2.4, 2.15, 2.0, 0, 1.075, 0), wall), pt(box(2.5, 0.12, 2.1, 0, 0.06, 0), WOOD_D), pt(box(2.1, 0.08, 0.35, 0, 0.98, 1.12), WOOD_L)];
   for (let i = 0; i < 7; i++) p.push(pt(box(1.9, 0.12, 0.04, 0, 1.12 + i * 0.13, 1.02), i % 2 ? C("#9aa3ab") : C("#8a939b")));
   p.push(pt(box(2.0, 0.12, 0.12, 0, 2.06, 1.04), METAL));
-  // pitched roof with eaves + snow
   for (const s of [-1, 1]) {
     p.push(pt(bx(1.45, 0.07, 2.4, s * 0.62, 2.45, 0, 0, 0, -s * 0.5), WOOD_D));
     p.push(pt(lumpy(bx(1.42, 0.16, 2.36, s * 0.64, 2.55, 0, 0, 0, -s * 0.5, [3, 1, 3]), seed + s, 0.04), SNOW));
   }
-  p.push(pt(box(2.3, 0.6, 0.06, 0, 2.3, 1.02), wall)); // gable / sign backing
-  p.push(pt(lumpy(bx(2.8, 0.3, 0.9, 0, 0.12, 1.5, 0, 0, 0, [3, 1, 2]), seed, 0.08), SNOW2)); // drift at the front
+  p.push(pt(box(2.3, 0.6, 0.06, 0, 2.3, 1.02), wall));
+  p.push(pt(lumpy(bx(2.8, 0.3, 0.9, 0, 0.12, 1.5, 0, 0, 0, [3, 1, 2]), seed, 0.08), SNOW2));
   return new Proto(p);
 }
 
-/** Car under a fitted tarp, snowed in (1.9 x 4.3 m, 1.5 m), front = +z. */
 export function tarpCarProto(seed: number): Proto {
   const r = rng(seed);
   const tarp = [C("#3a5f8a"), C("#5b6168"), C("#4a5a3a"), C("#7a7f86")][Math.floor(r() * 4)];
@@ -264,11 +243,10 @@ export function tarpCarProto(seed: number): Proto {
   for (const x of [-0.8, 0.8]) for (const z of [-1.35, 1.35]) p.push(pt(cyl(0.32, 0.32, 0.18, 8, x, 0.32, z).rotateZ(0), DARK));
   p.push(pt(rod(V(-0.95, 0.5, -1.0), V(0.95, 0.5, -1.0), 0.015, 3), C("#d8c070")), pt(rod(V(-0.95, 0.5, 1.0), V(0.95, 0.5, 1.0), 0.015, 3), C("#d8c070")));
   p.push(pt(lumpy(deform(sphere(1.0, 9, 4), (v) => v.set(v.x * 0.85, Math.max(v.y, 0) * 0.32, v.z * 1.6)).translate(0, 1.5, -0.1), seed, 0.08), SNOW));
-  p.push(pt(lumpy(bx(2.4, 0.45, 1.0, 0.1, 0.18, 1.9, 0, 0.2, 0, [3, 1, 2]), seed + 1, 0.1), SNOW2)); // drift against the bumper
+  p.push(pt(lumpy(bx(2.4, 0.45, 1.0, 0.1, 0.18, 1.9, 0, 0.2, 0, [3, 1, 2]), seed + 1, 0.1), SNOW2));
   return new Proto(p);
 }
 
-/** Rotary clothes dryer with frozen laundry (r 1.4, 1.9 m). */
 export function dryerProto(seed: number): Proto {
   const r = rng(seed);
   const p: Part[] = [pt(cyl(0.035, 0.035, 1.9, 5, 0, 0.95, 0), METAL)];
@@ -293,7 +271,7 @@ export function dryerProto(seed: number): Proto {
     const w = 0.3 + r() * 0.35,
       h = 0.35 + r() * 0.4;
     p.push(pt(bx(w, h, 0.03, P.x, P.y - h / 2, P.z, 0, yaw, (r() - 0.5) * 0.15), cols[Math.floor(r() * cols.length)]));
-    p.push(pt(bx(w, 0.03, 0.05, P.x, P.y + 0.01, P.z, 0, yaw), SNOW)); // frost on the top edge
+    p.push(pt(bx(w, 0.03, 0.05, P.x, P.y + 0.01, P.z, 0, yaw), SNOW));
   }
   p.push(
     pt(
@@ -304,7 +282,6 @@ export function dryerProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Snow shovel stuck in the snow, handle up. */
 export function shovelProto(seed: number): Proto {
   const col = [C("#d12a2a"), C("#1f5fd1"), C("#2a2a2a"), C("#f2c200")][seed % 4];
   return new Proto([
@@ -314,7 +291,6 @@ export function shovelProto(seed: number): Proto {
   ]);
 }
 
-/** Kids' igloo (r 1.35, 1.3 m) with an entrance tunnel along +z. */
 export function iglooProto(seed: number): Proto {
   const dome = deform(new THREE.SphereGeometry(1.35, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), (v) => {
     const ring = Math.floor((v.y / 1.35) * 5);
@@ -328,7 +304,6 @@ export function iglooProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Bird feeder on a post, a couple of bullfinches on the perch. */
 export function feederProto(seed: number): Proto {
   const r = rng(seed);
   const p: Part[] = [
@@ -347,7 +322,6 @@ export function feederProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Sauna-side kit: a wooden bucket with a ladle and a body-shaped hollow in the snow (the heap is a snow pile). */
 export function saunaKitProto(): Proto {
   return new Proto([
     pt(cyl(0.2, 0.16, 0.3, 9, 0, 0.15, 0), C("#a8784a")),
@@ -360,7 +334,6 @@ export function saunaKitProto(): Proto {
   ]);
 }
 
-/** Snowmobile under a fitted cover, skis peeking out at the front (+z), 1.1 x 2.9 m. */
 export function sledCoverProto(seed: number): Proto {
   const r = rng(seed);
   const cover = [C("#262a30"), C("#3a3f46"), C("#4a2a2a"), C("#22324a")][Math.floor(r() * 4)];
@@ -379,19 +352,16 @@ export function sledCoverProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Snow sculpture on a packed plinth: a seated bear or a reindeer, carved from blocks (1.9 m). */
 export function sculptureProto(seed: number): Proto {
   const p: Part[] = [pt(lumpy(bx(1.5, 0.45, 1.1, 0, 0.225, 0, 0, 0, 0, [3, 1, 2]), seed, 0.03), SNOW2)];
   const L = (g: THREE.BufferGeometry, s: number) => lumpy(g, s, 0.06);
   if (seed % 2) {
-    // bear
     p.push(pt(L(deform(sphere(0.55, 9, 6), (v) => v.set(v.x, v.y * 1.15, v.z * 0.9)).translate(0, 0.95, 0), seed), SNOW));
     p.push(pt(L(sphere(0.33, 8, 5, 0, 1.68, 0.05), seed + 1), SNOW));
     p.push(pt(sphere(0.13, 6, 4, 0, 1.62, 0.32), SNOW), pt(sphere(0.04, 5, 3, 0, 1.65, 0.45), DARK));
     for (const x of [-0.22, 0.22]) p.push(pt(sphere(0.1, 6, 4, x, 1.95, 0), SNOW), pt(sphere(0.035, 5, 3, x * 0.55, 1.76, 0.3), DARK));
     for (const x of [-0.3, 0.3]) p.push(pt(L(deform(sphere(0.2, 6, 4), (v) => v.set(v.x, v.y, v.z * 1.6)).translate(x, 0.55, 0.45), seed + 3), SNOW));
   } else {
-    // reindeer
     p.push(pt(L(deform(sphere(0.5, 9, 6), (v) => v.set(v.x * 0.75, v.y * 0.75, v.z * 1.35)).translate(0, 1.0, 0), seed), SNOW));
     for (const x of [-0.22, 0.22]) for (const z of [-0.4, 0.4]) p.push(pt(cyl(0.08, 0.1, 0.6, 6, x, 0.6, z), SNOW));
     p.push(pt(rod(V(0, 1.1, 0.55), V(0, 1.55, 0.8), 0.14, 6), SNOW));
@@ -406,7 +376,6 @@ export function sculptureProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Half-buried drift (for an abandoned pulkka / sledge). */
 export function driftProto(seed: number): Proto {
   return new Proto([
     pt(
@@ -420,7 +389,6 @@ export function driftProto(seed: number): Proto {
   ]);
 }
 
-/** Low ploughed bank along a path edge (2.6 x 0.9 m, 0.35 m high), long side along x. */
 export function lowBankProto(seed: number): Proto {
   return new Proto([
     pt(
@@ -434,7 +402,6 @@ export function lowBankProto(seed: number): Proto {
   ]);
 }
 
-/** Cheap snow lantern (lumilyhty, 0.95 m) for the long lantern rows; the candle glow is the yards.ts glow proto. */
 export function lanternLiteProto(): Proto {
   const g = deform(new THREE.CylinderGeometry(0.14, 0.46, 0.95, 7, 2, true).translate(0, 0.47, 0), (v) => {
     const s = 1 + 0.08 * Math.sin(Math.atan2(v.x, v.z) * 3 + v.y * 9);

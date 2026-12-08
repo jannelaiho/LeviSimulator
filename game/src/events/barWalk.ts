@@ -14,32 +14,23 @@ import type { Pt, World } from "../types";
 import { attach, dijkstra, roadGraph, trace } from "./busRoute";
 import { Path } from "./path";
 
-/** members walk alternating this far either side of the way */
 const LAT = 0.6;
 /** metres over which a member walks from the ring into the file (and back at the next bar) */
 const EASE = 3;
-/** a body's radius, with a little to spare */
 const BODY = 0.45;
-/** clear radius around a stop: the ring or the file easing out of it, plus a body. A troupe's ring fits inside. */
 const STOP_CLEAR = EASE + LAT + BODY;
-/** clear half-width from a stop to its road: the file's side offset plus a body */
 const WAY_CLEAR = LAT + BODY;
 
-/** A group's make-up and pace. Per member (0 = the leader): */
 export interface Troupe {
   n: number;
-  /** minutes standing at each bar */
   dwell: number;
   /** walking pace, metres per game minute (a game minute is a real second) */
   pace: number;
   /** metres behind the leader in the file */
   back: Float64Array;
-  /** which side of the way in the file: -1, 0 (on it) or 1 */
   side: Int8Array;
-  /** place in the ring the group stands in at a bar: angle and radius round the stop */
   ang: Float64Array;
   ring: Float64Array;
-  /** the last member's distance behind the leader */
   tail: number;
 }
 
@@ -63,8 +54,6 @@ function troupe(
   return t;
 }
 
-/** The polttarit: the groom in front, six friends in a file 1.3 m apart; at a bar they stand round him. 22 minutes at
- * each bar, a brisk walk (2.4 m/s, just short of a jog) between them. */
 export const STAG = troupe(
   7,
   22,
@@ -75,9 +64,6 @@ export const STAG = troupe(
   (i) => (i === 0 ? 0 : 1.8),
 );
 
-/** The celebrity and twelve fans: at a bar the fans crowd round in three rings; walking, they follow in pairs. A
- * sighting (54 minutes) is spent holding court at one bar, then heading off along the road towards the next one at
- * the polttarit's pace. */
 export const ENTOURAGE = troupe(
   13,
   24,
@@ -89,20 +75,14 @@ export const ENTOURAGE = troupe(
 );
 
 export interface BarWalk {
-  /** where the group stands at each bar, in route order */
   stops: Pt[];
-  /** leg i: stops[i] to stops[(i + 1) % n] along the roads */
   legs: Path[];
-  /** room for the file's side offsets along each leg, left and right (see roomOf) */
   left: Float32Array[];
   right: Float32Array[];
-  /** per stop, the bar's door when a crowd can come out of it straight to the stop (else null) */
   doors: (Pt | null)[];
-  /** the walls the round was checked against */
   walls: Walls;
 }
 
-/** Circle of radius r swept from a to b clear of every footprint? */
 function clearWay(walls: Walls, a: Pt, b: Pt, r: number): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = Math.max(1, Math.ceil(L / 0.5));
@@ -110,11 +90,6 @@ function clearWay(walls: Walls, a: Pt, b: Pt, r: number): boolean {
   return true;
 }
 
-/**
- * The round for the bar doors in `route` (points just outside each door). Each stop is the clear spot nearest its
- * door with a clear straight way to the road network; each leg runs from stop to road, along the walkable roads
- * (shortest way) and off the road to the next stop.
- */
 export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWalk {
   const walls = wallsOf(w);
   const roads = w.features.roads ?? [];
@@ -126,16 +101,13 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
   }
   let far = 0;
   for (const p of route) far = Math.max(far, Math.hypot(p[0] - cx, p[1] - cz));
-  // roads a little past the farthest bar: enough for any sensible way between them, and Dijkstra stays quick
   const net = () => roadGraph(roads, ["main", "street", "path", "service"], cx, cz, far + 150, false);
-  // the stops: probing a candidate adds a node to its road in this graph, so the legs get fresh graphs below
   const probe = net();
   const stops: Pt[] = [];
   const linked: boolean[] = [];
   for (const d of route) {
     let stop: Pt = d,
       ok = false;
-    // nearest first: rings of candidate spots round the door front
     search: for (let r = 0; r <= 24; r += 1) {
       const k = r === 0 ? 1 : Math.max(8, Math.round(r * 4));
       for (let j = 0; j < k; j++) {
@@ -163,8 +135,6 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
       const n0 = g.x.length;
       const a = attach(g, stops[i][0], stops[i][1], 60),
         b = attach(g, stops[j][0], stops[j][1], 60);
-      // both ends on the same stretch of road: attach() links each to the stretch's ends only, so link them directly
-      // (else the way would run past the next stop to the stretch's end and back)
       const ea = g.adj[a],
         eb = g.adj[b];
       if (a >= n0 && b > a && ea[0] === eb[0] && ea[3] === eb[3]) {
@@ -176,7 +146,6 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
       if (Number.isFinite(r.dist[b])) for (const p of trace(g, r, b).pts) pts.push(p);
     }
     pts.push(stops[j]);
-    // drop points closer than 0.5 m (junction clusters, a stop on its road)
     const tidy: Pt[] = [pts[0]];
     for (let k = 1; k < pts.length; k++) {
       const q = tidy[tidy.length - 1];
@@ -200,28 +169,17 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
   return { stops, legs, left, right, doors: exits, walls };
 }
 
-/** A troupe coming out of a bar's door: the order they come out in and each one's way to its place in the ring. */
 interface ExitPlan {
   /** per member: metres the first one out has walked when this one steps out */
   lead: Float32Array;
-  /** per member: door to ring spot */
   way: Path[];
-  /** minutes until the last one is in its place */
   time: number;
 }
 /** metres between one and the next coming out of a door */
 const EXIT_GAP = 0.9;
-/** how far a member on its way keeps from a spot someone already stands on (about a body's width) */
 const SPOT_CLEAR = 0.9;
 const plans = new WeakMap<BarWalk, Map<Troupe, (ExitPlan | null)[]>>();
 
-/**
- * Plan troupe T coming out of stop k's door. The leader comes out first and goes to the stop; then the members
- * whose spots are farthest from the door, so nobody needs to pass a spot already taken. Each one goes straight to its
- * spot if it can, else round the outside of the ring (by one point beside its spot, or two), keeping SPOT_CLEAR from
- * every spot already taken and clear of walls. One steps out only once it will be in place after everyone before it,
- * so nobody still on the way passes a spot someone already stands on. null if some member has no such way.
- */
 function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
   const door = B.doors[k];
   if (!door) return null;
@@ -237,7 +195,6 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
   for (let i = 0; i < T.n; i++) maxR = Math.max(maxR, T.ring[i]);
   const taken: Pt[] = [];
   const way: Path[] = new Array(T.n);
-  // the way is clear: of walls past the doorway, and of every spot already taken
   const ok = (pts: Pt[]): boolean => {
     for (let s = 0; s + 1 < pts.length; s++) {
       const a = pts[s],
@@ -270,7 +227,6 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
     };
     consider([door, spot]);
     if (!best) {
-      // round the outside of the ring: a point just outside it beside the spot, reached straight or by one more point
       const R = maxR + SPOT_CLEAR + 0.1;
       const side: Pt = [st[0] + Math.cos(T.ang[i]) * R, st[1] + Math.sin(T.ang[i]) * R];
       for (const r of [R, R + 0.8])
@@ -283,17 +239,12 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
     if (!best) return null;
     way[i] = new Path(best);
     taken.push(spot);
-    // out after the one before, and in place after everyone before it: then nobody walking passes a spot taken
     lead[i] = Math.max(r ? lead[order[r - 1]] + EXIT_GAP : 0, done + 0.1 - way[i].total);
     done = lead[i] + way[i].total;
   }
   return { lead, way, time: done / T.pace };
 }
 
-/**
- * Plan troupe T coming out of every bar on round B. Planning is slow (hundreds of candidate ways per bar): do it at
- * load. Until it is done, nobody comes out of a door (exitTime is -1).
- */
 export function planExits(B: BarWalk, T: Troupe): void {
   let m = plans.get(B);
   if (!m) plans.set(B, (m = new Map()));
@@ -307,18 +258,10 @@ function exitPlan(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
   return plans.get(B)?.get(T)?.[k] ?? null;
 }
 
-/**
- * Minutes troupe T needs to come out of stop k's door into its ring; -1 if it cannot (no door, no clear way, or not
- * planned by planExits).
- */
 export function exitTime(B: BarWalk, T: Troupe, k: number): number {
   return exitPlan(B, T, k)?.time ?? -1;
 }
 
-/**
- * Member i of troupe T coming out of stop k's door, `t` minutes after the first one stepped out (see planExit).
- * Writes [x, z, dirX, dirZ]; returns 0 while still inside, 1 on its way, 2 once in its place in the ring.
- */
 export function barExit(B: BarWalk, T: Troupe, k: number, i: number, t: number, out: number[]): number {
   const plan = exitPlan(B, T, k);
   if (!plan) return 2;
@@ -333,10 +276,8 @@ export function barExit(B: BarWalk, T: Troupe, k: number, i: number, t: number, 
   return 1;
 }
 
-/** Minutes a troupe spends on leg i: standing at its start until the last member has walked to its end. */
 const legTime = (B: BarWalk, T: Troupe, i: number) => T.dwell + (B.legs[i].total + T.tail) / T.pace;
 
-/** Minutes for a troupe's whole round. */
 export function roundTime(B: BarWalk, T: Troupe): number {
   let t = 0;
   for (let i = 0; i < B.legs.length; i++) t += legTime(B, T, i);
@@ -345,10 +286,8 @@ export function roundTime(B: BarWalk, T: Troupe): number {
 
 const tmp = [0, 0, 0, 0];
 const tmp2 = [0, 0, 0, 0];
-/** half the chord the file's heading is taken over: the heading (and the side offsets) turn smoothly at corners */
 const CHORD = 1.5;
 
-/** Way point and heading at distance s along a leg: [x, z, dirX, dirZ] in tmp. */
 function wayAt(path: Path, s: number): number[] {
   path.at(s + CHORD, tmp2);
   const x1 = tmp2[0],
@@ -390,7 +329,6 @@ function roomOf(walls: Walls, path: Path): [Float32Array, Float32Array] {
   return room;
 }
 
-/** A member on `side` of the way at distance s along leg `leg`: writes [x, z, dirX, dirZ] to out. */
 function fileAt(B: BarWalk, leg: number, s: number, side: number, out: number[]): number[] {
   const w = wayAt(B.legs[leg], s);
   let lat = 0;
@@ -410,12 +348,6 @@ function fileAt(B: BarWalk, leg: number, s: number, side: number, out: number[])
 
 const fa = [0, 0, 0, 0];
 
-/**
- * Member i of troupe T at `t` minutes into its round, starting at stop `first`. Writes [x, z, dirX, dirZ, ringX,
- * ringZ]: dir is (0, 0) while the member stands in the ring round (ringX, ringZ), else the way it walks. Members
- * leave the ring in a straight line to their place in the file, walk the leg in file and fan out into the ring at
- * the next bar the same way.
- */
 export function barMember(B: BarWalk, T: Troupe, first: number, t: number, i: number, out: number[]): number[] {
   const n = B.stops.length;
   const cycle = roundTime(B, T);
@@ -469,7 +401,6 @@ export function barMember(B: BarWalk, T: Troupe, first: number, t: number, i: nu
   return out;
 }
 
-/** The first stop of a happening's round (seeded, as the straight-line round before it). */
 export function barFirst(B: BarWalk, seed: number): number {
   return Math.floor(seed * B.stops.length) % B.stops.length;
 }

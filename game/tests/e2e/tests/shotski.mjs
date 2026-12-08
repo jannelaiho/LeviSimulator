@@ -1,6 +1,4 @@
 // Shot ski (full graphics): outdoors, order a shot ski and let go with Q; indoors at the bar, order from the
-// menu, NPCs gather, the countdown starts. 13:00 comes from the debug world clock (online, state.time is locked
-// to the shared clock). Screenshots are taken on sim phases, not on timers.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -42,7 +40,6 @@ console.log("after Q:", JSON.stringify(after));
 check(!!gone && after.money < 500, `Q lets go before the countdown (run over, € ${after.money} left of 500)`);
 await page.waitForTimeout(1000);
 await shot(page, "q_letgo");
-// indoors at the bar
 await page.evaluate(() => {
   const L = window.__levi;
   const v = L.world.features.venues.find((q) => q.id === "v0");
@@ -77,21 +74,18 @@ await page.evaluate(() => {
   it.x = pt.x;
   it.z = pt.z;
 });
-// E at the counter opens the wheel (retry: E does nothing while the door fade is still running)
 let menu = null;
 for (let i = 0; i < 8 && !menu; i++) {
   await page.keyboard.press("KeyE");
   menu = await until(page, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.length, null, 1000);
 }
 check(!!menu, `bar wheel open (${menu} slots)`);
-// the shot ski is in the Party group: open the group, then choose it (number keys)
 const party = await page.evaluate(() => window.__levi.choice.info.ids.indexOf("group:party"));
 if (party >= 0) await page.keyboard.press(`Digit${party + 1}`);
 await until(page, () => window.__levi.choice.info.ids.includes("shotski"), null, 2000);
 const ski = await page.evaluate(() => window.__levi.choice.info.ids.indexOf("shotski"));
 check(ski >= 0, `the shot ski is on the wheel (${JSON.stringify(await page.evaluate(() => window.__levi.choice.info.labels))})`);
 await page.keyboard.press(ski === 9 ? "Digit0" : `Digit${ski + 1}`);
-// gather: NPCs walk over; Q can still let go
 const gather = await until(page, () => window.__levi.state.shotski?.run?.phase === "gather", null, 5000);
 check(!!gather, "indoors: shot ski ordered from the menu (gathering)");
 const pr = await until(
@@ -123,7 +117,6 @@ await page.waitForTimeout(300);
 await shot(page, "gather");
 console.log("indoor prompt while gathering:", pr);
 check(/Let go of the shot ski/.test(pr ?? ""), "while gathering the prompt offers 'Q: Let go of the shot ski'");
-// countdown
 const count = await until(page, () => window.__levi.state.shotski?.run?.phase === "count", null, 8000);
 await page.evaluate(() => {
   const L = window.__levi;

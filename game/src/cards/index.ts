@@ -57,17 +57,11 @@ export interface CardsOptions {
   toast: (text: string, kind?: "info" | "good" | "bad", after?: boolean, life?: number) => void; // after: waits for a clear screen; life: ms on screen
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
-  /** the leaderboards' personal bests of a character, so an old record doesn't count as a new one */
   pbs?: (charId: string) => Record<string, { v: number }>;
-  /** false while the HUD hides its toasts (start-up): the "pack earned" toast waits for it */
   toastReady?: () => boolean;
-  /** the HUD root: unopened-pack badges / chip (./nudge.ts) */
   hudRoot?: HTMLElement;
-  /** a HUD toast with markup / a tap action (the "open it now" offer) */
   notice?: (t: Toast) => void;
-  /** open the phone on the Bufo Album */
   openAlbum?: () => void;
-  /** busy in a way the state does not show (riding a reindeer): no offer now */
   busy?: () => boolean;
 }
 
@@ -78,7 +72,6 @@ interface Pickup {
   mesh?: THREE.Object3D;
 }
 
-/** the parts of a crime command (src/sim/crime.ts CrimeCommand) the robbery packs look at */
 interface CrimeLike {
   a: string;
   crime?: boolean;
@@ -93,24 +86,19 @@ export class Cards {
   private loading: Promise<Album> | null = null;
   private pickups: Pickup[] = [];
   private earnedN = 0;
-  /** unopened-pack badges and the first-pack how-to */
   private nudge: PackNudge | null = null;
   private fullN = 0;
-  /** performance.now() when the pending "pack earned" toast is due (0 = none); real time, so a paused game still shows it */
   private toastAt = 0;
   private saveT = 0;
   private t = 0;
   private packMat: THREE.MeshStandardMaterial | null = null;
-  /** tests / debug: every pack earned and why */
   readonly log: string[] = [];
-  /** the robbery roll (tests may replace it) */
   rng: () => number = Math.random;
 
   constructor(private o: CardsOptions) {
     const ids = o.charIds?.();
     if (ids && ids.length) this.store.keepOnly(ids);
     onScore((r) => this.onReport(r.board, r.value));
-    // darts / bar games / mölkky report their end as a command to the sim: listen on the queue
     const push = o.commands.push.bind(o.commands);
     o.commands.push = (...cs: Command[]) => {
       for (const c of cs) this.onCommand(c);
@@ -126,9 +114,6 @@ export class Cards {
     return c ? this.store.of(c.id) : null;
   }
 
-  // ------------------------------------------------------------------ earning
-
-  /** Give a pack (if the reason's cooldown allows). Returns true if one was given. */
   give(reason: string, cooldownMs = 0, quiet = false): boolean {
     const c = this.mine();
     if (!c) return false;
@@ -144,14 +129,13 @@ export class Cards {
     }
     c.packs++;
     c.earned++;
-    if (quiet) return (this.store.touch(), true); // the caller tells the player (a line in the robbery's own loot text)
+    if (quiet) return (this.store.touch(), true);
     this.earnedN++;
-    this.toastAt ||= performance.now() + 1200; // several reasons at once (a PB at the end of a race) share one toast
+    this.toastAt ||= performance.now() + 1200;
     this.store.touch();
     return true;
   }
 
-  /** Quietly add up to n packs (claimed achievement rewards, src/achievements): no toast, no cooldown. Returns how many fit under MAX_PACKS. */
   grantPacks(n: number): number {
     const c = this.mine();
     const k = c ? Math.max(0, Math.min(Math.floor(n), MAX_PACKS - c.packs)) : 0;
@@ -165,7 +149,7 @@ export class Cards {
   }
 
   private onReport(board: string, value: number): void {
-    if (board.startsWith("cards.") || board.startsWith("achv.") || board.startsWith("daily.")) return; // nor is a challenge streak // achievement points are not a personal best worth a pack
+    if (board.startsWith("cards.") || board.startsWith("achv.") || board.startsWith("daily.")) return;
     const c = this.mine();
     const def = boardOf(board);
     if (!c || !def || !(value >= def.min && value <= def.max)) return;
@@ -195,17 +179,16 @@ export class Cards {
     let rich = false;
     if (cmd.a === "gain") {
       if (!cmd.crime || typeof cmd.text !== "string") return;
-      if (!/^robbing a knocked-out /.test(cmd.reason ?? "") && cmd.reason !== "pickpocketing") return; // not "robbing <player>"
+      if (!/^robbing a knocked-out /.test(cmd.reason ?? "") && cmd.reason !== "pickpocketing") return;
       if (/rob a child/.test(cmd.text)) return;
       rich = /tourist|party animal/.test(cmd.text);
     } else if (cmd.a === "till") {
-      // the sim decides the hold-up: it pays out only with a weapon and a till not emptied in the last day
       const s = this.o.getState();
       const until = s.crime?.tills[cmd.venueId ?? ""];
       if (!s.crime?.weapon || (until !== undefined && s.time < until)) return;
     } else return;
     const c = this.mine();
-    if (!c || c.packs >= MAX_PACKS) return; // a full bag: no pack, and no word about it
+    if (!c || c.packs >= MAX_PACKS) return;
     if (this.rng() >= (rich ? ROB_P_RICH : ROB_P)) return;
     const d = day(this.o.getState());
     if (!c.rob || c.rob.d !== d) c.rob = { d, n: 0 };
@@ -215,15 +198,12 @@ export class Cards {
     if (cmd.a === "gain") cmd.text += " Tucked behind it: a sealed bufo card pack.";
   }
 
-  /** Seed "best" from the leaderboards' personal bests (once per character and session). */
   private seeded = new Set<string>();
   private seed(id: string, c: CharCards): void {
     if (this.seeded.has(id)) return;
     this.seeded.add(id);
     for (const [b, pb] of Object.entries(this.o.pbs?.(id) ?? {})) if (c.best[b] === undefined && Number.isFinite(pb.v)) c.best[b] = pb.v;
   }
-
-  // ------------------------------------------------------------------ per frame
 
   update(dt: number, state: SimState, playing: boolean): void {
     this.t += dt;
@@ -233,20 +213,17 @@ export class Cards {
     this.nudge?.update(dt, c?.packs ?? 0, state, playing);
     if (!c || !ch) return;
     this.seed(ch.id, c);
-    // a new game day: a free pack (also the first time you play)
     const d = day(state);
     if (d !== c.day) {
       c.day = d;
       this.give(`day:${d}`);
     }
-    // first visit to a venue
     const p = state.player;
     const vid = state.interior?.id.split(":")[0] ?? (p.mode === "inside" ? p.venueId : null);
     if (vid && !c.ven.includes(vid) && this.o.world.features.venues.some((v) => v.id === vid)) {
       c.ven.push(vid);
       this.give(`venue:${vid}`);
     }
-    // hidden packs
     if (!state.interior)
       for (let i = 0; i < this.pickups.length; i++) {
         const k = this.pickups[i];
@@ -258,8 +235,6 @@ export class Cards {
     if (this.toastAt && performance.now() >= this.toastAt && (this.o.toastReady?.() ?? true)) {
       this.toastAt = 0;
       // after: never on top of another toast (the day-1 pack came with the intro's ski hint). Calm: the
-      // "open it now" offer; busy (skiing, driving, riding, a weapon, a fight, a minigame…): the short notice now and
-      // the offer once when you next come to rest
       if (this.earnedN && this.canOffer(state)) this.offer(c.packs);
       else if (this.earnedN) {
         this.o.toast(this.earnedN > 1 ? `${this.earnedN} card packs earned` : "Card pack earned", "good", true);
@@ -267,7 +242,6 @@ export class Cards {
       } else if (this.fullN) this.o.toast(`Card pack bag full (${MAX_PACKS}): open some`, "info", true);
       this.earnedN = this.fullN = 0;
     }
-    // the offer held back while busy: once, when calm and nothing else is being said
     if (this.offerLater && c.packs > 0 && (this.offerT += dt) > 1) {
       this.offerT = 0;
       if (this.canOffer(state) && !document.querySelector(".toast:not(.out)")) {
@@ -303,7 +277,6 @@ export class Cards {
     }
   }
 
-  /** a small foil pack with the frog on it, slowly turning above the snow */
   private packMesh(): THREE.Object3D {
     if (!this.packMat) {
       const cv = document.createElement("canvas");
@@ -347,11 +320,8 @@ export class Cards {
     return m;
   }
 
-  // ------------------------------------------------------------------ shop
-
-  /** venue / counter menus: the village shop sells packs */
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
-    if (sub !== "shop" && sub !== "checkout") return entries; // the shop door menu, or the walk-in shop's checkout
+    if (sub !== "shop" && sub !== "checkout") return entries;
     return [...entries, { kind: "action", id: "cards:buy", label: "Bufo card pack (3 cards)", short: "Bufo card pack", price: PACK_PRICE }];
   }
 
@@ -372,10 +342,6 @@ export class Cards {
     return true;
   }
 
-  // ------------------------------------------------------------------ the album (lazy)
-
-  // ------------------------------------------------------------------ (fix3) "open it now"
-
   private offerLater = false;
   private offerT = 0;
 
@@ -383,11 +349,6 @@ export class Cards {
     return !!this.o.openAlbum && !!this.nudge && this.nudge.calm(s, this.o.busy?.() ?? false);
   }
 
-  /**
-   * The pack offer in the bottom text area: "Card pack! O Open now" (touch: tap it). O, the phone key, opens the phone
-   * straight into the pack opening while the offer is on screen (phone.onOpenKey → takeOffer); the first one ever
-   * also says where packs live. Ignored, it fades; the badge and the reminder pulse stay.
-   */
   private offer(n: number): void {
     const touch = document.documentElement.classList.contains("touch");
     const first = this.nudge?.firstSeen() ?? false;
@@ -400,7 +361,6 @@ export class Cards {
     this.nudge?.pulse();
   }
 
-  /** phone.onOpenKey: O while the offer shows = straight into the pack opening. */
   takeOffer(): boolean {
     const t = document.querySelector<HTMLElement>(".toast.act:not(.out)");
     if (!t || (this.mine()?.packs ?? 0) <= 0) return false;
@@ -409,7 +369,6 @@ export class Cards {
     return true;
   }
 
-  /** Open the phone on the Bufo Album and start tearing the first pack (the view offers the next ones). */
   openNow(): void {
     if (!this.o.openAlbum || (this.mine()?.packs ?? 0) <= 0) return;
     this.offerLater = false;
@@ -452,7 +411,6 @@ export class Cards {
     };
   }
 
-  /** Keys while the pack opening view is up (called first in controls.onPress). True = used. */
   onKey(code: string, e: KeyboardEvent): boolean {
     return this.album?.overlayKey(code, e) ?? false;
   }
@@ -462,7 +420,6 @@ export class Cards {
   }
 }
 
-/** Where the hidden packs lie: from the world data, so the same on every client. */
 function placePickups(w: World): Pickup[] {
   const f = w.features;
   const out: Pickup[] = [];
@@ -473,7 +430,6 @@ function placePickups(w: World): Pickup[] {
   };
   const summit = sp("summit");
   if (summit) add(summit.x + 4, summit.z + 3, "the summit cairn");
-  // the top station of the longest gondola
   const gond = f.lifts.filter((l) => l.type === "gondola" && l.points.length > 1).sort((a, b) => len(b.points) - len(a.points))[0];
   if (gond) {
     const [a, b] = gond.points.slice(-2);
@@ -482,7 +438,6 @@ function placePickups(w: World): Pickup[] {
       d = Math.hypot(dx, dz) || 1;
     add(b[0] + (dx / d) * 9 - (dz / d) * 4, b[1] + (dz / d) * 9 + (dx / d) * 4, "past the gondola top station");
   }
-  // the cabin farthest from the village: on its far side
   let far: { x: number; z: number; r: number } | null = null,
     fd = 0;
   for (const b of f.buildings) {
@@ -500,7 +455,6 @@ function placePickups(w: World): Pickup[] {
       uz = (far.z - village.z) / fd;
     add(far.x + ux * (far.r + 2.5), far.z + uz * (far.r + 2.5), "behind a remote cabin");
   }
-  // behind the sauna and behind the first club (opposite the door)
   for (const kind of ["sauna", "club"]) {
     const v = f.venues.find((q) => q.kind === kind);
     if (!v) continue;
@@ -509,18 +463,15 @@ function placePickups(w: World): Pickup[] {
       d = Math.hypot(dx, dz) || 1;
     add(v.x + (dx / d) * (d + 4), v.z + (dz / d) * (d + 4), `behind the ${kind}`);
   }
-  // the middle of the fun park
   const park = f.pistes.find((q) => q.type === "snow_park" && q.points.length);
   if (park)
     add(park.points.reduce((s, q) => s + q[0], 0) / park.points.length, park.points.reduce((s, q) => s + q[1], 0) / park.points.length, "in the fun park");
-  // out on the biggest lake
   const lake = [...(f.lakes ?? [])].sort((a, b) => b.area - a.area)[0];
   if (lake && lake.outline.length) {
     const cx = lake.outline.reduce((s, q) => s + q[0], 0) / lake.outline.length;
     const cz = lake.outline.reduce((s, q) => s + q[1], 0) / lake.outline.length;
     add(cx, cz, "out on the lake");
   }
-  // the top of the longest black run
   const black = f.pistes
     .filter((q) => q.type === "downhill" && (q.difficulty === "advanced" || q.difficulty === "expert") && !q.area && q.points.length > 1)
     .sort((a, b) => len(b.points) - len(a.points))[0];

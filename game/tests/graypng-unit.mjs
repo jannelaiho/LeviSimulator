@@ -1,8 +1,4 @@
 // Node unit checks for reading the forest mask (src/world/grayPng.ts), which decides where the open-area dressing
-// goes and so its ids: where the browser has DecompressionStream the pixels are decoded from the file's bytes and no
-// canvas is read; where it has not (Safari before 16.4, Firefox before 113) they come from the canvas read-back, so
-// the world still loads; and a broken file in a browser that can decode it is an error, not a quiet fallback.
-//   node tests/graypng-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -37,7 +33,6 @@ const canvas = () => {
   return fromCanvas;
 };
 
-// a browser with DecompressionStream: decoded from the bytes, the canvas untouched
 {
   ok(M.canDecodeGrayPng(), "Node has DecompressionStream, like current browsers");
   const g = await M.readGrayPng(bytes, canvas);
@@ -56,8 +51,6 @@ const canvas = () => {
   ok(threw !== "" && canvasReads === 0, `a broken file is an error, not a canvas read (${threw || "no error"})`);
 }
 
-// an older browser without it: the canvas read-back, as before (world/index.ts hands it to the dressing, so the world
-// loads instead of stopping at the error screen)
 {
   const DS = globalThis.DecompressionStream;
   delete globalThis.DecompressionStream;

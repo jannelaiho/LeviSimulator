@@ -40,12 +40,10 @@ export class ClimbGlue {
     };
   }
 
-  /** test hook: runs once per fixed sim step, before it, after the extras are filled (e2e scripts move a vehicle / add a bus tick-exactly) */
   onTick: ((dt: number) => void) | null = null;
   update(dt: number): void {
     const s = this.o.getState();
     const p = s.player;
-    // extras near the player (cheap: a handful of NPC vehicles nearby)
     let n = 0;
     if ((p.mode === "walk" || p.mode === "ski") && !s.interior) {
       let cars: NpcCar[] = [];
@@ -93,7 +91,6 @@ export class ClimbGlue {
     climbExtra.n = n;
     this.onTick?.(dt);
     this.stats.extras = climbExtra.n;
-    // up on a car / roof where an officer can see you: a little heat (the sim applies it once per top)
     this.seenT -= dt;
     const pr = p.perch;
     if (pr && !pr.seen && pr.air === undefined && (pr.car || pr.roof || pr.cop) && this.seenT <= 0) {

@@ -1,5 +1,4 @@
 // A celebrity sighting that starts in full view, offline: the crowd does not pop up at the bar, it walks in from out
-// of sight along the road; the player, who watched the bar from the start and walks up to it, is offered the selfie
 // only at a drawn celebrity (never at an empty bar), and the marker goes where the celebrity is drawn.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, boot, watchErrors, checkNoErrors } from "../lib.mjs";
@@ -7,11 +6,9 @@ import { GPU_ARGS, check, exception, finish, boot, watchErrors, checkNoErrors } 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage());
-  // offline: the clock is this client's own, so it can be set to just before a sighting
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(page, { query: "&lowgfx=1" });
 
-  // the next sighting, where it starts and a spot 20 m short of it with the bar in front of the camera
   const plan = await page.evaluate(() => {
     const L = window.__levi,
       R = L.events.rules,
@@ -79,7 +76,6 @@ try {
       const watched = await step(plan.start - 0.5, stand.x, stand.z, stand.yaw);
       check(watched.barInView, "the bar is in view as the sighting starts");
 
-      // the clock runs on by itself from here; walk up to the celebrity, facing it
       const seen = new Map();
       let px = stand.x,
         pz = stand.z,
@@ -97,7 +93,6 @@ try {
         for (const [key, x, z, unseen] of r.crowd)
           if (!seen.has(key)) {
             seen.set(key, true);
-            // out of sight, or stepping out of the bar's door
             const door = r.door && Math.hypot(x - r.door[0], z - r.door[1]) < 1;
             if (door) outOfDoor++;
             if (!unseen && !door) popped.push(`${key} at ${x.toFixed(1)},${z.toFixed(1)}`);
@@ -108,10 +103,8 @@ try {
           offered ??= { k, time: r.time, star: r.star, lag: r.lag };
         }
         if (r.star && r.marker && Math.hypot(r.marker.x - r.star.x, r.marker.z - r.star.z) > 3) markerOff++;
-        // and on until the last fan is out of the door: they step out one after another for several minutes
         if (offered && k > offered.k + 10 && seen.size === 13) break;
         if (r.time >= plan.end - 1) break;
-        // walk at 3 m/s towards the drawn celebrity (the bar until there is one)
         const tx = r.star ? r.star.x : plan.x,
           tz = r.star ? r.star.z : plan.z;
         const dx = tx - px,

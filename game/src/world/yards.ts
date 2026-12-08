@@ -1,9 +1,4 @@
 // Yard and courtyard dressing around village buildings: woodpiles, sheds, outhouses, kotas, fire pits with
-// reindeer-hide benches, snowmobiles under tarps, shovels in snow piles, mailboxes, bikes buried in snow,
-// carpet-beating racks, waste shelters, swings, picnic tables under snow, clotheslines with frozen laundry,
-// flag poles with pennants, grills, toboggans, ice / snow lanterns and bushes / small spruces with lights.
-// Placed deterministically around building outlines (off roads, pistes and door paths) and merged per
-// 150 m chunk and per material like props.ts, so it adds only a handful of draw calls.
 import * as THREE from "three";
 import type { BuildingData, BuildingKind, Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -15,11 +10,9 @@ import { rng, signedArea } from "./util";
 import { addThinPole } from "./thinSolids";
 import { addSeat } from "./seats";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
-import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // near pennants as simulated cloth
-import { placedYard } from "./placed"; // yard props that do something (src/things)
+import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
+import { placedYard } from "./placed";
 
-/** (sloped ground) lowest and highest terrain along a footprint's perimeter (sampled every ~2 m).
- * town.ts puts the floor at min(high, low + 2.5) + FLOOR_RAISE; wall items here follow it. */
 export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): number }): { low: number; high: number } {
   let low = Infinity,
     high = -Infinity;
@@ -36,16 +29,13 @@ export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): 
   return { low, high };
 }
 
-/** pennant cloth: fly length (m) and hoist height above the ground on the yard flagpole. */
 const PENNANT_L = 3.2;
 const PENNANT_Y = 8.75;
 
-// Smaller chunks than props.ts: yard clutter is small, so it can be culled tighter around the camera.
 const CHUNK = 150;
 const NEAR_RANGE = 280;
 const FAR_RANGE = 750;
 const GLOW_RANGE = 450;
-/** View-distance multiplier for yard props, set by the graphics quality tier (src/render/quality.ts). */
 export const yardRange = { scale: 1 };
 
 const SNOW = C("#eef3fa");
@@ -68,7 +58,6 @@ const MULTI = [C("#ff3030"), C("#30ff60"), C("#3a7bff"), C("#ffd030"), C("#ff60d
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pt = (geo: THREE.BufferGeometry, color: THREE.Color): Part => ({ geo, color });
 
-/** Box with optional rotation (applied about its own centre before translation). */
 function bx(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, seg?: number[]): THREE.BufferGeometry {
   const g = seg ? new THREE.BoxGeometry(w, h, d, seg[0], seg[1], seg[2]) : new THREE.BoxGeometry(w, h, d);
   if (rx) g.rotateX(rx);
@@ -79,7 +68,6 @@ function bx(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0
 function cy(rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0, open = false): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(rt, rb, h, seg, 1, open).translate(x, y, z);
 }
-/** Lumpy snow hemisphere w x h x d sitting on y = 0 (slightly sunk). */
 function mound(w: number, h: number, d: number, seed: number, x = 0, z = 0, ws = 7, hs = 3): THREE.BufferGeometry {
   const r = rng(seed);
   const k = [r() * 6, r() * 6];
@@ -89,7 +77,6 @@ function mound(w: number, h: number, d: number, seed: number, x = 0, z = 0, ws =
     v.set((v.x * w * s) / 2, (v.y * s - 0.1) * h, (v.z * d * s) / 2);
   }).translate(x, 0, z);
 }
-/** Triangular prism (gable infill): base half-width hw, height h, extruded along x. */
 function prism(hw: number, h: number, len: number, y: number): THREE.BufferGeometry {
   const s = new THREE.Shape([new THREE.Vector2(-hw, 0), new THREE.Vector2(hw, 0), new THREE.Vector2(0, h)]);
   return new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false })
@@ -97,7 +84,6 @@ function prism(hw: number, h: number, len: number, y: number): THREE.BufferGeome
     .rotateY(Math.PI / 2)
     .translate(0, y, 0);
 }
-/** Gable roof along x with snow load: slabs from ridge (y = top) down past the walls (half depth hd). */
 function gable(len: number, hd: number, wallTop: number, rise: number, color: THREE.Color, over = 0.3): Part[] {
   const a = Math.atan2(rise, hd);
   const run = hd + over;
@@ -112,8 +98,6 @@ function gable(len: number, hd: number, wallTop: number, rise: number, color: TH
   }
   return out;
 }
-
-// ---------------------------------------------------------------- prototypes (front = +z, x along a wall)
 
 function woodpileProto(roofed: boolean): Proto {
   const p: Part[] = [pt(bx(2.4, 1.25, 0.5, 0, 0.58, 0), PILE)];
@@ -227,7 +211,6 @@ function firepitProto(cold: boolean): Proto {
   const hides = [HIDE, HIDE_L, C("#7a6a58")];
   for (let i = 0; i < 3; i++) {
     const a = 0.3 + (i * Math.PI * 2) / 3 + (i === 2 ? 0.4 : 0);
-    // bench faces the fire: local +z towards the centre
     m.makeRotationY(a + Math.PI).setPosition(Math.sin(a) * 2.0, 0, Math.cos(a) * 2.0);
     p.push(...logBench(m, hides[i]));
   }
@@ -283,7 +266,6 @@ function shovelPileProto(kind: number): Proto {
     p.push(pt(bx(0.14, 0.04, 0.04, 0.45, 1.66, 0.35), DARK));
     p.push(pt(bx(0.38, 0.03, 0.45, 0.22, 0.6, 0.05, 1.1, 0, -0.2), PAINT));
   } else {
-    // snow pusher (lumikola) leaning against the pile
     p.push(pt(bx(0.8, 0.45, 0.03, 0, 0.25, 1.05, -0.35), PAINT));
     p.push(pt(rod(V(-0.22, 0.4, 1.0), V(-0.22, 1.25, 0.45), 0.018, 4), METAL));
     p.push(pt(rod(V(0.22, 0.4, 1.0), V(0.22, 1.25, 0.45), 0.018, 4), METAL));
@@ -317,10 +299,9 @@ function mailboxProto(n: number): Proto {
     p.push(pt(bx(0.18, 0.03, 0.02, x, 1.36, 0.225), DARK));
   }
   const pr = new Proto(p);
-  if (n > 1) MAILBOX_HALF.set(pr, span / 2 + 0.25); // where the end posts stand
+  if (n > 1) MAILBOX_HALF.set(pr, span / 2 + 0.25);
   return pr;
 }
-/** mailbox rack proto -> half distance between its two posts */
 const MAILBOX_HALF = new WeakMap<Proto, number>();
 
 function bikeParts(col: THREE.Color, buried: boolean, seed: number, m?: THREE.Matrix4): Part[] {
@@ -378,7 +359,7 @@ function carpetRackProto(): Proto {
     pt(rod(V(-1.4, 1.25, 0), V(1.4, 1.25, 0), 0.03, 5), METAL),
     pt(bx(2.86, 0.06, 0.08, 0, 1.95, 0), SNOW),
     pt(bx(2.76, 0.05, 0.07, 0, 1.29, 0), SNOW),
-    pt(bx(1.1, 0.03, 0.6, 0.3, 1.92, 0.0), C("#7a2a30")), // forgotten rug, frozen stiff
+    pt(bx(1.1, 0.03, 0.6, 0.3, 1.92, 0.0), C("#7a2a30")),
     pt(bx(1.1, 0.55, 0.03, 0.3, 1.66, 0.3), C("#7a2a30")),
   ]);
 }
@@ -399,18 +380,15 @@ function laundryProto(seed: number): Proto {
       const kind = r();
       const col = cols[Math.floor(r() * cols.length)];
       if (kind < 0.4) {
-        // towel
         const w = 0.45 + r() * 0.2,
           h = 0.7 + r() * 0.25;
         p.push(pt(bx(w, h, 0.03, x + w / 2, 1.93 - h / 2, z, 0, 0, (r() - 0.5) * 0.08), col));
         x += w + 0.15;
       } else if (kind < 0.75) {
-        // shirt, frozen with sleeves out
         p.push(pt(bx(0.5, 0.62, 0.04, x + 0.35, 1.6, z), col));
         p.push(pt(bx(0.92, 0.16, 0.04, x + 0.35, 1.82, z, 0, 0, (r() - 0.5) * 0.2), col));
         x += 0.85;
       } else {
-        // sheet
         const w = 1.0 + r() * 0.3;
         p.push(pt(bx(w, 1.05, 0.03, x + w / 2, 1.4, z, 0, 0, 0.03), col));
         x += w + 0.15;
@@ -427,8 +405,6 @@ function flagpoleProto(): Proto {
     pt(sphere(0.08, 6, 4, 0, 9.05, 0), C("#d4b04a")),
   ]);
 }
-/** The pennant as flat tapered cloth in the pole frame (hoist at x = 0.05, centre height 0); the
- *  flutter shader (render/flagCloth.ts) swings it downwind. Placed with put() via Item.cloth. */
 function pennantProto(): Proto {
   const pennant = (h: number, t: number) =>
     deform(bx(PENNANT_L, h, t, 0.05 + PENNANT_L / 2, 0, 0, 0, 0, 0, [12, 1, 1]), (v) => {
@@ -508,7 +484,6 @@ function bushProto(seed: number): Proto {
   }
   return new Proto(p);
 }
-/** Little glowing bulbs scattered over a bush group of the same seed. */
 function bushLightsProto(seed: number, multi: boolean): Proto {
   const r = rng(seed);
   const n = 2 + Math.floor(r() * 2);
@@ -566,7 +541,6 @@ function candleProto(y: number, s = 1): Proto {
 }
 
 function snowLanternProto(): Proto {
-  // lumilyhty: a cone of stacked snowballs, a candle glowing between them
   const g = deform(new THREE.CylinderGeometry(0.12, 0.46, 0.95, 10, 4, true).translate(0, 0.47, 0), (v) => {
     const a = Math.atan2(v.x, v.z);
     const s = 1 + 0.16 * Math.abs(Math.sin(a * 5 + Math.floor(v.y * 4.2) * 1.3)) - 0.06;
@@ -647,7 +621,7 @@ function snowmanProto(): Proto {
     pt(new THREE.TorusGeometry(0.25, 0.06, 3, 8).rotateX(Math.PI / 2).translate(0, 1.28, 0), PAINT),
     pt(bx(0.1, 0.35, 0.03, 0.15, 1.1, 0.3, 0.2), PAINT),
     pt(new THREE.ConeGeometry(0.04, 0.26, 5).rotateX(Math.PI / 2).translate(0, 1.5, 0.34), C("#ff7a12")),
-    pt(cy(0.17, 0.22, 0.22, 7, 0, 1.78, 0), C("#3a6fb0")), // upturned bucket
+    pt(cy(0.17, 0.22, 0.22, 7, 0, 1.78, 0), C("#3a6fb0")),
     pt(rod(V(0.4, 0, 0.15), V(0.32, 1.5, 0.05), 0.02, 4), WOOD_L),
     pt(cy(0.02, 0.16, 0.4, 6, 0.41, 0.15, 0.16), C("#b08a40")),
   ];
@@ -687,50 +661,37 @@ function palletsProto(): Proto {
   return new Proto(p);
 }
 
-// ---------------------------------------------------------------- item table
-
 type Mode = "wall" | "free" | "back" | "onwall" | "door" | "road";
 interface Item {
   name: string;
   mode: Mode;
-  /** footprint radius (free items) or half length along the wall (wall items) */
   r: number;
-  /** depth from the wall (wall items) / height above ground (onwall) */
   d?: number;
   protos: Proto[];
   glow?: Proto[];
   paints?: string[];
   far?: boolean;
-  /** collision: circle radius or [hw, hd] box in the prop frame */
   solid?: number | [number, number];
-  /** height of its top (m): climbable / walk-on (absent = not climbable) */
   ch?: number;
-  /** align to the building edge (rectangular things) instead of a random yaw */
   align?: boolean;
   light?: [number, number];
-  /** glow proto index follows the proto index (bulbs matching a bush shape) */
   glowMatch?: boolean;
-  /** only this proto index gets the glow (lit fire vs cold pits) */
   glowOnly?: number;
-  /** fluttering cloth part: proto in the pole frame, hoist height above the ground */
   cloth?: { proto: Proto; y: number };
 }
 
-/** seats on yard props: hide benches against a wall, picnic table benches, swing seats (src/world/seats.ts) */
 function yardSeats(name: string, x: number, z: number, y: number, yaw: number): void {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   const at = (k: string, lx: number, lz: number, face: number, h: number, w: number) =>
     addSeat(`y:${name}:${Math.round(x * 10)}:${Math.round(z * 10)}:${k}`, x + lx * c + lz * s, z - lx * s + lz * c, y, face, h, w, true);
-  if (name === "hideBenches")
-    at("0", 0, -0.05, yaw + Math.PI, 0.5, 1.6); // front = local +z (away from the wall)
+  if (name === "hideBenches") at("0", 0, -0.05, yaw + Math.PI, 0.5, 1.6);
   else if (name === "picnicTables") {
-    at("a", 0, 0.66, yaw, 0.55, 1.8); // facing the table
+    at("a", 0, 0.66, yaw, 0.55, 1.8);
     at("b", 0, -0.66, yaw + Math.PI, 0.55, 1.8);
   } else if (name === "swings") for (const lx of [-0.6, 0.6]) at(lx < 0 ? "l" : "r", lx, 0, yaw + Math.PI, 0.5, 0.46);
 }
 
-/** thin posts of yard props whose box / circle misses them: mailbox rack end posts, clothesline posts, swing legs */
 function yardPosts(name: string, proto: Proto, x: number, z: number, yaw: number): void {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
@@ -869,7 +830,7 @@ function buildItems() {
       r: 1.6,
       protos: [carpetRackProto()],
       solid: [1.45, 0.08],
-      ch: 1.3 /* the rails are at chest height */,
+      ch: 1.3,
       align: true,
     }),
     waste: it({
@@ -906,7 +867,6 @@ function buildItems() {
 type Items = ReturnType<typeof buildItems>;
 type ItemKey = keyof Items;
 
-/** [item, probability, max count] per building kind. */
 const TABLE: Record<BuildingKind, [ItemKey, number, number][]> = {
   cabin: [
     ["woodpile", 0.75, 1],
@@ -1038,7 +998,7 @@ export class Yards {
   private near: Chunked;
   private far: Chunked;
   private glowB: Chunked;
-  private clothB: Chunked; // pennants: aExtra = pole base + yaw for the flutter shader
+  private clothB: Chunked;
   private clothMat: THREE.MeshLambertMaterial;
   private m = new THREE.Matrix4();
   private doorGrid = new Map<number, DoorInfo[]>();
@@ -1087,13 +1047,11 @@ export class Yards {
     add(this.near, this.mat, "yards-near", NEAR_RANGE);
     add(this.far, this.mat, "yards-far", FAR_RANGE);
     add(this.glowB, glowMat, "yards-lights", GLOW_RANGE);
-    // pennants flutter in the wind (render/flagCloth.ts)
     this.clothMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.clothMat, glowU, hf.half, { scale: 1.1 });
     applyFlagCloth(this.clothMat, "world", { L: PENNANT_L });
     const clothDepth = flagDepthMaterial("world", { L: PENNANT_L });
     {
-      // simulated near copies: white with the blue stripe as a texture, same night glow
       const simMat = new THREE.MeshLambertMaterial({ map: pennantTexture() });
       applyGlow(simMat, glowU, hf.half, { scale: 1.1 });
       setFlagSimMaterial("pennant", simMat, this.clothMat);
@@ -1126,7 +1084,7 @@ export class Yards {
           const far = d.venue ? 6 : 3.5,
             wide = d.venue ? 3 : 1.6;
           if (fwd > -0.8 - rr && fwd < far + rr && side < wide + rr) return true;
-          if (fwd > -0.8 && fwd < 7 && side < 0.9 + rr) return true; // the path on towards the street
+          if (fwd > -0.8 && fwd < 7 && side < 0.9 + rr) return true;
         }
       }
     return false;
@@ -1159,9 +1117,8 @@ export class Yards {
     if (area < 12) return;
     const kind: BuildingKind = TABLE[b.kind] ? b.kind : "other";
     const fr = footprintRange(pts, this.hf);
-    const ground = Math.min(fr.high, fr.low + 2.5) + 0.45; // (sloped ground) same floor as town.ts
+    const ground = Math.min(fr.high, fr.low + 2.5) + 0.45;
     const height = Math.max(2.6, b.height || b.levels * 3 || 3);
-    // edges with outward normals, and the door side (if any)
     const edges: { ax: number; az: number; ux: number; uz: number; nx: number; nz: number; len: number }[] = [];
     let total = 0;
     for (let i = 0; i < pts.length; i++) {
@@ -1254,7 +1211,7 @@ export class Yards {
             if (rd.edge < 0.6 || this.q.nearBuilding(x, z, 1) || this.occ.hit(x, z, item.r) || this.q.obstacleNear(x, z, item.r)) break;
             this.put(item, proto, x, z, Math.atan2(-d.nx, -d.nz), paint, gi);
             this.q.addCircle(x, z, 0.12);
-            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz)); // a rack's two end posts
+            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz));
             this.count(item.name);
             break;
           }
@@ -1272,7 +1229,6 @@ export class Yards {
               z = e.az + e.uz * s + e.nz * dd;
             if (this.blocksDoor(x, z, item.r)) continue;
             if (item.mode === "wall") {
-              // own wall is dd away: anything nearer (another wall / building) rejects the spot
               const ok = [-item.r, 0, item.r].every((o) => {
                 const px = x + e.ux * o,
                   pz = z + e.uz * o;
@@ -1282,7 +1238,7 @@ export class Yards {
               const rd = this.q.nearestRoad(x, z);
               if (rd && rd.edge < 0.8) continue;
               this.put(item, proto, x, z, yawOut, paint, gi);
-              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch); // ch
+              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch);
               yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut);
               this.occ.add(x, z, item.r * 0.8);
             } else {
@@ -1302,8 +1258,7 @@ export class Yards {
           if (!this.flatEnough(x, z, Math.max(0.5, item.r))) continue;
           const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
           this.put(item, proto, x, z, yaw, paint, gi);
-          if (typeof item.solid === "number")
-            this.q.addCircle(x, z, item.solid, item.ch); // ch
+          if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch);
           else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
           yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
           yardPosts(item.name, proto, x, z, yaw);
@@ -1320,14 +1275,13 @@ export class Yards {
     const gy = y ?? this.hf.heightAt(x, z);
     const b = (item.far ? this.far : this.near).at(x, z);
     b.add(p, place(x, gy, z, yaw, 1, 1, 1, this.m), null, paint);
-    placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p)); // where it went: src/world/placed.ts
+    placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p));
     if (item.glow && gi >= 0) {
       this.glowB.at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
     }
     if (item.cloth)
       this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
-    // simulated as cloth when close (render/flagSim.ts): pennant on the 9 m yard pole (flagpoleProto)
     if (item.cloth)
       registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
   }
@@ -1362,7 +1316,6 @@ function outlineDist(x: number, z: number, pts: [number, number][]): number {
   return best;
 }
 
-/** prototype factories shared with the open-area dressing (src/world/openYards/dress.ts) */
 export const yardProtoKit = {
   woodpile: woodpileProto,
   picnic: picnicProto,

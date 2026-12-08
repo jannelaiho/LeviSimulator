@@ -1,12 +1,5 @@
 // Roof stairs and ladders, two players in one room:
-//  - A walks up a stair tower with W (the test only turns the camera at each landing), flight by flight to the top
-//    landing, over the bridge and onto the roof: the feet end at the roof's height, up on it;
 //  - B draws A up there at that height (positions sync; no protocol change);
-//  - A climbs the wall ladder up the player's hotel with Space; B draws A climbing it (it goes out as a hang), and A
-//    ends on the hotel's roof edge;
-//  - A walks up to a cabin's wall ladder, Space climbs it onto the roof walkway, walking back off the edge at the
-//    ladder climbs down to the ground on the feet.
-// SKIP in a build with `roofstairs` off (VITE_FLAGS=-roofstairs).
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, exception, finish, shot, skipFlagOff, until, untilNode, watchErrors } from "../lib.mjs";
 
@@ -20,7 +13,6 @@ try {
     window.__leviNet.arrivePending = 0;
   });
 
-  // the tallest tower and the path up it: lane A up, across each landing, lane B back, … then over the bridge
   const way = await A.evaluate(() => {
     const { plan } = window.__levi.roofStairs;
     const a = plan.list.filter((x) => x.kind === "stairs").reduce((m, x) => (!m || x.top - x.foot > m.top - m.foot ? x : m), null);
@@ -51,7 +43,6 @@ try {
   await until(A, (w) => Math.hypot(window.__levi.state.player.x - w.start[0], window.__levi.state.player.z - w.start[1]) < 0.5, way, 5000);
   await A.waitForTimeout(500);
 
-  // steer: each frame the camera faces the next point; W is held; the point is passed within 0.35 m
   await A.evaluate((pts) => {
     const st = (window.__stairWalk = { i: 0, maxY: -1e9, stop: false });
     const f = () => {
@@ -96,7 +87,6 @@ try {
   check(up.perch && up.roof, "up on the roof (a perch on the building)");
   await shot(A, "tower-roof");
 
-  // B sees A up there
   const idA = await A.evaluate(() => window.__leviNet.selfId);
   const seen = await untilNode(
     () =>
@@ -124,7 +114,6 @@ try {
     );
   check(!!seen, "B sees A on the roof at A's height");
 
-  // up a ladder with Space: to the spot in front of it, W and a press of Space; true once on the act
   const toLadder = async (l) => {
     const w = { x: l.ox + l.nx * (l.off + 0.9), z: l.oz + l.nz * (l.off + 0.9), yaw: Math.atan2(l.nx, l.nz) };
     await A.evaluate((q) => {
@@ -138,7 +127,6 @@ try {
       5000,
     );
     await A.waitForTimeout(400);
-    // Space is a jump on release (a held Space charges it)
     await A.keyboard.down("KeyW");
     await A.keyboard.press("Space");
     const on = await until(A, () => window.__levi.state.player.clm?.k === 7, null, 3000);
@@ -156,7 +144,6 @@ try {
       ms,
     );
 
-  // the hotel: a wall ladder (a tower would be too big); B sees A climb it, not hang off it
   const hl = await A.evaluate(() => {
     const { plan } = window.__levi.roofStairs;
     return plan.list.find((x) => x.building === plan.hotel) ?? null;
@@ -237,7 +224,6 @@ try {
     await shot(A, "hotel-roof");
   }
 
-  // a cabin's roof ladder: up with Space onto the walkway, back down by walking off the edge beside it
   const lad = await A.evaluate(() => {
     const p = window.__levi.state.player;
     const ls = window.__levi.roofStairs.plan.list.filter((x) => x.kind === "ladder" && x.ridge > 0);
@@ -250,7 +236,6 @@ try {
     const atop = await atTop(l, 15000);
     check(!!atop, `over the eave onto the roof walkway (${atop ? atop.toFixed(2) : "-"} vs eave ${l.step.toFixed(2)})`);
     await shot(A, "ladder-top");
-    // back out over the edge at the ladder: down it, not a fall
     await A.evaluate((q) => (window.__levi.rig.yaw = Math.atan2(-q.nx, -q.nz)), l);
     await A.keyboard.down("KeyW");
     const down = await until(A, () => window.__levi.state.player.clm?.k === 7, null, 4000);

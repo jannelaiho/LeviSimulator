@@ -1,8 +1,4 @@
 // Tuikkuu, the panorama restaurant, two players online: A on a desktop walks up to the door and goes in
-// with E, the window view is painted and on the glass, the food line opens its choice wheel, a munkki is
-// bought by key and the wheel stays open, A sits on a chair at a table and stands up again; B on a phone sees A
-// inside from out on the snow, goes in with the on-screen USE button, sees A in the room, buys a drink at the bar by
-// tapping the wheel and leaves through the door by touch; A leaves with E and B sees A back outside.
 // SKIP unless `tuikku` is on (`VITE_FLAGS=tuikku`). Unit checks: `node tests/tuikku-unit.mjs`.
 import { chromium, devices } from "playwright";
 import {
@@ -26,9 +22,7 @@ import {
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ID = "v22";
-/** the choice wheel's state */
 const wheel = (P) => P.evaluate(() => window.__levi.choice.info);
-/** stand at (x, z) in the interior, facing yaw */
 const standIn = (P, x, z, yaw) =>
   P.evaluate(
     ([x, z, yaw]) => {
@@ -41,7 +35,6 @@ const standIn = (P, x, z, yaw) =>
     },
     [x, z, yaw],
   );
-/** outside, 1.6 m in front of the door, facing it; the prompt is the debug line on a desktop, the shown line on touch */
 const toDoor = async (P) => {
   const d = await P.evaluate((id) => {
     const v = window.__levi.world.features.venues.find((q) => q.id === id);
@@ -63,16 +56,13 @@ const toDoor = async (P) => {
   }, d);
   return { ok: !!near && !!ok, now };
 };
-/** the prompt line: the debug line before fading on a desktop, the shown line on touch */
 const promptLine = (P) => P.evaluate(() => (window.__leviPromptAll?.() || document.querySelector(".hud-prompt")?.textContent) ?? "");
-/** wait until the prompt line matches `re` (a source string), so one press acts on the right target */
 const promptIs = (P, re, ms = 4000) =>
   until(P, (re) => new RegExp(re).test((window.__leviPromptAll?.() || document.querySelector(".hud-prompt")?.textContent) ?? ""), re, ms);
 const inside = (P) =>
   until(P, (id) => window.__levi.state.interior?.id === id && window.__levi.state.player.mode === "inside" && !window.__levi.interiors.busy, ID, 15000);
 const outside = (P) =>
   until(P, () => !window.__levi.state.interior && window.__levi.state.player.mode !== "inside" && !window.__levi.interiors.busy, null, 15000);
-/** once the prompt names the counter (`label`), one press opens its wheel showing `id` */
 const openCounter = async (P, press, label, id) => {
   if (!(await promptIs(P, label))) return null;
   await press();
@@ -88,7 +78,6 @@ try {
   check(!!(await worldTo(A, 12 * 60)), "A: lunchtime in the world");
   await A.evaluate(() => (window.__levi.state.stats.money = 200));
 
-  // ---- A: in by key
   const doorA = await toDoor(A);
   check(doorA.ok, `A: the door offers Tuikkuu (${doorA.now})`);
   await A.keyboard.press("KeyE");
@@ -115,9 +104,7 @@ try {
   await sleep(1200);
   await shot(A, "view");
 
-  // ---- the food line on the choice wheel, by key
   const food = await A.evaluate((id) => window.__levi.interiors.layout(id).points.find((p) => p.kind === "counter"), ID);
-  // facing west, the counter
   await standIn(A, food.x, food.z, Math.PI / 2);
   const fw = await openCounter(A, () => A.keyboard.press("KeyE"), "Self-service", "munkki");
   check(!!fw && fw.labels.length <= 10, `A: E at the food line opens its wheel: ${JSON.stringify(fw?.labels)} ${JSON.stringify(fw?.subs)}`);
@@ -134,7 +121,6 @@ try {
   await A.keyboard.press("Escape");
   await until(A, () => !window.__levi.choice.info.open, null, 2000);
 
-  // ---- a free chair at a table (the lunch crowd sits at most of them): E from behind it sits down, a step stands up
   const seat = await A.evaluate((id) => {
     const I = window.__levi.interiors,
       lay = I.layout(id);
@@ -159,7 +145,6 @@ try {
   await sleep(800);
   await shot(A, "seated");
 
-  // ---- B on a phone, out on the snow: A is inside
   const ctxB = await browser.newContext({ ...devices["iPhone 13 landscape"] });
   const B = watchErrors(await ctxB.newPage());
   await B.goto(`${BASE}/?debug&season=off&wx=calm`);
@@ -196,7 +181,6 @@ try {
     if (p) await tapAt(p);
   };
 
-  // ---- B: in by touch
   const doorB = await toDoor(B);
   check(doorB.ok, `B: the door offers Tuikkuu (${doorB.now})`);
   check(await tapUse(), "B: the USE button is on screen at the door");
@@ -204,9 +188,7 @@ try {
   check(!!(await until(B, (a) => !!window.__levi.interiors.remoteTag(a), aId, 15000)), "B: A is drawn in the room");
   await shot(B, "phone-inside");
 
-  // ---- B: a drink at the bar by touch
   const bar = await B.evaluate((id) => window.__levi.interiors.layout(id).points.find((p) => p.kind === "bar"), ID);
-  // facing east, the bar
   await standIn(B, bar.x, bar.z, -Math.PI / 2);
   const bw = await openCounter(B, tapUse, "After-ski bar", "group:beer");
   check(!!bw && bw.ids.includes("group:beer") && bw.ids.includes("group:party"), `B: the bar is a wheel of groups: ${JSON.stringify(bw?.labels)}`);
@@ -222,7 +204,6 @@ try {
   const b1 = await moneyAfter(B, b0);
   check(b1 === b0 - bp, `B: a beer by a tap: €${b0} → €${b1} (€${bp} on the wheel)`);
   check((await wheel(B)).open, "B: the wheel stays open after the purchase");
-  // × backs out of Beer & cider to the groups, a second × closes the wheel
   for (let t = 0; t < 2; t++) {
     const x = await B.evaluate(() => {
       const r = document.querySelector(".tc-x")?.getBoundingClientRect();
@@ -234,7 +215,6 @@ try {
   }
   check(!!(await until(B, () => !window.__levi.choice.info.open, null, 2000)), "B: a second × leaves the bar");
 
-  // ---- A stands up and leaves by key; B sees A gone from the room
   await A.keyboard.down("KeyW");
   await sleep(400);
   await A.keyboard.up("KeyW");
@@ -251,7 +231,6 @@ try {
   check(!!outA && posA < 4, `A: E at the door goes back outside, by the door (${posA.toFixed(1)} m)`);
   check(!!(await until(B, (a) => !window.__levi.interiors.remoteTag(a), aId, 15000)), "B: A has left the room");
 
-  // ---- B leaves by touch
   const exitB = await B.evaluate((id) => window.__levi.interiors.layout(id).points.find((p) => p.kind === "exit"), ID);
   await standIn(B, exitB.x, exitB.z - 0.6, Math.PI);
   check(!!(await promptIs(B, "Go back outside")), `B: by the door the prompt offers the way out ("${await promptLine(B)}")`);

@@ -8,7 +8,6 @@ export function voiceMutesKey(profileId: string): string {
   return `levi.voice.mutes.${profileId || "default"}`;
 }
 
-/** The muted nicks (lower case); none when storage is blocked or the value is garbled. */
 export function readVoiceMutes(profileId: string): Set<string> {
   try {
     const v = JSON.parse(localStorage.getItem(voiceMutesKey(profileId)) ?? "[]") as unknown;

@@ -1,8 +1,4 @@
 // Knocking props over on foot + building snowmen, two players in one room:
-//  - G (shove) tips a bin over; B sees it go over (the relay);
-//  - F (jab) knocks a village snowman's head off, V (kick) flattens the rest;
-//  - a standing shove doesn't move a bench, a shove with a run-up does;
-//  - Hold E three times on open snow builds a snowman: it exists, B sees it, it is solid; a kick flattens it on both.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -16,11 +12,10 @@ try {
   for (const P of [A, B])
     await P.evaluate(() => {
       window.__leviNet.arrivePending = 0;
-    }); // no "taxi to your friends" mid-test
+    });
   const idA = await A.evaluate(() => window.__leviNet.selfId);
   check(await A.evaluate(() => !!window.__leviKnock), "foot knock module is up");
 
-  /** stand `d` m from the prop's centre facing it (from the side the prop's open ground is) */
   const faceProp = (P, k, d) =>
     P.evaluate(
       ({ k, d }) => {
@@ -43,14 +38,13 @@ try {
       },
       { k, d },
     );
-  /** the nearest standing knockable of `kind` to (x, z) on flat-ish open ground */
   const findProp = (P, kind, notIds = []) =>
     P.evaluate(
       ({ kind, notIds }) => {
         const pp = window.__levi.impacts.props,
           w = window.__levi.world;
         const p = window.__levi.state.player;
-        pp.near(p.x, p.z, 1); // builds the grid (lazy)
+        pp.near(p.x, p.z, 1);
         const list = pp.list ?? [];
         let best = null,
           bd = 1e9;
@@ -72,7 +66,6 @@ try {
     await P.keyboard.up(key);
   };
 
-  // ---- a bin: G shoves it over, B sees it
   const bin = await findProp(A, "bin");
   if (check(!!bin, `a bin to shove (${bin?.id})`)) {
     await faceProp(A, bin, 0.95);
@@ -85,7 +78,6 @@ try {
     check(!!onB, "B sees the bin go over (relay)");
   }
 
-  // ---- a village snowman: a jab takes the head, a kick the rest
   const sm = await findProp(A, "snowman");
   if (check(!!sm, `a snowman (${sm?.id})`)) {
     await faceProp(A, sm, 1.0);
@@ -97,7 +89,6 @@ try {
     await shot(A, "snowman_headless");
     let flat = null;
     for (let i = 0; i < 3 && !flat; i++) {
-      // (a person walking past within reach gets the kick instead: the swing turns to face them)
       await faceProp(A, sm, 1.0);
       await A.waitForTimeout(500);
       await tap(A, "KeyV");
@@ -119,7 +110,6 @@ try {
     check(!!onB, "B sees the snowman flattened");
   }
 
-  // ---- a bench: a standing shove doesn't do it, a run-up does
   const bench = await findProp(A, "bench");
   if (check(!!bench, `a bench (${bench?.id})`)) {
     await faceProp(A, bench, 1.0);
@@ -150,7 +140,6 @@ try {
     } else check(false, "no run-up spot at the bench");
   }
 
-  // ---- build a snowman on open snow
   const spot = await A.evaluate(() => {
     const w = window.__levi.world,
       p = window.__levi.state.player,
@@ -184,7 +173,6 @@ try {
       window.__levi.rig.yaw = 0;
     }, spot);
     await A.waitForTimeout(1200);
-    // tipping the bench at a run can leave you on the ground for a moment: wait until you are up
     await until(A, () => /Roll a snowball/.test(document.querySelector(".hud-prompt")?.innerText ?? "") || null, null, 4000);
     const pr = await A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
     check(/Roll a snowball/.test(pr), `prompt offers Hold E (${JSON.stringify(pr)})`);
@@ -205,7 +193,6 @@ try {
         300,
       );
       check(!!onB, "B sees A's snowman");
-      // solid: walking into it stops at it
       const sm2 = mine;
       await A.evaluate((s) => {
         window.__levi.commands.push({ type: "teleport", x: s.x, z: s.z + 2.5, yaw: 0 });
@@ -228,7 +215,6 @@ try {
       await A.keyboard.up("KeyW");
       const minD = await A.evaluate(() => ((window.__stopD = true), window.__minD));
       check(minD > 0.35 * sm2.size, `the snowman is solid (closest ${minD.toFixed(2)} m)`);
-      // a kick flattens it, on both screens
       await A.evaluate((s) => {
         window.__levi.commands.push({ type: "teleport", x: s.x, z: s.z + 1.05, yaw: 0 });
         window.__levi.rig.yaw = 0;

@@ -1,12 +1,5 @@
 // Node unit checks for the ground kept clear in front of doors and counters (src/world/keepClear.ts): the zone
-// shapes, then the whole world built from public/world as the game builds it at load (town, props, rental huts,
-// the season's decorations), with no parked car in front of a door and no decoration in front of a door or counter.
-//   node tests/keepclear-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
-// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked. Its
 // getImageData returns noise, as browsers that resist fingerprinting do: placement must not read pixels back from a
-// canvas, or the ids below would change from run to run. The open-area dressing is built whatever YARDS_ENABLED says,
-// with the forest mask decoded from public/world as the game decodes it (src/world/grayPng.ts).
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -103,7 +96,6 @@ export { TuikkuSite } from "./src/world/tuikku.ts";
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { KeepClear } = M;
 
-/** Takeables and knockables as main placed them: count and an FNV-1a hash of id:kind:colour:rack / id:kind. */
 const TAKEABLES = 1984;
 const TAKEABLE_FP = "bfd8c4e3";
 const KNOCKABLES = 3766;
@@ -133,33 +125,27 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// ---- the zones
 {
   const k = new KeepClear();
-  // a venue door on a wall facing +x
   k.door({ x: 0, z: 0, nx: 1, nz: 0, venue: { name: "Bar" } });
   ok(k.hit(1, 0, 0.1), "right in front of a venue door is kept clear");
   ok(k.hit(5.5, 1.5, 0.1), "the way out of a venue door is kept clear 5.5 m out");
   ok(!k.hit(5.5, 3, 0.4), "beside the way out is free");
   ok(!k.hit(-4, 0, 0.5), "behind the wall, past the door circle, is free");
   ok(k.hit(-0.5, 2.8, 0.1), "along the wall within 3 m of the door is kept clear");
-  // a car parked across the way out, its middle 2.5 m to the side: its body still blocks it
   ok(k.hitBox(4, 3.2, 0, 1.0, 2.4), "a car whose body crosses the way out hits");
   ok(!k.hitBox(4, 5.6, 0, 1.0, 2.4), "a car beside the way out does not");
   const d = new KeepClear();
   d.door({ x: 0, z: 0, nx: 0, nz: 1 });
   ok(d.hit(0, 2.5, 0.1) && !d.hit(0, 4.5, 0.1) && !d.hit(2.6, 0, 0.1), "an ordinary door keeps a smaller patch");
   const c = new KeepClear();
-  // a counter facing +z, 1.5 m ahead of the hut centre, 2.2 m either side
   c.counter(10, 10, 0, 1.5, 2.2);
   ok(c.hit(10, 14, 0.5) && c.hit(11.8, 12, 0.1), "the queue in front of a counter is kept clear");
   ok(!c.hit(10, 18.5, 0.5) && !c.hit(13.5, 13, 0.4), "past the queue and beside it is free");
   ok(c.count === 1 && d.count === 2 && k.count === 2, "a door is two zones, a counter one");
 }
 
-// ---- low graphics: the open-area dressing draws in chunks shown while the camera is within YARD_SHOW_LOW of their
 // centre (props.ts update()). Anything within YARD_RANGE_LOW of the camera must be in a shown chunk, wherever the
-// camera stands in its own chunk (a corner is the worst case).
 {
   const set = new M.Chunked(M.YARD_CHUNK, 4000);
   let worst = 0;
@@ -181,7 +167,6 @@ const ok = (c, m) => {
   );
 }
 
-// ---- the forest mask, decoded from its bytes (no canvas): the same pixels as an independent decode with node:zlib
 const W = ROOT + "public/world/";
 const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
 const forestPng = readFileSync(W + meta.forestMask);
@@ -212,7 +197,6 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   ok(same && w === 1024 && h === 1024, `the forest mask decodes to the file's own pixels (${w} x ${h})`);
 }
 
-// ---- the whole world, built as world/index.ts and main.ts build it
 {
   const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
   const hb = readFileSync(W + meta.heightFile);
@@ -226,7 +210,6 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   const lights = [];
   const info = console.info;
   console.info = noop;
-  // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
   if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
@@ -275,17 +258,13 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");
   ok(town.doors.some((d) => d.venue) && doorZones >= 2 * town.doors.length, `every door keeps its ground clear (${town.doors.length} doors)`);
 
-  // parked cars: the drawn body (about 2 x 4.9 m) clear of every door's zone
   const doors = new KeepClear();
   doors.doors(town.doors, f.venues);
   const cars = props.takeables().filter((t) => t.kind === "car" || t.kind === "van" || t.kind === "pickup" || t.kind === "mound");
   const atDoor = cars.filter((t) => doors.hitBox(t.x, t.z, t.yaw, 1.0, 2.45));
   ok(cars.length > 500, `parked cars are placed (${cars.length})`);
   ok(atDoor.length === 0, `no parked car in front of a door${atDoor.length ? `: ids ${atDoor.map((t) => t.id).join(", ")}` : ""}`);
-  // Ids are stable: saves and other players name takeables and knockables by id. These fingerprints are of the
   // placement on main before cars were moved off doors; moving a car must leave every id, kind and colour as it was.
-  // A deliberate change to what the props place changes them: update them in that pull request and say so.
-  // The open-area dressing (YARDS_ENABLED) adds its own after all of these, so those ids are the same with it.
   const tk = props.takeables();
   const kn = props.knockables();
   const takeFp = fnv(
@@ -351,7 +330,6 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   );
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 
-  // the season: every spruce, deckchair, stall and the stand off doors, counters (huts, booths, stalls) and each other's fronts
   ok(huts.length >= 4, `rental huts placed (${huts.length})`);
   const own = new KeepClear();
   own.doors(town.doors, f.venues);

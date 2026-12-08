@@ -43,32 +43,22 @@ const MAT = {
 
 export interface VehicleModel {
   root: THREE.Group;
-  /** visual body (pitched/rolled on the terrain) */
   body: THREE.Group;
   frontWheels: THREE.Object3D[];
   wheels: THREE.Object3D[];
   tail: THREE.MeshBasicMaterial;
-  /** headlamp lenses: dim when parked, bright (blooming) when driven at night - see setModelLights */
   head: THREE.MeshBasicMaterial;
-  /** its own copy of VMAT.light (markers, LED signs): off while parked, see setModelLights */
   lamp?: THREE.MeshBasicMaterial;
-  /** the shape it was built from (lamp positions for the low-tier glow) */
   shape?: VShape;
   blue: THREE.MeshBasicMaterial[];
   beam: THREE.Mesh | null;
   paint: THREE.MeshLambertMaterial;
-  /** driver's eye position for the hood camera (local) */
   eye: THREE.Vector3;
-  /** chase camera distance / height */
   cam: [number, number];
-  /** smoke source (local) */
   engine: THREE.Vector3;
   wheelR: number;
-  /** roof / body snow (scaled by snow cover) */
   snowParts: THREE.Mesh[];
-  /** snow slab on the windscreen (scaled by windscreen cover) */
   screenSnow: THREE.Mesh | null;
-  /** big mound hiding a snowed-in car: built the first time the car is buried, from buryOf */
   bury: THREE.Mesh | null;
   buryOf: { kind: ShapeKind; color: string; propId: number } | null;
 }
@@ -117,7 +107,7 @@ function labelTexture(text: string, bg: string, fg: string, w = 256, h = 64): TH
   g.font = `bold ${Math.round(h * 0.7)}px sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, w / 2, h / 2 + 2, w - 8); // long labels squeeze instead of clipping
+  g.fillText(text, w / 2, h / 2 + 2, w - 8);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -130,11 +120,6 @@ function labelMat(text: string, bg: string, fg: string): THREE.MeshBasicMaterial
   return m;
 }
 
-/**
- * Build a model from a shared shape (src/drive/vehicleLook.ts). Parts are merged per material class and per
- * crash zone (front / middle / rear) so src/drive/crash.ts can still dent, shift and drop them; bumpers, the body shell,
- * the cabin, snow slabs and steering groups stay separate meshes. Merged geometries are cached per shape and shared.
- */
 interface BuiltMesh {
   geo: THREE.BufferGeometry;
   mat: "paint" | "matte" | "shiny" | "glass" | "light" | "head" | "tail" | "snow";
@@ -150,7 +135,7 @@ function buildShape(shape: VShape) {
   const groups = new Map<string, { parts: VPart[]; mat: BuiltMesh["mat"]; pivot: string | null }>();
   const pivots = new Map<string, THREE.Vector3>();
   for (const p of shape.parts) {
-    if (PLATE_ROLES.has(p.role)) continue; // textured plates instead
+    if (PLATE_ROLES.has(p.role)) continue;
     const c = roleClass(p.role);
     const mat: BuiltMesh["mat"] = p.role === "head" ? "head" : p.role === "tail" ? "tail" : c;
     let key: string;
@@ -226,7 +211,6 @@ function fromShape(m: VehicleModel, shape: VShape): void {
       gr.add(mesh);
     } else g.add(mesh);
   }
-  // wheels: tyre + rim spin inside a steering pivot
   for (const w of shape.wheels) {
     const geos = wheelGeos(w.r, w.w, 1, shape.rim);
     geos.tyre.userData.shared = geos.rim.userData.shared = true;
@@ -243,7 +227,6 @@ function fromShape(m: VehicleModel, shape: VShape): void {
     m.wheels.push(pivot);
     if (w.front) m.frontWheels.push(pivot);
   }
-  // Finnish-style plates (fake numbers), labels, beacons, windscreen snow
   const plate = plateMaterial(fakePlate(modelSeed++));
   for (const p of shape.plates) {
     const pm = new THREE.Mesh(plateGeo, plate);
@@ -322,7 +305,6 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
   };
   if (kind === "kicksled") kicksled(m);
   else fromShape(m, vehicleShape(kind, carVariant(color)));
-  // snow: everything made of MAT.snow scales with the cover; snowed-in cars get a mound on top
   body.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === MAT.snow) {
       o.userData.base = o.scale.clone();
@@ -368,7 +350,6 @@ export function disposeModel(m: VehicleModel): void {
   m.root.removeFromParent();
 }
 
-/** A small running person: legs swing with `phase`. */
 export class Runner {
   readonly root = new THREE.Group();
   private legs: THREE.Object3D[] = [];
@@ -414,7 +395,6 @@ export class Runner {
 /** Show snow cover on a model: roof/body snow 0..1, windscreen 0..1, buried mound. */
 export function setModelSnow(m: VehicleModel, snow: number, screen: number, buried: boolean): void {
   if (buried && !m.bury && m.buryOf) {
-    // the same snow as the parked snowed-in car this one may have been dug out of; the car itself shows through
     const { kind, color, propId } = m.buryOf;
     m.buryOf = null;
     const shell = snowShell(kind, carVariant(color), snowLook(color, propId), BUDGET.on, false);
@@ -424,7 +404,6 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
       m.body.add(m.bury);
     }
   }
-  // a buried car's own roof and bonnet snow is inside the drift and would only poke through it
   const under = buried && !!m.bury;
   for (const p of m.snowParts) {
     const b = p.userData.base as THREE.Vector3;
@@ -443,12 +422,7 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
   }
 }
 
-/**
- * Lamps: headlights dim when off, bright enough to bloom at night when on; tail lights (colour already set by
- * the caller) get the same night boost. `dark` 0 day .. 1 night.
- */
 export function setModelLights(m: VehicleModel, on: boolean, dark: number): void {
-  // parked = lights off: the unlit lenses follow the scene light instead of glowing in the dark
   const off = lensOff(dark);
   if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(0.8 + 2.8 * dark);
   else m.head.color.setHex(0xb8bcc0).multiplyScalar(off);

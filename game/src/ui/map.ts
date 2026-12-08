@@ -4,7 +4,7 @@
  */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
-import { drawSkiPois } from "./skiPois"; // rental huts + SkiBuddy courier
+import { drawSkiPois } from "./skiPois";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 
@@ -30,7 +30,6 @@ export class TrailMap {
   private overlay: HTMLDivElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  /** Pre-rendered world (photo, roads, pistes, lifts); shared with the HUD minimap. */
   readonly layer: HTMLCanvasElement;
   private size = 600;
   private cx = 0;
@@ -42,13 +41,9 @@ export class TrailMap {
   private drag: { x: number; y: number; moved: boolean } | null = null;
   isOpen = false;
   onTeleport: (x: number, z: number, name: string) => void = () => {};
-  /** side-panel buttons (main.ts wires them) */
   onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
-  /** other players to draw (main.ts wires it to the net remotes); `inside` = shown at their building's door */
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
-  /** side panel slot for the "Today in Levi" schedule (src/events mirrors its panel here) */
   readonly schedule: HTMLDivElement;
-  /** activity start points from Visit Sirkka (src/guide): small badges, the name on hover / tap */
   guidePois: () => { x: number; z: number; icon: string; name: string }[] = () => [];
   private poiHover = -1;
 
@@ -70,7 +65,7 @@ export class TrailMap {
       (["novice", "easy", "intermediate", "advanced"] as const)
         .map((d) => `<span><span class="dot" style="background:${DIFFICULTY_COLOR[d]}"></span> ${d}</span>`)
         .join("") +
-      `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // latu legend
+      `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`;
     const wrap = document.createElement("div");
     wrap.style.position = "relative";
     const zoomBox = document.createElement("div");
@@ -134,7 +129,6 @@ export class TrailMap {
       },
       { passive: false },
     );
-    // + / − work on any keyboard layout (reads the typed character, not the key position)
     addEventListener("keydown", (e) => {
       if (!this.isOpen) return;
       if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.zoomBy(1 / 1.5);
@@ -157,7 +151,6 @@ export class TrailMap {
       }
     });
     this.canvas.addEventListener("pointermove", (e) => {
-      // hover names for the activity badges
       if (this.drag?.moved) return;
       const i = this.poiAt(e.offsetX, e.offsetY);
       if (i !== this.poiHover) {
@@ -177,7 +170,6 @@ export class TrailMap {
     return [((x + h) / this.meta.size) * STATIC, ((z + h) / this.meta.size) * STATIC];
   }
 
-  /** Simple, readable base map: snow, lakes, roads, pistes, lifts. No photo, no buildings. */
   private drawStatic(): void {
     const c = this.layer.getContext("2d")!;
     c.fillStyle = "#26324a";
@@ -192,7 +184,6 @@ export class TrailMap {
       if (close) c.closePath();
     };
     c.lineCap = c.lineJoin = "round";
-    // frozen lakes: pale icy blue (also shows on the HUD minimap, which draws from this layer)
     c.fillStyle = "rgba(170,205,235,0.55)";
     c.strokeStyle = "rgba(215,235,255,0.7)";
     c.lineWidth = 1;
@@ -221,7 +212,6 @@ export class TrailMap {
         c.stroke();
       }
     }
-    // cross-country tracks (latu): dashed blue, lit sections brighter; kota + course start dots
     {
       const net = xcNet(this.f);
       if (XC_ENABLED) {
@@ -249,7 +239,7 @@ export class TrailMap {
         };
         if (net.course) dot(net.course.start.x, net.course.start.z, "#ff7a1a");
         if (net.kota) dot(net.kota.x, net.kota.z, "#c98a4b");
-      } // XC_ENABLED
+      }
     }
     for (const l of this.f.lifts) {
       path(l.points, false);
@@ -283,7 +273,6 @@ export class TrailMap {
     this.redraw();
   }
 
-  /** f > 1 zooms out. (mx, my) = canvas point that stays put; default centre. */
   private zoomBy(f: number, mx = this.size / 2, my = this.size / 2): void {
     const before = this.span;
     this.span = Math.min(this.meta.size, Math.max(300, this.span * f));
@@ -295,7 +284,6 @@ export class TrailMap {
     this.redraw();
   }
 
-  /** Keep the view over the world (no empty margins when zoomed out). */
   private clampView(): void {
     const lim = Math.max(0, (this.meta.size - this.span) / 2);
     this.cx = Math.max(-lim, Math.min(lim, this.cx));
@@ -327,10 +315,10 @@ export class TrailMap {
     const sy = (this.cz - this.span / 2 + h) * k;
     c.drawImage(this.layer, sx, sy, this.span * k, this.span * k, 0, 0, S, S);
 
-    const labels = this.span < 900; // venue names only when zoomed right in
+    const labels = this.span < 900;
     c.font = `700 14px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     for (const t of this.targets()) {
-      if (!t.spawn && this.span > 1600) continue; // zoomed out: just the main places
+      if (!t.spawn && this.span > 1600) continue;
       const [x, y] = this.toScreen(t.x, t.z);
       if (x < -20 || y < -20 || x > S + 20 || y > S + 20) continue;
       c.fillStyle = t.color;
@@ -350,11 +338,10 @@ export class TrailMap {
       }
     }
 
-    drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
+    drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S);
     drawSkiPois(c, (x, z) => this.toScreen(x, z), 1, S, S, { labels: this.span < 1400, size: this.span > 2500 ? 4.5 : 6 });
     this.drawGuidePois(c, S);
 
-    // other players: a dot in their jacket colour with the nickname (faded when indoors)
     c.font = `700 13px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     c.textAlign = "center";
     for (const o of this.others()) {
@@ -377,7 +364,6 @@ export class TrailMap {
     }
     c.textAlign = "start";
 
-    // Player arrow
     const [x, y] = this.toScreen(this.px, this.pz);
     c.save();
     c.translate(x, y);
@@ -396,7 +382,6 @@ export class TrailMap {
     c.restore();
   }
 
-  /** index of the activity badge under a canvas point, -1 = none */
   private poiAt(mx: number, my: number): number {
     const ps = this.guidePois();
     let bi = -1,
@@ -409,7 +394,6 @@ export class TrailMap {
     return bi;
   }
 
-  /** dark rounded badges with the activity glyph; the hovered / tapped one gets its name */
   private drawGuidePois(c: CanvasRenderingContext2D, S: number): void {
     const ps = this.guidePois();
     if (!ps.length) return;
@@ -447,7 +431,7 @@ export class TrailMap {
   }
 
   private click(mx: number, my: number): void {
-    const gi = this.poiAt(mx, my); // a tap on an activity badge shows its name (touch has no hover)
+    const gi = this.poiAt(mx, my);
     if (gi >= 0) {
       this.poiHover = gi;
       this.redraw();

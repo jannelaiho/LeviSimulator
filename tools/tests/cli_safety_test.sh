@@ -31,6 +31,13 @@ expect_no_confirmation tools/review-pr.sh post 1 --review-file review.json
 expect_no_confirmation tools/merge-pr.sh 1 --worktree wt --reviewed-sha abc --checks-passed
 expect_no_confirmation tools/prepare-merge-batch.sh --repo owner/repo 1:wt
 
+if (cd "$tmp" && "$repo_root/tools/merge-pr.sh" 1 --worktree wt --reviewed-sha abc \
+  --e2e-passed --confirm) >"$tmp/output" 2>&1; then
+  printf 'FAIL merge accepted the old E2E-only attestation\n' >&2
+  exit 1
+fi
+grep -Fq -- 'unknown option: --e2e-passed' "$tmp/output"
+
 expect_issue_required() {
   local script=$1
   shift
@@ -59,5 +66,6 @@ fi
 grep -Fq 'SUITE FAILED: no tests match' "$tmp/output"
 
 printf '%s\n' "PASS write workflows require explicit confirmation"
+printf '%s\n' "PASS merge rejects the old E2E-only attestation"
 printf '%s\n' "PASS pull request workflows require an issue"
 printf '%s\n' "PASS unmatched E2E selectors fail"

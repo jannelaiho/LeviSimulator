@@ -63,7 +63,7 @@ run_merge() {
   local status=0
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 \
     --worktree "$tmp/worktree" --reviewed-sha "$reviewed" \
-    --batch-e2e-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
+    --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
   printf '%s' "$status"
 }
 

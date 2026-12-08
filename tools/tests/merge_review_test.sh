@@ -53,7 +53,7 @@ check_gate() {
   local expected=$1
   shift
   local status=0
-  (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --batch-e2e-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
+  (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]]; then
     cat "$tmp/output" >&2
     printf 'FAIL merge review gate: expected %s, got %s\n' "$expected" "$status" >&2
@@ -67,7 +67,7 @@ REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified s
 REVIEWER=other check_gate 1
 COMMIT_AUTHOR='' REVIEWER=other check_gate 2
 mkdir "$tmp/worktree/subdir"
-if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --batch-e2e-passed --confirm) >"$tmp/output" 2>&1; then
+if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --checks-passed --confirm) >"$tmp/output" 2>&1; then
   printf '%s\n' 'FAIL merge accepted a subdirectory instead of a worktree root' >&2
   exit 1
 fi

@@ -209,7 +209,8 @@ export class CongaMusic {
           if (bar !== s.heiBar && ((bar % 4) + 4) % 4 === 3) {
             s.heiBar = bar;
             const at = s.player.start0 + bar * barLen + barLen * 0.75;
-            // sfx play() starts at currentTime + 0.005 + delay and only goes through the limiter (6 ms), the
+            // sfx play() starts at currentTime + 0.005 + delay and only goes through the limiter (6 ms);
+            // the tune also goes through its glue compressor, so the shout lands on the snare as heard.
             const delay = at + CONGA_GRAPH_DELAY / 2 - now - 0.005;
             if (delay > 0 && delay < 1.5) this.hey(l.x, l.y + 1.7, l.z, delay, Math.min(0.45, 0.2 + l.n * 0.02));
           }

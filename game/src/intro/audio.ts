@@ -1,4 +1,8 @@
-// The intro's sound: the score is the game's own procedural music (src/audio/songs.ts SongPlayer on the
+/**
+ * The intro's sound: the score is the game's own procedural music, with synthesised cues routed through
+ * the game's live or offline AudioContext. It honours the player's volume settings and the title-screen
+ * gain duck, while cue ownership stays separate from the intro score.
+ */
 import { audio } from "../audio";
 import { makeSong, SongPlayer, type GenreId, type Song } from "../audio/songs";
 import type { Bank } from "../audio/bank";

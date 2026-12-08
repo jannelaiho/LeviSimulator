@@ -66,7 +66,29 @@ export interface Handles {
   join: ReturnType<typeof mountJoin> | null;
 }
 
-export type FramePhase = "pose" | "beforeAvatar" | "player" | "beforeDrive" | "afterVehicles" | "sky" | "afterNpcs" | "beforeNet" | "afterRemotes";
+/**
+ * Where in the frame a hook runs. The loop in main.ts calls each phase at one fixed point.
+ * Hooks in one phase run in feature mount order, adjusted by the `after` option of onFrame.
+ */
+export type FramePhase =
+  /** before the riders and the avatar are posed (avatar pose inputs) */
+  | "pose"
+  /** after riders, sleds and props set their poses, before the avatar is updated */
+  | "beforeAvatar"
+  /** after weapons and the loot aim, before hunting and throwing */
+  | "player"
+  /** after snowballs, before the vehicles */
+  | "beforeDrive"
+  /** after vehicles, impacts and knocked props, before the camera reads the mouse */
+  | "afterVehicles"
+  /** after the sky and the world chunks are set for this frame */
+  | "sky"
+  /** after the NPCs were posed for this frame */
+  | "afterNpcs"
+  /** after the ski couriers, before the network update */
+  | "beforeNet"
+  /** after the remote players were posed */
+  | "afterRemotes";
 
 export type TickPhase = "beforeStep";
 

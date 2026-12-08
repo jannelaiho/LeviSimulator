@@ -319,7 +319,8 @@ export class BusLine {
     this.build();
     const L = this.route;
     if (!L) return;
-    // must not leave them behind the timetable the other clients run. Paused (dt 0) they stand; the time missed is
+    // The coaches use the shared clock rather than capped frame time: a slow frame or stalled tab must not leave
+    // them behind the timetable used by other clients. Paused (dt 0), the missed time is made up on resume.
     const now = this.clock();
     let el = 0,
       jump = false;

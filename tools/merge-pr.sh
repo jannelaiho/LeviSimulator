@@ -6,11 +6,12 @@ usage() {
 Fast-forward merge a reviewed pull request and remove its branch and worktree.
 
 Usage:
-  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm
-  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --batch-e2e-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --e2e-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --e2e-passed --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
-Use only after the combined batch e2e run and an independent no-blocking-findings review.
+Use only after the pull request's e2e gate and an independent no-blocking-findings review.
+--batch-e2e-passed is accepted as a compatibility alias for --e2e-passed.
 --rebased-after-review permits a base-only rebase when the old reviewed patch and the
 current PR patch have the same stable patch id. Any substantive code change still
 requires a review of the current head.
@@ -47,7 +48,7 @@ while [ "$#" -gt 0 ]; do
       reviewed_sha=$2
       shift 2
       ;;
-    --batch-e2e-passed)
+    --e2e-passed|--batch-e2e-passed)
       batch_e2e_passed=true
       shift
       ;;
@@ -123,7 +124,7 @@ if [ "$docs_only" = true ]; then
     esac
   done
 else
-  [ "$batch_e2e_passed" = true ] || fail "run the batch e2e tests first and pass --batch-e2e-passed"
+  [ "$batch_e2e_passed" = true ] || fail "run the pull request e2e gate first and pass --e2e-passed"
 fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)

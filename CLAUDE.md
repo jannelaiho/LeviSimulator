@@ -135,8 +135,8 @@ allocated in code that runs every frame.
 
 ## Checks before you open a pull request
 
-Run `tools/check.sh` from the repository root before opening a pull request. It runs the checks below and the
-contributor-helper tests:
+Run `npm run test:pr` from `game/` before opening a pull request. It runs the T0 checks and contributor-helper
+tests, then the affected E2E tests plus smoke:
 
 ```sh
 cd game
@@ -148,18 +148,16 @@ npm run build
 npm run test:unit
 ```
 
-The sequence above documents what the script runs. For browser tests, use
-`tools/run-e2e.sh --tests '<feature-test-regex>'` for T1 or `tools/run-e2e.sh --affected` for a reviewed batch.
-The `e2e` skill has the tier rules and failure procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has
-every setting and the list of tests.
+The sequence above documents T0. `tools/run-e2e.sh --affected` is the browser half. The `e2e` skill has the
+tier rules and failure procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has every setting and
+the list of tests.
 
 Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
 |---|---|---|
 | T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on every pull request (not on `main`), except one made only of documents and agent rules; a release runs it locally on the release commit |
-| T1 | the feature's own e2e tests | by the author, while the branch is in review |
-| T1b | the affected e2e tests plus the smoke set | once per batch of reviewed branches, on the combined head, before merging |
+| T1 | the affected e2e tests plus the smoke set | once per pull request, in parallel with independent review |
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
 | T3 | the full e2e suite | only when the owner asks for it |
 
@@ -170,16 +168,14 @@ Testing comes in four tiers. Each stage runs its tier once:
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
-- **The author runs only the feature's own e2e tests** while the branch is in review, plus T0 and the unit tests.
-  Do not run the smoke set or the wider affected set on every round or after every rebase.
-- **The affected tests and the smoke set run once per batch,** by whoever merges. Reviewed branches (one, or two
-  or three stacked together on `main`'s tip) are rebased together, and `npm run test:affected` plus the smoke set
-  run once on the combined head before the fast-forward. If the batch run fails, rerun the failing test alone on
-  each branch's own head to find the branch; that branch leaves the batch.
-- Use `tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm PR:WORKTREE ...` to restack a
-  reviewed batch once. A verified base-only rebase preserves the review; the merge helper compares the reviewed
-  and rebased stable patch ids. Review follow-ups cover the delta since the prior reviewed commit, not the
-  unchanged PR again.
+- **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while CI and independent review run.
+  A code change after that run invalidates T1. A base-only rebase keeps it.
+- **A blocking review finding starts a short fix loop.** Fix and push, then run
+  `npm run test:fix -- <reviewed-commit>`. It runs only E2E tests mapped to the fix delta, without smoke or
+  repeated T0 checks; CI handles the general checks. The reviewer checks only the delta and its interaction
+  with the earlier review.
+- **The three pull request gates run in parallel:** CI, independent review and T1. Once all pass for the same
+  code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
   harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
   `npm run test:affected` answers `FULL`, run the tests whose files changed plus the smoke set, and say in the
@@ -188,10 +184,9 @@ Testing comes in four tiers. Each stage runs its tier once:
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
   as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
   three times only when it failed alone.
-- **After a rebase,** the author does not run e2e tests again; the batch run covers it.
-  Reviewers read the code and do not run e2e tests. CI on the pushed commit is the gate for merging.
-- **If `main` moves after the batch e2e run passed,** rebase and wait for CI again, but do not rerun e2e
-  solely because the base moved. Rerun it only when the branch or batch changed after the run.
+- **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
+- **If `main` moves after T1 passed,** rebase and wait for CI again, but do not rerun E2E solely because the
+  base moved. A conflict resolution that changes code invalidates T1.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it

@@ -9,17 +9,20 @@
 
 ## Checks
 
-- [ ] `npx tsc --noEmit -p .` and `npx tsc -p worker --noEmit`
-- [ ] `npm run build`
-- [ ] `npm run test:unit`
-- [ ] End-to-end tests for what was touched, plus the smoke set (list them and their results below)
+- [ ] CI is green on the head commit
+- [ ] `npm run test:pr` passed (list the selected E2E tests and result below)
 
 <!-- Which e2e tests ran, pass and fail counts, and any that skipped. -->
+<!-- Code changed by a blocking review fix uses `npm run test:fix -- REVIEWED_SHA`, not a full smoke rerun. -->
 
 ## Review
 
 <!-- Code changes: an independent review is posted as a comment before merging. Documentation only: write "Exempt". -->
 <!-- Write "Full PR" for the first review, or "Delta from <reviewed full SHA>" for a follow-up. -->
+
+## Merge readiness
+
+- [ ] CI, independent review and the recorded E2E evidence cover the same code
 
 ## Not verified
 

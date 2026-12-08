@@ -4,17 +4,17 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand on a machine with a GPU, while a branch is in review, once per batch before merging, and before a release. It does not run in GitHub
-Actions (see "Not in CI" below).
+It runs by hand on a machine with a GPU, once per pull request while CI and review are in progress, and before
+a release. It does not run in GitHub Actions (see "Not in CI" below).
 
 ## Which tests to run
 
 Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you open a pull request"):
 
-- **While a branch is in review:** the author runs only the e2e test(s) of the feature it changes.
-- **A batch of reviewed branches:** the affected tests plus the smoke set, once, on the combined head (the
-  branches rebased together), by whoever merges, before the fast-forward. If it fails, rerun the failing test
-  alone on each branch's own head to find the branch; that branch leaves the batch.
+- **A pull request:** run `npm run test:pr` from `game/`. It runs T0 and the affected tests plus smoke while
+  CI and independent review are running. Merge immediately once all three gates pass.
+- **A blocking review fix:** run `npm run test:fix -- <reviewed-commit>`. Only tests mapped to the fix delta
+  run, without smoke. CI repeats the general checks.
 - **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
 - **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
   release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the

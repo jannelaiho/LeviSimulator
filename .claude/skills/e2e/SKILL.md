@@ -1,6 +1,6 @@
 ---
 name: e2e
-description: Run the game's end-to-end browser tests for a change (the feature's own tests while in review; the affected tests plus the smoke set once per batch, picked by npm run test:affected), or diagnose a failing one. Use while a branch is in review, before merging a batch, for a release candidate, when asked to test a branch, or when an e2e test fails.
+description: Run the game's end-to-end browser tests for a pull request, a blocking-review fix, a release candidate, or a failing test.
 ---
 
 # Running the end-to-end tests
@@ -11,11 +11,11 @@ a browser running a WebGL game. Run the few that matter, once per stage.
 Manual commands run from `game/` in the checkout or worktree of the branch under test. Invoke the standard
 helper from the repository root.
 
-For standard runs, use the repository-root helper: `tools/run-e2e.sh --tests '<feature-test-regex>'` for T1, or
-`tools/run-e2e.sh --affected` for a batch. For a release selection, add `--base <last-tag>`; if it prints `FULL`,
-pass `--full-selection <tests-for-changed-files>`. The helper type-checks and builds, starts an isolated Worker,
-runs the header check and sends browsers through the gate. The manual steps below are for feature-flag overrides,
-custom setups and diagnosis.
+For a pull request, use `npm run test:pr` from `game/`. For a blocking-review fix, use
+`npm run test:fix -- <reviewed-commit>`. For a release selection, run `tools/run-e2e.sh --affected
+--base <last-tag>`; if it prints `FULL`, pass `--full-selection <tests-for-changed-files>`. The helper
+type-checks and builds, starts an isolated Worker, runs the header check and sends browsers through the gate.
+The manual steps below are for feature-flag overrides, custom setups and diagnosis.
 
 ## 1. Decide what to run
 
@@ -27,12 +27,10 @@ npm run test:affected -- <last tag>  # a release candidate: gh release view --js
 It lists each test with the files that chose it and ends with `ONLY="…"` (the affected tests plus the smoke
 set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
 
-- **While a branch is in review (T1):** the author runs only the e2e test(s) of the feature it changes, once,
-  plus T0 and the unit tests. No smoke set and no wider affected set on each round or after a rebase.
-- **A batch of reviewed branches (T1b):** whoever merges rebases the reviewed branches (one, or two or three
-  stacked together on `main`'s tip) together and runs the `ONLY=` value of `npm run test:affected` once on the
-  combined head, before the fast-forward. If it fails, rerun the failing test alone on each branch's own head to
-  find the branch; that branch leaves the batch.
+- **A pull request (T1):** run `npm run test:pr` once. It runs T0 and the affected E2E tests plus smoke while
+  CI and review are in progress. Code changes after this run invalidate T1; a base-only rebase does not.
+- **A blocking-review fix:** run `npm run test:fix -- <reviewed-commit>`. It runs only tests mapped to files
+  changed since that review, without smoke. If selection is `NONE`, no browser run is needed; CI repeats T0.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
 - **Full suite (T3):** only when the owner asks for it; never routinely, not daily and not with the first
@@ -40,9 +38,8 @@ set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly 
   tests whose files changed plus the smoke set, and say in the pull request that the full suite was not run.
   Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in
   `run.sh` gets that job, and turning on a flag gets that feature's tests.
-- **After a rebase:** the author does not run e2e tests again; the batch run covers it.
-- **If `main` moves after a batch e2e run passed:** rebase and use CI as the merge gate; do not rerun e2e
-  solely because the base moved. Rerun it only when the branch or batch changed after the run.
+- **After a rebase:** do not run e2e again when the patch is unchanged. A code-changing conflict resolution
+  invalidates T1.
 - **Reviewers** do not run e2e tests.
 
 If it lists a file as "not in covers.json", add the file to the entry of the test that covers it in

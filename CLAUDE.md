@@ -92,7 +92,9 @@ Things to know before changing code:
    `build` or `ci`. No scope in brackets, lower-case imperative, and the subject names what it is about, for
    example `fix: keep the camera free when standing on a roof or a car`. No body explaining the reasoning,
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
-   in commits or pull requests.
+   in commits or pull requests. Before every commit, inspect the complete proposed commit message and remove
+   any `Co-authored-by` trailer that names Copilot, ChatGPT, Claude, Codex or any other AI agent. Do not run the
+   commit command until no such trailer remains.
 5. **The pull request carries its issue and evidence** (see below). Once its review and required checks pass,
    merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead; never use the
    squash or merge button.

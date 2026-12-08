@@ -146,10 +146,13 @@ export const FX_LOOT = 1;
  * A client sends "m" only to a server that announced it; a server sends "M" only to a client that announced it.
  */
 export const FX_DROPS = 2;
+/** Client and server support balanced player robbery amounts. */
+export const FX_ROBBERY = 4;
 /** every capability bit this server understands (Welcome.fx) */
-export const SERVER_FX = FX_LOOT | FX_DROPS;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
+export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
 export const LOOT_EXT_MASK = 0xf << LOOT_EXT_SHIFT;
 export const LAMP_BIT = 1 << 29;

@@ -4,7 +4,7 @@ import { validInvite, type WireInvite } from "./protocol"; // (social)
 import { validLook } from "./protocol"; // (profiles)
 import { validThrown } from "./protocol"; // (throw)
 import { FX_LOOT, weaponFull } from "./protocol"; // (loot)
-import { FX_DROPS } from "./protocol";
+import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { DROPS_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device"; // (stats)
 
@@ -54,7 +54,7 @@ export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
 /** capability bits this client announces in its hello */
-const FX = FX_LOOT | (DROPS_ENABLED ? FX_DROPS : 0);
+const FX = FX_LOOT | FX_ROBBERY | (DROPS_ENABLED ? FX_DROPS : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
 /** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */

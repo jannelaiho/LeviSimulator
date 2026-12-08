@@ -49,6 +49,7 @@ import {
   FX_LOOT, // (loot)
   FX_DROPS,
   helloFx,
+  supportsBalancedRobbery,
   SERVER_FX,
   weaponFull, // (loot)
   weaponWire, // (loot)
@@ -508,6 +509,7 @@ export class Room extends DurableObject<Env> {
         const a = c.a.s,
           t = target?.a.s;
         if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
+        if (!supportsBalancedRobbery(target.a.fx!)) return; // old victims would debit their larger legacy share
         if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
         if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return; // one robber at a time

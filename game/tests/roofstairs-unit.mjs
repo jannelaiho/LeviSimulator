@@ -69,6 +69,7 @@ export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { RoofStairsView, RANGE, RANGE_LOW } from "./src/roofstairs/view.ts";
 export { surfaceAt, STAIR_ID, onStairs } from "./src/sim/climbShape.ts";
 export { climbStep, climbGround, CA } from "./src/sim/climb.ts";
+export { step } from "./src/sim/index.ts";
 export { slideBody } from "./src/sim/fall.ts";
 export { newState } from "./src/sim/state.ts";
 `,
@@ -418,6 +419,32 @@ ok(
   ok(p.perch?.roof === false && !onStairs(p), "from the stair onto the low top: not on a roof, as the top says");
   stand(s, w1, 0);
   ok(p.perch?.roof === false, "and on to the roof keeps the top's say, as stepping between static tops always has");
+
+  const skiWorld = {
+    ...w1,
+    features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [], buildings: [] },
+    normalAt: (_x, _z, o) => {
+      o.x = 0;
+      o.y = 1;
+      o.z = 0;
+      return o;
+    },
+    pisteAt: () => null,
+    isOnRoad: () => false,
+    liftPath: () => null,
+  };
+  for (const style of [undefined, "classic", "skate"]) {
+    const skier = newState(0, 0, 1);
+    Object.assign(skier.player, { mode: "walk", x: 0, y: 2.5, z: 0, grounded: true, perch: null });
+    skier.stats.hasSkis = true;
+    skier.stats.xcSkis = style;
+    climbGround(skier, skiWorld, 0, 1 / 60);
+    M.step(skier, { forward: 0, right: 0, run: false, jump: false, camYaw: 0 }, [{ type: "toggleSkis" }], skiWorld, 1 / 60);
+    ok(
+      skier.player.mode === "ski" && skier.player.grounded && skier.player.y > 2.49 && skier.player.perch?.air === undefined,
+      `equipping ${style ?? "downhill"} skis on a roof keeps the player on the roof`,
+    );
+  }
 
   // a ladder on a wall facing +z, 8 m to the eave
   const lad = { id: STAIR_ID, x: 0, z: 0.4, c: 1, s: 0, hw: 0.4, hd: 0.06, circle: false, base: 0, h: 8, ck: 9, slick: 0, grid: null };

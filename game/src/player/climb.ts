@@ -47,7 +47,7 @@ export class ClimbGlue {
     const p = s.player;
     // extras near the player (cheap: a handful of NPC vehicles nearby)
     let n = 0;
-    if (p.mode === "walk" && !s.interior) {
+    if ((p.mode === "walk" || p.mode === "ski") && !s.interior) {
       let cars: NpcCar[] = [];
       try {
         cars = npcCars(this.o.npcs);

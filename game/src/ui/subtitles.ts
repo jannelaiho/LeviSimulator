@@ -25,7 +25,7 @@ const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw);display:flex;flex-direction:column;align-items:center;
  gap:3px;pointer-events:none;z-index:5;text-align:center}
 .subs.off{display:none}
-.sub-line{max-width:100%;box-sizing:border-box;padding:2px 10px 3px;background:rgba(17,22,28,.5);color:var(--paper,#f4f1e8);
+.sub-line{max-width:100%;box-sizing:border-box;padding:3px 10px 4px;background:rgba(17,22,28,.68);color:var(--paper,#f4f1e8);
  font:500 17px/1.3 var(--f-body,sans-serif);text-shadow:0 1px 2px rgba(0,0,0,.85);transition:opacity .25s;-webkit-font-smoothing:antialiased}
 .sub-line b{font-weight:700}
 .sub-line.old{opacity:.8}

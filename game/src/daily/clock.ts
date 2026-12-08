@@ -1,5 +1,5 @@
 /**
- * (daily) The challenge day: the calendar date in Helsinki (Europe/Helsinki, the game's own time zone), so
+ * The challenge day: the calendar date in Helsinki (Europe/Helsinki, the game's own time zone), so
  * everybody gets the same three on the same day wherever they play, and the reset is midnight in Lapland.
  * Pure: no DOM. Falls back to a fixed UTC+2 if the browser has no time zone data.
  */

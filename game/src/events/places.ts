@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { apresVenue, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Pt, VenueData, World } from "../types";
 import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
-import { busDrive } from "./busRoute"; // (busfix)
+import { busDrive } from "./busRoute";
 import { barWalk, type BarWalk } from "./barWalk";
 import { Path } from "./path";
 
@@ -190,7 +190,7 @@ export function buildPlaces(w: World): Places {
   }
 
   // ---- tour bus: in along the main road, stop nearest the village centre
-  // (busfix) the drive now starts far down the Kittilä road and carries on out of the village (src/events/busRoute.ts);
+  // the drive now starts far down the Kittilä road and carries on out of the village (src/events/busRoute.ts);
   // the stop itself is where it always was
   const drive = busDrive(f.roads, village);
   const bus = new Path(drive.pts);
@@ -221,7 +221,7 @@ export function buildPlaces(w: World): Places {
     return out;
   };
   const santa = ring(10, 1, 1)[0] ?? [sq[0] + 10, sq[1]];
-  // (solid2) the sculptures and their snow blocks (x + 2.4, z + 1.2) are solid while built and NPC traffic does not dodge: off the roads
+  // the sculptures and their snow blocks (x + 2.4, z + 1.2) are solid while built and NPC traffic does not dodge: off the roads
   const offRoad = (x: number, z: number) =>
     [
       [0, 0],

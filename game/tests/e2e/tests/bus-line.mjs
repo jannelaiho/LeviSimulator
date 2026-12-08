@@ -1,4 +1,4 @@
-// (join) bus, part 1 of 2: the ski bus line (src/bus). The coach stands at a shelter at the timetable time on two
+// bus, part 1 of 2: the ski bus line (src/bus). The coach stands at a shelter at the timetable time on two
 // clients (within a second of each other), A boards with E, rides, asks to get off at the next stop and is put off
 // there; B sees A seated and moving with B's own copy of the coach. (The tour coach runs on the events clock and is
 // not tested here.) (The parts of the old tests/bus.mjs: bus-line, bus-torch; setup in helpers/bus.mjs.)

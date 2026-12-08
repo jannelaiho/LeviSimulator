@@ -154,7 +154,7 @@ check(
 );
 
 // ---- day rollover: fast-forward the world on A to 23:58, then let it pass midnight
-// (fix3) the lead before midnight scales with the suite's slack (2 s x SLACK: 8 s here, 32 s on CI): on a busy or
+// the lead before midnight scales with the suite's slack (2 s x SLACK: 8 s here, 32 s on CI): on a busy or
 // software-rendered machine the jump can take longer than a fixed 2 s to show, and then midnight was missed (1 → 0 → 1)
 const dd = await A.evaluate(async (slack) => {
   const s = window.__levi.state,

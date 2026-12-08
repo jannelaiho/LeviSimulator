@@ -15,7 +15,7 @@
  *           impacts.connectNet(net);
  *           frame: impacts.update(state, dt, paused)   (after drive.update)
  */
-import { climbBusy } from "../sim/climb"; // (climb)
+import { climbBusy } from "../sim/climb";
 import { CLIMB_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { World } from "../types";
@@ -33,17 +33,17 @@ import {
   smashProp,
   type DeerOutcome,
   type HitWhat,
-} from "../sim/impacts"; // (deerhit) rideInto
+} from "../sim/impacts"; // rideInto
 import { VEHICLE_MASS } from "../sim/carCrash";
 import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
-import { applyBrawlCommand, brawlState } from "../sim/brawl"; // (skicol) applyBrawlCommand
-import type { SkierHit } from "../npc/skiers"; // (skicol)
+import { applyBrawlCommand, brawlState } from "../sim/brawl"; // applyBrawlCommand
+import type { SkierHit } from "../npc/skiers";
 import { toast } from "../sim/state";
 import { audio } from "../audio";
 import type { Net } from "../net";
-import { HIT_CAR, HIT_SKI, mountFromWire } from "../net/protocol"; // (deerhit) mountFromWire
+import { HIT_CAR, HIT_SKI, mountFromWire } from "../net/protocol"; // mountFromWire
 import type { Avatar } from "../player/avatar";
 import { YardSale } from "../player/yardSale";
 import { KNOCK_SPEC, knockDist, PropPhysics } from "../world/propPhysics";
@@ -53,8 +53,8 @@ import { liftTowers } from "../world/lifts";
 import type { DriveSystem } from ".";
 import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
-import { mooseCarHit } from "../player/mooseGlue"; // (moose)
-import { sledSim } from "../sledhill/simHook"; // (sled) no edge-catching on a sled
+import { mooseCarHit } from "../player/mooseGlue";
+import { sledSim } from "../sledhill/simHook"; // no edge-catching on a sled
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -95,7 +95,7 @@ const BYSTANDER = [
 const SKI_BYSTANDER = ["Ouch!", "YARD SALE!", "Ski patrol!", "Hullu! (Madman!)", "10/10, would watch again", "Oho! (Whoa!)"];
 const DODGE = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
 const FREEZE = ["!?", "…eh?", "*deer in the headlights*", "Oh no."];
-const NUDGE_DEER = ["Hey!", "Varo! (Careful!)", "*pushed aside by a reindeer*", "Moi?!", "Nice antlers. MOVE them."]; // (deerhit)
+const NUDGE_DEER = ["Hey!", "Varo! (Careful!)", "*pushed aside by a reindeer*", "Moi?!", "Nice antlers. MOVE them."];
 const NUDGE = ["Hey!", "Varo! (Careful!)", "I'm walking here!", "*taps on the bonnet*", "Moi?!"];
 const PROP_POW: Record<KnockKind, string[]> = {
   bench: ["CRACK!", "KRAK!"],
@@ -118,7 +118,7 @@ const TRAFFIC_TEXT: Record<number, string> = {
   5: "A piste groomer rolls over you. You're now corduroy.",
   6: 'The poliisi van knocks you over. "Oho. Sorry. …Are you drunk?"',
 };
-/** (solid2) flattened by a car nobody drives (a parked one somebody shoved) */
+/** flattened by a car nobody drives (a parked one somebody shoved) */
 const LONE_CAR = ["A parked car comes sliding at you. Nobody at the wheel. You lose.", "Hit by a parked car. Parked! Explain that to the insurance."];
 const DRIVER_SHOUT = ["Katso eteesi! (Look where you're going!)", "PERKELE!", "Are you OK?! …OK good. IDIOT!", "Turisti…", "*honks angrily*"];
 const EDGE = [
@@ -143,26 +143,26 @@ const HIT_BY_SKIER = [
   "Somebody on rental skis takes you out from behind. STRIKE!",
   "Hit by a skier! Skis, poles and apologies everywhere.",
   "A snowboarder cleans you up like a bowling pin.",
-]; // (skicol)
+];
 const PEOPLE_SKI = 4.2; // m/s (~15 km/h): above this skiing into something is a crash
 const CAR_HIT = 2.2; // m/s (~8 km/h): below this a car just nudges people
 
-/** (deerhit) the ridden reindeer as seen by the impacts (src/player/reindeerRide.ts) */
+/** the ridden reindeer as seen by the impacts (src/player/reindeerRide.ts) */
 export interface RideHitter {
   rideBody(): { x: number; z: number; yaw: number; v: number; ds: number; air: number } | null;
   struck(tier: 0 | 1 | 2): void;
 }
-/** (deerhit) gaits (m/s, src/player/reindeerRide.ts gaitState): trot from 2.6, gallop from 7 */
+/** gaits (m/s, src/player/reindeerRide.ts gaitState): trot from 2.6, gallop from 7 */
 const RIDE_TROT = 2.6,
   RIDE_GALLOP = 7;
 const RIDE_POW = ["PORO!", "BOINK!", "TÖMPS!", "*SNORT*", "STRIKE!"];
-/** (deerhit) animals the ridden reindeer does not knock down (the ski / car paths have their own rules for them) */
+/** animals the ridden reindeer does not knock down (the ski / car paths have their own rules for them) */
 const DEER_SKIP = (b: Body): boolean => b.kind === "deer" || b.kind === "moose" || b.kind === "bear" || b.kind === "wild";
 
 export class Impacts {
   readonly props: PropPhysics;
   readonly yard: YardSale;
-  /** (crash) car crash effects, NPC traffic collisions, damage looks (src/drive/crash.ts) */
+  /** car crash effects, NPC traffic collisions, damage looks (src/drive/crash.ts) */
   readonly crash: CrashFx;
   private net: Net | null = null;
   private time = 0;
@@ -178,8 +178,8 @@ export class Impacts {
   private edgeT = 0;
   private treeT = 0;
   /** counters (tests / debug) */
-  readonly stats = { runOver: 0, props: 0, skiCrashes: 0, flattened: 0, trees: 0, edges: 0, remote: 0, dodged: 0, rideBumps: 0, rideSits: 0, rideDown: 0 }; // (deerhit) dodged / ride*
-  /** (deerhit) the reindeer the player rides (src/player/reindeerRide.ts; main.ts sets it) */
+  readonly stats = { runOver: 0, props: 0, skiCrashes: 0, flattened: 0, trees: 0, edges: 0, remote: 0, dodged: 0, rideBumps: 0, rideSits: 0, rideDown: 0 }; // dodged / ride*
+  /** the reindeer the player rides (src/player/reindeerRide.ts; main.ts sets it) */
   ride: RideHitter | null = null;
   /** debug handles (tests) */
   readonly debug = { forest: forestRegistry, towers: liftTowers };
@@ -215,11 +215,11 @@ export class Impacts {
     this.props.update(dt, p.x, p.z);
     this.yard.update(s, dt, paused);
     this.crash.update(s, dt, paused);
-    this.loneCars(s, dt); // (solid2) cars nobody drives (shoved parked cars, ones left behind, remote-synced): solid for NPCs + the player
+    this.loneCars(s, dt); // cars nobody drives (shoved parked cars, ones left behind, remote-synced): solid for NPCs + the player
     if (s.blackout || s.interior) return;
     this.remoteDeer(); // (deer crash)
-    this.remotePeople(s, dt); // (remotehit) other players' cars vs our own pedestrians / skiers / animals
-    this.npcSkiers(s); // (skicol) NPC downhill skiers that ran into you; remote players for them to avoid
+    this.remotePeople(s, dt); // other players' cars vs our own pedestrians / skiers / animals
+    this.npcSkiers(s); // NPC downhill skiers that ran into you; remote players for them to avoid
     if (p.mode === "drive") {
       const v = currentVehicle(s);
       if (v) {
@@ -232,7 +232,7 @@ export class Impacts {
     }
     let riding = false;
     if (p.mode === "walk" && this.ride) {
-      // (deerhit) riding a reindeer into people / other players
+      // riding a reindeer into people / other players
       const rb = this.ride.rideBody();
       if (rb) {
         riding = true;
@@ -432,7 +432,7 @@ export class Impacts {
         !s.interior &&
         !(CLIMB_ENABLED && climbBusy(s))
       ) {
-        // (climb) riding on its roof is not being run over
+        // riding on its roof is not being run over
         const dx = p.x - q.x,
           dz = p.z - q.z;
         const lf = dx * fx + dz * fz,
@@ -457,7 +457,7 @@ export class Impacts {
     for (const id of this.shovedByUs) if (!seen.has(id)) this.shovedByUs.delete(id);
   }
 
-  /** (solid2) a car nobody drives slides into b: knocked down like a run-over (src/npc/fight.ts launch), scaled by speed */
+  /** a car nobody drives slides into b: knocked down like a run-over (src/npc/fight.ts launch), scaled by speed */
   private loneHit(s: SimState, q: VehicleState, b: Body, vx: number, vz: number, spd: number, ours: boolean): void {
     this.hitT.set(b, this.time);
     const ux = vx / spd,
@@ -531,7 +531,7 @@ export class Impacts {
       const ahead = Math.max(1.5, aspd * 0.9);
       const inPath = (spd > 2 && along > 0 && along < sp.len / 2 + ahead) || (spd < -1 && along < 0 && along > -sp.len / 2 - 2);
       if (!inPath || Math.abs(side) > halfW + 0.3) continue;
-      this.pathDodge(b, aspd, side, halfW, fx, fz, dt); // (deerhit) shared with remote cars and the ridden reindeer
+      this.pathDodge(b, aspd, side, halfW, fx, fz, dt); // shared with remote cars and the ridden reindeer
     }
   }
 
@@ -544,12 +544,12 @@ export class Impacts {
     if (!dd || this.time - dd.t > 4) {
       const drunk = b.drunk ?? 0;
       let pOk = Math.min(0.9, Math.max(0.25, 1.05 - aspd / 22)) - drunk * 0.35;
-      if (b.kind === "deer" || b.kind === "bear") pOk = 0.35; // (bear)
-      if (b.kind === "moose") pOk = 0.2; // (moose) a moose in the headlights mostly just stands there
+      if (b.kind === "deer" || b.kind === "bear") pOk = 0.35;
+      if (b.kind === "moose") pOk = 0.2; // a moose in the headlights mostly just stands there
       if (b.kind === "kid") pOk *= 0.7;
       dd = { t: this.time, ok: Math.random() < pOk };
       this.dodge.set(b, dd);
-      this.stats.dodged += dd.ok ? 1 : 0; // (deerhit)
+      this.stats.dodged += dd.ok ? 1 : 0;
       if (this.sayT <= 0 && aspd > 5) {
         this.sayT = 2.5;
         this.d.npcs.say(dd.ok ? pick(DODGE) : pick(FREEZE), b.x, b.y + b.h + 0.3, b.z);
@@ -571,8 +571,8 @@ export class Impacts {
     const vl = Math.hypot(v.vx, v.vz);
     const ux = vl > 0.5 ? v.vx / vl : fx * Math.sign(v.speed || 1),
       uz = vl > 0.5 ? v.vz / vl : fz * Math.sign(v.speed || 1);
-    if (b.kind === "moose") return void (this.stats.runOver++, mooseCarHit(this.d, s, v, b, aspd, ux, uz)); // (moose) ~450 kg: src/player/mooseGlue.ts
-    // (bear) src/npc/bear.ts: a ~250 kg animal hits like a reindeer (it rolls + toasts via its own react hook)
+    if (b.kind === "moose") return void (this.stats.runOver++, mooseCarHit(this.d, s, v, b, aspd, ux, uz)); // ~450 kg: src/player/mooseGlue.ts
+    // src/npc/bear.ts: a ~250 kg animal hits like a reindeer (it rolls + toasts via its own react hook)
     const bear = b.kind === "bear";
     const deer = b.kind === "deer" || bear;
     const kick = (Math.random() - 0.5) * aspd * 0.3;
@@ -602,7 +602,7 @@ export class Impacts {
     if (!deer) this.d.npcs.say(b.kind === "kid" ? pick(KID_VICTIM) : pick(VICTIM), b.x, b.y + b.h + 0.6, b.z);
     this.d.npcs.panic(b.x, b.z, 28, BYSTANDER, b);
     if (bear) {
-      this.stats.runOver++; // (bear) no run-over heat / reindeer toast for a bear
+      this.stats.runOver++; // no run-over heat / reindeer toast for a bear
       return;
     }
     const what: HitWhat = deer ? "deer" : b.kind === "kid" ? "kid" : b.kind === "patrol" || b.kind === "bouncer" ? "patrol" : "person";
@@ -795,7 +795,7 @@ export class Impacts {
   private static readonly NOT_LOOSE = { loose: false } as VehicleState;
 
   /**
-   * (remotehit) Crowds are simulated per client, so the driver's own impacts only ever touch the driver's NPCs. Here every
+   * Crowds are simulated per client, so the driver's own impacts only ever touch the driver's NPCs. Here every
    * client runs the cars it sees other players drive against ITS pedestrians / skiers / moose / bears (reindeer: remoteDeer):
    * hit hard enough they are launched (loneHit, ours = false: pow, thump, shout, panic only); slower they are nudged out of
    * the box, and people in the way jump aside or freeze like for our own car. Cosmetic only: heat, car damage, speed loss
@@ -809,7 +809,7 @@ export class Impacts {
     let bodies: Body[] | null = null;
     const seen = new Set<number>();
     for (const [id, r] of net.remotes.map) {
-      // (deerhit) a reindeer another player rides counts too: a body ~1.7 x 0.75 m (by its size), its hits as the rider's own
+      // a reindeer another player rides counts too: a body ~1.7 x 0.75 m (by its size), its hits as the rider's own
       const rc = r.cur;
       const mt = !r.car && rc && rc.mode === "walk" && rc.veh === 0 && !rc.interior ? mountFromWire(rc.vcol) : null;
       const car = r.car ?? (mt && rc ? { x: rc.x, z: rc.z, yaw: rc.yaw, kind: "car" as const } : null);
@@ -828,8 +828,8 @@ export class Impacts {
       st.z = car.z;
       if (Math.abs(car.x - p.x) > 120 || Math.abs(car.z - p.z) > 120) continue;
       const spd = Math.hypot(st.vx, st.vz);
-      const sp = mt ? { len: 1.7 * mt.scale, wid: 0.75 * mt.scale } : (VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car); // (deerhit)
-      if (mt && mt.hop) continue; // (deerhit) mid-jump: over their heads
+      const sp = mt ? { len: 1.7 * mt.scale, wid: 0.75 * mt.scale } : (VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car);
+      if (mt && mt.hop) continue; // mid-jump: over their heads
       const fx = -Math.sin(car.yaw),
         fz = -Math.cos(car.yaw);
       const along0 = st.vx * fx + st.vz * fz; // signed forward speed
@@ -846,7 +846,7 @@ export class Impacts {
         const halfW = sp.wid / 2 + b.r;
         if (Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW) {
           if (mt) {
-            // (deerhit) a remote rider: the same tiers as our own ride, ours = false (no heat here)
+            // a remote rider: the same tiers as our own ride, ours = false (no heat here)
             if (!DEER_SKIP(b) && !this.recently(b, 1.5) && this.rideHitNpc(s, b, car.x, car.z, st.vx, st.vz, spd, -fz, fx, false) >= 0) continue;
           } else if (spd >= CAR_HIT && !this.recently(b, 1.5)) {
             this.loneHit(s, Impacts.NOT_LOOSE, b, st.vx, st.vz, spd, false);
@@ -862,7 +862,7 @@ export class Impacts {
         const ahead = Math.max(1.5, spd * 0.9);
         const inPath = (along0 > 2 && along > 0 && along < sp.len / 2 + ahead) || (along0 < -1 && along < 0 && along > -sp.len / 2 - 2);
         if (!inPath || Math.abs(side) > halfW + 0.3) continue;
-        this.pathDodge(b, spd, side, halfW, fx, fz, dt); // (deerhit) shared
+        this.pathDodge(b, spd, side, halfW, fx, fz, dt); // shared
       }
     }
     for (const id of this.remoteCarPose.keys()) if (!seen.has(id)) this.remoteCarPose.delete(id);
@@ -1018,7 +1018,7 @@ export class Impacts {
   private traffic(s: SimState): void {
     const p = s.player;
     if (this.trafficT > 0 || (s.brawl?.downT ?? 0) > 0) return;
-    if (CLIMB_ENABLED && climbBusy(s)) return; // (climb) up on something: traffic passes under / beside you
+    if (CLIMB_ENABLED && climbBusy(s)) return; // up on something: traffic passes under / beside you
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
@@ -1029,7 +1029,7 @@ export class Impacts {
       const along = dx * cfx + dz * cfz,
         side = dx * -cfz + dz * cfx;
       if (c.type === 3) {
-        // (sled) a snowmobile's real 2.9 x 1.1 m body; its box push (npc/vehicles.ts pushOut) holds you 0.4 m off
+        // a snowmobile's real 2.9 x 1.1 m body; its box push (npc/vehicles.ts pushOut) holds you 0.4 m off
         // it, so the nose reaches 0.55 m further (moving into you = hit), the flanks only 0.3 (brushing past = a shove).
         // Below ~9 km/h it just shoves you aside; faster scales the tumble with its speed (flattenedByTraffic).
         if (Math.abs(c.v) < 2.5 || along < -1.6 || along > 1.5 + 0.55 || Math.abs(side) > 0.55 + 0.3) continue;
@@ -1037,7 +1037,7 @@ export class Impacts {
         return;
       }
       if (c.box) {
-        // (busfix) a scripted vehicle (the tour bus): its real body box, held 0.4 m off by the box push (npc/vehicles.ts
+        // a scripted vehicle (the tour bus): its real body box, held 0.4 m off by the box push (npc/vehicles.ts
         // boxPush) like the sleds above: only its nose driving into you knocks you down, walking into its flank is a bump
         if (c.v < 1.2 || along < c.box[1] - 1.2 || along > c.box[1] + 0.55 || Math.abs(side) > c.box[0] + 0.3) continue;
         this.flattenedByTraffic(s, c, cfx, cfz, side);
@@ -1167,7 +1167,7 @@ export class Impacts {
     return 2;
   }
 
-  /** (deerhit) other players on foot: trot / gallop into them sends the ski hit (HIT_SKI; their client knocks them down) */
+  /** other players on foot: trot / gallop into them sends the ski hit (HIT_SKI; their client knocks them down) */
   private rideRemotes(s: SimState, rb: NonNullable<ReturnType<RideHitter["rideBody"]>>): void {
     const net = this.net;
     const spd = rb.v;
@@ -1215,12 +1215,12 @@ export class Impacts {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
       if (Math.abs(b.x - p.x) > 4 || Math.abs(b.z - p.z) > 4) continue;
-      // (solid) small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
+      // small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
       if (b.kind === "wild" && (b.h <= 0.3 || b.r < 0.29)) continue;
       if (segDist(b.x, b.z, p.x, p.z, qx, qz) > 0.42 + b.r) continue;
       if (this.recently(b, 2)) continue;
       this.hitT.set(b, this.time);
-      const deer = b.kind === "deer" || b.kind === "bear" || b.kind === "moose"; // (bear) skiing into a bear: like a reindeer (moose: same)
+      const deer = b.kind === "deer" || b.kind === "bear" || b.kind === "moose"; // skiing into a bear: like a reindeer (moose: same)
       if (spd >= PEOPLE_SKI) {
         // both go down
         const f = deer ? 0.15 : 0.65;
@@ -1384,7 +1384,7 @@ export class Impacts {
     const p = s.player;
     const spd = this.skiSpeed(s);
     if (!p.grounded || spd < 8 || this.edgeT > 0) return;
-    if (sledSim.riding) return; // (sled) a sled has no edges to catch (its own spills: src/sledhill/physics.ts)
+    if (sledSim.riding) return; // a sled has no edges to catch (its own spills: src/sledhill/physics.ts)
     this.d.world.normalAt(p.x, p.z, N);
     const steep = N.y < 0.92;
     const drunk = s.stats.intox / 100;
@@ -1433,7 +1433,7 @@ export class Impacts {
 
   // ---------------------------------------------------------------- remote players hitting us
 
-  /** (deerhit) the player called nick is on a reindeer (their ski hit on us was a reindeer) */
+  /** the player called nick is on a reindeer (their ski hit on us was a reindeer) */
   private ridingNick(nick: string): boolean {
     for (const r of this.net?.remotes.map.values() ?? []) if (r.nick === nick && r.cur?.mode === "walk" && mountFromWire(r.cur.vcol)) return true;
     return false;
@@ -1452,7 +1452,7 @@ export class Impacts {
     if (kind === HIT_CAR)
       this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), `${nick} ran you over! You do a lovely triple axel into the snow.`);
     else if (this.ridingNick(nick))
-      this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`); // (deerhit)
+      this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`);
     else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", null, { gain: 1 });

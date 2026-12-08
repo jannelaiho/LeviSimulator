@@ -10,7 +10,7 @@ import type { SimState } from "./types";
 type GunHolder = { guns?: Partial<Record<GunId, number>>; weapon: { id: string } | null; loaded?: Partial<Record<GunId, number>> };
 
 /**
- * (shoot) Rounds in the gun's magazine (of the rounds you own: CrimeState.guns). A missing entry (old saves, a new gun)
+ * Rounds in the gun's magazine (of the rounds you own: CrimeState.guns). A missing entry (old saves, a new gun)
  * is a full magazine. The flare pistol has none: every flare you own is ready. total = rounds owned (default: as now).
  */
 export function loadedRounds(s: SimState, id: GunId, total?: number): number {
@@ -36,7 +36,7 @@ export function confiscateGuns(s: SimState): boolean {
   if (isGun(c.weapon?.id)) c.weapon = null;
   if (!list.length) return false;
   c.guns = {};
-  c.loaded = {}; // (shoot)
+  c.loaded = {};
   const names = list.map((id) => WEAPONS[id].name.toLowerCase());
   const what = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   toast(s, `They confiscate your ${what}. "You can apply to get ${list.length > 1 ? "them" : "it"} back. In writing. In Finnish."`, "bad");

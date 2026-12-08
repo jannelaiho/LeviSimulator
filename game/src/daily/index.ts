@@ -1,5 +1,5 @@
 /**
- * (daily) Daily challenges: three small goals a day (easy, medium, spicy) plus an optional multiplayer bonus, the
+ * Daily challenges: three small goals a day (easy, medium, spicy) plus an optional multiplayer bonus, the
  * same for everybody on the same Helsinki date (./clock.ts, ./gen.ts). Each pays a bufo card pack and a little money,
  * all three add a pack with the next card rare or better, and a streak of days with all three pays at 3 / 7 / 14 / 30.
  *
@@ -42,14 +42,14 @@ import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
-import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
-import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash"; // (dailycash)
+import { onFeedStat } from "../player/frostafeed"; // Frostagram posts / likes
+import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
 
 const KEY = "levisim.daily.v1";
 const POLL = 0.25;
 const QID = "daily";
-const CASH_KEY = "levisim.dailycash.v1"; // (dailycash) the device's allowance record (./cash.ts)
-const CASH_CALM = 3; // (dailycash) seconds of calm play (walking / skiing outdoors) before the allowance pays
+const CASH_KEY = "levisim.dailycash.v1"; // the device's allowance record (./cash.ts)
+const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before the allowance pays
 
 /** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = {
@@ -116,7 +116,7 @@ export class Daily {
   /** test hook: ms added to the clock */
   offset = 0;
   private roomSeen = new Set<string>();
-  /** (dailycash) the device's allowance record; calm play time; save the game at the next poll (the pay has applied) */
+  /** the device's allowance record; calm play time; save the game at the next poll (the pay has applied) */
   readonly cash: CashRec;
   private calmT = 0;
   private cashSave = false;
@@ -131,7 +131,7 @@ export class Daily {
       raw = null;
     }
     this.data = cleanData(raw);
-    let cashRaw: unknown = null; // (dailycash)
+    let cashRaw: unknown = null;
     try {
       cashRaw = JSON.parse(localStorage.getItem(CASH_KEY) ?? "null");
     } catch {
@@ -145,7 +145,7 @@ export class Daily {
     document.addEventListener("visibilitychange", () => document.hidden && this.flush(true)); // with the game's own save
     // events: score reports, commands on the sim queue, toasts (chained after whoever wrapped them before)
     onScore((r) => this.live && this.engine.report(r.board, r.value));
-    onFeedStat((e) => this.live && this.playingNow() && this.engine.feedStat(e)); // (frosta)
+    onFeedStat((e) => this.live && this.playingNow() && this.engine.feedStat(e));
     const push = o.commands.push.bind(o.commands);
     o.commands.push = (...cs: Command[]) => {
       if (this.live && this.playingNow()) for (const c of cs) this.engine.command(c, o.getState());
@@ -173,7 +173,7 @@ export class Daily {
       cards: !!o.cards,
       online: () => o.net.client.isOnline,
       live: this.live,
-      cash: () => this.cashText(), // (dailycash)
+      cash: () => this.cashText(),
     });
     o.achv.setToday(
       () => this.ui.html(),
@@ -257,7 +257,7 @@ export class Daily {
     // the state: a state seen for the first time is read quietly (nothing it already did counts today)
     const fresh = state !== this.st;
     this.st = state;
-    this.allowance(state, step, fresh); // (dailycash)
+    this.allowance(state, step, fresh);
     const quiet = !this.live || (fresh && !(state as { daily?: unknown }).daily);
     const env = this.env;
     env.aurora = weather.aurora;

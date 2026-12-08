@@ -1,5 +1,5 @@
 /**
- * (climb) Procedural poses for climbing on the shared rig (local avatar and remote players), plus the wire code.
+ * Procedural poses for climbing on the shared rig (local avatar and remote players), plus the wire code.
  *
  * The body root is at the feet (the sim moves it along the climb path: src/sim/climb.ts), the pose bends the
  * joints so the hands sit on the edge (rel = edge height above the feet) and the feet on the face / the top.
@@ -19,7 +19,7 @@ export const CLIMB_TAG = 0x700000;
 export const CLIMB_TAG_MASK = 0xf00000;
 
 export function climbToWire(p: PlayerState): number {
-  if (p.mode === "crashed") return p.perch && p.perch.air === undefined ? CLIMB_TAG | (1 << 16) : 0; // (climb3) lying up on a top: "on", no act (old clients: on the ground, as before)
+  if (p.mode === "crashed") return p.perch && p.perch.air === undefined ? CLIMB_TAG | (1 << 16) : 0; // lying up on a top: "on", no act (old clients: on the ground, as before)
   if (p.mode !== "walk") return 0;
   const a = p.clm;
   const on = !!p.perch && p.perch.air === undefined;

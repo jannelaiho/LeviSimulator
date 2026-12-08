@@ -1,11 +1,11 @@
 /**
  * Venue playlists: which genres each establishment style plays (src/sim/venueStyle.ts), how loud inside and
  * how much leaks out of the door, and a wall-clock schedule so a venue's playlist is the same for everyone
- * (multiplayer) and continuous between hearing it outside and walking in. Also the live-band and jukebox
+ * and continuous between hearing it outside and walking in. Also the live-band and jukebox
  * song mapping (interiors/band.ts, interiors/audio.ts style ids -> genres).
  */
 import type { VenueStyle } from "../sim/venueStyle";
-import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
+import { clubConcept, type ClubConcept } from "../sim/clubs";
 import { genreGap, hashStr, makeSong, rng, type GenreId, type Song } from "./songs";
 
 export interface Palette {
@@ -197,7 +197,7 @@ export const CLUB_APRES = P(
   0.4,
 );
 
-/** (clubs) each nightclub's own mix (sim/clubs.ts): retro disco + karaoke sing-alongs, warehouse techno, humppa-meets-house */
+/** each nightclub's own mix (sim/clubs.ts): retro disco + karaoke sing-alongs, warehouse techno, humppa-meets-house */
 export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
   disco: P(
     [
@@ -240,8 +240,8 @@ export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
 };
 
 export function paletteFor(style: VenueStyle, name: string): Palette | null {
-  if (style === "club") return CLUB_PALETTES[clubConcept(name)]; // (clubs) per-club concept (the Hissi après club = "lodge")
-  // (clubs) CLUB_APRES is superseded by CLUB_PALETTES.lodge (kept exported for anyone still using it)
+  if (style === "club") return CLUB_PALETTES[clubConcept(name)]; // per-club concept (the Hissi après club = "lodge")
+  // CLUB_APRES is superseded by CLUB_PALETTES.lodge (kept exported for anyone still using it)
   return PALETTES[style] ?? null;
 }
 

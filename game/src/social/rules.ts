@@ -1,5 +1,5 @@
 /**
- * (social) Pure rules for doing more with NPCs: who comes along when invited, what they say, small talk, directions.
+ * Pure rules for doing more with NPCs: who comes along when invited, what they say, small talk, directions.
  * No DOM, no three.js: everything here is a plain function of its inputs (Node-testable, see tests/e2e/tests/social.mjs).
  */
 

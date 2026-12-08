@@ -3,7 +3,7 @@
  * InstancedMeshes; we read their instance matrices each frame and seat riders on the ones going up.
  * If the carriers can't be found (world internals changed), riders are simply not drawn.
  */
-import { npcLiftClosedAt } from "../weather/runtime"; // (wx)
+import { npcLiftClosedAt } from "../weather/runtime";
 import * as THREE from "three";
 import type { World } from "../types";
 import { idlePose, seatedPose, skiPose } from "./anim";
@@ -119,7 +119,7 @@ export class LiftRiders {
           // seated while the carrier is off-screen / out of range, so nobody pops onto a chair at the bottom
           // station in plain view; a carrier that leaves in view rides empty until it's out of sight.
           if (life <= 0 || npcLiftClosedAt(x, z))
-            set.load[i] = 0; // (wx) closed lift (blizzard / early season): nobody boards
+            set.load[i] = 0; // closed lift (blizzard / early season): nobody boards
           else if (this.primed && !unseen(c, x, y - 3, z, FAR + 10)) {
             this.remember(set, a, i);
             continue;

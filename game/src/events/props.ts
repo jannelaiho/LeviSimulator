@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
-import { setThinSolids } from "../world/thinSolids"; // (solid2)
+import { setThinSolids } from "../world/thinSolids";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -31,11 +31,11 @@ export class InstBatch {
   gate: ((b: InstBatch, x: number, y: number, z: number) => boolean) | null = null;
   /** the last add() went in (tint() only colours added instances) */
   ok = false;
-  /** (solid2) footprint in the instance frame, flat [lx, lz, hw, hd, …] (hd 0 = circle of radius hw): solid while drawn */
+  /** footprint in the instance frame, flat [lx, lz, hw, hd, …] (hd 0 = circle of radius hw): solid while drawn */
   solid: number[] | null = null;
   private sol: number[] = [];
   private solPub: number[] = [];
-  /** (climb) optional top height per footprint (scaled by sy; 0 = solid, not climbable): stand on / vault it */
+  /** optional top height per footprint (scaled by sy; 0 = solid, not climbable): stand on / vault it */
   solidH: number[] | null = null;
   private solH: number[] = [];
   private solHPub: number[] = [];
@@ -54,8 +54,8 @@ export class InstBatch {
   }
   begin(): void {
     this.n = 0;
-    this.sol.length = 0; // (solid2)
-    this.solH.length = 0; // (climb)
+    this.sol.length = 0;
+    this.solH.length = 0;
   }
   add(x: number, y: number, z: number, yaw = 0, sx = 1, sy = sx, sz = sx, pitch = 0, roll = 0): void {
     this.ok = false;
@@ -63,7 +63,7 @@ export class InstBatch {
     this.ok = true;
     _q.setFromEuler(_e.set(pitch, yaw, roll, "YXZ"));
     this.mesh.setMatrixAt(this.n++, _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
-    const f = this.solid; // (solid2) world footprint of this instance
+    const f = this.solid; // world footprint of this instance
     if (f && !pitch && !roll) {
       const c = Math.cos(yaw),
         si = Math.sin(yaw);
@@ -71,20 +71,20 @@ export class InstBatch {
         const lx = f[i] * sx,
           lz = f[i + 1] * sz;
         this.sol.push(x + lx * c + lz * si, z - lx * si + lz * c, f[i + 2] * (f[i + 3] > 0 ? sx : Math.max(sx, sz)), f[i + 3] * sz, yaw);
-        if (this.solidH) this.solH.push(y, (this.solidH[i >> 2] ?? 0) * sy); // (climb)
+        if (this.solidH) this.solH.push(y, (this.solidH[i >> 2] ?? 0) * sy);
       }
     }
   }
   end(): void {
     if (this.solid) {
-      // (solid2) publish this frame's footprints (double-buffered: the sim may read them between frames)
+      // publish this frame's footprints (double-buffered: the sim may read them between frames)
       const t = this.solPub;
       this.solPub = this.sol;
       this.sol = t;
-      const th = this.solHPub; // (climb)
+      const th = this.solHPub;
       this.solHPub = this.solH;
       this.solH = th;
-      setThinSolids(this.mesh.name, this.solPub, this.solidH ? this.solHPub : undefined); // (climb) heights
+      setThinSolids(this.mesh.name, this.solPub, this.solidH ? this.solHPub : undefined); // heights
     }
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
@@ -160,7 +160,7 @@ function sleigh(): THREE.BufferGeometry {
   ]);
 }
 /**
- * (busfix) The tour coach's open front door (the coach itself is the traffic coach model now, src/events/bus.ts):
+ * The tour coach's open front door (the coach itself is the traffic coach model now, src/events/bus.ts):
  * the lit doorway, the two leaves folded out, the step. In the coach's own frame (origin on the road under its
  * middle, forward = -z, the door on its right at z = -5.15), so it is added at the coach's pose.
  */
@@ -180,7 +180,7 @@ function pole(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.03, 0.03, 1.8, 5).translate(0, 0.9, 0), color: C("#ffffff") }]);
 }
 function gateFlag(): THREE.BufferGeometry {
-  // (flags) subdivided so the billow shader (render/flagCloth.ts, "gate") can bend it between the poles
+  // subdivided so the billow shader (render/flagCloth.ts, "gate") can bend it between the poles
   return protoGeo([{ geo: new THREE.BoxGeometry(0.9, 0.6, 0.02, 8, 4, 1).translate(0, 1.4, 0), color: C("#ffffff") }]);
 }
 function suitcase(): THREE.BufferGeometry {
@@ -359,13 +359,13 @@ export class EventProps {
     this.stalls = new InstBatch(stall(), lam, 4, "ev-stalls");
     this.stoves = new InstBatch(steamStack(), lam, 2, "ev-stoves");
     this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");
-    // (solid2) solid while drawn for walkers, skiers, vehicles, NPC skiers / walkers and animals (World.collide via
+    // solid while drawn for walkers, skiers, vehicles, NPC skiers / walkers and animals (World.collide via
     // src/world/thinSolids.ts setThinSolids); kickers, gates, sleighs and suitcases stay walk-through
     this.stalls.solid = [0, 0, 1.3, 0.45, -1.25, 0.4, 0.06, 0, 1.25, 0.4, 0.06, 0];
     this.huts.solid = [0, 0, 1.5, 1.2, 0, -1.4, 1.55, 0.25];
     this.banners.solid = [-3, 0, 0.07, 0, 3, 0, 0.07, 0];
     this.blocks.solid = [0, 0, 0.5, 0.5];
-    this.stalls.solidH = [1.0, 0, 0]; // (climb) counter top; posts / banner poles / stoves stay solid walls (a slap)
+    this.stalls.solidH = [1.0, 0, 0]; // counter top; posts / banner poles / stoves stay solid walls (a slap)
     this.huts.solidH = [2.6, 1.0];
     this.blocks.solidH = [1.0];
     this.stoves.solid = [0, 0, 0.8, 0];

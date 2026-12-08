@@ -1,5 +1,5 @@
 /**
- * (bum) Bumming a cigarette: from an NPC (src/player/bum.ts picks who and shows their answer as a subtitle), from
+ * Bumming a cigarette: from an NPC (src/player/bum.ts picks who and shows their answer as a subtitle), from
  * another player (over the quest relay), and the other way round (an NPC outside a bar asks you for one).
  *
  * The outcome is rolled here, from the sim RNG (rand / pick), so it is deterministic per state. The client passes
@@ -12,7 +12,7 @@ import type { SimState } from "./types";
 
 export type BumCommand =
   /** ask NPC `who` (a client-side id) for a cigarette */
-  | { a: "bum"; who: number; role: string; smoker: boolean; drunk: number; bar: boolean; lit?: boolean } // (bum2) lit: smoking one right now
+  | { a: "bum"; who: number; role: string; smoker: boolean; drunk: number; bar: boolean; lit?: boolean } // lit: smoking one right now
   /** give one of yours away (to an NPC who asked, or to a player who asked); `player` = the other player's nick */
   | { a: "giveCig"; player?: string }
   /** a player gave you one (over the relay) */
@@ -125,7 +125,7 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
         return answer(s, b, cmd.who, pick(s, NON_SMOKER), false);
       }
       if (b.mooch >= 4 && r < 0.6) return answer(s, b, cmd.who, pick(s, MOOCHER), false);
-      const give = clamp(0.62 + drunk * 0.3 + (cmd.bar ? 0.05 : 0) + (cmd.lit ? 0.12 : 0) - Math.max(0, b.mooch - 2) * 0.12, 0.1, 0.95); // (bum2) lit: the pack is already out
+      const give = clamp(0.62 + drunk * 0.3 + (cmd.bar ? 0.05 : 0) + (cmd.lit ? 0.12 : 0) - Math.max(0, b.mooch - 2) * 0.12, 0.1, 0.95); // lit: the pack is already out
       if (r < give) {
         const k = rand(s);
         if (k < 0.15 && drunk < 0.5) {
@@ -137,7 +137,7 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
           return answer(s, b, cmd.who, pick(s, PAID(n)), true);
         }
         receive(s);
-        // (bum2) smoking one already: they light yours off theirs
+        // smoking one already: they light yours off theirs
         if (cmd.lit && carryOf(s).smoke && k < 0.45)
           return answer(
             s,

@@ -1,4 +1,4 @@
-// (things) Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
+// Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
 // away from any fire), a notice board / slope map opens and closes, the Rahaa ATM withdrawal works once per game day,
 // the vending machine sells an item (or jams and a thump frees it), and the mailbox / outhouse / woodpile actions fire.
 // A log in hand is Hold E by a door or a bench next to a fire, with the northern lights out and without them.

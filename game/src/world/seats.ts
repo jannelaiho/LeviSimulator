@@ -1,5 +1,5 @@
 /**
- * (sit) Outdoor seats the player can sit on (src/player/sit.ts): a flat list filled by whoever places a seat-like
+ * Outdoor seats the player can sit on (src/player/sit.ts): a flat list filled by whoever places a seat-like
  * prop (bus shelters, yard hide benches, picnic tables, swings, the XC kota logs), plus the street / square / venue
  * benches, which live in the props' knockables (so a knocked-over bench is no seat) and are read live.
  *
@@ -185,4 +185,4 @@ export function claimSlot(key: string, who: object, hard: boolean): boolean {
 export function releaseSlot(key: string, who: object): void {
   if (claims.get(key)?.who === who) claims.delete(key);
 }
-Object.assign((globalThis as { __seats?: object }).__seats ?? {}, { claims, npcSeated }); // (npcsit) tests
+Object.assign((globalThis as { __seats?: object }).__seats ?? {}, { claims, npcSeated }); // tests

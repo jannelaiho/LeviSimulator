@@ -1,5 +1,5 @@
 /**
- * (netsync) Parked cars knocked about, shared between the players in a room.
+ * Parked cars knocked about, shared between the players in a room.
  *
  * Parked cars are static world props (src/world/props.ts, same ids on every client) until a moving car gets
  * close; then the sim wakes them into real vehicles (VehicleState.propId) that can be shoved, spun, dented and
@@ -39,7 +39,7 @@ interface Track {
   wakeAt: number;
   /** remote driver whose taken pose currently hides this prop */
   owner?: number;
-  /** (carfix) we told the room we are driving this prop car (PK.taken sent, its "left here" pose not yet) */
+  /** we told the room we are driving this prop car (PK.taken sent, its "left here" pose not yet) */
   driving?: boolean;
 }
 
@@ -102,7 +102,7 @@ export class ParkedSync {
     this.stats.recv++;
     const t = this.track(p[0]);
     t.key = keyOf(p);
-    // (carfix) someone else is driving it: no parked copy here (dropped in update) until they leave it somewhere
+    // someone else is driving it: no parked copy here (dropped in update) until they leave it somewhere
     if (p[8] & PK.taken) {
       this.drive.netTaken.add(p[0]);
       t.owner = owner || undefined;
@@ -130,7 +130,7 @@ export class ParkedSync {
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
-    // (carfix) our parked copy of a car another player is driving: drop it (and its d.taken mark, so it can wake again)
+    // our parked copy of a car another player is driving: drop it (and its d.taken mark, so it can wake again)
     if (this.drive.netTaken.size) {
       const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !v.entered && v.id !== d.current);
       if (drop.length) {
@@ -143,7 +143,7 @@ export class ParkedSync {
       seen.add(v.propId);
       // a car somebody has sat in (us: it's ours now) is not a parked prop any more
       if (v.entered || v.id === d.current) {
-        this.sendTaken(v, v.id === d.current, online); // (carfix)
+        this.sendTaken(v, v.id === d.current, online);
         continue;
       }
       const t = this.tracks.get(v.propId);
@@ -182,11 +182,11 @@ export class ParkedSync {
       }
       const it = propsRegistry.current?.takeables()[propId];
       if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) {
-        // (vehicles) + parked pickups
+        // + parked pickups
         t.target = null;
         continue;
       }
-      // (carfix) wake it where the pose says (a car left far from its spot), not only at its original spot
+      // wake it where the pose says (a car left far from its spot), not only at its original spot
       const tx = t.target[1] / 100,
         tz = t.target[2] / 100;
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
@@ -198,7 +198,7 @@ export class ParkedSync {
   }
 
   /**
-   * (carfix) A prop car we sit in / sat in: PK.taken once when we drive it, then (out, stopped) one plain pose where we
+   * A prop car we sit in / sat in: PK.taken once when we drive it, then (out, stopped) one plain pose where we
    * left it. Cars entered in an earlier session are not announced (only transitions seen this session).
    */
   private sendTaken(v: VehicleState, driving: boolean, online: boolean): void {

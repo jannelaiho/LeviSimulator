@@ -9,7 +9,7 @@
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { TOURS_ENABLED } from "../flags";
-import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // (tours) wire-only ids 13 / 14: on a dog sled, a passenger on a tour
+import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {
   id: number;
@@ -56,22 +56,22 @@ export const EMOTES: EmoteDef[] = [
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
 ];
 export const EMOTE_COUNT = EMOTES.length;
-/** (pee) wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
+/** wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
 export const PEE_EMOTE = 9;
-/** (police) wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */
+/** wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */
 export const CUFF_EMOTE = 10;
-/** (conga) wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
+/** wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
 export const CONGA_EMOTE = 11;
 export const CONGA_HEAD_EMOTE = 12;
-/** (conga) beats per second of the shared conga clock (wall clock, so every client kicks together) */
+/** beats per second of the shared conga clock (wall clock, so every client kicks together) */
 export const CONGA_BPS = 2.2;
-/** (conga) the shared conga beat: kicks land on odd beats (1, 3, 5…), left leg then right */
-export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS; // (congamusic) server clock when online
-/** (congamusic) the clock the conga beat (and its tune, audio/congaMusic.ts) runs on: the server clock online (player/conga.ts sets it) */
+/** the shared conga beat: kicks land on odd beats (1, 3, 5…), left leg then right */
+export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS; // server clock when online
+/** the clock the conga beat (and its tune, audio/congaMusic.ts) runs on: the server clock online (player/conga.ts sets it) */
 export const congaClock = { now: (): number => Date.now() };
 
 /**
- * (conga) Conga step on top of a walk / idle pose: hands on the shoulders of the one in front (the head waves
+ * Conga step on top of a walk / idle pose: hands on the shoulders of the one in front (the head waves
  * both arms instead), a hip sway, and a kick out to the side on every other beat. Returns the smoothing rate.
  */
 export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
@@ -107,7 +107,7 @@ export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
 }
 
 /**
- * (police) Cuffed: hands go up for a moment ("OK OK!"), then behind the back; head down, a sheepish nod now
+ * Cuffed: hands go up for a moment ("OK OK!"), then behind the back; head down, a sheepish nod now
  * and then. at = seconds since it started. Legs are left to the walk / idle pose (the escort walk shows).
  */
 export function cuffPose(p: Pose, at: number): number {
@@ -132,7 +132,7 @@ export function cuffPose(p: Pose, at: number): number {
 }
 
 /**
- * (pee) Standing, feet apart, hands together in front at hip height, a small sway; head down, then a
+ * Standing, feet apart, hands together in front at hip height, a small sway; head down, then a
  * thoughtful look at the sky. at = seconds since it started. Returns the smoothing rate.
  */
 export function peePose(p: Pose, at: number): number {
@@ -158,7 +158,7 @@ export function peePose(p: Pose, at: number): number {
   return 8;
 }
 /**
- * (pee) The pee dance (bursting, standing still / in a WC queue): knees together, weight shifting foot to
+ * The pee dance (bursting, standing still / in a WC queue): knees together, weight shifting foot to
  * foot, hands clasped low in front, glancing about. at = seconds (any running clock). Returns the smoothing rate.
  */
 export function peeDancePose(p: Pose, at: number): number {
@@ -200,10 +200,10 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
  * Returns the pose smoothing rate to use.
  */
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
-  if (id === PEE_EMOTE) return peePose(p, at); // (pee)
-  if (id === CUFF_EMOTE) return cuffPose(p, at); // (police)
-  if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE); // (conga)
-  if (TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)) return tourEmotePose(p, id, at); // (tours)
+  if (id === PEE_EMOTE) return peePose(p, at);
+  if (id === CUFF_EMOTE) return cuffPose(p, at);
+  if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
+  if (TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)) return tourEmotePose(p, id, at);
   const def = emoteDef(id);
   if (!def) return 14;
   // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
@@ -403,7 +403,6 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CONGA_HEAD_EMOTE &&
       !(TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)))
   ) {
-    // (tours)
     if (e) e.id = 0;
     return rate;
   }

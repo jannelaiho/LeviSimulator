@@ -315,9 +315,9 @@ export class CrashFx {
   connectNet(net: Net): void {
     this.net = net;
     net.crashBits = () => this.wireBits();
-    this.parked = new ParkedSync(net, this.d.world, this.d.drive); // (netsync) knocked parked cars shared in the room
+    this.parked = new ParkedSync(net, this.d.world, this.d.drive); // knocked parked cars shared in the room
   }
-  /** (netsync) parked-car sync (null offline-only builds / before connectNet) */
+  /** parked-car sync (null offline-only builds / before connectNet) */
   parked: ParkedSync | null = null;
 
   get particles(): { debris: number; sparks: number } {
@@ -350,7 +350,7 @@ export class CrashFx {
       this.remoteCars(s, v);
     }
     this.wakeProps(s);
-    this.parked?.update(s, dt); // (netsync)
+    this.parked?.update(s, dt);
     this.alarms(s);
     this.pushHelpers(s);
     this.updateDrivers(s, dt);
@@ -531,7 +531,7 @@ export class CrashFx {
     for (const m of movers) {
       const reach = Math.hypot(m.vx, m.vz) * 0.6 + 8;
       for (const it of list) {
-        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue; // (vehicles) + parked pickups
+        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue; // + parked pickups
         if (Math.abs(it.x - m.x) > reach || Math.abs(it.z - m.z) > reach) continue;
         if (taken.has(it.id) || this.woken.has(it.id)) continue;
         this.woken.add(it.id);
@@ -565,7 +565,7 @@ export class CrashFx {
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;
       // groomers and the traffic poliisi van don't get knocked about (no wreck state); a missing speed = parked prop
-      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed; // (busfix) fixed: scripted (the tour bus)
+      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed; // fixed: scripted (the tour bus)
       const w0 = c.wreck;
       const cfx = -Math.sin(c.yaw),
         cfz = -Math.cos(c.yaw);
@@ -609,7 +609,7 @@ export class CrashFx {
       this.hitT.set(c, this.time);
       if (!solid) {
         // knocked: it slides + spins with what the impulse gave it (deltas onto an existing wreck)
-        // (sled) a hard hit throws a snowmobile rider off; the empty sled waits to be towed (no riderless driving off)
+        // a hard hit throws a snowmobile rider off; the empty sled waits to be towed (no riderless driving off)
         const sledThrow = c.type === 3 && kmh > 12 && !!c.look;
         crashNpcCar(
           this.d.npcs,

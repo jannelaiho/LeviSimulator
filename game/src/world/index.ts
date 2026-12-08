@@ -5,40 +5,40 @@ import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../ty
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
-import { LIFT as XC_LIFT } from "./xcTracks"; // (roadfeet)
+import { LIFT as XC_LIFT } from "./xcTracks";
 import { Nature } from "./nature";
-import { Roadside } from "./roadside"; // (organic)
-import { WallDrifts } from "./wallDrifts"; // (organic)
-import { SnowBankField } from "./snowBanks"; // (banks) physical snowbanks / drifts
+import { Roadside } from "./roadside";
+import { WallDrifts } from "./wallDrifts";
+import { SnowBankField } from "./snowBanks"; // physical snowbanks / drifts
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
-import { ForestDressing } from "./forestDressing"; // (forest) ground dressing near the player
+import { ForestDressing } from "./forestDressing"; // ground dressing near the player
 import { Town } from "./town";
 import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
-import { XcTracks } from "./xcTracks"; // (xc) cross-country tracks, lamps, boards, kota
+import { XcTracks } from "./xcTracks"; // cross-country tracks, lamps, boards, kota
 import { XC_ENABLED } from "../flags";
 import { TOURS_ENABLED } from "../flags";
-import { tourSites } from "../tours/sites"; // (tours) trail corridors + yards the forest keeps clear
-import { tourLights } from "../tours/lights"; // (tours) lanterns at the safari base, the lean-to fire
+import { tourSites } from "../tours/sites"; // trail corridors + yards the forest keeps clear
+import { tourLights } from "../tours/lights"; // lanterns at the safari base, the lean-to fire
 import { SLEDHILL_ENABLED } from "../flags";
-import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site"; // (sled) the sled hill keeps clear of trees, floodlights + fire
+import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site"; // the sled hill keeps clear of trees, floodlights + fire
 import { WorldQueries } from "./queries";
 import { KeepClear } from "./keepClear";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
 import { YARDS_ENABLED } from "../flags";
-import { setOpenYardForest } from "./openYards/dress"; // (yards)
+import { setOpenYardForest } from "./openYards/dress";
 import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TUIKKU_ENABLED } from "../flags";
-import { TuikkuSite } from "./tuikku"; // (tuikku)
+import { TuikkuSite } from "./tuikku";
 import { Plumes, Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
-import { TOUCH } from "../ui/device"; // (mobile)
-import { BUDGET } from "../render/budget"; // (mobile)
-import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids"; // (solid2) (climb) dynClimbShapes
+import { TOUCH } from "../ui/device";
+import { BUDGET } from "../render/budget";
+import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids"; // dynClimbShapes
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
 
@@ -85,15 +85,15 @@ export interface WorldInternals {
   root: THREE.Group;
   /** see-through venue storefronts; main.ts calls venueWindows.update() each outdoor frame */
   venueWindows: VenueWindows;
-  /** (xc) cross-country track renderer (debug handle) */
+  /** cross-country track renderer (debug handle) */
   xcTracks?: XcTracks;
-  /** (skis) placement queries for things added after load (src/player/skiHire.ts rental huts): prop occupancy, solid obstacles (trees, props), buildings, road edge distance; addBox makes a spot solid */
+  /** placement queries for things added after load (src/player/skiHire.ts rental huts): prop occupancy, solid obstacles (trees, props), buildings, road edge distance; addBox makes a spot solid */
   placement?: {
     occHit(x: number, z: number, r: number): boolean;
     obstacleNear(x: number, z: number, r: number): boolean;
     nearBuilding(x: number, z: number, margin: number): boolean;
     roadEdge(x: number, z: number): number;
-    addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void; // (climb) h / ck: climbable top
+    addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void; // h / ck: climbable top
   };
   /** Ground that things placed by rule leave empty: doors and the way out of them, the queue at counters */
   keepClear: KeepClear;
@@ -103,7 +103,7 @@ export interface WorldInternals {
   windows: ReadonlyMap<string, readonly number[]>;
   /** Register solids added after load (see ExtraSolids) */
   addSolids(solids: ExtraSolids): void;
-  /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
+  /** GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
     hf: Heightfield;
     uniforms: import("./terrain").TerrainUniforms;
@@ -173,12 +173,12 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const half = meta.size / 2;
 
   // ---- terrain
-  // (mobile) the 4096² orthophoto is ~90 MB on the GPU with mips; phones / tablets get 2048² (~22 MB)
+  // the 4096² orthophoto is ~90 MB on the GPU with mips; phones / tablets get 2048² (~22 MB)
   const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
-  const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2); // (mobile) half-res mesh on phones (the near detail patch is unchanged)
+  const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2); // half-res mesh on phones (the near detail patch is unchanged)
   root.add(terrain.mesh, terrain.detail);
   terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
   terrain.uniforms.uLake.value = buildLakeMask(hf);
@@ -190,42 +190,42 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   // ---- queries, then everything that places things in the world
   const queries = new WorldQueries(features, half);
-  queries.groundAt = (x, z) => hf.heightAt(x, z); // (climb) obstacle / building tops
-  setSolidSink((x, z, r) => queries.addCircle(x, z, r)); // (solid2) addThinPole(…, all) posts are World.collide circles
+  queries.groundAt = (x, z) => hf.heightAt(x, z); // obstacle / building tops
+  setSolidSink((x, z, r) => queries.addCircle(x, z, r)); // addThinPole(…, all) posts are World.collide circles
   const glow = new GlowMap(half);
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
-  const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null; // (tuikku) the panorama restaurant: before the props / forest so they keep clear of its deck
+  const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null; // the panorama restaurant: before the props / forest so they keep clear of its deck
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
-  const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null; // (xc) before glow.build(): lamp pools; null when the flag is off
-  if (xcTracks) root.add(xcTracks.group); // (xc) feature flag
+  const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null; // before glow.build(): lamp pools; null when the flag is off
+  if (xcTracks) root.add(xcTracks.group); // feature flag
   if (xcTracks)
     for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
-  if (forestGray) setOpenYardForest(forestGray, half); // (yards) the open-area dressing skips woodland
+      l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // kota, fire, log benches, map boards
+  if (forestGray) setOpenYardForest(forestGray, half); // the open-area dressing skips woodland
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
   await reportLoad("Placing village details…", onProgress);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
-  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
+  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards(); // (yards) open-area dressing after the building yards, then the props' meshes
+  props.finishOpenYards(); // open-area dressing after the building yards, then the props' meshes
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   if (xcTracks)
-    for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT); // (roadfeet) the groomed XC ribbon is drawn above the terrain too
+    for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT); // the groomed XC ribbon is drawn above the terrain too
   const venueWindows = new VenueWindows(town, features.venues);
-  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // (morejumps) landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
+  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
   root.add(jumps.group);
   root.add(venueWindows.group);
-  if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear); // (tours) no trees on the tour trails / yards
+  if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear); // no trees on the tour trails / yards
   if (tuikku) {
     props.avoid.push(...tuikku.clear);
     root.add(tuikku.group);
-  } // (tuikku)
+  }
   if (SLEDHILL_ENABLED) {
-    // (sled) no trees on the sled hill; its floodlights and fire glow at night (before glow.build())
+    // no trees on the sled hill; its floodlights and fire glow at night (before glow.build())
     props.avoid.push(...sledClear());
     for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
       glow.add(l.tx, l.tz, 22, 0.55);
@@ -237,16 +237,16 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   }
   await reportLoad("Planting the forest…", onProgress);
   const forest = new Forest(hf, features, forestImg, props.avoid);
-  props.drawSlopeMap(forest.densityAt); // (slopemap) board texture, time-sliced after load
-  tuikku?.setForest(forest.densityAt, hf, features); // (tuikku) the window view inside
+  props.drawSlopeMap(forest.densityAt); // board texture, time-sliced after load
+  tuikku?.setForest(forest.densityAt, hf, features); // the window view inside
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
-  const dressing = new ForestDressing(hf, queries, forest, features); // (forest)
-  root.add(dressing.group); // (forest)
-  const roadside = new Roadside(hf, features, queries); // (organic) plough marker poles, verge boulders
-  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms); // (organic) lee-side snow drifts
-  root.add(wallDrifts.group); // (organic)
-  const bankField = new SnowBankField(hf, [props.group, wallDrifts.group]); // (banks) height grid from the bank / drift meshes
+  const dressing = new ForestDressing(hf, queries, forest, features);
+  root.add(dressing.group);
+  const roadside = new Roadside(hf, features, queries); // plough marker poles, verge boulders
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms); // lee-side snow drifts
+  root.add(wallDrifts.group);
+  const bankField = new SnowBankField(hf, [props.group, wallDrifts.group]); // height grid from the bank / drift meshes
   root.add(roadside.group);
   forest.isBlocked = () => false; // release the placement mask
   const snowfall = new Snowfall();
@@ -256,7 +256,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
-  if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z))); // (tours)
+  if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
   const extrasNear = (x: number, z: number, r: number): boolean => {
@@ -298,14 +298,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     props.setNight(night);
     yards.setNight(night);
     venueWindows.setNight(night);
-    tuikku?.setNight(night); // (tuikku)
+    tuikku?.setNight(night);
     nature.setNight(night);
-    roadside.setNight(night); // (organic)
-    wallDrifts.setNight(night); // (organic)
+    roadside.setNight(night);
+    wallDrifts.setNight(night);
     snowfall.setNight(night);
     plumes.setNight(night);
     lifts.setNight(night);
-    xcTracks?.setNight(night); // (xc)
+    xcTracks?.setNight(night);
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
     pool.strength = 0.5 + 0.5 * night;
@@ -321,13 +321,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     loadMs: Math.round(performance.now() - t0),
     treeTypes: { spruce: forest.counts[0], tykky: forest.counts[1], pine: forest.counts[2], birch: forest.counts[3] },
     props: props.counts,
-    nature: { ...nature.counts, ...roadside.counts, wallDrifts: wallDrifts.count }, // (organic) roadside + drift counts included
+    nature: { ...nature.counts, ...roadside.counts, wallDrifts: wallDrifts.count }, // roadside + drift counts included
     roads: roads.counts,
     obstacles: queries.obstacleCount,
     square: props.square,
   };
   console.info("[world] loaded", stats);
-  console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: bankField.buildMs }); // (banks)
+  console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: bankField.buildMs });
 
   return {
     meta,
@@ -335,9 +335,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stats,
     root,
     venueWindows,
-    ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex }, // (tracks)
-    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z), // (roadfeet) + the drawn road deck
-    roadDeckAt: (x, z) => roads.deck.at(x, z), // (roadfeet)
+    ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z), // + the drawn road deck
+    roadDeckAt: (x, z) => roads.deck.at(x, z),
     normalAt: (x, z, out) => {
       if (!jumps.near(x, z)) return hf.normalAt(x, z, out);
       const e = 0.35,
@@ -346,13 +346,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
-    isOnPath: (x, z) => queries.isOnPath(x, z), // (pathski)
+    isOnPath: (x, z) => queries.isOnPath(x, z),
     collide: (pos, radius, feetY?: number, minPost?: number) => {
-      let hit = queries.collide(pos, radius, feetY); // (climb) feetY
-      // (solid2) event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big
+      let hit = queries.collide(pos, radius, feetY); // feetY
+      // event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big
       // "anything near?" probes (ploughed-yard test, spawn spots): those are about permanent things
       if (radius <= 3 && collideDyn(pos, radius, feetY, minPost)) {
-        // (climb) feetY
+        // feetY
         queries.collide(pos, radius, feetY); // pushed into a wall: the wall wins
         hit = true;
       }
@@ -364,9 +364,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return hit;
     },
     snowBankAt: (x, z) => {
-      // (banks)
       const d = bankField.depthAt(x, z);
-      return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // (roadfeet) above heightAt, which has the road deck in it
+      return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // above heightAt, which has the road deck in it
     },
     climbShapes: (x, z, r, out) => {
       let n = dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b));
@@ -377,15 +376,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     roofs: town.roofInfo,
     windows: town.windows,
     addSolids: (solids) => void extras.push(solids),
-    snowBanks: bankField, // (banks) debug
-    xcTracks: xcTracks ?? undefined, // (xc) debug
+    snowBanks: bankField, // debug
+    xcTracks: xcTracks ?? undefined, // debug
     placement: {
-      // (skis)
       occHit: (x, z, r) => props.occ.hit(x, z, r) || extrasNear(x, z, r),
       obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
       nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
       roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
-      addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck), // (climb) h / ck
+      addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck), // h / ck
     },
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
@@ -398,13 +396,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       pool.update(dt, camera);
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);
-      tuikku?.update(camera); // (tuikku)
+      tuikku?.update(camera);
       nature.update(camera);
-      dressing.update(camera); // (forest)
-      roadside.update(camera); // (organic)
-      wallDrifts.update(camera); // (organic)
+      dressing.update(camera);
+      roadside.update(camera);
+      wallDrifts.update(camera);
       roads.update(camera, dt);
-      xcTracks?.update(dt, camera); // (xc)
+      xcTracks?.update(dt, camera);
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
       yards.update(camera);
@@ -417,7 +415,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   };
 }
 
-/** (mobile) Shrink a big image to max px on a side (canvas; the decoded original can be dropped). */
+/** Shrink a big image to max px on a side (canvas; the decoded original can be dropped). */
 function downscale(img: HTMLImageElement | ImageBitmap, max: number): HTMLImageElement | ImageBitmap | HTMLCanvasElement {
   const w = img.width,
     h = img.height;

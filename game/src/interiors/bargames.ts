@@ -1,5 +1,5 @@
 /**
- * (bargames) Bar minigames controller: darts at the oche (darts.ts) and arm wrestling at the games-room
+ * Bar minigames controller: darts at the oche (darts.ts) and arm wrestling at the games-room
  * table (armwrestle.ts), both in the bar's games room (layout.ts gamesRoom).
  *
  * E (registerAction, above the plain interior actions) opens a small bet picker, then the game takes over
@@ -8,7 +8,7 @@
  * result goes to the sim as one { type: "bargame" } command (src/sim/bargames.ts) that moves the money,
  * fun and energy. InteriorSystem calls frame() after it has placed the indoor camera.
  */
-import { lookDelta } from "../ui/prefs"; // (settings)
+import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim/types";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -222,7 +222,7 @@ export class BarGames {
   };
 
   private onMove = (e: MouseEvent): void => {
-    const l = lookDelta(e.movementX || 0, e.movementY || 0); // (settings) invert / sensitivity
+    const l = lookDelta(e.movementX || 0, e.movementY || 0); // invert / sensitivity
     this.game?.mouse(l.dx, l.dy);
   };
 }

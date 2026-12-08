@@ -1,5 +1,5 @@
 /**
- * (profiles) Persistent characters: up to 4 per browser, each with its own look and save, skills that grow
+ * Persistent characters: up to 4 per browser, each with its own look and save, skills that grow
  * from playing (src/sim/progress.ts), outfit rewards and a recovery code to move a character elsewhere.
  *
  * main.ts wiring (all marked "(profiles)"):
@@ -10,9 +10,9 @@
  */
 import { day, deserialize, type SimState } from "../sim";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
-import { peeRecord } from "../sim/pee"; // (pee) hidden snow-art record
+import { peeRecord } from "../sim/pee"; // hidden snow-art record
 
-/** (pee) hidden record line: only once there is something to show */
+/** hidden record line: only once there is something to show */
 function peeLine(s: SimState): string {
   const r = peeRecord(s);
   if (!r || !((r.art ?? 0) >= 1 || (r.lamps ?? 0) > 0 || (r.wins ?? 0) > 0)) return "";
@@ -55,14 +55,14 @@ export class Profiles {
   private titleEl: HTMLElement;
   private portraits = new Map<string, { key: string; url: string }>();
   private renaming = "";
-  // (titleui) the selected card's "⋯" manage menu: open/closed, and which in-menu confirmation it shows
+  // the selected card's "⋯" manage menu: open/closed, and which in-menu confirmation it shows
   private menuOpen = false;
   private confirm: "" | "del" | "fresh" = "";
-  /** (titleui) the net panel's "Play online" toggle, moved next to the Play button on every render */
+  /** the net panel's "Play online" toggle, moved next to the Play button on every render */
   private online: HTMLElement | null = null;
-  /** (titleui) after a render: what to focus ("card" = the selected card, "menu" = first menu item, "more" = the ⋯ button) */
+  /** after a render: what to focus ("card" = the selected card, "menu" = first menu item, "more" = the ⋯ button) */
   private focusNext: "" | "card" | "menu" | "more" = "";
-  /** (titleui) a pointerdown outside the menu closed it: eat the click so the title's "click = play" doesn't fire */
+  /** a pointerdown outside the menu closed it: eat the click so the title's "click = play" doesn't fire */
   private swallow = false;
   /** the character being played (null on the title screen) */
   playing: CharMeta | null = null;
@@ -79,8 +79,8 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
-    this.online = o.titleSlot.querySelector<HTMLElement>(".net-title"); // (titleui) mounted by Net before us
-    this.wireTitleKeys(); // (titleui)
+    this.online = o.titleSlot.querySelector<HTMLElement>(".net-title"); // mounted by Net before us
+    this.wireTitleKeys();
     this.render();
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
@@ -156,7 +156,7 @@ export class Profiles {
   /** Back on the title screen (switch character): nobody is being played, refresh the cards. */
   toTitle(): void {
     this.playing = null;
-    this.menuOpen = false; // (titleui)
+    this.menuOpen = false;
     this.confirm = "";
     this.portraits.clear();
     this.render();
@@ -185,7 +185,7 @@ export class Profiles {
     return `Day ${c.sum.day} · €${c.sum.money}${sk}`;
   }
 
-  // (titleui) Title redesign: one obvious action. Cards pick the character, the yellow PLAY button (or Enter,
+  // Title redesign: one obvious action. Cards pick the character, the yellow PLAY button (or Enter,
   // or clicking the selected card) plays; everything else (look, rename, code, new trip, delete) sits in a
   // small "⋯" menu on the selected card. "Import a code" lives under the New character tile.
   render(): void {
@@ -228,7 +228,7 @@ export class Profiles {
     const side = `${this.hotelHtml()}${intro}`;
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro}</div>${migrated}`;
-    if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // (titleui) keep Net's checkbox + listeners
+    if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // keep Net's checkbox + listeners
 
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
       b.onclick = () => {
@@ -319,7 +319,7 @@ export class Profiles {
       ren.addEventListener("blur", () => commit(true));
       ren.addEventListener("click", (e) => e.stopPropagation());
     }
-    // (titleui) the menu opens to the right of the card; flip it left if that would leave the screen
+    // the menu opens to the right of the card; flip it left if that would leave the screen
     const menu = this.box.querySelector<HTMLElement>(".pf-menu");
     if (menu && menu.getBoundingClientRect().right > innerWidth - 6) menu.classList.add("flip");
     const f = this.focusNext;
@@ -329,7 +329,7 @@ export class Profiles {
     else if (f === "menu") this.box.querySelector<HTMLElement>(".pf-menu button")?.focus();
   }
 
-  /** (titleui) the selected card's manage menu (or its delete / new-trip confirmation) */
+  /** the selected card's manage menu (or its delete / new-trip confirmation) */
   private menuHtml(c: CharMeta, hasSave: boolean): string {
     const nm = esc(c.name);
     let body: string;
@@ -349,7 +349,7 @@ export class Profiles {
     return `<div class="pf-menu" role="menu">${body}</div>`;
   }
 
-  /** (titleui) play the selected character (continue its trip, or start one) */
+  /** play the selected character (continue its trip, or start one) */
   private play(): void {
     const act = this.store.active;
     if (!act) return void this.newCharacter();
@@ -401,7 +401,7 @@ export class Profiles {
     this.render();
   }
 
-  /** (titleui) keyboard on the title: ←/→ pick a character, Enter plays, Esc closes the menu, ↑/↓ walk the menu.
+  /** keyboard on the title: ←/→ pick a character, Enter plays, Esc closes the menu, ↑/↓ walk the menu.
    *  Capture phase on window: the box itself swallows keys (guard) so they never reach the game. */
   private wireTitleKeys(): void {
     const titleUp = () =>

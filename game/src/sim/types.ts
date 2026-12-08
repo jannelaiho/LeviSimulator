@@ -17,15 +17,15 @@ export interface SimWorld {
   normalAt(x: number, z: number, out: Vec3): Vec3;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
-  /** (pathski) on a footway / pedestrian path, not a car road (packed snow, skis glide). Optional: absent = never. */
+  /** on a footway / pedestrian path, not a car road (packed snow, skis glide). Optional: absent = never. */
   isOnPath?(x: number, z: number): boolean;
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
-  collide(pos: Vec3, radius: number, feetY?: number): boolean; // (climb) feetY: on foot, what is below the feet doesn't block
-  /** (climb) climbable obstacles / buildings near x,z (sim/climbShape.ts). Optional: absent = nothing to climb. */
+  collide(pos: Vec3, radius: number, feetY?: number): boolean; // feetY: on foot, what is below the feet doesn't block
+  /** climbable obstacles / buildings near x,z (sim/climbShape.ts). Optional: absent = nothing to climb. */
   climbShapes?(x: number, z: number, r: number, out: import("./climbShape").ClimbShape[]): number;
-  /** (solid) on foot only: pushes pos out of lamp posts and sign / flag / banner poles (src/world/thinSolids.ts). Optional: absent = none. */
+  /** on foot only: pushes pos out of lamp posts and sign / flag / banner poles (src/world/thinSolids.ts). Optional: absent = none. */
   collideThin?(pos: Vec3, radius: number): boolean;
-  /** (banks) metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
+  /** metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
   snowBankAt?(x: number, z: number): number;
   liftPath(liftId: string): LiftPath | null;
   /** Walkable building interior by id (venue id or e.g. "mokki"); provided by src/interiors. */
@@ -96,7 +96,7 @@ export interface PlayerState {
   pole?: number;
   walkPhase: number;
   airTime: number;
-  /** (gait) on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
+  /** on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
   jumpWind?: number;
   /** a jump being charged: Space held on foot or on skis (sim/jumpCharge.ts); absent = none */
   jumpCharge?: import("./jumpCharge").JumpCharge;
@@ -106,7 +106,7 @@ export interface PlayerState {
   jumpPow?: number;
   pisteId: string | null;
   onRoad: boolean;
-  /** (pathski) the road under you is a footway / pedestrian path (packed snow, not gritted); absent on old saves */
+  /** the road under you is a footway / pedestrian path (packed snow, not gritted); absent on old saves */
   onPath?: boolean;
   /** Air trick in progress (sim/tricks.ts; absent on old saves) */
   trick?: import("./tricks").TrickState | null;
@@ -122,21 +122,21 @@ export interface PlayerState {
   trip?: { t: number; dur: number; ang: number } | null;
   /** seconds of arm-waving balance after a sketchy landing (render hint) */
   wobble?: number;
-  /** (pee) going for a pee right now (sim/pee.ts; render hint too) */
+  /** going for a pee right now (sim/pee.ts; render hint too) */
   pee?: import("./pee").PeeAct | null;
-  /** (banks) 0..1 how deep you're wading in a snowbank (render hint: high knees, puffs, crunch; sim/snowBank.ts) */
+  /** 0..1 how deep you're wading in a snowbank (render hint: high knees, puffs, crunch; sim/snowBank.ts) */
   wade?: number;
-  /** (banks) 0..1 clambering up a bank face (render hint: effort pose) */
+  /** 0..1 clambering up a bank face (render hint: effort pose) */
   climb?: number;
-  /** (sit) sitting on an outdoor bench / chair (sim/sit.ts; render hint too: src/player/sit.ts). Absent = standing. */
+  /** sitting on an outdoor bench / chair (sim/sit.ts; render hint too: src/player/sit.ts). Absent = standing. */
   bench?: import("./sit").BenchSeat | null;
-  /** (climb) vault / mantle / hang / pull-up / slap in progress (sim/climb.ts; render hint too). Absent = none. */
+  /** vault / mantle / hang / pull-up / slap in progress (sim/climb.ts; render hint too). Absent = none. */
   clm?: import("./climb").ClimbAct | null;
-  /** (climb) standing on a climbable top (car roof, shed, wall); you ride along if it moves. Absent = on the ground. */
+  /** standing on a climbable top (car roof, shed, wall); you ride along if it moves. Absent = on the ground. */
   perch?: import("./climb").Perch | null;
-  /** (banks) trip-into-a-bank cooldown (s) */
+  /** trip-into-a-bank cooldown (s) */
   bankHit?: number;
-  /** (liftexit) dropping off a lift mid-ride: airborne until it lands, then the landing / fall (sim/liftExit.ts) */
+  /** dropping off a lift mid-ride: airborne until it lands, then the landing / fall (sim/liftExit.ts) */
   liftDrop?: import("./liftExit").LiftDrop | null;
 }
 
@@ -149,13 +149,13 @@ export interface Stats {
   hangover: number; // 0-100
   hasLiftPass: boolean;
   hasSkis: boolean;
-  /** (pee) 0-100, sim/pee.ts (absent on old saves = 0) */
+  /** 0-100, sim/pee.ts (absent on old saves = 0) */
   bladder?: number;
-  /** (carrot) carrots in your pocket (quest "A nose for art"; absent = 0) */
+  /** carrots in your pocket (quest "A nose for art"; absent = 0) */
   carrots?: number;
-  /** (xc) the skis you have are cross-country skis of this kind (absent = downhill skis; sim/xc.ts) */
+  /** the skis you have are cross-country skis of this kind (absent = downhill skis; sim/xc.ts) */
   xcSkis?: "classic" | "skate";
-  /** (skis) rented for the whole trip: the kind of pair on your rental contract (sim/skiHire.ts). Lost skis are re-issued cheaply. */
+  /** rented for the whole trip: the kind of pair on your rental contract (sim/skiHire.ts). Lost skis are re-issued cheaply. */
   skiRental?: "downhill" | "classic" | "skate";
 }
 
@@ -163,11 +163,11 @@ export type ToastKind = "info" | "good" | "bad" | "drunk";
 export interface Toast {
   text: string;
   kind: ToastKind;
-  /** (fix3) a lesser line: the HUD holds it back until no other toast is on screen (at most ~12 s) */
+  /** a lesser line: the HUD holds it back until no other toast is on screen (at most ~12 s) */
   after?: boolean;
-  /** (fix3) ms on screen (default from the text's length, at most 5.5 s) */
+  /** ms on screen (default from the text's length, at most 5.5 s) */
   life?: number;
-  /** (fix3) UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps), and a tap /
+  /** UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps), and a tap /
    *  click action (the card pack "open it now" offer) */
   html?: string;
   tap?: () => void;
@@ -180,7 +180,7 @@ export interface SimState {
   /** Day number last seen, to detect midnight / sleep rollovers */
   lastDay: number;
   /**
-   * (clock) Transient: true while online, where s.time is locked to the shared world clock (src/net/worldClock.ts).
+   * Transient: true while online, where s.time is locked to the shared world clock (src/net/worldClock.ts).
    * Time skips (sleep, blackout, dancing, taxi…) become no-ops for the clock; their effects still apply.
    * Cleared on load (deserialize); main.ts sets it every frame.
    */
@@ -211,11 +211,11 @@ export interface SimState {
   brawl?: import("./brawl").BrawlState;
   /** Hands: held drink / cigarette, smokes, things put down outdoors (sim/carry.ts; old saves lack it) */
   carry?: import("./carry").CarryState;
-  /** (loot) found things: today's taken spots, your pockets, the headlamp (src/loot/sim.ts; old saves lack it) */
+  /** found things: today's taken spots, your pockets, the headlamp (src/loot/sim.ts; old saves lack it) */
   loot?: import("../loot/sim").LootState;
-  /** (season) rockets bought at Rasse's stand, spent through the equipment wheel or ambient E action */
+  /** rockets bought at Rasse's stand, spent through the equipment wheel or ambient E action */
   seasonRockets?: number;
-  /** (season) tonttu gift keys already taken (old saves lack them) */
+  /** tonttu gift keys already taken (old saves lack them) */
   seasonGifts?: string[];
   /** Lake ice: cracking, holes, swimming, wrecks (sim/ice.ts; old saves lack it) */
   ice?: import("./ice").IceState;
@@ -223,17 +223,17 @@ export interface SimState {
   party?: import("./party").PartyState;
   /** Weapons in hand, petty crime, odd jobs (sim/crime.ts; old saves lack it) */
   crime?: import("./crime").CrimeState;
-  /** (pee) bladder bookkeeping (sim/pee.ts; old saves lack it) */
+  /** bladder bookkeeping (sim/pee.ts; old saves lack it) */
   pee?: import("./pee").PeeState;
-  /** (outgames) ice fishing gear / catch / records, mölkky (sim/minigames.ts; old saves lack it) */
+  /** ice fishing gear / catch / records, mölkky (sim/minigames.ts; old saves lack it) */
   minigames?: import("./minigames").MinigameState;
-  /** (shotski) shot ski rounds + NPC invitations (sim/shotski.ts; old saves lack it) */
+  /** shot ski rounds + NPC invitations (sim/shotski.ts; old saves lack it) */
   shotski?: import("./shotski").ShotSkiState;
-  /** (xc) cross-country skiing: rhythm, stamina / sweat, course times (sim/xc.ts; old saves lack it) */
+  /** cross-country skiing: rhythm, stamina / sweat, course times (sim/xc.ts; old saves lack it) */
   xc?: import("./xc").XcState;
-  /** (coat) narikka: jacket checked at a venue, ticket, cold / sweat (sim/coat.ts; old saves lack it) */
+  /** narikka: jacket checked at a venue, ticket, cold / sweat (sim/coat.ts; old saves lack it) */
   coat?: import("./coat").CoatState;
-  /** (tours) day trips: the paid booking, personal bests, trip memories (src/tours/state.ts; old saves lack it) */
+  /** day trips: the paid booking, personal bests, trip memories (src/tours/state.ts; old saves lack it) */
   tours?: import("../tours/state").ToursState;
   /** fires you fed / grills you lit (local), hand warmers, the Rahaa ATM account, a jammed vending machine (src/things/sim.ts; old saves lack it) */
   things?: import("../things/sim").ThingsState;
@@ -260,16 +260,16 @@ export interface SimInput {
   handbrake?: boolean;
   /** Held hold-E on foot / hold-Q at the wheel (or the old B): brush snow off / dig out a vehicle, max wipers (sim/vehicle.ts) */
   brush?: boolean;
-  /** (conga) walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
+  /** walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
   speedMul?: number;
-  /** (xc) forward comes from the touch stick: XC strides keep their own rhythm while it's held (sim/xc.ts) */
+  /** forward comes from the touch stick: XC strides keep their own rhythm while it's held (sim/xc.ts) */
   xcAuto?: boolean;
-  /** (shoot) a gun is shouldered (src/player/guns.ts steer): walk at 0.45, no sprint, the body keeps facing the aim */
+  /** a gun is shouldered (src/player/guns.ts steer): walk at 0.45, no sprint, the body keeps facing the aim */
   aim?: boolean;
 }
 
 export type ItemId =
-  | "carrot" // (carrot) "A nose for art": bought at a shop, carried to Veikko
+  | "carrot" // "A nose for art": bought at a shop, carried to Veikko
   | "beer"
   | "lonkero"
   | "jager"
@@ -293,7 +293,7 @@ export type ItemId =
   | "metri"
   | "pontikka"
   | "flask"
-  // (venues) per-establishment menus (src/sim/items.ts, src/sim/venueStyle.ts)
+  // per-establishment menus (src/sim/items.ts, src/sim/venueStyle.ts)
   | "lohikeitto"
   | "leipajuusto"
   | "nieria"
@@ -327,10 +327,10 @@ export type ItemId =
   | "gyoza"
   | "baobun"
   | "sake"
-  // (xc) cross-country ski rental (sim/xc.ts)
+  // cross-country ski rental (sim/xc.ts)
   | "xcclassic"
   | "xcskate"
-  // (clubs) club signature drinks (sim/clubs.ts, sim/items.ts)
+  // club signature drinks (sim/clubs.ts, sim/items.ts)
   | "haalarikalja"
   | "discopink"
   | "porsasshot"
@@ -349,7 +349,7 @@ export type Command =
   | { type: "toggleSkis"; butt?: boolean }
   | { type: "rideLift"; liftId: string }
   | { type: "fastForward"; on: boolean }
-  /** (liftexit) let go / jump off / try the gondola door mid-ride (sim/liftExit.ts) */
+  /** let go / jump off / try the gondola door mid-ride (sim/liftExit.ts) */
   | { type: "liftExit" }
   | { type: "act"; action: ActionId }
   | { type: "teleport"; x: number; z: number; yaw?: number }
@@ -363,7 +363,7 @@ export type Command =
   | { type: "carry"; cmd: import("./carry").CarryCommand }
   /** Weapons, robbery, jobs, chats with the poliisi (sim/crime.ts) */
   | { type: "crime"; cmd: import("./crime").CrimeCommand }
-  /** (loot) found things: pockets, taken spots (src/loot/sim.ts) */
+  /** found things: pockets, taken spots (src/loot/sim.ts) */
   | { type: "loot"; cmd: import("../loot/sim").LootCommand }
   /** fires, the ATM, vending machines and yard props (src/things/sim.ts) */
   | { type: "things"; cmd: import("../things/sim").ThingsCommand }
@@ -371,25 +371,25 @@ export type Command =
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */
   | { type: "sit"; seat: number }
-  /** (sit) outdoors: sit on a bench / chair (null = stand up), sim/sit.ts */
+  /** outdoors: sit on a bench / chair (null = stand up), sim/sit.ts */
   | import("./sit").SitCommand
-  /** (pee) go for a pee outdoors / use the WC indoors (sim/pee.ts) */
+  /** go for a pee outdoors / use the WC indoors (sim/pee.ts) */
   | import("./pee").PeeCommand
-  /** (bargames) darts / arm wrestling result (sim/bargames.ts) */
+  /** darts / arm wrestling result (sim/bargames.ts) */
   | import("./bargames").BarGameCommand
-  /** (outgames) ice fishing + mölkky (sim/minigames.ts) */
+  /** ice fishing + mölkky (sim/minigames.ts) */
   | { type: "minigame"; cmd: import("./minigames").MinigameCommand }
-  /** (shotski) order / join / Space timing on a shot ski (sim/shotski.ts) */
+  /** order / join / Space timing on a shot ski (sim/shotski.ts) */
   | { type: "shotski"; cmd: import("./shotski").ShotSkiCommand }
-  /** (conga) kicks on the beat / a finished conga line (sim/conga.ts) */
+  /** kicks on the beat / a finished conga line (sim/conga.ts) */
   | import("./conga").CongaCommand
-  /** (xc) course start / abort, kota drink (sim/xc.ts) */
+  /** course start / abort, kota drink (sim/xc.ts) */
   | { type: "xc"; cmd: import("./xc").XcCommand }
-  /** (coat) hand in / collect the jacket at the coat check (sim/coat.ts) */
+  /** hand in / collect the jacket at the coat check (sim/coat.ts) */
   | { type: "coat"; cmd: import("./coat").CoatCommand }
-  /** (skis) SkiBuddy delivery handover / re-issue lost rental skis (sim/skiHire.ts) */
+  /** SkiBuddy delivery handover / re-issue lost rental skis (sim/skiHire.ts) */
   | import("./skiHire").SkiHireCommand
-  /** (climb) an officer saw you up on a car / roof (sim/climb.ts) */
+  /** an officer saw you up on a car / roof (sim/climb.ts) */
   | import("./climb").ClimbCommand
   /** drop a thing for anyone to pick up / a thing picked up (src/drops/sim.ts) */
   | { type: "drops"; cmd: import("../drops/sim").DropCommand };

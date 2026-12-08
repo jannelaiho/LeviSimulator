@@ -1,5 +1,5 @@
 /**
- * (tours) Real light sources for the safari base (world/lights.ts LightPool: the nearest few are lit): a lantern
+ * Real light sources for the safari base (world/lights.ts LightPool: the nearest few are lit): a lantern
  * on a post at each yard, and the fire at the lean-to. Added to the world's light list when TOURS_ENABLED.
  */
 import * as THREE from "three";

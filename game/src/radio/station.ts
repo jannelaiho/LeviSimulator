@@ -1,5 +1,5 @@
 /**
- * (radio) The station: name, presenters, the record library and the programme clock. Pure and deterministic: the
+ * The station: name, presenters, the record library and the programme clock. Pure and deterministic: the
  * programme is a function of the shared clock (server seconds online) and the real date (season), so every client
  * hears the same item, the same song and the same bar at the same moment without any traffic.
  *

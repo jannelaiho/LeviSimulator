@@ -2,10 +2,10 @@
 import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
-import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape"; // (climb)
+import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
-/** (climb) step height: an obstacle whose top is at most this far above your feet is stepped onto, not a wall */
+/** step height: an obstacle whose top is at most this far above your feet is stepped onto, not a wall */
 const CLIMB_STEP = 0.45;
 
 /** Uniform grid hash over the play area. Each cell holds a list of item indices. */
@@ -58,7 +58,7 @@ interface Obstacle {
   c: number;
   s: number; // cos/sin of yaw (box local x axis = (c, -s))
   circle: boolean;
-  /** (climb) height of its top above the ground (undefined = unknown: not climbable, always solid), climb kind (sim/climbShape.ts CK), ground y (lazy) */
+  /** height of its top above the ground (undefined = unknown: not climbable, always solid), climb kind (sim/climbShape.ts CK), ground y (lazy) */
   h?: number;
   ck?: number;
   base?: number;
@@ -186,7 +186,7 @@ export class WorldQueries {
     return false;
   }
 
-  /** (pathski) on a footway / pedestrian path or forest track (packed snow, skiable) and on no road that carries cars
+  /** on a footway / pedestrian path or forest track (packed snow, skiable) and on no road that carries cars
    *  (those are gritted). OSM footway / path / pedestrian / cycleway / steps come in as kind "path", highway=track as
    *  kind "track" (tools/build_world.py). */
   isOnPath(x: number, z: number): boolean {
@@ -197,7 +197,7 @@ export class WorldQueries {
       const s = this.roadSegs[id];
       if (distSqToSegment(x, z, s.ax, s.az, s.bx, s.bz) >= s.r2) continue;
       const k = this.roads[s.owner].kind;
-      if (k !== "path" && k !== "track") return false; // (pathski) forest tracks (OSM highway=track) are packed snow too
+      if (k !== "path" && k !== "track") return false; // forest tracks (OSM highway=track) are packed snow too
       path = true;
     }
     return path;
@@ -255,7 +255,7 @@ export class WorldQueries {
 
   /** Register a solid circle the player cannot walk through. */
   addCircle(x: number, z: number, r: number, h?: number, ck = 0): void {
-    // (climb) h: top above the ground (climbable), ck: climb kind
+    // h: top above the ground (climbable), ck: climb kind
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
     this.obstacleGrid.insertBox(id, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
@@ -263,7 +263,7 @@ export class WorldQueries {
 
   /** Register a solid oriented box (half extents along its local x / z, yaw like Object3D.rotation.y). */
   addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0, grid?: TopGrid): void {
-    // (climb) h: top above the ground (climbable), ck: climb kind, grid: a top that is not flat
+    // h: top above the ground (climbable), ck: climb kind, grid: a top that is not flat
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck, grid });
     const r = Math.hypot(hw, hd) + 2;
@@ -276,7 +276,7 @@ export class WorldQueries {
     if (!list) return false;
     for (const id of list) {
       const o = this.obstacles[id];
-      if (o.hw < 0) continue; // (freeze) switched off (a knocked-over prop: hw = -100, world/props.ts)
+      if (o.hw < 0) continue; // switched off (a knocked-over prop: hw = -100, world/props.ts)
       const ext = o.circle ? o.hw : Math.hypot(o.hw, o.hd);
       if ((o.x - x) ** 2 + (o.z - z) ** 2 < (ext + r) ** 2) return true;
     }
@@ -300,20 +300,20 @@ export class WorldQueries {
   /** walk-on tops with no walls of their own (bus shelter roofs): [x, z, hw, hd, yaw, h] obstacles */
   private tops: Obstacle[] = [];
   private topGrid: Grid | null = null;
-  /** (climb) a top you can stand on / grab whose sides are not solid (or are solid as separate boxes) */
+  /** a top you can stand on / grab whose sides are not solid (or are solid as separate boxes) */
   addTop(x: number, z: number, hw: number, hd: number, yaw: number, h: number, ck = 0): void {
     const id = this.tops.length;
     this.tops.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
     const r = Math.hypot(hw, hd) + 2;
     (this.topGrid ??= new Grid(this.edge + 25)).insertBox(id, x - r, z - r, x + r, z + r);
   }
-  /** (climb) Climbable things near (x, z): obstacles with a height, wall-less tops, buildings. Fills `out` (reuses its objects), returns the count. */
+  /** Climbable things near (x, z): obstacles with a height, wall-less tops, buildings. Fills `out` (reuses its objects), returns the count. */
   climbShapes(x: number, z: number, r: number, out: ClimbShape[]): number {
     let n = 0;
     if (!this.groundAt) return 0;
     const put = (o: Obstacle): void => {
       if (o.hw <= 0) return;
-      const wall = o.h === undefined; // (climb) no height: solid, not climbable (a slap); trees' big canopy circles are left out
+      const wall = o.h === undefined; // no height: solid, not climbable (a slap); trees' big canopy circles are left out
       if (wall && o.circle && o.hw > 0.5) return;
       const ext = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + r;
       if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return;
@@ -385,7 +385,7 @@ export class WorldQueries {
     if (list)
       for (const id of list) {
         const o = this.obstacles[id];
-        if (o.hw < 0) continue; // (freeze) knocked over: switched off
+        if (o.hw < 0) continue; // knocked over: switched off
         const rx = x - o.x,
           rz = z - o.z;
         if (o.circle) {
@@ -409,7 +409,7 @@ export class WorldQueries {
     let hit = false;
     for (const id of list) {
       const o = this.obstacles[id];
-      if (o.hw < 0) continue; // (freeze) knocked over (hw = -100): a circle's "radius" -100 pushed walkers ~100 m away
+      if (o.hw < 0) continue; // knocked over (hw = -100): a circle's "radius" -100 pushed walkers ~100 m away
       if (
         feetY !== undefined &&
         o.h !== undefined &&
@@ -419,7 +419,7 @@ export class WorldQueries {
             (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c, (pos.x - o.x) * o.c - (pos.z - o.z) * o.s, o.grid)) -
             CLIMB_STEP
       )
-        continue; // (climb) feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
+        continue; // feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
       const rx = pos.x - o.x,
         rz = pos.z - o.z;
       if (o.circle) {
@@ -474,7 +474,7 @@ export class WorldQueries {
    * other wall, which used to jitter back and forth every frame; iterating settles it in the corner.
    */
   collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
-    // (climb) feetY: skip what you stand above (on foot only)
+    // feetY: skip what you stand above (on foot only)
     let hit = false;
     for (let pass = 0; pass < 4; pass++) {
       const x0 = pos.x,
@@ -498,7 +498,7 @@ export class WorldQueries {
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {
-      if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue; // (climb) up on its roof
+      if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue; // up on its roof
       const pts = this.buildings[i].points;
       const px = pos.x,
         pz = pos.z;

@@ -12,11 +12,11 @@ import type { DoorInfo, Town } from "./town";
 import { type GlowMap, type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
-import { addThinPole } from "./thinSolids"; // (solid2)
-import { addSeat } from "./seats"; // (sit)
+import { addThinPole } from "./thinSolids";
+import { addSeat } from "./seats";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
-import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // (flagfix) near pennants as simulated cloth
-import { placedYard } from "./placed"; // (things) yard props that do something (src/things)
+import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // near pennants as simulated cloth
+import { placedYard } from "./placed"; // yard props that do something (src/things)
 
 /** (sloped ground) lowest and highest terrain along a footprint's perimeter (sampled every ~2 m).
  * town.ts puts the floor at min(high, low + 2.5) + FLOOR_RAISE; wall items here follow it. */
@@ -36,7 +36,7 @@ export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): 
   return { low, high };
 }
 
-/** (flags) pennant cloth: fly length (m) and hoist height above the ground on the yard flagpole. */
+/** pennant cloth: fly length (m) and hoist height above the ground on the yard flagpole. */
 const PENNANT_L = 3.2;
 const PENNANT_Y = 8.75;
 
@@ -317,10 +317,10 @@ function mailboxProto(n: number): Proto {
     p.push(pt(bx(0.18, 0.03, 0.02, x, 1.36, 0.225), DARK));
   }
   const pr = new Proto(p);
-  if (n > 1) MAILBOX_HALF.set(pr, span / 2 + 0.25); // (solid2) where the end posts stand
+  if (n > 1) MAILBOX_HALF.set(pr, span / 2 + 0.25); // where the end posts stand
   return pr;
 }
-/** (solid2) mailbox rack proto -> half distance between its two posts */
+/** mailbox rack proto -> half distance between its two posts */
 const MAILBOX_HALF = new WeakMap<Proto, number>();
 
 function bikeParts(col: THREE.Color, buried: boolean, seed: number, m?: THREE.Matrix4): Part[] {
@@ -427,7 +427,7 @@ function flagpoleProto(): Proto {
     pt(sphere(0.08, 6, 4, 0, 9.05, 0), C("#d4b04a")),
   ]);
 }
-/** (flags) The pennant as flat tapered cloth in the pole frame (hoist at x = 0.05, centre height 0); the
+/** The pennant as flat tapered cloth in the pole frame (hoist at x = 0.05, centre height 0); the
  *  flutter shader (render/flagCloth.ts) swings it downwind. Placed with put() via Item.cloth. */
 function pennantProto(): Proto {
   const pennant = (h: number, t: number) =>
@@ -703,7 +703,7 @@ interface Item {
   far?: boolean;
   /** collision: circle radius or [hw, hd] box in the prop frame */
   solid?: number | [number, number];
-  /** (climb) height of its top (m): climbable / walk-on (absent = not climbable) */
+  /** height of its top (m): climbable / walk-on (absent = not climbable) */
   ch?: number;
   /** align to the building edge (rectangular things) instead of a random yaw */
   align?: boolean;
@@ -712,11 +712,11 @@ interface Item {
   glowMatch?: boolean;
   /** only this proto index gets the glow (lit fire vs cold pits) */
   glowOnly?: number;
-  /** (flags) fluttering cloth part: proto in the pole frame, hoist height above the ground */
+  /** fluttering cloth part: proto in the pole frame, hoist height above the ground */
   cloth?: { proto: Proto; y: number };
 }
 
-/** (sit) seats on yard props: hide benches against a wall, picnic table benches, swing seats (src/world/seats.ts) */
+/** seats on yard props: hide benches against a wall, picnic table benches, swing seats (src/world/seats.ts) */
 function yardSeats(name: string, x: number, z: number, y: number, yaw: number): void {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
@@ -730,7 +730,7 @@ function yardSeats(name: string, x: number, z: number, y: number, yaw: number): 
   } else if (name === "swings") for (const lx of [-0.6, 0.6]) at(lx < 0 ? "l" : "r", lx, 0, yaw + Math.PI, 0.5, 0.46);
 }
 
-/** (solid2) thin posts of yard props whose box / circle misses them: mailbox rack end posts, clothesline posts, swing legs */
+/** thin posts of yard props whose box / circle misses them: mailbox rack end posts, clothesline posts, swing legs */
 function yardPosts(name: string, proto: Proto, x: number, z: number, yaw: number): void {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
@@ -756,10 +756,10 @@ function buildItems() {
       d: 0.55,
       protos: [woodpileProto(true), woodpileProto(false)],
       solid: [1.25, 0.32],
-      ch: 1.2 /* (climb) */,
+      ch: 1.2,
       far: true,
     }),
-    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22], ch: 0.85 /* (climb) */ /* (solid) */ }),
+    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22], ch: 0.85 }),
     skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [skisProto()] }),
     thermo: it({ name: "thermometers", mode: "onwall", r: 0.2, d: 1.6, protos: [thermometerProto()] }),
     antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, protos: [antlersProto()] }),
@@ -782,7 +782,7 @@ function buildItems() {
       protos: [outhouseProto()],
       paints: SHED_PAINT,
       solid: [0.62, 0.62],
-      ch: 2.4 /* (climb) */,
+      ch: 2.4,
       align: true,
       far: true,
     }),
@@ -793,7 +793,7 @@ function buildItems() {
       protos: [shedProto()],
       paints: SHED_PAINT,
       solid: [1.32, 1.02],
-      ch: 2.6 /* (climb) */,
+      ch: 2.6,
       align: true,
       far: true,
     }),
@@ -804,7 +804,7 @@ function buildItems() {
       protos: [tarpSledProto()],
       paints: ["#2f5d9e", "#3d6b3a", "#5a5f66", "#7a5a3a", "#1f3f6e"],
       solid: [0.6, 1.35],
-      ch: 0.85 /* (climb) */,
+      ch: 0.85,
       align: true,
     }),
     shovelPile: it({
@@ -846,14 +846,14 @@ function buildItems() {
       solid: 0.4,
       light: [2.2, 0.3],
     }),
-    snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 /* (climb) */ }),
+    snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 }),
     snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [snowFortProto()] }),
     grill: it({ name: "grills", mode: "free", r: 0.6, protos: [grillProto()], solid: 0.35 }),
     mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
     mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
     laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
     flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], cloth: { proto: pennantProto(), y: PENNANT_Y }, solid: 0.15, far: true }),
-    picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], ch: 0.75 /* (climb) */, align: true }),
+    picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], ch: 0.75, align: true }),
     swing: it({
       name: "swings",
       mode: "back",
@@ -869,7 +869,7 @@ function buildItems() {
       r: 1.6,
       protos: [carpetRackProto()],
       solid: [1.45, 0.08],
-      ch: 1.3 /* (climb) */ /* (solid) the rails are at chest height */,
+      ch: 1.3 /* the rails are at chest height */,
       align: true,
     }),
     waste: it({
@@ -878,7 +878,7 @@ function buildItems() {
       r: 1.9,
       protos: [wasteShelterProto()],
       solid: [1.6, 0.85],
-      ch: 1.95 /* (climb) */,
+      ch: 1.95,
       align: true,
       far: true,
     }),
@@ -896,11 +896,11 @@ function buildItems() {
       r: 2.1,
       protos: [bikeShelterProto()],
       solid: [1.75, 0.95],
-      ch: 2.35 /* (climb) */,
+      ch: 2.35,
       align: true,
       far: true,
     }),
-    pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7, ch: 1.0 /* (climb) */ }),
+    pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7, ch: 1.0 }),
   };
 }
 type Items = ReturnType<typeof buildItems>;
@@ -1038,7 +1038,7 @@ export class Yards {
   private near: Chunked;
   private far: Chunked;
   private glowB: Chunked;
-  private clothB: Chunked; // (flags) pennants: aExtra = pole base + yaw for the flutter shader
+  private clothB: Chunked; // pennants: aExtra = pole base + yaw for the flutter shader
   private clothMat: THREE.MeshLambertMaterial;
   private m = new THREE.Matrix4();
   private doorGrid = new Map<number, DoorInfo[]>();
@@ -1087,13 +1087,13 @@ export class Yards {
     add(this.near, this.mat, "yards-near", NEAR_RANGE);
     add(this.far, this.mat, "yards-far", FAR_RANGE);
     add(this.glowB, glowMat, "yards-lights", GLOW_RANGE);
-    // (flags) pennants flutter in the wind (render/flagCloth.ts)
+    // pennants flutter in the wind (render/flagCloth.ts)
     this.clothMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.clothMat, glowU, hf.half, { scale: 1.1 });
     applyFlagCloth(this.clothMat, "world", { L: PENNANT_L });
     const clothDepth = flagDepthMaterial("world", { L: PENNANT_L });
     {
-      // (flagfix) simulated near copies: white with the blue stripe as a texture, same night glow
+      // simulated near copies: white with the blue stripe as a texture, same night glow
       const simMat = new THREE.MeshLambertMaterial({ map: pennantTexture() });
       applyGlow(simMat, glowU, hf.half, { scale: 1.1 });
       setFlagSimMaterial("pennant", simMat, this.clothMat);
@@ -1254,7 +1254,7 @@ export class Yards {
             if (rd.edge < 0.6 || this.q.nearBuilding(x, z, 1) || this.occ.hit(x, z, item.r) || this.q.obstacleNear(x, z, item.r)) break;
             this.put(item, proto, x, z, Math.atan2(-d.nx, -d.nz), paint, gi);
             this.q.addCircle(x, z, 0.12);
-            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz)); // (solid2) a rack's two end posts
+            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz)); // a rack's two end posts
             this.count(item.name);
             break;
           }
@@ -1282,8 +1282,8 @@ export class Yards {
               const rd = this.q.nearestRoad(x, z);
               if (rd && rd.edge < 0.8) continue;
               this.put(item, proto, x, z, yawOut, paint, gi);
-              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch); // (climb) ch
-              yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut); // (sit)
+              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch); // ch
+              yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut);
               this.occ.add(x, z, item.r * 0.8);
             } else {
               const y = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
@@ -1303,10 +1303,10 @@ export class Yards {
           const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
           this.put(item, proto, x, z, yaw, paint, gi);
           if (typeof item.solid === "number")
-            this.q.addCircle(x, z, item.solid, item.ch); // (climb) ch
+            this.q.addCircle(x, z, item.solid, item.ch); // ch
           else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
-          yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw); // (sit)
-          yardPosts(item.name, proto, x, z, yaw); // (solid2)
+          yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
+          yardPosts(item.name, proto, x, z, yaw);
           this.occ.add(x, z, item.r);
           this.avoid.push(x, z, item.r + 0.8);
           this.count(item.name);
@@ -1320,14 +1320,14 @@ export class Yards {
     const gy = y ?? this.hf.heightAt(x, z);
     const b = (item.far ? this.far : this.near).at(x, z);
     b.add(p, place(x, gy, z, yaw, 1, 1, 1, this.m), null, paint);
-    placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p)); // (things) where it went: src/world/placed.ts
+    placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p)); // where it went: src/world/placed.ts
     if (item.glow && gi >= 0) {
       this.glowB.at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
     }
     if (item.cloth)
       this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
-    // (flagfix) simulated as cloth when close (render/flagSim.ts): pennant on the 9 m yard pole (flagpoleProto)
+    // simulated as cloth when close (render/flagSim.ts): pennant on the 9 m yard pole (flagpoleProto)
     if (item.cloth)
       registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
   }
@@ -1362,7 +1362,7 @@ function outlineDist(x: number, z: number, pts: [number, number][]): number {
   return best;
 }
 
-/** (yards) prototype factories shared with the open-area dressing (src/world/openYards/dress.ts) */
+/** prototype factories shared with the open-area dressing (src/world/openYards/dress.ts) */
 export const yardProtoKit = {
   woodpile: woodpileProto,
   picnic: picnicProto,

@@ -1,4 +1,4 @@
-// (climb) climb2, part 2 of 3: a sim car moved by script (tick-exactly via window.__climb.glue.onTick) along an
+// climb2, part 2 of 3: a sim car moved by script (tick-exactly via window.__climb.glue.onTick) along an
 // open lane. No steal / drive prompt on its roof; carried along on the moving roof; thrown off by braking and by a
 // hard turn; knocked down on the parked roof you lie there and get up there; shoved off it you fall from the top.
 import { check, finish, shot } from "../lib.mjs";

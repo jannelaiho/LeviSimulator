@@ -1,5 +1,5 @@
 /**
- * (climb) Render-side glue for climbing (the rules live in src/sim/climb.ts):
+ * Render-side glue for climbing (the rules live in src/sim/climb.ts):
  *  - feeds the sim the climbable things it does not own: the tour bus (a scripted NPC vehicle) and the NPC poliisi
  *    vans (sim/climb.ts climbExtra), so you can climb onto them and ride along;
  *  - an officer within sight while you stand on a car / roof: a little heat (command "climbSeen", once per top);

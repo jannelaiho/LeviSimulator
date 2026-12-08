@@ -1,5 +1,5 @@
 /**
- * (npcsit2) Who sits where, and when: the shared seat schedule.
+ * Who sits where, and when: the shared seat schedule.
  *
  * A pure function of (seat key, slot, time window, the shared world clock's hour and the weather at that time): no
  * per-client randomness, no state. Every client online computes the same visits, so the same person (appearance

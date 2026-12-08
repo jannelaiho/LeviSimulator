@@ -1,5 +1,5 @@
 /**
- * (voice) Proximity voice chat between players. Lazy chunk (main.ts imports it only when VOICE_ENABLED).
+ * Proximity voice chat between players. Lazy chunk (main.ts imports it only when VOICE_ENABLED).
  *
  * Privacy (the hard requirement):
  *  - (voice2) Everyone listens by default (no microphone, no prompt); the microphone is only requested the first
@@ -42,7 +42,7 @@ import {
 } from "./proto";
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
-import { CallManager, type PhoneLike } from "./calls"; // (call)
+import { CallManager, type PhoneLike } from "./calls";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 import { voiceMutesKey } from "./mutes";
@@ -63,7 +63,7 @@ export interface VoiceOptions {
   interiorTag: (id: number) => THREE.Sprite | null;
   /** the character being played (mutes are saved per character) */
   profileId: () => string;
-  /** (call) the in-game phone (created after voice is installed: a getter) */
+  /** the in-game phone (created after voice is installed: a getter) */
   phone?: () => PhoneLike | null;
   /** a menu or the phone covers the game: the mic chip stops taking clicks */
   covered?: () => boolean;
@@ -71,13 +71,13 @@ export interface VoiceOptions {
 
 interface Settings {
   on: boolean;
-  /** (voice2) the player turned voice chat off (persisted): no credentials, no connections at all */
+  /** the player turned voice chat off (persisted): no credentials, no connections at all */
   off: boolean;
   mode: VoiceMode;
   deviceId: string;
   /** open-mic noise gate threshold (RMS 0..1) */
   gate: number;
-  /** (meetroom) open mic while inside the meeting room (default off) */
+  /** open mic while inside the meeting room (default off) */
   meetOpen: boolean;
 }
 
@@ -86,8 +86,8 @@ const OFFER_TIMEOUT_MS = 12_000;
 const GATHER_MS = 4000;
 
 function loadSettings(): Settings {
-  // (voice2) everyone is in voice chat as a listener by default; the microphone waits until the player tries to speak
-  const d: Settings = { on: true, off: false, mode: "ptt", deviceId: "", gate: 0.02, meetOpen: false }; // (meetroom) meetOpen
+  // everyone is in voice chat as a listener by default; the microphone waits until the player tries to speak
+  const d: Settings = { on: true, off: false, mode: "ptt", deviceId: "", gate: 0.02, meetOpen: false }; // meetOpen
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings>;
     const s = { ...d, ...raw };
@@ -109,10 +109,10 @@ class Peer {
   lp: BiquadFilterNode | null = null;
   gain: GainNode | null = null;
   pan: PannerNode | null = null;
-  /** (call) phone path for a call partner: band-pass 300-3400 Hz, compressor, not positional */
+  /** phone path for a call partner: band-pass 300-3400 Hz, compressor, not positional */
   ph: AudioNode[] = [];
   phGain: GainNode | null = null;
-  /** (call) the microphone is on this connection's sender */
+  /** the microphone is on this connection's sender */
   sending = false;
   an: AnalyserNode | null = null;
   buf: Float32Array<ArrayBuffer> | null = null;
@@ -164,22 +164,22 @@ export class VoiceSystem {
   private micBuf: Float32Array<ArrayBuffer> | null = null;
   private readonly gate = newOnsetState();
   private ptt = false;
-  /** (voice2) players who have a microphone open (only pairs with at least one talker connect) */
+  /** players who have a microphone open (only pairs with at least one talker connect) */
   readonly talkers = new Set<number>();
-  /** (voice2) microphone request in flight / refused this session (then listen only, no nagging) */
+  /** microphone request in flight / refused this session (then listen only, no nagging) */
   private micAsking = false;
   micDenied = false;
   private hadMic = false;
-  /** (voice2) the talker flag the server last heard from us, and when */
+  /** the talker flag the server last heard from us, and when */
   private sentTalker = -1;
   private sentTalkerT = 0;
   private touchTalk = false;
-  /** (meetroom) open mic muted with T / TALK while in the meeting room (this visit) */
+  /** open mic muted with T / TALK while in the meeting room (this visit) */
   meetMuted = false;
   /** the player muted their own open mic with T, Talk or the chip (this session; push-to-talk ignores it) */
   openMuted = false;
   private wasInMeet = false;
-  /** (meetroom) when the local microphone last had voice in it (for talking(selfId)) */
+  /** when the local microphone last had voice in it (for talking(selfId)) */
   private selfVoiceT = 0;
   private talkingNow = false;
   /** a live call partner would hear the microphone this frame (not muted on the call or by the open-mic mute) */
@@ -196,12 +196,12 @@ export class VoiceSystem {
   private tickT = 0;
   /** every SDP this client sent / received (debug + e2e privacy check) */
   readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
-  /** (call) phone calls between two players in the room */
+  /** phone calls between two players in the room */
   readonly calls: CallManager;
 
   constructor(private o: VoiceOptions) {
     voiceHook.on = (m) => this.onMessage(m);
-    if (this.settings.on) this.status = "starting"; // (voice2) listener by default: joins voice with the room
+    if (this.settings.on) this.status = "starting"; // listener by default: joins voice with the room
     this.icons = new TalkIcons({
       remotes: o.net.remotes.map,
       camera: o.camera,
@@ -209,7 +209,7 @@ export class VoiceSystem {
       interiorTag: o.interiorTag,
     });
     this.ui = mountVoiceUi(this);
-    this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId); // (call)
+    this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId);
     this.bindKeys();
     document.addEventListener("visibilitychange", () => this.onVisibility());
     addEventListener("pagehide", () => this.disable(true));
@@ -246,7 +246,7 @@ export class VoiceSystem {
   /** Push-to-talk from touch (src/ui/touchModes.ts TALK pill): true while it is held. The first press asks for the mic. */
   setTalking(on: boolean): void {
     if (this.meetOpenHere) {
-      if (on) this.meetMuted = !this.meetMuted; // (meetroom) the TALK pill toggles mute in the room
+      if (on) this.meetMuted = !this.meetMuted; // the TALK pill toggles mute in the room
       return;
     }
     if (this.settings.mode === "open") {
@@ -278,7 +278,7 @@ export class VoiceSystem {
   get isTalker(): boolean {
     return !!this.mic && this.settings.mode !== "listen";
   }
-  /** (voice2) the player tries to speak (T / TALK / open mic): the microphone is requested now, once; refused = listen only */
+  /** the player tries to speak (T / TALK / open mic): the microphone is requested now, once; refused = listen only */
   private tryTalk(): void {
     if (!this.settings.on || this.settings.mode === "listen" || this.mic || this.micAsking || this.micDenied) return;
     this.micAsking = true;
@@ -293,7 +293,7 @@ export class VoiceSystem {
       this.ui.refresh();
     });
   }
-  // (meetroom) ---------------------------------------------------------
+  // ---------------------------------------------------------
   /** the local player is in the meeting room (in a trip) */
   get inMeet(): boolean {
     return this.o.active() && this.o.getState().interior?.id === VOICE_MEET_ROOM;
@@ -344,19 +344,19 @@ export class VoiceSystem {
     this.fakeMicLevel = rms;
   }
 
-  // (call) ---------------------------------------------------------
+  // ---------------------------------------------------------
   get net(): Net {
     return this.o.net;
   }
   get inTrip(): boolean {
     return this.o.active();
   }
-  /** (call) dial / answer: a click, so the microphone may be asked for now (refused = the call is one way) */
+  /** dial / answer: a click, so the microphone may be asked for now (refused = the call is one way) */
   callMic(): void {
     if (this.micDenied && !this.mic) this.micDenied = false; // an explicit call: one more try
     this.tryTalk();
   }
-  /** (call) the call partner can hear us (or the microphone prompt is still open) */
+  /** the call partner can hear us (or the microphone prompt is still open) */
   callCanSend(): boolean {
     return this.isTalker || this.micAsking;
   }
@@ -384,7 +384,7 @@ export class VoiceSystem {
 
   /** Voice off: close every connection, release the microphone, tell the server (it then refuses signalling). */
   disable(keepSetting = false): void {
-    this.calls.hangup(); // (call)
+    this.calls.hangup();
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.closeMic();
@@ -394,7 +394,7 @@ export class VoiceSystem {
     this.announcedFor = "";
     if (!keepSetting) {
       this.settings.on = false;
-      this.settings.off = true; // (voice2) remembered: stays off
+      this.settings.off = true; // remembered: stays off
       this.save();
     }
     this.talkers.clear();
@@ -423,7 +423,7 @@ export class VoiceSystem {
     if (this.mic) {
       this.closeMic();
       await this.openMic();
-      for (const p of this.peers.values()) p.sending = false; // (call) frame() puts the new track on
+      for (const p of this.peers.values()) p.sending = false; // frame() puts the new track on
     }
   }
 
@@ -475,7 +475,7 @@ export class VoiceSystem {
   private async openMic(): Promise<boolean> {
     if (this.mic) return true;
     try {
-      // (iOS) say up front that we play and record, so the session does not flip mid-game
+      // say up front that we play and record, so the session does not flip mid-game
       const as = (navigator as { audioSession?: { type: string } }).audioSession;
       if (as) as.type = "play-and-record";
       const dev = this.settings.deviceId;
@@ -532,7 +532,7 @@ export class VoiceSystem {
         if (act === "chat") return;
         e.preventDefault();
         if (this.meetOpenHere && act === "talk") {
-          if (!e.repeat) this.meetMuted = !this.meetMuted; // (meetroom) T toggles mute while the room open mic is on
+          if (!e.repeat) this.meetMuted = !this.meetMuted; // T toggles mute while the room open mic is on
           return;
         }
         if (act === "talk" && this.settings.mode === "open") {
@@ -541,7 +541,7 @@ export class VoiceSystem {
         }
         if (act === "talk" && this.o.active()) {
           this.ptt = true;
-          if (!e.repeat) this.tryTalk(); // (voice2) the first press asks for the microphone
+          if (!e.repeat) this.tryTalk(); // the first press asks for the microphone
         }
       },
       true,
@@ -575,7 +575,7 @@ export class VoiceSystem {
       this.ui.live(false, false);
       return;
     }
-    // (meetroom) entering the room with its open mic on: ask for / reuse the microphone; leaving: back to push-to-talk
+    // entering the room with its open mic on: ask for / reuse the microphone; leaving: back to push-to-talk
     const inMeet = this.meetOpenHere;
     if (inMeet !== this.wasInMeet) {
       this.wasInMeet = inMeet;
@@ -595,7 +595,7 @@ export class VoiceSystem {
       if (rmsSelf > this.settings.gate) this.selfVoiceT = now;
     }
     if (meetMicLive(inMeet, true, this.meetMuted, !!this.mic))
-      talk = true; // (meetroom) open mic in the room
+      talk = true; // open mic in the room
     else if (this.mic && this.settings.mode !== "listen") {
       if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
       else {
@@ -605,7 +605,7 @@ export class VoiceSystem {
       }
     }
     this.talkingNow = talk;
-    // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
+    // per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
     const cp = this.calls.livePeer;
     this.callOpen = callHearsMic(!!this.mic, this.settings.mode, this.calls.muted, inMeet, this.meetMuted, this.openMuted);
     const callSend = !!cp && this.callOpen;
@@ -615,7 +615,7 @@ export class VoiceSystem {
       p.sending = want;
       void p.tx.sender.replaceTrack(want ? this.micTrack() : null).catch(() => undefined);
     }
-    this.ui.live(!!this.mic, talk || callSend); // (voice2) the chip shows while the microphone is open
+    this.ui.live(!!this.mic, talk || callSend); // the chip shows while the microphone is open
     this.spatial();
     if (now - this.tickT > 250) {
       this.tickT = now;
@@ -641,7 +641,7 @@ export class VoiceSystem {
       this.announcedFor = "";
       return;
     }
-    // (re)announce after every (re)join: a new socket starts with voice off on the server
+    // announce after every (re)join: a new socket starts with voice off on the server
     const sess = `${net.client.room}:${net.selfId}`;
     if (this.announcedFor !== sess) {
       this.announcedFor = sess;
@@ -656,14 +656,14 @@ export class VoiceSystem {
       this.iceAsked = 0;
       if (this.status === "starting" || this.status === "offline") (this.status = "on"), this.ui.refresh();
     }
-    // (voice2) tell the room when we start / stop having a microphone open (the server rate-limits: retry)
+    // tell the room when we start / stop having a microphone open (the server rate-limits: retry)
     const talker = this.isTalker ? 1 : 0;
     if (talker !== this.sentTalker && now - this.sentTalkerT > 2000) {
       this.sentTalkerT = now;
       net.client.send(["a", 1, talker]);
     }
     for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.talkers.delete(id);
-    // (voice2) who to be connected to: voice-on players in range, only where one of us is a talker. Two listeners
+    // who to be connected to: voice-on players in range, only where one of us is a talker. Two listeners
     // never connect, so a room where nobody speaks uses no relay at all (and mints no credentials).
     const st = this.o.getState();
     const cands: VoiceCand[] = [];
@@ -671,8 +671,8 @@ export class VoiceSystem {
       if (this.isMuted(id) || !needsLink(!!talker, this.talkers.has(id))) continue;
       cands.push({ id, d: this.dist(st, id).d });
     }
-    const want = pickPeers(cands, new Set(this.peers.keys()), voicePeerLimit(st.interior?.id)); // (meetroom) 11 at the meeting table
-    // (call) the call partner is connected at any distance (on top of the nearest few)
+    const want = pickPeers(cands, new Set(this.peers.keys()), voicePeerLimit(st.interior?.id)); // 11 at the meeting table
+    // the call partner is connected at any distance (on top of the nearest few)
     const cp = this.calls.livePeer;
     if (cp && this.voiceOn.has(cp) && !this.isMuted(cp)) want.add(cp);
     // credentials only while there is someone to connect to (refresh ~3 min before they expire)
@@ -727,8 +727,8 @@ export class VoiceSystem {
     const t = ctx?.currentTime ?? 0;
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
-      const call = id === this.calls.livePeer; // (call) the call partner: phone audio only, never doubled by the positional path
-      const meet = g.same && st.interior?.id === VOICE_MEET_ROOM; // (meetroom) same meeting room: everyone at full volume
+      const call = id === this.calls.livePeer; // the call partner: phone audio only, never doubled by the positional path
+      const meet = g.same && st.interior?.id === VOICE_MEET_ROOM; // same meeting room: everyone at full volume
       const k = call ? 0 : meet ? 1 : voiceGain(g.d, g.muffled);
       p.phGain?.gain.setTargetAtTime(call ? 1.4 : 0, t, 0.05);
       if (p.gain && ctx) {
@@ -759,9 +759,9 @@ export class VoiceSystem {
     if (!this.ice) return null;
     const p = new Peer(id, this.ice);
     this.peers.set(id, p);
-    // (voice2) sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
+    // sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
     // when the mic arrives, replaceTrack starts it without renegotiating
-    // (call) the answerer takes the transceiver the offer creates (useTransceiver): one made with addTransceiver
+    // the answerer takes the transceiver the offer creates (useTransceiver): one made with addTransceiver
     // before setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere
     if (!answerer) this.useTransceiver(p, p.pc.addTransceiver("audio", { direction: this.settings.mode !== "listen" ? "sendrecv" : "recvonly" }));
     p.pc.ontrack = (e) => this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
@@ -831,7 +831,7 @@ export class VoiceSystem {
         p.buf = new Float32Array(new ArrayBuffer(512 * 4));
         p.src.connect(p.an);
         p.src.connect(p.lp).connect(p.gain).connect(p.pan).connect(audio.e.master);
-        // (call) phone path (silent unless this is the call partner): 300-3400 Hz, light compression, centred
+        // phone path (silent unless this is the call partner): 300-3400 Hz, light compression, centred
         const hp = ctx.createBiquadFilter(),
           lp2 = ctx.createBiquadFilter(),
           comp = ctx.createDynamicsCompressor();
@@ -859,7 +859,7 @@ export class VoiceSystem {
     this.peers.delete(id);
     p.close();
     if (bye) this.o.net.client.send(["d", id, "b"]);
-    if (backoffMs && id === this.calls.livePeer) backoffMs = Math.min(backoffMs, 3000); // (call) reconnect a call quickly
+    if (backoffMs && id === this.calls.livePeer) backoffMs = Math.min(backoffMs, 3000); // reconnect a call quickly
     if (backoffMs) this.backoff.set(id, performance.now() + backoffMs);
     this.ui.refresh();
   }
@@ -905,7 +905,7 @@ export class VoiceSystem {
     this.o.net.client.send(["d", id, kind, sdp, ...this.viaCall(id)]);
   }
 
-  /** (call) signalling to the live call partner says so: the server then skips the range check for this pair */
+  /** signalling to the live call partner says so: the server then skips the range check for this pair */
   private viaCall(id: number): string[] {
     return id && id === this.calls.livePeer ? ["c"] : [];
   }
@@ -913,18 +913,18 @@ export class VoiceSystem {
   private onMessage(m: unknown[]): void {
     switch (m[0]) {
       case "Z":
-        return this.calls.onMessage(m); // (call)
+        return this.calls.onMessage(m);
       case "A": {
         const id = m[1];
         if (typeof id !== "number") return;
         if (id === this.o.net.selfId) {
-          this.sentTalker = m[2] === 1 && m[3] === 1 ? 1 : 0; // (voice2) the server's echo of our own state
+          this.sentTalker = m[2] === 1 && m[3] === 1 ? 1 : 0; // the server's echo of our own state
           return;
         }
         if (m[2] === 1) {
           this.voiceOn.add(id);
           if (m[3] === 1)
-            this.talkers.add(id); // (voice2) has a microphone open
+            this.talkers.add(id); // has a microphone open
           else this.talkers.delete(id);
         } else {
           this.voiceOn.delete(id);
@@ -1005,7 +1005,7 @@ export class VoiceSystem {
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from]))
         if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
-      const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id)); // (meetroom)
+      const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id));
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
     }
     let p = this.peers.get(from);
@@ -1038,12 +1038,12 @@ export class VoiceSystem {
     if (document.hidden) {
       // hidden tab: nobody should be talking to an empty room, and the mic is released
       this.hadMic = !!this.mic;
-      this.calls.hangup(); // (call) a hidden tab cannot hold a call (the microphone is released)
+      this.calls.hangup(); // a hidden tab cannot hold a call (the microphone is released)
       for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.closeMic();
       this.ptt = this.touchTalk = false;
       this.ui.live(false, false);
-    } else if (this.settings.mode === "open" && this.hadMic) this.tryTalk(); // (voice2) push-to-talk: the mic waits for the next press
+    } else if (this.settings.mode === "open" && this.hadMic) this.tryTalk(); // push-to-talk: the mic waits for the next press
   }
 
   private facing(s: SimState): { id: number; nick: string } | null {
@@ -1095,7 +1095,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.setTalking = (on) => v.setTalking(on);
   voiceApi.available = () => v.available() && v.canTalk;
   voiceApi.talkPill = () => v.talkPill;
-  voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) }; // (meetroom)
+  voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviVoice: v });

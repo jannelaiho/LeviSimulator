@@ -1,5 +1,5 @@
 /**
- * (scores) Results that are read off the sim state instead of being reported by the system itself, so the
+ * Results that are read off the sim state instead of being reported by the system itself, so the
  * physics files stay untouched: once a frame this looks at SimState and calls reportScore() like any other system.
  * Everything is reported when the activity is OVER (one personal-best toast per run, not one per second of it):
  *

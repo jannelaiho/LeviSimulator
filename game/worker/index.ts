@@ -12,9 +12,9 @@
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 
 export { Room } from "./room";
-export { Feed } from "./feed"; // (feed) global Frostagram feed DO
-export { Scores } from "./scores"; // (scores) global leaderboards DO
-import { statsRoute, type StatsEnv } from "./stats"; // (stats)
+export { Feed } from "./feed"; // global Frostagram feed DO
+export { Scores } from "./scores"; // global leaderboards DO
+import { statsRoute, type StatsEnv } from "./stats";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -24,7 +24,7 @@ export default {
       // Only our own pages (or local dev) may open game sockets.
       const origin = req.headers.get("Origin");
       if (origin) {
-        // (mpsync) a malformed / opaque origin ("null" from sandboxed frames) is a 403, not a 500
+        // a malformed / opaque origin ("null" from sandboxed frames) is a 403, not a 500
         const o = URL.canParse(origin) ? new URL(origin) : null;
         const local = o?.hostname === "localhost" || o?.hostname === "127.0.0.1";
         if (!o || (o.host !== url.host && !local)) return new Response("Forbidden origin", { status: 403 });
@@ -35,7 +35,7 @@ export default {
       fwd.search = `?room=${room}`;
       return stub.fetch(new Request(fwd.toString(), req));
     }
-    // (feed) Frostagram feed: /api/feed and /api/feed/* -> the one global Feed DO (worker/feed.ts)
+    // Frostagram feed: /api/feed and /api/feed/* -> the one global Feed DO (worker/feed.ts)
     if (url.pathname === "/api/feed" || url.pathname.startsWith("/api/feed/")) {
       const origin = req.headers.get("Origin");
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
@@ -56,7 +56,7 @@ export default {
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
       return out;
     }
-    // (scores) leaderboards: /api/scores and /api/scores/* -> the one global Scores DO (worker/scores.ts)
+    // leaderboards: /api/scores and /api/scores/* -> the one global Scores DO (worker/scores.ts)
     if (url.pathname === "/api/scores" || url.pathname.startsWith("/api/scores/")) {
       const origin = req.headers.get("Origin");
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
@@ -77,14 +77,14 @@ export default {
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
       return out;
     }
-    // (stats) owner dashboard: key-checked, no-store, noindex (worker/stats.ts)
+    // owner dashboard: key-checked, no-store, noindex (worker/stats.ts)
     if (url.pathname === "/stats" || url.pathname === "/api/stats") {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);
       if (r) return r;
     }
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
-    // (rc) a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)
+    // a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)
     if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
     return env.ASSETS.fetch(req);
   },

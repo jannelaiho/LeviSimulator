@@ -4,7 +4,7 @@
  * one-shots (footsteps, crashes, lift clacks, ravens, cash...). Other modules can fire one-shots with
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
-import { wx } from "../weather/state"; // (wx) wind bed + squeaky cold snow
+import { wx } from "../weather/state"; // wind bed + squeaky cold snow
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
@@ -16,11 +16,11 @@ import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } 
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
 import { venueStyle } from "../sim/venueStyle";
 import { occupancy } from "../interiors/life";
-import { TOUCH } from "../ui/device"; // (bgtick)
+import { TOUCH } from "../ui/device";
 import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
-import { CongaMusic, type CongaLine } from "./congaMusic"; // (congamusic)
+import { CongaMusic, type CongaLine } from "./congaMusic";
 // The reindeer does the running, so the rider does not pant.
 import { rideNow } from "../player/rideNow";
 
@@ -145,7 +145,7 @@ const hash = (s: string) => {
   return (h >>> 0) / 4294967296;
 };
 
-/** (radio) what src/radio/index.ts provides (kept structural: no import from src/radio here) */
+/** what src/radio/index.ts provides (kept structural: no import from src/radio here) */
 export interface RadioHook {
   update(dt: number, s: SimState, world: World, inside: boolean, hour: number): void;
   takesVenue(v: VenueData, hour: number): boolean;
@@ -290,7 +290,7 @@ export class GameAudio {
       if (!this.ctx) return;
       if (document.hidden) {
         if (TOUCH) void this.ctx.suspend().catch(() => undefined);
-      } // (bgtick) desktop: the game keeps running in a hidden tab, so does its sound
+      } // desktop: the game keeps running in a hidden tab, so does its sound
       else if (this.gestured) void this.ctx.resume().catch(() => undefined);
     });
   }
@@ -550,11 +550,11 @@ export class GameAudio {
       villageIn,
     };
 
-    this.congaM = new CongaMusic(e, this.bank!); // (congamusic) the conga lines' tune; ducks the venue music below
+    this.congaM = new CongaMusic(e, this.bank!); // the conga lines' tune; ducks the venue music below
     this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
       const pan = e.panner(0, 0, 0, 7, 1.1, 2000);
-      pan.connect(this.congaM.duckNode); // (congamusic) was e.music: venue music goes through the conga duck
+      pan.connect(this.congaM.duckNode); // was e.music: venue music goes through the conga duck
       const g = g0(pan);
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
@@ -751,7 +751,7 @@ export class GameAudio {
     const lt = p.liftId ? this.liftType.get(p.liftId) : undefined;
     const inCabin = onLift && lt === "gondola";
     const out = inside ? 0.08 : inCabin ? 0.35 : mode === "drive" ? 0.3 : 1;
-    const wg = wx.windGain; // (wx) blizzard howl (also through walls a little), the dead still of −30
+    const wg = wx.windGain; // blizzard howl (also through walls a little), the dead still of −30
     L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust) * wg + (inside && wg > 1.5 ? 0.02 * (wg - 1) : 0));
     L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell) + (wg > 1.2 ? 300 * (wg - 1) * gust : 0));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
@@ -772,9 +772,9 @@ export class GameAudio {
 
     // ---- venues: music leak / inside music + chatter + fire
     this.venueSounds(dt, state, inside, hour, night);
-    this.congaM?.update(dt, this.cam); // (congamusic)
+    this.congaM?.update(dt, this.cam);
     if (this.radio) {
-      // (radio) Radio Poronkusema (src/radio): cars, radio venues, lift huts
+      // Radio Poronkusema (src/radio): cars, radio venues, lift huts
       try {
         this.radio.update(dt, state, world, inside, hour);
       } catch (err) {
@@ -1129,8 +1129,8 @@ export class GameAudio {
         step = Math.floor(this.stepDist / 0.7);
       }
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
-        const wade = inside ? 0 : (p.wade ?? 0); // (banks) wading a snowbank: deep crunchy steps
-        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1; // (wx) −30: every step squeaks
+        const wade = inside ? 0 : (p.wade ?? 0); // wading a snowbank: deep crunchy steps
+        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1; // −30: every step squeaks
         this.play("step", null, {
           variant,
           gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3,
@@ -1140,7 +1140,7 @@ export class GameAudio {
       }
       this.lastStep = step;
       if (spd > 4.2 && !rideNow.me)
-        this.runT += dt; // (ride) the reindeer does the running
+        this.runT += dt; // the reindeer does the running
       else this.runT = Math.max(0, this.runT - dt * 2);
       if (this.runT > 2.5) {
         this.breathT -= dt;
@@ -1181,7 +1181,7 @@ export class GameAudio {
     wspin?: number;
     drift?: number;
   } | null {
-    // (snowcar) wspin / drift
+    // wspin / drift
     const dr = s.drive;
     if (!dr || dr.current < 0) return null;
     return dr.vehicles.find((v) => v.id === dr.current) ?? null;
@@ -1212,7 +1212,7 @@ export class GameAudio {
     const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
     if (inside) {
       if (this.override && !bandOv) want[0] = "jb";
-      else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id; // (radio) the radio plays here now
+      else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id; // the radio plays here now
       wantV[0] = ins;
     }
     let fireV: VenueEmitter | null = null,
@@ -1226,7 +1226,7 @@ export class GameAudio {
         fireV = v;
       }
       if (inside || !v.pal || v.leak <= 0 || d2 > 110 * 110 || !(inHours(hour, v.open) || (v.arena && gig))) continue;
-      if (this.radio?.takesVenue(v.v, hour)) continue; // (radio) its radio leaks instead (src/radio)
+      if (this.radio?.takesVenue(v.v, hour)) continue; // its radio leaks instead (src/radio)
       if (d2 < da) {
         want[1] = want[0];
         wantV[1] = wantV[0];
@@ -1619,7 +1619,7 @@ export class GameAudio {
             props?: VLike[];
           };
         }
-      | undefined; // (busfix) props
+      | undefined; // props
     const list = vs?.vehicles?.list;
     const groomers = vs?.vehicles?.groomers;
     const police = vs?.vehicles?.police ?? null;
@@ -1664,7 +1664,7 @@ export class GameAudio {
     };
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
-    if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v); // (busfix) the events tour bus: engine + horn
+    if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v); // the events tour bus: engine + horn
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];
@@ -1775,7 +1775,7 @@ export class GameAudio {
     slot.lp.set(lp);
     slot.eng.set(own ? eng * 0.6 : eng);
     if (slide > 1 || wspin > 0.5) {
-      // (snowcar) sideways scrub (low, gritty) and spinning studs chewing snow (higher hiss)
+      // sideways scrub (low, gritty) and spinning studs chewing snow (higher hiss)
       const sc = Math.min(1, Math.max(0, (slide - 1) / 6)),
         sp = Math.min(1, wspin / 8);
       tyre += 0.16 * sc + 0.12 * sp;

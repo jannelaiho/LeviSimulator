@@ -1,5 +1,5 @@
 /**
- * (tours) Polyline paths for the tour trails: resampled every STEP metres, with distance lookups. Pure data, no three.js.
+ * Polyline paths for the tour trails: resampled every STEP metres, with distance lookups. Pure data, no three.js.
  * A closed path wraps: s is taken modulo its length.
  */
 import type { Pt } from "../types";

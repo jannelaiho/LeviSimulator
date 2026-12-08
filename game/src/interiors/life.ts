@@ -3,22 +3,22 @@
  * the toilet queue...), more of them at peak hours, plus the player's own indoor character. Uses the
  * shared character rig (CharacterBatch) read-only; poses are built here from the Pose fields.
  */
-import { wx } from "../weather/state"; // (wx) (season)
+import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { clearHeld } from "../hands/pose";
 import { roomBusy } from "../hands/timing";
-import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
+import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // stridePhase
 import { bareLook, makeLook, playerLook } from "../npc/look";
-import { shirtLook } from "../npc/shirt"; // (coat)
+import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
-import { FEAT } from "../npc/rig"; // (clubs) club outfits
-import type { ClubConcept } from "../sim/clubs"; // (clubs)
+import { FEAT } from "../npc/rig"; // club outfits
+import type { ClubConcept } from "../sim/clubs";
 
-/** (clubs) occupancy by club concept: the lodge is an après place first; the techno warehouse fills late and stays full */
+/** occupancy by club concept: the lodge is an après place first; the techno warehouse fills late and stays full */
 function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (c === "lodge") return h >= 15 && h < 19 ? 1 : h >= 19 && h < 22 ? 0.6 : o;
@@ -27,7 +27,7 @@ function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
 }
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
-/** (venues) pizza / grill / kiosk: lunch, dinner, and packed after the bars close */
+/** pizza / grill / kiosk: lunch, dinner, and packed after the bars close */
 function lateNight(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   return h >= 1 && h < 4.5 ? 1 : h >= 22 || h < 1 ? 0.75 : h >= 17 && h < 21 ? 0.6 : h >= 11 && h < 14.5 ? 0.6 : h >= 4.5 && h < 9 ? 0.1 : 0.3;
@@ -49,7 +49,7 @@ export function occupancy(kind: InteriorKind, hour: number): number {
     case "hotel":
       return h >= 7 && h < 10 ? 0.7 : apres ? 0.6 : 0.3;
     case "sauna":
-      // (saunaseat) busy after skiing / early evening, a late crowd, nearly empty in the morning (was 0.9 all 16-23)
+      // busy after skiing / early evening, a late crowd, nearly empty in the morning (was 0.9 all 16-23)
       return h >= 16.5 && h < 20.5 ? 0.9 : h >= 20.5 && h < 23 ? 0.6 : h >= 14 && h < 16.5 ? 0.45 : h >= 11 && h < 14 ? 0.25 : h >= 23 || h < 1.5 ? 0.3 : 0.1;
     case "shop":
     case "rental":
@@ -82,12 +82,12 @@ function lookFor(r: Rng, outfit: Spot["outfit"]): Look {
   } else if (outfit === "towel") {
     return bareLook(look); // bare skin, towel round the hips, felt sauna hat
   } else if (outfit === "haalari" || outfit === "black" || outfit === "glam" || outfit === "retro") {
-    return clubLook(r, outfit, look); // (clubs)
+    return clubLook(r, outfit, look);
   }
   return look;
 }
 
-/** (clubs) club dress codes: jacket in the narikka (shirtLook) then re-dressed */
+/** club dress codes: jacket in the narikka (shirtLook) then re-dressed */
 const HAALARI = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b", "#1a1a1a"].map(C);
 const TEES = ["#f2f2f2", "#111111", "#2a2a2a", "#f2f2f2"].map(C);
 const RETRO = ["#ff2fae", "#2fe6ff", "#ffd23a", "#7a3aff", "#36ff7a", "#ff6a2a"].map(C);
@@ -129,7 +129,7 @@ function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: 
   return look;
 }
 
-/** (coat) in clubs about half the guests have their jackets in the narikka (src/npc/shirt.ts); deterministic per spot */
+/** in clubs about half the guests have their jackets in the narikka (src/npc/shirt.ts); deterministic per spot */
 function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
   if (lay.kind !== "club" || (spot.outfit !== "street" && spot.outfit !== "ski")) return look;
   return (Math.imul(i + 7, 2654435761) >>> 0) % 100 < 55 ? shirtLook(look) : look;
@@ -163,7 +163,7 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.armOutR = 0.5 - Math.sin(ph) * 0.4;
     p.elbowL = p.elbowR = 0.3;
   } else if (style === 3) {
-    // (clubs) techno: knees pumping, fists low at the chest, head nodding hard, eyes on the DJ
+    // techno: knees pumping, fists low at the chest, head nodding hard, eyes on the DJ
     p.pelvisYaw *= 0.3;
     p.torsoYaw *= 0.3;
     p.torsoRoll *= 0.4;
@@ -175,7 +175,7 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.elbowL = p.elbowR = 1.9;
     p.armOutL = p.armOutR = 0.15;
   } else if (style === 4) {
-    // (clubs) disco: point up to the mirror ball, then down across the body
+    // disco: point up to the mirror ball, then down across the body
     const k = Math.floor(t * (126 / 60) + seed) % 2;
     p.shR = k ? 2.9 : 0.5;
     p.armOutR = k ? 0.45 : -0.35;
@@ -187,7 +187,7 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.torsoRoll = k ? -0.15 : 0.1;
     p.headPitch = k ? -0.35 : 0.1;
   } else if (style === 5) {
-    // (clubs) humppa: a bouncy two-step, arms swinging bent like a polka couple
+    // humppa: a bouncy two-step, arms swinging bent like a polka couple
     const hop = Math.abs(Math.sin(ph * 2));
     p.crouch = 0.03 + hop * 0.15;
     p.kneeL = 0.2 + hop * 0.5;
@@ -305,15 +305,15 @@ interface Npc {
   /** small wander offset for dancers */
   ox: number;
   oz: number;
-  /** (crowd) where it was drawn last frame, after the minigame / fight / shot ski hooks (NaN = not drawn yet) */
+  /** where it was drawn last frame, after the minigame / fight / shot ski hooks (NaN = not drawn yet) */
   dx?: number;
   dy?: number;
   dz?: number;
-  /** (crowd) walking in from / out through the entrance door (life.ts churn / walkAt) */
+  /** walking in from / out through the entrance door (life.ts churn / walkAt) */
   walk?: CrowdWalk;
 }
 
-/** (crowd) a straight walk between the entrance door and a spot; out = leaving (waves first, gone at the door) */
+/** a straight walk between the entrance door and a spot; out = leaving (waves first, gone at the door) */
 interface CrowdWalk {
   x0: number;
   z0: number;
@@ -378,7 +378,7 @@ const ROLE_LINES: Record<string, string[]> = {
   bassist: ['"Nobody notices the bass player. Thanks for noticing."', "*nods to the beat. Says nothing. A true Finnish bassist.*"],
   drummer: ["\"WHAT? I CAN'T HEAR YOU! I'M THE DRUMMER!\"", "*twirls a stick, drops it, pretends that was the plan*"],
   keyboardist: ["\"This keyboard has a 'humppa' button. I'm not allowed to press it. Yet.\""],
-  // (bargames) interiors/darts.ts, armwrestle.ts
+  // interiors/darts.ts, armwrestle.ts
   "arm wrestler": [
     "\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"",
     "*cracks knuckles one at a time. It takes a while. He has big knuckles.*",
@@ -390,7 +390,7 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Teemu is 30! Teemu, say something! ...Teemu is asleep."',
     '"Have a sausage. Have two. It\'s a mökki law."',
   ],
-  // (venues) new roles + per-style lines ("<style>:<role>" wins over the plain role)
+  // new roles + per-style lines ("<style>:<role>" wins over the plain role)
   "coat check": ['"€3. Number 666. Don\'t lose it. Nobody finds anything here after 2 a.m."', '"Is that a jacket or a sleeping bag? Either way, €3."'],
   "lobby bartender": [
     '"A lakka by the fire? It\'s what the Finnish grandparents drink. They live to 100."',
@@ -418,7 +418,7 @@ const ROLE_LINES: Record<string, string[]> = {
   ],
   "karaoke:singer": ['"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪" (It\'s an original.)', '"I\'m warming up. This IS the warm-up."'],
   "karaoke:patron": ['"Who keeps choosing tango? Show yourself."', '"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points."'],
-  // (clubs) per-club concept lines (sim/clubs.ts)
+  // per-club concept lines (sim/clubs.ts)
   "disco:clubber": [
     '"Our guild\'s overalls are orange. Our sauna is orange. Our future is orange."',
     '"Seventeen badges on my haalarit. This one is for surviving Wappu."',
@@ -486,11 +486,11 @@ const ROLE_LINES: Record<string, string[]> = {
   ],
 };
 
-/** (crowd) seconds between people leaving / arriving out of view, while seen (after CHURN_FORCE s), and the wait */
+/** seconds between people leaving / arriving out of view, while seen (after CHURN_FORCE s), and the wait */
 const CHURN_STEP = 0.35,
   CHURN_STEP_SEEN = 0.9,
   CHURN_FORCE = 40;
-/** (crowd) walkers through the door: at most this many at once, one starting every WALK_GAP s, at WALK_V m/s; leavers wave for WAVE_T s first */
+/** walkers through the door: at most this many at once, one starting every WALK_GAP s, at WALK_V m/s; leavers wave for WAVE_T s first */
 const MAX_WALK = 3,
   WALK_GAP = 1.1,
   WALK_V = 1.3,
@@ -522,15 +522,15 @@ export class InteriorLife {
   }
   private active: Npc[] = [];
   private occ = -1;
-  // (crowd) Hour changes (gig over at 01, closing at 03:30, après filling up) used to swap the whole crowd in one
+  // Hour changes (gig over at 01, closing at 03:30, après filling up) used to swap the whole crowd in one
   // frame, so most of a packed room vanished in front of you (it looked like the shot ski "ate" the gig crowd).
   // Now setHour() only sets the target set; churn() moves people in / out one at a time while the camera isn't
   // looking at them (after CHURN_FORCE s it stops waiting), and never someone drawn away from their spot (a shot
   // ski guest, a fight). Entering a room still fills it at once.
-  /** (crowd) the room's view as placed last frame (see(); false = no view check) */
+  /** the room's view as placed last frame (see(); false = no view check) */
   private viewOk = false;
   private readonly viewPos = new THREE.Vector3();
-  /** (crowd) the room's collider (see()): is the straight line to the door clear? null = nobody walks */
+  /** the room's collider (see()): is the straight line to the door clear? null = nobody walks */
   private col: Collider | null = null;
   private readonly colTmp = { x: 0, z: 0 };
   /**
@@ -548,9 +548,9 @@ export class InteriorLife {
   private readonly frusM = new THREE.Matrix4();
   private readonly frusS = new THREE.Sphere();
   pLook: Look = playerLook();
-  /** (sauna) draw the player undressed: bareLook(pLook) */
+  /** draw the player undressed: bareLook(pLook) */
   pBare = false;
-  /** (sauna) centre of the avanto ice hole the "plunge" animation jumps into (null = sink in place) */
+  /** centre of the avanto ice hole the "plunge" animation jumps into (null = sink in place) */
   pPlungeAt: { x: number; z: number } | null = null;
   /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
   pOverlay: ((p: Pose) => void) | null = null;
@@ -561,13 +561,13 @@ export class InteriorLife {
   pHand: ((p: Pose, yaw: number, turn: boolean) => void) | null = null;
   /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
   pHold: ((p: Pose) => void) | null = null;
-  /** (bargames) minigame layer on the player's pose + drawn position (last word, darts / arm wrestling) */
+  /** minigame layer on the player's pose + drawn position (last word, darts / arm wrestling) */
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
-  /** (bargames) minigame layer on an NPC's pose + drawn position (by spot role) */
+  /** minigame layer on an NPC's pose + drawn position (by spot role) */
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
-  /** (barfight) last word on an NPC's pose + drawn position (fights: interiors/fight.ts) */
+  /** last word on an NPC's pose + drawn position (fights: interiors/fight.ts) */
   npcFight: ((spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => void) | null = null;
-  /** (barfight) last layer on the player's pose (swings, knockdowns, carried out); true = show as is (no smoothing) */
+  /** last layer on the player's pose (swings, knockdowns, carried out); true = show as is (no smoothing) */
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
@@ -579,10 +579,10 @@ export class InteriorLife {
   }
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
-  /** (saunaseat) players in this venue (local + remotes on the wire) and the seats they sit on: reserveSeats() */
+  /** players in this venue (local + remotes on the wire) and the seats they sit on: reserveSeats() */
   players = 1;
   readonly playerSeats = new Set<number>();
-  /** (saunaseat) NPCs that made room for a player this visit (they don't come back until you re-enter) */
+  /** NPCs that made room for a player this visit (they don't come back until you re-enter) */
   private readonly evicted = new Set<Npc>();
   /** set each frame by the interior system: the arena band is mid-song (else: between songs / no gig) */
   bandPlaying = false;
@@ -598,29 +598,29 @@ export class InteriorLife {
     this.npcs = lay.spots.map((spot, i) => ({
       spot,
       // the public sauna: everyone but the staff undressed (towel, sauna hat)
-      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)), // (coat) coatOff
+      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)), // coatOff
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
-      style: spot.dance ?? r.int(3), // (clubs) the club's dance style
+      style: spot.dance ?? r.int(3), // the club's dance style
       ox: 0,
       oz: 0,
     }));
     this.roomGroup = roomGroups(lay.rooms);
     this.playerGroup = -1;
     this.occ = -1;
-    this.evicted.clear(); // (saunaseat)
-    this.want = null; // (crowd)
+    this.evicted.clear();
+    this.want = null;
     this.viewOk = false;
   }
 
   /** Re-evaluate who is here (call when the hour changes noticeably). */
   setHour(hour: number): void {
     if (!this.lay) return;
-    const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // (venues) grills fill up after the bars
+    const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // grills fill up after the bars
     let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
-    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o); // (clubs) the lodge fills up at après, techno later
-    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20); // (wx) (season) bars fill up in a blizzard / the holidays
-    // (crowd) no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
+    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o); // the lodge fills up at après, techno later
+    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20); // bars fill up in a blizzard / the holidays
+    // no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
     // band used to stay on stage until closing time
     const first = this.occ < 0;
     this.occ = o;
@@ -634,16 +634,16 @@ export class InteriorLife {
         if (n.spot.lowOff && n.spot.seat === undefined && quality.tier === "low") return false;
         return n.spot.p <= 0 || o >= n.spot.p;
       })
-      .filter((n) => !this.evicted.has(n)); // (saunaseat) made room for a player: gone until the next visit
-    this.reserveSeats(want); // (saunaseat)
+      .filter((n) => !this.evicted.has(n)); // made room for a player: gone until the next visit
+    this.reserveSeats(want);
     if (first) {
-      // (crowd) just walked in: the room is as busy as the hour says
+      // just walked in: the room is as busy as the hour says
       this.active = want;
       this.want = null;
       this.takeSeats();
       return;
     }
-    // (crowd) later hour changes: reached gradually by churn()
+    // later hour changes: reached gradually by churn()
     const same = want.length === this.active.length && want.every((n, i) => n === this.active[i]);
     if (same) this.want = null;
     else {
@@ -653,7 +653,7 @@ export class InteriorLife {
   }
 
   /**
-   * (crowd) InteriorSystem.frame, after the indoor camera is placed: remember what it sees. (Earlier in the frame
+   * InteriorSystem.frame, after the indoor camera is placed: remember what it sees. (Earlier in the frame
    * the shared camera still holds the outdoor rig's placement.)
    */
   see(cam: THREE.Camera, col?: Collider): void {
@@ -666,11 +666,11 @@ export class InteriorLife {
 
   private takeSeats(): void {
     this.seatsTaken.clear();
-    for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat); // (saunaseat) a leaver's seat is free
+    for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat); // a leaver's seat is free
   }
 
   /**
-   * (saunaseat) Keep seats free for players: per room, NPCs sit on at most n - reserve of its n seats (beds don't
+   * Keep seats free for players: per room, NPCs sit on at most n - reserve of its n seats (beds don't
    * count), reserve = 1 in a room with 1-2 seats, else max(2, a third of the seats in a small room (<= 10), players
    * in the venue + 1). The ones that would come in last (highest p, then spot order) stay away; always-on spots
    * (p <= 0: arm wrestler, staff...) are never dropped. Nobody takes a seat a player sits on. Same layout, hour and
@@ -697,7 +697,7 @@ export class InteriorLife {
         drop.add(n);
         continue;
       }
-      if (lay.kind !== "sauna") continue; // (saunaseat) the free-seat reserve is for the sauna only; other venues fill up at peak
+      if (lay.kind !== "sauna") continue; // the free-seat reserve is for the sauna only; other venues fill up at peak
       const k = roomOf(n.spot.x, n.spot.z),
         tot = total.get(k) ?? 0;
       const reserve = tot <= 2 ? 1 : Math.min(tot, Math.max(2, tot <= 10 ? Math.ceil(tot / 3) : 0, this.players + 1));
@@ -708,20 +708,20 @@ export class InteriorLife {
     if (drop.size) for (let i = want.length - 1; i >= 0; i--) if (drop.has(want[i])) want.splice(i, 1);
   }
 
-  /** (saunaseat) seat i has a sitter who can make room (not an always-on spot, not already leaving) */
+  /** seat i has a sitter who can make room (not an always-on spot, not already leaving) */
   canMakeRoom(seat: number): boolean {
     const n = this.active.find((q) => q.spot.seat === seat && !q.walk);
     return !!n && n.spot.p > 0;
   }
 
-  /** (saunaseat) someone walking in / out is within r of (x, z) (the sauna door opens for them) */
+  /** someone walking in / out is within r of (x, z) (the sauna door opens for them) */
   walkerNear(x: number, z: number, r: number): boolean {
     for (const n of this.active) if (n.walk && n.dx !== undefined && Math.hypot(n.dx - x, (n.dz ?? 0) - z) < r) return true;
     return false;
   }
 
   /**
-   * (saunaseat) A player wants seat i and someone sits on it: they make room ("Mahtuu!"), get up and leave through
+   * A player wants seat i and someone sits on it: they make room ("Mahtuu!"), get up and leave through
    * the room's door (or the entrance). Returns where they sat, or null (nobody there / can't move: always-on spots).
    */
   makeRoom(seat: number, t: number): { x: number; z: number; role: string } | null {
@@ -745,7 +745,7 @@ export class InteriorLife {
   }
 
   /**
-   * (crowd) One person in or out of the room per step. Preferred: walk through the entrance door (up to MAX_WALK
+   * One person in or out of the room per step. Preferred: walk through the entrance door (up to MAX_WALK
    * at once, any time, in view or not). Fallback (no clear straight line to the door, a stage spot, or the walk slots
    * are full): pop in / out while the camera isn't looking (after CHURN_FORCE s even when it is, only if no walk).
    */
@@ -832,7 +832,7 @@ export class InteriorLife {
     this.churnT = force ? CHURN_STEP_SEEN : CHURN_STEP;
   }
 
-  /** (crowd) the entrance door nearest to (x, z) if the straight line from there is clear (walls, furniture), else null */
+  /** the entrance door nearest to (x, z) if the straight line from there is clear (walls, furniture), else null */
   private doorFor(x: number, y: number, z: number): { x: number; z: number } | null {
     const col = this.col,
       lay = this.lay;
@@ -862,7 +862,7 @@ export class InteriorLife {
     return { x: door.x, z: door.z };
   }
 
-  /** (crowd) pose + place of a walker this frame (null = not walking any more) */
+  /** pose + place of a walker this frame (null = not walking any more) */
   private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
     const w = n.walk!;
     let a = t - w.t0;
@@ -895,9 +895,9 @@ export class InteriorLife {
     return this.active.length;
   }
 
-  /** (barfight) the spots of the people in the room right now */
+  /** the spots of the people in the room right now */
   get activeSpots(): Spot[] {
-    return this.active.filter((n) => !n.walk).map((n) => n.spot); // (crowd) walkers in / out aren't up for shot skis, invites, fights
+    return this.active.filter((n) => !n.walk).map((n) => n.spot); // walkers in / out aren't up for shot skis, invites, fights
   }
 
   /** Nearest talkable NPC in front of (x,z). */
@@ -920,12 +920,12 @@ export class InteriorLife {
     }
     if (!best) return null;
     const role = best.spot.role;
-    const lines = ROLE_LINES[`${this.lay?.concept}:${role}`] ?? ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // (venues) style lines first, (clubs) club concept before that
+    const lines = ROLE_LINES[`${this.lay?.concept}:${role}`] ?? ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // style lines first, (clubs) club concept before that
     return { label: role, line: (r) => lines[Math.floor(r() * lines.length) % lines.length], x: best.spot.x, z: best.spot.z };
   }
 
   update(t: number, beat: number): void {
-    this.churn(t); // (crowd)
+    this.churn(t);
     const b = this.batch;
     b.begin();
     for (const n of this.active) {
@@ -935,7 +935,7 @@ export class InteriorLife {
       let x = s.x,
         z = s.z,
         yaw = s.yaw;
-      const wk = n.walk ? this.walkAt(n, t, p) : null; // (crowd) walking in / out through the door
+      const wk = n.walk ? this.walkAt(n, t, p) : null; // walking in / out through the door
       if (wk) {
         x = wk.x;
         z = wk.z;
@@ -1037,7 +1037,6 @@ export class InteriorLife {
             idlePose(p, t, n.spot.role === "bouncer" ? 2 : 3, n.seed);
         }
       if (this.npcGame) {
-        // (bargames)
         const d = this.gd;
         d.x = x;
         d.y = y;
@@ -1050,7 +1049,6 @@ export class InteriorLife {
         yaw = d.yaw;
       }
       if (this.npcFight) {
-        // (barfight)
         const d = this.gd;
         d.x = x;
         d.y = y;
@@ -1064,12 +1062,12 @@ export class InteriorLife {
       }
       n.dx = x;
       n.dy = y;
-      n.dz = z; // (crowd)
+      n.dz = z;
       if (this.playerGroup >= 0 && this.groupAt(x, z) !== this.playerGroup) continue;
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
-    // (crowd) leavers who reached the door are gone
+    // leavers who reached the door are gone
     const gone = this.active.filter((n) => n.walk?.done);
     if (gone.length) {
       for (const n of gone) (n.walk = undefined), (n.dx = n.dy = n.dz = undefined);
@@ -1218,7 +1216,6 @@ export class InteriorLife {
     clearHeld(p);
     if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, seatY === null && speed <= 0.25);
     if (this.pGame) {
-      // (bargames)
       const d = this.gd;
       d.x = rx;
       d.y = ry;
@@ -1232,7 +1229,6 @@ export class InteriorLife {
     }
     let snap = false;
     if (this.pFight) {
-      // (barfight)
       const d = this.gd;
       d.x = rx;
       d.y = ry;

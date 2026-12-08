@@ -1,5 +1,5 @@
 /**
- * (sled) Riding poses for open vehicles, shared by the local player (src/player/avatar.ts), remote players
+ * Riding poses for open vehicles, shared by the local player (src/player/avatar.ts), remote players
  * (src/net/remotes.ts) and NPC traffic riders (src/npc/vehicles.ts).
  *
  * Snowmobile: straddling the seat facing forward, feet on the running boards, torso forward, both hands on the
@@ -213,4 +213,4 @@ export function kickSledPose(t: Pose, speed: number, time: number): Pose {
   t.poles = false;
   return t;
 }
-export { legIK as rideLegIK, armIK as rideArmIK }; // (ride) reused by the reindeer rider (src/player/reindeerRidePose.ts)
+export { legIK as rideLegIK, armIK as rideArmIK }; // reused by the reindeer rider (src/player/reindeerRidePose.ts)

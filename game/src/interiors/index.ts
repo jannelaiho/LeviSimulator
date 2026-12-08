@@ -21,11 +21,11 @@ import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
 import { ITEMS, styleMenu, venueMenu } from "../sim/items";
-import { skiHireMenu } from "../sim/skiHire"; // (skis)
-import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
-import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
-import { ClubFx, strobeLevel } from "./clubFx"; // (clubs)
-import { isTuikku, tuikkuMenu } from "./tuikku"; // (tuikku)
+import { skiHireMenu } from "../sim/skiHire";
+import { STYLE_COPY } from "../sim/venueStyle";
+import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
+import { ClubFx, strobeLevel } from "./clubFx";
+import { isTuikku, tuikkuMenu } from "./tuikku";
 import { TUIKKU_ENABLED } from "../flags";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
@@ -44,21 +44,21 @@ import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
-import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
+import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
-/** (barfix) the bartender on the fourth, eighth... song skip in a row */
+/** the bartender on the fourth, eighth... song skip in a row */
 const JUKE_QUIP = [
   'The bartender: "Pick one. Any one. Please."',
   'The bartender: "That machine has feelings, you know."',
   'The bartender: "If you change it again I\'m putting on the tango. Forever."',
 ];
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
-import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
-import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
-import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions"; // (interact) stable E target
-import { toLook } from "../net/identity"; // (mpsync) stand-in bouncer carrying a remote player out
-import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom"; // (meetroom)
+import { BarGames } from "./bargames"; // darts in the bar games room
+import { BarFight } from "./fight"; // fights in bars / clubs / restaurants
+import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions"; // stable E target
+import { toLook } from "../net/identity"; // stand-in bouncer carrying a remote player out
+import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom";
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -90,10 +90,10 @@ export interface InteriorOptions {
   playerLook?: () => Look | undefined;
 }
 
-/** (interact) what E points at indoors */
+/** what E points at indoors */
 type ITarget =
   | { kind: "point"; p: Point }
-  | { kind: "seat"; i: number; budge?: boolean } // (saunaseat) budge: someone sits there, E asks them to make room
+  | { kind: "seat"; i: number; budge?: boolean } // budge: someone sits there, E asks them to make room
   | { kind: "npc"; label: string; say: (r: () => number) => string; x: number; z: number; aim: number }
   | { kind: "stand" };
 
@@ -125,7 +125,7 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
-/** (mpsync) outfit of the stand-in bouncer drawn under a remote player who is being carried out */
+/** outfit of the stand-in bouncer drawn under a remote player who is being carried out */
 let BOUNCER_LOOK: Look | null = null;
 
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
@@ -163,9 +163,9 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   towel: [
     "You grab a towel. It is small. It is very, very small.",
     "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered.",
-  ], // (sweepfix) no towel item: no "acquired"
+  ], // no towel item: no "acquired"
   bell: ['Ding! The receptionist looks up slowly. "Yes?" You panic and ask about the weather. "Cold."'],
-  // (venues)
+
   coat: [
     "Coat check: €3. Your jacket gets number 666. The attendant doesn't smile. Neither does the jacket.",
     '"Narikka is mandatory." You hand over your jacket, two mittens, a buff, a hat and a single ski pole. You get one ticket.',
@@ -196,7 +196,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   ],
 };
 
-/** (clubs) DJ request lines + the two genres the DJ flips between, per club concept (sim/clubs.ts) */
+/** DJ request lines + the two genres the DJ flips between, per club concept (sim/clubs.ts) */
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
@@ -252,7 +252,7 @@ export class InteriorSystem {
   private bandMode = "";
   private bandTalkT = 0;
   private jukeIdx = -1;
-  /** (barfix) jukebox presses in a row (a line from the bartender, never trouble) */
+  /** jukebox presses in a row (a line from the bartender, never trouble) */
   private jukeN = 0;
   private jukeT = 0;
   private fightErr = false;
@@ -284,9 +284,9 @@ export class InteriorSystem {
    * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
    */
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
-  /** (coat) the coat check counter: prompt label + E (src/player/coatCheck.ts) */
+  /** the coat check counter: prompt label + E (src/player/coatCheck.ts) */
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
-  /** (meetroom) Kokoustila Poro points (stand-up screen etc., interiors/meetroom.ts Standup): label null / use false = not ours */
+  /** Kokoustila Poro points (stand-up screen etc., interiors/meetroom.ts Standup): label null / use false = not ours */
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -297,11 +297,11 @@ export class InteriorSystem {
   private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; room: string; generation: number }[] = [];
   private lastLocal = { x: 0, y: 0, z: 0 };
   private lastLocalHead = new THREE.Vector3();
-  /** (bargames) darts (interiors/bargames.ts) */
+  /** darts (interiors/bargames.ts) */
   readonly bar: BarGames;
-  /** (barfight) bar fights (interiors/fight.ts) */
+  /** bar fights (interiors/fight.ts) */
   readonly fight: BarFight;
-  /** (clubs) per-club signature spots, last song (interiors/clubFx.ts) */
+  /** per-club signature spots, last song (interiors/clubFx.ts) */
   private clubFx: ClubFx;
   private musicBar0 = 0;
   private musicIdle = 99;
@@ -316,9 +316,9 @@ export class InteriorSystem {
     o.parent.append(this.fadeEl);
     this.bubbles = new Bubbles(document.body);
     this.setupMokki();
-    this.setupMeet(); // (meetroom)
+    this.setupMeet();
     addBandPoster(o.world, o.outdoor);
-    // (barfight)
+
     this.fight = new BarFight({
       push: (c) => this.o.hooks.push(c),
       say: (text, x, y, z, who, speaker) => {
@@ -331,14 +331,14 @@ export class InteriorSystem {
           speaker,
           follow: speaker ? () => pos.set(speaker.x, speaker.y + speaker.h + 0.35, speaker.z) : undefined,
         });
-      }, // (subtitles) who, prio
+      }, // who, prio
       seatTaken: (i) => this.life.seatsTaken.has(i),
-      basePrompt: (s) => this.prompt(s), // (throw) "E: Sit down · Hold E: Grab the chair"
+      basePrompt: (s) => this.prompt(s), // "E: Sit down · Hold E: Grab the chair"
     });
     this.scene.add(this.fight.group);
     this.life.npcFight = this.fight.npcHook;
     this.life.pFight = this.fight.playerHook;
-    // (clubs) per-club signature spots + the last-song ritual (interiors/clubFx.ts)
+    // per-club signature spots + the last-song ritual (interiors/clubFx.ts)
     this.clubFx = new ClubFx({
       push: (c) => this.o.hooks.push(c),
       toast: (t, k) => this.o.hooks.toast(t, k),
@@ -411,7 +411,7 @@ export class InteriorSystem {
 
   /** Enterable door near (x,z): venues plus extra places (the mökki). */
   doorNear(x: number, z: number, max: number): { id: string; name: string; door?: [number, number] } | null {
-    // (touch3) + door (world tags)
+    // + door (world tags)
     const v = this.o.world.venueNear(x, z, max);
     let best: { id: string; name: string; door?: [number, number] } | null = v ? { id: v.id, name: v.name, door: [v.door[0], v.door[1]] } : null;
     let bd = v ? Math.hypot(v.door[0] - x, v.door[1] - z) : max;
@@ -419,13 +419,13 @@ export class InteriorSystem {
       const dd = Math.hypot(d.door[0] - x, d.door[1] - z);
       if (dd < bd) {
         bd = dd;
-        best = { id: d.id, name: d.name, door: [d.door[0], d.door[1]] }; // (touch3)
+        best = { id: d.id, name: d.name, door: [d.door[0], d.door[1]] };
       }
     }
     return best;
   }
 
-  /** (meetroom) the conference wing door of your hotel: Kokoustila Poro (interiors/meetroom.ts) */
+  /** the conference wing door of your hotel: Kokoustila Poro (interiors/meetroom.ts) */
   private setupMeet(): void {
     const m = meetDoor(this.o.world);
     if (!m) return;
@@ -586,9 +586,9 @@ export class InteriorSystem {
     this.fog.near = 500;
     this.fog.far = 1000;
     this.life.setLayout(e.lay);
-    this.syncPlayers(s, e.lay); // (saunaseat)
+    this.syncPlayers(s, e.lay);
     this.life.setHour(hourOfDay(s));
-    this.fight.reset(e.lay, e.col); // (barfight)
+    this.fight.reset(e.lay, e.col);
     this.setupSteam(e.lay);
     const it = s.interior!;
     this.fp.x = it.x;
@@ -623,8 +623,8 @@ export class InteriorSystem {
     }
     this.cur = null;
     this.roomGeneration++;
-    this.bar.abort(); // (bargames)
-    this.fight.reset(null, null); // (barfight)
+    this.bar.abort();
+    this.fight.reset(null, null);
     this.music.stop();
     audio.venueMusicGain = 1;
     this.bubbles.clear();
@@ -649,7 +649,7 @@ export class InteriorSystem {
   }
 
   // ------------------------------------------------------------------ interaction
-  // (interact) The E target indoors, kept stable. rawTarget() scores counters / seats / people by distance and by
+  // The E target indoors, kept stable. rawTarget() scores counters / seats / people by distance and by
   // how centred they are in your view; target() keeps the shown one while it's still in reach unless another is
   // clearly better (score < 65 %) for SWITCH_S in a row. People only take over from a counter / seat / door when
   // you look right at them (AIM_STEAL). interact() runs the target the prompt shows (no fresh pick).
@@ -659,7 +659,7 @@ export class InteriorSystem {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
     if (!it || !e) return null;
-    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z)); // (interact) prefer what you look at
+    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z)); // prefer what you look at
     let best: { kind: "point"; p: Point } | { kind: "seat"; i: number; budge?: boolean } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
@@ -667,7 +667,7 @@ export class InteriorSystem {
       // a counter or machine from its customer side, within reach; anything else within its circle
       if (!pointReach(p, it.x, it.z)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
-      if (p.kind === "bed" && this.inBed(it, e)) continue; // (sweepfix) lying in bed: E stands you up (not "sleep" again)
+      if (p.kind === "bed" && this.inBed(it, e)) continue; // lying in bed: E stands you up (not "sleep" again)
       const sc = (d / p.r) * fac(p.x, p.z);
       if (sc < bs) {
         bs = sc;
@@ -676,10 +676,10 @@ export class InteriorSystem {
     }
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
-    const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // (venues) ordering beats a nearby stool…
+    const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // ordering beats a nearby stool…
     let bud = -1,
       budS = Infinity,
-      freeNear = false; // (saunaseat) the nearest occupied seat, any free seat within 3 m
+      freeNear = false; // the nearest occupied seat, any free seat within 3 m
     e.lay.seats.forEach((st, i) => {
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
@@ -699,7 +699,7 @@ export class InteriorSystem {
         best = { kind: "seat", i };
       }
     });
-    // (saunaseat) every seat round here is taken: ask the nearest sitter to shuffle along (beats talking to them)
+    // every seat round here is taken: ask the nearest sitter to shuffle along (beats talking to them)
     if (bud >= 0 && !freeNear && !order && budS < bs) {
       bs = budS;
       best = { kind: "seat", i: bud, budge: true };
@@ -717,12 +717,12 @@ export class InteriorSystem {
     return best ? { t: best, key: key(best), score: bs } : null;
   }
 
-  /** (sweepfix) seated on a bed (hotel room / mökki): its bed point must not hide "stand up" */
+  /** seated on a bed (hotel room / mökki): its bed point must not hide "stand up" */
   private inBed(it: { seat: number }, e: Entry): boolean {
     return it.seat >= 0 && e.lay.seats[it.seat]?.type === "bed";
   }
 
-  /** (interact) is the shown target still in reach? Its current score (lower = better), or null. */
+  /** is the shown target still in reach? Its current score (lower = better), or null. */
   private rescore(s: SimState, t: ITarget): number | null {
     const it = s.interior!;
     const e = this.entry(it.id);
@@ -738,7 +738,7 @@ export class InteriorSystem {
     if (it.seat >= 0) return null; // seated: only points / stand up
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
-      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null; // (saunaseat) budge
+      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null; // budge
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
@@ -790,19 +790,19 @@ export class InteriorSystem {
     if (t.kind === "npc") return `<b>E</b>: Talk to the ${esc(t.label)}`;
     if (t.kind === "seat") {
       const st = this.entry(s.interior.id)!.lay.seats[t.i];
-      if (this.life.seatsTaken.has(t.i)) return `<b>E</b>: Ask them to shuffle along`; // (saunaseat)
+      if (this.life.seatsTaken.has(t.i)) return `<b>E</b>: Ask them to shuffle along`;
       return `<b>E</b>: ${st.type === "stool" ? "Sit on the stool" : st.type === "bench" ? "Sit on the bench" : st.type === "sofa" ? "Sink into the sofa" : "Sit down"}`;
     }
     let label = t.p.label;
-    if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)"; // (clock)
+    if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)";
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
-    if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s); // (coat)
-    if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label; // (meetroom)
+    if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s);
+    if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label;
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
   /**
-   * (touch3) touch world tags indoors: the counters / seats / doors in reach right now (room coords, y = floor), the one
+   * touch world tags indoors: the counters / seats / doors in reach right now (room coords, y = floor), the one
    * the prompt shows marked `top`. touchPick(key) makes one of them the E target (then E runs it).
    */
   touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean }[] {
@@ -819,7 +819,7 @@ export class InteriorSystem {
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
-        const taken = this.life.seatsTaken.has(i); // (saunaseat) a full bench: the "shuffle along" target shows as a tag too
+        const taken = this.life.seatsTaken.has(i); // a full bench: the "shuffle along" target shows as a tag too
         if ((taken && fk !== `s${i}`) || st.type === "bed") return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
@@ -837,7 +837,7 @@ export class InteriorSystem {
     return out.slice(0, n).map(({ d: _d, ...r }) => r);
   }
 
-  /** (touch3) make a touchTargets() entry the E target (true = it is). */
+  /** make a touchTargets() entry the E target (true = it is). */
   touchPick(s: SimState, key: string): boolean {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
@@ -852,14 +852,14 @@ export class InteriorSystem {
           : null
         : e.lay.seats[i]
           ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) }
-          : null; // (saunaseat) budge
+          : null; // budge
     if (!t || this.rescore(s, t) === null) return false;
     this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
     this.shownAt = performance.now() / 1000;
     return true;
   }
 
-  /** (venues) a random staff line for a menu */
+  /** a random staff line for a menu */
   private pickLine(lines: string[]): string {
     return lines[Math.floor(this.rnd.next() * lines.length) % lines.length];
   }
@@ -873,7 +873,7 @@ export class InteriorSystem {
     if (this.busy || !s.interior) return;
     const e = this.entry(s.interior.id)!;
     const lay = e.lay;
-    // (interact) act on what the prompt shows: the stable target from this frame (prompt() runs every frame)
+    // act on what the prompt shows: the stable target from this frame (prompt() runs every frame)
     const now = performance.now() / 1000;
     const t =
       this.focus && this.focus.room === s.interior.id && now - this.shownAt < 0.3 && this.rescore(s, this.focus.t) !== null
@@ -882,7 +882,7 @@ export class InteriorSystem {
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
-    // (interact) line picked on E; (subtitles) shown as a subtitle with the speaker's label, not a toast
+    // line picked on E; (subtitles) shown as a subtitle with the speaker's label, not a toast
     if (t.kind === "npc")
       return this.bubbles.say(
         t.say(() => this.rnd.next()),
@@ -891,7 +891,7 @@ export class InteriorSystem {
       );
     if (t.kind === "seat") {
       this.anim.kind = "";
-      if (this.life.seatsTaken.has(t.i)) return this.makeRoom(s, t.i); // (saunaseat)
+      if (this.life.seatsTaken.has(t.i)) return this.makeRoom(s, t.i);
       return H.push({ type: "sit", seat: t.i });
     }
     const p = t.p;
@@ -900,7 +900,7 @@ export class InteriorSystem {
       const lines = POINT_LINES[k] ?? ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
-    if (this.meetHook?.use(p, s)) return; // (meetroom) stand-up screen, whiteboard, flip chart, phone, pulla
+    if (this.meetHook?.use(p, s)) return; // stand-up screen, whiteboard, flip chart, phone, pulla
     if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
       // its own food line and bar menus
       const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
@@ -910,9 +910,9 @@ export class InteriorSystem {
       case "exit":
         return this.exit();
       case "bar": {
-        // (venues) the menu and the bartender's line follow the establishment style (sim/venueStyle.ts)
+        // the menu and the bartender's line follow the establishment style (sim/venueStyle.ts)
         const st = lay.style ?? (kind === "club" ? "club" : "apres");
-        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // (clubs) each club's own bar
+        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // each club's own bar
         const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
         return H.openCounter(
           lay.name,
@@ -928,17 +928,17 @@ export class InteriorSystem {
             "reception · ski storage",
             [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
             '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
-          ); // (skis) hotel ski storage
+          ); // hotel ski storage
         if (kind === "rental")
           return H.openCounter(
             lay.name,
             "rental counter",
             [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
             '"Boot size?" the teenager asks, without looking up from a phone.',
-          ); // (skis) + re-issue of lost rental skis
+          ); // + re-issue of lost rental skis
         if (kind === "shop")
-          return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.'); // (venues)
-        // (venues) restaurant / café / fast food / kiosk menus by style
+          return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.');
+        // restaurant / café / fast food / kiosk menus by style
         const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
         const copy = STYLE_COPY[st];
         return H.openCounter(
@@ -949,7 +949,7 @@ export class InteriorSystem {
         );
       }
       case "fridge":
-        // (venues) the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
+        // the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
         if (kind === "sauna")
           return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
         if (lay.style === "fastfood" || lay.style === "kiosk")
@@ -1017,7 +1017,7 @@ export class InteriorSystem {
         audio.venueMusicGain = 0;
         this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
         this.music.sfx("scratch");
-        // (barfix) skipping songs over and over: a line from the bartender, nothing more
+        // skipping songs over and over: a line from the bartender, nothing more
         const nowMs = performance.now();
         this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
         this.jukeT = nowMs;
@@ -1026,7 +1026,7 @@ export class InteriorSystem {
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
-        H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" }); // (pee) empties the bladder (src/sim/pee.ts; busy: a late-night queue); the jokes stay
+        H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" }); // empties the bladder (src/sim/pee.ts; busy: a late-night queue); the jokes stay
         if (kind === "club") {
           this.music.sfx("knock");
           return say("toilet");
@@ -1063,10 +1063,9 @@ export class InteriorSystem {
         return H.push({ type: "act", action: "mosh" });
       }
       case "dj": {
-        if (lay.concept)
-          H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info"); // (clubs)
+        if (lay.concept) H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info");
         else say("dj");
-        const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"]; // (clubs) the club's own genres
+        const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"]; // the club's own genres
         const id = this.music.currentId === pair[0] ? pair[1] : pair[0];
         audio.venueMusicGain = 0;
         this.music.play(id, 0.9);
@@ -1075,13 +1074,13 @@ export class InteriorSystem {
       case "salmiakki":
         audio.play("gulp", null, { gain: 0.6 });
         return say("salmiakki");
-      case "slots": // (sweepfix) €1 a spin, charged by the sim (sim/party.ts "slots")
+      case "slots": // €1 a spin, charged by the sim (sim/party.ts "slots")
         return H.push({ type: "act", action: "slots" });
-      case "coat": // (coat) the narikka hands in / gives back your jacket (src/player/coatCheck.ts)
+      case "coat": // the narikka hands in / gives back your jacket (src/player/coatCheck.ts)
         if (this.coatHook) return this.coatHook.use(s);
         return say("coat");
       default:
-        if (this.clubFx.interact(p, lay, s)) return; // (clubs) dance-off, photo booth, round bell, ice luge, bass bin, bottle service
+        if (this.clubFx.interact(p, lay, s)) return; // dance-off, photo booth, round bell, ice luge, bass bin, bottle service
         return say(p.kind);
     }
   }
@@ -1270,7 +1269,7 @@ export class InteriorSystem {
     this.hourT -= dt;
     if (this.hourT <= 0) {
       this.hourT = 2;
-      this.syncPlayers(s, e.lay); // (saunaseat)
+      this.syncPlayers(s, e.lay);
       this.life.setHour(hourOfDay(s));
     }
     this.bandFrame(dt, s, e);
@@ -1291,17 +1290,17 @@ export class InteriorSystem {
     if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject)
       for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
 
-    // (clubs) beat: the music you actually hear (the venue playlist or the jukebox / DJ override, audio.musicBeat /
+    // beat: the music you actually hear (the venue playlist or the jukebox / DJ override, audio.musicBeat /
     // musicBar); a 126 bpm clock only while no music plays (audio not started / muted / the sauna)
     const mBar = audio.musicBar();
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
     const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
-    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // (clubs) never negative / NaN (count-ins)
+    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
     for (const a of b.anims) a({ t, dt, beat, bar });
-    if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440)); // (clubs) last song + house lights
-    const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1; // (clubs) the show dims when the house lights come up
+    if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440)); // last song + house lights
+    const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1; // the show dims when the house lights come up
     for (const L of b.lights) {
       if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));
       else if (L.fx === "disco") {
@@ -1310,24 +1309,24 @@ export class InteriorSystem {
         L.light.position.x += Math.sin(t * 0.9 + L.phase) * dt * 1.5;
       } else if (L.fx === "pulse") L.light.intensity = L.base * (0.3 + 0.9 * beat);
       else if (L.fx === "strobe")
-        L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // (clubs) techno strobe
+        L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // techno strobe
       else if (L.fx === "sweep") {
-        // (clubs) a moving head: fixed colour, swept round its home position, punching on the kick
+        // a moving head: fixed colour, swept round its home position, punching on the kick
         const o = (L.light.userData.home ??= L.light.position.clone()) as THREE.Vector3;
         L.light.position.set(o.x + Math.sin(t * 0.7 + L.phase) * 3, o.y, o.z + Math.cos(t * 0.53 + L.phase) * 2.2);
         L.light.intensity = L.base * (0.35 + 0.8 * beat) * house;
       }
-      if (house < 1 && (L.fx === "disco" || L.fx === "pulse")) L.light.intensity *= house; // (clubs)
+      if (house < 1 && (L.fx === "disco" || L.fx === "pulse")) L.light.intensity *= house;
     }
-    this.swingDoors(dt, b, e.lay); // (saunaseat)
+    this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
 
     // NPCs + player + remote players
     try {
-      this.fight.update(dt, s, this.life.activeSpots); // (barfight) before the NPCs are posed
+      this.fight.update(dt, s, this.life.activeSpots); // before the NPCs are posed
     } catch (err) {
-      // (barfix) a bar-fight bug must not stop the frame (the screen froze: nothing after this point drew)
+      // a bar-fight bug must not stop the frame (the screen froze: nothing after this point drew)
       if (!this.fightErr) console.error("[barfight]", err);
       this.fightErr = true;
     }
@@ -1336,7 +1335,7 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
-    // (sauna) undressed in the public sauna (changing room, löyly, avanto); clothes back on outside
+    // undressed in the public sauna (changing room, löyly, avanto); clothes back on outside
     const bare = e.lay.kind === "sauna";
     this.life.pBare = bare;
     const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
@@ -1376,8 +1375,8 @@ export class InteriorSystem {
     // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
-    this.bar.frame(dt, s, camera, rig); // (bargames) darts aim view overrides the camera
-    this.life.see(camera, e.col); // (crowd) this frame's view: hour changes move people in / out of the room out of it (life.ts churn)
+    this.bar.frame(dt, s, camera, rig); // darts aim view overrides the camera
+    this.life.see(camera, e.col); // this frame's view: hour changes move people in / out of the room out of it (life.ts churn)
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
   }
@@ -1457,7 +1456,7 @@ export class InteriorSystem {
   }
 
   /**
-   * (saunaseat) Players in this venue and the seats they sit on, from the wire (interior id, seated flag + position:
+   * Players in this venue and the seats they sit on, from the wire (interior id, seated flag + position:
    * layouts are the same for everyone), so every client keeps the same seats free (InteriorLife.reserveSeats).
    */
   private syncPlayers(s: SimState, lay: InteriorLayout): void {
@@ -1482,7 +1481,7 @@ export class InteriorSystem {
     L.players = n;
   }
 
-  /** (saunaseat) E on an occupied seat: the sitter makes room with a line, gets up and goes; you sit down a moment later */
+  /** E on an occupied seat: the sitter makes room with a line, gets up and goes; you sit down a moment later */
   private makeRoom(s: SimState, i: number): void {
     const who = this.life.makeRoom(i, this.t);
     if (!who) return;
@@ -1500,7 +1499,7 @@ export class InteriorSystem {
   }
 
   /**
-   * (saunaseat) Hinged doors (the sauna door): shut unless somebody (you, a remote player, a walking NPC) is in the
+   * Hinged doors (the sauna door): shut unless somebody (you, a remote player, a walking NPC) is in the
    * doorway; they swing open quickly and fall shut behind with a wooden thunk. Held open for long, a sitter in the
    * room complains. Purely visual (no collision), the same rule on every client.
    */
@@ -1549,7 +1548,7 @@ export class InteriorSystem {
   private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
     const rb = this.remoteBatch;
     rb.begin();
-    // (sauna) remote players in the same sauna are undressed too (their interior id is on the wire already);
+    // remote players in the same sauna are undressed too (their interior id is on the wire already);
     // the avanto (NF.plunge) puts them in the middle of the ice hole instead of sinking where they stand
     const bare = lay.kind === "sauna";
     const hole = bare ? lay.props.find((q) => q.t === "iceHole") : undefined;
@@ -1619,7 +1618,7 @@ export class InteriorSystem {
       // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
-      if (!busy) remoteSkiPose(r.id, p, time); // (shotski) gripping / tipping a shot ski
+      if (!busy) remoteSkiPose(r.id, p, time); // gripping / tipping a shot ski
       clearHeld(p);
       if (remoteHands.pose) {
         // hand actions (src/hands): handing over, eating, drinking; seated too, not while dancing / fighting / carried
@@ -1635,9 +1634,9 @@ export class InteriorSystem {
         g.cup = (c.flags & NF.cup) !== 0;
         remoteHands.pose(r.id, p, g);
       }
-      if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id); // (fight2) + guard / move bits 2|4|64 (src/combat/moves.ts moveBits) (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
+      if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id); // + guard / move bits 2|4|64 (src/combat/moves.ts moveBits) (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
       if (c.flags & 32) {
-        // (mpsync) being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.
+        // being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });
         const step = Math.min(0.5, Math.hypot(c.x - k.x, c.z - k.z));
         k.x = c.x;
@@ -1737,7 +1736,7 @@ export class InteriorSystem {
   get npcCount(): number {
     return this.life.count;
   }
-  /** (shotski) the room's people + the local figure's pose hooks (src/player/shotski.ts) */
+  /** the room's people + the local figure's pose hooks (src/player/shotski.ts) */
   get lifeView(): InteriorLife {
     return this.life;
   }

@@ -1,4 +1,4 @@
-// (ride) ride, part 3 of 4: interruptions while mounted (punch, crash, police, conga, short / long teleport,
+// ride, part 3 of 4: interruptions while mounted (punch, crash, police, conga, short / long teleport,
 // vehicle, ice, blackout) end the ride cleanly; a failed mount bolts; a rodeo mount bucks.
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
@@ -170,7 +170,7 @@ await ev(() => {
   const s = window.__levi.state;
   s.stats.intox = 0;
 });
-// (split) E only tries the mount when the ride is E's action there: another E target next to the reindeer (a door,
+// E only tries the mount when the ride is E's action there: another E target next to the reindeer (a door,
 // "Talk to the reindeer") took the key press in a run. Face it; up to 3 reindeer, nearest first.
 const near = async () => {
   for (let k = 0; k < 3; k++) {
@@ -198,7 +198,7 @@ const near = async () => {
       },
       to,
       6000,
-    ); // (split) not spooked when E goes: the rolls below assume a calm one
+    ); // not spooked when E goes: the rolls below assume a calm one
     if (!there) {
       if (k === 2) return null;
       continue;

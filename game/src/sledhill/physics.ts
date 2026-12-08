@@ -1,5 +1,5 @@
 /**
- * (sled) Sled physics, shared by the player (through the stepSki hook, src/sledhill/simHook.ts), the NPC sledders,
+ * Sled physics, shared by the player (through the stepSki hook, src/sledhill/simHook.ts), the NPC sledders,
  * empty sleds sliding on by themselves and the remote predictor. Render-free: plain numbers, the world through a
  * small structural interface (SimWorld and World both fit).
  *
@@ -97,7 +97,7 @@ export function surfaceMu(w: SledWorld, x: number, z: number, kind: SledKind): n
   if (onLanes(s, u)) return kind === TUBE ? 0.05 : 0.06;
   const ro = runoutAt(s, u);
   if (ro > 0) return (kind === TUBE ? 0.05 : 0.06) + ro * (s > BANK_S - 1 && u > RUNOUT_U0 && u < RUNOUT_U1 ? 0.9 : 0.24);
-  if (w.pisteAt(x, z)) return kind === TUBE ? 0.06 : 0.07; // (freeze) groomed piste first: a summer track under it (OSM road) made it gravel (stuck at 0 m/s)
+  if (w.pisteAt(x, z)) return kind === TUBE ? 0.06 : 0.07; // groomed piste first: a summer track under it (OSM road) made it gravel (stuck at 0 m/s)
   if (w.isOnRoad(x, z)) return 0.45;
   return kind === TUBE ? 0.17 : 0.2; // powder: the hull ploughs
 }

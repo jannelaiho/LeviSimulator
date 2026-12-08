@@ -1,5 +1,5 @@
 /**
- * (coat) Narikka glue: the client side of sim/coat.ts.
+ * Narikka glue: the client side of sim/coat.ts.
  *  - E at a coat check counter (interiors "coat" point): hand in / collect the jacket.
  *  - Jacket off: the avatar and the indoor figure wear the under-layer (src/npc/shirt.ts shirtLook), and the
  *    look on the wire carries SHIRT_BIT so other players see it too (net/identity.ts toLook).

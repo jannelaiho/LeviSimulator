@@ -281,7 +281,7 @@ export class ThingsGlue {
   private atmReach = new SpotReach(() => this.atmSpots);
   private vendReach = new SpotReach(() => this.vendSpots);
 
-  /** (fight2) the machine a kick / shove at (x, z) hits, if any: then call kicked(m) */
+  /** the machine a kick / shove at (x, z) hits, if any: then call kicked(m) */
   machineAt(x: number, z: number, r = 1.2): MachineSpot | null {
     let best: MachineSpot | null = null,
       bd = r;
@@ -295,7 +295,7 @@ export class ThingsGlue {
     return best;
   }
 
-  /** (fight2) the hook a kick lands on: same as the E thump (a vending machine holding a snack drops it 60 % of the time) */
+  /** the hook a kick lands on: same as the E thump (a vending machine holding a snack drops it 60 % of the time) */
   kicked(m: MachineSpot): void {
     this.o.commands.push({ type: "things", cmd: { a: "thump", machine: m.id } });
   }

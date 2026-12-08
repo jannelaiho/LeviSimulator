@@ -1,5 +1,5 @@
 /**
- * (tours) Husky safari: the dog sled. Pure simulation, no three.js.
+ * Husky safari: the dog sled. Pure simulation, no three.js.
  *
  * The team knows the trail: the dogs follow the loop by themselves, as real sled dogs do. The musher's job is the
  * sled behind them:

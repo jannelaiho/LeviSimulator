@@ -1,5 +1,5 @@
 /**
- * (xc) Cross-country skiing poses: diagonal stride, double-pole, V-skate, herringbone, tuck, snowplough, glide and
+ * Cross-country skiing poses: diagonal stride, double-pole, V-skate, herringbone, tuck, snowplough, glide and
  * deep-snow wading, blended by technique weight. Shared by the player avatar, remote players and NPC XC skiers
  * (one XcAnim per character). Legs are solved by 2-bone IK from the boot toe (the XC binding pivot: the heel lifts
  * off a flat ski in the kick), planted poles by solving the pole angle so the tip meets the snow.
@@ -64,7 +64,7 @@ function setHip(p: Pose): void {
   hipY = HIP_H - p.crouch + p.rootY;
 }
 const IK = { hip: 0, knee: 0 };
-/** (xc) height of the groomed ribbon the skis ride on (world/xcTracks.ts draws it at +0.1 m) */
+/** height of the groomed ribbon the skis ride on (world/xcTracks.ts draws it at +0.1 m) */
 const TRACK_RIDE = 0.085;
 function legIK(fx: number, dy: number): void {
   // ankle at fx forward, dy below the hip
@@ -145,7 +145,7 @@ function base(p: Pose, a: XcPoseIn): void {
   p.skis = 1;
   p.poles = true;
   p.xc = true;
-  p.rootY = ROOT_Y - 0.05 * a.sink; // (deepski) was 0.22: on top of the world sink it buried the skis; skis float, a few cm
+  p.rootY = ROOT_Y - 0.05 * a.sink; // was 0.22: on top of the world sink it buried the skis; skis float, a few cm
   p.footPitch = a.slopePitch;
   p.headPitch = -0.2;
 }
@@ -399,7 +399,7 @@ export function xcPose(out: Pose, an: XcAnim, a: XcPoseIn, dt: number): Pose {
   // turn lean
   out.rootRoll += a.lean;
   out.torsoRoll += -a.lean * 0.4;
-  // (xc) the groomed corridor is a ribbon drawn 0.1 m above the terrain (world/xcTracks.ts LIFT): ride on it
+  // the groomed corridor is a ribbon drawn 0.1 m above the terrain (world/xcTracks.ts LIFT): ride on it
   // (skis a touch into the grooves), fading out as you sink into the deep snow off the trail
   out.rootY += TRACK_RIDE * Math.max(0, 1 - a.sink * 3);
   return out;

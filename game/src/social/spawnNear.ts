@@ -1,5 +1,5 @@
 /**
- * (spawnsel) Where a session starts: "Where you left off" (the save / your hotel, the default) or "Near players".
+ * Where a session starts: "Where you left off" (the save / your hotel, the default) or "Near players".
  *
  *   Title screen  two radios beside "Play online" (Net's title box, so the character screen keeps them). Remembered
  *                 in prefs (spawnNear / spawnWho). "Near players" is disabled while Play online is off.
@@ -106,7 +106,7 @@ export class SpawnNear {
   begin(): void {
     if (this.phase !== "off") return;
     if (!prefs.spawnNear || !this.o.net.id.online) return;
-    if (new URLSearchParams(location.search).has("meet")) return; // (meetroom) its own start wins
+    if (new URLSearchParams(location.search).has("meet")) return; // its own start wins
     this.phase = "join";
     this.t = 0;
     this.o.net.holdSend = true;

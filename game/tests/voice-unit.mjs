@@ -1,4 +1,4 @@
-// (voice) Node unit checks for src/voice/proto.ts (no browser): the relay-only SDP filter, peer selection with
+// Node unit checks for src/voice/proto.ts (no browser): the relay-only SDP filter, peer selection with
 // hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
 //   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
@@ -172,7 +172,7 @@ const st3 = { days: { "2000-01-01": 999e9 } };
 ok(reserveBudget(st3, now, 1e9, 700, 25) && !("2000-01-01" in st3.days), "days older than 30 are forgotten");
 const st4 = { days: {}, real: 699.5e9, realDay: 1e9, realT: now };
 ok(!reserveBudget(st4, now, 1e9, 700, 25), "analytics: the real 30-day figure is the measure (699.5 GB + 1 GB > 700)");
-// (voice2) with analytics, old reservations are replaced by the real bytes: default-on voice does not run dry
+// with analytics, old reservations are replaced by the real bytes: default-on voice does not run dry
 const st5 = { days: {}, real: 10e9, realDay: 2e9, realT: now };
 let n5 = 0;
 for (let i = 0; i < 1000; i++)
@@ -188,7 +188,7 @@ let n7 = 0;
 while (reserveBudget(st7, now + 1000, VOICE_RESERVE_BYTES, 700, 25)) n7++;
 ok(n7 === Math.floor(25e9 / VOICE_RESERVE_BYTES), `analytics stale (no new read): reservations since it pile up to the day cap (${n7})`);
 
-// (voice2) the T key: tKeyAction(featureOn, trusted, voiceOn, mode, micDenied)
+// the T key: tKeyAction(featureOn, trusted, voiceOn, mode, micDenied)
 ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", false) === "chat", "feature off: T opens chat");
 ok(tKeyAction(true, false, true, "ptt", false) === "chat", "a synthetic KeyT (touch Chat button) still opens chat");
 ok(
@@ -202,7 +202,7 @@ ok(
 ok(tKeyAction(true, true, true, "ptt", true) === "none", "microphone refused this session: T does nothing (no nagging)");
 ok(needsLink(true, false) && needsLink(false, true) && !needsLink(false, false), "two listeners never connect; a talker and a listener do");
 
-// (call) phone calls: the server's state machine (callOp) and the checks the worker makes
+// phone calls: the server's state machine (callOp) and the checks the worker makes
 ok(validCall(["z", "ring", 5])?.op === "ring" && validCall(["z", "decline", 5, "u"])?.reason === "u", "validCall: ring / decline u");
 ok(
   !validCall(["z", "dial", 5]) &&
@@ -265,7 +265,7 @@ ok(
   );
 }
 
-// (meetroom) the meeting room keeps up to 11 connections (12 seats); everywhere else the nearest 6
+// the meeting room keeps up to 11 connections (12 seats); everywhere else the nearest 6
 {
   const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5 }));
   ok(
@@ -286,14 +286,14 @@ ok(
   );
 }
 
-// (meetroom) open mic in the meeting room: live only inside, with the option on, not muted, with a microphone
+// open mic in the meeting room: live only inside, with the option on, not muted, with a microphone
 ok(meetMicLive(true, true, false, true), "in the room + option on + not muted: sending");
 ok(!meetMicLive(false, true, false, true), "outside the room: not sending (push-to-talk again)");
 ok(!meetMicLive(true, false, false, true), "option off (the default): not sending");
 ok(!meetMicLive(true, true, true, true), "muted with T / TALK: not sending");
 ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending");
 
-// (voice3) usage figure failing / stale: voice keeps running on the estimate, the caps still hold
+// usage figure failing / stale: voice keeps running on the estimate, the caps still hold
 {
   const T = Date.UTC(2026, 11, 6, 12);
   ok(

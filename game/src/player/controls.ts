@@ -1,7 +1,7 @@
 /** Keyboard + mouse. Turns raw input into SimInput (continuous) and key-press callbacks (commands). */
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
-import { TOUCH } from "../ui/device"; // (mobile)
+import { TOUCH } from "../ui/device";
 
 export class Controls {
   private keys = new Set<string>();
@@ -29,9 +29,9 @@ export class Controls {
   jumpBlocked: () => boolean = () => false;
   /** Mouse button pressed while the pointer is locked (0 = left, 2 = right). */
   onMouse: (button: number, e: MouseEvent) => void = () => {};
-  /** (mobile) virtual joystick (src/ui/touch.ts): x = right, y = forward, -1..1; null = not touched */
+  /** virtual joystick (src/ui/touch.ts): x = right, y = forward, -1..1; null = not touched */
   stick: { x: number; y: number; run: boolean } | null = null;
-  /** (mobile) no pointer lock on touch: "locked" = the game (not a menu) has the input */
+  /** no pointer lock on touch: "locked" = the game (not a menu) has the input */
   private touchLock = false;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -77,27 +77,27 @@ export class Controls {
   }
 
   get locked(): boolean {
-    if (TOUCH || typeof this.canvas.requestPointerLock !== "function") return this.touchLock; // (mobile)
+    if (TOUCH || typeof this.canvas.requestPointerLock !== "function") return this.touchLock;
     return document.pointerLockElement === this.canvas;
   }
 
   lock(): void {
-    if (TOUCH) return void (this.touchLock = true); // (mobile)
-    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true); // (mobile) iOS: no Pointer Lock API
+    if (TOUCH) return void (this.touchLock = true);
+    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true); // iOS: no Pointer Lock API
     if (!this.locked) {
       // requestPointerLock returns a promise in modern browsers; ignore failures (no user gesture)
       try {
         const r = this.canvas.requestPointerLock() as Promise<void> | undefined;
         r?.catch?.(() => {});
       } catch {
-        /* (mobile) unsupported / not allowed */
+        /* unsupported / not allowed */
       }
     }
   }
 
   unlock(): void {
-    if (TOUCH) return void (this.touchLock = false); // (mobile)
-    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = false); // (mobile)
+    if (TOUCH) return void (this.touchLock = false);
+    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = false);
     if (this.locked) document.exitPointerLock?.();
   }
 
@@ -128,13 +128,13 @@ export class Controls {
     out.forward = (this.down("KeyW") || this.down("ArrowUp") ? 1 : 0) - (this.down("KeyS") || this.down("ArrowDown") ? 1 : 0);
     out.right = (this.down("KeyD") || this.down("ArrowRight") ? 1 : 0) - (this.down("KeyA") || this.down("ArrowLeft") ? 1 : 0);
     out.run = this.down("ShiftLeft") || this.down("ShiftRight");
-    const st = this.enabled ? this.stick : null; // (mobile) joystick, unless keys already steer
-    out.xcAuto = false; // (xc)
+    const st = this.enabled ? this.stick : null; // joystick, unless keys already steer
+    out.xcAuto = false;
     if (st && !out.forward && !out.right) {
       out.forward = st.y;
       out.right = st.x;
       out.run ||= st.run;
-      out.xcAuto = st.y > 0.5; // (xc) stick held forward: XC strides keep their own rhythm (sim/xc.ts)
+      out.xcAuto = st.y > 0.5; // stick held forward: XC strides keep their own rhythm (sim/xc.ts)
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;

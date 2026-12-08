@@ -1,5 +1,5 @@
 /**
- * (social) Handing things over: to NPCs (local) and to other players (over the quest relay, no worker change).
+ * Handing things over: to NPCs (local) and to other players (over the quest relay, no worker change).
  *
  * The one transfer primitive: what you can give (giveables), take it out of your state (takeFrom), put it into
  * someone's state (putTo), per-game-day money caps. The (bum) "bum a cigarette" feature should use these too:
@@ -165,7 +165,7 @@ export interface GiveNetHooks {
   selfId(): number;
   getState(): SimState;
   toast(text: string, kind?: "info" | "good" | "bad"): void;
-  /** (bum) one cigarette: push { a: "giveCig", player } / { a: "gotCig", player } (sim/bum.ts); absent = direct state change */
+  /** one cigarette: push { a: "giveCig", player } / { a: "gotCig", player } (sim/bum.ts); absent = direct state change */
   cigOut?(nick: string): void;
   cigIn?(nick: string): void;
   /** seconds (tests may drive it) */
@@ -332,7 +332,7 @@ export class GiveNet {
       if (canHold(s, it)) return true; // changed meanwhile: cannot happen for drinks (checked on accept, nothing else fills hands that fast)
       giftOf(s).got++;
       this.log.push(`got ${id} ${oid}`);
-      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return (this.h.cigIn(nick), true); // (bum) lit for you / into the pack
+      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return (this.h.cigIn(nick), true); // lit for you / into the pack
       putTo(s, it);
       this.h.toast(`${nick} hands you ${describe(it)}.${it.kind === "drink" ? " Q: sip." : ""}`, "good");
       return true;

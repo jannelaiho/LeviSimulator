@@ -1,4 +1,4 @@
-// (climb) climb2, part 1 of 3: a bench. Space beside it hops (no vault unless the keys point into it); facing it
+// climb2, part 1 of 3: a bench. Space beside it hops (no vault unless the keys point into it); facing it
 // standing still hops too; W + Space into it vaults / steps onto it; a drunk vault can fail but never gets stuck.
 // (The parts of the old tests/climb2.mjs: climb2-hop, climb2-car, climb2-top; shared setup in helpers/climb2.mjs.)
 import { check, finish, simWait } from "../lib.mjs";

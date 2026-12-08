@@ -1,5 +1,5 @@
 /**
- * (daily) The daily-challenge book of this browser: which day it is, what has been done, the streak, rewards still
+ * The daily-challenge book of this browser: which day it is, what has been done, the streak, rewards still
  * owed. Pure TS (no DOM, no localStorage: ./index.ts loads and saves the plain data), so a Node test drives it.
  *
  * Per device, not per character: the three are the browser's, whoever plays. Progress made with any character adds

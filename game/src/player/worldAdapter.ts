@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { PisteData, World } from "../types";
 import type { LiftPath, SimWorld, Vec3 } from "../sim";
-import { collideThin } from "../world/thinSolids"; // (solid) lamp posts and poles: on foot only
+import { collideThin } from "../world/thinSolids"; // lamp posts and poles: on foot only
 
 export function makeSimWorld(world: World): SimWorld {
   const tmpN = new THREE.Vector3();
@@ -18,7 +18,7 @@ export function makeSimWorld(world: World): SimWorld {
     rRes = false;
   let fX = 1e9,
     fZ = 1e9,
-    fRes = false; // (pathski)
+    fRes = false;
 
   return {
     features: world.features,
@@ -47,7 +47,6 @@ export function makeSimWorld(world: World): SimWorld {
       return rRes;
     },
     isOnPath(x, z) {
-      // (pathski)
       if (Math.abs(x - fX) + Math.abs(z - fZ) > 2) {
         fX = x;
         fZ = z;
@@ -57,14 +56,14 @@ export function makeSimWorld(world: World): SimWorld {
     },
     collide(pos: Vec3, r: number, feetY?: number) {
       tmpP.set(pos.x, pos.y, pos.z);
-      const hit = world.collide(tmpP, r, feetY); // (climb) feetY
+      const hit = world.collide(tmpP, r, feetY); // feetY
       pos.x = tmpP.x;
       pos.z = tmpP.z;
       return hit;
     },
-    collideThin: (pos: Vec3, r: number) => collideThin(pos, r), // (solid)
-    snowBankAt: (x, z) => world.snowBankAt?.(x, z) ?? 0, // (banks)
-    climbShapes: (x, z, r, out) => world.climbShapes?.(x, z, r, out) ?? 0, // (climb)
+    collideThin: (pos: Vec3, r: number) => collideThin(pos, r),
+    snowBankAt: (x, z) => world.snowBankAt?.(x, z) ?? 0,
+    climbShapes: (x, z, r, out) => world.climbShapes?.(x, z, r, out) ?? 0,
     liftPath(id: string) {
       if (paths.has(id)) return paths.get(id)!;
       const lift = world.features.lifts.find((l) => l.id === id);

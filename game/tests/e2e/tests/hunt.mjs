@@ -1,7 +1,7 @@
 // Hunting (offline): what the game makes of each kill. With a licence a hare is legal game and its meat can be
 // taken; the hunting party lets you join and a moose shot with them (and a permit) is legal; without a licence
 // a hare is poaching; a wolverine is protected; a reindeer is somebody's; a pistol only wounds a bear.
-// (huntheat) Where a shot is fired decides whether people hearing it matters: in the woods walkers 20-45 m away
+// Where a shot is fired decides whether people hearing it matters: in the woods walkers 20-45 m away
 // (a snowshoe group pinned there) do not turn a legal hare or moose into a police matter; the same shot with the
 // same walkers in the village square, outside a bar, on a piste and beside a road still does; and a shot that
 // passes 3 m from a person is an offence even in the woods.
@@ -120,7 +120,7 @@ const fire = (target, done, max = 6) =>
         if (target.reindeer) return near(L.npcs.bodies.filter((b) => b.role === "reindeer" && b.active !== false && !b.fight));
         if (target.bear) return near(L.npcs.bears.list.filter((b) => b.active && b.state !== "killed"));
         if (target.moose) return near(L.npcs.moose.list.filter((m) => m.active && m.state !== "killed"));
-        if (target.point) return { x: target.point.x, y: L.world.heightAt(target.point.x, target.point.z), z: target.point.z, h: 0.3 }; // (huntheat) a patch of snow
+        if (target.point) return { x: target.point.x, y: L.world.heightAt(target.point.x, target.point.z), z: target.point.z, h: 0.3 }; // a patch of snow
         return null;
       };
       // who the game counts as a witness of a shot: anyone but animals and hunters within 50 m (or the village)
@@ -149,7 +149,7 @@ const fire = (target, done, max = 6) =>
           if (st.loaded === 0 && !st.reloading) g.reloadKey();
           await frame();
         }
-        window.__pin?.(); // (huntheat) walkers pinned where the case wants them
+        window.__pin?.(); // walkers pinned where the case wants them
         await frame();
         await frame();
         const b = find();
@@ -173,7 +173,7 @@ const fire = (target, done, max = 6) =>
         cam.updateMatrixWorld(true);
         witnesses();
         g.aim = 1; // shouldered: the shot goes down the crosshair
-        // (freeze) the shot flies from the chest, not the camera: a trunk between you and it eats every round (the spot
+        // the shot flies from the chest, not the camera: a trunk between you and it eats every round (the spot
         // is picked away from people, so the forest in between changes run to run). Step aside like a hunter would
         // (up to ±3 m, sideways to the line of fire) until the line is clear.
         if (target.animal || target.moose || target.bear) {
@@ -211,14 +211,14 @@ const fire = (target, done, max = 6) =>
     },
     { target, done: done.source, max },
   );
-/** (huntheat) in the woods nobody's hearing makes a legal shot a crime: no heat, unconditionally */
+/** in the woods nobody's hearing makes a legal shot a crime: no heat, unconditionally */
 const quiet = (r, h) => h.heat === 0;
 /** Heat reaches the sim a step after the kill is judged: wait for it. */
 const heatOver = (n) => until(page, (n) => (window.__levi.state.brawl?.heat ?? 0) > n, n, 5000);
 const told = (r) =>
   `${r.shots} shot${r.shots === 1 ? "" : "s"}: ${r.hits.join(", ") || "none"}${r.heard.length ? `; heard by ${r.heard.join(", ")}` : ""}; place ${r.place || "?"}${r.danger ? `, endangering ${r.danger}` : ""}`;
 /**
- * (huntheat) A snowshoe group (a guide + walkers, src/npc/forestLife.ts) pinned around the player: rel = [{ d, a }]
+ * A snowshoe group (a guide + walkers, src/npc/forestLife.ts) pinned around the player: rel = [{ d, a }]
  * (distance, bearing in radians from the line of fire toward `to`; pi = behind), or [{ along, side }] (metres
  * along / beside the line of fire). Re-pinned before every shot (window.__pin). Returns how many are placed.
  */
@@ -265,9 +265,9 @@ const unpin = () =>
   page.evaluate(() => {
     window.__pin = null;
   });
-/** (huntheat) the people the shot counted as within earshot (50 m) include the pinned walkers */
+/** the people the shot counted as within earshot (50 m) include the pinned walkers */
 const walkersHeard = (r) => r.heard.some((w) => /^(guide|snowshoer) /.test(w));
-/** (huntheat) where the next shot goes: 14 m ahead of the player */
+/** where the next shot goes: 14 m ahead of the player */
 const ahead = () =>
   page.evaluate(() => {
     const p = window.__levi.state.player;
@@ -387,7 +387,7 @@ if (hunter) {
 h = await hunt();
 check(h.joined && logged(h, /^joined$/), "joined the hunting party (E to a hunter)");
 await shot(page, "party");
-// (huntheat) face away from the party first: joining faced a hunter, and a bull driven out right behind them would
+// face away from the party first: joining faced a hunter, and a bull driven out right behind them would
 // be a shot past a person (the game calls that endangerment)
 await page.evaluate(() => {
   const L = window.__levi,

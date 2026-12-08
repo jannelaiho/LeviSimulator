@@ -1,4 +1,4 @@
-// (organic) Wind-blown snow heaped against buildings: soft, uneven drifts on the lee walls (prevailing wind
+// Wind-blown snow heaped against buildings: soft, uneven drifts on the lee walls (prevailing wind
 // towards +x/+z, as on the fell) and smaller ones on the side walls, so houses sit *in* the snow instead of on
 // a flat plane. Built on top of town.ts's thin uniform skirt; doorways, roads and yard props are left clear.
 // Merged per 300 m chunk, hidden by distance.

@@ -1,5 +1,5 @@
 /**
- * (join) What the (join) feature looks like, locally and for other players, through one vcol code (src/bus/wire.ts):
+ * What the (join) feature looks like, locally and for other players, through one vcol code (src/bus/wire.ts):
  *
  *   bus / coach   seated on the coach floor (bench pose lifted by the floor height)
  *   torch         right arm up, a lit torch in the fist (flame sprites + a glow; a real light only for your own

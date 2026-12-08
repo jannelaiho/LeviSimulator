@@ -7,7 +7,7 @@
 // `weather` singleton; main.ts calls weatherFrame() once per frame.
 import { quality } from "./quality";
 import type { SimState } from "../sim/types";
-import { wxFrame, wx } from "../weather/runtime"; // (wx) weather events + (season) calendar
+import { wxFrame, wx } from "../weather/runtime"; // weather events + (season) calendar
 
 export interface WeatherState {
   /** 0 = no snow .. 1 = heavy snowfall */
@@ -31,15 +31,15 @@ export interface WeatherState {
   force: Partial<Pick<WeatherState, "snow" | "cloud" | "activity" | "windX" | "windZ">>;
   /** debug: shift the weather clock (ms) */
   offsetMs: number;
-  /** (wx) air temperature (°C) */
+  /** air temperature (°C) */
   tempC?: number;
-  /** (wx) live weather event, null when ordinary (see weather/runtime.ts, weather/report.ts) */
+  /** live weather event, null when ordinary (see weather/runtime.ts, weather/report.ts) */
   wxKind?: "blizzard" | "cold" | "bluebird" | "powder" | null;
-  /** (wx) event intensity 0..1 */
+  /** event intensity 0..1 */
   wxK?: number;
-  /** (wx) extra daylight 0..1: a low sun (bluebird day, spring) */
+  /** extra daylight 0..1: a low sun (bluebird day, spring) */
   daylight?: number;
-  /** (wx) length of the sunny day 0 (kaamos) .. 1 (May) */
+  /** length of the sunny day 0 (kaamos) .. 1 (May) */
   dayLen?: number;
 }
 
@@ -164,17 +164,17 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   w.cloud *= 1 - 0.9 * evAurora;
   // the happening draws its own big curtain (events/fx.ts): ours becomes a softer backdrop
   w.activity = w.activity * (1 - 0.6 * evAurora) + 0.3 * evAurora;
-  wxFrame(s, dt, now, w, active); // (wx) blizzard / cold snap / bluebird overlay + (season) calendar
-  weather.tempC = wx.tempC; // (wx)
-  weather.wxKind = wx.kind; // (wx)
-  weather.wxK = wx.k; // (wx)
-  weather.daylight = wx.daylight; // (wx)
-  weather.dayLen = wx.dayLen; // (wx)
+  wxFrame(s, dt, now, w, active); // blizzard / cold snap / bluebird overlay + (season) calendar
+  weather.tempC = wx.tempC;
+  weather.wxKind = wx.kind;
+  weather.wxK = wx.k;
+  weather.daylight = wx.daylight;
+  weather.dayLen = wx.dayLen;
   const f = weather.force;
   weather.snow = f.snow ?? w.snow;
   weather.cloud = f.cloud ?? (f.snow !== undefined ? clamp01(Math.max(f.snow * 2.5, 0)) : w.cloud);
   weather.activity = f.activity ?? w.activity;
-  weather.windX = f.windX ?? w.windX; // (flags) force.windX / windZ: debug wind for the flag cloth
+  weather.windX = f.windX ?? w.windX; // force.windX / windZ: debug wind for the flag cloth
   weather.windZ = f.windZ ?? w.windZ;
   const hour = (s.time % 1440) / 60;
   const clear = (1 - weather.cloud) * (1 - weather.cloud);

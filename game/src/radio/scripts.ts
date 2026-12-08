@@ -1,5 +1,5 @@
 /**
- * (radio) What the presenters say: dry English with Finnish flavour words, written from the listener's live game
+ * What the presenters say: dry English with Finnish flavour words, written from the listener's live game
  * state when an item airs (weather and forecast, lifts, traffic, poliisi notices, happenings, results, lost and
  * found, reindeer, aurora, adverts for the parody venues and safaris). The voice under it is the same for everyone
  * (src/radio/voice.ts); only these subtitle lines follow each listener's world. No player names: people are

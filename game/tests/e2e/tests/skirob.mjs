@@ -1,4 +1,4 @@
-// (skirob) Taking skis from people while owning a pair of rental skis: Hold E on the pickpocket prompt snatches a
+// Taking skis from people while owning a pair of rental skis: Hold E on the pickpocket prompt snatches a
 // pedestrian's skis (carried beside your own pair, the victim is drawn without them, heat goes up); the fence buys the
 // carried pair; a slope skier knocked over (npcs.launch, the collision path) offers "Take the skier's skis" on E; Hold Q
 // ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on.

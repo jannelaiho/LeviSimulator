@@ -1,5 +1,5 @@
 /**
- * (social) "Do it together": nudges players who are online at the same time towards each other.
+ * "Do it together": nudges players who are online at the same time towards each other.
  *
  *   suggestions   one understated HUD line ("Kalle is at Hullu Poro · U go · K skip") built from real state:
  *                 the other players' mode / interior / activity, happenings, time of day. Long cooldowns, so
@@ -31,8 +31,8 @@ import { mmToClock } from "../events/schedule";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { audio } from "../audio";
-import type { Meetup, MeetDest } from "./meetup"; // (meetup)
-import { BEAM_FEE } from "./meetup"; // (meetup)
+import type { Meetup, MeetDest } from "./meetup";
+import { BEAM_FEE } from "./meetup";
 
 /** Activities on the wire (any [a-z]{2,12} is accepted; unknown ones show as a generic meet-up). */
 export const ACTS: Record<string, { icon: string; name: string; follow?: boolean }> = {
@@ -119,7 +119,7 @@ export interface SocialOptions {
 }
 
 interface Line {
-  kind: "sugg" | "invite" | "propose" | "taxi" | "meet"; // (meetup) meet = taxi / beam there
+  kind: "sugg" | "invite" | "propose" | "taxi" | "meet"; // meet = taxi / beam there
   key: string;
   html: string;
   until: number;
@@ -131,8 +131,8 @@ interface Line {
   fromNick?: string;
   // propose
   offer?: { act: string; x: number; z: number; interior: string; label: string; need: number };
-  meet?: MeetDest; // (meetup)
-  keys?: string; // (meetup) keycaps override
+  meet?: MeetDest;
+  keys?: string; // keycaps override
   /** a paid beam asked for once: a second B before this time (s) confirms it */
   beamAsk?: number;
 }
@@ -178,7 +178,7 @@ html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px
 .ph-tg .m{opacity:.75;font-size:11.5px}
 .ph-tg .ph-btn{padding:5px 7px 3px;font-size:13px}
 .ph-tg:has(+ .ph-tg.mt){border-bottom:0}
-.ph-tg.mt{padding:0 4px 5px} /* (meetup) taxi / beam row under a Together row */
+.ph-tg.mt{padding:0 4px 5px} /* taxi / beam row under a Together row */
 html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb buttons (the line is zoomed to .66 on phones) */
 `;
 
@@ -241,7 +241,7 @@ export class SocialSystem {
   private outgoing = new Map<string, { t: number; seen: boolean }>();
   /** tests: last suggestion texts (plain) */
   readonly log: string[] = [];
-  /** (meetup) taxi / beam to the player a prompt points at (src/social/meetup.ts); null = flag off */
+  /** taxi / beam to the player a prompt points at (src/social/meetup.ts); null = flag off */
   meetup: Meetup | null = null;
 
   constructor(private o: SocialOptions) {
@@ -257,8 +257,8 @@ export class SocialSystem {
     o.net.onInvite = (id, nick, inv) => this.receive(id, nick, inv);
     o.net.onInviteAnswer = (id, nick, ok) => this.answered(id, nick, ok);
     o.net.onInviteWithdrawn = (id, act) => this.dropInvites((q) => q.from === id && q.act === act);
-    const ping0 = o.net.onPing; // (meetup) events set it first: chain
-    o.net.onPing = (id, nick, x, z, label) => (ping0?.(id, nick, x, z, label), this.meetPing(id, nick, x, z, label)); // (meetup)
+    const ping0 = o.net.onPing; // events set it first: chain
+    o.net.onPing = (id, nick, x, z, label) => (ping0?.(id, nick, x, z, label), this.meetPing(id, nick, x, z, label));
   }
 
   // ------------------------------------------------------------------ public API
@@ -405,7 +405,7 @@ export class SocialSystem {
     if (l.kind === "meet" && this.o.keyBusy?.(code)) return false;
     if (e.repeat) return true;
     const s = this.o.getState();
-    if (l.kind === "meet" && code !== "KeyK") return (this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true); // (meetup)
+    if (l.kind === "meet" && code !== "KeyK") return (this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true);
     if (code === "KeyU") this.accept(l, s);
     else {
       if (l.kind === "invite" && l.from) {
@@ -416,7 +416,7 @@ export class SocialSystem {
         }
         this.invites = this.invites.filter((q) => q.from !== l.from);
       }
-      this.hide(l.kind === "taxi" || l.kind === "meet" ? T.goGap : T.skipGap); // (meetup) meet
+      this.hide(l.kind === "taxi" || l.kind === "meet" ? T.goGap : T.skipGap); // meet
     }
     return true;
   }
@@ -449,7 +449,7 @@ export class SocialSystem {
           "walk",
         )
       )
-        return; // (meetup)
+        return;
       const canTaxi = !s.interior && (p.mode === "walk" || p.mode === "ski") && !driveOf(s).taxi;
       if (d > 700 && canTaxi) {
         // far away on foot: offer a taxi as the follow-up line (U again)
@@ -472,7 +472,7 @@ export class SocialSystem {
 
   // ------------------------------------------------------------------ (meetup) taxi / beam there
 
-  /** (meetup) A "taxi or beam there?" line for dest (U taxi · B beam · K no). False = neither is possible / flag off. */
+  /** A "taxi or beam there?" line for dest (U taxi · B beam · K no). False = neither is possible / flag off. */
   private showMeet(dest: MeetDest, head: string, no: string): boolean {
     const m = this.meetup;
     if (!m) return false;
@@ -494,7 +494,7 @@ export class SocialSystem {
     return true;
   }
 
-  /** (meetup) U / B on a meet line (or a phone button). */
+  /** U / B on a meet line (or a phone button). */
   private meetGo(l: Line, kind: "taxi" | "beam"): void {
     const m = this.meetup;
     if (!m || !l.meet) return;
@@ -514,7 +514,7 @@ export class SocialSystem {
     this.hide(T.goGap);
   }
 
-  /** (meetup) Someone's "meet me here" ping: offer the ride / beam to the spot (only over a plain suggestion). */
+  /** Someone's "meet me here" ping: offer the ride / beam to the spot (only over a plain suggestion). */
   private meetPing(id: number, nick: string, x: number, z: number, label: string): void {
     if (!this.meetup || id === this.o.net.selfId || !this.others || this.blocked || (this.line && this.line.kind !== "sugg")) return;
     // muted with Shift+K: their pings offer no trip either, as their invites show no line
@@ -563,7 +563,7 @@ export class SocialSystem {
     const t = now();
     this.blocked = blocked || !playing;
     this.trackTarget(s, t);
-    this.meetup?.update(s); // (meetup) booked taxi follows them / refund
+    this.meetup?.update(s); // booked taxi follows them / refund
     const n = this.others;
     if (!n) {
       // solo: completely silent
@@ -981,7 +981,7 @@ export class SocialSystem {
     const l = this.blocked ? null : this.line;
     const keys = !l
       ? ""
-      : l.keys // (meetup)
+      : l.keys
         ? l.keys
         : l.kind === "invite"
           ? `<span class="k"><b>U</b>join</span><span class="k"><b>K</b>no</span>`
@@ -1018,7 +1018,7 @@ export class SocialSystem {
     const rows = ds
       .map((d) => {
         const dist = Math.hypot(d.x - p.x, d.z - p.z);
-        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`; // (meetup) meetRow
+        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`; // meetRow
       })
       .join("");
     const html = `<div class="ph-sec">Together</div>${rows}<button class="ph-btn" data-invall>Invite everyone: ${escapeHtml(mine.label)}</button>`;
@@ -1036,10 +1036,10 @@ export class SocialSystem {
     for (const [sel, kind] of [
       ["[data-mt]", "taxi"],
       ["[data-mb]", "beam"],
-    ] as const) // (meetup) taxi / beam buttons
+    ] as const) // taxi / beam buttons
       el.querySelectorAll<HTMLButtonElement>(sel).forEach(
         (b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.()),
-      ); // (meetup)
+      );
     const all = el.querySelector<HTMLButtonElement>("[data-invall]");
     if (all)
       all.onclick = () => {
@@ -1048,7 +1048,7 @@ export class SocialSystem {
       };
   }
 
-  /** (meetup) Together: a second row with Taxi / Beam (or why not). */
+  /** Together: a second row with Taxi / Beam (or why not). */
   private meetRow(d: Doing, s: SimState): string {
     if (!this.meetup) return "";
     const m = this.meetup.plan(this.meetup.playerDest(d.id, d.nick), s);

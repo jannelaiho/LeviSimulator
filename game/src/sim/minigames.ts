@@ -1,5 +1,5 @@
 /**
- * (outgames) Outdoor minigames, sim side: ice fishing (pilkkiminen) gear, the catch cooler, personal records,
+ * Outdoor minigames, sim side: ice fishing (pilkkiminen) gear, the catch cooler, personal records,
  * selling / showing off the catch, and mölkky stakes. Plain serialisable data on SimState.minigames.
  *
  * The games themselves (jigging rhythm, reeling, pin physics, turn order) run render-side in src/minigames;
@@ -7,7 +7,7 @@
  */
 import { clamp, pick, toast } from "./state";
 import type { SimState } from "./types";
-import { reportScore } from "../scores/report"; // (scores) biggest fish
+import { reportScore } from "../scores/report"; // biggest fish
 
 export type FishSpecies = "ahven" | "hauki" | "siika" | "made" | "harjus" | "nieria" | "kultaahven";
 
@@ -18,7 +18,7 @@ export interface FishDef {
   w: number;
   min: number;
   max: number;
-  /** (made-up) lake record, kg */
+  /** lake record, kg */
   record: number;
   /** €/kg the kitchen pays (the hut pays 60 %) */
   price: number;
@@ -89,7 +89,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       if (!d || !m.pilkki || !(c.kg > 0)) return;
       const kg = Math.round(clamp(c.kg, d.min, d.max) * 100) / 100;
       m.cooler.push({ sp: c.sp, kg });
-      reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`); // (scores)
+      reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`);
       if (m.cooler.length > 30) m.cooler.shift();
       m.caught++;
       const prev = m.best[c.sp] ?? 0;

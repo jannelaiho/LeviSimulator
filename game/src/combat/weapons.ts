@@ -5,7 +5,7 @@
  * 0 = bare fists). No three.js, no DOM.
  */
 
-import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs"; // (loot)
+import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs";
 
 // guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
 export const WEAPON_IDS = [
@@ -24,8 +24,8 @@ export const WEAPON_IDS = [
   "flaregun",
   "pistol",
   ...LOOT_WEAPON_IDS,
-] as const; // (loot) found weapons after the guns: never on the wire themselves (LOOT_WIRE)
-/** (loot) wire indices 1..WIRE_WEAPONS (up to the pistol): the 4-bit flags field and the server's WEAPON_MAX */
+] as const; // found weapons after the guns: never on the wire themselves (LOOT_WIRE)
+/** wire indices 1..WIRE_WEAPONS (up to the pistol): the 4-bit flags field and the server's WEAPON_MAX */
 const WIRE_WEAPONS = 14;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
@@ -297,7 +297,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     heat: 20,
     blood: 1,
   },
-  ...LOOT_WEAPONS, // (loot) hockey stick, frying pan, frozen pike, firewood, cone, ice auger, tin mug, ice chunk, slingshot (+ its pebbles)
+  ...LOOT_WEAPONS, // hockey stick, frying pan, frozen pike, firewood, cone, ice auger, tin mug, ice chunk, slingshot (+ its pebbles)
 };
 
 // ---------------------------------------------------------------- guns
@@ -331,24 +331,24 @@ export interface GunDef {
   loud: number;
   /** a slow glowing projectile instead of a hitscan (flare) */
   flare?: boolean;
-  /** (shoot) share of the kick that comes back by itself, and over how long (s) */
+  /** share of the kick that comes back by itself, and over how long (s) */
   recoilBack: number;
   recoilT: number;
-  /** (shoot) extra spread (rad) per m/s the shooter moves, and its cap */
+  /** extra spread (rad) per m/s the shooter moves, and its cap */
   bloom: number;
   bloomMax: number;
-  /** (shoot) spread through the scope (rifle only; 0 = no scope) */
+  /** spread through the scope (rifle only; 0 = no scope) */
   spreadScope: number;
-  /** (shoot) shoulder-view FOV multiplier while aimed */
+  /** shoulder-view FOV multiplier while aimed */
   aimFov: number;
-  /** (shoot) rounds loaded when full (0 = loads itself, the flare pistol), seconds to reload, one round at a time? */
+  /** rounds loaded when full (0 = loads itself, the flare pistol), seconds to reload, one round at a time? */
   mag: number;
   reloadT: number;
   reloadEach: boolean;
 }
 
 export const GUNS: Record<GunId, GunDef> = {
-  // (shoot) rifle range 150 -> 200 m (a scoped hare at 150 m), cycle 1.35 -> 1.2 s, recoil 0.07 -> 3°, pistol 0.3 -> 0.25 s, spread aimed 0.006 -> 0.005, recoil 1.5°
+  // rifle range 150 -> 200 m (a scoped hare at 150 m), cycle 1.35 -> 1.2 s, recoil 0.07 -> 3°, pistol 0.3 -> 0.25 s, spread aimed 0.006 -> 0.005, recoil 1.5°
   rifle: {
     range: 200,
     pellets: 1,
@@ -373,7 +373,7 @@ export const GUNS: Record<GunId, GunDef> = {
     mag: 5,
     reloadT: 0.5,
     reloadEach: true,
-  }, // (shoot) 4 + 1 in the chamber
+  }, // 4 + 1 in the chamber
   shotgun: {
     range: 40,
     pellets: 9,
@@ -557,8 +557,8 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   p.headPitch = L(p.headPitch, -pc - lean + (g.low ? 0.12 : 0.04));
 }
 
-// (loot) a found weapon goes on the wire as its look-alike (src/loot/defs.ts LOOT_WIRE); decoding stops at the pistol
-// (loot) weaponIndex / weaponAt use the full index (found weapons 15..24); src/net turns it into the wire-safe
+// a found weapon goes on the wire as its look-alike (src/loot/defs.ts LOOT_WIRE); decoding stops at the pistol
+// weaponIndex / weaponAt use the full index (found weapons 15..24); src/net turns it into the wire-safe
 // look-alike + extension (protocol.ts weaponWire / weaponFull). weaponWireIndex = the look-alike itself.
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);
 export const weaponWireIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(isLootWeapon(id) ? LOOT_WIRE[id] : id) + 1 : 0);
@@ -601,16 +601,16 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "sh
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
 export const THROW_BIT = 1 << 24;
-/** (loot) a found weapon also sets bits 25..28 (its number after the pistol); bits 16..19 keep the look-alike for older clients */
+/** a found weapon also sets bits 25..28 (its number after the pistol); bits 16..19 keep the look-alike for older clients */
 const LOOT_EXT_SHIFT = 25;
 export function weaponToBits(id: WeaponId | null, throwing: boolean): number {
   if (!id) return 0;
-  const ext = isLootWeapon(id) ? (WEAPON_IDS.indexOf(id) + 1 - WIRE_WEAPONS) << LOOT_EXT_SHIFT : 0; // (loot)
+  const ext = isLootWeapon(id) ? (WEAPON_IDS.indexOf(id) + 1 - WIRE_WEAPONS) << LOOT_EXT_SHIFT : 0;
   return ((weaponWireIndex(id) & 15) << WEAPON_SHIFT) | ext | (throwing && WEAPONS[id].throwable ? THROW_BIT : 0);
 }
 export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: boolean } {
   const base = weaponAt((flags & WEAPON_BITS) >>> WEAPON_SHIFT);
-  // (loot) the found weapon itself when the extension is set and agrees with the look-alike (else the look-alike)
+  // the found weapon itself when the extension is set and agrees with the look-alike (else the look-alike)
   const ext = (flags >>> LOOT_EXT_SHIFT) & 15;
   const full = ext ? weaponAt(WIRE_WEAPONS + ext) : null;
   const id = full && isLootWeapon(full) && LOOT_WIRE[full] === base ? full : base && base !== WEAPON_IDS[WIRE_WEAPONS] ? base : null;

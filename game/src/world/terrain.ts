@@ -1,9 +1,9 @@
 // Height field queries + the terrain mesh.
-import { wxPowderU } from "../weather/state"; // (wx)
+import { wxPowderU } from "../weather/state";
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
-import { hiDetail, quality } from "../render/quality"; // (hdport)
+import { hiDetail, quality } from "../render/quality";
 
 export class Heightfield {
   readonly n: number;
@@ -59,7 +59,7 @@ function makeDetailTexture(): THREE.DataTexture {
   const data = new Uint8Array(s * s * 4);
   // value noise from a few octaves of random grids
   const base = new Float32Array(s * s);
-  const rand = rng(4242); // (organic) deterministic: the same snow everywhere for every player
+  const rand = rng(4242); // deterministic: the same snow everywhere for every player
   for (let oct = 0; oct < 4; oct++) {
     const g = 8 << oct;
     const grid = new Float32Array(g * g).map(() => rand());
@@ -108,9 +108,9 @@ export interface TerrainUniforms {
   /** Centre (snapped camera x/z) and half size of the near-field detail patch; 0 = off. */
   uOff: { value: THREE.Vector2 };
   uDetailR: { value: number };
-  /** (hdport) 1 on the High tier (see hiDetail()): ploughed shoulders, trodden yards / paths with footprints. */
+  /** 1 on the High tier (see hiDetail()): ploughed shoulders, trodden yards / paths with footprints. */
   uHiDetail: { value: number };
-  /** (hdport) village square plaza (x, z, radius m) for trodden snow on High; radius 0 = none. */
+  /** village square plaza (x, z, radius m) for trodden snow on High; radius 0 = none. */
   uHiSquare: { value: THREE.Vector3 };
 }
 
@@ -140,22 +140,22 @@ varying vec3 vWPos;
 varying vec3 vWN;
 uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
 uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
-uniform float uPowder; // (wx) fresh snow over the groomed pistes 0..1
+uniform float uPowder; // fresh snow over the groomed pistes 0..1
 uniform vec2 uOff;
-uniform float uHiDetail; // (hdport)
-uniform vec3 uHiSquare; // (hdport)
+uniform float uHiDetail;
+uniform vec3 uHiSquare;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 `;
 
 /**
- * (hdport) High tier only (uHiDetail, a uniform branch: Low / Medium / phones skip it entirely).
+ * High tier only (uHiDetail, a uniform branch: Low / Medium / phones skip it entirely).
  * Ploughed shoulder: a packed, slightly darker band with grit just outside the road ribbons (roads.ts draws the
  * road itself, its slush ruts are in ROAD_F there). Trodden snow in yards, on footpath fringes and on the square:
  * packed, a touch greyer, with soft footprint dimples.
  */
 const HI_GROUND_F = `
-// (hdport) High-tier ground detail
+// High-tier ground detail
 if (uHiDetail > 0.5 && dist < 320.0) {
   float hk = (1.0 - smoothstep(220.0, 320.0, dist)) * (1.0 - lake);
   // ploughed shoulder: road field is ~0 a metre or so beyond the ribbon edge, ragged with noise
@@ -219,7 +219,7 @@ float loL = dot(textureLod(map, vMapUv, 7.0).rgb, vec3(0.3, 0.59, 0.11));
 vec3 col = vec3(0.56, 0.58, 0.635) * mix(1.0, clamp(loL / 0.555, 0.72, 1.08), 0.4);
 col *= 0.92 + 0.16 * (n1 * 0.5 + n2 * 0.5);
 col *= 0.96 + 0.08 * nz(wp / 0.7) * nearF;
-// (organic) broad, soft brightness variation (wind-scoured vs. freshly deposited snow)
+// broad, soft brightness variation (wind-scoured vs. freshly deposited snow)
 col *= 0.95 + 0.1 * nz(wp / 311.0 + 0.47);
 float rmask = smoothstep(0.0, 0.14, road) * (1.0 - lake);
 float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
@@ -251,7 +251,7 @@ if (deepP > 0.0) {
   vec2 dg = vec2(Dx - D0, Dz - D0) / 0.04;
   // back to world axes (dq is rotated + scaled)
   vec2 gw = vec2(0.8, 0.6) * dg.x / 13.0 + vec2(-0.6, 0.8) * dg.y / 29.0;
-  // (organic) drifts come and go: smooth wind-packed patches between rippled ones, so open snow doesn't tile
+  // drifts come and go: smooth wind-packed patches between rippled ones, so open snow doesn't tile
   float dAmp = 0.25 + 0.95 * smoothstep(0.3, 0.7, nz(wp / 173.0 + 0.21));
   surfN.xz -= gw * 2.2 * deepP * (0.5 + 0.5 * nearF) * dAmp;
   float hollow = 1.0 - smoothstep(0.3, 0.58, D0 * 0.8 + n1 * 0.2);
@@ -287,13 +287,13 @@ if (pcov > 0.0) {
   float mog = smoothstep(0.17, 0.3, slope) * smoothstep(0.55, 0.62, nz(wp / 97.0)) * pcov;
   // corduroy ridges, anti-aliased with screen derivatives
   float cph = a * 6.2832 / 0.07;
-  float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog) * (1.0 - uPowder); // (wx) powder hides the corduroy
+  float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog) * (1.0 - uPowder); // powder hides the corduroy
   surfN.xz += perp * cord * 0.35 * pcov;
   col *= 1.0 - 0.03 * cord * pcov;
   float sf = fract(a / 4.6);
   float seam = 1.0 - smoothstep(0.03, 0.18, min(sf, 1.0 - sf) * 4.6);
   col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog) * (1.0 - uPowder);
-  col = mix(col, vec3(0.8, 0.82, 0.88) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // (wx) a fresh, untracked white
+  col = mix(col, vec3(0.8, 0.82, 0.88) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // a fresh, untracked white
   // ski tracks and a snowboard trench, gently curving down the run
   float tr = 0.0;
   for (int k = 0; k < 3; k++) {
@@ -384,8 +384,8 @@ function terrainMaterial(
       uOff: u.uOff,
       uDetailR: u.uDetailR,
       uHiDetail: u.uHiDetail,
-      uHiSquare: u.uHiSquare, // (hdport)
-      uPowder: wxPowderU, // (wx)
+      uHiSquare: u.uHiSquare,
+      uPowder: wxPowderU,
       uDetail: { value: detail },
       uHalf: { value: half },
       uIsBase: { value: isDetail ? 0 : 1 },
@@ -506,10 +506,10 @@ export function buildTerrain(
     uYard: { value: null },
     uOff: { value: new THREE.Vector2() },
     uDetailR: { value: 0 },
-    uHiDetail: { value: hiDetail() ? 1 : 0 }, // (hdport)
-    uHiSquare: { value: new THREE.Vector3() }, // (hdport)
+    uHiDetail: { value: hiDetail() ? 1 : 0 },
+    uHiSquare: { value: new THREE.Vector3() },
   };
-  quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0)); // (hdport)
+  quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0));
   const detailTex = makeDetailTexture();
   const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null));
   mesh.name = "terrain";

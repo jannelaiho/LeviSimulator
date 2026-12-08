@@ -9,7 +9,7 @@ import type { Forest } from "./trees";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
-import { addThinPole } from "./thinSolids"; // (solid2)
+import { addThinPole } from "./thinSolids";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -185,7 +185,7 @@ export class Nature {
 
     const summit = this.findSummit();
     this.placeCairn(summit);
-    this.placeMasts(); // (looks) audit A4
+    this.placeMasts(); // audit A4
     this.placeFellRocks(summit);
     this.placeSnowFences(summit);
     this.placeDrifts(summit);
@@ -291,7 +291,7 @@ export class Nature {
     sign.rotation.y = Math.atan2(-WIND.x, -WIND.y);
     this.group.add(sign);
     this.q.addCircle(x, z, 1.6);
-    addThinPole(x + 2.2, z, 0.06, undefined, true); // (solid2) the summit sign post
+    addThinPole(x + 2.2, z, 0.06, undefined, true); // the summit sign post
     this.placed.push(x, z, 4);
     this.count("cairn");
   }

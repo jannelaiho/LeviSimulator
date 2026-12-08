@@ -11,8 +11,8 @@ import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTri
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { ROOFSTAIRS_ENABLED, TUIKKU_ENABLED } from "../flags";
-import { tuikkuSink } from "./tuikku"; // (tuikku)
-import * as LK from "./looks"; // (looks)
+import { tuikkuSink } from "./tuikku";
+import * as LK from "./looks";
 
 /** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
@@ -363,7 +363,7 @@ export class Town {
   readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
   private signs: THREE.Object3D[] = [];
-  // (looks) pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
+  // pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
   private coreStreets: LK.CoreStreets | null = null;
   private cur: LK.LookStyle | null = null;
   private lastDoor: [number, number] | null = null;
@@ -375,7 +375,7 @@ export class Town {
     const walls = new Builder();
     const logs = new Builder();
     const roofs = new Builder();
-    const det = new Chunked(300, hf.half); // (perf) was 600: smaller chunks cull far better in the shadow pass
+    const det = new Chunked(300, hf.half); // was 600: smaller chunks cull far better in the shadow pass
     const glo = new Chunked(600, hf.half);
     const r = rng(42);
     const col = new THREE.Color();
@@ -398,16 +398,16 @@ export class Town {
       if (best && !venueByBuilding.has(best.id)) venueByBuilding.set(best.id, v);
     }
 
-    this.coreStreets = new LK.CoreStreets(f.roads); // (looks)
-    this.lightsRef = lights; // (looks)
+    this.coreStreets = new LK.CoreStreets(f.roads);
+    this.lightsRef = lights;
     for (const bd of f.buildings) {
       if (bd.was && !(TUIKKU_ENABLED && tuikkuSink(bd.id, hf.half))) {
         this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
         continue;
-      } // (looks)
+      }
       const tk = TUIKKU_ENABLED ? tuikkuSink(bd.id, hf.half) : null,
         n0 = this.chimneys.length,
-        f0 = this.venueFronts.length; // (tuikku) drawn by world/tuikku.ts: same random draws, output dropped
+        f0 = this.venueFronts.length; // drawn by world/tuikku.ts: same random draws, output dropped
       this.addBuilding(
         bd,
         hf,
@@ -423,11 +423,11 @@ export class Town {
         tex.lit,
         tk ? { ...trim, fine: tk.fine } : trim,
         venueByBuilding.get(bd.id),
-      ); // (tuikku) tk sinks
+      ); // tk sinks
       if (tk) {
         this.chimneys.length = n0;
         this.venueFronts.length = f0;
-      } // (tuikku)
+      }
     }
 
     this.wallMat = new THREE.MeshLambertMaterial({
@@ -552,7 +552,7 @@ export class Town {
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
-    // (looks) projecting hanging signs of the pedestrian-core venues, a few per canvas
+    // projecting hanging signs of the pedestrian-core venues, a few per canvas
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
       this.group.add(sm);
@@ -561,7 +561,7 @@ export class Town {
   }
 
   /**
-   * (looks) A landmark rebuilt by the (looks) pass: first its old shape (`bd.was`) is drawn into throwaway builders with
+   * A landmark rebuilt by the (looks) pass: first its old shape (`bd.was`) is drawn into throwaway builders with
    * the town's shared random stream, so every later building, door and prop comes out exactly as before; then the new
    * shape is drawn with its own stream, keeping the door the first pass chose.
    */
@@ -627,7 +627,7 @@ export class Town {
     );
     this.doors.length = d1; // the door is the first pass's (same place: forced)
   }
-  /** (looks) true while the draw-parity pass runs: no collisions, lights or signs from it */
+  /** true while the draw-parity pass runs: no collisions, lights or signs from it */
   private sinking = false;
 
   private addBuilding(
@@ -646,7 +646,7 @@ export class Town {
     trim: TrimCtx,
     venue?: VenueData,
     forceDoor?: [number, number],
-    rebuilt = false, // (looks)
+    rebuilt = false,
   ): void {
     let pts = bd.points;
     if (pts.length < 3) return;
@@ -661,7 +661,7 @@ export class Town {
     const area = Math.abs(signedArea(pts));
     const height = Math.max(2.4, bd.height || bd.levels * 3 || 3);
     const pal = PALETTE[bd.kind] ?? PALETTE.other;
-    // (looks) style: pedestrian-core walls, Levin tori bands. Never draws from `r` (keeps the shared sequence).
+    // style: pedestrian-core walls, Levin tori bands. Never draws from `r` (keeps the shared sequence).
     const lm = bd.landmark;
     const coreEdges = this.coreStreets && !lm && bd.kind !== "cabin" && bd.kind !== "industrial" ? this.coreStreets.edges(pts) : [];
     const coreAll = coreEdges.length > 0 || lm === "iihku";
@@ -673,11 +673,11 @@ export class Town {
     };
     this.cur = style;
     col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
-    if (coreAll && !lm) col.copy(LK.coreColor(bd.id)); // (looks)
+    if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
-    const banded = coreAll || lm === "levintori" || lm === "oldpals"; // (looks) walls drawn after the door is known
+    const banded = coreAll || lm === "levintori" || lm === "oldpals"; // walls drawn after the door is known
     if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color); // (sloped ground)
 
     // ---- roof (roofs.ts): form, pitch and colours from tools/build_buildings.py
@@ -695,9 +695,9 @@ export class Town {
             ? new THREE.Color("#ddd6c6")
             : color.clone().multiplyScalar(0.62);
     const bareR = r();
-    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white); // (looks) white fascias / verges
+    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white); // white fascias / verges
     if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
-    const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel"); // (looks) deep eaves (rebuilt only)
+    const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel"); // deep eaves (rebuilt only)
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
       pitch,
@@ -775,7 +775,7 @@ export class Town {
       bestT = 0.5;
     if (!forceDoor)
       for (let i = 0; i < pts.length; i++) {
-        // (looks) forced: the draw-parity pass already chose
+        // forced: the draw-parity pass already chose
         const [ax, az] = pts[i],
           [bx, bz] = pts[(i + 1) % pts.length];
         const len = Math.hypot(bx - ax, bz - az);
@@ -802,7 +802,7 @@ export class Town {
           }
         }
       }
-    if (forceDoor) best = forceDoor[0]; // (looks)
+    if (forceDoor) best = forceDoor[0];
     let doorS = -1,
       doorEdge = -1,
       doorY = ground;
@@ -813,8 +813,8 @@ export class Town {
       // snap the door between window cells (cell boundaries are every 3 m along the wall)
       let s = bestT * len;
       if (!venue && len > 4) s = Math.max(1.3, Math.min(len - 1.3, Math.round(s / CELL_M) * CELL_M));
-      if (forceDoor) s = forceDoor[1]; // (looks)
-      this.lastDoor = [best, s]; // (looks)
+      if (forceDoor) s = forceDoor[1];
+      this.lastDoor = [best, s];
       doorS = s;
       doorEdge = best;
       const ux = (bx - ax) / len,
@@ -932,9 +932,8 @@ export class Town {
       const yaw = Math.atan2(nx, nz);
       if ((bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6) {
         let rail = r() < 0.5 ? color.clone().multiplyScalar(0.7) : new THREE.Color("#e2ded6");
-        if (lm === "levintori")
-          rail = LK.LOOK.glassRail; // (looks)
-        else if (coreAll || lm === "hulluporo") rail = lm === "hulluporo" ? new THREE.Color("#9a2a22") : LK.LOOK.white; // (looks)
+        if (lm === "levintori") rail = LK.LOOK.glassRail;
+        else if (coreAll || lm === "hulluporo") rail = lm === "hulluporo" ? new THREE.Color("#9a2a22") : LK.LOOK.white;
         const bp = P.balcony(rail);
         for (let k = 0; (k + 1) * CELL_M <= len; k++) {
           if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
@@ -1046,7 +1045,7 @@ export class Town {
           : null;
     const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
     const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
-    // (looks) style overrides, after every draw from the trim stream
+    // style overrides, after every draw from the trim stream
     const st = this.cur;
     if (st?.coreAll || bd.landmark === "oldpals") {
       trimC.copy(LK.LOOK.white);
@@ -1136,7 +1135,7 @@ export class Town {
         }
       }
 
-      // (looks) dark stone shapes in the white rendered ground floor of core-street walls, clear of windows and doors
+      // dark stone shapes in the white rendered ground floor of core-street walls, clear of windows and doors
       if (st?.core.has(i) && len > 1.5) {
         const sr = st.r;
         const rects: number[] = [];
@@ -1335,7 +1334,7 @@ export class Town {
     ]);
     void belfry;
     void px;
-    void pz; // (looks) the real chapel has no ridge belfry: a free-standing lattice tower (looks.ts chapelTower)
+    void pz; // the real chapel has no ridge belfry: a free-standing lattice tower (looks.ts chapelTower)
     // glazed gable at the far end of the ridge
     let g = info.gables[0],
       gd = -Infinity;

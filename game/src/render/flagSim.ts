@@ -1,4 +1,4 @@
-// (flagfix) Flag cloth, near model: the few flags close to the camera are simulated as real cloth.
+// Flag cloth, near model: the few flags close to the camera are simulated as real cloth.
 //
 // - Position-based cloth (Verlet + distance constraints): structural, shear and bend springs, plus
 //   long-range tethers to the hoist so a gale can't stretch it. Fixed 90 Hz substeps (frame-rate

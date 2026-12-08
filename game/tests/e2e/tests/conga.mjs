@@ -66,7 +66,7 @@ const prompt = (P) =>
         .map((d) => d.textContent)
         .concat(window.__leviPromptAll?.() ?? "")
         .find((t) => /Join the conga|Leave the conga|Stop the conga/.test(t ?? "") && t.length < 120) ?? "",
-  ); // (prompt2) + the full line (standing controls fade)
+  ); // + the full line (standing controls fade)
 const joinPrompt = await until(
   B,
   () => [...document.querySelectorAll("div")].some((d) => /Join the conga/.test(d.textContent ?? "") && d.textContent.length < 120),

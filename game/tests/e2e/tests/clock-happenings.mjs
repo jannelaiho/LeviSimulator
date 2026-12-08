@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { GPU_ARGS, SLACK, check, finish, until, untilNode, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
-// (fix3) E2E_WORLD_AT=<minutes past midnight>: start the shared world there (one fixed debug offset for every client),
+// E2E_WORLD_AT=<minutes past midnight>: start the shared world there (one fixed debug offset for every client),
 // e.g. 20 = just after world midnight, where a fresh trip-day-1 character must still see yesterday's late happenings
 const AT = process.env.E2E_WORLD_AT;
 const OFFSET_MS = AT ? ((((Number(AT) - (Date.now() / 1000 + 11 * 60)) % 1440) + 1440) % 1440) * 1000 : 0; // worldClock.ts: 1 min/s + WORLD_EPOCH_MIN

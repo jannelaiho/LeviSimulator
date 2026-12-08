@@ -1,5 +1,5 @@
 /**
- * (xc) Cross-country skiing glue (render side): feeds the avatar its XC technique / phase, the NPC XC skiers
+ * Cross-country skiing glue (render side): feeds the avatar its XC technique / phase, the NPC XC skiers
  * (src/npc/xcSkiers.ts), the course + kota E actions, and a small HUD while on XC skis: technique, a rhythm cue
  * (a bar that fills towards the ideal moment for the next kick; flashes green on a good one, red on a mash),
  * stamina, cold / glide, and the course timer with Pappa's gap. Nothing here runs when XC_ENABLED is false.
@@ -85,7 +85,7 @@ export class XcGlue {
       label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Latu time trial: put XC skis on first") : null),
       holdLabel: (s) => (this.nearStart(s) && !s.xc?.race && onXc(s) ? "Race Pappa Pertti (82)" : null),
       at: () => {
-        // (prompt2) competing targets: the start line (a kota seat you face wins)
+        // competing targets: the start line (a kota seat you face wins)
         const c = this.net.course;
         return c ? { x: c.start.x, z: c.start.z, r: 1.5 } : null;
       },
@@ -106,7 +106,7 @@ export class XcGlue {
         return Math.hypot(s.player.x - k.x, s.player.z - k.z) < 7 ? `Hot blueberry juice by the fire (€${KOTA_PRICE})` : null;
       },
       at: () => {
-        // (prompt2) the fire
+        // the fire
         const k = this.net.kota;
         return k ? { x: k.x, z: k.z, r: 1 } : null;
       },

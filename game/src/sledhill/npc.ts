@@ -1,5 +1,5 @@
 /**
- * (sled) The people on the sled hill: kids and tourists who walk up (the path or the magic carpet), queue at the
+ * The people on the sled hill: kids and tourists who walk up (the path or the magic carpet), queue at the
  * gates, ride down with varied skill (some steer, some brake, most do neither), stop in the run-out at the worst
  * moment, get up slowly, fetch their sled and go again. Busy by day, fewer in the floodlit evening, empty at night
  * (shared world clock through Ctx.hour). Drawn into the shared NPC batch through NpcSystem.extras, sleds from the
@@ -21,7 +21,7 @@ import { Rng } from "../npc/rng";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { BUDGET } from "../render/budget";
 import { audio } from "../audio";
-import { wx } from "../weather/state"; // (sled2) fewer out in a blizzard
+import { wx } from "../weather/state"; // fewer out in a blizzard
 import { bounceSleds, groundAt, newCtl, newEvents, newSled, stepSled, TOBOGGAN, TUBE, angDiff, type Sled, type SledCtl, type SledEvents } from "./physics";
 import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D, laneAt } from "./site";
 import { riderPose, towPose, SEAT_Y } from "./pose";
@@ -124,9 +124,9 @@ export class SledNpcs {
   private time = 0;
   /** last rider launched per lane: [s position getter, time] */
   private lastGo: { who: Sledder | null; t: number }[] = LANES.map(() => ({ who: null, t: -99 }));
-  /** (sled2) the next time anyone may push off (both lanes): starts spread out instead of bunched */
+  /** the next time anyone may push off (both lanes): starts spread out instead of bunched */
   private nextGo = 0;
-  /** (sled2) mean seconds between starts, from the crowd size (set each frame) */
+  /** mean seconds between starts, from the crowd size (set each frame) */
   private spacing = 10;
   /** set by the glue: the player's position / sled for the queue logic */
   player = { x: 0, z: 0, riding: false, onLane: -1 };
@@ -146,7 +146,7 @@ export class SledNpcs {
     private npcs: NpcSystem,
     private pool: SledPool,
   ) {
-    this.maxN = BUDGET.on ? 11 : 15; // (sled2) low tier was 8 (~6 on the hill: a run every ~20 s); NPCs off-screen are cheap
+    this.maxN = BUDGET.on ? 11 : 15; // low tier was 8 (~6 on the hill: a run every ~20 s); NPCs off-screen are cheap
     for (let i = 0; i < this.maxN + 2; i++) this.list.push(this.make());
   }
 
@@ -193,7 +193,7 @@ export class SledNpcs {
     };
   }
 
-  /** (re)dress a slot as a new visitor */
+  /** dress a slot as a new visitor */
   private dress(n: Sledder): void {
     const r = this.rng;
     n.kid = r.chance(0.62);
@@ -218,7 +218,7 @@ export class SledNpcs {
 
   // ---------------------------------------------------------------- routes
   private routeUp(n: Sledder, fromX: number, fromZ: number): void {
-    const carpet = this.rng.chance(n.kid ? 0.9 : 0.75); // (sled2) most ride the carpet: the walk up is the slow part of the cycle
+    const carpet = this.rng.chance(n.kid ? 0.9 : 0.75); // most ride the carpet: the walk up is the slow part of the cycle
     n.route = [];
     const s0 = sOf(fromX, fromZ);
     if (carpet) {
@@ -249,7 +249,7 @@ export class SledNpcs {
     // a camera cut (teleport, first frame): fill the hill anywhere at once; otherwise arrive unseen
     if (fill) {
       const pick = r.next();
-      // (freeze) spread over the whole cycle (most of it is the climb back up): front-loaded fills all rode in the
+      // spread over the whole cycle (most of it is the climb back up): front-loaded fills all rode in the
       // first seconds and then walked up together, a minute and a half with nobody coming down
       if (pick < 0.15) {
         const lane = (n.lane = this.pickLane(n));
@@ -269,7 +269,7 @@ export class SledNpcs {
         this.place(n, p.x, p.z);
         this.routeUp(n, p.x, p.z);
       } else if (pick < 0.7) {
-        // (freeze) on the magic carpet, somewhere along it
+        // on the magic carpet, somewhere along it
         n.lane = this.pickLane(n);
         const p = toWorld(r.range(CARPET.s1 + 4, CARPET.s0 - 2), CARPET.u);
         this.place(n, p.x, p.z);
@@ -325,17 +325,17 @@ export class SledNpcs {
     const hc = toWorld(60, -2);
     const far = Math.hypot(c.px - hc.x, c.pz - hc.z) > 650;
     // nobody near: the hill empties (unseen), no simulation cost
-    const blizzard = wx.kind === "blizzard" ? 1 - 0.7 * wx.k : 1; // (sled2) a blizzard thins the crowd
-    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * blizzard * Math.min(1, 0.6 + c.budget * 0.4)); // (freeze) low tier: 9 rather than 6 (too few runs on the hill)
-    // (sled2) one start every ~cycle / crowd seconds (a loop is ~70 s): 9 people -> one every ~8 s, kept within 5..18 s
+    const blizzard = wx.kind === "blizzard" ? 1 - 0.7 * wx.k : 1; // a blizzard thins the crowd
+    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * blizzard * Math.min(1, 0.6 + c.budget * 0.4)); // low tier: 9 rather than 6 (too few runs on the hill)
+    // one start every ~cycle / crowd seconds (a loop is ~70 s): 9 people -> one every ~8 s, kept within 5..18 s
     this.spacing = Math.min(18, Math.max(5, 72 / Math.max(1, want)));
-    // (freeze) nobody near: the hill empties (as the header says; before, only riders finishing their last run left)
+    // nobody near: the hill empties (as the header says; before, only riders finishing their last run left)
     if (far) for (const s of this.list) if (s.on && s.st !== "passenger" && unseen(c, s.x, s.y, s.z)) s.on = false;
     let n = 0;
     for (const s of this.list) if (s.on) n++;
     if (dt > 0) {
       this.spawnT -= dt;
-      // (freeze) a camera cut fills the whole hill at once (one per frame left it to walk-ins from 130 m away: few runs)
+      // a camera cut fills the whole hill at once (one per frame left it to walk-ins from 130 m away: few runs)
       for (let k = c.fill ? want : 1; k > 0 && n < want && (this.spawnT <= 0 || c.fill); k--) {
         this.spawnT = c.fill ? 0 : this.rng.range(1, 3);
         const free = this.list.find((s) => !s.on && s.st !== "passenger");
@@ -578,7 +578,7 @@ export class SledNpcs {
       }
       case "sit": {
         // get up slowly: 1..12 s, the slow ones longer; somebody heading straight at you makes you hurry (sometimes)
-        const limit = 1 + s.slow * 6; // (sled2) was 11: a shorter cycle, a run-out that clears
+        const limit = 1 + s.slow * 6; // was 11: a shorter cycle, a run-out that clears
         if (s.t > limit) {
           s.st = "fetch";
           s.t = 0;
@@ -691,7 +691,7 @@ export class SledNpcs {
         const waitT = 2 + s.patience * 6;
         const pl = this.player;
         const playerInLane = pl.onLane === s.lane && sOf(pl.x, pl.z) < 14 && sOf(pl.x, pl.z) > -2;
-        // (sled2) and the shared start clock: one start at a time across both lanes, spread out
+        // and the shared start clock: one start at a time across both lanes, spread out
         if (!playerInLane && s.t > 1.2 && this.time >= this.nextGo && (below > clearS || this.time - last.t > waitT)) this.launch(s);
         return;
       }
@@ -716,7 +716,7 @@ export class SledNpcs {
     s.stillT = 0;
     s.trapped = false;
     this.lastGo[s.lane] = { who: s, t: this.time };
-    this.nextGo = this.time + this.spacing * (0.6 + this.rng.next() * 0.8); // (sled2)
+    this.nextGo = this.time + this.spacing * (0.6 + this.rng.next() * 0.8);
   }
 
   private leaveOrAgain(s: Sledder): void {
@@ -915,7 +915,7 @@ export class SledNpcs {
       bd = r;
     for (const s of this.list) {
       if (!s.on || s.fight || (s.st !== "queue" && s.st !== "gate" && s.st !== "walk")) continue;
-      if (kidOnly && (!s.kid || s.race)) continue; // (freeze) an adult queueing closer hid the kid
+      if (kidOnly && (!s.kid || s.race)) continue; // an adult queueing closer hid the kid
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) (bd = d), (best = s);
     }

@@ -1,4 +1,4 @@
-// (looks) Landmark and street-style dressing for town buildings, called from town.ts addBuilding().
+// Landmark and street-style dressing for town buildings, called from town.ts addBuilding().
 //
 // Reference photos were used for shapes, colours and proportions only; signs carry the game's parody names.
 //  - pedestrian core (Keskuskuja / Torikuja / Levin tori / Hissitie): buildings fronting those streets get the

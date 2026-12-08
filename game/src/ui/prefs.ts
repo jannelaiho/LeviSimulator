@@ -11,14 +11,14 @@ export interface Prefs {
   fov: number;
   /** camera wobble when drunk / hit */
   shake: boolean;
-  /** (shoot) look speed while a gun is shouldered / through the scope (on top of the FOV scaling), 0.3..2 */
+  /** look speed while a gun is shouldered / through the scope (on top of the FOV scaling), 0.3..2 */
   aimSens: number;
   scopeSens: number;
-  /** (shoot) right mouse toggles the aim instead of holding it */
+  /** right mouse toggles the aim instead of holding it */
   aimToggle: boolean;
-  /** (spawnsel) start of a session: false = where you left off (default), true = next to other players (src/social/spawnNear.ts) */
+  /** start of a session: false = where you left off (default), true = next to other players (src/social/spawnNear.ts) */
   spawnNear: boolean;
-  /** (spawnsel) the last player picked in the "near players" list ("" = anyone) */
+  /** the last player picked in the "near players" list ("" = anyone) */
   spawnWho: string;
 }
 
@@ -34,7 +34,7 @@ const DEFAULTS: Prefs = {
   aimToggle: false,
   spawnNear: false,
   spawnWho: "",
-}; // (shoot) aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
+}; // aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
 const subs: ((p: Prefs) => void)[] = [];
 
 function load(): Prefs {

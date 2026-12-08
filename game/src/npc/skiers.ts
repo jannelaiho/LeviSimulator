@@ -5,20 +5,20 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
-import { boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim"; // (skiers) walk off the run-out
-import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
+import { boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim"; // walk off the run-out
+import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common"; // spawnHidden
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
-import { spotFree } from "./walls"; // (navcol) no queue / selfie member inside a building
-import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (skiers) run-out glide / walk-off never enters a building
-import { forestRegistry } from "../world/trees"; // (skicol) tree trunks
-import { liftTowers } from "../world/lifts"; // (skicol) lift pylons
-import { wxCrowd } from "../weather/runtime"; // (wx) (season) crowds follow the weather and the season
+import { spotFree } from "./walls"; // no queue / selfie member inside a building
+import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
+import { forestRegistry } from "../world/trees"; // tree trunks
+import { liftTowers } from "../world/lifts"; // lift pylons
+import { wxCrowd } from "../weather/runtime"; // crowds follow the weather and the season
 
-/** (skicol) a collision of an NPC skier with the local player, for src/drive/impacts.ts (which owns the sim side) */
+/** a collision of an NPC skier with the local player, for src/drive/impacts.ts (which owns the sim side) */
 export interface SkierHit {
   /** the NPC (so impacts can mark it as just hit) */
   b: Body;
@@ -30,9 +30,9 @@ export interface SkierHit {
   vx: number;
   vz: number;
 }
-/** (skicol) relative speed above which an NPC skier hitting the player is a crash (both fall), m/s */
+/** relative speed above which an NPC skier hitting the player is a crash (both fall), m/s */
 const SKICOL_CRASH = 4.2;
-/** (skicol) lateral avoidance limit (m off its line) */
+/** lateral avoidance limit (m off its line) */
 const AV_MAX = 9;
 const GRID = 1024;
 const CELL = 6;
@@ -94,28 +94,28 @@ interface Skier extends Body, WallMem {
   victim: Look | null;
   groanT: number;
   /**
-   * (skiers) run-out at the end of a run with no continuation: 0 on the piste, 1 braking (hockey stop / snowplough)
+   * run-out at the end of a run with no continuation: 0 on the piste, 1 braking (hockey stop / snowplough)
    * and gliding to its own free spot, 2 standing there, 3 skis off and walking to the lift queue / a hut door /
    * away, 4 waiting at the queue tail. Despawned once unseen in any of these.
    */
   out: number;
-  /** (skiers) run-out goal (1: glide spot, 3: walk target) */
+  /** run-out goal (1: glide spot, 3: walk target) */
   gx: number;
   gz: number;
-  /** (skiers) run-out timer (stand / give up walking) */
+  /** run-out timer (stand / give up walking) */
   outT: number;
-  /** (skiers) 1 = the walk ends at a door: go inside (despawn) on arrival; 2 = queue tail: wait; 0 = just away */
+  /** 1 = the walk ends at a door: go inside (despawn) on arrival; 2 = queue tail: wait; 0 = just away */
   dest: number;
-  /** (skiers) hockey-stop side (+1 / -1) */
+  /** hockey-stop side (+1 / -1) */
   stopS: number;
-  /** (skiers) rendered lean: f(speed, smoothed turn rate), clamped, low-passed, 0 when slow */
+  /** rendered lean: f(speed, smoothed turn rate), clamped, low-passed, 0 when slow */
   leanS: number;
-  /** (skiers) walk cycle phase */
+  /** walk cycle phase */
   wph: number;
-  /** (skicol) lateral avoidance offset (m, added to its line) and the collision cooldown */
+  /** lateral avoidance offset (m, added to its line) and the collision cooldown */
   av: number;
   hitCD: number;
-  /** (skijam) walking away (dest 0): legs walked so far, and where the current leg started */
+  /** walking away (dest 0): legs walked so far, and where the current leg started */
   legs: number;
   wx: number;
   wz: number;
@@ -131,7 +131,7 @@ interface QueueMember extends Body {
 }
 
 const pt = [0, 0, 0, 0];
-// (skicol) lines
+// lines
 const HIT_ANGRY = ["Hey! Watch it!", "Varo!! (Look out!)", "Are you blind?!", "Get off the piste!", "Perkele!", "You can't just STAND there!"];
 const HIT_KID = ["Waaah!", "MUMMY!", "You knocked me over!", "Again! …no wait, ow."];
 const HIT_SOFT = ["Oops, sorry!", "Anteeksi! (Sorry!)", "Excuse me!", "Whoa, close one!", "Hey, careful!"];
@@ -217,7 +217,7 @@ export class Skiers {
           }
         }
         if (bj < 0 || world.heightAt(B.pts[bj * 2], B.pts[bj * 2 + 1]) > eh + 3) continue;
-        // (skijam) only a run that really carries on DOWN from here: was any run passing within 30 m, so two runs
+        // only a run that really carries on DOWN from here: was any run passing within 30 m, so two runs
         // sharing a bottom (most lift bases) were each other's continuation 16 m before the shared end, and every
         // skier arriving there looped through those last 16 m at full speed for as long as you watched: a growing
         // knot of skiers colliding and knocking each other down beside the lift queue. A strictly lower end also
@@ -305,12 +305,12 @@ export class Skiers {
       dest: 0,
       stopS: 1,
       leanS: 0,
-      wph: 0, // (skiers)
+      wph: 0,
       av: 0,
-      hitCD: 0, // (skicol)
+      hitCD: 0,
       legs: 0,
       wx: 0,
-      wz: 0, // (skijam)
+      wz: 0,
     };
   }
 
@@ -362,9 +362,9 @@ export class Skiers {
     sk.patrol = false;
     sk.akja = false;
     sk.victim = null;
-    sk.out = 0; // (skiers)
-    sk.dest = 0; // (skijam) no stale "waiting at the queue" from its previous life
-    sk.av = 0; // (skicol)
+    sk.out = 0;
+    sk.dest = 0; // no stale "waiting at the queue" from its previous life
+    sk.av = 0;
     sk.hitCD = 0;
     sk.leanS = 0;
     sk.wallT = 0;
@@ -383,7 +383,7 @@ export class Skiers {
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
-      // (popin) out of sight now and over the next few seconds of camera travel (a car on the fell road, a fast skier)
+      // out of sight now and over the next few seconds of camera travel (a car on the fell road, a fast skier)
       if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
@@ -436,7 +436,6 @@ export class Skiers {
           for (let k = 1; k <= kids; k++) {
             this.at(run, Math.max(0, s - k * 3.2), pt);
             if (!spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 100)) {
-              // (popin)
               kids = k - 1;
               break;
             }
@@ -477,17 +476,17 @@ export class Skiers {
     // fewer skiers when the player is far from any run
     let near = 0;
     for (const run of this.runs) if (Math.hypot(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
-    const target = Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski"))); // (wx) skiers leave the hill in a blizzard, pack it on a bluebird day
+    const target = Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski"))); // skiers leave the hill in a blizzard, pack it on a bluebird day
     let active = 0;
     for (const s of this.skiers) if (s.active) active++;
-    const initial = !!c.fill && active < target; // (popin) fill anywhere only after a camera cut (was: whenever none were active, e.g. the lifts opening in view)
+    const initial = !!c.fill && active < target; // fill anywhere only after a camera cut (was: whenever none were active, e.g. the lifts opening in view)
     for (let k = 0; k < (initial ? MAX_SKIERS : 3) && active < target; k++) {
       const s = this.skiers.find((q) => !q.active);
       if (!s) break;
       if (this.spawn(s, c, initial)) active = this.activeCount;
     }
     const dt = c.dt;
-    this.colPrep(c, dt); // (skicol) skier grid + player velocity
+    this.colPrep(c, dt); // skier grid + player velocity
     for (const sk of this.skiers) {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
@@ -512,18 +511,18 @@ export class Skiers {
             sk.z + fz * 2.7,
             true,
             "Skier",
-          ); // (subtitles) who
+          ); // who
         }
       }
       if (sk.out > 0) {
-        // (skiers) past the end of the run: brake, glide to a free spot, then walk off (see runOut)
+        // past the end of the run: brake, glide to a free spot, then walk off (see runOut)
         this.runOut(sk, c, dt);
         continue;
       }
       const run = this.runs[sk.run];
       if (sk.leader) {
         if (!sk.leader.active || sk.leader.out > 0) {
-          // (skijam) the instructor is in the run-out: the kids ski the last metres on their own and stop on their
+          // the instructor is in the run-out: the kids ski the last metres on their own and stop on their
           // own spots (was: the train froze in a line up the piste behind the end)
           sk.leader = null;
         } else if (sk.leader.run === sk.run) {
@@ -550,7 +549,7 @@ export class Skiers {
         sk.v += (sk.vTarget - sk.v) * Math.min(1, dt * 0.8);
         // random events
         const pFall = sk.plough ? 0.012 : sk.board ? 0.006 : 0.0025;
-        // (skijam) no random wipe-outs on the last 60 m of a dead-end run (everybody is braking for the lift there)
+        // no random wipe-outs on the last 60 m of a dead-end run (everybody is braking for the lift there)
         if (!(!run.next.length && (run.n - 1) * STEP - sk.s < 60) && this.rng.chance(pFall * dt * 4)) {
           sk.fallT = this.rng.range(2.5, 6);
           sk.fallStyle = sk.board ? 2 : this.rng.int(3);
@@ -568,7 +567,7 @@ export class Skiers {
         (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) &&
         !unseen(c, sk.x, sk.y, sk.z, 760)
       ) {
-        // (skijam) a dead-end run: start the run-out at braking distance from the end, not on its last point (was:
+        // a dead-end run: start the run-out at braking distance from the end, not on its last point (was:
         // full speed to the end, then an instant drop to the run-out's speed limit, in the middle of whoever stood there)
         this.startRunOut(sk, run);
         continue;
@@ -601,7 +600,7 @@ export class Skiers {
       this.at(R, sk.s, pt);
       const nx = -pt[3],
         nz = pt[2];
-      // (skicol) look ahead and steer around the player, other skiers, trees, pylons, props, buildings: av shifts
+      // look ahead and steer around the player, other skiers, trees, pylons, props, buildings: av shifts
       // the whole line sideways (rate-limited, drifts back once clear); brakes when it can't get round in time
       if (dt > 0) this.avoid(sk, c, pt[0], pt[1], pt[2], pt[3], sk.base * 0.4 + sk.amp * Math.sin(sk.phase), dt);
       const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase) + sk.av;
@@ -623,7 +622,7 @@ export class Skiers {
       const m = Math.hypot(mx, mz);
       sk.x = tx + sk.jx;
       sk.z = tz + sk.jz;
-      // (skiers) a piste line that grazes a building (run ends at a lift station): slide along the wall, not through it
+      // a piste line that grazes a building (run ends at a lift station): slide along the wall, not through it
       if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
         sk.x = WALL.x;
         sk.z = WALL.z;
@@ -636,7 +635,7 @@ export class Skiers {
         sk.yaw += turn;
         sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
       } else sk.yawRate *= 0.9;
-      if (dt > 0) this.resolve(sk, c, nx, nz, dt); // (skicol) never inside a trunk / pylon / prop / other skier / you
+      if (dt > 0) this.resolve(sk, c, nx, nz, dt); // never inside a trunk / pylon / prop / other skier / you
       this.lean(sk, dt);
       const fx = -Math.sin(sk.yaw),
         fz = -Math.cos(sk.yaw);
@@ -937,7 +936,7 @@ export class Skiers {
     this.aZ = tz + (dz / d) * m;
   };
 
-  /** (skicol) src/drive/impacts.ts: take the hits on the local player since last frame (reuse the objects). */
+  /** src/drive/impacts.ts: take the hits on the local player since last frame (reuse the objects). */
   takeHits(fn: (h: SkierHit) => void): void {
     for (const h of this.hits) {
       fn(h);
@@ -953,7 +952,7 @@ export class Skiers {
   }
 
   /**
-   * (skiers) Rendered carving lean = centripetal angle atan(v * yawRate / g), but: the turn rate is clamped (a
+   * Rendered carving lean = centripetal angle atan(v * yawRate / g), but: the turn rate is clamped (a
    * jittering / shoved / blocked skier can show a huge measured rate), the lean fades to 0 below ~2 m/s (nobody
    * carves at walking pace), it is clamped to ±0.6 rad, and low-passed so it never flips from one side to the other
    * within a frame. Was: clamp(yawRate * v / 9.8, ±0.75) unfiltered.
@@ -966,7 +965,7 @@ export class Skiers {
     if (!Number.isFinite(sk.leanS)) sk.leanS = 0;
   }
 
-  /** (skiers) Reached the end of a run that leads nowhere: pick a free run-out spot and start braking towards it. */
+  /** Reached the end of a run that leads nowhere: pick a free run-out spot and start braking towards it. */
   private startRunOut(sk: Skier, run: Run): void {
     const n = run.n;
     const ex = run.pts[(n - 1) * 2],
@@ -1017,7 +1016,7 @@ export class Skiers {
     sk.outT = 0;
   }
 
-  /** (skiers) The run-out: braking glide to the spot, standing a while, then skis off and walking away. */
+  /** The run-out: braking glide to the spot, standing a while, then skis off and walking away. */
   private runOut(sk: Skier, c: Ctx, dt: number): void {
     const r = this.rng;
     if (sk.fallT > 0) {
@@ -1037,7 +1036,7 @@ export class Skiers {
       const a = sk.plough ? 2 : 3.2;
       sk.v = Math.max(0, Math.min(sk.v - 0.6 * dt, Math.sqrt(2 * a * Math.max(0, d - 0.2)) + 0.2));
       if (sk.fallT <= 0 && d > 0.05 && sk.v > 0.3) {
-        // (skijam) somebody standing / walking / lying in its way: brake to stop short of them and slide the goal
+        // somebody standing / walking / lying in its way: brake to stop short of them and slide the goal
         // sideways to pass (was: glided straight through the crowd, shoving everyone)
         const hx = dx / d,
           hz = dz / d;
@@ -1070,7 +1069,7 @@ export class Skiers {
       if (sk.talkT <= 0 && sk.fallT <= 0) sk.outT -= dt;
       if (sk.out === 2 && sk.outT <= 0) {
         this.pickWalk(sk);
-        // (skijam) time enough to get there (was a flat 60 s = 75 m: walkers to a hut further off stopped half way for good)
+        // time enough to get there (was a flat 60 s = 75 m: walkers to a hut further off stopped half way for good)
         if ((sk.out as number) === 3) sk.outT = 25 + Math.hypot(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
       } else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
     } else if (sk.out === 3) {
@@ -1091,7 +1090,7 @@ export class Skiers {
           return;
         }
         if (sk.dest === 0 && sk.outT > 0 && sk.legs < 4) {
-          // (skijam) walking away keeps walking (was: stopped for good 45 m on, so a watched base filled up)
+          // walking away keeps walking (was: stopped for good 45 m on, so a watched base filled up)
           sk.legs++;
           const m = Math.hypot(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
           const ux = (sk.gx - sk.wx) / m,
@@ -1120,7 +1119,7 @@ export class Skiers {
     // separation: nobody stands inside anyone else (~1.2 m apart), incl. the lift queue
     let px = 0,
       pz = 0;
-    // (skijam) neighbours from the frame's skier grid (was: every run-out skier against all 160)
+    // neighbours from the frame's skier grid (was: every run-out skier against all 160)
     const gcx = Math.floor(sk.x / CELL),
       gcz = Math.floor(sk.z / CELL);
     for (let ix = gcx - 1; ix <= gcx + 1; ix++)
@@ -1137,7 +1136,7 @@ export class Skiers {
           pz += (oz / d) * (1.2 - d);
         }
     if (this.playerOut(c)) {
-      // (skicol) and the player: step aside, never through you
+      // and the player: step aside, never through you
       const ox = sk.x + mx - c.px,
         oz = sk.z + mz - c.pz;
       const d2 = ox * ox + oz * oz;
@@ -1148,7 +1147,7 @@ export class Skiers {
       }
     }
     for (const q of this.queues.values()) {
-      if (!q.length || Math.abs(q[0].x - sk.x) + Math.abs(q[0].z - sk.z) > 80) continue; // (skijam) not this lift's queue
+      if (!q.length || Math.abs(q[0].x - sk.x) + Math.abs(q[0].z - sk.z) > 80) continue; // not this lift's queue
       for (const m of q) {
         const ox = sk.x + mx - m.x,
           oz = sk.z + mz - m.z;
@@ -1160,14 +1159,14 @@ export class Skiers {
       }
     }
     const pl = Math.hypot(px, pz),
-      pmax = 2.5 * dt; // (skicol) was 1.5: quick enough to step out of your way
+      pmax = 2.5 * dt; // was 1.5: quick enough to step out of your way
     if (pl > pmax) {
       px *= pmax / pl;
       pz *= pmax / pl;
     }
     // walls: slide along them (shared navcol helper); a standing skier squeezed into one gets pushed out
     const wall = slideMove(this.walls, sk, mx + px, mz + pz, 0.4, sk.out === 3 ? sk : null, dt);
-    if (wall && sk.out === 1) sk.v = Math.max(0, sk.v - 8 * dt); // (skijam) its (shifted) spot is behind a wall: stop here
+    if (wall && sk.out === 1) sk.v = Math.max(0, sk.v - 8 * dt); // its (shifted) spot is behind a wall: stop here
     if (sk.out === 1 && pl > 0.3) {
       // its spot got taken: drift the goal along with the shove
       sk.gx += px;
@@ -1189,7 +1188,7 @@ export class Skiers {
 
   private bLat = 0;
   /**
-   * (skijam) Distance (m) to the nearest person in the way of a run-out glider heading (hx, hz), within `reach`:
+   * Distance (m) to the nearest person in the way of a run-out glider heading (hx, hz), within `reach`:
    * standing / walking / fallen / much slower skiers, the lift queue, the player. 1e9 = clear. bLat = which side
    * of its line that one is on.
    */
@@ -1238,7 +1237,7 @@ export class Skiers {
     return best;
   }
 
-  /** (skiers) Done standing around: skis on the shoulder, off to the lift queue's tail, a hut, or away. */
+  /** Done standing around: skis on the shoulder, off to the lift queue's tail, a hut, or away. */
   private pickWalk(sk: Skier): void {
     const r = this.rng;
     const w = this.world;
@@ -1251,7 +1250,7 @@ export class Skiers {
     sk.out = 3;
     sk.outT = 60;
     sk.wallT = 0;
-    sk.legs = 0; // (skijam)
+    sk.legs = 0;
     sk.wx = sk.x;
     sk.wz = sk.z;
     const roll = r.next();
@@ -1272,7 +1271,7 @@ export class Skiers {
       back += waiting * 1.3;
       const gx = bx - ux * back,
         gz = bz - uz * back;
-      // (skijam) at most 6 waiting behind a queue (they wait until unseen): the rest go for a coffee / walk off
+      // at most 6 waiting behind a queue (they wait until unseen): the rest go for a coffee / walk off
       if (waiting < 6 && this.walls.blocked(gx, gz, 0.5) < 0) {
         sk.gx = gx;
         sk.gz = gz;
@@ -1394,7 +1393,7 @@ export class Skiers {
         friends: null,
       });
     }
-    // (navcol) a viewpoint next to a lift-top hut: whoever would stand inside it stays home
+    // a viewpoint next to a lift-top hut: whoever would stand inside it stays home
     for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
     for (const m of out) m.friends = out;
     return out;
@@ -1445,7 +1444,7 @@ export class Skiers {
       });
       out[i].board = out[i].role === "boarder";
     }
-    // (navcol) the queue runs back from the bottom station: rows that fall inside a building (the station, a
+    // the queue runs back from the bottom station: rows that fall inside a building (the station, a
     // rental hut) are left out
     for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
     return out;
@@ -1483,7 +1482,7 @@ export class Skiers {
         pose.armOutL = pose.armOutR = 0.15;
         pose.legOutL = pose.legOutR = 0.02;
         pose.headYaw = Math.sin(c.time * 0.7) * 0.5;
-        // (skiers) in the sled, which the rig draws 2.7 m behind at the patrol's own height: was heightAt(bx, bz), so
+        // in the sled, which the rig draws 2.7 m behind at the patrol's own height: was heightAt(bx, bz), so
         // on a slope (or by the hut at the bottom) the victim lay ~1 m above / below the sled, horizontal in mid-air
         c.batch.add(bx, sk.y, bz, sk.yaw + Math.PI, pose, sk.victim, lod);
       }
@@ -1508,7 +1507,7 @@ export class Skiers {
         if (sk.board) pose.board = true;
         else pose.skis = 3;
       } else if (sk.out >= 3 && !sk.akja) {
-        // (skiers) skis / board off: on the shoulder, walking to the queue / hut, or waiting at the queue tail
+        // skis / board off: on the shoulder, walking to the queue / hut, or waiting at the queue tail
         sk.fa = null;
         if (sk.out === 3 && sk.v > 0.1) walkPose(pose, sk.wph, sk.v / (sk.look.scale || 1));
         else idlePose(pose, c.time, 3, sk.seed);
@@ -1520,7 +1519,7 @@ export class Skiers {
         yaw += Math.PI / 2;
       } else {
         sk.fa = null;
-        // (skiers) smoothed, speed-faded lean (see lean()); was clamp(yawRate * v / 9.8, ±0.75) raw
+        // smoothed, speed-faded lean (see lean()); was clamp(yawRate * v / 9.8, ±0.75) raw
         skiPose(pose, sk.leanS, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);
         if (sk.v < 0.5) {
           pose.torsoPitch = 0.1;
@@ -1540,7 +1539,7 @@ export class Skiers {
       for (const m of q) {
         c.bodies.push(m);
         let lod = lodFor(c, m.x, m.y, m.z);
-        // (frozen) selfie / photo groups (a handful of people at lift tops and the summit) keep full detail out to
+        // selfie / photo groups (a handful of people at lift tops and the summit) keep full detail out to
         // 120 m from the camera: LOD 1 has no arms, so their phone / peace-sign gestures read as statues frozen in pose
         if (m.act > 0 && lod > 0 && (m.x - c.cam.x) ** 2 + (m.z - c.cam.z) ** 2 < 120 * 120) lod = 0;
         if (lod < 0) continue;

@@ -1,4 +1,4 @@
-// (intro2) DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
+// DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
 // the title (in the title screen's own type: src/ui/style.css .title h1). Everything is placed by intro time T, so
 // seeking (debug) shows the right state.
 
@@ -26,15 +26,15 @@ const CSS = /* css */ `
 .intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:rgba(244,241,232,.85)}
 `;
 
-/** (intro2) the card beat: a pack torn open and one card turned over, in the album's own frame (src/cards/album.ts CSS) */
+/** the card beat: a pack torn open and one card turned over, in the album's own frame (src/cards/album.ts CSS) */
 export interface CardMomentDef {
   t0: number;
   t1: number;
-  /** (intro3) playback speed of the beat's animation (1 = the 1.95 s original) */
+  /** playback speed of the beat's animation (1 = the 1.95 s original) */
   speed?: number;
 }
 
-/** (intro3) per-frame screen effects from the shot: a black-out and a coloured flash / glow */
+/** per-frame screen effects from the shot: a black-out and a coloured flash / glow */
 export interface ScreenFx {
   black?: number;
   /** css colour of the tint layer (screen blend) and its opacity */

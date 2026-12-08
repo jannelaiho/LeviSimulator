@@ -1,5 +1,5 @@
 /**
- * (achv) The achievement engine: turns what the game already keeps (SimState counters, commands on the queue,
+ * The achievement engine: turns what the game already keeps (SimState counters, commands on the queue,
  * reportScore() results, the toast stream) into per-character metrics, and metrics into earned tiers and owed rewards.
  * Plain TS: no DOM, no three.js, so it runs in a Node test with synthetic states and events.
  *
@@ -173,17 +173,17 @@ export class AchEngine {
   private on = true;
   /** transition trackers for the attached state (not saved: re-read on attach, never counted then) */
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
-  /** (daily) metric keys this engine keeps (default: the catalogue's) and the SimState field its snapshot lives in */
+  /** metric keys this engine keeps (default: the catalogue's) and the SimState field its snapshot lives in */
   private keys: ReadonlySet<string> = METRICS;
   private stampKey: "achv" | "daily" = "achv";
 
   constructor(
     readonly c: CharAch,
     public targets: Targets,
-    opt?: { keys?: ReadonlySet<string>; stamp?: "achv" | "daily" }, // (daily) src/daily runs its own engine: its own keys, its own snapshot (s.daily)
+    opt?: { keys?: ReadonlySet<string>; stamp?: "achv" | "daily" }, // src/daily runs its own engine: its own keys, its own snapshot (s.daily)
   ) {
-    if (opt?.keys) this.keys = opt.keys; // (daily)
-    if (opt?.stamp) this.stampKey = opt.stamp; // (daily)
+    if (opt?.keys) this.keys = opt.keys;
+    if (opt?.stamp) this.stampKey = opt.stamp;
     // tiers whose world count resolved later (or changed) are re-checked once
     for (const k of METRICS) if (this.val(k) > 0) this.dirty.add(k);
   }
@@ -195,12 +195,12 @@ export class AchEngine {
     return set ? set.length : (this.c.m[k] ?? 0);
   }
   add(k: string, n: number): void {
-    if (!this.on || !(n > 0) || !this.keys.has(k)) return; // (daily) this.keys
+    if (!this.on || !(n > 0) || !this.keys.has(k)) return; // this.keys
     this.c.m[k] = (this.c.m[k] ?? 0) + n;
     this.dirty.add(k);
   }
   max(k: string, v: number): void {
-    if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return; // (daily) this.keys
+    if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return; // this.keys
     this.c.m[k] = v;
     this.dirty.add(k);
   }
@@ -208,7 +208,7 @@ export class AchEngine {
     this.max(k, 1);
   }
   put(k: string, item: string): void {
-    if (!this.on || !item || !this.keys.has(k)) return; // (daily) this.keys
+    if (!this.on || !item || !this.keys.has(k)) return; // this.keys
     const set = (this.c.s[k] ??= []);
     if (set.includes(item)) return;
     set.push(item);
@@ -273,7 +273,7 @@ export class AchEngine {
       if (p.mode === "crashed" && pv.mode !== "crashed") this.add("crashes", 1);
       if (s.blackout && !pv.blackout) this.add("blackout", 1);
       if (p.liftDrop && !pv.liftDrop) this.add("liftdrop", 1);
-      if (p.mode === "lift" && pv.mode !== "lift") this.add("lift_rides", 1); // (daily) lift rides started
+      if (p.mode === "lift" && pv.mode !== "lift") this.add("lift_rides", 1); // lift rides started
       if (s.cooldown.patrol > pv.patrol + 5) this.flag("patrol");
       const ps = a.ice?.plungeSeq ?? 0;
       if (ps !== pv.plungeSeq && a.ice?.plungeHeavy) this.flag("sunk");
@@ -363,7 +363,7 @@ export class AchEngine {
       if ((cr.busk?.coins ?? 0) >= 1) this.flag("busk");
     }
     if ((a.pee?.lamps ?? 0) > 0) this.flag("pee_lamp");
-    this.add("pee_n", delta("pee", a.pee?.n)); // (daily) pees (s.pee.n, lifetime counter)
+    this.add("pee_n", delta("pee", a.pee?.n)); // pees (s.pee.n, lifetime counter)
     const xc = a.xc;
     if (xc) {
       if (xc.pb) this.flag("xc_done");
@@ -456,7 +456,7 @@ export class AchEngine {
   }
 
   /**
-   * (frosta) a Frostagram event (src/player/frostafeed.ts FeedStat; counted and de-spammed there):
+   * a Frostagram event (src/player/frostafeed.ts FeedStat; counted and de-spammed there):
    *   fg_posts / fg_days / fg_animals / fg_deer   a counted post · its UTC day · a forest animal / reindeer in frame
    *   fg_best                                      most likes from other people on one of my posts
    *   fg_likes_in · fg_liked                       a like from somebody else · other people's posts I liked (ids)

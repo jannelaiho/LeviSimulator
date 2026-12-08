@@ -27,13 +27,13 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
-import { forestRegistry } from "../world/trees"; // (shoot) bullets stop at forest trunks
+import { forestRegistry } from "../world/trees"; // bullets stop at forest trunks
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { WeaponView } from "./weaponView";
-import { TOUCH } from "../ui/device"; // (mobile)
-import { Reticle } from "./reticle"; // (shoot)
-import { prefs } from "../ui/prefs"; // (shoot) aim hold / toggle
+import { TOUCH } from "../ui/device";
+import { Reticle } from "./reticle";
+import { prefs } from "../ui/prefs"; // aim hold / toggle
 
 export interface GunOptions {
   scene: THREE.Scene;
@@ -50,7 +50,7 @@ export interface GunOptions {
   follow: (b: Body) => () => THREE.Vector3 | null;
 }
 
-/** (hunt) src/player/hunting.ts: every shot scares the woods, reindeer hits can kill, its own word on legal hunting */
+/** src/player/hunting.ts: every shot scares the woods, reindeer hits can kill, its own word on legal hunting */
 export interface HuntHook {
   /** a shot was fired at (x, z) (remote = another player's) */
   shot(x: number, z: number, gun: GunId, remote: boolean): void;
@@ -62,7 +62,7 @@ export interface HuntHook {
 
 type Hit =
   | { k: "none" }
-  | { k: "ground" | "wall" | "tree" } // (shoot) tree = a forest trunk
+  | { k: "ground" | "wall" | "tree" } // tree = a forest trunk
   | { k: "body"; b: Body }
   | { k: "remote"; id: number }
   | { k: "vehicle"; v: { x: number; z: number; yaw: number; dent?: number[]; cracked?: boolean } | null }
@@ -97,7 +97,7 @@ const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const CAMD = new THREE.Vector3();
 
 /**
- * (shoot) Where a shot goes right now (GunGlue.solve): from the chest (o) along d toward `at`, the point the camera
+ * Where a shot goes right now (GunGlue.solve): from the chest (o) along d toward `at`, the point the camera
  * ray through the reticle lands on (or the light assist's pick from the hip). spread = cone half-angle (rad).
  */
 export interface ShotSolve {
@@ -165,9 +165,9 @@ export class GunGlue {
   private aimHeld = false;
   /** LMB / F held with a gun drawn (shoot: no longer auto-fires; one shot per press) */
   private triggerHeld = false;
-  /** (shoot) a pistol press shortly before the slide is back: fires when it is */
+  /** a pistol press shortly before the slide is back: fires when it is */
   private queued = false;
-  /** (shoot) recoil still to come back by itself (rad) and how fast (1/s) */
+  /** recoil still to come back by itself (rad) and how fast (1/s) */
   private recoilP = 0;
   private recoilY = 0;
   private recoilRate = 10;
@@ -183,26 +183,26 @@ export class GunGlue {
   private flash: THREE.Sprite;
   private flashT = 0;
   private flares: Flare[] = [];
-  /** (shoot) the reticle (was a fixed 22 px cross) */
+  /** the reticle (was a fixed 22 px cross) */
   private ret: Reticle;
   private probeT = 0;
   private probeSol: ShotSolve | null = null;
   private probe = { dashed: false, stop: null as THREE.Vector3 | null, lowered: false };
-  /** (shoot) bodies hit by the last shot, watched for a moment: knocked down / killed upgrades the tick */
+  /** bodies hit by the last shot, watched for a moment: knocked down / killed upgrades the tick */
   private watch: Body[] = [];
   private watchT = 0;
-  /** (shoot) shots fired (tests / debug) */
+  /** shots fired (tests / debug) */
   fired = 0;
-  /** (shoot) the pose: barrel correction (torso yaw, arm pitch; integrated from the barrel's error), legs, lowered gun */
+  /** the pose: barrel correction (torso yaw, arm pitch; integrated from the barrel's error), legs, lowered gun */
   private adjY = 0;
   private adjP = 0;
   private legYaw = 0;
   private lowK = 0;
   private poseGun: GunId | null = null;
-  /** (shoot) the rifle scope: magnification asked for (0 = off, 4, 8) and the eased 0..1 */
+  /** the rifle scope: magnification asked for (0 = off, 4, 8) and the eased 0..1 */
   private scopeMag = 0;
   private scopeK = 0;
-  /** (shoot) sway: the offset applied to the view last frame (rad), out of breath 0..1, Shift held, breath held (s), wobble left (s) */
+  /** sway: the offset applied to the view last frame (rad), out of breath 0..1, Shift held, breath held (s), wobble left (s) */
   private swayY = 0;
   private swayP = 0;
   private winded = 0;
@@ -211,13 +211,13 @@ export class GunGlue {
   private wobble = 0;
   private breathSpent = false;
   private clock = 0;
-  /** (shoot) reloading: which gun, seconds into this round / magazine, how long it takes */
+  /** reloading: which gun, seconds into this round / magazine, how long it takes */
   private reload: { id: GunId; t: number; dur: number } | null = null;
   private ammoEl: HTMLDivElement;
   private lastHudKey = "";
   /** tests / debug: what the last shot did */
   last: { gun: GunId; hits: string[]; heat: string; place?: string; danger?: string } | null = null;
-  /** (hunt) set by src/player/hunting.ts */
+  /** set by src/player/hunting.ts */
   hunt: HuntHook | null = null;
   /** true while something else owns the keys (an open wheel, where G drops the highlighted thing): G does not aim */
   keysTaken: (() => boolean) | null = null;
@@ -241,12 +241,12 @@ export class GunGlue {
     o.hudRoot.append(this.ammoEl);
     // hold RMB / G to aim (the shove they'd otherwise be is swallowed in swing())
     const locked = () => !!document.pointerLockElement;
-    const keysOk = () => locked() || TOUCH; // (mobile) no pointer lock on touch: the Aim / Hit buttons send G / F
+    const keysOk = () => locked() || TOUCH; // no pointer lock on touch: the Aim / Hit buttons send G / F
     document.addEventListener("mousedown", (e) => {
-      if (e.button === 2 && locked() && this.drawn()) this.aimHeld = prefs.aimToggle ? !this.aimHeld : true; // (shoot) "Aim: hold / toggle"
+      if (e.button === 2 && locked() && this.drawn()) this.aimHeld = prefs.aimToggle ? !this.aimHeld : true; // "Aim: hold / toggle"
       if (e.button === 0 && locked() && this.drawn()) this.triggerHeld = true;
       if (e.button === 1 && locked() && this.drawn() && this.rig) {
-        // (shoot) middle mouse: the other shoulder
+        // middle mouse: the other shoulder
         e.preventDefault();
         this.swapShoulder();
       }
@@ -255,7 +255,7 @@ export class GunGlue {
       if (e.button === 2 && !prefs.aimToggle) this.aimHeld = false;
       if (e.button === 0) this.triggerHeld = false;
     });
-    // (shoot) the wheel while aiming the rifle: up = scope x4, again x8; down = back out
+    // the wheel while aiming the rifle: up = scope x4, again x8; down = back out
     window.addEventListener(
       "wheel",
       (e) => {
@@ -266,7 +266,7 @@ export class GunGlue {
       { passive: true },
     );
     window.addEventListener("keydown", (e) => {
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true; // (shoot) hold your breath
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true; // hold your breath
       if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn() && !this.keysTaken?.()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
       if (e.code === "KeyF" && !e.repeat && keysOk() && this.drawn()) this.triggerHeld = true;
     });
@@ -327,7 +327,7 @@ export class GunGlue {
     this.scopeMag = mag;
   }
 
-  /** (shoot) main.ts: R with a gun drawn reloads (true = R was ours; R stays the throw key otherwise). */
+  /** main.ts: R with a gun drawn reloads (true = R was ours; R stays the throw key otherwise). */
   reloadKey(): boolean {
     const s = this.o.getState();
     const id = this.drawn(s);
@@ -350,7 +350,7 @@ export class GunGlue {
     audio.play("gunAction", null, { gain: 0.45, variant: id === "pistol" ? 2 : id === "shotgun" ? 1 : 0, pitch: 1.15 });
   }
 
-  /** (shoot) per frame: a round in every reloadT (rifle, shotgun: a shot interrupts), or the whole magazine (pistol). */
+  /** per frame: a round in every reloadT (rifle, shotgun: a shot interrupts), or the whole magazine (pistol). */
   private reloadPass(s: SimState, id: GunId | null, step: number): void {
     const r = this.reload;
     if (!r) return;
@@ -373,7 +373,7 @@ export class GunGlue {
     if (!this.reload) this.cd = Math.max(this.cd, 0.15); // the rounds reach the sim state on its next step
   }
 
-  /** (shoot) main.ts, every sim tick after controls.sample: shouldered = slow walk, no sprint, facing kept by us; a jump
+  /** main.ts, every sim tick after controls.sample: shouldered = slow walk, no sprint, facing kept by us; a jump
    * lets go of the aim (press again to aim). */
   steer(inp: SimInput): void {
     const s = this.o.getState();
@@ -396,7 +396,7 @@ export class GunGlue {
     this.o.commands.push({ type: "crime", cmd: c });
   }
 
-  /** (shoot) main.ts: true while the gun can't be used (riding a reindeer: src/player/reindeerRide.ts) */
+  /** main.ts: true while the gun can't be used (riding a reindeer: src/player/reindeerRide.ts) */
   busy: () => boolean = () => false;
 
   /** The gun in hand, outdoors and usable (null otherwise). */
@@ -422,12 +422,12 @@ export class GunGlue {
     const p = s.player;
     if ((s.brawl?.downT ?? 0) > 0) return;
     if (this.cd > 0) {
-      if (id === "pistol" && this.cd < 0.1) this.queued = true; // (shoot) a press just before the slide is back
+      if (id === "pistol" && this.cd < 0.1) this.queued = true; // a press just before the slide is back
       return;
     }
     const def = GUNS[id];
     const ammo = s.crime?.guns?.[id] ?? 0;
-    // (shoot) the magazine: a shot stops a round-by-round reload; mid-magazine-change (pistol) the trigger does nothing
+    // the magazine: a shot stops a round-by-round reload; mid-magazine-change (pistol) the trigger does nothing
     if (this.reload) {
       if (def.reloadEach && loadedRounds(s, id) > 0) (this.reload = null), (this.cd = 0);
       else return;
@@ -449,7 +449,7 @@ export class GunGlue {
     this.cd = def.cycle;
     this.fired++;
     const wi = weaponIndex(id);
-    // (shoot) where the shot starts and where it goes: from the chest to the point under the reticle (hip or aimed alike;
+    // where the shot starts and where it goes: from the chest to the point under the reticle (hip or aimed alike;
     // was: aimed > 0.6 down the camera ray, else flat from the chest at the nearest body in an 18° cone)
     const muzzle = this.o.view.muzzlePos(new THREE.Vector3()) ?? new THREE.Vector3(p.x - Math.sin(p.yaw) * 0.7, p.y + 1.35, p.z - Math.cos(p.yaw) * 0.7);
     const sol = this.solve(s, id)!;
@@ -468,7 +468,7 @@ export class GunGlue {
       audio.play("gunshot", null, { gain: 0.35, variant: 3, delay: 0.55 + Math.random() * 0.5 }); // off the fell
       if (id !== "pistol") audio.play("gunAction", null, { gain: 0.5, variant: id === "shotgun" ? 1 : 0, delay: id === "shotgun" ? 0.3 : 0.5 }); // (a pistol cycles itself)
     }
-    // (shoot) recoil: the view kicks up, then most of it comes back by itself (was: kicked and stayed)
+    // recoil: the view kicks up, then most of it comes back by itself (was: kicked and stayed)
     if (this.rig) {
       const kick = def.recoil * (0.6 + 0.4 * this.aim);
       const side = (Math.random() - 0.5) * kick * 0.3;
@@ -479,16 +479,16 @@ export class GunGlue {
       this.recoilRate = 3 / def.recoilT; // ~95% of the return within recoilT
     }
     this.net?.sendShot(wi, yawOut, pitchOut);
-    this.hunt?.shot(p.x, p.z, id, false); // (hunt) the whole wood hears it
+    this.hunt?.shot(p.x, p.z, id, false); // the whole wood hears it
 
     const hits: string[] = [];
     let people = false,
       police = false,
       deer = false,
       bear = false;
-    let reach = 0; // (huntheat) how far (m, from the shooter) the farthest pellet / bullet got
+    let reach = 0; // how far (m, from the shooter) the farthest pellet / bullet got
     if (def.flare) {
-      // (shoot) the flare leaves the muzzle toward the reticle's point
+      // the flare leaves the muzzle toward the reticle's point
       const fd = sol.dist > 3 ? V.copy(sol.at).sub(muzzle).normalize() : dir;
       this.launchFlare(muzzle, fd, false);
     } else {
@@ -509,7 +509,7 @@ export class GunGlue {
         }
         const { t, hit } = this.cast(origin, D, t0, def.range, s);
         M.copy(origin).addScaledVector(D, t);
-        reach = Math.max(reach, Math.hypot(M.x - p.x, M.z - p.z)); // (huntheat)
+        reach = Math.max(reach, Math.hypot(M.x - p.x, M.z - p.z));
         switch (hit.k) {
           case "body": {
             const e = perBody.get(hit.b) ?? { n: 0, x: M.x, y: M.y, z: M.z, d: t - t0 };
@@ -530,15 +530,15 @@ export class GunGlue {
             break;
           case "ground":
           case "wall":
-          case "tree": // (shoot)
-            if (i < 3) this.puffs.spawn(M.x, M.z, (id === "rifle" ? 0.5 : 0.25) * this.nearScale(M, 12, 0.35), -D.x, -D.z, M.y); // (shoot) smaller right under the camera
+          case "tree":
+            if (i < 3) this.puffs.spawn(M.x, M.z, (id === "rifle" ? 0.5 : 0.25) * this.nearScale(M, 12, 0.35), -D.x, -D.z, M.y); // smaller right under the camera
             if (i < 2 && hit.k === "wall") audio.play("clack", { x: M.x, y: M.y, z: M.z }, { gain: 0.4, pitch: 1.6 });
-            if (i < 2 && hit.k === "tree") audio.play("thump", { x: M.x, y: M.y, z: M.z }, { gain: 0.5, pitch: 1.5 }); // (shoot) into the wood
+            if (i < 2 && hit.k === "tree") audio.play("thump", { x: M.x, y: M.y, z: M.z }, { gain: 0.5, pitch: 1.5 }); // into the wood
             if (i === 0) hits.push(hit.k);
             break;
         }
       }
-      // (shoot) hit feedback at the reticle: a tick now, a kill tick if it goes down (checked over the next frames)
+      // hit feedback at the reticle: a tick now, a kill tick if it goes down (checked over the next frames)
       if (perBody.size || perRemote.size) {
         this.ret.hit(perRemote.size > 0);
         audio.play("thump", null, { gain: 0.22, pitch: 2.3 });
@@ -553,7 +553,7 @@ export class GunGlue {
           fz = D.z,
           fl = Math.hypot(fx, fz) || 1;
         if (kind === "wild") {
-          // (hunt) a small forest animal (src/npc/forestLife.ts): its own hit / death; src/player/hunting.ts judges it
+          // a small forest animal (src/npc/forestLife.ts): its own hit / death; src/player/hunting.ts judges it
           hits.push(`wild:${b.role ?? "animal"}`);
           this.o.npcs.hitBody(b, fx / fl, fz / fl, { range: 0, dmg: def.dmg * k, push: 0, burst: "" });
           continue;
@@ -564,22 +564,22 @@ export class GunGlue {
           // bowled over, then it runs (src/npc/fight.ts launch: after = flee)
           this.o.npcs.launch(b, (fx / fl) * (2 + 3 * Math.min(1, k)), 0.6, (fz / fl) * (2 + 3 * Math.min(1, k)), 2.5 + Math.random() * 2);
           this.puffs.spawn(b.x, b.z, 0.6, fx / fl, fz / fl);
-          this.hunt?.deer(b, k, id, fx / fl, fz / fl); // (hunt) enough and it doesn't get up
+          this.hunt?.deer(b, k, id, fx / fl, fz / fl); // enough and it doesn't get up
           continue;
         }
-        // (hunt) birdshot barely bothers a bear or a moose
+        // birdshot barely bothers a bear or a moose
         const big = kind === "bear" || kind === "moose";
         const mod: AttackMod = { range: 0, dmg: def.dmg * k * (big && id === "shotgun" ? 0.3 : 1), push: def.push * Math.min(1.6, k), burst: "" };
         const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
         if (kind === "bear" || kind === "moose") {
-          // (moose) its own reaction (src/npc/moose.ts): it leaves
+          // its own reaction (src/npc/moose.ts): it leaves
           bear = true;
           hits.push(kind);
           continue; // the bear decides what it thinks of that (src/npc bear)
         }
         people = true;
         if (b.role === "police") police = true;
-        if (r.knockedDown) this.ret.killed(); // (shoot)
+        if (r.knockedDown) this.ret.killed();
         hits.push(`${b.role ?? "body"}${r.knockedDown ? ":down" : r.hit ? ":hit" : ""}`);
         this.o.blood.burst(e.x, e.y, e.z, fx / fl, fz / fl, Math.min(1.6, 0.6 + k * 0.5));
         if (r.hit) this.o.blood.bleed(this.o.follow(b), 20);
@@ -595,11 +595,11 @@ export class GunGlue {
         void n;
       }
     }
-    this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread); // (huntheat) + the line of fire
+    this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread); // + the line of fire
   }
 
   /**
-   * (shoot) The shot as it would go right now: the camera ray through the reticle finds the point it lands on (from the
+   * The shot as it would go right now: the camera ray through the reticle finds the point it lands on (from the
    * player's depth on, so nothing between the camera and the player counts); the shot goes from the chest to that
    * point. From the hip a light assist may pull to a body within a couple of degrees of the reticle, never a person
    * when an animal is that close, and never when the reticle is already on something alive.
@@ -639,7 +639,7 @@ export class GunGlue {
     return r;
   }
 
-  /** (shoot) Cone half-angle now: from the hip .. aimed with aim 0..1, plus bloom with how fast you move. */
+  /** Cone half-angle now: from the hip .. aimed with aim 0..1, plus bloom with how fast you move. */
   spreadNow(s: SimState, id: GunId): number {
     const p = s.player,
       def = GUNS[id];
@@ -649,7 +649,7 @@ export class GunGlue {
   }
 
   /**
-   * (shoot) Where the gun points: the upper body turns to the camera's heading at once (the hips catch up in update),
+   * Where the gun points: the upper body turns to the camera's heading at once (the hips catch up in update),
    * the legs keep to the walking direction, and the barrel's own error (muzzle line vs the line to the aim point) is
    * integrated into a torso yaw / arm pitch correction, so it converges on the aim point whatever the arm keyframes do.
    */
@@ -693,7 +693,7 @@ export class GunGlue {
         }
       }
     }
-    // (shoot) one-handed guns: the wrist lays the barrel on the aim point (src/player/weaponView.ts placeHeld)
+    // one-handed guns: the wrist lays the barrel on the aim point (src/player/weaponView.ts placeHeld)
     const oneHand = id === "pistol" || id === "flaregun";
     this.o.view.aimAt = oneHand && this.probeSol ? this.probeSol.at : null;
     this.o.view.aimK = oneHand ? Math.max(0, this.aim * 2 - 1) * (1 - this.lowK) : 0;
@@ -702,7 +702,7 @@ export class GunGlue {
   }
 
   /**
-   * (shoot) A light sway of the aim while shouldered (it moves the view, so the reticle and the shot stay together):
+   * A light sway of the aim while shouldered (it moves the view, so the reticle and the shot stay together):
    * small when calm, bigger after sprinting; 0.25° through the scope. Shift held steadies it for up to 3 s, then the
    * breath runs out: 2 s of wobble, and Shift must be let go before it works again.
    */
@@ -733,7 +733,7 @@ export class GunGlue {
     }
   }
 
-  /** (shoot) A few times a second: is the point under the reticle out of reach, and would the bullet stop short of it. */
+  /** A few times a second: is the point under the reticle out of reach, and would the bullet stop short of it. */
   private probeShot(s: SimState, id: GunId): void {
     const def = GUNS[id];
     const sol = (this.probeSol = this.solve(s, id, this.probeSol ?? undefined)!);
@@ -745,7 +745,7 @@ export class GunGlue {
     pr.lowered = c.t < 0.9 && (c.hit.k === "wall" || c.hit.k === "tree" || c.hit.k === "vehicle"); // right up against it, reticle on it or not
   }
 
-  /** (shoot) Light assist: the body closest (by angle, within maxAng of the camera ray) up to maxD m; animals before people. */
+  /** Light assist: the body closest (by angle, within maxAng of the camera ray) up to maxD m; animals before people. */
   private assist(cam: THREE.Vector3, dir: THREE.Vector3, maxAng: number, maxD: number, maxT: number): THREE.Vector3 | null {
     if (maxAng <= 0.002) return null;
     let best: THREE.Vector3 | null = null,
@@ -766,7 +766,7 @@ export class GunGlue {
       best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
     };
     for (const b of this.o.npcs.hittables(HITTABLE)) {
-      if ((b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) || b.role === "dog" || b.role === "hunter" || b.role === "game") continue; // (hunt) never the hunters, their dog or a kill
+      if ((b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) || b.role === "dog" || b.role === "hunter" || b.role === "game") continue; // never the hunters, their dog or a kill
       const k = b.kind as string;
       const animal = k === "wild" || k === "deer" || k === "bear" || k === "moose" || b.role === "reindeer";
       consider(b.x, b.y + b.h * 0.6, b.z, animal);
@@ -825,7 +825,7 @@ export class GunGlue {
         }
       }
     }
-    // (shoot) forest trunks (src/world/trees.ts): the visible stems (no branches / canopy), one spatial query per 40 m
+    // forest trunks (src/world/trees.ts): the visible stems (no branches / canopy), one spatial query per 40 m
     // stretch of the ray; a cylinder of the stem's mean radius (it tapers) up to 90% of the tree's height
     const F = forestRegistry.current;
     const hl = Math.hypot(d.x, d.z);
@@ -949,7 +949,7 @@ export class GunGlue {
     if (!metal && power > 0.5) propPhysicsRegistry.current?.knock(k, d.x, d.z, 3 * power);
   }
 
-  /** (shoot) 1 far from the camera, down to min right under it (d metres for full size) */
+  /** 1 far from the camera, down to min right under it (d metres for full size) */
   private nearScale(at: THREE.Vector3, d: number, min: number): number {
     if (!this.camera) return 1;
     return Math.max(min, Math.min(1, (this.camera.position.distanceTo(at) - 0.3) / d));
@@ -957,7 +957,7 @@ export class GunGlue {
 
   private muzzleFlash(at: THREE.Vector3, size: number): void {
     this.flash.position.copy(at);
-    this.flash.scale.setScalar(size * this.nearScale(at, 2.5, 0.3)); // (shoot) scaled down beside the camera
+    this.flash.scale.setScalar(size * this.nearScale(at, 2.5, 0.3)); // scaled down beside the camera
     this.flash.material.rotation = Math.random() * Math.PI;
     this.flash.visible = true;
     this.flashT = 0.055;
@@ -967,7 +967,7 @@ export class GunGlue {
   // ------------------------------------------------------------------ consequences
 
   /**
-   * (huntheat) Where a shot is fired, as the law (and the village) sees it: "" = the wilds (forest, fell, hunting
+   * Where a shot is fired, as the law (and the village) sees it: "" = the wilds (forest, fell, hunting
    * grounds), else why it is a settled place: the village (a venue within 170 m), houses / cabins within 60 m, a
    * piste or a lift line within 30-40 m, a road with traffic (main / street) within 20 m. Decided by the
    * place, not by who happens to hear it. Also window.__levi.crime.guns.place(x, z) for tests / debug.
@@ -1014,7 +1014,7 @@ export class GunGlue {
     spread = 0,
   ): void {
     const p = s.player;
-    // (huntheat) was: a venue within 170 m OR anyone (walkers, skiers, other players) within 50 m = "Firing a gun in
+    // was: a venue within 170 m OR anyone (walkers, skiers, other players) within 50 m = "Firing a gun in
     // the village", even deep in the forest. Now the place decides: in a settled place (village, houses, pistes,
     // lifts, roads) people within earshot still bring the police; in the wilds hearing a shot is not a crime, only
     // a shot that endangers somebody (close to the line of fire) is.
@@ -1023,30 +1023,22 @@ export class GunGlue {
     let near = 0,
       crowd = 0;
     for (const b of this.o.npcs.bodies) {
-      if (
-        !b.role ||
-        b.role === "driver" ||
-        b.role === "reindeer" ||
-        b.r > 1.2 ||
-        (b.kind as string) === "bear" ||
-        b.kind === "moose" /* (moose) */ ||
-        b.kind === "deer"
-      )
+      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" || b.kind === "deer")
         continue;
-      if (b.kind === "wild" || b.role === "hunter" || b.role === "dog") continue; // (hunt) animals, the hunting party and its spitz (src/player/hunting.ts has their opinion)
+      if (b.kind === "wild" || b.role === "hunter" || b.role === "dog") continue; // animals, the hunting party and its spitz (src/player/hunting.ts has their opinion)
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < (id === "flaregun" ? 25 : 50)) near++;
       if (d < 35) crowd++;
     }
     if (this.net)
       for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
-    // (huntheat) a crowd (a dozen people within 35 m: a forest party, a race) makes any place a public one
+    // a crowd (a dozen people within 35 m: a forest party, a race) makes any place a public one
     const settled = place !== "" || crowd >= 12;
     const heard = settled && (village || near > 0);
     const danger = !people && dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
     const fire = (c: Omit<Extract<CrimeCommand, { a: "fired" }>, "a" | "w">, tag: string) => {
       this.cmd({ a: "fired", w: id, ...c });
-      this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger }; // (huntheat) place / danger: tests / debug
+      this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger }; // place / danger: tests / debug
     };
     if (heard || danger) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
     if (police)
@@ -1072,7 +1064,7 @@ export class GunGlue {
     }
     if (heard)
       return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
-    // (huntheat) anywhere: a shot past someone (or right beside them) is reckless endangerment
+    // anywhere: a shot past someone (or right beside them) is reckless endangerment
     if (danger)
       return fire(
         {
@@ -1088,7 +1080,7 @@ export class GunGlue {
         "heat",
       );
     void bear; // a bear: self-defence, as far as anyone out here is concerned
-    if (this.hunt?.quiet(hits)) return fire({}, "hunt"); // (hunt) src/player/hunting.ts had its say
+    if (this.hunt?.quiet(hits)) return fire({}, "hunt"); // src/player/hunting.ts had its say
     return fire(
       { text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." },
       this.wild(),
@@ -1096,7 +1088,7 @@ export class GunGlue {
   }
 
   /**
-   * (huntheat) Did the shot from (x, z) along dir endanger anyone: a person (hunters too; not the spitz) or another
+   * Did the shot from (x, z) along dir endanger anyone: a person (hunters too; not the spitz) or another
    * player close to the line of fire: within a ~20-degree cone in front of the muzzle, at most 3.5 m from the line
    * (wider by the shot's spread), from a metre in front of the shooter to where the shot stopped (+5 m).
    */
@@ -1148,7 +1140,7 @@ export class GunGlue {
 
   // ------------------------------------------------------------------ flares
 
-  /** (loot) where flares burn right now (src/loot lights the snow around them) */
+  /** where flares burn right now (src/loot lights the snow around them) */
   flarePoints(): THREE.Vector3[] {
     return this.flares.map((f) => f.p);
   }
@@ -1214,7 +1206,6 @@ export class GunGlue {
       else {
         this.o.npcs.hitBody(b, d.x / fl, d.z / fl, { range: 0, dmg: GUNS.flaregun.dmg, push: GUNS.flaregun.push, burst: "" });
         if (kind !== "bear" && kind !== "moose") {
-          // (moose)
           this.o.npcs.say(FLARE_LINES[Math.floor(Math.random() * FLARE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
           this.cmd({
             a: "fired",
@@ -1278,7 +1269,7 @@ export class GunGlue {
     }
     // the locals near them run for it (huntheat: in a settled place; a shot out in the hunting woods is just a shot)
     if (this.place(ax, az)) this.o.npcs.panic(ax, az, gun === "flaregun" ? 20 : 45, SHOUTS);
-    this.hunt?.shot(ax, az, gun, true); // (hunt) and so do the animals
+    this.hunt?.shot(ax, az, gun, true); // and so do the animals
   }
 
   // ------------------------------------------------------------------ the Erä-Pöllö hunting counter (Ski Rental)
@@ -1329,17 +1320,17 @@ export class GunGlue {
     const id = this.drawn(s);
     if (!id) this.aimHeld = this.triggerHeld = false;
     this.cd = Math.max(0, this.cd - step);
-    this.reloadPass(s, id, step); // (shoot)
-    // (shoot) the magazine ran dry: once the bolt / slide is back, reload by itself (if there are rounds left)
+    this.reloadPass(s, id, step);
+    // the magazine ran dry: once the bolt / slide is back, reload by itself (if there are rounds left)
     if (id && !paused && !this.reload && this.cd <= 0 && GUNS[id].mag && loadedRounds(s, id) <= 0 && (s.crime?.guns?.[id] ?? 0) > 0) this.startReload(s, id);
-    // (shoot) one shot per press (was: holding the trigger kept firing at the gun's pace, even the bolt rifle); a pistol
+    // one shot per press (was: holding the trigger kept firing at the gun's pace, even the bolt rifle); a pistol
     // press in the last 0.1 s before the slide is back still goes
     if (this.queued && (!id || paused)) this.queued = false;
     if (id && this.queued && this.cd <= 0) {
       this.queued = false;
       this.fire(s, id);
     }
-    // (shoot) the recoil comes back by itself
+    // the recoil comes back by itself
     if (this.rig && (this.recoilP !== 0 || this.recoilY !== 0) && step > 0) {
       const k = 1 - Math.exp(-this.recoilRate * step);
       const dp = this.recoilP * k,
@@ -1350,9 +1341,9 @@ export class GunGlue {
       this.recoilY -= dy;
       if (Math.abs(this.recoilP) < 1e-5 && Math.abs(this.recoilY) < 1e-5) this.recoilP = this.recoilY = 0;
     }
-    const slowEnough = s.player.mode !== "ski" || s.player.speed < 2.8; // (shoot) on skis: aim only below ~10 km/h
+    const slowEnough = s.player.mode !== "ski" || s.player.speed < 2.8; // on skis: aim only below ~10 km/h
     const want = id && this.aimHeld && (s.brawl?.downT ?? 0) <= 0 && slowEnough ? 1 : 0;
-    // (shoot) one critically damped spring drives the aim (camera distance, shoulder, FOV, spread); exact step, so a
+    // one critically damped spring drives the aim (camera distance, shoulder, FOV, spread); exact step, so a
     // long frame cannot overshoot (was: two exponential eases, ~0.3 s to 95%, and the camera's own lag on top)
     if (dt > 0) {
       const w = want ? 21.6 : 26; // 90% after 3.89 / w: 0.18 s in, 0.15 s out
@@ -1365,7 +1356,7 @@ export class GunGlue {
       if (this.aim > 1) (this.aim = 1), (this.aimV = 0);
       if (this.aim < 0.002 && !want) (this.aim = 0), (this.aimV = 0);
     }
-    // (shoot) the scope (rifle only, while aimed): eased in ~0.12 s; off as soon as the aim goes
+    // the scope (rifle only, while aimed): eased in ~0.12 s; off as soon as the aim goes
     if (id !== "rifle" || !want) this.scopeMag = 0;
     this.scopeK += ((this.scopeMag ? 1 : 0) - this.scopeK) * (1 - Math.exp(-dt / 0.05));
     if (this.scopeK < 0.01 && !this.scopeMag) this.scopeK = 0;
@@ -1373,23 +1364,23 @@ export class GunGlue {
     const rig = this.rig;
     if (rig) {
       rig.aim = this.aim;
-      rig.scope = this.scopeK; // (shoot)
+      rig.scope = this.scopeK;
       if (this.scopeMag) rig.scopeMag = this.scopeMag;
-      rig.gunOut = id ? 1 : 0; // (shoot) the hip view over the shoulder while a gun is drawn
-      if (id) rig.aimFov = GUNS[id].aimFov; // (shoot) rifle 0.75, pistol 0.85
+      rig.gunOut = id ? 1 : 0; // the hip view over the shoulder while a gun is drawn
+      if (id) rig.aimFov = GUNS[id].aimFov; // rifle 0.75, pistol 0.85
       // aiming: the body turns with the camera ((shoot) at the hips over ~0.1 s; the upper body follows at once, below)
       if (id && this.aim > 0.02 && !paused) s.player.yaw += wrapA(rig.yaw - s.player.yaw) * (1 - Math.exp(-dt / 0.1));
     }
     // the pose: low ready .. shouldered, arms following the camera's elevation
     const av = this.o.avatar.hold;
     av.gun = id;
-    // (shoot) the gun comes down when the muzzle is against a wall / trunk
+    // the gun comes down when the muzzle is against a wall / trunk
     this.lowK += ((id && this.probe.lowered ? 1 : 0) - this.lowK) * (1 - Math.exp(-dt / 0.15));
     av.aim = this.aim * (1 - 0.75 * this.lowK);
     av.aimPitch = this.camera ? Math.asin(Math.max(-1, Math.min(1, this.camera.getWorldDirection(V).y))) + 0.1 : 0;
     this.posePass(s, id, dt, paused);
     if (this.scopeK > 0.5) {
-      // (shoot) the scope view is from inside the head: no body, no gun in the picture
+      // the scope view is from inside the head: no body, no gun in the picture
       this.o.avatar.root.visible = false;
       this.o.view.hideHeld();
     }
@@ -1401,7 +1392,7 @@ export class GunGlue {
     this.puffs.update(step);
     this.updateFlares(step, s);
     // HUD
-    // (shoot) the reticle: gap = the real spread through the camera's FOV; blocked / out of range / bolt / hit states
+    // the reticle: gap = the real spread through the camera's FOV; blocked / out of range / bolt / hit states
     if (this.watchT > 0) {
       this.watchT -= dt;
       for (const b of this.watch) {
@@ -1436,7 +1427,7 @@ export class GunGlue {
       let ring = id && def && def.cycle >= 0.9 && this.cd > 0 ? 1 - this.cd / def.cycle : -1;
       const rl = this.reload;
       if (id && def && rl)
-        ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur; // (shoot) reloading
+        ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur; // reloading
       this.ret.update(
         { on: !!id, aim: this.aim, gap, dashed: !!id && this.probe.dashed, ring, blocked, scope: this.scopeK, lowered: !!id && this.probe.lowered },
         dt,
@@ -1448,7 +1439,7 @@ export class GunGlue {
     if (key !== this.lastHudKey) {
       this.lastHudKey = key;
       this.ammoEl.style.display = id ? "block" : "none";
-      // (shoot) magazine guns: "loaded | the rest" (e.g. "Hunting rifle · 4 | 16"); the flare pistol: how many flares
+      // magazine guns: "loaded | the rest" (e.g. "Hunting rifle · 4 | 16"); the flare pistol: how many flares
       if (id)
         this.ammoEl.textContent = GUNS[id].mag
           ? `${WEAPONS[id].name} · ${inMag} | ${ammo - inMag}${this.reload ? " · reloading" : ""}`

@@ -1,5 +1,5 @@
 /**
- * (daily) The pool of daily challenges: plain data, no DOM. Every template reads metrics of the achievement engine
+ * The pool of daily challenges: plain data, no DOM. Every template reads metrics of the achievement engine
  * (src/achievements/engine.ts) run with its own key set and snapshot, so progress is counted from when the day starts,
  * the way achievements count; a few metrics come from src/daily itself (deer_m, deer_thrown, packs_opened).
  *
@@ -27,7 +27,7 @@ export type Kind =
   | "cards"
   | "together"
   | "snow"
-  | "photo"; // (frosta) photo
+  | "photo"; // photo
 export type FlagKey = "tours" | "cards" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 
@@ -61,7 +61,7 @@ export interface Tpl {
     | "quests"
     | "hits"
     | "likes"
-    | "photos"; // (frosta) likes, photos
+    | "photos"; // likes, photos
   /** shown value = metric × scale (metres shown as km) */
   scale?: number;
   need?: FlagKey;
@@ -181,7 +181,7 @@ export const TEMPLATES: Tpl[] = [
   T("b_together", "bonus", "together", "Group Booking", "Go to a happening together with other players.", "t:together"),
   T("b_ping", "bonus", "together", "Pin Drop", "Drop a meet-up ping while online.", "t:ping"),
   T("b_runover", "bonus", "together", "Bumper Buddies", "Get run over by another player. Forgive them.", "t:pvp_car"),
-  // (frosta) Frostagram: the shared feed is online-only, so these live in the bonus tier (counted in src/player/frostafeed.ts)
+  // Frostagram: the shared feed is online-only, so these live in the bonus tier (counted in src/player/frostafeed.ts)
   T("b_fg_post", "bonus", "photo", "Pics or It Didn't Happen", "Post a photo to Frostagram. The fell is the star; you are the frame.", "fg_posts"),
   T("b_fg_likes", "bonus", "photo", "Small-Town Famous", "Collect {n} from other people on your Frostagram posts.", "fg_likes_in", [3], { unit: "likes" }),
   T("b_fg_like", "bonus", "photo", "Double-Tap Diplomacy", "Like {n} by other people on Frostagram.", "fg_liked", [5], { unit: "photos" }),
@@ -219,7 +219,7 @@ export function fmtN(t: Tpl, n: number): string {
     hits: "hit",
     likes: "like",
     photos: "photo",
-  }; // (frosta)
+  };
   const many: Record<string, string> = {
     lifts: "lifts",
     pistes: "different pistes",
@@ -235,7 +235,7 @@ export function fmtN(t: Tpl, n: number): string {
     hits: "hits",
     likes: "likes",
     photos: "photos",
-  }; // (frosta)
+  };
   return `${v} ${v === 1 ? one[u] : many[u]}`;
 }
 

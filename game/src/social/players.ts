@@ -1,5 +1,5 @@
 /**
- * (social) "Give to <player>": E next to another player (facing them) with something to hand over opens a short
+ * "Give to <player>": E next to another player (facing them) with something to hand over opens a short
  * list (your drink, one cigarette, the pack, €10 / €50); they get "Take … from X" on E for OFFER_S seconds.
  * Transfer: src/social/give.ts GiveNet over the quest relay (qid "give"), no worker change.
  * Not giveable on purpose: skis (rental contracts / ski theft heat / the lift pass logic hang on them: handing
@@ -44,7 +44,7 @@ export class PlayerGive {
       selfId: () => net.selfId,
       getState: d.getState,
       toast: d.toast,
-      cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }), // (bum) sim/bum.ts
+      cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }), // sim/bum.ts
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),
     });
     const prev = net.onQuest;

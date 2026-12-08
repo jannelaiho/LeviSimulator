@@ -1,4 +1,4 @@
-// (ride) Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
+// Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
 // RIDE_ENABLED, noon / sober / calm reindeer, a grown roadside reindeer around, plus the helpers the parts share.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot } from "../lib.mjs";

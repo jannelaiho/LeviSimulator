@@ -3,7 +3,7 @@ import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
 import { backAt, joinAt, nextAt } from "./toastQueue";
-import { sledSim } from "../sledhill/simHook"; // (sled) "Tobogganing" / "Tubing"
+import { sledSim } from "../sledhill/simHook"; // "Tobogganing" / "Tubing"
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -44,7 +44,7 @@ export class Hud {
   private speed: HTMLDivElement;
   private piste: HTMLDivElement;
   private prompt: HTMLDivElement;
-  /** (prompt2) when the prompt started fading out (0 = not fading) */
+  /** when the prompt started fading out (0 = not fading) */
   private promptOff = 0;
   private lockHint: HTMLDivElement;
   private toasts: HTMLDivElement;
@@ -94,14 +94,14 @@ export class Hud {
     this.toasts = el("div", "toasts", this.root);
   }
 
-  private lastMoney = NaN; // (minhud)
+  private lastMoney = NaN;
   private moneyUntil = 0;
-  private runTop = 0; // (skifun)
+  private runTop = 0;
   update(s: SimState, piste: PisteData | null, prompt: string, showLockHint: boolean): void {
     const st = s.stats;
     const p = s.player;
     if (this.root.classList.contains("pregame")) this.root.classList.remove("pregame");
-    setHTML(this.clock, clockString(s)); // (minhud) time only; the day is on the map (M)
+    setHTML(this.clock, clockString(s)); // time only; the day is on the map (M)
     const set = (k: string, v: number, label: string) => {
       this.bars[k].fill.style.width = `${Math.round(v)}%`;
       setText(this.bars[k].label, label);
@@ -115,7 +115,7 @@ export class Hud {
       this.heat.style.display = "";
       set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
-    // (minhud) the wallet plate shows for a few seconds when the amount changes, and at the start of a session
+    // the wallet plate shows for a few seconds when the amount changes, and at the start of a session
     const euros = Math.round(st.money);
     const nowM = performance.now();
     if (euros !== this.lastMoney) {
@@ -126,12 +126,12 @@ export class Hud {
     setText(this.money, `€${euros}`);
     const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0; // party tracker (sim/party.ts)
     setText(this.fun, pt ? `${pt} drink${pt === 1 ? "" : "s"} today` : "");
-    this.fun.style.display = "none"; // (minhud) the drinks counter is not HUD material (the intoxication bar says enough)
+    this.fun.style.display = "none"; // the drinks counter is not HUD material (the intoxication bar says enough)
     this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
 
     setText(
       this.mode,
-      (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) /* (sled) */ + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
+      (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
     );
     // top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
     if (p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
@@ -148,8 +148,8 @@ export class Hud {
     } else setHTML(this.piste, "");
     this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none"; // nothing to say on foot (minhud: or on a lift)
 
-    this.placeToasts(); // (fix3)
-    if (this.chatOpen) prompt = ""; // (fix3) typing a chat line: keys go to the chat, the prompt would sit on its input
+    this.placeToasts();
+    if (this.chatOpen) prompt = ""; // typing a chat line: keys go to the chat, the prompt would sit on its input
     if (prompt) {
       // keycap + hidden ":" (the text still reads "E: Enter" for tests / screen readers)
       setHTML(this.prompt, promptHtml(prompt));
@@ -157,7 +157,7 @@ export class Hud {
       this.prompt.style.opacity = "1";
       this.promptOff = 0;
     } else if (this.prompt.style.display === "block") {
-      // (prompt2) fade out (standing controls going quiet), then out of the layout
+      // fade out (standing controls going quiet), then out of the layout
       const t = performance.now();
       if (!this.promptOff) (this.promptOff = t), (this.prompt.style.opacity = "0");
       else if (t - this.promptOff > 380) {
@@ -172,11 +172,11 @@ export class Hud {
     if (!showLockHint) this.lockSince = 0;
     else if (!this.lockSince) this.lockSince = now;
     this.lockHint.style.display = showLockHint && now - this.lockSince < 5000 ? "block" : "none";
-    this.hint.style.display = now - this.shownAt < 15000 ? "" : "none"; // (minhud) was 60 s
+    this.hint.style.display = now - this.shownAt < 15000 ? "" : "none"; // was 60 s
   }
 
   /**
-   * (fix3) Toasts read like subtitles: one at a time, bottom centre above the prompt (style.css). Rules:
+   * Toasts read like subtitles: one at a time, bottom centre above the prompt (style.css). Rules:
    *   - nothing showing: it shows now. Something showing: it waits in line (FIFO; "after" ones behind the rest)
    *     and the one on screen is cut to its reading time (1.8 s + 25 ms a character), so a line never builds up.
    *   - urgent ("bad": police, damage, fines, errors) pre-empts: the one showing fades out at once.
@@ -184,7 +184,7 @@ export class Hud {
    */
   private queue: Toast[] = [];
   private placeT = 0;
-  /** (fix3) the toast slot steps over the social line, and narrows while chat lines sit at the bottom left */
+  /** the toast slot steps over the social line, and narrows while chat lines sit at the bottom left */
   private placeToasts(): void {
     const now = performance.now();
     const wheel = choiceUp();

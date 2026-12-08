@@ -1,5 +1,5 @@
 /**
- * (banks) Ploughed roadside snowbanks and wall drifts as physical ground (data: SimWorld.snowBankAt, built from
+ * Ploughed roadside snowbanks and wall drifts as physical ground (data: SimWorld.snowBankAt, built from
  * the bank meshes in src/world/snowBanks.ts). Plain TS, deterministic (rand(s) only).
  *
  *  - On foot: plough snow is packed but not solid, so boots sink in part of the way (bankSink) and you stand on

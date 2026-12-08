@@ -65,7 +65,7 @@ const feedLoaded = (p) =>
 const openFeed = async (p) => {
   if ((await p.evaluate(() => window.__levi.phone.app)) !== "feed") await key(p, "KeyG", "feed");
   return feedLoaded(p);
-}; // (frosta) online, Frostagram opens on the feed
+}; // online, Frostagram opens on the feed
 const postIds = (p) => p.evaluate(() => [...document.querySelectorAll(".fg-post")].map((e) => Number(e.dataset.id)));
 const sheetOpen = (p) => p.evaluate(() => window.__levi.phone.feed.sheetOpen);
 
@@ -76,7 +76,7 @@ await shot(B, "1_B_feed_empty");
 const before = await postIds(B);
 console.log("B feed before:", before.length, "older post(s);", await B.evaluate(() => document.querySelector(".fg-end")?.textContent));
 // A snaps + posts
-check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "feed")) && (await key(A, "KeyC", "selfie")), "A: phone → Frostagram feed → C: selfie camera"); // (frosta) feed first
+check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "feed")) && (await key(A, "KeyC", "selfie")), "A: phone → Frostagram feed → C: selfie camera"); // feed first
 await A.keyboard.press("Digit2"); // emote 2 for the photo
 await A.waitForTimeout(500);
 await A.keyboard.press("Space");
@@ -155,7 +155,7 @@ console.log(
   "B like:",
   await B.evaluate((sel) => document.querySelector(sel + " .fg-like").className + " " + document.querySelector(sel + " .fg-like span").textContent, card),
 );
-// (notif) the like is a phone notification now ("<nick> liked your photo"); the old toast only with notifications off
+// the like is a phone notification now ("<nick> liked your photo"); the old toast only with notifications off
 const likeToast = await until(
   A,
   () =>

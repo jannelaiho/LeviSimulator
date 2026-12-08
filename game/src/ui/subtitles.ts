@@ -1,5 +1,5 @@
 /**
- * (subtitles) GTA-style subtitle strip at the bottom centre of the screen. Every speech line in the game still
+ * GTA-style subtitle strip at the bottom centre of the screen. Every speech line in the game still
  * goes through `Bubbles.say()` (src/npc/talk.ts); Bubbles does the hearing-range check and shows the line over
  * the speaker, and offers the line here. This module decides what is shown (dedupe, ambient rate limit, at
  * most 3 lines, newest at the bottom) and owns the DOM strip. Timing (ttl / fade) is driven by the owning

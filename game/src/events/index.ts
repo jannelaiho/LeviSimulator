@@ -15,7 +15,7 @@
  *   events.prompt(state)                      HUD prompt near an event
  *   events.liftHold(state)                    true while a whiteout stops the lifts
  */
-import { wxPanelLines } from "../weather/runtime"; // (wx)
+import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -24,8 +24,8 @@ import type { World } from "../types";
 import { audio } from "../audio";
 import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
-import { TourBus } from "./bus"; // (busfix)
-import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
+import { TourBus } from "./bus";
+import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "./barWalk";
 import { eventMarkers } from "./markers";
@@ -56,7 +56,7 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule"; // (clock) seedDay / seedT
+import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule"; // seedDay / seedT
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
@@ -187,13 +187,13 @@ export class EventSystem {
   private entryBest = 0;
   /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
-  /** (social) "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
+  /** "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
   socialTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** (skis) SkiBuddy meeting point when the courier can't reach you (src/player/skiHire.ts): beacon + arrow like socialTarget */
+  /** SkiBuddy meeting point when the courier can't reach you (src/player/skiHire.ts): beacon + arrow like socialTarget */
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** (tours) where a booked tour starts (src/tours/index.ts): beacon + arrow like skiTarget, only while a ticket is held */
+  /** where a booked tour starts (src/tours/index.ts): beacon + arrow like skiTarget, only while a ticket is held */
   tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** (guide) "Show on map" from Visit Sirkka (src/guide): beacon + map marker + arrow like tourTarget, cleared on arrival */
+  /** "Show on map" from Visit Sirkka (src/guide): beacon + map marker + arrow like tourTarget, cleared on arrival */
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
@@ -211,7 +211,7 @@ export class EventSystem {
   private drawnPrev = new Map<string, { h: Happening; t: number; x: number; z: number }>();
   private linger = new Map<string, Linger>();
   private quiet = false;
-  /** (busfix) the tour bus happening (src/events/bus.ts) */
+  /** the tour bus happening (src/events/bus.ts) */
   readonly tour: TourBus;
 
   constructor(private o: EventOptions) {
@@ -227,7 +227,7 @@ export class EventSystem {
     g.add(this.props.group, this.flames.points, this.puffs.points, this.fireworks.points, this.aurora.mesh, this.storm.veil, this.beacons.group);
     o.scene.add(g);
     this.actors.brawl = o.npcs.brawl;
-    // (busfix) the tour bus: a solid scripted coach + passengers who walk (src/events/bus.ts)
+    // the tour bus: a solid scripted coach + passengers who walk (src/events/bus.ts)
     this.tour = new TourBus({
       world: o.world,
       npcs: o.npcs,
@@ -275,7 +275,7 @@ export class EventSystem {
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
       },
     });
-    // (sweepfix) Hold E in a slalom run / reindeer heat: give up (a DNF without standing still for 12 s)
+    // Hold E in a slalom run / reindeer heat: give up (a DNF without standing still for 12 s)
     registerAction({
       id: "event:giveup",
       priority: PRIORITY.event + 5,
@@ -331,7 +331,7 @@ export class EventSystem {
     }
     // mirror announcements into the chat so everyone online sees the same "📣" lines
     const net = this.o.net;
-    // (minhud) not any more: the chat is for people. The day's programme is on the map (M).
+    // not any more: the chat is for people. The day's programme is on the map (M).
     void net;
     // clean HUD: "📣 later today" announcements stay in the chat / map schedule, not as toasts
     for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
@@ -563,7 +563,7 @@ export class EventSystem {
           break;
         case "aurora":
           auroraOn = smooth((now - h.start) / 6) * smooth((h.end - now) / 6);
-          if (!indoors) this.auroraWatchers(h, p.x, p.z, camera); // (popin) camera: watchers only appear out of sight
+          if (!indoors) this.auroraWatchers(h, p.x, p.z, camera); // camera: watchers only appear out of sight
           break;
         case "storm":
           stormOn = smooth((now - h.start) / 8) * smooth((h.end - now) / 8);
@@ -572,14 +572,14 @@ export class EventSystem {
           this.torch(h, now, cam);
           break;
         case "bus":
-          break; // (busfix) src/events/bus.ts: this.tour.update below (it also runs after the happening's end)
+          break; // src/events/bus.ts: this.tour.update below (it also runs after the happening's end)
         case "sculpture":
           break; // drawn above
         default:
           if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
-    this.tour.update(dt, now, s, camera, list); // (busfix) the tour bus and its passengers
+    this.tour.update(dt, now, s, camera, list); // the tour bus and its passengers
     this.windDown(s, now, camera, dt);
     // pings + hotspots
     this.pings = this.pings.filter((q) => q.until > this.time);
@@ -589,28 +589,28 @@ export class EventSystem {
       this.beacons.add(q.x, gy, q.z, "📍", "ping", cam, true);
       this.targets.unshift({ key: `ping:${q.id}`, x: q.x, y: gy, z: q.z, label: `📍 ${q.nick} @ ${q.label}`, kind: "ping" });
     }
-    const so = this.socialTarget; // (social)
+    const so = this.socialTarget;
     if (so) {
       const gy = w.heightAt(so.x, so.z);
       eventMarkers.push({ x: so.x, z: so.z, icon: so.icon, label: so.label, active: true, kind: "ping" });
       this.beacons.add(so.x, gy, so.z, so.icon, "ping", cam, true);
       this.targets.unshift({ key: "social", x: so.x, y: gy, z: so.z, label: `${so.icon} ${so.label}`, kind: "ping" });
     }
-    const sk = this.skiTarget; // (skis)
+    const sk = this.skiTarget;
     if (sk) {
       const gy = w.heightAt(sk.x, sk.z);
       eventMarkers.push({ x: sk.x, z: sk.z, icon: sk.icon, label: sk.label, active: true, kind: "ping" });
       this.beacons.add(sk.x, gy, sk.z, sk.icon, "ping", cam, true);
       this.targets.unshift({ key: "skis", x: sk.x, y: gy, z: sk.z, label: `${sk.icon} ${sk.label}`, kind: "ping" });
     }
-    const tt = this.tourTarget; // (tours)
+    const tt = this.tourTarget;
     if (tt) {
       const gy = w.heightAt(tt.x, tt.z);
       eventMarkers.push({ x: tt.x, z: tt.z, icon: tt.icon, label: tt.label, active: true, kind: "ping" });
       this.beacons.add(tt.x, gy, tt.z, tt.icon, "ping", cam, true);
       this.targets.unshift({ key: "tour", x: tt.x, y: gy, z: tt.z, label: `${tt.icon} ${tt.label}`, kind: "ping" });
     }
-    const gt = this.guideTarget; // (guide)
+    const gt = this.guideTarget;
     if (gt) {
       const gy = w.heightAt(gt.x, gt.z);
       eventMarkers.push({ x: gt.x, z: gt.z, icon: gt.icon, label: gt.label, active: true, kind: "ping" });
@@ -636,13 +636,13 @@ export class EventSystem {
     // HUD: arrow + panel
     const pick = this.pickTarget(p.x, p.z);
     this.tracked = pick;
-    this.beacons.end(indoors || paused ? null : pick); // (markers) relevance filter needs the tracked target
-    // (markers) edge arrow: only the tracked target, fading out by ~800 m (race pillars always); none in menus / games
+    this.beacons.end(indoors || paused ? null : pick); // relevance filter needs the tracked target
+    // edge arrow: only the tracked target, fading out by ~800 m (race pillars always); none in menus / games
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;
     let arrowA = 1;
     const mk = markerMode();
     if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour" && arrowT.key !== "guide") {
-      // (guide) a picked activity is led to from anywhere too (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
+      // a picked activity is led to from anywhere too (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
       arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
       if (arrowA <= 0.01) arrowT = null;
     }
@@ -656,8 +656,8 @@ export class EventSystem {
       const bet = (s as SimState & { happenings?: { bet?: { deer: number; amount: number } | null } }).happenings?.bet;
       if (bet) extra.push(`Your bet: €${bet.amount} on ${REINDEER[bet.deer]}`);
       if (this.rules.liftHold(now)) extra.push("⚠️ Lifts on hold (whiteout)");
-      extra.push(...wxPanelLines()); // (wx) (season) today / tomorrow's weather, lift closures, the season
-      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift); // (clock) weekday of the shared world day
+      extra.push(...wxPanelLines()); // today / tomorrow's weather, lift closures, the season
+      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift); // weekday of the shared world day
     }
     const ms = performance.now() - t0;
     this.ms += (ms - this.ms) * 0.05;
@@ -786,13 +786,13 @@ export class EventSystem {
     if (!this.targets.length) return null;
     const race = this.targets.find((t) => t.key === "race");
     if (race) return race;
-    const soc = this.targets.find((t) => t.key === "social"); // (social) the player just accepted it
+    const soc = this.targets.find((t) => t.key === "social"); // the player just accepted it
     if (soc && this.targetIdx < 0) return Math.hypot(soc.x - px, soc.z - pz) < 8 ? null : soc;
-    const ski = this.targets.find((t) => t.key === "skis"); // (skis) SkiBuddy meeting point
+    const ski = this.targets.find((t) => t.key === "skis"); // SkiBuddy meeting point
     if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
-    const tour = this.targets.find((t) => t.key === "tour"); // (tours) the start of the tour you booked
+    const tour = this.targets.find((t) => t.key === "tour"); // the start of the tour you booked
     if (tour && this.targetIdx < 0) return Math.hypot(tour.x - px, tour.z - pz) < 6 ? null : tour;
-    const gd = this.targets.find((t) => t.key === "guide"); // (guide) the activity picked in Visit Sirkka
+    const gd = this.targets.find((t) => t.key === "guide"); // the activity picked in Visit Sirkka
     if (gd && this.targetIdx < 0) return Math.hypot(gd.x - px, gd.z - pz) < 6 ? null : gd;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
     // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
@@ -800,7 +800,7 @@ export class EventSystem {
     if (quest) return Math.hypot(quest.x - px, quest.z - pz) < 6 ? null : quest;
     const ping = this.targets.find((t) => t.kind === "ping");
     if (ping) return ping;
-    // (minhud) no automatic arrow to happenings: you pick one on the map (M) if you want to be led there
+    // no automatic arrow to happenings: you pick one on the map (M) if you want to be led there
     return null;
   }
 
@@ -1223,7 +1223,7 @@ export class EventSystem {
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
   }
 
-  /** (solid2) how far out from the foam venue's door its banner stands (off any road) */
+  /** how far out from the foam venue's door its banner stands (off any road) */
   private foamBanner: number | undefined;
   private foam(h: Happening, now: number): void {
     const v = this.P.foam!;
@@ -1244,7 +1244,7 @@ export class EventSystem {
       const a = i * 1.7;
       this.puffs.add(cx + Math.cos(a) * 4 * k, y0 + 1 + k * 6, cz + Math.sin(a) * 4 * k, 0.35, 1, 1, 1, 0.8 * (1 - k));
     }
-    // (solid2) the banner's poles are solid and NPC traffic does not dodge: nearer the door when a pole would stand on a road
+    // the banner's poles are solid and NPC traffic does not dodge: nearer the door when a pole would stand on a road
     const by = yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2;
     const bd = (this.foamBanner ??= (() => {
       for (const d of [6, 5, 4, 3, 2.2]) {
@@ -1489,7 +1489,7 @@ export class EventSystem {
     if (S.door >= 0 && !coming) S.door = -1; // all out and in their places: on the shared clock from here
     const x = S.x,
       z = S.z;
-    const ce = celebOf(seedDay(h)); // (clock)
+    const ce = celebOf(seedDay(h));
     this.chant(
       h.id,
       [`It's ${ce.name.split(" ")[0]}!!`, "Can I get a selfie?!", "Sign my helmet!", "I'm your biggest fan (since today)", "Ho-hoo, autograph!"],
@@ -1809,7 +1809,7 @@ export class EventSystem {
     void now;
   }
 
-  // (popin) Aurora watchers used to be re-placed 10-30 m around the player every time you crossed a 60 m cell: in a
+  // Aurora watchers used to be re-placed 10-30 m around the player every time you crossed a 60 m cell: in a
   // car that was a fresh group popping up in plain view every few seconds. Now each 60 m cell has its own fixed
   // spots (on roads, seeded by the cell); the cells around you are lit up only while their spots are out of sight
   // (or beyond draw distance), and are let go with hysteresis (their watchers walk off and vanish unseen: Actors).

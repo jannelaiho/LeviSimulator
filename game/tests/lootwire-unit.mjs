@@ -1,4 +1,4 @@
-// (loot) Node unit checks for the found-weapon wire: flags bits 16..19 (look-alike) + 25..28 (extension) + 29 (headlamp),
+// Node unit checks for the found-weapon wire: flags bits 16..19 (look-alike) + 25..28 (extension) + 29 (headlamp),
 // ["X"] / ["T"] full index vs look-alike, and what an older client / older server sees.
 //   node tests/lootwire-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // src/combat/weapons.ts imports without extensions, so it is bundled in memory with esbuild (a vite dependency).

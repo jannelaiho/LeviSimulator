@@ -1,5 +1,5 @@
 /**
- * (wheelkeys) One key per visible slot, for the radial wheels, the choice wheel and the phone home screen.
+ * One key per visible slot, for the radial wheels, the choice wheel and the phone home screen.
  *
  *   slotKey(i)        the key label of entry i: "1".."9", then "0" for the 10th; past ten a letter from `letters` (or "")
  *   keyIndex(code)    the inverse for a KeyboardEvent.code: Digit1 → 0 … Digit9 → 8, Digit0 → 9, letters → 10+

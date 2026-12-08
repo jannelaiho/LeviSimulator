@@ -1,5 +1,5 @@
 /**
- * (moose) Moose (hirvi). Far more common than bears: a cow with her calf, or a lone animal, browsing birch
+ * Moose (hirvi). Far more common than bears: a cow with her calf, or a lone animal, browsing birch
  * and willow along forest edges and river valleys, and crossing roads (mostly at dusk / dawn) in front of
  * whoever is driving. Modelled on src/npc/bear.ts (behaviour, spawning, mesh, minimap blips); the game glue
  * (player speed, vehicle, horn, loud emotes, toasts, the car-crash side of a collision) is src/player/mooseGlue.ts.
@@ -16,18 +16,18 @@
  * Local NPCs only (no network state). No per-frame allocations.
  */
 import * as THREE from "three";
-import { rollWeight } from "./gameWeight"; // (scores) a weight per animal
+import { rollWeight } from "./gameWeight"; // a weight per animal
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
-import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // (solid) turns along walls / fences, stays off the lake ice
+import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // turns along walls / fences, stays off the lake ice
 import { RoadNet } from "./roads";
 import type { Vehicles } from "./vehicles";
 import { audio } from "../audio";
-import { wx } from "../weather/state"; // (wx) wildlife takes cover in a blizzard
+import { wx } from "../weather/state"; // wildlife takes cover in a blizzard
 
 // ---------------------------------------------------------------- tuning
 
@@ -64,16 +64,16 @@ export interface MooseSense {
 }
 
 /** Story beats (one-line toasts in the glue). */
-export type MooseEvent = "sight" | "road" | "agitated" | "charge" | "bluff" | "outran" | "kick" | "calmLeave" | "scared" | "hurt" | "carHit" | "killed"; // (hunt) killed
+export type MooseEvent = "sight" | "road" | "agitated" | "charge" | "bluff" | "outran" | "kick" | "calmLeave" | "scared" | "hurt" | "carHit" | "killed"; // killed
 
-type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "kick" | "leave" | "flee" | "down" | "stumble" | "killed"; // (hunt) killed: lies there for good
-/** (hunt) weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
+type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "kick" | "leave" | "flee" | "down" | "stumble" | "killed"; // killed: lies there for good
+/** weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
 export const MOOSE_KILL = 9;
 
 export interface Moose extends Body, NavMem {
-  // (solid) + steering memory
+  // + steering memory
   active: boolean;
-  /** (hunt) weapon damage taken (>= MOOSE_KILL: dead) */
+  /** weapon damage taken (>= MOOSE_KILL: dead) */
   wound: number;
   state: State;
   st: number;
@@ -82,7 +82,7 @@ export interface Moose extends Body, NavMem {
   phase: number;
   /** body scale (calf ~0.72) */
   scale: number;
-  /** (scores) this animal's weight, kg (src/npc/gameWeight.ts); it sets the scale: a big bull looks big */
+  /** this animal's weight, kg (src/npc/gameWeight.ts); it sets the scale: a big bull looks big */
   kg: number;
   calf: boolean;
   /** 0 = antlerless (cow, or a bull that has shed), 1 = spikes, 2 = small forks */
@@ -628,7 +628,7 @@ export class MooseHerd {
     m.v = 0;
     m.calf = calf;
     m.scale = calf ? 0.72 : r.range(0.95, 1.05);
-    // (scores) every moose has its own weight (a cow or a calf here; spawnAt re-rolls a bull), and the size follows it
+    // every moose has its own weight (a cow or a calf here; spawnAt re-rolls a bull), and the size follows it
     const w = rollWeight(calf ? "mooseCalf" : "mooseCow");
     m.kg = w.kg;
     m.scale = calf ? 0.72 * (1 + (w.size - 1) * 0.5) : 1 + (w.size - 1) * 0.7;
@@ -637,7 +637,7 @@ export class MooseHerd {
     m.antlers = 0;
     m.lead = m.young = null;
     m.agit = 0;
-    m.wound = 0; // (hunt)
+    m.wound = 0;
     m.rear = m.roll = m.earBack = m.hackle = m.headYaw = m.headPitch = 0;
     m.kickT = -1;
     m.lastD = 1e9;
@@ -673,7 +673,7 @@ export class MooseHerd {
       // December: older bulls have dropped their antlers; young bulls may still carry small spikes / forks
       const roll = this.rng.next();
       a.antlers = roll < 0.45 ? 0 : roll < 0.75 ? 1 : 2;
-      // (scores) a bull: heavier, and as big as its weight (was: scale * 1.03)
+      // a bull: heavier, and as big as its weight (was: scale * 1.03)
       const w = rollWeight("mooseBull");
       a.kg = w.kg;
       a.scale = 1.03 * (1 + (w.size - 1) * 0.8);
@@ -823,16 +823,16 @@ export class MooseHerd {
   // ------------------------------------------------------------ hits
 
   private struck(m: Moose, dmg: number, fx: number, fz: number, weapon: boolean): void {
-    if (!m.active || m.state === "killed" || (m.state === "down" && !weapon)) return; // (hunt) a moose that's down can still be shot
-    if (m.state === "flee" && !(weapon && dmg >= 1)) return; // (hunt) a fleeing moose can still be shot
+    if (!m.active || m.state === "killed" || (m.state === "down" && !weapon)) return; // a moose that's down can still be shot
+    if (m.state === "flee" && !(weapon && dmg >= 1)) return; // a fleeing moose can still be shot
     audio.play("groan", m, { gain: 0.8, pitch: 0.5 });
-    // (hunt) enough and it goes down for good (a hunt with a permit: src/player/hunting.ts decides if that was legal)
+    // enough and it goes down for good (a hunt with a permit: src/player/hunting.ts decides if that was legal)
     if (weapon) m.wound += dmg;
     if (m.wound >= MOOSE_KILL) {
       this.kill(m);
       return;
     }
-    if (m.state === "down") return; // (hunt) it's getting up anyway
+    if (m.state === "down") return; // it's getting up anyway
     if (weapon && dmg >= 2) {
       m.x += fx * Math.min(0.3, dmg * 0.05);
       m.z += fz * Math.min(0.3, dmg * 0.05);
@@ -847,7 +847,7 @@ export class MooseHerd {
     else this.setState(m, "agitated");
   }
 
-  /** (hunt) it dies: down on its side and stays there */
+  /** it dies: down on its side and stays there */
   kill(m: Moose): void {
     if (m.state === "killed") return;
     m.kickT = -1;
@@ -925,7 +925,7 @@ export class MooseHerd {
       // one encounter at a time on the clock (a second group only shows up while the first is leaving / far)
       let near = 0;
       for (const m of this.list) if (m.active && !m.calf && Math.hypot(m.x - c.px, m.z - c.pz) < 150) near++;
-      if (near === 0) this.wildT += dt * rate * wx.wildlife; // (wx)
+      if (near === 0) this.wildT += dt * rate * wx.wildlife;
       if (this.wildT >= this.nextT) {
         if (this.trySpawn(c, twilight)) {
           this.wildT = 0;
@@ -1037,7 +1037,7 @@ export class MooseHerd {
     } else {
       switch (m.state) {
         case "killed": {
-          // (hunt) lies where it fell; gone eventually, out of sight
+          // lies where it fell; gone eventually, out of sight
           if (m.st > 900 || (m.st > 150 && d > 130 && unseen(c, m.x, m.y, m.z))) this.retire(m);
           break;
         }
@@ -1243,7 +1243,7 @@ export class MooseHerd {
           hp = -0.1;
           ear = 0.6;
           if (m.wound >= 3) {
-            // (hunt) hit hard: it doesn't get far; slows, stops, stands with its head low (the follow-up shot)
+            // hit hard: it doesn't get far; slows, stops, stands with its head low (the follow-up shot)
             want = m.st < 3 ? 5 : m.st < 6 ? 2 : 0;
             hp = 0.3;
             if (m.st > 40) this.setState(m, "leave");
@@ -1299,7 +1299,7 @@ export class MooseHerd {
     const k = (rate: number) => Math.min(1, dt * rate);
     const kicking = m.state === "kick";
     m.rear += ((kicking ? (m.kickT < 0.6 ? 1 : 0.3) : 0) - m.rear) * k(kicking ? 6 : 4);
-    const flat = m.state === "down" || m.state === "killed"; // (hunt)
+    const flat = m.state === "down" || m.state === "killed";
     m.roll += ((flat ? 1 : 0) - m.roll) * k(flat ? 7 : 1.6);
     m.headPitch += (hp - m.headPitch) * k(3);
     m.headYaw += (hy - m.headYaw) * k(2.5);
@@ -1307,7 +1307,7 @@ export class MooseHerd {
     m.hackle += (hack - m.hackle) * k(3);
 
     if (m.state === "down" || m.state === "killed") return;
-    // (solid) rounding a building / fence it ran into: head along it for a moment
+    // rounding a building / fence it ran into: head along it for a moment
     if (want > 0 && navBusy(m)) {
       face = navFace(m, face, dt);
       if (navBusy(m)) turn = Math.max(turn, 4);
@@ -1357,7 +1357,7 @@ export class MooseHerd {
   };
   private move(c: Ctx, m: Moose, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
-    // (solid) was World.collide alone (a bare push-out: it slid along a wall while facing it). animalMove is the same
+    // was World.collide alone (a bare push-out: it slid along a wall while facing it). animalMove is the same
     // collision plus the memory navFace() steers by, and keeps a moose off the lake ice. Trunks as before, below.
     const ox = m.x,
       oz = m.z;

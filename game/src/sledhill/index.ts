@@ -1,5 +1,5 @@
 /**
- * (sled) The sled hill glue: builds the hill (src/sledhill/models.ts) and its people (npc.ts), and lets the player
+ * The sled hill glue: builds the hill (src/sledhill/models.ts) and its people (npc.ts), and lets the player
  * take a toboggan or a snow tube from the rack, carry it anywhere, sit on it anywhere and ride it.
  *
  * Riding is sim mode "ski" with p.butt (so the HUD, the wire's F.seated, impacts with people / trees / remote players
@@ -431,7 +431,7 @@ export class SledHill {
     const r = this.ride;
     if (!r || r.passenger || r.behind != null || r.sled.kind !== TOBOGGAN || s.player.speed > 0.6 || this.race) return null;
     if (!onSite(s.player.x, s.player.z) || sOf(s.player.x, s.player.z) > GATE_S + 6) return null;
-    const k = this.npc.hitchhiker(s.player.x, s.player.z, 4.5, true); // (freeze) the nearest kid, not the nearest person
+    const k = this.npc.hitchhiker(s.player.x, s.player.z, 4.5, true); // the nearest kid, not the nearest person
     return k && k.kid && !k.race ? k : null;
   }
   private raceLane(s: SimState): number {

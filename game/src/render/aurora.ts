@@ -51,7 +51,7 @@ export class Aurora {
           float a = mix(curtain.x, curtain.y, u) + 0.06 * sin(t * 0.7 + k);
           float fold = sin(u * shape.y * 6.2832 + t * 1.3) * 0.7 + sin(u * shape.y * 15.0 - t * 2.1 + k) * 0.3;
           #if !defined(AURORA_LOW) && defined(AURORA_STYLE)
-          fold = fold * 1.25 + 0.35 * sin(u * 3.1 - t * 0.5 + k); // (style) bigger, slower S-curves
+          fold = fold * 1.25 + 0.35 * sin(u * 3.1 - t * 0.5 + k); // bigger, slower S-curves
           #endif
           float rr = ${R.toFixed(1)} * (1.0 + shape.x * fold);
           float e = curtain.z + sin(u * 5.0 + k * 2.0 + t * 0.4) * 0.025 + v * curtain.w;
@@ -95,7 +95,7 @@ export class Aurora {
           #if defined(AURORA_LOW) || !defined(AURORA_STYLE)
           float edge0 = 0.03 + 0.07 * n1(x * 3.0 + t * 0.15);
           #else
-          float edge0 = 0.03 + 0.06 * n1(x * 1.2 + t * 0.1); // (style) a smoother, flowing lower hem
+          float edge0 = 0.03 + 0.06 * n1(x * 1.2 + t * 0.1); // a smoother, flowing lower hem
           #endif
           float vert = smoothstep(edge0 - 0.03, edge0 + 0.02, v) * exp(-(v - edge0) * 2.4);
           float lower = exp(-max(v - edge0, 0.0) * 14.0); // the bright bottom rim
@@ -109,7 +109,7 @@ export class Aurora {
           vec3 col = mix(green, violet, smoothstep(0.25, 0.85, v));
           col = mix(col, vec3(0.65, 1.0, 0.75), lower * 0.5);
           #else
-          // (style) colour in soft posterised bands: mint hem, green body, teal, then violet crown
+          // colour in soft posterised bands: mint hem, green body, teal, then violet crown
           vec3 col = mix(vec3(0.55, 1.0, 0.78), green, smoothstep(0.1, 0.16, v - edge0));
           col = mix(col, vec3(0.1, 0.85, 0.75), smoothstep(0.34, 0.42, v));
           col = mix(col, violet, smoothstep(0.58, 0.7, v));

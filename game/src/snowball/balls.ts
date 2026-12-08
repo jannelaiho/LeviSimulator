@@ -1,5 +1,5 @@
 /**
- * (snowball) Flying snowballs: a point mass with quadratic air drag (relative to the wind) and gravity,
+ * Flying snowballs: a point mass with quadratic air drag (relative to the wind) and gravity,
  * integrated with a fixed step from its launch instant on the shared clock. Every client that knows the launch
  * (point, velocity, time) flies exactly the same arc at the same instant (a late message just catches up), so
  * two screens agree on where the ball is. Collisions are checked every step against the local player, the other

@@ -4,7 +4,7 @@
  */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
-import { drawSkiPois } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
+import { drawSkiPois } from "./skiPois"; // rental huts + SkiBuddy courier
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 
@@ -48,7 +48,7 @@ export class TrailMap {
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   /** side panel slot for the "Today in Levi" schedule (src/events mirrors its panel here) */
   readonly schedule: HTMLDivElement;
-  /** (guide) activity start points from Visit Sirkka (src/guide): small badges, the name on hover / tap */
+  /** activity start points from Visit Sirkka (src/guide): small badges, the name on hover / tap */
   guidePois: () => { x: number; z: number; icon: string; name: string }[] = () => [];
   private poiHover = -1;
 
@@ -70,7 +70,7 @@ export class TrailMap {
       (["novice", "easy", "intermediate", "advanced"] as const)
         .map((d) => `<span><span class="dot" style="background:${DIFFICULTY_COLOR[d]}"></span> ${d}</span>`)
         .join("") +
-      `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // (xc) latu legend
+      `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // latu legend
     const wrap = document.createElement("div");
     wrap.style.position = "relative";
     const zoomBox = document.createElement("div");
@@ -157,7 +157,7 @@ export class TrailMap {
       }
     });
     this.canvas.addEventListener("pointermove", (e) => {
-      // (guide) hover names for the activity badges
+      // hover names for the activity badges
       if (this.drag?.moved) return;
       const i = this.poiAt(e.offsetX, e.offsetY);
       if (i !== this.poiHover) {
@@ -221,7 +221,7 @@ export class TrailMap {
         c.stroke();
       }
     }
-    // (xc) cross-country tracks (latu): dashed blue, lit sections brighter; kota + course start dots
+    // cross-country tracks (latu): dashed blue, lit sections brighter; kota + course start dots
     {
       const net = xcNet(this.f);
       if (XC_ENABLED) {
@@ -249,7 +249,7 @@ export class TrailMap {
         };
         if (net.course) dot(net.course.start.x, net.course.start.z, "#ff7a1a");
         if (net.kota) dot(net.kota.x, net.kota.z, "#c98a4b");
-      } // (xc) XC_ENABLED
+      } // XC_ENABLED
     }
     for (const l of this.f.lifts) {
       path(l.points, false);
@@ -351,8 +351,8 @@ export class TrailMap {
     }
 
     drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
-    drawSkiPois(c, (x, z) => this.toScreen(x, z), 1, S, S, { labels: this.span < 1400, size: this.span > 2500 ? 4.5 : 6 }); // (skis)
-    this.drawGuidePois(c, S); // (guide)
+    drawSkiPois(c, (x, z) => this.toScreen(x, z), 1, S, S, { labels: this.span < 1400, size: this.span > 2500 ? 4.5 : 6 });
+    this.drawGuidePois(c, S);
 
     // other players: a dot in their jacket colour with the nickname (faded when indoors)
     c.font = `700 13px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
@@ -396,7 +396,7 @@ export class TrailMap {
     c.restore();
   }
 
-  /** (guide) index of the activity badge under a canvas point, -1 = none */
+  /** index of the activity badge under a canvas point, -1 = none */
   private poiAt(mx: number, my: number): number {
     const ps = this.guidePois();
     let bi = -1,
@@ -409,7 +409,7 @@ export class TrailMap {
     return bi;
   }
 
-  /** (guide) dark rounded badges with the activity glyph; the hovered / tapped one gets its name */
+  /** dark rounded badges with the activity glyph; the hovered / tapped one gets its name */
   private drawGuidePois(c: CanvasRenderingContext2D, S: number): void {
     const ps = this.guidePois();
     if (!ps.length) return;
@@ -447,7 +447,7 @@ export class TrailMap {
   }
 
   private click(mx: number, my: number): void {
-    const gi = this.poiAt(mx, my); // (guide) a tap on an activity badge shows its name (touch has no hover)
+    const gi = this.poiAt(mx, my); // a tap on an activity badge shows its name (touch has no hover)
     if (gi >= 0) {
       this.poiHover = gi;
       this.redraw();

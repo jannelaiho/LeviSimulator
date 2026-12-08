@@ -1,8 +1,8 @@
-// (intro2) Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
+// Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
 // rails, filmed with the game's own renderer (post, grade, shadows), people, vehicles, reindeer, sky and music.
 // Usage: await playIntro({ renderer, scene, world, container, gfx }); it owns the render loop until it resolves.
 // Skip: Space / Esc / Enter or any tap / click, at any moment.
-// (intro3) Faster and louder: ~43 s cut on a 145 bpm beat grid (src/intro/score.ts), in by plane, then drinking,
+// Faster and louder: ~43 s cut on a 145 bpm beat grid (src/intro/score.ts), in by plane, then drinking,
 // shooting and fighting (src/intro/mayhem.ts); shots can carry screen effects (drunk blur, black-out, a flash).
 import type * as THREE from "three";
 import type { World } from "../types";
@@ -60,7 +60,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   // hide what the caller asked for, plus anything that looks like NPCs / traffic (they'd wander into shots)
   const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
   // (event beacons, event props, quest props and minigame figures are part of the live game, not the film)
-  // (intro2) also the live tours' moving parts (src/tours/view.ts) and the floating card packs (the film draws its own)
+  // also the live tours' moving parts (src/tours/view.ts) and the floating card packs (the film draws its own)
   const HIDE =
     /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
   scene.traverse((o) => {
@@ -68,7 +68,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   });
   const hidden = [...toHide].map((o) => [o, o.visible] as const);
   for (const [o] of hidden) o.visible = false;
-  // (intro2) the game's speaker button / panel: not usable mid-intro (a tap skips; N still mutes), so out of the shot
+  // the game's speaker button / panel: not usable mid-intro (a tap skips; N still mutes), so out of the shot
   const chrome = [...document.querySelectorAll<HTMLElement>(".snd-btn, .snd-panel")].map((el) => [el, el.style.visibility] as const);
   for (const [el] of chrome) el.style.visibility = "hidden";
   // the shared weather (render/weather.ts) is set per shot and put back at the end (main sets it every frame anyway)
@@ -91,7 +91,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const introAudioLog: [number, number, number][] = [];
   const W = window as { __introT?: number; __introSeek?: number };
   if (dbg) {
-    // (intro2) offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
+    // offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
     const cues = stage.cues.map((c) => ({ ...c })),
       segs = stage.music.slice(),
       list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
@@ -100,7 +100,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       __introLevels: () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score)),
     });
   }
-  // (intro3) the drunk screen (the look of src/player/effects.ts: a CSS filter on the canvas + a double-vision ghost)
+  // the drunk screen (the look of src/player/effects.ts: a CSS filter on the canvas + a double-vision ghost)
   const gl = renderer.domElement;
   const savedFilter = gl.style.filter;
   let lastFilter = "";
@@ -213,7 +213,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       else if (dbg && typeof W.__introSeek === "number") T = W.__introSeek;
       else {
         T += dt;
-        // (intro2) slave the picture to the sound: ease towards the audio clock (re-anchors above 0.25 s)
+        // slave the picture to the sound: ease towards the audio clock (re-anchors above 0.25 s)
         const h = audio?.heardT();
         if (h != null && Math.abs(h - T) < 0.25 && endAt < 0) T += Math.max(-0.5 * dt, Math.min(0.5 * dt, (h - T) * 0.15)); // never backwards
       }
@@ -246,7 +246,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       world.update(dt, cam);
       if (gfx) {
         gfx.update(dt, focus, false); // shadow cadence follows real frames without letting the intro select a quality tier
-        capFog(scene); // (mobile) phone budget, no-ops on desktop
+        capFog(scene); // phone budget, no-ops on desktop
         distanceCull(scene, cam);
         gfx.render(scene, cam, true);
         restoreCull();
@@ -268,13 +268,13 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     cam.position.set(0, 1000, 0);
     cam.updateMatrixWorld();
     const compiled = renderer.compileAsync ? renderer.compileAsync(stage.root, cam, scene) : Promise.resolve();
-    // (intro2) wait at most 300 ms: the first shots' few programs are in by then (the fade-in covers the rest),
+    // wait at most 300 ms: the first shots' few programs are in by then (the fade-in covers the rest),
     // and the later shots' keep compiling in the background
     Promise.race([compiled, new Promise((r) => setTimeout(r, 300))])
       .catch(() => undefined)
       .then(() => {
         stage.hideAll();
-        // (intro2) the card beat's frame + one card image: fetched in the background once the film is running
+        // the card beat's frame + one card image: fetched in the background once the film is running
         if (stage.cardBeat) setTimeout(() => void loadCard(overlay, () => done, dbg), 400);
         if (dbg) console.info("[intro] start after", Math.round(performance.now() - t0ms), "ms; sound", audio ? (audio.running ? "on" : "suspended") : "off");
         raf = requestAnimationFrame(frame);
@@ -282,7 +282,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   });
 }
 
-/** (intro2) The card shown in the pack beat: a legendary Fell & Frost card in a golden finish. */
+/** The card shown in the pack beat: a legendary Fell & Frost card in a golden finish. */
 const CARD_ID = "bufo-skiing";
 const CARD_FINISH = 2; // golden (src/cards/odds.ts FINISHES)
 

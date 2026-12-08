@@ -1,5 +1,5 @@
 /**
- * (snowball) Snow forts for the Lumisota arena: two low walls of packed-snow blocks facing each other, a flag
+ * Snow forts for the Lumisota arena: two low walls of packed-snow blocks facing each other, a flag
  * behind each and a snow pile for ammo. Drawn through the happenings' instanced prop batches (src/events/props.ts
  * InstBatch); the bottom row is solid for walkers (src/world/thinSolids.ts setThinSolids, merged per wall run).
  * Snowballs knock chunks off: a block that's hit hard enough breaks, the blocks above it lose their support and
@@ -61,7 +61,7 @@ export interface FortSite {
 
 const _v = new THREE.Vector3();
 
-/** (lumifix) seconds the forts take to slump into the snow after a match */
+/** seconds the forts take to slump into the snow after a match */
 const SINK_S = 3;
 
 export class Forts {
@@ -72,7 +72,7 @@ export class Forts {
   private extras: THREE.Group = new THREE.Group();
   private flags: THREE.Group[] = [];
   private solidsKey = "";
-  /** (lumifix) match over: seconds the forts have been sinking into the snow (-1 = standing) */
+  /** match over: seconds the forts have been sinking into the snow (-1 = standing) */
   private sinkT = -1;
   /** test counters */
   readonly stats = { hits: 0, broke: 0 };
@@ -147,7 +147,7 @@ export class Forts {
   /** build (or rebuild) both forts at an arena */
   build(site: FortSite): void {
     this.site = site;
-    this.sinkT = -1; // (lumifix)
+    this.sinkT = -1;
     this.extras.position.y = 0;
     this.blocks.length = 0;
     const p = [0, 0];
@@ -193,7 +193,7 @@ export class Forts {
     return { fort, u, w, row, side, x, y: g + BH / 2 + row * BH - 0.04, z, yaw, hp: 1, fall: -1, vx: 0, vy: 0, vz: 0, rx: x, ry: g, rz: z, spin: 0, col };
   }
 
-  /** (lumifix) match over: the forts, flags and piles slump into the snow over SINK_S, then clear() */
+  /** match over: the forts, flags and piles slump into the snow over SINK_S, then clear() */
   sinkAway(): void {
     if (!this.site || this.sinkT >= 0) return;
     this.sinkT = 0;
@@ -203,7 +203,7 @@ export class Forts {
   /** take the forts down (match over) */
   clear(): void {
     this.site = null;
-    this.sinkT = -1; // (lumifix)
+    this.sinkT = -1;
     this.extras.position.y = 0;
     this.blocks.length = 0;
     this.extras.visible = false;
@@ -235,7 +235,7 @@ export class Forts {
   /** a ball at (x, y, z) radius r against standing blocks: block index or -1, n = outward normal */
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number {
     const s = this.site;
-    if (this.sinkT >= 0) return -1; // (lumifix) sinking: no longer a wall
+    if (this.sinkT >= 0) return -1; // sinking: no longer a wall
     if (!s || Math.abs(x - s.x) > FORT_D + 6 || Math.abs(z - s.z) > FORT_D + 6) return -1;
     for (let i = 0; i < this.blocks.length; i++) {
       const b = this.blocks[i];
@@ -302,7 +302,7 @@ export class Forts {
 
   /** per frame: falling chunks, the instanced draw (only near), solids */
   update(dt: number, camX: number, camZ: number): void {
-    // (lumifix) sinking away after the match: everything drops ~1.6 m into the snow, then the forts are gone
+    // sinking away after the match: everything drops ~1.6 m into the snow, then the forts are gone
     let drop = 0;
     if (this.sinkT >= 0) {
       this.sinkT += dt;
@@ -320,7 +320,7 @@ export class Forts {
     if (s && near) {
       for (const b of this.blocks) {
         if (b.fall < 0) {
-          this.batch.add(b.x, b.y - drop, b.z, b.yaw); // (lumifix) drop
+          this.batch.add(b.x, b.y - drop, b.z, b.yaw); // drop
           continue;
         }
         b.fall += dt;
@@ -350,7 +350,7 @@ export class Forts {
     this.chunks.end();
     if (this.extras.visible !== (!!s && near)) this.extras.visible = !!s && near;
     // walkers: the bottom row, merged into runs along each wall
-    if (this.sinkT >= 0) return; // (lumifix) no walls while sinking (cleared in sinkAway)
+    if (this.sinkT >= 0) return; // no walls while sinking (cleared in sinkAway)
     const key = s && near ? this.blocks.map((b) => (b.fall < 0 && b.row === 0 ? 1 : 0)).join("") : "";
     if (key !== this.solidsKey) {
       this.solidsKey = key;

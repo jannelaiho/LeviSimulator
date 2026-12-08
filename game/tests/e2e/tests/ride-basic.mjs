@@ -1,4 +1,4 @@
-// (ride) ride, part 1 of 4: riding a reindeer offline. E on a reindeer mounts it (the dice forced), it walks on /
+// ride, part 1 of 4: riding a reindeer offline. E on a reindeer mounts it (the dice forced), it walks on /
 // trots / gallops at sane speeds (below a snowmobile), turns slowly, the E prompt is "get off", the wire carries the
 // mount code in vcol (walk mode), a buck that you lose throws you through the air into the normal fall and the
 // reindeer goes back to its herd. Without RIDE_ENABLED (src/flags.ts) every part is skipped.
@@ -78,7 +78,7 @@ await ev(() => window.__levi.timeScale(1));
 await until(page, () => Math.abs(window.__levi.ride.debug().v ?? 9) < 0.1, null, 6000);
 
 // ---- E means "get off" while mounted (lifts, doors, vehicles wait)
-// (prompt2) standing controls fade from the desktop prompt after a few seconds: read the full line
+// standing controls fade from the desktop prompt after a few seconds: read the full line
 check(
   await ev(() => ((document.body.innerText + (window.__leviPromptAll?.() ?? "")).match(/(Get|Jump) off the reindeer/) ?? [""])[0] !== ""),
   "the E prompt says get off",

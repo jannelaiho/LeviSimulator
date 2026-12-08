@@ -37,7 +37,7 @@ export interface FightState {
   /** on foot (flee / angry): walk-cycle phase advanced by the distance actually covered, and the smoothed ground speed (src/npc/anim.ts stridePhase) */
   wph?: number;
   wsp?: number;
-  /** (fight2) last hit: zone, side it came from (-1..1), seconds since (reaction pose); guard up (s left); the
+  /** last hit: zone, side it came from (-1..1), seconds since (reaction pose); guard up (s left); the
    *  move being thrown at the player and seconds into it; the player swing this body last reacted to */
   zone?: "head" | "body" | "leg";
   side?: number;
@@ -47,7 +47,7 @@ export interface FightState {
   mt?: number;
   seenSwing?: number;
 }
-export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts (hunt) "wild": small forest animals, src/npc/forestLife.ts
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild"; // src/npc/bear.ts (moose) src/npc/moose.ts (hunt) "wild": small forest animals, src/npc/forestLife.ts
 
 /** Something the player can bump into / talk to / punch. */
 export interface Body {
@@ -72,14 +72,14 @@ export interface Body {
   holdTalk?: (seconds: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */
   /**
-   * (bear) Bodies with their own hit reactions (src/npc/bear.ts). When set, the brawl system never gives
+   * Bodies with their own hit reactions (src/npc/bear.ts). When set, the brawl system never gives
    * the body a `fight` state: strikes (punches, weapons, projectiles via npcs.hitBody) call strike(),
    * car / skier launches call launch(), shoves / scares / chain bumps are ignored.
    */
   react?: BodyReact | null;
 }
 
-/** (bear) See Body.react. dmg = the blow's damage (bare fist 1, weapons / projectiles their AttackMod.dmg). */
+/** See Body.react. dmg = the blow's damage (bare fist 1, weapons / projectiles their AttackMod.dmg). */
 export interface BodyReact {
   strike(dmg: number, fx: number, fz: number, weapon: boolean): void;
   /** returns true when it took the hit (false = ignore, e.g. already down) */
@@ -111,16 +111,16 @@ export interface Ctx {
   /** NPC budget 0.35..1 from the quality scaler */
   budget: number;
   /**
-   * (popin) true for a moment after the first frame / a camera cut (teleport, respawn): the crowd may then be
+   * true for a moment after the first frame / a camera cut (teleport, respawn): the crowd may then be
    * filled anywhere at once. Otherwise systems only spawn out of sight (spawnHidden), so a crowd that ran down to
    * zero (left the village, night on the slopes, low budget) refills from the edges instead of in plain view.
    */
   fill?: boolean;
-  /** (popin) camera velocity (m/s, smoothed; NpcSystem.update) for spawnHidden's look-ahead */
+  /** camera velocity (m/s, smoothed; NpcSystem.update) for spawnHidden's look-ahead */
   camVX?: number;
   camVZ?: number;
   /** speech-bubble hook */
-  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void; // (subtitles) who: speaker label
+  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void; // who: speaker label
 }
 
 const sph = new THREE.Sphere();
@@ -139,10 +139,10 @@ export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): numb
 const sph2 = new THREE.Sphere();
 export { unseen } from "./sight";
 
-/** (popin) seconds of camera travel spawnHidden looks ahead (a car at 80 km/h covers ~90 m) */
+/** seconds of camera travel spawnHidden looks ahead (a car at 80 km/h covers ~90 m) */
 export const SPAWN_LOOKAHEAD = 4;
 /**
- * (popin) Spawn test: unseen() now AND from where the camera will be over the next SPAWN_LOOKAHEAD seconds
+ * Spawn test: unseen() now AND from where the camera will be over the next SPAWN_LOOKAHEAD seconds
  * at its current velocity (checked at 1/3, 2/3 and 3/3 of the way; moving the camera by d = moving the point by -d),
  * and never within minCam m of the camera. A walker barely moves, so this is the old test plus the minimum
  * distance; in a fast car it stops spawns just off the screen edge ahead that would slide into view a second later.
@@ -162,7 +162,7 @@ export function spawnHidden(c: Ctx, x: number, y: number, z: number, far = 380, 
   }
   return true;
 }
-/** (popin) unseen() for a spot of radius 4 + r */
+/** unseen() for a spot of radius 4 + r */
 export function unseenR(c: Ctx, x: number, y: number, z: number, far = 380, r = 0): boolean {
   const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
   if (d2 > (far + r) * (far + r)) return true;

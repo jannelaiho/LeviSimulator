@@ -1,4 +1,4 @@
-// (sled) Shared setup of the sledhill-* parts (was one script, tests/sledhill.mjs): one player offline on the sled
+// Shared setup of the sledhill-* parts (was one script, tests/sledhill.mjs): one player offline on the sled
 // hill (SKIP without SLEDHILL_ENABLED), the hill frame, ride helpers; and the online pair for sledhill-mp.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot, simWait } from "../lib.mjs";

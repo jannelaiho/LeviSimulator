@@ -1,5 +1,5 @@
 /**
- * (forest) Forest life: small animals, animal-to-animal scenes and people in the woods outside the village.
+ * Forest life: small animals, animal-to-animal scenes and people in the woods outside the village.
  *
  *  - small animals (a pool, instanced: one draw call per kind on screen + shared legs / wings):
  *      mountain hare (sits, freezes, bolts in zig-zags), red fox (trots, "mousing" pounce head-first into the snow,
@@ -25,7 +25,7 @@
  * src/player/forestGlue.ts. Debug: window.__levi.forest.
  */
 import * as THREE from "three";
-import { rollWeight } from "./gameWeight"; // (scores) a weight per animal
+import { rollWeight } from "./gameWeight"; // a weight per animal
 import type { World } from "../types";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { angDiff, clamp, Rng } from "./rng";
@@ -35,12 +35,12 @@ import { BUDGET } from "../render/budget";
 import { makeLook } from "./look";
 import { newPose, FEAT, type Look, type Pose } from "./rig";
 import { gaitAdvance, locoPose, newGait, seatedPose, type Gait } from "./anim";
-import { smokeOverlay } from "./smoking"; // (bum2)
+import { smokeOverlay } from "./smoking";
 import type { Vehicles } from "./vehicles";
 import type { Role } from "./talk";
 import { reindeerGeometries } from "./reindeer";
 import * as M from "./forestModels";
-import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav"; // (solid) animals keep out of buildings / fences / props / trunks
+import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav"; // animals keep out of buildings / fences / props / trunks
 
 // ---------------------------------------------------------------- tuning
 
@@ -106,12 +106,12 @@ export type ForestEvent =
   | "photographers"
   | "dogVisit"
   | "shot"
-  // (hunt) hunting (src/player/hunting.ts)
+  // hunting (src/player/hunting.ts)
   | "hunterTalk"
   | "dogFound"
   | "huntMoose"
   | "huntLeft";
-/** (hunt) a shot / killed animal, for the hunting glue (legality, meat, trophies) */
+/** a shot / killed animal, for the hunting glue (legality, meat, trophies) */
 export interface ForestKill {
   kind: AnimalKind;
   x: number;
@@ -120,9 +120,9 @@ export interface ForestKill {
   local: boolean;
   /** during a joined hunt with the hunters */
   hunt: boolean;
-  /** (scores) this animal's weight (kg; 0 = a species nobody weighs), src/npc/gameWeight.ts */
+  /** this animal's weight (kg; 0 = a species nobody weighs), src/npc/gameWeight.ts */
   kg: number;
-  /** (scores) the animal itself, as an opaque handle: the same in onKill and in the later onTake of its carcass */
+  /** the animal itself, as an opaque handle: the same in onKill and in the later onTake of its carcass */
   ref: object;
 }
 
@@ -148,7 +148,7 @@ const ZONE_W: Record<"edge" | "town" | "open", Record<Daypart, Partial<Record<An
   town: { 0: { hare: 2, raven: 2.5, jay: 1.5, squirrel: 1.5, ptarmigan: 0.6 }, 1: { hare: 2, fox: 2, raven: 1.5, jay: 0.5 }, 2: { fox: 3, hare: 2, owl: 0.4 } },
   open: { 0: { ptarmigan: 3, raven: 2, hare: 1 }, 1: { ptarmigan: 2, hare: 2, fox: 1, raven: 1 }, 2: { hare: 2, fox: 2 } },
 };
-/** (hunt) what the spitz finds for a joined party */
+/** what the spitz finds for a joined party */
 const HUNT_W: Record<Daypart, Partial<Record<AnimalKind, number>>> = {
   0: { hare: 3, ptarmigan: 3, capercaillie: 2 },
   1: { hare: 3, ptarmigan: 2, capercaillie: 1.5, fox: 2 },
@@ -173,7 +173,7 @@ export interface ForestSense {
 // ---------------------------------------------------------------- entities
 
 interface Animal extends NavMem {
-  // (solid) + steering memory
+  // + steering memory
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -212,12 +212,12 @@ interface Animal extends NavMem {
   body: Body | null;
   /** (forest v2) an ambient animal (recycled once left behind out of view) */
   amb: boolean;
-  /** (hunt) health (HP below); state "dead" = a carcass */
+  /** health (HP below); state "dead" = a carcass */
   hp: number;
-  /** (scores) weight, kg (game species only, else 0) */
+  /** weight, kg (game species only, else 0) */
   kg: number;
 }
-/** (hunt) how much it takes (src/combat/weapons.ts GUNS dmg: rifle 6, shotgun 1.1 a pellet, pistol 3.2; a snowball 0.35) */
+/** how much it takes (src/combat/weapons.ts GUNS dmg: rifle 6, shotgun 1.1 a pellet, pistol 3.2; a snowball 0.35) */
 const HP: Record<AnimalKind, number> = {
   hare: 0.75,
   fox: 1.6,
@@ -230,7 +230,7 @@ const HP: Record<AnimalKind, number> = {
   capercaillie: 1.0,
   dog: 99,
 };
-/** (hunt) hit cylinder (radius, height, m at scale 1): a little generous, they are small and the camera is far */
+/** hit cylinder (radius, height, m at scale 1): a little generous, they are small and the camera is far */
 const HIT: Record<AnimalKind, [number, number]> = {
   hare: [0.26, 0.5],
   fox: [0.3, 0.6],
@@ -274,7 +274,6 @@ interface Person {
 }
 
 interface Deer extends NavMem {
-  // (solid)
   active: boolean;
   x: number;
   y: number;
@@ -286,7 +285,7 @@ interface Deer extends NavMem {
   oz: number;
   tint: THREE.Color;
   scale: number;
-  /** (ride) the player is riding it (src/player/reindeerRide.ts): out of the herd, not re-used by a new herd */
+  /** the player is riding it (src/player/reindeerRide.ts): out of the herd, not re-used by a new herd */
   ridden?: boolean;
 }
 
@@ -308,7 +307,7 @@ interface Scene {
   site: Site | null;
   /** told the player about it */
   told: boolean;
-  /** (hunt) the player joined this hunting party; next find (s); a moose drive is on */
+  /** the player joined this hunting party; next find (s); a moose drive is on */
   joined: boolean;
   findT: number;
   moose: boolean;
@@ -353,7 +352,7 @@ const WINGS: Partial<Record<AnimalKind, { p: number[]; span: number; chord: numb
   capercaillie: { p: [0.12, 0.3, -0.05], span: 0.5, chord: 0.6, col: new THREE.Color(0x3c3128) },
   owl: { p: [0.1, 0.3, 0], span: 0.6, chord: 0.6, col: new THREE.Color(0x8b8276) },
 };
-/** (solid) body radius for collision (m) */
+/** body radius for collision (m) */
 const NAV_R: Record<AnimalKind, number> = {
   hare: 0.2,
   fox: 0.25,
@@ -366,7 +365,7 @@ const NAV_R: Record<AnimalKind, number> = {
   capercaillie: 0.2,
   dog: 0.32,
 };
-/** (owlfix) owl perch branches kept at once, and the colour of a dead snag under one where there is no tree */
+/** owl perch branches kept at once, and the colour of a dead snag under one where there is no tree */
 const MAX_PERCHES = 6;
 const SNAG_COL = new THREE.Color(0x4a3a2c);
 const BIRD = new Set<AnimalKind>(["ptarmigan", "jay", "raven", "capercaillie", "owl"]);
@@ -397,7 +396,7 @@ export class ForestLife {
   private kindN = new Map<AnimalKind, number>();
   private legs: THREE.InstancedMesh;
   private wings: THREE.InstancedMesh;
-  /** (owlfix) the owl in flight (its own level-bodied model) and the branches owls perch on: props of the tree, left
+  /** the owl in flight (its own level-bodied model) and the branches owls perch on: props of the tree, left
    * where they are when the owl flies (they used to be baked into the owl and flew off with it) */
   private owlFly: THREE.InstancedMesh;
   private perchMesh: THREE.InstancedMesh;
@@ -417,12 +416,12 @@ export class ForestLife {
   private shotT = 60;
   /** (forest v2) the player's zone (re-checked twice a second) and the built-up / lake-shore grids */
   private zone: Zone = "none";
-  /** (hunt) hit bodies by animal pool slot */
+  /** hit bodies by animal pool slot */
   private hitBodies: Body[] = [];
-  /** (hunt) a kill / a carcass taken (glue: legality, meat, trophies) */
+  /** a kill / a carcass taken (glue: legality, meat, trophies) */
   onKill: ((k: ForestKill) => void) | null = null;
   onTake: ((k: ForestKill) => boolean) | null = null;
-  /** (hunt) set by the glue: the moose herd (a moose drive during a joined hunt) */
+  /** set by the glue: the moose herd (a moose drive during a joined hunt) */
   moose: import("./moose").MooseHerd | null = null;
   private zoneT = 0;
   private built: Map<number, number> | null = null;
@@ -448,7 +447,7 @@ export class ForestLife {
     lastMs: 0,
     zone: "none" as Zone,
     ambient: 0,
-    bumps: 0 /* (solid) steps that ran into something */,
+    bumps: 0 /* steps that ran into something */,
   };
   private inWoods = false;
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
@@ -498,9 +497,9 @@ export class ForestLife {
     this.legs = mk(M.legUnitGeo(), MAX_ANIMALS * 4);
     const wingMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.wings = mk(M.wingUnitGeo(), MAX_ANIMALS * 2, wingMat);
-    this.owlFly = mk(M.owlFlyGeo(), MAX_ANIMALS); // (owlfix)
-    this.perchMesh = mk(M.owlPerchGeo(), MAX_PERCHES); // (owlfix)
-    for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 }); // (owlfix)
+    this.owlFly = mk(M.owlFlyGeo(), MAX_ANIMALS);
+    this.perchMesh = mk(M.owlPerchGeo(), MAX_PERCHES);
+    for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 });
     const rd = reindeerGeometries();
     this.deerBody = mk(rd.body, MAX_DEER);
     this.deerHead = mk(rd.head, MAX_DEER);
@@ -553,7 +552,7 @@ export class ForestLife {
         hp: 1,
         kg: 0,
       });
-    // (hunt) each pool slot has a hit body: guns / throws (npcs.hitBody -> react.strike), cars (react.launch); a carcass is talkable (E: take it)
+    // each pool slot has a hit body: guns / throws (npcs.hitBody -> react.strike), cars (react.launch); a carcass is talkable (E: take it)
     this.animals.forEach((a, i) => {
       this.hitBodies[i] = {
         x: 0,
@@ -716,7 +715,7 @@ export class ForestLife {
     if (!a) return null;
     a.active = true;
     a.kind = kind;
-    // (solid) never starts inside a building / prop (flock offsets, scene spots, debug spawns)
+    // never starts inside a building / prop (flock offsets, scene spots, debug spawns)
     _V.set(x, 0, z);
     if (this.world.collide(_V, NAV_R[kind] + 0.1) && Number.isFinite(_V.x + _V.z)) (x = _V.x), (z = _V.z);
     a.x = x;
@@ -744,12 +743,12 @@ export class ForestLife {
     a.printD = 0;
     a.zig = 0;
     a.cool = this.rng.range(1, 4);
-    a.navT = 0; // (solid)
+    a.navT = 0;
     a.navS = 0;
     // a touch larger than life for the small ones, so they read at game-camera distances
     const big = kind === "squirrel" ? 1.4 : kind === "jay" ? 1.3 : kind === "ptarmigan" ? 1.2 : kind === "hare" ? 1.15 : kind === "fox" ? 1.08 : 1;
     a.scale = big * this.rng.range(0.93, 1.07);
-    // (scores) game animals get their own weight, and it sets the size: a trophy looks like one
+    // game animals get their own weight, and it sets the size: a trophy looks like one
     a.kg = 0;
     if (kind === "hare" || kind === "fox" || kind === "ptarmigan" || kind === "capercaillie") {
       const w = rollWeight(kind);
@@ -757,7 +756,7 @@ export class ForestLife {
       a.scale = big * w.size;
     }
     a.flock = 0;
-    a.body = this.hitBodies[this.animals.indexOf(a)] ?? null; // (hunt)
+    a.body = this.hitBodies[this.animals.indexOf(a)] ?? null;
     a.amb = false;
     a.hp = HP[kind];
     if (kind === "dog") {
@@ -766,7 +765,7 @@ export class ForestLife {
         a.state = "visit";
         a.st = 0;
       };
-      a.body.react = { strike: (dmg, fx, fz) => this.hurt(a, dmg, fx, fz), launch: () => false }; // (hunt) shooting the hunters' dog
+      a.body.react = { strike: (dmg, fx, fz) => this.hurt(a, dmg, fx, fz), launch: () => false }; // shooting the hunters' dog
     }
     this.stats.spawned[kind] = (this.stats.spawned[kind] ?? 0) + 1;
     if (scene) scene.animals.push(a);
@@ -831,7 +830,7 @@ export class ForestLife {
     s.animals.length = 0;
     s.site = null;
     s.told = false;
-    s.joined = s.moose = false; // (hunt)
+    s.joined = s.moose = false;
     s.findT = 0;
     this.stats.scenes[kind] = (this.stats.scenes[kind] ?? 0) + 1;
     return s;
@@ -986,14 +985,14 @@ export class ForestLife {
     a.flock = 0;
     for (const o of this.animals) if (o.active && o.other === a) o.kind === "fox" ? this.giveUp(o) : (o.other = null);
     if (!a.alt) this.onPrint?.(a.x, a.z, fx / l, fz / l, 2);
-    this.onKill?.({ kind: a.kind, x: a.x, z: a.z, local, hunt: !!a.scene?.joined || this.joinedHunt() !== null, kg: a.kg, ref: a }); // (scores) kg, ref
+    this.onKill?.({ kind: a.kind, x: a.x, z: a.z, local, hunt: !!a.scene?.joined || this.joinedHunt() !== null, kg: a.kg, ref: a }); // kg, ref
   }
   /** E on a carcass: the glue takes it (meat / trophy); false = it refuses (e.g. protected, leave it) */
   private take(a: Animal): void {
     if (!a.active || a.state !== "dead") return;
-    if (this.onTake?.({ kind: a.kind, x: a.x, z: a.z, local: true, hunt: false, kg: a.kg, ref: a }) !== false) a.active = false; // (scores) kg, ref
+    if (this.onTake?.({ kind: a.kind, x: a.x, z: a.z, local: true, hunt: false, kg: a.kg, ref: a }) !== false) a.active = false; // kg, ref
   }
-  /** (hunt) another player killed something here (relayed): drop the nearest live one of that kind, or a carcass */
+  /** another player killed something here (relayed): drop the nearest live one of that kind, or a carcass */
   remoteKill(kind: AnimalKind, x: number, z: number): void {
     let best: Animal | null = null,
       bd = 12;
@@ -1008,12 +1007,12 @@ export class ForestLife {
     }
     if (best) this.kill(best, 0, 1, false);
   }
-  /** (hunt) the hunting party the player joined, if any */
+  /** the hunting party the player joined, if any */
   joinedHunt(): Scene | null {
     for (const s of this.scenes) if (s.active && s.kind === "hunters" && s.joined) return s;
     return null;
   }
-  /** (hunt) join (true) / leave the nearest hunting party within r m of (x, z); moose = a moose drive (permit) */
+  /** join (true) / leave the nearest hunting party within r m of (x, z); moose = a moose drive (permit) */
   joinHunt(x: number, z: number, on: boolean, moose = false, r = 40): boolean {
     for (const s of this.scenes) {
       if (!s.active || s.kind !== "hunters") continue;
@@ -1030,7 +1029,7 @@ export class ForestLife {
   }
   private lastCtx: Ctx | null = null;
 
-  /** (hunt) a hunter of the party nearest (x, z) within r says something (null: nobody near) */
+  /** a hunter of the party nearest (x, z) within r says something (null: nobody near) */
   hunterSay(text: string, x: number, z: number, r = 90): boolean {
     let best: Person | null = null,
       bd = r;
@@ -1044,7 +1043,7 @@ export class ForestLife {
     return true;
   }
 
-  /** (hunt) the party the player joined: the line forms on you, the spitz ranges ahead and finds game now and then */
+  /** the party the player joined: the line forms on you, the spitz ranges ahead and finds game now and then */
   private stepJoined(c: Ctx, s: Scene): void {
     const fx = -Math.sin(c.pyaw),
       fz = -Math.cos(c.pyaw);
@@ -1192,7 +1191,7 @@ export class ForestLife {
     a.st = 0;
     a.v = a.kind === "hare" ? a.v * 0.3 : a.v;
     a.alt = a.kind === "owl" ? a.ay : 0;
-    if (a.kind === "owl") (a.x = a.tx), (a.z = a.tz); // (owlfix) lands on its branch (the glide's target), even on a timeout
+    if (a.kind === "owl") (a.x = a.tx), (a.z = a.tz); // lands on its branch (the glide's target), even on a timeout
     a.ax = a.x;
     a.az = a.z;
     a.tx = a.x;
@@ -1234,7 +1233,7 @@ export class ForestLife {
     a.y = this.world.heightAt(bx, bz);
     a.ay = best === -1 ? 0.8 : bh * 0.97 - 0.35;
     a.alt = a.ay;
-    // (owlfix) the branch it sits on (a stump-top snag when there is no tree): stays there when the owl flies off
+    // the branch it sits on (a stump-top snag when there is no tree): stays there when the owl flies off
     const py = a.y + a.ay;
     let pr = this.perches.find((q) => q.live && Math.abs(q.x - bx) < 0.3 && Math.abs(q.z - bz) < 0.3 && Math.abs(q.y - py) < 0.3);
     pr ??= this.perches.find((q) => !q.live) ?? this.perches[0];
@@ -1368,7 +1367,7 @@ export class ForestLife {
         const n = LOW ? 4 : 5 + r.int(3);
         for (let i = 0; i < n && i < MAX_DEER; i++) {
           const d = this.deer[i];
-          if (d.ridden) continue; // (ride) somebody is on it
+          if (d.ridden) continue; // somebody is on it
           d.active = true;
           d.ox = r.range(-7, 7);
           d.oz = r.range(7, 20); // ahead of the snowmobile
@@ -1621,7 +1620,7 @@ export class ForestLife {
         this.onEvent?.("makkara", p.x, p.z);
       }
     } else if (s.kind === "hunters") {
-      this.onEvent?.("hunterTalk", p.x, p.z); // (hunt) the glue: join the hunt (licence) / a word about yours
+      this.onEvent?.("hunterTalk", p.x, p.z); // the glue: join the hunt (licence) / a word about yours
     } else if (s.kind === "lost") {
       if (s.a === 0) {
         s.a = 1; // following
@@ -1634,7 +1633,7 @@ export class ForestLife {
 
   update(c: Ctx): void {
     const t0 = performance.now();
-    this.lastCtx = c; // (hunt)
+    this.lastCtx = c;
     const dt = c.dt;
     this.frustum = c.frustum;
     this.cam.copy(c.cam);
@@ -1741,7 +1740,7 @@ export class ForestLife {
       b.yaw = p.yaw;
       if (Math.hypot(p.x - c.px, p.z - c.pz) < 30) c.bodies.push(b);
     }
-    // (hunt) every animal within gun range is a hit body (a carcass: talkable, E takes it)
+    // every animal within gun range is a hit body (a carcass: talkable, E takes it)
     for (const a of this.animals) {
       if (!a.active || !a.body || Math.hypot(a.x - c.px, a.z - c.pz) > 160) continue;
       const b = a.body;
@@ -1816,7 +1815,7 @@ export class ForestLife {
       rollT = 0;
     const k = a.kind;
     if (a.state === "dead") {
-      // (hunt) a carcass: falls (out of the sky), lies still on its side; gone after a while, out of view
+      // a carcass: falls (out of the sky), lies still on its side; gone after a while, out of view
       if (a.alt > 0) {
         a.vy -= 9.8 * dt;
         a.alt = Math.max(0, a.alt + a.vy * dt);
@@ -2107,7 +2106,7 @@ export class ForestLife {
               sc.b = 1;
             }
           } else if (a.state === "bay" && Math.hypot(a.ax - a.x, a.az - a.z) > 5) {
-            // (hunt) found something for the joined party: runs over to it first
+            // found something for the joined party: runs over to it first
             face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
             want = 6.5;
             a.st = 0;
@@ -2383,7 +2382,7 @@ export class ForestLife {
     const kr = (rate: number) => Math.min(1, dt * rate);
     a.pitch += (pitchT - a.pitch) * kr(a.state === "pounce" ? 6 : 5);
     a.roll += (rollT - a.roll) * kr(5);
-    // (solid) on the ground the world is solid: while rounding something it ran into, head along it
+    // on the ground the world is solid: while rounding something it ran into, head along it
     const ground = a.alt < 0.3;
     if (ground && want > 0 && navBusy(a)) {
       face = navFace(a, face, dt);
@@ -2398,7 +2397,7 @@ export class ForestLife {
         mz = fz * a.v * dt;
       if (Number.isFinite(mx + mz)) {
         if (ground && a.v > 0.02) {
-          // (solid) buildings, fences, props, parked cars; trunks (not the squirrel: it is going up one); no ice for the tree / ground birds
+          // buildings, fences, props, parked cars; trunks (not the squirrel: it is going up one); no ice for the tree / ground birds
           const sq = k === "squirrel";
           if (animalMove(w, a, mx, mz, NAV_R[k], a, dt, !sq, sq || k === "capercaillie" || k === "ptarmigan")) this.stats.bumps++;
         } else {
@@ -2407,7 +2406,7 @@ export class ForestLife {
         }
       }
     }
-    // (solid) just changed what it is doing on the ground (landed after a flight, sat down, arrived): not inside a wall / prop
+    // just changed what it is doing on the ground (landed after a flight, sat down, arrived): not inside a wall / prop
     if (ground && a.st <= dt * 1.01) {
       _V.set(a.x, 0, a.z);
       if (w.collide(_V, NAV_R[k]) && Number.isFinite(_V.x + _V.z)) (a.x = _V.x), (a.z = _V.z);
@@ -2545,7 +2544,7 @@ export class ForestLife {
       return;
     }
     // too far and out of sight, or ran its course
-    const maxT = s.kind === "lost" ? 420 : s.kind === "laavu" || s.joined ? 1e9 : 240; // (hunt) a joined party stays
+    const maxT = s.kind === "lost" ? 420 : s.kind === "laavu" || s.joined ? 1e9 : 240; // a joined party stays
     if ((d > 260 || s.st > maxT) && unseen(c, s.x, this.world.heightAt(s.x, s.z), s.z, 400) && s.kind !== "laavu") {
       this.endScene(s);
       return;
@@ -2616,7 +2615,7 @@ export class ForestLife {
         const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz,
           hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
         const v = 3.2;
-        // (solid) the sled steers along whatever is in its way (and the herd's course with it)
+        // the sled steers along whatever is in its way (and the herd's course with it)
         if (animalMove(this.world, h, hx * v * dt, hz * v * dt, 0.8, null, dt)) {
           const sg = -s.dx * NAV.nz + s.dz * NAV.nx >= 0 ? 1 : -1;
           s.dx += (-NAV.nz * sg + NAV.nx * 0.2 - s.dx) * Math.min(1, dt * 3);
@@ -2650,7 +2649,7 @@ export class ForestLife {
             md = Math.hypot(mx, mz);
           const want = Math.min(6 * scare, md * 0.9 + 2.6);
           dr.v += (want - dr.v) * Math.min(1, dt * 2);
-          // (solid) the herd goes round cabins, fences and trunks instead of through them
+          // the herd goes round cabins, fences and trunks instead of through them
           const dface = navFace(dr, Math.atan2(-mx, -mz), dt);
           if (md > 0.3 || navBusy(dr)) dr.yaw += angDiff(dr.yaw, dface) * Math.min(1, dt * (navBusy(dr) ? 7 : 2.5));
           animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
@@ -2789,14 +2788,14 @@ export class ForestLife {
       nd = 0,
       nb = 0;
     let nof = 0,
-      npr = 0; // (owlfix) flying owls, perch branches
+      npr = 0; // flying owls, perch branches
     const np = [0, 0, 0];
     const t = c.time;
     if (show) {
       for (const a of this.animals) {
         if (!a.active) continue;
         if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
-        const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide"); // (owlfix) level-bodied flight model
+        const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide"); // level-bodied flight model
         const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
         const i = owlFlying ? nof : this.kindN.get(a.kind)!;
         // body pose: hops arc, trots bob, the pounce is its own arc (a.alt)
@@ -2819,14 +2818,13 @@ export class ForestLife {
           bob = Math.abs(Math.sin(a.phase)) * 0.12;
           pitch += Math.sin(a.phase) * 0.3;
         } else if ((a.kind === "ptarmigan" || a.kind === "jay") && a.alt < 0.02 && a.v > 0.1) bob = Math.abs(Math.sin(a.phase)) * 0.02;
-        _P.set(a.x, a.y + a.alt + bob - a.sink - (a.kind === "fox" && a.state === "buried" ? 0.08 : 0) + (a.state === "dead" ? 0.07 * a.scale : 0), a.z); // (hunt) a carcass lies on its side
+        _P.set(a.x, a.y + a.alt + bob - a.sink - (a.kind === "fox" && a.state === "buried" ? 0.08 : 0) + (a.state === "dead" ? 0.07 * a.scale : 0), a.z); // a carcass lies on its side
         _E.set(pitch, a.yaw, a.roll, "YXZ");
         _Q.setFromEuler(_E);
         _V.set(a.scale, a.scale, a.scale * stretch);
         _M.compose(_P, _Q, _V);
         im.setMatrixAt(i, _M);
-        if (owlFlying)
-          nof++; // (owlfix)
+        if (owlFlying) nof++;
         else this.kindN.set(a.kind, i + 1);
         // legs
         const L = LEGS[a.kind];
@@ -2855,7 +2853,7 @@ export class ForestLife {
         // wings (only spread in flight)
         const W = WINGS[a.kind];
         if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
-          // (owlfix) a perched owl (alt = its tree top) has its wings folded
+          // a perched owl (alt = its tree top) has its wings folded
           const flapA =
             a.flap > 0.5
               ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9
@@ -2944,7 +2942,7 @@ export class ForestLife {
           pose.poles = p.prop === 3;
           if (p.mode !== "wave") pose.expr = 0;
           if (p.body.role === "hunter" && p.mode === "stand") pose.headYaw = Math.sin(t * 0.25 + p.seed * 7) * 0.7;
-          if (p.mode === "stand" && !pose.poles) smokeOverlay(p.body, pose, c, lod); // (bum2) a smoke by the fire / lean-to
+          if (p.mode === "stand" && !pose.poles) smokeOverlay(p.body, pose, c, lod); // a smoke by the fire / lean-to
           c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
         }
         // props
@@ -2997,7 +2995,7 @@ export class ForestLife {
         if (col && im.instanceColor) im.instanceColor.needsUpdate = true;
       }
     };
-    // (owlfix) owl perches: drawn wherever they are, owl or no owl; a branch goes once no owl uses it and it is out of view
+    // owl perches: drawn wherever they are, owl or no owl; a branch goes once no owl uses it and it is out of view
     for (const pr of this.perches) {
       if (!pr.live) continue;
       if (
@@ -3040,7 +3038,7 @@ export class ForestLife {
     let best: string | null = null,
       bd = r;
     for (const a of this.animals) {
-      if (!a.active || a.state === "dead") continue; // (hunt) a kill: src/player/hunting.ts has its own selfie lines
+      if (!a.active || a.state === "dead") continue; // a kill: src/player/hunting.ts has its own selfie lines
       const d = Math.hypot(a.x - this.cam.x, a.z - this.cam.z);
       if (d > bd) continue;
       SPH.center.set(a.x, a.y + a.alt + 0.2, a.z);
@@ -3101,7 +3099,7 @@ export class ForestLife {
   /** debug: remove everything (not the laavu sites) */
   // ---------------------------------------------------------------- (ride) the herder's reindeer can be ridden (src/player/reindeerRide.ts)
 
-  /** (ride) the herder's grown reindeer nearest (x, z) within r; tint = index into the herd tints */
+  /** the herder's grown reindeer nearest (x, z) within r; tint = index into the herd tints */
   rideMountable(x: number, z: number, r: number): { ref: object; x: number; z: number; yaw: number; v: number; scale: number; tint: number } | null {
     let best: Deer | null = null,
       bd = r * r;
@@ -3112,7 +3110,7 @@ export class ForestLife {
     }
     return best ? { ref: best, x: best.x, z: best.z, yaw: best.yaw, v: best.v, scale: best.scale, tint: Math.max(0, TINTS.indexOf(best.tint)) } : null;
   }
-  /** (ride) out of the herd while ridden */
+  /** out of the herd while ridden */
   rideTake(ref: object): boolean {
     const d = ref as Deer;
     if (!this.deer.includes(d) || !d.active || d.ridden) return false;
@@ -3120,7 +3118,7 @@ export class ForestLife {
     d.ridden = true;
     return true;
   }
-  /** (ride) back to the herd where the ride ended; false when the herder has gone home (the caller finds it another herd) */
+  /** back to the herd where the ride ended; false when the herder has gone home (the caller finds it another herd) */
   rideRelease(ref: object, x: number, z: number, yaw: number, v: number): boolean {
     const d = ref as Deer;
     if (!this.deer.includes(d)) return false;
@@ -3135,7 +3133,7 @@ export class ForestLife {
     d.navT = 0;
     return true;
   }
-  /** (ride) where the herder is (his snowmobile), if he is out with his herd */
+  /** where the herder is (his snowmobile), if he is out with his herd */
   rideHerder(): { x: number; z: number } | null {
     const s = this.scenes.find((q) => q.active && q.kind === "herder");
     const h = s?.people.find((p) => p.active && p.mode === "ride"); // the herder drives his snowmobile
@@ -3146,7 +3144,7 @@ export class ForestLife {
     for (const s of this.scenes) if (s.active && s.kind !== "laavu") this.endScene(s);
     for (const a of this.animals) a.active = false;
     for (const d of this.deer) d.active = false;
-    for (const pr of this.perches) pr.live = false; // (owlfix)
+    for (const pr of this.perches) pr.live = false;
   }
   /** debug: the current state of every active animal */
   get list(): { kind: string; state: string; x: number; z: number; alt: number; yaw: number }[] {
@@ -3178,7 +3176,7 @@ const DOG_BODIES: Body[] = [0, 1].map(() => ({
   kind: "wild" as const,
   fight: null,
   friends: null,
-})); // (hunt) kind wild: shots hit its react
+})); // kind wild: shots hit its react
 const LOST_CALLS = ["Hello? Anyone? HELLO?", "Excuse me! Which way is… anywhere?", "Is that a person? Please be a person!", "Village? Glögi? Help?"];
 const PHOTO_MUTTER = [
   "Cloud. Of course. Cloud.",

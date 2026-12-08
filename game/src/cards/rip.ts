@@ -1,5 +1,5 @@
 /**
- * (packrip) The sealed bufo booster you tear open yourself: a foil pack drawn in CSS (crimped top and bottom,
+ * The sealed bufo booster you tear open yourself: a foil pack drawn in CSS (crimped top and bottom,
  * a sheen that follows the tilt), a top strip that tears along the finger / mouse path with a jagged edge, foil
  * flecks, a spring-back for a half-hearted drag, then the cards slide up out of the pack as a face-down stack.
  * Presentation only: the pack's cards were rolled and saved before this view exists (see album.ts openPack).

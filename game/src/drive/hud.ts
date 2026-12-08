@@ -1,7 +1,7 @@
 /** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning and the taxi fade. */
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
-import { carTraits } from "../sim/snowCar"; // (snowcar) drivetrain tag
+import { carTraits } from "../sim/snowCar"; // drivetrain tag
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
@@ -227,12 +227,12 @@ export class DriveHud {
     if (this.fade.style.opacity !== s) this.fade.style.opacity = s;
   }
 
-  private nameFor = -1; // (minhud) vehicle whose name is being shown
+  private nameFor = -1; // vehicle whose name is being shown
   private nameUntil = 0;
   update(s: SimState): void {
     const d = driveOf(s);
     const v = s.player.mode === "drive" ? currentVehicle(s) : null;
-    // (minhud) the name plate (which car, whose taxi) only shows for a few seconds after you get in
+    // the name plate (which car, whose taxi) only shows for a few seconds after you get in
     {
       const cur = s.player.mode === "drive" ? (v ? v.id : -2) : -1;
       const now = performance.now();
@@ -254,7 +254,7 @@ export class DriveHud {
       key = `${kmh}|${gear}|${v.name}|${Math.round(Math.min(100, v.damage))}|${tags.join(",")}`;
       if (key !== this.last) {
         this.speed.innerHTML = `<span class="drv-gear">${gear}</span>${kmh}<small>km/h</small>`;
-        const tr = carTraits(v); // (snowcar)
+        const tr = carTraits(v);
         this.name.textContent = tr ? `${v.name} · ${tr.tag}` : v.name;
         this.dmg.style.width = `${Math.min(100, v.damage)}%`;
         this.tag.textContent = tags.join(" · ");

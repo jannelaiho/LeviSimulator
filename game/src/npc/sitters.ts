@@ -1,5 +1,5 @@
 /**
- * (npcsit) Village pedestrians sit down on the outdoor seats the player can use (src/world/seats.ts: street /
+ * Village pedestrians sit down on the outdoor seats the player can use (src/world/seats.ts: street /
  * square / venue benches, bus-shelter benches, yard picnic tables, hide benches and swings, hot tubs, the XC kota
  * and aurora logs) and on the terrace chairs outside the bars (src/player/crimeSpots.ts).
  *
@@ -53,7 +53,7 @@ import { benchLegs, benchPose } from "../player/sit";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
 
-import { keyHash, kindOf, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule"; // (npcsit2) the shared schedule
+import { keyHash, kindOf, visitId, visitsFor, WIN, type SeatKind, type SitAct, type Visit, type WxSample } from "./sitSchedule"; // the shared schedule
 import { spawnHidden, unseen } from "./common";
 export type { SeatKind, SitAct } from "./sitSchedule";
 
@@ -94,7 +94,7 @@ export interface SitState {
   /** after getting up: board a stopped bus / complain about one that drove past */
   then: "" | "board" | "missed";
   bus: TrafficCar | null;
-  /** (npcsit2) the shared-schedule visit this sit presents (null = a debug plant / forced sit) */
+  /** the shared-schedule visit this sit presents (null = a debug plant / forced sit) */
   visit: Visit | null;
 }
 
@@ -170,7 +170,7 @@ interface Cand {
 
 const V = new THREE.Vector3();
 const tmp4 = [0, 0, 0, 0];
-/** (npcsit2) seats this near the player get their scheduled sitters; a visit is brought in this many s before its start */
+/** seats this near the player get their scheduled sitters; a visit is brought in this many s before its start */
 const SCHED_R = 150;
 const LEAD = 40;
 
@@ -284,7 +284,7 @@ export class Sitters {
    * walking this frame). partner = the one friend walking with it (a pair), or null.
    */
   consider(p: Ped, c: Ctx, partner: Ped | null, force = false): boolean {
-    // (npcsit2) walkers no longer pick seats on their own: who sits where comes from the shared schedule (the same
+    // walkers no longer pick seats on their own: who sits where comes from the shared schedule (the same
     // for every player). Only the debug "send people near me to sit" (goNear) still uses this.
     if (!force) return false;
     if (!this.enabled || p.st || p.fight || p.carry || p.sled || p.conga || p.guide || p.talkT > 0 || p.mode !== 0) return false;
@@ -489,7 +489,7 @@ export class Sitters {
   /** Pedestrians.update: before the walkers move. */
   update(c: Ctx): void {
     const dt = c.dt;
-    // (npcsit2) the shared schedule: who should be sitting near here now (twice a second), interruptions out
+    // the shared schedule: who should be sitting near here now (twice a second), interruptions out
     this.nowW = this.clock ? this.clock() : NaN;
     if (c.fill) {
       this.fillT = 1.2;
@@ -550,12 +550,12 @@ export class Sitters {
 
   private walkTo(p: Ped, st: SitState, c: Ctx): void {
     const dt = c.dt;
-    const v = st.visit; // (npcsit2)
+    const v = st.visit;
     // somebody (a player) took it, or it is gone (chair picked up, bench knocked over): never mind
     const gone = (st.kind === "chair" && seatUse.gone?.(st.slot)) || (st.kid >= 0 && propsRegistry.current?.knockedDown(st.kid));
-    // (npcsit2) a scheduled one keeps coming until a while after its start (it was sent in to arrive on time)
+    // a scheduled one keeps coming until a while after its start (it was sent in to arrive on time)
     const late = v ? (this.nowW > v.start + 25 && st.t > 25) || this.nowW >= v.end - 2 : st.t > 25;
-    // (npcsit2) held up on the way (stuck behind something) and nobody sees the seat: it is just sitting there
+    // held up on the way (stuck behind something) and nobody sees the seat: it is just sitting there
     if (
       v &&
       late &&
@@ -580,7 +580,7 @@ export class Sitters {
     if (gone || !this.slotFree(c, st.slot, st.hx, st.hz, p) || late || (!v && st.partner && !st.partner.st)) {
       if (!gone && !late && Math.hypot(p.x - c.px, p.z - c.pz) < 10 && this.rng.chance(0.4)) this.say(c, p, this.rng.pick(SLOT_TAKEN));
       if (v) {
-        this.done(v); // (npcsit2) a player took the slot (everybody sees that player there) / gone / too late here
+        this.done(v); // a player took the slot (everybody sees that player there) / gone / too late here
         if (gone) this.sched.lostGone++;
         else if (late) {
           this.sched.lostLate++;
@@ -610,7 +610,7 @@ export class Sitters {
         this.giveUp(p, c, true);
         return;
       }
-      // (npcsit2) early: wait by the seat (facing it) until the scheduled start
+      // early: wait by the seat (facing it) until the scheduled start
       if (v && this.nowW < v.start - 0.05) {
         p.moving = 0;
         p.yaw += angDiff(p.yaw, st.yaw) * Math.min(1, dt * 3);
@@ -625,7 +625,7 @@ export class Sitters {
       p.moving = 0;
       return;
     }
-    // (npcsit2) paced to sit down at the scheduled start (brisker when late)
+    // paced to sit down at the scheduled start (brisker when late)
     const spd = v ? clamp(d / Math.max(0.5, v.start - 2.5 - this.nowW), 0.7, 2.4) : p.speed * 0.9;
     const step = Math.min(d, spd * dt);
     const x0 = p.x,
@@ -644,7 +644,7 @@ export class Sitters {
     const m = Math.hypot(p.x - x0, p.z - z0);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-(p.x - x0), -(p.z - z0))) * Math.min(1, dt * 8);
-    if (v) st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5); // (npcsit2) held-up time (phase 0 only)
+    if (v) st.td = m < step * 0.3 ? st.td + dt : Math.max(0, st.td - dt * 0.5); // held-up time (phase 0 only)
   }
 
   private seated(p: Ped, st: SitState, c: Ctx): void {
@@ -671,7 +671,7 @@ export class Sitters {
       // a player sat down on this very slot (a remote one: it never saw this NPC; peds are per client)
       if (this.playerAt(c, st.hx, st.hz)) {
         this.stats.bumped++;
-        if (st.visit) this.done(st.visit); // (npcsit2) no message: every client sees that player on the slot
+        if (st.visit) this.done(st.visit); // no message: every client sees that player on the slot
         if (Math.hypot(p.x - c.px, p.z - c.pz) < 14) this.say(c, p, this.rng.pick(MY_SEAT));
         this.getUp(p, st, 0.7);
         return;
@@ -701,14 +701,14 @@ export class Sitters {
           if (coming) {
             st.then = Math.abs(b.v) < 0.5 ? "board" : "missed";
             st.bus = b;
-            if (st.visit) this.report(st.visit, 4); // (npcsit2) buses are this client's: tell the others it left
+            if (st.visit) this.report(st.visit, 4); // buses are this client's: tell the others it left
             this.getUp(p, st, 0.9);
             return;
           }
         }
       }
     }
-    // (npcsit2) a scheduled one gets up at the scheduled end (pairs share it); the clock jumping back ends it too
+    // a scheduled one gets up at the scheduled end (pairs share it); the clock jumping back ends it too
     const v = st.visit;
     if (v) {
       if (this.nowW >= v.end || this.nowW < v.start - 90 || st.dur < 0) {
@@ -743,7 +743,7 @@ export class Sitters {
   /** Up and away: back to the street (or onto the bus). */
   private finish(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.done(st.visit); // (npcsit2) from here on an ordinary walker
+    if (st.visit) this.done(st.visit); // from here on an ordinary walker
     this.release(p);
     p.r = 0.35;
     this.stats.stood++;
@@ -797,7 +797,7 @@ export class Sitters {
     this.stats.gaveUp++;
     const q = p.st?.partner;
     this.release(p);
-    this.unshow(p.st); // (npcsit2)
+    this.unshow(p.st);
     p.st = null;
     p.r = 0.35;
     const i = this.list.indexOf(p);
@@ -812,7 +812,7 @@ export class Sitters {
     this.stats.interrupted++;
     const seated = st.phase >= 1;
     const mode = p.fight?.mode;
-    if (st.visit) this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1); // (npcsit2) scared / knocked off: tell the others
+    if (st.visit) this.report(st.visit, mode === "air" || mode === "down" ? 2 : 1); // scared / knocked off: tell the others
     this.release(p);
     if (seated && mode !== "air" && mode !== "down") this.standNow(p, st, 0);
     else {
@@ -828,7 +828,7 @@ export class Sitters {
 
   /** Jump up right now (scared, chair gone, recruited): to the stand-up spot, drawn blending out of the seated pose. */
   standNow(p: Ped, st: SitState, reason = 1): void {
-    // (npcsit2) reason: relayed to the other players (1 left / scared, 3 chair taken; 0 = not: already relayed / from the relay)
+    // reason: relayed to the other players (1 left / scared, 3 chair taken; 0 = not: already relayed / from the relay)
     if (st.visit) {
       if (reason > 0) this.report(st.visit, reason);
       else this.done(st.visit);
@@ -850,7 +850,7 @@ export class Sitters {
 
   private tip(p: Ped, c: Ctx): void {
     const st = p.st!;
-    if (st.visit) this.report(st.visit, 2); // (npcsit2)
+    if (st.visit) this.report(st.visit, 2);
     this.release(p);
     p.st = null;
     p.r = 0.35;
@@ -870,7 +870,7 @@ export class Sitters {
   }
   /** The ped is gone / reused: forget its seat. */
   forget(p: Ped): void {
-    this.unshow(p.st); // (npcsit2) despawned / reused before its end: it may be shown again (seated, if unseen)
+    this.unshow(p.st); // despawned / reused before its end: it may be shown again (seated, if unseen)
     this.release(p);
     p.st = null;
     p.stUp = null;
@@ -879,7 +879,7 @@ export class Sitters {
     if (i >= 0) this.list.splice(i, 1);
   }
   private drop(p: Ped, i: number): void {
-    this.unshow(p.st); // (npcsit2)
+    this.unshow(p.st);
     this.release(p);
     p.st = null;
     p.r = 0.35;
@@ -976,11 +976,11 @@ export class Sitters {
   readonly lostLog: { id: string; left: number; walked: number; held: number; late: number }[] = [];
 
   /** Who should be on the seats near the player now (or in a few s): bring them in. Twice a second. */
-  /** (freeze) hidden-spot searches left this schedule tick (each is up to 24 probes; failures retry every 0.5 s) */
+  /** hidden-spot searches left this schedule tick (each is up to 24 probes; failures retry every 0.5 s) */
   private spotBudget = 0;
   private schedule(c: Ctx): void {
     this.lastC = c;
-    this.spotBudget = 3; // (freeze)
+    this.spotBudget = 3;
     const now = this.nowW;
     const k = Math.floor(now / WIN);
     if (k !== this.lastK) {
@@ -1072,7 +1072,7 @@ export class Sitters {
     let p: Ped | null = null;
     if (seatedNow) p = this.spawn!(hx, hz, yaw, v);
     else {
-      if (this.spotBudget-- <= 0) return false; // (freeze) cap the searches per tick; the rest try again next tick
+      if (this.spotBudget-- <= 0) return false; // cap the searches per tick; the rest try again next tick
       const spot = this.hiddenSpot(c, ax, az, yaw, v, now);
       if (!spot) {
         this.sched.noSpot++;
@@ -1244,7 +1244,7 @@ export class Sitters {
   }
 
   private seatedPose(p: Ped, st: SitState, o: Pose, c: Ctx, lod: number): void {
-    // (npcsit2) a scheduled sitter moves on the shared clock (since its start): the same sip / glance / laugh on every screen
+    // a scheduled sitter moves on the shared clock (since its start): the same sip / glance / laugh on every screen
     const t = st.visit && Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
       s = p.seed;
     benchPose(o, t, s, st.h, p.look.scale);
@@ -1530,7 +1530,7 @@ export class Sitters {
     for (const p of this.list)
       if (p.st && p.st.phase === 2 && (!seat || p.st.seat === seat)) {
         p.st.t = p.st.dur;
-        if (p.st.visit) p.st.dur = -1; // (npcsit2)
+        if (p.st.visit) p.st.dur = -1;
         if (p.st.partner) p.st.partner = null;
         n++;
       }
@@ -1541,7 +1541,7 @@ export class Sitters {
     for (const p of [...this.list])
       if (p.st) {
         const st = p.st;
-        if (st.visit) this.done(st.visit); // (npcsit2) not straight back
+        if (st.visit) this.done(st.visit); // not straight back
         this.release(p);
         if (st.phase >= 1) {
           p.x = st.ax;

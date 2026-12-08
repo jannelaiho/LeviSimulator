@@ -3,7 +3,7 @@
  * (src/interiors/darts.ts, armwrestle.ts); when one ends, a single command carries the result and this
  * applies every state change (bet, fun, energy, time) deterministically (pick() uses the sim rng).
  */
-import { clamp, pick, toast, skipTime } from "./state"; // (clock) skipTime
+import { clamp, pick, toast, skipTime } from "./state"; // skipTime
 import type { SimState } from "./types";
 
 export interface BarGameCommand {
@@ -57,7 +57,7 @@ export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
   const st = s.stats;
   const bet = clamp(Math.round(c.bet || 0), 0, Math.min(20, Math.max(0, Math.floor(st.money))));
   if (c.game === "darts") {
-    skipTime(s, c.outcome === "practice" ? 4 : 8); // (clock) no-op online
+    skipTime(s, c.outcome === "practice" ? 4 : 8); // no-op online
     st.energy = clamp(st.energy - 2, 0, 100);
     if (c.outcome === "practice") {
       st.fun += clamp((c.n ?? 0) / 60, 0, 4);
@@ -74,7 +74,7 @@ export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
     return say(s, line(s, DARTS_LOSE, c) + (bet ? ` (−€${bet})` : ""), "bad");
   }
   // arm wrestling
-  skipTime(s, 3); // (clock)
+  skipTime(s, 3);
   const secs = clamp(c.n ?? 0, 0, 60);
   st.energy = clamp(st.energy - 3 - secs * 0.3, 0, 100);
   if (c.outcome === "win") {

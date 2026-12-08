@@ -1,5 +1,5 @@
 /**
- * (wx) Live weather-event state + the multipliers other systems read through tiny hooks.
+ * Live weather-event state + the multipliers other systems read through tiny hooks.
  *
  * wxFrame() runs inside weatherFrame (render/weather.ts) every frame: it works out the shared world minute
  * (world clock online, the trip clock offline: the same day numbering the happenings use), the season, the live
@@ -33,7 +33,7 @@ const NAMES: Record<WxKind | "powder", string> = { blizzard: "Blizzard", cold: "
 let forced: WxEvent | null = null;
 let forcedKind: WxKind | "powder" | null = null;
 let urlChecked = false;
-/** (wx) ?wx=calm / __leviWx.calm = true: no events at all (e2e tests run neutral unless they opt in) */
+/** ?wx=calm / __leviWx.calm = true: no events at all (e2e tests run neutral unless they opt in) */
 let calm = false;
 let toastKey = "";
 let warnKey = "";
@@ -78,7 +78,7 @@ interface AmbientIn {
 
 /**
  * Per frame, before the weather singleton is filled: overlays the live event on the ambient weather `w`
- * (mutated) and updates `wx`. `hour` = game hour, `outdoors` = the player is outside.
+ * and updates `wx`. `hour` = game hour, `outdoors` = the player is outside.
  */
 export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, active: boolean): void {
   const sea = seasonFrame(wallMs, dt);
@@ -187,7 +187,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.slush = clamp01((temp + 1) / 4) * afternoon;
   wx.ice = sea.id === "spring" || sea.id === "vappu" ? clamp01((-temp - 2) / 6) * (1 - afternoon) * sm((12 - hour) / 3) : 0;
   wx.powder = kind === "blizzard" ? k : kind === "powder" ? wx.k : 0;
-  wxPowderU.value = wx.powder; // (wx) terrain: corduroy hidden under fresh snow
+  wxPowderU.value = wx.powder; // terrain: corduroy hidden under fresh snow
   let mu = 1;
   mu *= 1 + 2.2 * wx.powder; // deep fresh snow on the pistes: slow
   if (kind === "bluebird") mu *= 1 - 0.25 * k; // perfect corduroy: fast

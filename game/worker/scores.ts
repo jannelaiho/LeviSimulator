@@ -1,5 +1,5 @@
 /**
- * (scores) Kunniataulu, the leaderboards: ONE global SQLite-backed Durable Object ("Scores", name "global")
+ * Kunniataulu, the leaderboards: ONE global SQLite-backed Durable Object ("Scores", name "global")
  * for all rooms, like the Frostagram feed (worker/feed.ts). Boards come from the shared registry
  * (src/scores/boards.ts), limits and wire types from src/scores/proto.ts.
  *

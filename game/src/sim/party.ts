@@ -6,11 +6,11 @@
  */
 import { HAPPY, happyHour, ITEMS } from "./items";
 import { noteHand, SIPS } from "./carry";
-import { venueStyle } from "./venueStyle"; // (venues)
+import { venueStyle } from "./venueStyle";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
 
-export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots"; // (sweepfix) slots: the €1 slot machine
+export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots"; // slots: the €1 slot machine
 
 export interface PartyState {
   day: number;
@@ -49,7 +49,7 @@ export function priceOf(s: SimState, id: ItemId, w: SimWorld): number {
   if ((def.intox ?? 0) <= 0) return def.price;
   const v = venueOf(s, w);
   let k = 1;
-  if (happyHour(v ? venueStyle(v.kind, v.name) : undefined, hourOfDay(s))) k *= HAPPY; // (venues) by establishment style
+  if (happyHour(v ? venueStyle(v.kind, v.name) : undefined, hourOfDay(s))) k *= HAPPY; // by establishment style
   const n = v ? (s.party?.regular[v.id] ?? 0) : 0;
   if (n >= 12) k *= 0.8;
   else if (n >= 5) k *= 0.9;
@@ -139,7 +139,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       );
     }
     case "slots": {
-      // (sweepfix) the slot machine really takes the euro now; a small payout now and then
+      // the slot machine really takes the euro now; a small payout now and then
       if (st.money < 1) return say("You pat your pockets for a euro. The slot machine waits. It has all night.", "bad");
       st.money -= 1;
       st.fun += 1;

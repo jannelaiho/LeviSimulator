@@ -1,5 +1,5 @@
 /**
- * (busfix) The tour bus from Kittilä airport (happening kind "bus").
+ * The tour bus from Kittilä airport (happening kind "bus").
  *
  * Before: the coach and its tourists were pure functions of the game clock. The clock runs one game minute per
  * real second, and the script treated it as game minutes at one metre a game second: the tourists crossed the

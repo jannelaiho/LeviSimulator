@@ -1,5 +1,5 @@
 /**
- * (wx) Live weather-event state: a leaf module (type-only imports) so the sim (ski friction, cars) can read the
+ * Live weather-event state: a leaf module (type-only imports) so the sim (ski friction, cars) can read the
  * multipliers without pulling in the renderer. Written every frame by weather/runtime.ts (wxFrame).
  */
 import type { WxEvent, WxKind, WxPhase } from "./events";
@@ -79,5 +79,5 @@ export const wx: WxLive = {
   season: seasonAt(Date.now()),
 };
 
-/** (wx) terrain shader uniform: fresh snow on the pistes (world/terrain.ts), = wx.powder */
+/** terrain shader uniform: fresh snow on the pistes (world/terrain.ts), = wx.powder */
 export const wxPowderU = { value: 0 };

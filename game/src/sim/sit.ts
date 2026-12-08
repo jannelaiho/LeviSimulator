@@ -1,5 +1,5 @@
 /**
- * (sit) Sitting on an outdoor seat (benches, chairs, log benches, picnic tables; src/player/sit.ts finds them).
+ * Sitting on an outdoor seat (benches, chairs, log benches, picnic tables; src/player/sit.ts finds them).
  *
  * PlayerState.bench holds the seat while seated (mode "walk"). Each walking step stepSit() pins the player to the
  * seat (no walking physics, no collision: the seat's own solid box would push a sitter off it). Any movement or
@@ -57,14 +57,14 @@ export function standUp(s: SimState, w: SimWorld): void {
     b = p.bench;
   p.bench = null;
   if (!b) return;
-  standSpot(b.x, b.z, b.yaw, w, POS); // (npcsit) the placement is shared with NPC sitters (src/npc/sitters.ts)
+  standSpot(b.x, b.z, b.yaw, w, POS); // the placement is shared with NPC sitters (src/npc/sitters.ts)
   p.x = POS.x;
   p.z = POS.z;
   p.y = w.heightAt(p.x, p.z);
 }
 
 /**
- * (npcsit) Where somebody sitting at hip point (x, z) facing yaw gets up to: in front, then the sides, then behind,
+ * Where somebody sitting at hip point (x, z) facing yaw gets up to: in front, then the sides, then behind,
  * the first spot clear of walls / props / posts (radius 0.4) and not on a step. Result in out.x / out.z; false = none
  * was clean (out = 0.75 m in front, the walking push-out sorts it). Also used by NPCs to walk up to a seat.
  */

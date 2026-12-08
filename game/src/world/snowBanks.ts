@@ -1,4 +1,4 @@
-// (banks) Physical snowbanks: a sparse height grid of "snow above the terrain" rasterised from the very meshes
+// Physical snowbanks: a sparse height grid of "snow above the terrain" rasterised from the very meshes
 // that draw the ploughed roadside banks (props.ts placeSnowbanks -> meshes named "snowbanks") and the wind drifts
 // against walls (wallDrifts.ts -> "wall-drifts"), so what you see is what you wade into.
 //

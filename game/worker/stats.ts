@@ -1,5 +1,5 @@
 /**
- * (stats) Private owner dashboard: anonymous aggregate counters, GET /api/stats (JSON) and GET /stats (page).
+ * Private owner dashboard: anonymous aggregate counters, GET /api/stats (JSON) and GET /stats (page).
  *
  * Off unless the worker secret STATS_KEY is set (`npx wrangler secret put STATS_KEY`): without it rooms collect
  * nothing, send nothing, and both routes answer 404.

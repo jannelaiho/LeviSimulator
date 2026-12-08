@@ -6,13 +6,13 @@
 import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture, type MatClass } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
-import { styleMenu, ITEMS } from "../sim/items"; // (venues) menus by establishment style
-import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
-import { BOARD_R, dartboardTexture } from "./dartboard"; // (bargames)
-import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
-import { CLUB_PROPS } from "./clubProps"; // (clubs) disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
-import { TUIKKU_PROPS } from "./tuikku"; // (tuikku) panorama view, glass walls, rafters, food line
-import { MEET_PROPS } from "./meetroom"; // (meetroom) table + speakerphone, wall screen, whiteboard, flip chart, coffee corner
+import { styleMenu, ITEMS } from "../sim/items"; // menus by establishment style
+import { STYLE_COPY } from "../sim/venueStyle";
+import { BOARD_R, dartboardTexture } from "./dartboard";
+import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
+import { CLUB_PROPS } from "./clubProps"; // disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
+import { TUIKKU_PROPS } from "./tuikku"; // panorama view, glass walls, rafters, food line
+import { MEET_PROPS } from "./meetroom"; // table + speakerphone, wall screen, whiteboard, flip chart, coffee corner
 
 export interface AnimCtx {
   t: number;
@@ -24,7 +24,7 @@ export interface AnimCtx {
 }
 export type Animator = (c: AnimCtx) => void;
 
-/** (saunaseat) a hinged door leaf driven by the interior system (open 0 = shut .. 1 = swung 90°) */
+/** a hinged door leaf driven by the interior system (open 0 = shut .. 1 = swung 90°) */
 export interface SwingDoor {
   x: number;
   z: number;
@@ -41,7 +41,7 @@ export interface SwingDoor {
 export interface BuiltInterior {
   root: THREE.Group;
   anims: Animator[];
-  /** (saunaseat) hinged doors (Opening.swing) */
+  /** hinged doors (Opening.swing) */
   doors: SwingDoor[];
   lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];
   dispose(): void;
@@ -52,7 +52,7 @@ export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiply
 
 let sharedMats: Record<MatClass, THREE.Material> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
-  // (clubs) exported for clubProps.ts
+  // exported for clubProps.ts
   if (!sharedMats) {
     sharedMats = {
       solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
@@ -72,7 +72,7 @@ export function mats(): Record<MatClass, THREE.Material> {
 }
 
 export interface Ctx {
-  // (clubs) exported for clubProps.ts
+  // exported for clubProps.ts
   b: GeoBag;
   root: THREE.Group;
   anims: Animator[];
@@ -115,7 +115,7 @@ export function plane(
 }
 /** World position of a local offset in a prop frame. */
 export function wpos(p: Prop, lx: number, lz: number): [number, number] {
-  // (clubs) exported
+  // exported
   const yaw = p.yaw ?? 0;
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
@@ -139,7 +139,7 @@ function shell(c: Ctx, rm: Room): void {
   }
   b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
   if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") {
-    // (venues) Grilli: fast-food / kiosk tiles
+    // Grilli: fast-food / kiosk tiles
     // tiles
     const t = rm.name === "Shop" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
@@ -237,7 +237,7 @@ function shell(c: Ctx, rm: Room): void {
       }
       // door leaf (only once: from the room the door's normal points into)
       if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) {
-        // (saunaseat) swing doors: swingDoors()
+        // swing doors: swingDoors()
         if (o.exit) {
           // closed double door with frosty windows
           for (const s of [-1, 1]) {
@@ -263,7 +263,7 @@ function shell(c: Ctx, rm: Room): void {
     seg(cur, e.bnd, 0, h, true);
   }
 }
-/** (saunaseat) hinged leaves for Opening.swing doors: a pivot at the hinge post, the leaf (planks, handle) closed in the wall */
+/** hinged leaves for Opening.swing doors: a pivot at the hinge post, the leaf (planks, handle) closed in the wall */
 function swingDoors(c: Ctx): SwingDoor[] {
   const out: SwingDoor[] = [];
   for (const o of c.lay.openings) {
@@ -752,7 +752,7 @@ const PROPS: Record<string, PropFn> = {
     });
   },
   mirrorBall(c, p) {
-    const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1); // (clubs) p.w = radius (the disco's big ball)
+    const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1); // p.w = radius (the disco's big ball)
     const m = new THREE.MeshLambertMaterial({ color: "#d8dce8", emissive: "#404458", flatShading: true });
     const ball = new THREE.Mesh(g, m);
     ball.position.set(p.x, p.y ?? 3.5, p.z);
@@ -897,7 +897,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 1.5, p.z - 1.1, w - 0.6, 0.04, 0.2, "#8a8e92");
   },
   menuBoard(c, p) {
-    // (venues) p.s = establishment style (or the old venue kind): the board lists that menu
+    // p.s = establishment style (or the old venue kind): the board lists that menu
     const style = p.s ?? "restaurant";
     const lines: [string, string][] = styleMenu(style)
       .filter((e) => e.kind === "item")
@@ -913,7 +913,7 @@ const PROPS: Record<string, PropFn> = {
     const title =
       (style.startsWith("club:") ? CLUB_COPY[style.slice(5) as ClubConcept]?.board : undefined) ??
       (STYLE_COPY as Record<string, { board: string }>)[style]?.board ??
-      (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // (clubs) club boards
+      (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // club boards
     plane(c, menuTexture(title, lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
   },
   pastryCase(c, p) {
@@ -1367,7 +1367,7 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 8;
     b.push(p.x, 0, p.z, p.yaw);
-    // (venues) body behind the doors (was a solid block hiding the bottles), dark lit interior, side panels
+    // body behind the doors (was a solid block hiding the bottles), dark lit interior, side panels
     b.box(0, 0, 0.25, w, 2.1, 0.3, "#e8ecec");
     b.box(0, 0.12, 0.05, w - 0.06, 1.9, 0.1, "#2a3036");
     for (const sx of [-1, 1]) b.box(sx * (w / 2 - 0.03), 0, -0.15, 0.06, 2.1, 0.5, "#e8ecec");
@@ -1411,7 +1411,7 @@ const PROPS: Record<string, PropFn> = {
     b.sphere(p.x, 0.85, p.z, 0.14, "#d8a040", 6, "solid", 0.4); // chips
     b.box(p.x + 0.5, 0.77, p.z, 0.3, 0.06, 0.2, "#c83a3a"); // sausage
   },
-  // (bargames) darts + arm wrestling (layout.ts gamesRoom)
+  // darts + arm wrestling (layout.ts gamesRoom)
   dartboard(c, p) {
     const y = p.y ?? 1.73;
     c.b.push(p.x, y, p.z, p.yaw);
@@ -1696,7 +1696,7 @@ Object.assign(VENUE_PROPS, {
   },
 } as Record<string, PropFn>);
 
-/** (venues) laser fan over the club dance floor: one extra mesh, swept and strobed on the beat */
+/** laser fan over the club dance floor: one extra mesh, swept and strobed on the beat */
 function lasers(c: Ctx, p: Prop): void {
   const bag = new GeoBag();
   const n = p.n ?? 10;
@@ -1749,11 +1749,11 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t]; // (meetroom) mt* props // (venues) (clubs) per-club props: clubProps.ts (tuikku) tk* props
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t]; // mt* props // per-club props: clubProps.ts (tuikku) tk* props
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));
-  const doors = swingDoors(c); // (saunaseat)
+  const doors = swingDoors(c);
 
   // lights: always 4 point lights (unused at 0) so every interior shares the same shader programs
   const lights: BuiltInterior["lights"] = [];
@@ -1769,7 +1769,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
   return {
     root,
     anims: c.anims,
-    doors, // (saunaseat)
+    doors,
     lights,
     dispose() {
       root.traverse((o) => {

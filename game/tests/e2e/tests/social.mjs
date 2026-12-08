@@ -1,4 +1,4 @@
-// (social) NPC invites (forced yes / no), a companion follows and leaves, Hold E opens the NPC menu, giving a drink
+// NPC invites (forced yes / no), a companion follows and leaves, Hold E opens the NPC menu, giving a drink
 // to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored offer times out and nothing
 // moves; bribing the poliisi: forced outcomes and the fine numbers.
 import { chromium } from "playwright";

@@ -1,4 +1,4 @@
-// (intro3) The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
+// The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
 // a thrown bottle, a moose, a passenger jet and a runway. All procedural (no assets), plain Lambert / basic
 // materials, a handful of meshes each (phone-friendly). Hand positions come from a copy of the game's arm
 // chain (src/player/weaponView.ts handFrame), so props sit in the crowd rig's fists without depending on it.

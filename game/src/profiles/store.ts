@@ -1,5 +1,5 @@
 /**
- * (profiles) Character slots in localStorage: up to MAX_CHARS characters per browser, each with its own
+ * Character slots in localStorage: up to MAX_CHARS characters per browser, each with its own
  * look and its own save (the whole SimState: money, position, inventory, quests, stats, skills).
  *
  *   levisim.chars.v1          { v, active, list: CharMeta[] }

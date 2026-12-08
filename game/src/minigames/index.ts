@@ -1,11 +1,11 @@
 /**
- * (outgames) Outdoor minigames host: ice fishing at Pilkki-Pekka's hut (iceFishing.ts) and mölkky near the
+ * Outdoor minigames host: ice fishing at Pilkki-Pekka's hut (iceFishing.ts) and mölkky near the
  * village square (molkky.ts). Each game registers its own E actions; while one is active this takes over the
  * keyboard + mouse (capture-phase listeners, like interiors/bargames.ts), freezes walking (controls.enabled),
  * layers the game's pose on the player (chained onto avatar.emote) and draws the games' NPCs through
  * npcs.extras. main.ts only constructs it and calls update() once per frame.
  */
-import { lookDelta } from "../ui/prefs"; // (settings)
+import { lookDelta } from "../ui/prefs";
 import * as THREE from "three";
 import type { Avatar } from "../player/avatar";
 import type { SimState } from "../sim";
@@ -82,7 +82,7 @@ export class Minigames {
   };
 
   private onMove = (e: MouseEvent): void => {
-    const l = lookDelta(e.movementX || 0, e.movementY || 0); // (settings) invert / sensitivity
+    const l = lookDelta(e.movementX || 0, e.movementY || 0); // invert / sensitivity
     this.current?.look?.(l.dx, l.dy);
   };
 }

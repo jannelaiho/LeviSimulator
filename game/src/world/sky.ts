@@ -32,7 +32,7 @@ const TWILIGHT = {
   fogFar: 4200,
 };
 
-// (wx) a real (low) sun: bluebird day in kaamos, long spring days. Pink-blue polar light, long shadows.
+// a real (low) sun: bluebird day in kaamos, long spring days. Pink-blue polar light, long shadows.
 const SUNNY = {
   zenith: new THREE.Color("#2f63b8"),
   horizon: new THREE.Color("#f1c0c8"),
@@ -55,7 +55,7 @@ const OVERCAST = {
 };
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
-// (style) painted-sky mid band (night / twilight) and the glow hue: rose-lilac in the morning, apricot in the afternoon
+// painted-sky mid band (night / twilight) and the glow hue: rose-lilac in the morning, apricot in the afternoon
 const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#7078b4");
 const GLOW_AM = new THREE.Color("#f09ccc");
@@ -88,7 +88,7 @@ export class Sky {
         uGlowAmt: { value: 0 },
         uMoonDir: { value: this.moonDir },
         uMoonAmt: { value: 1 },
-        // (style) painted sky: a mid band between horizon and zenith, layered fell silhouettes in the haze
+        // painted sky: a mid band between horizon and zenith, layered fell silhouettes in the haze
         uMid: { value: new THREE.Color() },
         uRidge: { value: 1 },
         uPaint: { value: quality.spec.styleLight ? 1 : 0 },
@@ -103,10 +103,10 @@ export class Sky {
       fragmentShader: `
         uniform vec3 uZenith, uHorizon, uGlow, uMoonDir;
         uniform float uGlowAmt, uMoonAmt;
-        uniform vec3 uMid; // (style)
-        uniform float uRidge, uPaint; // (style)
+        uniform vec3 uMid;
+        uniform float uRidge, uPaint;
         varying vec3 vDir;
-        // (style) periodic fell profile along the azimuth (integer frequencies wrap seamlessly)
+        // periodic fell profile along the azimuth (integer frequencies wrap seamlessly)
         float fell(float a, float s) {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
           return h * 0.5 + 0.5;
@@ -116,7 +116,7 @@ export class Sky {
           float el = max(d.y, 0.0);
           vec3 col = mix(uHorizon, uZenith, pow(el, 0.45));
           if (uPaint > 0.0) {
-            // (style) painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
+            // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
             float e2 = pow(el, 0.45);
             float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
             e2 = mix(e2, st, 0.35);
@@ -130,7 +130,7 @@ export class Sky {
           col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
           // faint high-altitude veil so the zenith isn't a flat fill
           col *= 0.96 + 0.08 * smoothstep(0.0, 0.6, el) * (0.5 + 0.5 * sin(d.x * 3.0 + d.z * 2.0));
-          // (style) layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
+          // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0) {
             float az = atan(d.z, d.x);
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
@@ -236,7 +236,7 @@ export class Sky {
     (u.uHorizon.value as THREE.Color).copy(NIGHT.horizon).lerp(TWILIGHT.horizon, t);
     u.uGlowAmt.value = t * 0.9;
     u.uMoonAmt.value = 1 - 0.6 * t;
-    // (style) painted mid band + time-of-day glow hue + fell layers (fade into the cloud / snow haze)
+    // painted mid band + time-of-day glow hue + fell layers (fade into the cloud / snow haze)
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
     if (quality.spec.styleLight) (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
     else (u.uGlow.value as THREE.Color).set("#f0a0b4");
@@ -245,7 +245,7 @@ export class Sky {
     // weather: overcast flattens the dome (lit faintly by the village at night) and hides moon / stars
     const cl = weather.cloud;
     if (cl > 0) {
-      (u.uMid.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85); // (style)
+      (u.uMid.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
       (u.uZenith.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
       (u.uHorizon.value as THREE.Color).lerp(_oc.copy(OVERCAST.nightH).lerp(OVERCAST.dayH, t), cl * 0.8);
       u.uGlowAmt.value *= 1 - 0.7 * cl;
@@ -274,7 +274,7 @@ export class Sky {
     this.dir.intensity = THREE.MathUtils.lerp(NIGHT.dirI, TWILIGHT.dirI, t);
     this.dir.intensity *= 1 - 0.55 * cl; // moon / glow behind the clouds
     this.dir.position.copy(this.moonDir).lerp(this.southDir, t).normalize().multiplyScalar(1000);
-    // (wx) blizzard: a whiteout. Pale grey-blue wall of snow (lit by the village at night), visibility ~120 m.
+    // blizzard: a whiteout. Pale grey-blue wall of snow (lit by the village at night), visibility ~120 m.
     const bz = weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0;
     if (bz > 0.01) {
       _oc.set(0x3b4150).lerp(_bz.set(0x9aa3b4), t);
@@ -287,7 +287,7 @@ export class Sky {
       FOG_A[3] *= 1 + 2 * bz;
       u.uRidge.value *= 1 - bz;
     }
-    // (wx) daylight: the low sun of a bluebird day / spring. Its arc widens with the season's daylight.
+    // daylight: the low sun of a bluebird day / spring. Its arc widens with the season's daylight.
     const D = weather.daylight ?? 0;
     let S = 0;
     if (D > 0.01) {
@@ -315,10 +315,10 @@ export class Sky {
         this.twilight = Math.max(this.twilight, S);
       }
     }
-    // (audit) early-December noon at 67.8° N: the sun is only ~0.3° below the horizon (civil twilight ~9-15 h), a bright
+    // early-December noon at 67.8° N: the sun is only ~0.3° below the horizon (civil twilight ~9-15 h), a bright
     // pastel sky with no stars. Stars fade out fully before the noon peak (was 1 - 0.95 t: ~5 % left, still visible).
-    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl); // (wx) S
-    this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S)); // (wx) S
+    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl); // S
+    this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S)); // S
     // a bright aurora tints the snow faintly green
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }

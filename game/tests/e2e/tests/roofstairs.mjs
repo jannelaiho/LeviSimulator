@@ -1,4 +1,4 @@
-// (roofstairs) Roof stairs and ladders, two players in one room:
+// Roof stairs and ladders, two players in one room:
 //  - A walks up a stair tower with W (the test only turns the camera at each landing), flight by flight to the top
 //    landing, over the bridge and onto the roof: the feet end at the roof's height, up on it;
 //  - B draws A up there at that height (positions sync; no protocol change);

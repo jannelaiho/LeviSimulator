@@ -1,5 +1,5 @@
 /**
- * (clock) Shared world clock for online play.
+ * Shared world clock for online play.
  *
  * Everyone online is on the same time of day. Nothing is stored on the server: the world time is a fixed formula
  * of the server clock (RemotePlayers.serverNow, seeded from Welcome.t and every state batch):

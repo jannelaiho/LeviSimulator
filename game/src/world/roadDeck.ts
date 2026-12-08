@@ -1,4 +1,4 @@
-// (roadfeet) Height of the drawn road / path / parking-pad deck above the bare terrain, for the ground-height query.
+// Height of the drawn road / path / parking-pad deck above the bare terrain, for the ground-height query.
 //
 // The road ribbons (roads.ts) are drawn a few cm above the terrain (LIFT by kind: 12 cm main roads, 10 cm streets,
 // 8.5 cm service roads, 5-6 cm paths / tracks, 7.5 cm parking pads) so they never z-fight or sink into it. The

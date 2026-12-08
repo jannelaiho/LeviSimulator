@@ -1,5 +1,5 @@
 /**
- * (markers) Relevance rules for quest / event / activity markers (minimal HUD).
+ * Relevance rules for quest / event / activity markers (minimal HUD).
  *
  * - world icons (event beacons' floating icons, quest-giver "!" / "?" sprites) only near, fading with distance
  * - light pillars (src/events/beacons.ts) only for live / starting-soon things within ~600 m, at most MAX_BEAMS

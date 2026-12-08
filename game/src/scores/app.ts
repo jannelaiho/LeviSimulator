@@ -1,6 +1,6 @@
 /**
- * (scores) The Kunniataulu phone app (src/player/phone.ts scoresApp).
- * (lb2) Simplified: one landing screen answers the three questions at a glance, from the one summary request:
+ * The Kunniataulu phone app (src/player/phone.ts scoresApp).
+ * Simplified: one landing screen answers the three questions at a glance, from the one summary request:
  *   You        boards where you hold a rank (best rank first, #1 in gold) and your personal bests
  *   Records    the all-time #1 of a few headline boards (name + value)
  *   Up for grabs  up to three empty boards, with their one-line "how"
@@ -88,7 +88,7 @@ const EMPTY = [
   "No entries. Be the first.",
   "Blank, like a fresh piste at 9:00.",
 ];
-/** (lb2) the boards the landing shows the record of first (the rest: All boards) */
+/** the boards the landing shows the record of first (the rest: All boards) */
 const HEADLINE = ["ski.speed", "ski.jump", "ski.trick", "hunt.moose", "fish.big", "town.karaoke", "town.crawl", "town.fun", "tours.husky", "ski.slalom"];
 const RECORDS = 5;
 const MINE = 6;

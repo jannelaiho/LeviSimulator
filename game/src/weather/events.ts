@@ -1,5 +1,5 @@
 /**
- * (wx) Weather events: blizzard, cold snap (−30 °C), bluebird day, and the fresh-powder morning after a blizzard.
+ * Weather events: blizzard, cold snap (−30 °C), bluebird day, and the fresh-powder morning after a blizzard.
  *
  * Pure and deterministic: a function of the shared world day (the same day number the happenings use: the world
  * clock online, the trip clock offline) and the season period (real date, Europe/Helsinki). Every client in a

@@ -1,5 +1,5 @@
 /**
- * (congamusic) The conga line's tune: a looping letkajenkka-style song ("jenkka" genre, songs.ts) per conga line,
+ * The conga line's tune: a looping letkajenkka-style song ("jenkka" genre, songs.ts) per conga line,
  * played from the line's head like a portable speaker / the line singing along, so people nearby hear it fade with
  * distance. Indoors it ducks the venue music.
  *
@@ -52,7 +52,7 @@ interface CSlot {
 }
 
 const RANGE = 75;
-/** (congasync) look-ahead delay of the tune's own glue compressor + the master limiter (DynamicsCompressor: 6 ms each) */
+/** look-ahead delay of the tune's own glue compressor + the master limiter (DynamicsCompressor: 6 ms each) */
 const CONGA_GRAPH_DELAY = 0.012;
 const SLOTS = 2;
 const songCache = new Map<string, Song>();
@@ -125,7 +125,7 @@ export class CongaMusic {
   }
 
   /**
-   * (congasync) The context time being HEARD right now (at performance.now()): sound scheduled at context time T
+   * The context time being HEARD right now (at performance.now()): sound scheduled at context time T
    * leaves the speaker when this reaches T. currentTime runs ahead of it by the output latency (and is itself
    * stale by up to one audio callback). Best source first:
    *  1. getOutputTimestamp(): the browser's own (context time, performance time) pair for the frame at the output
@@ -158,7 +158,7 @@ export class CongaMusic {
   }
   private heardOff: number | null = null;
 
-  /** (congasync) seconds the tune is scheduled ahead of being heard (debug / tests): currentTime - heard */
+  /** seconds the tune is scheduled ahead of being heard (debug / tests): currentTime - heard */
   get lag(): number {
     return this.e.ctx.currentTime - this.heardNow();
   }
@@ -199,7 +199,7 @@ export class CongaMusic {
     }
     let duck = 1;
 
-    const heard = this.heardNow(); // (congasync) context time being heard now
+    const heard = this.heardNow(); // context time being heard now
     for (const s of this.slots) {
       if (!s.id) continue;
       const l = s.line;
@@ -216,12 +216,12 @@ export class CongaMusic {
         // "hei!" from the line on the last kick of each 4-bar phrase (the hop bar), timed on the beat
         if (l.n >= 3 && this.hey && s.song) {
           const barLen = s.song.barLen;
-          const bar = Math.floor((heard - s.player.start0) / barLen + 0.15); // (congasync) the bar being heard
+          const bar = Math.floor((heard - s.player.start0) / barLen + 0.15); // the bar being heard
 
           if (bar !== s.heiBar && ((bar % 4) + 4) % 4 === 3) {
             s.heiBar = bar;
             const at = s.player.start0 + bar * barLen + barLen * 0.75; // beat 4 (step 12)
-            // (congasync) sfx play() starts at currentTime + 0.005 + delay and only goes through the limiter (6 ms), the
+            // sfx play() starts at currentTime + 0.005 + delay and only goes through the limiter (6 ms), the
             // tune through its glue compressor as well: the shout lands on the snare as heard
             const delay = at + CONGA_GRAPH_DELAY / 2 - now - 0.005;
             if (delay > 0 && delay < 1.5) this.hey(l.x, l.y + 1.7, l.z, delay, Math.min(0.45, 0.2 + l.n * 0.02));
@@ -249,7 +249,7 @@ export class CongaMusic {
     const cyc = song.bars * song.barLen;
     const sec = congaClock.now() / 1000;
     const k = Math.floor(sec / cyc);
-    // (congasync) bar 0 of the current loop is HEARD when the conga clock reads k * cyc: schedule it at that heard
+    // bar 0 of the current loop is HEARD when the conga clock reads k * cyc: schedule it at that heard
     // context time (heardNow() maps the conga clock's "now" to what is coming out of the speaker now)
     const want = this.heardNow() + (k * cyc - sec);
     void now;
@@ -257,7 +257,7 @@ export class CongaMusic {
       let d = (s.player.start0 - want) % cyc;
       if (d > cyc / 2) d -= cyc;
       if (d < -cyc / 2) d += cyc;
-      if (Math.abs(d) < 0.025) return; // (congasync) was 60 ms: a latency change (headphones plugged / Bluetooth) re-aligns
+      if (Math.abs(d) < 0.025) return; // was 60 ms: a latency change (headphones plugged / Bluetooth) re-aligns
     }
     s.player.start(song, want, fresh ? 0 : 0.12);
   }
@@ -280,7 +280,7 @@ export class CongaMusic {
       lagMs: number;
     }[];
   } {
-    const heard = this.heardNow(); // (congasync)
+    const heard = this.heardNow();
     const lag = this.e.ctx.currentTime - heard;
     return {
       duck: +this.duckNode.gain.value.toFixed(3),
@@ -295,7 +295,7 @@ export class CongaMusic {
           gain: +s.gain.gain.value.toFixed(3),
           target: +s.target.toFixed(3),
           // song position (beats) being heard right now, and the clocks at this moment (to compare clients)
-          // (congasync) was (currentTime + latency - start0): that added the latency instead of taking it off, so the
+          // was (currentTime + latency - start0): that added the latency instead of taking it off, so the
           // "heard" beat read 2x the output latency (~70 ms) ahead of what was actually coming out of the speaker
           beat: (heard - s.player.start0) * CONGA_BPS,
           wall: Date.now(),

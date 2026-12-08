@@ -13,14 +13,14 @@
  * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
  * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
  */
-import { wx } from "../weather/state"; // (wx) battery + weather line
-import { wxPhoneLine } from "../weather/runtime"; // (wx)
-const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!); // (wx)
+import { wx } from "../weather/state"; // battery + weather line
+import { wxPhoneLine } from "../weather/runtime";
+const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimState } from "../sim";
 import { clockString, day } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
-import { towFee, towTarget } from "../sim/carCrash"; // (crash) Hinaus button
+import { towFee, towTarget } from "../sim/carCrash"; // Hinaus button
 import type { World } from "../types";
 import type { Controls } from "./controls";
 import type { CameraRig } from "./cameraRig";
@@ -29,10 +29,10 @@ import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
-import { feedJpeg, FrostaFeed } from "./frostafeed"; // (feed) Frostagram feed: post sheet + feed screen
-import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons"; // (phoneicons) app icons
+import { feedJpeg, FrostaFeed } from "./frostafeed"; // Frostagram feed: post sheet + feed screen
+import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons"; // app icons
 import { phoneTaxiVenues } from "./phoneTaxi";
-import { keysHint, namedKeys } from "../ui/wheelKeys"; // (wheelkeys) tiles 1–9, 0, then a letter from the name
+import { keysHint, namedKeys } from "../ui/wheelKeys"; // tiles 1–9, 0, then a letter from the name
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -49,14 +49,14 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv" | "guide"; // (guide) guide = Visit Sirkka (src/guide) // (achv) achv = Achievements (src/achievements) // (cards) cards = Bufo Album (src/cards) // (tours) tours = Overpromise Safaris (src/tours) // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv" | "guide"; // guide = Visit Sirkka (src/guide) // achv = Achievements (src/achievements) // cards = Bufo Album (src/cards) // tours = Overpromise Safaris (src/tours) // scores = Kunniataulu (src/scores) // ski = SkiBuddy (src/player/skiHire.ts) // feed = Frostagram's Feed tab // extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
   border-radius:22px 22px 30px 30px;padding:12px 12px 22px;background:#1b2027;border:2px solid #2c333d;
   font:500 13px/1.35 var(--f-body);color:#1c2418;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
-/* (phonebig) bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
+/* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
 .ph.short .ph-home.many{grid-template-columns:repeat(4,1fr)}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);letter-spacing:.06em;color:var(--muted)}
 .ph-top .brand{letter-spacing:.3em;color:var(--paper)}
@@ -67,20 +67,20 @@ const CSS = `
 .ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
 .ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:#4c5640;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
-.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:2px 4px;padding:8px 6px} /* (scores) more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
+.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
 .ph-home.many .ph-app{padding:6px 2px;gap:4px}
-html.touch .ph-home+.ph-foot{display:none} /* (achv) the key hints mean nothing to a finger; the grid gets the room */
+html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a finger; the grid gets the room */
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px;letter-spacing:.01em}
 .ph-home.many .ph-app small{font-size:10px}
-/* (achv) short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
+/* short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
    lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
-/* (phoneicons) SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header; the pack badge (src/cards/nudge.ts) sits on the icon's top-right corner */
+/* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header; the pack badge (src/cards/nudge.ts) sits on the icon's top-right corner */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
 .ph .ph-home .ph-app{position:relative}
@@ -122,8 +122,8 @@ html.touch .ph-home+.ph-foot{display:none} /* (achv) the key hints mean nothing 
 .ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
 `;
 
-/** (phoneicons) app -> icon id (src/player/phoneIcons.ts) for the header */
-/** (taxiphone) Ruber: cancel a taxi that is coming / waiting */
+/** app -> icon id (src/player/phoneIcons.ts) for the header */
+/** Ruber: cancel a taxi that is coming / waiting */
 const TAXI_CANCEL = `<button class="ph-btn alt ph-taxi-x" style="margin-top:5px">Cancel the taxi</button>`;
 const HEAD_ICON: Partial<Record<App, string>> = {
   taxi: "taxi",
@@ -136,7 +136,7 @@ const HEAD_ICON: Partial<Record<App, string>> = {
   achv: "achv",
   scores: "scores",
   guide: "guide",
-}; // (guide)
+};
 
 /** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
 const FILTERS: { name: string; css: string; tint: string | null }[] = [
@@ -161,21 +161,21 @@ export class Phone {
   private sfFilter: HTMLSpanElement;
   private flash: HTMLDivElement;
   private app: App | null = null;
-  /** (profiles) a 5th app plugged in from outside (the character sheet, src/profiles) */
+  /** a 5th app plugged in from outside (the character sheet, src/profiles) */
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
-  /** (skis) SkiBuddy ski delivery, the app after the profile (src/player/skiHire.ts); render runs on open (full) and twice a second */
+  /** SkiBuddy ski delivery, the app after the profile (src/player/skiHire.ts); render runs on open (full) and twice a second */
   skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
-  /** (scores) Kunniataulu leaderboards, the app after SkiBuddy (src/scores/app.ts); back / key let it handle Esc and ←/→ itself */
+  /** Kunniataulu leaderboards, the app after SkiBuddy (src/scores/app.ts); back / key let it handle Esc and ←/→ itself */
   scoresApp: import("../scores/app").PhoneScoresApp | null = null;
-  /** (cards) Bufo Album: card collection + pack opening (src/cards); sits after Safaris, before Kunniataulu; same shape as scoresApp */
+  /** Bufo Album: card collection + pack opening (src/cards); sits after Safaris, before Kunniataulu; same shape as scoresApp */
   cardsApp: import("../scores/app").PhoneScoresApp | null = null;
-  /** (fix3) O with the phone closed: true = handled (the card pack offer opened the album instead) */
+  /** O with the phone closed: true = handled (the card pack offer opened the album instead) */
   onOpenKey: (() => boolean) | null = null;
-  /** (achv) Achievements (src/achievements): after Bufo Album, before Kunniataulu; same shape as scoresApp */
+  /** Achievements (src/achievements): after Bufo Album, before Kunniataulu; same shape as scoresApp */
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
-  /** (tours) Overpromise Safaris: book a tour, the shuttle, trip memories (src/tours/index.ts); sits before Kunniataulu; render as skiApp */
+  /** Overpromise Safaris: book a tour, the shuttle, trip memories (src/tours/index.ts); sits before Kunniataulu; render as skiApp */
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
-  /** (guide) Visit Sirkka, the things-to-do app (src/guide): the very last tile (after Kunniataulu); focus(id) opens at an entry */
+  /** Visit Sirkka, the things-to-do app (src/guide): the very last tile (after Kunniataulu); focus(id) opens at an entry */
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
   private refreshT = 0;
   private taxiFilter = "";
@@ -190,28 +190,28 @@ export class Phone {
   lastShot: string | null = null;
   /** download the PNG on snap (tests switch it off) */
   download = true;
-  /** (social) fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
+  /** fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
   together?: (el: HTMLElement) => void;
-  /** (call) the Calls section of WhatsSnow (src/voice/calls.ts fills it: players to call, Do not disturb) */
+  /** the Calls section of WhatsSnow (src/voice/calls.ts fills it: players to call, Do not disturb) */
   calls?: (el: HTMLElement) => void;
-  /** (meetup) Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
+  /** Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
   meetupTaxi?: (id: number, nick: string) => boolean;
-  /** (notif) src/ui/notif.ts: the home screen's list · O while a banner shows (true = handled) · an app was opened (its notifications are seen) */
+  /** src/ui/notif.ts: the home screen's list · O while a banner shows (true = handled) · an app was opened (its notifications are seen) */
   homeExtra?: (scr: HTMLElement) => void;
   notifKey?: () => boolean;
   onShow?: (app: string) => void;
-  /** (frosta) what is in frame at a snap (main.ts: the forest's animalInFrame), kept with the post for achievements */
+  /** what is in frame at a snap (main.ts: the forest's animalInFrame), kept with the post for achievements */
   inFrame?: () => string | null;
-  /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
+  /** Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
   readonly feed: FrostaFeed;
-  /** (feed) last feed JPEG (data URL), for tests */
+  /** last feed JPEG (data URL), for tests */
   lastFeedShot: string | null = null;
 
   constructor(private o: PhoneOptions) {
     if (!document.getElementById("phone-css")) {
       const st = document.createElement("style");
       st.id = "phone-css";
-      st.textContent = CSS + ICON_CSS; // (phoneicons)
+      st.textContent = CSS + ICON_CSS;
       document.head.append(st);
     }
     this.el = document.createElement("div");
@@ -221,7 +221,7 @@ export class Phone {
     this.scr = this.el.querySelector(".ph-scr")!;
     stripEmojiLive(this.el); // flat LCD look: no emoji in the phone's own screens (the selfie bar keeps its emote pictographs)
     o.hudRoot.append(this.el);
-    addEventListener("resize", () => this.app && this.fit()); // (phonebig)
+    addEventListener("resize", () => this.app && this.fit());
     // clicks inside the phone must not reach the canvas (which would re-lock the pointer)
     this.el.addEventListener("mousedown", (e) => e.stopPropagation());
 
@@ -230,11 +230,11 @@ export class Phone {
     const emo = EMOTES.map((d) => `<button data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
     this.sf.innerHTML =
       `<div class="vf"></div><div class="rec">● FROSTAGRAM · selfie</div>` +
-      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · G feed · Esc back</div>` + // (feed) G
+      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · G feed · Esc back</div>` + // G
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
       `<button data-a="left" title="Swing left (←)">◀</button><button data-a="right" title="Swing right (→)">▶</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
-      `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` + // (feed)
+      `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
     this.sfFilter = this.sf.querySelector(".fl")!;
@@ -250,7 +250,7 @@ export class Phone {
     });
     this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
     o.hudRoot.parentElement?.append(this.sf);
-    this.feed = new FrostaFeed({ net: o.net, toast: o.toast, overlay: this.sf }); // (feed)
+    this.feed = new FrostaFeed({ net: o.net, toast: o.toast, overlay: this.sf });
 
     // mirror the chat log so the WhatsSnow app shows the conversation
     new MutationObserver((recs) => {
@@ -264,7 +264,7 @@ export class Phone {
     }).observe(o.net.chat.log, { childList: true });
   }
 
-  /** (skis) apps on the home screen */
+  /** apps on the home screen */
   private appCount(): number {
     return (
       4 +
@@ -275,28 +275,28 @@ export class Phone {
       (this.cardsApp ? 1 : 0) +
       (this.achvApp ? 1 : 0) +
       (this.guideApp ? 1 : 0)
-    ); // (scores) (tours) (cards) (achv) (guide)
+    );
   }
 
-  /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
+  /** open straight into an app (e.g. SkiBuddy from a hint) */
   openApp(app: "ski" | "taxi" | "cards"): void {
-    // (fix3) cards: the pack offer opens straight into the Bufo Album
+    // cards: the pack offer opens straight into the Bufo Album
     if (app === "ski" && !this.skiApp) return;
     if (app === "cards" && !this.cardsApp) return;
     this.open(app);
   }
 
-  /** (notif) open the phone at an app (and item) from a notification: feed (post id), scores, cards, calls (WhatsSnow) */
+  /** open the phone at an app (and item) from a notification: feed (post id), scores, cards, calls (WhatsSnow) */
   openAt(app: string, item?: number | string): void {
     if (app === "guide" && this.guideApp) {
-      // (guide) Visit Sirkka at an entry; the other apps it links to (tours, taxi …)
+      // Visit Sirkka at an entry; the other apps it links to (tours, taxi …)
       this.guideApp.focus(item);
       return this.app ? this.show("guide") : this.open("guide");
     }
-    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv" }; // (guide)
+    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv" };
     const mo = more[app];
     if (mo && (mo === "taxi" || (mo === "tours" && this.toursApp) || (mo === "ski" && this.skiApp) || (mo === "achv" && this.achvApp)))
-      return this.app ? this.show(mo) : this.open(mo); // (guide)
+      return this.app ? this.show(mo) : this.open(mo);
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
     const to: App =
       app === "feed"
@@ -328,7 +328,7 @@ export class Phone {
     const s = this.o.getState();
     if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside")
-      return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad"); // (wx)
+      return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad");
     this.o.controls.enabled = false;
     this.o.controls.unlock();
     this.show(app);
@@ -337,8 +337,8 @@ export class Phone {
   close(): void {
     if (!this.app) return;
     if (this.app === "selfie") this.exitSelfie();
-    if (this.app === "feed") this.feed.teardown(); // (feed)
-    this.feed.closeSheet(false); // (feed)
+    if (this.app === "feed") this.feed.teardown();
+    this.feed.closeSheet(false);
     this.app = null;
     this.el.classList.remove("show");
     this.sf.classList.remove("show");
@@ -348,20 +348,20 @@ export class Phone {
 
   private show(app: App): void {
     if (this.app === "selfie" && app !== "selfie") this.exitSelfie();
-    if (this.app === "selfie" && app !== "selfie") this.feed.closeSheet(false); // (feed) leaving the camera: the snap stays private
-    if (this.app === "feed") this.feed.teardown(); // (feed)
+    if (this.app === "selfie" && app !== "selfie") this.feed.closeSheet(false); // leaving the camera: the snap stays private
+    if (this.app === "feed") this.feed.teardown();
     if (app === "selfie" && !this.enterSelfie()) app = "home";
     this.app = app;
     this.el.classList.toggle("show", app !== "selfie");
     this.sf.classList.toggle("show", app === "selfie");
     this.refreshT = 0;
-    if (app !== "home") this.onShow?.(app === "selfie" ? "feed" : app === "friends" ? "calls" : app); // (notif)
-    this.fit(); // (phonebig)
+    if (app !== "home") this.onShow?.(app === "selfie" ? "feed" : app === "friends" ? "calls" : app);
+    this.fit();
     this.render(true);
   }
 
   /**
-   * (phonebig) Size the phone for the window (not on touch phones: touch.ts makes it full height there). The
+   * Size the phone for the window (not on touch phones: touch.ts makes it full height there). The
    * layout keeps its 300 x 560 base px and the whole device is zoomed, so text, rows and tap targets grow with it:
    * zoom = 88 % of the window height / 560, at least 1.3 (body text ~17 px on screen) and at most 1.8. On low windows
    * the height gives way (the phone gets shorter in base px, down to 420) before the zoom does. Kunniataulu and the
@@ -397,27 +397,27 @@ export class Phone {
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app) {
       if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
-      if (this.notifKey?.()) return true; // (notif) a notification banner on screen: O opens it
-      if (this.onOpenKey?.()) return true; // (fix3) a pack offer on screen: O opens straight into it
+      if (this.notifKey?.()) return true; // a notification banner on screen: O opens it
+      if (this.onOpenKey?.()) return true; // a pack offer on screen: O opens straight into it
       this.open();
       return true;
     }
-    if (this.app === "selfie" && this.feed.sheetOpen) return (this.feed.sheetKey(code), true); // (feed) Enter post · Esc keep private
+    if (this.app === "selfie" && this.feed.sheetOpen) return (this.feed.sheetKey(code), true); // Enter post · Esc keep private
     if (code === "KeyO") return (this.close(), true);
     if (code === "Escape") {
-      if (this.app === "selfie" && this.o.net.client.isOnline) return (this.show("feed"), true); // (frosta) camera → back to the feed
-      if (this.app === "scores" && this.scoresApp?.back()) return true; // (scores) a board: back to the list
-      if (this.app === "cards" && this.cardsApp?.back()) return true; // (cards) a set / a card: back
-      if (this.app === "achv" && this.achvApp?.back()) return true; // (achv) a group: back to the list
-      if (this.app === "guide" && this.guideApp?.back()) return true; // (guide) an entry: back to the list
+      if (this.app === "selfie" && this.o.net.client.isOnline) return (this.show("feed"), true); // camera → back to the feed
+      if (this.app === "scores" && this.scoresApp?.back()) return true; // a board: back to the list
+      if (this.app === "cards" && this.cardsApp?.back()) return true; // a set / a card: back
+      if (this.app === "achv" && this.achvApp?.back()) return true; // a group: back to the list
+      if (this.app === "guide" && this.guideApp?.back()) return true; // an entry: back to the list
       if (this.app === "home") this.close();
       else this.show("home");
       return true;
     }
     if (this.app === "selfie") return this.selfieKey(code);
-    if (this.app === "feed" && code === "KeyC") return (this.show("selfie"), true); // (frosta) feed → camera
+    if (this.app === "feed" && code === "KeyC") return (this.show("selfie"), true); // feed → camera
     if (this.app === "home") {
-      // (wheelkeys) the key on each tile (renderHome): 1–9, 0 = the 10th, past that a letter (Visit Sirkka: V) (achv) (cards) (profiles) (skis) (tours) (scores)
+      // the key on each tile (renderHome): 1–9, 0 = the 10th, past that a letter (Visit Sirkka: V) (achv) (cards) (profiles) (skis) (tours) (scores)
       const ch = /^(?:Digit|Numpad)([0-9])$/.exec(code)?.[1] ?? /^Key([A-Z])$/.exec(code)?.[1];
       const n = ch ? this.homeKeys.indexOf(ch) + 1 : 0;
       if (n > 0) {
@@ -425,9 +425,9 @@ export class Phone {
         return true;
       }
     }
-    if (this.app === "scores" && this.scoresApp?.key(code)) return (e.preventDefault(), true); // (scores) ←/→ period
-    if (this.app === "cards" && this.cardsApp?.key(code)) return (e.preventDefault(), true); // (cards) ←/→ page
-    if (this.app === "achv" && this.achvApp?.key(code)) return (e.preventDefault(), true); // (achv) ←/→ group
+    if (this.app === "scores" && this.scoresApp?.key(code)) return (e.preventDefault(), true); // ←/→ period
+    if (this.app === "cards" && this.cardsApp?.key(code)) return (e.preventDefault(), true); // ←/→ page
+    if (this.app === "achv" && this.achvApp?.key(code)) return (e.preventDefault(), true); // ←/→ group
     if (code === "ArrowDown" || code === "ArrowUp") {
       this.moveFocus(code === "ArrowDown" ? 1 : -1);
       e.preventDefault();
@@ -446,21 +446,19 @@ export class Phone {
     if (n === 1) this.show("taxi");
     else if (n === 2) this.show("friends");
     else if (n === 3)
-      this.show(this.o.net.client.isOnline ? "feed" : "selfie"); // (frosta) the feed first (it needs a connection); was: always the camera
-    else if (n === 5 && this.extraApp)
-      this.show("extra"); // (profiles)
-    else if (n === (this.extraApp ? 6 : 5) && this.skiApp)
-      this.show("ski"); // (skis)
+      this.show(this.o.net.client.isOnline ? "feed" : "selfie"); // the feed first (it needs a connection); was: always the camera
+    else if (n === 5 && this.extraApp) this.show("extra");
+    else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski");
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp)
-      this.show("tours"); // (tours) after SkiBuddy
+      this.show("tours"); // after SkiBuddy
     else if (n === this.appCount() && this.guideApp)
-      this.show("guide"); // (guide) Visit Sirkka: the very last tile
+      this.show("guide"); // Visit Sirkka: the very last tile
     else if (n === this.appCount() - (this.guideApp ? 1 : 0) && this.scoresApp)
-      this.show("scores"); // (scores) always the last app (guide: before Visit Sirkka)
+      this.show("scores"); // always the last app (guide: before Visit Sirkka)
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.cardsApp)
-      this.show("cards"); // (cards) after Safaris
+      this.show("cards"); // after Safaris
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.cardsApp ? 1 : 0) && this.achvApp)
-      this.show("achv"); // (achv) after Bufo Album
+      this.show("achv"); // after Bufo Album
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -489,7 +487,7 @@ export class Phone {
     if (this.refreshT <= 0) {
       this.refreshT = 0.5;
       this.clock.textContent = clockString(s);
-      const bat = this.el.querySelector(".bat"); // (wx) the battery drains at −30 outdoors, recharges indoors
+      const bat = this.el.querySelector(".bat"); // the battery drains at −30 outdoors, recharges indoors
       if (bat) bat.textContent = String(Math.round(wx.battery));
       if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") {
         this.o.toast("Your phone died. −30 °C ate the battery. Warm it up indoors (in a bar, ideally).", "bad");
@@ -507,7 +505,7 @@ export class Phone {
       case "taxi":
         this.renderTaxi(full);
         break;
-      case "ski": // (skis)
+      case "ski":
         if (this.skiApp) {
           if (full) this.skiApp.render(this.frame(this.skiApp.title, this.skiApp.foot), true);
           else {
@@ -516,7 +514,7 @@ export class Phone {
           }
         }
         break;
-      case "tours": // (tours) like SkiBuddy: full on open, refreshed twice a second
+      case "tours": // like SkiBuddy: full on open, refreshed twice a second
         if (this.toursApp) {
           if (full) this.toursApp.render(this.frame(this.toursApp.title, this.toursApp.foot), true);
           else {
@@ -525,41 +523,41 @@ export class Phone {
           }
         }
         break;
-      case "cards": // (cards) built once per visit, like Kunniataulu
+      case "cards": // built once per visit, like Kunniataulu
         if (full && this.cardsApp) {
           const app = this.cardsApp;
           app.render(this.frame(app.title, app.foot));
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
-      case "achv": // (achv) built once per visit, like Kunniataulu
+      case "achv": // built once per visit, like Kunniataulu
         if (full && this.achvApp) {
           const app = this.achvApp;
           app.render(this.frame(app.title, app.foot));
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
-      case "guide": // (guide) built once per visit, like Kunniataulu; the app redraws itself (an entry, back to the list)
+      case "guide": // built once per visit, like Kunniataulu; the app redraws itself (an entry, back to the list)
         if (full && this.guideApp) {
           const app = this.guideApp;
           app.render(this.frame(app.title, app.foot));
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
-      case "scores": // (scores) built once per visit; the app redraws itself (period tabs, a board, data arriving)
+      case "scores": // built once per visit; the app redraws itself (period tabs, a board, data arriving)
         if (full && this.scoresApp) {
           const app = this.scoresApp;
           app.render(this.frame(app.title, app.foot));
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
-      case "extra": // (profiles)
+      case "extra":
         if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title, this.extraApp.foot));
         break;
       case "friends":
         this.renderFriends(full);
         break;
-      case "feed": // (feed) built once per visit; live updates come as pushes
+      case "feed": // built once per visit; live updates come as pushes
         if (full)
           this.feed.render(this.frame("Frostagram", "C camera · tap the heart to like · ⋯ report / hide · Esc back"), this.scr.querySelector(".ph-head")!, () =>
             this.show("selfie"),
@@ -569,38 +567,38 @@ export class Phone {
   }
 
   private frame(title: string, foot: string): HTMLDivElement {
-    const ic = this.app ? HEAD_ICON[this.app] : undefined; // (phoneicons) the app's icon next to its title
+    const ic = this.app ? HEAD_ICON[this.app] : undefined; // the app's icon next to its title
     this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button>${ic ? iconHtml(ic) : ""}<span>${title}</span></div><div class="ph-body"></div><div class="ph-foot">${foot}</div>`;
     this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => this.show("home");
     return this.scr.querySelector(".ph-body")!;
   }
 
-  /** (wheelkeys) the key on each home tile, in tile order */
+  /** the key on each home tile, in tile order */
   private homeKeys: string[] = [];
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
-      ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"], // (phoneicons) first field = icon id (src/player/phoneIcons.ts)
+      ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"], // first field = icon id (src/player/phoneIcons.ts)
       ["friends", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
-      ["selfie", "Frostagram", "feed · camera", "#d6336c"], // (feed) (frosta) feed first
+      ["selfie", "Frostagram", "feed · camera", "#d6336c"], // feed first
       ["maps", "Moogle Maps", "map · events", "#1f5fae"],
     ];
-    if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
-    if (this.skiApp) apps.push(["ski", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
-    if (this.toursApp) apps.push(["tours", this.toursApp.name, this.toursApp.sub, this.toursApp.color]); // (tours)
-    if (this.cardsApp) apps.push(["cards", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]); // (cards)
-    if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
-    if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
-    if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]); // (guide) last
+    if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]);
+    if (this.skiApp) apps.push(["ski", this.skiApp.name, this.skiApp.sub, this.skiApp.color]);
+    if (this.toursApp) apps.push(["tours", this.toursApp.name, this.toursApp.sub, this.toursApp.color]);
+    if (this.cardsApp) apps.push(["cards", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]);
+    if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]);
+    if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]);
+    if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]); // last
     const keys = (this.homeKeys = namedKeys(
       apps.map((a) => a[1]),
       "OEWSAD",
-    )); // (wheelkeys) O closes; E / WASD stay free
+    )); // O closes; E / WASD stay free
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `${keys[k]} · ` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast
+      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // weather + tomorrow's forecast
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
-    this.homeExtra?.(this.scr); // (notif) the notification list under the tiles (src/ui/notif.ts)
+    this.homeExtra?.(this.scr); // the notification list under the tiles (src/ui/notif.ts)
   }
 
   // ---- Ruber (taxi)
@@ -613,9 +611,9 @@ export class Phone {
       !t || t.phase === "leaving"
         ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.round(s.stats.money)}</b>.</div>`
         : t.phase === "coming"
-          ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}` // (taxiphone) cancel
+          ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}` // cancel
           : t.phase === "waiting"
-            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}` // (taxiphone) cancel
+            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}` // cancel
             : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
     if (!full) {
       const st = this.scr.querySelector(".ph-status");
@@ -623,7 +621,7 @@ export class Phone {
       return;
     }
     const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
-    // (crash) Hinaus: tow + repair your damaged / overturned vehicle for a fee
+    // Hinaus: tow + repair your damaged / overturned vehicle for a fee
     const tv = towTarget(s);
     const towing = driveOf(s).tow;
     const tow = towing
@@ -631,14 +629,14 @@ export class Phone {
       : tv
         ? `<button class="ph-row ph-tow"><span>🛻</span><span class="n">Hinaus: tow &amp; fix the ${esc(tv.name)}${tv.flip ? " (on its roof)" : ""}</span><span class="m">€${towFee(tv)}</span></button>`
         : "";
-    // (taxiphone) cancel button lives in the status block (re-rendered every refresh): one delegated listener
+    // cancel button lives in the status block (re-rendered every refresh): one delegated listener
     const statusClick = (e: Event) => {
       if (!(e.target as HTMLElement).closest?.(".ph-taxi-x")) return;
       this.o.commands.push({ type: "drive", cmd: { a: "cancelTaxi" } });
       window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
     };
     body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
-    body.querySelector(".ph-status")!.addEventListener("click", statusClick); // (taxiphone)
+    body.querySelector(".ph-status")!.addEventListener("click", statusClick);
     const input = body.querySelector("input")!;
     input.value = this.taxiFilter;
     this.guardInput(input, () => {
@@ -700,8 +698,7 @@ export class Phone {
         const d = shown[Number(b.dataset.i)];
         if (d.friendId !== undefined && this.meetupTaxi) {
           if (!this.meetupTaxi(d.friendId, d.name)) return;
-        } // (meetup)
-        else this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
+        } else this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
         this.refreshT = 0.15; // show "on the way" quickly
         window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
       };
@@ -758,9 +755,9 @@ export class Phone {
       : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
-      const tg = this.scr.querySelector<HTMLElement>(".ph-together"); // (social)
+      const tg = this.scr.querySelector<HTMLElement>(".ph-together");
       if (tg) this.together?.(tg);
-      const cl = this.scr.querySelector<HTMLElement>(".ph-calls"); // (call)
+      const cl = this.scr.querySelector<HTMLElement>(".ph-calls");
       if (cl) this.calls?.(cl);
       const el = this.scr.querySelector(".ph-friends");
       if (el && el.innerHTML !== rows) {
@@ -771,16 +768,16 @@ export class Phone {
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
     body.innerHTML =
-      `<div class="ph-calls" style="display:flex;flex-direction:column;gap:5px"></div>` + // (call)
-      `<div class="ph-together" style="display:flex;flex-direction:column;gap:5px"></div>` + // (social)
+      `<div class="ph-calls" style="display:flex;flex-direction:column;gap:5px"></div>` +
+      `<div class="ph-together" style="display:flex;flex-direction:column;gap:5px"></div>` +
       `<div class="ph-friends" style="display:flex;flex-direction:column;gap:5px">${rows}</div>` +
       `<button class="ph-btn" data-ping>📍 Ping my location ("meet me here")</button>` +
       `<div class="ph-sec">Chat</div><div class="ph-log"></div>` +
       `<div class="ph-in"><input type="text" placeholder="${online ? "Message everyone…" : "Offline (reindeer only)"}" maxlength="140"><button class="ph-btn" data-send>Send</button></div>`;
     this.wireFriendRows(fr);
-    const tg = body.querySelector<HTMLElement>(".ph-together"); // (social)
+    const tg = body.querySelector<HTMLElement>(".ph-together");
     if (tg) this.together?.(tg);
-    const cl = body.querySelector<HTMLElement>(".ph-calls"); // (call)
+    const cl = body.querySelector<HTMLElement>(".ph-calls");
     if (cl) this.calls?.(cl);
     body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
     const input = body.querySelector("input")!;
@@ -884,23 +881,22 @@ export class Phone {
     else if (code === "ArrowUp" || code === "KeyW") this.o.rig.pitch = Math.min(0.9, this.o.rig.pitch + 0.08);
     else if (code === "ArrowDown" || code === "KeyS") this.o.rig.pitch = Math.max(-0.2, this.o.rig.pitch - 0.08);
     else if (code === "KeyF") this.selfieAct("filter");
-    else if (code === "KeyG")
-      this.selfieAct("feed"); // (feed)
+    else if (code === "KeyG") this.selfieAct("feed");
     else if (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyP") this.selfieAct("snap");
     return true;
   }
 
   private selfieAct(a: string): void {
     if (a === "back")
-      this.show(this.o.net.client.isOnline ? "feed" : "home"); // (frosta) back to the feed online
+      this.show(this.o.net.client.isOnline ? "feed" : "home"); // back to the feed online
     else if (a === "left") this.angle = Math.max(-1.3, this.angle - 0.2);
     else if (a === "right") this.angle = Math.min(1.3, this.angle + 0.2);
     else if (a === "filter") {
       this.filter = (this.filter + 1) % FILTERS.length;
       this.sfFilter.textContent = FILTERS[this.filter].name;
     } else if (a === "snap")
-      this.wantShot = !this.feed.sheetOpen; // (feed) one pending post at a time
-    else if (a === "feed") this.show("feed"); // (feed)
+      this.wantShot = !this.feed.sheetOpen; // one pending post at a time
+    else if (a === "feed") this.show("feed");
   }
 
   private zoom(dir: number): void {
@@ -928,13 +924,13 @@ export class Phone {
       a.download = `greetings-from-levi-${Date.now()}.png`;
       a.click();
     }
-    // (feed) a square JPEG of the same frame for the feed, then "Post to Frostagram / Keep private"
+    // a square JPEG of the same frame for the feed, then "Post to Frostagram / Keep private"
     const F = FILTERS[this.filter];
     const jpeg = this.feed.prompts && this.o.net.client.isOnline ? feedJpeg(gl, F.css, F.tint) : null;
     this.lastFeedShot = jpeg;
     if (jpeg) {
       const s = this.o.getState();
-      let subject: string | null = null; // (frosta) what is in frame (existing detector only)
+      let subject: string | null = null; // what is in frame (existing detector only)
       try {
         subject = this.inFrame?.() ?? null;
       } catch {
@@ -949,7 +945,7 @@ export class Phone {
     this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
   }
 
-  /** (feed) where the player is, for the feed post (same rule as the postcard's small print) */
+  /** where the player is, for the feed post (same rule as the postcard's small print) */
   private where(): string {
     const s = this.o.getState();
     const p = s.player;

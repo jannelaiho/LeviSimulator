@@ -10,7 +10,7 @@
 import { BLACKOUT_FADE } from "./stats";
 import { brawlState } from "./brawl";
 import { currentVehicle, driveOf } from "./vehicle";
-import { clamp, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
+import { clamp, pick, rand, toast, skipTime } from "./state"; // skipTime
 import { lakeAt, thicknessAt, type IceSample, type LakeInfo } from "./iceField";
 import type { VehicleKind } from "./driveTypes";
 import type { SimInput, SimState, SimWorld } from "./types";
@@ -344,7 +344,7 @@ function wakeRescued(s: SimState, w: SimWorld): void {
   const p = s.player;
   const st = s.stats;
   const f = w.features;
-  skipTime(s, 90 + Math.floor(rand(s) * 60)); // (clock) no-op online (rand still drawn: same sequence)
+  skipTime(s, 90 + Math.floor(rand(s) * 60)); // no-op online (rand still drawn: same sequence)
   const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
   p.x = sp.x;
   p.z = sp.z;

@@ -1,5 +1,5 @@
 /**
- * (solid) Thin solids for somebody on foot that used to be walk-through: street / trail lamp posts, sign, flag
+ * Thin solids for somebody on foot that used to be walk-through: street / trail lamp posts, sign, flag
  * and banner poles, engine-heater posts, decorated street spruces.
  *
  * Forest tree trunks and lift towers are NOT here: they already block a walker in src/drive/impacts.ts
@@ -16,7 +16,7 @@
  * slimmer than against walls (FOOT), so nothing narrow closes up.
  */
 import { propsRegistry } from "./props";
-import { CK, type ClimbShape } from "../sim/climbShape"; // (climb)
+import { CK, type ClimbShape } from "../sim/climbShape";
 
 /** Extra poles registered by whoever places them: flat [x, z, radius, …] (props.ts flag / banner poles, decorated spruces; xcTracks.ts trail lamps). */
 export const thinPoles: number[] = [];
@@ -27,7 +27,7 @@ const CELL = 6;
 const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
 
 /** A/B switch + counters for tests (window.__thinSolids) */
-const TAGGED: { tag: string; x: number; z: number; r: number }[] = []; // (solid2)
+const TAGGED: { tag: string; x: number; z: number; r: number }[] = [];
 export const THIN_DEBUG = { off: false, hits: 0, poles: 0, list: thinPoles, tagged: TAGGED, dyn: () => [...dyn.entries()] };
 (globalThis as { __thinSolids?: typeof THIN_DEBUG }).__thinSolids = THIN_DEBUG;
 
@@ -56,7 +56,7 @@ function build(): void {
   THIN_DEBUG.poles = items.length / 4;
 }
 
-/** (solid2) Add a pole after the world loaded (minigame / tour / trail signs built later): also goes into the live hash. */
+/** Add a pole after the world loaded (minigame / tour / trail signs built later): also goes into the live hash. */
 export function addThinPole(x: number, z: number, r: number, tag?: string, all = false): void {
   if (!Number.isFinite(x + z + r)) return;
   if (tag) TAGGED.push({ tag, x, z, r }); // tests: one of each kind
@@ -65,30 +65,29 @@ export function addThinPole(x: number, z: number, r: number, tag?: string, all =
   thinPoles.push(x, z, r);
   if (cells) add(x, z, r, -1);
 }
-/** (solid2) world/index.ts: registers a World.collide circle (WorldQueries.addCircle) */
+/** world/index.ts: registers a World.collide circle (WorldQueries.addCircle) */
 let solidSink: ((x: number, z: number, r: number) => void) | null = null;
 export function setSolidSink(f: ((x: number, z: number, r: number) => void) | null): void {
   solidSink = f;
 }
 
 /**
- * (solid2) Switchable solids for things that come and go (event stalls, huts, banners, sculptures): flat
+ * Switchable solids for things that come and go (event stalls, huts, banners, sculptures): flat
  * [x, z, hw, hd, yaw, …] per owner; hd = 0 means a circle of radius hw. setThinSolids(owner, []) clears them.
  * Part of World.collide (world/index.ts: collideDyn), so walkers, skiers, vehicles, NPC skiers / walkers and
  * animals all meet them; not part of the on-foot collideThin.
  */
 const dyn = new Map<string, number[]>();
-/** (climb) optional heights per entry: flat [groundY, top above it, …] (NaN ground = the terrain there; NaN / 0 top = solid, not climbable) */
+/** optional heights per entry: flat [groundY, top above it, …] (NaN ground = the terrain there; NaN / 0 top = solid, not climbable) */
 const dynH = new Map<string, number[]>();
 export function setThinSolids(owner: string, list: number[], heights?: number[]): void {
   if (list.length) dyn.set(owner, list);
   else dyn.delete(owner);
-  if (list.length && heights?.length)
-    dynH.set(owner, heights); // (climb)
+  if (list.length && heights?.length) dynH.set(owner, heights);
   else dynH.delete(owner);
 }
 /**
- * (climb) The switchable solids near (x, z) as climb shapes (src/sim/climbShape.ts), appended to out from index n;
+ * The switchable solids near (x, z) as climb shapes (src/sim/climbShape.ts), appended to out from index n;
  * returns the new count. Entries without a height are solid walls (a slap).
  */
 export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number, groundAt: (x: number, z: number) => number): number {
@@ -129,14 +128,14 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
 }
 function dynPush(): void {
   for (const [owner, l] of dyn) {
-    const hs = Number.isFinite(pf) ? dynH.get(owner) : undefined; // (climb)
+    const hs = Number.isFinite(pf) ? dynH.get(owner) : undefined;
     for (let i = 0; i + 4 < l.length; i += 5) {
       const ox = l[i],
         oz = l[i + 1],
         hw = l[i + 2],
         hd = l[i + 3];
       if (hs) {
-        // (climb) feet above its top: stand / step on it
+        // feet above its top: stand / step on it
         const h = hs[(i / 5) * 2 + 1],
           g = hs[(i / 5) * 2];
         if (h > 0 && pf >= (Number.isFinite(g) ? g : pf + 99) + h - 0.45) continue;
@@ -183,7 +182,7 @@ let px = 0,
   pz = 0,
   pr = 0,
   phit = false;
-let pf = NaN; // (climb) feet height of the walker (NaN = not on foot / unknown)
+let pf = NaN; // feet height of the walker (NaN = not on foot / unknown)
 /** posts (circles) thinner than this radius are left out (m) */
 let pMin = 0;
 
@@ -196,7 +195,7 @@ export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: num
   px = pos.x;
   pz = pos.z;
   pr = r;
-  pf = feetY ?? NaN; // (climb)
+  pf = feetY ?? NaN;
   pMin = minPost;
   phit = false;
   dynPush();

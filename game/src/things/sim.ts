@@ -1,5 +1,5 @@
 /**
- * (things) Sim side of the things that do something: plain, serialisable state on SimState.things, no three.js.
+ * Sim side of the things that do something: plain, serialisable state on SimState.things, no three.js.
  *
  *  - Heat (src/world/heat.ts): standing near a burning fire (or a hot tub, or with a hand warmer in your mitten)
  *    thaws the cold that the game still has: the jacketless chill (sim/coat.ts), the sweaty XC chill (sim/xc.ts)

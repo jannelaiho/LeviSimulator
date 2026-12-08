@@ -8,8 +8,8 @@ import { ITEMS } from "./items";
 import { brawlState } from "./brawl";
 import { applyCrimeCommand } from "./crime";
 import { clamp, day, pick, rand, toast } from "./state";
-import { applyBumCommand } from "./bum"; // (bum)
-import { wx } from "../weather/state"; // (sweepfix) wind / cold make lighting up harder
+import { applyBumCommand } from "./bum";
+import { wx } from "../weather/state"; // wind / cold make lighting up harder
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 
@@ -36,10 +36,10 @@ export const SIPS: Partial<Record<ItemId, number>> = {
   avec: 4,
   kaakao: 4,
   patteri: 3,
-  whitewine: 4, // (venues)
+  whitewine: 4,
 };
 export const CIGS_PER_PACK = 10;
-export const DRAGS = 7; // (bum) exported
+export const DRAGS = 7; // exported
 export const BURN_S = 150; // ~2.5 game minutes
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
@@ -88,7 +88,7 @@ export interface CarryState {
   fly: { seq: number; id: number; x: number; y: number; z: number } | null;
   spillCd: number;
   emptyT: number;
-  /** (bum) who you asked for a cigarette lately, the answer to show (sim/bum.ts); absent until the first ask */
+  /** who you asked for a cigarette lately, the answer to show (sim/bum.ts); absent until the first ask */
   bum?: import("./bum").BumState;
   /** render hint: what the hands just did (src/hands plays it), see noteHand(); absent until the first */
   act?: HandHints;
@@ -116,10 +116,10 @@ export function noteHand(s: SimState, kind: HandHintKind, item: string): void {
 export type CarryCommand =
   | { a: "use"; smoke?: boolean }
   | { a: "drop"; put?: boolean }
-  /** (throw) the drink left your hand (src/player/throwables.ts) … and landed intact at (x, y, z) outdoors */
+  /** the drink left your hand (src/player/throwables.ts) … and landed intact at (x, y, z) outdoors */
   | { a: "toss" }
   | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number }
-  | import("./bum").BumCommand; // (bum) bum / give a cigarette (sim/bum.ts)
+  | import("./bum").BumCommand; // bum / give a cigarette (sim/bum.ts)
 
 export function carryOf(s: SimState): CarryState {
   if (!s.carry) {
@@ -220,9 +220,9 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
 }
 
 export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): void {
-  if (cmd.a === "bum" || cmd.a === "giveCig" || cmd.a === "gotCig") return applyBumCommand(s, cmd); // (bum)
+  if (cmd.a === "bum" || cmd.a === "giveCig" || cmd.a === "gotCig") return applyBumCommand(s, cmd);
   if (cmd.a === "toss") {
-    // (throw) whatever was left in it goes everywhere
+    // whatever was left in it goes everywhere
     const c = carryOf(s);
     if (!c.hand) return;
     if (c.hand.sips > 0) c.spillSeq++;
@@ -231,7 +231,7 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
     return;
   }
   if (cmd.a === "tossLand") {
-    // (throw) an intact glass / can lying in the snow: E picks it up again (empty)
+    // an intact glass / can lying in the snow: E picks it up again (empty)
     if (!ITEMS[cmd.item] || s.interior || ![cmd.x, cmd.y, cmd.z, cmd.yaw].every(Number.isFinite)) return;
     addGround(s, {
       kind: "drink",
@@ -352,7 +352,7 @@ const LIGHT_FAIL_DRUNK = [
   "You drop the cigarette in the snow, fish it out, blow on it. Try again.",
 ];
 
-/** (sweepfix) chance a light-up works: ~0.92 calm and sober outdoors; wind, deep cold, drink, a moving lift or skiing fast cost. */
+/** chance a light-up works: ~0.92 calm and sober outdoors; wind, deep cold, drink, a moving lift or skiing fast cost. */
 export function lightChance(s: SimState): number {
   const p = s.player;
   if (p.mode === "inside") return 0.95;
@@ -400,10 +400,10 @@ function smoke(s: SimState, w: SimWorld): void {
       c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.",
     );
   const inside = p.mode === "inside";
-  const chance = lightChance(s); // (sweepfix) calm + sober mostly works; wind, deep cold and drink make it hard
+  const chance = lightChance(s); // calm + sober mostly works; wind, deep cold and drink make it hard
   c.lightSeq++;
   if (rand(s) > chance) {
-    // (sweepfix) every miss says so (the lighter fumble on screen is subtle)
+    // every miss says so (the lighter fumble on screen is subtle)
     const windy = !inside && p.mode !== "drive" && wx.windMs > 6;
     toast(s, windy ? pick(s, LIGHT_FAIL_WIND) : st.intox > 50 ? pick(s, LIGHT_FAIL_DRUNK) : pick(s, LIGHT_FAIL), "drunk");
     return;
@@ -491,7 +491,7 @@ function drop(s: SimState, put = false): void {
   }
   if (put && c.smoke) return butt(s); // hold Q: the cigarette goes before the skis do
   if (st.hasSkis) {
-    // (skiinv) your own skis are inventory: they never go on the ground, you just carry them. Only stolen pairs get dropped.
+    // your own skis are inventory: they never go on the ground, you just carry them. Only stolen pairs get dropped.
     if (!s.drive?.skis)
       return toast(
         s,

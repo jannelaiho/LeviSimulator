@@ -1,5 +1,5 @@
 /**
- * (skistash) Not lugging your skis around all day. Plain TS over SimState (no three.js); the render / prompt / relay
+ * Not lugging your skis around all day. Plain TS over SimState (no three.js); the render / prompt / relay
  * side is src/player/skiStash.ts.
  *
  * 1. Stash in the world: in a ski rack (bars, lift booths) or planted upright in the snow, crossed with the poles.

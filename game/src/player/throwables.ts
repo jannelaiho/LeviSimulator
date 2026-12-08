@@ -1,5 +1,5 @@
 /**
- * (throw) Throw whatever you carry: an improvised weapon (chair, sign, ski, shovel, pole, fish, chicken,
+ * Throw whatever you carry: an improvised weapon (chair, sign, ski, shovel, pole, fish, chicken,
  * baguette, bottle, snowball; src/sim/crime.ts weapon) or the drink in your hand (glass / can, src/sim/carry.ts).
  *
  *  - R (touch: the Throw button): hold to wind up (charge = power), a faint arc shows where it will land;
@@ -594,7 +594,7 @@ export class ThrowGlue {
   private lastFrom = new THREE.Vector3();
   /** turn to where the camera looks while winding up (tests switch it off for side-on screenshots) */
   aimWithCamera = true;
-  /** (snowball) outdoors, snowballs fly with src/snowball (shared-clock ballistics, wind, relay); null = the old way */
+  /** outdoors, snowballs fly with src/snowball (shared-clock ballistics, wind, relay); null = the old way */
   snowball: {
     velocity: (s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3) => THREE.Vector3;
     fire: (s: SimState, from: THREE.Vector3, v: THREE.Vector3, charge: number) => boolean;
@@ -668,7 +668,7 @@ export class ThrowGlue {
     const s = this.o.getState();
     const k = this.held(s);
     if (!k || this.wind) return false;
-    if (k === "snowball" && !s.interior && this.snowball?.busy()) return false; // (snowball)
+    if (k === "snowball" && !s.interior && this.snowball?.busy()) return false;
     this.wind = { phase: "wind", kind: k, charge: 0, t: 0 };
     return true;
   }
@@ -803,7 +803,7 @@ export class ThrowGlue {
 
   /** launch velocity for a throw of k with charge c from `from` facing yaw (aim assist when someone's in the cone) */
   private velocity(s: SimState, k: ThrowKind, c: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3): THREE.Vector3 {
-    if (k === "snowball" && this.snowball && !s.interior) return this.snowball.velocity(s, c, from, yaw, out); // (snowball)
+    if (k === "snowball" && this.snowball && !s.interior) return this.snowball.velocity(s, c, from, yaw, out);
     const d = THROW[k];
     const speed = lerp(d.vmin, d.vmax, Math.pow(Math.min(1, c), 0.85));
     let elev = d.elev;
@@ -855,7 +855,7 @@ export class ThrowGlue {
       if (!wp || wp.id !== k) return;
       this.o.commands.push({ type: "crime", cmd: { a: "toss" } });
     }
-    // (snowball) src/snowball flies it (and tells the room)
+    // src/snowball flies it (and tells the room)
     if (k === "snowball" && this.snowball && !s.interior && this.snowball.fire(s, from, v, charge)) {
       this.stats.thrown++;
       return;
@@ -1329,7 +1329,7 @@ export class ThrowGlue {
       }
     } else {
       for (const b of this.o.npcs.bodies) {
-        if ((!b.role && b.kind !== "wild") || b.role === "driver" || b.role === "game" || f.hit.has(b)) continue; // (hunt) small forest animals can be hit too (not a carcass)
+        if ((!b.role && b.kind !== "wild") || b.role === "driver" || b.role === "game" || f.hit.has(b)) continue; // small forest animals can be hit too (not a carcass)
         if (Math.abs(b.x - p.x) > 1.5 || Math.abs(b.z - p.z) > 1.5) continue;
         if (Math.hypot(b.x - p.x, b.z - p.z) > b.r + rad || p.y < b.y - 0.1 || p.y > b.y + b.h + 0.2) continue;
         if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
@@ -1371,7 +1371,7 @@ export class ThrowGlue {
         const line = heavy ? HEAVY_LINES[Math.floor(Math.random() * HEAVY_LINES.length)] : LIGHT_LINES[Math.floor(Math.random() * LIGHT_LINES.length)];
         this.o.npcs.say(line, victim.x, victim.y + victim.h + 0.3, victim.z);
       }
-      const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild"; // (hunt) src/player/hunting.ts judges a wild animal
+      const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild"; // src/player/hunting.ts judges a wild animal
       if (!animal) {
         const heat = f.kind === "glass" || f.kind === "can" ? 4 : WEAPONS[f.kind as WeaponId].heat;
         if (heat > 0)

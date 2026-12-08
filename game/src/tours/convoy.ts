@@ -1,5 +1,5 @@
 /**
- * (tours) Guided snowmobile safari: the convoy. Pure simulation, no three.js.
+ * Guided snowmobile safari: the convoy. Pure simulation, no three.js.
  *
  * Order of march: the guide, then you, then two other tourists. The guide follows the marked loop at a tourist
  * pace (slower in the bends), waits when you fall behind, and has opinions when you pass him or leave the trail.

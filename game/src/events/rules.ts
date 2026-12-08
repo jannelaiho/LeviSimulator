@@ -6,7 +6,7 @@
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
-import { reportScore } from "../scores/report"; // (scores) slalom / big air / derby / karaoke results
+import { reportScore } from "../scores/report"; // slalom / big air / derby / karaoke results
 import { Path, type Places } from "./places";
 import { barFirst, barMember, ENTOURAGE, STAG } from "./barWalk";
 import {
@@ -19,8 +19,8 @@ import {
   REINDEER,
   REINDEER_ODDS,
   sculptureWinner,
-  seedDay, // (clock)
-  seedT, // (clock)
+  seedDay,
+  seedT,
   slalomField,
   type Happening,
   type HappeningKind,
@@ -215,7 +215,7 @@ export function entourageAt(P: Places, h: Happening, now: number, i: number, out
 }
 
 /** Where this client draws a celebrity: STAR_FAR = not drawn, too far away to be; STAR_AWAY = near but not drawn
- * (yet); STAR_COMING = drawn, still walking in or catching up with the shared clock; STAR_HERE = drawn in place. */
+ * ; STAR_COMING = drawn, still walking in or catching up with the shared clock; STAR_HERE = drawn in place. */
 export const STAR_FAR = -1,
   STAR_AWAY = 0,
   STAR_COMING = 1,
@@ -271,7 +271,7 @@ export class Rules {
   }
 
   /**
-   * (clock) Online: world day − trip day (set every frame by main.ts from WorldClock.dayShift; 0 offline). The plan
+   * Online: world day − trip day (set every frame by main.ts from WorldClock.dayShift; 0 offline). The plan
    * for trip day d is the shared world day d + shift, moved onto this character's clock, so everyone online gets
    * the same happenings, fields and winners.
    */
@@ -285,11 +285,11 @@ export class Rules {
   plan(day: number): Happening[] {
     let p = this.plans.get(day);
     if (!p) {
-      // (fix3) the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
+      // the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
       // whose late happenings still run just after world midnight
       p = day + this.shift >= 1 ? dayPlan(day + this.shift, this.P) : [];
       if (this.shift) {
-        // (clock) world day → this character's clock
+        // world day → this character's clock
         const k = this.shift * 1440;
         for (const h of p) {
           h.start -= k;
@@ -421,7 +421,7 @@ export class Rules {
           break;
         case "bus":
           if (live && now - h.start > 68 && close(40) && this.once(hs, h.id + ":hi")) {
-            // (busfix) once people are actually off the coach (it arrives a minute in)
+            // once people are actually off the coach (it arrives a minute in)
             st.fun += 4;
             this.toast(s, "A tourist with three suitcases asks you where Santa lives. You point vaguely north. Everyone is happy.");
           }
@@ -453,7 +453,7 @@ export class Rules {
     this.tickAir(s, dt);
     // forget handled keys from more than 2 days ago
     if (hs.done.length > 200) {
-      const d = dayOfTime(now) + this.shift; // (clock) ids carry the (world) plan day
+      const d = dayOfTime(now) + this.shift; // ids carry the (world) plan day
       hs.done = hs.done.filter((k) => Number(k.split(":")[0]) >= d - 1);
     }
   }
@@ -479,9 +479,9 @@ export class Rules {
       case "storm":
         return this.toast(s, "🌨️ WHITEOUT. Lifts are on hold until it blows over. Visibility: your own nose, on a good day.", "bad");
       case "bus":
-        return; // (minhud) you see the bus
+        return; // you see the bus
       default:
-        return; // (minhud) no "Happening now" toasts: the light pillar in the world and the map (M) show what is on
+        return; // no "Happening now" toasts: the light pillar in the world and the map (M) show what is on
     }
   }
 
@@ -599,7 +599,7 @@ export class Rules {
         s.stats.fun += 8;
         return this.toast(s, `DISQUALIFIED (${time.toFixed(2)} s). The jury smelled your breath from the timing hut. "Is that… jaloviina?"`, "drunk");
       }
-      reportScore("ski.slalom", time, run.missed ? `${run.missed} gate${run.missed > 1 ? "s" : ""} missed` : "clean run"); // (scores)
+      reportScore("ski.slalom", time, run.missed ? `${run.missed} gate${run.missed > 1 ? "s" : ""} missed` : "clean run");
       const field = slalomField(h, sl.path.total);
       const place = field.filter((f) => f.t < time).length + 1;
       const prev = hs.best && hs.best.id === h.id ? hs.best : null;
@@ -625,7 +625,7 @@ export class Rules {
     void commands;
   }
 
-  /** (sweepfix) Hold E label while racing: give up the slalom run / the reindeer heat (null = nothing to give up). */
+  /** Hold E label while racing: give up the slalom run / the reindeer heat (null = nothing to give up). */
   giveUpLabel(s: S): string | null {
     const hs = this.state(s);
     if (hs.run) return "give up the run";
@@ -633,7 +633,7 @@ export class Rules {
     return null;
   }
 
-  /** (sweepfix) Hold E while racing: DNF on purpose. */
+  /** Hold E while racing: DNF on purpose. */
   giveUp(s: S): boolean {
     const hs = this.state(s);
     if (hs.run) {
@@ -765,7 +765,7 @@ export class Rules {
     a.best = Math.max(a.best, total);
     const place = field.filter((f) => f.score > a.best).length + 1;
     const name = landed ? airName(flips, Math.sign(a.flip), halfSpins) : "Spectacular bail";
-    if (landed) reportScore("ski.bigair", total, name); // (scores) a bail gets sympathy, not a place on the board
+    if (landed) reportScore("ski.bigair", total, name); // a bail gets sympathy, not a place on the board
     a.last = { air, flips, halfSpins, name, landed, judges, total, place };
     a.phase = "result";
     st.fun += 6 + total * 0.6;
@@ -926,7 +926,7 @@ export class Rules {
             "town.derby",
             time,
             r.missed ? `${r.missed} marker${r.missed > 1 ? "s" : ""} missed` : r.place === 1 ? "heat winner" : `place ${r.place}`,
-          ); // (scores)
+          );
           s.stats.fun += 15 + (4 - r.place) * 5;
           this.attend(s, h);
           let msg = `🏁 FINISH! ${time.toFixed(2)} s${r.missed ? ` (+${r.missed * 3} s missed markers)` : ""}: place ${r.place}/4.`;
@@ -978,7 +978,7 @@ export class Rules {
       return this.toast(s, "You flee the stage mid-song. The crowd politely applauds the empty microphone.", "bad");
     }
     k.best = Math.max(k.best, res.score);
-    reportScore("town.karaoke", res.score, res.song); // (scores)
+    reportScore("town.karaoke", res.score, res.song);
     const field = karaokeField(h);
     const place = field.filter((f) => f.score > k.best).length + 1;
     st.fun += 8 + res.score / 40;
@@ -1117,7 +1117,7 @@ export class Rules {
             s,
             "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)",
             "bad",
-          ); // (skis)
+          );
           return true;
         }
         let a = hs.air && hs.air.id === h.id ? hs.air : null;
@@ -1170,7 +1170,7 @@ export class Rules {
       }
       case "slalom": {
         if (!st.hasSkis) {
-          this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad"); // (skis)
+          this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad");
           return true;
         }
         if (st.intox > 40) this.toast(s, "Race official squints at you: 'Fine. But if you sing in the start gate, you're out.'", "drunk");

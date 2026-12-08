@@ -1,5 +1,5 @@
 /**
- * (knock) Knocking street props over on foot (benches, bins, snowmen, signs, ski racks, fences, sledges, terrace
+ * Knocking street props over on foot (benches, bins, snowmen, signs, ski racks, fences, sledges, terrace
  * heaters… anything registered as a Knockable in src/world/props.ts, so the open yards' props too: it is all driven
  * by KnockKind, never by id) and the player-built snowmen (src/snowman/snowmen.ts).
  *
@@ -43,7 +43,7 @@ import { toast } from "../sim/state";
 import { audio } from "../audio";
 import { KnockNet, HOW_NAME, dirOf } from "./knockNet";
 import { Snowmen, type Snowman } from "../snowman/snowmen";
-import { setThinSolids } from "../world/thinSolids"; // (freeze)
+import { setThinSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
 
 interface FootSpec {
@@ -123,9 +123,9 @@ export interface FootKnockOptions {
   commands: Command[];
   net: Net | null;
   avatar: Avatar;
-  /** (snowball) the snowball glue, if any: we chain its balls.onHit */
+  /** the snowball glue, if any: we chain its balls.onHit */
   snowball?: SnowballGlue | null;
-  /** (ride) the reindeer: gait and speed */
+  /** the reindeer: gait and speed */
   ride?: { riding: boolean; gaitState(): { gait: string; v: number } } | null;
 }
 
@@ -139,7 +139,7 @@ export class FootKnock {
   private applying = false;
   /** recent speed (the run-up), decays */
   private runV = 0;
-  /** (freeze) the run-up as it was just before the swing: fight2's shove stops you dead before its impact frame */
+  /** the run-up as it was just before the swing: fight2's shove stops you dead before its impact frame */
   private peakV = 0;
   private peakT = -9;
   /** strain from other players' shoves (heavy props): id -> [amount, time] */
@@ -201,7 +201,7 @@ export class FootKnock {
       uz = dir.z / dl;
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
-    // (freeze) the run-up as our own watcher measured it (the recent speed: a shove has already braked you by the impact frame)
+    // the run-up as our own watcher measured it (the recent speed: a shove has already braked you by the impact frame)
     if (kind in PROP_PUSH) impulse = Math.max(impulse, PROP_PUSH[kind as MoveId] + Math.max(this.runV, this.peakV) * RUNUP);
     const tx = origin.x + ux * reach * 0.5,
       tz = origin.z + uz * reach * 0.5;
@@ -214,7 +214,7 @@ export class FootKnock {
       const d = knockDist(k, tx, tz);
       if (d < r && d < bd) (bd = d), (best = k);
     }
-    if (!best) return this.meleeNear(origin.x, origin.z, ux, uz, reach + 0.25, impulse, kind); // (freeze) as the old watcher: a prop right in front still takes it
+    if (!best) return this.meleeNear(origin.x, origin.z, ux, uz, reach + 0.25, impulse, kind); // as the old watcher: a prop right in front still takes it
     return this.hitProp(best, ux, uz, impulse, kind, true);
   }
 
@@ -425,7 +425,7 @@ export class FootKnock {
     if (s.interior || p.mode === "inside") return;
     const v = Math.hypot(p.vx, p.vz);
     this.runV = Math.max(v, this.runV * Math.exp(-dt / 0.35));
-    if (v >= this.peakV || this.time - this.peakT > 0.5) (this.peakV = v), (this.peakT = this.time); // (freeze) top speed of the last half second
+    if (v >= this.peakV || this.time - this.peakT > 0.5) (this.peakV = v), (this.peakT = this.time); // top speed of the last half second
     const downT = s.brawl?.downT ?? 0;
     // a reindeer at the gallop
     const ride = this.o.ride;
@@ -490,7 +490,7 @@ export class FootKnock {
     this.watchStrikes(s);
     this.snowmen.frame(dt);
     this.relay?.flush();
-    this.headlessSolids(s); // (freeze)
+    this.headlessSolids(s);
     // somebody new in the room: show them our snowmen
     const net = this.o.net;
     if (net && net.client.isOnline) {
@@ -500,7 +500,7 @@ export class FootKnock {
     }
   }
 
-  /** (freeze) a beheaded village snowman's body still stands: keep it solid (its static obstacle went with the knock) */
+  /** a beheaded village snowman's body still stands: keep it solid (its static obstacle went with the knock) */
   private headSig = "";
   private headlessSolids(s: SimState): void {
     const pp = propPhysicsRegistry.current;

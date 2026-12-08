@@ -1,5 +1,5 @@
 /**
- * (pwa) Installed web app ("Add to Home Screen") and full screen.
+ * Installed web app ("Add to Home Screen") and full screen.
  *
  *  - Full screen: Android / desktop / iPad have the Fullscreen API. The entry sits in the touch Menu
  *    (touchFullscreenEntry, from src/ui/touch.ts) and in the desktop Sound & settings panel. Hidden where the API is

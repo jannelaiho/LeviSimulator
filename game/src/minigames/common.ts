@@ -1,4 +1,4 @@
-/** (outgames) Shared bits of the outdoor minigames (src/minigames): context, overlay panel, small helpers. */
+/** Shared bits of the outdoor minigames (src/minigames): context, overlay panel, small helpers. */
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { NpcSystem } from "../npc";

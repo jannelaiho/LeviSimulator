@@ -12,11 +12,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
-import { carriedFlag, CARRIED_PHASE } from "../render/flagSim"; // (flagfix) carried flag: relative wind / near cloth
-import { pushCigTip } from "./smokeTips"; // (bum2) NPC cigarettes: tip glow + puffs (src/npc/smoking.ts)
+import { carriedFlag, CARRIED_PHASE } from "../render/flagSim"; // carried flag: relative wind / near cloth
+import { pushCigTip } from "./smokeTips"; // NPC cigarettes: tip glow + puffs (src/npc/smoking.ts)
 import { skiless } from "../crime/skiless";
 const _cigTip = new THREE.Vector3(),
-  _cigMouth = new THREE.Vector3(); // (bum2)
+  _cigMouth = new THREE.Vector3();
 
 export const PART = {
   Pelvis: 0,
@@ -47,7 +47,7 @@ export const PART = {
   LowHead: 25,
   LowLeg: 26,
   LowFull: 27,
-  Cig: 28, // (bum2) a smoker's cigarette (src/npc/smoking.ts)
+  Cig: 28, // a smoker's cigarette (src/npc/smoking.ts)
   Bottle: 29,
   Shot: 30,
   Mug: 31,
@@ -59,7 +59,7 @@ const PART_COUNT = 35;
 /** Instances per character for each part (limbs come in pairs). Props are rare: fraction of capacity. */
 const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
-]; // (bum2) + Cig; hand-held things last
+]; // + Cig; hand-held things last
 
 // Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
@@ -100,7 +100,7 @@ export interface Pose {
   kneeR: number;
   /** feet/ski pitch relative to the body frame (+ = toes up) */
   footPitch: number;
-  /** (runanim) extra per-foot pitch on top of footPitch (+ = toes up): heel-to-toe roll, toe-off, swing foot (src/npc/anim.ts walkPose) */
+  /** extra per-foot pitch on top of footPitch (+ = toes up): heel-to-toe roll, toe-off, swing foot (src/npc/anim.ts walkPose) */
   footL: number;
   footR: number;
   /** shoulder flexion, + = arm forward/up */
@@ -138,14 +138,14 @@ export interface Pose {
   counter: boolean;
   /** facial expression override: 0 = the look's default mouth, 1 = "O" (shouting / hurt / singing), 2 = grin */
   expr: number;
-  /** (xc) cross-country gear: long poles, long narrow skis hinged at the toe (they stay flat while the heel lifts) */
+  /** cross-country gear: long poles, long narrow skis hinged at the toe (they stay flat while the heel lifts) */
   xc: boolean;
-  /** (xc) extra ski pitch (+ = tip up) on top of footPitch, XC skis only (src/npc/xcAnim.ts) */
+  /** extra ski pitch (+ = tip up) on top of footPitch, XC skis only (src/npc/xcAnim.ts) */
   xcSkiL: number;
   xcSkiR: number;
 }
 /**
- * (bum2) extra pose channels outside the Pose interface (so the Pose literals in other modules stay valid):
+ * extra pose channels outside the Pose interface (so the Pose literals in other modules stay valid):
  * cig = cigarette in the left hand (0 none, 1 smouldering, ~2 mid-drag), cigPuff = 0..1 breathing smoke out.
  * newPose() / resetPose() set them to 0; src/npc/smoking.ts writes them.
  */
@@ -257,7 +257,7 @@ export function newPose(): Pose {
     expr: 0,
     xc: false,
     xcSkiL: 0,
-    xcSkiR: 0, // (xc)
+    xcSkiR: 0,
   };
   return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0 }); // SmokePose / HandPose channels, cleared by resetPose too
 }
@@ -296,14 +296,14 @@ export interface Look {
   /** 0..1, de-syncs blinking and sway */
   seed?: number;
   /**
-   * (sauna) undressed: shins in skin colour (look.pants = the towel round the hips), no scarf, and the
+   * undressed: shins in skin colour (look.pants = the towel round the hips), no scarf, and the
    * clothing details (zip, hood, hem, cuffs, soles) collapsed. See bareLook() in look.ts.
    */
   bare?: boolean;
-  /** (coat) no hat (it's in the jacket sleeve at the coat check): hair on top instead. See shirtLook() in shirt.ts. */
+  /** no hat (it's in the jacket sleeve at the coat check): hair on top instead. See shirtLook() in shirt.ts. */
   hatless?: boolean;
   /**
-   * (coat) jacket off: the torso and arms take their fitted (bare) shape, in the jacket colours = a knit sweater
+   * jacket off: the torso and arms take their fitted (bare) shape, in the jacket colours = a knit sweater
    * (no quilting, zip, hood, hem or cuffs); everything else stays dressed. See shirtLook() in shirt.ts.
    */
   knit?: boolean;
@@ -358,7 +358,7 @@ const CLOTH = 31;
 const BLINK = 1,
   SWAY = 2,
   WOBBLE = 3;
-/** (flags) 4 = flag cloth flutter (render/flagCloth.ts) */
+/** 4 = flag cloth flutter (render/flagCloth.ts) */
 const FLUTTER = 4;
 function bitIndex(f: number): number {
   return f ? Math.round(Math.log2(f)) : 0;
@@ -1172,7 +1172,7 @@ function sledGeo(): THREE.BufferGeometry {
     .translate(0, 0.38, -0.85);
   return merge(tub, sideL, sideR, back, nose, rope);
 }
-/** (bum2) cigarette along -z from the fingers: white paper, tan filter at the fingers (the glowing tip is a sprite, src/npc/smoking.ts) */
+/** cigarette along -z from the fingers: white paper, tan filter at the fingers (the glowing tip is a sprite, src/npc/smoking.ts) */
 function cigGeo(): THREE.BufferGeometry {
   const paper = fixed(new THREE.CylinderGeometry(0.0055, 0.0055, 0.06, 5).rotateX(Math.PI / 2), 0xf4f2ec).translate(0, 0, -0.05);
   const filter = fixed(new THREE.CylinderGeometry(0.0058, 0.0058, 0.022, 5).rotateX(Math.PI / 2), 0xd09a52).translate(0, 0, -0.009);
@@ -1261,7 +1261,7 @@ function phoneGeo(): THREE.BufferGeometry {
 }
 function flagGeo(): THREE.BufferGeometry {
   const pole = prep(new THREE.CylinderGeometry(0.012, 0.012, 1.4, 5), 0xdddddd).translate(0, -0.6, 0);
-  // (flags) subdivided along the fly so the flutter shader can wave it
+  // subdivided along the fly so the flutter shader can wave it
   const cloth = prep(new THREE.BoxGeometry(0.015, 0.32, 0.48, 1, 2, 8), WHITE, INST, 0, FLUTTER).translate(0, -1.12, 0.25);
   return merge(pole, cloth);
 }
@@ -1439,7 +1439,7 @@ function geometries(): THREE.BufferGeometry[] {
     lowHeadGeo(),
     lowLegGeo(),
     lowFullGeo(),
-    cigGeo(), // (bum2)
+    cigGeo(),
     bottleGeo(),
     shotGeo(),
     mugGeo(),
@@ -1463,14 +1463,14 @@ const NPC_TIME = { value: 0 };
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
   // PBR with per-vertex roughness (nylon shells a little glossy, knit / fur matte, goggle lenses shiny)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
-  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" }; // (style) rim light against the sky (render/style.ts)
+  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" }; // rim light against the sky (render/style.ts)
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
     sh.uniforms.uNpcTime = NPC_TIME;
     sh.uniforms.uFlagTime = flagUniforms.uFlagTime;
     sh.uniforms.uFlagWind = flagUniforms.uFlagWind;
-    sh.uniforms.uFlagGusty = flagUniforms.uFlagGusty; // (flagfix)
-    sh.uniforms.uFlagPh = CARRIED_PHASE; // (flagfix) integrated wave phase
+    sh.uniforms.uFlagGusty = flagUniforms.uFlagGusty;
+    sh.uniforms.uFlagPh = CARRIED_PHASE; // integrated wave phase
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -1485,10 +1485,10 @@ varying float vNpcRough;
 varying vec3 vNpcP;
 uniform float uNpcTime;
 float npcBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
-uniform vec2 uFlagPh; // (flagfix)
+uniform vec2 uFlagPh;
 ${FLAG_GLSL}`,
       )
-      // (flags) carried flag cloth: hand frame has the pole along -y (raised arm), the cloth along +z
+      // carried flag cloth: hand frame has the pole along -y (raised arm), the cloth along +z
       .replace(
         "#include <beginnormal_vertex>",
         `vec3 objectNormal = vec3(normal);
@@ -1497,7 +1497,7 @@ vec3 npcFlagP = vec3(position);
 #ifdef USE_INSTANCING
 if (npcTone.z > 3.5) {
   mat3 fm = mat3(modelMatrix) * mat3(instanceMatrix);
-  // (flagfix) iParams.z = the wind the carrier feels (weather wind minus walking velocity, render/flagSim.ts
+  // iParams.z = the wind the carrier feels (weather wind minus walking velocity, render/flagSim.ts
   // carriedFlag): whole degrees of its world xz heading + speed / 16. Negative: drawn as simulated cloth.
   float fenc = iParams.z;
   float fang = floor(fenc) * 0.0174533;
@@ -1625,9 +1625,9 @@ void main() {
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
-const _v = new THREE.Vector3(); // (xc)
-const _v2 = new THREE.Vector3(); // (xc)
-/** (xc) XC pole length vs the downhill pole (1.12 m -> ~1.5 m) */
+const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+/** XC pole length vs the downhill pole (1.12 m -> ~1.5 m) */
 const XC_POLE = 1.33;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
@@ -1644,7 +1644,7 @@ const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
 const Ym = new THREE.Matrix4();
-/** (coat) hatless: the beanie squashed onto the skull as hair (scale y, drop a bit, slightly smaller) */
+/** hatless: the beanie squashed onto the skull as hair (scale y, drop a bit, slightly smaller) */
 const _hairM = new THREE.Matrix4().makeScale(1.0, 0.78, 1.0).setPosition(0, 0.012, 0.004);
 
 function loc(
@@ -1718,7 +1718,7 @@ export class CharacterBatch {
   /** characters drawn in the last frame */
   drawn = 0;
   /**
-   * (tracks) optional: metres to sink a standing character into the snow at (x, y, z) (src/fx/snowDepth.ts).
+   * optional: metres to sink a standing character into the snow at (x, y, z) (src/fx/snowDepth.ts).
    * Seated characters (both thighs forward) are never sunk. null = off (interiors, venue windows).
    */
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
@@ -1859,7 +1859,7 @@ export class CharacterBatch {
     }
     this.drawn++;
     const ground = y; // contact shadow stays on the snow surface
-    if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z); // (tracks) boots in the powder
+    if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z); // boots in the powder
     this.curXZ.push(x, z);
     const sc = look.scale;
     // per-character detail: features, expression, accent colour, blink / sway phase
@@ -1938,18 +1938,18 @@ export class CharacterBatch {
     this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
-    const knit = look.knit && !look.bare ? 1 : 0; // (coat) fitted torso / sleeves
+    const knit = look.knit && !look.bare ? 1 : 0; // fitted torso / sleeves
     if (knit) this.bare = 1;
     this.put(PART.Torso, Xm, look.jacket);
     if (knit) this.bare = 0;
-    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf); // (coat) !knit: the scarf goes in the sleeve too
+    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf); // !knit: the scarf goes in the sleeve too
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
     else if ((look.feat ?? DEFAULT_FEAT) & FEAT.HAIR) {
-      // (coat) hat in the sleeve: the beanie shape, flattened and in the hair colour = hair on top (+ a little bun)
+      // hat in the sleeve: the beanie shape, flattened and in the hair colour = hair on top (+ a little bun)
       const hc = look.hair ?? DEFAULT_HAIR;
       Ym.copy(Hm).multiply(_hairM);
       this.put(PART.Beanie, Ym, hc, hc);
@@ -1970,7 +1970,7 @@ export class CharacterBatch {
           s * (L ? pose.armOutL : pose.armOutR),
           "ZXY",
         );
-        if (knit) this.bare = 1; // (coat)
+        if (knit) this.bare = 1;
         this.putLimb(PART.UArm, Sm, look.jacket, lk);
         const elbow = L ? pose.elbowL : pose.elbowR;
         loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
@@ -1979,7 +1979,7 @@ export class CharacterBatch {
         this.put(PART.Glove, Em, look.glove);
         if (pose.poles) {
           loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
-          if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1)); // (xc) poles up to the armpits
+          if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1)); // poles up to the armpits
           this.put(PART.Pole, Xm, look.gear);
         }
         if (!L && pose.shovel) {
@@ -1992,13 +1992,13 @@ export class CharacterBatch {
         }
         if (!L && pose.flag) {
           loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
-          const sw = this.sway; // (flagfix) the flag part's iParams.z carries its wind instead (render/flagSim.ts)
+          const sw = this.sway; // the flag part's iParams.z carries its wind instead (render/flagSim.ts)
           this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
           this.put(PART.Flag, Xm, look.gear);
           this.sway = sw;
         }
         if (L && (pose as SmokePose).cig) {
-          // (bum2) between the fingers of the left hand; the tip / mouth go to the smoke renderer
+          // between the fingers of the left hand; the tip / mouth go to the smoke renderer
           loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
           this.put(PART.Cig, Xm, WHITE);
           _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
@@ -2027,8 +2027,7 @@ export class CharacterBatch {
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
-        if (pose.skis === 1 && pose.xc)
-          this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear); // (xc)
+        if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
         else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
       }
     }
@@ -2084,7 +2083,7 @@ export class CharacterBatch {
     this.put(h.part, Xm, h.col);
   }
 
-  /** (xc) A cross-country ski: long and narrow, hinged at the boot toe and kept level with the body frame (the heel
+  /** A cross-country ski: long and narrow, hinged at the boot toe and kept level with the body frame (the heel
    *  lifts off it in a kick), pitched only by `pitch` (slope + tip lift). boot = boot frame, root = body frame. */
   private xcSki(boot: THREE.Matrix4, root: THREE.Matrix4, yaw: number, pitch: number, c: THREE.Color): void {
     _v.set(0, -0.1, -0.16).applyMatrix4(boot); // toe of the boot sole (the binding pivot)

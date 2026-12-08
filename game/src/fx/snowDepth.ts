@@ -27,9 +27,9 @@ type Ground = {
     uDetailR?: { value: number };
   };
   hf: { half: number };
-  detailTex?: THREE.Texture; // (deepski) the near-field terrain's micro-relief noise (world/terrain.ts)
+  detailTex?: THREE.Texture; // the near-field terrain's micro-relief noise (world/terrain.ts)
 };
-/** (deepski) detail noise (RGBA, res dRes, repeat-wrapped) + the live near-field radius (0 = coarse mesh only, no relief) */
+/** detail noise (RGBA, res dRes, repeat-wrapped) + the live near-field radius (0 = coarse mesh only, no relief) */
 let D: { data: Uint8Array; res: number; detailR: { value: number } } | null = null;
 
 const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | null => {
@@ -44,7 +44,7 @@ export function initSnowDepth(ground: Ground): void {
     y = dataOf(ground.uniforms.uYard.value);
   if (!s || !l || !y) return;
   M = { surf: s.data, sRes: s.width, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
-  const d = dataOf(ground.detailTex ?? null); // (deepski)
+  const d = dataOf(ground.detailTex ?? null);
   D = d && ground.uniforms.uDetailR ? { data: d.data, res: d.width, detailR: ground.uniforms.uDetailR } : null;
 }
 
@@ -88,9 +88,9 @@ function vnoise(x: number, z: number): number {
   return mix(mix(h(ix, iz), h(ix + 1, iz), sx), mix(h(ix, iz + 1), h(ix + 1, iz + 1), sx), sz);
 }
 
-/** (xc) extra groomed surfaces not in the masks (the cross-country corridors): 0..1 coverage at x,z */
+/** extra groomed surfaces not in the masks (the cross-country corridors): 0..1 coverage at x,z */
 let groomedAt: ((x: number, z: number) => number) | null = null;
-/** (xc) src/player/xc.ts registers the XC trail corridors here (only when XC is enabled) */
+/** src/player/xc.ts registers the XC trail corridors here (only when XC is enabled) */
 export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
   groomedAt = fn;
 }
@@ -108,7 +108,7 @@ export function snowSoftness(x: number, z: number): number {
   const yard = sstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   let s = 1;
   s = mix(s, 0.3, pcov);
-  if (groomedAt) s = mix(s, 0.3, groomedAt(x, z)); // (xc) groomed XC trails
+  if (groomedAt) s = mix(s, 0.3, groomedAt(x, z)); // groomed XC trails
   s = mix(s, 0.3, path);
   s = mix(s, 0.4, yard);
   s = mix(s, 0.24, lake);
@@ -127,7 +127,7 @@ export function snowSinkAt(x: number, z: number): number {
   return sstep(0.45, 0.95, s) * (0.12 + 0.13 * vnoise(x, z));
 }
 
-/** (deepski) repeat-wrapped bilinear sample of the detail noise's R channel at texture coords (u, v), 0..1 */
+/** repeat-wrapped bilinear sample of the detail noise's R channel at texture coords (u, v), 0..1 */
 function detailR(u: number, v: number): number {
   const d = D!,
     n = d.res;
@@ -144,7 +144,7 @@ function detailR(u: number, v: number): number {
 }
 
 /**
- * (deepski) Height of the rendered snow above heightAt(x, z): the near-field terrain adds a few cm of micro-relief
+ * Height of the rendered snow above heightAt(x, z): the near-field terrain adds a few cm of micro-relief
  * (world/terrain.ts "micro", none on roads / paths). Mirrors that shader so skis can ride on the visible surface.
  */
 export function snowReliefAt(x: number, z: number): number {
@@ -157,7 +157,7 @@ export function snowReliefAt(x: number, z: number): number {
 }
 
 /**
- * (deepski) How far to draw a skier below heightAt (negative = above). Skis float on powder: they sink only ~1.5 cm
+ * How far to draw a skier below heightAt (negative = above). Skis float on powder: they sink only ~1.5 cm
  * (the boot-deep snowSinkAt buried them out of sight), and they ride on the visible micro-relief, taking the highest
  * of tail / binding / tip so a bump doesn't swallow the ski. Downhill skis also get a fixed lift: the ski stance
  * (npc/anim.ts skiPose) puts the ski soles ~6 cm below the root, i.e. under the snow even on a piste. XC poses

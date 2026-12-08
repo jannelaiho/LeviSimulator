@@ -1,4 +1,4 @@
-// (style) Stylised render layer, the "key art" look on top of the base pipeline (render/index.ts):
+// Stylised render layer, the "key art" look on top of the base pipeline (render/index.ts):
 //  - painterly light: a soft three-step toon ramp on the direct light (moon / glow / lamp pools) for every
 //    Lambert, Phong and Standard material, patched into three's shader chunks once at start-up;
 //  - a cool rim light on materials that opt in with the STYLE_RIM define (characters), so they pop
@@ -64,10 +64,10 @@ const VS = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = v
 const DEPTH_FNS = /* glsl */ `
 uniform sampler2D tDepth;
 uniform vec4 uProj; // 1/P00, 1/P11, near, far
-uniform vec2 uDepthSize; // (stripefix) depth texture size in texels
+uniform vec2 uDepthSize; // depth texture size in texels
 float viewZ( float d ) { return ( uProj.z * uProj.w ) / ( ( uProj.w - uProj.z ) * d - uProj.w ); }
 vec3 viewPos( vec2 uv, float z ) { return vec3( ( uv * 2.0 - 1.0 ) * uProj.xy * -z, z ); }
-// (stripefix) the centre of the depth texel that holds uv. The half-res AO pixel centres fall exactly on full-res texel
+// the centre of the depth texel that holds uv. The half-res AO pixel centres fall exactly on full-res texel
 // borders, where the nearest fetch flips between the nearer and the farther row from one row to the next; pairing
 // that depth with the unsnapped uv put the point half a texel behind the ground every few rows: horizontal stripes
 // of false occlusion on near, flat ground (bottom of the screen). Fetch and reconstruct at the same texel centre.
@@ -82,13 +82,13 @@ uniform float uRadius, uIntensity, uFar;
 varying vec2 vUv;
 #define N 10
 void main() {
-  vec2 uv0 = depthUV( vUv ); // (stripefix) a real depth texel centre, not a texel border
+  vec2 uv0 = depthUV( vUv ); // a real depth texel centre, not a texel border
   float d = texture2D( tDepth, uv0 ).r;
   float z = viewZ( d );
   if ( d >= 1.0 || -z > uFar ) { gl_FragColor = vec4( 1.0, z, 0.0, 1.0 ); return; }
   vec3 p = viewPos( uv0, z );
   // normal from depth: take the flatter side in each direction (no halos at silhouettes)
-  vec3 pr = viewPosAt( uv0 + vec2( uTexel.x, 0.0 ) ), pl = viewPosAt( uv0 - vec2( uTexel.x, 0.0 ) ); // (stripefix) uv0
+  vec3 pr = viewPosAt( uv0 + vec2( uTexel.x, 0.0 ) ), pl = viewPosAt( uv0 - vec2( uTexel.x, 0.0 ) ); // uv0
   vec3 pu = viewPosAt( uv0 + vec2( 0.0, uTexel.y ) ), pd = viewPosAt( uv0 - vec2( 0.0, uTexel.y ) );
   vec3 dx = abs( pr.z - p.z ) < abs( p.z - pl.z ) ? pr - p : p - pl;
   vec3 dy = abs( pu.z - p.z ) < abs( p.z - pd.z ) ? pu - p : p - pd;
@@ -104,7 +104,7 @@ void main() {
     float fi = ( float( i ) + noise ) / float( N );
     float a = fi * 15.70796 + noise * 6.2832; // 2.5 turns
     vec2 o = vec2( cos( a ), sin( a ) ) * ( 0.15 + 0.85 * fi ) * rs;
-    vec3 q = viewPosAt( uv0 + o ); // (stripefix) uv0
+    vec3 q = viewPosAt( uv0 + o ); // uv0
     vec3 v = q - p;
     float vv = dot( v, v );
     float vn = dot( v, n ) * inversesqrt( vv + 1e-4 );
@@ -152,7 +152,7 @@ void main() {
   }
   if ( uLine > 0.0 ) {
     vec2 t = uTexel * uLineW;
-    vec2 uv0 = depthUV( vUv ); // (stripefix) taps from a texel centre: never split across a texel border
+    vec2 uv0 = depthUV( vUv ); // taps from a texel centre: never split across a texel border
     float d0 = texture2D( tDepth, uv0 ).r;
     float dl = texture2D( tDepth, uv0 - vec2( t.x, 0.0 ) ).r, dr = texture2D( tDepth, uv0 + vec2( t.x, 0.0 ) ).r;
     float dd = texture2D( tDepth, uv0 - vec2( 0.0, t.y ) ).r, du = texture2D( tDepth, uv0 + vec2( 0.0, t.y ) ).r;
@@ -215,7 +215,7 @@ export class StylePass extends Pass {
     this.aoRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     this.blurRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     const proj = { value: new THREE.Vector4() };
-    const dsize = { value: new THREE.Vector2(1, 1) }; // (stripefix) shared depth texture size
+    const dsize = { value: new THREE.Vector2(1, 1) }; // shared depth texture size
     const common = { depthTest: false, depthWrite: false, vertexShader: VS };
     this.aoMat = new THREE.ShaderMaterial({
       ...common,
@@ -266,7 +266,7 @@ export class StylePass extends Pass {
     this.w = w;
     this.h = h;
     this.rt.setSize(w, h);
-    (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h); // (stripefix)
+    (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
     // ~1 css px lines whatever the pixel ratio

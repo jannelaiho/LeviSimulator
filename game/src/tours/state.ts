@@ -1,8 +1,8 @@
 /**
- * (tours) Saved tour state (plain data on SimState.tours): the paid booking, personal bests, trip memories.
+ * Saved tour state (plain data on SimState.tours): the paid booking, personal bests, trip memories.
  * A run in progress is not saved: after a reload the booking is still there and the tour starts again.
  */
-import { tourWeatherBlock } from "../weather/runtime"; // (wx)
+import { tourWeatherBlock } from "../weather/runtime";
 import type { SimState } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { AURORA_SLED_EXTRA, hourOpen, TOURS, type TourId } from "./defs";
@@ -56,7 +56,7 @@ export function bookBlock(s: SimState, id: TourId, sled = false): string | null 
     return t.booked.id === id
       ? "Already booked. Go and do it."
       : `You already hold a ticket for the ${TOURS[t.booked.id].name.toLowerCase()}. One tour at a time.`;
-  const wxNo = tourWeatherBlock(id); // (wx) a blizzard cancels the tours
+  const wxNo = tourWeatherBlock(id); // a blizzard cancels the tours
   if (wxNo) return wxNo;
   if (!isOpen(s, id))
     return `The ${TOURS[id].name.toLowerCase()} runs ${String(TOURS[id].from).padStart(2, "0")}:00–${String(TOURS[id].to).padStart(2, "0")}:00.`;

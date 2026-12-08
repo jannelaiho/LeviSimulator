@@ -4,27 +4,27 @@ import { stepFall } from "./fall";
 import { skisAway } from "./skiStash";
 import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
-import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
-import { stepXc } from "./xc"; // (xc) cross-country skis
+import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
+import { stepXc } from "./xc"; // cross-country skis
 import { XC_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-import { wx } from "../weather/state"; // (wx) piste snow conditions
-import { climbCrashed, climbGround, climbLand, climbStep } from "./climb"; // (climb)
+import { wx } from "../weather/state"; // piste snow conditions
+import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
 import { CLIMB_ENABLED } from "../flags";
-import { sledSim } from "../sledhill/simHook"; // (sled) on a toboggan / snow tube the sled hill moves you
+import { sledSim } from "../sledhill/simHook"; // on a toboggan / snow tube the sled hill moves you
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
  *  the sim stays render-free), so footstep sounds land with the animated feet. */
 function gaitPhase(dist: number, speed: number): number {
   const v = Math.max(0.3, Math.min(8, speed));
-  const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (v - 1.4) / 1))) * Math.min(1, v / 1.2) * (1 - Math.max(0, Math.min(1, (v - 2.45) / 0.6)) ** 2); // (gait) walking cadence bump, as anim.ts stepHz
+  const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (v - 1.4) / 1))) * Math.min(1, v / 1.2) * (1 - Math.max(0, Math.min(1, (v - 2.45) / 0.6)) ** 2); // walking cadence bump, as anim.ts stepHz
   const hz = Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * v - 0.03 * v * v + wb));
   return Number.isFinite(dist) ? (dist * 2 * Math.PI) / ((2 * v) / hz) : 0;
 }
 
 const G = 9.81;
-/** (gait) anticipation crouch before a standing jump (s) */
+/** anticipation crouch before a standing jump (s) */
 const JUMP_WIND = 0.13;
 /** take-off speed of a tapped jump on foot (m/s): a ~0.53 m hop; a full charge reaches JUMP_CAP_WALK times the height */
 const JUMP_V_WALK = 3.3;
@@ -70,7 +70,7 @@ function sampleSurface(s: SimState, w: SimWorld): void {
   const p = s.player;
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
   p.onRoad = w.isOnRoad(p.x, p.z);
-  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // (pathski) footway / pedestrian path: packed snow, not grit
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // footway / pedestrian path: packed snow, not grit
 }
 
 function collide(s: SimState, w: SimWorld, r: number): boolean {
@@ -78,12 +78,12 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  const feet = CLIMB_ENABLED && (p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined)) ? p.y : undefined; // (climb) what is below the feet doesn't block
+  const feet = CLIMB_ENABLED && (p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined)) ? p.y : undefined; // what is below the feet doesn't block
   let hit = w.collide(POS, r, feet);
-  // (solid) on foot, lamp posts and sign / flag poles block too (trunks and lift towers: src/drive/impacts.ts walkSolid). If that push lands in a wall, the wall wins.
+  // on foot, lamp posts and sign / flag poles block too (trunks and lift towers: src/drive/impacts.ts walkSolid). If that push lands in a wall, the wall wins.
   if (p.mode === "walk" && w.collideThin?.(POS, r)) {
     hit = true;
-    w.collide(POS, r, feet); // (climb)
+    w.collide(POS, r, feet);
   }
   p.x = POS.x;
   p.z = POS.z;
@@ -117,8 +117,8 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   const drunk = st.intox / 100;
   sampleSurface(s, w);
   if (p.fall) p.fall = null;
-  if (CLIMB_ENABLED && climbStep(s, inp, w, dt)) return; // (climb) vault / mantle / hang in progress or starting (sim/climb.ts)
-  const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0; // (banks) feet above the terrain
+  if (CLIMB_ENABLED && climbStep(s, inp, w, dt)) return; // vault / mantle / hang in progress or starting (sim/climb.ts)
+  const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0; // feet above the terrain
 
   let tvx = 0;
   let tvz = 0;
@@ -132,13 +132,13 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     const cy = inp.camYaw + drift;
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
-    let speed = inp.run && !inp.aim ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish ((shoot) no sprint while aiming)
-    if (inp.aim) speed *= 0.45; // (shoot) careful steps with a gun shouldered
-    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
+    let speed = inp.run && !inp.aim ? 7.8 : 3.0; // was 6.5: running felt sluggish ((shoot) no sprint while aiming)
+    if (inp.aim) speed *= 0.45; // careful steps with a gun shouldered
+    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // the line sets the pace
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
     if (!p.onRoad) speed *= 0.8; // knee-deep snow
-    if (p.wade) speed *= wadeMul(p.wade * 0.45); // (banks) wading through a snowbank
+    if (p.wade) speed *= wadeMul(p.wade * 0.45); // wading through a snowbank
     // Steep uphill is slow: rise per metre along walking direction
     const rise = -(N.x * dx + N.z * dz) / Math.max(N.y, 0.2);
     if (rise > 0.3) speed *= clamp(1 - (rise - 0.3) * 1.6, 0.12, 1);
@@ -146,7 +146,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     else if (rise < -0.45 && !inp.run) speed *= clamp(1 + (rise + 0.45) * 0.5, 0.75, 1);
     tvx = dx * speed;
     tvz = dz * speed;
-    if (!inp.aim) p.yaw += angleDiff(p.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt); // (shoot) aiming: the gun glue turns you to the aim
+    if (!inp.aim) p.yaw += angleDiff(p.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt); // aiming: the gun glue turns you to the aim
   }
   // Traction: how quickly your feet can change your velocity. Deep snow grips (and bogs you down),
   // packed pistes and ploughed roads are slicker, lake ice is properly slippery. Speeding up is
@@ -211,7 +211,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.stumbleZ *= decay;
 
   const bankOx = p.x,
-    bankOz = p.z; // (banks)
+    bankOz = p.z;
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
   const ux = p.x;
@@ -237,7 +237,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       }
     }
   }
-  // (banks) wading / stepping up / clambering / tripping in snowbanks: feet height above the terrain
+  // wading / stepping up / clambering / tripping in snowbanks: feet height above the terrain
   const bankB = bankWalk(s, inp, w, dt, bankOx, bankOz, bankPrev);
   if (bankB < 0) {
     crash(s);
@@ -245,9 +245,9 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     return;
   }
   let ground = w.heightAt(p.x, p.z) + bankB;
-  if (CLIMB_ENABLED) ground = climbGround(s, w, ground, dt); // (climb) standing on tops, walking off edges
+  if (CLIMB_ENABLED) ground = climbGround(s, w, ground, dt); // standing on tops, walking off edges
   // Jump on foot (Space). Drunk = lower, wobblier jumps and the odd faceplant on landing.
-  // (gait) from standing, a short anticipation crouch (JUMP_WIND s, animated by the avatar) before the takeoff; on the
+  // from standing, a short anticipation crouch (JUMP_WIND s, animated by the avatar) before the takeoff; on the
   // move it takes off at once so the jump stays responsive
   const spd0 = Math.hypot(p.vx, p.vz);
   // A hold already crouched for longer than the wind: it goes at once.
@@ -270,7 +270,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.y += p.vy * dt;
     trickAir(s, inp, dt, false);
     if (p.y <= ground) {
-      if (CLIMB_ENABLED && climbLand(s, ground)) return; // (climb) a fall off a top
+      if (CLIMB_ENABLED && climbLand(s, ground)) return; // a fall off a top
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
@@ -305,8 +305,8 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 // ---------------------------------------------------------------- SKI
 export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
-  if (p.butt && sledSim.step?.(s, inp0, w, dt)) return; // (sled) riding a sled (src/sledhill)
-  if (XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt); // (xc) XC skis: their own movement (sim/xc.ts)
+  if (p.butt && sledSim.step?.(s, inp0, w, dt)) return; // riding a sled (src/sledhill)
+  if (XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt); // XC skis: their own movement (sim/xc.ts)
   // on your butt: no pushing, lazy steering, S = heels in (plough), a lot more drag
   // (W scoots you along with your hands when slow)
   const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;
@@ -376,10 +376,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     // double-poling: rhythmic strokes (Shift = harder, faster), fading out as you get fast
     if (poling) {
       p.pole = ((p.pole ?? 0) + dt * (inp.run ? 1.75 : 1.3)) % 1;
-      // (deepski) off-piste powder: poling tops out lower (~3.5 m/s on W, ~6.9 on Shift: still beats wading / running
+      // off-piste powder: poling tops out lower (~3.5 m/s on W, ~6.9 on Shift: still beats wading / running
       // through it, but well below the piste's ~8); the fade is wider so a climb costs more
       const deepPole = !p.pisteId && !p.onRoad;
-      // (pathski) a footpath: the stroke tops out a bit lower than on the piste (~5 m/s on W, ~7 on Shift)
+      // a footpath: the stroke tops out a bit lower than on the piste (~5 m/s on W, ~7 on Shift)
       const pathPole = !p.pisteId && !!p.onPath;
       const fade = deepPole
         ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1)
@@ -409,7 +409,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       const latM = Math.hypot(lx, ly, lz);
       const slipA = Math.atan2(latM, Math.abs(along));
       const sk = clamp((slipA - 0.12) / 0.3, 0, 1); // 0 = carving .. 1 = skidding
-      const packed = !!p.pisteId || !!p.onPath; // (pathski) packed footpaths hold an edge like the piste
+      const packed = !!p.pisteId || !!p.onPath; // packed footpaths hold an edge like the piste
       const grip = (packed ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk);
       const keep = Math.exp(-grip * dt);
       p.vx = along * dx + lx * keep;
@@ -444,12 +444,12 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     // Friction (snow type) + air drag, applied to speed magnitude
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0) {
-      // (pathski) footways / pedestrian paths are packed by boots and the village tractor: a touch slower than corduroy;
+      // footways / pedestrian paths are packed by boots and the village tractor: a touch slower than corduroy;
       // only roads that carry cars are gritted
       let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : 0.12;
-      if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15); // (banks) on bank snow, not the gritted road under it
+      if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15); // on bank snow, not the gritted road under it
       if (p.plough) mu += 0.35;
-      if (p.pisteId || p.onPath) mu *= wx.skiMu; // (pathski) paths: same snow // (wx) fresh powder / −30 sand / bluebird corduroy / spring slush + ice
+      if (p.pisteId || p.onPath) mu *= wx.skiMu; // paths: same snow // fresh powder / −30 sand / bluebird corduroy / spring slush + ice
       const drag = p.tuck ? 0.0042 : 0.0058;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
       if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;
@@ -477,7 +477,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   }
 
   // Move
-  // (banks) riding over snowbanks: speed loss / kick off the crest / planting into a big face
+  // riding over snowbanks: speed loss / kick off the crest / planting into a big face
   const bankK = bankSki(s, w, dt, p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt);
   if (Number.isNaN(bankK)) {
     p.vx *= 0.35;
@@ -595,7 +595,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 
 // ---------------------------------------------------------------- CRASHED
 export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
-  if (CLIMB_ENABLED && climbCrashed(s, w, dt)) return; // (climb) knocked down up on a top: lie there / fall off it
+  if (CLIMB_ENABLED && climbCrashed(s, w, dt)) return; // knocked down up on a top: lie there / fall off it
   stepFall(s, w, dt); // slide / tumble with friction, lie, get up (sim/fall.ts)
 }
 
@@ -726,7 +726,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
     let speed = inp.run ? 4.6 : 2.4;
-    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
+    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // the line sets the pace
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
     tvx = dx * speed;

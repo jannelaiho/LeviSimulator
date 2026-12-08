@@ -294,7 +294,7 @@ export const webglRenderer = (page) =>
 let said = false;
 /** Open the game, create a character, skip the intro; returns when the HUD is live (and online, if asked). */
 /**
- * (wx) (season) Tests run with a neutral season and no weather events unless they opt in: a test that passes its own
+ * Tests run with a neutral season and no weather events unless they opt in: a test that passes its own
  * date= / season= (e.g. season=live) or wx= (e.g. wx=live, wx=blizzard) keeps it.
  */
 export const neutralQuery = (query = "") => (/[?&](date|season)=/.test(query) ? "" : "&season=off") + (/[?&]wx=/.test(query) ? "" : "&wx=calm");

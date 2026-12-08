@@ -1,5 +1,5 @@
 /**
- * (tuikku) Where everything at Tuikkuu goes: pure data from the map (the venue, its OSM octagon, the terrain),
+ * Where everything at Tuikkuu goes: pure data from the map (the venue, its OSM octagon, the terrain),
  * shared by the exterior (world/tuikku.ts), the life on the terrace (world/tuikkuLife.ts) and the window view
  * inside (world/tuikkuView.ts). Deterministic, so every client builds the same deck, stairs, chairs and seats.
  *

@@ -1,5 +1,5 @@
 /**
- * (notif) Phone notifications: activity in the phone's apps (Frostagram posts / likes, Kunniataulu records, and
+ * Phone notifications: activity in the phone's apps (Frostagram posts / likes, Kunniataulu records, and
  * whatever else calls notify()) as a short phone-push banner, a badge, and a list on the phone's home screen.
  *
  *   notify({ app, key, text, ... })   any module; returns false when notifications are Off (the caller may then
@@ -57,10 +57,10 @@ export const LIST_MAX = 10;
 export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, cards: 4 * 60_000, calls: 0 };
 
 const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", cards: "cards", calls: "friends" };
-APP_ICON.guide = "guide"; // (guide) Visit Sirkka suggestions (src/guide)
+APP_ICON.guide = "guide"; // Visit Sirkka suggestions (src/guide)
 /** tile names on the phone's home screen */
 const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, cards: /Bufo Album/i, calls: /WhatsSnow/i };
-APP_TILE.guide = /Visit Sirkka/i; // (guide)
+APP_TILE.guide = /Visit Sirkka/i;
 const MODE_KEY = "levi.notif.mode";
 
 const CSS = `
@@ -109,7 +109,7 @@ export interface NotifierOptions {
 
 let inst: Notifier | null = null;
 
-/** (cards) the unopened-pack count for the one chip under the clock; true = shown there (the nudge hides its own chip) */
+/** the unopened-pack count for the one chip under the clock; true = shown there (the nudge hides its own chip) */
 export function setPacks(n: number, pulse = false): boolean {
   if (!inst || inst.mode === "off") return false;
   inst.packs = n;

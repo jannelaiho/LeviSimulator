@@ -6,7 +6,7 @@ import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { hiDetail, quality } from "../render/quality"; // (hdport)
+import { hiDetail, quality } from "../render/quality";
 
 const SMALL = 225;
 const GROUP = 3; // 3 x 3 small chunks per super-chunk
@@ -59,7 +59,7 @@ class G {
     oz = 0,
   ): void {
     const yTop = y0 + h;
-    // (organic) ragged branch tips: radius varies with angle (consistent per angle so rings stay closed)
+    // ragged branch tips: radius varies with angle (consistent per angle so rings stay closed)
     const rf = (a: number) => radius * (1 + jitter * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3)));
     // drooping tips: lower where the branch reaches further out
     const yd = (a: number) => y0 - jitter * h * 0.35 * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3));
@@ -81,7 +81,7 @@ class G {
       this.tri(m0, top, m1, cMid, cTop, cMid);
     }
   }
-  /** (organic) Thin tapered branch from a to b (triangular cross-section). */
+  /** Thin tapered branch from a to b (triangular cross-section). */
   rod(a: number[], b: number[], r0: number, r1: number, c0: THREE.Color, c1 = c0, segs = 3): void {
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
     const u = new THREE.Vector3(0, 1, 0).cross(d);
@@ -133,7 +133,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
   const simple = lod === 1;
   if (type === 0) {
     // narrow Lapland spruce, snow on every tier
-    // (organic) uneven tiers: ragged drooping tips, irregular spacing and widths, bare-ish lowest whorl
+    // uneven tiers: ragged drooping tips, irregular spacing and widths, bare-ish lowest whorl
     if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
     const tiers = simple ? 4 : 8;
     const rr = rng(17);
@@ -197,7 +197,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
     }
   } else if (type === 2) {
     // Scots pine: tall bare trunk, flat crown blobs
-    // (organic) Scots pine: grey-brown lower trunk turning orange higher up, irregular clumped crown on
+    // Scots pine: grey-brown lower trunk turning orange higher up, irregular clumped crown on
     // short branches instead of stacked discs
     const DARK_BARK = mix(BARK, PINE_BARK, 0.35);
     g.tube(0.024, 0.019, 0, 0.35, simple ? 3 : 5, DARK_BARK, mix(DARK_BARK, PINE_BARK, 0.6));
@@ -231,7 +231,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
       );
     }
   } else {
-    // (organic) birch: white trunk with dark marks, a crown of thin upward-sweeping branches (see-through)
+    // birch: white trunk with dark marks, a crown of thin upward-sweeping branches (see-through)
     const segs = simple ? 3 : 5;
     const bend = (y: number) => 0.015 * Math.sin(y * 4.1); // slightly crooked stem
     for (let k = 0; k < (simple ? 1 : 6); k++) {
@@ -267,7 +267,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
       g.rod([bend(0.9), 0.9, 0], [bend(1), 1.0, 0.01], 0.006, 0.002, tw, twTip);
     }
   }
-  extra?.(g); // (hdport)
+  extra?.(g);
   return g.geometry();
 }
 
@@ -277,7 +277,7 @@ const SNOW_SHADE = new THREE.Color("#b9c6d8"); // snow edge in its own shadow
 const CLUMP = new THREE.Color("#f4f4f6"); // clumps: r ~ b, so the shader's "wind-shaken" bare patches skip them
 
 /**
- * (hdport) One snow-loaded branch tier (4 * segs triangles): a dark underside cone, a ragged green fringe of
+ * One snow-loaded branch tier (4 * segs triangles): a dark underside cone, a ragged green fringe of
  * drooping branch tips and a white snow shelf (scalloped lip) up to the tip.
  */
 function hdTier(g: G, R: number, y0: number, h: number, segs: number, c: THREE.Color, rot: number, rr: () => number, snow = 1, ox = 0, oz = 0): void {
@@ -313,7 +313,7 @@ function hdTier(g: G, R: number, y0: number, h: number, segs: number, c: THREE.C
   }
 }
 
-/** (hdport) A chunky snow clump (5 triangles) sitting on a tier: low pyramid, shaded rim, bright top. */
+/** A chunky snow clump (5 triangles) sitting on a tier: low pyramid, shaded rim, bright top. */
 function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, rot: number): void {
   const ring: number[][] = [];
   for (let i = 0; i < 5; i++) {
@@ -325,7 +325,7 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
   for (let i = 0; i < 5; i++) g.tri(ring[i], apex, ring[(i + 1) % 5], SNOW_SHADE, CLUMP, SNOW_SHADE);
 }
 
-/** (hdport) High-tier geometries per tree type and LOD (same unit size and base as treeGeometry). */
+/** High-tier geometries per tree type and LOD (same unit size and base as treeGeometry). */
 function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
   const g = new G();
   if (type === 0 && lod === 0) {
@@ -467,7 +467,7 @@ function impostorTexture(): THREE.CanvasTexture {
     const cx = 2 * W + W / 2;
     x.fillStyle = hex(PINE_BARK);
     x.fillRect(cx - 4, H - 200, 8, 200);
-    // (organic) narrow, clumpy column crown over the upper half (matches the mesh)
+    // narrow, clumpy column crown over the upper half (matches the mesh)
     for (let b = 0; b < 6; b++) {
       const ox = (r() - 0.5) * 18,
         y = H - 112 - b * 23,
@@ -502,7 +502,7 @@ function impostorTexture(): THREE.CanvasTexture {
   return t;
 }
 
-// (organic) deterministic value noise for clumps, glades and stand age
+// deterministic value noise for clumps, glades and stand age
 function hash2(ix: number, iz: number, seed: number): number {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 2246822519);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -563,7 +563,7 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
     ctx.fill();
   }
   if (blurred) {
-    // (organic) soft "distance to clearing" field (~15 m falloff) for forest-edge transitions
+    // soft "distance to clearing" field (~15 m falloff) for forest-edge transitions
     const b = document.createElement("canvas");
     b.width = b.height = res;
     const bctx = b.getContext("2d", { willReadFrequently: true })!;
@@ -619,7 +619,7 @@ const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) =
 export const forestRegistry: { current: Forest | null } = { current: null };
 
 export class Forest {
-  /** (looks) trees added inside the village core */
+  /** trees added inside the village core */
   villageTrees = 0;
   readonly group = new THREE.Group();
   /** per small chunk: flat [x, z, trunkR, height] for collisions */
@@ -634,7 +634,7 @@ export class Forest {
   /** forest.png normalisation (so the 97th percentile = 1). */
   maskGain = 1;
   private wind = { value: 0 };
-  /** (hdport) base geometries [type][lod], their High-tier twins (built on first use) and every hi / mid mesh */
+  /** base geometries [type][lod], their High-tier twins (built on first use) and every hi / mid mesh */
   private geos: THREE.BufferGeometry[][] = [];
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
@@ -648,10 +648,10 @@ export class Forest {
   /** the widest base of any tree (m): bounds the cells treeBaseNear looks in */
   private maxReach = 0;
 
-  /** (shoot) per small chunk: flat [x, z, visible trunk radius at the base, height] (bullets: no branches, no canopy) */
+  /** per small chunk: flat [x, z, visible trunk radius at the base, height] (bullets: no branches, no canopy) */
   private shotTrunks: Float32Array[] = [];
 
-  /** (shoot) Visible trunks overlapping the circle (x, z, r): fn(tx, tz, trunk radius at the base, tree height). For bullets
+  /** Visible trunks overlapping the circle (x, z, r): fn(tx, tz, trunk radius at the base, tree height). For bullets
    * (src/player/guns.ts): the bare stem as drawn (spruce 0.018 w, pine 0.024 w, birch 0.02 w), not the fat walking circle. */
   eachShotTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
     const d = this.tdim;
@@ -755,9 +755,9 @@ export class Forest {
       return (v * MRES + u) * 4;
     };
     const blocked = (x: number, z: number) => mask[mIdx(x, z)] > 100;
-    // (organic) 0 deep in the forest .. ~0.5 right at a piste / road / clearing edge
+    // 0 deep in the forest .. ~0.5 right at a piste / road / clearing edge
     const edgeAt = (x: number, z: number) => (soft.data ? soft.data[mIdx(x, z)] / 255 : 0);
-    // (organic) stand structure: clumps and small glades (~70 m), older / younger stands (~260 m)
+    // stand structure: clumps and small glades (~70 m), older / younger stands (~260 m)
     const clumpAt = (x: number, z: number) => vnoise(x, z, 70, 11) * 0.65 + vnoise(x, z, 23, 12) * 0.35;
     const ageAt = (x: number, z: number) => vnoise(x, z, 260, 13);
     this.isBlocked = blocked;
@@ -776,7 +776,7 @@ export class Forest {
         const e = hf.heightAt(jx, jz);
         d *= 1 - THREE.MathUtils.smoothstep(e, 488, 526) * 0.92; // thinning at the open fell top
         if (d < 0.06 || blocked(jx, jz)) continue;
-        // (organic) clumps and glades; edges of clearings a little thinner (but not a hard wall)
+        // clumps and glades; edges of clearings a little thinner (but not a hard wall)
         const cl = clumpAt(jx, jz);
         d *= THREE.MathUtils.smoothstep(cl, 0.18, 0.42) * (0.55 + 0.75 * cl);
         d *= 1 - 0.45 * THREE.MathUtils.smoothstep(edgeAt(jx, jz), 0.12, 0.45);
@@ -797,7 +797,7 @@ export class Forest {
         z = cand[i + 1],
         e = cand[i + 3];
       const up = THREE.MathUtils.smoothstep(e, 300, 415);
-      // (organic) edge = 0 inside the stand .. 1 at a clearing; birches colonise edges, young trees fill them
+      // edge = 0 inside the stand .. 1 at a clearing; birches colonise edges, young trees fill them
       const edge = THREE.MathUtils.smoothstep(edgeAt(x, z), 0.08, 0.45);
       const age = ageAt(x, z),
         cl = clumpAt(x, z);
@@ -813,7 +813,7 @@ export class Forest {
       else if (type === 2) h = 9 + r() * 8;
       else if (type === 3) h = 5 + r() * 7 * (1 - up * 0.6);
       else h = (5 + r() * r() * 12) * (1 - up * 0.45);
-      // (organic) older stands taller, edges and open fell lower; some saplings everywhere (more at edges)
+      // older stands taller, edges and open fell lower; some saplings everywhere (more at edges)
       h *= (0.75 + 0.45 * age) * (0.85 + 0.3 * cl) * (1 - 0.3 * edge);
       if (type !== 2 && r() < 0.07 + 0.2 * edge) h = 1.1 + r() * 2.6;
       const w = h * (type === 1 ? 0.7 + r() * 0.35 : h < 4 ? 1.0 + r() * 0.4 : 0.8 + r() * 0.4);
@@ -822,7 +822,7 @@ export class Forest {
       buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.8 + r() * 0.32);
     }
 
-    // (looks) audit F1: tall snow-loaded spruces and pines (a few birches) between the buildings of the village core,
+    // audit F1: tall snow-loaded spruces and pines (a few birches) between the buildings of the village core,
     // in the same instanced chunks (no extra draw calls). Kept off roads / paths / buildings (the mask), well clear of
     // venue doors and their signs, and only where a building stands within ~13 m (yards between houses).
     {
@@ -888,7 +888,7 @@ export class Forest {
       return new Float32Array(out);
     });
     for (let i = 2; i < this.unplanted.length; i += 4) this.maxReach = Math.max(this.maxReach, baseReach(this.unplanted[i]));
-    // (shoot) the visible stems for bullets (treeGeometry: tube radius x instance width; tykky = a snowed-in spruce)
+    // the visible stems for bullets (treeGeometry: tube radius x instance width; tykky = a snowed-in spruce)
     this.shotTrunks = buckets.map((types) => {
       const out: number[] = [];
       types.forEach((b, t) => {
@@ -900,7 +900,7 @@ export class Forest {
     forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometry(t, 0), treeGeometry(t, 1)]);
-    this.geos = geos; // (hdport)
+    this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // gentle wind sway, growing towards the crown (per-tree phase from its position)
     mat.onBeforeCompile = (sh) => {
@@ -910,7 +910,7 @@ export class Forest {
           "#include <common>",
           "#include <common>\nuniform float uWind;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
         )
-        // (organic) per-tree colour: the instance tint only colours foliage / twigs; snow and birch bark keep
+        // per-tree colour: the instance tint only colours foliage / twigs; snow and birch bark keep
         // a neutral brightness. Some trees carry less snow (wind-shaken): patches of green show through.
         .replace(
           "#include <color_vertex>",
@@ -934,7 +934,7 @@ export class Forest {
           `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
-  // (organic) per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
+  // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
   float th = treeHash(instanceMatrix[3].xz);
   float rxz = length(position.xz);
   float ang = atan(position.z, position.x);
@@ -982,7 +982,7 @@ export class Forest {
                 const o = i * 7;
                 p.set(b[o], b[o + 2], b[o + 1]);
                 q.setFromAxisAngle(upV, b[o + 3]);
-                // (organic) a slight random lean (birches and saplings more), deterministic from position
+                // a slight random lean (birches and saplings more), deterministic from position
                 const hx = Math.floor(b[o] * 7.3),
                   hz = Math.floor(b[o + 1] * 7.3);
                 const la = hash2(hx, hz, 21) * Math.PI * 2;
@@ -993,7 +993,7 @@ export class Forest {
                 m.compose(p, q, sc);
                 hi.setMatrixAt(i, m);
                 const l = b[o + 6];
-                // (organic) foliage hue: olive / blue-green / dark; the shader keeps snow and bark neutral
+                // foliage hue: olive / blue-green / dark; the shader keeps snow and bark neutral
                 const ha = hash2(hx, hz, 23),
                   hb = hash2(hx, hz, 24);
                 hi.setColorAt(i, col.setRGB(l * (0.88 + 0.42 * ha), l * (0.97 + 0.1 * hb), l * (0.9 + 0.28 * (1 - ha) * hb)));
@@ -1010,7 +1010,7 @@ export class Forest {
               this.group.add(hi, mid);
               sc0.hi.push(hi);
               sc0.mid.push(mid);
-              this.lodMeshes.push({ m: hi, t: t as TreeType, lod: 0 }, { m: mid, t: t as TreeType, lod: 1 }); // (hdport)
+              this.lodMeshes.push({ m: hi, t: t as TreeType, lod: 0 }, { m: mid, t: t as TreeType, lod: 1 });
               this.count += n;
               this.counts[t] += n;
             });
@@ -1034,15 +1034,15 @@ export class Forest {
         }
         this.big.push(bc);
       }
-    // (perf) ~3.5k static meshes (instances carry the transforms): skip their per-frame matrix recompose
+    // ~3.5k static meshes (instances carry the transforms): skip their per-frame matrix recompose
     for (const o of this.group.children) o.matrixAutoUpdate = false;
-    // (hdport) snow-loaded near trees on the High tier only (nothing is built unless it is on)
+    // snow-loaded near trees on the High tier only (nothing is built unless it is on)
     this.applyHd();
     quality.onChange(() => this.applyHd());
-    this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on); // (hdport) debug A/B: scene.getObjectByName("forest")
+    this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on); // debug A/B: scene.getObjectByName("forest")
   }
 
-  /** (hdport) Swap the hi / mid geometries to the High-tier set (built lazily) or back to the base set. */
+  /** Swap the hi / mid geometries to the High-tier set (built lazily) or back to the base set. */
   private applyHd(force?: boolean): void {
     const on = force ?? hiDetail();
     if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1)]);

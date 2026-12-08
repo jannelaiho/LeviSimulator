@@ -1,5 +1,5 @@
 /**
- * (moose) Game-side glue for the moose (src/npc/moose.ts): tells them how the player is moving (on foot / skis /
+ * Game-side glue for the moose (src/npc/moose.ts): tells them how the player is moving (on foot / skis /
  * in which vehicle), hears the horn and loud emotes, turns the story beats into one short toast each, and does
  * the car's side of a moose strike (mooseCarHit, called from src/drive/impacts.ts). Debug: window.__levi.moose.
  */
@@ -127,7 +127,7 @@ export class MooseGlue {
 }
 
 /**
- * (moose) The player's vehicle hits a moose (~450 kg, legs at bumper height, the body at windscreen height):
+ * The player's vehicle hits a moose (~450 kg, legs at bumper height, the body at windscreen height):
  * from src/drive/impacts.ts runOverNpc. The moose goes down (its react.launch: it gets up and stumbles off);
  * the car takes a heavy frontal crash through the normal crash system (dents, bumper, airbag, glass), the body
  * comes over the bonnet into the windscreen, and at ~70+ km/h the car is wrecked. A snowmobile throws its rider.

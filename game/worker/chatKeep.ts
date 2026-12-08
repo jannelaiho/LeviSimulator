@@ -1,4 +1,4 @@
-/** (chatfade) Room chat history retention: pure so tests/chat-unit.mjs can check it without a worker. */
+/** Room chat history retention: pure so tests/chat-unit.mjs can check it without a worker. */
 
 /** Stored chat lines older than this are not replayed to joiners and are deleted from storage. */
 export const CHAT_KEEP_MS = 2 * 60 * 60 * 1000;

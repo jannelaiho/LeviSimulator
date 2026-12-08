@@ -4,9 +4,9 @@ import { rng } from "./util";
 import { YARDS_ENABLED } from "../flags";
 
 const REUSE_Y0 = 608,
-  REUSE_Y1 = 940; // (audit) the generic street / direction band, reused when real labels are given
+  REUSE_Y1 = 940; // the generic street / direction band, reused when real labels are given
 const W = 2048,
-  H0 = 1024; // (audit) the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)
+  H0 = 1024; // the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)
 
 export const STREET_NAMES = [
   "Levintie",
@@ -22,7 +22,7 @@ export const STREET_NAMES = [
 ];
 export const DIRECTIONS = ["↑ Eturinne · Front Slope", "← Keskusta · Centre", "→ Gondoli", "↑ Hullu Porsas", "← Hiihtobussi · Ski bus", "→ Levi Summit 6 km"];
 
-/** (yards) parody kiosk names: [name, sub line, background, text] */
+/** parody kiosk names: [name, sub line, background, text] */
 export const KIOSK_SIGNS: [string, string, string, string][] = [
   ["NAKKI-NIILO", "Makkarat · SULJETTU / closed", "#c8371f", "#fff4d0"],
   ["LÄTTYLÄ PÖPERÖ", "Lättyjä · avataan klo 18", "#f2c200", "#3a1e0e"],
@@ -37,7 +37,7 @@ export interface SignAtlas {
   rect: Record<string, Rect>;
 }
 
-/** (audit) real-place labels drawn into the atlas below the fixed block: OSM street names, direction boards towards
+/** real-place labels drawn into the atlas below the fixed block: OSM street names, direction boards towards
  * real targets, OSM piste numbers, official lift refs, the G.2 start banner and taxi-stand signs. Keys: see labelKey. */
 export interface SignLabels {
   streets: string[];
@@ -45,7 +45,7 @@ export interface SignLabels {
   pistes: { ref: string; color: string }[];
   lifts: string[];
 }
-/** (audit) atlas key of a real-place label */
+/** atlas key of a real-place label */
 export const labelKey = {
   street: (name: string) => "st:" + name,
   dir: (text: string) => "dir:" + text,
@@ -56,7 +56,7 @@ export const labelKey = {
 };
 
 export function buildSignAtlas(labels?: SignLabels): SignAtlas {
-  // (audit) shelf-pack the real-place labels below the fixed 2048 x 1024 block, then size the canvas to fit
+  // shelf-pack the real-place labels below the fixed 2048 x 1024 block, then size the canvas to fit
   type Item = { key: string; w: number; h: number; draw: (x: number, y: number) => void };
   const items: Item[] = [];
   const packed: { it: Item; x: number; y: number }[] = [];
@@ -137,7 +137,7 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     g.textBaseline = "middle";
     g.fillText(s, x, y, maxW);
   };
-  // (audit) a Finnish-style board: coloured, white inner border, white text
+  // a Finnish-style board: coloured, white inner border, white text
   function board(x: number, y: number, w: number, h: number, bg: string, s: string, px: number): void {
     g.fillStyle = bg;
     g.fillRect(x, y, w, h);
@@ -347,7 +347,7 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
   }
 
   // ---- street name signs (384 x 80), Finnish style: blue with white text and border
-  const real = !!labels && labels.streets.length > 0; // (audit) real labels replace the generic street / direction boards
+  const real = !!labels && labels.streets.length > 0; // real labels replace the generic street / direction boards
   if (!real)
     STREET_NAMES.forEach((s, i) => {
       const x = (i % 5) * 384,
@@ -374,7 +374,7 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       reg("dir" + i, x, y, 384, 80);
     });
 
-  // (yards) closed kiosk / market-hut signs (384 x 80) for the open-area dressing (src/world/openYards/dress.ts)
+  // closed kiosk / market-hut signs (384 x 80) for the open-area dressing (src/world/openYards/dress.ts)
   if (YARDS_ENABLED)
     KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
       const x = i * 384,
@@ -389,7 +389,7 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       reg("kiosk" + i, x, y, 384, 80);
     });
 
-  // (audit) the real-place labels
+  // the real-place labels
   for (const { it, x, y } of packed) {
     it.draw(x, y);
     reg(it.key, x, y, it.w, it.h);

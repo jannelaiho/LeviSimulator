@@ -1,4 +1,4 @@
-// (sled) sledhill, part 3 of 5: a kid along on the back (Q), a race against a kid (Q at the gate); around the hill
+// sledhill, part 3 of 5: a kid along on the back (Q), a race against a kid (Q at the gate); around the hill
 // the rest of the world still runs (NPC skiers, traffic, lift riders).
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
 // shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)

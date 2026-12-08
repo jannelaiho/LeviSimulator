@@ -1,5 +1,5 @@
 /**
- * (bum2) NPCs who smoke, visibly. Render-side only (NPC crowds are per-client, so who is smoking right now can
+ * NPCs who smoke, visibly. Render-side only (NPC crowds are per-client, so who is smoking right now can
  * differ between players; the smoker trait itself is fixed per person seed).
  *
  *   isSmoker(body)            fixed per person: ~22 % of adults, more of the party crowd and the forest folk; never kids,
@@ -72,7 +72,7 @@ function session(b: Body, t: number): Sess | null {
   const u = ((tt % P) + P) % P;
   if (u >= D) return null;
   const n = Math.floor(tt / P);
-  if (b.fight) dropped.set(b, n); // (fight) a punch / a tumble: the cigarette is gone for this session
+  if (b.fight) dropped.set(b, n); // a punch / a tumble: the cigarette is gone for this session
   if (dropped.get(b) === n) return null;
   _s.u = u;
   _s.D = D;
@@ -136,7 +136,7 @@ export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean 
   }
   // left arm: held at the chest (forearm up) ↔ at the mouth
   const busyR = pose.cup || pose.phone;
-  pose.shL = 0.18 + (0.86 - 0.18) * k; // (bum2) staged shots: 0.62 stopped at the chin
+  pose.shL = 0.18 + (0.86 - 0.18) * k; // staged shots: 0.62 stopped at the chin
   pose.elbowL = 1.3 + (2.45 - 1.3) * k - flick * 0.25;
   pose.armOutL = 0.14 + (-0.4 - 0.14) * k;
   pose.twistL = 0.15 + 0.45 * k;

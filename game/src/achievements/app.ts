@@ -1,5 +1,5 @@
 /**
- * (achv) The Achievements phone app (src/player/phone.ts achvApp, same shape as Kunniataulu / Bufo Album):
+ * The Achievements phone app (src/player/phone.ts achvApp, same shape as Kunniataulu / Bufo Album):
  *   home   completion %, points, rewards waiting (Claim / Claim all), the groups with their progress
  *   group  earned first (tier marks), then locked ones with a progress bar; hidden ones are "???" until earned
  * Claiming is where packs, money, the lift pass and outfits are handed over, so nothing interrupts play.
@@ -19,7 +19,7 @@ export interface AchAppHost {
   lookName: (id: string) => string;
   /** false in a debug session (nothing is earned) */
   live: boolean;
-  /** (daily) the daily challenges' "Today" section (src/daily/ui.ts), drawn first on the home screen */
+  /** the daily challenges' "Today" section (src/daily/ui.ts), drawn first on the home screen */
   today?: (() => string) | null;
   todayBind?: (root: HTMLElement) => void;
 }
@@ -146,7 +146,7 @@ export class AchApp {
     return GROUPS.filter((g) => ACHIEVEMENTS.some((d) => d.group === g));
   }
 
-  /** (daily) plug the daily challenges' Today section in (null: take it out) */
+  /** plug the daily challenges' Today section in (null: take it out) */
   setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
     this.h.today = f;
     this.h.todayBind = bind;
@@ -175,7 +175,7 @@ export class AchApp {
     let earned = 0;
     for (const d of ACHIEVEMENTS) earned += Math.min(d.n.length, c.got[d.id] ?? 0);
     const pct = tot.tiers ? Math.floor((earned / tot.tiers) * 100) : 0;
-    let html = this.h.today ? this.h.today() : ""; // (daily) the Today section first
+    let html = this.h.today ? this.h.today() : ""; // the Today section first
     html += `<div class="ac-top"><div class="big"><b>${pct}%</b><span>${earned} / ${tot.tiers} earned · ${c.pts} pts</span></div><div class="ac-bar"><i style="width:${pct}%"></i></div></div>`;
     if (!this.h.live) html += `<div class="ph-card">Debug session: nothing is earned here.</div>`;
     if (this.msg) html += `<div class="ac-msg">${esc(this.msg)}</div>`;
@@ -200,7 +200,7 @@ export class AchApp {
       html += `<button class="ac-g" data-g="${esc(g)}"><span class="r"><b>${esc(g)}</b><small>${have} / ${n}</small></span><span class="ac-bar"><i style="width:${gp}%"></i></span></button>`;
     }
     body.innerHTML = html;
-    this.h.todayBind?.(body); // (daily)
+    this.h.todayBind?.(body);
     body.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => this.claim([c.owed[Number(b.dataset.claim)]])));
     const all = body.querySelector<HTMLButtonElement>("[data-all]");
     if (all) all.onclick = () => this.claim([...c.owed]);

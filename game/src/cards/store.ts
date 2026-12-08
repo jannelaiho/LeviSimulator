@@ -1,5 +1,5 @@
 /**
- * (cards) What the bufo cards remember in this browser (localStorage "levisim.cards.v1"), per character id
+ * What the bufo cards remember in this browser (localStorage "levisim.cards.v1"), per character id
  * (src/profiles), like the leaderboards' store (src/scores/store.ts). Not part of the character recovery code.
  */
 import { freshPity, type Pity } from "./odds";

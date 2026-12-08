@@ -1,5 +1,5 @@
 /**
- * (snowball) What a snowball leaves behind: a white splat on walls, windows, cars and clothing that fades over
+ * What a snowball leaves behind: a white splat on walls, windows, cars and clothing that fades over
  * time (pooled decal quads, some following a moving body), and a little snow on the camera after a head hit.
  */
 import * as THREE from "three";

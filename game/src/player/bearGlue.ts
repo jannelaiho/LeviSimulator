@@ -1,5 +1,5 @@
 /**
- * (bear) Game-side glue for the brown-bear encounters (src/npc/bear.ts): tells the bears how the player
+ * Game-side glue for the brown-bear encounters (src/npc/bear.ts): tells the bears how the player
  * is moving (on foot / skis / in which vehicle), whether they're playing dead, hears the horn and loud
  * emotes, and turns the story beats into one short toast each. Debug: window.__levi.bear.spawnNear().
  */

@@ -1,5 +1,5 @@
 /**
- * (fix3) Unopened card packs are easy to miss: you earn them while playing, but they only open in the phone's Bufo
+ * Unopened card packs are easy to miss: you earn them while playing, but they only open in the phone's Bufo
  * Album app. This keeps them findable without adding HUD clutter:
  *   - a small count badge wherever the phone is: the touch phone button, the Bufo Album tile on the phone's home
  *     screen, the "Open a pack" button inside the album; on desktop (no phone on the HUD) a compact "Packs N · O"
@@ -10,7 +10,7 @@
  *     or walk into a venue; never while skiing / driving / on a lift, in a minigame or with a weapon out.
  * Only DOM decoration: it reads the pack count each frame (4 Hz) and decorates elements other modules own.
  */
-import { notify, setPacks } from "../ui/notif"; // (notif)
+import { notify, setPacks } from "../ui/notif";
 import type { SimState } from "../sim";
 
 const CSS = `
@@ -94,13 +94,13 @@ export class PackNudge {
     const n = playing ? packs : 0;
     if (this.n >= 0 && n > this.n) {
       this.pulse(); // a new pack: one pulse
-      notify({ app: "cards", key: "cards", text: "A bufo pack to open", many: (k) => `${k} bufo packs to open` }); // (notif) a phone notification too
+      notify({ app: "cards", key: "cards", text: "A bufo pack to open", many: (k) => `${k} bufo packs to open` }); // a phone notification too
     }
     this.n = n;
     if (n > 0 && s && playing) this.remind(s, now);
     const pulsing = now < this.pulseUntil;
     // desktop chip
-    const merged = setPacks(n, now < this.pulseUntil); // (notif) one chip under the clock: "Phone N · Packs M · O" (src/ui/notif.ts)
+    const merged = setPacks(n, now < this.pulseUntil); // one chip under the clock: "Phone N · Packs M · O" (src/ui/notif.ts)
     const show = n > 0 && !this.touch && !merged;
     this.chip.style.display = show ? "" : "none";
     if (show) {

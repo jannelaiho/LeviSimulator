@@ -1,5 +1,5 @@
 /**
- * (bum) Bumming a cigarette, client side. The outcome is rolled in the sim (src/sim/bum.ts); this module decides who
+ * Bumming a cigarette, client side. The outcome is rolled in the sim (src/sim/bum.ts); this module decides who
  * is a smoker, offers the E prompt, and shows the person's answer as their subtitle.
  *
  *   - out of cigarettes next to a smoker (people outside bars smoke more): E "Bum a cigarette"
@@ -14,8 +14,8 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import { ROLE_LABEL, type Role } from "../npc/talk";
-import { actionById, aimAt, PRIORITY, registerAction } from "./actions"; // (freeze) actionById
-import { isSmoker, smokeClock, smokingPose } from "../npc/smoking"; // (bum2) the visible smokers
+import { actionById, aimAt, PRIORITY, registerAction } from "./actions"; // actionById
+import { isSmoker, smokeClock, smokingPose } from "../npc/smoking"; // the visible smokers
 import { cueHand } from "../hands/cue";
 
 /** roles you can ask at all (kids, animals, drivers, a shot animal: never) */
@@ -76,9 +76,9 @@ export class Bum {
         const c = s.carry;
         if (c?.smoke || (c?.cigs ?? 0) > 0) return null;
         const n = near(s);
-        return n && this.smokingNow(n.body) ? "Bum a cigarette" : null; // (bum2) only at someone visibly smoking (others: the talk menu)
+        return n && this.smokingNow(n.body) ? "Bum a cigarette" : null; // only at someone visibly smoking (others: the talk menu)
       },
-      // (freeze) the same person as "Talk to": Hold E is still talk's own hold (the social menu: invite · give, say
+      // the same person as "Talk to": Hold E is still talk's own hold (the social menu: invite · give, say
       // goodbye to a companion); without it a smoking companion's menu could not be opened at all
       holdLabel: (s) => actionById("talk")?.holdLabel?.(s) ?? null,
       hold: (s, c) => actionById("talk")?.hold?.(s, c),
@@ -147,10 +147,10 @@ export class Bum {
   /** Smokes? Fixed per person (src/npc/smoking.ts isSmoker: the same trait that makes them visibly smoke). */
   smoker(b: Body): boolean {
     if (!b.role || NEVER_SMOKE.has(b.role) || b.kind === "kid" || !ASKABLE.has(b.role)) return false;
-    return isSmoker(b); // (bum2)
+    return isSmoker(b);
   }
 
-  /** (bum2) visibly smoking right now (a cigarette in hand) */
+  /** visibly smoking right now (a cigarette in hand) */
   smokingNow(b: Body): boolean {
     return this.smoker(b) && smokingPose(b, smokeClock.t) > 0;
   }
@@ -188,7 +188,7 @@ export class Bum {
     this.o.npcs.bubbles.say(text, this.v.set(b.x, b.y + b.h + 0.25, b.z), { who });
   }
 
-  /** (bum) an NPC outside a bar asks you for one: debug / tests force it with force = true */
+  /** an NPC outside a bar asks you for one: debug / tests force it with force = true */
   npcAsksPlayer(s: SimState, force = false): boolean {
     const p = s.player;
     const c = s.carry;

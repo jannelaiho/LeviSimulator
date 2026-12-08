@@ -1,19 +1,19 @@
 /**
- * (voice) The voice chat UI: a block in the Sound & settings panel (voice on / off, mode, microphone, nearby voices
+ * The voice chat UI: a block in the Sound & settings panel (voice on / off, mode, microphone, nearby voices
  * with mute) and the one HUD element: a small mic chip next to the speaker button, shown while the microphone is
  * open, that glows "LIVE" while it is transmitting. With open mic a click or tap on the chip (or T) mutes it.
- * (voice2) No opt-in dialog: everyone listens by default and the browser's own permission prompt appears the
+ * No opt-in dialog: everyone listens by default and the browser's own permission prompt appears the
  * first time the player tries to speak.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
-import { TOUCH } from "../ui/device"; // (voice2) touch talks with the TALK pill (src/ui/touchModes.ts)
+import { TOUCH } from "../ui/device"; // touch talks with the TALK pill (src/ui/touchModes.ts)
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
 export interface VoiceUi {
   refresh(): void;
   /** the HUD chip: shown while voice is on in a trip, `on` = transmitting right now */
   live(show: boolean, on: boolean): void;
-  /** (voice2) a short one-time line next to the chip (e.g. the microphone was refused) */
+  /** a short one-time line next to the chip (e.g. the microphone was refused) */
   hint(text: string): void;
 }
 
@@ -98,7 +98,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
           .map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.deviceId ? "selected" : ""}>${esc(d.label || `Microphone ${i + 1}`)}</option>`)
           .join("")}</select></label>`;
       if (v.inMeet && s.mode !== "listen")
-        // (meetroom) only while inside the meeting room
+        // only while inside the meeting room
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
       const list = v.roster();
       if (list.length)
@@ -125,8 +125,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       else v.disable();
     } else if (k === "mode") void v.setMode(el.value as VoiceMode).then(() => render(true));
     else if (k === "dev") void v.setDevice(el.value);
-    else if (k === "meet")
-      v.setMeetOpen((el as HTMLInputElement).checked); // (meetroom)
+    else if (k === "meet") v.setMeetOpen((el as HTMLInputElement).checked);
     else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
   });
 

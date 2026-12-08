@@ -1,5 +1,5 @@
 /**
- * (loot) What can be found lying about (pure data, no three.js / DOM). Shared by the weapon table
+ * What can be found lying about (pure data, no three.js / DOM). Shared by the weapon table
  * (src/combat/weapons.ts appends LOOT_WEAPON_IDS / LOOT_WEAPONS), the throw physics (src/player/throwProps.ts),
  * the sim side (src/loot/sim.ts) and the world glue (src/loot/index.ts).
  *
@@ -218,7 +218,7 @@ export const LOOT_THROW: Record<LootWeaponId, ThrowDef> = {
   pebble: { mass: 0.05, vmin: 20, vmax: 29, drag: 0.004, bounce: 0.3, mu: 0.4, big: false, elev: 0.12, spin: 4, charge: 0.4, snd: "can" },
 };
 /** launch speed (m/s) for the simple throw (src/player/throwArc.ts throwSpeed) */
-export const LOOT_THROW_SPEED: Partial<Record<LootWeaponId, number>> = { pebble: 29, mug: 16, ice: 15, log: 12 }; // (loot) pebble under the throw relay's 30 m/s cap (protocol.ts THROWN_SPEED_CM)
+export const LOOT_THROW_SPEED: Partial<Record<LootWeaponId, number>> = { pebble: 29, mug: 16, ice: 15, log: 12 }; // pebble under the throw relay's 30 m/s cap (protocol.ts THROWN_SPEED_CM)
 export const LOOT_THROW_DRAG: Partial<Record<LootWeaponId, number>> = { pebble: 0.003, mug: 0.011, ice: 0.01, log: 0.02 };
 
 // ---------------------------------------------------------------- pocket things

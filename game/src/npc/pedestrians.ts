@@ -4,22 +4,22 @@
  * shovellers, kids with sledges, skiers carrying skis, a guided tourist group with a flag, and late
  * at night: drunks making snow angels, hugging lamp posts, and a conga line between the bars.
  */
-import { wxCrowd } from "../weather/runtime"; // (wx) (season) crowds follow the weather and the season
+import { wxCrowd } from "../weather/runtime"; // crowds follow the weather and the season
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
-import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
-import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
+import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // Gait driver
+import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // spawnHidden, unseenR
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
-import { CLUB_DOOR, clubConcept } from "../sim/clubs"; // (clubs) per-club door queues
+import { CLUB_DOOR, clubConcept } from "../sim/clubs"; // per-club door queues
 import type { Role } from "./talk";
-import { OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls"; // (navcol) collision for every walker
-import { Sitters, type SitState } from "./sitters"; // (npcsit) walkers sit on the outdoor seats
-import type { Visit } from "./sitSchedule"; // (npcsit2)
-import { smokeOverlay } from "./smoking"; // (bum2)
+import { OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls"; // collision for every walker
+import { Sitters, type SitState } from "./sitters"; // walkers sit on the outdoor seats
+import type { Visit } from "./sitSchedule";
+import { smokeOverlay } from "./smoking";
 import { clearHeld, npcHandPose } from "../hands/npcActs";
 import { isHotTubSeat } from "../world/seats";
 
@@ -31,7 +31,7 @@ const WALK_KINDS: RoadKind[] = ["main", "street", "path", "service"];
 const KIND_W: Record<RoadKind, number> = { main: 0.7, street: 1, path: 0.9, service: 0.45, track: 0 };
 const kindWeight = (k: RoadKind) => KIND_W[k];
 const TRAIL = 96;
-/** (popin) seconds of camera travel the spawn ring leads by (capped at LEAD_MAX m): a fast car finds people ahead, beyond draw distance */
+/** seconds of camera travel the spawn ring leads by (capped at LEAD_MAX m): a fast car finds people ahead, beyond draw distance */
 const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
@@ -39,9 +39,9 @@ const TRAIL_STEP = 0.35;
 export interface Ped extends Body, WallMem {
   /** Debug: bare state of the look last submitted to the character batch. */
   renderedLookBare?: boolean;
-  // (npcsit) exported for src/npc/sitters.ts
+  // exported for src/npc/sitters.ts
   active: boolean;
-  /** (npcsit) seat being walked to / sat on (src/npc/sitters.ts), the next look round for one, the jump-up blend */
+  /** seat being walked to / sat on (src/npc/sitters.ts), the next look round for one, the jump-up blend */
   st?: SitState | null;
   sitT?: number;
   stUp?: { ox: number; oz: number; yaw: number; h: number; t: number; k0: number } | null;
@@ -54,7 +54,7 @@ export interface Ped extends Body, WallMem {
   inset: number;
   speed: number;
   phase: number;
-  /** (gait) render-side locomotion driver (src/npc/anim.ts Gait): speed spring + phase from the actual displacement */
+  /** render-side locomotion driver (src/npc/anim.ts Gait): speed spring + phase from the actual displacement */
   gait?: Gait;
   tx: number;
   tz: number;
@@ -77,11 +77,11 @@ export interface Ped extends Body, WallMem {
   guide: boolean;
   lifeT: number;
   pauseT: number;
-  /** (conga) in the player's conga: where it joined from (drops out when the head leads it too far away) + how far */
+  /** in the player's conga: where it joined from (drops out when the head leads it too far away) + how far */
   cgHX?: number;
   cgHZ?: number;
   cgR?: number;
-  /** (social) walking with the player (src/social/npcs.ts sets the point to walk to every frame; null = normal life) */
+  /** walking with the player (src/social/npcs.ts sets the point to walk to every frame; null = normal life) */
   soc?: { x: number; z: number; spd: number; face?: boolean } | null;
 }
 
@@ -119,7 +119,7 @@ export class Pedestrians {
   private nearSum = 0;
   private nearX = 1e9;
   private nearZ = 1e9;
-  /** (popin) spawn-ring centre: the player, led ahead along the camera's velocity when moving fast (see LEAD_S) */
+  /** spawn-ring centre: the player, led ahead along the camera's velocity when moving fast (see LEAD_S) */
   private leadX = 0;
   private leadZ = 0;
   private groups = new Map<string, Stander[]>();
@@ -132,9 +132,9 @@ export class Pedestrians {
   onAmbient: ((x: number, y: number, z: number, role: Role) => void) | null = null;
   brawl: Brawl | null = null;
 
-  /** (navcol) building footprints for NPC collision (src/npc/walls.ts) */
+  /** building footprints for NPC collision (src/npc/walls.ts) */
   private walls: Walls;
-  /** (npcsit) walkers sitting on benches / chairs (src/npc/sitters.ts) */
+  /** walkers sitting on benches / chairs (src/npc/sitters.ts) */
   readonly sit: Sitters;
   private lastCtx: Ctx | null = null;
   constructor(
@@ -145,8 +145,8 @@ export class Pedestrians {
     this.rng = new Rng(seed);
     const f = world.features;
     this.net = new RoadNet(f.roads, WALK_KINDS);
-    this.sit = new Sitters(world, this.walls, this.net, new Rng(seed + 17), () => this.brawl); // (npcsit)
-    this.sit.spawn = (x, z, yaw, v) => this.spawnSitter(x, z, yaw, v); // (npcsit2) scheduled sitters
+    this.sit = new Sitters(world, this.walls, this.net, new Rng(seed + 17), () => this.brawl);
+    this.sit.spawn = (x, z, yaw, v) => this.spawnSitter(x, z, yaw, v); // scheduled sitters
     const n = this.net.segR.length;
     this.segW = new Float32Array(n);
     for (let s = 0; s < n; s++) {
@@ -226,7 +226,7 @@ export class Pedestrians {
   }
 
   private refreshNear(c: Ctx): void {
-    // (popin) the ring follows the lead point (== the player on foot)
+    // the ring follows the lead point (== the player on foot)
     const vx = c.camVX ?? 0,
       vz = c.camVZ ?? 0,
       v = Math.hypot(vx, vz);
@@ -302,9 +302,9 @@ export class Pedestrians {
       const s = this.near[lo];
       const cur = this.net.cursorAt(s, this.rng);
       this.net.sample(cur, tmp);
-      const d = Math.hypot(tmp[0] - this.nearX, tmp[1] - this.nearZ); // (popin) from the ring centre (lead point)
+      const d = Math.hypot(tmp[0] - this.nearX, tmp[1] - this.nearZ); // from the ring centre (lead point)
       if (d > SPAWN_R) continue;
-      // (popin) out of sight now and over the next few seconds of camera travel, never within 60 m
+      // out of sight now and over the next few seconds of camera travel, never within 60 m
       if (avoidNear && !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 380, 60)) continue;
       p.cur = cur;
       p.x = tmp[0];
@@ -317,7 +317,7 @@ export class Pedestrians {
   private free(): Ped | null {
     for (const q of this.peds)
       if (!q.active) {
-        if (q.st || q.stUp) this.sit.forget(q); // (npcsit)
+        if (q.st || q.stUp) this.sit.forget(q);
         return q;
       }
     return null;
@@ -359,7 +359,7 @@ export class Pedestrians {
     p.pauseT = 0;
     p.fight = null;
     p.friends = null;
-    if (p.st || p.stUp) this.sit.forget(p); // (npcsit)
+    if (p.st || p.stUp) this.sit.forget(p);
     p.sitT = undefined;
   }
 
@@ -387,7 +387,7 @@ export class Pedestrians {
       const vs = this.world.features.venues;
       const vi = r.int(vs.length);
       const d = Math.hypot(vs[vi].door[0] - c.px, vs[vi].door[1] - c.pz);
-      // (popin) walking out of a door: only where nobody sees it pop out, or, on foot, close enough to read as
+      // walking out of a door: only where nobody sees it pop out, or, on foot, close enough to read as
       // someone stepping out (a car at speed never sees people appear in doorways)
       if (d < SPAWN_R && d > 12 && this.doorOk(c, vs[vi].door[0], vs[vi].door[1])) placed = this.fromDoor(p, c, vi);
     }
@@ -421,7 +421,7 @@ export class Pedestrians {
     if (group.length > 1) for (const g of group) g.friends = group;
   }
 
-  /** (popin) May someone appear at this door now? Unseen (spawnHidden), or a slow camera within ~35 m of it. */
+  /** May someone appear at this door now? Unseen (spawnHidden), or a slow camera within ~35 m of it. */
   private doorOk(c: Ctx, x: number, z: number): boolean {
     const y = this.world.heightAt(x, z);
     if (spawnHidden(c, x, y, z, 380, 0)) return true;
@@ -444,7 +444,7 @@ export class Pedestrians {
           this.venueCur[i] &&
           spawnHidden(c, vs[i].door[0], this.world.heightAt(vs[i].door[0], vs[i].door[1]), vs[i].door[1], 380, 0, 8)
         ) {
-          // (popin) the whole train appears unseen
+          // the whole train appears unseen
           bd = d;
           vi = i;
         }
@@ -512,15 +512,15 @@ export class Pedestrians {
 
   update(c: Ctx): void {
     this.refreshNear(c);
-    this.lastCtx = c; // (npcsit)
-    this.sit.update(c); // (npcsit) walking to a seat / seated / getting up (fight states lift them off first)
+    this.lastCtx = c;
+    this.sit.update(c); // walking to a seat / seated / getting up (fight states lift them off first)
     const hour = c.hour;
     const life = streetLife(hour);
     const density = clamp(this.nearSum / 9000, 0, 1);
-    const target = Math.min(MAX_PEDS, Math.round(MAX_PEDS * life * density * c.budget * wxCrowd("ped"))); // (wx) (season)
+    const target = Math.min(MAX_PEDS, Math.round(MAX_PEDS * life * density * c.budget * wxCrowd("ped")));
     let active = 0;
     for (const p of this.peds) if (p.active) active++;
-    // (popin) fill anywhere only right after a camera cut (c.fill); a crowd that ran down to zero (left the
+    // fill anywhere only right after a camera cut (c.fill); a crowd that ran down to zero (left the
     // village, early morning) refills out of sight like any other
     const initial = !!c.fill && active < target;
     for (let k = 0; k < (initial ? MAX_PEDS : 4) && active < target; k++) {
@@ -549,16 +549,16 @@ export class Pedestrians {
       if (!p.active) continue;
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
-      const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ)); // (popin) people ahead of a fast car stay
+      const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ)); // people ahead of a fast car stay
       if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st && unseen(c, p.x, p.y, p.z))) {
-        // (npcsit2) !p.st: scheduled sitters stay
+        // !p.st: scheduled sitters stay
         this.deactivate(p);
         active = this.activeCount;
         continue;
       }
-      if (p.leader || p.fight || p.st) continue; // (npcsit) p.st: moved by src/npc/sitters.ts
+      if (p.leader || p.fight || p.st) continue; // p.st: moved by src/npc/sitters.ts
       if (p.soc) {
-        // (social) tagging along with the player: src/social/npcs.ts steers
+        // tagging along with the player: src/social/npcs.ts steers
         this.stepSocial(p, c, dt);
         continue;
       }
@@ -588,7 +588,7 @@ export class Pedestrians {
 
       let mx = 0,
         mz = 0;
-      // (npcsit2) walkers no longer decide to sit on their own: src/npc/sitters.ts brings in the shared schedule's sitters
+      // walkers no longer decide to sit on their own: src/npc/sitters.ts brings in the shared schedule's sitters
       if (p.mode === 0) {
         const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
         // dead end: advance() has already turned the cursor round. Vanish only when unseen; in view just walk back.
@@ -641,7 +641,7 @@ export class Pedestrians {
           mz = (dz / d) * st;
         }
       }
-      // (navcol) solid buildings in every mode (road-edge walkers used to clip facades, door-goers cut building
+      // solid buildings in every mode (road-edge walkers used to clip facades, door-goers cut building
       // corners); door-goers follow the wall round a corner. Only the last 1.2 m into the door is free (doorway).
       if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
         p.x += mx;
@@ -666,10 +666,10 @@ export class Pedestrians {
         }
       }
     }
-    if (this.pcOn) this.updatePlayerConga(c); // (conga) the player's own conga line (phantom head + recruits)
+    if (this.pcOn) this.updatePlayerConga(c); // the player's own conga line (phantom head + recruits)
     // followers
     for (const p of this.peds) {
-      if (!p.active || !p.leader || p.fight || p.st) continue; // (npcsit)
+      if (!p.active || !p.leader || p.fight || p.st) continue;
       const L = p.leader;
       if (!L.active) {
         p.active = false;
@@ -705,7 +705,7 @@ export class Pedestrians {
       let mx = (tx - p.x) * k,
         mz = (tz - p.z) * k;
       if (L === this.pcLead) {
-        // (conga) recruits walk up to the tail (no snapping) and never through a wall
+        // recruits walk up to the tail (no snapping) and never through a wall
         const m = Math.hypot(mx, mz),
           cap = 2.8 * dt;
         if (m > cap) {
@@ -718,7 +718,7 @@ export class Pedestrians {
           mz = POS.z - p.z;
         }
       }
-      // (navcol) followers (groups, conga trains) slide along walls instead of cutting through them
+      // followers (groups, conga trains) slide along walls instead of cutting through them
       slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
       p.y = this.world.heightAt(p.x, p.z);
       p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
@@ -852,7 +852,7 @@ export class Pedestrians {
         }
       }
     }
-    // (popin) groups come and go only out of sight (or beyond draw distance): an hour tick, a budget change or
+    // groups come and go only out of sight (or beyond draw distance): an hour tick, a budget change or
     // driving past used to swap whole bar fronts in plain view
     for (const [k, g] of this.groups) {
       if (want.has(k) || g.some((s) => s.fight)) continue;
@@ -874,7 +874,7 @@ export class Pedestrians {
           s.x += (dx / d) * st;
           s.z += (dz / d) * st;
           if (this.walls.pushOut(s.x, s.z, 0.3)) {
-            // (navcol) walking home round a building, not through it
+            // walking home round a building, not through it
             s.x = WALL.x;
             s.z = WALL.z;
           }
@@ -884,7 +884,7 @@ export class Pedestrians {
       }
   }
 
-  /** (popin) Is the spot of group `key` (venue door + ~16 m of queue, or a lamp post) out of sight? */
+  /** Is the spot of group `key` (venue door + ~16 m of queue, or a lamp post) out of sight? */
   private groupSpotHidden(c: Ctx, key: string): boolean {
     const i = key.indexOf(":");
     const kind = key.slice(0, i),
@@ -1007,13 +1007,13 @@ export class Pedestrians {
         return out;
       }
       case "queue": {
-        // (clubs) queue length + dress code by club (sim/clubs.ts): long all-black queue at the techno door
+        // queue length + dress code by club (sim/clubs.ts): long all-black queue at the techno door
         const club = v.kind === "club" && !/areena|arena/i.test(v.name) ? clubConcept(v.name) : null;
         const n = Math.round((6 + r.int(11)) * (club ? CLUB_DOOR[club].queue : 1));
         for (let i = 0; i < n; i++) {
           const p = place(1.8 + (i % 2) * 0.55, 2.2 + i * 0.75, 0.3);
           const look = makeLook(r, r.chance(0.2) ? "local" : "street");
-          if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10"); // (clubs)
+          if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10");
           out.push(
             this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue", r.chance(0.4) ? "drunk" : "partier", {
               variant: r.pick([0, 2, 4, 1]),
@@ -1071,24 +1071,24 @@ export class Pedestrians {
   }
 
   // ------------------------------------------------------------ (conga) the player's conga lines (src/player/conga.ts)
-  /** (conga) phantom head of the player's conga (never in this.peds): it stands where the player is and lays the trail */
+  /** phantom head of the player's conga (never in this.peds): it stands where the player is and lays the trail */
   private pcLead: Ped | null = null;
   private pcOn = false;
   private pcT = 0;
   private pcList: Ped[] = [];
   private pcLX = NaN;
   private pcLZ = 0;
-  /** (conga) trail metres right behind the head taken by player members (NPCs queue after them) */
+  /** trail metres right behind the head taken by player members (NPCs queue after them) */
   pcOffset = 0;
-  /** (conga) max NPCs in the player's line */
+  /** max NPCs in the player's line */
   pcCap = 14;
-  /** (conga) 0..1 how keen people are to join right now (set by the glue from venue / hour / crowd) */
+  /** 0..1 how keen people are to join right now (set by the glue from venue / hour / crowd) */
   pcMood = 0.5;
-  /** (conga) someone joined / dropped out of the player's line (speech lines live in the glue) */
+  /** someone joined / dropped out of the player's line (speech lines live in the glue) */
   onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
   private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };
 
-  /** (conga) start / stop the player's own conga line (stop: everybody drops out and wanders off). */
+  /** start / stop the player's own conga line (stop: everybody drops out and wanders off). */
   leadConga(on: boolean): void {
     if (on === this.pcOn) return;
     this.pcOn = on;
@@ -1112,12 +1112,12 @@ export class Pedestrians {
     L.pauseT = 0;
     this.pcT = 1.5;
   }
-  /** (conga) NPCs in the player's line right now */
+  /** NPCs in the player's line right now */
   get congaFollowers(): number {
     return this.pcList.length;
   }
 
-  /** (congamusic) heads of the NPC conga lines (not the player's) within maxD of (x, z), for their tune (audio/congaMusic.ts) */
+  /** heads of the NPC conga lines (not the player's) within maxD of (x, z), for their tune (audio/congaMusic.ts) */
   congaHeads(x: number, z: number, maxD: number, out: { ped: unknown; x: number; y: number; z: number; seed: number }[]): number {
     let n = 0;
     for (const L of this.peds) {
@@ -1135,7 +1135,7 @@ export class Pedestrians {
   }
 
   /**
-   * (conga) The tail of an NPC conga line (not the player's) within maxD of (x, z): where to stand, and the trail
+   * The tail of an NPC conga line (not the player's) within maxD of (x, z): where to stand, and the trail
    * distance behind its head a new member at the tail would take. The returned object is reused.
    */
   congaTail(x: number, z: number, maxD: number): { x: number; z: number; d: number; leader: unknown } | null {
@@ -1162,7 +1162,7 @@ export class Pedestrians {
     return o;
   }
 
-  /** (conga) Point `d` metres back along an NPC conga head's trail (out = [x, z, yaw]); false when the line is gone. */
+  /** Point `d` metres back along an NPC conga head's trail (out = [x, z, yaw]); false when the line is gone. */
   congaTrailAt(leader: unknown, d: number, out: number[]): boolean {
     const L = leader as Ped;
     if (!L || !L.active || !L.trail || !this.peds.includes(L)) return false;
@@ -1250,7 +1250,7 @@ export class Pedestrians {
       if (p.friends && p.friends[0] === p && p.friends.length > 1) continue; // a group's leader keeps its group
       const d = Math.hypot(p.x - tx, p.z - tz);
       if (d > 11) continue;
-      const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next() * (p.soc ? 4 : 1); // (social) your companions join more readily
+      const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next() * (p.soc ? 4 : 1); // your companions join more readily
       if (w > pw) (pw = w), (pick = p);
     }
     for (const g of this.groups.values())
@@ -1313,7 +1313,7 @@ export class Pedestrians {
         p.friends = null;
       }
     }
-    if (p.st) this.sit.standNow(p, p.st); // (npcsit) up off the bench to join
+    if (p.st) this.sit.standNow(p, p.st); // up off the bench to join
     p.leader = L;
     p.conga = true;
     p.offLat = 0;
@@ -1326,7 +1326,7 @@ export class Pedestrians {
     this.onConga?.("join", p, "joined");
   }
 
-  /** (conga) one of ours drops out: back to the street (or in through the nearest door) */
+  /** one of ours drops out: back to the street (or in through the nearest door) */
   private pcRelease(p: Ped, why: "far" | "stop"): void {
     if (!p.active) return;
     p.leader = null;
@@ -1362,12 +1362,12 @@ export class Pedestrians {
   }
 
   // ------------------------------------------------------------ (social) companions (src/social/npcs.ts)
-  /** (social) is b one of the street walkers (can tag along)? */
+  /** is b one of the street walkers (can tag along)? */
   socialIsPed(b: Body): b is Ped {
     return this.peds.includes(b as Ped);
   }
   /**
-   * (social) b leaves its normal life to walk with the player: an active lone walker (or a follower in a group, who
+   * b leaves its normal life to walk with the player: an active lone walker (or a follower in a group, who
    * splits off). Null: not a walker, a group's leader (keeps its group), in a conga / tour / fight / on a sled.
    */
   socialClaim(b: Body): Ped | null {
@@ -1387,7 +1387,7 @@ export class Pedestrians {
     p.soc = { x: p.x, z: p.z, spd: 0, face: true };
     return p;
   }
-  /** (social) back to the street (nearest walkway), or in through door (x, z) */
+  /** back to the street (nearest walkway), or in through door (x, z) */
   socialRelease(p: Ped, door?: { x: number; z: number } | null): void {
     p.soc = null;
     if (!p.active) return;
@@ -1404,12 +1404,12 @@ export class Pedestrians {
       p.tz = door ? door.z : p.z + this.rng.range(-40, 40);
     }
   }
-  /** (social) gone in through a door with the player: off the street (src/social/npcs.ts keeps who it was) */
+  /** gone in through a door with the player: off the street (src/social/npcs.ts keeps who it was) */
   socialVanish(p: Ped): void {
     p.soc = null;
     if (p.active) this.deactivate(p);
   }
-  /** (social) a companion steps out of a venue door with the player: a walker again, looking like before */
+  /** a companion steps out of a venue door with the player: a walker again, looking like before */
   socialRevive(x: number, z: number, who: { look: Look; role: Role | null; drunk: number; h: number; seed: number }): Ped | null {
     const f = this.free();
     if (!f) return null;
@@ -1462,7 +1462,7 @@ export class Pedestrians {
     return this.lastCtx ? this.sit.goNear(this.lastCtx, this.peds, n, r) : 0;
   }
   /**
-   * (npcsit2) A walker for a scheduled visit (src/npc/sitSchedule.ts): looks, persona and pose seed from the visit's
+   * A walker for a scheduled visit (src/npc/sitSchedule.ts): looks, persona and pose seed from the visit's
    * seed (the same person on every screen), at (x, z) facing yaw. A free slot, else the farthest unseen plain walker
    * steps aside for it. Sitters (src/npc/sitters.ts) moves it until it is back on the street.
    */
@@ -1603,7 +1603,7 @@ export class Pedestrians {
   private sepGrid = new Map<number, Ped[]>();
   private nudge(p: Ped, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
-    if (p.st && p.st.phase > 0) return; // (npcsit) a sitter stays on its seat (the walker steps round it)
+    if (p.st && p.st.phase > 0) return; // a sitter stays on its seat (the walker steps round it)
     // never nudged into (or out through) a building: a ped at a door just isn't moved this frame
     POS.set(p.x + mx, 0, p.z + mz);
     if (this.world.collide(POS, 0.3)) return;
@@ -1635,7 +1635,7 @@ export class Pedestrians {
       const lod = lodFor(c, p.x, p.y, p.z);
       if (lod < 0) continue;
       if (p.st && p.st.phase > 0) {
-        // (npcsit) sitting down / seated / getting up (src/npc/sitters.ts); the gait tracker keeps up so standing up doesn't stride
+        // sitting down / seated / getting up (src/npc/sitters.ts); the gait tracker keeps up so standing up doesn't stride
         const gs = p.look?.scale ?? 1;
         if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
         this.sit.pose(p, pose, c, lod);
@@ -1647,14 +1647,14 @@ export class Pedestrians {
         continue;
       }
       if (B && B.pose(p, pose, c.time)) {
-        // (npcsit) just jumped up off a seat: blend out of the seated pose, drawn from the seat towards where it stands
+        // just jumped up off a seat: blend out of the seated pose, drawn from the seat towards where it stands
         const k = p.stUp ? this.sit.upBlend(p, pose, c) : 0;
         c.batch.add(p.x + (p.stUp?.ox ?? 0) * k, p.y, p.z + (p.stUp?.oz ?? 0) * k, p.yaw, pose, p.look, lod);
         continue;
       }
-      if (p.stUp) p.stUp = null; // (npcsit)
+      if (p.stUp) p.stUp = null;
       const dr = p.drunk ?? 0;
-      // (gait) the cycle follows the ground actually covered (separation / door nudges included: no skating),
+      // the cycle follows the ground actually covered (separation / door nudges included: no skating),
       // with a smoothed speed so stopping to talk / starting again blends instead of snapping to idle
       const gsc = p.look?.scale ?? 1;
       const g = (p.gait ??= newGait(p.phase));
@@ -1693,7 +1693,7 @@ export class Pedestrians {
         pose.sled = true;
         pose.shR = 0.25;
         pose.elbowR = 0.2;
-      } else smokeOverlay(p, pose, c, lod); // (bum2) smokers smoke now and then (src/npc/smoking.ts)
+      } else smokeOverlay(p, pose, c, lod); // smokers smoke now and then (src/npc/smoking.ts)
       const hand = npcHandPose(p, pose);
       c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
       if (hand) clearHeld(pose);
@@ -1773,7 +1773,7 @@ export class Pedestrians {
               pose.elbowR = 2.2;
               pose.armOutR = 0.25;
               pose.cup = false;
-            } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod); // (bum2) the smoking area outside the door
+            } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod); // the smoking area outside the door
         }
         const hand = npcHandPose(s, pose);
         c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);

@@ -3,9 +3,9 @@
  * Plain TS over SimState; no three.js. The render side (src/npc) resolves who got hit and reports
  * back with BrawlCommands; the sim owns the player's state and the consequences.
  */
-import { confiscateGuns, ownedGuns } from "./guns"; // (guns)
-import { isGun } from "../combat/weapons"; // (police)
-import { stepWalk } from "./physics"; // (police) the escort walk
+import { confiscateGuns, ownedGuns } from "./guns";
+import { isGun } from "../combat/weapons";
+import { stepWalk } from "./physics"; // the escort walk
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
 import { onStairs } from "./climbShape";
@@ -27,7 +27,7 @@ import {
   stunScale,
   type MoveId,
   type Zone,
-} from "../combat/moves"; // (fight2)
+} from "../combat/moves";
 import { addHeat, clearWanted, coolRate, tickWanted, wantedOf, type WantedState } from "./wanted";
 
 export type SwingKind = "punch" | "haymaker" | "shove";
@@ -52,7 +52,7 @@ export interface BrawlState {
     dur: number;
     hitAt: number;
     miss: boolean;
-    fell: boolean /** (fight2) the detailed move (src/combat/moves.ts), time stretch, metres to step in during the wind-up, landed */;
+    fell: boolean /** the detailed move (src/combat/moves.ts), time stretch, metres to step in during the wind-up, landed */;
     move?: MoveId;
     slow?: number;
     step?: number;
@@ -75,11 +75,11 @@ export interface BrawlState {
   msgCd: number;
   /** total fights for the record */
   knockdowns: number;
-  /** (barfight) being carried out of a bar by the bouncer: interior id + seconds carried */
-  eject?: { id: string; t: number; why?: string } | null; // (barfix) why: what the player did ("for throwing punches")
-  /** (barfight) thrown out: venue id -> game minute when the door lets you back in */
+  /** being carried out of a bar by the bouncer: interior id + seconds carried */
+  eject?: { id: string; t: number; why?: string } | null; // why: what the player did ("for throwing punches")
+  /** thrown out: venue id -> game minute when the door lets you back in */
   barOut?: Record<string, number>;
-  /** (barfight) this bar fight got serious (someone knocked out / a weapon used): the poliisi get a call */
+  /** this bar fight got serious (someone knocked out / a weapon used): the poliisi get a call */
   barBad?: boolean;
   // ---- (fight2) moves, defence, stun (src/combat/moves.ts)
   /** the move of the last strike (strikeKind is its legacy kind) */
@@ -107,9 +107,9 @@ export interface BrawlState {
 }
 
 export type BrawlCommand =
-  /** (fight2) move: the detailed move (its base kind must be `kind`); step: metres to close in the wind-up (hit magnetism) */
+  /** move: the detailed move (its base kind must be `kind`); step: metres to close in the wind-up (hit magnetism) */
   | { a: "swing"; kind: SwingKind; move?: MoveId; step?: number }
-  /** (fight2) guard held / released; a dodge / step back along the world direction (dx, dz) */
+  /** guard held / released; a dodge / step back along the world direction (dx, dz) */
   | { a: "guard"; on: boolean }
   | { a: "dodge"; dx: number; dz: number }
   /** the renderer resolved a strike: hit / knockdown / the venue it happened next to */
@@ -121,12 +121,12 @@ export type BrawlCommand =
       venueId: string | null;
       venueName: string | null;
       indoor?: boolean;
-      weapon?: boolean /** (fight2) */;
+      weapon?: boolean;
       move?: MoveId;
       onDowned?: boolean;
     }
-  /** (barfight) the bouncer has hold of you: carried to the door and thrown out into the snow */
-  | { a: "eject"; why?: string } // (barfix) the reason, for the toast
+  /** the bouncer has hold of you: carried to the door and thrown out into the snow */
+  | { a: "eject"; why?: string } // the reason, for the toast
   /** an NPC hit the player */
   | {
       a: "getHit";
@@ -134,14 +134,14 @@ export type BrawlCommand =
       dx: number;
       dz: number;
       by: string;
-      text: string /** (fight2) where it landed, the side it came from (-1..1), the move, a guard doesn't stop it */;
+      text: string /** where it landed, the side it came from (-1..1), the move, a guard doesn't stop it */;
       zone?: Zone;
       side?: number;
       move?: MoveId;
       breaksGuard?: boolean;
     }
   | { a: "police"; coming: boolean }
-  /** (police) caught: (vx, vz) = beside the officers' van (you're walked there and booked; omit = on the spot) */
+  /** caught: (vx, vz) = beside the officers' van (you're walked there and booked; omit = on the spot) */
   | { a: "arrested"; vx?: number; vz?: number };
 
 const SWING: Record<SwingKind, { dur: number; hitAt: number; energy: number }> = {
@@ -192,12 +192,12 @@ export function bannedAt(s: SimState, venueId: string | null): boolean {
   return until !== undefined && s.time < until;
 }
 
-/** (barfight) venue kinds where you can start a fight indoors (and get thrown out for it) */
+/** venue kinds where you can start a fight indoors (and get thrown out for it) */
 const FIGHT_KINDS = new Set(["bar", "club", "restaurant"]);
-/** (barfight) minutes the door stays shut after being thrown out */
+/** minutes the door stays shut after being thrown out */
 export const THROWN_OUT_MINUTES = 60;
 
-/** (barfight) The venue of the interior the player is standing in, if fights can happen there. */
+/** The venue of the interior the player is standing in, if fights can happen there. */
 export function fightVenue(s: SimState, w: SimWorld): { id: string; name: string } | null {
   const it = s.interior;
   if (!it || s.player.mode !== "inside") return null;
@@ -206,12 +206,12 @@ export function fightVenue(s: SimState, w: SimWorld): { id: string; name: string
   return v && FIGHT_KINDS.has(v.kind) ? { id: v.id, name: v.name } : null;
 }
 
-/** (barfight) Can the player throw a punch indoors right now (standing in a bar / club / restaurant)? */
+/** Can the player throw a punch indoors right now (standing in a bar / club / restaurant)? */
 export function fightIndoors(s: SimState, w: SimWorld): boolean {
   return !!fightVenue(s, w) && (s.interior?.seat ?? -1) < 0 && !s.brawl?.eject;
 }
 
-/** (barfight) Still shown the door at this venue (thrown out recently)? */
+/** Still shown the door at this venue (thrown out recently)? */
 export function thrownOutOf(s: SimState, venueId: string): boolean {
   const until = s.brawl?.barOut?.[venueId];
   return until !== undefined && s.time < until;
@@ -224,7 +224,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
   switch (c.a) {
     case "swing": {
       if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject) return;
-      // (fight2) which move: an explicit one (kicks, a context move) or the next punch of the jab-cross-hook string
+      // which move: an explicit one (kicks, a context move) or the next punch of the jab-cross-hook string
       let move: MoveId = c.move && MOVES[c.move]?.base === c.kind ? c.move : DEFAULT_MOVE[c.kind];
       if (c.kind === "punch" && !c.move) {
         const n = (b.sinceSwing ?? 9) < 0.55 ? (b.combo ?? 0) % 3 : 0;
@@ -243,7 +243,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.spam = Math.min(6, b.spam + 1);
       const drunk = st.intox / 100;
       const sl = sloppiness(drunk);
-      // (fight2) accuracy is mostly geometry now (src/combat/hit.ts sweeps the limb, drink throws it off line);
+      // accuracy is mostly geometry now (src/combat/hit.ts sweeps the limb, drink throws it off line);
       // a residual roll for drink and exhaustion: you swing at the wrong one of the two people you see
       let missP = drunk * 0.3 + (tired ? 0.2 : 0);
       if (kind === "shove") missP *= 0.5;
@@ -262,10 +262,10 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       break;
     }
     case "guard":
-      b.guardHeld = !!c.on; // (fight2)
+      b.guardHeld = !!c.on;
       break;
     case "dodge": {
-      // (fight2) a quick step out of the way: a short window where blows slip past
+      // a quick step out of the way: a short window where blows slip past
       if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject || (b.dodgeCd ?? 0) > 0) return;
       const l = Math.hypot(c.dx, c.dz);
       if (!(l > 1e-3)) return;
@@ -276,7 +276,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
     }
     case "landed": {
       b.calm = 0;
-      // (fight2) a big swing or a kick that meets nothing: drink (or skis) can put you on the floor
+      // a big swing or a kick that meets nothing: drink (or skis) can put you on the floor
       const mv = c.move ?? b.strikeMove;
       if (b.swing) b.swing.hit = c.hit;
       if (!c.hit && b.swing && mv && (mv === "haymaker" || isKick(mv)) && !b.swing.fell) {
@@ -291,7 +291,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
         return;
       }
       if (c.indoor) {
-        // (barfight) a scuffle in a bar is the bouncer's business; a knockout or a weapon is the poliisi's
+        // a scuffle in a bar is the bouncer's business; a knockout or a weapon is the poliisi's
         if (c.knockedDown || c.weapon) b.barBad = true;
         if (c.knockedDown) addHeat(s, 10, "a bar fight");
         st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
@@ -299,7 +299,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
         if (c.venueId) b.bans[c.venueId] = s.time + BAN_MINUTES; // (the bartender's shout says it; no toast)
         break;
       }
-      // (fight2) per move; putting the boot into someone already on the ground counts a lot more
+      // per move; putting the boot into someone already on the ground counts a lot more
       if (c.onDowned) addHeat(s, (mv ? MOVES[mv].heat : 16) + 6, "kicking someone who was down");
       else
         addHeat(
@@ -321,14 +321,14 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       const dx = Number.isFinite(c.dx) ? c.dx : 0,
         dz = Number.isFinite(c.dz) ? c.dz : 0;
       let str = clamp(c.strength, 1, 3);
-      const fight = c.by === "person" || c.by === "bouncer" || c.by === "patrol"; // (fight2) a blow, not an animal / a vehicle
-      // (fight2) slipped it: inside the dodge window the blow goes past
+      const fight = c.by === "person" || c.by === "bouncer" || c.by === "patrol"; // a blow, not an animal / a vehicle
+      // slipped it: inside the dodge window the blow goes past
       if (fight && b.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && str < 3) {
         b.slips = (b.slips ?? 0) + 1;
         b.calm = 0;
         return;
       }
-      // (fight2) guard: only against what comes from the front ((dx, dz) points from the attacker to us)
+      // guard: only against what comes from the front ((dx, dz) points from the attacker to us)
       const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
       const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
       const guarded = fight && (b.guard ?? 0) > 0.6 && front && c.by !== "bouncer";
@@ -351,7 +351,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
           return;
         }
       }
-      if (s.interior && s.interior.seat >= 0) s.interior.seat = -1; // (barfight) knocked off the bar stool
+      if (s.interior && s.interior.seat >= 0) s.interior.seat = -1; // knocked off the bar stool
       const drunk = st.intox / 100;
       const zone: Zone = c.zone ?? "head";
       b.calm = 0;
@@ -360,12 +360,12 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       st.energy = clamp(st.energy - 4 * str, 0, 100);
       b.dignity = clamp(b.dignity - 7 * str, 0, 100);
       st.fun += 1; // it's a story
-      // (fight2) diminishing stun and a get-up grace: no stun-lock. A big hit (str 3: thrown, headbutted, run
+      // diminishing stun and a get-up grace: no stun-lock. A big hit (str 3: thrown, headbutted, run
       // over) still floors you; ordinary blows put you down less the more of them you've just taken.
       const scale = stunScale(b.stunRecent ?? 0);
       b.stunRecent = (b.stunRecent ?? 0) + 1;
       const skis = p.mode === "ski";
-      const ice = !!s.ice?.lakeId; // (fight2) no footing on lake ice
+      const ice = !!s.ice?.lakeId; // no footing on lake ice
       const groggy = b.groggy ?? 0;
       let downP =
         str >= 3
@@ -398,16 +398,16 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.react = { zone, side: c.side ?? 0, t: 0, k: Math.min(1, 0.45 + str * 0.25), blocked: false };
       b.hitSeq = (b.hitSeq ?? 0) + 1;
       if (down || out) {
-        // (fight2) the harder the hit, the longer it takes to get up; knocked out = a long lie
+        // the harder the hit, the longer it takes to get up; knocked out = a long lie
         b.downT = b.downTotal = knockdownDuration(str, drunk, scale, out);
         if (out) b.groggy = 0.35;
         // knocked backwards: on the back, head in the push direction, facing the attacker once up
-        b.downBack = !(zone === "leg" && rand(s) < 0.5); // (fight2) the legs going: forwards onto the hands sometimes
+        b.downBack = !(zone === "leg" && rand(s) < 0.5); // the legs going: forwards onto the hands sometimes
         b.downHands = !b.downBack;
         p.yaw = b.downBack ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
-        if (s.interior) s.interior.yaw = p.yaw; // (barfight) the indoor figure lies the same way
+        if (s.interior) s.interior.yaw = p.yaw; // the indoor figure lies the same way
         if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
-        const text = out ? "Lights out. When they come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED); // (barfight) indoor lines
+        const text = out ? "Lights out. When they come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED); // indoor lines
         toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
       }
       break;
@@ -418,13 +418,13 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.policeComing = c.coming;
       break;
     case "arrested":
-      arrest(s, w, c.vx, c.vz); // (police) vx, vz: beside the van, where you're walked to
+      arrest(s, w, c.vx, c.vz); // vx, vz: beside the van, where you're walked to
       break;
     case "eject": {
-      // (barfight) grabbed: no more swinging, carried to the door (stepBrawl), then out into the snow
+      // grabbed: no more swinging, carried to the door (stepBrawl), then out into the snow
       const v = fightVenue(s, w);
       if (!v || b.eject || b.putka) return;
-      b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" }; // (barfix)
+      b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" };
       b.swing = null;
       b.downT = 0;
       s.interior!.seat = -1;
@@ -457,28 +457,28 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
     return !!b.putka;
   }
 
-  // (police) being booked: cuffed, walked to the van, fined, released
+  // being booked: cuffed, walked to the van, fined, released
   if ((s as SimState & { wanted?: WantedState }).wanted?.bust) return stepBust(s, w, dt);
 
-  // (barfight) carried out by the bouncer
+  // carried out by the bouncer
   if (b.eject) {
     if (stepEject(s, w, b, dt)) return true;
   }
 
-  stepStance(s, w, b, dt); // (fight2) guard, dodge, stun / grace / groggy timers
+  stepStance(s, w, b, dt); // guard, dodge, stun / grace / groggy timers
 
   if (b.swing) {
     const sw = b.swing;
     const before = sw.t;
     sw.t += dt;
-    const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw; // (barfight) indoors the facing lives in s.interior
-    // (fight2) closing the gap during the wind-up (hit magnetism): the stance step the pose shows
+    const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw; // indoors the facing lives in s.interior
+    // closing the gap during the wind-up (hit magnetism): the stance step the pose shows
     if (sw.step && before < sw.hitAt) stepAlong(s, w, -Math.sin(yaw), -Math.cos(yaw), (sw.step * Math.min(dt, sw.hitAt - before)) / Math.max(0.05, sw.hitAt));
     if (before < sw.hitAt && sw.t >= sw.hitAt) {
       b.strikeSeq++;
       b.strikeKind = sw.kind;
       b.strikeMiss = sw.miss;
-      b.strikeMove = sw.move ?? DEFAULT_MOVE[sw.kind]; // (fight2)
+      b.strikeMove = sw.move ?? DEFAULT_MOVE[sw.kind];
       // a small lunge ((fight2) per move: a dropkick throws the whole body forward)
       const lunge = sw.move ? MOVES[sw.move].lunge : sw.kind === "haymaker" ? 2.2 : sw.kind === "shove" ? 1.6 : 1.1;
       p.vx += -Math.sin(yaw) * lunge;
@@ -488,7 +488,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
       b.swing = null;
       b.sinceSwing = 0;
       if (sw.fell && b.downT <= 0) {
-        const dk = sw.move === "dropkick"; // (fight2) a dropkick always ends on the ground; a miss lands harder
+        const dk = sw.move === "dropkick"; // a dropkick always ends on the ground; a miss lands harder
         b.downT = b.downTotal = dk ? (sw.hit ? 1.3 : 1.9) : 1.7;
         b.downBack = dk ? true : rand(s) < 0.5;
         b.downHands = false;
@@ -516,12 +516,12 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
     b.downT -= dt;
     // momentum carries the body on along the snow (sim/fall.ts friction), then it lies still
     if (p.mode === "inside")
-      slideInside(s, w, dt); // (barfight) across the bar floor
+      slideInside(s, w, dt); // across the bar floor
     else slideBody(s, w, dt, Math.max(0, b.downTotal - b.downT) + 0.6, false);
     p.speed = Math.hypot(p.vx, p.vz);
     if (b.downT <= 0) {
       b.downT = 0;
-      b.grace = GETUP_GRACE; // (fight2) back on your feet: a moment before anyone can floor you again
+      b.grace = GETUP_GRACE; // back on your feet: a moment before anyone can floor you again
       // (no "you get up" message: the get-up animation says it)
     }
     return true;
@@ -529,7 +529,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
   return false;
 }
 
-/** (fight2) Guard / dodge / stun bookkeeping each tick. */
+/** Guard / dodge / stun bookkeeping each tick. */
 function stepStance(s: SimState, w: SimWorld, b: BrawlState, dt: number): void {
   const p = s.player;
   if (b.guardBroken) b.guardBroken = Math.max(0, b.guardBroken - dt);
@@ -565,7 +565,7 @@ function stepStance(s: SimState, w: SimWorld, b: BrawlState, dt: number): void {
   }
 }
 
-/** (fight2) Move the player `dist` m along (dx, dz), outdoors or inside, stopping at walls. */
+/** Move the player `dist` m along (dx, dz), outdoors or inside, stopping at walls. */
 function stepAlong(s: SimState, w: SimWorld, dx: number, dz: number, dist: number): void {
   if (!(dist > 0) || !Number.isFinite(dx + dz)) return;
   const p = s.player;
@@ -587,7 +587,7 @@ function stepAlong(s: SimState, w: SimWorld, dx: number, dz: number, dist: numbe
   p.z = pos.z;
 }
 
-/** (barfight) Knocked down indoors: slide across the floor (wooden floor friction, walls stop you). */
+/** Knocked down indoors: slide across the floor (wooden floor friction, walls stop you). */
 function slideInside(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   const it = s.interior;
@@ -618,7 +618,7 @@ function slideInside(s: SimState, w: SimWorld, dt: number): void {
   p.speed = 0;
 }
 
-/** (barfight) Being carried to the door. Returns true while it lasts (no other movement). */
+/** Being carried to the door. Returns true while it lasts (no other movement). */
 function stepEject(s: SimState, w: SimWorld, b: BrawlState, dt: number): boolean {
   const p = s.player;
   const e = b.eject!;
@@ -647,12 +647,12 @@ function stepEject(s: SimState, w: SimWorld, b: BrawlState, dt: number): boolean
   return true;
 }
 
-/** (barfight) Out of the door, face first into the snow; the door stays shut for a while. */
+/** Out of the door, face first into the snow; the door stays shut for a while. */
 function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): void {
   const p = s.player;
   const st = s.stats;
   const id = b.eject?.id.split(":")[0] ?? "";
-  const why = b.eject?.why ? ` ${b.eject.why}` : ""; // (barfix) say why
+  const why = b.eject?.why ? ` ${b.eject.why}` : ""; // say why
   const v = w.features.venues.find((q) => q.id === id);
   b.eject = null;
   b.swing = null;
@@ -693,7 +693,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
     b.heat = Math.max(b.heat, POLICE_HEAT + 2);
   } else addHeat(s, 6, "a bar fight");
   b.barBad = false;
-  toast(s, `Thrown out of ${v?.name ?? "the bar"}${why}. ${pick(s, THROWN)}`, "bad"); // (barfix) why
+  toast(s, `Thrown out of ${v?.name ?? "the bar"}${why}. ${pick(s, THROWN)}`, "bad"); // why
 }
 
 const THROWN = ["Face first into the snowbank.", "The snow breaks your fall. Mostly.", "Not welcome back tonight."];
@@ -720,7 +720,7 @@ function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   void w;
 }
 
-/** (police) Fine + talking-to, at the start of the talk (the officer says it in a bubble too). */
+/** Fine + talking-to, at the start of the talk (the officer says it in a bubble too). */
 function bookIt(s: SimState): void {
   const b = brawlState(s);
   const st = s.stats;
@@ -735,7 +735,7 @@ function bookIt(s: SimState): void {
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 
-/** (police) seconds per bust stage (walk: until you're beside the van, at most BUST_WALK_MAX) */
+/** seconds per bust stage (walk: until you're beside the van, at most BUST_WALK_MAX) */
 export const BUST_CUFF = 1.4;
 export const BUST_TALK = 5;
 export const BUST_RELEASE = 1.2;
@@ -744,7 +744,7 @@ const BUST_WALK_MAX = 16;
 const BUST_IN: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
 
 /**
- * (police) Per-step bust: returns true while it lasts (no player control). The walk uses the normal walking
+ * Per-step bust: returns true while it lasts (no player control). The walk uses the normal walking
  * physics (collisions, slopes, footsteps) with the officer's hand on your shoulder as the input.
  */
 function stepBust(s: SimState, w: SimWorld, dt: number): boolean {
@@ -829,7 +829,7 @@ function wakeAtPoliceStation(s: SimState, w: SimWorld): void {
   const h = hourOfDay(s);
   let target = (day(s) - 1) * 1440 + 8 * 60;
   if (h >= 4) target += 1440;
-  if (!s.clockShared) s.time = Math.max(s.time, target); // (clock) online: no skip, the world clock is shared
+  if (!s.clockShared) s.time = Math.max(s.time, target); // online: no skip, the world clock is shared
   st.hangover = clamp(st.intox * 1.1 + st.hangover * 0.3 + 25, 0, 100);
   st.intox = 0;
   st.energy = clamp(70 - st.hangover * 0.3, 10, 100);
@@ -858,7 +858,7 @@ function wakeAtPoliceStation(s: SimState, w: SimWorld): void {
       ? "A few hours in the putka, or so it felt. The cell had better heating than your hotel."
       : "You spent the night in the putka. The cell had better heating than your hotel.",
     "drunk",
-  ); // (clock)
+  );
   if (paid > 0) toast(s, `Release paperwork, breakfast and "administrative costs": €${paid}.`, "bad");
 }
 
@@ -884,7 +884,7 @@ const KNOCKED = [
   "Down you go. The snow is very soft and very cold.",
   "The sky spins for a moment. Above you: actual stars, and a lot of cold air.",
 ];
-/** (barfight) */
+
 const KNOCKED_IN = [
   "You end up on the sticky floor, looking at the underside of a table.",
   "Down you go. The floor smells of beer and regret.",

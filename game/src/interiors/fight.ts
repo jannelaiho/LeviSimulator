@@ -1,5 +1,5 @@
 /**
- * (barfight) Bar fights in walkable interiors (bars, clubs, restaurants).
+ * Bar fights in walkable interiors (bars, clubs, restaurants).
  *
  * The interior NPCs (life.ts, drawn from layout spots) get Body proxies so the outdoor brawl engine
  * (src/npc/fight.ts: momentum knockback, staggers, ragdoll falls, getting up, fighting back, friends
@@ -28,9 +28,9 @@ import type { BrawlState } from "../sim/brawl";
 import { downGetUp } from "../sim/fall";
 import type { Collider, InteriorLayout, Spot } from "./layout";
 import { PRIORITY, registerAction } from "../player/actions";
-import { remoteFightPose } from "../combat/remotePose"; // (fight2)
-import { localFightPose } from "../combat/localPose"; // (fight2)
-import type { MoveId } from "../combat/moves"; // (fight2)
+import { remoteFightPose } from "../combat/remotePose";
+import { localFightPose } from "../combat/localPose";
+import type { MoveId } from "../combat/moves";
 
 /** venue kinds where a fight can start (mirrors sim/brawl.ts FIGHT_KINDS) */
 const FIGHT_KINDS = new Set(["bar", "club", "restaurant"]);
@@ -54,7 +54,7 @@ const CHEER = ["Tappelu! Tappelu!", "TAPPELU!", "Ooooh!", "Get him!", "Not the j
 const BACK_OFF = ["Whoa whoa whoa!", "Not my beer!", "I'm out.", "Hey, careful!"];
 const BARTENDER = ["Hei! Ei täällä! (Not in here!)", "OI! Take it outside!", "That's it. Security!"];
 const GRAB = ["ULOS! (OUT!)", "Right. Out you go.", "Party's over, tough guy."];
-/** (barfix) a first-contact shove indoors is a warning: the person stays "warned" this long (s); the next hit is real */
+/** a first-contact shove indoors is a warning: the person stays "warned" this long (s); the next hit is real */
 export const WARN_S = 25;
 const WARNED = ["Hey! Watch it.", "Oi. Personal space?", "Easy, mate.", "Did you just shove me?", "Rude."];
 const WARNED_STAFF = ["Hands off. That's your one warning.", "Do that again and you're out.", "Careful. I'm working here."];
@@ -92,11 +92,11 @@ export interface IndoorBrawl {
     mod: AttackMod | null,
     opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
   ): AttackResult & { warned?: boolean };
-  /** (barfix) may the next plain punch / shove be a warning shove? (not in a fight, not hit lately, target not warned) */
+  /** may the next plain punch / shove be a warning shove? (not in a fight, not hit lately, target not warned) */
   softOk?(s: SimState, remote: boolean): boolean;
-  /** (fight2) the people in the room (interior-local), for the limb sweep */
+  /** the people in the room (interior-local), for the limb sweep */
   readonly targets?: readonly Body[];
-  /** (fight2) the player's swing / guard for the room's fighters (src/npc/fight.ts playerSwing) */
+  /** the player's swing / guard for the room's fighters (src/npc/fight.ts playerSwing) */
   readonly brawlRef?: Brawl;
   /** players traded blows in here (multiplayer): the room reacts like to any other fight; (barfix) mine = false: we were only hit */
   notice(mine?: boolean): void;
@@ -107,7 +107,7 @@ export interface BarFightHooks {
   say(text: string, x: number, y: number, z: number, who?: string, speaker?: Body): void;
   /** a seat has somebody on it */
   seatTaken(i: number): boolean;
-  /** (throw) the room's normal E prompt (raw HTML), shown alongside "Hold E: grab the chair" outside a fight */
+  /** the room's normal E prompt (raw HTML), shown alongside "Hold E: grab the chair" outside a fight */
   basePrompt?(s: SimState): string;
 }
 
@@ -136,13 +136,13 @@ export class BarFight implements IndoorBrawl {
   private fightT = -1;
   private quietT = 0;
   private enforcer: IBody | null = null;
-  /** (barfix) what the player did in this fight ("" = nothing: only on the receiving end, the staff leave them be) */
+  /** what the player did in this fight ("" = nothing: only on the receiving end, the staff leave them be) */
   private guilty = "";
-  /** (barfix) warned with a shove: body -> room time until which the next hit on them is real */
+  /** warned with a shove: body -> room time until which the next hit on them is real */
   private warned = new Map<Body, number>();
-  /** (barfix) room time the player was last hit (a hit back is never a warning) */
+  /** room time the player was last hit (a hit back is never a warning) */
   private lastHurt = -99;
-  /** (barfix) who aim() turned to */
+  /** who aim() turned to */
   private aimed: Body | null = null;
   private time = 0;
   private dt = 0;
@@ -179,7 +179,7 @@ export class BarFight implements IndoorBrawl {
       audio.play("tumble", { x: b.x, y: b.y, z: b.z }, { gain: 0.7 });
     };
     // mid-fight: E next to a free chair / bar stool picks it up (the "chair" weapon, src/combat/weapons.ts)
-    // (throw) outside a fight too: hold E (a tap still sits down / does the room's usual thing)
+    // outside a fight too: hold E (a tap still sits down / does the room's usual thing)
     const grab = (s: SimState, c: Command[]): boolean => {
       const i = this.chairNear(s);
       if (i < 0) return false;
@@ -209,7 +209,7 @@ export class BarFight implements IndoorBrawl {
   }
 
   private grabbed = new Set<number>();
-  /** (throw) a chair / stool was picked up (seat index): src/player/throwables.ts hides it in the room */
+  /** a chair / stool was picked up (seat index): src/player/throwables.ts hides it in the room */
   onGrab: ((seat: number) => void) | null = null;
   /** A free chair / stool within reach (index into the layout's seats), else -1. ((throw) outside fights too) */
   private chairNear(s: SimState): number {
@@ -244,8 +244,8 @@ export class BarFight implements IndoorBrawl {
     this.brawl.update(this.c); // drops the cleared bodies
     this.fightT = -1;
     this.enforcer = null;
-    this.guilty = ""; // (barfix)
-    this.warned.clear(); // (barfix)
+    this.guilty = "";
+    this.warned.clear();
     this.lastHurt = -99;
     this.pFall = null;
     this.grabbed.clear();
@@ -389,7 +389,7 @@ export class BarFight implements IndoorBrawl {
     if (!s || !b || !this.lay) return false;
     if (!b.eject && b.downT <= 0 && (s.interior?.seat ?? -1) >= 0) return false;
     if (b.eject) {
-      carriedPose(p, t); // (mpsync) shared with remote players being carried out
+      carriedPose(p, t); // shared with remote players being carried out
       d.x += Math.sin(d.yaw) * 0.25;
       d.z += Math.cos(d.yaw) * 0.25;
       this.pFall = null;
@@ -414,7 +414,7 @@ export class BarFight implements IndoorBrawl {
     }
     this.pFall = null;
     this.pPrevDown = 0;
-    if (b.swing || b.dodge || (b.guard ?? 0) > 0.05 || b.react || (b.calm < 2.5 && this.fighting)) swingPose(p, b, t); // (fight2) guard / dodge / reactions too
+    if (b.swing || b.dodge || (b.guard ?? 0) > 0.05 || b.react || (b.calm < 2.5 && this.fighting)) swingPose(p, b, t); // guard / dodge / reactions too
     return false;
   };
 
@@ -428,7 +428,7 @@ export class BarFight implements IndoorBrawl {
       crashPose(p, flags & 2 ? 1 : 0, t, flags & 64 ? 0.6 : 0.2);
       return;
     }
-    if (id >= 0 && remoteFightPose(id, flags, p, t, true) != null) return; // (fight2) the real move / guard
+    if (id >= 0 && remoteFightPose(id, flags, p, t, true) != null) return; // the real move / guard
     const code = (flags & 8192 ? 1 : 0) | (flags & 16384 ? 2 : 0);
     if (code) {
       const k = Math.min(1, ((t * 4) % 1) * 2);
@@ -525,7 +525,7 @@ export class BarFight implements IndoorBrawl {
     }
     this.fightT = 0;
     this.quietT = 0;
-    this.guilty = ""; // (barfix) set by the caller when it was the player's doing
+    this.guilty = ""; // set by the caller when it was the player's doing
     const it = this.s?.interior;
     if (!it) return;
     let cheerer: IBody | null = null;
@@ -567,7 +567,7 @@ export class BarFight implements IndoorBrawl {
     if (e.fight) return; // (punched the bouncer: he shakes it off first)
     const wait = e.spot.role === "bouncer" ? EJECT_AFTER.bouncer : EJECT_AFTER.staff;
     if (!e.job) {
-      if (this.fightT < wait || !this.guilty) return; // (barfix) only for what the player did, never for being hit
+      if (this.fightT < wait || !this.guilty) return; // only for what the player did, never for being hit
       e.job = "come";
       e.stuck = 0;
       e.back = false;
@@ -583,7 +583,7 @@ export class BarFight implements IndoorBrawl {
       const d = Math.hypot(dx, dz);
       e.yaw += angDiff(e.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 10);
       if (d < 0.85) {
-        this.o.push({ type: "brawl", cmd: { a: "eject", why: this.guilty } }); // (barfix) the toast says why
+        this.o.push({ type: "brawl", cmd: { a: "eject", why: this.guilty } }); // the toast says why
         this.say(e, pick(GRAB));
         playFx("big", 0.5);
         this.stats.ejects++;
@@ -631,7 +631,7 @@ export class BarFight implements IndoorBrawl {
       fz = -Math.cos(it.yaw);
     let best: { x: number; z: number } | null = null,
       bd = 2.4;
-    this.aimed = null; // (barfix)
+    this.aimed = null;
     for (const b of this.list) {
       if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
       const dx = b.x - it.x,
@@ -640,13 +640,13 @@ export class BarFight implements IndoorBrawl {
       if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < -0.17) continue;
       bd = d;
       best = { x: b.x, z: b.z };
-      this.aimed = b; // (barfix)
+      this.aimed = b;
     }
     if (best) it.yaw = Math.atan2(-(best.x - it.x), -(best.z - it.z));
   }
 
   softOk(s: SimState, remote: boolean): boolean {
-    // (barfix) first contact only: no fight on, not hit in the last 5 s, and not someone already warned
+    // first contact only: no fight on, not hit in the last 5 s, and not someone already warned
     if (this.fighting || this.time - this.lastHurt < 5 || !s.interior) return false;
     if (remote) return true;
     const a = this.aimed;
@@ -662,11 +662,11 @@ export class BarFight implements IndoorBrawl {
     mod: AttackMod | null,
     opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
   ): AttackResult & { warned?: boolean } {
-    const was = opt?.warn ? new Set(this.list.filter((q) => q.fight)) : null; // (barfix) who was already in it
-    const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod, opt); // (fight2) opt: the move + its limb sweep
+    const was = opt?.warn ? new Set(this.list.filter((q) => q.fight)) : null; // who was already in it
+    const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod, opt); // opt: the move + its limb sweep
     const v = r.victim as IBody | null;
     if (r.hit && was && v && (this.warned.get(v) ?? -1) <= this.time) {
-      // (barfix) a warning shove: they stagger and grumble; no fight, no friends piling in, no staff, no ban
+      // a warning shove: they stagger and grumble; no fight, no friends piling in, no staff, no ban
       for (const q of this.list) if (q !== v && q.fight && !was.has(q)) q.fight = null;
       if (v.fight) v.fight.after = null;
       this.warned.set(v, this.time + WARN_S);
@@ -679,19 +679,19 @@ export class BarFight implements IndoorBrawl {
       playFx(kind === "haymaker" || r.knockedDown ? "big" : "hit", 0.6);
       this.kickoff();
       this.guilty ||=
-        r.victim && (r.victim as Partial<IBody>).staff ? "for hitting the staff" : kind === "shove" ? "for shoving people" : "for throwing punches"; // (barfix)
+        r.victim && (r.victim as Partial<IBody>).staff ? "for hitting the staff" : kind === "shove" ? "for shoving people" : "for throwing punches";
     } else playFx("whoosh", 0.35);
     return r;
   }
 
   notice(mine = true): void {
     if (!this.lay || !FIGHT_KINDS.has(this.kind)) return;
-    if (!mine) this.lastHurt = this.time; // (barfix)
+    if (!mine) this.lastHurt = this.time;
     this.kickoff();
-    if (mine) this.guilty ||= "for brawling"; // (barfix) only our own blows count against us
+    if (mine) this.guilty ||= "for brawling"; // only our own blows count against us
   }
 
-  /** (fight2) the room's people for the limb sweep (src/player/brawl.ts) */
+  /** the room's people for the limb sweep (src/player/brawl.ts) */
   get targets(): readonly Body[] {
     return this.list;
   }
@@ -702,7 +702,7 @@ export class BarFight implements IndoorBrawl {
   /** An NPC's blow reached the player (src/npc/fight.ts "angry"). */
   private playerHit(h: PlayerHit): void {
     this.stats.playerHits++;
-    this.lastHurt = this.time; // (barfix)
+    this.lastHurt = this.time;
     playFx(h.strength > 1 ? "big" : "hit", 0.55);
     const text =
       h.strength > 1
@@ -715,7 +715,7 @@ export class BarFight implements IndoorBrawl {
   }
 
   private say(b: Body, text: string): void {
-    this.o.say(text, b.x, b.y + b.h + 0.35, b.z, speaker((b as Partial<IBody>).spot?.role ?? b.role), b); // (subtitles) who
+    this.o.say(text, b.x, b.y + b.h + 0.35, b.z, speaker((b as Partial<IBody>).spot?.role ?? b.role), b); // who
   }
 
   // ------------------------------------------------------------------ glasses
@@ -815,13 +815,13 @@ export class BarFight implements IndoorBrawl {
 
   // ------------------------------------------------------------------ (throw) things thrown across the room
 
-  /** (throw) the people in the room right now (aim assist for throws) */
+  /** the people in the room right now (aim assist for throws) */
   get people(): readonly Body[] {
     return this.list;
   }
 
   /**
-   * (throw) A thrown thing at (x, y, z) moving along (fx, fz): the first person it touches takes the hit
+   * A thrown thing at (x, y, z) moving along (fx, fz): the first person it touches takes the hit
    * (src/npc/fight.ts hitBody: stagger or knockdown) and the room reacts like to any other blow. `skip` = already hit.
    */
   throwHit(x: number, y: number, z: number, fx: number, fz: number, mod: AttackMod, rad: number, skip: ReadonlySet<Body>): AttackResult | null {
@@ -833,20 +833,20 @@ export class BarFight implements IndoorBrawl {
       this.stats.hits++;
       playFx(r.knockedDown ? "big" : "hit", 0.6);
       this.kickoff();
-      this.guilty ||= "for throwing things at people"; // (barfix)
+      this.guilty ||= "for throwing things at people";
       return r;
     }
     return null;
   }
 
-  /** (throw) something heavy / glass was thrown in here: a fight starts (the bouncer comes for you). */
+  /** something heavy / glass was thrown in here: a fight starts (the bouncer comes for you). */
   thrownIn(): void {
     if (!this.lay || !FIGHT_KINDS.has(this.kind)) return;
     this.kickoff();
-    this.guilty ||= "for throwing things"; // (barfix)
+    this.guilty ||= "for throwing things";
   }
 
-  /** (throw) something landed hard on / next to a table at (x, z): glasses fly. */
+  /** something landed hard on / next to a table at (x, z): glasses fly. */
   spillAt(x: number, z: number, vx: number, vz: number): void {
     this.spill(x, z, vx, vz);
   }
@@ -864,7 +864,7 @@ export class BarFight implements IndoorBrawl {
       fightT: Math.round(this.fightT * 10) / 10,
       enforcer: this.enforcer?.spot.role ?? null,
       job: this.enforcer?.job ?? "",
-      guilty: this.guilty, // (barfix)
+      guilty: this.guilty,
       bodies: this.list.map((b) => ({
         role: b.spot.role,
         mode: b.fight?.mode ?? (b.job || (b.back ? "back" : b.cheer ? "cheer" : null)),
@@ -896,7 +896,7 @@ function pick<T>(a: readonly T[]): T {
 
 /** Punch / haymaker / shove / guard overlay (mirrors the outdoor avatar's fightPose, src/player/avatar.ts). */
 function swingPose(t: Pose, b: BrawlState, time: number): void {
-  if (localFightPose(t, b, time) != null) return; // (fight2) moves, guard, dodge, hit reactions (src/combat/localPose.ts)
+  if (localFightPose(t, b, time) != null) return; // moves, guard, dodge, hit reactions (src/combat/localPose.ts)
   const sw = b.swing;
   if (!sw) {
     t.shL = 1.15;
@@ -980,7 +980,7 @@ export function carriedPose(p: Pose, t: number): void {
   p.expr = 1;
 }
 
-/** (subtitles) "bouncer" -> "Bouncer" for the subtitle name. */
+/** "bouncer" -> "Bouncer" for the subtitle name. */
 function speaker(role: string | null | undefined): string | undefined {
   return role ? role.charAt(0).toUpperCase() + role.slice(1) : undefined;
 }

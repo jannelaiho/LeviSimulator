@@ -1,5 +1,5 @@
 /**
- * (venues) What kind of establishment a venue really is. The map data only knows eight broad kinds
+ * What kind of establishment a venue really is. The map data only knows eight broad kinds
  * (bar, club, restaurant, cafe, ...); the name tells the rest: a pub is not an après-ski barn, a pizza
  * place is not a reindeer restaurant and a petrol-station grill is not a café. Pure and deterministic,
  * so the sim (prices, happy hour), the interior layouts and the menus all agree.

@@ -1,7 +1,7 @@
 /** NPC dialogue lines, and the Bubbles front end that shows speech over its speaker and in the subtitle strip. */
 import * as THREE from "three";
 import type { Rng } from "./rng";
-import { subtitles, type Sub } from "../ui/subtitles"; // (subtitles)
+import { subtitles, type Sub } from "../ui/subtitles";
 
 export type Role =
   | "local"
@@ -19,9 +19,9 @@ export type Role =
   | "bouncer"
   | "bartender"
   | "police"
-  | "bear" // (bear) src/npc/bear.ts
-  | "moose" // (moose) src/npc/moose.ts
-  // (forest) people + the hunting dog in the woods: src/npc/forestLife.ts
+  | "bear" // src/npc/bear.ts
+  | "moose" // src/npc/moose.ts
+  // people + the hunting dog in the woods: src/npc/forestLife.ts
   | "hunter"
   | "herder"
   | "guide"
@@ -30,7 +30,7 @@ export type Role =
   | "camper"
   | "lost"
   | "dog"
-  | "game"; // (hunt) a shot animal lying in the snow: E takes it (src/npc/forestLife.ts, src/player/hunting.ts)
+  | "game"; // a shot animal lying in the snow: E takes it (src/npc/forestLife.ts, src/player/hunting.ts)
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -48,9 +48,9 @@ export const ROLE_LABEL: Record<Role, string> = {
   bouncer: "bouncer",
   bartender: "bartender",
   police: "poliisi",
-  bear: "brown bear", // (bear)
-  moose: "moose", // (moose)
-  // (forest)
+  bear: "brown bear",
+  moose: "moose",
+
   hunter: "hunter",
   herder: "reindeer herder",
   guide: "snowshoe guide",
@@ -59,11 +59,11 @@ export const ROLE_LABEL: Record<Role, string> = {
   camper: "laavu regular",
   lost: "lost tourist",
   dog: "hunting dog",
-  game: "your kill", // (hunt)
+  game: "your kill",
 };
 
 const LINES: Record<Role, string[]> = {
-  // (forest) src/npc/forestLife.ts: dry Finnish woods humour
+  // src/npc/forestLife.ts: dry Finnish woods humour
   hunter: [
     "Hare's been laughing at us since October.",
     "Orange vest. Not fashion. It's so Pekka doesn't think you're a moose.",
@@ -120,13 +120,13 @@ const LINES: Record<Role, string[]> = {
     "*a curly tail wags at you, then the dog remembers it's working*",
     "The spitz barks at a spruce. There is a bird in it. Probably.",
   ],
-  // (hunt) E on a carcass (src/player/hunting.ts does the taking)
+  // E on a carcass (src/player/hunting.ts does the taking)
   game: [
     "(It is very still. You thank it, quietly, the way the hunters do.)",
     "(Still warm. The snow is very quiet.)",
     "(You crouch next to it. The forest waits.)",
   ],
-  // (moose) src/npc/moose.ts onTalk: a calm voice settles it a little
+  // src/npc/moose.ts onTalk: a calm voice settles it a little
   moose: [
     "*chews a birch twig, slowly, at you*",
     "The moose looks at you the way a Finn looks at small talk.",
@@ -134,7 +134,7 @@ const LINES: Record<Role, string[]> = {
     "The moose regards you from a great height and goes back to its willow.",
     "Hirvi says nothing. It has said nothing for nine thousand years.",
   ],
-  // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
+  // talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
   bear: [
     "*huff*",
     "The bear listens. It does not reply. Bears don't do small talk.",
@@ -324,7 +324,7 @@ const MORE: Partial<Record<Role, string[]>> = {
 };
 for (const k of Object.keys(MORE) as Role[]) LINES[k].push(...MORE[k]!);
 
-/** (content) late-night / early-morning lines (21:00–04:00): aurora, cold, last kebab. */
+/** late-night / early-morning lines (21:00–04:00): aurora, cold, last kebab. */
 const NIGHT: Partial<Record<Role, string[]>> = {
   local: [
     "Look up. No, UP. Revontulet. Don't whistle.",
@@ -354,7 +354,7 @@ export function lineFor(role: Role, rng: Rng, hour?: number): string {
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
   return rng.pick(LINES[role]);
 }
-/** (subtitles) Speaker label for a role, capitalised for the subtitle name ("Ski instructor"). */
+/** Speaker label for a role, capitalised for the subtitle name ("Ski instructor"). */
 export function roleName(role: Role | null | undefined): string | undefined {
   if (!role) return undefined;
   const l = role === "partier" ? "après-skier" : role === "drunk" ? "happy tourist" : ROLE_LABEL[role]; // one speaker, short
@@ -364,7 +364,7 @@ export function ambientLine(rng: Rng): string {
   return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
 }
 
-// (subtitles) Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
+// Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
 // of the screen (src/ui/subtitles.ts). Followed speakers show the same line in a world bubble unless a caller opts out.
 
 interface Bubble {
@@ -393,11 +393,11 @@ export interface SayOpts {
   follow?: () => THREE.Vector3 | null;
   /** Stable identity used to keep repeated lines attached to the same speaker. */
   speaker?: object | number | string;
-  /** (subtitles) ambient crowd chatter: heavily rate-limited */
+  /** ambient crowd chatter: heavily rate-limited */
   ambient?: boolean;
-  /** (subtitles) explicit priority 0..2 (see src/ui/subtitles.ts); default from ambient / small / who */
+  /** explicit priority 0..2 (see src/ui/subtitles.ts); default from ambient / small / who */
   prio?: number;
-  /** (subtitles) hearing range in metres (default 18, named lines 26, SHOUTS 35) */
+  /** hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
   /** Override the world bubble default (followed speakers show one). */
   worldBubble?: boolean;
@@ -409,7 +409,7 @@ const NAMED = /^([A-ZÅÄÖ][\p{L}.'-]*(?: [A-ZÅÄÖ][\p{L}.'-]*)?): (.+)$/u;
 
 export class Bubbles {
   readonly root: HTMLDivElement;
-  /** (subtitles) where the player hears from (outdoor: set by NpcSystem); null = the camera position */
+  /** where the player hears from (outdoor: set by NpcSystem); null = the camera position */
   listener: { x: number; y: number; z: number } | null = null;
   private list: Bubble[] = [];
   private cam = new THREE.Vector3();

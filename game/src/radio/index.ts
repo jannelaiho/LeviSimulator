@@ -1,5 +1,5 @@
 /**
- * (radio) Radio Poronkusema in the game: where it is heard, how it sounds there, reception, subtitles, the toggle.
+ * Radio Poronkusema in the game: where it is heard, how it sounds there, reception, subtitles, the toggle.
  *
  *   sources   your vehicle with a cab (car, van, taxi, pickup, poliisi van, snowcat; not snowmobiles / kick sleds)
  *             while the engine runs (= at the wheel), as a passenger, in a taxi; on by default at a low volume.
@@ -289,7 +289,7 @@ export class RadioSystem {
     this.dropSubs();
   }
 
-  /** (congasync-style) context time being heard now */
+  /** context time being heard now */
   private heardNow(): number {
     const c = this.e!.ctx as AudioContext;
     const pNow = performance.now() / 1000;

@@ -37,7 +37,7 @@ export class Walls {
   hits = 0;
 
   constructor(world: WallWorld) {
-    const B = world.features?.buildings ?? []; // (fight2) an interior's brawl world has no town footprints
+    const B = world.features?.buildings ?? []; // an interior's brawl world has no town footprints
     const n = B.length;
     this.x0 = new Float64Array(n);
     this.z0 = new Float64Array(n);

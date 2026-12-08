@@ -1,5 +1,5 @@
 /**
- * (fight2) Other players' fight poses from their wire flags: the swing bits (13-14) give the legacy kind, the
+ * Other players' fight poses from their wire flags: the swing bits (13-14) give the legacy kind, the
  * move / stance code (src/combat/moves.ts moveBits) the detail. A swing is animated from the moment this client
  * first saw it (the flags carry no clock), so the wind-up plays in full on every screen. Also records when each
  * remote's swing was first seen: src/player/brawl.ts lines the impact up with it (PvP fairness under lag).

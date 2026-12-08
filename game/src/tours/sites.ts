@@ -1,5 +1,5 @@
 /**
- * (tours) Where the day trips happen: one "safari base" in the clearing west of Sirkka (end of the lane, ~1 km from
+ * Where the day trips happen: one "safari base" in the clearing west of Sirkka (end of the lane, ~1 km from
  * the village square), with the kennels, the reindeer paddock + kota and the snowmobile shed, and the trails that
  * start there. Pure data, deterministic (same world -> same places on every client), no three.js.
  *

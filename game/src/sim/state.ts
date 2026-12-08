@@ -40,7 +40,7 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
     stats: {
       energy: 90,
       warmth: 100,
-      money: 2000, // (fix3) was 400: day one affords skis, a pass, a safari or two, a gun and a night out
+      money: 2000, // was 400: day one affords skis, a pass, a safari or two, a gun and a night out
       intox: 0,
       fun: 0,
       hangover: 0,
@@ -79,7 +79,7 @@ export function quip(s: SimState, text: string, kind: ToastKind = "info", cd = 4
 }
 
 /**
- * (clock) Skip game time (dance +15, sauna +20, taxi ride…). Online the clock is shared and locked to the world
+ * Skip game time (dance +15, sauna +20, taxi ride…). Online the clock is shared and locked to the world
  * (s.clockShared), so the skip is a no-op there: callers keep applying their effects. Returns the minutes skipped.
  */
 export function skipTime(s: SimState, minutes: number): number {
@@ -109,7 +109,7 @@ export function deserialize(json: string): SimState | null {
     if (s.version !== 1 || !s.player || !s.stats) return null;
     s.events = [];
     s.blackout = null;
-    s.clockShared = false; // (clock) re-derived from the connection every frame
+    s.clockShared = false; // re-derived from the connection every frame
     return s;
   } catch {
     return null;

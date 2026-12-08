@@ -14,7 +14,7 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
-import { F, mountFromWire } from "../net/protocol"; // (ride) mountFromWire
+import { F, mountFromWire } from "../net/protocol"; // mountFromWire
 import { rideNow } from "../player/rideNow";
 import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
@@ -287,7 +287,7 @@ void main() {
   } else {
     y = max(hBil(xz), hCoarse(xz));
   }
-  // (roadfeet) the road / footpath deck above the terrain (src/world/roads.ts) comes in iD.y with heightAt (roadDeck.ts)
+  // the road / footpath deck above the terrain (src/world/roads.ts) comes in iD.y with heightAt (roadDeck.ts)
   y += iD.y + 0.025;
   vec4 mv = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
   float dv = length(mv.xyz);
@@ -345,7 +345,7 @@ void main() {
   col *= mix(vec3(1.0), vec3(0.8, 0.88, 1.0), clamp(d * depthW * 1.3, 0.0, 1.0)); // blue-grey in the hollows (lumifix: no >1 blue gain, it compounded into glowing blue streaks)
   col *= 1.0 + lip * 0.16;
   col *= mix(1.0, shade, clamp(a * 3.0, 0.0, 1.0) * vF.z);
-  col = clamp(col, vec3(0.6), vec3(1.12)); // (lumifix) one decal darkens / brightens the snow by a bounded amount
+  col = clamp(col, vec3(0.6), vec3(1.12)); // one decal darkens / brightens the snow by a bounded amount
   gl_FragColor = vec4(col * 0.5, 1.0);
 }
 `;
@@ -357,7 +357,7 @@ const TIER: Record<Tier, { cap: number; life: number; npc: boolean; range: numbe
   high: { cap: 8000, life: 420, npc: true, range: 150 },
 };
 const MAX_CAP = 8000;
-/** (lumifix) longest single strip quad (m) */
+/** longest single strip quad (m) */
 const STRIP_MAX = 1.5;
 
 /** one emitter: something that leaves a trail (a walker, a ski pair, a wheel) */
@@ -490,14 +490,14 @@ export class Tracks {
       this.cap = TIER[t].cap;
       this.head = this.filled = 0;
       this.geo.instanceCount = 0;
-      this.layers.clear(); // (lumifix)
+      this.layers.clear();
     });
     d.scene.traverse((o) => {
       if (!this.light && (o as THREE.DirectionalLight).isDirectionalLight) this.light = o as THREE.DirectionalLight;
     });
   }
 
-  /** (forest) An animal paw / hoof print at (x, z) heading (fx, fz); size 1 = a fox (src/npc/forestLife.ts). */
+  /** An animal paw / hoof print at (x, z) heading (fx, fz); size 1 = a fox (src/npc/forestLife.ts). */
   paw(x: number, z: number, fx: number, fz: number, size = 1): void {
     if (snowSoftness(x, z) < 0.2) return; // nothing on packed roads
     this.push(x, z, fx, fz, 0.09 * size, 0.2 * size, T.Posthole, false, 0.05 + 0.03 * size, 0.7, TIER[quality.tier].life, 0, 0);
@@ -515,7 +515,7 @@ export class Tracks {
 
   // ---------------------------------------------------------------- emitting
   /**
-   * (lumifix) Layer budget: the decals blend "modulate 2x", so N quads over the same spot multiply (a lit lip
+   * Layer budget: the decals blend "modulate 2x", so N quads over the same spot multiply (a lit lip
    * x1.5 ten times = x60, a hollow x0.55 ten times = black). NPCs pacing the same lines (Lumisota fighters
    * going fort <-> snow pile for minutes) stacked 40 deep and drew long glowing blue/white streaks under bloom.
    * At most `layerCap` live decals per ~0.8 m cell; the count drains as they expire.
@@ -552,7 +552,7 @@ export class Tracks {
     along: number,
   ): void {
     if (strength <= 0.01) return;
-    if (!this.layerOk(x, z, life)) return; // (lumifix)
+    if (!this.layerOk(x, z, life)) return;
     const i = this.head;
     this.head = (this.head + 1) % this.cap;
     if (this.head === 0) this.wrapped = true;
@@ -576,7 +576,7 @@ export class Tracks {
     D[i * 2] = rep > 0 ? along % (rep * 64) : 0;
     // kickers and the road deck are part of heightAt but not of the height texture (roadfeet)
     D[i * 2 + 1] = this.world.heightAt(x, z) - this.world.ground.hf.heightAt(x, z);
-    D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0; // (banks) holes / grooves on the snowbank's surface
+    D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0; // holes / grooves on the snowbank's surface
     if (i < this.lo) this.lo = i;
     if (i > this.hi) this.hi = i;
   }
@@ -611,7 +611,7 @@ export class Tracks {
     e.z = z;
     e.acc += d;
     const stride = Math.min(1.15, Math.max(0.62, 0.45 + speed * 0.17));
-    const bank = this.world.snowBankAt?.(x, z) ?? 0; // (banks) boot holes punched into a snowbank
+    const bank = this.world.snowBankAt?.(x, z) ?? 0; // boot holes punched into a snowbank
     const soft = bank > 0.08 ? Math.max(snowSoftness(x, z), Math.min(1, 0.75 + bank * 0.3)) : snowSoftness(x, z);
     if (npc && soft < 0.2) {
       e.acc = Math.min(e.acc, stride); // NPCs on ploughed roads: nothing (keeps the pool for the interesting stuff)
@@ -664,7 +664,7 @@ export class Tracks {
       dz = z - e.sz;
     const d = Math.hypot(dx, dz);
     if (d < seg) return false;
-    // (lumifix) never one long quad: a step much longer than a normal segment (a snap, a fast slide, a respawn
+    // never one long quad: a step much longer than a normal segment (a snap, a fast slide, a respawn
     // nudged under the teleport check) starts over here; a normal one is laid in pieces of at most STRIP_MAX m
     if (d > Math.max(seg, STRIP_MAX) + 1.5) {
       e.sx = x;
@@ -802,17 +802,17 @@ export class Tracks {
     const life = tier.life;
 
     // ---- local player
-    this.layerCap = 5; // (lumifix) your own trail may overlap a little more than the crowd's
+    this.layerCap = 5; // your own trail may overlap a little more than the crowd's
     const p = state.player;
     if (!state.interior && near(p.x, p.z)) {
       const gy = this.world.heightAt(p.x, p.z);
-      const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5; // (banks) standing on a bank counts
-      const knocked = (state.brawl?.downT ?? 0) > 0; // (netsync) knocked flat and sliding: a body trench, not footprints
+      const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5; // standing on a bank counts
+      const knocked = (state.brawl?.downT ?? 0) > 0; // knocked flat and sliding: a body trench, not footprints
       if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
       } else if (p.mode === "walk" && onGround && rideNow.me)
-        this.ems.delete("me"); // (ride) on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
+        this.ems.delete("me"); // on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
       else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
@@ -824,7 +824,7 @@ export class Tracks {
       } else if (p.mode === "crashed" && Math.hypot(p.vx, p.vz) > 0.8 && onGround) this.smear("me", p.x, p.z, 1.0, 0.9, life);
       else this.ems.delete("me");
     }
-    this.layerCap = 3; // (lumifix)
+    this.layerCap = 3;
     // ---- vehicles in the sim (yours, parked ones that roll, the stolen ones)
     const drive = state.drive;
     if (drive && !state.interior)
@@ -843,11 +843,11 @@ export class Tracks {
         if (Math.abs(r.car.speed) > 0.3 && r.car.y < this.world.heightAt(r.car.x, r.car.z) + 0.5)
           this.vehicle(key + "car", r.car.kind, r.car.x, r.car.z, r.car.yaw, r.car.speed, life);
       } else if (s.flags & F.down && (s.mode === "walk" || s.mode === "ski")) {
-        // (netsync) knocked down (brawl / run over): sliding body trench like the local player, no footprints
+        // knocked down (brawl / run over): sliding body trench like the local player, no footprints
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
       } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol))
-        this.ems.delete(key); // (ride) riding a reindeer: hoof prints come from reindeerRide.ts
+        this.ems.delete(key); // riding a reindeer: hoof prints come from reindeerRide.ts
       else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);
@@ -884,7 +884,7 @@ export class Tracks {
     }
     // forget emitters not seen for a while
     if ((this.frame & 255) === 0) for (const [k, e] of this.ems) if (this.frame - e.seen > 120) this.ems.delete(k);
-    if ((this.frame & 1023) === 0) for (const [k, c] of this.layers) if (this.time - c.t > c.life) this.layers.delete(k); // (lumifix)
+    if ((this.frame & 1023) === 0) for (const [k, c] of this.layers) if (this.time - c.t > c.life) this.layers.delete(k);
     this.upload();
   }
 

@@ -14,9 +14,9 @@ import { playFx } from "./fightfx";
 import { audio } from "../audio";
 import { Pedestrians } from "./pedestrians";
 import { Reindeer, type DeerHit, type DeerHitResult } from "./reindeer";
-import { Bears } from "./bear"; // (bear)
-import { MooseHerd, type Moose } from "./moose"; // (moose)
-import { ForestLife, FOREST_LIFE, type AnimalKind, type SceneKind } from "./forestLife"; // (forest)
+import { Bears } from "./bear";
+import { MooseHerd, type Moose } from "./moose";
+import { ForestLife, FOREST_LIFE, type AnimalKind, type SceneKind } from "./forestLife";
 import { LiftRiders } from "./riders";
 import { CharacterBatch } from "./rig";
 import { Rng } from "./rng";
@@ -25,8 +25,8 @@ import { ambientLine, Bubbles, lineFor, ROLE_LABEL, roleName, type Role } from "
 import { Vehicles } from "./vehicles";
 import { PoliceForce } from "./police";
 import type { AttackMod } from "../combat/weapons";
-import { BUDGET } from "../render/budget"; // (mobile)
-import { aimAt, SWITCH_S } from "../player/actions"; // (interact) sticky talk target
+import { BUDGET } from "../render/budget";
+import { aimAt, SWITCH_S } from "../player/actions"; // sticky talk target
 
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
@@ -50,7 +50,7 @@ export interface NpcStats {
   pedestrians: number;
   doorCrowds: number;
   conga: number;
-  /** (npcsit) pedestrians walking to / sitting on / getting up from an outdoor seat (counted in pedestrians too) */
+  /** pedestrians walking to / sitting on / getting up from an outdoor seat (counted in pedestrians too) */
   sitters: number;
   skiers: number;
   liftQueue: number;
@@ -65,9 +65,9 @@ export interface NpcStats {
 }
 
 const CAPACITY = 900;
-/** (bear) what bystanders shout when a bear turns up */
+/** what bystanders shout when a bear turns up */
 const BEAR_PANIC = ["KARHU!", "Bear! BEAR!", "Is that… a bear?"];
-/** (moose) what bystanders shout when a moose gets cross */
+/** what bystanders shout when a moose gets cross */
 const MOOSE_PANIC = ["HIRVI!", "Moose! Back off!", "Don't poke the moose!"];
 
 /** pushPlayer with the NPCs' bodies left out */
@@ -86,7 +86,7 @@ export class NpcSystem {
   readonly puffs: SnowPuffs;
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
-  /** (npcsit2) the seated pedestrians (src/npc/sitters.ts): the shared seat schedule is wired in src/player/npcSitSync.ts */
+  /** the seated pedestrians (src/npc/sitters.ts): the shared seat schedule is wired in src/player/npcSitSync.ts */
   get sitters(): Pedestrians["sit"] {
     return this.peds.sit;
   }
@@ -100,11 +100,11 @@ export class NpcSystem {
   /** the poliisi on the ground: vans + officers chasing on foot (src/npc/police.ts) */
   readonly police: PoliceForce;
   private deer: Reindeer;
-  /** (bear) rare brown-bear encounters in the forest (src/npc/bear.ts; game glue src/player/bearGlue.ts) */
+  /** rare brown-bear encounters in the forest (src/npc/bear.ts; game glue src/player/bearGlue.ts) */
   readonly bears: Bears;
-  /** (moose) moose (hirvi): cows + calves / lone animals near roads and forest edges (src/npc/moose.ts; glue src/player/mooseGlue.ts) */
+  /** moose (hirvi): cows + calves / lone animals near roads and forest edges (src/npc/moose.ts; glue src/player/mooseGlue.ts) */
   readonly moose: MooseHerd;
-  /** (forest) small animals, animal scenes and people in the woods (src/npc/forestLife.ts; glue src/player/forestGlue.ts) */
+  /** small animals, animal scenes and people in the woods (src/npc/forestLife.ts; glue src/player/forestGlue.ts) */
   readonly forest: ForestLife;
   private rng = new Rng(4242);
   private ctx: Ctx;
@@ -115,8 +115,8 @@ export class NpcSystem {
   private lastNow = 0;
   private slowT = 0;
   private fastT = 0;
-  private budget = BUDGET.on ? BUDGET.npc : 1; // (mobile) phones: smaller crowds
-  /** (popin) camera-cut bookkeeping (see update) */
+  private budget = BUDGET.on ? BUDGET.npc : 1; // phones: smaller crowds
+  /** camera-cut bookkeeping (see update) */
   private camInit = false;
   private fillT = 0;
   /** NPC hits on the player (main.ts turns these into sim commands) */
@@ -147,16 +147,16 @@ export class NpcSystem {
     this.vehicles.setRuns(this.skiers.runLines);
     this.peds.setLamps(findLamps(scene));
     this.peds.brawl = this.brawl;
-    this.peds.sit.busNear = (x, z, r) => this.vehicles.busNear(x, z, r); // (npcsit) bus-shelter waits end when a bus comes
+    this.peds.sit.busNear = (x, z, r) => this.vehicles.busNear(x, z, r); // bus-shelter waits end when a bus comes
     this.skiers.brawl = this.brawl;
-    this.bears = new Bears(world, seed * 707); // (bear)
-    this.moose = new MooseHerd(world, seed * 808); // (moose)
-    this.moose.vehicles = this.vehicles; // (moose)
-    this.forest = new ForestLife(world, seed * 909); // (forest)
-    this.forest.vehicles = this.vehicles; // (forest) the herder's snowmobile
-    this.forest.moose = this.moose; // (hunt) the moose drive of a joined hunting party
-    this.root.add(this.forest.group); // (forest)
-    this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group, this.moose.group); // (moose)
+    this.bears = new Bears(world, seed * 707);
+    this.moose = new MooseHerd(world, seed * 808);
+    this.moose.vehicles = this.vehicles;
+    this.forest = new ForestLife(world, seed * 909);
+    this.forest.vehicles = this.vehicles; // the herder's snowmobile
+    this.forest.moose = this.moose; // the moose drive of a joined hunting party
+    this.root.add(this.forest.group);
+    this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group, this.moose.group);
     scene.add(this.root);
     this.bubbles = new Bubbles(overlayParent);
     const v = new THREE.Vector3();
@@ -189,12 +189,12 @@ export class NpcSystem {
     };
     this.peds.onAmbient = (x, y, z, role) => {
       if (role === "reindeer") return;
-      this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2, ambient: true, who: roleName(role) }); // (subtitles) ambient: rate-limited
+      this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2, ambient: true, who: roleName(role) }); // ambient: rate-limited
     };
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
     this.vehicles.onArrest = () => this.onArrest?.();
     this.police = new PoliceForce(world, this.vehicles, this.brawl, seed * 606);
-    this.police.onCaught = (x, z) => this.onArrest?.(x, z); // (police) x, z: beside the van
+    this.police.onCaught = (x, z) => this.onArrest?.(x, z); // x, z: beside the van
     this.brawl.onPlayerHit = (h) => {
       playFx(h.strength > 1 ? "big" : "hit", 0.5);
       if (h.by === "deer") playFx("boing", 0.6);
@@ -202,11 +202,11 @@ export class NpcSystem {
       if (h.strength > 1) this.snowPuff(this.ctx.px, this.ctx.pz, 0.6);
     };
     this.brawl.onBurst = (text, x, y, z, big) => this.burst(text, x, y, z, big);
-    // (bear) its swipe goes through the same player-hit path as brawls; bystanders run from it
+    // its swipe goes through the same player-hit path as brawls; bystanders run from it
     this.bears.hitPlayer = (h) => this.brawl.onPlayerHit?.(h);
     this.bears.panic = (x, z, r, except) => void this.panic(x, z, r, BEAR_PANIC, except);
-    this.moose.hitPlayer = (h) => this.brawl.onPlayerHit?.(h); // (moose)
-    this.moose.panic = (x, z, r, except) => void this.panic(x, z, r, MOOSE_PANIC, except); // (moose)
+    this.moose.hitPlayer = (h) => this.brawl.onPlayerHit?.(h);
+    this.moose.panic = (x, z, r, except) => void this.panic(x, z, r, MOOSE_PANIC, except);
     this.brawl.onLand = (b, final) => {
       audio.play(final ? "tumble" : "thump", b, { gain: final ? 0.8 : 0.6, pitch: b.kind === "kid" ? 1.3 : 1 });
       if (final && b.kind !== "deer" && this.rng.chance(0.5)) audio.play("groan", b, { gain: 0.6 });
@@ -249,11 +249,11 @@ export class NpcSystem {
     c.pz = player.z;
     c.pyaw = player.yaw;
     c.pmode = player.mode;
-    this.bubbles.listener = player; // (subtitles) hearing range is measured from the player
+    this.bubbles.listener = player; // hearing range is measured from the player
     c.budget = this.budget;
     this.brawl.playerDown = !!player.down;
     camera.updateMatrixWorld();
-    // (popin) camera velocity (spawnHidden look-ahead) and cuts: a jump of > 60 m in one frame (teleport, respawn,
+    // camera velocity (spawnHidden look-ahead) and cuts: a jump of > 60 m in one frame (teleport, respawn,
     // interiors) or the first frame lets the crowd fill at once (c.fill, ~0.6 s); otherwise NPCs only spawn unseen
     const cx0 = c.cam.x,
       cz0 = c.cam.z;
@@ -286,12 +286,12 @@ export class NpcSystem {
     this.riders.render(c);
     this.deer.update(c);
     this.deer.render(c);
-    this.bears.update(c); // (bear)
+    this.bears.update(c);
     this.bears.render(c);
-    this.moose.update(c); // (moose)
+    this.moose.update(c);
     this.moose.render(c);
     if (FOREST_LIFE) {
-      this.forest.update(c); // (forest)
+      this.forest.update(c);
       this.forest.render(c);
     }
     this.police.update(c);
@@ -310,7 +310,7 @@ export class NpcSystem {
     if (typeof document !== "undefined" && document.hidden) {
       this.lastNow = 0;
       return;
-    } // (bgtick) hidden-tab 10 Hz ticks are not slow frames
+    } // hidden-tab 10 Hz ticks are not slow frames
     const now = performance.now();
     const ft = this.lastNow ? now - this.lastNow : 16;
     this.lastNow = now;
@@ -327,7 +327,7 @@ export class NpcSystem {
       this.budget = Math.max(0.35, this.budget * 0.8);
       this.slowT = 0;
     } else if (this.fastT > 5 && this.budget < (BUDGET.on ? BUDGET.npc : 1)) {
-      this.budget = Math.min(BUDGET.on ? BUDGET.npc : 1, this.budget * 1.12); // (mobile) cap
+      this.budget = Math.min(BUDGET.on ? BUDGET.npc : 1, this.budget * 1.12); // cap
       this.fastT = 0;
     }
     LOD.budget = this.budget;
@@ -359,7 +359,7 @@ export class NpcSystem {
     return { body: best, role: best.role, label: ROLE_LABEL[best.role] };
   }
 
-  // (interact) sticky talk target: the "Talk to the …" prompt kept hopping between NPCs walking past. Score =
+  // sticky talk target: the "Talk to the …" prompt kept hopping between NPCs walking past. Score =
   // distance + how far off-centre (player facing or camera, src/player/actions.ts aimAt); the shown NPC stays while
   // still in reach unless another one is clearly closer / more centred (score < 65 %) for SWITCH_S in a row.
   private talkFocus: { b: Body; chal: Body | null; since: number } | null = null;
@@ -394,9 +394,9 @@ export class NpcSystem {
 
   /** Talk to the nearest NPC: shows a speech bubble and returns the line (null if nobody is near). */
   talk(x: number, z: number, yaw: number): string | null {
-    const n = this.talkTarget(x, z, yaw); // (interact) the NPC the prompt shows (was nearestTalkable)
+    const n = this.talkTarget(x, z, yaw); // the NPC the prompt shows (was nearestTalkable)
     if (!n) return null;
-    const line = lineFor(n.role, this.rng, this.ctx.hour); // (content) hour: night lines
+    const line = lineFor(n.role, this.rng, this.ctx.hour); // hour: night lines
     n.body.onTalk?.(x, z);
     const b = n.body;
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
@@ -410,9 +410,9 @@ export class NpcSystem {
 
   /** Player throws a punch / haymaker / shove. miss = the sim rolled a miss (drunk, haymaker). */
   attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod?: AttackMod | null, opt?: Parameters<Brawl["attack"]>[7]): AttackResult {
-    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss, mod, opt); // (fight2) opt: the move + its limb sweep
+    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss, mod, opt); // opt: the move + its limb sweep
     if (r.hit && opt?.move && !mod) {
-      // (fight2) impact sounds by where it landed (src/combat/sfx.ts): the burst / puff as before
+      // impact sounds by where it landed (src/combat/sfx.ts): the burst / puff as before
       this.burst(r.burst, r.x, r.y, r.z, r.knockedDown || kind === "haymaker");
       return r;
     }
@@ -467,7 +467,7 @@ export class NpcSystem {
 
   // ---------------------------------------------------------------- crashes (src/drive/impacts.ts)
 
-  /** (skicol) NPC downhill skiers: hits on the local player (takeHits) and remote players to avoid (remote / remoteN), for src/drive/impacts.ts */
+  /** NPC downhill skiers: hits on the local player (takeHits) and remote players to avoid (remote / remoteN), for src/drive/impacts.ts */
   get skierCol(): Skiers {
     return this.skiers;
   }
@@ -503,11 +503,11 @@ export class NpcSystem {
   deerHit(b: Body, h: DeerHit, fromX: number, fromZ: number): DeerHitResult | null {
     return this.deer.owns(b) ? this.deer.hit(b, h, fromX, fromZ, this.time) : null;
   }
-  /** (hunt) a reindeer shot dead (src/player/hunting.ts): down for good; false if b isn't a live reindeer */
+  /** a reindeer shot dead (src/player/hunting.ts): down for good; false if b isn't a live reindeer */
   deerKill(b: Body, fx: number, fz: number): boolean {
     return this.deer.owns(b) && this.deer.kill(b, fx, fz, this.time);
   }
-  /** (ride) the reindeer herds, for mounting one (src/player/reindeerRide.ts) */
+  /** the reindeer herds, for mounting one (src/player/reindeerRide.ts) */
   get rideDeer(): Reindeer {
     return this.deer;
   }
@@ -542,20 +542,20 @@ export class NpcSystem {
             b.z,
             true,
             b.role === "police" ? "Poliisi" : roleName(b.role),
-          ); // (subtitles) who
+          ); // who
         }
         continue;
       }
       if (this.rng.chance(d < radius * 0.5 ? 0.75 : 0.4)) this.brawl.scare(b, this.rng.range(3, 7));
       if (said < 2 && this.rng.chance(0.5)) {
         said++;
-        this.ctx.say(this.rng.pick(lines), b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // (subtitles) who
+        this.ctx.say(this.rng.pick(lines), b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // who
       }
     }
     return n;
   }
 
-  /** (forest) Debug: a small animal / a scene in front of the player (src/npc/forestLife.ts). */
+  /** Debug: a small animal / a scene in front of the player (src/npc/forestLife.ts). */
   forestSpawn(kind: AnimalKind, dist = 0): boolean {
     return !!this.forest.spawnAnimal(this.ctx, kind, true, dist);
   }
@@ -563,12 +563,12 @@ export class NpcSystem {
     return !!this.forest.startScene(this.ctx, kind, true);
   }
 
-  /** (bear) Debug / scripted: a bear `dist` m in front of the player (src/npc/bear.ts). */
+  /** Debug / scripted: a bear `dist` m in front of the player (src/npc/bear.ts). */
   spawnBear(dist = 30): import("./bear").Bear | null {
     return this.bears.spawnNear(this.ctx, dist);
   }
 
-  /** (moose) Debug / scripted: a moose `dist` m in front of the player / about to cross a road near you (src/npc/moose.ts). */
+  /** Debug / scripted: a moose `dist` m in front of the player / about to cross a road near you (src/npc/moose.ts). */
   spawnMoose(dist = 30, kind: "cow" | "lone" | "bull" = "lone"): Moose | null {
     return this.moose.spawnNear(this.ctx, dist, kind);
   }
@@ -640,8 +640,8 @@ export class NpcSystem {
       }
       pushed = true;
     }
-    if (this.police.pushOut(p)) pushed = true; // (police) the poliisi vans are solid
-    if (this.vehicles.pushOut(p)) pushed = true; // (sled) traffic snowmobiles are solid too (body box, not just the round body)
+    if (this.police.pushOut(p)) pushed = true; // the poliisi vans are solid
+    if (this.vehicles.pushOut(p)) pushed = true; // traffic snowmobiles are solid too (body box, not just the round body)
     if (pushed && collide) {
       const r = collide(p.x, p.z);
       p.x = r.x;
@@ -655,12 +655,12 @@ export class NpcSystem {
     return pushed;
   }
 
-  /** (busfix) the traffic module, for scripted vehicles (Vehicles.props: the events tour bus, src/events/bus.ts) */
+  /** the traffic module, for scripted vehicles (Vehicles.props: the events tour bus, src/events/bus.ts) */
   get traffic(): Vehicles {
     return this.vehicles;
   }
 
-  /** (conga) the pedestrians (player conga lines: src/player/conga.ts) */
+  /** the pedestrians (player conga lines: src/player/conga.ts) */
   get pedestrians(): Pedestrians {
     return this.peds;
   }
@@ -670,7 +670,7 @@ export class NpcSystem {
       pedestrians: this.peds.activeCount,
       doorCrowds: this.peds.standerCount,
       conga: this.peds.congaCount,
-      sitters: this.peds.sit.count, // (npcsit)
+      sitters: this.peds.sit.count,
       skiers: this.skiers.activeCount,
       liftQueue: this.skiers.queueCount,
       liftRiders: this.riders.drawn,

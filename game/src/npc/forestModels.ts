@@ -1,5 +1,5 @@
 /**
- * (forest) Low-poly, vertex-coloured models for the small woodland animals and props of src/npc/forestLife.ts.
+ * Low-poly, vertex-coloured models for the small woodland animals and props of src/npc/forestLife.ts.
  * Every model faces -z with its origin on the ground (birds: the feet). Bodies include the head; legs and wings
  * are shared unit meshes (one InstancedMesh each, tinted per instance), so a whole kind is one draw call.
  * Sizes are real: a mountain hare is ~55 cm, a red fox ~1 m with its tail, a willow ptarmigan ~38 cm.
@@ -250,7 +250,7 @@ export function capercaillieGeo(): THREE.BufferGeometry {
 }
 
 /** Ural owl (viirupöllö), perched (upright, feathered feet gripping): grey-brown, a pale round facial disc, dark eyes.
- * (owlfix) the bird only: the branch it sits on is owlPerchGeo, drawn at the perch so it stays put when the owl flies. */
+ * the bird only: the branch it sits on is owlPerchGeo, drawn at the perch so it stays put when the owl flies. */
 export function owlGeo(): THREE.BufferGeometry {
   const G = 0x8b8276,
     F = 0xc8c0b2,
@@ -264,12 +264,12 @@ export function owlGeo(): THREE.BufferGeometry {
   ];
   for (const s of [-1, 1]) {
     parts.push(ell(0.018, 0.018, 0.01, D, s * 0.035, 0.475, -0.11, 5));
-    parts.push(ell(0.035, 0.022, 0.05, F, s * 0.045, 0.015, -0.03, 5)); // (owlfix) feathered feet on the branch
+    parts.push(ell(0.035, 0.022, 0.05, F, s * 0.045, 0.015, -0.03, 5)); // feathered feet on the branch
   }
   return merge(parts);
 }
 
-/** (owlfix) The Ural owl in flight: body level, head forward, tail fanned flat behind, feet tucked into the belly
+/** The Ural owl in flight: body level, head forward, tail fanned flat behind, feet tucked into the belly
  * feathers. Faces -z; the body's centre is at y 0.3 (the wings' shoulders, WINGS.owl in forestLife.ts). */
 export function owlFlyGeo(): THREE.BufferGeometry {
   const G = 0x8b8276,
@@ -292,7 +292,7 @@ export function owlFlyGeo(): THREE.BufferGeometry {
   return merge(parts);
 }
 
-/** (owlfix) The owl's perch: a short snowy branch along x (out from the trunk on +x), its top (where the feet grip)
+/** The owl's perch: a short snowy branch along x (out from the trunk on +x), its top (where the feet grip)
  * at the origin. A prop of the tree, not of the bird: it stays where it is when the owl flies off. */
 export function owlPerchGeo(): THREE.BufferGeometry {
   return merge([

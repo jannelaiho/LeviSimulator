@@ -1,5 +1,5 @@
 /**
- * (shotski) Shot ski glue: an old downhill ski with 4–6 shot glasses screwed on top, ordered at the bar
+ * Shot ski glue: an old downhill ski with 4–6 shot glasses screwed on top, ordered at the bar
  * (outdoor après-ski bar counters: E "Order at the bar"; inside bars / clubs: appended to the bar menu),
  * held at chest height by a row of people and tipped together on "now". The sim side (money, slots,
  * countdown, timing, intox, NPC invitations) is src/sim/shotski.ts; this file draws the ski, the NPC
@@ -150,7 +150,7 @@ const sm = (a: number, b: number, x: number) => {
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-/** (shotski) players joining each other's ski with E: off for this release until it's tested with two browsers (viewing remote skis stays on) */
+/** players joining each other's ski with E: off for this release until it's tested with two browsers (viewing remote skis stays on) */
 const JOIN_ON = true;
 const WALK = 1.35;
 /** a ski is held this far in front of the row (m) and this high above the floor (m) */
@@ -260,7 +260,7 @@ export class ShotSkiGlue {
       priority: PRIORITY.pickUp - 5,
       label: (s) => (!s.shotski?.run && this.counterNear(s) ? "Order at the bar" : null),
       at: (s) => {
-        // (prompt2) competing targets: the counter point (a venue door you walk into wins)
+        // competing targets: the counter point (a venue door you walk into wins)
         const b = this.counterNear(s) as (Body & { hx?: number; hz?: number }) | null;
         return b ? { x: b.hx ?? b.x, z: b.hz ?? b.z } : null;
       },

@@ -14,29 +14,29 @@
  *   online:             drive.connectNet(net, commands)   (hop in as a passenger with other players)
  */
 import * as THREE from "three";
-import { vehicleBankRide } from "../sim/snowBank"; // (banks)
+import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
-import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes"; // (passfix) RideState
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle"; // (taxiphone) taxiFee dropped (openTaxi removed)
+import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes"; // RideState
+import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle"; // taxiFee dropped (openTaxi removed)
 import type { Net, RideOffer } from "../net";
-import { carSeat, remoteCarModel, type CarPose } from "../net/remotes"; // (remotecar) carSeat, remoteCarModel
-import { RemoteCars } from "./remoteCars"; // (remotecar)
+import { carSeat, remoteCarModel, type CarPose } from "../net/remotes"; // carSeat, remoteCarModel
+import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
-import { DriveHud } from "./hud"; // (taxiphone) TaxiDest no longer needed here (openTaxi removed)
+import { DriveHud } from "./hud"; // TaxiDest no longer needed here (openTaxi removed)
 import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, type VehicleModel } from "./models";
-import { skyNight, vehicleLighting } from "./vehicleLook"; // (vehicles)
+import { skyNight, vehicleLighting } from "./vehicleLook";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
-import { Roost } from "../fx/roost"; // (snowcar) wheel roost / slide spray
+import { Roost } from "../fx/roost"; // wheel roost / slide spray
 import { carTraits } from "../sim/snowCar";
-import { lakeAt } from "../sim/iceField"; // (snowcar)
-import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
-import { climbBusy } from "../sim/climb"; // (climb)
+import { lakeAt } from "../sim/iceField";
+import { SLED_ANCHOR } from "../player/ridePose";
+import { climbBusy } from "../sim/climb";
 import { CLIMB_ENABLED } from "../flags";
 
 export interface DriveDeps {
@@ -67,7 +67,7 @@ const PROP_KIND: Record<string, VehicleKind | undefined> = {
   snowmobile: "snowmobile",
   kicksled: "kicksled",
   mound: "car",
-}; // (vehicles) + parked pickups
+}; // + parked pickups
 const PROP_DIMS: Record<string, [number, number]> = {
   mound: [4.6, 2.0],
   car: [4.4, 1.8],
@@ -85,7 +85,7 @@ const DRIVER_SHOUTS = [
   "Okei… I'll take the bus I guess.",
   "Hullu turisti! (Crazy tourist!)",
 ];
-/** (sled) hijacked NPC snowmobile riders */
+/** hijacked NPC snowmobile riders */
 const SLED_RIDER_SHOUTS = [
   "HEI! Mun moottorikelkka! (My snowmobile!)",
   "That's a rental! The deposit is in MY name!",
@@ -119,10 +119,10 @@ const SPRITE_TEX = (() => {
 
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
-const RIDER = { x: 0, y: 0, z: 0 }; // (passfix) seat scratch
+const RIDER = { x: 0, y: 0, z: 0 }; // seat scratch
 const E = new THREE.Euler();
 
-/** (sled) Snowmobiles take you on skis (they go on the rack, sim/vehicle.ts enter*): no "skis off first" step. */
+/** Snowmobiles take you on skis (they go on the rack, sim/vehicle.ts enter*): no "skis off first" step. */
 function sledOnSkis(t: Target): boolean {
   return t.t === "own" ? t.v.kind === "snowmobile" : t.t === "prop" || t.t === "npc" ? t.kind === "snowmobile" : false;
 }
@@ -157,7 +157,7 @@ interface Puff {
 
 export class DriveSystem {
   readonly group = new THREE.Group();
-  /** (remotecar) detailed models of remote players' vehicles */
+  /** detailed models of remote players' vehicles */
   readonly remoteCars: RemoteCars;
   private hud: DriveHud;
   private models = new Map<number, VehicleModel>();
@@ -168,10 +168,10 @@ export class DriveSystem {
   private chaserShoutT = 0;
   private fleers: Fleer[] = [];
   private puffs: Puff[] = [];
-  private roost: Roost; // (snowcar)
+  private roost: Roost;
   private puffI = 0;
   private hidden = new Set<number>();
-  /** (carfix) prop cars another player is driving right now (src/drive/parkedSync.ts PK.taken): hidden, not enterable */
+  /** prop cars another player is driving right now (src/drive/parkedSync.ts PK.taken): hidden, not enterable */
   readonly netTaken = new Set<number>();
   private hood = false;
   private wasDriving = false;
@@ -191,9 +191,9 @@ export class DriveSystem {
   private brush: THREE.Group | null = null;
   /** set by src/drive/impacts.ts: it handles cars vs pedestrians (pushNpcs only does NPC traffic then) */
   peopleHandled = false;
-  /** (crash) set by src/drive/crash.ts: it does two-way collisions with NPC traffic (pushNpcs skips them then) */
+  /** set by src/drive/crash.ts: it does two-way collisions with NPC traffic (pushNpcs skips them then) */
   trafficHandled = false;
-  /** (crash) camera shake 0..1 (decays), set by src/drive/crash.ts on impacts */
+  /** camera shake 0..1 (decays), set by src/drive/crash.ts on impacts */
   shake = 0;
   // riding as a passenger with another player
   private net: Net | null = null;
@@ -203,15 +203,15 @@ export class DriveSystem {
   private rideLostT = 0;
   private rideOutSent = false;
   private ownPose: CarPose | null = null;
-  /** (passfix) riding in another player's vehicle: our avatar root, the ride, and the body yaw it is drawn at */
+  /** riding in another player's vehicle: our avatar root, the ride, and the body yaw it is drawn at */
   private rider: { av: THREE.Object3D; r: RideState; pyaw: number } | null = null;
 
   constructor(private d: DriveDeps) {
     this.group.name = "drive";
     d.scene.add(this.group);
     this.hud = new DriveHud(d.hudRoot);
-    this.roost = new Roost(this.group); // (snowcar)
-    // (remotecar) other players' vehicles: same models, placed on the terrain like ours
+    this.roost = new Roost(this.group);
+    // other players' vehicles: same models, placed on the terrain like ours
     this.remoteCars = new RemoteCars(
       this.group,
       (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
@@ -227,7 +227,7 @@ export class DriveSystem {
   }
 
   /** Online: hop into other players' vehicles, draw their passengers in ours. */
-  /** (crash) Queue a drive command from render-side systems (CrashFx wakes parked decor cars it is about to hit). */
+  /** Queue a drive command from render-side systems (CrashFx wakes parked decor cars it is about to hit). */
   queueDrive(cmd: Extract<Command, { type: "drive" }>["cmd"]): void {
     this.cmds?.push({ type: "drive", cmd });
   }
@@ -236,8 +236,8 @@ export class DriveSystem {
     this.net = net;
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
-    net.afterRemotes = () => this.seatRider(); // (passfix) re-seat our passenger body in the driver's car of this frame
-    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt); // (remotecar)
+    net.afterRemotes = () => this.seatRider(); // re-seat our passenger body in the driver's car of this frame
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
   }
 
@@ -256,14 +256,14 @@ export class DriveSystem {
   }
 
   private computeTarget(s: SimState): Target | null {
-    if (CLIMB_ENABLED && climbBusy(s)) return null; // (climb) up on a car / roof or mid-climb: no getting in / stealing from up there
+    if (CLIMB_ENABLED && climbBusy(s)) return null; // up on a car / roof or mid-climb: no getting in / stealing from up there
     const p = s.player;
     const d = driveOf(s);
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;
     if (p.mode !== "walk" && p.mode !== "ski") return null;
     const t = d.taxi;
     if (t && t.phase === "waiting" && Math.hypot(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
-    const taken = new Set([...d.taken, ...this.netTaken]); // (carfix) + cars other players are driving
+    const taken = new Set([...d.taken, ...this.netTaken]); // + cars other players are driving
     // rack items (precise: within ~1.3 m)
     let bestRack: Takeable | null = null;
     let br = 1.4;
@@ -303,7 +303,7 @@ export class DriveSystem {
       const dist = Math.hypot(c.x - p.x, c.z - p.z) - c.r;
       if (dist < bv + 0.6) {
         bv = dist;
-        bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) }; // (vehicles) style: pickups / vans
+        bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) }; // style: pickups / vans
       }
     }
     // other players' vehicles (online): hop in as a passenger
@@ -376,7 +376,7 @@ export class DriveSystem {
       if (d.ride && d.current < 0) return Math.abs(d.ride.speed) < 4.2 ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
       const v = d.current >= 0 ? currentVehicle(s) : null;
       if (!v) return null;
-      if (v.flip?.rest) return "Crawl out"; // (crash) on its side / roof
+      if (v.flip?.rest) return "Crawl out"; // on its side / roof
       if (v.stuckT > 2) return "Abandon the vehicle";
       return Math.abs(v.speed) < 4 ? "Get out" : `Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!)`;
     }
@@ -387,7 +387,7 @@ export class DriveSystem {
         return `Get in the taxi (€${t.fee})`;
       case "own": {
         if (t.v.buried) return ""; // hold E to dig
-        if (t.v.flip) return ""; // (crash) hold E to push it back onto its wheels
+        if (t.v.flip) return ""; // hold E to push it back onto its wheels
         const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
         if (dirty > 0.15) return `Get in the ${esc(t.v.name)} anyway`;
         return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
@@ -422,7 +422,7 @@ export class DriveSystem {
   }
 
   /**
-   * (prompt2) where the on-foot E target stands, for the competing-targets rule (src/player/actions.ts): its centre
+   * where the on-foot E target stands, for the competing-targets rule (src/player/actions.ts): its centre
    * and r = centre distance − edge distance (so the rule measures to the car's side, not its middle).
    */
   targetAt(s: SimState): { x: number; z: number; r: number } | null {
@@ -468,7 +468,7 @@ export class DriveSystem {
     const t = this.findTarget(s);
     if (t?.t === "own") {
       if (t.v.flip?.rest)
-        return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`; // (crash)
+        return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`;
       if (t.v.buried) return `Dig out ${esc(t.v.name)}`;
       const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
       return dirty > 0.15 ? "Brush off the snow" : null;
@@ -518,9 +518,9 @@ export class DriveSystem {
     if (!v) return { text: "" };
     if (d.police && d.police.phase === "chase")
       return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
-    if (v.flip) return { text: "" }; // (crash) tumbling / on its side: no driving hints
+    if (v.flip) return { text: "" }; // tumbling / on its side: no driving hints
     if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
-    return { text: "" }; // (minhud) no standing key hints at the wheel (E / Q prompts stay)
+    return { text: "" }; // no standing key hints at the wheel (E / Q prompts stay)
   }
 
   /**
@@ -543,7 +543,7 @@ export class DriveSystem {
       // no punching / fast-forward / map hotkeys that make no sense at the wheel
       return code === "KeyC" || code === "KeyF" || code === "KeyG" || code === "KeyQ";
     }
-    // (taxiphone) C no longer calls a taxi: phone → Ruber
+    // C no longer calls a taxi: phone → Ruber
     if (code === "KeyB" && (p.mode === "walk" || p.mode === "ski")) {
       this.startBrush(s, commands);
       return true;
@@ -586,7 +586,7 @@ export class DriveSystem {
           if (line) this.d.npcs.say(line, t.c.x, t.c.y + 2.6, t.c.z);
           return true;
         }
-        if (p.mode !== "walk" && !(p.mode === "ski" && t.kind === "snowmobile")) return true; // (sled) skis go on the rack
+        if (p.mode !== "walk" && !(p.mode === "ski" && t.kind === "snowmobile")) return true; // skis go on the rack
         if (VEHICLE_SPECS[t.kind].licence && licenceBanned(s)) {
           push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color: "#888" }); // sim explains the refusal
           return true;
@@ -595,7 +595,7 @@ export class DriveSystem {
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
         removeNpcCar(t.c);
         if (t.kind === "snowmobile") {
-          if (t.c.look) this.evictRider(t.c); // (sled) pulled off the seat (or tipped off a rolling one); riderless wreck: just take it
+          if (t.c.look) this.evictRider(t.c); // pulled off the seat (or tipped off a rolling one); riderless wreck: just take it
         } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
         return true;
       }
@@ -633,12 +633,12 @@ export class DriveSystem {
   }
 
   /**
-   * (sled) Hijacked NPC snowmobile: the rider is hauled off the seat into the snow (a rolling one tips them off
+   * Hijacked NPC snowmobile: the rider is hauled off the seat into the snow (a rolling one tips them off
    * sideways with a thump), then gets up and stomps off shouting, like an evicted driver.
    */
   private evictRider(c: NpcCar, thrown?: boolean): void {
     const rolling = thrown ?? Math.abs(c.v) > 0.6;
-    c.look = null; // (sled) nobody on the seat any more (src/npc/vehicles.ts render skips the rider)
+    c.look = null; // nobody on the seat any more (src/npc/vehicles.ts render skips the rider)
     const before = this.fleers.length;
     this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
     const f = this.fleers[before];
@@ -656,7 +656,7 @@ export class DriveSystem {
   }
 
   /**
-   * (sled) src/drive/crash.ts: your vehicle hit an NPC snowmobile hard: the rider goes flying off the seat
+   * src/drive/crash.ts: your vehicle hit an NPC snowmobile hard: the rider goes flying off the seat
    * (same tumble + line as a rolling hijack). Once per sled (no rider left = nothing happens).
    */
   throwSledRider(c: NpcCar): void {
@@ -701,17 +701,17 @@ export class DriveSystem {
     const p = s.player;
     const w = this.d.world;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
-    const dark = skyNight(h); // (vehicles) same day/night curve as the sky
-    vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
-    this.remoteCars.dark = dark; // (remotecar) drawn later this frame by the remote players (Net.update)
+    const dark = skyNight(h); // same day/night curve as the sky
+    vehicleLighting(dark); // reflections fade / lamps bloom at night
+    this.remoteCars.dark = dark; // drawn later this frame by the remote players (Net.update)
     this.remoteCars.time = time;
     this.remoteCars.sweep();
-    setNpcSolids(this.d.npcs, d.vehicles); // (vehicles) traffic keeps clear of the player's / parked cars
+    setNpcSolids(this.d.npcs, d.vehicles); // traffic keeps clear of the player's / parked cars
 
     // props that are gone (taken vehicles, stolen skis)
     const props = propsRegistry.current;
     if (props) {
-      const want = new Set([...d.taken, ...this.netTaken]); // (carfix) + cars other players are driving
+      const want = new Set([...d.taken, ...this.netTaken]); // + cars other players are driving
       for (const id of want) if (!this.hidden.has(id)) props.setTakeableHidden(id, true);
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
       this.hidden = want;
@@ -743,10 +743,10 @@ export class DriveSystem {
         dt,
         isCur ? (v.wspin ?? 0) : 0,
         carTraits(v)?.drive ?? 2,
-      ); // (snowcar) driven wheels spin up
+      ); // driven wheels spin up
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
-      if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // (crash) car alarm blink
-      setModelLights(m, isCur, dark); // (vehicles)
+      if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // car alarm blink
+      setModelLights(m, isCur, dark);
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;
@@ -762,9 +762,9 @@ export class DriveSystem {
       }
       for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
-      applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // (crash) dents, bumpers, glass, airbag, rollover pose
+      applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // dents, bumpers, glass, airbag, rollover pose
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life)); // sinking into deep snow
-      // (snowcar) roost from spinning wheels, spray from slides, bow wave in powder
+      // roost from spinning wheels, spray from slides, bow wave in powder
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
@@ -782,7 +782,7 @@ export class DriveSystem {
       }
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
-      setModelLights(this.police, true, dark); // (vehicles)
+      setModelLights(this.police, true, dark);
       const on = Math.sin(time * 14) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
@@ -817,7 +817,7 @@ export class DriveSystem {
       const t = d.taxi;
       const riding = t.phase === "riding" && p.mode === "drive";
       this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, t.yaw, "taxi", 0, t.speed, dt);
-      setModelLights(this.taxi, true, dark); // (vehicles)
+      setModelLights(this.taxi, true, dark);
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;
@@ -869,7 +869,7 @@ export class DriveSystem {
       }
     }
 
-    this.roost.update(paused ? 0 : dt); // (snowcar)
+    this.roost.update(paused ? 0 : dt);
     // smoke puffs
     for (const pf of this.puffs) {
       if (!pf.s.visible) continue;
@@ -889,7 +889,7 @@ export class DriveSystem {
     // the local car, for drawing remote passengers in it
     const om = cur ? this.models.get(cur.id) : undefined;
     // (seats sit a little lower in these models than in the simple remote boxes)
-    // (passfix) see-through cabins: hips (pose root + 0.25 lift + 0.42) 0.3 m under the seat base, so heads (+ hats) stay
+    // see-through cabins: hips (pose root + 0.25 lift + 0.42) 0.3 m under the seat base, so heads (+ hats) stay
     // at headrest height under the roof; used for our own driver body and for remote passengers in this car
     const seatY = om?.shape?.seatY;
     this.ownPose =
@@ -903,25 +903,25 @@ export class DriveSystem {
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
           }
-        : null; // (remotecar) seatZ
+        : null; // seatZ
 
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
-    this.rider = null; // (passfix)
+    this.rider = null;
     if (p.mode === "drive" && d.ride && d.current < 0) {
-      avatar.visible = true; // (passfix) passenger: seen through the windows too (was hidden in enclosed vehicles)
-      avatar.rotation.y = d.ride.yaw - p.yaw; // (sled) the avatar body is already drawn at p.yaw: net facing = the vehicle's
+      avatar.visible = true; // passenger: seen through the windows too (was hidden in enclosed vehicles)
+      avatar.rotation.y = d.ride.yaw - p.yaw; // the avatar body is already drawn at p.yaw: net facing = the vehicle's
       if (d.ride.kind === "snowmobile")
-        avatar.position.y += SLED_ANCHOR[1][0]; // (sled) up onto the seat (the sim seat is at track level)
+        avatar.position.y += SLED_ANCHOR[1][0]; // up onto the seat (the sim seat is at track level)
       else {
-        this.rider = { av: avatar, r: d.ride, pyaw: p.yaw }; // (passfix) seated like remote passengers (src/net/remotes.ts)
+        this.rider = { av: avatar, r: d.ride, pyaw: p.yaw }; // seated like remote passengers (src/net/remotes.ts)
         this.seatRider();
       }
     } else if (p.mode === "drive") {
       if (cur && this.ownPose && seatY !== undefined && !this.hood && !cur.flip) {
-        // (passfix) see-through cabin: at the wheel, where remote clients draw the driver (seat 0 + 0.25 lift, seated pose
+        // see-through cabin: at the wheel, where remote clients draw the driver (seat 0 + 0.25 lift, seated pose
         // in src/player/avatar.ts) and at the height our remote passengers sit in this model (ownPose)
         const o = this.ownPose;
-        carSeat(o, 0, RIDER); // (remotecar) against this model's seat back
+        carSeat(o, 0, RIDER); // against this model's seat back
         avatar.visible = true;
         avatar.position.set(RIDER.x, o.y + RIDER.y + 0.25, RIDER.z);
         avatar.rotation.y = cur.yaw - p.yaw;
@@ -930,11 +930,11 @@ export class DriveSystem {
         const m = this.models.get(cur.id);
         if (m) {
           if (cur.kind === "snowmobile")
-            V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]); // (sled) the seat src/player/ridePose.ts poses for
+            V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]); // the seat src/player/ridePose.ts poses for
           else V3.set(0, 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
           m.root.localToWorld(V3);
           avatar.position.copy(V3);
-          avatar.rotation.y = cur.yaw - p.yaw; // (sled) was cur.yaw on top of the body's own p.yaw (rider faced 2 x yaw)
+          avatar.rotation.y = cur.yaw - p.yaw; // was cur.yaw on top of the body's own p.yaw (rider faced 2 x yaw)
         }
       }
     }
@@ -963,7 +963,7 @@ export class DriveSystem {
       const dirty = bv.buried ? Math.max(0, ((bv.snow ?? 0) - 0.35) / 0.65) : Math.max(bv.snow ?? 0, bv.screen ?? 0, bv.frost ?? 0);
       this.hud.setBrush(1 - dirty, bv.buried ? "Digging…" : (bv.screen ?? 0) > 0.05 || (bv.snow ?? 0) > 0.05 ? "Brushing…" : "Scraping the ice…");
     } else if ((d.pushing ?? -1) >= 0 && p.mode !== "drive") {
-      // (crash) pushing a flipped vehicle back onto its wheels
+      // pushing a flipped vehicle back onto its wheels
       if (this.brush?.parent) this.brush.removeFromParent();
       const pv = d.vehicles.find((q) => q.id === d.pushing);
       this.hud.setBrush(pv?.flip?.push ?? 0, (d.pushHelpers ?? 0) > 0 ? `Heave… (${d.pushHelpers} helping)` : "Heave…");
@@ -980,7 +980,7 @@ export class DriveSystem {
   }
 
   /**
-   * (passfix) Our body in its seat of the driver's vehicle, where src/net/remotes.ts draws passengers (seat + lift, seated
+   * Our body in its seat of the driver's vehicle, where src/net/remotes.ts draws passengers (seat + lift, seated
    * pose in src/player/avatar.ts). Runs in update() and again after the remote cars moved this frame (Net.afterRemotes),
    * so the body does not trail the car by a frame.
    */
@@ -988,7 +988,7 @@ export class DriveSystem {
     const q = this.rider;
     if (!q) return;
     const c = this.net?.rideCar(q.r.driver) ?? q.r;
-    carSeat(c, q.r.seat, RIDER); // (remotecar) the seat in the model drawn
+    carSeat(c, q.r.seat, RIDER); // the seat in the model drawn
     q.av.position.set(RIDER.x, c.y + RIDER.y + (q.r.kind === "kicksled" ? 0.35 : 0.25), RIDER.z);
     q.av.rotation.y = c.yaw - q.pyaw;
   }
@@ -1050,7 +1050,7 @@ export class DriveSystem {
       rz = -Math.sin(yaw);
     const hl = sp.len * 0.42,
       hw = sp.wid * 0.45;
-    // (banks) wheels / skis ride up onto snowbanks (same rule as the sim: sim/snowBank.ts vehicleBankRide)
+    // wheels / skis ride up onto snowbanks (same rule as the sim: sim/snowBank.ts vehicleBankRide)
     const H = (px: number, pz: number) => w.heightAt(px, pz) + (w.snowBankAt ? vehicleBankRide(kind, w.snowBankAt(px, pz)) : 0);
     const hf = H(x + fx * hl, z + fz * hl),
       hb = H(x - fx * hl, z - fz * hl);
@@ -1304,7 +1304,7 @@ export class DriveSystem {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       cam.rotateZ(roll * (drunk - 0.1) * 0.3);
     }
-    // (crash) short, subtle shake on impacts
+    // short, subtle shake on impacts
     if (this.shake > 0.005) {
       const a = this.shake * this.shake;
       cam.position.x += (Math.random() - 0.5) * a * 0.5;

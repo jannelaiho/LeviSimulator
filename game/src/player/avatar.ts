@@ -3,7 +3,7 @@
  * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
  * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
  */
-import { localFightPose } from "../combat/localPose"; // (fight2)
+import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
@@ -29,18 +29,18 @@ import {
   skiPose,
   skisOnShoulder,
   type Gait,
-} from "../npc/anim"; // (gait) Gait driver
+} from "../npc/anim"; // Gait driver
 import { snowSoftness } from "../fx/snowDepth";
-import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc) cross-country poses
+import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // cross-country poses
 import { bareLook, playerLook } from "../npc/look";
-import { playerShirt, shirtLook } from "../npc/shirt"; // (coat)
+import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
-import { peePose } from "./emotes"; // (pee)
-import { benchPose } from "./sit"; // (sit)
-import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
-import { climbPoseLocal } from "./climbPose"; // (climb)
+import { peePose } from "./emotes";
+import { benchPose } from "./sit";
+import { kickSledPose, sledRidePose } from "./ridePose";
+import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
 
 const NUM_KEYS = [
@@ -79,7 +79,7 @@ const NUM_KEYS = [
   "rootX",
   "rootZ",
   "xcSkiL",
-  "xcSkiR", // (xc)
+  "xcSkiR",
 ] as const;
 /** body-frame fields the ragdoll drives directly (no smoothing while falling) */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -160,13 +160,13 @@ export class Avatar {
   private absorbA = 0;
   private absorbT = 9;
   // gait (walkPose): distance-driven phase, smoothed ground speed / acceleration / turn rate, idle<->walk blend
-  // (gait) one shared driver (src/npc/anim.ts Gait): speed spring, turn / softness filters, distance-driven phase
+  // one shared driver (src/npc/anim.ts Gait): speed spring, turn / softness filters, distance-driven phase
   private gt: Gait = newGait();
   /** terrain height (main.ts): falls follow the slope */
   heightAt: ((x: number, z: number) => number) | null = null;
   /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
   gearOff = false;
-  /** (skistash) set by main.ts each frame: your skis are put away (owned, not on the shoulder; src/sim/skiStash.ts) */
+  /** set by main.ts each frame: your skis are put away (owned, not on the shoulder; src/sim/skiStash.ts) */
   skisAway = false;
   /** true when the pair in the player's equipment is a snowboard */
   board = false;
@@ -179,7 +179,7 @@ export class Avatar {
   fight: BrawlState | null = null;
   /** emote overlay on the target pose (src/player/wheels.ts) */
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
-  /** (throw) wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
+  /** wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   /**
    * Hand actions (src/hands): handing over, taking, eating, drinking (sips of a carried drink included), layered on
@@ -242,13 +242,13 @@ export class Avatar {
    */
   /** set by main.ts while driving / riding: the vehicle kind (null = not riding) */
   rideKind: string | null = null;
-  /** (sled) set by main.ts with rideKind: 0 = at the controls, 1 = passenger; the handlebar steer -1..1 */
+  /** set by main.ts with rideKind: 0 = at the controls, 1 = passenger; the handlebar steer -1..1 */
   rideRole = 0;
   rideSteer = 0;
   rideSpeed = 0;
-  /** (xc) set by src/player/xc.ts while on XC skis: technique, phase, sink, fatigue (null = not XC) */
+  /** set by src/player/xc.ts while on XC skis: technique, phase, sink, fatigue (null = not XC) */
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
-  private xcAnim: XcAnim = newXcAnim(); // (xc)
+  private xcAnim: XcAnim = newXcAnim();
 
   headAt(out: THREE.Vector3): THREE.Vector3 {
     out.copy(this.renderedHead);
@@ -299,13 +299,13 @@ export class Avatar {
     let rate = 14;
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
-    if (mode !== "walk") gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
+    if (mode !== "walk") gaitReset(this.gt); // re-anchor when walking resumes (no speed spike)
     if (mode === "walk") {
       // standing: relaxed (hands on hips when drunk, arms crossed when freezing)
       this.gait(p, dt);
       // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping (gait: locoPose)
       locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
-      // (gait) jumps: anticipation crouch (standing), takeoff, tuck / stride split, landing absorb, by vertical speed
+      // jumps: anticipation crouch (standing), takeoff, tuck / stride split, landing absorb, by vertical speed
       // a charging jump holds the anticipation crouch, sinking deeper as it charges
       const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
       gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
@@ -314,7 +314,7 @@ export class Avatar {
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
       if (st.hasSkis && !this.skisAway) {
         if (this.board) boardOnShoulder(t);
-        else skisOnShoulder(t); // (skistash) put away: owned, not carried
+        else skisOnShoulder(t); // put away: owned, not carried
       }
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
@@ -331,7 +331,7 @@ export class Avatar {
       t.armOutR += flail * 0.8;
       t.shL += flail * 0.45;
       t.shR += flail * 0.35;
-      if (p.climb) bankClimb(t, p.climb, time); // (banks) clambering up a snowbank
+      if (p.climb) bankClimb(t, p.climb, time); // clambering up a snowbank
       if (p.trip)
         tripStep(
           t,
@@ -344,7 +344,7 @@ export class Avatar {
       buttPose(t, p.speed, p.steer, time);
       rate = 12;
     } else if (mode === "ski" && this.xc && st.xcSkis) {
-      // (xc) cross-country technique blend (src/npc/xcAnim.ts); the cycle is already smooth: follow it closely
+      // cross-country technique blend (src/npc/xcAnim.ts); the cycle is already smooth: follow it closely
       const x = this.xc;
       xcPose(
         t,
@@ -398,22 +398,22 @@ export class Avatar {
       }
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
-      // (passfix) a passenger in a car / van / on the kick sled seat: seated like remote passengers (src/net/remotes.ts)
+      // a passenger in a car / van / on the kick sled seat: seated like remote passengers (src/net/remotes.ts)
       seatedPose(t, time, 0.9, false);
       t.crouch = 0.5;
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      // (passfix) at the wheel of a see-through car: the remote driver pose (src/net/remotes.ts), hands forward to the wheel
+      // at the wheel of a see-through car: the remote driver pose (src/net/remotes.ts), hands forward to the wheel
       seatedPose(t, time, 0.9, false);
       t.crouch = 0.5;
-      t.shL = t.shR = 0.45; // (remotecar) hands on the wheel (as src/net/remotes.ts)
+      t.shL = t.shR = 0.45; // hands on the wheel (as src/net/remotes.ts)
       t.elbowL = t.elbowR = 1.7;
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
-      kickSledPose(t, this.rideSpeed || p.speed, time); // (sled) shared with remote riders (src/player/ridePose.ts)
+      kickSledPose(t, this.rideSpeed || p.speed, time); // shared with remote riders (src/player/ridePose.ts)
       rate = 10;
     } else if (mode === "drive") {
-      // (sled) astride the snowmobile: IK onto the grips / the driver's waist (src/player/ridePose.ts)
+      // astride the snowmobile: IK onto the grips / the driver's waist (src/player/ridePose.ts)
       sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
       rate = 14;
     } else {
@@ -424,7 +424,7 @@ export class Avatar {
       benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }
-    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk); // (climb) vault / hang / pull-up (src/player/climbPose.ts)
+    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk); // vault / hang / pull-up (src/player/climbPose.ts)
 
     const h = this.hold;
     if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
@@ -451,9 +451,9 @@ export class Avatar {
       if (mode === "ski") t.poleR = 2.9;
     }
     if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
-      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj); // (guns) low ready .. shouldered
-      t.pelvisYaw += h.legYaw; // (shoot) hips and legs keep to the walking direction
-      t.torsoYaw += h.twist - h.legYaw; // (shoot) the upper body turns with the aim
+      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj); // low ready .. shouldered
+      t.pelvisYaw += h.legYaw; // hips and legs keep to the walking direction
+      t.torsoYaw += h.twist - h.legYaw; // the upper body turns with the aim
     }
     if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
       // throwing a snowball / bottle (src/player/crime.ts): wind-up, release, follow-through
@@ -507,7 +507,7 @@ export class Avatar {
         rate = Math.max(rate, 18);
       }
     }
-    // (throw) winding up / throwing what you carry (src/player/throwables.ts)
+    // winding up / throwing what you carry (src/player/throwables.ts)
     if (!fallen) {
       const tr = this.toss?.(t, mode);
       if (tr != null) rate = tr;
@@ -522,7 +522,7 @@ export class Avatar {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
       if (hr != null) rate = Math.max(rate, hr);
     }
-    if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // (pee) src/sim/pee.ts
+    if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // src/sim/pee.ts
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -542,7 +542,7 @@ export class Avatar {
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
     this.pose.expr = t.expr;
-    this.pose.xc = t.xc; // (xc)
+    this.pose.xc = t.xc;
     const hp = this.pose as HandPose;
     hp.held = ht.held;
     hp.heldL = ht.heldL;
@@ -559,7 +559,7 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead); // (coat) jacket in the narikka; hot tubs temporarily use the towel look
+    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead); // jacket in the narikka; hot tubs temporarily use the towel look
     this.batch.end();
   }
 
@@ -591,7 +591,7 @@ export class Avatar {
     this.prevDownT = b?.downT ?? 0;
     FIN.vx = p.vx;
     FIN.vz = p.vz;
-    FIN.air = crashed && !p.grounded && this.heightAt ? Math.max(0, p.y - this.heightAt(p.x, p.z)) : 0; // (liftexit) flailing on the way down off a chairlift
+    FIN.air = crashed && !p.grounded && this.heightAt ? Math.max(0, p.y - this.heightAt(p.x, p.z)) : 0; // flailing on the way down off a chairlift
     FIN.lieYaw = p.yaw;
     if (crashed) {
       FIN.back = f ? f.back : null;
@@ -621,16 +621,16 @@ export class Avatar {
    */
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
-    // (gait) the rendered (interpolated) position main.ts placed the root at, not the raw 60 Hz sim position: on a
+    // the rendered (interpolated) position main.ts placed the root at, not the raw 60 Hz sim position: on a
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
-    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0); // (banks) high knees wading a bank
+    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0); // high knees wading a bank
     gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
   }
 
   /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */
   private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
     if (b.downT > 0) return rate; // knocked down: the ragdoll poses it (fallFrame)
-    // (fight2) moves, guard, dodge, hit reactions (src/combat/localPose.ts; the old punch / haymaker / shove arms live there now)
+    // moves, guard, dodge, hit reactions (src/combat/localPose.ts; the old punch / haymaker / shove arms live there now)
     return localFightPose(t, b, time) ?? rate;
   }
 }
@@ -700,7 +700,7 @@ export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: nu
   t.headPitch -= 0.2 * k;
 }
 
-/** (banks) Clambering up a high snowbank (PlayerState.climb 0..1): bent forward, a knee driven high to kick a
+/** Clambering up a high snowbank (PlayerState.climb 0..1): bent forward, a knee driven high to kick a
  *  step, hands down on the bank in front. */
 export function bankClimb(t: Pose, k: number, time: number): void {
   const c = Math.min(1, k);

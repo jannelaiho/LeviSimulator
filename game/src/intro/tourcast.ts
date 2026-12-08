@@ -1,4 +1,4 @@
-// (intro2) The tours' moving parts for the intro, built from the tours' own models (src/tours/models.ts) and drawn
+// The tours' moving parts for the intro, built from the tours' own models (src/tours/models.ts) and drawn
 // the way src/tours/view.ts draws them (dog gait, gangline, sleigh + lantern, cargo sled), plus the bufo card foil
 // pack as it floats in the world (src/cards/index.ts packMesh). Read-only use of those modules: nothing here
 // touches the live tours or cards state.

@@ -1,5 +1,5 @@
 /**
- * (social) "A voluntary administrative fee": offering the poliisi money during the friendly chat (src/player/crime.ts
+ * "A voluntary administrative fee": offering the poliisi money during the friendly chat (src/player/crime.ts
  * talk card → sim/crime.ts policeTalk). Pure: the sim applies the result.
  *
  * The joke: Finnish poliisi are incorruptible. It almost never works and it makes things worse: an attempted-bribery

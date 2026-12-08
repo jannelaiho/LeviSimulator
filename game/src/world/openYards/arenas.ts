@@ -1,4 +1,4 @@
-// (yards) Keep-clear zones for things that pick their spot after the world has loaded by looking for open snow:
+// Keep-clear zones for things that pick their spot after the world has loaded by looking for open snow:
 // the Lumisota snowball arenas (src/snowball/fight.ts findSpots) and Santa / the snow sculptures on the square
 // (src/events/places.ts). Their finders run against World.collide, so props placed on their spots would move them.
 // The open-area dressing runs before those finders; this replays them on the same world (everything static, the

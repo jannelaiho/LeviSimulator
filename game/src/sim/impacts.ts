@@ -142,7 +142,7 @@ export function walkCollisionDownTime(speed: number): number {
 }
 
 /**
- * (deerhit) Riding a reindeer into somebody (src/drive/impacts.ts ridePeople): the skier's consequences (skiCrash's heat /
+ * Riding a reindeer into somebody (src/drive/impacts.ts ridePeople): the skier's consequences (skiCrash's heat /
  * dignity / fun for knocking a person down, a patrol more), scaled by k (a trot bump ~0.5, bowled over at the gallop 1).
  * The rider stays up (the reindeer's own spook / buck rules decide that). Not car-level heat.
  */

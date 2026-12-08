@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
-import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
+import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common"; // spawnHidden, unseenR
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
@@ -14,8 +14,8 @@ import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
-import { animalMove, NAV } from "./animalNav"; // (solid) props, fences, parked cars and trunks are solid for the herd too
-import { OUT as WALL, wallsOf } from "./walls"; // (navcol) keep the herd out of buildings
+import { animalMove, NAV } from "./animalNav"; // props, fences, parked cars and trunks are solid for the herd too
+import { OUT as WALL, wallsOf } from "./walls"; // keep the herd out of buildings
 
 const MAX_DEER = 36;
 const HERDS = 4;
@@ -128,15 +128,15 @@ interface Deer extends Body {
   scale: number;
   /** (deer crash) hit by a vehicle: stumbling, tumbling, lying stunned, getting up, limping off */
   crash: DeerCrash | null;
-  /** (hunt) shot dead (src/player/hunting.ts): stays down in the snow */
+  /** shot dead (src/player/hunting.ts): stays down in the snow */
   dead?: boolean;
-  /** (ride) taken out of the herd while the player rides it (src/player/reindeerRide.ts); the slot is not reused */
+  /** taken out of the herd while the player rides it (src/player/reindeerRide.ts); the slot is not reused */
   ridden?: boolean;
-  /** (ride) seconds left bolting away from the player (a failed mount) */
+  /** seconds left bolting away from the player (a failed mount) */
   spookT?: number;
 }
 
-/** (ride) A reindeer the player could try to mount (src/player/reindeerRide.ts). */
+/** A reindeer the player could try to mount (src/player/reindeerRide.ts). */
 export interface MountableDeer {
   ref: object;
   x: number;
@@ -334,7 +334,7 @@ export class Reindeer {
       const x = VILLAGE.x + Math.cos(a) * r.range(450, 650),
         z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
       if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
-      if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue; // (popin) not in plain view
+      if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue; // not in plain view
       const h = this.herder;
       h.active = true;
       h.cx = x;
@@ -354,20 +354,20 @@ export class Reindeer {
   private placeHerd(herd: number, cx: number, cz: number, n: number): void {
     const r = this.rng;
     for (let k = 0; k < n; k++) {
-      const d = this.deer.find((q) => !q.active && !q.ridden); // (ride) not the one being ridden
+      const d = this.deer.find((q) => !q.active && !q.ridden); // not the one being ridden
       if (!d) return;
       d.active = true;
-      d.dead = false; // (hunt)
-      d.spookT = 0; // (ride)
+      d.dead = false;
+      d.spookT = 0;
       d.herd = herd;
       d.x = cx + r.range(-7, 7);
       d.z = cz + r.range(-7, 7);
-      // (navcol) never placed inside a cabin
+      // never placed inside a cabin
       if (wallsOf(this.world).pushOut(d.x, d.z, 0.8)) {
         d.x = WALL.x;
         d.z = WALL.z;
       }
-      // (solid) nor inside a prop / fence / parked car (it used to graze standing in one)
+      // nor inside a prop / fence / parked car (it used to graze standing in one)
       P.set(d.x, 0, d.z);
       if (this.world.collide(P, 0.6) && Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
       d.y = this.world.heightAt(d.x, d.z);
@@ -401,7 +401,7 @@ export class Reindeer {
       const ang = r.next() * 6.28;
       const cx = x0 + Math.cos(ang) * 12 * side,
         cz = z0 + Math.sin(ang) * 12 * side;
-      if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue; // (popin) the herd appears out of sight
+      if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue; // the herd appears out of sight
       this.herdX[herd] = cx;
       this.herdZ[herd] = cz;
       this.placeHerd(herd, cx, cz, 3 + r.int(5));
@@ -469,7 +469,7 @@ export class Reindeer {
         if (Math.hypot(d.x - d.bx, d.z - d.bz) > 60) {
           const nx = d.bx + this.rng.range(-25, 25),
             nz = d.bz + this.rng.range(-25, 25);
-          // (popin) "out of sight" now actually checked, both where it vanishes and where it turns up; else it walks there
+          // "out of sight" now actually checked, both where it vanishes and where it turns up; else it walks there
           if (unseenR(c, d.x, d.y, d.z, 500, 1) && spawnHidden(c, nx, this.world.heightAt(nx, nz), nz, 500, 40, 1)) {
             d.x = nx;
             d.z = nz;
@@ -539,7 +539,7 @@ export class Reindeer {
       // shy: trot away from the player when very close
       const pd = Math.hypot(d.x - c.px, d.z - c.pz);
       if (d.spookT && d.spookT > 0) {
-        // (ride) bolting after a failed mount: a fast trot / gallop away from the player
+        // bolting after a failed mount: a fast trot / gallop away from the player
         d.spookT -= dt;
         d.walking = true;
         d.blocker = false;
@@ -547,19 +547,19 @@ export class Reindeer {
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
         d.t = 2;
       } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
-        // (ride) the herder's herd is used to people
+        // the herder's herd is used to people
         d.walking = true;
         d.v = 2.2;
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
         d.t = 2;
       }
       if (!d.walking) d.v = Math.max(0, d.v - dt);
-      // (solid) was a bare d.x += …: now kept out of props / fences / parked cars / trunks, turning along what it meets
+      // was a bare d.x += …: now kept out of props / fences / parked cars / trunks, turning along what it meets
       if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
         const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
         d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
       }
-      // (navcol) buildings are solid: slide along the wall and turn along it (a herd target behind a cabin moves out)
+      // buildings are solid: slide along the wall and turn along it (a herd target behind a cabin moves out)
       if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
         d.x = WALL.x;
         d.z = WALL.z;
@@ -673,7 +673,7 @@ export class Reindeer {
   }
 
   /**
-   * (hunt) Shot dead (src/player/hunting.ts via src/npc/index.ts deerKill): knocked off its feet if it is still up,
+   * Shot dead (src/player/hunting.ts via src/npc/index.ts deerKill): knocked off its feet if it is still up,
    * then it never gets up again. (fx, fz) = the shot's direction. False if b isn't one of ours / already dead.
    */
   kill(b: object, fx: number, fz: number, time = 0): boolean {
@@ -692,7 +692,7 @@ export class Reindeer {
 
   // ---------------------------------------------------------------- (ride) the player rides one (src/player/reindeerRide.ts)
 
-  /** (ride) The standing reindeer nearest (x, z) within r (calves too small to carry anyone are skipped). */
+  /** The standing reindeer nearest (x, z) within r (calves too small to carry anyone are skipped). */
   mountable(x: number, z: number, r: number): MountableDeer | null {
     let best: Deer | null = null,
       bd = r * r;
@@ -717,7 +717,7 @@ export class Reindeer {
     };
   }
 
-  /** (ride) Take it out of the herd (it is drawn under the rider meanwhile). False if it is gone / down. */
+  /** Take it out of the herd (it is drawn under the rider meanwhile). False if it is gone / down. */
   take(ref: object): boolean {
     const d = ref as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead || d.ridden) return false;
@@ -729,7 +729,7 @@ export class Reindeer {
     return true;
   }
 
-  /** (ride) Back into the herd where the ride ended; spook > 0 = it bolts for that many seconds. */
+  /** Back into the herd where the ride ended; spook > 0 = it bolts for that many seconds. */
   release(ref: object, x: number, z: number, yaw: number, v: number, spook: number): void {
     const d = ref as Deer;
     if (!this.deer.includes(d)) return;
@@ -754,7 +754,7 @@ export class Reindeer {
   }
 
   /**
-   * (ride) A reindeer ridden away from another herd (the forest herder's, once his scene is over) joins the roads'
+   * A reindeer ridden away from another herd (the forest herder's, once his scene is over) joins the roads'
    * herds here: a free slot as a herd of its own where the ride ended. False if every slot is in use.
    */
   adopt(x: number, z: number, yaw: number, scale: number, tint: number, spook: number): boolean {
@@ -774,7 +774,7 @@ export class Reindeer {
     return true;
   }
 
-  /** (ride) A failed mount: it bolts for a few seconds and says what it thinks. */
+  /** A failed mount: it bolts for a few seconds and says what it thinks. */
   spook(ref: object, secs: number): void {
     const d = ref as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead) return;
@@ -952,7 +952,7 @@ export class Reindeer {
         cr.foldF = cr.foldH = side ? 0.15 : 1;
         const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
         cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
-        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6; // (hunt) dead: the head stays down
+        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6; // dead: the head stays down
         if (d.dead) cr.foldH = side ? 0.15 : 1;
         d.phase += dt * 0.5;
         if (cr.t >= cr.dur && !d.dead) {
@@ -1170,12 +1170,12 @@ export class Reindeer {
   }
 }
 
-/** (forest) the reindeer meshes (body / head / leg, vertex-coloured, faces -z) for the herder's herd in src/npc/forestLife.ts */
+/** the reindeer meshes (body / head / leg, vertex-coloured, faces -z) for the herder's herd in src/npc/forestLife.ts */
 export function reindeerGeometries(): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; leg: THREE.BufferGeometry } {
   return { body: bodyGeo(), head: headGeo(), leg: legGeo() };
 }
 
-/** (ride) a herd tint by index (MountableDeer.tint; 0..4), for the ridden reindeer drawn under the rider */
+/** a herd tint by index (MountableDeer.tint; 0..4), for the ridden reindeer drawn under the rider */
 export function reindeerTint(i: number): THREE.Color {
   return TINTS[Math.max(0, Math.min(TINTS.length - 1, i | 0))];
 }

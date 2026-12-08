@@ -1,6 +1,6 @@
 // Touch smoke test: Chromium with an iPhone 13 landscape profile: touch UI comes up (html.touch.phone, on-screen buttons),
 // the intro skips, the player stands in the village.
-// (touch3) then the per-mode layouts with real (CDP) touches: the on-foot thumb arc, driving with the GAS / BRAKE pedals
+// then the per-mode layouts with real (CDP) touches: the on-foot thumb arc, driving with the GAS / BRAKE pedals
 // while the stick steers, the reindeer layout (GALLOP), a minigame pad (karaoke lanes + Flee needs a hold).
 import { chromium, devices } from "playwright";
 import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep, simWait } from "../lib.mjs";
@@ -203,7 +203,7 @@ try {
     await sleep(700);
     if (await page.evaluate(() => window.__levi.ride.riding)) {
       check((await layoutOk("reindeer")) === "mount", "mounted layout");
-      check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown"); // (deerhit) the reindeer jumps
+      check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown"); // the reindeer jumps
       await page.evaluate(() => {
         const L = window.__levi;
         L.ride.ride.v = 0;

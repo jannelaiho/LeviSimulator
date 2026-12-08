@@ -1,5 +1,5 @@
 /**
- * (outgames) Mölkky on a snowy pitch near the village square, against two locals who are always there.
+ * Mölkky on a snowy pitch near the village square, against two locals who are always there.
  *
  * Real rules (simplified to one game): 12 numbered birch pins in the standard formation 3.5 m from the
  * throwing line (molkkaari). Throw the mölkky underarm: one pin down = its number, several = how many fell.
@@ -20,8 +20,8 @@ import { idlePose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
-import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
-import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
+import { aimMul } from "../sim/progress"; // Mölkky skill
+import { addThinPole } from "../world/thinSolids"; // sign post + fire basket block a walker
 import { pitchGround } from "./molkkyGround";
 import {
   clearOfPins,
@@ -291,7 +291,7 @@ export class Molkky implements Minigame {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
     post.position.set(bx, gy + 0.6, bz);
     this.group.add(sign, post);
-    addThinPole(bx, bz, 0.06, "molkkySign", true); // (solid2)
+    addThinPole(bx, bz, 0.06, "molkkySign", true);
     this.signAt = { x: bx, z: bz };
     const lx = s.x - s.dx * 1.2 - rx * 2,
       lz = s.z - s.dz * 1.2 - rz * 2;
@@ -306,7 +306,7 @@ export class Molkky implements Minigame {
     const light = new THREE.PointLight(0xffa050, 7, 14, 1.6);
     light.position.set(lx, ly + 1.3, lz);
     this.group.add(basket, leg, flame, light);
-    addThinPole(lx, lz, 0.25, undefined, true); // (solid2)
+    addThinPole(lx, lz, 0.25, undefined, true);
     // two locals who always fancy a game, standing to the side of the line
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
@@ -350,18 +350,18 @@ export class Molkky implements Minigame {
   private near(s: SimState): boolean {
     const st = this.site;
     const p = s.player;
-    const sg = this.signAt; // (solid2) the sign says "E to play": reading it counts as being at the court
+    const sg = this.signAt; // the sign says "E to play": reading it counts as being at the court
     return !!st && !s.interior && p.mode === "walk" && (Math.hypot(st.x - p.x, st.z - p.z) < COURT_REACH || (!!sg && Math.hypot(sg.x - p.x, sg.z - p.z) < 2.2));
   }
 
-  /** (solid2) where the scoreboard sign stands */
+  /** where the scoreboard sign stands */
   private signAt: { x: number; z: number } | null = null;
 
   private registerActions(): void {
     registerAction({
       id: "outgames:molkky",
       priority: PRIORITY.talk - 4,
-      focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
+      focus: "static", // walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => (this.active || !this.near(s) ? null : "Play mölkky with Kaija & Pentti"),
       run: (s) => this.openPick(s),
     });
@@ -429,7 +429,7 @@ export class Molkky implements Minigame {
     this.ui.el.classList.remove("show");
     this.stick.visible = this.arcDots.visible = this.ring.visible = false;
     this.c.rig.dist = 6;
-    this.c.rig.focus = null; // (molkky)
+    this.c.rig.focus = null;
     this.keys.clear();
     if (this.site) this.resetPins();
   }
@@ -522,7 +522,7 @@ export class Molkky implements Minigame {
     return (lo + hi) / 2;
   }
 
-  /** (molkky) camera focus: the middle of the standing pins (all pins if none stand) */
+  /** camera focus: the middle of the standing pins (all pins if none stand) */
   private readonly focusV = new THREE.Vector3();
   private pinFocus(): THREE.Vector3 | null {
     const up = this.pins.filter((p) => p.up);
@@ -543,7 +543,7 @@ export class Molkky implements Minigame {
     const dr = s.stats.intox / 100;
     const exact = this.debugExact;
     this.debugExact = false;
-    const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky")); // (profiles) steadier with skill
+    const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky")); // steadier with skill
     const pw = clamp(this.power + (exact ? 0 : gauss() * (0.015 + dr * 0.05)), 0, 1);
     this.throwFrom(yaw, pw, this.hand(this.baseYaw() + this.aim, new THREE.Vector3()));
     this.c.commands.push({ type: "teleport", x: s.player.x, z: s.player.z, yaw: this.baseYaw() + this.aim });
@@ -832,7 +832,7 @@ export class Molkky implements Minigame {
           this.c.commands.push({ type: "teleport", x: p.x, z: p.z, yaw });
         }
         this.c.rig.yaw = yaw; // camera behind the throw
-        this.c.rig.focus = this.pinFocus(); // (molkky) over the shoulder, looking at the pins
+        this.c.rig.focus = this.pinFocus(); // over the shoulder, looking at the pins
         this.drawArc(yaw + this.wobble());
         break;
       }

@@ -1,4 +1,4 @@
-// (organic) Roadside details that make rural Lapland roads read as lived-in: plough marker poles
+// Roadside details that make rural Lapland roads read as lived-in: plough marker poles
 // ("aurausviitta": slim orange-red sticks with a reflective band, every ~50 m on both sides of roads outside
 // the built-up area) and the odd snow-buried roadside boulder. Merged per 450 m chunk, hidden by distance.
 import * as THREE from "three";

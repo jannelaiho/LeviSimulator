@@ -1,5 +1,5 @@
 /**
- * (vehicles) Shared vehicle shapes for the drivable models (src/drive/models.ts), traffic (src/npc/vehicles.ts) and
+ * Shared vehicle shapes for the drivable models (src/drive/models.ts), traffic (src/npc/vehicles.ts) and
  * parked props (src/world/props.ts): bevelled extruded side profiles with wheel arches and tumblehome, glass panes,
  * pillars, door seams, lights, mirrors, Finnish-style plates, roof rails / ski boxes, snow and road slush.
  * All procedural (no external assets). Front = -z, ground at y = 0, metres. Dimensions follow sim/vehicle.ts VEHICLE_SPECS.
@@ -118,11 +118,11 @@ export interface VShape {
   beacons: { x: number; y: number; z: number; w: number; h: number; d: number; color: number }[];
   /** main head / tail lamp centres (pushed slightly outwards) for the low-tier glow sprites */
   lamps: { x: number; y: number; z: number; tail: boolean }[];
-  /** (vehicles) body footprint [half width (W / 2), front reach (-z), rear reach (+z)] from the model - for spacing */
+  /** body footprint [half width (W / 2), front reach (-z), rear reach (+z)] from the model - for spacing */
   foot?: [number, number, number];
-  /** (passfix) see-through cabins only: height of the seat base (the hollow cabin's seat backs start here), so riders sit at it */
+  /** see-through cabins only: height of the seat base (the hollow cabin's seat backs start here), so riders sit at it */
   seatY?: number;
-  /** (remotecar) see-through cabins only: local z (+ = rear) of the front / rear seat backs (hollowCabin seatZ / rearZ) */
+  /** see-through cabins only: local z (+ = rear) of the front / rear seat backs (hollowCabin seatZ / rearZ) */
   seatZ?: readonly [number, number];
   /** car-like kinds: the side profile the body was extruded from, for things that must follow the body */
   body?: BodyProfile;
@@ -543,7 +543,7 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
   // number plates
   plateParts(b, 0, s.bumperY, fz - 0.06, -1);
   plateParts(b, 0, s.plateR[0], s.plateR[1], 1);
-  // (vehicles) cars: extras by variant - plain / roof rails + tow hook / rails + bars + ski box; mud flaps on all
+  // cars: extras by variant - plain / roof rails + tow hook / rails + bars + ski box; mud flaps on all
   const extra = Math.floor(variant / N_CAR_STYLES) % 3;
   const style = variant % N_CAR_STYLES;
   if (kind === "car" && !lowDetail)
@@ -633,7 +633,7 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   b.add("trim", new THREE.TorusGeometry(0.16, 0.018, 5, 14).rotateX(-0.45).translate(-0.38, belt + 0.22, A[0] + 0.58));
   const seatZ = A[0] + 0.95;
   const rearZ = Math.min(seatZ + 0.85, zr - 0.12);
-  // (vehicles) seats sit low enough for the headrests to clear the roof (they used to poke through on every car)
+  // seats sit low enough for the headrests to clear the roof (they used to poke through on every car)
   const sy = belt + Math.min(0, Bp[1] - 0.1 - (belt + 0.69));
   for (const sx of [-0.4, 0.4]) {
     b.add(
@@ -1031,7 +1031,7 @@ function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
   let s: CarSpec;
   const sp = kind === "car" ? STYLE_P[variant % N_CAR_STYLES] : undefined;
   if (sp)
-    s = styleSpec(sp); // (vehicles) car body styles
+    s = styleSpec(sp); // car body styles
   else if (kind === "car") {
     // boxy Nordic estate ("Volvoo 245")
     const L = 4.4,
@@ -1862,14 +1862,14 @@ function plowShape(): { b: B; L: number; W: number } {
 
 // ---------------------------------------------------------------- public
 /** Deterministic look variant from a paint colour (the same parked car and taken car agree). */
-/** (vehicles) footprint of a drivable kind in a colour (cars: the style follows the paint, see carVariant) */
+/** footprint of a drivable kind in a colour (cars: the style follows the paint, see carVariant) */
 export function shapeFoot(kind: string, color: string): [number, number, number] {
   const k = (["car", "taxi", "van", "police", "pickup", "snowmobile", "snowcat", "bus", "plow"] as string[]).includes(kind) ? (kind as ShapeKind) : null;
   if (!k) return [0.3, 0.9, 0.9]; // kick sled
   return vehicleShape(k, k === "car" ? carVariant(color) : 1).foot!;
 }
 /**
- * (vehicles) A paint colour close to `hex` whose look variant (carVariant % N_CAR_VARIANTS) is `want`: the car's
+ * A paint colour close to `hex` whose look variant (carVariant % N_CAR_VARIANTS) is `want`: the car's
  * style travels with its colour, so a parked / traffic car and the same car once taken always agree - and every
  * client derives the same thing. Flips only the low 3 bits of each channel (invisible).
  */
@@ -1891,7 +1891,7 @@ export function carVariant(color: string): number {
 const shapeCache = new Map<string, VShape>();
 /** Build (cached) a vehicle shape. Parts are shared: clone before mutating. */
 export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape {
-  const v = kind === "car" ? variant % N_CAR_VARIANTS : 1; // (vehicles) 8 body styles x 3 extras
+  const v = kind === "car" ? variant % N_CAR_VARIANTS : 1; // 8 body styles x 3 extras
   const key = kind + v + (low ? "L" : "");
   const hit = shapeCache.get(key);
   if (hit) return hit;
@@ -1906,7 +1906,7 @@ export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape 
       if (bb.max.y > 0.12) {
         z0 = Math.min(z0, bb.min.z);
         z1 = Math.max(z1, bb.max.z);
-      } // (vehicles) footprint (skip flat ground bits)
+      } // footprint (skip flat ground bits)
     }
     sh.foot = [sh.W / 2, -z0, z1];
     for (const p of sh.parts) {
@@ -1976,8 +1976,8 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
       lamps: [],
     };
     if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) {
-      out.seatY = Math.min(A[1], Bp[1] - 0.79); // (passfix) = hollowCabin's seat base `sy`
-      // (remotecar) = hollowCabin's seatZ / rearZ, so riders sit against the seat backs this model really has
+      out.seatY = Math.min(A[1], Bp[1] - 0.79); // = hollowCabin's seat base `sy`
+      // = hollowCabin's seatZ / rearZ, so riders sit against the seat backs this model really has
       const zEnd = Math.max(...s.cabin.map((q) => q[0])),
         zr = (s.rearWin ? s.rearWin[1][0] : zEnd) - 0.08,
         sz = A[0] + 0.95;
@@ -2246,7 +2246,7 @@ let lastDark = -1;
  * bloom. `dark` 0 day .. 1 night. Cheap; call every frame from the traffic and the drive system.
  */
 /**
- * (vehicles) 0 = day .. 1 = night for vehicle lamps, the same curve as the sky (src/render/index.ts setHour):
+ * 0 = day .. 1 = night for vehicle lamps, the same curve as the sky (src/render/index.ts setHour):
  * full day 10:12-13:48, full night before 07:36 / after 16:24. (Lamps used to ramp on from 12:45 and hit full
  * night brightness at 15:15 - in daylight - so every car looked lit.)
  */
@@ -2255,7 +2255,7 @@ export function skyNight(hour: number): number {
   const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
   return 1 - x * x * (3 - 2 * x);
 }
-/** (vehicles) colour scale of an unlit (MeshBasic) lamp lens that is OFF: follows the scene light so it doesn't glow at night */
+/** colour scale of an unlit (MeshBasic) lamp lens that is OFF: follows the scene light so it doesn't glow at night */
 export const lensOff = (dark: number): number => 0.72 - 0.62 * dark;
 export function vehicleLighting(dark: number): void {
   ensureEnv();
@@ -2264,7 +2264,7 @@ export function vehicleLighting(dark: number): void {
   VMAT.shiny.reflectivity = 0.3 * (1 - 0.8 * dark);
   VMAT.glass.reflectivity = 0.32 * (1 - 0.8 * dark);
   for (const m of paints) m.reflectivity = 0.06 * (1 - 0.9 * dark);
-  VMAT.light.color.setScalar(0.8 + 2.8 * dark); // (vehicles) day: subtle running lights; night: blooms (threshold 3.5)
+  VMAT.light.color.setScalar(0.8 + 2.8 * dark); // day: subtle running lights; night: blooms (threshold 3.5)
 }
 export const vehicleDark = (): number => Math.max(0, lastDark);
 

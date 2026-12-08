@@ -11,7 +11,7 @@ interface LiftSpec {
   gap: number; // half distance between up and down lines (m)
   speed: number; // m/s
   spacing: number; // distance between carriers (m)
-  carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null; // (looks) bubble = chair with a bubble shell
+  carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null; // bubble = chair with a bubble shell
   surface: boolean;
 }
 
@@ -33,7 +33,7 @@ function specFor(t: LiftType): LiftSpec {
   }
 }
 
-/** (looks) Per-lift looks from the audit (D1, D2, D9): bubble chairs (tint), cabin groups, tower count. */
+/** Per-lift looks from the audit (D1, D2, D9): bubble chairs (tint), cabin groups, tower count. */
 const LIFT_LOOKS: Record<string, { bubble?: string; groups?: [number, number]; towers?: number }> = {
   "Levi West": { bubble: "#3f7fc4" },
   "South tuolihissi": { bubble: "#4a4f57" },
@@ -73,8 +73,8 @@ interface LiftRuntime {
   carrierStart: number; // first instance index in the carrier mesh
   carrierCount: number;
   offset: number; // loop position of carrier 0
-  groups?: [number, number]; // (looks) [groups, cabins per group]: cabins bunched, groups evenly round the loop
-  tint?: string; // (looks) bubble tint
+  groups?: [number, number]; // [groups, cabins per group]: cabins bunched, groups evenly round the loop
+  tint?: string; // bubble tint
 }
 
 /** Ground track of a lift resampled every STEP metres: [x, z, groundY] triples. */
@@ -135,7 +135,7 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Flo
   const per = Math.round(60 / STEP);
   const towers: number[] = [0];
   if (towerCount > 0)
-    for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1))); // (looks) fixed count
+    for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1))); // fixed count
   else for (let i = per; i < n - per / 2; i += per) towers.push(i);
   towers.push(n - 1);
   const minClear = spec.cable * 0.55;
@@ -238,8 +238,8 @@ function chairGeo(): THREE.BufferGeometry {
 function gondolaGeo(): THREE.BufferGeometry {
   return merge([
     colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333"),
-    colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"), // (looks) dark cabins (audit D1)
-    colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"), // (looks) tinted glass band
+    colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"), // dark cabins (audit D1)
+    colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"), // tinted glass band
     colored(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
   ]);
 }
@@ -284,7 +284,7 @@ export class Lifts {
 
     for (const data of f.lifts) {
       if (data.points.length < 2) continue;
-      const look = LIFT_LOOKS[data.name ?? ""]; // (looks)
+      const look = LIFT_LOOKS[data.name ?? ""];
       const spec = { ...specFor(data.type) };
       if (look?.bubble && spec.carrier === "chair") spec.carrier = "bubble";
       const upTrack = groundTrack(data.points, hf, spec.gap);
@@ -463,7 +463,7 @@ export class Lifts {
       this.carriers.set(k, im);
       this.group.add(im);
     }
-    // (looks) bubble shells over the bubble chairs: tinted, see-through; static usage so src/npc/riders.ts (which takes
+    // bubble shells over the bubble chairs: tinted, see-through; static usage so src/npc/riders.ts (which takes
     // dynamic instanced meshes as carriers) does not count them as chairs; matrices follow the chairs every frame
     if (counts.bubble) {
       const shellGeo = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
@@ -488,7 +488,7 @@ export class Lifts {
   }
 
   private stationMat: THREE.MeshLambertMaterial;
-  private shell: THREE.InstancedMesh | null = null; // (looks)
+  private shell: THREE.InstancedMesh | null = null;
 
   private dirAt(track: number[], i: number): THREE.Vector3 {
     const n = track.length / 3;
@@ -520,7 +520,7 @@ export class Lifts {
       const loop = L * 2;
       const surface = rt.spec.surface;
       for (let k = 0; k < rt.carrierCount; k++) {
-        const g = rt.groups; // (looks) cabin groups: evenly round the loop, cabins 3.5 m apart inside a group
+        const g = rt.groups; // cabin groups: evenly round the loop, cabins 3.5 m apart inside a group
         let s = (rt.offset + this.time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
         const line = goingUp ? rt.up : rt.down;
@@ -533,11 +533,11 @@ export class Lifts {
         this.q.setFromEuler(this.e);
         this.m.compose(this.tmp, this.q, this.one);
         im.setMatrixAt(rt.carrierStart + k, this.m);
-        if (this.shell && rt.spec.carrier === "bubble") this.shell.setMatrixAt(rt.carrierStart + k, this.m); // (looks)
+        if (this.shell && rt.spec.carrier === "bubble") this.shell.setMatrixAt(rt.carrierStart + k, this.m);
         (im.userData.up as Uint8Array)[rt.carrierStart + k] = goingUp ? 1 : 0;
       }
       im.instanceMatrix.needsUpdate = true;
     }
-    if (this.shell) this.shell.instanceMatrix.needsUpdate = true; // (looks)
+    if (this.shell) this.shell.instanceMatrix.needsUpdate = true;
   }
 }

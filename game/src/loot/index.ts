@@ -1,5 +1,5 @@
 /**
- * (loot) Things to find around the world (sim side: src/loot/sim.ts, data: src/loot/defs.ts, spots: src/loot/spots.ts).
+ * Things to find around the world (sim side: src/loot/sim.ts, data: src/loot/defs.ts, spots: src/loot/spots.ts).
  *
  *  - Spots come from the world data (fires, cabins, bars, lift huts, lakes, roadsides, rental, roofs, forest);
  *    what lies where is seeded by room + world day, so everyone in a room sees the same things in the same places.
@@ -504,7 +504,7 @@ export class LootGlue {
       if (!it) continue;
       const def = POCKET[it.id];
       const left = def.uses > 1 ? ` · ${it.n} left` : "";
-      // (wheelkeys) grouped wheel: food together, the sled with the skis, the rest falls into Pockets
+      // grouped wheel: food together, the sled with the skis, the rest falls into Pockets
       const group = it.id === "thermos" || it.id === "sausage" || it.id === "pulla" ? "food" : it.id === "sled" ? "skis" : undefined;
       if (it.id === "headlamp")
         out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", sub: "pocket", run: () => this.cmd({ a: "lamp" }) });

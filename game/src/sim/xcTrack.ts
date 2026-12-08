@@ -1,5 +1,5 @@
 /**
- * (xc) Cross-country ski track network (latu): the OSM `type: "nordic"` pistes, smoothed and resampled, with a
+ * Cross-country ski track network (latu): the OSM `type: "nordic"` pistes, smoothed and resampled, with a
  * spatial grid for "which track am I on" queries. Pure data, no three.js: the sim (sim/xc.ts), the track renderer
  * (world/xcTracks.ts), the NPC skiers (npc/xcSkiers.ts) and the maps all read the same layout, so the grooves you
  * see are the grooves that steer you.
@@ -8,7 +8,7 @@
  *   wide trail:   |  skate lane  u -HW..UC-0.65  | classic pair centred on UC (two grooves at UC ± GAUGE) |
  *   narrow trail: classic pair centred on u = 0, no skate lane.
  */
-import { Obstacles, routeTrail } from "./xcRoute"; // (xc) trail routing around the village
+import { Obstacles, routeTrail } from "./xcRoute"; // trail routing around the village
 import type { Pt, WorldFeatures } from "../types";
 
 /** half width of a wide (classic + skate) / narrow (classic only) trail, m */
@@ -27,7 +27,7 @@ const STEP = 4;
 const CELL = 40;
 /** lit trails: named "valaistu" (lit), or within this distance of the village */
 const LIT_NEAR = 680;
-/** (xc) playable area: the world's invisible wall is at meta.size / 2 - 25 = 2675 m (world/queries.ts); trails are clipped a bit inside it */
+/** playable area: the world's invisible wall is at meta.size / 2 - 25 = 2675 m (world/queries.ts); trails are clipped a bit inside it */
 const XC_EDGE = 2660;
 export const VILLAGE: Pt = [-1433, -1826];
 
@@ -107,12 +107,12 @@ export function xcNet(f: WorldFeatures): XcNet {
   return n;
 }
 
-/** (xc) the trails exactly as OSM draws them (no rerouting): for the routing audit / tests */
+/** the trails exactly as OSM draws them (no rerouting): for the routing audit / tests */
 export function xcNetRaw(f: WorldFeatures): XcNet {
   return build(f, false);
 }
 const OBS = new WeakMap<WorldFeatures, Obstacles>();
-/** (xc) buildings / roads / pistes / lift stations the trails keep clear of (cached) */
+/** buildings / roads / pistes / lift stations the trails keep clear of (cached) */
 export function xcObstacles(f: WorldFeatures): Obstacles {
   let o = OBS.get(f);
   if (!o) OBS.set(f, (o = new Obstacles(f)));
@@ -191,7 +191,7 @@ function build(f: WorldFeatures, route = true): XcNet {
     const r0 = resampleTrail(sm);
     if (!r0 || r0.len < 30) continue;
     const wide0 = r0.len >= WIDE_MIN_LEN;
-    // (xc) keep the corridor clear of buildings / roads / pistes / lifts (src/sim/xcRoute.ts): reroute or cut
+    // keep the corridor clear of buildings / roads / pistes / lifts (src/sim/xcRoute.ts): reroute or cut
     const pieces: Pt[][] = obs ? routeTrail(obs, r0.pts, wide0 ? HW_WIDE : HW_NARROW, STEP) : [r0.pts];
     pieces.forEach((pc, k) => {
       const r = resampleTrail(pc);
@@ -363,7 +363,7 @@ function build(f: WorldFeatures, route = true): XcNet {
     const d0 = Math.hypot(t.xs[0] - VILLAGE[0], t.zs[0] - VILLAGE[1]);
     const d1 = Math.hypot(t.xs[n] - VILLAGE[0], t.zs[n] - VILLAGE[1]);
     const dir = d0 <= d1 ? 1 : -1;
-    // (xc) start in the open: off the end, clear of roads / car parks (the start area wants room round it)
+    // start in the open: off the end, clear of roads / car parks (the start area wants room round it)
     const P0 = { x: 0, z: 0, tx: 0, tz: 0 };
     let inset = 6;
     if (obs)
@@ -409,7 +409,7 @@ function build(f: WorldFeatures, route = true): XcNet {
     const lx = fz,
       lz = -fx; // left = -(right) = -(-fz, fx)
     kota = { x: x + lx * 14 - fx * 6, z: z + lz * 14 - fz * 6, yaw };
-    // (xc) an open spot: off every trail corridor, clear of buildings / roads / pistes (try left, then right, nearer
+    // an open spot: off every trail corridor, clear of buildings / roads / pistes (try left, then right, nearer
     // or further and a little along)
     if (obs) {
       const H = {} as XcHit;
@@ -454,7 +454,7 @@ function build(f: WorldFeatures, route = true): XcNet {
     // beside the trail, 8 m in, facing back out along it
     const bx = h.x + h.tx * 8 - h.tz * (h.hw + 1.6),
       bz = h.z + h.tz * 8 + h.tx * (h.hw + 1.6);
-    if (obs && !obs.spotClear(bx, bz, 1)) continue; // (xc) not on a road / in a car park
+    if (obs && !obs.spotClear(bx, bz, 1)) continue; // not on a road / in a car park
     boards.push({ x: bx, z: bz, yaw: Math.atan2(h.tx, h.tz) });
   }
 

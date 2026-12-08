@@ -1,5 +1,5 @@
 /**
- * (achv) The achievement catalogue: plain data, no DOM, no three.js.
+ * The achievement catalogue: plain data, no DOM, no three.js.
  *
  * Every achievement reads ONE metric (src/achievements/metrics.ts says where each metric comes from) and is earned when
  * the metric reaches its threshold. Tiered ones have up to three thresholds (bronze / silver / gold); each tier is
@@ -26,7 +26,7 @@ export type Group =
   | "Tours"
   | "Collecting"
   | "Multiplayer"
-  | "Frostagram" // (frosta)
+  | "Frostagram"
   | "Secrets";
 
 export const GROUPS: Group[] = [
@@ -43,7 +43,7 @@ export const GROUPS: Group[] = [
   "Multiplayer",
   "Frostagram",
   "Secrets",
-]; // (frosta) Frostagram
+]; // Frostagram
 
 /** What a tier hands over when claimed in the app. */
 export interface Reward {

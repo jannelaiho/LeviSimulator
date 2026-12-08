@@ -1,4 +1,4 @@
-// (sled) sledhill, part 1 of 5: take a toboggan from the rack (E; on the wire), sit at the top of a lane (E), push
+// sledhill, part 1 of 5: take a toboggan from the rack (E; on the wire), sit at the top of a lane (E), push
 // off (W): through the speed trap at a sane speed, stops in the run-out, you stand up with the sled; heels in (S)
 // is slower.
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;

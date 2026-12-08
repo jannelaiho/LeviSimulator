@@ -1,5 +1,5 @@
 /**
- * (guide) The one table behind "Visit Sirkka": every activity a visitor can do, grouped like a tourist-office
+ * The one table behind "Visit Sirkka": every activity a visitor can do, grouped like a tourist-office
  * brochure. A new activity = one entry. Entries whose feature flag is off hide themselves (`on: false`).
  *
  * Positions are computed at runtime from the same sources the features use (venues, tour sites, minigame sites…),
@@ -58,7 +58,7 @@ export interface GuideCtx {
   fightSpot: Pos | null;
   crime: CrimeSpots | null;
   fireworks: Pos | null;
-  /** (guide) Kokoustila Poro's street door (src/interiors/meetroom.ts) */
+  /** Kokoustila Poro's street door (src/interiors/meetroom.ts) */
   meet: Pos | null;
   online: boolean;
   /** an achievement earned (any tier) by the character being played */
@@ -296,7 +296,7 @@ export const ENTRIES: GuideEntry[] = [
     done: (c) => c.ach("drive") || c.ach("snowmobile") || c.ach("kicksled"),
   },
   {
-    // (loot) findable items (src/loot)
+    // findable items (src/loot)
     id: "loot",
     group: "wild",
     icon: "🔦",
@@ -606,7 +606,7 @@ export const ENTRIES: GuideEntry[] = [
     app: { id: "scores", label: "Open Kunniataulu" },
   },
   {
-    // (guide) the meeting room
+    // the meeting room
     id: "meet",
     group: "players",
     icon: "📊",
@@ -619,7 +619,7 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.meet,
   },
   {
-    // (guide) voice: shown whenever VOICE_ENABLED is on (live), hidden in builds where it is off
+    // voice: shown whenever VOICE_ENABLED is on (live), hidden in builds where it is off
     id: "voice",
     group: "players",
     icon: "🎙",
@@ -633,7 +633,6 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => c.online,
   },
   {
-    // (guide)
     id: "calls",
     group: "players",
     icon: "📞",

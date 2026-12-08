@@ -54,6 +54,7 @@ export class XcGlue {
   constructor(private o: XcGlueOpts) {
     this.net = xcNet(o.world.features);
     this.skiers = new XcSkiers(o.world);
+    o.npcs.setXcPlayerCollision(this.skiers);
     o.npcs.extras.push(this.skiers.update);
     const st = document.createElement("style");
     st.textContent = CSS;
@@ -127,7 +128,7 @@ export class XcGlue {
     sp.x = p.x;
     sp.z = p.z;
     sp.v = p.speed;
-    sp.xc = on;
+    sp.solid = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed");
     const r = x?.race;
     const c = this.net.course;
     const rv = this.skiers.race;

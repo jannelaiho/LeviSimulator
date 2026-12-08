@@ -72,6 +72,11 @@ const MOOSE_PANIC = ["HIRVI!", "Moose! Back off!", "Don't poke the moose!"];
 
 /** pushPlayer with the NPCs' bodies left out */
 const NO_BODIES: readonly Body[] = [];
+interface XcPlayerCollision {
+  readonly remote: Float64Array;
+  readonly remoteSpeed: Float32Array;
+  remoteN: number;
+}
 
 export class NpcSystem {
   readonly root = new THREE.Group();
@@ -89,6 +94,7 @@ export class NpcSystem {
     return this.ctx.bodies;
   }
   private skiers: Skiers;
+  private xcPlayers: XcPlayerCollision | null = null;
   private riders: LiftRiders;
   private vehicles: Vehicles;
   /** the poliisi on the ground: vans + officers chasing on foot (src/npc/police.ts) */
@@ -455,6 +461,12 @@ export class NpcSystem {
   /** (skicol) NPC downhill skiers: hits on the local player (takeHits) and remote players to avoid (remote / remoteN), for src/drive/impacts.ts */
   get skierCol(): Skiers {
     return this.skiers;
+  }
+  setXcPlayerCollision(collision: XcPlayerCollision): void {
+    this.xcPlayers = collision;
+  }
+  get xcPlayerCollision(): XcPlayerCollision | null {
+    return this.xcPlayers;
   }
 
   /** Everything a car / skier can hit: people, kids, reindeer (incl. moving skiers). Not vehicles. */

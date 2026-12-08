@@ -10,11 +10,12 @@ import { makeLook } from "./look";
 import { Rng } from "./rng";
 import { lodFor, unseen, type Ctx } from "./common";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "./xcAnim";
-import { xcNet, type XcNet } from "../sim/xcTrack";
+import { xcNet, type XcNet, type XcTrail } from "../sim/xcTrack";
 import { BUDGET } from "../render/budget";
 
 type Kind = "local" | "tourist" | "pappa";
 interface Sk {
+  id: number;
   on: boolean;
   kind: Kind;
   skate: boolean;
@@ -47,6 +48,7 @@ const PAPPA_PASSED = ["Pappa Pertti: Hyvä, hyvä! …the wax, it's the wax.", "
 const P = { x: 0, z: 0, tx: 0, tz: 0 };
 const POSE = newPose();
 const SUITS = ["#d81b2b", "#1b4fd8", "#f2c200", "#111111", "#0aa36b", "#ff5a1f", "#ffffff"].map((c) => new THREE.Color(c));
+const PLAYER_CLEAR_M = 0.9;
 
 export interface XcRaceView {
   pappa: boolean;
@@ -66,17 +68,21 @@ export class XcSkiers {
   /** set by src/player/xc.ts: race state for Pappa */
   race: XcRaceView = { pappa: false, pappaD: -1, playerD: 0 };
   private pappaAhead = 0;
-  /** player x/z/speed + whether they're on XC skis (for "Latu!") */
-  player = { x: 0, z: 0, v: 0, xc: false };
+  /** player x/z/speed and whether the visible avatar is a solid obstacle */
+  player = { x: 0, z: 0, v: 0, solid: false };
+  /** remote player obstacles, filled by the drive impacts' existing remote scan */
+  readonly remote = new Float64Array(64);
+  readonly remoteSpeed = new Float32Array(32);
+  remoteN = 0;
 
   constructor(private world: World) {
     this.net = xcNet(world.features);
     const n = BUDGET.on ? 5 : 10;
-    for (let i = 0; i < n; i++) this.list.push(this.make("tourist"));
-    this.pappa = this.make("pappa");
+    for (let i = 0; i < n; i++) this.list.push(this.make("tourist", i));
+    this.pappa = this.make("pappa", -1);
   }
 
-  private make(kind: Kind): Sk {
+  private make(kind: Kind, id = -1): Sk {
     const r = this.rng;
     const look = makeLook(r, kind === "tourist" ? "ski" : "local");
     if (kind !== "tourist") {
@@ -93,6 +99,7 @@ export class XcSkiers {
       }
     }
     return {
+      id,
       on: false,
       kind,
       skate: false,
@@ -220,14 +227,28 @@ export class XcSkiers {
     const along = dx * fx + dz * fz;
     const side = Math.abs(dx * -fz + dz * fx);
     sk.sayT -= dt;
-    if (this.player.xc && along > 0 && along < 14 && side < 1.6 && sk.v > this.player.v + 0.6) {
-      if (sk.sayT <= 0 && along < 11) {
+    let obstacle = this.player.solid && along > 0 && along < 14 && side < 1.6;
+    let obstacleAlong = obstacle ? along : Infinity;
+    let obstacleSpeed = this.player.v;
+    for (let i = 0; i < this.remoteN; i++) {
+      const rx = this.remote[i * 2] - sk.x;
+      const rz = this.remote[i * 2 + 1] - sk.z;
+      const ra = rx * fx + rz * fz;
+      const rs = Math.abs(rx * -fz + rz * fx);
+      if (ra > 0 && ra < 14 && ra < obstacleAlong && rs < 1.6) {
+        obstacle = true;
+        obstacleAlong = ra;
+        obstacleSpeed = this.remoteSpeed[i];
+      }
+    }
+    if (obstacle) {
+      if (sk.sayT <= 0 && obstacleAlong < 11) {
         sk.sayT = 18;
         c.say(this.rng.pick(LATU), sk.x, sk.y + 1.9, sk.z, true, sk.kind === "local" ? "Local skier" : "Skier");
       }
       // pass on the other side of the trail
       sk.passT = 3;
-      if (along < 4) target = Math.min(target, this.player.v + 0.3);
+      if (obstacleAlong < 4 && sk.v > obstacleSpeed + 0.3) target = Math.min(target, obstacleSpeed + 0.3);
     }
     if (sk.passT > 0) {
       sk.passT -= dt;
@@ -269,8 +290,24 @@ export class XcSkiers {
     this.net.pointAt(sk.trail, sk.s, P);
     sk.x = P.x - P.tz * sk.u;
     sk.z = P.z + P.tx * sk.u;
+    const t = this.net.trails[sk.trail];
+    if (this.player.solid) this.separate(sk, t, this.player.x, this.player.z);
+    for (let i = 0; i < this.remoteN; i++) this.separate(sk, t, this.remote[i * 2], this.remote[i * 2 + 1]);
     sk.y = this.world.heightAt(sk.x, sk.z);
     sk.yaw = Math.atan2(-P.tx * sk.dir, -P.tz * sk.dir);
+  }
+
+  private separate(sk: Sk, t: XcTrail, playerX: number, playerZ: number): void {
+    const dx = sk.x - playerX;
+    const dz = sk.z - playerZ;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= PLAYER_CLEAR_M * PLAYER_CLEAR_M) return;
+    const side = dx * -P.tz + dz * P.tx;
+    const sign = Math.abs(side) > 0.05 ? Math.sign(side) : sk.uWant >= t.uc ? 1 : -1;
+    const push = PLAYER_CLEAR_M - Math.sqrt(Math.max(d2, 1e-8));
+    sk.u = Math.max(-t.hw + 0.15, Math.min(t.hw - 0.15, sk.u + sign * push));
+    sk.x = P.x - P.tz * sk.u;
+    sk.z = P.z + P.tx * sk.u;
   }
 
   private movePappa(c: Ctx, dt: number): void {
@@ -327,11 +364,34 @@ export class XcSkiers {
   }
 
   /** debug / tests: active skiers */
-  get active(): { kind: Kind; x: number; z: number; v: number; tech: number }[] {
-    return this.list.filter((s) => s.on).map((s) => ({ kind: s.kind, x: s.x, z: s.z, v: s.v, tech: s.tech }));
+  get active(): { id: number; kind: Kind; x: number; z: number; v: number; tech: number }[] {
+    return this.list.filter((s) => s.on).map((s) => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, v: s.v, tech: s.tech }));
+  }
+  /** test hook: a clear, straight point on a narrow or wide trail */
+  testPassPoint(wide = false): { trail: number; s: number; dir: number; x: number; z: number; yaw: number } | null {
+    const before = { x: 0, z: 0, tx: 0, tz: 0 };
+    const after = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (let trail = 0; trail < this.net.trails.length; trail++) {
+      const t = this.net.trails[trail];
+      if (t.wide !== wide || t.len < 80) continue;
+      for (let s = 20; s <= t.len - 20; s += 20) {
+        this.net.pointAt(trail, s - 8, before);
+        this.net.pointAt(trail, s + 8, after);
+        if (before.tx * after.tx + before.tz * after.tz < 0.9995) continue;
+        return {
+          trail,
+          s,
+          dir: 1,
+          x: before.x + (after.x - before.x) * 0.5 - after.tz * t.uc,
+          z: before.z + (after.z - before.z) * 0.5 + after.tx * t.uc,
+          yaw: Math.atan2(-after.tx, -after.tz),
+        };
+      }
+    }
+    return null;
   }
   /** test hook: put a fast local on the player's trail, `back` m behind them */
-  spawnBehind(trail: number, s: number, dir: number, back: number): void {
+  spawnBehind(trail: number, s: number, dir: number, back: number): number {
     const sk = this.list.find((q) => !q.on) ?? this.list[0];
     sk.on = true;
     sk.kind = "local";
@@ -344,5 +404,6 @@ export class XcSkiers {
     sk.uWant = sk.u = this.laneU(sk);
     sk.sayT = 0;
     this.place(sk);
+    return sk.id;
   }
 }

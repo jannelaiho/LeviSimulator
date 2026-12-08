@@ -82,6 +82,7 @@ import {
   SHOTSKI_QID, // (shotski)
   validLook,
   validParked,
+  releaseParked,
   PARK_KEEP,
   PARK_RANGE_CM,
   PARK_RATE,
@@ -134,6 +135,8 @@ interface Attachment {
   ft?: string;
   /** (stats) when this page session joined (ms), for the anonymous session-length buckets */
   jt?: number;
+  /** prop cars this connection currently owns on the wire */
+  pk?: number[];
   /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
   sp?: StatsSnap;
   /** the things lying about in the room (DropTable.snapshot), stashed on one socket so they survive hibernation */
@@ -264,7 +267,21 @@ export class Room extends DurableObject<Env> {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
       // (netsync) parked cars knocked about in this room (forget after a day)
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
-      for (const e of pk) if (Array.isArray(e) && Date.now() - e[0] < 86_400_000) this.parked.set(e[1], e);
+      const owned = new Set<number>();
+      for (const c of this.conns.values()) for (const propId of c.a.pk ?? []) owned.add(propId);
+      let changed = false;
+      for (const e of pk) {
+        if (!Array.isArray(e) || Date.now() - e[0] >= 86_400_000) continue;
+        let entry = e;
+        let pose = e.slice(1) as WireParked;
+        if (pose[8] & PK.taken && !owned.has(pose[0])) {
+          pose = releaseParked(pose);
+          changed = true;
+          entry = [e[0], ...pose];
+        }
+        this.parked.set(pose[0], entry);
+      }
+      if (changed) void ctx.storage.put("parked", [...this.parked.values()]);
     });
   }
 
@@ -572,8 +589,32 @@ export class Room extends DurableObject<Env> {
             oldT = Infinity;
           for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
           this.parked.delete(oldK);
+          for (const [ownerWs, owner] of this.conns) {
+            if (!owner.a.pk?.includes(oldK)) continue;
+            owner.a.pk = owner.a.pk.filter((id) => id !== oldK);
+            if (!owner.a.pk.length) delete owner.a.pk;
+            try {
+              ownerWs.serializeAttachment(owner.a);
+            } catch {
+              /* closed */
+            }
+          }
         }
         this.parked.set(pk[0], [now, ...pk]);
+        for (const [otherWs, other] of this.conns) {
+          if (!other.a.pk?.includes(pk[0])) continue;
+          other.a.pk = other.a.pk.filter((id) => id !== pk[0]);
+          if (!other.a.pk.length) delete other.a.pk;
+          if (otherWs !== ws) {
+            try {
+              otherWs.serializeAttachment(other.a);
+            } catch {
+              /* closed */
+            }
+          }
+        }
+        if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
+        ws.serializeAttachment(c.a);
         if (!(pk[8] & PK.moving)) this.saveParked();
         this.st.f("park"); // (stats)
         this.broadcast(["K", c.a.id, ...pk], ws);
@@ -720,11 +761,11 @@ export class Room extends DurableObject<Env> {
     // (mpsync) reconnect: the same page session may still have a stale socket here (the old connection died without
     // a close reaching us). Drop that ghost quietly and give the player their old id and nick back.
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number] } | null = null; // (stats) jt
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = null; // (stats) jt
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
-          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out };
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out, pk: o.a.pk };
           this.conns.delete(w2);
           if (w2 === this.dpHolder) this.dpHolder = null; // the table is stashed again on a live socket below
           try {
@@ -752,6 +793,7 @@ export class Room extends DurableObject<Env> {
       c.a.s = ghost.s;
       c.a.out = ghost.out;
       c.a.rx = ghost.rx;
+      c.a.pk = ghost.pk;
     }
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
@@ -817,6 +859,22 @@ export class Room extends DurableObject<Env> {
   private leave(ws: WebSocket): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
+    for (const propId of c?.a.pk ?? []) {
+      const parked = this.parked.get(propId);
+      if (!parked || !(parked[9] & PK.taken)) continue;
+      let owned = false;
+      for (const other of this.conns.values()) {
+        if (other.a.pk?.includes(propId)) {
+          owned = true;
+          break;
+        }
+      }
+      if (owned) continue;
+      const pose = releaseParked(parked.slice(1) as WireParked);
+      this.parked.set(propId, [Date.now(), ...pose]);
+      this.saveParked();
+      this.broadcast(["K", c?.a.id ?? 0, ...pose]);
+    }
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // (voice) forget pairs, revoke the TURN credential ("l" tells the others)
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
     if (c && c.a.id > 0) this.st.leave(c.a.jt, c.a.tok); // (stats)

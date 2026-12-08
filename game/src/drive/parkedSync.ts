@@ -37,6 +37,8 @@ interface Track {
   /** remote pose we are easing towards (null = ours / at rest) */
   target: WireParked | null;
   wakeAt: number;
+  /** remote driver whose taken pose currently hides this prop */
+  owner?: number;
   /** (carfix) we told the room we are driving this prop car (PK.taken sent, its "left here" pose not yet) */
   driving?: boolean;
 }
@@ -86,7 +88,8 @@ export class ParkedSync {
     private drive: DriveSystem,
   ) {
     // id 0 = the room's memory on join: that alarm went off long ago
-    net.onParked = (id, p) => this.receive(id === 0 ? (p.map((n, i) => (i === 8 ? n & ~PK.alarm : n)) as WireParked) : p);
+    net.onParked = (id, p) => this.receive(id, id === 0 ? (p.map((n, i) => (i === 8 ? n & ~PK.alarm : n)) as WireParked) : p);
+    net.onParkedLeave = (id) => this.release(id);
   }
 
   private track(propId: number): Track {
@@ -95,18 +98,30 @@ export class ParkedSync {
     return t;
   }
 
-  private receive(p: WireParked): void {
+  private receive(owner: number, p: WireParked): void {
     this.stats.recv++;
     const t = this.track(p[0]);
     t.key = keyOf(p);
     // (carfix) someone else is driving it: no parked copy here (dropped in update) until they leave it somewhere
     if (p[8] & PK.taken) {
       this.drive.netTaken.add(p[0]);
+      t.owner = owner || undefined;
       t.target = null;
       return;
     }
     this.drive.netTaken.delete(p[0]);
+    t.owner = undefined;
     t.target = p;
+  }
+
+  private release(owner: number): void {
+    for (const [propId, t] of this.tracks) {
+      if (t.owner !== owner) continue;
+      this.drive.netTaken.delete(propId);
+      t.owner = undefined;
+      t.target = null;
+      t.key = "";
+    }
   }
 
   update(s: SimState, dt: number): void {

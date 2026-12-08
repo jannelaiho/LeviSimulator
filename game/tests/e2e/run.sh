@@ -61,6 +61,7 @@ tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs
 social         low  social.mjs
 meetup         low  meetup.mjs
+vehicle-visibility low vehicle-visibility.mjs
 radio          low  radio.mjs
 climb2-top     low  climb2-top.mjs
 roofstairs     low  roofstairs.mjs

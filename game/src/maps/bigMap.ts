@@ -421,6 +421,10 @@ export class BigMap {
     hits: number;
     /** full base-canvas rasterizations since this page opened */
     baseDraws: number;
+    /** the complete tile band currently on screen, and the sharp band it is settling towards */
+    tileBand: number;
+    wantedBand: number;
+    tilesComplete: boolean;
     tiles: number;
     night: boolean;
     hop: string | null;
@@ -442,6 +446,9 @@ export class BigMap {
       picked: p?.name ?? null,
       hits: this.hits,
       baseDraws: this.baseDraws,
+      tileBand: this.tiles.visibleBandIndex,
+      wantedBand: this.tiles.bandFor(v.mpp / this.pr, this.base.width, this.base.height),
+      tilesComplete: this.tiles.visibleBandComplete,
       tiles: this.tiles.held,
       night: this.tiles.night,
       hop: p?.hop?.id ?? null,

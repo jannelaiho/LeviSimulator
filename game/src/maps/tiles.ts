@@ -36,6 +36,9 @@ export class MapTiles {
   private cap = capFor();
   /** tiles drawn so far (for the debug handle) */
   drawn = 0;
+  /** the one band currently published to a view */
+  private visibleBand = -1;
+  private visibleComplete = false;
 
   constructor(private world: World) {
     this.data = buildMapData(world.features, world.meta.size);
@@ -105,10 +108,35 @@ export class MapTiles {
 
   /**
    * Draw the base of a north-up view into c: centre (cx, cz), devMpp metres per canvas pixel, W × H canvas
-   * pixels. At most `budget` missing tiles are drawn; the rest borrow a coarser tile. True = every tile was sharp.
+   * pixels. At most `budget` missing requested tiles are prepared while one complete coarser band stays visible.
+   * True = every requested tile was ready and the view changed detail bands only once.
    */
   drawView(c: CanvasRenderingContext2D, cx: number, cz: number, devMpp: number, W: number, H: number, budget: number): boolean {
-    const band = pickBand(BANDS, devMpp);
+    const band = this.bandFor(devMpp, W, H);
+    if (this.prepareBand(cx, cz, devMpp, W, H, band, budget)) {
+      this.visibleComplete = this.drawBand(c, cx, cz, devMpp, W, H, band);
+      this.visibleBand = band;
+      return this.visibleComplete;
+    }
+
+    let fallback = -1;
+    for (let b = band + 1; b < BANDS.length; b++) {
+      if (this.prepareBand(cx, cz, devMpp, W, H, b, 0)) {
+        fallback = b;
+        break;
+      }
+    }
+    if (fallback < 0) {
+      fallback = Math.min(band + 1, BANDS.length - 1);
+      // The finest available fallback is painted in one pass so a cold view never publishes a patchwork.
+      this.prepareBand(cx, cz, devMpp, W, H, fallback, Number.POSITIVE_INFINITY);
+    }
+    this.visibleComplete = this.drawBand(c, cx, cz, devMpp, W, H, fallback);
+    this.visibleBand = fallback;
+    return false;
+  }
+
+  private prepareBand(cx: number, cz: number, devMpp: number, W: number, H: number, band: number, budget: number): boolean {
     const span = TILE_PX * BANDS[band];
     const o = -this.data.half;
     const n = Math.ceil(this.data.size / span);
@@ -118,37 +146,53 @@ export class MapTiles {
       iz0 = Math.max(0, Math.floor((wz0 - o) / span));
     const ix1 = Math.min(n - 1, Math.floor((wx0 + W * devMpp - o) / span)),
       iz1 = Math.min(n - 1, Math.floor((wz0 + H * devMpp - o) / span));
-    let sharp = true;
+    let ready = true;
+    for (let iz = iz0; iz <= iz1; iz++) {
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const before = this.drawn;
+        if (!this.tile(band, ix, iz, budget > 0)) ready = false;
+        if (this.drawn !== before) budget--;
+      }
+    }
+    return ready;
+  }
+
+  private drawBand(c: CanvasRenderingContext2D, cx: number, cz: number, devMpp: number, W: number, H: number, band: number): boolean {
+    const span = TILE_PX * BANDS[band];
+    const o = -this.data.half;
+    const n = Math.ceil(this.data.size / span);
+    const wx0 = cx - (W / 2) * devMpp,
+      wz0 = cz - (H / 2) * devMpp;
+    const ix0 = Math.max(0, Math.floor((wx0 - o) / span)),
+      iz0 = Math.max(0, Math.floor((wz0 - o) / span));
+    const ix1 = Math.min(n - 1, Math.floor((wx0 + W * devMpp - o) / span)),
+      iz1 = Math.min(n - 1, Math.floor((wz0 + H * devMpp - o) / span));
     c.imageSmoothingEnabled = true;
-    for (let iz = iz0; iz <= iz1; iz++)
+    let complete = true;
+    for (let iz = iz0; iz <= iz1; iz++) {
       for (let ix = ix0; ix <= ix1; ix++) {
         const tx = o + ix * span,
           tz = o + iz * span;
+        const tile = this.tile(band, ix, iz, false);
+        if (!tile) {
+          complete = false;
+          continue;
+        }
         const dx0 = Math.floor((tx - wx0) / devMpp),
           dy0 = Math.floor((tz - wz0) / devMpp);
         const dx1 = Math.ceil((tx + span - wx0) / devMpp),
           dy1 = Math.ceil((tz + span - wz0) / devMpp);
-        const before = this.drawn;
-        let t = this.tile(band, ix, iz, budget > 0);
-        if (this.drawn !== before) budget--;
-        if (t) {
-          c.drawImage(t, dx0, dy0, dx1 - dx0, dy1 - dy0);
-          continue;
-        }
-        sharp = false;
-        // borrow from the nearest coarser band that has (or cheaply gets) the tile
-        for (let b = band + 1; b < BANDS.length; b++) {
-          const cs = TILE_PX * BANDS[b];
-          const jx = Math.floor((tx - o) / cs),
-            jz = Math.floor((tz - o) / cs);
-          t = this.tile(b, jx, jz, b === BANDS.length - 1);
-          if (!t) continue;
-          const k = TILE_PX / cs;
-          c.drawImage(t, (tx - o - jx * cs) * k, (tz - o - jz * cs) * k, span * k, span * k, dx0, dy0, dx1 - dx0, dy1 - dy0);
-          break;
-        }
+        c.drawImage(tile, dx0, dy0, dx1 - dx0, dy1 - dy0);
       }
-    return sharp;
+    }
+    return complete;
+  }
+
+  private maxTileCount(devMpp: number, W: number, H: number, band: number): number {
+    const span = TILE_PX * BANDS[band];
+    const across = Math.ceil((W * devMpp) / span) + 1;
+    const down = Math.ceil((H * devMpp) / span) + 1;
+    return across * down;
   }
 
   /** Free tiles beyond the few the minimap needs (the big map closed). */
@@ -185,6 +229,27 @@ export class MapTiles {
     let n = 0;
     for (const t of this.tiles) if (t) n++;
     return n;
+  }
+
+  /** the one band used for the last published view */
+  get visibleBandIndex(): number {
+    return this.visibleBand;
+  }
+
+  /** whether the last published band covered every tile in its viewport */
+  get visibleBandComplete(): boolean {
+    return this.visibleComplete;
+  }
+
+  /** the sharpest useful band that can keep its complete fallback in the cache */
+  bandFor(devMpp: number, W: number, H: number): number {
+    const first = pickBand(BANDS, devMpp);
+    for (let b = first; b < BANDS.length; b++) {
+      const next = b + 1;
+      const fallback = next < BANDS.length ? this.maxTileCount(devMpp, W, H, next) : 0;
+      if (this.maxTileCount(devMpp, W, H, b) + fallback <= this.cap) return b;
+    }
+    return BANDS.length - 1;
   }
 }
 

@@ -500,9 +500,9 @@ export class ForestDressing {
         const s = 0.5 + r * r * 1.6;
         this.put(out, K.Sapling, x, z, r * 6.28, s * (0.8 + r * 0.4), s, s * (0.8 + r * 0.4), 0, -0.08);
       });
-    for (let i = 0; i < 2; i++)
-      tryPut(K.Mound, 0.15 + woods * 0.3 + fell * 0.5, 0.6, (x, z, r) => {
-        const s = 0.35 + r * 0.9;
+    for (let i = 0; i < 3; i++)
+      tryPut(K.Mound, 0.18 + woods * 0.36 + fell * 0.5, 0.6, (x, z, r) => {
+        const s = 0.45 + r * 0.95;
         this.put(out, K.Mound, x, z, r * 6.28, s, s * (0.7 + r * 0.4), s * (0.8 + r * 0.5), 0.8, -0.05);
       });
     tryPut(K.Log, woods * 0.28 * (1 - fell), 1.2, (x, z, r) => {

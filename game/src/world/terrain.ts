@@ -158,20 +158,24 @@ if (uHiDetail > 0.5 && dist < 320.0) {
   float trod = clamp(max(max(yt, pm), plaza) * hk * (1.0 - sh), 0.0, 1.0);
   if (trod > 0.0) {
     col = mix(col, col * vec3(0.9, 0.9, 0.915) * (0.94 + 0.12 * nz(wp / 2.7)), trod * 0.85);
-    // soft footprints: one rotated oval per 0.45 m cell, about half the cells used, faded when sub-pixel
-    vec2 fq = wp / 0.45;
+    // Paired boot dents are sparse and share a local direction, so busy snow reads as a trodden
+    // route without revealing the square sampling grid.
+    vec2 fq = wp / 0.76;
     vec2 fc = floor(fq);
     float fh = hsh(fc + 17.0);
     float fa = hsh(fc + 5.3) * 6.2832;
-    vec2 fd = fract(fq) - (vec2(hsh(fc + 3.1), hsh(fc + 7.7)) * 0.36 + 0.32);
+    vec2 fd = fract(fq) - 0.5 - (vec2(hsh(fc + 3.1), hsh(fc + 7.7)) - 0.5) * 0.18;
     fd = mat2(cos(fa), sin(fa), -sin(fa), cos(fa)) * fd;
-    float fel = length(fd / vec2(0.24, 0.12));
+    float stepSide = hsh(fc + 21.7) > 0.5 ? 0.07 : -0.07;
+    float felA = length((fd - vec2(-stepSide, 0.13)) / vec2(0.12, 0.2));
+    float felB = length((fd - vec2(stepSide, -0.16)) / vec2(0.12, 0.2));
+    float fel = min(felA, felB);
     float faa = (1.0 - smoothstep(0.08, 0.2, fwidth(fq.x) + fwidth(fq.y))) * nearF;
-    float fon = step(0.45, fh) * smoothstep(0.3, 0.55, nz(wp / 3.3) * 0.7 + trod * 0.5) * faa * trod;
+    float fon = smoothstep(0.63, 0.84, fh) * smoothstep(0.38, 0.68, nz(wp / 3.3) * 0.7 + trod * 0.5) * faa * trod;
     float dent = (1.0 - smoothstep(0.55, 1.0, fel)) * fon;
     float rim = smoothstep(0.85, 1.05, fel) * (1.0 - smoothstep(1.05, 1.35, fel)) * fon;
-    col *= 1.0 - dent * 0.11 + rim * 0.04;
-    surfN.xz += fd * dent * 1.4 * (1.0 - fel);
+    col *= 1.0 - dent * 0.13 + rim * 0.045;
+    surfN.xz += fd * dent * 1.1 * (1.0 - fel);
     // grey-brown grit carried in on boots near doors and in the busiest spots
     float dirt = smoothstep(0.72, 0.84, nz(wp / 0.5) * 0.6 + nz(wp / 5.0) * 0.4) * smoothstep(0.55, 0.9, trod) * nearF;
     col = mix(col, vec3(0.36, 0.33, 0.3), dirt * 0.3);
@@ -212,11 +216,19 @@ float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
 float fe = smoothstep(0.3, 0.4, fr + (nz(wp / 7.0) - 0.5) * 0.3 + (n3 - 0.5) * 0.06);
 float under = fe * off * (1.0 - smoothstep(0.1, 0.5, yard));
 float well = smoothstep(0.62, 0.8, nz(wp / 4.3) * 0.7 + nz(wp / 1.3) * 0.3) * under;
-col *= 1.0 - under * (0.16 + 0.14 * n1) - well * 0.18;
+float forestDrift = smoothstep(0.35, 0.78, nz(wp / 11.0) * 0.6 + nz(wp / 2.8 + 0.27) * 0.4);
+vec2 forestTilt = vec2(nz(wp / 4.7 + 0.17), nz(wp / 4.7 + 0.63)) - 0.5;
+col *= 1.0 - under * (0.1 + 0.12 * n1) - well * 0.2;
+col = mix(col, col * vec3(0.78, 0.88, 1.04), under * (well * 0.55 + (1.0 - forestDrift) * 0.12));
+col *= 1.0 + under * (forestDrift - 0.5) * 0.08;
+surfN.xz += forestTilt * under * (0.8 + 0.55 * nearF);
 float litter = smoothstep(0.78, 0.84, nz(wp / 0.41) * 0.6 + nz(wp / 1.7) * 0.4) * nearF * under;
 col = mix(col, vec3(0.17, 0.13, 0.09), litter * 0.55);
+// building yards: trampled, greyer snow around houses
+float yt = smoothstep(0.08, 0.45, yard + (n3 - 0.5) * 0.25) * off;
+float village = uHiSquare.z > 0.0 ? 1.0 - smoothstep(180.0, 320.0, length(wp - uHiSquare.xy)) : 0.0;
 // open snow: soft powder undulations and fine wind ripples
-float open = off * (1.0 - fe);
+float open = off * (1.0 - fe) * (1.0 - yt) * (1.0 - village);
 surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 + 0.5 * under) * (0.4 + 0.6 * nearF);
 {
   vec2 wd = normalize(vec2(0.8, 0.6) + (vec2(nz(wp / 37.0), nz(wp / 37.0 + 0.5)) - 0.5) * 0.8);
@@ -224,10 +236,13 @@ surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 
   float rip = sin(rp) * (1.0 - smoothstep(0.12, 0.35, fwidth(rp) / 6.2832)) * smoothstep(0.35, 0.6, nz(wp / 19.0));
   surfN.xz += wd * rip * 0.16 * open * nearF;
 }
-// building yards: trampled, greyer snow around houses
-float yt = smoothstep(0.08, 0.45, yard + (n3 - 0.5) * 0.25) * off;
-col = mix(col, col * vec3(0.86, 0.86, 0.88) * (0.92 + 0.16 * nz(wp / 0.9)), yt);
-surfN.xz = mix(surfN.xz, (vec2(nz(wp / 0.8), nz(wp / 0.8 + 0.5)) - 0.5) * 0.5 * nearF, yt);
+float packed = smoothstep(0.35, 0.76, nz(wp / 3.6) * 0.6 + n3 * 0.4);
+float crust = smoothstep(0.58, 0.82, nz(wp / 0.62) * 0.7 + nz(wp / 2.1 + 0.4) * 0.3);
+vec3 yardCol = col * vec3(0.85, 0.87, 0.9) * (0.91 + 0.16 * nz(wp / 0.9));
+yardCol = mix(yardCol, yardCol * vec3(0.88, 0.95, 1.08), packed * 0.36);
+col = mix(col, yardCol * (0.97 + crust * 0.05), yt);
+vec2 yardTilt = (vec2(nz(wp / 5.8 + 0.13), nz(wp / 5.8 + 0.67)) - 0.5) * (0.2 + crust * 0.08) * nearF;
+surfN.xz = mix(surfN.xz, yardTilt, yt);
 // ---- deep powder off-piste (tracks): long soft wind drifts lit by their slope, blue light in the hollows
 float deepP = off * (1.0 - yt) * (1.0 - smoothstep(0.0, 0.3, fpath)) * (1.0 - smoothstep(0.1, 0.4, slope));
 if (deepP > 0.0) {
@@ -391,7 +406,7 @@ function terrainMaterial(
         .replace(
           "#include <common>",
           `#include <common>
-uniform sampler2D uHeight, uDetail, uSurf;
+uniform sampler2D uHeight, uDetail, uSurf, uYard;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR;
 ${HEIGHT_GLSL}`,
@@ -413,7 +428,8 @@ float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, edgeD);
 // small undulations (a few cm) so the snow is not perfectly planar between height samples
 float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
-micro *= 1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a));
+float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
+micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));
 vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph), dW.y);
 vWN = objectNormal;`,
         )

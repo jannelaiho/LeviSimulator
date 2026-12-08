@@ -22,7 +22,7 @@ const ok = (condition, message) => {
   console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
   if (!condition) bad++;
 };
-const venue = (id, kind, x) => ({ id, name: id, kind, x, z: 0, door: [x, -x] });
+const venue = (id, kind, x) => ({ id, name: id, kind, x: x - 6, z: -x + 8, door: [x, -x] });
 const drinking = [venue("bar", "bar", 10), venue("club", "club", 20), venue("restaurant", "restaurant", 30)];
 const other = [venue("hotel", "hotel", 40), venue("shop", "shop", 50), venue("rental", "rental", 60), venue("sauna", "sauna", 70)];
 const world = (venues) => ({
@@ -43,7 +43,13 @@ const wake = (seed, venues = [...other, ...drinking]) => {
   stepBlackout(s, world(venues), BLACKOUT_FADE);
   return s;
 };
-const nearDrinkingDoor = (p) => drinking.some((v) => p.x === v.door[0] + 3 && p.z === v.door[1] + 3);
+const nearDrinkingDoor = (p) =>
+  drinking.some((v) => {
+    const dx = v.door[0] - v.x;
+    const dz = v.door[1] - v.z;
+    const distance = Math.hypot(dx, dz);
+    return Math.abs(p.x - (v.door[0] + (dx / distance) * 3)) < 1e-9 && Math.abs(p.z - (v.door[1] + (dz / distance) * 3)) < 1e-9;
+  });
 
 for (let seed = 1; seed <= 32; seed++) {
   ok(nearDrinkingDoor(wake(seed).player), `seed ${seed} wakes by a drinking venue`);

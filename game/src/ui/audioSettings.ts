@@ -24,6 +24,7 @@ html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:cal
 .snd-panel select{background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
 .snd-panel option{background:var(--ink);color:var(--paper)}
 .snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}
+.snd-version{margin:-4px 0 8px;color:var(--muted);font-size:11px}
 .snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--plate);
   padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}
 .snd-flash.show{opacity:1}
@@ -131,6 +132,11 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     `<h4>Sound & settings</h4>` +
     rows.map(([k, l]) => `<label>${l}<input type="range" min="0" max="100" step="1" data-k="${k}"></label>`).join("") +
     `<label>Mute<input type="checkbox" data-k="muted"></label><div class="extra"></div>`;
+  const releaseVersion = import.meta.env.VITE_RELEASE_VERSION?.trim();
+  const version = document.createElement("div");
+  version.className = "snd-version";
+  version.textContent = releaseVersion ? `Version ${releaseVersion}` : "Unreleased build";
+  panel.querySelector("h4")?.after(version);
 
   const sync = (s: AudioSettings) => {
     for (const [k] of rows) (panel.querySelector(`[data-k=${k}]`) as HTMLInputElement).value = String(Math.round((s[k] as number) * 100));

@@ -7,7 +7,7 @@
  *  - E (the context-action registry, so touch works): "Pick up a frozen pike". Weapons go in your hand as an
  *    ordinary improvised weapon (crime.weapon: swing, durability, heat, Q to put down, throw); small things go in
  *    your pockets (POCKET_MAX, shown as equipment-wheel slots); a card pack goes straight to the album; a flare
- *    pistol joins your guns with one flare.
+ *    pistols and hunting guns join your gun inventory with spare ammunition; flare pistols carry a found flare.
  *  - Taking one tells the room over the quest relay (src/loot/net.ts): it vanishes for everyone until the next day.
  *  - Pocket things: food / thermos / hand warmers / the wallet's cash / the ski pass are sim commands; the
  *    headlamp (a pool of light ahead; others see it through LAMP_BIT in the state flags), binoculars (the scope zoom),
@@ -31,7 +31,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Avatar } from "../player/avatar";
 import type { Wheels, EquipSlot } from "../player/wheels";
 import type { SwingKind } from "../sim/brawl";
-import { WEAPONS, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
+import { WEAPONS, isGun, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { weaponModel, restAt } from "../player/weaponView";
 import { throwVelocity } from "../player/throwArc";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -337,7 +337,14 @@ export class LootGlue {
     const kind: LootKind = t.k === "spot" ? t.st.kind : t.d.kind;
     const owner = t.k === "spot" ? t.st.owner : t.d.extra;
     const L: LootState | undefined = s.loot;
-    if (isWeaponId(kind)) {
+    if (isGun(kind)) {
+      if (s.crime?.guns?.[kind] !== undefined) {
+        this.o.toast(`You already have ${WEAPONS[kind].a}.`);
+        return true;
+      }
+      this.cmd({ a: "gun", id: kind });
+      audio.play("clack", null, { gain: 0.6 });
+    } else if (isWeaponId(kind)) {
       if (s.carry?.hand && s.carry.hand.sips > 0) {
         this.o.toast("Your hands are full of drink. Finish it (or put it down) first.");
         return true;
@@ -394,7 +401,7 @@ export class LootGlue {
   private kindOf(code: number): LootKind | null {
     if (code >= POCKET_CODE) return POCKET_IDS[code - POCKET_CODE] ?? null;
     const w = weaponAt(code);
-    return w && (isLootWeapon(w) || w === "pole" || w === "shovel") && w !== "pebble" ? w : null;
+    return w && (isGun(w) || isLootWeapon(w) || w === "pole" || w === "shovel") && w !== "pebble" ? w : null;
   }
   private leave(d: Drop): void {
     this.drops.push(d);
@@ -704,4 +711,8 @@ const FOUND: Partial<Record<WeaponId, string>> = {
   slingshot: "A slingshot and a pocketful of pebbles. Every kid's dream, every window's nightmare.",
   pole: "A lone ski pole stuck in the snow. Now it's your ski pole.",
   shovel: "A snow shovel left by the road. Driveways around the village pay for shovelling.",
+  rifle: "A hunting rifle in a worn case. The serial number is hidden under a sticker.",
+  shotgun: "A pump shotgun leaning against the wall. Someone left in a hurry.",
+  pistol: "A small pistol under a dust cover. No one seems to have written down who lost it.",
+  flaregun: "An orange flare pistol with a flare still inside.",
 };

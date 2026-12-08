@@ -8,7 +8,7 @@
  * weapon field and the server's WEAPON_MAX stop at the pistol, so other players see e.g. a ski pole where you
  * hold a hockey stick, and their PvP knock strength comes from that look-alike (strengths match by design).
  */
-import type { WeaponDef, WeaponId } from "../combat/weapons";
+import type { GunId, WeaponDef, WeaponId } from "../combat/weapons";
 import type { ThrowDef } from "../player/throwProps";
 
 export const LOOT_WEAPON_IDS = ["hockey", "pan", "pike", "log", "cone", "auger", "mug", "ice", "slingshot", "pebble"] as const;
@@ -303,7 +303,7 @@ export const WALLET_OWNERS: readonly { role: string; label: string; name: string
   { role: "partier", label: "party animal", name: "Jani" },
 ];
 
-export type LootKind = LootWeaponId | "pole" | "shovel" | PocketId | "cards" | "flare";
+export type LootKind = LootWeaponId | GunId | "pole" | "shovel" | PocketId | "cards" | "flare";
 
 export type SpotCat = "fire" | "cabin" | "bar" | "lift" | "top" | "ice" | "road" | "rental" | "roof" | "forest" | "door";
 
@@ -317,6 +317,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["thermos", 2],
       ["pulla", 2],
       ["warmers", 1],
+      ["flaregun", 1],
     ],
   },
   cabin: {
@@ -329,6 +330,8 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["headlamp", 1],
       ["mug", 1],
       ["firecrackers", 1],
+      ["pistol", 1],
+      ["shotgun", 1],
     ],
   },
   bar: {
@@ -341,6 +344,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["pulla", 1],
       ["cone", 1],
       ["ice", 1],
+      ["pistol", 1],
     ],
   },
   lift: {
@@ -353,6 +357,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["headlamp", 1],
       ["hockey", 1],
       ["wallet", 1],
+      ["flaregun", 1],
     ],
   },
   top: {
@@ -363,6 +368,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["warmers", 1],
       ["flare", 1],
       ["headlamp", 1],
+      ["flaregun", 1],
     ],
   },
   ice: {
@@ -373,6 +379,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["auger", 2],
       ["mug", 1],
       ["thermos", 1],
+      ["flaregun", 1],
     ],
   },
   road: {
@@ -382,6 +389,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["ice", 2],
       ["wallet", 1],
       ["shovel", 1],
+      ["pistol", 1],
     ],
   },
   rental: {
@@ -393,6 +401,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["headlamp", 1],
       ["skipass", 1],
       ["warmers", 1],
+      ["shotgun", 1],
     ],
   },
   roof: {
@@ -403,6 +412,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["binoculars", 1],
       ["slingshot", 1],
       ["wallet", 1],
+      ["rifle", 1],
     ],
   },
   forest: {
@@ -414,6 +424,8 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["slingshot", 1],
       ["headlamp", 1],
       ["binoculars", 1],
+      ["rifle", 1],
+      ["shotgun", 1],
     ],
   },
   door: {
@@ -424,6 +436,7 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
       ["hockey", 1],
       ["firecrackers", 1],
       ["thermos", 1],
+      ["pistol", 1],
     ],
   },
 };

@@ -42,7 +42,7 @@ import { wantedOf } from "../sim/wanted";
 import type { World } from "../types";
 import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
-import { F } from "../net/protocol";
+import { F, robberyAmount } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { ThrowArc } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -379,7 +379,7 @@ export class CrimeGlue implements StrikeHooks {
       const s = this.o.getState();
       const down = (s.brawl?.downT ?? 0) > 0 || s.player.mode === "crashed";
       if (!down || s.player.mode === "inside") return net.sendLoot(robber, 0);
-      const euros = Math.max(0, Math.min(50, Math.floor(s.stats.money * 0.25)));
+      const euros = robberyAmount(s.stats.money);
       net.sendLoot(robber, euros);
       if (euros > 0)
         this.cmd({

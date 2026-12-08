@@ -150,8 +150,7 @@ export interface RideHitter {
   rideBody(): { x: number; z: number; yaw: number; v: number; ds: number; air: number } | null;
   struck(tier: 0 | 1 | 2): void;
 }
-const RIDE_TROT = 4.2,
-  RIDE_GALLOP = 7;
+const RIDE_GALLOP = 7;
 const RIDE_POW = ["PORO!", "BOINK!", "TÖMPS!", "*SNORT*", "STRIKE!"];
 const DEER_SKIP = (b: Body): boolean => b.kind === "deer" || b.kind === "moose" || b.kind === "bear" || b.kind === "wild";
 
@@ -1033,7 +1032,7 @@ export class Impacts {
     const ux = spd > 0.1 ? vx / spd : 0,
       uz = spd > 0.1 ? vz / spd : 0;
     const what: HitWhat = b.kind === "kid" ? "kid" : b.kind === "patrol" || b.kind === "bouncer" ? "patrol" : "person";
-    if (spd < RIDE_TROT) {
+    if (!seriousCollision("ride", spd)) {
       if (spd < 0.6 || this.recently(b, 3)) return -1;
       this.hitT.set(b, this.time);
       const sd = (b.x - ox) * sx + (b.z - oz) * sz >= 0 ? 1 : -1;
@@ -1046,19 +1045,6 @@ export class Impacts {
       return -1;
     }
     this.hitT.set(b, this.time);
-    if (spd < RIDE_GALLOP) {
-      if (Math.random() < 0.5) {
-        this.d.npcs.bump(b, ux * spd * 0.7, uz * spd * 0.7);
-        this.stats.rideBumps++;
-      } else {
-        this.d.npcs.launch(b, ux * spd * 0.3, 0.8, uz * spd * 0.3, 1.6 + Math.random() * 1.2);
-        this.stats.rideSits++;
-      }
-      audio.play("thump", b, { gain: 0.55, pitch: 1.1 });
-      this.d.npcs.say(b.kind === "kid" ? pick(KID_VICTIM) : pick(SKI_VICTIM), b.x, b.y + b.h + 0.6, b.z);
-      if (ours) rideInto(s, what, 0.5);
-      return 1;
-    }
     const kick = (Math.random() - 0.5) * spd * 0.25;
     this.d.npcs.launch(b, ux * spd * 0.55 - uz * kick, Math.min(7, 1.6 + spd * 0.3), uz * spd * 0.55 + ux * kick, 4 + Math.random() * 2);
     this.d.npcs.pow(pick(RIDE_POW), b.x, b.y + 1.3, b.z, spd > 9);
@@ -1073,7 +1059,7 @@ export class Impacts {
   private rideRemotes(s: SimState, rb: NonNullable<ReturnType<RideHitter["rideBody"]>>): void {
     const net = this.net;
     const spd = rb.v;
-    if (!net || spd < RIDE_TROT || rb.air > 1) return;
+    if (!net || !seriousCollision("ride", spd) || rb.air > 1) return;
     const fx = -Math.sin(rb.yaw),
       fz = -Math.cos(rb.yaw);
     const len = 1.7 * rb.ds,

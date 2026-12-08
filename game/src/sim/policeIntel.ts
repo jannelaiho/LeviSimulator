@@ -67,6 +67,17 @@ export const CONF_OF: Record<IntelSource, number> = { sight: 1, crime: 0.85, wit
 /** witness phone-call delay range (s) and how far off the reported spot is (m) */
 export const WITNESS_DELAY: [number, number] = [2, 4.5];
 export const WITNESS_ERR: [number, number] = [5, 14];
+/** Roadside checks are a hazard per second, only once the player has a long enough trail. */
+export const ROAD_CHECK_BASE = 0.0004;
+/** Drive heat below this remains consequential but does not make a roadside check likelier. */
+export const ROAD_CHECK_HEAT_FROM = 12;
+export const ROAD_CHECK_HEAT_SCALE = 0.0008;
+export const ROAD_CHECK_SNOWY = 0.0015;
+export const ROAD_CHECK_SPEED = 0.01;
+/** A separate, higher hazard once the driver is appreciably intoxicated. */
+export const ROAD_CHECK_DRUNK_BASE = 0.008;
+export const ROAD_CHECK_DRUNK_SCALE = 0.03;
+export const ROAD_CHECK_DRUNK_FROM = 15;
 /** seen going through a door within this many seconds / metres of the last sighting = they know where you went */
 export const DOOR_SEEN_S = 2.5;
 export const DOOR_SEEN_M = 25;
@@ -83,6 +94,25 @@ export function newIntel(x: number, z: number): Intel {
 /** Confidence in the LKP right now. */
 export function confidence(it: Intel): number {
   return it.conf * Math.exp(-Math.max(0, it.now - it.at) / CONF_TAU);
+}
+
+export interface RoadCheckConditions {
+  heat: number;
+  intox: number;
+  snowy: boolean;
+  speed: number;
+}
+
+/** Per-second chance that a visible driving offence brings a roadside check. */
+export function roadCheckRate(c: RoadCheckConditions): number {
+  let rate =
+    c.intox > ROAD_CHECK_DRUNK_FROM
+      ? ROAD_CHECK_DRUNK_BASE + ROAD_CHECK_DRUNK_SCALE * ((c.intox - ROAD_CHECK_DRUNK_FROM) / (100 - ROAD_CHECK_DRUNK_FROM))
+      : ROAD_CHECK_BASE;
+  rate += Math.max(0, c.heat - ROAD_CHECK_HEAT_FROM) * ROAD_CHECK_HEAT_SCALE;
+  if (c.snowy) rate += ROAD_CHECK_SNOWY;
+  if (Math.abs(c.speed) > 25) rate += ROAD_CHECK_SPEED;
+  return rate;
 }
 
 /** They can see the suspect right now (a sighting within SEE_GRACE s). */

@@ -841,6 +841,8 @@ export class Forest {
   float patchy = fract(sin(dot(position, vec3(91.7, 47.3, 63.1))) * 3758.54);
   float bare = snowy * step(color.r * 1.03, color.b) * smoothstep(0.55, 1.0, patchy) * smoothstep(0.45, 0.05, load) * step(position.y, 0.9);
   cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
+  float snowTone = 0.96 + 0.12 * smoothstep(0.18, 0.9, patchy);
+  cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
   vColor.rgb = cc * mix(ic, vec3(il), snowy * (1.0 - bare));
 }
 #endif`,

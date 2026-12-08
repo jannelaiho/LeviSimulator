@@ -211,6 +211,7 @@
       "covers": [
         "game/src/social/",
         "game/src/npc/talk.ts",
+        "game/src/ui/subtitles.ts",
         "game/src/player/carry.ts",
         "game/src/sim/carry.ts",
         "game/src/player/actions.ts",

@@ -1,4 +1,4 @@
-/** NPC dialogue lines, and the Bubbles front end that turns speech into bottom-of-screen subtitles (src/ui/subtitles.ts). */
+/** NPC dialogue lines, and the Bubbles front end that shows speech over its speaker and in the subtitle strip. */
 import * as THREE from "three";
 import type { Rng } from "./rng";
 import { subtitles, type Sub } from "../ui/subtitles"; // (subtitles)
@@ -365,7 +365,7 @@ export function ambientLine(rng: Rng): string {
 }
 
 // (subtitles) Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
-// of the screen (src/ui/subtitles.ts). Most speakers get a tiny "…" cue; player chat opts into a full world bubble.
+// of the screen (src/ui/subtitles.ts). World bubbles show the same line over the speaker unless a caller opts out.
 
 interface Bubble {
   /** The cue or chat bubble projected over the speaker. */
@@ -396,7 +396,7 @@ export interface SayOpts {
   prio?: number;
   /** (subtitles) hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
-  /** Show the full line above the speaker as well as in the subtitle strip. */
+  /** Show the full line above the speaker as well as in the subtitle strip (default true). */
   worldBubble?: boolean;
 }
 
@@ -450,11 +450,12 @@ export class Bubbles {
     }
     const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);
     const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
-    if (!sub && !opts.worldBubble) return;
+    const worldBubble = opts.worldBubble ?? true;
+    if (!sub && !worldBubble) return;
     const color = sub?.color ?? subtitles.colorFor(who ?? "");
     const bubbleLife = sub?.life ?? Math.min(8, Math.max(opts.seconds ?? 0, Math.min(7, 2 + text.length * 0.06)));
     const key = `${who ?? ""}|${text}`;
-    if (!sub && opts.worldBubble)
+    if (!sub && worldBubble)
       for (const b of this.list)
         if (b.world && b.key === key) {
           if (b.follow && !b.follow()) continue;
@@ -471,20 +472,20 @@ export class Bubbles {
         else if (b.sub) b.sub.ttl = Math.min(b.sub.ttl, 0.25);
       }
     const el = document.createElement("div");
-    el.className = opts.worldBubble ? "chat-bubble" : "sub-cue";
-    if (opts.worldBubble && who) {
+    el.className = worldBubble ? "chat-bubble" : "sub-cue";
+    if (worldBubble && who) {
       const name = document.createElement("b");
       name.style.color = color;
       name.textContent = `${who}:`;
       el.append(name);
     } else el.style.color = color;
-    el.append(document.createTextNode(opts.worldBubble ? text : "…"));
+    el.append(document.createTextNode(worldBubble ? text : "…"));
     this.root.append(el);
     this.list.push({
       el,
-      width: opts.worldBubble ? el.offsetWidth : 0,
-      height: opts.worldBubble ? el.offsetHeight : 0,
-      world: !!opts.worldBubble,
+      width: worldBubble ? el.offsetWidth : 0,
+      height: worldBubble ? el.offsetHeight : 0,
+      world: worldBubble,
       measure: false,
       sub,
       subLive: !!sub,

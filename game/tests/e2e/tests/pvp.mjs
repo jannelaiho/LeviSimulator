@@ -89,6 +89,74 @@ check(
   "B sees A's chat in an on-screen world speech bubble",
 );
 await Promise.all([shot(A, "chat-A"), shot(B, "chat-B")]);
+
+await Promise.all([
+  A.evaluate(({ x, z }) => {
+    window.__levi.commands.push({ type: "teleport", x, z });
+  }, sp),
+  B.evaluate(({ x, z }) => {
+    const L = window.__levi,
+      p = L.state.player;
+    L.commands.push({ type: "teleport", x, z: z - 0.75 });
+    p.mode = "walk";
+    p.vx = p.vz = 0;
+  }, sp),
+]);
+const contactPlaced = await until(
+  A,
+  ({ x, z }) => {
+    const r = [...window.__leviNet.remotes.map.values()][0],
+      p = window.__levi.state.player;
+    return !!r?.cur && Math.hypot(p.x - x, p.z - z) < 0.2 && Math.hypot(r.cur.x - x, r.cur.z - (z - 0.75)) < 0.2;
+  },
+  sp,
+  8000,
+);
+check(!!contactPlaced, "A and B are placed for the body contact check");
+const contactStart = await B.evaluate(() => ({ z: window.__levi.state.player.z }));
+await A.evaluate(() => {
+  const p = window.__levi.state.player;
+  p.mode = "walk";
+  p.vx = 0;
+  p.vz = -2.4;
+});
+const contact = await until(
+  B,
+  (startZ) => {
+    const p = window.__levi.state.player;
+    return (Math.hypot(p.vx, p.vz) > 0.5 || p.z < startZ - 0.15) && { vz: p.vz, dz: p.z - startZ };
+  },
+  contactStart.z,
+  5000,
+);
+check(!!contact, `walking into B moves them through the multiplayer contact path (${JSON.stringify(contact)})`);
+await Promise.all([
+  A.evaluate(({ x, z }) => {
+    const p = window.__levi.state.player;
+    window.__levi.commands.push({ type: "teleport", x, z });
+    p.vx = p.vz = 0;
+  }, sp),
+  B.evaluate(({ x, z }) => {
+    const L = window.__levi,
+      p = L.state.player;
+    if (L.state.brawl) {
+      L.state.brawl.downT = 0;
+      L.state.brawl.downTotal = 0;
+      L.state.brawl.dignity = 100;
+      L.state.brawl.grace = 0;
+      L.state.brawl.react = null;
+    }
+    L.commands.push({ type: "teleport", x, z: z - 1.2 });
+    p.vx = p.vz = p.stumbleX = p.stumbleZ = 0;
+  }, sp),
+]);
+await until(
+  B,
+  () => window.__levi.state.brawl?.dignity === 100 && Math.hypot(window.__levi.state.player.stumbleX, window.__levi.state.player.stumbleZ) < 0.01,
+  null,
+  3000,
+);
+
 const face = () =>
   A.evaluate(() => {
     const p = window.__levi.state.player;

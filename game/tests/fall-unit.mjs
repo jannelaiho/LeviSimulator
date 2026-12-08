@@ -4,9 +4,12 @@ const out = await build({
   stdin: {
     contents: [
       `export { newState } from "./src/sim/state.ts";`,
-      `export { stepFall } from "./src/sim/fall.ts";`,
+      `export { fallRecovery, stepFall } from "./src/sim/fall.ts";`,
+      `export { knockdownDuration } from "./src/sim/brawl.ts";`,
+      `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
       `export { crash } from "./src/sim/physics.ts";`,
       `export { applySkiStashCommand } from "./src/sim/skiStash.ts";`,
+      `export { xcBalanceLimit } from "./src/sim/xc.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -18,7 +21,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { newState, stepFall, crash, applySkiStashCommand } = M;
+const { newState, stepFall, crash, applySkiStashCommand, fallRecovery, knockdownDuration, xcBalanceLimit, walkCollisionDownTime } = M;
 
 let failed = 0;
 const check = (condition, name) => {
@@ -77,9 +80,23 @@ check(recover(true, true) === "walk", "stored skis stay put after an on-foot fal
 check(recover(true, true, "ski") === "ski", "skier with stored-skis preference recovers on skis");
 check(recover(true, true, "ski", true) === "ski", "another impact preserves the skis worn at the start of the fall");
 check(recover(true, true, "lift") === "ski", "lift fall preserves worn skis despite the stored-skis preference");
-check(getUpTime("ski") === getUpTime("walk") + 0.25, "skiers take longer to get up even with the stored-skis preference");
+check(getUpTime("ski") === getUpTime("walk") + 0.15, "skiers take longer to get up even with the stored-skis preference");
 check(recover(true) === "ski", "worn skis are restored after a fall");
 check(recover(false) === "walk", "a player without skis recovers on foot");
+
+const minor = fallRecovery(0, 0, false);
+const hard = fallRecovery(1, 0, false);
+check(minor.lie < hard.lie && minor.up < hard.up, "hard falls recover more slowly than minor falls");
+const skiRecovery = fallRecovery(0, 0, true);
+check(Math.abs(skiRecovery.up - minor.up - 0.15) < 1e-9, "skis add only a short recovery penalty");
+check(
+  knockdownDuration(1, 0, 1, false) < knockdownDuration(3, 0, 1, false) && knockdownDuration(3, 0, 1, false) < knockdownDuration(3, 0, 1, true),
+  "fight recovery is longer for heavier hits and knockouts",
+);
+const flatLimit = xcBalanceLimit(false, 0, 0);
+check(xcBalanceLimit(false, 0, -0.25) > flatLimit && xcBalanceLimit(true, 0, 0) > flatLimit, "XC skis tolerate downhill corners and an active plough");
+check(xcBalanceLimit(false, 0.5, 0) < flatLimit, "intoxication still reduces XC balance margin");
+check(walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) > 0, "ordinary walking impacts stagger while sprint impacts can knock you down");
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

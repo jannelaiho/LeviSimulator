@@ -144,7 +144,7 @@
     },
     "timescale": {
       "script": "timescale.mjs",
-      "covers": []
+      "covers": ["game/src/sim/fall.ts", "game/src/npc/ragdoll.ts"]
     },
     "ride-smart": {
       "script": "ride-smart.mjs",
@@ -152,7 +152,7 @@
     },
     "ride-ends": {
       "script": "ride-ends.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/rideNow.ts", "game/src/sim/brawl.ts", "game/src/sim/ice.ts"]
+      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/rideNow.ts", "game/src/sim/brawl.ts", "game/src/sim/ice.ts", "game/src/sim/impacts.ts"]
     },
     "ride-herds": {
       "script": "ride-herds.mjs",
@@ -175,6 +175,7 @@
         "game/src/player/coatCheck.ts",
         "game/src/player/coat.feature.ts",
         "game/src/sim/xc.ts",
+        "game/src/sim/snowBank.ts",
         "game/src/player/xc.ts",
         "game/src/tours/",
         "game/src/player/promptFade.ts",
@@ -297,7 +298,14 @@
     },
     "pvp": {
       "script": "pvp.mjs",
-      "covers": ["game/src/combat/", "game/src/sim/brawl.ts", "game/src/player/brawl.ts", "game/src/net/remotes.ts"]
+      "covers": [
+        "game/src/combat/",
+        "game/src/sim/brawl.ts",
+        "game/src/player/brawl.ts",
+        "game/src/npc/fight.ts",
+        "game/src/drive/impacts.ts",
+        "game/src/net/remotes.ts"
+      ]
     },
     "molkky": {
       "script": "molkky.mjs",

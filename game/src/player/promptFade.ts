@@ -91,14 +91,11 @@ export class PromptFade {
 
   /** The prompt line to show now. */
   compose(parts: PromptPart[], now = performance.now() / 1000, still = 0): string {
-    let contextual = "";
+    for (const p of parts) if (p.html && !p.standing) return p.html;
     let standing = "";
     for (const p of parts) {
       if (!p.html) continue;
-      if (!p.standing) {
-        if (!contextual) contextual = p.html;
-        continue;
-      }
+      if (standing) continue;
       const kind = kindOf(p.html);
       let e = this.st.get(p.id);
       if (p.ambient) {
@@ -128,9 +125,9 @@ export class PromptFade {
         e.kind = kind;
       }
       e.seen = now;
-      if (!standing && (now < e.until || now - this.poked < RESHOW_S)) standing = p.html;
+      if (now < e.until || now - this.poked < RESHOW_S) standing = p.html;
     }
-    return contextual || standing;
+    return standing;
   }
 
   private remember(id: string): void {

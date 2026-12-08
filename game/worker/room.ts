@@ -269,12 +269,13 @@ export class Room extends DurableObject<Env> {
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
       const owned = new Set<number>();
       for (const c of this.conns.values()) for (const propId of c.a.pk ?? []) owned.add(propId);
+      const legacyOwner = [...this.conns.values()].some((c) => c.a.id > 0 && c.a.pk === undefined);
       let changed = false;
       for (const e of pk) {
         if (!Array.isArray(e) || Date.now() - e[0] >= 86_400_000) continue;
         let entry = e;
         let pose = e.slice(1) as WireParked;
-        if (pose[8] & PK.taken && !owned.has(pose[0])) {
+        if (pose[8] & PK.taken && !legacyOwner && !owned.has(pose[0])) {
           pose = releaseParked(pose);
           changed = true;
           entry = [e[0], ...pose];
@@ -794,7 +795,7 @@ export class Room extends DurableObject<Env> {
       c.a.out = ghost.out;
       c.a.rx = ghost.rx;
       c.a.pk = ghost.pk;
-    }
+    } else c.a.pk = [];
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
@@ -859,9 +860,9 @@ export class Room extends DurableObject<Env> {
   private leave(ws: WebSocket): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
-    for (const propId of c?.a.pk ?? []) {
+    const release = (propId: number) => {
       const parked = this.parked.get(propId);
-      if (!parked || !(parked[9] & PK.taken)) continue;
+      if (!parked || !(parked[9] & PK.taken)) return;
       let owned = false;
       for (const other of this.conns.values()) {
         if (other.a.pk?.includes(propId)) {
@@ -869,11 +870,17 @@ export class Room extends DurableObject<Env> {
           break;
         }
       }
-      if (owned) continue;
+      if (owned) return;
       const pose = releaseParked(parked.slice(1) as WireParked);
       this.parked.set(propId, [Date.now(), ...pose]);
       this.saveParked();
       this.broadcast(["K", c?.a.id ?? 0, ...pose]);
+    };
+    for (const propId of c?.a.pk ?? []) release(propId);
+    if (![...this.conns.values()].some((other) => other.a.id > 0 && other.a.pk === undefined)) {
+      const owned = new Set<number>();
+      for (const other of this.conns.values()) for (const propId of other.a.pk ?? []) owned.add(propId);
+      for (const parked of this.parked.values()) if (parked[9] & PK.taken && !owned.has(parked[1])) release(parked[1]);
     }
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // (voice) forget pairs, revoke the TURN credential ("l" tells the others)
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);

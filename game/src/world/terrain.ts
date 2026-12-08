@@ -167,15 +167,17 @@ if (uHiDetail > 0.5 && dist < 320.0) {
     vec2 fd = fract(fq) - 0.5 - (vec2(hsh(fc + 3.1), hsh(fc + 7.7)) - 0.5) * 0.18;
     fd = mat2(cos(fa), sin(fa), -sin(fa), cos(fa)) * fd;
     float stepSide = hsh(fc + 21.7) > 0.5 ? 0.07 : -0.07;
-    float felA = length((fd - vec2(-stepSide, 0.13)) / vec2(0.12, 0.2));
-    float felB = length((fd - vec2(stepSide, -0.16)) / vec2(0.12, 0.2));
+    vec2 fdA = fd - vec2(-stepSide, 0.13), fdB = fd - vec2(stepSide, -0.16);
+    float felA = length(fdA / vec2(0.12, 0.2));
+    float felB = length(fdB / vec2(0.12, 0.2));
     float fel = min(felA, felB);
+    vec2 fdFoot = felA < felB ? fdA : fdB;
     float faa = (1.0 - smoothstep(0.08, 0.2, fwidth(fq.x) + fwidth(fq.y))) * nearF;
     float fon = smoothstep(0.63, 0.84, fh) * smoothstep(0.38, 0.68, nz(wp / 3.3) * 0.7 + trod * 0.5) * faa * trod;
     float dent = (1.0 - smoothstep(0.55, 1.0, fel)) * fon;
     float rim = smoothstep(0.85, 1.05, fel) * (1.0 - smoothstep(1.05, 1.35, fel)) * fon;
     col *= 1.0 - dent * 0.13 + rim * 0.045;
-    surfN.xz += fd * dent * 1.1 * (1.0 - fel);
+    surfN.xz += fdFoot * dent * 1.1 * (1.0 - fel);
     // grey-brown grit carried in on boots near doors and in the busiest spots
     float dirt = smoothstep(0.72, 0.84, nz(wp / 0.5) * 0.6 + nz(wp / 5.0) * 0.4) * smoothstep(0.55, 0.9, trod) * nearF;
     col = mix(col, vec3(0.36, 0.33, 0.3), dirt * 0.3);
@@ -215,13 +217,16 @@ float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
 // forest floor: a ragged but clear edge, shaded uneven snow, needle and twig litter, dips around trunks
 float fe = smoothstep(0.3, 0.4, fr + (nz(wp / 7.0) - 0.5) * 0.3 + (n3 - 0.5) * 0.06);
 float under = fe * off * (1.0 - smoothstep(0.1, 0.5, yard));
-float well = smoothstep(0.62, 0.8, nz(wp / 4.3) * 0.7 + nz(wp / 1.3) * 0.3) * under;
-float forestDrift = smoothstep(0.35, 0.78, nz(wp / 11.0) * 0.6 + nz(wp / 2.8 + 0.27) * 0.4);
-vec2 forestTilt = vec2(nz(wp / 4.7 + 0.17), nz(wp / 4.7 + 0.63)) - 0.5;
-col *= 1.0 - under * (0.1 + 0.12 * n1) - well * 0.2;
-col = mix(col, col * vec3(0.78, 0.88, 1.04), under * (well * 0.55 + (1.0 - forestDrift) * 0.12));
-col *= 1.0 + under * (forestDrift - 0.5) * 0.08;
-surfN.xz += forestTilt * under * (0.8 + 0.55 * nearF);
+float well = 0.0;
+if (under > 0.0) {
+  well = smoothstep(0.62, 0.8, nz(wp / 4.3) * 0.7 + nz(wp / 1.3) * 0.3) * under;
+  float forestDrift = smoothstep(0.35, 0.78, nz(wp / 11.0) * 0.6 + nz(wp / 2.8 + 0.27) * 0.4);
+  vec2 forestTilt = vec2(nz(wp / 4.7 + 0.17), nz(wp / 4.7 + 0.63)) - 0.5;
+  col *= 1.0 - under * (0.1 + 0.12 * n1) - well * 0.2;
+  col = mix(col, col * vec3(0.78, 0.88, 1.04), under * (well * 0.55 + (1.0 - forestDrift) * 0.12));
+  col *= 1.0 + under * (forestDrift - 0.5) * 0.08;
+  surfN.xz += forestTilt * under * (0.8 + 0.55 * nearF);
+}
 float litter = smoothstep(0.78, 0.84, nz(wp / 0.41) * 0.6 + nz(wp / 1.7) * 0.4) * nearF * under;
 col = mix(col, vec3(0.17, 0.13, 0.09), litter * 0.55);
 // building yards: trampled, greyer snow around houses
@@ -236,13 +241,15 @@ surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 
   float rip = sin(rp) * (1.0 - smoothstep(0.12, 0.35, fwidth(rp) / 6.2832)) * smoothstep(0.35, 0.6, nz(wp / 19.0));
   surfN.xz += wd * rip * 0.16 * open * nearF;
 }
-float packed = smoothstep(0.35, 0.76, nz(wp / 3.6) * 0.6 + n3 * 0.4);
-float crust = smoothstep(0.58, 0.82, nz(wp / 0.62) * 0.7 + nz(wp / 2.1 + 0.4) * 0.3);
-vec3 yardCol = col * vec3(0.85, 0.87, 0.9) * (0.91 + 0.16 * nz(wp / 0.9));
-yardCol = mix(yardCol, yardCol * vec3(0.88, 0.95, 1.08), packed * 0.36);
-col = mix(col, yardCol * (0.97 + crust * 0.05), yt);
-vec2 yardTilt = (vec2(nz(wp / 5.8 + 0.13), nz(wp / 5.8 + 0.67)) - 0.5) * (0.2 + crust * 0.08) * nearF;
-surfN.xz = mix(surfN.xz, yardTilt, yt);
+if (yt > 0.0) {
+  float packed = smoothstep(0.35, 0.76, nz(wp / 3.6) * 0.6 + n3 * 0.4);
+  float crust = smoothstep(0.58, 0.82, nz(wp / 0.62) * 0.7 + nz(wp / 2.1 + 0.4) * 0.3);
+  vec3 yardCol = col * vec3(0.85, 0.87, 0.9) * (0.91 + 0.16 * nz(wp / 0.9));
+  yardCol = mix(yardCol, yardCol * vec3(0.88, 0.95, 1.08), packed * 0.36);
+  col = mix(col, yardCol * (0.97 + crust * 0.05), yt);
+  vec2 yardTilt = (vec2(nz(wp / 5.8 + 0.13), nz(wp / 5.8 + 0.67)) - 0.5) * (0.2 + crust * 0.08) * nearF;
+  surfN.xz = mix(surfN.xz, yardTilt, yt);
+}
 // ---- deep powder off-piste (tracks): long soft wind drifts lit by their slope, blue light in the hollows
 float deepP = off * (1.0 - yt) * (1.0 - smoothstep(0.0, 0.3, fpath)) * (1.0 - smoothstep(0.1, 0.4, slope));
 if (deepP > 0.0) {

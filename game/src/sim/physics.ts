@@ -13,6 +13,7 @@ import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
 import { CLIMB_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
+import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
 
 function gaitPhase(dist: number, speed: number): number {
   const v = Math.max(0.3, Math.min(8, speed));
@@ -433,9 +434,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   let h = w.heightAt(nx, nz) + bankK;
   if (CLIMB_ENABLED && p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
-    // worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
-    const gap = ny - h;
-    if ((ny > h + 0.4 && v > 9) || (gap > 0.012 && v > 10 && (gap / dt) * (gap / dt) > 2 * G * 0.12)) {
+    // Worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
+    if (skiCrestLaunch(ny, h, v, dt)) {
+      p.vy += skiCrestPop(v, N.y);
       p.grounded = false;
       p.airTime = 0;
       p.y = ny;

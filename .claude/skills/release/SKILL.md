@@ -20,12 +20,14 @@ fast-forwards `main`. Follow it.
 
 ## Publishing a release
 
-Every push to `main` creates or updates the next draft release. If a draft is still unpublished, the workflow
-moves its tag to the new `main` commit and compiles the merged PRs' **Release notes** and **Screenshots**
-sections. Images linked from `pr-assets` are included automatically. GitHub may not create a tag ref for a draft
-until it is published; the workflow checks the draft by release ID and creates a missing tag without force before
-later retargeting it with a lease. PR authors provide the notes and screenshots before merging; no one edits the
-release notes after the draft is created.
+Every push to `main` creates or updates the next semantic-version draft release. The first draft uses the version
+from `game/package.json`; later patches increment the highest published `vMAJOR.MINOR.PATCH` tag. To select a
+minor or major version, update `game/package.json` to a version higher than the latest published release. If a
+draft is still unpublished, the workflow moves its tag to the new `main` commit and compiles the merged PRs'
+**Release notes** and **Screenshots** sections. Images linked from `pr-assets` are included automatically. GitHub
+may not create a tag ref for a draft until it is published; the workflow checks the draft by release ID and creates
+a missing tag without force before later retargeting it with a lease. PR authors provide the notes and screenshots
+before merging; no one edits the release notes after the draft is created.
 
 Use `sh tools/release.sh` for the local preflight. It runs T0 and the affected e2e selection
 on a worktree of `origin/main`, and always runs the smoke set when no tests are selected. If `test:affected` prints
@@ -73,7 +75,7 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
 
 ### Publish
 
-The main-branch workflow has already created or updated a draft tag `vYYYY.MM.DD.N` with the PR notes and
+The main-branch workflow has already created or updated a draft tag `vMAJOR.MINOR.PATCH` with the PR notes and
 screenshots for the latest main commit. After the preflight passes and the draft update workflow succeeds, publish
 the draft in GitHub:
 
@@ -103,7 +105,7 @@ themselves (for example a secret to set).
 
 Do not delete the release or the tag, and do not force anything. Report what is wrong. The remedy, on the
 person's word, is a new release: either a fix on `main`, or a revert commit of the offending change, released
-with the next number.
+with the next semantic version.
 
 ## Never
 

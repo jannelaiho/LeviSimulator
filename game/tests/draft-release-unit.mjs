@@ -17,12 +17,18 @@ fs.writeFileSync(
 printf 'gh %s\\n' "$*" >> "$CALL_LOG"
 case "$*" in
   *"releases?per_page=100"*)
-    printf '%s\\n' '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]'
+    printf '%s\\n' "$RELEASES"
     ;;
   *"releases/42"*) cat "$DRAFT_STATUS" ;;
   *"releases/tags/"*) echo 'looked up draft by tag' >&2; exit 1 ;;
   "pr list"*) printf '%s\\n' '[{"number":9,"mergeCommit":{"oid":"deadbeef"},"closingIssuesReferences":[{"number":42,"url":"https://github.com/owner/repo/issues/42"}],"body":"Closes #42\\n\\n## Release notes\\n\\n**Features**\\n\\n- A player-facing feature.\\n\\n## Screenshots\\n\\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)"}]' ;;
   "release edit"*)
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = --notes-file ]; then shift; cat "$1" > "$NOTES_CAPTURE"; fi
+      shift
+    done
+    ;;
+  "release create"*)
     while [ "$#" -gt 0 ]; do
       if [ "$1" = --notes-file ]; then shift; cat "$1" > "$NOTES_CAPTURE"; fi
       shift
@@ -41,10 +47,17 @@ printf 'git %s\\n' "$*" >> "$CALL_LOG"
 case "$1" in
   rev-list) printf '%s\\n' 'deadbeef' ;;
   ls-remote)
-    if [ "$3" = refs/heads/main ]; then
+    ref=\${4:-$3}
+    if [ "$ref" = refs/heads/main ]; then
       printf '%s\\t%s\\n' "$MAIN_SHA" "$3"
     elif [ -n "$TAG_SHA" ]; then
-      printf '%s\\t%s\\n' "$TAG_SHA" "$3"
+      if [ -z "$TAG_NAME" ] || [ "$ref" = "refs/tags/$TAG_NAME" ]; then
+        printf '%s\\t%s\\n' "$TAG_SHA" "$ref"
+      else
+        exit 2
+      fi
+    else
+      exit 2
     fi
     ;;
   push)
@@ -56,13 +69,16 @@ esac
   { mode: 0o755 },
 );
 
-const run = ({ tagSha = "", mainSha = "deadbeef", publishOnPush = false } = {}) => {
+const calendarDraft =
+  '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]';
+const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releases = calendarDraft } = {}) => {
   const log = path.join(dir, `calls-${Math.random()}`);
   const draftStatus = path.join(dir, `draft-${Math.random()}`);
   const notesCapture = path.join(dir, `notes-${Math.random()}`);
   fs.writeFileSync(draftStatus, "true");
   const result = spawnSync("sh", [script], {
     encoding: "utf8",
+    timeout: 10_000,
     cwd: root,
     env: {
       ...process.env,
@@ -75,6 +91,8 @@ const run = ({ tagSha = "", mainSha = "deadbeef", publishOnPush = false } = {}) 
       TAG_SHA: tagSha,
       MAIN_SHA: mainSha,
       PUBLISH_ON_PUSH: String(publishOnPush),
+      RELEASES: releases,
+      TAG_NAME: tagName,
     },
   });
   const calls = fs.readFileSync(log, "utf8");
@@ -149,7 +167,7 @@ try {
 
   const missingTag = run();
   check(missingTag.status === 0, `an untagged draft is updated successfully${resultDetail(missingTag)}`);
-  check(missingTag.calls.includes("git push origin deadbeef:refs/tags/v2026.12.07.1"), "a missing draft tag is created without force");
+  check(missingTag.calls.includes("git push origin deadbeef:refs/tags/v0.1.0"), "a calendar draft migrates to the first semantic version");
   check(
     (missingTag.calls.match(/gh api repos\/owner\/repo\/releases\/42 --jq \.draft/g) ?? []).length === 2,
     "draft status is checked by release ID before and after the tag push",
@@ -158,20 +176,69 @@ try {
   check(
     missingTag.notes.includes("- A player-facing feature. ([#42](https://github.com/owner/repo/issues/42))") &&
       missingTag.notes.includes("blob/pr-assets/pr/feat/example/feature.png") &&
-      missingTag.calls.includes("--json body,closingIssuesReferences,mergeCommit,number"),
+      missingTag.calls.includes("--json body,closingIssuesReferences,mergeCommit,number") &&
+      missingTag.calls.includes("git rev-list --reverse v2026.12.06.12..deadbeef"),
     "release notes, issue links and pr-assets screenshots are copied from merged PRs",
   );
   check(
-    missingTag.calls.includes("gh release edit v2026.12.07.1 --repo owner/repo --target deadbeef --title v2026.12.07.1"),
-    "editing the draft does not force it back to draft status",
+    missingTag.calls.includes("gh release edit v2026.12.07.1 --repo owner/repo --tag v0.1.0 --target deadbeef --title v0.1.0"),
+    "the calendar draft is retagged as a semantic version without forcing it back to draft status",
+  );
+  check(
+    !missingTag.calls.includes("git push") || !missingTag.calls.includes(":refs/tags/v2026.12.07.1"),
+    "a missing legacy draft tag does not cause a failing deletion push",
   );
 
-  const existingTag = run({ tagSha: "oldsha" });
+  const taggedLegacy = run({ tagSha: "oldlegacy", tagName: "v2026.12.07.1" });
+  check(
+    taggedLegacy.calls.includes("git push --force-with-lease=refs/tags/v2026.12.07.1:oldlegacy origin :refs/tags/v2026.12.07.1"),
+    "an existing legacy draft tag is deleted with an observed-value lease",
+  );
+
+  const semanticDraft = JSON.stringify([
+    {
+      id: 42,
+      draft: true,
+      tag_name: "v0.1.1",
+      created_at: "2026-12-08T00:00:00Z",
+    },
+    {
+      draft: false,
+      prerelease: false,
+      tag_name: "v0.1.0",
+      published_at: "2026-12-07T18:24:46Z",
+    },
+  ]);
+  const existingTag = run({ tagSha: "oldsha", tagName: "v0.1.1", releases: semanticDraft });
   check(existingTag.status === 0, `an existing draft tag is updated successfully${resultDetail(existingTag)}`);
   check(
-    existingTag.calls.includes("git push --force-with-lease=refs/tags/v2026.12.07.1:oldsha origin deadbeef:refs/tags/v2026.12.07.1"),
+    existingTag.calls.includes("git push --force-with-lease=refs/tags/v0.1.1:oldsha origin deadbeef:refs/tags/v0.1.1"),
     "an existing tag is moved only with its observed value as the lease",
   );
+  check(!existingTag.calls.includes("--tag v"), "an existing semantic draft keeps its version while its commit moves");
+
+  const publishedVersions = JSON.stringify([
+    {
+      draft: false,
+      prerelease: false,
+      tag_name: "v0.2.0",
+      published_at: "2026-12-08T18:24:46Z",
+    },
+    {
+      draft: false,
+      prerelease: false,
+      tag_name: "v0.1.9",
+      published_at: "2026-12-08T19:24:46Z",
+    },
+    {
+      draft: false,
+      prerelease: false,
+      tag_name: "v2026.12.08.2",
+      published_at: "2026-12-08T20:24:46Z",
+    },
+  ]);
+  const nextPatch = run({ releases: publishedVersions });
+  check(nextPatch.calls.includes("gh release create v0.2.1"), "a new draft increments the highest semantic patch version and ignores calendar tags");
 
   const publishedDuringPush = run({ publishOnPush: true });
   check(publishedDuringPush.status === 1, "a draft published during the tag push aborts the update");

@@ -120,7 +120,7 @@ export interface Ctx {
   camVX?: number;
   camVZ?: number;
   /** speech-bubble hook */
-  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string) => void; // (subtitles) who: speaker label
+  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void; // (subtitles) who: speaker label
 }
 
 const sph = new THREE.Sphere();

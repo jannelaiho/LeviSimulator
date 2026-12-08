@@ -169,7 +169,7 @@ export class BarFight implements IndoorBrawl {
     pz: 0,
     pyaw: 0,
     pmode: "walk",
-    say: (text: string, x: number, y: number, z: number) => this.o.say(text, x, y, z),
+    say: (text: string, x: number, y: number, z: number, small, who, speaker) => this.o.say(text, x, y, z, who, speaker),
   };
 
   constructor(private o: BarFightHooks) {

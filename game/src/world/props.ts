@@ -515,8 +515,18 @@ function cannonProto(): Proto {
  * slopes and showed its flat, dark, faceted underside from the distant-props layer.
  */
 function snowPileProto(): Proto {
-  // dome plus a short skirt that reaches down into the snow (never a flat underside)
-  return new Proto([{ geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.9, v.y >= 0 ? v.y * 0.45 : v.y * 0.35, v.z * 1.9)), color: SNOW }]);
+  const mound = (w: number, h: number, d: number, x: number, y: number, z: number, phase: number) =>
+    deform(sphere(1, 10, 4), (v) => {
+      const a = Math.atan2(v.z, v.x);
+      const edge = 1 + 0.08 * Math.sin(a * 3 + phase) + 0.04 * Math.cos(a * 5 - phase);
+      v.set(v.x * w * edge + x, (v.y >= 0 ? v.y * h : v.y * h * 0.78) + y, v.z * d * edge + z);
+    });
+  return new Proto([
+    { geo: mound(1.65, 0.42, 1.8, 0, 0, 0, 0.3), color: SNOW },
+    { geo: mound(0.85, 0.3, 0.72, -0.82, -0.03, 0.28, 1.7), color: SNOW },
+    { geo: mound(0.72, 0.26, 0.86, 0.72, -0.04, -0.46, 2.8), color: SNOW },
+    { geo: mound(0.58, 0.2, 0.62, 0.48, -0.05, 0.9, 4.1), color: SNOW },
+  ]);
 }
 
 function lanceProto(): Proto {
@@ -535,15 +545,47 @@ function poleProto(h: number, r = 0.04, color = C("#8a9098")): Proto {
 
 function spruceProto(h: number, seed: number): Proto {
   const r = rng(seed);
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  const q = new THREE.Quaternion();
   const parts: Part[] = [{ geo: cyl(0.12, 0.18, h * 0.2, 6, 0, h * 0.1, 0), color: C("#3a2a1e") }];
-  const tiers = 6;
+  const tiers = 7;
   for (let t = 0; t < tiers; t++) {
     const f = t / tiers;
     const rad = h * 0.2 * (1 - f * 0.8);
-    const y0 = h * (0.12 + f * 0.72);
-    const th = h * (0.26 - f * 0.06);
-    parts.push({ geo: new THREE.ConeGeometry(rad, th, 9).translate(0, y0 + th / 2, 0), color: C("#14301f").multiplyScalar(0.9 + r() * 0.2) });
-    parts.push({ geo: deform(new THREE.ConeGeometry(rad * 0.92, th * 0.45, 9), (v) => v.set(v.x, v.y, v.z)).translate(0, y0 + th * 0.78, 0), color: SNOW });
+    const y0 = h * (0.1 + f * 0.72);
+    const th = h * (0.29 - f * 0.055);
+    const phase = r() * Math.PI * 2;
+    const tiltX = (r() - 0.5) * rad * 0.12,
+      tiltZ = (r() - 0.5) * rad * 0.12;
+    const branch = deform(new THREE.ConeGeometry(rad, th, 11), (v) => {
+      const a = Math.atan2(v.z, v.x);
+      const edge = Math.max(0, (th / 2 - v.y) / th);
+      const uneven = 1 + edge * (0.07 * Math.sin(a * 3 + phase) + 0.04 * Math.cos(a * 5 - phase));
+      v.set(v.x * uneven + tiltX * (1 - v.y / (th * 0.5)) * 0.5, v.y - edge * th * (0.04 + 0.02 * Math.sin(a * 2 + phase)), v.z * uneven + tiltZ * edge * 0.5);
+    }).translate(0, y0 + th / 2, 0);
+    const snow = deform(new THREE.ConeGeometry(rad * 0.76, th * 0.34, 11), (v) => {
+      const a = Math.atan2(v.z, v.x);
+      const edge = Math.max(0, (th * 0.17 - v.y) / (th * 0.34));
+      const uneven = 1 + edge * 0.09 * Math.sin(a * 3 + phase + 1);
+      v.set(v.x * uneven, v.y - edge * th * 0.025 * Math.sin(a * 2 + phase), v.z * uneven);
+    }).translate(tiltX * 0.35, y0 + th * 0.79, tiltZ * 0.35);
+    const green = C("#14301f").multiplyScalar(0.9 + r() * 0.2);
+    parts.push({ geo: branch, color: green });
+    const boughs = t < 2 ? 4 : 5;
+    for (let b = 0; b < boughs; b++) {
+      const a = phase + (b / boughs) * Math.PI * 2 + r() * 0.18;
+      const bx = Math.cos(a) * rad * (0.7 + r() * 0.16);
+      const bz = Math.sin(a) * rad * (0.7 + r() * 0.16);
+      const by = y0 + th * (0.08 + r() * 0.08);
+      const sy = y0 + th * (0.54 + r() * 0.08);
+      dir.set(bx - tiltX * 0.4, by - sy, bz - tiltZ * 0.4);
+      const len = dir.length();
+      const bough = new THREE.ConeGeometry(rad * (t > 4 ? 0.16 : 0.19), len, 5);
+      bough.applyQuaternion(q.setFromUnitVectors(up, dir.normalize())).translate((bx + tiltX * 0.4) / 2, (by + sy) / 2, (bz + tiltZ * 0.4) / 2);
+      parts.push({ geo: bough, color: green.clone().multiplyScalar(0.9 + r() * 0.12) });
+    }
+    parts.push({ geo: snow, color: SNOW });
   }
   return new Proto(parts);
 }

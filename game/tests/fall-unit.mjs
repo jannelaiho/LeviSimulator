@@ -100,6 +100,7 @@ check(xcBalanceLimit(false, 0.5, 0) < flatLimit, "intoxication still reduces XC 
 check(walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) > 0, "ordinary walking impacts stagger while sprint impacts can knock you down");
 check(!seriousCollision("ski", 6.9) && seriousCollision("ski", 7), "slow ski bumps stay soft below the crash threshold");
 check(!seriousCollision("vehicle", 4.9) && seriousCollision("vehicle", 5), "a slow vehicle brush is not a run-over");
+check(!seriousCollision("ride", 6.9) && seriousCollision("ride", 7), "a slow reindeer bump stays soft below the crash threshold");
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

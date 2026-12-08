@@ -11,7 +11,6 @@ Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
 Use only after the pull request's local checks and an independent no-blocking-findings review.
---e2e-passed and --batch-e2e-passed remain compatibility aliases for --checks-passed.
 --rebased-after-review permits a base-only rebase when the old reviewed patch and the
 current PR patch have the same stable patch id. Any substantive code change still
 requires a review of the current head.
@@ -48,7 +47,7 @@ while [ "$#" -gt 0 ]; do
       reviewed_sha=$2
       shift 2
       ;;
-    --checks-passed|--e2e-passed|--batch-e2e-passed)
+    --checks-passed)
       checks_passed=true
       shift
       ;;

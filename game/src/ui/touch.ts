@@ -728,8 +728,13 @@ export class TouchControls {
     let best = -1,
       bd = 1e9;
     f.pos.forEach((q, i) => {
-      const d = Math.hypot(q.x - x, q.y - y);
-      if (d < q.r + 16 && d < bd) (best = i), (bd = d);
+      // Page tabs are wide pills, not circular slots. Hit-test their full visible bounds so a
+      // normal tap anywhere on “Emotes” / “Items” switches pages instead of closing the fan.
+      const dx = q.x - x,
+        dy = q.y - y;
+      const hit = q.tab ? Math.abs(dx) <= 50 && Math.abs(dy) <= 28 : Math.hypot(dx, dy) < q.r + 16;
+      const d = Math.hypot(dx, dy);
+      if (hit && d < bd) (best = i), (bd = d);
     });
     if (best !== f.sel) {
       f.sel = best;

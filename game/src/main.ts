@@ -279,7 +279,9 @@ async function main(): Promise<void> {
     rig.snap();
     title.hide();
     playing = true;
-    setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
+    // Eagerly compiling the entire world can spike GPU memory on iOS during the
+    // menu-to-game transition. Let WebGL compile materials as they are first used there.
+    if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
     controls.lock();
     net.start();
     if (!hotelStart) spawnSel.begin();

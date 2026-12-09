@@ -7,8 +7,12 @@ import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose } from "../npc/anim";
 
 export class LookPreview {
-  readonly canvas: HTMLCanvasElement;
-  private renderer: THREE.WebGLRenderer;
+  canvas!: HTMLCanvasElement;
+  private _renderer: THREE.WebGLRenderer | null = null;
+  private get renderer(): THREE.WebGLRenderer {
+    if (!this._renderer) this.createRenderer();
+    return this._renderer!;
+  }
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 0.75, 0.1, 50);
   private batch = new CharacterBatch(1, "preview");
@@ -21,14 +25,7 @@ export class LookPreview {
   private drag: number | null = null;
 
   constructor() {
-    // Keep the secondary preview context as small as possible on mobile GPUs.
-    // Portrait capture reads the canvas immediately after render(), so it does not
-    // need a permanently preserved drawing buffer.
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.canvas = this.renderer.domElement;
-    this.canvas.className = "pf-canvas";
+    this.createRenderer();
     this.batch.glow.value = 0.06;
     this.scene.add(this.batch.group);
     const hemi = new THREE.HemisphereLight(0xe4ecf6, 0x5a5650, 1.5);
@@ -40,6 +37,17 @@ export class LookPreview {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.002;
     this.scene.add(hemi, key, rim, floor);
+  }
+
+  private createRenderer(): void {
+    // Keep the secondary preview context small and create it again only while
+    // the title screen / character creator is visible.
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this._renderer = renderer;
+    this.canvas = renderer.domElement;
+    this.canvas.className = "pf-canvas";
     this.canvas.addEventListener("pointerdown", (e) => {
       this.drag = e.clientX;
       this.canvas.setPointerCapture(e.pointerId);
@@ -52,6 +60,17 @@ export class LookPreview {
     const up = () => (this.drag = null);
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
+  }
+
+  /** Release the secondary WebGL context while the full game renderer is active. */
+  dispose(): void {
+    this.stop();
+    const renderer = this._renderer;
+    if (!renderer) return;
+    this.canvas.remove();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    this._renderer = null;
   }
 
   setLook(l: Look): void {

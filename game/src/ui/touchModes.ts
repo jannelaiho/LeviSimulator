@@ -102,12 +102,15 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .tc-g{right:calc(232px*var(--u));bottom:calc(104px*var(--u))}
 .tc .b.tc-emo{right:calc(214px*var(--u));bottom:22px}
 /* compact USE (driving, gun drawn): a pill above the cluster */
-/* Driving keeps one clear primary control: throttle.  Exit is deliberately smaller and offset from the pedals. */
-.tc[data-m=drive] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:40px;border-radius:12px;padding:0 10px;opacity:.92}
-.tc[data-m=drive] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
-.tc[data-m=drive] .b.tc-e .h{display:none}
-.tc[data-m=drive] .b.tc-e.danger{height:44px;box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
-.tc[data-m=drive] .b.tc-e.danger .h{display:block;font-size:9px}
+/* The action above the driving dock is context-sensitive: exit actions stay quiet; a useful nearby action earns focus. */
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:40px;border-radius:12px;padding:0 10px;opacity:.92}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{height:44px;box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:9px}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e .h{display:block}
 .tc[data-m=gun] .b.tc-e{right:16px;bottom:calc(178px*var(--u));width:calc(150px*var(--u));height:48px;border-radius:24px}
 .tc[data-m=gun] .b.tc-e .h{display:none}
 .tc[data-m=gun] .b.tc-e .t{font-size:13px}
@@ -427,6 +430,11 @@ export class TouchModes {
       this.h.restick();
     }
     this.el.dataset.m = m;
+    // The E action changes as the player drives. Only an exit/bail-out prompt is visually demoted;
+    // any other current vehicle action stays easy to discover without competing with the pedals.
+    const driveAction =
+      m !== "drive" ? "" : /\\b(bail out|get out|leave (?:the )?(?:car|vehicle)|exit vehicle)\\b/i.test(c.e) ? "exit" : c.e ? "context" : "none";
+    if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
     const g = c.mg ?? (c.game === "karaoke" ? "karaoke" : "");
     if (this.el.dataset.g !== g) this.el.dataset.g = g;
     document.documentElement.classList.toggle("tc-game", m === "game" && !covered);

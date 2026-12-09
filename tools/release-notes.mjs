@@ -24,7 +24,7 @@ const parsePullRequest = (pr, repo) => {
   const notes = Object.fromEntries(categories.map((category) => [category, []]));
   let category = "";
   for (const line of releaseLines) {
-    const heading = /^\*\*(.+)\*\*$/.exec(line)?.[1]?.trim() ?? /^###\s+(.+?)\s*$/.exec(line)?.[1]?.trim();
+    const heading = /^\\*\\*(.+)\\*\\*$/.exec(line)?.[1]?.trim() ?? /^###\\s+(.+?)\\s*$/.exec(line)?.[1]?.trim();
     const matchedCategory = categories.find((item) => item.toLowerCase() === heading?.toLowerCase());
     if (matchedCategory) {
       category = matchedCategory;

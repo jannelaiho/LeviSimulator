@@ -115,11 +115,11 @@ if [ -n "$published_tag" ]; then
   git rev-list --reverse "$published_tag..$sha" > "$commits_file"
   gh pr list --repo "$repo" --base main --state merged \
     --search "merged:>=${published_at%%T*}" --limit 1000 \
-    --json body,closingIssuesReferences,mergeCommit,number > "$pull_requests_file"
+    --json body,title,closingIssuesReferences,mergeCommit,number > "$pull_requests_file"
 else
   git rev-list --reverse "$sha" > "$commits_file"
   gh pr list --repo "$repo" --base main --state merged --limit 1000 \
-    --json body,closingIssuesReferences,mergeCommit,number > "$pull_requests_file"
+    --json body,title,closingIssuesReferences,mergeCommit,number > "$pull_requests_file"
 fi
 node tools/release-notes.mjs "$commits_file" "$pull_requests_file" "$repo" > "$notes_file"
 

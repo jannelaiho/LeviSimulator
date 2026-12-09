@@ -815,6 +815,7 @@ async function main(): Promise<void> {
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
           pack: !!cards?.overlayOpen,
           radio: radioAvailable(state),
+          fighting: performance.now() / 1000 - brawl.fightAt < 4,
         }),
         guns: crime.guns,
         tags: (n) => (state.interior ? interiors.touchTargets(state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(state, n)),

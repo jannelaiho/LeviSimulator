@@ -274,7 +274,7 @@ export class TouchModes {
     this.el.prepend(this.tagsEl);
     this.btn("drv pedal gas", "Gas", (d) => ((this.gas = d), h.restick()));
     this.btn("drv pedal brk", "Brake<small>hold: reverse</small>", (d) => ((this.brake = d), h.restick()));
-    this.btn("drv hb", "Park<small>brake</small>", (d) => h.send("Space", d));
+    this.btn("drv hb", "Hand<small>brake</small>", (d) => h.send("Space", d));
     this.radioBtn = this.btn("drv rad", "Radio", (d) => {
       if (!d) return;
       const lv = toggleRadio();

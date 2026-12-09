@@ -330,6 +330,7 @@ export class Profiles {
     if (!act) return void this.newCharacter();
     this.menuOpen = false;
     this.confirm = "";
+    this.preview.stop();
     this.o.start(!this.store.readSave(act.id));
   }
 
@@ -349,6 +350,7 @@ export class Profiles {
     if (!h || !save || h.block(save)) return;
     this.menuOpen = false;
     this.confirm = "";
+    this.preview.stop();
     h.start();
   }
 

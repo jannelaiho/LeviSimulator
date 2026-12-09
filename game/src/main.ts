@@ -82,7 +82,6 @@ import { TOUCH } from "./ui/device";
 import { Minigames } from "./minigames";
 import { Profiles } from "./profiles";
 import { ShotSkiGlue } from "./player/shotski";
-import { TOUCH } from "./ui/device";
 import { TouchControls } from "./ui/touch";
 import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";

@@ -6,7 +6,10 @@ const categories = ["Features", "Fixes", "Technical improvements", "Known issues
 const section = (body, heading) => {
   const lines = body.replaceAll("\\r\\n", "\n").replaceAll("\\n", "\n").split(/\r?\n/);
   const normalizedHeading = heading.toLowerCase();
-  const start = lines.findIndex((line) => /^#{2,3}\\s+/.test(line.trim()) && line.trim().replace(/^#{2,3}\\s+/, "").replace(/:$/, "").trim().toLowerCase() === normalizedHeading);
+  const start = lines.findIndex((line) => {
+    const match = /^#{2,3}\s+(.+?)\s*$/.exec(line.trim());
+    return match?.[1].replace(/:$/, "").trim().toLowerCase() === normalizedHeading;
+  });
   if (start < 0) return [];
   const result = [];
   for (const line of lines.slice(start + 1)) {
@@ -21,13 +24,19 @@ const parsePullRequest = (pr, repo) => {
   const notes = Object.fromEntries(categories.map((category) => [category, []]));
   let category = "";
   for (const line of releaseLines) {
-    const heading = /^\*\*(.+)\*\*$/.exec(line)?.[1];
-    if (categories.includes(heading)) {
-      category = heading;
+    const heading = /^\*\*(.+)\*\*$/.exec(line)?.[1]?.trim() ?? /^###\s+(.+?)\s*$/.exec(line)?.[1]?.trim();
+    const matchedCategory = categories.find((item) => item.toLowerCase() === heading?.toLowerCase());
+    if (matchedCategory) {
+      category = matchedCategory;
       continue;
     }
     const note = /^\s*-\s+(.+?)\s*$/.exec(line)?.[1];
     if (category && note && !/^none\.?$/i.test(note)) notes[category].push(note);
+  }
+  if (!categories.some((item) => notes[item].length > 0)) {
+    const fallback = (pr.title ?? "").trim() || \`Merged change from PR #\${pr.number}\`;
+    notes["Technical improvements"].push(fallback);
+    console.warn(\`release: PR #\${pr.number} has no usable Release notes; using its title as a fallback\`);
   }
 
   const images = section(pr.body ?? "", "Screenshots").flatMap(

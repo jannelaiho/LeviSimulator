@@ -140,6 +140,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.preview.restore();
     this.menuOpen = false;
     this.confirm = "";
     // Portraits are keyed by character look and refreshed automatically when a look changes.
@@ -238,7 +239,10 @@ export class Profiles {
         this.focusNext = "menu";
         return this.render();
       }
-      menuAct(() => this.o.start(true))();
+      menuAct(() => {
+        this.releasePreview();
+        this.o.start(true);
+      })();
     });
     on(
       "edit",
@@ -326,12 +330,17 @@ export class Profiles {
     return `<div class="pf-menu" role="menu">${body}</div>`;
   }
 
+  private releasePreview(): void {
+    this.preview.stop();
+    this.preview.dispose();
+  }
+
   private play(): void {
     const act = this.store.active;
     if (!act) return void this.newCharacter();
     this.menuOpen = false;
     this.confirm = "";
-    this.preview.stop();
+    this.releasePreview();
     this.o.start(!this.store.readSave(act.id));
   }
 
@@ -351,7 +360,7 @@ export class Profiles {
     if (!h || !save || h.block(save)) return;
     this.menuOpen = false;
     this.confirm = "";
-    this.preview.stop();
+    this.releasePreview();
     h.start();
   }
 

@@ -134,9 +134,11 @@ try {
         ],
         body: "Closes #10\n\n## Release notes\n\n**Features**\n\n- A feature.\n\n**Known issues**\n\n- One issue.\n\n## Screenshots\n\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)",
       },
-      { number: 3, mergeCommit: { oid: "outside-range" }, body: "No release notes section." },
+      { number: 3, mergeCommit: { oid: "outside-range" }, title: "Out of range PR", body: "No release notes section." },
+      { number: 4, mergeCommit: { oid: "four" }, title: "Keep the creator usable without a live preview", body: "## What changed\\n\\n- Keep creator controls available.\\n" },
+      { number: 5, mergeCommit: { oid: "five" }, title: "Improve loading reliability", body: "## Release notes\\n\\nNo categorized bullets were supplied." },
     ],
-    ["one", "two"],
+    ["one", "two", "four", "five"],
     "owner/repo",
   );
   check(
@@ -144,8 +146,10 @@ try {
       formatted.includes("- One issue. ([#10](https://github.com/owner/repo/issues/10), [#20](https://github.com/other/repo/issues/20))") &&
       formatted.includes("pr/feat/example/feature.png") &&
       formatted.includes("pr/fix/example/fix.png") &&
-      !formatted.includes("outside-range"),
-    "release notes and screenshots are grouped in the published category order and limited to this commit range",
+      !formatted.includes("outside-range") &&
+      formatted.includes("- Keep the creator usable without a live preview.") &&
+      formatted.includes("- Improve loading reliability."),
+    "release notes and screenshots are grouped in category order; missing or empty sections fall back to PR titles",
   );
   check(
     formatted.includes("- A fix. ([#23](https://github.com/owner/repo/issues/23))") && (formatted.match(/\[#10\]/g) ?? []).length === 2,

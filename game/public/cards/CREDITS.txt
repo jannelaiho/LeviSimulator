@@ -1,14 +1,13 @@
-Bufo card images
-================
+Bufo card artwork
+==================
 
-The pictures in this folder (i/*.webp, i/*.gif) are community-made "bufo" emoji from the public repository
+The card catalogue metadata is retained in game/src/cards/catalogue.json, but the corresponding image files
+are intentionally not included in this repository or its releases.
 
+The artwork originated from the community collection:
     https://github.com/knobiknows/all-the-bufo
 
-They are not original to Levi Simulator and are NOT covered by the project's MIT License. The source repository
-states no licence; all rights stay with their respective creators. They were converted to WebP (still images,
-animated ones where that is smaller) and scaled to at most 256 px by tools/build_cards.py; nothing else was
-changed. Five images were left out (listed in tools/build_cards.py, EXCLUDE).
+The source repository does not state a licence. The images are not covered by the Levi Simulator MIT License.
+Do not redistribute or install them unless you have permission from the relevant rights holders.
 
-Card names come from the file names. The card frames, finishes, sets, rarities and pack rules are this
-project's own.
+For optional local artwork setup, see game/public/cards/README.md.

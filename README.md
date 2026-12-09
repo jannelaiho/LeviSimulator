@@ -145,9 +145,9 @@ The map data keeps its own licence:
   [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). The OpenStreetMap-derived data in
   `game/public/world/features.json` is available under the ODbL.
 - [three.js](https://github.com/mrdoob/three.js) is © three.js authors, MIT License.
-- The bufo card pictures in `game/public/cards/` are community-made bufo emoji from
-  [knobiknows/all-the-bufo](https://github.com/knobiknows/all-the-bufo). They are not covered by the MIT
-  License; see [`game/public/cards/CREDITS.txt`](game/public/cards/CREDITS.txt).
+- Bufo card catalogue metadata is retained, but the community-made card artwork is not distributed with this
+  repository. Artwork can be supplied locally by developers who have the necessary rights; see
+  [`game/public/cards/README.md`](game/public/cards/README.md). The artwork is not covered by the MIT License.
 
 All bars, venues, brands, songs and characters in the game are fictional parodies. This is a fan project and
 is not affiliated with or endorsed by Levi ski resort or any business in it.

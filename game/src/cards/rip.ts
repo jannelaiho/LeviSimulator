@@ -179,7 +179,7 @@ export class PackRip {
   ) {
     css();
     stage.classList.add("bco-packmode");
-    const art = `<div class="bco-pk-art"><img src="${img}" alt="" draggable="false"><b>BUFO</b><small>BOOSTER · ${count} CARDS</small><i class="bco-pk-cut"></i><i class="bco-pk-notch l"></i><i class="bco-pk-notch r"></i></div>`;
+    const art = `<div class="bco-pk-art"><img src="${img}" alt="" draggable="false" onerror="this.remove()"><b>BUFO</b><small>BOOSTER · ${count} CARDS</small><i class="bco-pk-cut"></i><i class="bco-pk-notch l"></i><i class="bco-pk-notch r"></i></div>`;
     this.bob = document.createElement("div");
     this.bob.className = "bco-pk-bob";
     this.bob.innerHTML =

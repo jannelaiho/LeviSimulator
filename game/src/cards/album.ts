@@ -125,6 +125,7 @@ const CSS = `
   background:radial-gradient(circle at 20% 30%,#fff 0 .06em,transparent .07em) 0 0/1.3em 1.3em,radial-gradient(circle at 70% 80%,#fff 0 .05em,transparent .06em) 0 0/1.7em 1.7em,linear-gradient(180deg,var(--c3),#dfe8ef 70%,#c8d6e0);
   box-shadow:inset 0 0 0 .12em rgba(0,0,0,.45),inset 0 .25em .5em rgba(0,0,0,.18)}
 .bc-art img{position:absolute;inset:6% 6% 4%;width:88%;height:90%;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
+.bc-art.no-art::after{content:"Artwork not installed";position:absolute;inset:0;display:grid;place-items:center;padding:1em;text-align:center;color:rgba(20,35,45,.7);font:700 .62em/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
 .bc-foot{display:flex;justify-content:space-between;align-items:center;padding:.18em .45em .12em;border-radius:.15em .15em .3em .3em;background:rgba(0,0,0,.45);font-size:.52em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .bc-foot i{font-style:normal;opacity:.85}
 .bc.mini{border-radius:.5em;padding:.5em}
@@ -276,7 +277,7 @@ function cardHtml(i: number, o: { finish?: number; mini?: boolean; own?: boolean
   return (
     `<div class="bc r${RAR[i]} f${f}${o.mini ? " mini" : ""}${own ? "" : " sil"}" data-i="${i}">` +
     `<div class="bc-top"><span class="bc-name${nameStep(name)}">${esc(name)}</span><span class="bc-gem"></span></div>` +
-    `<div class="bc-art">${own ? `<img src="${imgOf(i)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</div>` +
+    `<div class="bc-art">${own ? `<img src="${imgOf(i)}" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.remove();this.parentElement.classList.add('no-art')">` : ""}</div>` +
     `<div class="bc-foot"><span>№ ${numOf(i)}${anim}</span><i>${own && f ? `${FINISHES[f].name} · ` : ""}${RNAME[RAR[i]]}</i></div>` +
     `<i class="bc-fx"></i><i class="bc-sig"><b>B. Bufo</b></i>` +
     (o.mini ? `<span class="bc-n">${numOf(i)}</span>${o.count && o.count > 1 ? `<span class="bc-x">×${o.count}</span>` : ""}` : "") +

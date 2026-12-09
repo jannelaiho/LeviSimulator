@@ -23,3 +23,7 @@ PLAN.md
 .claude/*
 !.claude/skills/
 .DS_Store
+
+# Optional, separately supplied card artwork (not distributed with the project)
+/game/public/cards/i/*
+!/game/public/cards/i/.gitkeep

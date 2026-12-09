@@ -142,7 +142,8 @@ export class Profiles {
     this.playing = null;
     this.menuOpen = false;
     this.confirm = "";
-    this.portraits.clear();
+    // Portraits are keyed by character look and refreshed automatically when a look changes.
+    // Keep them across title transitions to avoid rerendering every 3D portrait on mobile GPUs.
     this.render();
   }
 

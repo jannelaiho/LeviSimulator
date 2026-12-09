@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Test draft release generation
+        run: node game/tests/draft-release-unit.mjs
       - name: Create or update the draft release
         run: sh tools/update-draft-release.sh
         env:

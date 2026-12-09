@@ -78,6 +78,7 @@ import { flagSimGroup, updateFlagSims } from "./render/flagSim";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
 import { HuntGlue } from "./player/hunting";
 import { markerCtx, mountMarkerSetting } from "./ui/markers";
+import { TOUCH } from "./ui/device";
 import { Minigames } from "./minigames";
 import { Profiles } from "./profiles";
 import { ShotSkiGlue } from "./player/shotski";
@@ -116,8 +117,10 @@ import type { FrameInfo, TickInfo } from "./features/context";
 
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  // Mobile WebKit is sensitive to GPU memory/bandwidth spikes when gameplay starts.
+  // Avoid the multisampled main framebuffer and render at native resolution on touch devices.
+  const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.className = "gl";

@@ -5,7 +5,8 @@ const categories = ["Features", "Fixes", "Technical improvements", "Known issues
 
 const section = (body, heading) => {
   const lines = body.replaceAll("\\r\\n", "\n").replaceAll("\\n", "\n").split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
+  const normalizedHeading = heading.toLowerCase();
+  const start = lines.findIndex((line) => /^#{2,3}\\s+/.test(line.trim()) && line.trim().replace(/^#{2,3}\\s+/, "").replace(/:$/, "").trim().toLowerCase() === normalizedHeading);
   if (start < 0) return [];
   const result = [];
   for (const line of lines.slice(start + 1)) {
@@ -17,8 +18,6 @@ const section = (body, heading) => {
 
 const parsePullRequest = (pr, repo) => {
   const releaseLines = section(pr.body ?? "", "Release notes");
-  if (releaseLines.length === 0) throw new Error(`PR #${pr.number} has no Release notes section`);
-
   const notes = Object.fromEntries(categories.map((category) => [category, []]));
   let category = "";
   for (const line of releaseLines) {

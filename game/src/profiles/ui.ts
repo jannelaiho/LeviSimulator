@@ -93,7 +93,9 @@ export class Creator {
     this.look = init ? { ...init.look, wear: [...init.look.wear] } : randomCharLook();
     this.name = init?.name ?? randomNick();
     this.unlocked = init?.unlocked ?? [];
-    // Skip the substantial first WebGL render in the live creator preview on touch devices.\n    const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;\n    this.o.innerHTML = `
+    // Skip the substantial first WebGL render in the live creator preview on touch devices.
+    const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
+    this.o.innerHTML = `
       <div class="pf-side">
         <h2>${esc(title)}</h2>
         <div class="pf-form"></div>

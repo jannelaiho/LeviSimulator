@@ -145,8 +145,8 @@ try {
   check(formatted.includes("- One issue. ([#10](https://github.com/owner/repo/issues/10), [#20](https://github.com/other/repo/issues/20))"), "multiple closing issue references are attached to a note");
   check(formatted.includes("pr/feat/example/feature.png") && formatted.includes("pr/fix/example/fix.png"), "screenshots are retained for each pull request");
   check(!formatted.includes("outside-range"), "pull requests outside the commit range are excluded");
-  check(formatted.includes("- Keep the creator usable without a live preview."), "a missing Release notes section falls back to the PR title");
-  check(formatted.includes("- Improve loading reliability."), "an empty or uncategorized Release notes section falls back to the PR title");
+  check(formatted.includes("- Keep the creator controls available"), "a missing Release notes section falls back to the PR title");
+  check(formatted.includes("- Improve loading reliability"), "an empty or uncategorized Release notes section falls back to the PR title");
   check(
     formatted.includes("- A fix. ([#23](https://github.com/owner/repo/issues/23))") && (formatted.match(/\[#10\]/g) ?? []).length === 2,
     "closing and related issue links are included once per note, including across categories",

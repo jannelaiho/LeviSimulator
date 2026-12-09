@@ -139,7 +139,15 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad{left:16px;top:64px;width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
-.tc[data-m=foot] .x3.ft{display:flex} /* KICK / GUARD on foot */
+/* Walking stays quiet. Combat controls appear only during an active exchange. */
+.tc[data-m=foot].tc-combat .x3.ft{display:flex}
+.tc[data-m=foot].tc-combat .b.x3.kick{right:16px;bottom:calc(92px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:16px}
+.tc[data-m=foot].tc-combat .b.x3.grd{right:calc(90px*var(--u));bottom:calc(96px*var(--u));width:calc(66px*var(--u));height:calc(58px*var(--u))!important;border-radius:16px;font-size:11px}
+.tc[data-m=foot].tc-combat .tc-f{right:calc(168px*var(--u));bottom:calc(96px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:16px}
+/* Skiing reserves the thumb edge for the current interaction, pole/jump, and hands—nothing decorative. */
+.tc[data-m=ski] .b.tc-e{right:16px;bottom:14px;width:calc(172px*var(--u));height:56px;border-radius:14px}
+.tc[data-m=ski] .tc-jump{right:16px;bottom:calc(82px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:16px}
+.tc[data-m=ski] .b.tc-h{right:calc(88px*var(--u));bottom:calc(84px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u));border-radius:16px}
 html.tc-cov .tc .x3{display:none!important} /* phone / menu / pack view up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
 .tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
@@ -430,6 +438,8 @@ export class TouchModes {
       this.h.restick();
     }
     this.el.dataset.m = m;
+    const fighting = m === "foot" && !!c.fighting;
+    this.el.classList.toggle("tc-combat", fighting);
     // The E action changes as the player drives. Only an exit/bail-out prompt is visually demoted;
     // any other current vehicle action stays easy to discover without competing with the pedals.
     const driveAction =

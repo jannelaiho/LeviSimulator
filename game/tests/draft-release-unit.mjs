@@ -180,7 +180,7 @@ try {
   check(
     missingTag.notes.includes("- A player-facing feature. ([#42](https://github.com/owner/repo/issues/42))") &&
       missingTag.notes.includes("blob/pr-assets/pr/feat/example/feature.png") &&
-      missingTag.calls.includes("--json body,closingIssuesReferences,mergeCommit,number") &&
+      missingTag.calls.includes("--json body,title,closingIssuesReferences,mergeCommit,number") &&
       missingTag.calls.includes("git rev-list --reverse v2026.12.06.12..deadbeef"),
     "release notes, issue links and pr-assets screenshots are copied from merged PRs",
   );

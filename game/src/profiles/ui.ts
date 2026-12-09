@@ -93,13 +93,13 @@ export class Creator {
     this.look = init ? { ...init.look, wear: [...init.look.wear] } : randomCharLook();
     this.name = init?.name ?? randomNick();
     this.unlocked = init?.unlocked ?? [];
-    this.o.innerHTML = `
+    // Skip the substantial first WebGL render in the live creator preview on touch devices.\n    const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;\n    this.o.innerHTML = `
       <div class="pf-side">
         <h2>${esc(title)}</h2>
         <div class="pf-form"></div>
         <div class="pf-foot"><button class="btn" data-k="rand">Randomise</button><span class="grow"></span><button class="btn" data-k="cancel">Cancel</button><button class="btn primary" data-k="ok">${init ? "Save" : "Create"}</button></div>
       </div>
-      <div class="pf-stage"><div class="hint">Drag to turn</div></div>`;
+      <div class="pf-stage"><div class="hint">${touchDevice ? "3D preview paused on touch devices" : "Drag to turn"}</div></div>`;
     this.o.querySelector<HTMLButtonElement>("[data-k=cancel]")!.onclick = () => this.finish(null);
     this.o.querySelector<HTMLButtonElement>("[data-k=ok]")!.onclick = () => this.submit();
     this.o.querySelector<HTMLButtonElement>("[data-k=rand]")!.onclick = () => {
@@ -109,7 +109,7 @@ export class Creator {
     };
     this.renderForm();
     this.o.classList.add("show");
-    this.preview.start(this.o.querySelector(".pf-stage")!);
+    if (!touchDevice) this.preview.start(this.o.querySelector(".pf-stage")!);
     return new Promise((res) => (this.done = res));
   }
 

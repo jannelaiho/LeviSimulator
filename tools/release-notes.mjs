@@ -34,9 +34,9 @@ const parsePullRequest = (pr, repo) => {
     if (category && note && !/^none\.?$/i.test(note)) notes[category].push(note);
   }
   if (!categories.some((item) => notes[item].length > 0)) {
-    const fallback = (pr.title ?? "").trim() || \`Merged change from PR #\${pr.number}\`;
+    const fallback = (pr.title ?? "").trim() || "Merged change from PR #" + pr.number;
     notes["Technical improvements"].push(fallback);
-    console.warn(\`release: PR #\${pr.number} has no usable Release notes; using its title as a fallback\`);
+    console.warn("release: PR #" + pr.number + " has no usable Release notes; using its title as a fallback");
   }
 
   const images = section(pr.body ?? "", "Screenshots").flatMap(

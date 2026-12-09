@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/combat/weapons.ts"; export * from "./src/net/protocol.ts"; export { applyLootCommand } from "./src/loot/sim.ts"; export { newState } from "./src/sim/state.ts"; export { CAT, LOOT_WIRE, LOOT_WEAPON_IDS } from "./src/loot/defs.ts";`,
+    contents: `export * from "./src/combat/weapons.ts"; export * from "./src/net/protocol.ts"; export { applyLootCommand } from "./src/loot/sim.ts"; export { newState } from "./src/sim/state.ts"; export { CAT, LOOT_WIRE, LOOT_WEAPON_IDS } from "./src/loot/defs.ts"; export { disposeLootGeometries } from "./src/loot/models.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,8 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { WEAPON_IDS, LOOT_WEAPON_IDS, LOOT_WIRE, LOOT_ALIAS, LOOT_N, WEAPON_MAX, WEAPON_FULL_MAX, LAMP_BIT, LOOT_EXT_MASK, FLAGS_MAX } = M;
+const { WEAPON_IDS, LOOT_WEAPON_IDS, LOOT_WIRE, LOOT_ALIAS, LOOT_N, WEAPON_MAX, WEAPON_FULL_MAX, LAMP_BIT, LOOT_EXT_MASK, FLAGS_MAX, disposeLootGeometries } =
+  M;
 const { weaponToBits, weaponFromBits, weaponIndex, weaponWireIndex, weaponAt, weaponWire, weaponFull, lootFlagsSafe, validState } = M;
 
 let bad = 0;
@@ -89,6 +90,20 @@ ok(
   gunCategories.every((n) => n >= 1),
   "every gun has at least one stocked category",
 );
+
+let disposed = 0;
+const geometry = {
+  dispose() {
+    disposed++;
+  },
+};
+disposeLootGeometries({
+  traverse(fn) {
+    fn({ isMesh: true, geometry });
+    fn({ isMesh: true, geometry });
+  },
+});
+ok(disposed === 1, "hidden loot models release unique GPU geometries once");
 
 for (const id of gunKinds) {
   const s = M.newState(0, 0, 4242);

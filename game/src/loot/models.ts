@@ -28,6 +28,16 @@ const mesh = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, o?: { opa
 };
 const Y = new THREE.Vector3(0, 1, 0);
 
+export function disposeLootGeometries(root: THREE.Object3D): void {
+  const done = new Set<THREE.BufferGeometry>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || done.has(m.geometry)) return;
+    done.add(m.geometry);
+    m.geometry.dispose();
+  });
+}
+
 export function lootWeaponModel(id: string): WeaponModel {
   const g = new THREE.Group();
   switch (id as LootWeaponId) {

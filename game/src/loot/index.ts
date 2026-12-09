@@ -41,7 +41,7 @@ import { LAMP_BIT } from "../net/protocol";
 import { audio } from "../audio";
 import { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS, isLootWeapon, isPocketId, lootName, type LootKind, type PocketId } from "./defs";
 import { audit, lootSpots, stock, hashStr, type LootSpot, type Stocked } from "./spots";
-import { glowDisc, pocketModel, sparkle } from "./models";
+import { disposeLootGeometries, glowDisc, pocketModel, sparkle } from "./models";
 import { LootNet } from "./net";
 import type { LootCommand, LootState } from "./sim";
 
@@ -234,6 +234,7 @@ export class LootGlue {
     const sh = this.shown.get(id);
     if (!sh) return;
     this.group.remove(sh.obj, sh.spark);
+    disposeLootGeometries(sh.obj);
     sh.spark.material.dispose();
     this.shown.delete(id);
   }

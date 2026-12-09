@@ -21,8 +21,11 @@ export class LookPreview {
   private drag: number | null = null;
 
   constructor() {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Keep the secondary preview context as small as possible on mobile GPUs.
+    // Portrait capture reads the canvas immediately after render(), so it does not
+    // need a permanently preserved drawing buffer.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.canvas = this.renderer.domElement;
     this.canvas.className = "pf-canvas";

@@ -443,7 +443,7 @@ export class TouchModes {
     // The E action changes as the player drives. Only an exit/bail-out prompt is visually demoted;
     // any other current vehicle action stays easy to discover without competing with the pedals.
     const driveAction =
-      m !== "drive" ? "" : /\\b(bail out|get out|leave (?:the )?(?:car|vehicle)|exit vehicle)\\b/i.test(c.e) ? "exit" : c.e ? "context" : "none";
+      m !== "drive" ? "Drive" : /\\b(bail out|get out|leave (?:the )?(?:car|vehicle)|exit vehicle)\\b/i.test(c.e) ? "exit" : c.e ? "context" : "none";
     if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
     const g = c.mg ?? (c.game === "karaoke" ? "karaoke" : "");
     if (this.el.dataset.g !== g) this.el.dataset.g = g;

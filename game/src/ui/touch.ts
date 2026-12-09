@@ -42,6 +42,8 @@ export interface TouchCtx {
   seated?: boolean;
   pack?: boolean;
   radio?: boolean;
+  /** Recent hand-to-hand exchange; used to reveal the combat-only touch controls. */
+  fighting?: boolean;
 }
 
 export interface PadKey {
@@ -471,6 +473,7 @@ export class TouchControls {
                   ? "Brake"
                   : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
+      this.fBtn.textContent = c.fighting ? "Punch" : "Hit";
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
       this.jumpLabel = jl;
     }

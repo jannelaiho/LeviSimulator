@@ -62,6 +62,11 @@ export class LookPreview {
     this.canvas.addEventListener("pointercancel", up);
   }
 
+  /** Recreate the secondary renderer when the title screen is shown again. */
+  restore(): void {
+    if (!this._renderer) this.createRenderer();
+  }
+
   /** Release the secondary WebGL context while the full game renderer is active. */
   dispose(): void {
     this.stop();
@@ -92,6 +97,7 @@ export class LookPreview {
   }
 
   start(host: HTMLElement): void {
+    this.restore();
     host.append(this.canvas);
     this.stop();
     let last = performance.now();

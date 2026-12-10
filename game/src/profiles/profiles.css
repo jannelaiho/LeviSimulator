@@ -481,13 +481,26 @@
   padding: 12px 20px 16px;
   border-top: 1px solid var(--rule);
   align-items: center;
+  /* a column too narrow for the three buttons wraps them rather than spilling over the preview */
+  flex-wrap: wrap;
 }
 .pf-foot .grow {
   flex: 1;
 }
 .pf-foot .btn {
   font-size: 17px;
-  padding: 9px 16px 6px;
+  padding: 9px 12px 6px;
+}
+/* the side column is 48vw on a phone: smaller buttons keep the three on one row */
+.phone .pf-foot {
+  padding: 10px 14px 12px;
+}
+.phone .pf-foot .btn {
+  font-size: 15px;
+  padding: 9px 9px 6px;
+}
+.pf-foot .primary {
+  margin-left: auto;
 }
 .pf-stage {
   position: relative;
@@ -634,7 +647,7 @@
   line-height: 1.45;
 }
 /* the title's intro and hotel entries: quiet links like "or import a code", with their keys; a phone has no keyboard */
-.pf-side {
+.pf-row .pf-side {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;

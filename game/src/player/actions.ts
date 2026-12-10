@@ -25,6 +25,7 @@
  *   holdLabel / hold            a long-press variant (≥ HOLD_S); then the tap fires on key release
  *   release                     called when a hold ends (for "keep doing it while held")
  *   raw: true                   label() already contains its own key markup (<b>E</b> …)
+ *   blocks: true                while available, lower-priority actions on its key are not offered
  * A label of "" means "available but nothing to show" (the key still works, the HUD stays quiet).
  * run() may return false to fall through to the next action.
  */
@@ -47,6 +48,8 @@ export interface ContextAction {
   release?(s: SimState, commands: Command[]): void;
   pressed?(s: SimState): void;
   raw?: boolean;
+  /** while available (label not null), no lower-priority action on the same key is offered or run */
+  blocks?: boolean;
   focus?: "static" | "mobile";
   /** 0..1: how directly the player / camera looks at this action's target (1 = dead centre). */
   aim?(s: SimState): number;
@@ -114,7 +117,9 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     } catch (e) {
       console.warn(`action ${a.id}:`, e);
     }
-    if (l !== null) out.push({ a, label: l });
+    if (l === null) continue;
+    out.push({ a, label: l });
+    if (a.blocks) break;
   }
   // a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {

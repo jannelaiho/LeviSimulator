@@ -34,6 +34,7 @@ import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
+import { CONTEXT_HINTS_ENABLED } from "../flags";
 import {
   AURORA_GUIDE,
   AURORA_LINES,
@@ -278,6 +279,12 @@ export class ToursGlue {
     if (a.kind === "reindeer") return a.phase === "ride" ? TOUR_SEAT_EMOTE : 0;
     if (a.kind === "aurora") return a.phase === "sled" ? TOUR_SEAT_EMOTE : 0;
     return 0;
+  }
+
+  /** standing on the husky sled's runners (the ride's own keys are in use) */
+  get huskyRiding(): boolean {
+    const a = this.active;
+    return a?.kind === "husky" && a.run.phase !== "off";
   }
 
   get riding(): boolean {
@@ -543,6 +550,8 @@ export class ToursGlue {
     registerAction({
       id: "tours:husky",
       priority: PRIORITY.seat,
+      // both hands are on the handlebar: on the runners E does nothing else (no snowballs, no doors)
+      blocks: true,
       label: (s) => {
         const a = this.active;
         if (a?.kind !== "husky" || s.player.mode !== "walk") return null;
@@ -551,7 +560,7 @@ export class ToursGlue {
         if (r.phase === "off")
           return this.near(s, r.x + Math.sin(r.yaw) * 0.6, r.z + Math.cos(r.yaw) * 0.6, 3.2) && r.v < 3.2 ? "Step back onto the runners" : null;
         if (r.phase === "run" && r.v < 0.8) return "Give up the lap";
-        return null;
+        return "";
       },
       run: () => {
         const a = this.active;
@@ -562,15 +571,17 @@ export class ToursGlue {
         else if (r.phase === "run" && r.v < 0.8) this.endHusky(gs(), false, "You hand the team back. Kaisa says nothing. The dogs say plenty.");
       },
     });
-    // the control hint for the first seconds on the runners (keyboard; touch gets one toast)
+    // Q is idle on the runners; without the side guide it carries the keys for the first seconds (touch gets one toast)
     registerAction({
       id: "tours:husky:hint",
       key: "Q",
       priority: PRIORITY.drive,
       raw: true,
+      blocks: true,
       label: () => {
         const a = this.active;
-        if (TOUCH || a?.kind !== "husky" || a.run.phase === "off" || a.run.phase === "finish" || a.age > 22) return null;
+        if (a?.kind !== "husky" || a.run.phase === "off") return null;
+        if (TOUCH || CONTEXT_HINTS_ENABLED || a.run.phase === "finish" || a.age > 22) return "";
         return "<b>A</b>/<b>D</b> lean · <b>S</b> brake · <b>W</b> kick · <b>Shift</b> run behind";
       },
       run: () => {},
@@ -797,7 +808,7 @@ export class ToursGlue {
     this.wasFwd = true; // W held while pressing E must not release the hook at once
     this.pin(s, run.x + Math.sin(run.yaw) * SLED.footZ, run.z + Math.cos(run.yaw) * SLED.footZ, run.yaw);
     this.say(MUSHER, MUSHER_BRIEF, this.view.musherAt());
-    if (TOUCH) this.o.toast("Stick: left / right lean, back brake, forward kick, hard forward run behind.", "info");
+    if (TOUCH) this.o.toast("Stick: left / right lean, forward kick, hard forward run behind. Hold Brake (or pull back) to brake.", "info");
     this.barkT = 0;
   }
 

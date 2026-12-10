@@ -135,14 +135,25 @@ try {
         body: "Closes #10\n\n## Release notes\n\n**Features**\n\n- A feature.\n\n**Known issues**\n\n- One issue.\n\n## Screenshots\n\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)",
       },
       { number: 3, mergeCommit: { oid: "outside-range" }, title: "Out of range PR", body: "No release notes section." },
-      { number: 4, mergeCommit: { oid: "four" }, title: "Keep the creator usable without a live preview", body: "## What changed\n\n- Keep creator controls available.\n" },
+      {
+        number: 4,
+        mergeCommit: { oid: "four" },
+        title: "Keep the creator usable without a live preview",
+        body: "## What changed\n\n- Keep creator controls available.\n",
+      },
       { number: 5, mergeCommit: { oid: "five" }, title: "Improve loading reliability", body: "## Release notes\n\nNo categorized bullets were supplied." },
     ],
     ["one", "two", "four", "five"],
     "owner/repo",
   );
-  check(formatted.indexOf("## Features") >= 0 && formatted.indexOf("## Features") < formatted.indexOf("## Fixes"), "release note categories are emitted in configured order");
-  check(formatted.includes("- One issue. ([#10](https://github.com/owner/repo/issues/10), [#20](https://github.com/other/repo/issues/20))"), "multiple closing issue references are attached to a note");
+  check(
+    formatted.indexOf("## Features") >= 0 && formatted.indexOf("## Features") < formatted.indexOf("## Fixes"),
+    "release note categories are emitted in configured order",
+  );
+  check(
+    formatted.includes("- One issue. ([#10](https://github.com/owner/repo/issues/10), [#20](https://github.com/other/repo/issues/20))"),
+    "multiple closing issue references are attached to a note",
+  );
   check(formatted.includes("pr/feat/example/feature.png") && formatted.includes("pr/fix/example/fix.png"), "screenshots are retained for each pull request");
   check(!formatted.includes("outside-range"), "pull requests outside the commit range are excluded");
   check(formatted.includes("- Keep the creator usable without a live preview"), "a missing Release notes section falls back to the PR title");

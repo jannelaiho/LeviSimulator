@@ -1,6 +1,7 @@
 # Levi Simulator: rules for AI agents
 
-These rules apply to every AI coding agent working in this repository, whoever runs it. They are reviewed like
+These rules apply to every AI coding agent working in this repository, whoever runs it (`AGENTS.md` is this
+file). The owner's own hand-made commits are not held to them. They are reviewed like
 code: change them with a pull request. People should read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [README](README.md) first; this file adds what an agent needs to be told explicitly.
 
@@ -73,11 +74,13 @@ Things to know before changing code:
 
 ## How work flows
 
-1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue.
+1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue;
+   Dependabot's pull requests are the exception.
    Before starting, fetch the canonical repository's `main`: use `origin` when it points to this repository, or
    `upstream` when `origin` points to your fork. Create the task branch from that remote's latest `main`, not a
    potentially stale local `main`; rebase an existing task branch onto that latest commit before making changes.
-   Use branch names `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. Work in a git worktree when other work
+   Use branch names `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. A cloud agent session that may push only
+   its own `claude/…` branch uses that branch; its commits and pull request title carry the type. Work in a git worktree when other work
    is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
    working tree. Before starting work on a tracked issue, follow the start-work checkpoint in
    [CONTRIBUTING.md](CONTRIBUTING.md); report any failure to update its project status.
@@ -94,10 +97,14 @@ Things to know before changing code:
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests. Before every commit, inspect the complete proposed commit message and remove
    any `Co-authored-by` trailer that names Copilot, ChatGPT, Claude, Codex or any other AI agent. Do not run the
-   commit command until no such trailer remains.
-5. **The pull request carries its issue and evidence** (see below). Once its review and required checks pass,
-   merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead; never use the
-   squash or merge button.
+   commit command until no such trailer remains. A cloud agent session commits as `Claude <noreply@anthropic.com>`;
+   that author is accepted.
+5. **The pull request carries its issue and evidence** (see below). Open it as a draft while the work is in
+   progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
+   merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead: add the
+   `ready to merge` label, and the "Merge when ready" workflow checks the review and the ticked `npm run test:pr`
+   box and fast-forwards `main`. A pull request that changes `.github/workflows/` is merged by the owner instead.
+   Never use the squash or merge button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
    review on the pull request: findings on the lines they concern, and a short verdict. An agent that authored
@@ -113,7 +120,8 @@ Things to know before changing code:
    report the concrete blocker; do not leave actionable work idle.
    **An open pull request always has active work:** local checks running, a review in progress, a fix underway, or a
    named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
-   reply, list the open pull requests (`gh pr list`) and act on any that has none of these.
+   reply, list the open pull requests (`gh api 'repos/jannelaiho/LeviSimulator/pulls?state=open'`) and act on any
+   that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
    so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
    for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the
@@ -192,7 +200,8 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
-until it passes.
+until it passes. A test that also fails on `main` and has an open issue does not block the pull request: link the
+issue next to the output and tick the `npm run test:pr` box.
 
 Headless browsers are heavy on this game, and several agents may share one machine:
 

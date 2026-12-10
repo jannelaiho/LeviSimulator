@@ -87,6 +87,7 @@ comment on the nearest changed line and name the real location.
 
 **Verdict: blocking findings | no blocking findings**
 **Scope:** full PR | delta from `<previous short hash>`
+Independent agent review: <who reviewed>, with no part in writing this change.
 <N> blocking, <M> non-blocking, inline.
 
 **Not tied to a line**
@@ -96,7 +97,10 @@ comment on the nearest changed line and name the real location.
 **Not checked:** <one sentence: what you did not look at or run>
 ```
 
-Keep the whole summary under about 15 lines. Do not list what you verified item by item; the reader wants
+Keep the whole summary under about 15 lines. The `Independent agent review:` line is required when the
+review is posted from the same GitHub account as the pull request, which is how cloud agent sessions post: the
+merge check counts such a review only with it. Name yourself as an agent, for example "a separate Claude
+review agent"; it is not AI attribution. Do not list what you verified item by item; the reader wants
 the verdict, the findings and the limits of the review.
 
 ### Mentions of code are links

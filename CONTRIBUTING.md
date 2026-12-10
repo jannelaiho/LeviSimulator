@@ -69,7 +69,7 @@ repository is private also the `repo` scope, so it can read the issue.
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use
    `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`
-   to push the clean branch and open it. The helper adds `Closes #NUMBER` to link the issue. Use
+   to push the clean branch and open it; add `--draft` while the work is in progress. The helper adds `Closes #NUMBER` to link the issue. Use
    `--relation related` when the PR is related to, but does not complete, the issue. For a fork, keep `origin`
    pointed at the fork, set `--repo` to this upstream repository, and set `--head-owner` to the fork owner; it
    defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
@@ -83,13 +83,17 @@ repository is private also the `repo` scope, so it can read the issue.
 9. Once the local checks, independent review and the PR's T1 result are green for the same code, merge
    immediately; do not wait for a batch or repeat E2E at merge time. A base-only rebase keeps the review and
    local evidence when the patch is unchanged.
-10. Merge with
-   `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
+10. Tick the `npm run test:pr` box in the pull request, mark it ready for review and add the `ready to merge`
+   label. The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which works out the arguments below
+   from the pull request and merges it, or comments why not and removes the label. The workflow cannot merge a
+   change to `.github/workflows/`; the owner merges those by hand. To merge by hand, use
+   `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
    branch had a base-only rebase, add `--rebased-after-review`. Run it from the target repository checkout.
    If an independent agent posted under a contributor's account, verify its independence, ensure the review
-   body includes `Independent agent review:` and pass `--same-account-agent-review`. Merge without waiting
+   body includes `Independent agent review:` and pass `--same-account-agent-review`. The helpers use only
+   GitHub's REST API, so they also work in sessions without GraphQL. Merge without waiting
    for a separate go-ahead.
 11. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the

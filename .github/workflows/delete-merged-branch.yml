@@ -33,8 +33,10 @@ jobs:
               echo "$branch: already gone"
               return 0
             }
-            open=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$branch" --jq length)
-            if [ "$open" != 0 ]; then
+            # Deleting a branch closes the open pull requests that come from it or target it.
+            from=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$branch" --jq length)
+            into=$(gh api "repos/$REPO/pulls?state=open&base=$branch" --jq length)
+            if [ "$from" != 0 ] || [ "$into" != 0 ]; then
               echo "$branch: an open pull request uses it; kept"
               return 0
             fi
@@ -52,7 +54,9 @@ jobs:
           if [ -n "$HEAD_REF" ]; then
             delete_if_merged "$HEAD_REF"
           else
-            gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name' | while read -r branch; do
+            # List every branch before deleting any, so deletions do not shift the later pages.
+            branches=$(gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name')
+            for branch in $branches; do
               delete_if_merged "$branch"
             done
           fi

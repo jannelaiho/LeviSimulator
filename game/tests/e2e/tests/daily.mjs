@@ -55,20 +55,16 @@ check(
 await shot(A, "list");
 await D(A, () => window.__levi.phone.close());
 
-const cid = await D(A, () => window.__leviDaily.o.char().id);
-const packs = () => D(A, (id) => window.__leviDaily.o.cards.store.of(id).packs, cid);
-const p0 = await packs(),
-  m0 = await D(A, () => window.__levi.state.stats.money);
+const m0 = await D(A, () => window.__levi.state.stats.money);
 await finishOne(A, 0);
 const t1 = await toast(A, /^Challenge done/);
 check(!!t1, `toast: ${t1}`);
-check((await packs()) === p0 + 1 && (await D(A, () => window.__levi.state.stats.money)) > m0, "a pack and money handed over");
+check((await D(A, () => window.__levi.state.stats.money)) > m0, "money handed over");
 
 await finishOne(A, 1);
 await finishOne(A, 2);
 const t2 = await toast(A, /All three daily challenges done/);
 check(!!t2, `all-three toast: ${t2}`);
-check((await D(A, (id) => window.__leviDaily.o.cards.store.of(id).pity.r, cid)) >= 16, "next card rare or better (pity)");
 check((await status(A)).streak === 1, "streak 1");
 const line = await untilNode(() => B.evaluate(() => /cleared today's three challenges/.test(document.body.innerText)), 15000, 200);
 check(!!line, "B sees one room line");
@@ -76,7 +72,6 @@ const toasts = await D(A, () => window.__tl.filter((t) => /Challenge done|All th
 check(toasts <= 3, `at most one toast per completion (${toasts})`);
 await shot(B, "roomline");
 
-const before = await packs();
 await A.reload();
 await waitTitle(A);
 await A.click(".pf-acts [data-k=play]");
@@ -85,7 +80,10 @@ await until(A, () => !!window.__leviDaily?.data.cur, null, 20000);
 await hook(A);
 await A.waitForTimeout(1500);
 s = await status(A);
-check(s.list.slice(0, 3).every((x) => x.done) && s.streak === 1 && (await packs()) === before, "reload: still done, streak 1, no extra packs");
+check(
+  s.list.slice(0, 3).every((x) => x.done) && s.streak === 1 && !(await D(A, () => window.__leviDaily.log.some((l) => l.startsWith("paid:")))),
+  "reload: still done, streak 1, nothing paid again",
+);
 
 await D(A, () => {
   const X = window.__leviDaily;

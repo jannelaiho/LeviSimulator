@@ -53,7 +53,6 @@ export interface ThingsOptions {
   choice: ChoiceWheel;
   openMap: () => void;
   happenings?: (now: number) => { title: string; place: string; start: number; end: number; surprise?: boolean }[];
-  givePack?: (reason: string) => boolean;
 }
 
 interface Board {
@@ -84,7 +83,6 @@ export class ThingsGlue {
   private poiT = 0;
   private tag = 0;
   private atmWait: { tag: number; show: () => void } | null = null;
-  private mailWait = 0;
   private tubsDone = false;
   private readonly machineIds = new Set<string>();
   private unjamSent: string | null = null;
@@ -566,9 +564,7 @@ export class ThingsGlue {
       ["mailboxes", "mailboxRacks"],
       () => "Peek in the mailbox",
       (s, _q, c) => {
-        const tag = this.nextTag(s);
-        c.push({ type: "things", cmd: { a: "mail", cards: !!o.givePack, tag } });
-        this.mailWait = tag;
+        c.push({ type: "things", cmd: { a: "mail", tag: this.nextTag(s) } });
       },
       0.4,
     );
@@ -700,10 +696,6 @@ export class ThingsGlue {
       this.atmWait = null;
       if (this.menuAt && T.atmCardIn(s)) this.close();
       else if (this.menuAt) show();
-    }
-    if (this.mailWait && res && res.tag >= this.mailWait) {
-      if (res.tag === this.mailWait && res.pack) this.o.givePack?.("mailbox");
-      this.mailWait = 0;
     }
     if (this.menuAt) {
       const p = s.player;

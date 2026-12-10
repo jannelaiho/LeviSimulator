@@ -22,7 +22,6 @@ import { CLIMB_ENABLED } from "../flags";
 import { SEASON_ENABLED } from "../flags";
 import { TUIKKU_ENABLED } from "../flags";
 import { VOICE_ENABLED } from "../flags";
-import { CARDS_ENABLED } from "../flags";
 import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
@@ -65,7 +64,7 @@ export interface GuideCtx {
   ls: (key: string) => boolean;
 }
 
-export type GuideApp = "tours" | "ski" | "cards" | "achv" | "scores" | "feed" | "friends" | "map" | "taxi";
+export type GuideApp = "tours" | "ski" | "achv" | "scores" | "feed" | "friends" | "map" | "taxi";
 
 export interface GuideEntry {
   id: string;
@@ -325,7 +324,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "Scoop anywhere. Or join the organised two-team snowball war at a LUMISOTA sign.",
     where: "The square (and two other LUMISOTA signs).",
     when: "Snowballs always · the big fight 12:30–17:00",
-    price: "Free · winners get Bufo packs",
+    price: "Free · winners split €40",
     how: "R scoop · hold R big ball · R/left mouse throw · E at the sign: join",
     on: SNOWBALL_ENABLED,
     at: (c) => c.fightSpot,
@@ -541,20 +540,6 @@ export const ENTRIES: GuideEntry[] = [
     how: "Phone → Frostagram · C camera · Space snap",
     done: (c) => c.ach("fg_posts"),
     app: { id: "feed", label: "Open Frostagram" },
-  },
-  {
-    id: "cards",
-    group: "players",
-    icon: "🐸",
-    name: "Bufo cards",
-    pitch: "Collect, rip packs, trade with other players. Packs come from contests and achievements.",
-    where: "Phone → Bufo Album.",
-    when: "Always",
-    price: "Packs are earned",
-    how: "Phone → Bufo Album",
-    on: CARDS_ENABLED,
-    done: (c) => c.ach("packs") || c.ach("cards"),
-    app: { id: "cards", label: "Open the album" },
   },
   {
     id: "achv",

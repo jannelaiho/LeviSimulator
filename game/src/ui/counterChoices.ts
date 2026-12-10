@@ -27,7 +27,6 @@ export const COUNTER_GROUPS: readonly ChoiceGroup[] = [
   { id: "hunt", label: "Hunting" },
   { id: "shelf", label: "Hunting shelf" },
   { id: "local", label: "Ask a local", full: "A local who knows a guy" },
-  { id: "cards", label: "Bufo cards" },
 ];
 export const COUNTER_REST: ChoiceGroup = { id: "other", label: "Other" };
 
@@ -44,7 +43,6 @@ const ACTION_GROUP: Record<string, string> = {
   "hunt:pelt": "work",
   "hunt:licence": "hunt",
   "hunt:moose": "hunt",
-  "cards:buy": "cards",
   "skihire:reissue": "skis",
   "skihire:stash": "skis",
 };

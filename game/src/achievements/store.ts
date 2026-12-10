@@ -1,6 +1,6 @@
 /**
  * What the achievements remember in this browser (localStorage "levisim.achv.v1"), per character id
- * (src/profiles), like the leaderboards' store (src/scores/store.ts) and the card store (src/cards/store.ts):
+ * (src/profiles), like the leaderboards' store (src/scores/store.ts):
  * metrics, tiers earned, unclaimed rewards, outfits handed over. Not part of the character recovery code.
  */
 import { cleanChar, type CharAch } from "./engine";

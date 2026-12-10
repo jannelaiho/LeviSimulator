@@ -16,32 +16,14 @@ const CSS = `
 .intro2 .i2-title h1{margin:0;font:700 clamp(56px,10.5vw,128px)/.8 var(--f-display,Arial,sans-serif);letter-spacing:-.005em;
   text-transform:uppercase;color:#f4f1e8;text-shadow:0 2px 24px rgba(0,0,0,.35)}
 .intro2 .i2-title h1 span{display:table;margin-top:.04em;padding:.12em .1em .02em;background:var(--sign,#f2c200);color:var(--ink,#11161c);text-shadow:none}
-.intro2 .i2-cm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;perspective:1200px;--W:min(30vh,34vw)}
-.intro2 .i2-cm-dim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,rgba(28,52,40,.72),rgba(5,8,12,.82) 70%)}
-.intro2 .i2-cm>*:not(.i2-cm-dim){position:absolute}
-.intro2 .i2-cm .bco-pack,.intro2 .i2-cm .bco-flip,.intro2 .i2-cm .bco-burst{animation:none;transition:none}
-.intro2 .i2-cm .bco-tag{top:calc(50% + var(--W) * .78);left:0;right:0}
 .intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:rgba(244,241,232,.85)}
 `;
-
-export interface CardMomentDef {
-  t0: number;
-  t1: number;
-  speed?: number;
-}
 
 export interface ScreenFx {
   black?: number;
   tint?: string;
   tintA?: number;
 }
-export interface CardReady {
-  html: string;
-  rarity: number;
-  tag: string;
-}
-const RCOL = ["#cfd6db", "#7fd36d", "#7ab8ff", "#c98bff", "#ffd768"];
-
 export interface CardDef {
   t0: number;
   t1: number;
@@ -61,9 +43,6 @@ export class Overlay {
   private hint: HTMLDivElement;
   private cards: { def: CardDef; el: HTMLDivElement }[] = [];
   private title: HTMLDivElement;
-  private cm: { el: HTMLDivElement; pack: HTMLElement; flip: HTMLElement; burst: HTMLElement; tag: HTMLElement } | null = null;
-  card: CardReady | null = null;
-  cardBeat: CardMomentDef | null = null;
 
   constructor(
     container: HTMLElement,
@@ -131,55 +110,9 @@ export class Overlay {
     this.hint.style.opacity = T > 0.6 && T < 5 ? "1" : "0";
     this.hint.style.bottom = bp + 10 + "px";
     this.fadeEl.style.opacity = fade.toFixed(3);
-    this.cardMoment(T);
-  }
-
-  private cardMoment(T: number): void {
-    const b = this.cardBeat;
-    const k = b ? (T - b.t0) * (b.speed ?? 1) : -1;
-    if (!b || !this.card || k < 0 || T > b.t1) {
-      if (this.cm) this.cm.el.style.display = "none";
-      return;
-    }
-    if (!this.cm) {
-      const el = document.createElement("div");
-      el.className = "i2-cm";
-      const col = RCOL[this.card.rarity] ?? RCOL[4];
-      el.innerHTML =
-        `<div class="i2-cm-dim"></div><div class="bco-burst" style="--bc:${col}"></div>` +
-        `<div class="bco-pack"><b>BUFO</b><small>3 CARDS</small></div>` +
-        `<div class="bco-flip"><div class="face back"><div class="bco-back g${Math.max(2, this.card.rarity)}">BUFO</div></div><div class="face front">${this.card.html}</div></div>` +
-        `<div class="bco-tag r${this.card.rarity}"></div>`;
-      el.querySelector(".bco-tag")!.textContent = this.card.tag;
-      this.root.insertBefore(el, this.fadeEl);
-      this.cm = {
-        el,
-        pack: el.querySelector(".bco-pack")!,
-        flip: el.querySelector(".bco-flip")!,
-        burst: el.querySelector(".bco-burst")!,
-        tag: el.querySelector(".bco-tag")!,
-      };
-    }
-    const c = this.cm;
-    const len = (b.t1 - b.t0) * (b.speed ?? 1);
-    c.el.style.display = "flex";
-    c.el.style.opacity = (smooth(k / 0.15) * (1 - smooth((k - (len - 0.22)) / 0.22))).toFixed(3);
-    const shake = k > 0.15 && k < 0.55 ? Math.sin(k * 55) * 3 : 0;
-    const tear = smooth((k - 0.55) / 0.25);
-    c.pack.style.opacity = (smooth(k / 0.12) * (1 - tear)).toFixed(3);
-    c.pack.style.transform = `translateY(${(-tear * 45).toFixed(1)}%) scale(${(0.9 + 0.1 * smooth(k / 0.15) + 0.06 * tear).toFixed(3)}) rotate(${(shake - 2 * tear).toFixed(2)}deg)`;
-    const deal = smooth((k - 0.6) / 0.25),
-      turn = smooth((k - 0.85) / 0.35);
-    c.flip.style.opacity = deal.toFixed(3);
-    c.flip.style.transform = `translateY(${((1 - deal) * 30).toFixed(1)}px) rotateY(${(turn * 180).toFixed(1)}deg) scale(${(1 + 0.04 * Math.sin(Math.min(1, Math.max(0, (k - 1.05) / 0.3)) * Math.PI)).toFixed(3)})`;
-    const r = Math.max(0, k - 0.95);
-    c.burst.style.opacity = (r <= 0 ? 0 : r < 0.3 ? (r / 0.3) * 0.9 : 0.9 * (1 - smooth((r - 0.3) / 1.0))).toFixed(3);
-    c.burst.style.transform = `scale(${(0.4 + 0.75 * smooth(r / 1.3)).toFixed(3)}) rotate(${(r * 30).toFixed(1)}deg)`;
-    c.tag.style.opacity = smooth((k - 1.15) / 0.25).toFixed(3);
   }
 
   dispose(): void {
-    this.cm = null;
     this.root.remove();
     this.style.remove();
   }

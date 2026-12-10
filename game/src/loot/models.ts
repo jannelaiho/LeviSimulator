@@ -135,7 +135,7 @@ export function lootWeaponModel(id: string): WeaponModel {
   }
 }
 
-export function pocketModel(id: PocketId | "cards"): THREE.Group {
+export function pocketModel(id: PocketId): THREE.Group {
   const g = new THREE.Group();
   switch (id) {
     case "thermos": {
@@ -207,10 +207,6 @@ export function pocketModel(id: PocketId | "cards"): THREE.Group {
       for (const sd of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.03, 0.07, 0.62), "#b81e22", sd * 0.22, 0.06));
       break;
     }
-    case "cards":
-      g.add(mesh(new THREE.BoxGeometry(0.07, 0.016, 0.1), "#2bb673", 0, 0.008));
-      g.add(mesh(new THREE.BoxGeometry(0.05, 0.017, 0.03), "#f5d21a", 0, 0.009, -0.02));
-      break;
   }
   return g;
 }

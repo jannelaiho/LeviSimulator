@@ -85,15 +85,6 @@ export const ICONS: Record<string, PhoneIcon> = {
       `<ellipse cx="7" cy="10.4" rx="2.4" ry="1.2" transform="rotate(20 7 10.4)"/><ellipse cx="17" cy="10.4" rx="2.4" ry="1.2" transform="rotate(-20 17 10.4)"/>` +
       `<path d="M8.6 8.8h6.8l-1.1 10.4a2.3 2.3 0 0 1-4.6 0z"/><circle class="c" cx="10.6" cy="12.2" r=".8"/><circle class="c" cx="13.4" cy="12.2" r=".8"/><circle class="c" cx="12" cy="19.2" r="1.3"/>`,
   },
-  cards: {
-    bg: "#3f8f4a",
-    svg:
-      `<rect class="f" x="5" y="2.6" width="15" height="18.6" rx="2" transform="rotate(10 12.5 12)"/>` +
-      `<rect x="3.6" y="2.6" width="15" height="18.6" rx="2"/>` +
-      `<path class="c" d="M5.8 13.4c0-1.8 2.2-3.2 5.3-3.2s5.3 1.4 5.3 3.2v1.4c0 2.2-2.3 3.8-5.3 3.8s-5.3-1.6-5.3-3.8z"/>` +
-      `<circle class="c" cx="8.4" cy="9.4" r="2.3"/><circle class="c" cx="13.8" cy="9.4" r="2.3"/><circle cx="8.4" cy="9.3" r="1.1"/><circle cx="13.8" cy="9.3" r="1.1"/>` +
-      `<path class="s" fill="none" stroke-width="1.1" stroke-linecap="round" d="M8 14.4q3.1 2.2 6.2 0"/>`,
-  },
   achv: {
     bg: "#9a3b3b",
     svg:

@@ -397,7 +397,7 @@ html.touch .ui .toast {
   font-size: 14px;
   text-align: left;
 }
-/* (fix3) an offer you can act on (the card pack "open it now"): clickable, a signal-yellow edge; 44 px tall on touch */
+/* (fix3) a toast with a tap action: clickable, a signal-yellow edge; 44 px tall on touch */
 .toast.act {
   pointer-events: auto;
   cursor: pointer;

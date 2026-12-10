@@ -29,11 +29,10 @@ export interface ThingsState {
   singeCd: number;
   warmCd: number;
   heat: number;
-  mailPack?: boolean;
   mailN: number;
   atm: AtmState;
   jam: { id: string; item: string; price: number } | null;
-  res?: { tag: number; pack: boolean };
+  res?: { tag: number };
 }
 
 export type ThingsCommand =
@@ -41,7 +40,7 @@ export type ThingsCommand =
   | { a: "vend"; machine: string; id: string }
   | { a: "thump"; machine: string }
   | { a: "unjam"; machine: string }
-  | { a: "mail"; cards: boolean; tag: number }
+  | { a: "mail"; tag: number }
   | { a: "outhouse"; id: string }
   | { a: "log" }
   | { a: "feed"; heat: string }
@@ -118,15 +117,15 @@ function heatById(id: string): HeatSource | null {
   return null;
 }
 
-function report(s: SimState, tag: number, pack: boolean): void {
-  thingsOf(s).res = { tag, pack };
+function report(s: SimState, tag: number): void {
+  thingsOf(s).res = { tag };
 }
 
 export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | null {
   switch (cmd.a) {
     case "atm":
       atmPick(s, cmd.id);
-      report(s, cmd.tag, false);
+      report(s, cmd.tag);
       return null;
     case "vend": {
       const got = vendPick(s, cmd.machine, cmd.id);
@@ -140,7 +139,8 @@ export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | nu
       vendGone(s, cmd.machine);
       return null;
     case "mail":
-      report(s, cmd.tag, mailPeek(s, cmd.cards).pack);
+      mailPeek(s);
+      report(s, cmd.tag);
       return null;
     case "outhouse":
       outhouseUse(s, cmd.id);
@@ -438,16 +438,9 @@ const JUNK = [
   'A flyer: "Lost: one reindeer. Answers to Pertti. Does not answer."',
 ];
 
-export function mailPeek(s: SimState, cards: boolean): { pack: boolean } {
-  const t = thingsOf(s);
-  t.mailN++;
-  if (cards && !t.mailPack && t.mailN >= 2 && rand(s) < 0.04) {
-    t.mailPack = true;
-    toast(s, 'Between the flyers: a card pack addressed to "Whoever finds this". That\'s you!', "good");
-    return { pack: true };
-  }
+export function mailPeek(s: SimState): void {
+  thingsOf(s).mailN++;
   toast(s, pick(s, JUNK) + (rand(s) < 0.3 ? " (Reading other people's mail. Classy.)" : ""));
-  return { pack: false };
 }
 
 export function outhouseBusy(s: SimState, id: string): boolean {

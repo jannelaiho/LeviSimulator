@@ -18,9 +18,7 @@ import { TPL_BY_ID, type Tier, type Tpl } from "./templates";
 
 export interface DailyOwed {
   why: string;
-  packs: number;
   money: number;
-  pity: "" | "r" | "e" | "l" | "f";
 }
 
 export interface DayRec {
@@ -43,10 +41,9 @@ export interface DailyData {
   lastAll: number;
   hist: number[];
   owed: DailyOwed[];
-  opened: Record<string, number>;
 }
 
-export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), streak: 0, best: 0, lastAll: -1, hist: [], owed: [], opened: {} });
+export const freshData = (): DailyData => ({ v: 1, top: 0, cur: null, ach: freshChar(), streak: 0, best: 0, lastAll: -1, hist: [], owed: [] });
 
 export function cleanData(x: unknown): DailyData {
   const d = (x && typeof x === "object" ? x : {}) as Partial<DailyData>;
@@ -63,33 +60,17 @@ export function cleanData(x: unknown): DailyData {
     lastAll: num(d.lastAll, -1),
     hist: Array.isArray(d.hist) ? d.hist.filter((n) => typeof n === "number").slice(-60) : [],
     owed: Array.isArray(d.owed) ? d.owed.filter((o) => o && typeof o.why === "string") : f.owed,
-    opened: d.opened && typeof d.opened === "object" ? d.opened : {},
   };
 }
 
-export function rewardOf(tier: Tier, cards: boolean): { packs: number; money: number } {
-  const money = { easy: 15, medium: 25, spicy: 30, bonus: 20 }[tier];
-  return cards ? { packs: 1, money } : { packs: 0, money: money + 25 };
+export function rewardOf(tier: Tier): { money: number } {
+  return { money: { easy: 40, medium: 50, spicy: 55, bonus: 45 }[tier] };
 }
-export const allReward = (cards: boolean): Omit<DailyOwed, "why"> => (cards ? { packs: 1, money: 50, pity: "r" } : { packs: 0, money: 120, pity: "" });
-export function milestoneOf(streak: number, cards: boolean): Omit<DailyOwed, "why"> | null {
+export const allReward = (): Omit<DailyOwed, "why"> => ({ money: 120 });
+export function milestoneOf(streak: number): Omit<DailyOwed, "why"> | null {
   const m = streak === 3 ? 0 : streak === 7 ? 1 : streak === 14 ? 2 : streak >= 30 && streak % 30 === 0 ? 3 : -1;
-  if (m < 0) return null;
-  if (!cards) return { packs: 0, money: [100, 200, 300, 500][m], pity: "" };
-  return [
-    { packs: 2, money: 0, pity: "" as const },
-    { packs: 2, money: 0, pity: "f" as const },
-    { packs: 3, money: 0, pity: "e" as const },
-    { packs: 5, money: 0, pity: "l" as const },
-  ][m];
+  return m < 0 ? null : { money: [100, 200, 300, 500][m] };
 }
-export const PITY_TEXT = {
-  r: "next card rare or better",
-  e: "next card epic or better",
-  l: "next card legendary",
-  f: "next card with a special finish",
-  "": "",
-};
 
 export type DailyEvent =
   | { e: "done"; i: number; tpl: Tpl; pick: Pick; owed: DailyOwed }
@@ -100,7 +81,6 @@ export class DailyBook {
   constructor(
     public d: DailyData,
     private gen: DailyGen,
-    public cards: boolean,
   ) {}
 
   /** today, as the book sees it (never before `top`) */
@@ -154,14 +134,14 @@ export class DailyBook {
       const t = TPL_BY_ID.get(p.id);
       if (c.done[i] || !t || this.progress(p) < p.n) return;
       c.done[i] = true;
-      const owed: DailyOwed = { why: t.name, ...rewardOf(t.tier, this.cards), pity: "" };
+      const owed: DailyOwed = { why: t.name, ...rewardOf(t.tier) };
       this.d.owed.push(owed);
       out.push({ e: "done", i, tpl: t, pick: p, owed: { ...owed } });
     });
     const b = c.bonus && TPL_BY_ID.get(c.bonus.id);
     if (c.bonus && b && !c.bonusDone && this.progress(c.bonus) >= c.bonus.n) {
       c.bonusDone = true;
-      const owed: DailyOwed = { why: b.name, ...rewardOf("bonus", this.cards), pity: "" };
+      const owed: DailyOwed = { why: b.name, ...rewardOf("bonus") };
       this.d.owed.push(owed);
       out.push({ e: "bonus", tpl: b, pick: c.bonus, owed: { ...owed } });
     }
@@ -173,9 +153,9 @@ export class DailyBook {
         d.lastAll = c.day;
         d.best = Math.max(d.best, d.streak);
         d.hist = [...d.hist, c.day].slice(-60);
-        const owed: DailyOwed = { why: "All three", ...allReward(this.cards) };
+        const owed: DailyOwed = { why: "All three", ...allReward() };
         d.owed.push(owed);
-        const ms = milestoneOf(d.streak, this.cards);
+        const ms = milestoneOf(d.streak);
         const milestone = ms ? { why: `${d.streak}-day streak`, ...ms } : null;
         if (milestone) d.owed.push(milestone);
         out.push({ e: "all", streak: d.streak, owed: { ...owed }, milestone: milestone && { ...milestone } });
@@ -184,34 +164,14 @@ export class DailyBook {
     return out;
   }
 
-  pay(host: { packs: (n: number) => number; money: (n: number) => void; pity: (k: "r" | "e" | "l" | "f") => void }): {
-    packs: number;
-    money: number;
-    waiting: number;
-  } {
-    const got = { packs: 0, money: 0, waiting: 0 };
-    for (const o of [...this.d.owed]) {
-      if (o.money > 0) {
-        host.money(o.money);
-        got.money += o.money;
-        o.money = 0;
-      }
-      if (o.pity) {
-        host.pity(o.pity);
-        o.pity = "";
-      }
-      if (o.packs > 0) {
-        const n = Math.max(0, Math.min(o.packs, Math.floor(host.packs(o.packs))));
-        o.packs -= n;
-        got.packs += n;
-      }
-      if (!o.packs) this.d.owed.splice(this.d.owed.indexOf(o), 1);
+  pay(host: { money: (n: number) => void }): { money: number } {
+    let money = 0;
+    for (const o of this.d.owed) {
+      if (o.money <= 0) continue;
+      host.money(o.money);
+      money += o.money;
     }
-    for (const o of this.d.owed) got.waiting += o.packs;
-    return got;
-  }
-
-  waiting(): number {
-    return this.d.owed.reduce((a, o) => a + o.packs, 0);
+    this.d.owed = [];
+    return { money };
   }
 }

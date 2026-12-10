@@ -36,7 +36,6 @@ export const LOOT_ENABLED: boolean = true;
 export const GUIDE_ENABLED: boolean = true;
 export const ACHIEVEMENTS_ENABLED: boolean = true;
 export const DAILY_ENABLED: boolean = true;
-export const CARDS_ENABLED: boolean = true;
 export const SCORES_ENABLED: boolean = true;
 export const SNOWBALL_ENABLED: boolean = true;
 export const SLEDHILL_ENABLED: boolean = true;

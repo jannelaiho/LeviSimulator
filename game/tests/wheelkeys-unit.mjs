@@ -34,7 +34,7 @@ const names = [
   "Profile",
   "SkiBuddy",
   "Safaris",
-  "Bufo Album",
+  "Notes",
   "Achievements",
   "Kunniataulu",
   "Visit Sirkka",

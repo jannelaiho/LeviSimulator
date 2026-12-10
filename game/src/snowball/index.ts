@@ -66,7 +66,6 @@ export interface SnowballOptions {
   getState: () => SimState;
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
-  grantPacks?: ((n: number) => number) | null;
   /** debug fast-forward of the shared clock (ms), WorldClock.debugOffsetMs */
   clockOffset: () => number;
   camera: THREE.Camera;
@@ -960,13 +959,12 @@ export class SnowballGlue {
     this.stats.rewards++;
     if (hits > 0) reportScore("town.snowball", hits, `${m.spot.name}`);
     if (won) {
-      const packs = this.o.grantPacks?.(1) ?? 0;
       this.o.commands.push({
         type: "crime",
         cmd: {
           a: "gain",
           amount: 40,
-          text: `🏆 Lumisota: ${line}! Your team splits the prize: €40${packs ? " and a Bufo card pack" : ""}. You landed ${hits} hit${hits === 1 ? "" : "s"}.`,
+          text: `🏆 Lumisota: ${line}! Your team splits the prize: €40. You landed ${hits} hit${hits === 1 ? "" : "s"}.`,
           kind: "good",
         },
       });

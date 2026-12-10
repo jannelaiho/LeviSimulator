@@ -1,7 +1,7 @@
 /**
  * The pool of daily challenges: plain data, no DOM. Every template reads metrics of the achievement engine
  * (src/achievements/engine.ts) run with its own key set and snapshot, so progress is counted from when the day starts,
- * the way achievements count; a few metrics come from src/daily itself (deer_m, deer_thrown, packs_opened).
+ * the way achievements count; a few metrics come from src/daily itself (deer_m, deer_thrown).
  *
  * Only metrics that mean "it happened today" are used: deltas of counters, transitions, and states that only last
  * while something is going on (a busk set, an ejection, a pursuit lost). Lifetime records (the fish species list,
@@ -24,11 +24,10 @@ export type Kind =
   | "water"
   | "events"
   | "tours"
-  | "cards"
   | "together"
   | "snow"
   | "photo";
-export type FlagKey = "tours" | "cards" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
+export type FlagKey = "tours" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 
 export interface Tpl {
@@ -92,7 +91,6 @@ export const TEMPLATES: Tpl[] = [
   T("e_kicksled", "easy", "vehicles", "Potkukelkka Commute", "Push a kicksled somewhere. Anywhere.", "v:kicksled"),
   T("e_snowmobile", "easy", "vehicles", "Two-Stroke Errand", "Drive a snowmobile. Smell like one afterwards.", "v:snowmobile"),
   T("e_taxi", "easy", "vehicles", "Five Stars, Reluctantly", "Take a Ruber taxi. Tip in compliments.", "taxi"),
-  T("e_packs", "easy", "cards", "Pack Snacker", "Open {n}. The bufo will see you now.", "packs_opened", [1, 2], { unit: "packs", need: "cards" }),
   T("e_xc", "easy", "slopes", "Kick and Glide", "Ski {n} on cross-country skis.", "km_xc", [1000, 2000], { ...KM, need: "xc" }),
   T("e_quest", "easy", "village", "Odd Job", "Finish a villager's errand. They will not say thanks.", "quests", [1], { unit: "quests" }),
   T("e_butt", "easy", "slopes", "Bum Sledge", "Slide {n} down the hill on your backside.", "butt_m", [40, 80], { unit: "m" }),
@@ -199,7 +197,6 @@ export function fmtN(t: Tpl, n: number): string {
     venues: "venue",
     bars: "bar",
     drinks: "drink",
-    packs: "bufo pack",
     fish: "fish",
     stars: "star",
     people: "people",
@@ -215,7 +212,6 @@ export function fmtN(t: Tpl, n: number): string {
     venues: "different venues",
     bars: "different bars",
     drinks: "drinks",
-    packs: "bufo packs",
     fish: "fish",
     stars: "stars",
     people: "people",

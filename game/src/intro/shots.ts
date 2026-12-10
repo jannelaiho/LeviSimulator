@@ -14,10 +14,9 @@ import { skyNight } from "../drive/vehicleLook";
 import { BlueWash, Car, Cast, Deer, Gear, rand, yawOf } from "./cast";
 import { Particles, type EmitterSample } from "./particles";
 import { easeInOut, easeOut, lerp, smooth } from "./camera";
-import type { CardDef, CardMomentDef } from "./overlay";
-import { DogTeam, Pack, Reki, Sleigh } from "./tourcast";
+import type { CardDef } from "./overlay";
+import { DogTeam, Reki, Sleigh } from "./tourcast";
 import { TOURS_ENABLED } from "../flags";
-import { CARDS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "../tours/path";
 import { benchPose, mushPose, reinsPose } from "../tours/pose";
@@ -75,7 +74,6 @@ export class Stage {
   readonly music: MusicSeg[] = [];
   titleAt = 0;
   total = 0;
-  cardBeat: CardMomentDef | null = null;
   score: { notes: Note[]; sweeps: Sweep[] } | null = null;
   form: Form | null = null;
   readonly extras: { hide(): void }[] = [];
@@ -83,7 +81,6 @@ export class Stage {
   private team: DogTeam | null = null;
   private sleigh: Sleigh | null = null;
   private reki: Reki | null = null;
-  private pack: Pack | null = null;
   private convoy: Car[] = [];
   private pp: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
   private bus: Car;
@@ -131,7 +128,6 @@ export class Stage {
       this.reki = new Reki(this.root);
       this.convoy = ["#b3262b", "#1f5fae", "#3f8f5a", "#2b2f38"].map((c) => new Car("snowmobile", c, this.root));
     }
-    if (CARDS_ENABLED) this.pack = new Pack(this.root);
     const k = low ? 0.5 : 1;
     this.spray = this.addParts({
       count: Math.round(160 * k),
@@ -260,7 +256,6 @@ export class Stage {
     this.team?.hide();
     this.sleigh?.hide();
     this.reki?.hide();
-    this.pack?.hide();
     Deer.glow.value = 0;
     for (const d of this.deer) d.hide();
     this.gear.group.visible = false;
@@ -277,7 +272,6 @@ export class Stage {
   dispose(): void {
     for (const c of [this.bus, this.police, this.sled, this.taxi, ...this.convoy]) c.dispose();
     this.wash.dispose();
-    this.pack?.dispose();
     this.root.removeFromParent();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -823,45 +817,6 @@ export class Stage {
       cue(s5 + (tumble0 - tau0) + 0.12, "crunch", 0, 0.8);
       cue(s5 + (tumble0 - tau0) + 0.5, "thud", 0, 0.6);
       cue(s5 + (tumble0 - tau0) + 0.9, "thud", 0, 0.45);
-
-      if (CARDS_ENABLED && this.pack) {
-        const durP = 2.7;
-        const yard = this.shots[this.shots.length - 1];
-        const yawS = landYaw + 0.25 + tumbleT * 0.8;
-        const hp = landingHip(tumble0 + tumbleT + slideT + 2).clone();
-        const bx = Math.sin(yawS),
-          bz = Math.cos(yawS);
-        const hx = hp.x - bx * 0.75,
-          hz = hp.z - bz * 0.75;
-        const fx = -bx,
-          fz = -bz;
-        const pk = V(hx + fx * 1.7, 0, hz + fz * 1.7);
-        const [qx, qz] = rightOf(fx, fz);
-        const pack = this.pack;
-        add({
-          name: "pack",
-          dur: durP,
-          tod: 11.9,
-          wx: WX({ snow: 0.05, cloud: 0.1 }),
-          run: (t) => {
-            yard.run(dur5 + 0.6 + t);
-            const g = this.gb(pk.x, pk.z) + 1.0 + Math.sin(t * 2) * 0.12;
-            pack.mesh.visible = true;
-            pack.mesh.position.set(pk.x, g, pk.z);
-            pack.mesh.rotation.set(0, t * 2.4 + 0.6, 0);
-            const k = easeInOut(t / durP);
-            const cp = V(pk.x + fx * lerp(2.6, 2.0, k) + qx * 1.1, 0, pk.z + fz * lerp(2.6, 2.0, k) + qz * 1.1);
-            cp.y = this.gb(cp.x, cp.z) + 1.05;
-            this.aim(cp, V(lerp(pk.x, hx, 0.55), g - 0.35, lerp(pk.z, hz, 0.55)), 40);
-            return this.focus.set(hx, this.gy(hx, hz), hz);
-          },
-        });
-        const sp = T - durP;
-        const sp3 = 1.75;
-        this.cardBeat = { t0: sp + 0.06, t1: sp + 0.06 + 1.95 / sp3 - 0.05, speed: sp3 };
-        cue(sp + 0.06 + 0.55 / sp3, "rip", 0, 1);
-        cue(sp + 0.06 + 0.95 / sp3, "chime", 0, 1);
-      }
     }
 
     if (!TOURS_ENABLED) {
@@ -1697,8 +1652,6 @@ export class Stage {
     const by = new Map(raw.map((s) => [s.name, s]));
     const owner = (t: number) => raw.find((s) => t >= s.start! - 1e-6 && t < s.start! + s.dur - 1e-6) ?? null;
     const rawTitle = this.titleAt;
-    const cb = this.cardBeat;
-    this.cardBeat = null;
     const at: Record<string, number> = {};
     let T = 0;
     for (const [name, beats, off] of plan) {
@@ -1723,7 +1676,6 @@ export class Stage {
         this.cues.push({ ...c, t: start + rel, dur: d });
       }
       for (const c of cards) if (owner(c.t0) === r) this.cards.push({ ...c, t0: Math.max(start, map(c.t0)), t1: map(c.t1) });
-      if (cb && owner(cb.t0) === r) this.cardBeat = { ...cb, t0: map(cb.t0), t1: map(cb.t1) };
       if (name === "title") this.titleAt = map(rawTitle);
       T += dur;
     }
@@ -1755,7 +1707,6 @@ const PLAN: [string, number, number][] = [
   ["road", 3, 1.3],
   ["kicker", 5, 0.68],
   ["yardsale", 5, 0.23],
-  ["pack", 3, 0],
   ["shots", 3, 0],
   ["shotski", 3, 0],
   ["kippis", 4, 0],

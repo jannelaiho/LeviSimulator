@@ -41,7 +41,7 @@ jobs:
             }')
           project_id=$(jq -r '.data.user.projectV2.id' <<<"$project")
           field_id=$(jq -r '.data.user.projectV2.field.id' <<<"$project")
-          option_id=$(jq -r '.data.user.projectV2.field.options[] | select(.name == "In Progress") | .id' <<<"$project")
+          option_id=$(jq -r '.data.user.projectV2.field.options[]? | select(.name == "In Progress") | .id' <<<"$project")
           if [ -z "$option_id" ]; then
             echo "::error::The project has no In Progress status."
             exit 1
@@ -70,11 +70,15 @@ jobs:
                 addProjectV2ItemById(input: { projectId: $project, contentId: $issue }) { item { id } }
               }' --jq '.data.addProjectV2ItemById.item.id')
             status=""
-            # Let the board's own "Item added" workflow set Todo first, so it does not overwrite the move.
-            sleep 15
           else
             item_id=$(jq -r '.id' <<<"$item")
             status=$(jq -r '.fieldValueByName.name // ""' <<<"$item")
+          fi
+
+          # A new item has no status until the board's own "Item added" workflow sets Todo; wait for it so it
+          # does not overwrite the move.
+          if [ -z "$status" ]; then
+            sleep 15
           fi
 
           # Only an issue that has not started moves; one further along stays where it is.

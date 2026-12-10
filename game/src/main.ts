@@ -53,7 +53,7 @@ import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
 import { ThrowGlue } from "./player/throwables";
 import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player/actions";
-import { focusE, current as currentAction, debugTargets } from "./player/actions";
+import { focusE, current as currentAction, debugTargets, focusEAction, isIdleOption } from "./player/actions";
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade";
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
@@ -1211,7 +1211,8 @@ async function main(): Promise<void> {
     if (TOUCH) return parts.filter(Boolean).join(" · ");
     promptAll = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";
-    const standingE = isStandingE(eId, ePrompt) || isAmbientE(eId);
+    const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
+    const standingE = isStandingE(eId, ePrompt) || ambientE;
     const covered = host.maybe("controlHints")?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (covered?.q) parts[1] = "";
@@ -1233,7 +1234,7 @@ async function main(): Promise<void> {
     const fightHint = fightOk && now - fightHintAt < FIGHT_HINT_S ? FIGHT_HINT : "";
     return promptFade.compose(
       [
-        { id: eId, html: parts[0], standing: standingE, ambient: isAmbientE(eId) },
+        { id: eId, html: parts[0], standing: standingE, ambient: ambientE },
         { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
         { id: "info", html: parts[2], standing: /^riding with/.test(parts[2]) },
         { id: "lift:ff", html: parts[3] ?? "", standing: true },

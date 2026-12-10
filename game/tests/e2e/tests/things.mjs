@@ -241,8 +241,8 @@ try {
     await standAt(door.x, door.z, door.out, 1.5);
     const dp = await prompt();
     check(
-      /^E: Enter\b/.test(dp) && /HOLD E: Lie down in the snow/i.test(dp),
-      `aurora out, no log: facing the door, Hold E lies down in the snow (${JSON.stringify(dp)})`,
+      /^E: Enter\b/.test(dp) && !/Lie in the snow/i.test(dp),
+      `aurora out, no log: facing the door, the prompt is only the door, not the lie-down (${JSON.stringify(dp)})`,
     );
   }
   await A.evaluate(() => {

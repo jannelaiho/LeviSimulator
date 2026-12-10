@@ -6,7 +6,7 @@
  *              the torch out. At the bottom the existing free glögi, plus a line for torch bearers.
  *   sparkler   while fireworks are on (the evening happening or the New Year show, src/season): E "Light a
  *              sparkler" near the square / in the village; wave it about for a minute. (Rockets: src/season.)
- *   aurora     while the revontulet are out: E "Lie down in the snow and watch" anywhere outdoors on foot. Fun
+ *   aurora     while the revontulet are out: E "Lie in the snow" anywhere outdoors on foot. Fun
  *              trickles in; a phone photo (Frostagram camera) taken while lying there is judged like the aurora
  *              tour's (src/tours/index.ts judgeShot). Any move key gets you up.
  *   storm      no joining; a line when you sit it out in a bus shelter or ride the bus through it.
@@ -156,7 +156,7 @@ export class EventJoin {
       ambient: true,
       label: (s) => {
         if (this.lie || !this.outdoorsOnFoot(s, false) || !this.auroraOn(s)) return null;
-        return "Lie down in the snow and watch the sky";
+        return "Lie in the snow";
       },
       run: (s) => {
         const p = s.player;

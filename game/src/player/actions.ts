@@ -182,6 +182,17 @@ export function actionById(id: string): ContextAction | null {
   return actions.find((a) => a.id === id) ?? null;
 }
 
+/**
+ * Something the player could do anywhere around here (lie in the snow, scoop a snowball, light a sparkler), as
+ * opposed to a thing in front of them: the prompt line mentions it a couple of times, then leaves it to the key.
+ * Indoor minor actions (clapping along at a gig) are an activity whose label is its running score, so they stay.
+ */
+export function isIdleOption(a: ContextAction | null | undefined): boolean {
+  if (!a) return false;
+  if (a.ambient) return true;
+  return (!!a.minor || !!a.ground) && !a.at && !a.raw && (a.where ?? "outdoors") === "outdoors";
+}
+
 //   - the shown ("committed") action stays while it is still available; a different one must rank above it for
 //   - a vanished action keeps its prompt for GRACE_S (one-frame drop-outs at radius edges don't flicker)
 //   - focus "mobile" (walking NPCs) ranks below every available "static" target unless aim() >= AIM_STEAL
@@ -371,6 +382,8 @@ function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avai
 }
 
 export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
+/** The action the E prompt shows now, if any (no allocation: called every frame). */
+export const focusEAction = (): ContextAction | null => (lastPick && !lastPick.hidden ? lastPick.e.a : null);
 
 export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;
@@ -418,7 +431,7 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
   if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
   else if (key === "E" && !lastPick?.stale) {
     const alt = holdAlt(a, s);
-    if (alt) parts.push(`<b>Hold E</b>: ${alt.label}`);
+    if (alt && !(isIdleOption(alt.a) && !isIdleOption(a))) parts.push(`<b>Hold E</b>: ${alt.label}`);
   }
   return parts.join(" · ");
 }

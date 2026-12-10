@@ -306,11 +306,11 @@ export class MiniMap {
     const r = 5.5 * pr;
     const data = this.tiles.data;
     if (data.home) this.place(data.home, r);
+    // cash machines before the venues and at every zoom, so the crowded village never hides them
+    for (const p of this.extraPlaces()) this.place(p, r);
     if (v.mpp <= ICON_MPP) {
       for (const p of data.places) this.place(p, r);
       for (const p of SKI_POIS) this.icon("rental", p.x, p.z, r);
-      const extra = this.extraPlaces();
-      for (const p of extra) this.place(p, r);
     }
 
     const tg = this.target();

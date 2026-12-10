@@ -498,10 +498,11 @@ export class BigMap {
     const r = (v.mpp <= 0.6 ? 8 : 7) * pr;
     if (data.home) this.placeIcon(data.home.kind, data.home.x, data.home.z, data.home.name, data.home.what, r * 1.15);
     for (const h of this.hotspots()) this.placeIcon("hop", h.x, h.z, h.name, h.what, r);
+    // cash machines come before the venues and at every zoom: players could not find them in the crowded village
+    for (const p of this.extraPlaces()) this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
     if (v.mpp <= ICON_MPP) {
       for (const p of data.places) if (p.kind !== "bus" && p.kind !== "taxi") this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
       for (const p of SKI_POIS) this.placeIcon("rental", p.x, p.z, p.name, "Skis and lift passes", r);
-      for (const p of this.extraPlaces()) this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
       for (const p of this.guidePois()) this.placeIcon("activity", p.x, p.z, p.name, "Things to do", r);
       if (v.mpp <= 1.6) for (const p of data.places) if (p.kind === "bus" || p.kind === "taxi") this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r * 0.85);
     }

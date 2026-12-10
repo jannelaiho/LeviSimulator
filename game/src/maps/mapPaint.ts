@@ -93,7 +93,7 @@ export const PLACE_COLOR: Record<PlaceKind, string> = {
   sauna: "#b5462b",
   bus: "#0f7f8c",
   taxi: "#ffd21a",
-  atm: "#2b2f36",
+  atm: "#8bd400",
   activity: "#c2185b",
   hop: "#5b3df5",
 };
@@ -477,7 +477,7 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
       c.font = atmFont;
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillStyle = "#ffd21a";
+      c.fillStyle = PAL.ink;
       c.fillText("€", x, y + r * 0.1);
       break;
     case "hop":

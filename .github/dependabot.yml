@@ -7,7 +7,7 @@ updates:
       interval: monthly
     open-pull-requests-limit: 3
     commit-message:
-      prefix: Dependencies
+      prefix: build
     groups:
       # three.js is 0.x: every "minor" (0.187 -> 0.188) may break things. Its own pull request, with its types,
       # is tried locally before merging.
@@ -24,7 +24,7 @@ updates:
       interval: monthly
     open-pull-requests-limit: 2
     commit-message:
-      prefix: Dependencies
+      prefix: build
     groups:
       actions:
         patterns: ["*"]

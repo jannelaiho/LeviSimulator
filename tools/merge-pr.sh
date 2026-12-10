@@ -168,7 +168,9 @@ if [ "$docs_only" != true ]; then
       and ((.body // "") | contains("Verdict: no blocking findings"))
       and (((.user.login // "" | ascii_downcase) as $login |
         ($login != "" and ($contributors | index("") == null) and ($contributors | index($login) == null)))
-        or ($same_account and ((.body // "") | contains("Independent agent review:")))))] | length')
+        or ($same_account and ((.body // "") | contains("Independent agent review:"))))
+      and (.author_association == "OWNER" or .author_association == "MEMBER"
+        or .author_association == "COLLABORATOR"))] | length')
   [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $reviewed_sha"
 fi
 

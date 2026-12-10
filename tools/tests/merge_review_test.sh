@@ -34,7 +34,7 @@ case "$*" in
     jq -n --arg login "$COMMIT_AUTHOR" '[[{author: (if $login == "" then null else {login:$login} end)}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_SHA" --arg login "$REVIEWER" --arg body "$REVIEW_BODY" \
-      '[[{commit_id:$sha,state:"COMMENTED",user:{login:$login},body:$body}]]' ;;
+      '[[{commit_id:$sha,state:"COMMENTED",user:{login:$login},body:$body,author_association:env.ASSOCIATION}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_SHA" ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
     count=$(cat "$STATE_COUNT")
@@ -47,7 +47,7 @@ EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/sleep"
-export PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
+export ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
 
 check_gate() {
   local expected=$1
@@ -64,6 +64,7 @@ check_gate() {
 check_gate 2
 check_gate 2 --same-account-agent-review
 REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 1 --same-account-agent-review
+ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 2 --same-account-agent-review
 REVIEWER=other check_gate 1
 COMMIT_AUTHOR='' REVIEWER=other check_gate 2
 mkdir "$tmp/worktree/subdir"

@@ -74,6 +74,11 @@ for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=10
   esac
 done
 
+commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100")
+if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
+  fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
+fi
+
 root=$(git rev-parse --show-toplevel)
 worktree="$root/../merge-pr-$pr"
 git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
@@ -86,9 +91,6 @@ fi
 
 printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
   fail "tick the \`npm run test:pr\` box in the pull request once it has passed on the head"
-gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100" | jq -r '.[][].commit.message' |
-  grep -Eiq '^co-authored-by:|generated with' &&
-  fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
   '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:"))

@@ -13,6 +13,7 @@ Usage:
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added.
 --no-smoke omits the smoke set. Use it for a focused follow-up after review.
+--workers defaults to $E2E_WORKERS, or 2. E2E_SLOW is passed through to the tests.
 EOF
 }
 
@@ -26,7 +27,7 @@ selection=
 base=
 full_selection=
 smoke=true
-workers=2
+workers=${E2E_WORKERS:-2}
 port=8798
 output=
 while [ "$#" -gt 0 ]; do
@@ -157,9 +158,16 @@ npx tsc -p worker --noEmit
 npm run build
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/levi-e2e.XXXXXX")
 pid=
+# npx starts wrangler, which starts workerd: stopping only npx leaves the Worker listening on the port.
+kill_tree() {
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    kill_tree "$child"
+  done
+  kill "$1" 2>/dev/null || true
+}
 cleanup() {
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-    kill "$pid"
+    kill_tree "$pid"
     wait "$pid" 2>/dev/null || true
   fi
   rm -rf "$tmp"

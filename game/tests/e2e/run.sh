@@ -114,6 +114,7 @@ maps           low  maps.mjs
 drops          low  drops.mjs
 streets        low  streets.mjs
 yards          low  yards.mjs
+walkers        low  walkers.mjs
 JOBS
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY:-.*}" >&2; exit 1; }
 cp "$JOBS" "$ALL"

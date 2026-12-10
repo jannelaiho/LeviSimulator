@@ -35,6 +35,12 @@ const TRAIL = 96;
 const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
+/** m/s: a walker who fell behind their spot on the pavement (a wall, a fight, a spawn) hurries, never sprints */
+const CATCH_UP = 2.2;
+/** m/s: a recruit keeping up with the player's conga may go faster */
+const FOLLOW_UP = 2.8;
+/** m: further than this beyond the pavement edge, a walker's spot waits for them, on the pavement nearest to them */
+const REJOIN = 8;
 
 export interface Ped extends Body, WallMem {
   renderedLookBare?: boolean;
@@ -58,6 +64,8 @@ export interface Ped extends Body, WallMem {
   leader: Ped | null;
   offLat: number;
   offBack: number;
+  /** seconds until a walker far from their spot looks for the nearest pavement again */
+  rejoinT?: number;
   trailD: number;
   trail: Float32Array | null;
   trailN: number;
@@ -564,7 +572,23 @@ export class Pedestrians {
       let mx = 0,
         mz = 0;
       if (p.mode === 0) {
-        const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
+        this.net.sample(p.cur, tmp);
+        const far = Math.hypot(tmp[0] - p.x, tmp[1] - p.z) > REJOIN + this.net.roads[p.cur.r].width / 2;
+        p.rejoinT = (p.rejoinT ?? 0) - dt;
+        if (far && p.rejoinT <= 0) {
+          p.rejoinT = 2;
+          const cur = this.net.nearest(p.x, p.z, 40);
+          if (cur) {
+            this.net.sample(cur, tmp);
+            if (tmp[2] * fwdX + tmp[3] * fwdZ < 0) {
+              cur.t = this.net.segLen(cur) - cur.t;
+              cur.i++;
+              cur.dir = -1;
+            }
+            p.cur = cur;
+          }
+        }
+        const ok = this.net.advance(p.cur, far ? 0 : spd * dt, this.rng, kindWeight);
         // (Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex,
         if (!ok && dPl > 80 && !special && this.rng.chance(0.5) && unseen(c, p.x, p.y, p.z)) {
           this.deactivate(p);
@@ -581,6 +605,11 @@ export class Pedestrians {
         const k = 1 - Math.exp(-5 * dt);
         mx = (tx - p.x) * k;
         mz = (tz - p.z) * k;
+        const step = Math.hypot(mx, mz);
+        if (step > CATCH_UP * dt) {
+          mx *= (CATCH_UP * dt) / step;
+          mz *= (CATCH_UP * dt) / step;
+        }
         p.doorT -= dt;
         if (p.doorT <= 0 && !special) {
           p.doorT = 1;
@@ -672,14 +701,15 @@ export class Pedestrians {
       const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
       let mx = (tx - p.x) * k,
         mz = (tz - p.z) * k;
+      // followers walk up to their place (no snapping)
+      const fm = Math.hypot(mx, mz),
+        cap = (L === this.pcLead ? FOLLOW_UP : CATCH_UP) * dt;
+      if (fm > cap) {
+        mx *= cap / fm;
+        mz *= cap / fm;
+      }
       if (L === this.pcLead) {
-        // recruits walk up to the tail (no snapping) and never through a wall
-        const m = Math.hypot(mx, mz),
-          cap = 2.8 * dt;
-        if (m > cap) {
-          mx *= cap / m;
-          mz *= cap / m;
-        }
+        // and recruits never through a wall
         POS.set(p.x + mx, 0, p.z + mz);
         if (this.world.collide(POS, 0.3)) {
           mx = POS.x - p.x;

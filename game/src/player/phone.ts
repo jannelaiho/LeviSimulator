@@ -49,7 +49,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv" | "guide";
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide";
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -80,7 +80,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
-/* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header; the pack badge (src/cards/nudge.ts) sits on the icon's top-right corner */
+/* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
 .ph .ph-home .ph-app{position:relative}
@@ -130,7 +130,6 @@ const HEAD_ICON: Partial<Record<App, string>> = {
   extra: "profile",
   ski: "ski",
   tours: "tours",
-  cards: "cards",
   achv: "achv",
   scores: "scores",
   guide: "guide",
@@ -161,8 +160,6 @@ export class Phone {
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
   skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   scoresApp: import("../scores/app").PhoneScoresApp | null = null;
-  cardsApp: import("../scores/app").PhoneScoresApp | null = null;
-  onOpenKey: (() => boolean) | null = null;
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
@@ -249,15 +246,13 @@ export class Phone {
       (this.skiApp ? 1 : 0) +
       (this.toursApp ? 1 : 0) +
       (this.scoresApp ? 1 : 0) +
-      (this.cardsApp ? 1 : 0) +
       (this.achvApp ? 1 : 0) +
       (this.guideApp ? 1 : 0)
     );
   }
 
-  openApp(app: "ski" | "taxi" | "cards"): void {
+  openApp(app: "ski" | "taxi"): void {
     if (app === "ski" && !this.skiApp) return;
-    if (app === "cards" && !this.cardsApp) return;
     this.open(app);
   }
 
@@ -272,17 +267,7 @@ export class Phone {
       return this.app ? this.show(mo) : this.open(mo);
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
     const to: App =
-      app === "feed"
-        ? this.o.net.client.isOnline
-          ? "feed"
-          : "home"
-        : app === "scores" && this.scoresApp
-          ? "scores"
-          : app === "cards" && this.cardsApp
-            ? "cards"
-            : app === "calls"
-              ? "friends"
-              : "home";
+      app === "feed" ? (this.o.net.client.isOnline ? "feed" : "home") : app === "scores" && this.scoresApp ? "scores" : app === "calls" ? "friends" : "home";
     if (this.app) this.show(to);
     else this.open(to);
   }
@@ -344,7 +329,7 @@ export class Phone {
     if ((vh * 0.9) / z < 420) z = Math.max(1, (vh * 0.9) / 420);
     const h = Math.min(560, (vh * (z > 1 ? 0.9 : 0.92)) / z);
     const short = h < 540;
-    const wide = this.app === "scores" || this.app === "cards";
+    const wide = this.app === "scores";
     let w = wide ? 440 : short ? 380 : 300;
     w = Math.max(300, Math.min(w, (vw * 0.55) / z));
     st.zoom = String(Math.round(z * 1000) / 1000);
@@ -360,7 +345,6 @@ export class Phone {
     if (!this.app) {
       if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
       if (this.notifKey?.()) return true;
-      if (this.onOpenKey?.()) return true;
       this.open();
       return true;
     }
@@ -369,7 +353,6 @@ export class Phone {
     if (code === "Escape") {
       if (this.app === "selfie" && this.o.net.client.isOnline) return (this.show("feed"), true);
       if (this.app === "scores" && this.scoresApp?.back()) return true;
-      if (this.app === "cards" && this.cardsApp?.back()) return true;
       if (this.app === "achv" && this.achvApp?.back()) return true;
       if (this.app === "guide" && this.guideApp?.back()) return true;
       if (this.app === "home") this.close();
@@ -387,7 +370,6 @@ export class Phone {
       }
     }
     if (this.app === "scores" && this.scoresApp?.key(code)) return (e.preventDefault(), true);
-    if (this.app === "cards" && this.cardsApp?.key(code)) return (e.preventDefault(), true);
     if (this.app === "achv" && this.achvApp?.key(code)) return (e.preventDefault(), true);
     if (code === "ArrowDown" || code === "ArrowUp") {
       this.moveFocus(code === "ArrowDown" ? 1 : -1);
@@ -412,8 +394,7 @@ export class Phone {
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp) this.show("tours");
     else if (n === this.appCount() && this.guideApp) this.show("guide");
     else if (n === this.appCount() - (this.guideApp ? 1 : 0) && this.scoresApp) this.show("scores");
-    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.cardsApp) this.show("cards");
-    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.cardsApp ? 1 : 0) && this.achvApp) this.show("achv");
+    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.achvApp) this.show("achv");
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -474,13 +455,6 @@ export class Phone {
           }
         }
         break;
-      case "cards":
-        if (full && this.cardsApp) {
-          const app = this.cardsApp;
-          app.render(this.frame(app.title, app.foot));
-          this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
-        }
-        break;
       case "achv":
         if (full && this.achvApp) {
           const app = this.achvApp;
@@ -536,7 +510,6 @@ export class Phone {
     if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]);
     if (this.skiApp) apps.push(["ski", this.skiApp.name, this.skiApp.sub, this.skiApp.color]);
     if (this.toursApp) apps.push(["tours", this.toursApp.name, this.toursApp.sub, this.toursApp.color]);
-    if (this.cardsApp) apps.push(["cards", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]);
     if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]);
     if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]);
     if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]);

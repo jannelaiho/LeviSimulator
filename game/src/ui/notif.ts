@@ -25,7 +25,7 @@ import { addSettingSelect } from "./audioSettings";
 import { iconHtml } from "../player/phoneIcons";
 import { enqueue, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
 
-export type NotifApp = "feed" | "scores" | "cards" | "calls" | (string & {});
+export type NotifApp = "feed" | "scores" | "calls" | (string & {});
 export interface NotifIn {
   app: NotifApp;
   key: string;
@@ -46,11 +46,11 @@ export const MAX_WAIT_MS = 120_000;
 export const GATHER_MS = 1_500;
 export const LIST_MAX = 10;
 /** per-key banner cooldowns (ms); the prefix before the first "." also matches */
-export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, cards: 4 * 60_000, calls: 0 };
+export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, calls: 0 };
 
-const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", cards: "cards", calls: "friends" };
+const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", calls: "friends" };
 APP_ICON.guide = "guide";
-const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, cards: /Bufo Album/i, calls: /WhatsSnow/i };
+const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, calls: /WhatsSnow/i };
 APP_TILE.guide = /Visit Sirkka/i;
 const MODE_KEY = "levi.notif.mode";
 
@@ -69,8 +69,6 @@ html.touch .nt-ban.show{transform:translate(-50%,0)}
 .nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:700 12px/1 var(--f-display);
   letter-spacing:.04em;text-transform:uppercase;align-items:center;gap:5px;pointer-events:none}
 .nt-chip b{display:inline-block;min-width:14px;padding:2px 3px 1px;background:#e8452c;color:#fff;text-align:center}
-.nt-chip b.pk{background:var(--sign);color:var(--ink)}
-.nt-chip.cn-pulse{animation:cnPulse 1.6s ease-in-out 1;transform-origin:left center}
 .nt-chip kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
 html.touch .nt-chip{display:none!important}
 .nt-badge{position:absolute;top:-5px;left:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e8452c;color:#fff;
@@ -95,13 +93,6 @@ export interface NotifierOptions {
 
 let inst: Notifier | null = null;
 
-export function setPacks(n: number, pulse = false): boolean {
-  if (!inst || inst.mode === "off") return false;
-  inst.packs = n;
-  inst.packPulse = pulse;
-  return true;
-}
-
 export function notify(n: NotifIn): boolean {
   return inst ? inst.push(n) : false;
 }
@@ -119,8 +110,6 @@ export class Notifier {
   private chip: HTMLDivElement;
   private t = 0;
   private listed = new Set<number>();
-  packs = 0;
-  packPulse = false;
   readonly log: string[] = [];
 
   constructor(private o: NotifierOptions) {
@@ -281,25 +270,22 @@ export class Notifier {
   }
 
   private badges(playing: boolean): void {
-    const n = playing && this.mode !== "off" ? this.unread() - this.unread("cards") : 0;
-    const pk = playing && this.mode !== "off" ? this.packs : 0;
+    const n = playing && this.mode !== "off" ? this.unread() : 0;
     const touch = document.documentElement.classList.contains("touch");
-    const show = (n > 0 || pk > 0) && !touch && (pk > 0 || !this.o.phoneOpen());
+    const show = n > 0 && !touch && !this.o.phoneOpen();
     this.chip.style.display = show ? "" : "none";
     if (show) {
       const tl = this.o.hudRoot.querySelector(".hud-tl");
       if (tl && this.chip.parentElement !== tl) tl.append(this.chip);
-      const html =
-        [n > 0 ? `Phone <b>${n > 9 ? "9+" : n}</b>` : "", pk > 0 ? `Packs <b class="pk">${pk}</b>` : ""].filter(Boolean).join(" · ") + ` · <kbd>O</kbd>`;
+      const html = `Phone <b>${n > 9 ? "9+" : n}</b> · <kbd>O</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
-      this.chip.classList.toggle("cn-pulse", this.packPulse);
     }
     const ph = document.querySelector<HTMLElement>(".tc-ph");
     if (ph) badge(ph, n);
     for (const t of document.querySelectorAll<HTMLElement>(".ph-home .ph-app")) {
       const name = t.querySelector("b")?.textContent ?? "";
       const app = Object.keys(APP_TILE).find((a) => APP_TILE[a].test(name));
-      badge(t, app && app !== "cards" && this.mode !== "off" ? this.unread(app) : 0);
+      badge(t, app && this.mode !== "off" ? this.unread(app) : 0);
     }
   }
 }

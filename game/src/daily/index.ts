@@ -1,7 +1,7 @@
 /**
  * Daily challenges: three small goals a day (easy, medium, spicy) plus an optional multiplayer bonus, the
- * same for everybody on the same Helsinki date (./clock.ts, ./gen.ts). Each pays a bufo card pack and a little money,
- * all three add a pack with the next card rare or better, and a streak of days with all three pays at 3 / 7 / 14 / 30.
+ * same for everybody on the same Helsinki date (./clock.ts, ./gen.ts). Each pays a little money, all three pay a
+ * bonus, and a streak of days with all three pays at 3 / 7 / 14 / 30.
  *
  * How it counts: its own achievement engine (src/achievements/engine.ts) with the daily metric keys and its own
  * snapshot in the state (s.daily), so progress is a delta from when the day started for this browser, survives a
@@ -29,17 +29,15 @@ import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOURS_ENABLED } from "../flags";
-import { CARDS_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 import { RIDE_ENABLED } from "../flags";
 import { SNOWBALL_ENABLED } from "../flags";
-import { PITY } from "../cards/odds";
 import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
-import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
+import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
 import { onFeedStat } from "../player/frostafeed";
@@ -54,7 +52,6 @@ const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before 
 /** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = {
   tours: TOURS_ENABLED,
-  cards: CARDS_ENABLED,
   scores: SCORES_ENABLED,
   xc: XC_ENABLED,
   forest: FOREST_LIFE,
@@ -63,15 +60,6 @@ export const BUILD_FLAGS: Flags = {
   sled: false,
 };
 
-export interface DailyCards {
-  readonly store: {
-    of(id: string): { packs: number; earned: number; pity: { r: number; e: number; l: number; f: number } };
-    touch(): void;
-    flush(force?: boolean): void;
-  };
-  grantPacks(n: number): number;
-}
-
 export interface DailyOptions {
   world: World;
   net: Net;
@@ -79,7 +67,6 @@ export interface DailyOptions {
   hud: { toast(t: Toast): void };
   getState: () => SimState;
   char: () => { id: string; name: string } | null;
-  cards?: DailyCards | null;
   save: () => void;
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
   tile?: PhoneScoresApp | null;
@@ -132,7 +119,7 @@ export class Daily {
       cashRaw = null;
     }
     this.cash = cleanCash(cashRaw);
-    this.book = new DailyBook(this.data, this.gen, !!o.cards);
+    this.book = new DailyBook(this.data, this.gen);
     this.engine = new AchEngine(this.data.ach, { lifts: 0, venues: 0 }, { keys: DAILY_KEYS, stamp: "daily" });
     this.env = this.makeEnv();
     addEventListener("pagehide", () => this.flush(true));
@@ -162,7 +149,6 @@ export class Daily {
     this.ui = new DailyUi({
       book: this.book,
       left: () => msToReset(this.now()),
-      cards: !!o.cards,
       online: () => o.net.client.isOnline,
       live: this.live,
       cash: () => this.cashText(),
@@ -209,7 +195,6 @@ export class Daily {
       coop: new Set(QUESTS.filter((q) => q.coop).map((q) => q.id)),
       aurora: 0,
       remotes: 0,
-      cards: null,
     };
   }
 
@@ -249,19 +234,11 @@ export class Daily {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     this.engine.observe(state, step, env, !quiet);
-    if (this.o.cards) {
-      const c = this.o.cards.store.of(ch.id);
-      const opened = Math.max(0, c.earned - c.packs);
-      const was = this.data.opened[ch.id];
-      this.data.opened[ch.id] = opened;
-      if (was !== undefined && opened > was && !quiet) this.engine.add("packs_opened", opened - was);
-      if (was !== opened) this.dirty = true;
-    }
     const evs = this.live ? this.book.check() : [];
     if (evs.length) this.done(evs);
     if (this.data.owed.length && (evs.length || (this.payT += step) > 5)) {
       this.payT = 0;
-      this.pay(ch.id, state);
+      this.pay(state);
     }
     this.tick(dt);
   }
@@ -302,21 +279,10 @@ export class Daily {
     this.flush(true);
   }
 
-  private pay(charId: string, state: SimState): void {
-    const cards = this.o.cards;
-    const got = this.book.pay({
-      packs: (n) => (cards ? cards.grantPacks(n) : 0),
-      money: (n) => void (state.stats.money += n),
-      pity: (k) => {
-        if (!cards) return;
-        const p = cards.store.of(charId).pity;
-        p[k] = Math.max(p[k], PITY[k].hard - 1);
-        cards.store.touch();
-        cards.store.flush(true);
-      },
-    });
-    if (got.packs || got.money) {
-      this.log.push(`paid:${got.packs}p:${got.money}e`);
+  private pay(state: SimState): void {
+    const got = this.book.pay({ money: (n) => void (state.stats.money += n) });
+    if (got.money) {
+      this.log.push(`paid:${got.money}e`);
       this.o.save();
       this.dirty = true;
       this.ui.refresh();
@@ -367,7 +333,6 @@ export class Daily {
     left: string;
     streak: number;
     best: number;
-    owed: number;
     list: { id: string; name: string; n: number; v: number; done: boolean }[];
   } {
     const c = this.data.cur;
@@ -380,18 +345,12 @@ export class Daily {
           done,
         }))
       : [];
-    return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.book.streakNow(), best: this.data.best, owed: this.book.waiting(), list };
+    return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.book.streakNow(), best: this.data.best, list };
   }
 }
 
 export function rewardLine(list: DailyOwed[]): string {
-  let packs = 0,
-    money = 0;
-  const pity: string[] = [];
-  for (const o of list) {
-    packs += o.packs;
-    money += o.money;
-    if (o.pity) pity.push(PITY_TEXT[o.pity]);
-  }
-  return [packs ? `+${packs} pack${packs > 1 ? "s" : ""}` : "", ...pity, money ? `€${money}` : ""].filter(Boolean).join(" · ");
+  let money = 0;
+  for (const o of list) money += o.money;
+  return money ? `€${money}` : "";
 }

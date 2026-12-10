@@ -148,7 +148,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=ski] .b.tc-e{right:16px;bottom:14px;width:calc(172px*var(--u));height:56px;border-radius:14px}
 .tc[data-m=ski] .tc-jump{right:16px;bottom:calc(82px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:16px}
 .tc[data-m=ski] .b.tc-h{right:calc(88px*var(--u));bottom:calc(84px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u));border-radius:16px}
-html.tc-cov .tc .x3{display:none!important} /* phone / menu / pack view up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
+html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
 .tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}

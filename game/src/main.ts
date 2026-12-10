@@ -89,8 +89,6 @@ import { watchContextLoss } from "./render/contextLoss";
 import { SnowballGlue } from "./snowball";
 import { SNOWBALL_ENABLED } from "./flags";
 import { FootKnock } from "./props/footKnock";
-import { Cards } from "./cards";
-import { CARDS_ENABLED } from "./flags";
 import { Scores } from "./scores";
 import { SCORES_ENABLED } from "./flags";
 import { ACHIEVEMENTS_ENABLED } from "./flags";
@@ -533,9 +531,7 @@ async function main(): Promise<void> {
     if (playing && !choice.isOpen && !map.isOpen && !phone.isOpen) controls.lock();
   });
 
-  const cardsMenu = (sub: string, entries: MenuEntry[]) => (cards ? cards.extendMenu(sub, entries) : entries);
   const pickEntry = (e: MenuEntry) => {
-    if (cards?.onPick(e)) return;
     if (crime.onPick(e)) return;
     if (hunt.onPick(e)) return;
     if (shotski.onPick(e)) return;
@@ -568,7 +564,7 @@ async function main(): Promise<void> {
       onLeave: o.onLeave,
     });
   };
-  const counterRows = (sub: string, rows: MenuEntry[]) => cardsMenu(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows))));
+  const counterRows = (sub: string, rows: MenuEntry[]) => shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows)));
   const openBooth = (liftName: string) => {
     const at = { x: state.player.x, z: state.player.z };
     openCounter(
@@ -812,7 +808,6 @@ async function main(): Promise<void> {
           derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
           conga: conga.active,
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
-          pack: !!cards?.overlayOpen,
           radio: radioAvailable(state),
           fighting: performance.now() / 1000 - brawl.fightAt < 4,
         }),
@@ -848,26 +843,6 @@ async function main(): Promise<void> {
       })
     : null;
   if (scores) phone.scoresApp = scores.phoneApp();
-  const cards = CARDS_ENABLED
-    ? new Cards({
-        scene,
-        world,
-        commands,
-        getState: () => state,
-        toast: (text, kind = "info", after, life) => hud.toast({ text, kind, after, life }),
-        hudRoot: hud.root,
-        notice: (t) => hud.toast(t),
-        openAlbum: () => phone.openApp("cards"),
-        busy: () => !!ride?.riding,
-        char: () => profiles.playing,
-        charIds: () => profiles.store.list.map((c) => c.id),
-        pbs: (id) => scores?.store.of(id).pb ?? {},
-        toastReady: () => !hud.root.classList.contains("pregame"),
-      })
-    : null;
-  if (cards) phone.cardsApp = cards.phoneApp();
-  if (cards) phone.onOpenKey = () => cards.takeOffer();
-  host.provide("cards", cards);
   const loot = LOOT_ENABLED
     ? new LootGlue({
         scene,
@@ -882,7 +857,6 @@ async function main(): Promise<void> {
         getState: () => state,
         toast: (text) => hud.toast({ text, kind: "info" }),
         dayShift: () => worldClock.dayShift,
-        givePack: cards ? (reason) => cards.give(reason) : null,
       })
     : null;
   const snowball = SNOWBALL_ENABLED
@@ -902,7 +876,6 @@ async function main(): Promise<void> {
         places: events.places,
         active: (t, kind) => events.rules.active(t, kind as never),
         toast: (text, kind = "info") => hud.toast({ text, kind }),
-        grantPacks: cards ? (n) => cards.grantPacks(n) : null,
         clockOffset: () => worldClock.debugOffsetMs,
       })
     : null;
@@ -1016,7 +989,6 @@ async function main(): Promise<void> {
           getState: () => state,
           char: () => profiles.playing,
           charIds: () => profiles.store.list.map((c) => c.id),
-          cards,
           pbs: (id) => scores?.store.of(id).pb ?? {},
           save,
         });
@@ -1032,7 +1004,6 @@ async function main(): Promise<void> {
                 hud,
                 getState: () => state,
                 char: () => profiles.playing,
-                cards,
                 save,
                 achv: a,
                 tile: phone.achvApp,
@@ -1105,7 +1076,6 @@ async function main(): Promise<void> {
   const F_HAYMAKER = 0.3;
   controls.onPress = (code, e) => {
     if (!playing) return;
-    if (cards?.onKey(code, e)) return;
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     if (!choice.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return;
@@ -1442,7 +1412,6 @@ async function main(): Promise<void> {
     phone.update(dt);
     notifier.update(dt, state, playing && !introPlaying);
     scores?.update(paused ? 0 : dt, state, playing && !introPlaying);
-    cards?.update(paused ? 0 : dt, state, playing && !introPlaying);
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying);
     daily?.update(paused ? 0 : dt, state, playing && !introPlaying);
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);

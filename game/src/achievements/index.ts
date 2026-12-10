@@ -1,7 +1,7 @@
 /**
  * Achievements: the glue between the game and the engine (./engine.ts).
- *   - listens to what already exists: SimState (read 4× a second), commands on the queue (like src/cards does),
- *     reportScore() results, the toast stream (hud.toast is wrapped, nothing else changes), the card store, the weather
+ *   - listens to what already exists: SimState (read 4× a second), commands on the queue,
+ *     reportScore() results, the toast stream (hud.toast is wrapped, nothing else changes), the weather
  *   - one short toast "★ Name" per batch, at most one every 15 s; achievements the game already announced with its
  *     own "★" toast (party, happenings, quests) are earned silently
  *   - rewards are never handed over in play: they wait in the Achievements phone app (./app.ts) until claimed
@@ -12,7 +12,7 @@
  *   - ?debug / dev sessions earn nothing (debug commands and console edits can't grant); tests opt in with
  *     &achvtest on localhost / 127.0.0.1
  *
- * main.ts wiring (all marked "(achv)"): construct after Cards; phone.achvApp = achv.phoneApp();
+ * main.ts wiring (all marked "(achv)"): construct after Scores; phone.achvApp = achv.phoneApp();
  * achv.update(dt, state, playing) once a frame. Debug: window.__leviAchv (with ?debug).
  */
 import type { Command, SimState } from "../sim/types";
@@ -31,11 +31,6 @@ import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
 
-export interface CardsLike {
-  readonly store: { of(id: string): { packs: number; earned: number; c: Record<string, unknown>; got: number[]; ven: string[] } };
-  grantPacks(n: number): number;
-}
-
 export interface AchOptions {
   world: World;
   net: Net;
@@ -44,7 +39,6 @@ export interface AchOptions {
   getState: () => SimState;
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
-  cards?: CardsLike | null;
   pbs?: (charId: string) => Record<string, { v: number }>;
   save: () => void;
 }
@@ -153,15 +147,7 @@ export class Achievements {
       coop: new Set(QUESTS.filter((q) => q.coop).map((q) => q.id)),
       aurora: 0,
       remotes: 0,
-      cards: null,
     };
-  }
-
-  private cardsOf(id: string): Env["cards"] {
-    const k = this.o.cards;
-    if (!k) return null;
-    const c = k.store.of(id);
-    return { opened: Math.max(0, c.earned - c.packs), distinct: Object.keys(c.c).length, pickups: c.got.length, ven: c.ven };
   }
 
   update(dt: number, state: SimState, playing: boolean): void {
@@ -179,7 +165,6 @@ export class Achievements {
     const env = this.env;
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
-    env.cards = this.cardsOf(ch.id);
     const un = progOf(state).unlocked;
     for (const l of c.looks) if (!un.includes(l)) un.push(l);
     if (!this.live) {
@@ -250,17 +235,11 @@ export class Achievements {
     const e = this.engine();
     const st = this.o.getState();
     if (!e) return "";
-    const sum = { packs: 0, money: 0, pass: false, look: "" };
+    const sum = { money: 0, pass: false, look: "" };
     const looks: string[] = [];
-    let bagFull = false;
     let passWaits = false;
     for (const ow of list) {
       const got = e.claim(ow, {
-        packs: (n) => {
-          const k = this.o.cards?.grantPacks(n) ?? 0;
-          if (k < n) bagFull = true;
-          return k;
-        },
         money: (n) => void (st.stats.money += n),
         pass: () => (st.stats.hasLiftPass ? false : (st.stats.hasLiftPass = true)),
         look: (id) => {
@@ -268,7 +247,6 @@ export class Achievements {
           if (!un.includes(id)) un.push(id);
         },
       });
-      sum.packs += got.packs;
       sum.money += got.money;
       sum.pass ||= got.pass;
       if (got.look) looks.push(got.look);
@@ -282,14 +260,7 @@ export class Achievements {
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });
     const d = list.length === 1 ? ACH_BY_ID.get(list[0].id) : null;
     const head = parts ? `${d ? d.name : `Claimed ${list.length}`}: ${parts}.` : "";
-    return [
-      head,
-      looks.length ? "Wear it from Profile." : "",
-      bagFull ? "Pack bag full: open some in Bufo Album; the rest waits here." : "",
-      passWaits ? "You already hold a lift pass: this one waits here." : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    return [head, looks.length ? "Wear it from Profile." : "", passWaits ? "You already hold a lift pass: this one waits here." : ""].filter(Boolean).join(" ");
   }
 
   summary(): { tiers: number; earned: number; pts: number; owed: number } {

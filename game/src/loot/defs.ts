@@ -303,7 +303,7 @@ export const WALLET_OWNERS: readonly { role: string; label: string; name: string
   { role: "partier", label: "party animal", name: "Jani" },
 ];
 
-export type LootKind = LootWeaponId | GunId | "pole" | "shovel" | PocketId | "cards" | "flare";
+export type LootKind = LootWeaponId | GunId | "pole" | "shovel" | PocketId | "flare";
 
 export type SpotCat = "fire" | "cabin" | "bar" | "lift" | "top" | "ice" | "road" | "rental" | "roof" | "forest" | "door";
 
@@ -407,7 +407,6 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
   roof: {
     p: 0.55,
     items: [
-      ["cards", 2],
       ["firecrackers", 2],
       ["binoculars", 1],
       ["slingshot", 1],
@@ -420,7 +419,6 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
     items: [
       ["log", 3],
       ["thermos", 2],
-      ["cards", 1],
       ["slingshot", 1],
       ["headlamp", 1],
       ["binoculars", 1],
@@ -442,7 +440,6 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
 };
 
 export function lootName(k: LootKind, weapons: Record<WeaponId, WeaponDef>): { name: string; a: string } {
-  if (k === "cards") return { name: "Bufo card pack", a: "a sealed bufo card pack" };
   if (k === "flare") return { name: "Flare pistol", a: "an orange flare pistol (one flare)" };
   if (k in POCKET) return POCKET[k as PocketId];
   const w = weapons[k as WeaponId];

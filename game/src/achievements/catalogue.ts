@@ -9,7 +9,6 @@
  * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
  */
 import { TOURS_ENABLED } from "../flags";
-import { CARDS_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
@@ -46,8 +45,6 @@ export const GROUPS: Group[] = [
 ];
 
 export interface Reward {
-  /** bufo card packs (src/cards; the unopened-pack cap applies: what doesn't fit waits) */
-  packs?: number;
   money?: number;
   /** a day lift pass (only handed over when you don't already hold one) */
   pass?: boolean;
@@ -78,9 +75,9 @@ export interface Targets {
 export const TIER_NAMES = ["Bronze", "Silver", "Gold"];
 
 const E: Reward = { money: 25 };
-const M: Reward = { packs: 1, money: 40 };
-const H: Reward = { packs: 2, money: 100 };
-const X: Reward = { packs: 3, money: 200 };
+const M: Reward = { money: 40 };
+const H: Reward = { money: 100 };
+const X: Reward = { money: 200 };
 const T3 = [5, 10, 25];
 const R3 = [E, M, X];
 
@@ -224,7 +221,7 @@ const DEFS: AchDef[] = [
     m: "b:ski.bigair",
     n: [20],
     pts: [25],
-    rw: [{ packs: 2, money: 60, look: "achv_bib" }],
+    rw: [{ money: 60, look: "achv_bib" }],
   },
 
   {
@@ -373,7 +370,7 @@ const DEFS: AchDef[] = [
     n: [1, 10],
     unit: "×",
     pts: [5, 25],
-    rw: [M, { packs: 2, money: 80, look: "achv_sauna_hat" }],
+    rw: [M, { money: 80, look: "achv_sauna_hat" }],
   },
   {
     id: "quests",
@@ -442,7 +439,7 @@ const DEFS: AchDef[] = [
     m: "aurora_s",
     n: [30],
     pts: [10],
-    rw: [{ packs: 1, money: 30, look: "achv_aurora_scarf" }],
+    rw: [{ money: 30, look: "achv_aurora_scarf" }],
   },
   {
     id: "summit_night",
@@ -452,7 +449,7 @@ const DEFS: AchDef[] = [
     m: "summit_night",
     n: [1],
     pts: [25],
-    rw: [{ packs: 2, money: 50, look: "achv_midnight" }],
+    rw: [{ money: 50, look: "achv_midnight" }],
   },
   {
     id: "thin_ice",
@@ -670,30 +667,6 @@ const DEFS: AchDef[] = [
     on: TOURS_ENABLED,
   },
 
-  {
-    id: "packs",
-    group: "Collecting",
-    name: "Pack Rat",
-    desc: "Open {n}.",
-    m: "packs_opened",
-    n: [1, 10, 50],
-    unit: "bufo packs",
-    pts: T3,
-    rw: [E, M, X],
-    on: CARDS_ENABLED,
-  },
-  {
-    id: "cards",
-    group: "Collecting",
-    name: "Bufologist",
-    desc: "Collect {n}.",
-    m: "cards",
-    n: [25, 150, 500],
-    unit: "different bufo cards",
-    pts: T3,
-    rw: [E, M, X],
-    on: CARDS_ENABLED,
-  },
   { id: "cabinet", group: "Collecting", name: "Trophy Cabinet", desc: "Earn {n}.", m: "earned", n: [10, 30, 60], unit: "achievements", pts: T3, rw: [M, H, X] },
 
   { id: "mp_online", group: "Multiplayer", name: "Not Alone Out Here", desc: "Play online in a room with another player.", m: "mp", n: [1], pts: [5], rw: [E] },

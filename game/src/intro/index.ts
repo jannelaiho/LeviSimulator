@@ -49,7 +49,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
 
   const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
   const HIDE =
-    /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+    /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
   scene.traverse((o) => {
     if (HIDE.test(o.name) && o !== stage.root) toHide.add(o);
   });
@@ -61,7 +61,6 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const savedExposure = renderer.toneMappingExposure;
 
   const overlay = new Overlay(container, stage.cards, stage.titleAt, TOUCH);
-  overlay.cardBeat = stage.cardBeat;
   let audio: IntroAudio | null = null;
   if (!opts.mute) {
     try {
@@ -252,52 +251,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       .catch(() => undefined)
       .then(() => {
         stage.hideAll();
-        if (stage.cardBeat) setTimeout(() => void loadCard(overlay, () => done, dbg), 400);
         if (dbg) console.info("[intro] start after", Math.round(performance.now() - t0ms), "ms; sound", audio ? (audio.running ? "on" : "suspended") : "off");
         raf = requestAnimationFrame(frame);
       });
   });
-}
-
-const CARD_ID = "bufo-skiing";
-const CARD_FINISH = 2;
-
-/**
- * Load the album chunk (its CSS is the real card frame), find the card in the catalogue and preload its image.
- * Anything missing or late: the overlay never gets the card and the beat stays in the world.
- */
-async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Promise<void> {
-  try {
-    const album = await import("../cards/album");
-    if (gone()) return;
-    album.createAlbum({ data: () => null, touch: () => {}, save: () => {}, gameDay: () => 0, report: () => {}, maxPacks: 0 });
-    const C = album.CARD_CATALOGUE;
-    let i = C.cards.findIndex((c) => c[0] === CARD_ID);
-    if (i < 0) i = C.cards.findIndex((c) => c[2] === 4 && !(c[3] & 2));
-    if (i < 0) return;
-    const [id, , rar, flags] = C.cards[i];
-    const name =
-      C.names[id] ??
-      id
-        .split("-")
-        .filter(Boolean)
-        .map((w) => w[0].toUpperCase() + w.slice(1))
-        .join(" ");
-    const url = `${import.meta.env.BASE_URL ?? "/"}cards/i/${id}.${flags & 2 ? "gif" : "webp"}`;
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-    await img.decode();
-    if (gone()) return;
-    const RN = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
-    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    const html =
-      `<div class="bc r${rar} f${CARD_FINISH}"><div class="bc-top"><span class="bc-name${name.length <= 22 ? "" : name.length <= 34 ? " n1" : " n2"}">${esc(name)}</span><span class="bc-gem"></span></div>` +
-      `<div class="bc-art"><img src="${url}" alt="" draggable="false"></div>` +
-      `<div class="bc-foot"><span>№ ${String(i + 1).padStart(4, "0")}</span><i>Golden · ${RN[rar]}</i></div><i class="bc-fx"></i><i class="bc-sig"><b>B. Bufo</b></i></div>`;
-    overlay.card = { html, rarity: rar, tag: `${RN[rar]} · Golden` };
-    if (dbg) console.info("[intro] card ready", id);
-  } catch (e) {
-    if (dbg) console.warn("[intro] card beat without its card", e);
-  }
 }

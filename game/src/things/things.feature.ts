@@ -15,10 +15,9 @@ declare module "../features/context" {
 export default defineFeature(
   "things",
   THINGS_ENABLED && {
-    after: ["events", "cards", "footKnock"],
+    after: ["events", "footKnock"],
     mount(ctx) {
       const events = ctx.get("events");
-      const cards = ctx.get("cards");
       const things = new ThingsGlue({
         scene: ctx.scene,
         world: ctx.world,
@@ -29,7 +28,6 @@ export default defineFeature(
         choice: ctx.ui.choice,
         openMap: () => ctx.ui.toggleMap(true),
         happenings: (now) => events.rules.around(now),
-        givePack: cards ? (reason) => cards.give(reason) : undefined,
       });
       ctx.onFrame("beforeAvatar", (f) => things.update(f.paused ? 0 : f.dt, f.state, f.playing && !f.paused));
       ctx.debugGlobal("__leviThings", things);

@@ -111,7 +111,6 @@ const extras = {
     act("crime:pantti", "Return 3 empties", { short: "Return empties" }),
     act("crime:till", "Hold up the till with a knife", { short: "Hold up the till" }),
     ...guns("shelf", "Hunting shelf"),
-    act("cards:buy", "Bufo card pack (3 cards)", { short: "Bufo card pack", price: 5 }),
   ],
   rental: [
     act("hunt:licence", "Hunting card + permit", { short: "Hunting card + permit", price: 60 }),

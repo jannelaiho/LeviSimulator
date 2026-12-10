@@ -40,7 +40,6 @@ export interface TouchCtx {
   derby?: boolean;
   conga?: boolean;
   seated?: boolean;
-  pack?: boolean;
   radio?: boolean;
   /** Recent hand-to-hand exchange; used to reveal the combat-only touch controls. */
   fighting?: boolean;
@@ -432,7 +431,7 @@ export class TouchControls {
     }
     if (!c.wheel && !c.overlay) this.o.controls.lock();
     const game = !!c.game || !!c.mg || touchPad.reqs.size > 0;
-    const covered = c.overlay || c.wheel || !!c.pack;
+    const covered = c.overlay || c.wheel;
     const mode = this.m3.update(c, covered);
     show(this.top, !covered && !game);
     show(this.act, !covered && !game);

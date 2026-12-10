@@ -36,7 +36,7 @@ const actionGuide = (e: string, q: string) => {
 export default defineFeature(
   "controlHints",
   CONTEXT_HINTS_ENABLED && {
-    after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl", "cards"],
+    after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl"],
     mount(ctx) {
       if (TOUCH) return null;
       const guides: Record<HintMode, string> = {
@@ -69,7 +69,6 @@ export default defineFeature(
       const events = ctx.get("events");
       const interiors = ctx.get("interiors");
       const brawl = ctx.get("brawl");
-      const cards = ctx.get("cards");
       let rendered: HintMode | "board" | "husky" | null = null;
       let shown = false;
       let base = "";
@@ -89,7 +88,6 @@ export default defineFeature(
           !!crime.guns.drawn() ||
           events.karaoke.active ||
           interiors.bar.busy ||
-          !!cards?.overlayOpen ||
           brawl.guarding;
         const mode = hintMode(frame.state, XC_ENABLED);
         const timed = timer.visible(frame.active ? mode : null, frame.clock);

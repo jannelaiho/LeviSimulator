@@ -6,7 +6,7 @@
  *    Only stocked, untaken spots within VIEW_R are instantiated; a sparkle gives a find away from a few metres.
  *  - E (the context-action registry, so touch works): "Pick up a frozen pike". Weapons go in your hand as an
  *    ordinary improvised weapon (crime.weapon: swing, durability, heat, Q to put down, throw); small things go in
- *    your pockets (POCKET_MAX, shown as equipment-wheel slots); a card pack goes straight to the album; a flare
+ *    your pockets (POCKET_MAX, shown as equipment-wheel slots); flare
  *    pistols and hunting guns join your gun inventory with spare ammunition; flare pistols carry a found flare.
  *  - Taking one tells the room over the quest relay (src/loot/net.ts): it vanishes for everyone until the next day.
  *  - Pocket things: food / thermos / hand warmers / the wallet's cash / the ski pass are sim commands; the
@@ -58,7 +58,6 @@ export interface LootOptions {
   getState: () => SimState;
   toast: (text: string) => void;
   dayShift: () => number;
-  givePack?: ((reason: string) => boolean) | null;
 }
 
 /** instantiate finds within this range (m) */
@@ -216,7 +215,7 @@ export class LootGlue {
       o.position.y = y;
       return o;
     }
-    const g = pocketModel(kind as PocketId | "cards");
+    const g = pocketModel(kind as PocketId);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     return g;
@@ -361,10 +360,6 @@ export class LootGlue {
       const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how} (Q puts it down.)`;
       this.o.commands.push({ type: "crime", cmd: { a: "take", w: kind, text } });
       audio.play("clack", null, { gain: 0.6, pitch: 0.9 });
-    } else if (kind === "cards") {
-      if (!this.o.givePack) this.o.toast("A soggy card pack. The cards are stuck together. Ew.");
-      else if (!this.o.givePack("loot")) this.o.toast("A sealed bufo card pack… but your album bag is full. Open some first.");
-      audio.play("jingle", null, { gain: 0.5 });
     } else if (kind === "flare") {
       this.cmd({ a: "flare" });
       audio.play("clack", null, { gain: 0.6 });

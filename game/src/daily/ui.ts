@@ -1,10 +1,10 @@
 /**
  * The "Today" section at the top of the Achievements phone app: the day's three (and the multiplayer bonus)
- * with progress and rewards, the time to the reset, the streak and its next milestone, packs waiting for room.
+ * with progress and rewards, the time to the reset, and the streak and its next milestone.
  * Redraws itself in place (#dl-today) when something changes; the Achievements app draws it with its home screen.
  */
 import { fmtLeft } from "./clock";
-import { allReward, milestoneOf, rewardOf, PITY_TEXT, type DailyBook } from "./book";
+import { allReward, milestoneOf, rewardOf, type DailyBook } from "./book";
 import { descOf, fmtN, TPL_BY_ID, type Tier } from "./templates";
 import type { Pick } from "./gen";
 
@@ -12,7 +12,6 @@ export interface DailyUiHost {
   book: DailyBook;
   /** ms to the reset */
   left: () => number;
-  cards: boolean;
   online: () => boolean;
   live: boolean;
   cash?: () => string;
@@ -42,15 +41,7 @@ const CSS = `
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const TIER: Record<Tier, string> = { easy: "Easy", medium: "Medium", spicy: "Spicy", bonus: "Bonus, with others" };
 
-function rw(r: { packs: number; money: number; pity?: string }): string {
-  return [
-    r.packs ? `${r.packs} card pack${r.packs > 1 ? "s" : ""}` : "",
-    r.pity ? PITY_TEXT[r.pity as keyof typeof PITY_TEXT] : "",
-    r.money ? `€${r.money}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+const rw = (r: { money: number }): string => (r.money ? `€${r.money}` : "");
 
 export class DailyUi {
   constructor(private h: DailyUiHost) {}
@@ -83,20 +74,18 @@ export class DailyUi {
       const pct = Math.max(0, Math.min(100, (v / p.n) * 100));
       const prog =
         p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtN(t, v))} / ${esc(fmtN(t, p.n))}</small>` : "";
-      return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${esc(rw(rewardOf(t.tier, this.h.cards)))}</em><b>${esc(t.name)}</b><span>${esc(descOf(t, p.n))}</span>${prog}</span></div>`;
+      return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${esc(rw(rewardOf(t.tier)))}</em><b>${esc(t.name)}</b><span>${esc(descOf(t, p.n))}</span>${prog}</span></div>`;
     };
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));
     if (c.all) {
       const next = [3, 7, 14, 30].find((n) => n > streak) ?? Math.ceil((streak + 1) / 30) * 30;
-      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${esc(rw(milestoneOf(next, this.h.cards)!))}.</div>`;
+      html += `<div class="dl-f all">All three done. Streak: ${streak} day${streak === 1 ? "" : "s"}. Next streak reward at ${next} days: ${esc(rw(milestoneOf(next)!))}.</div>`;
     } else {
-      html += `<div class="dl-f">All three: ${esc(rw(allReward(this.h.cards)))}. Miss a day and the streak starts again.</div>`;
+      html += `<div class="dl-f">All three: ${esc(rw(allReward()))}. Miss a day and the streak starts again.</div>`;
     }
     if (c.bonus) html += row(c.bonus, c.bonusDone, true);
     const cash = this.h.cash?.() ?? "";
     if (cash) html += `<div class="dl-f">${esc(cash)}</div>`;
-    const wait = b.waiting();
-    if (wait) html += `<div class="dl-f">${wait} pack${wait > 1 ? "s" : ""} waiting: your pack bag is full. Open some in Bufo Album.</div>`;
     return html + `</div>`;
   }
 }

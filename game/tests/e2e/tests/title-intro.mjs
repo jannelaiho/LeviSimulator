@@ -19,7 +19,7 @@ try {
     const L = window.__levi,
       w = window.__leviWeather ?? {};
     const HIDE =
-      /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+      /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
     const shown = [];
     L.scene.traverse((o) => HIDE.test(o.name) && shown.push(`${o.name}:${o.visible}`));
     const btn = document.querySelector(".snd-btn");

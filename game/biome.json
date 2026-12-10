@@ -8,7 +8,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.html", "!**/*.md", "!public/world", "!src/cards/catalogue.json", "!worker/worker-configuration.d.ts", "!package-lock.json"]
+    "includes": ["**", "!**/*.html", "!**/*.md", "!public/world", "!worker/worker-configuration.d.ts", "!package-lock.json"]
   },
   "formatter": {
     "indentStyle": "space",

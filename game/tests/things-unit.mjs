@@ -33,7 +33,7 @@ ok(atmCardIn(s) === false, "no card stuck in a machine at the start");
 ok(applyThingsCommand(s, { a: "atm", id: "atm:withdraw", tag: 7 }) === null, "an ATM choice buys nothing");
 ok(Math.round(s.stats.money) === 100 + ATM.WITHDRAW - ATM.FEE, `withdraw: wallet ${s.stats.money}`);
 ok(s.things.atm.bank === ATM.BANK_START - ATM.WITHDRAW, "withdraw: the account goes down");
-ok(s.things.res?.tag === 7 && s.things.res.pack === false, "the ATM choice reports its tag");
+ok(s.things.res?.tag === 7, "the ATM choice reports its tag");
 applyThingsCommand(s, { a: "atm", id: "atm:withdraw", tag: 8 });
 ok(Math.round(s.stats.money) === 100 + ATM.WITHDRAW - ATM.FEE && s.things.res.tag === 8, "a second withdrawal the same day does nothing");
 
@@ -78,8 +78,8 @@ applyThingsCommand(s, { a: "feed", heat: "no-such-fire" });
 ok(s.things.logs === 1, "feeding a fire that is not there keeps the log");
 
 const n0 = s.things.mailN;
-applyThingsCommand(s, { a: "mail", cards: false, tag: 9 });
-ok(s.things.mailN === n0 + 1 && s.things.res.tag === 9 && s.things.res.pack === false, "a mailbox peek reports its tag (no pack without cards)");
+applyThingsCommand(s, { a: "mail", tag: 9 });
+ok(s.things.mailN === n0 + 1 && s.things.res.tag === 9, "a mailbox peek reports its tag");
 
 {
   const g = newState(0, 0, 7);

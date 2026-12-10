@@ -37,7 +37,6 @@
  *   busk, pee_lamp, money, broke, day,   s.crime.busk.coins · s.pee.lamps · s.stats.money · game day · skill levels
  *   skill_min, coat                      (s.prog, src/sim/progress.ts) · s.coat.at
  *   aurora_s, summit_night               outdoors with weather.aurora ≥ 0.35 (s) · on the summit 22:00–04:00 (Env)
- *   packs_opened, cards, pickups         the bufo card store (Env.cards): pulls / 3, different cards, hidden packs found
  *   mp                                   another player in the room (Env.remotes)
  *   sauna, avanto, karaoke, kippis,      commands: act sauna / avanto / karaoke / kippis (inside, as the sim requires),
  *   darts, arm, conga, deer_throw,       bargame win, conga end (led, len), brawl "landed" on a reindeer (thrown /
@@ -57,7 +56,6 @@ import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./ca
 export interface Owed {
   id: string;
   tier: number;
-  packs: number;
   money: number;
   pass: boolean;
   look: string;
@@ -108,7 +106,6 @@ export interface Env {
   /** visible aurora 0..1 (src/render/weather.ts) */
   aurora: number;
   remotes: number;
-  cards: { opened: number; distinct: number; pickups: number; ven: string[] } | null;
 }
 
 export interface Grant {
@@ -371,16 +368,10 @@ export class AchEngine {
     }
 
     if (env.remotes > 0) this.flag("mp");
-    if (env.cards) {
-      this.max("packs_opened", env.cards.opened);
-      this.max("cards", env.cards.distinct);
-      this.max("pickups", env.cards.pickups);
-    }
     this.on = true;
   }
 
   seed(s: SimState, env: Env): void {
-    for (const v of env.cards?.ven ?? []) if (env.venues.has(v)) this.put("venues", v);
     for (const v of Object.keys(s.party?.regular ?? {})) if (env.venues.has(v)) this.put("venues", v);
   }
 
@@ -459,8 +450,7 @@ export class AchEngine {
     this.c.at[d.id] = Date.now();
     this.c.pts += d.pts[t] ?? 0;
     const r: Reward = d.rw[t] ?? {};
-    if (r.packs || r.money || r.pass || r.look)
-      this.c.owed.push({ id: d.id, tier: t, packs: r.packs ?? 0, money: r.money ?? 0, pass: !!r.pass, look: r.look ?? "" });
+    if (r.money || r.pass || r.look) this.c.owed.push({ id: d.id, tier: t, money: r.money ?? 0, pass: !!r.pass, look: r.look ?? "" });
   }
 
   earnedCount(): number {
@@ -469,21 +459,13 @@ export class AchEngine {
     return n;
   }
 
-  claim(
-    o: Owed,
-    host: { packs: (n: number) => number; money: (n: number) => void; pass: () => boolean; look: (id: string) => void },
-  ): { packs: number; money: number; pass: boolean; look: string } {
-    const got = { packs: 0, money: 0, pass: false, look: "" };
+  claim(o: Owed, host: { money: (n: number) => void; pass: () => boolean; look: (id: string) => void }): { money: number; pass: boolean; look: string } {
+    const got = { money: 0, pass: false, look: "" };
     if (!this.c.owed.includes(o)) return got;
     if (o.money > 0) {
       host.money(o.money);
       got.money = o.money;
       o.money = 0;
-    }
-    if (o.packs > 0) {
-      const n = Math.max(0, Math.min(o.packs, host.packs(o.packs)));
-      o.packs -= n;
-      got.packs = n;
     }
     if (o.pass && host.pass()) {
       o.pass = false;
@@ -495,7 +477,7 @@ export class AchEngine {
       got.look = o.look;
       o.look = "";
     }
-    if (!o.packs && !o.money && !o.pass && !o.look) this.c.owed.splice(this.c.owed.indexOf(o), 1);
+    if (!o.money && !o.pass && !o.look) this.c.owed.splice(this.c.owed.indexOf(o), 1);
     return got;
   }
 }

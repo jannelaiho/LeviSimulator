@@ -282,28 +282,6 @@ export const BOARDS: BoardDef[] = [
     max: 100,
     how: "Aurora hunt: phone camera at the north sky.",
   },
-  {
-    id: "cards.distinct",
-    group: "Bufo cards",
-    title: "Bufo cards collected",
-    unit: "cards",
-    best: "max",
-    min: 1,
-    max: 2000,
-    quiet: true,
-    how: "Different cards in your Bufo Album.",
-  },
-  {
-    id: "cards.score",
-    group: "Bufo cards",
-    title: "Bufo collection score",
-    unit: "pts",
-    best: "max",
-    min: 1,
-    max: 20000,
-    quiet: true,
-    how: "Each card once: rarity times its best finish.",
-  },
   ...(ACHIEVEMENTS_ENABLED
     ? [
         {

@@ -30,7 +30,6 @@ import type { ShotSkiGlue } from "../player/shotski";
 import type { SkiHire } from "../player/skiHire";
 import type { Phone } from "../player/phone";
 import type { Notifier } from "../ui/notif";
-import type { Cards } from "../cards";
 import type { FootKnock } from "../props/footKnock";
 import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
@@ -56,7 +55,6 @@ export interface Handles {
   skiHire: SkiHire;
   phone: Phone;
   notifier: Notifier;
-  cards: Cards | null;
   footKnock: FootKnock | null;
   minigames: Minigames;
   tours: ToursGlue | null;

@@ -1,8 +1,8 @@
 /**
- * The Achievements phone app (src/player/phone.ts achvApp, same shape as Kunniataulu / Bufo Album):
+ * The Achievements phone app (src/player/phone.ts achvApp, same shape as Kunniataulu):
  *   home   completion %, points, rewards waiting (Claim / Claim all), the groups with their progress
  *   group  earned first (tier marks), then locked ones with a progress bar; hidden ones are "???" until earned
- * Claiming is where packs, money, the lift pass and outfits are handed over, so nothing interrupts play.
+ * Claiming is where money, the lift pass and outfits are handed over, so nothing interrupts play.
  * Keys: ↑/↓ + Enter (the phone moves focus), ←/→ previous / next group, Esc back. Fingers: 44 px targets.
  * Everything from the catalogue is ours; nothing player-written is shown.
  */
@@ -76,9 +76,8 @@ export function descOf(d: AchDef, tier: number, t: Targets): string {
   return d.desc.replace("{n}", fmtNeed(d, need(d, tier, t)));
 }
 
-export function rewardText(r: { packs?: number; money?: number; pass?: boolean; look?: string }, lookName: (id: string) => string): string {
+export function rewardText(r: { money?: number; pass?: boolean; look?: string }, lookName: (id: string) => string): string {
   const bits: string[] = [];
-  if (r.packs) bits.push(`${r.packs} card pack${r.packs > 1 ? "s" : ""}`);
   if (r.money) bits.push(`€${r.money}`);
   if (r.pass) bits.push("day lift pass");
   if (r.look) bits.push(lookName(r.look));

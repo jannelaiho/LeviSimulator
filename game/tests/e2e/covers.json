@@ -81,6 +81,10 @@
         "game/src/player/skiStash.ts"
       ]
     },
+    "walkers": {
+      "script": "walkers.mjs",
+      "covers": ["game/src/npc/pedestrians.ts"]
+    },
     "xc-collision": {
       "script": "xc-collision.mjs",
       "covers": ["game/src/npc/xcSkiers.ts"]

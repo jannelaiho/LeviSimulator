@@ -30,7 +30,7 @@ Merge only when all of these hold:
 2. **Authorship:**
 
    ```sh
-   git log --format='%ae %ce' origin/main..HEAD | sort -u        # the contributor's own address, or noreply@anthropic.com from a cloud session
+   git log --format='%ae %ce' origin/main..HEAD | sort -u        # only the contributor's own address; never an agent's such as noreply@anthropic.com
    git log --format=%B origin/main..HEAD | grep -ciE "co-authored|generated with"    # 0
    ```
 
@@ -81,8 +81,8 @@ gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
 ```
 
 The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box and the
-commit trailers against GitHub and fast-forwards `main` to the head. It does not check commit emails: run the
-authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
+commit trailers and agent authors against GitHub and fast-forwards `main` to the head. It does not check that
+the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.
 

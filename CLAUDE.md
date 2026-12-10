@@ -97,8 +97,10 @@ Things to know before changing code:
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests. Before every commit, inspect the complete proposed commit message and remove
    any `Co-authored-by` trailer that names Copilot, ChatGPT, Claude, Codex or any other AI agent. Do not run the
-   commit command until no such trailer remains. A cloud agent session commits as `Claude <noreply@anthropic.com>`;
-   that author is accepted.
+   commit command until no such trailer remains. **No agent is ever a commit's author or committer:** commit as
+   the person you work for, with their GitHub noreply address, for example
+   `git -c user.name="Janne Laiho" -c user.email=10977597+jannelaiho@users.noreply.github.com commit …`. A cloud
+   session's default identity is `Claude <noreply@anthropic.com>`; set the person's identity before the first commit.
 5. **The pull request carries its issue and evidence** (see below). Open it as a draft while the work is in
    progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
    merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead: add the

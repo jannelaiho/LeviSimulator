@@ -39,8 +39,9 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
 ## Making a change
 
 Before starting work on a tracked issue, check its status in the
-[Levi Simulator project](https://github.com/users/jannelaiho/projects/1). Move it from **Todo** to
-**In Progress** on the board, or run:
+[Levi Simulator project](https://github.com/users/jannelaiho/projects/1). Assign the issue to yourself: the
+`Move assigned issue to In Progress` workflow then moves it from **Todo** to **In Progress**, adding it to the
+project first if it is missing. Check that the workflow run succeeded. Without assigning, move it on the board, or run:
 
 ```sh
 gh project item-edit 1 --owner jannelaiho \
@@ -51,6 +52,7 @@ gh project item-edit 1 --owner jannelaiho \
 Replace `ISSUE_NUMBER` with the issue number. If it is already **In Progress**, leave it there; do not move an
 issue back from a later status. If the issue is not on the project or you cannot update it, report the problem
 instead of silently leaving the board unchanged. Project access and the `project` scope are required for the CLI.
+The workflow uses the `PROJECT_TOKEN` repository secret, a token with access to the project and the `project` scope.
 
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).

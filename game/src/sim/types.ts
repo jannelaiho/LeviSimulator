@@ -135,10 +135,8 @@ export interface Toast {
   after?: boolean;
   /** ms on screen (default from the text's length, at most 5.5 s) */
   life?: number;
-  /** UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps), and a tap /
-   *  click action */
+  /** UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps) */
   html?: string;
-  tap?: () => void;
 }
 
 export interface SimState {

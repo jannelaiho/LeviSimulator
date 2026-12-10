@@ -52,7 +52,6 @@ export interface Tpl {
     | "venues"
     | "bars"
     | "drinks"
-    | "packs"
     | "kinds"
     | "quests"
     | "hits"

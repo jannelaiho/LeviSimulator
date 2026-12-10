@@ -88,7 +88,7 @@ export function cleanChar(x: unknown): CharAch {
     s: obj(c.s, f.s),
     got: obj(c.got, f.got),
     at: obj(c.at, f.at),
-    owed: Array.isArray(c.owed) ? c.owed.filter((o) => o && typeof o.id === "string") : [],
+    owed: Array.isArray(c.owed) ? c.owed.filter((o) => o && typeof o.id === "string" && (o.money > 0 || o.pass || !!o.look)) : [],
     looks: Array.isArray(c.looks) ? c.looks.filter((l) => typeof l === "string") : [],
     init: !!c.init,
     pts: Number.isFinite(c.pts) ? c.pts! : 0,

@@ -126,10 +126,20 @@ for (const deg of [0, 20, 36, 45]) {
 {
   const w = house(36);
   const s = standOn(w, 0, HALF - 0.4);
+  let top = 0;
   const depth = run(s, w, 90, { forward: 1, run: true }, (k) => {
-    if (k === 8) s.player.jumpGo = 1;
+    // a running jump's take-off, set directly: the jump charge would need several ticks of input
+    if (k === 8) {
+      s.player.grounded = false;
+      s.player.vy = 8;
+    }
+    const r = roofAt(w, s.player);
+    if (r > -Infinity) top = Math.max(top, s.player.y - r);
   });
-  ok(depth > -0.05 && s.player.mode === "walk", `a running jump up a 36° roof lands on it (deepest ${depth.toFixed(2)} m), not inside it`);
+  ok(
+    top > 0.3 && depth > -0.05 && s.player.mode === "walk",
+    `a running jump up a 36° roof (${top.toFixed(2)} m up) lands on it (deepest ${depth.toFixed(2)} m), not inside it`,
+  );
 }
 
 for (const deg of [0, 36]) {
@@ -158,6 +168,19 @@ for (const deg of [0, 36]) {
   );
   run(s, w, 120, { right: 1 });
   ok(s.player.y < 0.01 && s.player.x > HALF, "walking off the edge afterwards is still a fall to the ground");
+}
+
+{
+  const w = house(0);
+  const s = standOn(w, 1, 1);
+  s.player.grounded = false;
+  s.player.vy = 4;
+  run(s, w, 12);
+  const b = M.brawlState(s);
+  b.downT = b.downTotal = 1.7;
+  const y0 = s.player.y;
+  run(s, w, 150);
+  ok(y0 > EAVE + 0.5 && Math.abs(s.player.y - EAVE) < 0.01, `knocked down in a jump ${(y0 - EAVE).toFixed(2)} m over a roof: comes down onto it`);
 }
 
 {

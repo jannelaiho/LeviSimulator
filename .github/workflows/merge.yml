@@ -5,8 +5,12 @@ name: Merge when ready
 # can push only their own branch, so this is how their reviewed pull requests reach main.
 # A push made with the workflow token starts no other workflow, so the draft release is updated
 # by dispatching its workflow.
+# pull_request_target runs this file as it is on main, so a pull request cannot change the checks that merge
+# it. Only main is checked out; the pull request's code is never run.
+# No concurrency group: a pending run would be cancelled silently. Racing runs are safe, because merge-pr.sh
+# refuses a branch that is not a fast-forward of the current main.
 on:
-  pull_request:
+  pull_request_target:
     types: [labeled]
 
 permissions:
@@ -14,10 +18,6 @@ permissions:
   pull-requests: write
   issues: write
   actions: write
-
-concurrency:
-  group: merge-main
-  cancel-in-progress: false
 
 jobs:
   merge:
@@ -30,25 +30,39 @@ jobs:
           fetch-depth: 0
       - name: Merge by fast-forward
         id: merge
-        run: sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"; exit "${PIPESTATUS[0]}"
+        run: sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+      # merge-pr.sh can fail after its push, while it waits for GitHub or deletes the branch: main has moved then.
+      - name: Check whether it merged
+        id: state
+        if: always()
+        run: echo "merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
       - name: Update the draft release
+        if: always() && steps.state.outputs.merged == 'true'
         run: gh workflow run draft-release.yml --repo "$GITHUB_REPOSITORY" --ref main
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Report why it did not merge
+      - name: Report what went wrong
         if: failure() && steps.merge.outcome == 'failure'
         run: |
-          {
-            printf 'Not merged: %s\n\n' "$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)"
-            printf 'Fix it and add the label again. [Run log](%s/%s/actions/runs/%s)\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-          } >"$RUNNER_TEMP/comment.md"
+          reason=$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)
+          log="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$MERGED" = true ]; then
+            printf 'Merged, but the clean-up after it failed: %s\n\nCheck the branch and the [run log](%s).\n' \
+              "$reason" "$log" >"$RUNNER_TEMP/comment.md"
+          else
+            printf 'Not merged: %s\n\nFix it and add the label again. [Run log](%s)\n' \
+              "$reason" "$log" >"$RUNNER_TEMP/comment.md"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
+          fi
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
         env:
+          MERGED: ${{ steps.state.outputs.merged }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

@@ -88,7 +88,7 @@ repository is private also the `repo` scope, so it can read the issue.
    from the pull request and merges it, or comments why not and removes the label. The workflow cannot merge a
    change to `.github/workflows/`; the owner merges those by hand. To merge by hand, use
    `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
-   `.claude/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
+   `.claude/skills/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
    branch had a base-only rebase, add `--rebased-after-review`. Run it from the target repository checkout.
    If an independent agent posted under a contributor's account, verify its independence, ensure the review

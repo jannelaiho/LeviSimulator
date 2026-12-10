@@ -73,5 +73,39 @@ const ok = (cond, msg) => {
   ok(prompt === "<b>E</b>: Enter the hotel", `the first contextual action keeps the strip focused (${prompt})`);
 }
 
+{
+  const fade = new PromptFade();
+  const lie = [{ id: "join:aurora-lie", html: "<b>E</b>: Lie down", standing: true, ambient: true }];
+  let t = 100;
+  const run = (secs, still) => {
+    let last = "";
+    for (const end = t + secs; t < end; t += 0.05) last = fade.compose(lie, t, still);
+    return last;
+  };
+  ok(run(0.1, 0) !== "", "an idle option shows when it first comes up");
+  ok(run(SHOW_S + 0.5, 0) === "", "then it fades while you move");
+  ok(run(0.2, 2) !== "", "stopping brings it back while it is still new");
+  run(SHOW_S + 0.5, 0);
+  run(3, 0);
+  t += 5;
+  ok(run(0.2, 0) === "", "after a couple of showings it does not come back on its own");
+  ok(run(0.2, 2) === "", "nor every time you stop walking");
+}
+
+{
+  const fade = new PromptFade();
+  const lie = [{ id: "join:aurora-lie", html: "<b>E</b>: Lie down", standing: true, ambient: true }];
+  let t = 100;
+  const run = (secs, still) => {
+    let last = "";
+    for (const end = t + secs; t < end; t += 0.05) last = fade.compose(lie, t, still);
+    return last;
+  };
+  run(0.5, 0);
+  run(SHOW_S + 0.5, 2);
+  run(1, 0);
+  ok(run(0.2, 2) !== "", "stopping while it first shows does not use up the next showing");
+}
+
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

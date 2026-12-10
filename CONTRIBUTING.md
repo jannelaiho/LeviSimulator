@@ -52,7 +52,8 @@ gh project item-edit 1 --owner jannelaiho \
 Replace `ISSUE_NUMBER` with the issue number. If it is already **In Progress**, leave it there; do not move an
 issue back from a later status. If the issue is not on the project or you cannot update it, report the problem
 instead of silently leaving the board unchanged. Project access and the `project` scope are required for the CLI.
-The workflow uses the `PROJECT_TOKEN` repository secret, a token with access to the project and the `project` scope.
+The workflow uses the `PROJECT_TOKEN` repository secret: a classic token with the `project` scope, and while the
+repository is private also the `repo` scope, so it can read the issue.
 
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).

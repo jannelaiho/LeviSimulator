@@ -173,9 +173,9 @@ kbd,
   color: var(--ink);
   transition: opacity 0.4s;
 }
-/* (minhud) the wallet only shows for a few seconds when the amount changes (shops show it in their own menu) */
-.hud-tr.idle {
-  opacity: 0;
+/* the wallet always shows (players could not tell how much they had); a change rings it for a few seconds */
+.hud-tr:not(.idle) {
+  box-shadow: 0 0 0 3px var(--paper);
 }
 .hud-mode {
   display: none;
@@ -191,6 +191,13 @@ kbd,
   font: 700 24px / 0.9 var(--f-display);
   font-variant-numeric: tabular-nums;
   padding-top: 3px;
+}
+.hud-cash {
+  font: 600 12px / 1 var(--f-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 4px;
+  white-space: nowrap;
 }
 .hud-fun {
   font: 600 12px / 1 var(--f-display);

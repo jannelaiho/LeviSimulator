@@ -1,4 +1,4 @@
-// Sanity round: minimal HUD (clock is time only, the money plate hides and comes back), skis are inventory,
+// Sanity round: minimal HUD (clock is time only, the money plate always shows and rings on a change), skis are inventory,
 import { chromium } from "playwright";
 import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -8,11 +8,12 @@ const drained = () => until(page, () => window.__levi.commands.length === 0, nul
 
 const clock = await page.evaluate(() => document.querySelector(".hud-clock").textContent);
 check(/^\d\d:\d\d$/.test(clock), `clock is time only ("${clock}")`);
-check(!!(await until(page, () => document.querySelector(".hud-tr").classList.contains("idle"), null, 15000)), "money plate hidden after a few seconds");
+check(!!(await until(page, () => document.querySelector(".hud-tr").classList.contains("idle"), null, 15000)), "money plate settles after a few seconds");
+check(await page.evaluate(() => getComputedStyle(document.querySelector(".hud-tr")).opacity === "1"), "money plate stays visible when settled");
 await page.evaluate(() => {
   window.__levi.state.stats.money -= 5;
 });
-check(!!(await until(page, () => !document.querySelector(".hud-tr").classList.contains("idle"), null, 5000)), "money plate shows when the amount changes");
+check(!!(await until(page, () => !document.querySelector(".hud-tr").classList.contains("idle"), null, 5000)), "money plate rings when the amount changes");
 
 await page.evaluate(() => {
   const L = window.__levi;

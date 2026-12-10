@@ -69,6 +69,8 @@ const MACHINE_SIDE_M = 0.25;
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
 const FIRE_KINDS: HeatSource["kind"][] = ["basket", "firepit", "laavu", "kota", "grill"];
+/** below this many euros the money plate names the nearest ATM */
+const LOW_CASH = 40;
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
 
@@ -86,6 +88,9 @@ export class ThingsGlue {
   private tubsDone = false;
   private readonly machineIds = new Set<string>();
   private unjamSent: string | null = null;
+  private cashEl: HTMLDivElement | null = null;
+  private cashT = 0;
+  private cashText = "";
 
   constructor(private o: ThingsOptions) {
     this.registerWorldHeat();
@@ -98,6 +103,13 @@ export class ThingsGlue {
     this.fedFlame = new FedFlame((x, z) => o.world.heightAt(x, z));
     o.scene.add(this.fedFlame.mesh);
     this.registerActions();
+    const plate = o.hudRoot.querySelector(".hud-tr");
+    if (plate) {
+      this.cashEl = document.createElement("div");
+      this.cashEl.className = "hud-cash";
+      this.cashEl.style.display = "none";
+      plate.append(this.cashEl);
+    }
     console.info(
       "[things] machines",
       this.machines.map((m) => `${m.name} @ ${m.x.toFixed(0)},${m.z.toFixed(0)}`),
@@ -702,6 +714,28 @@ export class ThingsGlue {
       const b = this.boardNear(s);
       if (!b || !playing) this.overlay.close();
     }
+    if ((this.cashT -= dt) <= 0) {
+      this.cashT = 0.5;
+      this.updateCash(s);
+    }
+  }
+
+  /** a player short of money is told where the nearest cash machine is, under the money on the plate */
+  private updateCash(s: SimState): void {
+    const el = this.cashEl;
+    if (!el) return;
+    let text = "";
+    if (s.stats.money < LOW_CASH && !s.interior) {
+      const p = s.player;
+      let best = Infinity;
+      for (const m of this.machines) if (m.kind === "atm") best = Math.min(best, Math.hypot(m.x - p.x, m.z - p.z));
+      if (best < 8) text = "Low on cash · ATM right here";
+      else if (best < Infinity) text = `Low on cash · ATM ${best < 1000 ? `${Math.round(best / 10) * 10} m` : `${(best / 1000).toFixed(1)} km`}`;
+    }
+    if (text === this.cashText) return;
+    this.cashText = text;
+    el.textContent = text;
+    el.style.display = text ? "" : "none";
   }
 
   get boardOpen(): boolean {

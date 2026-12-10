@@ -110,7 +110,7 @@ export class Hud {
       this.heat.style.display = "";
       set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
-    // the wallet plate shows for a few seconds when the amount changes, and at the start of a session
+    // the wallet plate is always shown, and ringed for a few seconds when the amount changes
     const euros = Math.round(st.money);
     const nowM = performance.now();
     if (euros !== this.lastMoney) {

@@ -397,12 +397,6 @@ html.touch .ui .toast {
   font-size: 14px;
   text-align: left;
 }
-/* (fix3) a toast with a tap action: clickable, a signal-yellow edge; 44 px tall on touch */
-.toast.act {
-  pointer-events: auto;
-  cursor: pointer;
-  box-shadow: inset 3px 0 0 var(--sign);
-}
 .toast.good {
   box-shadow: inset 3px 0 0 var(--good);
 }
@@ -411,20 +405,6 @@ html.touch .ui .toast {
 }
 .toast.drunk {
   box-shadow: inset 3px 0 0 var(--drunk);
-}
-.toast.act.good,
-.toast.act.bad,
-.toast.act.drunk {
-  box-shadow: inset 3px 0 0 var(--sign);
-}
-html.touch .ui .toast.act {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  -webkit-line-clamp: unset;
-}
-.toast.act kbd {
-  margin: 0 3px;
 }
 
 /* Overlays (menus, map, help, title) */

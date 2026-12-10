@@ -260,25 +260,6 @@ export class Hud {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
     e.textContent = stripEmoji(t.text);
     if (t.html) e.innerHTML = t.html;
-    if (t.tap) {
-      const tap = t.tap;
-      e.classList.add("act");
-      e.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        this.hideCur(0);
-        tap();
-      });
-      e.addEventListener(
-        "touchend",
-        (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          this.hideCur(0);
-          tap();
-        },
-        { passive: false },
-      );
-    }
     e.title = e.textContent ?? "";
     const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25);
     this.cur = { e, t, at: performance.now(), outT: 0 };

@@ -1,0 +1,58 @@
+name: Delete merged branch
+
+# Pull requests are merged by pushing main forward, so GitHub's own "delete head branch" setting never runs.
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  delete:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+
+          delete_if_merged() {
+            branch=$1
+            case "$branch" in
+              main|pr-assets) return 0 ;;
+            esac
+            tip=$(gh api "repos/$REPO/git/ref/heads/$branch" --jq .object.sha 2>/dev/null) || {
+              echo "$branch: already gone"
+              return 0
+            }
+            open=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$branch" --jq length)
+            if [ "$open" != 0 ]; then
+              echo "$branch: an open pull request uses it; kept"
+              return 0
+            fi
+            # Only a branch whose tip is exactly what a pull request merged is safe to delete.
+            merged=$(gh api "repos/$REPO/pulls?state=closed&head=$OWNER:$branch&per_page=100" \
+              --jq "[.[] | select(.merged_at != null and .head.sha == \"$tip\")] | length")
+            if [ "$merged" = 0 ]; then
+              echo "$branch: not merged at its tip; kept"
+              return 0
+            fi
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" --silent
+            echo "$branch: deleted"
+          }
+
+          if [ -n "$HEAD_REF" ]; then
+            delete_if_merged "$HEAD_REF"
+          else
+            gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name' | while read -r branch; do
+              delete_if_merged "$branch"
+            done
+          fi

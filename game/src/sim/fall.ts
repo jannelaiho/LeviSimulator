@@ -130,7 +130,9 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   if (stairsY > p.y) p.y = Math.max(p.y, topFloor(w, p.x, p.z, stairsY + STAIR_STEP, true));
   else if (topY > p.y + STAIR_STEP) {
     const f = topFloor(w, p.x, p.z, topY + STAIR_STEP, false);
-    if (f > Number.NEGATIVE_INFINITY) p.y = Math.max(p.y, f);
+    // a step down, or knocked down mid-air: come down onto the top below; only the edge of the top stops you
+    if (f > topY - STAIR_STEP || (f > Number.NEGATIVE_INFINITY && Math.abs(f - topFloor(w, bx, bz, topY + STAIR_STEP, false)) < STAIR_STEP))
+      p.y = Math.max(p.y, f);
     else {
       // at the edge: stop there rather than drop off it lying down
       p.x = bx;

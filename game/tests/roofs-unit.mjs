@@ -171,6 +171,24 @@ for (const deg of [0, 36]) {
 }
 
 {
+  // a parked van's roof right under the eave: the body still stops at the eave instead of snapping down onto it
+  const w = house(36);
+  const van = { id: -1, x: HALF + 1, z: 1, c: 1, s: 0, hw: 1, hd: 2.5, circle: false, base: 0, h: 1.4, ck: 0, poly: null, slick: 0, grid: null };
+  const one = w.climbShapes;
+  w.climbShapes = (x, z, r, o) => {
+    const n = one(x, z, r, o);
+    o[n] = { ...van };
+    return n + 1;
+  };
+  const s = standOn(w, HALF - 0.7, 1);
+  const b = M.brawlState(s);
+  b.downT = b.downTotal = 1.7;
+  s.player.vx = 6;
+  run(s, w, 150);
+  ok(s.player.y > EAVE - 0.01, `knocked down towards a lower top beside the roof: stops at the eave (y ${s.player.y.toFixed(2)} m)`);
+}
+
+{
   const w = house(0);
   const s = standOn(w, 1, 1);
   s.player.grounded = false;
@@ -179,8 +197,11 @@ for (const deg of [0, 36]) {
   const b = M.brawlState(s);
   b.downT = b.downTotal = 1.7;
   const y0 = s.player.y;
-  run(s, w, 150);
-  ok(y0 > EAVE + 0.5 && Math.abs(s.player.y - EAVE) < 0.01, `knocked down in a jump ${(y0 - EAVE).toFixed(2)} m over a roof: comes down onto it`);
+  run(s, w, 30);
+  ok(
+    y0 > EAVE + 0.5 && b.downT > 0 && Math.abs(s.player.y - EAVE) < 0.01,
+    `knocked down in a jump ${(y0 - EAVE).toFixed(2)} m over a roof: lies on it while down (y ${s.player.y.toFixed(2)} m)`,
+  );
 }
 
 {

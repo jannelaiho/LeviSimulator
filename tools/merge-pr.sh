@@ -194,9 +194,14 @@ done
 
 if [ "$head_repo" = "$repo" ]; then
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
-  if [ -n "$remote_branch" ]; then
-    git -C "$worktree" push origin --delete "$branch"
-  else
+  # The "Delete merged branch" workflow may remove the branch between the check and the delete.
+  if [ -n "$remote_branch" ] && ! git -C "$worktree" push origin --delete "$branch"; then
+    # --exit-code answers 2 only when the ref is really gone, not when the check itself fails.
+    gone=0
+    git -C "$worktree" ls-remote --exit-code origin "refs/heads/$branch" >/dev/null || gone=$?
+    [ "$gone" = 2 ] || fail "merged, but could not delete the remote branch $branch"
+    printf 'merge-pr: remote branch %s was already removed\n' "$branch"
+  elif [ -z "$remote_branch" ]; then
     printf 'merge-pr: remote branch %s was already removed\n' "$branch"
   fi
 else

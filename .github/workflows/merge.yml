@@ -1,0 +1,54 @@
+name: Merge when ready
+
+# Adding the "ready to merge" label to a pull request fast-forwards main to its head, after
+# tools/merge-ready-pr.sh has checked the review and the recorded local checks. Cloud agent sessions
+# can push only their own branch, so this is how their reviewed pull requests reach main.
+# A push made with the workflow token starts no other workflow, so the draft release is updated
+# by dispatching its workflow.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: merge-main
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event.label.name == 'ready to merge' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge by fast-forward
+        id: merge
+        run: sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"; exit "${PIPESTATUS[0]}"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+      - name: Update the draft release
+        run: gh workflow run draft-release.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Report why it did not merge
+        if: failure() && steps.merge.outcome == 'failure'
+        run: |
+          {
+            printf 'Not merged: %s\n\n' "$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)"
+            printf 'Fix it and add the label again. [Run log](%s/%s/actions/runs/%s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } >"$RUNNER_TEMP/comment.md"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}

@@ -29,6 +29,7 @@ expect_no_confirmation tools/open-pr.sh --repo owner/repo --issue 1 --title titl
 expect_no_confirmation tools/update-pr.sh 1 --repo owner/repo --push
 expect_no_confirmation tools/review-pr.sh post 1 --review-file review.json
 expect_no_confirmation tools/merge-pr.sh 1 --worktree wt --reviewed-sha abc --checks-passed
+expect_no_confirmation tools/merge-ready-pr.sh 1 --repo owner/repo
 
 if (cd "$tmp" && "$repo_root/tools/merge-pr.sh" 1 --worktree wt --reviewed-sha abc \
   --e2e-passed --confirm) >"$tmp/output" 2>&1; then

@@ -18,7 +18,7 @@ current PR patch have the same stable patch id. Any substantive code change stil
 requires a review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
---docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and local checks.
+--docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
 EOF
@@ -123,7 +123,7 @@ pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" 
 if [ "$docs_only" = true ]; then
   printf '%s\n' "$pr_files" | while IFS= read -r file; do
     case "$file" in
-      *.md|.claude/*|docs/*) ;;
+      *.md|.claude/skills/*|docs/*) ;;
       *)
         printf 'merge-pr: --docs-only does not match changed file: %s\n' "$file" >&2
         exit 2

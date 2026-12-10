@@ -24,7 +24,7 @@ Merge only when all of these hold:
    `review` skill). A new head caused only by commit metadata or ancestry changing, including a base-only
    rebase with the same patch, keeps the existing review; verify that the patch is unchanged and do not launch
    another reviewer. Any actual patch change needs a delta review. A pull request made only of documents and
-   agent rules (`*.md`, `.claude/`, `docs/`) needs none.
+   agent rules (`*.md`, `.claude/skills/`, `docs/`) needs none.
    A blocking finding must have a follow-up review of its fix; unrelated non-blocking findings do not hold
    the merge unless the owner asked for them to be fixed.
 2. **Authorship:**
@@ -80,8 +80,9 @@ Tick the `npm run test:pr` box in the description, mark the pull request ready f
 gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
 ```
 
-The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which repeats the checks in step 1 against
-GitHub and fast-forwards `main` to the head. If it refuses, it comments the reason on the pull request and
+The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box and the
+commit trailers against GitHub and fast-forwards `main` to the head. It does not check commit emails: run the
+authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.
 

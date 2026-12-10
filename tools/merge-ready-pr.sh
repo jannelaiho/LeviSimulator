@@ -11,7 +11,8 @@ Usage:
 Run by the "Merge when ready" workflow when the "ready to merge" label is added. It works out
 the arguments for tools/merge-pr.sh from the pull request itself:
 - a draft pull request, or one that changes .github/workflows/, is refused;
-- Markdown, .claude/ and docs/ changes merge as documentation;
+- Markdown, .claude/skills/ and docs/ changes merge as documentation;
+- a commit with a Co-authored-by trailer or a "generated with" line is refused;
 - any other change needs the ticked `npm run test:pr` box in the body and a posted review whose
   verdict is "no blocking findings", on the head or on a commit with the same patch.
 EOF2
@@ -67,7 +68,7 @@ head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 docs_only=true
 for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do
   case "$file" in
-    *.md|.claude/*|docs/*) ;;
+    *.md|.claude/skills/*|docs/*) ;;
     .github/workflows/*) fail "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh" ;;
     *) docs_only=false ;;
   esac
@@ -85,9 +86,13 @@ fi
 
 printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
   fail "tick the \`npm run test:pr\` box in the pull request once it has passed on the head"
+gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100" | jq -r '.[][].commit.message' |
+  grep -Eiq '^co-authored-by:|generated with' &&
+  fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
-  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")))][-1] // {}')
+  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:"))
+    and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')
 printf '%s\n' "$latest" | jq -e '(.body // "") | contains("Verdict: no blocking findings")' >/dev/null ||
   fail "the latest review verdict is not \"no blocking findings\""
 reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)

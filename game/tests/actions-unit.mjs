@@ -1,4 +1,4 @@
-// Node unit checks for the context action registry while climbing a wall ladder.
+// Node unit checks for the context action registry: wall ladders and blocking actions.
 import { build } from "esbuild";
 
 const out = await build({
@@ -70,6 +70,36 @@ try {
   keys.tick(state, 10 + HOLD_S + 0.1);
   keys.release("E", state);
   ok(log.length === 0, "starting a ladder climb cancels a pending action hold");
+  state.player.clm = null;
+
+  let busy = true;
+  const blocker = registerAction({
+    id: "test:blocker",
+    priority: 200,
+    blocks: true,
+    label: () => (busy ? "" : null),
+    run: () => void log.push("blocker"),
+  });
+  try {
+    const list = available("E", state);
+    ok(list.length === 1 && list[0].a.id === "test:blocker", "a blocking action hides every lower-priority action on its key");
+    ok(
+      available("Q", state).some(({ a }) => a.id === "test:q"),
+      "a blocking action leaves the other key alone",
+    );
+    ok(promptFor("E", state) === "", "a silent blocking action shows no E prompt");
+    keys.press("E", state, 20);
+    keys.release("E", state);
+    ok(log.join() === "blocker", "E runs the blocking action, not the one beneath it");
+    busy = false;
+    log.length = 0;
+    ok(
+      available("E", state).some(({ a }) => a.id === "test:e"),
+      "an unavailable blocking action hides nothing",
+    );
+  } finally {
+    blocker();
+  }
 } finally {
   e();
   q();

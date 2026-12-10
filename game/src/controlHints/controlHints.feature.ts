@@ -1,4 +1,4 @@
-/** Brief desktop movement hints; touch keeps its existing context-sensitive controls. */
+/** Brief desktop movement hints, and the full set while on the dog sled; touch keeps its existing context-sensitive controls. */
 import { defineFeature } from "../features/context";
 import { CONTEXT_HINTS_ENABLED, XC_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
@@ -48,6 +48,7 @@ export default defineFeature(
         lift: guide("Lift", row("Space", "Hold to fast-forward")),
       };
       const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump"));
+      const huskyGuide = guide("Dog sled", row("W", "Kick") + row("A D", "Lean") + row("S / Space", "Brake") + row("Shift", "Run behind"));
       const style = document.createElement("style");
       style.textContent = CSS;
       document.head.append(style);
@@ -69,7 +70,7 @@ export default defineFeature(
       const interiors = ctx.get("interiors");
       const brawl = ctx.get("brawl");
       const cards = ctx.get("cards");
-      let rendered: HintMode | "board" | null = null;
+      let rendered: HintMode | "board" | "husky" | null = null;
       let shown = false;
       let base = "";
       let actions = "";
@@ -83,7 +84,7 @@ export default defineFeature(
           conga.active ||
           !!join?.busy ||
           !!ride?.riding ||
-          !!tours?.riding ||
+          (!!tours?.riding && !tours.huskyRiding) ||
           !!sled?.riding ||
           !!crime.guns.drawn() ||
           events.karaoke.active ||
@@ -91,10 +92,13 @@ export default defineFeature(
           !!cards?.overlayOpen ||
           brawl.guarding;
         const mode = hintMode(frame.state, XC_ENABLED);
-        const visible = timer.visible(frame.active ? mode : null, frame.clock) && !blocked;
-        const renderedMode = mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode;
+        const timed = timer.visible(frame.active ? mode : null, frame.clock);
+        // the sled keeps its guide up for the whole ride, as the car does
+        const husky = !!tours?.huskyRiding;
+        const visible = (husky || timed) && !blocked;
+        const renderedMode = husky ? "husky" : mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode;
         if (visible && renderedMode && renderedMode !== rendered) {
-          base = renderedMode === "board" ? boardGuide : guides[renderedMode];
+          base = renderedMode === "husky" ? huskyGuide : renderedMode === "board" ? boardGuide : guides[renderedMode];
           actions = "";
           root.innerHTML = base;
           rendered = renderedMode;

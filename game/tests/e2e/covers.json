@@ -275,7 +275,7 @@
     },
     "knock": {
       "script": "knock.mjs",
-      "covers": ["game/src/props/", "game/src/snowman/", "game/src/player/actions.ts"]
+      "covers": ["game/src/props/", "game/src/snowman/", "game/src/player/actions.ts", "game/src/world/mesh.ts"]
     },
     "clock": {
       "script": "clock.mjs",
@@ -467,7 +467,8 @@
         "game/src/ui/choiceLayout.ts",
         "game/src/world/spots.ts",
         "game/src/world/spots.feature.ts",
-        "game/src/world/props.ts"
+        "game/src/world/props.ts",
+        "game/src/world/mesh.ts"
       ]
     },
     "skirob": {

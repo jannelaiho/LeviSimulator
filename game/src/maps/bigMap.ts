@@ -39,6 +39,8 @@ const MAX_HITS = 320;
 const TAU = Math.PI * 2;
 /** scale bar lengths, metres */
 const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
+/** whether the legend is open, once the player has opened or closed it */
+const LEGEND_STORE = "levisim.mapLegend.v1";
 
 const CSS = `
 .overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(8,11,15,.6)}
@@ -235,13 +237,23 @@ export class BigMap {
     const bl = document.createElement("div");
     bl.className = "map2-bl";
     this.legend = this.makeLegend();
+    // open until the player closes it (players missed the button), except on phones where the map needs the room
+    let legendOn = !PHONE;
+    try {
+      const saved = localStorage.getItem(LEGEND_STORE);
+      if (saved) legendOn = saved === "1";
+    } catch {}
+    this.legend.classList.toggle("show", legendOn);
     const keyBtn = document.createElement("button");
     keyBtn.className = "map2-keybtn";
-    keyBtn.textContent = "Key";
+    keyBtn.textContent = "Legend";
     keyBtn.title = "What the colours and icons mean";
     keyBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.legend.classList.toggle("show");
+      const on = this.legend.classList.toggle("show");
+      try {
+        localStorage.setItem(LEGEND_STORE, on ? "1" : "0");
+      } catch {}
     });
     this.scaleEl = document.createElement("div");
     this.scaleEl.className = "map2-scale";

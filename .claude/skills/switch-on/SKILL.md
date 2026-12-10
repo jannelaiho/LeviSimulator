@@ -57,12 +57,12 @@ A feature that only changes rendering also proves it touches nothing else: the d
   the tests of what it could disturb.
 - A test that used this flag as its "off" example gets another flag.
 - Run the feature's own e2e tests once, built with the flag on. The affected tests and the smoke set run once
-  per batch at merge (the `integrate` skill), not here.
+  for the pull request with `npm run test:pr`, not here.
 
 ## 6. Screenshots
 
 Before and after, flag off and on, on normal graphics and on low graphics, from the same camera places (the
-`look` skill). Put them on `pr-assets` with `sh tools/pr-assets.sh <branch> <files…>`.
+`look` skill). Put them on `pr-assets` with `sh tools/pr-assets.sh --confirm <branch> <files…>`.
 
 ## 7. The flip
 

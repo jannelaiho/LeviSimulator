@@ -134,6 +134,13 @@ export class MeshBuilder {
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();
+    // Callers keep builders as map keys long after this; the number arrays alone held ~600 MB on phones.
+    this.pos = [];
+    this.nor = [];
+    this.col = [];
+    this.uv = [];
+    this.idx = [];
+    this.extra = [];
     return g;
   }
 }

@@ -16,7 +16,17 @@ cat >"$tmp/bin/git" <<'EOF'
 #!/bin/sh
 case "$*" in
   *' fetch origin') exit 0 ;;
-  *' ls-remote origin refs/heads/feature') [ ! -f "${PUSH_MARKER:-/dev/null}" ] || exit 0; printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
+  *' ls-remote --exit-code origin refs/heads/feature')
+    [ "${RACE:-false}" = stuck ] && { printf '%s\t%s\n' "$TEST_SHA" ref; exit 0; }
+    exit 2 ;;
+  *' ls-remote origin refs/heads/feature')
+    if [ -f "${PUSH_MARKER:-/dev/null}" ]; then
+      # RACE: the branch is still there at the first check after the merge, then gone.
+      [ "${RACE:-false}" != false ] && [ ! -f "$PUSH_MARKER.seen" ] && { : >"$PUSH_MARKER.seen"; printf '%s\t%s\n' "$TEST_SHA" ref; }
+      exit 0
+    fi
+    printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
+  *' push origin --delete '*) [ "${RACE:-false}" != false ] && { echo 'remote ref does not exist' >&2; exit 1; }; exit 0 ;;
   *' ls-remote origin '*) printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
   *' push '*) if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; exit 0; fi; echo 'unexpected push' >&2; exit 1 ;;
   *) exec "$REAL_GIT" "$@" ;;
@@ -89,6 +99,18 @@ check_gate 0
   echo 'FAIL delayed merge did not clean up after GitHub reported it merged' >&2
   exit 1
 }
+git -C "$tmp/repo" worktree add -q "$tmp/worktree" feature 2>/dev/null || git -C "$tmp/repo" worktree add -q -B feature "$tmp/worktree" "$sha"
+echo 0 >"$STATE_COUNT"
+rm -f "$PUSH_MARKER" "$PUSH_MARKER.seen"
+RACE=true check_gate 0
+grep -Fq 'was already removed' "$tmp/output"
+git -C "$tmp/repo" worktree add -q -B feature "$tmp/worktree" "$sha"
+echo 0 >"$STATE_COUNT"
+rm -f "$PUSH_MARKER" "$PUSH_MARKER.seen"
+RACE=stuck check_gate 2
+grep -Fq 'could not delete the remote branch' "$tmp/output"
+[[ -d "$tmp/worktree" ]] || { echo 'FAIL a failed delete removed the worktree' >&2; exit 1; }
 printf '%s\n' 'PASS independent review gate and explicit same-account agent attestation'
 printf '%s\n' 'PASS merge rejects a worktree subdirectory before any GitHub writes'
 printf '%s\n' 'PASS merge cleanup waits for GitHub and preserves the worktree on timeout'
+printf '%s\n' 'PASS merge treats a branch deleted by the cleanup workflow as removed, and stops when a delete really fails'

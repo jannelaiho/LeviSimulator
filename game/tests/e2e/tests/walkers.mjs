@@ -65,13 +65,13 @@ try {
     const calm = (p) => p.active && !p.fight && !p.st && !p.soc && !p.conga && !p.guide;
     const lone = P.peds.find((p) => calm(p) && !p.leader && p.mode === 0);
     const friend = P.peds.find((p) => calm(p) && p.leader && p.leader.active);
-    for (const [p, d] of [
-      [lone, 15],
-      [friend, 10],
-    ]) {
-      p.x += Math.cos(p.yaw) * d;
-      p.z -= Math.sin(p.yaw) * d;
-    }
+    // off the pavement on the lone walker's own side of the road, and the friend straight back
+    const t = [0, 0, 0, 0];
+    P.net.sample(lone.cur, t);
+    lone.x -= t[3] * lone.edge * 15;
+    lone.z += t[2] * lone.edge * 15;
+    friend.x += Math.sin(friend.yaw) * 10;
+    friend.z += Math.cos(friend.yaw) * 10;
     window.__walkProbe.span.clear();
     window.__walkProbe.speeds.clear();
     window.__walkProbe.top = 0;

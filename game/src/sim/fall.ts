@@ -15,7 +15,7 @@ import { bankAt, bankSupport } from "./snowBank";
 
 const G = 9.81;
 const STAIR_STEP = 0.45;
-const STAIRS: ClimbShape[] = [];
+const TOPS: ClimbShape[] = [];
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 const MINOR_LIE_S = 0.25;
@@ -98,12 +98,15 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   const bx = p.x,
     bz = p.z;
   const stairsY = onStairs(p) ? p.y : Number.NEGATIVE_INFINITY;
+  // knocked down on a roof or another fixed top: the body stays on it instead of dropping through to the ground
+  // (a crash up there is climbCrashed's, which lets the body slide off the edge and fall)
+  const topY = p.mode !== "crashed" && p.perch?.id === -1 && p.perch.air === undefined ? p.y : Number.NEGATIVE_INFINITY;
   p.x += vx * dt;
   p.z += vz * dt;
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  if (w.collide(POS, 0.4, onStairs(p) ? p.y : undefined)) {
+  if (w.collide(POS, 0.4, stairsY > topY ? stairsY : topY > Number.NEGATIVE_INFINITY ? topY : undefined)) {
     p.x = POS.x;
     p.z = POS.z;
     const nx = p.x - (bx + vx * dt),
@@ -124,17 +127,30 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   p.vz = vz;
   p.vy = 0;
   p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
-  if (stairsY > p.y) p.y = Math.max(p.y, stairFloor(w, p.x, p.z, stairsY + STAIR_STEP));
+  if (stairsY > p.y) p.y = Math.max(p.y, topFloor(w, p.x, p.z, stairsY + STAIR_STEP, true));
+  else if (topY > p.y + STAIR_STEP) {
+    const f = topFloor(w, p.x, p.z, topY + STAIR_STEP, false);
+    if (f > topY - STAIR_STEP) p.y = f;
+    else {
+      // at the edge: stop there rather than drop off it lying down
+      p.x = bx;
+      p.z = bz;
+      p.y = topY;
+      p.vx = p.vz = 0;
+      v = 0;
+    }
+  }
   p.grounded = true;
   return v;
 }
 
-function stairFloor(w: SimWorld, x: number, z: number, maxY: number): number {
-  const n = w.climbShapes ? w.climbShapes(x, z, 0.5, STAIRS) : 0;
+/** Highest top at (x, z) no higher than maxY: roof stairs only, or any fixed top (roofs, sheds, parked cars, stairs). */
+function topFloor(w: SimWorld, x: number, z: number, maxY: number, stairsOnly: boolean): number {
+  const n = w.climbShapes ? w.climbShapes(x, z, 0.5, TOPS) : 0;
   let y = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < n; i++) {
-    const sh = STAIRS[i];
-    if (sh.id !== STAIR_ID || sh.ck !== CK.stair) continue;
+    const sh = TOPS[i];
+    if (stairsOnly ? sh.id !== STAIR_ID || sh.ck !== CK.stair : sh.ck === CK.wall || sh.ck === CK.ladder) continue;
     const t = surfaceAt(sh, x, z, 0.12);
     if (t <= maxY && t > y) y = t;
   }

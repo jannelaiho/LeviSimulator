@@ -510,7 +510,12 @@ ok(
     `knocked down on a flight: slides down it on the treads (${a.ys[0].toFixed(2)} → ${a.p.y.toFixed(2)} m at x ${a.p.x.toFixed(2)}), not to the ground`,
   );
   const b = down(same, -1);
-  ok(b.p.y === 0, "on any other top a knockdown lands on the ground under it, as before the stairs");
+  ok(
+    b.ys.every((y) => y > 0.9) && Math.abs(b.p.y - top(b.p.x)) < 0.05,
+    `on any other fixed top a knockdown stays on it (${b.p.y.toFixed(2)} m), not dropped through to the ground`,
+  );
+  const c = down({ ...same, id: 7, ck: 1 }, 7);
+  ok(c.p.y === 0, "on a vehicle a knockdown lands on the ground under it, as before");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -50,7 +50,9 @@ export default defineFeature(
         if (!atms) {
           const things = ctx.maybe("things");
           if (things)
-            atms = things.machines.filter((m) => m.kind === "atm").map((m) => ({ kind: "atm" as const, x: m.x, z: m.z, name: m.name, what: "Cash machine" }));
+            atms = things.machines
+              .filter((m) => m.kind === "atm")
+              .map((m) => ({ kind: "atm" as const, x: m.x, z: m.z, name: m.name, what: "Cash machine: withdraw money" }));
         }
         return atms ?? NO_PLACES;
       };

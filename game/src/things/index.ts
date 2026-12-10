@@ -222,6 +222,19 @@ export class ThingsGlue {
         if (done) break;
       }
     }
+    // placed after every earlier machine, so the ones above keep their spots and ids. The hotel-front ATM above
+    // finds no free spot at the players' own hotel (its door is on the street), so this one may stand further out.
+    const home = f.venues.find((v) => /your hotel/i.test(v.name));
+    if (home) {
+      const name = `Rahaa ATM · ${home.name.replace(/\s*\(your hotel\)/i, "")}`;
+      if (!byDoor("atm", name, home.door, home.x, home.z)) ring("atm", name, home.door[0], home.door[1], [12, 15, 18, 22, 26, 30]);
+    }
+    let baseAtms = 0;
+    for (const b of bases) {
+      if (baseAtms >= 2) break;
+      if (this.machines.some((m) => m.kind === "atm" && Math.hypot(m.x - b.x, m.z - b.z) < 250)) continue;
+      if (ring("atm", `Rahaa ATM · ${b.name} base`, b.x, b.z, [10, 12, 15, 18, 22, 26])) baseAtms++;
+    }
     for (const m of this.machines) {
       const hw = m.kind === "atm" ? 0.42 : 0.52,
         hd = m.kind === "atm" ? 0.33 : 0.42;

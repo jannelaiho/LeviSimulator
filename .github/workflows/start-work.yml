@@ -47,7 +47,8 @@ jobs:
             exit 1
           fi
 
-          item=$(gh api graphql -f issue="$ISSUE_ID" -f query='
+          # A token without the repo scope cannot see an issue in a private repository.
+          if ! issue=$(gh api graphql -f issue="$ISSUE_ID" -f query='
             query($issue: ID!) {
               node(id: $issue) {
                 ... on Issue {
@@ -62,7 +63,11 @@ jobs:
                   }
                 }
               }
-            }' | jq -c --arg p "$project_id" '.data.node.projectItems.nodes[] | select(.project.id == $p)')
+            }'); then
+            echo "::error::PROJECT_TOKEN cannot read this issue. While the repository is private, the token needs the repo scope as well as project."
+            exit 1
+          fi
+          item=$(jq -c --arg p "$project_id" '.data.node.projectItems.nodes[] | select(.project.id == $p)' <<<"$issue")
 
           if [ -z "$item" ]; then
             item_id=$(gh api graphql -f project="$project_id" -f issue="$ISSUE_ID" -f query='

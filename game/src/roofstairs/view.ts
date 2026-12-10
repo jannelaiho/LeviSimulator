@@ -59,11 +59,13 @@ export class RoofStairsView {
     }
     for (const [k, b] of chunks.map) {
       const [cx, cz] = chunks.centre(k);
+      // geometry() empties the builder, so count first
+      const tris = b.idx.length / 3;
       const mesh = new THREE.Mesh(b.geometry(), this.material);
       mesh.name = "roof-stairs";
       this.group.add(mesh);
-      this.chunks.push({ mesh, cx, cz, tris: b.idx.length / 3 });
-      this.stats.triangles += b.idx.length / 3;
+      this.chunks.push({ mesh, cx, cz, tris });
+      this.stats.triangles += tris;
     }
     this.stats.chunks = this.chunks.length;
   }

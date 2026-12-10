@@ -60,5 +60,33 @@ check(
   !!(await until(page, () => document.querySelector(".context-guide")?.getAttribute("aria-hidden") === "true", null, 10000)),
   "the standing guide fades after a few seconds",
 );
+await page.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
+await until(page, () => window.__levi.state.player.mode === "walk", null, 5000);
+if (await page.evaluate(() => !!window.__levi.tours)) {
+  await page.evaluate(() => window.__levi.tours.startHusky(window.__levi.state));
+  check(
+    !!(await until(
+      page,
+      () => {
+        const guide = document.querySelector(".context-guide");
+        const text = guide?.textContent ?? "";
+        return guide?.getAttribute("aria-hidden") === "false" && text.includes("Dog sled") && text.includes("Lean") && text.includes("Run behind");
+      },
+      null,
+      5000,
+    )),
+    "the dog sled guide lists the sled controls on the runners",
+  );
+  await shot(page, "husky");
+  await page.waitForTimeout(8000);
+  check(
+    await page.evaluate(() => {
+      const guide = document.querySelector(".context-guide");
+      const prompt = document.querySelector(".hud-prompt")?.textContent ?? "";
+      return guide?.getAttribute("aria-hidden") === "false" && guide.textContent.includes("Dog sled") && !/snowball/i.test(prompt);
+    }),
+    "the dog sled guide stays up for the ride and no snowball prompt shows",
+  );
+}
 checkNoErrors("control-hints", page, /Failed to load/);
 await finish(browser);

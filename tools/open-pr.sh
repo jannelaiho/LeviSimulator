@@ -8,11 +8,12 @@ Push the current clean branch and open a pull request using a prepared body.
 Usage:
   tools/open-pr.sh --confirm --repo OWNER/REPO --issue NUMBER
     [--head-owner OWNER] [--relation closes|related] --title TITLE
-    --body-file PATH [--base main]
+    --body-file PATH [--base main] [--draft]
 
 The selected issue reference is added to the pull request body. Keep the prepared body
 file outside the repository so the worktree remains clean. For a fork, --repo is the
 upstream repository and --head-owner is the fork owner (defaults to your GitHub login).
+--draft opens it as a draft. Only REST calls are used, so it also works where GraphQL is unavailable.
 EOF
 }
 
@@ -29,10 +30,15 @@ repo=
 head_owner=
 issue=
 relation=closes
+draft=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --confirm)
       confirm=true
+      shift
+      ;;
+    --draft)
+      draft=true
       shift
       ;;
     --title)
@@ -110,15 +116,15 @@ branch=$(git -C "$root" branch --show-current)
 [ -n "$branch" ] || fail "detached HEAD is not supported"
 [ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean"
-gh auth status >/dev/null
+login=$(gh api user --jq .login)
 if [ -z "$head_owner" ]; then
-  head_owner=$(gh api user --jq .login)
+  head_owner=$login
 fi
-base_url=$(gh repo view "$repo" --json url --jq .url)
+base_url=$(gh api "repos/$repo" --jq .clone_url)
 git -C "$root" fetch "$base_url" "$base"
 git -C "$root" merge-base --is-ancestor FETCH_HEAD HEAD ||
   fail "rebase onto $repo/$base before opening the pull request"
-gh issue view "$issue" --repo "$repo" >/dev/null
+gh api "repos/$repo/issues/$issue" --jq .number >/dev/null
 
 body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
 trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
@@ -131,5 +137,5 @@ cat "$body_file" >>"$body_with_issue"
 
 git -C "$root" push --set-upstream origin "$branch"
 cd "$root"
-gh pr create --repo "$repo" --base "$base" --head "$head_owner:$branch" \
-  --title "$title" --body-file "$body_with_issue"
+gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
+  -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url

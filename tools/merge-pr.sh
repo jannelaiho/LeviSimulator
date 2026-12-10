@@ -10,6 +10,8 @@ Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --checks-passed --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
+--repo OWNER/REPO names the target repository; it defaults to the checkout's GitHub repository.
+
 Use only after the pull request's local checks and an independent no-blocking-findings review.
 --rebased-after-review permits a base-only rebase when the old reviewed patch and the
 current PR patch have the same stable patch id. Any substantive code change still
@@ -35,6 +37,7 @@ checks_passed=false
 docs_only=false
 rebased_after_review=false
 same_account_agent_review=false
+repo=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --worktree)
@@ -66,6 +69,11 @@ while [ "$#" -gt 0 ]; do
     --confirm)
       confirm=true
       shift
+      ;;
+    --repo)
+      [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
+      repo=$2
+      shift 2
       ;;
     -h|--help)
       usage
@@ -101,17 +109,17 @@ worktree_common_dir=$(cd "$worktree" && cd "$(git rev-parse --git-common-dir)" &
 [ "$worktree_common_dir" = "$common_dir" ] || fail "worktree must belong to this repository"
 [ -z "$(git -C "$worktree" status --porcelain)" ] || fail "PR worktree must be clean"
 
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-pr_json=$(gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid,author)
+[ -n "$repo" ] || repo=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
+pr_json=$(gh api "repos/$repo/pulls/$pr")
 state=$(printf '%s\n' "$pr_json" | jq -r .state)
-base=$(printf '%s\n' "$pr_json" | jq -r .baseRefName)
-branch=$(printf '%s\n' "$pr_json" | jq -r .headRefName)
-head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
-head_repo=$(gh api "repos/$repo/pulls/$pr" --jq '.head.repo.full_name // ""')
-[ "$state" = OPEN ] || fail "pull request is not open"
+base=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
+branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
+head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
+head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
+[ "$state" = open ] || fail "pull request is not open"
 [ "$base" = main ] || fail "pull request base must be main"
 
-pr_files=$(gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path')
+pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename')
 if [ "$docs_only" = true ]; then
   printf '%s\n' "$pr_files" | while IFS= read -r file; do
     case "$file" in
@@ -151,7 +159,7 @@ remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 
 if [ "$docs_only" != true ]; then
   contributors=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits" |
-    jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.author.login')" \
+    jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.user.login')" \
       '[ $author, (.[][] | .author.login // "") ] | map(ascii_downcase) | unique')
   reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
   review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$reviewed_sha" --argjson contributors "$contributors" \
@@ -166,7 +174,7 @@ fi
 
 current_main=$(git -C "$worktree" ls-remote origin refs/heads/main | cut -f1)
 [ "$current_main" = "$main_sha" ] || fail "origin/main moved during verification; fetch and rebase"
-current_head=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
+current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   fail "PR head moved during verification; review and rerun checks"
@@ -174,9 +182,9 @@ remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 git -C "$worktree" push origin "$branch:main"
 attempt=0
 while :; do
-  merged_state=$(gh pr view "$pr" --repo "$repo" --json state --jq .state)
-  [ "$merged_state" = MERGED ] && break
-  [ "$merged_state" = OPEN ] || fail "the fast-forward push completed but the PR is $merged_state, not merged"
+  merged_state=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end')
+  [ "$merged_state" = merged ] && break
+  [ "$merged_state" = open ] || fail "the fast-forward push completed but the PR is $merged_state, not merged"
   attempt=$((attempt + 1))
   [ "$attempt" -lt 30 ] || fail "the fast-forward push completed but GitHub did not mark the PR merged within 30 checks; verify the merge before cleaning up"
   sleep 1

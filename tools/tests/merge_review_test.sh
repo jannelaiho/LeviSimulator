@@ -25,22 +25,22 @@ EOF
 cat >"$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 case "$*" in
-  'repo view --json nameWithOwner --jq .nameWithOwner') echo upstream/project ;;
-  'pr view 42 --repo upstream/project --json state,baseRefName,headRefName,headRefOid,author')
-    jq -n --arg sha "$TEST_SHA" '{state:"OPEN",baseRefName:"main",headRefName:"feature",headRefOid:$sha,author:{login:"author"}}' ;;
-  'api repos/upstream/project/pulls/42 --jq .head.repo.full_name // ""') echo upstream/project ;;
-  'pr view 42 --repo upstream/project --json files --jq .files[].path') echo src/example.ts ;;
+  'api repos/{owner}/{repo} --jq .full_name') echo upstream/project ;;
+  'api repos/upstream/project/pulls/42')
+    jq -n --arg sha "$TEST_SHA" \
+      '{state:"open",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+  'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"src/example.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits')
     jq -n --arg login "$COMMIT_AUTHOR" '[[{author: (if $login == "" then null else {login:$login} end)}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_SHA" --arg login "$REVIEWER" --arg body "$REVIEW_BODY" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:$login},body:$body}]]' ;;
-  'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo "$TEST_SHA" ;;
-  'pr view 42 --repo upstream/project --json state --jq .state')
+  'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_SHA" ;;
+  'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
     count=$(cat "$STATE_COUNT")
     count=$((count + 1))
     echo "$count" > "$STATE_COUNT"
-    if [ "$count" -le "$OPEN_CHECKS" ]; then echo OPEN; else echo MERGED; fi ;;
+    if [ "$count" -le "$OPEN_CHECKS" ]; then echo open; else echo merged; fi ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF

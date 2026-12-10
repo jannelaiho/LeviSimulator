@@ -12,7 +12,7 @@ Run by the "Merge when ready" workflow when the "ready to merge" label is added.
 the arguments for tools/merge-pr.sh from the pull request itself:
 - a draft pull request, or one that changes .github/workflows/, is refused;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
-- a commit with a Co-authored-by trailer or a "generated with" line is refused;
+- a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
 - any other change needs the ticked `npm run test:pr` box in the body and a posted review whose
   verdict is "no blocking findings", on the head or on a commit with the same patch.
 EOF2
@@ -77,6 +77,9 @@ done
 commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100")
 if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
   fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
+fi
+if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' | grep -Fqx noreply@anthropic.com; then
+  fail "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
 fi
 
 root=$(git rev-parse --show-toplevel)

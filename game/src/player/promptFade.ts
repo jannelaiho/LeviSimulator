@@ -10,6 +10,8 @@
  *   - when E / Q did nothing (press() returned false): the player is looking for the controls
  * The bottom line shows one part at a time: a contextual action wins over standing reminders, and standing reminders
  * use their order in the caller as priority. Keys keep working while hidden.
+ * Idle options (lie in the snow, scoop a snowball, light a sparkler: things to do anywhere, not a target) show the
+ * first AMBIENT_FIRST times they come up, counting stops while standing still, and after that only when E / Q did nothing.
  * Touch is unchanged (the E plate / HANDS button always show their labels): main.ts uses this on desktop only.
  */
 
@@ -98,7 +100,15 @@ export class PromptFade {
         }
         e.seen = now;
         if (still < STILL_S) e.stop = false;
-        else if (!e.stop) (e.stop = true), (e.until = Math.max(e.until, now + SHOW_S));
+        else if (!e.stop) {
+          // standing still brings it back only while it is still new: after that it nagged every pause
+          e.stop = true;
+          const n = this.ambientN.get(p.id) ?? 0;
+          if (n < AMBIENT_FIRST && now >= e.until) {
+            this.ambientN.set(p.id, n + 1);
+            e.until = Math.max(e.until, now + SHOW_S);
+          }
+        }
         if (!standing && (now < e.until || now - this.poked < RESHOW_S)) standing = p.html;
         continue;
       }

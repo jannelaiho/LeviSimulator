@@ -89,17 +89,25 @@ scene([lie, bench, feed], () => {
 
 scene([lie, door], () => {
   const p = prompt();
-  ok(p === "E: Enter Bistro · Hold E: Lie down", `door alone: the lie-down is Hold E (${p})`);
+  ok(p === "E: Enter Bistro", `door alone: the lie-down stays off the prompt, it is not a thing in front of you (${p})`);
   ok(press(HOLD_S + 0.2) === "tap lie", "door alone: holding E lies down");
 });
 
 const car = { id: "vehicle", priority: PRIORITY.vehicle, focus: "static", label: () => "Get in", run: tapOf("car"), at: () => ({ x: 0, z: -2, r: 0.9 }) };
 scene([lie, car], () => {
   const p = prompt();
-  ok(p === "E: Get in · Hold E: Lie down", `a car: the lie-down is Hold E (${p})`);
+  ok(p === "E: Get in", `a car: the lie-down stays off the prompt (${p})`);
+  ok(press(HOLD_S + 0.2) === "tap lie", "a car: holding E still lies down");
 });
 
-const shovel = { id: "crime:pick", priority: PRIORITY.pickUp - 20, minor: true, label: () => "Pick up a snow shovel", run: tapOf("shovel") };
+const shovel = {
+  id: "crime:pick",
+  priority: PRIORITY.pickUp - 20,
+  minor: true,
+  label: () => "Pick up a snow shovel",
+  run: tapOf("shovel"),
+  at: () => ({ x: 0.3, z: -0.4 }),
+};
 scene([lie, door, feed, shovel], () => {
   const p = prompt();
   ok(p === "E: Enter Bistro · Hold E: Pick up a snow shovel", `door + shovel + fire: the shovel is Hold E (${p})`);
@@ -204,7 +212,7 @@ scene([lie], () => {
 const bet = { id: "event:bet", priority: PRIORITY.event, label: () => "Place a bet", run: tapOf("bet") };
 scene([lie, bet], () => {
   const p = prompt();
-  ok(p === "E: Place a bet · Hold E: Lie down", `a happening: the lie-down is Hold E (${p})`);
+  ok(p === "E: Place a bet", `a happening: the lie-down stays off the prompt (${p})`);
   ok(press(HOLD_S + 0.2) === "tap lie", "a happening: holding E lies down");
 });
 
@@ -232,7 +240,8 @@ for (const [amb, name] of [
   });
   scene([amb, door], () => {
     const p = prompt();
-    ok(p === `E: Enter Bistro · Hold E: ${name}`, `${amb.id}, door alone: it is Hold E (${p})`);
+    ok(p === "E: Enter Bistro", `${amb.id}, door alone: it stays off the prompt (${p})`);
+    ok(press(HOLD_S + 0.2) === `tap ${amb.id === "join:sparkler" ? "sparkler" : "rocket"}`, `${amb.id}, door alone: holding E still does it`);
   });
   scene([amb], () => {
     const p = prompt();

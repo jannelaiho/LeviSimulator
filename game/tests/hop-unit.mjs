@@ -143,7 +143,7 @@ ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went
 
 const hotel = hotspotById(W, "hotel");
 ok(
-  hopSpots(W).length >= 6 && hopSpots(W).length <= 10 && !!hotel,
+  hopSpots(W).length >= 10 && hopSpots(W).length <= 16 && !!hotel,
   `the sim holds the list (${hopSpots(W)
     .map((h) => h.id)
     .join(", ")})`,
@@ -177,6 +177,24 @@ ok(
   mid.player.grounded && mid.player.trick === null && hopBlock(mid) === null,
   "teleported mid-jump: set down with no trick left over, so a teleport is not refused as in the air",
 );
+for (const [id, lift] of [
+  ["glacier", "lift1101784316"],
+  ["rakka", "lift23480539"],
+  ["sixtop", "lift23480526"],
+  ["suntop", "lift23480533"],
+]) {
+  const h = hotspotById(W, id);
+  const pts = features.lifts.find((l) => l.id === lift).points;
+  const top = pts[pts.length - 1],
+    bottom = pts[0];
+  const down = (bottom[0] - top[0]) * -Math.sin(h?.yaw ?? NaN) + (bottom[1] - top[1]) * -Math.cos(h?.yaw ?? NaN);
+  ok(!!h && h.x === top[0] && h.z === top[1] && down > 0, `${id}: at the top of ${lift}, facing down the slope`);
+}
+const ids = hopSpots(W).map((h) => h.id);
+ok(new Set(ids).size === ids.length, "hotspot ids are unique");
+const top = st();
+applyCommand(top, { type: "hop", id: "suntop" }, W);
+ok(top.player.yaw === hotspotById(W, "suntop").yaw, "a slope-top teleport leaves you facing down the slope");
 ok(hopStart(st()) === true, "hopStart says go when nothing stops it");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

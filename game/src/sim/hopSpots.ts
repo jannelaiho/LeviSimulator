@@ -37,6 +37,15 @@ const SPAWNS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480526", "east", "Levi Six", "The east side's six-seat chair"],
 ];
 
+// The tops of the main slopes away from the summit (which is a spawn above), at a lift's top station, facing down
+// its line so you land ready to ski. Lifts that end at the summit are covered by it.
+const TOPS: readonly (readonly [string, string, string, string])[] = [
+  ["lift1101784316", "glacier", "Glacier Express top", "The front slopes, from the top"],
+  ["lift23480539", "rakka", "Rakka top", "The north-west slopes"],
+  ["lift23480526", "sixtop", "Levi Six top", "The east slopes"],
+  ["lift23480533", "suntop", "Sunny Express top", "The south slopes"],
+];
+
 export function hotspotsOf(
   f: WorldFeatures,
   square: At,
@@ -45,15 +54,22 @@ export function hotspotsOf(
   settle: (x: number, z: number) => [number, number] | null,
 ): Hotspot[] {
   const out: Hotspot[] = [];
-  const add = (id: string, name: string, what: string, at: At) => {
+  const add = (id: string, name: string, what: string, at: At, yaw?: number) => {
     if (!at) return;
     const p = settle(at.x, at.z);
-    if (p) out.push({ id, name, what, x: p[0], z: p[1] });
+    if (p) out.push(yaw === undefined ? { id, name, what, x: p[0], z: p[1] } : { id, name, what, x: p[0], z: p[1], yaw });
   };
   for (const [spawn, id, name, what] of SPAWNS) add(id, name, what, f.spawns.find((p) => p.id === spawn) ?? null);
   add("square", "Village square", "Where the happenings start", square);
   add("xc", "Cross-country start", "The latu and the kota", xcStart);
   if (apres) add("apres", apres.name, "Après-ski, from four", apres);
+  for (const [lift, id, name, what] of TOPS) {
+    const pts = f.lifts.find((l) => l.id === lift)?.points;
+    if (!pts || pts.length < 2) continue;
+    const top = pts[pts.length - 1],
+      bottom = pts[0];
+    add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - bottom[0], top[1] - bottom[1]));
+  }
   return out;
 }
 

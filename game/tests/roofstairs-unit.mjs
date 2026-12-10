@@ -364,6 +364,7 @@ ok(
   console.log(
     `     drawn near the village centre: ${low} triangles on low graphics (${M.RANGE_LOW} m), ${full.visibleTriangles} on the others (${M.RANGE} m), ${view.stats.triangles} in all, ${view.stats.chunks} chunks`,
   );
+  ok(view.stats.triangles > 0 && low > 0, "the stairs are counted");
   ok(low < full.visibleTriangles || full.visibleTriangles === view.stats.triangles, "the low tier draws fewer of them");
 }
 

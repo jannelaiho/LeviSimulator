@@ -31,7 +31,7 @@ case "$*" in
          {state:"COMMENTED",commit_id:$sha,body:("Verdict: " + $verdict),author_association:"OWNER"},
          {state:"COMMENTED",commit_id:"head",body:"Verdict: no blocking findings",author_association:"NONE"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
-    jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:"noreply@github.com"}}}]]' ;;
+    jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -51,7 +51,7 @@ expect() {
   fi
 }
 
-export EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false BODY='- [x] `npm run test:pr` passed on the head commit' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
+export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false BODY='- [x] `npm run test:pr` passed on the head commit' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
 expect 0 '--reviewed-sha head --checks-passed --same-account-agent-review --confirm'
 DRAFT=true expect 2 'is a draft'
 FILE=.github/workflows/x.yml expect 2 'may not change workflows'
@@ -59,6 +59,8 @@ BODY='- [ ] `npm run test:pr` passed' expect 2 'tick the'
 VERDICT='blocking findings' expect 2 'latest review verdict'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
 EMAIL=noreply@anthropic.com expect 2 'authored or committed by an agent'
+COMMITTER=noreply@anthropic.com expect 2 'authored or committed by an agent'
+EMAIL=198982749+Copilot@users.noreply.github.com expect 2 'authored or committed by an agent'
 FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
 FILE=.claude/settings.json BODY='' expect 2 'tick the'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'

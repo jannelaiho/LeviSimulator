@@ -78,7 +78,9 @@ commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100"
 if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
   fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
 fi
-if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' | grep -Fqx noreply@anthropic.com; then
+# Agents' own identities: Claude Code's, and GitHub Copilot's coding agent.
+if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' |
+  grep -Eiqx 'noreply@anthropic\.com|[0-9]+\+copilot(-swe-agent)?(\[bot\])?@users\.noreply\.github\.com'; then
   fail "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
 fi
 

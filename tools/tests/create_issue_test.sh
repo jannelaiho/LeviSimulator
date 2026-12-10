@@ -9,9 +9,9 @@ cat >"$tmp/gh" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_CALLS"
 case "$1 $2" in
-  "auth status")
+  "api user")
     ;;
-  "issue create")
+  "api repos/{owner}/{repo}/issues")
     printf '%s\n' "https://github.com/jannelaiho/LeviSimulator/issues/999"
     ;;
   "project view")
@@ -30,7 +30,7 @@ export PATH="$tmp:$PATH"
 
 output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Task --title "Test task" --body "Test body")
 [[ "$output" == *"Created Task issue: https://github.com/jannelaiho/LeviSimulator/issues/999"* ]]
-grep -Fq 'issue create --title Test task --type Task --body Test body' "$GH_CALLS"
+grep -Fq 'api repos/{owner}/{repo}/issues -f title=Test task -f type=Task -f body=Test body --jq .html_url' "$GH_CALLS"
 ! grep -Fq 'project item-add' "$GH_CALLS"
 
 : >"$GH_CALLS"

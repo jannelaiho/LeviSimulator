@@ -41,18 +41,17 @@ EOF
 cat >"$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 case "$*" in
-  'repo view --json nameWithOwner --jq .nameWithOwner') echo upstream/project ;;
-  'pr view 42 --repo upstream/project --json state,baseRefName,headRefName,headRefOid,author')
+  'api repos/{owner}/{repo} --jq .full_name') echo upstream/project ;;
+  'api repos/upstream/project/pulls/42')
     jq -n --arg sha "$TEST_HEAD" \
-      '{state:"OPEN",baseRefName:"main",headRefName:"feature",headRefOid:$sha,author:{login:"author"}}' ;;
-  'api repos/upstream/project/pulls/42 --jq .head.repo.full_name // ""') echo upstream/project ;;
-  'pr view 42 --repo upstream/project --json files --jq .files[].path') echo feature.ts ;;
+      '{state:"open",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+  'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"feature.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits')
     jq -n '[[{author:{login:"author"}}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_REVIEWED" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings"}]]' ;;
-  'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo "$TEST_HEAD" ;;
+  'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF

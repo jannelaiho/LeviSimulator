@@ -52,8 +52,10 @@ case "$mode" in
       esac
     done
     case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
-    pr_json=$(gh pr view "$pr" --repo "$repo" \
-      --json title,url,state,baseRefName,headRefName,headRefOid,files)
+    pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100")
+    pr_json=$(gh api "repos/$repo/pulls/$pr" | jq --argjson files "$pr_files" \
+      '{title, url: .html_url, state, baseRefName: .base.ref, headRefName: .head.ref, headRefOid: .head.sha,
+        files: [$files[][] | {path: .filename, additions, deletions}]}')
     head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
     if [ -z "$previous" ]; then
       reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
@@ -112,7 +114,7 @@ case "$mode" in
       review_file="$PWD/$review_file"
     fi
     [ -f "$review_file" ] || fail "review file not found: $review_file"
-    head_sha=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
+    head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
     jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
       fail "review must be a COMMENT for the current PR head $head_sha"
     gh api "repos/$repo/pulls/$pr/reviews" --input "$review_file"

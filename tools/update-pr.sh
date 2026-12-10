@@ -108,24 +108,23 @@ root=$(git rev-parse --show-toplevel)
 branch=$(git -C "$root" branch --show-current)
 [ -n "$branch" ] && [ "$branch" != main ] || fail "run from the pull request branch"
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean"
-gh auth status >/dev/null
 git -C "$root" fetch origin
-base_url=$(gh repo view "$repo" --json url --jq .url)
+base_url=$(gh api "repos/$repo" --jq .clone_url)
 git -C "$root" fetch "$base_url" main
 
-pr_json=$(gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid)
+pr_json=$(gh api "repos/$repo/pulls/$pr")
 state=$(printf '%s\n' "$pr_json" | jq -r .state)
-base=$(printf '%s\n' "$pr_json" | jq -r .baseRefName)
-head_branch=$(printf '%s\n' "$pr_json" | jq -r .headRefName)
-head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
-pr_body=$(gh pr view "$pr" --repo "$repo" --json body --jq .body)
-[ "$state" = OPEN ] || fail "pull request is not open"
+base=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
+head_branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
+head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
+pr_body=$(printf '%s\n' "$pr_json" | jq -r '.body // ""')
+[ "$state" = open ] || fail "pull request is not open"
 [ "$base" = main ] || fail "pull request base must be main"
 [ "$branch" = "$head_branch" ] || fail "current branch $branch does not match PR branch $head_branch"
 
 body_with_issue=
 if [ -n "$body_file" ]; then
-  gh issue view "$issue" --repo "$repo" >/dev/null
+  gh api "repos/$repo/issues/$issue" --jq .number >/dev/null
   body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
   trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
   if [ "$relation" = closes ]; then
@@ -150,11 +149,11 @@ fi
 
 if [ -n "$title" ] && [ -n "$body_file" ]; then
   cd "$root"
-  gh pr edit "$pr" --repo "$repo" --title "$title" --body-file "$body_with_issue"
+  gh api -X PATCH "repos/$repo/pulls/$pr" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
 elif [ -n "$title" ]; then
   cd "$root"
-  gh pr edit "$pr" --repo "$repo" --title "$title"
+  gh api -X PATCH "repos/$repo/pulls/$pr" -f title="$title" --jq .html_url
 elif [ -n "$body_file" ]; then
   cd "$root"
-  gh pr edit "$pr" --repo "$repo" --body-file "$body_with_issue"
+  gh api -X PATCH "repos/$repo/pulls/$pr" -F body=@"$body_with_issue" --jq .html_url
 fi

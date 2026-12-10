@@ -92,7 +92,7 @@ fi
 
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required"
 cd "$repo_root"
-gh auth status >/dev/null
+gh api user --jq .login >/dev/null
 
 if [[ -n "$project" ]]; then
   project_id=$(gh project view "$project_number" --owner "$project_owner" --format json --jq .id)
@@ -100,9 +100,9 @@ if [[ -n "$project" ]]; then
 fi
 
 if [[ -n "$body_file" ]]; then
-  issue_url=$(gh issue create --title "$title" --type "$issue_type" --body-file "$body_file")
+  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" -F body=@"$body_file" --jq .html_url)
 else
-  issue_url=$(gh issue create --title "$title" --type "$issue_type" --body "$body")
+  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" -f body="$body" --jq .html_url)
 fi
 
 printf 'Created %s issue: %s\n' "$issue_type" "$issue_url"

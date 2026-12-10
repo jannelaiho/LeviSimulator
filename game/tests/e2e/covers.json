@@ -95,7 +95,7 @@
     },
     "control-hints": {
       "script": "control-hints.mjs",
-      "covers": ["game/src/controlHints/"]
+      "covers": ["game/src/controlHints/", "game/src/tours/index.ts"]
     },
     "sledhill-run": {
       "script": "sledhill-run.mjs",

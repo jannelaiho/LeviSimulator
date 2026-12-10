@@ -3,6 +3,8 @@ name: Update draft release
 on:
   push:
     branches: [main]
+  # The merge workflow dispatches this after it fast-forwards main: its push starts no workflow.
+  workflow_dispatch:
 
 permissions:
   contents: write

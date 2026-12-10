@@ -1,0 +1,102 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF2'
+Merge a pull request that its author has marked ready, by fast-forward, from a checkout of main.
+
+Usage:
+  tools/merge-ready-pr.sh PR --repo OWNER/REPO --confirm
+
+Run by the "Merge when ready" workflow when the "ready to merge" label is added. It works out
+the arguments for tools/merge-pr.sh from the pull request itself:
+- a draft pull request, or one that changes .github/workflows/, is refused;
+- Markdown, .claude/ and docs/ changes merge as documentation;
+- any other change needs the ticked `npm run test:pr` box in the body and a posted review whose
+  verdict is "no blocking findings", on the head or on a commit with the same patch.
+EOF2
+}
+
+fail() {
+  printf 'merge-ready: %s\n' "$*" >&2
+  exit 2
+}
+
+pr=
+repo=
+confirm=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --repo)
+      [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
+      repo=$2
+      shift 2
+      ;;
+    --confirm)
+      confirm=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      fail "unknown option: $1"
+      ;;
+    *)
+      [ -z "$pr" ] || fail "only one pull request may be merged at a time"
+      pr=$1
+      shift
+      ;;
+  esac
+done
+
+[ "$confirm" = true ] || fail "merging requires --confirm"
+case "$pr" in
+  ''|*[!0-9]*) fail "a pull request number is required" ;;
+esac
+case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+
+pr_json=$(gh api "repos/$repo/pulls/$pr")
+[ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || fail "pull request is a draft; mark it ready for review first"
+branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
+head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
+head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
+[ "$head_repo" = "$repo" ] || fail "only branches of $repo can be merged here"
+
+docs_only=true
+for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do
+  case "$file" in
+    *.md|.claude/*|docs/*) ;;
+    .github/workflows/*) fail "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh" ;;
+    *) docs_only=false ;;
+  esac
+done
+
+root=$(git rev-parse --show-toplevel)
+worktree="$root/../merge-pr-$pr"
+git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+git -C "$root" worktree add -q "$worktree" "$branch"
+
+if [ "$docs_only" = true ]; then
+  exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+    --reviewed-sha "$head_sha" --docs-only --confirm
+fi
+
+printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
+  fail "tick the \`npm run test:pr\` box in the pull request once it has passed on the head"
+# The latest verdict counts: a later "blocking findings" review overrides an earlier clean one.
+latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
+  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")))][-1] // {}')
+printf '%s\n' "$latest" | jq -e '(.body // "") | contains("Verdict: no blocking findings")' >/dev/null ||
+  fail "the latest review verdict is not \"no blocking findings\""
+reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)
+rebased=
+if [ "$reviewed_sha" != "$head_sha" ]; then
+  git -C "$root" fetch origin "$reviewed_sha" || fail "the reviewed commit $reviewed_sha is not available"
+  rebased=--rebased-after-review
+fi
+# Cloud agents author and review under the owner's account; merge-pr.sh then requires the review's
+# "Independent agent review:" attestation.
+exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+  --reviewed-sha "$reviewed_sha" $rebased --checks-passed --same-account-agent-review --confirm

@@ -227,15 +227,17 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
   return null;
 }
 
-function topUnder(x: number, z: number, maxY: number): { y: number; sh: ClimbShape | null } {
+/** roofs: a building roof counts whenever its eaves are within maxY, however high its pitch rises above that */
+function topUnder(x: number, z: number, maxY: number, roofs = false): { y: number; sh: ClimbShape | null } {
   let y = -Infinity,
     best: ClimbShape | null = null;
   for (let i = 0; i < shN; i++) {
-    if (SH[i].ck === CK.wall || SH[i].ck === CK.ladder) continue;
-    const t = surfaceAt(SH[i], x, z, 0.12);
-    if (t > y && t <= maxY) {
+    const sh = SH[i];
+    if (sh.ck === CK.wall || sh.ck === CK.ladder) continue;
+    const t = surfaceAt(sh, x, z, 0.12);
+    if (t > y && (t <= maxY || (roofs && sh.ck === CK.building && sh.base + sh.h <= maxY))) {
       y = t;
-      best = SH[i];
+      best = sh;
     }
   }
   return { y, sh: best };
@@ -444,7 +446,7 @@ function landOnTop(s: SimState, w: SimWorld, a: ClimbAct): void {
 function setPerch(s: SimState, w: SimWorld): void {
   const p = s.player;
   gather(s, w, p.x, p.z, 1);
-  const t = topUnder(p.x, p.z, p.y + 0.3);
+  const t = topUnder(p.x, p.z, p.y + 0.3, true);
   const terrain = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
   if (!t.sh || t.y < terrain + 0.05) {
     p.perch = null;
@@ -706,11 +708,14 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   const p = s.player;
   const n = gather(s, w, p.x, p.z, 0.8);
   if (!n && !p.perch) return ground;
-  const t = topUnder(p.x, p.z, p.y + STEP + 0.02);
+  // Feet above the eaves are over the roof: a pitch rising faster than you climb it must not leave you inside it.
+  const t = topUnder(p.x, p.z, p.y + STEP + 0.02, true);
   if (t.sh && t.y > ground + 0.02) {
     let y = t.y;
     const stair = t.sh.ck === CK.stair;
-    if (p.grounded && y > p.y + 0.02 && !stair) y = Math.min(y, p.y + 3.2 * dt);
+    // Ease a step up, but keep up with a slope: running up a steep roof rises faster than a step eases.
+    const climb = slopeAt(t.sh, p.x, p.z) * Math.hypot(p.vx + p.stumbleX, p.vz + p.stumbleZ);
+    if (p.grounded && y > p.y + 0.02 && !stair) y = Math.min(y, p.y + (3.2 + climb) * dt);
     if (p.grounded && stair) {
       const sp = Math.hypot(p.vx, p.vz);
       if (sp > STAIR_PACE) {

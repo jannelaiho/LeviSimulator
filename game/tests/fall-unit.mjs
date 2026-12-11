@@ -7,7 +7,7 @@ const out = await build({
       `export { fallRecovery, stepFall } from "./src/sim/fall.ts";`,
       `export { knockdownDuration } from "./src/sim/brawl.ts";`,
       `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
-      `export { seriousCollision, selfFalls, skiCrash } from "./src/sim/impacts.ts";`,
+      `export { seriousCollision, selfFalls, skiCrash, staggerFromBump } from "./src/sim/impacts.ts";`,
       `export { crash } from "./src/sim/physics.ts";`,
       `export { applySkiStashCommand } from "./src/sim/skiStash.ts";`,
       `export { xcBalanceLimit } from "./src/sim/xc.ts";`,
@@ -34,6 +34,7 @@ const {
   seriousCollision,
   selfFalls,
   skiCrash,
+  staggerFromBump,
 } = M;
 
 let failed = 0;
@@ -133,6 +134,15 @@ check(
 check(skiInto(15, "person", true).mode === "crashed", "skiing into a person at 54 km/h is still a yard sale");
 check(skiInto(9, "deer", true).mode === "crashed", "a reindeer stands its ground: skiing into one at 32 km/h still takes you down");
 check(skiInto(9, "tree", false).mode === "crashed", "a tree still takes you down");
+{
+  const s = newState(0, 0, 1);
+  s.player.mode = "walk";
+  staggerFromBump(s, 1, 0, 9);
+  check(
+    s.player.mode === "walk" && !!s.player.trip && Math.abs(s.player.trip.ang - Math.PI / 2) < 1e-9,
+    "a skier bumping you on foot makes you stumble the way you were pushed, not fall",
+  );
+}
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

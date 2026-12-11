@@ -155,7 +155,7 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
   return out;
 }
 
-function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?: StationShape): { y: Float32Array; towers: number[] } {
+function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?: StationShape, deck?: ArrayLike<number>): { y: Float32Array; towers: number[] } {
   const n = track.length / 3;
   const g = (i: number) => track[i * 3 + 2];
   const y = new Float32Array(n);
@@ -216,7 +216,7 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?:
       y[i] = Math.max(ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6, g(i) + 2);
     }
   }
-  if (station) lowerAtStations(y, g, towers, station);
+  if (station) lowerAtStations(y, g, towers, station, deck ? (i) => deck[i] : g);
   return { y, towers };
 }
 
@@ -231,13 +231,13 @@ function stationDeck(g: (i: number) => number, n: number, end: number, hs: numbe
  * Inside a station the rope runs level at boarding height, so chairs and cabins come down to the deck and swing
  * round the bull wheel where people can see them; past the roof it climbs to the first tower.
  */
-function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape): void {
+function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape, deckG: (i: number) => number): void {
   const n = y.length;
   const hs = Math.round(st.half / STEP);
   if (n < 2 * hs + 4) return;
   for (const end of [0, n - 1]) {
     const dir = end === 0 ? 1 : -1;
-    const level = stationDeck(g, n, end, hs) + st.low;
+    const level = stationDeck(deckG, n, end, hs) + st.low;
     const inner = towers.length > 2 ? (end === 0 ? towers[1] : towers[towers.length - 2]) : (n - 1) >> 1;
     const reach = Math.abs(inner - end);
     for (let k = 0; k <= Math.min(hs, reach); k++) y[end + dir * k] = level;
@@ -476,7 +476,17 @@ export class Lifts {
       const downTrack = groundTrack(data.points, hf, -spec.gap);
       const centre = groundTrack(data.points, hf, 0);
       const shape = stationShape(data.type, spec);
-      const cu = cableHeights(centre, spec, look?.towers ?? 0, shape);
+      // the deck has to clear the ground across its whole width, not only along the line's centre
+      let wide: Float32Array | undefined;
+      if (shape) {
+        const sides = [upTrack, downTrack, groundTrack(data.points, hf, shape.width / 2), groundTrack(data.points, hf, -shape.width / 2)];
+        wide = new Float32Array(centre.length / 3);
+        for (let i = 0; i < wide.length; i++) {
+          wide[i] = centre[i * 3 + 2];
+          for (const t of sides) if (i * 3 + 2 < t.length) wide[i] = Math.max(wide[i], t[i * 3 + 2]);
+        }
+      }
+      const cu = cableHeights(centre, spec, look?.towers ?? 0, shape, wide);
       const n = Math.min(upTrack.length, downTrack.length, centre.length) / 3;
       const yUp = cu.y.slice(0, n),
         yDown = cu.y.slice(0, n);
@@ -491,7 +501,13 @@ export class Lifts {
         u1 = this.dirAt(centre, n - 1);
       // the ride starts at the boarding gate: the rider walks the deck to the wheel instead of jumping onto it
       // stepLift draws the rider 2.5 m under the path, so this point puts them on the deck at the gate
-      if (shape) path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, up.p[1] - shape.low + 3, up.p[2] - u0.z * shape.half));
+      // it stays at deck height until two metres short of the wheel, so a gondola's rider steps up into the cabin
+      // there instead of rising through the air all the way from the gate
+      if (shape) {
+        const deckY = up.p[1] - shape.low + 3;
+        path.unshift(new THREE.Vector3(up.p[0] - u0.x * 2, deckY, up.p[2] - u0.z * 2));
+        path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, deckY, up.p[2] - u0.z * shape.half));
+      }
       const towers = cu.towers.map((i) => new THREE.Vector3(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]));
       for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
 
@@ -557,7 +573,7 @@ export class Lifts {
         const dir = this.dirAt(centre, end);
         const x = centre[end * 3],
           z = centre[end * 3 + 1],
-          g = shape ? stationDeck((i) => centre[i * 3 + 2], n, end, Math.round(shape.half / STEP)) : centre[end * 3 + 2];
+          g = shape && wide ? stationDeck((i) => wide[i], n, end, Math.round(shape.half / STEP)) : centre[end * 3 + 2];
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         if (!shape) {
           huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));

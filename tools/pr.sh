@@ -74,7 +74,13 @@ game_changed=false
 for file in $({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$root" ls-files --others --exclude-standard; }); do
   case "$file" in
     game/*) game_changed=true ;;
-    *) ! grep -qF "$file" "$root"/game/tests/*-unit.mjs || game_changed=true ;;
+    tools/*)
+      # covers-unit.mjs names tool paths only as test:affected fixtures, so it does not count.
+      for unit in "$root"/game/tests/*-unit.mjs; do
+        [ "${unit##*/}" != covers-unit.mjs ] || continue
+        ! grep -qF "$file" "$unit" || game_changed=true
+      done
+      ;;
   esac
   [ "$game_changed" = false ] || break
 done

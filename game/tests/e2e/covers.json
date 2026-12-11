@@ -52,7 +52,6 @@
     "context_hints": ["control-hints"],
     "things": ["things"],
     "join": ["bus-line", "bus-torch"],
-    "meetup": ["meetup"],
     "voice": ["voice"],
     "achievements": ["daily"],
     "daily": ["daily"],

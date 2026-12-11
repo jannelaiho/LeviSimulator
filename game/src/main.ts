@@ -68,7 +68,6 @@ import { skisAway } from "./sim/skiStash";
 import { SocialSystem } from "./social";
 import { Meetup } from "./social/meetup";
 import { MEET_ID } from "./interiors/meetroom";
-import { MEETUP_ENABLED } from "./flags";
 import { SpawnNear } from "./social/spawnNear";
 import { installSocialExtras } from "./social/extras";
 import { coatLook } from "./player/coatCheck";
@@ -951,24 +950,22 @@ async function main(): Promise<void> {
       })
     : null;
   host.provide("join", join);
-  if (MEETUP_ENABLED) {
-    const meetup = new Meetup({
-      world,
-      net,
-      interiors,
-      commands,
-      getState: () => state,
-      toast: (text, kind = "info") => hud.toast({ text, kind }),
-      busy: () =>
-        minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined
-          ? "finish the game first"
-          : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
-            ? "hop off first"
-            : null,
-    });
-    social.meetup = meetup;
-    phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
-  }
+  const meetup = new Meetup({
+    world,
+    net,
+    interiors,
+    commands,
+    getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    busy: () =>
+      minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined
+        ? "finish the game first"
+        : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
+          ? "hop off first"
+          : null,
+  });
+  social.meetup = meetup;
+  phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   if (bigMap)
     bigMap.hopBusy = () =>
       minigames.current || conga.active || snowball?.fight.joined

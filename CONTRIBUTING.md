@@ -38,6 +38,25 @@ that project and the `project` scope (`gh auth refresh --hostname github.com --s
 
 Run `tools/tests/run.sh` to test the contributor helpers without making GitHub changes.
 
+## If you are not the maintainer
+
+Most of "Making a change" below describes how the maintainer and their agents work: the project board, the
+`ready to merge` label and the agent review format. You do not need any of that. As an outside contributor:
+
+1. Open an issue that says what you want to change, or comment on an existing one, so we can agree before you build.
+2. Fork the repository, create a branch, and make the change (see the [README](README.md#running-locally)).
+3. Run `npm run format`, `npm run check` and `npm run test:unit` from `game/`, and the end-to-end test closest to your change if you can.
+4. Open a pull request from your fork against `main` and fill in the template. Say which issue it addresses.
+
+The maintainer then runs `npm run test:pr`, has the change reviewed independently, and merges it by fast-forward. You
+do not need to run the full gate, add labels or touch the board. Please be patient: review and merging happen on the
+maintainer's schedule.
+
+If you open the repository in Claude Code, `.claude/settings.json` runs two scripts when the session starts. One
+restores the game's dependencies from the lockfile (`npm ci`). The other, `tools/set-git-identity.sh`, does
+nothing on your own machine; in a Claude Code cloud session it sets the commit author to the GitHub account
+that session works for. Both only change your local checkout.
+
 ## Making a change
 
 Every piece of work starts from an issue, even a small fix asked for in passing or a task that ends without a pull

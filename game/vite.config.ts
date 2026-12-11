@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { flagsOverride } from "./flagsOverride.ts";
+import place from "../places/levi/place.json" with { type: "json" };
 
 // Everything except the intro cinematic is needed at start-up, so the split is mainly for parallel
 // downloads and long-term caching. Higher-priority groups claim their modules before lower-priority
@@ -8,7 +9,11 @@ const dir = (...d: string[]) => new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\
 
 export default defineConfig({
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
-  plugins: [flagsOverride()],
+  plugins: [
+    flagsOverride(),
+    // the tab title comes from the place config, so a new place needs no edit to index.html
+    { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
+  ],
   build: {
     // three.js core is a single ~600 kB module that cannot be split further.
     chunkSizeWarningLimit: 650,

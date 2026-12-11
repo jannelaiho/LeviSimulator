@@ -1,0 +1,41 @@
+{
+  "id": "levi",
+  "name": "Levi Simulator",
+  "title": "Levi Simulator",
+  "village": "Sirkka",
+  "defaultRoom": "sirkka-1",
+  "timeZone": "Europe/Helsinki",
+  "crs": "EPSG:3067",
+  "centre": {
+    "lat": 67.7897,
+    "lon": 24.8424
+  },
+  "area": {
+    "e0": 405800,
+    "e1": 412200,
+    "n0": 7517800,
+    "n1": 7524200,
+    "playSize": 5400,
+    "heightGrid": 1025
+  },
+  "climate": {
+    "latitude": 67.8,
+    "polar": true
+  },
+  "osm": {
+    "selectors": [
+      "way[\"piste:type\"]",
+      "relation[\"piste:type\"]",
+      "way[\"aerialway\"]",
+      "way[\"building\"]",
+      "way[\"highway\"]",
+      "way[\"natural\"=\"water\"]",
+      "node[\"amenity\"]",
+      "node[\"tourism\"]"
+    ]
+  },
+  "attribution": [
+    "Map data: National Land Survey of Finland (CC BY 4.0)",
+    "Map data: OpenStreetMap contributors (ODbL)"
+  ]
+}

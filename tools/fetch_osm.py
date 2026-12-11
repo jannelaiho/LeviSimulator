@@ -13,25 +13,20 @@ import certifi
 from pyproj import Transformer
 
 from area import E0, E1, N0, N1
+from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "raw" / "levi_osm.json"
+OUT = ROOT / "data" / "raw" / "levi_osm.json"  # the file name is kept so existing raw data keeps working
 URL = "https://overpass-api.de/api/interpreter"
 
 t = Transformer.from_crs(3067, 4326, always_xy=True)
 lons, lats = zip(*[t.transform(e, n) for e in (E0, E1) for n in (N0, N1)])
 bbox = f"{min(lats)},{min(lons)},{max(lats)},{max(lons)}"
 
+selectors = "\n".join(f"  {sel}({bbox});" for sel in PLACE["osm"]["selectors"])
 query = f"""[out:json][timeout:120];
 (
-  way["piste:type"]({bbox});
-  relation["piste:type"]({bbox});
-  way["aerialway"]({bbox});
-  way["building"]({bbox});
-  way["highway"]({bbox});
-  way["natural"="water"]({bbox});
-  node["amenity"]({bbox});
-  node["tourism"]({bbox});
+{selectors}
 );
 out body; >; out skel qt;"""
 

@@ -3,7 +3,8 @@
  * everybody gets the same three on the same day wherever they play, and the reset is midnight in Lapland.
  * Pure: no DOM. Falls back to a fixed UTC+2 if the browser has no time zone data.
  */
-const TZ = "Europe/Helsinki";
+import { place } from "../place/index.ts";
+const TZ = place.timeZone;
 const DAY_MS = 86_400_000;
 let fmt: Intl.DateTimeFormat | null = null;
 try {

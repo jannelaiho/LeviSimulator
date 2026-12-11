@@ -507,6 +507,10 @@
         "game/src/minigames/iceFishing.ts"
       ]
     },
+    "lift-board": {
+      "script": "lift-board.mjs",
+      "covers": ["game/src/npc/boarding.ts", "game/src/npc/riders.ts", "game/src/npc/skiers.ts", "game/src/world/lifts.ts"]
+    },
     "things": {
       "script": "things.mjs",
       "covers": [

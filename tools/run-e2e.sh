@@ -11,7 +11,8 @@ Usage:
 
 --tests runs the feature tests selected by the contributor.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
-  --full-selection must name the tests for changed files; the smoke set is added.
+  --full-selection must name the tests for changed files; the smoke set is added. When no game code
+  changed (NONE), it runs nothing.
 --no-smoke omits the smoke set. Use it for a focused follow-up after review.
 --workers defaults to $E2E_WORKERS, or 2; 1 where Chromium draws WebGL in software (off macOS unless
   E2E_RENDER=gpu). E2E_SLOW is passed through to the tests.
@@ -142,12 +143,9 @@ if [ "$mode" = affected ]; then
       fi
       ;;
     NONE)
-      if [ "$smoke" = true ]; then
-        selection="sanity|ios|touch|feed|social"
-      else
-        printf '%s\n' "e2e: no browser tests selected for the review delta"
-        exit 0
-      fi
+      # test:affected answers NONE only when no game code changed (it adds the smoke set to any code change).
+      printf '%s\n' "e2e: no game code changed, so no browser test is needed"
+      exit 0
       ;;
     *)
       fail "could not parse test:affected result: $last_line"

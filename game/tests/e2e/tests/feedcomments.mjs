@@ -2,7 +2,7 @@
 // A gets a banner, sees B's comment under the post and, as the post's author, deletes it.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, realErrors, boot, skipFlagOff } from "../lib.mjs";
-const COMMENT = "Hyvä kuva! <b>kaamos</b>";
+const COMMENT = "Hyvä kuva! <b>kaamos</b> cool";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const player = async () => {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage());

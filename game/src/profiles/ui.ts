@@ -8,16 +8,19 @@ import { randomNick } from "../net/identity";
 import { REWARDS } from "../sim/progress";
 import {
   ACCENT_COLOURS,
+  BOOT_STYLES,
   effectiveLook,
   FACE_STYLES,
   GEAR_COLOURS,
   HAIR_COLOURS,
+  HAND_STYLES,
   HAIR_STYLES,
   HAT_COLOURS,
   HAT_STYLES,
   hex,
   JACKET_COLOURS,
   JACKET_STYLES,
+  OFF_ON,
   PANTS_COLOURS,
   PANTS_STYLES,
   randomCharLook,
@@ -45,6 +48,11 @@ const LOOK_NUMBER_KEYS = [
   "hat",
   "scarf",
   "gear",
+  "hands",
+  "boots",
+  "pack",
+  "pass",
+  "stickers",
 ] as const;
 
 export function guard(el: HTMLElement): void {
@@ -163,9 +171,13 @@ export class Creator {
       f("Style", seg("jacketStyle", JACKET_STYLES)) +
       f("Colour", sw("jacket", JACKET_COLOURS)) +
       f("Detail", sw("accent", ACCENT_COLOURS)) +
+      f("Lift pass", seg("pass", OFF_ON)) +
       `<div class="pf-sec">Pants</div>` +
       f("Style", seg("pantsStyle", PANTS_STYLES)) +
       f("Colour", sw("pants", PANTS_COLOURS)) +
+      `<div class="pf-sec">Hands &amp; feet</div>` +
+      f("Hands", seg("hands", HAND_STYLES)) +
+      f("Boots", seg("boots", BOOT_STYLES)) +
       `<div class="pf-sec">Head &amp; gear</div>` +
       f("Hat", seg("hatType", HAT_STYLES)) +
       f("Colour", sw("hat", HAT_COLOURS)) +
@@ -175,8 +187,10 @@ export class Creator {
             `<div class="pf-seg" data-bool="goggles"><button data-v="0" class="${L.goggles ? "" : "on"}">None</button><button data-v="1" class="${L.goggles ? "on" : ""}">On the beanie</button></div>`,
           )
         : "") +
+      (L.hatType === 1 ? f("Stickers", seg("stickers", OFF_ON)) : "") +
       f("Scarf", sw("scarf", [...new Set([L.jacket, ...HAT_COLOURS])])) +
       f("Skis", sw("gear", GEAR_COLOURS)) +
+      f("Backpack", seg("pack", OFF_ON)) +
       (rewards.length
         ? `<div class="pf-sec">Earned</div>` +
           f(

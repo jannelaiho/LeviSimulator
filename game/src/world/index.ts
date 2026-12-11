@@ -19,7 +19,7 @@ import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
 import { Town } from "./town";
-import { Lifts } from "./lifts";
+import { Lifts, stationBuildingIds } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../tours/sites";
@@ -137,6 +137,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return r.arrayBuffer();
     }),
   ]);
+  const stationBuildings = stationBuildingIds(features);
+  features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
   await reportLoad("Preparing the forest…", onProgress);
   const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
   const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));

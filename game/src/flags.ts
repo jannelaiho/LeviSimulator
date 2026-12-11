@@ -27,7 +27,6 @@ export const MEETUP_ENABLED: boolean = true;
 export const ROOFSTAIRS_ENABLED: boolean = true;
 export const ONEWHEEL_ENABLED: boolean = true;
 export const MAPREWORK_ENABLED: boolean = true;
-export const DROPS_ENABLED: boolean = true;
 
 export const CONTEXT_HINTS_ENABLED: boolean = true;
 export const VOICE_ENABLED: boolean = true;

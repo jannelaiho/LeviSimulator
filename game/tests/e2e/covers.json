@@ -65,7 +65,6 @@
     "season": ["wxseason"],
     "onewheel": ["tabwheel"],
     "maprework": ["maps"],
-    "drops": ["drops"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
     "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
     "yards": ["sit", "molkky", "things"],

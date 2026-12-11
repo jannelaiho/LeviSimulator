@@ -373,6 +373,8 @@ export class RemotePlayer {
   get climbKind(): number {
     return remoteClimbKind(this.id);
   }
+  /** pose this player even beyond drawing range: the other side of a video call (voice/video.ts) */
+  keepPosed = false;
   aimUntil = 0;
   aimPitch = 0;
   aimYaw = 0;
@@ -531,7 +533,7 @@ export class RemotePlayer {
     }
     this.visible = !hidden;
     this.group.visible = !hidden;
-    if (hidden || !s) return;
+    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) return;
 
     const flags = s.flags;
     const grounded = (flags & F.grounded) !== 0;
@@ -546,9 +548,11 @@ export class RemotePlayer {
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
-    if (dist > 2500) {
+    const far = hidden || dist > 2500;
+    if (far) {
       this.group.visible = false;
-      return;
+      // a video call's picture (voice/video.ts) still needs the pose of a caller out of sight or this far away
+      if (!this.keepPosed) return;
     }
 
     const mode = s.mode;
@@ -912,7 +916,7 @@ export class RemotePlayer {
       if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
-    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+    if (!far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;
     this.held.x = bx;

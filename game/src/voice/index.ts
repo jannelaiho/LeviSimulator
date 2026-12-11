@@ -43,6 +43,7 @@ import {
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
 import { CallManager, type PhoneLike } from "./calls";
+import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 import { voiceMutesKey } from "./mutes";
@@ -61,6 +62,8 @@ export interface VoiceOptions {
   profileId: () => string;
   phone?: () => PhoneLike | null;
   covered?: () => boolean;
+  /** draws the other player on a phone call (voice/video.ts); absent = voice-only calls */
+  video?: CallVideo;
 }
 
 interface Settings {
@@ -182,7 +185,7 @@ export class VoiceSystem {
       interiorTag: o.interiorTag,
     });
     this.ui = mountVoiceUi(this);
-    this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId);
+    this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId, o.video ?? null);
     this.bindKeys();
     document.addEventListener("visibilitychange", () => this.onVisibility());
     addEventListener("pagehide", () => this.disable(true));

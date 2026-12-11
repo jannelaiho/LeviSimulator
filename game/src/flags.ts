@@ -39,3 +39,5 @@ export const MEGA_JUMPS_ENABLED: boolean = true;
 export const WEBCAMS_ENABLED: boolean = true;
 /** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
 export const ENCOUNTERS_ENABLED: boolean = true;
+/** Video on phone calls: the other player through their selfie camera, and moving while on a call (src/voice/video.ts). */
+export const VIDEO_CALLS_ENABLED: boolean = false;

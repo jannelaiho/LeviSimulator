@@ -56,7 +56,8 @@
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
     "encounters": ["encounters"],
-    "snowboard": ["sanity", "control-hints", "jump"]
+    "snowboard": ["sanity", "control-hints", "jump"],
+    "video_calls": ["videocall", "voice"]
   },
   "tests": {
     "walkers": {
@@ -435,6 +436,10 @@
     "voice": {
       "script": "voice.mjs",
       "covers": ["game/src/voice/", "game/worker/voice.ts"]
+    },
+    "videocall": {
+      "script": "videocall.mjs",
+      "covers": ["game/src/voice/calls.ts", "game/src/voice/video.ts", "game/src/voice/selfie.ts", "game/src/voice/voice.feature.ts"]
     },
     "feed": {
       "script": "feed.mjs",

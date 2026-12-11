@@ -326,6 +326,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
     heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + (shapes ? shapes.bump(x, z) : 0) + roads.deck.at(x, z),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
+    forestDensityAt: (x, z) => forest.densityAt(x, z),
     normalAt: (x, z, out) => {
       if (!jumps.near(x, z) && !shapes?.near(x, z)) return hf.normalAt(x, z, out);
       const e = 0.35,

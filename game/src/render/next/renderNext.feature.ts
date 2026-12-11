@@ -28,7 +28,8 @@ export default defineFeature(
       ctx.onFrame("sky", () => {
         const L = light as THREE.DirectionalLight | null;
         if (!L) return;
-        toLight.subVectors(L.position, L.target.position).normalize();
+        // the sky has just set the position to the direction of the light; the shadow box moves it later in the frame
+        toLight.copy(L.position).normalize();
         // a soft shade from twilight's broad glow, a full one from the sun's disc
         shade?.update(toLight, 0.55 + 0.45 * SUN_DISC.amount);
         setSunHaze(L, toLight, SUN_DISC.amount);

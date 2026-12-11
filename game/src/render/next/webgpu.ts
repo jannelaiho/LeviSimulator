@@ -7,8 +7,6 @@ import type { WebGPURenderer } from "three/webgpu";
 
 export type RendererKind = "webgl" | "webgpu" | "webgpu-webgl2";
 
-export const wantWebGPU = (): boolean => /[?&]webgpu\b/.test(location.search);
-
 /** The node renderer, or null when the page cannot start one. It falls back to its WebGL 2 backend without WebGPU. */
 export async function createWebGPURenderer(antialias: boolean): Promise<{ renderer: THREE.WebGLRenderer; kind: RendererKind } | null> {
   try {

@@ -24,6 +24,22 @@ try {
 
   await page.keyboard.press("KeyM");
   check(await until(page, () => window.__levi.maps.big.debugState().open), "M opens the big map");
+  const covered = await page.evaluate(async () => {
+    const L = window.__levi;
+    const fwd = new L.camera.position.constructor();
+    L.camera.getWorldDirection(fwd);
+    const at = L.camera.position.clone().addScaledVector(fwd, 6);
+    L.npcs.bubbles.say("Map check: anyone seen my gloves?", at, { worldBubble: true });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const b = [...document.querySelectorAll(".chat-bubble")].find((e) => e.textContent.includes("gloves"));
+    if (!b || b.style.display === "none") return "no bubble on screen";
+    const r = b.getBoundingClientRect();
+    b.parentElement.style.pointerEvents = "auto";
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    b.parentElement.style.pointerEvents = "none";
+    return top?.closest(".map2") ? "map" : (top?.className ?? "nothing");
+  });
+  check(covered === "map", `the big map covers a speech bubble (${covered} on top)`);
   const stage = await page.evaluate(() => document.querySelector(".map2-stage").getBoundingClientRect().toJSON());
   const me = await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
   let v = await page.evaluate(view);

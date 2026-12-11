@@ -229,18 +229,18 @@ try {
   if (spots.road) {
     await tp(spots.road.x, spots.road.z);
     await arrived(spots.road.x, spots.road.z);
-    const q = await prompt();
-    await P.keyboard.press("KeyQ");
+    const q = await P.evaluate(() => window.__leviPromptAll());
+    await P.keyboard.press("KeyC");
     await simWait(P, 0.5);
-    check(!/Butt-slide/.test(q) && (await S()).player.mode === "walk", `street, no skis: no butt-slide prompt, Q does nothing (${JSON.stringify(q)})`);
+    check(!/Butt-slide/.test(q) && (await S()).player.mode === "walk", `street, no skis: no butt-slide prompt, C does nothing (${JSON.stringify(q)})`);
   }
   if (check(!!spots.slope, "found a piste spot")) {
     await tp(spots.slope.x, spots.slope.z);
-    const q = (await promptIs("Q\\W*: Butt-slide")) || (await prompt());
-    check(/Q\W*: Butt-slide/.test(q), `slope, no skis: Q prompt says Butt-slide (${JSON.stringify(q)})`);
-    await P.keyboard.press("KeyQ");
-    check(!!(await until(P, () => window.__levi.state.player.butt, null, 2000)), "Q there starts the butt-slide");
-    await P.keyboard.press("KeyQ");
+    const q = await until(P, () => /C\W*: Butt-slide/.test(window.__leviPromptAll()) && window.__leviPromptAll(), null, 5000);
+    check(!!q, `slope, no skis: C offers Butt-slide (${JSON.stringify(q || (await P.evaluate(() => window.__leviPromptAll())))})`);
+    await P.keyboard.press("KeyC");
+    check(!!(await until(P, () => window.__levi.state.player.butt, null, 2000)), "C there starts the butt-slide");
+    await P.keyboard.press("KeyC");
     await until(P, () => window.__levi.state.player.mode === "walk", null, 2000);
   }
   await P.evaluate(() => {

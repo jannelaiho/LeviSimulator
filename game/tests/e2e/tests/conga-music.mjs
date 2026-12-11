@@ -274,7 +274,7 @@ const aOff = await A.evaluate((id) => {
 }, lineId);
 check(aOff !== null && Math.abs(aOff) < 15, `A hears the tune on the kick clock too (${aOff} ms)`);
 
-await A.keyboard.press("KeyQ");
+await A.keyboard.press("KeyE");
 const silent = (id) => {
   const s = window.__leviAudio.congaInfo?.slots.find((q) => q.id === id);
   return !s || s.gain < 0.05;
@@ -346,7 +346,7 @@ const ducked = await until(
 );
 console.log("indoor conga", JSON.stringify(await info(A)), "tune", JSON.stringify(ducked));
 check(!!ducked, `indoor conga: the tune plays and ducks the venue music (duck ${ducked?.duck}, tune gain ${ducked?.gain})`);
-await A.keyboard.press("KeyQ");
+await A.keyboard.press("KeyE");
 const restored = await until(
   A,
   () => {

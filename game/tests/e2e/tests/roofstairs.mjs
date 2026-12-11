@@ -156,6 +156,7 @@ try {
     });
     await A.keyboard.press("KeyE");
     await A.keyboard.press("KeyQ");
+    await A.keyboard.press("KeyC");
     await A.keyboard.press("KeyR");
     const noActions = await until(
       A,

@@ -208,22 +208,22 @@ try {
     check(r.gone && r.out === 3, "the skier is drawn without skis and walks off on foot afterwards");
     check(/Rob the/.test(r.prompt), `their wallet is the next E (${JSON.stringify(r.prompt)})`);
     await shot(A, "5_skier_robbed");
-    await holdKey("KeyQ");
+    await holdKey("KeyC");
     const dropped = await A.evaluate(() => ({
       carried: window.__leviSkirob.carried(),
       ground: (window.__levi.state.carry?.ground ?? []).filter((g) => g.stolen).length,
       mode: window.__levi.state.player.mode,
     }));
-    check(!dropped.carried && dropped.ground >= 1 && dropped.mode === "walk", `Hold Q drops the stolen pair in the snow (${JSON.stringify(dropped)})`);
+    check(!dropped.carried && dropped.ground >= 1 && dropped.mode === "walk", `Hold C drops the stolen pair in the snow (${JSON.stringify(dropped)})`);
     const p4 = await until(A, () => /Pick up the/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4000);
     check(!!p4, `E: Pick up the stolen pair (${JSON.stringify(await prompt())})`);
     await A.keyboard.press("KeyE");
     await A.waitForTimeout(500);
     check(!!(await A.evaluate(() => window.__leviSkirob.carried())), "carried again");
-    await A.keyboard.press("KeyQ");
+    await A.keyboard.press("KeyC");
     const on = await until(A, () => window.__levi.state.player.mode === "ski", null, 4000);
     const after = await A.evaluate(() => ({ carried: !!window.__leviSkirob.carried(), worn: window.__levi.state.drive?.skis ?? null }));
-    check(!!on && after.carried && !after.worn, "Q puts the player's own skis on; the stolen pair stays carried");
+    check(!!on && after.carried && !after.worn, "C puts the player's own skis on; the stolen pair stays carried");
     await A.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "arrested" } }));
     const taken = await until(A, () => !window.__leviSkirob.carried(), null, 8000);
     const booked = await A.evaluate(() => ({ has: window.__levi.state.stats.hasSkis, bust: window.__levi.state.wanted?.bust?.stage ?? null }));

@@ -7,6 +7,8 @@ import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
 
 interface ControlHints {
   showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
+  /** equipped controls: a fight has started; the guide shows the fight keys while it lasts (main.ts decides) */
+  fight(on: boolean): void;
 }
 
 declare module "../features/context" {
@@ -39,15 +41,17 @@ export default defineFeature(
     after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl"],
     mount(ctx) {
       if (TOUCH) return null;
+      // equipped controls: skis live on C, which the bottom line no longer mentions
+      const skisRow = EQUIP_ENABLED ? row("C", "Skis on / off") : "";
       const guides: Record<HintMode, string> = {
-        walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump")),
+        walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump") + skisRow),
         walkTired: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
         inside: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
-        ski: guide("Skiing", row("W", "Pole / tuck") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Jump")),
-        xc: guide("Cross-country", row("W", "Stride") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Double-pole")),
+        ski: guide("Skiing", row("W", "Pole / tuck") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Jump") + skisRow),
+        xc: guide("Cross-country", row("W", "Stride") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Double-pole") + skisRow),
         lift: guide("Lift", row("Space", "Hold to fast-forward")),
       };
-      const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump"));
+      const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump") + skisRow);
       const huskyGuide = guide("Dog sled", row("W", "Kick") + row("A D", "Lean") + row("S / Space", "Brake") + row("Shift", "Run behind"));
       // equipped controls: every ride keeps its guide up for the whole ride, so the bottom line can drop its exits
       // (the E and Q rows come from the prompt through showActions, so they always say what the keys do now)
@@ -59,7 +63,12 @@ export default defineFeature(
         sled: guide("Sled", row("W", "Push off") + row("A D", "Lean") + row("S", "Heels in") + row("Space", "Lie back / spin")),
         chairlift: guide("Lift", row("Space", "Hold to fast-forward")),
         seated: guide("Seated", ""),
+        fight: guide(
+          "Fight",
+          row("Q", "Punch") + row("Hold Q", "Haymaker") + row("V", "Kick") + row("G", "Shove") + row("Hold G", "Guard") + row("Space", "Dodge (guarding)"),
+        ),
       };
+      let fightOn = false;
       const style = document.createElement("style");
       style.textContent = CSS;
       document.head.append(style);
@@ -99,12 +108,12 @@ export default defineFeature(
           !!crime.guns.drawn() ||
           events.karaoke.active ||
           interiors.bar.busy ||
-          brawl.guarding;
+          (brawl.guarding && !(EQUIP_ENABLED && fightOn));
         const mode = hintMode(frame.state, XC_ENABLED);
         const timed = timer.visible(frame.active ? mode : null, frame.clock);
         // the sled keeps its guide up for the whole ride, as the car does
         const husky = !!tours?.huskyRiding;
-        const whole = EQUIP_ENABLED && !husky ? wholeRide(frame.state, !!ride?.riding, !!sled?.riding) : null;
+        const whole = EQUIP_ENABLED && !husky ? (fightOn ? "fight" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
         const visible = (husky || !!whole || timed) && !blocked;
         const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode));
         if (visible && renderedMode && renderedMode !== rendered) {
@@ -140,6 +149,9 @@ export default defineFeature(
             root.innerHTML = base + actions;
           }
           return { e: next.e, q: next.q };
+        },
+        fight(on: boolean) {
+          fightOn = EQUIP_ENABLED && on;
         },
       };
     },

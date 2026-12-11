@@ -25,11 +25,19 @@ export function runShChange(diff) {
   return { added, other };
 }
 
-export function affected(files, map, { flags = [], scripts = {}, runSh = null, smoke = true } = {}) {
+// A test is "named" when something asked for it outright: a shared file's list, a flag, a job added to run.sh or its
+// own script or helper changing. A test only matched by a file under `covers` is "ranked", and the map's `cap` limits
+// how many of those run. Each changed file shares one point among the tests it maps to, so a hub file that maps to
+// ten tests lifts each little, and a file only one test covers lifts that test a lot.
+export function affected(files, map, { flags = [], scripts = {}, runSh = null, smoke = true, cap = map.cap ?? null } = {}) {
   const full = [];
   const tests = new Map();
+  const named = new Set();
+  const score = new Map();
+  const dropped = [];
   const unmapped = [];
-  const add = (name, why) => {
+  const add = (name, why, byFile = false) => {
+    if (!byFile) named.add(name);
     if (!tests.has(name)) tests.set(name, []);
     if (!tests.get(name).includes(why)) tests.get(name).push(why);
   };
@@ -56,17 +64,34 @@ export function affected(files, map, { flags = [], scripts = {}, runSh = null, s
     let hit = false;
     const test = /^game\/tests\/e2e\/tests\/(.+)$/.exec(f);
     const helper = /^game\/tests\/e2e\/helpers\/(.+)$/.exec(f);
+    const byFile = [];
     for (const [name, t] of Object.entries(map.tests)) {
-      if ((test && t.script === test[1]) || (helper && (scripts[name] ?? "").includes(`helpers/${helper[1]}`)) || t.covers.some((e) => matches(e, f))) {
+      if ((test && t.script === test[1]) || (helper && (scripts[name] ?? "").includes(`helpers/${helper[1]}`))) {
         add(name, f);
         hit = true;
+      } else if (t.covers.some((e) => matches(e, f))) {
+        byFile.push(name);
+        hit = true;
       }
+    }
+    for (const name of byFile) {
+      add(name, f, true);
+      score.set(name, (score.get(name) ?? 0) + 1 / byFile.length);
     }
     if (!hit) unmapped.push(f);
   }
   for (const fl of flags) for (const name of map.flags[fl] ?? []) add(name, `flag ${fl}`);
   if (code && smoke) for (const s of map.smoke) add(s, "smoke");
-  return { full, tests, unmapped };
+  if (cap != null && !full.length) {
+    // the smoke set and every named test always run; the file-matched ones fill what is left of the cap, best first
+    const ranked = [...tests.keys()].filter((n) => !named.has(n)).sort((a, b) => score.get(b) - score.get(a) || (a < b ? -1 : 1));
+    const room = Math.max(0, cap - [...named].filter((n) => !map.smoke.includes(n)).length);
+    for (const name of ranked.slice(room)) {
+      tests.delete(name);
+      dropped.push(name);
+    }
+  }
+  return { full, tests, unmapped, dropped };
 }
 
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -75,6 +100,7 @@ const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 function main() {
   const base = process.argv[2] ?? "origin/main";
   const smoke = !process.argv.slice(3).includes("--no-smoke");
+  const noCap = process.argv.slice(3).includes("--no-cap");
   process.chdir(git(["rev-parse", "--show-toplevel"]));
   let from;
   try {
@@ -94,7 +120,7 @@ function main() {
     if (fs.existsSync(p)) scripts[name] = fs.readFileSync(p, "utf8");
   }
   const runSh = runShChange(git(["diff", "-U0", "--no-renames", from, "--", RUN_SH]));
-  const r = affected(files, map, { flags, scripts, runSh, smoke });
+  const r = affected(files, map, { flags, scripts, runSh, smoke, ...(noCap ? { cap: null } : {}) });
   console.log(`${files.length} files changed since ${base}`);
   for (const fl of flags) if (!map.flags[fl]?.length) console.log(`flag ${fl}: no e2e test covers it`);
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);
@@ -105,6 +131,7 @@ function main() {
   }
   const width = Math.max(0, ...[...r.tests.keys()].map((n) => n.length));
   for (const [name, why] of r.tests) console.log(`${name.padEnd(width)}  ${why.slice(0, 4).join(", ")}${why.length > 4 ? `, +${why.length - 4} more` : ""}`);
+  if (r.dropped.length) console.log(`left out by the cap of ${map.cap} tests beyond the smoke set (add --no-cap to run them): ${r.dropped.join(" ")}`);
   console.log(r.tests.size ? `ONLY="${[...r.tests.keys()].join("|")}"` : "NONE");
 }
 

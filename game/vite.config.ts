@@ -18,6 +18,8 @@ export default defineConfig({
         codeSplitting: {
           maxSize: 600 * 1024,
           groups: [
+            // the WebGPU renderer is only imported lazily (src/render/next/webgpu.ts): keep it out of the core chunk
+            { name: "three-webgpu", test: /node_modules[\\/]three[\\/]build[\\/]three\.(webgpu|tsl)/, priority: 31 },
             { name: "three", test: /node_modules[\\/]three[\\/]build[\\/]/, priority: 30 },
             { name: "three-addons", test: /node_modules[\\/]three[\\/]examples[\\/]/, priority: 29 },
             { name: "sim", test: dir("sim", "types"), priority: 24 },

@@ -1,6 +1,9 @@
 // Atmosphere: replaces three's linear fog chunks (globally, before anything compiles) with
 // write per frame reaches all materials (UniformsUtils.clone keeps typed arrays by reference).
 import * as THREE from "three";
+import { RENDER_NEXT_ENABLED } from "../flags";
+import { patchSunHaze } from "./next/sunHaze";
+import { patchTerrainShade } from "./next/terrainShade";
 
 export const FOG_A = new Float32Array(4);
 export const FOG_B = new Float32Array([0, 1, 200, 60]);
@@ -61,10 +64,18 @@ C.fog_fragment = `
 #endif
 `;
 
+/** How much of the directional light is the sun's disc (0 in twilight, by night and under cloud), set by the sky. */
+export const SUN_DISC = { amount: 0 };
+
 const extra = { fogA: { value: FOG_A }, fogB: { value: FOG_B } };
 Object.assign(THREE.UniformsLib.fog, extra);
 for (const lib of Object.values(THREE.ShaderLib)) {
   if (lib.uniforms && "fogColor" in lib.uniforms) Object.assign(lib.uniforms, { fogA: { value: FOG_A }, fogB: { value: FOG_B } });
+}
+
+if (RENDER_NEXT_ENABLED) {
+  patchSunHaze();
+  patchTerrainShade();
 }
 
 let saved: Float32Array | null = null;

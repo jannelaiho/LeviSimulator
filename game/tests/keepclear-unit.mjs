@@ -204,9 +204,8 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
   M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xc)
-    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, f.venues);
   const doorZones = keepClear.count;
@@ -214,7 +213,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
   const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+  for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
   const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
   const world = {
     meta,

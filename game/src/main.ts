@@ -87,7 +87,6 @@ import { FootKnock } from "./props/footKnock";
 import { Scores } from "./scores";
 import { SCORES_ENABLED } from "./flags";
 import { ACHIEVEMENTS_ENABLED } from "./flags";
-import { DAILY_ENABLED } from "./flags";
 import { ToursGlue } from "./tours";
 import { TOURS_ENABLED } from "./flags";
 import { Guide } from "./guide";
@@ -979,22 +978,21 @@ async function main(): Promise<void> {
         });
         phone.achvApp = achv.phoneApp();
         const a = achv;
-        if (DAILY_ENABLED)
-          void import("./daily")
-            .then((d) => {
-              daily = new d.Daily({
-                world,
-                net,
-                commands,
-                hud,
-                getState: () => state,
-                char: () => profiles.playing,
-                save,
-                achv: a,
-                tile: phone.achvApp,
-              });
-            })
-            .catch((e) => console.warn("[daily] failed to load", e));
+        void import("./daily")
+          .then((d) => {
+            daily = new d.Daily({
+              world,
+              net,
+              commands,
+              hud,
+              getState: () => state,
+              char: () => profiles.playing,
+              save,
+              achv: a,
+              tile: phone.achvApp,
+            });
+          })
+          .catch((e) => console.warn("[daily] failed to load", e));
       })
       .catch((e) => console.warn("[achv] failed to load", e));
   let daily: import("./daily").Daily | null = null;

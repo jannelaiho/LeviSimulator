@@ -3,7 +3,6 @@
  * with your tag). The leaderboard system owns everything else in this folder.
  */
 import { ACHIEVEMENTS_ENABLED } from "../flags";
-import { DAILY_ENABLED } from "../flags";
 
 export interface BoardDef {
   id: string;
@@ -292,7 +291,7 @@ export const BOARDS: BoardDef[] = [
         } satisfies BoardDef,
       ]
     : []),
-  ...(DAILY_ENABLED && ACHIEVEMENTS_ENABLED
+  ...(ACHIEVEMENTS_ENABLED
     ? [
         {
           id: "daily.streak",

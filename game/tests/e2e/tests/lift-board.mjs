@@ -43,17 +43,9 @@ try {
   seen = await A.evaluate(() => window.__boardSeen ?? 0);
   check(walking, `queue members walk through the gate to the chairs (${seen} at once)`);
   await shot(A, "gate");
-  // a chair that took them has them seated: the seats show up in the riders count with nobody waiting
-  const seated = await until(
-    A,
-    () => {
-      const s = window.__levi.npcs.stats();
-      return s.liftRiders > s.liftBoarding;
-    },
-    null,
-    30000,
-  );
-  check(seated, "chairs leave the station with riders on them");
+  // a chair that came by while they stood at the loading point took them
+  const seated = await until(A, () => window.__levi.npcs.stats().liftBoarded > 0, null, 40000);
+  check(seated, "a chair takes the people waiting at the loading point");
   checkNoErrors("lift-board", A);
 } catch (e) {
   await exception(e);

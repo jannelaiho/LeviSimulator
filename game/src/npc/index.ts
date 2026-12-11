@@ -54,6 +54,8 @@ export interface NpcStats {
   liftRiders: number;
   /** queue members walking through the gate and waiting for a chair */
   liftBoarding: number;
+  /** people who have sat down on a chair from the queue so far */
+  liftBoarded: number;
   vehicles: number;
   groomers: number;
   reindeer: number;
@@ -608,6 +610,7 @@ export class NpcSystem {
       liftQueue: this.skiers.queueCount,
       liftRiders: this.riders.drawn,
       liftBoarding: this.riders.boardingDrawn,
+      liftBoarded: this.riders.boardedCount,
       vehicles: this.vehicles.activeCount,
       groomers: this.vehicles.groomerCount,
       reindeer: this.deer.activeCount,

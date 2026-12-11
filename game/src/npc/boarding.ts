@@ -6,7 +6,7 @@
 import { npcLiftClosedAt } from "../weather/runtime";
 import type { LiftData, World } from "../types";
 import { boardOnShoulder, idlePose, walkPose } from "./anim";
-import { lodFor, slopeLife, unseen, type Ctx } from "./common";
+import { lodFor, slopeLife, unseenR, type Ctx } from "./common";
 import { newPose, type Look } from "./rig";
 import { hash01 } from "./rng";
 
@@ -74,6 +74,8 @@ export class LiftBoarding {
   private pose = newPose();
   private seq = 0;
   drawn = 0;
+  /** how many people have sat down on a chair from the queue so far */
+  boarded = 0;
 
   constructor(
     private world: World,
@@ -125,14 +127,16 @@ export class LiftBoarding {
         if (b.phase === Waiting) here++;
       }
       if (!n || n !== here) continue;
+      // in slot order, so each person sits at the place of the seat they stood beside
       const looks: Look[] = [];
-      for (let i = s.boarders.length - 1; i >= 0; i--) {
-        const b = s.boarders[i];
-        if (b.phase !== Waiting || b.group !== s.go) continue;
-        looks.push(b.look);
-        s.boarders.splice(i, 1);
+      let kept = 0;
+      for (const b of s.boarders) {
+        if (b.group === s.go) looks.push(b.look);
+        else s.boarders[kept++] = b;
       }
+      s.boarders.length = kept;
       s.go = -1;
+      this.boarded += looks.length;
       return looks;
     }
     return null;
@@ -144,7 +148,8 @@ export class LiftBoarding {
     const dt = Math.min(0.1, Math.max(0, c.dt));
     const pose = this.pose;
     for (const s of this.stations) {
-      const far = unseen(c, s.lx, s.deckY, s.lz, 230);
+      // judged over the whole station from the middle of the gate-to-wheel walk, so people walking in view stay
+      const far = unseenR(c, (s.gx + s.lx) / 2, s.deckY, (s.gz + s.lz) / 2, 230, Math.hypot(s.lx - s.gx, s.lz - s.gz) / 2 + 3);
       if (far) {
         // nobody stands about at a station nobody is looking at
         s.boarders.length = 0;

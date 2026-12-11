@@ -192,6 +192,18 @@ while :; do
   sleep 1
 done
 
+# GitHub closes the issues a pull request names only when a person's push merges it, not the Actions token's.
+for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
+  grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]+#[0-9]+' | grep -Eo '[0-9]+$' | sort -u); do
+  issue_state=$(gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || issue_state=
+  [ "$issue_state" = open ] || continue
+  if gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
+    printf 'merge-pr: closed issue #%s\n' "$issue"
+  else
+    printf 'merge-pr: could not close issue #%s; close it by hand\n' "$issue" >&2
+  fi
+done
+
 if [ "$head_repo" = "$repo" ]; then
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.

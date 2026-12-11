@@ -37,3 +37,6 @@ timescale    #312  software ^(back at )?time scale 1:? the sim keeps real time
 shotski      #378  software ^watchdog: test still running after
 shotski      #378  software ^exception: [a-zA-Z.]+: Target crashed
 shotski      #378  software ^walked into the bar \(v0\)$
+
+# Seen on main 9aa19b9 with any renderer, 2026-12-11.
+sweepfix     #403  ^Q there starts the butt-slide$

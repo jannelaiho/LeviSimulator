@@ -67,7 +67,7 @@
     "maprework": ["maps"],
     "drops": ["drops"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
-    "streets": ["streets", "flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
+    "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
     "yards": ["yards", "sit", "molkky", "things"]
   },
   "tests": {
@@ -254,7 +254,7 @@
     },
     "climb2-car": {
       "script": "climb2-car.mjs",
-      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/drive/"]
+      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/drive/", "game/src/world/roads.ts", "game/src/world/roadDeck.ts"]
     },
     "climb2-top": {
       "script": "climb2-top.mjs",
@@ -350,7 +350,9 @@
         "game/src/sim/skiHire.ts",
         "game/src/player/skiHire.ts",
         "game/src/drive/",
-        "game/src/sim/carPhysics.ts"
+        "game/src/sim/carPhysics.ts",
+        "game/src/world/roads.ts",
+        "game/src/world/roadDeck.ts"
       ]
     },
     "settings": {
@@ -367,7 +369,16 @@
     },
     "flow": {
       "script": "flow.mjs",
-      "covers": ["game/src/intro/", "game/src/profiles/", "game/src/npc/pedestrians.ts", "game/src/npc/index.ts"]
+      "covers": [
+        "game/src/intro/",
+        "game/src/profiles/",
+        "game/src/npc/pedestrians.ts",
+        "game/src/npc/index.ts",
+        "game/src/world/streets.ts",
+        "game/src/world/streetWear.ts",
+        "game/src/world/roads.ts",
+        "game/src/world/roadDeck.ts"
+      ]
     },
     "title-intro": {
       "script": "title-intro.mjs",
@@ -409,12 +420,10 @@
         "game/src/hands/local.ts",
         "game/src/hands/pose.ts",
         "game/src/hands/proto.ts",
-        "game/src/hands/timing.ts"
+        "game/src/hands/timing.ts",
+        "game/src/world/streets.ts",
+        "game/src/world/streetWear.ts"
       ]
-    },
-    "streets": {
-      "script": "streets.mjs",
-      "covers": ["game/src/world/streets.ts", "game/src/world/streetWear.ts", "game/src/world/roads.ts", "game/src/world/roadDeck.ts"]
     },
     "voice": {
       "script": "voice.mjs",

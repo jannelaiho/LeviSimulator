@@ -123,8 +123,7 @@ export class Graphics {
     r.setPixelRatio(Math.min(devicePixelRatio, s.dpr));
     yardRange.scale = s.yardRange;
     r.setSize(innerWidth, innerHeight);
-    // the node renderer (?webgpu trial) cannot run the GLSL passes; it draws straight to the screen
-    if (s.post && !this.composer && !(RENDER_NEXT_ENABLED && (r as { isWebGPURenderer?: boolean }).isWebGPURenderer)) {
+    if (s.post && !this.composer) {
       const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: s.msaa });
       this.composer = new EffectComposer(r, rt);
       this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());

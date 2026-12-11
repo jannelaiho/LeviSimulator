@@ -1,7 +1,7 @@
 name: Sync issue priority to the board
 
 # Cloud agent sessions can label an issue but cannot edit the board's fields, so an issue's
-# "priority: high|medium|low" label is the source of truth and this copies it into the board's Priority field.
+# "priority: urgent|high|medium|low" label is the source of truth and this copies it into the board's Priority field.
 on:
   issues:
     types: [labeled, unlabeled]
@@ -72,7 +72,7 @@ jobs:
           project_id=$(jq -r '.data.user.projectV2.id' <<<"$project")
           field_id=$(jq -r '.data.user.projectV2.field.id // ""' <<<"$project")
           if [ -z "$field_id" ]; then
-            echo "::error::The board has no single-select Priority field. Add one with the options High, Medium and Low."
+            echo "::error::The board has no single-select Priority field. Add one with the options Urgent, High, Medium and Low."
             exit 1
           fi
           option_id=""

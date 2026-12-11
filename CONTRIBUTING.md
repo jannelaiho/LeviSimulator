@@ -18,7 +18,7 @@ Use `tools/create_issue.sh` to create a repository issue. Every issue has a type
 tools/create_issue.sh --confirm --type Feature --priority medium --title "Add a feature" --body "Describe what players should be able to do."
 ```
 
-Types are `Bug`, `Feature`, and `Task`. Priorities are `high`, `medium` and `low`; the script adds the matching
+Types are `Bug`, `Feature`, and `Task`. Priorities are `urgent`, `high`, `medium` and `low`; the script adds the matching
 `priority: …` label, and the "Sync issue priority to the board" workflow copies it into the project's `Priority`
 field. To change an issue's priority, swap its label; keep one priority label per issue. To also add the issue to a GitHub Project, pass its owner and project number.
 Project workflows manage later status transitions. Project placement is optional because contributors may not

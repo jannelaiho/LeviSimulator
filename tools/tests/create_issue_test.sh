@@ -34,7 +34,7 @@ grep -Fq 'api repos/{owner}/{repo}/issues -f title=Test task -f type=Task -f lab
 ! grep -Fq 'project item-add' "$GH_CALLS"
 
 : >"$GH_CALLS"
-output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Feature --priority high --title "Test feature" --project owner/12)
+output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Feature --priority urgent --title "Test feature" --project owner/12)
 [[ "$output" == *"Added to project owner/12; configured workflows manage its status"* ]]
 grep -Fq 'project view 12 --owner owner --format json --jq .id' "$GH_CALLS"
 grep -Fq 'project item-add 12 --owner owner --url https://github.com/jannelaiho/LeviSimulator/issues/999' "$GH_CALLS"
@@ -45,7 +45,7 @@ if (cd "$repo_root" && tools/create_issue.sh --confirm --type Unknown --priority
   printf '%s\n' "FAIL invalid type was accepted" >&2
   exit 1
 fi
-for priority in '' urgent; do
+for priority in '' critical; do
   if (cd "$repo_root" && tools/create_issue.sh --confirm --type Task --priority "$priority" --title "No priority") >/dev/null 2>&1; then
     printf 'FAIL priority "%s" was accepted\n' "$priority" >&2
     exit 1

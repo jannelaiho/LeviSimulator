@@ -57,7 +57,10 @@ ok(with_({ stickers: 1 }) & FEAT.STICKERS, "stickers on a helmet");
 ok(!(with_({ stickers: 1, hatType: 0 }) & FEAT.STICKERS), "no stickers without a helmet");
 ok((with_({ jacketStyle: 5 }) & (FEAT.TWO_TONE | FEAT.REFLECT)) === (FEAT.TWO_TONE | FEAT.REFLECT), "Patrol jacket is two-tone and reflective");
 ok((with_({ jacketStyle: 6 }) & (FEAT.TWO_TONE | FEAT.FUR_TRIM)) === (FEAT.TWO_TONE | FEAT.FUR_TRIM), "Expedition jacket is two-tone with a fur hood");
-ok(cleanCharLook({ ...old, boots: 9, hands: -3, pack: 7 }).boots === BOOT_STYLES.length - 1, "out-of-range options are clamped");
+const wild = cleanCharLook({ ...old, boots: 9, hands: -3, pack: 7, pass: -1, stickers: 2.6 });
+ok(wild.boots === BOOT_STYLES.length - 1, "boots out of range are clamped");
+ok(wild.hands === 0, "hands out of range are clamped");
+ok(wild.pack === 1 && wild.pass === 0 && wild.stickers === 1, "backpack, lift pass and stickers are clamped to 0 or 1");
 ok(cleanCharLook({ ...old, jacketStyle: 99 }).jacketStyle === JACKET_STYLES.length - 1, "jacket style is clamped to the list");
 ok(HAND_STYLES.length === 2, "two hand styles");
 

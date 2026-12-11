@@ -123,8 +123,10 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
    checks are not in it, start one for the current `main` (it prints the command):
    `gh api -X POST repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/dispatches -f ref=main`.
    It takes about half an hour and skips a commit that has one. Carry on with other work and run
-   `node tests/e2e/baseline.mjs compare <out>` from `game/` once `runs/<sha>.json` exists. Do not start it again
-   while one is running (`gh api 'repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/runs?status=in_progress'`).
+   `node tests/e2e/baseline.mjs compare <out>` from `game/` once `runs/<sha>.json` exists, where `<sha>` is the
+   head of `main` when you started it (`git rev-parse origin/main`, or `upstream/main` in a fork). Do not start it
+   again while one is queued or running: check `gh api
+   'repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/runs?status=queued'` and `…?status=in_progress`.
 6. Only when the failing test is not in the baseline and its failure cannot be caused by your change (it is in a
    test and code your change does not touch), run that one test against a build of `main` in a worktree. If `main` fails the same way,
    file an issue (`tools/create_issue.sh`, type Bug) and add the failing checks to `known-failures.txt` in a

@@ -293,7 +293,7 @@ export class InteriorSystem {
     this.fadeEl = document.createElement("div");
     this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
     o.parent.append(this.fadeEl);
-    this.bubbles = new Bubbles(document.body);
+    this.bubbles = new Bubbles();
     this.setupMokki();
     this.setupMeet();
     addBandPoster(o.world, o.outdoor);

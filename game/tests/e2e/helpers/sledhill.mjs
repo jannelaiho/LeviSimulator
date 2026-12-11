@@ -1,6 +1,6 @@
 // Shared setup of the sledhill-* parts (was one script, tests/sledhill.mjs): one player offline on the sled
 import { chromium } from "playwright";
-import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot, simWait } from "../lib.mjs";
+import { GPU_ARGS, check, until, watchErrors, boot, simWait } from "../lib.mjs";
 
 const HILL = () => {
   const T = { x: -876, z: -1345 },
@@ -18,7 +18,7 @@ export async function openSled({ empty = true } = {}) {
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(page);
   const ev = (fn, a) => page.evaluate(fn, a);
-  if (!(await ev(() => !!window.__levi.sled))) await skipFlagOff(browser, "sledhill");
+  check(await ev(() => !!window.__levi.sled), "the sled hill is in the game");
   await ev(HILL);
   const sd = () =>
     ev(() => {
@@ -77,7 +77,7 @@ export async function openSledPair() {
     return p;
   }
   const [A, B] = await Promise.all([player(), player()]);
-  if (!(await A.evaluate(() => !!window.__levi.sled))) await skipFlagOff(browser, "sledhill");
+  check(await A.evaluate(() => !!window.__levi.sled), "the sled hill is in the game");
   return { browser, A, B };
 }
 void check;

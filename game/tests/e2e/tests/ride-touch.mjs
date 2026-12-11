@@ -1,6 +1,6 @@
 // Riding a reindeer on a phone (iPhone 13 landscape profile, offline): the touch layout switches to "mount",
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, finish, skipFlagOff, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, simWait } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
@@ -10,7 +10,7 @@ await waitTitle(page);
 await startNew(page);
 check(await skipIntro(page, { synthetic: true }), "character made, intro skipped, HUD up");
 const ev = (fn, a) => page.evaluate(fn, a);
-if (!(await ev(() => !!window.__levi.ride))) await skipFlagOff(browser, "ride");
+check(await ev(() => !!window.__levi.ride), "the reindeer ride is in the game");
 await ev(() => {
   const s = window.__levi.state;
   s.time = 12 * 60;

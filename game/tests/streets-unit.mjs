@@ -151,7 +151,7 @@ export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest } from "./src/world/openYards/dress.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 export { streetUniforms } from "./src/world/streets.ts";
-export { XC_ENABLED, TUIKKU_ENABLED, STREETS_ENABLED } from "./src/flags.ts";
+
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -176,51 +176,49 @@ const GOLDEN = {
   "hotel square": [-1412.8, -1827.5, 206.98546285603004, 0],
 };
 
-if (M.STREETS_ENABLED) {
-  const WD = `${ROOT}public/world/`;
-  const meta = JSON.parse(readFileSync(`${WD}meta.json`, "utf8"));
-  const f = JSON.parse(readFileSync(`${WD}features.json`, "utf8"));
-  const hb = readFileSync(WD + meta.heightFile);
-  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  M.setOpenYardForest(await M.decodeGrayPng(new Uint8Array(readFileSync(WD + meta.forestMask))), meta.size / 2);
-  const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const q = new M.WorldQueries(f, meta.size / 2);
-  q.groundAt = (x, z) => hf.heightAt(x, z);
-  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-  const glow = new M.GlowMap(meta.size / 2, 8);
-  const lights = [];
-  const info = console.info;
-  console.info = noop;
-  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
-  if (xc)
-    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-  const keepClear = new M.KeepClear();
-  keepClear.doors(town.doors, f.venues);
-  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-  console.info = info;
-  const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
+const WD = `${ROOT}public/world/`;
+const meta = JSON.parse(readFileSync(`${WD}meta.json`, "utf8"));
+const f = JSON.parse(readFileSync(`${WD}features.json`, "utf8"));
+const hb = readFileSync(WD + meta.heightFile);
+const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+M.setOpenYardForest(await M.decodeGrayPng(new Uint8Array(readFileSync(WD + meta.forestMask))), meta.size / 2);
+const terrain = M.buildTerrain(hf, { image: {} }, 2);
+const q = new M.WorldQueries(f, meta.size / 2);
+q.groundAt = (x, z) => hf.heightAt(x, z);
+M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+const glow = new M.GlowMap(meta.size / 2, 8);
+const lights = [];
+const info = console.info;
+console.info = noop;
+const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
+const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+if (xc)
+  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+const keepClear = new M.KeepClear();
+keepClear.doors(town.doors, f.venues);
+const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+props.finishOpenYards();
+const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
+console.info = info;
+const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
 
-  const st = roads.streets;
-  ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");
-  ok(st.res === WEAR_RES || st.res === WEAR_RES_LOW, `wear map ${st.res}² (${WEAR_RES_LOW}² on low graphics)`);
-  ok(
-    st.junctions > 100 && st.crossings > 10 && st.busBays >= 1 && st.doors > 5,
-    `junctions ${st.junctions}, crossings ${st.crossings}, bus bays ${st.busBays}, venue doors ${st.doors}`,
-  );
-  for (const [k, [x, z, h, deck]] of Object.entries(GOLDEN)) {
-    const got = heightAt(x, z),
-      d = roads.deck.at(x, z);
-    ok(Math.abs(got - h) < 1e-6 && Math.abs(d - deck) < 1e-6, `${k}: ground ${got.toFixed(3)} m, deck ${d.toFixed(3)} m (${h.toFixed(3)}, ${deck.toFixed(3)})`);
-  }
-} else console.log("SKIP the wear map and road heights: STREETS_ENABLED is off");
+const st = roads.streets;
+ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");
+ok(st.res === WEAR_RES || st.res === WEAR_RES_LOW, `wear map ${st.res}² (${WEAR_RES_LOW}² on low graphics)`);
+ok(
+  st.junctions > 100 && st.crossings > 10 && st.busBays >= 1 && st.doors > 5,
+  `junctions ${st.junctions}, crossings ${st.crossings}, bus bays ${st.busBays}, venue doors ${st.doors}`,
+);
+for (const [k, [x, z, h, deck]] of Object.entries(GOLDEN)) {
+  const got = heightAt(x, z),
+    d = roads.deck.at(x, z);
+  ok(Math.abs(got - h) < 1e-6 && Math.abs(d - deck) < 1e-6, `${k}: ground ${got.toFixed(3)} m, deck ${d.toFixed(3)} m (${h.toFixed(3)}, ${deck.toFixed(3)})`);
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

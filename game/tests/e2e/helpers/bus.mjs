@@ -1,6 +1,6 @@
-// Shared setup of the bus-* parts (was one script, tests/bus.mjs): two players online in one room, SKIP when
+// Shared setup of the bus-* parts (was one script, tests/bus.mjs): two players online in one room
 import { chromium } from "playwright";
-import { GPU_ARGS, skipFlagOff, watchErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, watchErrors, boot } from "../lib.mjs";
 
 export async function openPair() {
   const browser = await chromium.launch({ args: GPU_ARGS });
@@ -10,7 +10,7 @@ export async function openPair() {
     return boot(page, { online: true });
   }
   const [A, B] = await Promise.all([player(), player()]);
-  if (!(await A.evaluate(() => !!window.__join))) await skipFlagOff(browser, "join", " (no window.__join: no ski bus or torch descent)");
+  check(await A.evaluate(() => !!window.__join), "the ski bus and torch descent are in the game");
   const tp = (P, x, z, yaw) =>
     P.evaluate(
       (a) => {

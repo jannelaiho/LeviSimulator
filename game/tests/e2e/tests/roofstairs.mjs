@@ -1,14 +1,14 @@
 // Roof stairs and ladders, two players in one room:
 //  - B draws A up there at that height (positions sync; no protocol change);
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, exception, finish, shot, skipFlagOff, until, untilNode, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, exception, finish, shot, until, untilNode, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
   const [A, B] = await Promise.all([player(), player()]);
   await Promise.all([A, B].map((p) => boot(p, { query: "&lowgfx=1", online: true })));
-  if (!(await A.evaluate(() => !!window.__levi.roofStairs))) await skipFlagOff(browser, "roofstairs");
+  check(await A.evaluate(() => !!window.__levi.roofStairs), "the roof stairs are in the game");
   await A.evaluate(() => {
     window.__leviNet.arrivePending = 0;
   });

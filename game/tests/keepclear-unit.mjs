@@ -330,52 +330,50 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     "no rental hut in front of a door",
   );
 
-  if (M.YARDS_ENABLED) {
-    // the game's own search for the pitch (Molkky.findSite), which sees the ground the dressing took (takenSpots.ts)
-    const pitch = M.findPitch(M.pitchGround(world, false), props.square[0], props.square[1]);
-    const queue = (l) => {
-      const big = l.type === "gondola" || l.type === "chair_lift";
-      return (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
-    };
-    const bad = {};
-    const add = (k, x, z) => {
-      const l = (bad[k] ??= []);
-      if (l.length < 3) l.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
-      else l.push("");
-    };
-    const it = M.openYardStats.items;
-    for (let i = 0; i < it.length; i += 3) {
-      const x = it[i],
-        z = it[i + 1];
-      if (world.placement.nearBuilding(x, z, 0)) add("in a building", x, z);
-      if (world.isOnRoad(x, z)) add("on a road or path", x, z);
-      if (world.pisteAt(x, z)) add("on a piste", x, z);
-      if (world.keepClear.hit(x, z, 0) || own.hit(x, z, 0)) add("in a door way or counter queue", x, z);
-      for (const s of f.busStops ?? []) if (Math.hypot(s.x - x, s.z - z) < 4) add("at a bus stop", x, z);
-      for (const l of f.lifts) if (l.points.length >= 2 && Math.hypot(l.points[0][0] - x, l.points[0][1] - z) < queue(l)) add("in a lift queue", x, z);
-      for (const h of huts) if (Math.hypot(h.x - x, h.z - z) < 4.5) add("at a rental hut", x, z);
-      if (pitch) {
-        // the pitch (molkkyPitch.ts: 2.5 m behind the line to 9 m out, 3.2 m either side) and a metre round it
-        const a = (x - pitch.x) * pitch.dx + (z - pitch.z) * pitch.dz,
-          c = -(x - pitch.x) * pitch.dz + (z - pitch.z) * pitch.dx;
-        if (a > -3.5 && a < 10 && Math.abs(c) < 4.2) add("on the mölkky pitch", x, z);
-      }
+  // the game's own search for the pitch (Molkky.findSite), which sees the ground the dressing took (takenSpots.ts)
+  const pitch = M.findPitch(M.pitchGround(world, false), props.square[0], props.square[1]);
+  const queue = (l) => {
+    const big = l.type === "gondola" || l.type === "chair_lift";
+    return (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
+  };
+  const bad = {};
+  const add = (k, x, z) => {
+    const l = (bad[k] ??= []);
+    if (l.length < 3) l.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+    else l.push("");
+  };
+  const it = M.openYardStats.items;
+  for (let i = 0; i < it.length; i += 3) {
+    const x = it[i],
+      z = it[i + 1];
+    if (world.placement.nearBuilding(x, z, 0)) add("in a building", x, z);
+    if (world.isOnRoad(x, z)) add("on a road or path", x, z);
+    if (world.pisteAt(x, z)) add("on a piste", x, z);
+    if (world.keepClear.hit(x, z, 0) || own.hit(x, z, 0)) add("in a door way or counter queue", x, z);
+    for (const s of f.busStops ?? []) if (Math.hypot(s.x - x, s.z - z) < 4) add("at a bus stop", x, z);
+    for (const l of f.lifts) if (l.points.length >= 2 && Math.hypot(l.points[0][0] - x, l.points[0][1] - z) < queue(l)) add("in a lift queue", x, z);
+    for (const h of huts) if (Math.hypot(h.x - x, h.z - z) < 4.5) add("at a rental hut", x, z);
+    if (pitch) {
+      // the pitch (molkkyPitch.ts: 2.5 m behind the line to 9 m out, 3.2 m either side) and a metre round it
+      const a = (x - pitch.x) * pitch.dx + (z - pitch.z) * pitch.dz,
+        c = -(x - pitch.x) * pitch.dz + (z - pitch.z) * pitch.dx;
+      if (a > -3.5 && a < 10 && Math.abs(c) < 4.2) add("on the mölkky pitch", x, z);
     }
-    ok(it.length / 3 > 3000, `the open areas are dressed (${it.length / 3} props in ${M.openYardStats.dressed} areas)`);
-    ok(!!pitch, "the mölkky pitch is placed");
-    for (const what of [
-      "in a building",
-      "on a road or path",
-      "on a piste",
-      "in a door way or counter queue",
-      "at a bus stop",
-      "in a lift queue",
-      "at a rental hut",
-      "on the mölkky pitch",
-    ]) {
-      const l = bad[what] ?? [];
-      ok(l.length === 0, `no open-area prop ${what}${l.length ? ` (${l.length}: ${l.filter((s) => s).join("; ")})` : ""}`);
-    }
+  }
+  ok(it.length / 3 > 3000, `the open areas are dressed (${it.length / 3} props in ${M.openYardStats.dressed} areas)`);
+  ok(!!pitch, "the mölkky pitch is placed");
+  for (const what of [
+    "in a building",
+    "on a road or path",
+    "on a piste",
+    "in a door way or counter queue",
+    "at a bus stop",
+    "in a lift queue",
+    "at a rental hut",
+    "on the mölkky pitch",
+  ]) {
+    const l = bad[what] ?? [];
+    ok(l.length === 0, `no open-area prop ${what}${l.length ? ` (${l.length}: ${l.filter((s) => s).join("; ")})` : ""}`);
   }
 }
 

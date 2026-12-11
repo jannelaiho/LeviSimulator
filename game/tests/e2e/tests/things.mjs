@@ -1,6 +1,6 @@
 // Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -8,7 +8,7 @@ try {
   const page = watchErrors(await ctx.newPage());
   await boot(page);
   const A = page;
-  if (!(await A.evaluate(() => !!window.__leviThings))) await skipFlagOff(browser, "things");
+  check(await A.evaluate(() => !!window.__leviThings), "the things are in the game");
   const tp = (x, z, yaw) =>
     A.evaluate(
       (a) => {

@@ -1,6 +1,6 @@
 // Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
 import { chromium } from "playwright";
-import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, until, watchErrors, boot } from "../lib.mjs";
 import { need } from "./part.mjs";
 
 export async function openRide({ counted = false } = {}) {
@@ -9,7 +9,7 @@ export async function openRide({ counted = false } = {}) {
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(page);
   const ev = (fn, a) => page.evaluate(fn, a);
-  if (!(await ev(() => !!window.__levi.ride))) await skipFlagOff(browser, "ride");
+  check(await ev(() => !!window.__levi.ride), "the reindeer ride is in the game");
   await ev(() => {
     const s = window.__levi.state;
     s.time = 12 * 60;

@@ -1,9 +1,9 @@
 /** Brief desktop movement hints, and the full set while on the dog sled; touch keeps its existing context-sensitive controls. */
 import { defineFeature } from "../features/context";
-import { CONTEXT_HINTS_ENABLED, XC_ENABLED } from "../flags";
+import { CONTEXT_HINTS_ENABLED, EQUIP_ENABLED, XC_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
-import { hintMode, HintTimer, type HintMode } from "./mode";
+import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
 
 interface ControlHints {
   showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
@@ -49,6 +49,17 @@ export default defineFeature(
       };
       const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump"));
       const huskyGuide = guide("Dog sled", row("W", "Kick") + row("A D", "Lean") + row("S / Space", "Brake") + row("Shift", "Run behind"));
+      // equipped controls: every ride keeps its guide up for the whole ride, so the bottom line can drop its exits
+      // (the E and Q rows come from the prompt through showActions, so they always say what the keys do now)
+      const rideGuides = {
+        reindeer: guide(
+          "Reindeer",
+          row("W", "Walk on / trot") + row("Shift", "Gallop") + row("A D", "Turn") + row("S", "Whoa / back up") + row("Space", "Jump"),
+        ),
+        sled: guide("Sled", row("W", "Push off") + row("A D", "Lean") + row("S", "Heels in") + row("Space", "Lie back / spin")),
+        chairlift: guide("Lift", row("Space", "Hold to fast-forward")),
+        seated: guide("Seated", ""),
+      };
       const style = document.createElement("style");
       style.textContent = CSS;
       document.head.append(style);
@@ -69,7 +80,7 @@ export default defineFeature(
       const events = ctx.get("events");
       const interiors = ctx.get("interiors");
       const brawl = ctx.get("brawl");
-      let rendered: HintMode | "board" | "husky" | null = null;
+      let rendered: HintMode | "board" | "husky" | keyof typeof rideGuides | null = null;
       let shown = false;
       let base = "";
       let actions = "";
@@ -82,9 +93,9 @@ export default defineFeature(
           !!minigames.current ||
           conga.active ||
           !!join?.busy ||
-          !!ride?.riding ||
+          (!EQUIP_ENABLED && !!ride?.riding) ||
           (!!tours?.riding && !tours.huskyRiding) ||
-          !!sled?.riding ||
+          (!EQUIP_ENABLED && !!sled?.riding) ||
           !!crime.guns.drawn() ||
           events.karaoke.active ||
           interiors.bar.busy ||
@@ -93,10 +104,18 @@ export default defineFeature(
         const timed = timer.visible(frame.active ? mode : null, frame.clock);
         // the sled keeps its guide up for the whole ride, as the car does
         const husky = !!tours?.huskyRiding;
-        const visible = (husky || timed) && !blocked;
-        const renderedMode = husky ? "husky" : mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode;
+        const whole = EQUIP_ENABLED && !husky ? wholeRide(frame.state, !!ride?.riding, !!sled?.riding) : null;
+        const visible = (husky || !!whole || timed) && !blocked;
+        const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode));
         if (visible && renderedMode && renderedMode !== rendered) {
-          base = renderedMode === "husky" ? huskyGuide : renderedMode === "board" ? boardGuide : guides[renderedMode];
+          base =
+            renderedMode === "husky"
+              ? huskyGuide
+              : renderedMode === "board"
+                ? boardGuide
+                : renderedMode in rideGuides
+                  ? rideGuides[renderedMode as keyof typeof rideGuides]
+                  : guides[renderedMode as HintMode];
           actions = "";
           root.innerHTML = base;
           rendered = renderedMode;

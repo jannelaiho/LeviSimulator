@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { actionHintRows } from "./src/controlHints/actionRows.ts"; export { hintMode, HintTimer } from "./src/controlHints/mode.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { actionHintRows } from "./src/controlHints/actionRows.ts"; export { hintMode, HintTimer, wholeRide } from "./src/controlHints/mode.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { newState, actionHintRows, hintMode, HintTimer } = await import(
+const { newState, actionHintRows, hintMode, HintTimer, wholeRide } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 let failures = 0;
@@ -65,5 +65,18 @@ check(
   JSON.stringify(actionHintRows("<b>E</b>/<b>WASD</b>: Stand up", "E")) === JSON.stringify([{ key: "E / WASD", label: "Stand up" }]),
   "compound E bindings remain intact in the side guide",
 );
+{
+  const w = newState(0, 0, 1);
+  check(wholeRide(w, false, false) === null, "on foot there is no whole-ride guide");
+  check(wholeRide(w, true, false) === "reindeer", "riding a reindeer keeps the reindeer guide");
+  check(wholeRide(w, false, true) === "sled", "riding a sled keeps the sled guide");
+  w.player.mode = "lift";
+  check(wholeRide(w, false, false) === "chairlift", "the lift guide stays for the whole ride");
+  w.player.mode = "inside";
+  w.interior = { id: "bar", x: 0, y: 0, z: 0, yaw: 0, seat: 2 };
+  check(wholeRide(w, false, false) === "seated", "a seat keeps the seated guide");
+  w.blackout = true;
+  check(wholeRide(w, true, false) === null, "a blackout shows no guide");
+}
 console.log(failures ? "SOME FAILED" : "ALL OK");
 process.exit(failures ? 1 : 0);

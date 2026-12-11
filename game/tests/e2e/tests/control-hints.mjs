@@ -1,4 +1,4 @@
-// The movement guide follows the current mode and gets out of the way.
+// The movement guide follows the current mode and gets out of the way; a rented snowboard is drawn where it is.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
 
@@ -62,6 +62,35 @@ check(
 );
 await page.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
 await until(page, () => window.__levi.state.player.mode === "walk", null, 5000);
+
+// equipment-unit.mjs proves the poses; this is the wiring from the rented board to the drawn avatar and the guide
+const board = (where) =>
+  until(
+    page,
+    (w) => {
+      const e = window.__levi.avatar.equipment;
+      return e.skis === 0 && !e.poles && (w === "feet" ? e.board && !e.boardCarry : e.boardCarry && !e.board);
+    },
+    where,
+    5000,
+  );
+await page.evaluate(() => {
+  window.__levi.state.drive.skis = { itemId: 1, label: "Test snowboard", kind: "board" };
+});
+check(!!(await board("shoulder")), "on foot the snowboard is carried on the shoulder, no skis or poles");
+await page.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
+check(!!(await until(page, () => window.__levi.state.player.mode === "ski", null, 5000)), "the snowboard goes on");
+check(!!(await board("feet")), "riding draws the snowboard at the feet, no skis or poles");
+check(
+  !!(await until(page, () => document.querySelector(".context-guide")?.textContent?.includes("Snowboarding"), null, 5000)),
+  "the guide says Snowboarding, not Skiing",
+);
+await page.evaluate(() => {
+  window.__levi.state.player.speed = 0;
+  window.__levi.commands.push({ type: "toggleSkis" });
+});
+check(!!(await until(page, () => window.__levi.state.player.mode === "walk", null, 5000)), "the snowboard comes off");
+check(!!(await board("shoulder")), "and goes back on the shoulder");
 if (await page.evaluate(() => !!window.__levi.tours)) {
   await page.evaluate(() => window.__levi.tours.startHusky(window.__levi.state));
   check(

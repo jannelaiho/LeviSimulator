@@ -71,17 +71,6 @@
     "yards": ["sit", "molkky", "things"]
   },
   "tests": {
-    "equipment": {
-      "script": "equipment.mjs",
-      "covers": [
-        "game/src/npc/equipment.ts",
-        "game/src/npc/anim.ts",
-        "game/src/npc/rig.ts",
-        "game/src/player/avatar.ts",
-        "game/src/player/yardSale.ts",
-        "game/src/player/skiStash.ts"
-      ]
-    },
     "walkers": {
       "script": "walkers.mjs",
       "covers": ["game/src/npc/pedestrians.ts"]
@@ -96,7 +85,16 @@
     },
     "control-hints": {
       "script": "control-hints.mjs",
-      "covers": ["game/src/controlHints/", "game/src/tours/index.ts"]
+      "covers": [
+        "game/src/controlHints/",
+        "game/src/tours/index.ts",
+        "game/src/npc/equipment.ts",
+        "game/src/npc/anim.ts",
+        "game/src/npc/rig.ts",
+        "game/src/player/avatar.ts",
+        "game/src/player/yardSale.ts",
+        "game/src/player/skiStash.ts"
+      ]
     },
     "sledhill-run": {
       "script": "sledhill-run.mjs",

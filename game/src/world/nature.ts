@@ -1,5 +1,6 @@
 // Natural terrain clutter: rime-covered boulders and outcrops on the barren fell top, the summit cairn,
 import * as THREE from "three";
+import { fellY, surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -367,7 +368,7 @@ export class Nature {
       const x = sx + (r() - 0.5) * 2200,
         z = sz + (r() - 0.5) * 2200;
       const e = this.y(x, z);
-      if (e < 478 || !this.clear(x, z, 7)) continue;
+      if (e < fellY(478) || !this.clear(x, z, 7)) continue;
       const n = 4 + Math.floor(r() * 5);
       for (let i = 0; i < n; i++) {
         const a = r() * 6.28,
@@ -387,7 +388,7 @@ export class Nature {
       const x = sx + (r() - 0.5) * 2600,
         z = sz + (r() - 0.5) * 2600;
       const e = this.y(x, z);
-      const p = THREE.MathUtils.smoothstep(e, 455, 512) * (0.45 + 0.55 * Math.sin(x / 41) * Math.sin(z / 33));
+      const p = THREE.MathUtils.smoothstep(e, fellY(455), fellY(512)) * (0.45 + 0.55 * Math.sin(x / 41) * Math.sin(z / 33));
       if (r() > p) continue;
       const s = 0.25 + r() * r() * 1.6;
       if (!this.clear(x, z, s)) continue;
@@ -412,7 +413,7 @@ export class Nature {
     for (let tries = 0; tries < 400 && fences < 8; tries++) {
       const x = sx + (r() - 0.5) * 1400,
         z = sz + (r() - 0.5) * 1400;
-      if (this.y(x, z) < 470) continue;
+      if (this.y(x, z) < fellY(470)) continue;
       const len = 6 + Math.floor(r() * 8);
       let ok = true;
       for (let i = 0; i < len && ok; i++) if (!this.clear(x + ax * (i - len / 2) * 2.6, z + az * (i - len / 2) * 2.6, 2)) ok = false;
@@ -439,7 +440,7 @@ export class Nature {
       const x = sx + (r() - 0.5) * 2800,
         z = sz + (r() - 0.5) * 2800;
       const e = this.y(x, z);
-      if (e < 420 || r() > THREE.MathUtils.smoothstep(e, 420, 490)) continue;
+      if (e < fellY(420) || r() > THREE.MathUtils.smoothstep(e, fellY(420), fellY(490))) continue;
       const L = 2.5 + r() * 5;
       if (!this.clear(x, z, L * 0.6)) continue;
       const sxz = 1 + r() * 1.5;
@@ -465,7 +466,7 @@ export class Nature {
       const x = (r() - 0.5) * 2 * half * 0.95,
         z = (r() - 0.5) * 2 * half * 0.95;
       const e = this.y(x, z);
-      const p = Math.exp(-(((e - 455) / 38) ** 2));
+      const p = Math.exp(-(((surveyM(e) - 455) / 38) ** 2));
       if (r() > p) continue;
       if (!this.clear(x, z, 0.6)) continue;
       if (r() < 0.6) {
@@ -492,7 +493,7 @@ export class Nature {
       const x = (r() - 0.5) * 2 * half * 0.95,
         z = (r() - 0.5) * 2 * half * 0.95;
       if (r() > forest.densityAt(x, z) || forest.isBlocked(x, z)) continue;
-      if (this.y(x, z) > 470) continue;
+      if (this.y(x, z) > fellY(470)) continue;
       if (r() < 0.68) {
         if (this.q.pisteAt(x, z)) continue;
         this.near.at(x, z).add(stumps[Math.floor(r() * 3)], place(x, this.y(x, z), z, r() * 6.28, 0.8 + r() * 0.6, 1, 0.8 + r() * 0.6, this.m));

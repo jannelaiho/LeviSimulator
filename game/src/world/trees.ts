@@ -1,5 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
@@ -703,7 +704,8 @@ export class Forest {
           jz = z + (r() - 0.5) * STEP;
         let d = density(jx, jz);
         if (d < 0.06) continue;
-        const e = hf.heightAt(jx, jz);
+        // Survey metres: the forest is grown on the surveyed fell, so the same trees stand when it is drawn taller.
+        const e = surveyM(hf.heightAt(jx, jz));
         d *= 1 - THREE.MathUtils.smoothstep(e, 488, 526) * 0.92;
         if (d < 0.06 || blocked(jx, jz)) continue;
         const cl = clumpAt(jx, jz);

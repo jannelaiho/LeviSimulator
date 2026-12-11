@@ -10,6 +10,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { fellY, surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -25,6 +26,8 @@ import { openYardHit } from "./openYards/dress";
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
+/** Above this height (m) the open fell counts as woods for dressing even where the forest mask is thin. */
+const OPEN_FELL_WOODS = fellY(400);
 const CELL = 16;
 const NEAR_R = LOW ? 64 : 112;
 const FAR_CELL = 64;
@@ -480,7 +483,7 @@ export class ForestDressing {
     const mx = x0 + CELL / 2,
       mz = z0 + CELL / 2;
     const dens = this.forest.densityAt(mx, mz);
-    const e = this.hf.heightAt(mx, mz);
+    const e = surveyM(this.hf.heightAt(mx, mz));
     const fell = e > 430 ? Math.min(1, (e - 430) / 40) : 0;
     const woods = Math.min(1, dens * 1.6);
     let id = 0;
@@ -529,8 +532,7 @@ export class ForestDressing {
     const mx = x0 + FAR_CELL / 2,
       mz = z0 + FAR_CELL / 2;
     const dens = this.forest.densityAt(mx, mz);
-    const e = this.hf.heightAt(mx, mz);
-    const woods = dens > 0.08 || e > 400;
+    const woods = dens > 0.08 || this.hf.heightAt(mx, mz) > OPEN_FELL_WOODS;
     if (!woods || Math.hypot(mx - VILLAGE.x, mz - VILLAGE.z) < VILLAGE.r) return this.pack(out);
     const lines = 1 + Math.floor(h(1) * 3 * DENS);
     for (let l = 0; l < lines; l++) {

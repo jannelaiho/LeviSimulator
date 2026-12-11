@@ -10,7 +10,7 @@ import { XC_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
-import { CLIMB_ENABLED } from "../flags";
+import { CLIMB_ENABLED, STEEPER_FELL_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
@@ -32,6 +32,9 @@ function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number,
   st.energy = clamp(st.energy - 0.3, 0, 100);
 }
 export const MAX_SKI_SPEED = 30;
+// Air drag per (m/s)² on skis. With the steeper fell it is lower, so a tuck down a red run tops out near 90 km/h.
+const SKI_DRAG = STEEPER_FELL_ENABLED ? 0.005 : 0.0058;
+const SKI_DRAG_TUCK = STEEPER_FELL_ENABLED ? 0.0036 : 0.0042;
 
 function jumpMode(s: SimState, inp: SimInput): "walk" | "ski" | null {
   const p = s.player;
@@ -393,7 +396,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15);
       if (p.plough) mu += 0.35;
       if (p.pisteId || p.onPath) mu *= wx.skiMu;
-      const drag = p.tuck ? 0.0042 : 0.0058;
+      const drag = p.tuck ? SKI_DRAG_TUCK : SKI_DRAG;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
       if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;
       nvMag = Math.min(Math.max(nvMag, 0), MAX_SKI_SPEED);

@@ -8,10 +8,14 @@
 #   ONLY="feed|pvp" sh run.sh ...     run a subset; a split test's parts are <test>-<part>: ONLY=ride runs every ride-* part
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
+#   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test
+#                                     whose every FAIL line is listed there is a "known failure", not retried and not a
+#                                     failure of the run; E2E_KNOWN=/dev/null counts every failure
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
 # Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1), with
-# "; flaky: <names>" after the counts when a test failed in the pool and passed alone (exit 0 unless something else failed).
+# "; flaky: <names>" after the counts when a test failed in the pool and passed alone (exit 0 unless something else failed)
+# and "; known: <name>(#<issue>)" when a test failed only in checks listed in known-failures.txt (exit 0 likewise).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
 # A run is good when it exited 0, printed no FAIL line, and either skipped or ended with ALL OK after a PASS line.
@@ -39,6 +43,7 @@ fi
 
 E2E_BASE=${1:-${E2E_BASE:-http://127.0.0.1:8787}}
 E2E_OUT=${E2E_OUT:-$HERE/out}
+KNOWN=${E2E_KNOWN:-$HERE/known-failures.txt}
 WORKERS=${2:-${E2E_WORKERS:-3}}
 export E2E_BASE E2E_OUT
 mkdir -p "$E2E_OUT/shots"
@@ -126,7 +131,8 @@ if [ "${E2E_RETRY:-1}" -ge 1 ]; then
   while read -r n g f; do
     [ -z "$n" ] && continue
     rc=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | tail -n 1 | sed -E 's/.* rc=([0-9]+) .*/\1/')
-    good "$E2E_OUT/$n.log" "$rc" || echo "$n $g $f 2" >> "$AGAIN"
+    # a failure main already has would fail alone too: running it again only costs time
+    good "$E2E_OUT/$n.log" "$rc" || node "$HERE/known.mjs" match "$KNOWN" "$n" "$E2E_OUT/$n.log" > /dev/null || echo "$n $g $f 2" >> "$AGAIN"
   done < "$ALL"
 fi
 if [ -s "$AGAIN" ]; then
@@ -140,7 +146,7 @@ cat "$E2E_OUT/times.txt"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to
 #      load resource" that the feed test provokes on purpose shows up inside its PASS lines, never as a FAIL line.
-bad=""; crashed=""; mute=""; skipped=""; flaky=""; skipfail=""; npass=0; nfail=0; nskip=0
+bad=""; crashed=""; mute=""; skipped=""; flaky=""; skipfail=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
 SUM=$E2E_OUT/summary.md
 { echo "| Test | Result | Time | Runs |"; echo "| --- | --- | --- | --- |"; } > "$SUM"
 while read -r n rest; do
@@ -150,7 +156,8 @@ while read -r n rest; do
   rc=$(echo "$line" | sed -E 's/.* rc=([0-9]+) .*/\1/')
   secs=$(echo "$line" | sed -E 's/.* ([0-9]+s) .*/\1/')
   tries=$(echo "$line" | sed -E 's/.*tries=([0-9]+).*/\1/')
-  if grep -q -E "${V}(FAIL|SOME FAILED)" "$log" 2>/dev/null; then bad="$bad $n"; res="FAILED"
+  if issues=$(node "$HERE/known.mjs" match "$KNOWN" "$n" "$log" 2>/dev/null); then known="$known $n($(echo "$issues" | tr ' ' ','))"; res="known failure on main: $issues"
+  elif grep -q -E "${V}(FAIL|SOME FAILED)" "$log" 2>/dev/null; then bad="$bad $n"; res="FAILED"
   elif [ "$rc" != "0" ]; then crashed="$crashed $n(rc=${rc:-none})"; res="CRASHED (exit ${rc:-none})"
   # failed in the pool and skipped alone: the skip does not cancel the failure
   elif [ "$tries" = "2" ] && grep -q -E "${V}SKIP " "$log" 2>/dev/null; then skipfail="$skipfail $n"; res="FAILED in the pool, skipped alone: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-160)"
@@ -161,6 +168,7 @@ while read -r n rest; do
   case $res in
     ok | flaky*) npass=$((npass + 1)) ;;
     skipped*) nskip=$((nskip + 1)) ;;
+    known*) nknown=$((nknown + 1)) ;;
     *) nfail=$((nfail + 1)) ;;
   esac
   echo "| $n | $res | ${secs:-?} | ${tries:-?} |" >> "$SUM"
@@ -171,9 +179,24 @@ echo "$counts"
 # a skip is not a pass: each one is listed with its reason
 for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
 tests="tests: $npass passed, $nfail failed, $nskip skipped"
+[ "$nknown" -gt 0 ] && tests="$tests, $nknown known failures on main"
 [ -n "$flaky" ] && echo "flaky (failed in the pool, passed alone):$flaky"
 fl=""
 [ -n "$flaky" ] && fl="; flaky:$flaky"
+[ -n "$known" ] && fl="$fl; known:$known"
+if [ -n "$known" ]; then
+  # listed, so not a failure of this run; but a later check of the test may not have run, and the FAIL lines show which
+  kf=$(for k in $known; do n=${k%%\(*}; grep -H -E "${V}FAIL " "$E2E_OUT/$n.log" | sed "s|^$E2E_OUT/||" | cut -c1-320; done)
+  echo "known failures on main (known-failures.txt), not failures of this run:"
+  echo "$kf"
+  { echo; echo "Known failures on main (tests/e2e/known-failures.txt), not counted as failures:"; echo '```'; echo "$kf"; echo '```'; } >> "$SUM"
+fi
+# a listed check that held: fixed (take it off the list) or, for an intermittent one, lucky this time
+gone=$(node "$HERE/known.mjs" unseen "$KNOWN" "$E2E_OUT" $(cut -d' ' -f1 "$ALL") 2>/dev/null)
+if [ -n "$gone" ]; then
+  echo "$gone"
+  { echo; echo "$gone" | sed 's/^/- /'; } >> "$SUM"
+fi
 { echo; echo "$tests; $counts, total ${TOTAL} s, $WORKERS workers."; } >> "$SUM"
 if [ -n "$flaky" ]; then
   # its FAIL lines; a first run that crashed or gave no verdict has none, so the end of its log instead
@@ -184,7 +207,8 @@ if [ -n "$flaky" ]; then
   done; echo '```'; } >> "$SUM"
 fi
 if [ -n "$bad$crashed$mute$skipfail" ]; then
-  fails=$(cd "$E2E_OUT" && { grep -H -E "${V}FAIL " $logs; for n in $skipfail; do grep -H -E "${V}FAIL " "$n.try1.log"; done; } 2>/dev/null | cut -c1-320)
+  badlogs=$(for n in $bad; do printf '%s.log ' "$n"; done)
+  fails=$(cd "$E2E_OUT" && { [ -z "$badlogs" ] || grep -H -E "${V}FAIL " $badlogs; for n in $skipfail; do grep -H -E "${V}FAIL " "$n.try1.log"; done; } 2>/dev/null | cut -c1-320)
   echo "$fails"
   { echo; echo "Failed checks:"; echo '```'; echo "$fails"; echo '```'; } >> "$SUM"
   for c in $crashed $mute; do n=${c%%\(*}; echo "--- $n.log (last lines)"; tail -n 12 "$E2E_OUT/$n.log" | cut -c1-300; done

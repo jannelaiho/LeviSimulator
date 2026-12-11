@@ -201,13 +201,17 @@ Testing comes in four tiers. Each stage runs its tier once:
   as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
   three times only when it failed alone.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
+- **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
+  marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to
+  check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
+  too, file the issue and add the entry in its own pull request (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
   E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
 until it passes. A test that also fails on `main` and has an open issue does not block the pull request: link the
-issue next to the output and tick the `npm run test:pr` box.
+issue next to the output and tick the `npm run test:pr` box. Such a failure belongs in `known-failures.txt`.
 
 Headless browsers are heavy on this game, and several agents may share one machine:
 

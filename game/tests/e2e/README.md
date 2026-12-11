@@ -43,6 +43,9 @@ One run per stage: the runner runs a test that fails in the pool once more alone
 Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and fix
 it; do not run it again to prove it. Run a test three times only when it failed alone.
 
+Failures main already has are listed in `tests/e2e/known-failures.txt` (see "Known failures on main"): the runner
+marks them and they do not fail the run, so do not run main again to check them.
+
 ## Setup (once)
 
 ```sh
@@ -67,6 +70,7 @@ npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 its reason, and ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` (exit 0) or
 `SUITE FAILED: tests: <n> passed, <n> failed, <n> skipped; …` (exit 1). Tests that failed in the pool and passed when
 run again alone follow as `; flaky: <names>`; they count as passed and do not fail the run (see "Flaky tests").
+Tests that failed only in checks listed as known failures on main follow as `; known: <name>(#<issue>)`.
 
 | Setting | Argument | Environment | Default |
 | --- | --- | --- | --- |
@@ -243,6 +247,21 @@ summary shows the checks that failed the first time (its first log is kept as `<
 as passed and does not fail the run; a test that fails alone too is a real failure, and so is one that failed in the
 pool and skipped when run alone. A test that shows up as flaky more
 than once is a bug in the test or the game: fix it, do not raise the retry count.
+
+### Known failures on main
+
+`tests/e2e/known-failures.txt` lists checks that fail on `main`, one per line with the open issue about it and a
+regular expression over the text of its `FAIL` line. A test whose every `FAIL` line is listed for it is a
+known failure: it is counted as `known failures on main` in the summary, not run again alone, and does not fail the
+run (exit 0); its `FAIL` lines are still printed. One unlisted `FAIL` line, a crash or a missing verdict makes it a
+real failure as before. When a listed check holds, the run prints `known failure did not occur: …`: if the issue's
+fix has merged, take the entry off the list. `E2E_KNOWN=/dev/null` counts every failure.
+
+So a failure that is not on the list is not on `main`'s list of known problems: treat it as caused by the change
+unless a run of the same test on a build of `main` fails the same way. Then file an issue and add the entry in
+its own small pull request, so the next branch does not have to find it out again. The pull request that fixes a
+known failure removes its entries; the list should stay close to empty. `node tests/known-failures-unit.mjs` checks
+the matching and that every entry names a test in `run.sh`.
 
 ## How it works
 

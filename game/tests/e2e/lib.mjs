@@ -19,6 +19,18 @@ export async function shot(page, label, timeout = 30000) {
   const test = process.env.E2E_NAME ?? path.basename(process.argv[1] ?? "test", ".mjs");
   const file = path.join(OUT, "shots", `${test}_${label}.png`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  // a logic test on software WebGL draws only on request (preload.mjs): draw the frame this screenshot shows
+  await page
+    .evaluate(() => {
+      if (!("__e2eDraw" in window)) return;
+      window.__e2eDraw = 1;
+      return new Promise((res) => {
+        const t0 = performance.now();
+        const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 20000 ? res() : setTimeout(f, 50));
+        f();
+      });
+    })
+    .catch(() => {});
   return page
     .screenshot({ path: file, timeout: timeout * SLOW })
     .catch((e) => (console.log(`(no screenshot "${label}": ${String(e.message).split("\n")[0]})`), null));

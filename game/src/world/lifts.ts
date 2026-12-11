@@ -155,7 +155,13 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
   return out;
 }
 
-function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?: StationShape, deck?: ArrayLike<number>): { y: Float32Array; towers: number[] } {
+function cableHeights(
+  track: number[],
+  spec: LiftSpec,
+  towerCount = 0,
+  station?: StationShape,
+  deck?: ArrayLike<number>,
+): { y: Float32Array; towers: number[] } {
   const n = track.length / 3;
   const g = (i: number) => track[i * 3 + 2];
   const y = new Float32Array(n);

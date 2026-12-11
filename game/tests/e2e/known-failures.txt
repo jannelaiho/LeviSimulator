@@ -14,8 +14,6 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-touch        #336  software ^mounted layout$
-touch        #336  software ^GALLOP and JUMP shown$
 climb2-top   #312  software ^riding on the bus top$
 climb2-car   #312  software ^carried along on the moving roof
 climb2-car   #312  software ^shoved off the roof while down: a fall from the top

@@ -33,11 +33,8 @@ import { stripEmoji } from "./ui/theme";
 import { ChoiceWheel } from "./ui/choiceWheel";
 import { COUNTER_GROUPS, COUNTER_REST, counterChoices, leavesCounter, type CounterChoice } from "./ui/counterChoices";
 import { priceOf } from "./sim/party";
-import { TrailMap } from "./ui/map";
-import { Minimap } from "./ui/minimap";
 import { BigMap } from "./maps/bigMap";
 import { MiniMap } from "./maps/miniMap";
-import { MAPREWORK_ENABLED } from "./flags";
 import { EventSystem } from "./events";
 import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
@@ -159,8 +156,7 @@ async function main(): Promise<void> {
       controls.lock();
     },
   });
-  const bigMap = MAPREWORK_ENABLED ? new BigMap(hud.root, world) : null;
-  const map = bigMap ?? new TrailMap(hud.root, f, world.meta);
+  const map = new BigMap(hud.root, world);
   const help = new HelpScreen(hud.root);
   mountAudioSettings();
   mountQualitySetting();
@@ -405,9 +401,8 @@ async function main(): Promise<void> {
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   const doorOf = (id: string) => interiors.interiorWorld(id)?.door ?? null;
-  const miniMap = MAPREWORK_ENABLED ? new MiniMap(hud.root, world, net, doorOf) : null;
-  const minimap = miniMap ?? new Minimap(hud.root, world, (map as TrailMap).layer, net, doorOf);
-  host.provide("maps", bigMap && miniMap ? { big: bigMap, mini: miniMap } : null);
+  const minimap = new MiniMap(hud.root, world, net, doorOf);
+  host.provide("maps", { big: map, mini: minimap });
   const spawnSel = new SpawnNear({
     world,
     net,
@@ -965,13 +960,12 @@ async function main(): Promise<void> {
   });
   social.meetup = meetup;
   phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
-  if (bigMap)
-    bigMap.hopBusy = () =>
-      minigames.current || conga.active || snowball?.fight.joined
-        ? "finish the game first"
-        : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
-          ? "hop off first"
-          : null;
+  map.hopBusy = () =>
+    minigames.current || conga.active || snowball?.fight.joined
+      ? "finish the game first"
+      : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
+        ? "hop off first"
+        : null;
   const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
   brawl.knock = footKnock;
   host.provide("footKnock", footKnock);

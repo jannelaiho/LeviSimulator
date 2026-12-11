@@ -1,12 +1,11 @@
 /**
- * Wires the reworked maps (built in main.ts in place of the old ones) to the rest of the game: the target the
+ * Wires the maps (built in main.ts) to the rest of the game: the target the
  * arrow follows, the map waypoint (the "Show on map" slot of src/events, cleared on arrival), other players,
  * ATMs, the teleport hotspots (src/sim/hopSpots.ts, refused and recharged by src/sim/hop.ts), a teleport to
  * anywhere in debug builds, the day and night palettes, the phone minimap's tap, and the debug handle
- * window.__levi.maps. With the flag off, none of it is built.
+ * window.__levi.maps.
  */
 import { defineFeature } from "../features/context";
-import { MAPREWORK_ENABLED } from "../flags";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { hopSpots, landingFree } from "../sim/hopSpots";
@@ -19,7 +18,7 @@ import { venueDoors } from "./players";
 
 declare module "../features/context" {
   interface Handles {
-    maps: { big: BigMap; mini: MiniMap } | null;
+    maps: { big: BigMap; mini: MiniMap };
   }
 }
 
@@ -27,104 +26,100 @@ declare module "../features/context" {
 const ARRIVE_M = 14;
 const NO_PLACES: readonly Place[] = [];
 
-export default defineFeature(
-  "mapWiring",
-  MAPREWORK_ENABLED && {
-    after: ["maps", "events", "net", "interiors"],
-    mount(ctx) {
-      const maps = ctx.get("maps");
-      if (!maps) return;
-      const { big, mini } = maps;
-      const events = ctx.get("events");
-      const interiors = ctx.get("interiors");
-      const inner = (id: string) => interiors.interiorWorld(id)?.door ?? null;
-      big.connect(ctx.get("net"), inner);
-      const doorOf = venueDoors(ctx.world.features.venues, inner);
-      big.debugTeleport = ctx.debugOn;
-      const tracked = () => events.tracked;
-      big.target = tracked;
-      mini.target = tracked;
+export default defineFeature("mapWiring", {
+  after: ["maps", "events", "net", "interiors"],
+  mount(ctx) {
+    const maps = ctx.get("maps");
+    const { big, mini } = maps;
+    const events = ctx.get("events");
+    const interiors = ctx.get("interiors");
+    const inner = (id: string) => interiors.interiorWorld(id)?.door ?? null;
+    big.connect(ctx.get("net"), inner);
+    const doorOf = venueDoors(ctx.world.features.venues, inner);
+    big.debugTeleport = ctx.debugOn;
+    const tracked = () => events.tracked;
+    big.target = tracked;
+    mini.target = tracked;
 
-      let atms: readonly Place[] | null = null;
-      const extra = () => {
-        if (!atms) {
-          const things = ctx.maybe("things");
-          if (things)
-            atms = things.machines
-              .filter((m) => m.kind === "atm")
-              .map((m) => ({ kind: "atm" as const, x: m.x, z: m.z, name: m.name, what: "Cash machine: withdraw money" }));
-        }
-        return atms ?? NO_PLACES;
-      };
-      big.extraPlaces = extra;
-      mini.extraPlaces = extra;
+    let atms: readonly Place[] | null = null;
+    const extra = () => {
+      if (!atms) {
+        const things = ctx.maybe("things");
+        if (things)
+          atms = things.machines
+            .filter((m) => m.kind === "atm")
+            .map((m) => ({ kind: "atm" as const, x: m.x, z: m.z, name: m.name, what: "Cash machine: withdraw money" }));
+      }
+      return atms ?? NO_PLACES;
+    };
+    big.extraPlaces = extra;
+    mini.extraPlaces = extra;
 
-      let wp: { x: number; z: number; label: string; icon: string } | null = null;
-      big.onWaypoint = (p) => {
-        wp = p ? { x: p.x, z: p.z, label: p.label, icon: "📍" } : null;
-        events.guideTarget = wp;
-      };
-      big.waypoint = () => (wp && events.guideTarget === wp ? wp : null);
-      ctx.onFrame("afterNpcs", (f) => {
-        if (!wp) return;
-        if (events.guideTarget !== wp) {
-          wp = null;
-          return;
-        }
-        const p = f.state.player;
-        const id = f.state.interior?.id;
-        const at = id ? (doorOf(id) ?? doorOf(id.split(":")[0])) : null;
-        const x = at ? at.x : p.x,
-          z = at ? at.z : p.z;
-        if (Math.hypot(wp.x - x, wp.z - z) < ARRIVE_M) {
-          events.guideTarget = null;
-          wp = null;
-        }
-      });
+    let wp: { x: number; z: number; label: string; icon: string } | null = null;
+    big.onWaypoint = (p) => {
+      wp = p ? { x: p.x, z: p.z, label: p.label, icon: "📍" } : null;
+      events.guideTarget = wp;
+    };
+    big.waypoint = () => (wp && events.guideTarget === wp ? wp : null);
+    ctx.onFrame("afterNpcs", (f) => {
+      if (!wp) return;
+      if (events.guideTarget !== wp) {
+        wp = null;
+        return;
+      }
+      const p = f.state.player;
+      const id = f.state.interior?.id;
+      const at = id ? (doorOf(id) ?? doorOf(id.split(":")[0])) : null;
+      const x = at ? at.x : p.x,
+        z = at ? at.z : p.z;
+      if (Math.hypot(wp.x - x, wp.z - z) < ARRIVE_M) {
+        events.guideTarget = null;
+        wp = null;
+      }
+    });
 
-      big.hotspots = () => hopSpots(ctx.simWorld);
-      big.hopWhy = () => {
-        const busy = big.hopBusy();
-        if (busy) return busy;
-        const s = ctx.state();
-        const b = hopBlock(s);
-        if (!b) return null;
-        // the game clock runs a minute a second, so the wait in game minutes is the wait in seconds
-        return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s))}` : HOP_BLOCK_TEXT[b];
-      };
-      big.onHop = (h) => {
-        ctx.push({ type: "hop", id: h.id });
-        ctx.ui.toggleMap(false);
-        ctx.rig.snap();
-      };
-      mini.onTap = () => {
-        if (ctx.active() && !ctx.ui.overlayOpen()) ctx.ui.toggleMap(true);
-      };
+    big.hotspots = () => hopSpots(ctx.simWorld);
+    big.hopWhy = () => {
+      const busy = big.hopBusy();
+      if (busy) return busy;
+      const s = ctx.state();
+      const b = hopBlock(s);
+      if (!b) return null;
+      // the game clock runs a minute a second, so the wait in game minutes is the wait in seconds
+      return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s))}` : HOP_BLOCK_TEXT[b];
+    };
+    big.onHop = (h) => {
+      ctx.push({ type: "hop", id: h.id });
+      ctx.ui.toggleMap(false);
+      ctx.rig.snap();
+    };
+    mini.onTap = () => {
+      if (ctx.active() && !ctx.ui.overlayOpen()) ctx.ui.toggleMap(true);
+    };
 
-      // the palette follows the sky; never under an open big map, and the minimap cross-fades
-      const tiles = mapTiles(ctx.world);
-      ctx.onFrame("afterNpcs", (fr) => {
-        if (!fr.playing || big.isOpen) return;
-        const night = mapNight((((fr.state.time % 1440) + 1440) % 1440) / 60, weather.dayLen ?? 0);
-        if (night === tiles.night) return;
-        mini.crossFade();
-        tiles.setNight(night);
-      });
+    // the palette follows the sky; never under an open big map, and the minimap cross-fades
+    const tiles = mapTiles(ctx.world);
+    ctx.onFrame("afterNpcs", (fr) => {
+      if (!fr.playing || big.isOpen) return;
+      const night = mapNight((((fr.state.time % 1440) + 1440) % 1440) / 60, weather.dayLen ?? 0);
+      if (night === tiles.night) return;
+      mini.crossFade();
+      tiles.setNight(night);
+    });
 
-      ctx.debug("maps", {
-        big,
-        mini,
-        get hotspots() {
-          return big.hotspots();
-        },
-        /** each hotspot's landing now: free of solids and placed things, metres to the nearest vehicle, ground height */
-        landings: () =>
-          big.hotspots().map((h) => {
-            let car = Infinity;
-            for (const v of ctx.state().drive?.vehicles ?? []) car = Math.min(car, Math.hypot(v.x - h.x, v.z - h.z));
-            return { id: h.id, free: landingFree(ctx.simWorld, h.x, h.z), car, y: ctx.simWorld.heightAt(h.x, h.z) };
-          }),
-      });
-    },
+    ctx.debug("maps", {
+      big,
+      mini,
+      get hotspots() {
+        return big.hotspots();
+      },
+      /** each hotspot's landing now: free of solids and placed things, metres to the nearest vehicle, ground height */
+      landings: () =>
+        big.hotspots().map((h) => {
+          let car = Infinity;
+          for (const v of ctx.state().drive?.vehicles ?? []) car = Math.min(car, Math.hypot(v.x - h.x, v.z - h.z));
+          return { id: h.id, free: landingFree(ctx.simWorld, h.x, h.z), car, y: ctx.simWorld.heightAt(h.x, h.z) };
+        }),
+    });
   },
-);
+});

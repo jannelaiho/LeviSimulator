@@ -25,7 +25,6 @@ export const THINGS_ENABLED: boolean = true;
 export const JOIN_ENABLED: boolean = true;
 export const ROOFSTAIRS_ENABLED: boolean = true;
 export const ONEWHEEL_ENABLED: boolean = true;
-export const MAPREWORK_ENABLED: boolean = true;
 
 export const VOICE_ENABLED: boolean = true;
 export const LOOT_ENABLED: boolean = true;

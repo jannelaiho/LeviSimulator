@@ -3,8 +3,7 @@
  * in as you zoom, a button and key to centre on yourself, and a card for a tapped place that can set it as your
  * waypoint (the "Show on map" waypoint of src/events: beacon, map pin and edge arrow). A few hotspots, drawn as
  * diamonds, also offer a teleport (src/sim/hopSpots.ts, src/sim/hop.ts); the card says why when it is refused. The side panel keeps the
- * taxi, the meet-up ping, the arrow target and "Today in Levi". It keeps TrailMap's interface, so main.ts uses
- * either. The static base comes from the shared tiles; only the moving layer is redrawn while it is open.
+ * taxi, the meet-up ping, the arrow target and "Today in Levi". The static base comes from the shared tiles; only the moving layer is redrawn while it is open.
  */
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";

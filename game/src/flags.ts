@@ -29,4 +29,4 @@ export const SLOPE_SHAPES_ENABLED: boolean = true;
 /** Ski grabs held on Space in the air, and the camera swinging out on a big air (src/sim/tricks.ts). */
 export const TRICK_GRABS_ENABLED: boolean = true;
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
-export const RENDER_NEXT_ENABLED: boolean = false;
+export const RENDER_NEXT_ENABLED: boolean = true;

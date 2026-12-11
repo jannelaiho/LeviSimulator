@@ -156,6 +156,20 @@ if [ "$mode" = affected ]; then
 fi
 
 [ -n "$selection" ] || fail "no e2e tests were selected"
+# Two runs at once run a cloud container out of memory, so the build, the Worker and the suite wait for a machine-wide
+# runner slot. The selection is settled by now, so the run starts again under the lock with it as --tests.
+if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
+  if [ -z "${LEVI_E2E_RUNNERS:-}" ]; then
+    e2e_render=${E2E_RENDER:-}
+    [ -n "$e2e_render" ] || { [ "$(uname -s)" = Darwin ] && e2e_render=gpu || e2e_render=software; }
+    if [ "$e2e_render" = software ]; then LEVI_E2E_RUNNERS=1; else LEVI_E2E_RUNNERS=2; fi
+    export LEVI_E2E_RUNNERS
+  fi
+  set -- --tests "$selection" --workers "$workers" --port "$port"
+  [ -z "$output" ] || set -- "$@" --out "$output"
+  export LEVI_E2E_RUNNER_HELD=1
+  exec sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@"
+fi
 if ! node -e 'const net = require("node:net"); const server = net.createServer(); server.once("error", () => process.exit(1)); server.listen(Number(process.argv[1]), "127.0.0.1", () => server.close());' "$port"; then
   fail "port $port is already in use; choose another with --port"
 fi

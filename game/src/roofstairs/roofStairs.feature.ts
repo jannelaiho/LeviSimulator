@@ -1,10 +1,9 @@
 /**
  * Roof stairs and wall ladders: placed at load from the map data (plan.ts), made solid (solids.ts) and drawn
  * (view.ts). The climbing itself is the sim's (src/sim/climb.ts: CK.stair ramps, the CK.ladder act); this adds
- * only a short prompt at a ladder's foot. Off by default: ROOFSTAIRS_ENABLED.
+ * only a short prompt at a ladder's foot.
  */
 import { defineFeature } from "../features/context";
-import { ROOFSTAIRS_ENABLED } from "../flags";
 import { wallsOf } from "../npc/walls";
 import type { SimState } from "../sim";
 import { CK, type ClimbShape } from "../sim/climbShape";
@@ -28,49 +27,46 @@ declare module "../features/context" {
   }
 }
 
-export default defineFeature(
-  "roofStairs",
-  ROOFSTAIRS_ENABLED && {
-    mount(ctx) {
-      const w = ctx.world;
-      const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w), w.windows);
-      const solids = new RoofSolids(plan.list);
-      w.addSolids(solids);
-      const walls = wallsOf(w);
-      for (const o of solids.outlines) walls.addFootprint(o);
-      const q = solids.approaches;
-      for (let i = 0; i < q.length; i += 3) w.keepClear.capsule(q[i], q[i + 1], q[i], q[i + 1], q[i + 2]);
-      const view = new RoofStairsView(plan.list, w.meta.size / 2);
-      w.root.add(view.group);
-      ctx.onFrame("sky", () => view.update(ctx.camera));
-      ctx.onDispose(() => view.dispose());
+export default defineFeature("roofStairs", {
+  mount(ctx) {
+    const w = ctx.world;
+    const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w), w.windows);
+    const solids = new RoofSolids(plan.list);
+    w.addSolids(solids);
+    const walls = wallsOf(w);
+    for (const o of solids.outlines) walls.addFootprint(o);
+    const q = solids.approaches;
+    for (let i = 0; i < q.length; i += 3) w.keepClear.capsule(q[i], q[i + 1], q[i], q[i + 1], q[i + 2]);
+    const view = new RoofStairsView(plan.list, w.meta.size / 2);
+    w.root.add(view.group);
+    ctx.onFrame("sky", () => view.update(ctx.camera));
+    ctx.onDispose(() => view.dispose());
 
-      // "Space climb the ladder" at a ladder's foot, a few seconds each time you come to one
-      const near: ClimbShape[] = [];
-      let shownAt = -1;
-      let armed = true;
-      ctx.onPromptOverride((s: SimState) => {
-        const p = s.player;
-        if (s.interior || p.mode !== "walk" || p.clm || !p.grounded) return null;
-        const n = solids.climbShapes(p.x, p.z, PROMPT_RESET_M, near, 0);
-        let best = Infinity;
-        for (let i = 0; i < n; i++) {
-          const sh = near[i];
-          if (sh.ck !== CK.ladder || p.y > sh.base + 1) continue;
-          best = Math.min(best, Math.hypot(sh.x - p.x, sh.z - p.z));
-        }
-        if (best > PROMPT_RESET_M) armed = true;
-        if (best > PROMPT_NEAR) return null;
-        if (armed) {
-          armed = false;
-          shownAt = s.time;
-        }
-        return s.time - shownAt < PROMPT_S ? "<b>Space</b> climb the ladder" : null;
-      });
+    // "Space climb the ladder" at a ladder's foot, a few seconds each time you come to one
+    const near: ClimbShape[] = [];
+    let shownAt = -1;
+    let armed = true;
+    ctx.onPromptOverride((s: SimState) => {
+      const p = s.player;
+      if (s.interior || p.mode !== "walk" || p.clm || !p.grounded) return null;
+      const n = solids.climbShapes(p.x, p.z, PROMPT_RESET_M, near, 0);
+      let best = Infinity;
+      for (let i = 0; i < n; i++) {
+        const sh = near[i];
+        if (sh.ck !== CK.ladder || p.y > sh.base + 1) continue;
+        best = Math.min(best, Math.hypot(sh.x - p.x, sh.z - p.z));
+      }
+      if (best > PROMPT_RESET_M) armed = true;
+      if (best > PROMPT_NEAR) return null;
+      if (armed) {
+        armed = false;
+        shownAt = s.time;
+      }
+      return s.time - shownAt < PROMPT_S ? "<b>Space</b> climb the ladder" : null;
+    });
 
-      const handle: RoofStairs = { plan, solids, view };
-      ctx.debug("roofStairs", handle);
-      return handle;
-    },
+    const handle: RoofStairs = { plan, solids, view };
+    ctx.debug("roofStairs", handle);
+    return handle;
   },
-);
+});

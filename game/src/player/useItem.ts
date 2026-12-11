@@ -34,6 +34,8 @@ export interface UsePorts {
   throwStart(): boolean;
   /** let go of a wind-up (no-op when none is going) */
   throwEnd(): void;
+  /** a throw is winding up now */
+  winding(): boolean;
   swing(kind: "punch" | "haymaker"): void;
   fire(): void;
   /** fists are allowed here: outdoors, or a room where a fight is allowed */
@@ -135,10 +137,7 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
       else if (k?.kind === "smoke" && s.player.mode !== "lift") c.push({ type: "carry", cmd: { a: "drop", put: true } });
     },
     release: () => p.throwEnd(),
-    latches: (s) => {
-      const k = hands(s)?.kind;
-      return k === "drink" || k === "weapon" || k === "snowball";
-    },
+    latches: () => p.winding(),
   };
 
   const gun: ContextAction = {

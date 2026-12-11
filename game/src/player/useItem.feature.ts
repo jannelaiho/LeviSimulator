@@ -32,6 +32,7 @@ export default defineFeature(
           canThrow: () => throws.canThrow(),
           throwStart: () => throws.press(),
           throwEnd: () => throws.release(),
+          winding: () => throws.winding,
           swing: (kind) => void brawl.swing(kind),
           fire: () => void crime.guns.fireOnce(),
           fightOk: (s) => !s.interior || brawl.indoorOk,

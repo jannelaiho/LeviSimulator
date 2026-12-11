@@ -88,7 +88,6 @@ import { ToursGlue } from "./tours";
 import { TOURS_ENABLED } from "./flags";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
-import { RIDE_ENABLED } from "./flags";
 import { SledHill } from "./sledhill";
 import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join";
@@ -791,7 +790,7 @@ async function main(): Promise<void> {
                       ? "darts"
                       : "arm"
                   : null,
-          ride: !!ride?.riding,
+          ride: !!ride.riding,
           tour: tours?.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
           derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
           conga: conga.active,
@@ -880,23 +879,21 @@ async function main(): Promise<void> {
     : null;
   if (tours) phone.toursApp = tours.phoneApp();
   host.provide("tours", tours);
-  const ride = RIDE_ENABLED
-    ? new ReindeerRide({
-        scene,
-        world,
-        npcs,
-        net,
-        avatar,
-        commands,
-        getState: () => state,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        busy: () => !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
-        tours,
-        print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz),
-      })
-    : null;
-  crime.guns.busy = () => !!ride?.riding || ladderClimbing(state);
-  brawl.busy = () => !!ride?.riding || ladderClimbing(state);
+  const ride = new ReindeerRide({
+    scene,
+    world,
+    npcs,
+    net,
+    avatar,
+    commands,
+    getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    busy: () => !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+    tours,
+    print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz),
+  });
+  crime.guns.busy = () => !!ride.riding || ladderClimbing(state);
+  brawl.busy = () => !!ride.riding || ladderClimbing(state);
   impacts.ride = ride;
   host.provide("ride", ride);
   const sledHill = SLEDHILL_ENABLED
@@ -910,7 +907,7 @@ async function main(): Promise<void> {
         commands,
         getState: () => state,
         toast: (text, kind = "info") => hud.toast({ text, kind }),
-        busy: () => !!ride?.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+        busy: () => !!ride.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
       })
     : null;
   host.provide("sledHill", sledHill);
@@ -939,7 +936,7 @@ async function main(): Promise<void> {
     busy: () =>
       minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
         ? "finish the game first"
-        : ride?.riding || tours?.riding || sledHill?.riding || join.bus.riding
+        : ride.riding || tours?.riding || sledHill?.riding || join.bus.riding
           ? "hop off first"
           : null,
   });
@@ -948,7 +945,7 @@ async function main(): Promise<void> {
   map.hopBusy = () =>
     minigames.current || conga.active || snowball.fight.joined
       ? "finish the game first"
-      : ride?.riding || tours?.riding || sledHill?.riding || join.bus.riding
+      : ride.riding || tours?.riding || sledHill?.riding || join.bus.riding
         ? "hop off first"
         : null;
   const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
@@ -1273,14 +1270,14 @@ async function main(): Promise<void> {
         snowball.steer(input);
         crime.guns.steer(input);
         tours?.steer(state, input);
-        ride?.steer(state, input);
+        ride.steer(state, input);
         join.steer(input);
         if (brushHeld()) input.brush = true;
         host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
         tours?.tick(state, TICK);
         events.step(state, TICK);
-        ride?.tick(state, TICK);
+        ride.tick(state, TICK);
         footKnock?.tick(state, TICK);
         sledHill?.tick(state, TICK);
         join.tick(state, TICK);
@@ -1296,7 +1293,7 @@ async function main(): Promise<void> {
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);
       // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
-      if (n > 0 && !ride?.riding && !join.busy && !(CLIMB_ENABLED && climbBusy(state))) {
+      if (n > 0 && !ride.riding && !join.busy && !(CLIMB_ENABLED && climbBusy(state))) {
         const shoved = npcs.pushPlayer(
           p,
           n * TICK,
@@ -1377,7 +1374,7 @@ async function main(): Promise<void> {
     }
     host.frame("pose", frameInfo);
     tours?.pose(avatar.root, pos);
-    ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
+    ride.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
     sledHill?.frame(avatar.root, pos, paused ? 0 : dt);
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state);
@@ -1406,7 +1403,7 @@ async function main(): Promise<void> {
     socialX?.update(dt, state, paused || !playing);
     minigames.update(paused ? 0 : dt, state, camera.position);
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked))
-      rig.update(pos.x, pos.y + (ride?.camLift() ?? 0) + (join.camLift() ?? 0), pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
+      rig.update(pos.x, pos.y + (ride.camLift() ?? 0) + (join.camLift() ?? 0), pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
     weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k));
     const skyHour = worldClock.skyHour(hourOfDay(state), dt);

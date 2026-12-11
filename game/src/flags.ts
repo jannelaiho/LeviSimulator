@@ -22,7 +22,6 @@ export const ONEWHEEL_ENABLED: boolean = true;
 
 export const SLEDHILL_ENABLED: boolean = true;
 export const TOURS_ENABLED: boolean = true;
-export const RIDE_ENABLED: boolean = true;
 export const CLIMB_ENABLED: boolean = true;
 /** Cross-country skiing: rental items, tracks, XC movement, NPCs, wire bits (src/sim/xcTrack.ts). */
 export const XC_ENABLED: boolean = true;

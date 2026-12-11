@@ -16,7 +16,6 @@ import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SLEDHILL_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
-import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
@@ -234,7 +233,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Free (mostly)",
     how: "E mount · W walk · Shift gallop · S whoa · Q pat",
-    on: RIDE_ENABLED,
     at: (c) => c.tourSpot("reindeer"),
     done: (c) => c.pb("town.reindeer") || c.seen("ride:off"),
   },

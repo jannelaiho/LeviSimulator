@@ -143,8 +143,12 @@ if [ "$mode" = affected ]; then
       fi
       ;;
     NONE)
-      # test:affected answers NONE only when no game code changed (it adds the smoke set to any code change).
-      printf '%s\n' "e2e: no game code changed, so no browser test is needed"
+      # With the smoke set on, test:affected answers NONE only when no game code changed (any code change adds smoke).
+      if [ "$smoke" = true ]; then
+        printf '%s\n' "e2e: no game code changed, so no browser test is needed"
+      else
+        printf '%s\n' "e2e: no browser tests selected for the review delta"
+      fi
       exit 0
       ;;
     *)

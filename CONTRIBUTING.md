@@ -75,7 +75,8 @@ secret: a classic token with the `project` scope, and while the repository is pr
 3. Keep the change focused: one fix or feature per pull request.
 4. Follow the [coding conventions](CONVENTIONS.md).
 5. Before opening the pull request, run `npm run test:pr` from `game/`. It runs T0, the affected end-to-end
-   tests and the smoke set once for the pull request. Start it while independent review is in progress.
+   tests and the smoke set once for the pull request (a change outside the game runs only the checks it can
+   affect). Start it while independent review is in progress.
    The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
    in fresh worktrees; this requires network access.
 6. A code change after the passing run invalidates T1. For a blocking review fix, run

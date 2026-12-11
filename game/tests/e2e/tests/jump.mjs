@@ -1,5 +1,6 @@
-// The charged jump (src/sim/jumpCharge.ts): on foot and on skis, holding Space crouches and jumps once when it is let go.
-// A tap is the plain hop; a long hold reaches the cap and stays there; holding never jumps by itself, not even
+// The charged jump (src/sim/jumpCharge.ts) through the real keyboard: holding Space crouches and never jumps by itself,
+// not even on key repeat; letting go jumps once at the cap, on foot and on skis; a blur or Help opened mid-hold drops
+// it. tests/jump-unit.mjs proves the rest of the rules (tap level, hold lengths, the cap, mode changes).
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, simWait, until, watchErrors } from "../lib.mjs";
 
@@ -11,9 +12,7 @@ await boot(page);
 await page.evaluate(() => window.__levi.timeScale(4));
 const wait = (ms) => simWait(page, ms / 1000);
 
-const TAP_WALK = 0.528;
 const CAP_WALK = 0.95;
-const TAP_SKI = 0.69;
 const CAP_SKI = 1.16;
 const NEAR = 0.07;
 
@@ -88,48 +87,6 @@ const stopRec = () =>
 const landed = () => until(page, () => window.__levi.state.player.grounded, null, 5000);
 const fmt = (r) => `[${r.jumps.map((j) => `${j.t} ms ${j.apex.toFixed(3)} m`).join(", ")}]`;
 
-/** hold Space for `ms` (0 = a plain tap), let go, wait for the landing; the jumps seen from the press on */
-async function hold(ms) {
-  await settle();
-  await rec();
-  if (ms) {
-    await page.keyboard.down("Space");
-    await wait(ms);
-    const during = (await page.evaluate(() => window.__jrec.jumps.length)) | 0;
-    await page.keyboard.up("Space");
-    await wait(200);
-    await landed();
-    await wait(400);
-    return { ...(await stopRec()), during };
-  }
-  await page.keyboard.press("Space");
-  await wait(200);
-  await landed();
-  await wait(400);
-  return { ...(await stopRec()), during: 0 };
-}
-
-async function heights(where, tap, cap) {
-  let r = await hold(0);
-  console.log(`${where} tap: ${fmt(r)}`);
-  check(r.jumps.length === 1 && Math.abs(r.jumps[0].apex - tap) < NEAR, `${where}: a tap jumps once, ${r.jumps[0]?.apex.toFixed(2)} m (plain jump ${tap} m)`);
-  r = await hold(1000);
-  console.log(`${where} hold 1 s: ${fmt(r)} (during the hold ${r.during})`);
-  check(r.during === 0, `${where}: holding Space 1 s does not jump`);
-  check(
-    r.jumps.length === 1 && Math.abs(r.jumps[0].apex - cap) < NEAR,
-    `${where}: let go after 1 s, one jump at the cap, ${r.jumps[0]?.apex.toFixed(2)} m (cap ${cap} m)`,
-  );
-  r = await hold(3000);
-  console.log(`${where} hold 3 s: ${fmt(r)} (during the hold ${r.during})`);
-  check(r.during === 0, `${where}: holding Space 3 s does not jump`);
-  check(
-    r.jumps.length === 1 && Math.abs(r.jumps[0].apex - cap) < NEAR,
-    `${where}: let go after 3 s, exactly one jump, still at the cap (${r.jumps[0]?.apex.toFixed(2)} m)`,
-  );
-  return r;
-}
-
 await settle();
 await rec();
 await page.keyboard.down("Space");
@@ -146,8 +103,7 @@ await shot(page, "apex-full");
 await landed();
 r = await stopRec();
 check(r.jumps.length === 1, `on foot: letting go after 2 s jumps exactly once (${fmt(r)})`);
-
-await heights("on foot", TAP_WALK, CAP_WALK);
+check(Math.abs((r.jumps[0]?.apex ?? 0) - CAP_WALK) < NEAR, `on foot: the jump reaches the cap, ${r.jumps[0]?.apex.toFixed(2)} m (cap ${CAP_WALK} m)`);
 
 await settle();
 await rec();
@@ -162,21 +118,6 @@ await wait(200);
 await landed();
 r = await stopRec();
 check(dur === 0 && r.jumps.length === 1, `key repeat while held: no jump during the hold, one on letting go (${dur}, ${r.jumps.length})`);
-
-await settle();
-await rec();
-await page.keyboard.press("Space");
-await until(page, () => !window.__levi.state.player.grounded, null, 3000);
-await page.keyboard.down("Space");
-await landed();
-await wait(1500);
-const through = (await page.evaluate(() => window.__jrec.jumps.length)) | 0;
-await page.keyboard.up("Space");
-await wait(300);
-await landed();
-r = await stopRec();
-console.log(`held through a landing: ${fmt(r)}`);
-check(through === 1, `Space pressed in the air and held through the landing: no second jump while held (${through} jump)`);
 
 await settle();
 await rec();
@@ -212,6 +153,7 @@ await page.evaluate(() => {
 if (check(!!(await until(page, () => window.__levi.state.player.mode === "ski", null, 5000)), "skis on")) {
   mode = "ski";
   await settle();
+  await rec();
   await page.keyboard.down("Space");
   await wait(1000);
   const tuck = await page.evaluate(() => !!window.__levi.state.player.jumpCharge && window.__levi.state.player.grounded);
@@ -220,7 +162,12 @@ if (check(!!(await until(page, () => window.__levi.state.player.mode === "ski", 
   await page.keyboard.up("Space");
   await until(page, () => !window.__levi.state.player.grounded, null, 3000);
   await landed();
-  await heights("on skis", TAP_SKI, CAP_SKI);
+  await wait(400);
+  r = await stopRec();
+  check(
+    r.jumps.length === 1 && Math.abs(r.jumps[0].apex - CAP_SKI) < NEAR,
+    `on skis: letting go after 1 s jumps once at the cap, ${r.jumps[0]?.apex.toFixed(2)} m (cap ${CAP_SKI} m)`,
+  );
 }
 
 checkNoErrors("jump", page);

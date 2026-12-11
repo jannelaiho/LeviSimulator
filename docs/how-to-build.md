@@ -1,14 +1,14 @@
-# How to build a map-based multiplayer browser game with AI agents
+# How to build a multiplayer browser game set in a real place, with AI agents
 
 December 2026 · Based on the Levi Simulator project.
 
 ## What this guide is
 
-You can build a large, real-world, multiplayer 3D browser game mostly with AI coding agents, on free hosting, if you set up the codebase and the workflow so agents can work in parallel without breaking each other. This guide shows how, using Levi Simulator as the worked example.
+You can build a large multiplayer 3D browser game set in any real place, mostly with AI coding agents and on free hosting. The place comes from open elevation and map data, so you choose it with a few settings: a centre point, an area size and a map projection. This guide shows the whole recipe, and you can swap in your own town, mountain, island or city.
 
-Levi Simulator is a comedic multiplayer game set in a real ski resort village in Finnish Lapland. The fell, pistes, lifts, roads and buildings come from open map and elevation data. The bars, brands and characters are made-up parodies. Players ski, drive, party, do quests and chat in shared rooms, on desktop or phone.
+The worked example throughout is Levi Simulator, a comedic multiplayer game set in a ski resort village in Finnish Lapland. Its fell, pistes, lifts, roads and buildings come from open data; its bars, brands and characters are made-up parodies. Where the guide quotes a number or a file name, it comes from that project, and the section "Choose your place" says what to change for yours.
 
-By December 2026 the client was about 196,000 lines of TypeScript, the server about 20,000, with 77 unit test files and about 65 end-to-end browser tests. On a busy day the agent pipeline merged 45 pull requests and shipped four releases, with one person setting direction.
+For scale: by December 2026 that client was about 196,000 lines of TypeScript and the server about 20,000, with 77 unit test files and about 65 browser tests. On a busy day the agent pipeline merged 45 pull requests and shipped four releases, with one person setting direction.
 
 The guide has two halves:
 
@@ -16,6 +16,60 @@ The guide has two halves:
 - **The process:** how a coordinator agent and many parallel agent threads build it, and the guard rails that keep `main` releasable.
 
 Each part ends with what went wrong and what to copy.
+
+## Choose your place
+
+Put every place-specific setting in one config file that the map pipeline and the game both read. Changing the location is then a config edit and a rebuild, not a code change. (Levi Simulator keeps these in a small `area.py` plus constants in its build script; one file is the better pattern.)
+
+```json
+{
+  "name": "Levi",
+  "crs": "EPSG:3067",
+  "centre": [409000, 7521000],
+  "rawSize": 6400,
+  "playSize": 5400,
+  "heightGrid": 1025,
+  "textureSize": 4096,
+  "latitude": 67.8,
+  "timezone": "Europe/Helsinki",
+  "osm": ["piste:type", "aerialway", "building", "highway", "natural=water", "amenity", "tourism"],
+  "attribution": ["Elevation and orthophoto: national mapping agency, CC BY 4.0", "Map data: OpenStreetMap contributors, ODbL"]
+}
+```
+
+| Setting | What it controls | How to pick it |
+| --- | --- | --- |
+| `crs` | The metric map projection | A national grid if your country has one, otherwise the UTM zone of the place. One unit must be one metre |
+| `centre` | Game origin (0, 0) in that projection | The middle of the action: the village square, the top lift, the harbour |
+| `rawSize`, `playSize` (m) | Area downloaded, and area players can reach | 3 to 8 km across keeps phone memory sane. Download a margin around the playable area for the horizon |
+| `heightGrid` | Height samples per side | 2^n + 1 (513, 1025, 2049). Aim for 4 to 6 m between samples; 1025 over 5.4 km is about 5.3 m |
+| `textureSize` (px) | Ground texture painted from photos and features | 4096 is the safe maximum for phones |
+| `latitude`, `timezone` | Sun position, day length, seasons | From the centre point. Far north or south gives polar day and night for free |
+| `osm` | Which OpenStreetMap features to pull | Choose by theme (table below) |
+| `attribution` | Credits shown in game and README | Copy each source's required wording |
+
+With a projected grid, game coordinates are an offset from the centre. Levi uses `x = E − 409000` and `z = 7521000 − N` (east is +x, north is −z, as three.js expects). Write the formula into your agent rules; agents get axes wrong otherwise.
+
+### Where the data comes from
+
+| Need | Works anywhere | Better where available |
+| --- | --- | --- |
+| Elevation | Copernicus DEM GLO-30 (30 m) | National lidar elevation models at 1 to 2 m (Levi used Finland's 2 m model) |
+| Ground photos | Sentinel-2 imagery (10 m) | National orthophotos at 0.5 to 2 m |
+| Roads, buildings, paths, lifts, water | OpenStreetMap via the Overpass API | Local open data for building heights |
+
+Check each source's licence before you start and plan the credit line. Some national services are rate-limited or need an API key: fetch once and keep the files.
+
+### Pick features by theme
+
+| Theme | OpenStreetMap tags worth pulling | Gameplay they enable |
+| --- | --- | --- |
+| Ski resort | `piste:type`, `aerialway`, `building`, `highway` | Skiing runs, lifts, apres-ski venues |
+| Town or city | `highway`, `building`, `amenity`, `shop`, `railway`, `public_transport` | Driving, walking, shops, transit |
+| Coast or island | `natural=coastline`, `natural=beach`, `harbour`, `man_made=pier` | Boats, swimming, fishing |
+| Hiking or national park | `highway=path`, `tourism=viewpoint`, `natural=peak`, `waterway` | Trails, viewpoints, camping |
+
+The rest of the guide is the same for any place: only the theme's features and the gameplay built on them change.
 
 ## Tech stack and architecture
 
@@ -49,17 +103,18 @@ The project investigated porting to Unity and stayed on three.js. A Unity web bu
 
 Fetch the open data once, keep it out of git, and commit only the small game-ready files a pipeline makes from it. Contributors and agents then never need the raw data or the data provider's API.
 
-1. **Pick an area and a projection.** Levi uses a 6.4 km square in the national metric grid (ETRS-TM35FIN, EPSG:3067), so one unit is one metre. Game coordinates are an offset: `x = E − 409000`, `z = 7521000 − N`. Write this formula into your agent rules; agents get axes wrong otherwise.
-2. **Fetch once.** A 2 m elevation model and orthophotos came from the national mapping agency (CC BY 4.0); pistes, lifts, roads and buildings from OpenStreetMap (ODbL). The raw files live in an ignored `data/raw/` folder. Agents are forbidden from calling the mapping API again.
-3. **Build game data.** `build_world.py` (numpy, Pillow, pyproj) crops to a 5.4 km playable square and writes: a 1025 × 1025 height grid as 16-bit integers (2 MB), a 4096 px terrain texture painted from photos and map features, a forest mask, and a `features.json` of roads, pistes, lifts and buildings with stable ids. A `meta.json` records size, height range and attribution.
-4. **Commit the output, never edit it by hand.** To change the world, change the script and rebuild.
-5. **Ground height includes the roads.** One `heightAt(x, z)` function returns the drawn surface, including flattened road beds. Everything stands on it, with no extra offsets.
-6. **Credit the data in the game and README.** Both licences require attribution.
+1. **Fetch once.** Small scripts download the elevation model, ground photos and OpenStreetMap features for the config's area into an ignored `data/raw/` folder. Agents are then forbidden from calling rate-limited or keyed services again; rebuilding from `data/raw/` is fine.
+2. **Build game data.** One script (Python with numpy, Pillow and pyproj) reads the config and writes: the height grid as 16-bit integers (1025 × 1025 is 2 MB), a ground texture painted from the photos and map features, a forest or land-cover mask, and a `features.json` of roads, paths, buildings and theme features with stable ids. A `meta.json` records the size, height range and attribution, and the game reads it at start-up.
+3. **Commit the output, never edit it by hand.** To change the world, change the config or the script and rebuild.
+4. **Ground height includes the roads.** One `heightAt(x, z)` function returns the drawn surface, including flattened road beds. Everything stands on it, with no extra offsets.
+5. **Ids are stable.** Saves and other players refer to venues, routes and spawn points by id. Append new ones; never renumber.
+6. **Credit the data in the game and README,** using the config's attribution lines.
 
 Tips:
 
-- Real places make a game feel alive, but keep businesses, brands and people fictional parodies. Real street names, piste numbers and place names are geography and fine.
+- Real places make a game feel alive, but keep businesses, brands and people fictional parodies. Street names, route numbers and place names are geography and fine.
 - A reference photo is for shapes and colours only.
+- OpenStreetMap coverage varies: check the area on the map first, and fill gaps with hand-placed data in a separate file the pipeline merges, never by editing the output.
 - Generated world data is a big shared input. Any change to it should trigger broader tests (see Testing).
 
 ## Multiplayer on Cloudflare Workers
@@ -210,8 +265,8 @@ More lessons:
 
 ## Starter checklist for your own game
 
-- [ ] Pick a place with open elevation and map data; check both licences and plan the attribution.
-- [ ] Fetch the raw data once into an ignored folder; write a pipeline that commits small game-ready files.
+- [ ] Pick a place and a theme; check OpenStreetMap coverage and the elevation source's licence; write the place config (projection, centre, sizes, latitude, features to pull, attribution).
+- [ ] Fetch the raw data once into an ignored folder; write a pipeline that reads the config and commits small game-ready files.
 - [ ] Set up three.js + TypeScript (strict) + Vite + a formatter and linter; one `npm ci` must be enough to build and test.
 - [ ] Split simulation (plain data, fixed tick, commands) from rendering from day one.
 - [ ] Add a self-registering feature system and a single `flags.ts` with build-time overrides.

@@ -207,7 +207,7 @@ export class BrawlGlue {
     dz /= d;
     const md = move ? MOVES[move] : null;
     let strength = md && !weapon ? md.strength : pvpStrength(kind, weapon);
-    // they blocked or slipped our blow a moment ago and hit back while we were open: a counter
+    // their guard met our blow a moment ago and they hit back while we were open: a counter
     const countered = !!md && !weapon && attacker >= 0 && (this.exposedTo.get(attacker) ?? 0) > performance.now();
     if (countered) {
       this.exposedTo.delete(attacker);

@@ -38,9 +38,10 @@ case "$*" in
   'api repos/{owner}/{repo} --jq .full_name') echo upstream/project ;;
   'api repos/upstream/project/pulls/42')
     jq -n --arg sha "$TEST_SHA" \
-      '{state:"open",body:"Closes #7\nRelated to #8, fixes #9",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+      '{state:"open",body:"Closes: #7\nRelated to #8, fixes #9, still unresolved #10",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
   'api repos/upstream/project/issues/7 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
+  'api repos/upstream/project/issues/10 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api -X PATCH repos/upstream/project/issues/'*) printf '%s\n' "$*" >>"$CLOSED" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"src/example.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits')

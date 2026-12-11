@@ -2,6 +2,7 @@
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
+import { typesIntoField } from "../ui/typing";
 
 export class Controls {
   private keys = new Set<string>();
@@ -28,6 +29,7 @@ export class Controls {
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", (e) => {
+      if (typesIntoField(e)) return;
       // Tab must never reach the browser (it moves focus to the address bar), repeats included
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;

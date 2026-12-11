@@ -558,7 +558,7 @@ export class Phone {
     };
     body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
     body.querySelector(".ph-status")!.addEventListener("click", statusClick);
-    const input = body.querySelector("input")!;
+    const input = body.querySelector<HTMLInputElement>(".ph-in input")!;
     input.value = this.taxiFilter;
     this.guardInput(input, () => {
       const first = body.querySelector<HTMLButtonElement>(".ph-list button:not([disabled])");
@@ -697,7 +697,8 @@ export class Phone {
     const cl = body.querySelector<HTMLElement>(".ph-calls");
     if (cl) this.calls?.(cl);
     body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
-    const input = body.querySelector("input")!;
+    // the calls list above has its own inputs (Do not disturb)
+    const input = body.querySelector<HTMLInputElement>(".ph-in input")!;
     const send = () => {
       const t = input.value.trim();
       input.value = "";
@@ -747,6 +748,7 @@ export class Phone {
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") return;
       e.stopPropagation();
+      if (e.key === "Tab") e.preventDefault(); // focus stays in the field, so the next letters still type
       if (e.key === "Enter") {
         e.preventDefault();
         onEnter();

@@ -2,7 +2,7 @@
 // the front slope; the watcher opens the webcams with C, sees that player on the Eturinne camera (and the count in
 // its list), and the player never hears of the watcher. Every camera stands above the ground, the NPCs move while
 // watching, number keys and the arrows switch cameras, Esc goes back to the title as it was, and the same page then
-// plays normally and is seen by the other player.
+// plays normally and is seen by the other player; quit to the title, it can watch again without being moved.
 import { chromium } from "playwright";
 import {
   BASE,
@@ -118,6 +118,21 @@ try {
   await startNew(W);
   check(await skipIntro(W), "the watcher can start a trip afterwards");
   check(!!(await until(A, () => window.__leviNet.remotes.map.size === 1, null, 30000)), "the player sees the former watcher arrive");
+
+  // a player who quits to the title stays in the room; watching from there must not carry them from pole to pole
+  await W.evaluate(() => window.__leviProfiles.onQuit());
+  check(!!(await until(W, () => !!document.querySelector(".title.show"), null, 10000)), "quit to the title");
+  const stood = await until(A, () => [...window.__leviNet.remotes.map.values()][0]?.cur, null, 10000);
+  await W.keyboard.press("KeyC");
+  check(
+    !!(await until(W, () => window.__leviNet.watching && !!document.querySelector(".webcam.show"), null, 10000)),
+    "a player back on the title can watch too",
+  );
+  await W.keyboard.press("Digit8");
+  await W.waitForTimeout(3000);
+  const now = await A.evaluate(() => [...window.__leviNet.remotes.map.values()][0]?.cur);
+  check(!!stood && !!now && Math.hypot(now.x - stood.x, now.z - stood.z) < 1, "the others see them stand where the trip ended, not under the camera");
+  await W.keyboard.press("Escape");
   checkNoErrors("watcher", W);
   checkNoErrors("player", A);
 } catch (e) {

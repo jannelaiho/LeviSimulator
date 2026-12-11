@@ -7,7 +7,7 @@
  * the NPCs fill the world around the player, and the avatar is hidden while it stands there.
  */
 import type * as THREE from "three";
-import type { SimState } from "../sim";
+import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import { tempC } from "../sim/pee";
 import { TIME_SCALE } from "../sim/state";
@@ -34,6 +34,8 @@ export interface WebcamDeps {
   rig: CameraRig;
   heightAt: (x: number, z: number) => number;
   state: () => SimState;
+  /** the sim's command queue: nothing the NPCs do to the hidden player may wait in it for the next trip */
+  commands: Command[];
   /** hide / bring back the title screen */
   leaveTitle: () => void;
   backToTitle: () => void;
@@ -193,6 +195,9 @@ export class Webcams {
   /** "afterVehicles": the world clock runs (online it is the room's), and Auto moves on */
   tick(dt: number): void {
     if (!this.active) return;
+    // a bear, a moose or a patrol may still "hit" the hidden player under the pole: the paused sim never applies
+    // it, and the next trip must not start with it
+    if (this.d.commands.length) this.d.commands.length = 0;
     const s = this.d.state();
     const net = this.d.net;
     if (net.client.isOnline) this.d.worldClock.sync(s, net.remotes.serverNow(), true);

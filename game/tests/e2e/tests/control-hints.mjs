@@ -1,11 +1,11 @@
 // The movement guide follows the current mode and gets out of the way; a rented snowboard is drawn where it is.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page);
-if (!(await page.$(".context-guide"))) await skipFlagOff(browser, "CONTEXT_HINTS");
+check(!!(await page.$(".context-guide")), "the movement guide is on the screen");
 
 check(
   !!(await until(

@@ -35,4 +35,4 @@ export const MEGA_JUMPS_ENABLED: boolean = true;
 /** Slope webcams: watch the village and the slopes live from the title screen, without playing (src/webcams). */
 export const WEBCAMS_ENABLED: boolean = true;
 /** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
-export const ENCOUNTERS_ENABLED: boolean = false;
+export const ENCOUNTERS_ENABLED: boolean = true;

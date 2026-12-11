@@ -72,13 +72,15 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
   const glacier = lift("lift1101784316");
   const front = f.spawns.find((s) => s.id === "frontslope");
-  if (glacier && front) {
+  const express = lift("lift50918631");
+  const north = lift("lift23483657");
+  // the whole front slope, from below the lift bottoms looking straight up the North chair's line (piste N.1)
+  if (north) add("village", "front", along(north[0], north[1], -110, -20), 24, along(north[0], north[1], 170), 0, 50, 0.14);
+  else if (glacier && front) {
     const base: P = [front.x, front.z];
     add("village", "front", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
   }
   // the busy lift bottoms beside the front slope, close and low enough to see who stands in the queue
-  const express = lift("lift50918631");
-  const north = lift("lift23483657");
   if (express && north) {
     const foot: P = [(express[0][0] + north[0][0]) / 2, (express[0][1] + north[0][1]) / 2];
     add("village", "liftBase", along(foot, express[1], -38, 10), 8, foot, 1.5, 54, 0.1);

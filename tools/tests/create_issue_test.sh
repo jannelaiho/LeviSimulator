@@ -21,7 +21,10 @@ case "$1 $2" in
   "project item-add")
     ;;
   "api -X")
-    printf '%s\n' "$GH_SET_TO"
+    case "$*" in
+      *assignees*) printf '%s\n' "${GH_ASSIGNED-tester}" ;;
+      *) printf '%s\n' "$GH_SET_TO" ;;
+    esac
     ;;
   *)
     exit 99
@@ -65,6 +68,10 @@ export GH_SET_TO=Medium
 output=$(cd "$repo_root" && sh tools/create_issue.sh --confirm --type Bug --priority medium --title "Under sh" --assignee @me)
 [[ "$output" == *"Assigned to tester"* ]]
 grep -Fq -- 'api -X POST repos/{owner}/{repo}/issues/999/assignees -f assignees[]=tester' "$GH_CALLS"
+if (cd "$repo_root" && GH_ASSIGNED= tools/create_issue.sh --confirm --type Bug --priority medium --title "Not assignable" --assignee nobody) >/dev/null 2>&1; then
+  printf '%s\n' "FAIL an assignee GitHub left out was reported as assigned" >&2
+  exit 1
+fi
 
 export GH_SET_TO=High
 if (cd "$repo_root" && tools/set_priority.sh --confirm 5 low) >/dev/null 2>&1; then

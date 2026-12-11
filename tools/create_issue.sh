@@ -135,7 +135,10 @@ fi
 printf 'Created %s issue with %s priority: %s\n' "$issue_type" "$priority" "$issue_url"
 
 if [[ -n "$assignee" ]]; then
-  gh api -X POST "repos/{owner}/{repo}/issues/${issue_url##*/}/assignees" -f "assignees[]=$assignee" >/dev/null ||
+  # GitHub answers 201 and leaves out a login it cannot assign, so check the assignees it returns.
+  assigned=$(gh api -X POST "repos/{owner}/{repo}/issues/${issue_url##*/}/assignees" -f "assignees[]=$assignee" \
+    --jq '.assignees[].login') || assigned=""
+  grep -qixF -- "$assignee" <<<"$assigned" ||
     fail "created $issue_url but could not assign it to $assignee; assign it there, do not file it again"
   printf 'Assigned to %s\n' "$assignee"
 fi

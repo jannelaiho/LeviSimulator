@@ -9,6 +9,10 @@ on:
   # pull_request_target so pull requests from forks get the secret; this workflow never checks out or runs their code.
   pull_request_target:
     types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
+  # Merges push main with the built-in token, which starts no other workflow, so look again when one finishes.
+  workflow_run:
+    workflows: ["Merge when ready"]
+    types: [completed]
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -18,7 +22,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: board-status
+  group: board-status-${{ github.event.issue.number || github.event.pull_request.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:

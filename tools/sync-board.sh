@@ -7,7 +7,7 @@
 #   tools/sync-board.sh sweep     sync every open issue and every issue on the board
 #
 # Rules: closed -> Done; open with an open pull request that closes it -> In Review; open and assigned ->
-# In Progress; otherwise Todo. An open issue never moves backwards, except out of Done (it was reopened).
+# In Progress; otherwise Todo. The board follows the issue both ways (a closed unmerged pull request sends it back).
 set -euo pipefail
 
 owner=${PROJECT_OWNER:-jannelaiho}
@@ -27,13 +27,12 @@ opt() { jq -r --arg n "$1" '.data.user.projectV2.field.options[]|select(.name==$
 for s in Todo "In Progress" "In Review" Done; do
   [ -n "$(opt "$s")" ] || { echo "::error::The project has no $s status."; exit 1; }
 done
-rank() { case "$1" in "In Progress") echo 1 ;; "In Review") echo 2 ;; Done) echo 4 ;; *) echo 0 ;; esac; }
 
 # Numbers of open issues that an open pull request closes.
 reviewing=$(gh api graphql --paginate -f o="$repo_owner" -f r="$repo_name" -f query='
   query($o:String!,$r:String!,$endCursor:String){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50,after:$endCursor){
-    pageInfo{hasNextPage endCursor} nodes{closingIssuesReferences(first:20){nodes{number}}}}}}' \
-  --jq '.data.repository.pullRequests.nodes[].closingIssuesReferences.nodes[].number' | sort -u)
+    pageInfo{hasNextPage endCursor} nodes{isDraft closingIssuesReferences(first:20){nodes{number repository{nameWithOwner}}}}}}}' |
+  jq -r --arg r "$repo" '.data.repository.pullRequests.nodes[]|select(.isDraft|not)|.closingIssuesReferences.nodes[]|select(.repository.nameWithOwner==$r)|.number' | sort -u)
 
 # apply NUMBER NODE_ID STATE ASSIGNEES ITEM_ID CURRENT_STATUS
 apply() {
@@ -49,10 +48,6 @@ apply() {
       --jq '.data.addProjectV2ItemById.item.id')
     current=""
     echo "#$num: added to the board."
-  fi
-  if [ "$state" = OPEN ] && [ "$current" != Done ] && [ "$(rank "$want")" -le "$(rank "$current")" ] && [ -n "$current" ]; then
-    echo "#$num: $current stays."
-    return
   fi
   if [ "$current" = "$want" ]; then echo "#$num: already $want."; return; fi
   gh api graphql -f p="$project_id" -f it="$item" -f f="$field_id" -f o="$(opt "$want")" -f query='
@@ -73,6 +68,13 @@ sync_issue() {
     "$(jq -r '.id // ""' <<<"$item")" "$(jq -r '.fieldValueByName.name // ""' <<<"$item")"
 }
 
+# Reads issue numbers on stdin; one failing issue does not stop the rest, but the run still ends red.
+each_issue() {
+  local n failed=0
+  while read -r n; do sync_issue "$n" || { echo "::warning::#$n failed"; failed=1; }; done
+  [ "$failed" = 0 ]
+}
+
 case "$mode" in
   issue)
     [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: $0 issue NUMBER" >&2; exit 2; }
@@ -80,15 +82,15 @@ case "$mode" in
   pr)
     [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: $0 pr NUMBER" >&2; exit 2; }
     gh api graphql -f o="$repo_owner" -f r="$repo_name" -F n="$2" -f query='
-      query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){closingIssuesReferences(first:20){nodes{number}}}}}' \
-      --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].number' |
-    while read -r n; do sync_issue "$n"; done ;;
+      query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){closingIssuesReferences(first:20){nodes{number repository{nameWithOwner}}}}}}' |
+    jq -r --arg r "$repo" '.data.repository.pullRequest.closingIssuesReferences.nodes[]|select(.repository.nameWithOwner==$r)|.number' |
+    each_issue ;;
   sweep)
     # Every issue of the repository (open ones always; closed ones only when they are on the board), so nothing drifts.
     gh api graphql --paginate -f o="$repo_owner" -f r="$repo_name" -f query='
       query($o:String!,$r:String!,$endCursor:String){repository(owner:$o,name:$r){issues(first:100,after:$endCursor,orderBy:{field:UPDATED_AT,direction:DESC}){
         pageInfo{hasNextPage endCursor} nodes{number state projectItems(first:1){totalCount}}}}}' \
       --jq '.data.repository.issues.nodes[]|select(.state=="OPEN" or .projectItems.totalCount>0)|.number' |
-    while read -r n; do sync_issue "$n"; done ;;
+    each_issue ;;
   *) echo "usage: $0 issue NUMBER | pr NUMBER | sweep" >&2; exit 2 ;;
 esac

@@ -79,7 +79,7 @@ run again alone follow as `; flaky: <names>`; they count as passed and do not fa
 
 | All time limits times n | | `E2E_SLOW` | `1` |
 | WebGL on the GPU or in software | | `E2E_RENDER` | `gpu` on macOS, `software` elsewhere |
-| Draw every frame of a logic test in software WebGL | | `E2E_DRAW=all` | off: only the first frames, screenshots and phone photos are drawn |
+| Draw every frame of a logic test in software WebGL | | `E2E_DRAW=all` | off: only screenshots and phone photos are drawn |
 | Low graphics for every test | | `E2E_LOWGFX=1` | off (only the logic tests) |
 | No audio device (null sink) | | `E2E_AUDIO=null` | off |
 | Run a test that failed in the pool once more, alone, after the pool | | `E2E_RETRY` | `1` (`0`: no second run) |
@@ -222,10 +222,10 @@ The software-rendering settings are still here for a machine without a GPU (slow
 
 - `E2E_RENDER=software`: Chromium draws WebGL with SwiftShader (`--use-angle=swiftshader
   --enable-unsafe-swiftshader`); every Chromium page then gets a device pixel ratio of 0.5 (`E2E_SCALE`).
-- A logic test (`low` in the job list) in software WebGL draws only its first three frames, the frame each `shot()`
-  shows and the frame a phone photo copies; the rest of the frames run everything but the draw. Drawing is about 90% of
-  a frame there, so this makes the simulation several times faster (a 4-core cloud container: 0.3 → 2-7 frames a
-  second). `E2E_DRAW=all` draws every frame. Visual (`full`) tests draw every frame unless `E2E_LOWGFX=1` makes them logic tests.
+- A logic test (`low` in the job list) in software WebGL draws only the frame each `shot()` shows and the frame a
+  phone photo copies; every other frame, the title screen included, runs everything but the draw. Drawing is about 90%
+  of a frame there, so this makes the simulation several times faster (a 4-core cloud container: 0.3 → 2-7 frames a
+  second), and a start takes ~17 s instead of ~28 s (no shader compile for a first frame). `E2E_DRAW=all` draws every frame. Visual (`full`) tests draw every frame unless `E2E_LOWGFX=1` makes them logic tests.
 - `E2E_LOWGFX=1`, `E2E_SLOW=4` (every time limit times four), `E2E_AUDIO=null` (no sound device), `E2E_RETRY=1`.
 
 A test that cannot mean anything on the machine prints `SKIP <reason>` and stops (`skip()` in `lib.mjs`):

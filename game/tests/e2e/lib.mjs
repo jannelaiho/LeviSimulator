@@ -26,7 +26,7 @@ export async function shot(page, label, timeout = 30000) {
       window.__e2eDraw = 1;
       return new Promise((res) => {
         const t0 = performance.now();
-        const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 20000 ? res() : setTimeout(f, 50));
+        const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 60000 ? res() : setTimeout(f, 50));
         f();
       });
     })

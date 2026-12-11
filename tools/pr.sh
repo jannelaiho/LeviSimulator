@@ -54,6 +54,7 @@ if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
 fi
 sh "$root/tools/check.sh"
+export LEVI_CHECKED_BUILD=1
 if [ "$fix" = true ]; then
   if [ -n "$full_selection" ]; then
     sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke \

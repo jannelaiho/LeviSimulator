@@ -161,9 +161,12 @@ if ! node -e 'const net = require("node:net"); const server = net.createServer()
 fi
 
 sh "$root/tools/ensure-game-deps.sh"
-npx tsc --noEmit -p .
-npx tsc -p worker --noEmit
-npm run build
+# tools/pr.sh has just type-checked and built this tree through tools/check.sh.
+if [ "${LEVI_CHECKED_BUILD:-}" != 1 ]; then
+  npx tsc --noEmit -p .
+  npx tsc -p worker --noEmit
+  npm run build
+fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/levi-e2e.XXXXXX")
 pid=
 # npx starts wrangler, which starts workerd: stopping only npx leaves the Worker listening on the port.

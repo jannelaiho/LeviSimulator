@@ -98,7 +98,8 @@ coordinates, ground height, controls, debug handles, how features register) and
    progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
    merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead: add the
    `ready to merge` label, and the "Merge when ready" workflow checks the review and the ticked `npm run test:pr`
-   box and fast-forwards `main`. A pull request that changes `.github/workflows/` is merged by the owner instead.
+   box and fast-forwards `main`. A pull request that changes `.github/workflows/` is merged by the owner instead, in a daily
+   batch (see [docs/agent-pull-requests.md](docs/agent-pull-requests.md)).
    Never use the squash or merge button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a

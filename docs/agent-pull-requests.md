@@ -16,6 +16,23 @@ named blocker written in the pull request. Opening it is not a stopping point. B
 reply, list the open pull requests (`gh api 'repos/jannelaiho/LeviSimulator/pulls?state=open'`) and act on any
 that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 
+## Workflow changes are batched for the owner
+
+The merge workflow cannot change `.github/workflows/`, so the owner merges those pull requests by hand. To keep that
+to one decision a day and keep code moving:
+
+- A change to `.github/workflows/` goes in its own pull request (`ci: ...`), never mixed with code, so the code half
+  merges with the label as usual. The code pull request names the workflow one under **Not verified**.
+- Before opening one, list the open pull requests that touch workflows; if one is yours, add a commit to it instead.
+  Write in the new one which other workflow pull requests are open.
+- Review it like risky code (two independent reviews) and check the YAML with `actionlint` when it is available
+  (a release binary from `github.com/rhysd/actionlint`). Workflow changes cannot be run before they merge, so the
+  pull request says how the first run after merging will be checked.
+- Do not ask the owner per pull request. Write `Waiting for: owner merge (workflow batch)` in its description
+  and leave it ready for review. The coordinator collects every ready workflow pull request and asks the owner once,
+  on one decision card, then fast-forwards each approved one onto `main` (`git push origin HEAD:main` from the
+  rebased branch), oldest first, and checks its first run.
+
 ## What a pull request must say
 
 The pull request template (`.github/pull_request_template.md`) has these headings; fill in every one.

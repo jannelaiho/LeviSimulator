@@ -509,7 +509,8 @@ export class SkiHire {
         const h = this.hutAt(s);
         if (!h) return null;
         const st = s.stats;
-        if (st.skiRental && !st.hasSkis) return `Fresh pair of your rental skis (€${REISSUE_FEE}) · SkiBuddy hut`;
+        if (st.skiRental && !st.hasSkis)
+          return `${st.skiRental === "board" ? "Fresh rental snowboard" : "Fresh pair of your rental skis"} (€${REISSUE_FEE}) · SkiBuddy hut`;
         return st.hasSkis && st.hasLiftPass ? "SkiBuddy hut (rental · passes)" : `Rent skis${st.hasLiftPass ? "" : " / lift pass"} · SkiBuddy hut`;
       },
       run: (s) => {
@@ -1203,7 +1204,7 @@ export class SkiHire {
       const has = st.hasSkis
         ? `You have <b>${own ? SKI_LABEL[own] : (s.drive?.skis?.label ?? "downhill skis")}</b>${st.hasLiftPass ? " and a <b>lift pass</b>" : ", no lift pass"}.`
         : st.skiRental
-          ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. A fresh pair is €${REISSUE_FEE}.`
+          ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. ${st.skiRental === "board" ? "A fresh one" : "A fresh pair"} is €${REISSUE_FEE}.`
           : "No skis yet.";
       const hut = this.nearestHut(p.x, p.z);
       return `${has}<br>📍 Delivery to: <b>${m.where}</b>.<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")} (${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`}).`;

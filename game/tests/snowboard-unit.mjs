@@ -12,6 +12,7 @@ const out = await build({
       `export { onBoard } from "./src/sim/board.ts";`,
       `export { skiHireMenu, deliveryQuote, applySkiHireCommand } from "./src/sim/skiHire.ts";`,
       `export { venueMenu } from "./src/sim/items.ts";`,
+      `export { driveOf } from "./src/sim/vehicle.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -34,7 +35,7 @@ const out = await build({
   ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { step, newState, TICK, onBoard, skiHireMenu, deliveryQuote, applySkiHireCommand, venueMenu } = M;
+const { step, newState, TICK, onBoard, skiHireMenu, deliveryQuote, applySkiHireCommand, venueMenu, driveOf } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -83,6 +84,12 @@ run(s, [{ type: "buy", item: "boardrental" }]);
 ok(onBoard(s), "and back again");
 run(s, [{ type: "buy", item: "xcskate" }]);
 ok(s.stats.xcSkis === "skate" && !onBoard(s), "XC skis replace the board too");
+
+s = fresh();
+driveOf(s).skis = { itemId: 1, label: "borrowed skis", kind: "normal" };
+s.stats.hasSkis = true;
+run(s, [{ type: "buy", item: "boardrental" }]);
+ok(s.stats.money === 500 && !s.stats.board, "no board rental while wearing a borrowed pair (it would be lost with them)");
 
 // --- stash and re-issue keep it a board ---
 s = fresh();

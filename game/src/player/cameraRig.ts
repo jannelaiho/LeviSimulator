@@ -2,11 +2,19 @@
 import { prefs } from "../ui/prefs";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
+import { TRICK_GRABS_ENABLED } from "../flags";
 
 // At speed on skis the camera drops, closes in and widens, so the slope ahead falls away.
 const SPEED_PITCH = 0.16;
 const SPEED_CLOSE = 0.2;
 const SPEED_FOV = 14;
+
+// A big air (high enough over the snow for long enough) swings the camera out to the side and back a little so
+// the whole flight shows, and eases it home after the landing. Camera only: the world keeps its speed.
+const BIG_AIR_H = 3;
+const BIG_AIR_T = 0.35;
+const BIG_AIR_SWING = 0.85;
+const BIG_AIR_BACK = 0.35;
 
 const _eye = new THREE.Vector3();
 
@@ -44,6 +52,9 @@ export class CameraRig {
   private airT = 0;
   private fovAdd = 0;
   private fovSet = 0;
+  /** 0..1 how far the big-air swing has gone, and which side it swings to */
+  private bigK = 0;
+  private bigSide = 1;
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
@@ -134,6 +145,13 @@ export class CameraRig {
     dist *= 1 - SPEED_CLOSE * sk;
     if (aim > 0) dist += (2.1 - dist) * aim;
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
+    if (TRICK_GRABS_ENABLED) {
+      const big = skiing && !p.grounded && aim <= 0 && this.idle > 0.8 && p.airTime > BIG_AIR_T && py - heightAt(px, pz) > BIG_AIR_H;
+      if (big && this.bigK < 0.02) this.bigSide = (p.trick?.sv ?? 0) < 0 ? -1 : 1;
+      this.bigK += ((big ? 1 : 0) - this.bigK) * (1 - Math.exp(-(big ? 2.2 : 3) * dt));
+      if (this.bigK < 1e-3) this.bigK = 0;
+      dist *= 1 + BIG_AIR_BACK * this.bigK;
+    }
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
     {
       const cp0 = Math.cos(pitch);
@@ -189,8 +207,9 @@ export class CameraRig {
       this.target.y += 0.1 * aim;
     }
     const cp = Math.cos(pitch);
-    let cx = ox + Math.sin(this.yaw) * cp * dist;
-    let cz = oz + Math.cos(this.yaw) * cp * dist;
+    const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
+    let cx = ox + Math.sin(oy) * cp * dist;
+    let cz = oz + Math.cos(oy) * cp * dist;
     let cy = this.target.y + Math.sin(pitch) * dist;
     if (fk) cy = Math.max(cy, py + 1.5 + 1.0 * fk);
     const ground = heightAt(cx, cz) + 0.8;

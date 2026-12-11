@@ -19,7 +19,6 @@ import { T as SLED_HILL } from "../sledhill/site";
 import { SNOWBALL_ENABLED } from "../flags";
 import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
-import { SCORES_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -552,7 +551,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Free",
     how: "Phone → Kunniataulu",
-    on: SCORES_ENABLED,
     app: { id: "scores", label: "Open Kunniataulu" },
   },
   {

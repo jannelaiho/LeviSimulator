@@ -296,6 +296,7 @@ async function main(): Promise<void> {
   const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh));
   initPwa(title.slot.parentElement);
+  host.provide("title", title);
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
   const worldClock = new WorldClock();
@@ -1253,6 +1254,7 @@ async function main(): Promise<void> {
     last = now;
     clock += dt;
     const paused = !playing || help.isOpen || map.isOpen;
+    const live = !playing && host.worldLive();
     if (playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline);
     events.rules.setShift(worldClock.dayShift);
     const p = state.player;
@@ -1457,7 +1459,7 @@ async function main(): Promise<void> {
     join.update(paused || !playing ? 0 : dt, state);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock);
-    npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
+    npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     host.frame("afterNpcs", frameInfo);
     skiHire.update(paused || !playing ? 0 : dt);
     host.frame("beforeNet", frameInfo);

@@ -32,3 +32,5 @@ export const TRICK_GRABS_ENABLED: boolean = true;
 export const RENDER_NEXT_ENABLED: boolean = true;
 /** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
 export const MEGA_JUMPS_ENABLED: boolean = true;
+/** Slope webcams: watch the village and the slopes live from the title screen, without playing (src/webcams). */
+export const WEBCAMS_ENABLED: boolean = false;

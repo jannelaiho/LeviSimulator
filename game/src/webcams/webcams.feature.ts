@@ -1,0 +1,46 @@
+import { defineFeature } from "../features/context";
+import { WEBCAMS_ENABLED } from "../flags";
+import { webcamsOf } from "./cams";
+import { Webcams } from "./webcams";
+
+declare module "../features/context" {
+  interface Handles {
+    webcams: Webcams;
+  }
+}
+
+export default defineFeature(
+  "webcams",
+  WEBCAMS_ENABLED && {
+    after: ["title", "profiles", "net", "worldClock"],
+    mount(ctx) {
+      const title = ctx.get("title");
+      const profiles = ctx.get("profiles");
+      const cams = new Webcams({
+        cams: webcamsOf(ctx.world.features, (x, z) => ctx.world.heightAt(x, z)),
+        camera: ctx.camera,
+        parent: ctx.hud.root,
+        net: ctx.get("net"),
+        worldClock: ctx.get("worldClock"),
+        avatar: ctx.avatar,
+        rig: ctx.rig,
+        heightAt: (x, z) => ctx.world.heightAt(x, z),
+        state: ctx.state,
+        leaveTitle: () => title.hide(),
+        backToTitle: () => {
+          title.show();
+          profiles.toTitle();
+        },
+      });
+      profiles.addTitleLink("KeyC", "C", "Watch the slope webcams", () => {
+        if (!ctx.playing()) cams.open();
+      });
+      ctx.onWorldLive(() => cams.active);
+      ctx.onFrame("afterVehicles", (f) => cams.tick(f.dt));
+      ctx.onFrame("player", () => cams.hideAvatar());
+      ctx.onFrame("sky", () => cams.aim());
+      ctx.debug("webcams", cams);
+      return cams;
+    },
+  },
+);

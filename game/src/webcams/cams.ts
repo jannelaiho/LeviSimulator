@@ -1,0 +1,112 @@
+/**
+ * The slope webcams: fixed cameras at the places Levi's own resort webcams look at (the front slope, the village,
+ * the World Cup slope, the summit, the lift bases). Each is placed from the world data, so it follows the map when
+ * the map is rebuilt: a pole beside a lift line or a piste, a few metres up, looking at where people gather.
+ * Pure data, no three.js, so a unit test can check that every camera stands above ground and sees open sky.
+ */
+import { VILLAGE_SQUARE } from "../sim/hopSpots";
+import type { WorldFeatures } from "../types";
+
+export interface Webcam {
+  /** stable: tests and the camera list refer to it */
+  id: string;
+  /** the list shows the village's cameras, then the fell's */
+  group: "village" | "slopes";
+  /** the place, as the resort's webcam page names it */
+  name: string;
+  /** what you see there, one short line */
+  what: string;
+  eye: [number, number, number];
+  at: [number, number, number];
+  /** vertical field of view, degrees */
+  fov: number;
+  /** half the slow sweep of a panning camera, radians (0: fixed) */
+  pan: number;
+}
+
+type P = readonly [number, number] | [number, number];
+type Height = (x: number, z: number) => number;
+
+/** a point `d` metres from `a` towards `b`, and `side` metres to the right of that line */
+function along(a: P, b: P, d: number, side = 0): [number, number] {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const l = Math.hypot(dx, dz) || 1;
+  const ux = dx / l,
+    uz = dz / l;
+  return [a[0] + ux * d - uz * side, a[1] + uz * d + ux * side];
+}
+
+export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
+  const out: Webcam[] = [];
+  const ends = (pts: readonly P[] | undefined): [P, P] | null => (pts && pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null);
+  const lift = (id: string) => ends(f.lifts.find((l) => l.id === id)?.points);
+  const piste = (id: string) => ends(f.pistes.find((q) => q.id === id)?.points);
+  const road = (id: string) => f.roads.find((r) => r.id === id)?.points;
+  const venue = (re: RegExp) => f.venues.find((v) => re.test(v.name));
+  const add = (group: Webcam["group"], id: string, name: string, what: string, eye: P, up: number, at: P, atUp: number, fov: number, pan = 0) =>
+    out.push({ id, group, name, what, eye: [eye[0], h(eye[0], eye[1]) + up, eye[1]], at: [at[0], h(at[0], at[1]) + atUp, at[1]], fov, pan });
+
+  // the village: the square, the main street, the after-ski door, the big club and the front slope's foot
+  const tori = road("r31763944");
+  const square: P = tori ? [tori.reduce((a, p) => a + p[0], 0) / tori.length, tori.reduce((a, p) => a + p[1], 0) / tori.length] : VILLAGE_SQUARE;
+  add("village", "square", "Levin tori", "The village square", along(square, VILLAGE_SQUARE, 24, 0), 30, along(square, VILLAGE_SQUARE, -14), 0, 60, 0.1);
+  const street = road("r23447653");
+  if (street && street.length >= 4) {
+    const e = street[street.length - 1];
+    add(
+      "village",
+      "street",
+      "Hissitie",
+      "Sirkka's main street",
+      along(e, street[street.length - 4], -12, 7),
+      8,
+      along(e, street[street.length - 4], 110),
+      0,
+      54,
+      0.08,
+    );
+  }
+  const hissi = venue(/Hissi Apr/i) ?? f.venues.find((v) => v.kind === "club");
+  if (hissi) add("village", "apres", "Après-ski", `Outside ${hissi.name}`, along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
+  const areena = venue(/Porsas Areena/i) ?? venue(/Hullu Porsas/i);
+  if (areena) add("village", "porsas", areena.name, "The club and the road past it", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
+  const glacier = lift("lift1101784316");
+  const front = f.spawns.find((s) => s.id === "frontslope");
+  if (glacier && front) {
+    const base: P = [front.x, front.z];
+    add("village", "front", "Eturinne", "The front slope from the bottom", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
+  }
+
+  // the fell: the front slopes' top, the World Cup slope, the summit and the other lift bases
+  if (glacier)
+    add(
+      "slopes",
+      "frontTop",
+      "Glacier Express top",
+      "The top station and the front slopes",
+      along(glacier[1], glacier[0], 110, 30),
+      18,
+      glacier[1],
+      3,
+      52,
+      0.1,
+    );
+  // Levi Black: the World Cup slalom slope's top section, from beside the course looking up to the start
+  const wc = piste("piste1222956566");
+  const wcMid = piste("piste1222956565");
+  if (wc && wcMid) add("slopes", "worldcup", "World Cup slope", "Levi Black, the slalom course", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
+  const summit = f.spawns.find((s) => s.id === "summit");
+  const g2000 = lift("lift23480535");
+  if (summit && g2000)
+    add("slopes", "summit", "Levi summit", "The top of the fell and the gondola", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);
+  if (g2000) add("slopes", "gondola", "Gondoli 2000", "The gondola's bottom station", along(g2000[0], g2000[1], 70, 22), 12, g2000[0], 2, 54);
+  const south = lift("lift23480533");
+  if (south) add("slopes", "south", "Levi South", "Sunny Express and the South slopes", along(south[0], south[1], 80, 26), 12, south[0], 2, 56);
+  return out;
+}
+
+/** where a sweeping camera looks `t` seconds in: a slow back-and-forth, so the picture never jumps */
+export function panAngle(cam: Webcam, t: number): number {
+  return cam.pan * Math.sin((t / 48) * Math.PI * 2);
+}

@@ -11,7 +11,7 @@ import { diagnose, nextReady, topoOrder } from "./resolve";
 
 export type CoreServices = Omit<
   AppContext,
-  "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "debug" | "debugGlobal" | "onDispose"
+  "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "onWorldLive" | "debug" | "debugGlobal" | "onDispose"
 >;
 
 interface Hook<A> {
@@ -29,6 +29,7 @@ export class FeatureHost {
   private readonly tickHooks = new Map<TickPhase, Hook<TickInfo>[]>();
   private readonly prompts: ((s: SimState) => string | null)[] = [];
   private readonly pistes: ((s: SimState) => PisteData | null)[] = [];
+  private readonly live: (() => boolean)[] = [];
   private readonly debugProps: [string, unknown][] = [];
   private readonly debugGlobals: [string, unknown][] = [];
   private readonly disposers: (() => void)[] = [];
@@ -117,6 +118,12 @@ export class FeatureHost {
     return null;
   }
 
+  /** some feature wants the world to go on without a trip (src/webcams) */
+  worldLive(): boolean {
+    for (let i = 0; i < this.live.length; i++) if (this.live[i]()) return true;
+    return false;
+  }
+
   /** Undo what the features set up, newest first. The game itself never tears down; tests may. */
   dispose(): void {
     for (let i = this.disposers.length - 1; i >= 0; i--) this.disposers[i]();
@@ -178,6 +185,7 @@ export class FeatureHost {
       onTick: (phase, fn, o) => this.addHook(this.tickHooks, phase, { id, after: opt(o), fn }),
       onPromptOverride: (fn) => void this.prompts.push(fn),
       onPisteName: (fn) => void this.pistes.push(fn),
+      onWorldLive: (fn) => void this.live.push(fn),
       debug: (name, value) => void this.debugProps.push([name, value]),
       debugGlobal: (name, value) => void this.debugGlobals.push([name, value]),
       onDispose: (fn) => void this.disposers.push(fn),

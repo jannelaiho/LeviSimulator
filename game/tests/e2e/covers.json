@@ -52,7 +52,8 @@
     "onewheel": ["tabwheel"],
     "feed_comments": ["feedcomments", "feed"],
     "render_next": ["ios", "sanity", "choicewheel"],
-    "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"]
+    "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
+    "webcams": ["webcams"]
   },
   "tests": {
     "walkers": {
@@ -538,6 +539,10 @@
     "marks": {
       "script": "marks.mjs",
       "covers": ["game/src/marks/", "game/src/quests/index.ts", "game/src/player/reach.ts", "game/src/world/spots.ts"]
+    },
+    "webcams": {
+      "script": "webcams.mjs",
+      "covers": ["game/src/webcams/", "game/src/net/client.ts", "game/src/features/host.ts", "game/src/profiles/index.ts"]
     },
     "maps": {
       "script": "maps.mjs",

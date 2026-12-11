@@ -60,7 +60,7 @@ interface Hooked {
   junk: string | null;
 }
 
-const JUNK = ["an old rubber boot", "a frozen mitten (left)", "a Koff can from 1994", "someone's car keys", "a very surprised crayfish"];
+const JUNK = ["an old rubber boot", "a frozen mitten (left)", "a Koof can from 1994", "someone's car keys", "a very surprised crayfish"];
 
 const BIG_LINES = ["Ohhoh! Iso kala!", "Now THAT is a fish!", "Perkele, what a monster!", "Photo! Somebody take a photo!", "I've sat here 30 years for that."];
 const SMALL_LINES = ["Pikkunen. Throw it back… or don't.", "Bait-sized. Nice.", "Cute fish.", "Ahven is ahven.", "Soup fish!"];

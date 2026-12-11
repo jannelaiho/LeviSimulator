@@ -53,4 +53,4 @@ export const STEEPER_FELL_ENABLED: boolean = true;
 /** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
 export const FEED_COMMENTS_ENABLED: boolean = true;
 /** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */
-export const SLOPE_SHAPES_ENABLED: boolean = false;
+export const SLOPE_SHAPES_ENABLED: boolean = true;

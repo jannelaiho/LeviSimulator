@@ -98,9 +98,12 @@ Things to know before changing code:
    in commits or pull requests. Before every commit, inspect the complete proposed commit message and remove
    any `Co-authored-by` trailer that names Copilot, ChatGPT, Claude, Codex or any other AI agent. Do not run the
    commit command until no such trailer remains. **No agent is ever a commit's author or committer:** commit as
-   the person you work for, with their GitHub noreply address:
-   `git -c user.name="<their name>" -c user.email=<id>+<login>@users.noreply.github.com commit …`. A cloud
-   session's default identity is `Claude <noreply@anthropic.com>`; set the person's identity before the first commit.
+   the person you work for, with their GitHub noreply address `<id>+<login>@users.noreply.github.com`. A cloud
+   session's default identity is `Claude <noreply@anthropic.com>`, and a rebase, cherry-pick or amend makes the
+   configured identity the committer even when the commit was made with `git -c`. So set it for the checkout once,
+   before the first commit: the SessionStart hook runs `tools/set-git-identity.sh`, which does this from
+   `gh api user` and prints the identity it set. If it printed an error, run `git config user.name "<their name>"`
+   and `git config user.email <id>+<login>@users.noreply.github.com` yourself.
 5. **The pull request carries its issue and evidence** (see below). Open it as a draft while the work is in
    progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
    merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead: add the

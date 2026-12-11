@@ -42,7 +42,8 @@ const wanted = st((s) => {
 ok(hopBlock(wanted) === "wanted", "chased by the poliisi: refused");
 ok(hopBlock(st((s) => (s.player.mode = "drive"))) === "vehicle", "driving: refused");
 ok(hopBlock(st((s) => (s.player.mode = "lift"))) === "vehicle", "on a lift: refused");
-ok(hopBlock(st((s) => setCarried(s, { itemId: 5, label: "Fizzer pair" }))) === "stolen", "with stolen skis: refused");
+ok(hopBlock(st((s) => setCarried(s, { itemId: 5, label: "Fizzer pair" }))) === null, "carrying stolen skis: allowed");
+ok(hopBlock(st((s) => (driveOf(s).skis = { itemId: 6, label: "Atomik pair" }))) === null, "wearing stolen skis: allowed");
 ok(hopBlock(st((s) => (s.ice = { swim: { t: 4 }, rescue: null }))) === "ice", "in an ice hole: refused");
 ok(
   hopBlock(

@@ -13,7 +13,8 @@
  *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
-import { EQUIP_ENABLED } from "../flags";
+import { EQUIP_ENABLED, TOUCH_ARC_ENABLED } from "../flags";
+import { ARC_CSS } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
@@ -379,6 +380,13 @@ export class TouchControls {
       },
       restick: () => this.restick(),
     });
+    if (TOUCH_ARC_ENABLED) {
+      const arc = document.createElement("style");
+      arc.id = "touch-arc-css";
+      arc.textContent = ARC_CSS; // after the mode layouts, which it overrides
+      document.head.append(arc);
+      this.el.classList.add("arc");
+    }
     this.xBtn = this.button(this.el, "tc-x", "×", "Escape", "tap");
     const rot = div("tc-rot", document.body);
     rot.innerHTML = "<b>Turn sideways</b><span>Levi Simulator plays in landscape. The fell is wider than it is tall.</span>";

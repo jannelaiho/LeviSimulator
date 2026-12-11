@@ -10,6 +10,7 @@ import type { Role } from "../npc/talk";
 import type { Act } from "../events/actors";
 import { liveChain, styleOf } from "../sim/tricks";
 import type { World } from "../types";
+import { SKIS_KEY } from "../sim/keyNames";
 
 export type GiverId = "bartender" | "tourist" | "teemu" | "instructor" | "sculptor" | "herder" | "reception" | "guide";
 
@@ -312,7 +313,7 @@ export const QUESTS: QuestDef[] = [
     id: "butt_slide",
     giver: "instructor",
     title: "Bum boarding 101",
-    pitch: '"Before skis, the basics. Sit down on a slope and slide 200 metres on your butt. Q without skis. Every Finn learns this before walking."',
+    pitch: `"Before skis, the basics. Sit down on a slope and slide 200 metres on your butt. ${SKIS_KEY} without skis. Every Finn learns this before walking."`,
     steps: ["Butt-slide 200 m down any slope"],
     reward: { money: 20, fun: 15 },
     tick(r, c) {

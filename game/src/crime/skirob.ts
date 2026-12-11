@@ -42,6 +42,7 @@ import { carriedOf, setCarried } from "../sim/stolenSkis";
 import { addHoldVariant } from "./holdVariant";
 import { TOUCH } from "../ui/device";
 import type { EquipSlot, Wheels } from "../player/wheels";
+import { SKIS_KEY } from "../sim/keyNames";
 
 export interface SkiRobDeps {
   npcs: NpcSystem;
@@ -205,8 +206,8 @@ export function initSkiRob(d: SkiRobDeps): void {
   const CARRY_HINT: Toast = TOUCH
     ? { text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or drop it from HANDS.", kind: "info", after: true }
     : {
-        text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold Q to drop it.",
-        html: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>Q</kbd> to drop it.",
+        text: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold ${SKIS_KEY} to drop it.`,
+        html: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>${SKIS_KEY}</kbd> to drop it.`,
         kind: "info",
         after: true,
       };

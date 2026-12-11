@@ -559,7 +559,7 @@ export class CongaGlue {
       this.cueN = n;
       this.setCue(
         this.mode === 1
-          ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>Q</b> stop`
+          ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>${EQUIP_ENABLED ? "E" : "Q"}</b> stop`
           : `<i></i>Conga! · <b>Space</b> on the kick · <b>E</b> leave`,
       );
     }

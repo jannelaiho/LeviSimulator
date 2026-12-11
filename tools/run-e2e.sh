@@ -13,6 +13,8 @@ Usage:
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added.
 --no-smoke omits the smoke set. Use it for a focused follow-up after review.
+When the run fails, its failures are compared with the nightly baseline of main (the e2e-baseline
+  branch; E2E_BASELINE_COMPARE=0 leaves that out).
 --workers defaults to $E2E_WORKERS, or 2; 1 where Chromium draws WebGL in software (off macOS unless
   E2E_RENDER=gpu). E2E_SLOW is passed through to the tests.
 EOF
@@ -220,8 +222,14 @@ done
 [ "$ready" = true ] || fail "local Worker did not become ready on port $port"
 
 node tests/headers.mjs "http://127.0.0.1:$port"
+status=0
 if [ -n "$output" ]; then
-  ONLY="$selection" E2E_OUT="$output" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers"
+  ONLY="$selection" E2E_OUT="$output" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers" || status=$?
 else
-  ONLY="$selection" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers"
+  ONLY="$selection" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers" || status=$?
 fi
+# Whether main fails the same checks, from the nightly baseline, so that nobody runs main again to find out.
+if [ "$status" -ne 0 ] && [ "${E2E_BASELINE_COMPARE:-1}" = 1 ]; then
+  node tests/e2e/baseline.mjs compare "${output:-tests/e2e/out}" || true
+fi
+exit "$status"

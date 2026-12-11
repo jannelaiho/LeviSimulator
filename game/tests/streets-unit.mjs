@@ -1,4 +1,6 @@
-// Node unit checks for src/world/streetWear.ts: the wear map's placement, road traffic, the braking zone before a
+// Node unit checks for the worn streets: the wear map's placement, road traffic, the braking zone before a junction
+// and the street weather (src/world/streetWear.ts); then, on the real world data, what the wear map is built from
+// and the ground height at fixed road points, which the layer must never change (streets.ts, roads.ts, roadDeck.ts).
 import {
   BRAKE_LEN,
   TRAFFIC_DEFAULT,
@@ -16,6 +18,8 @@ import {
   streetWeather,
   wearPixel,
 } from "../src/world/streetWear.ts";
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -89,6 +93,134 @@ ok(
 );
 const forced = streetWeather({ season: "powder", forced: true, slush: 1, ice: 1, powder: 0, kind: "blizzard", k: 1, tempC: -40, snowfall: 1 }, [0, 0, 0, 0]);
 ok(near(forced[1], 0.85) && near(forced[2], 0.25) && forced[3] === 0, "?streets=powder ignores the live weather");
+
+const noop = () => {};
+const ctx2d = () =>
+  new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+        return () => {};
+      },
+      set(t, k, v) {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+globalThis.document = {
+  createElement: (n) =>
+    n === "canvas"
+      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+      : { style: {}, appendChild: noop, addEventListener: noop },
+  querySelector: () => null,
+  body: { appendChild: noop },
+  addEventListener: noop,
+};
+globalThis.window = globalThis;
+globalThis.addEventListener = noop;
+globalThis.removeEventListener = noop;
+globalThis.requestAnimationFrame = () => 0;
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.screen = { width: 1920, height: 1080 };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.Image = class {};
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: {
+    contents: `
+export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
+export { WorldQueries } from "./src/world/queries.ts";
+export { GlowMap } from "./src/world/lights.ts";
+export { Town } from "./src/world/town.ts";
+export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
+export { Yards } from "./src/world/yards.ts";
+export { RoadSurface } from "./src/world/roads.ts";
+export { SlopeJumps } from "./src/world/slopeJumps.ts";
+export { Props } from "./src/world/props.ts";
+export { setSolidSink } from "./src/world/thinSolids.ts";
+export { KeepClear } from "./src/world/keepClear.ts";
+export { decodeGrayPng } from "./src/world/grayPng.ts";
+export { setOpenYardForest } from "./src/world/openYards/dress.ts";
+export { TuikkuSite } from "./src/world/tuikku.ts";
+export { streetUniforms } from "./src/world/streets.ts";
+export { XC_ENABLED, TUIKKU_ENABLED, STREETS_ENABLED } from "./src/flags.ts";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+/** World.heightAt (src/world/index.ts) at fixed road points, with the world built in the game's order: x, z, then
+ * the ground and the road deck in metres. The two points on the fell are drawn taller by the steeper fell (fell.ts). */
+const GOLDEN = {
+  "village main road": [-1680.7, -1804.7, 200.60194570225298, 0.124],
+  "side street": [-1410.5, -1690.8, 203.12844268510483, 0.089],
+  roundabout: [-1610.8, -1709, 201.2269156958309, 0.1],
+  "bus stop": [-1536.9, -1678, 201.62908321737157, 0.054],
+  "fell road": [300.9, -4.5, 486.9892796947338, 0.108],
+  "road over a piste": [-677.5, -657.1, 360.91492192556956, 0.093],
+  "hotel square": [-1412.8, -1827.5, 206.98546285603004, 0],
+};
+
+if (M.STREETS_ENABLED) {
+  const WD = `${ROOT}public/world/`;
+  const meta = JSON.parse(readFileSync(`${WD}meta.json`, "utf8"));
+  const f = JSON.parse(readFileSync(`${WD}features.json`, "utf8"));
+  const hb = readFileSync(WD + meta.heightFile);
+  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+  M.setOpenYardForest(await M.decodeGrayPng(new Uint8Array(readFileSync(WD + meta.forestMask))), meta.size / 2);
+  const terrain = M.buildTerrain(hf, { image: {} }, 2);
+  const q = new M.WorldQueries(f, meta.size / 2);
+  q.groundAt = (x, z) => hf.heightAt(x, z);
+  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+  const glow = new M.GlowMap(meta.size / 2, 8);
+  const lights = [];
+  const info = console.info;
+  console.info = noop;
+  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+  if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
+  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+  if (xc)
+    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  const keepClear = new M.KeepClear();
+  keepClear.doors(town.doors, f.venues);
+  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards();
+  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
+  console.info = info;
+  const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
+
+  const st = roads.streets;
+  ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");
+  ok(st.res === WEAR_RES || st.res === WEAR_RES_LOW, `wear map ${st.res}² (${WEAR_RES_LOW}² on low graphics)`);
+  ok(
+    st.junctions > 100 && st.crossings > 10 && st.busBays >= 1 && st.doors > 5,
+    `junctions ${st.junctions}, crossings ${st.crossings}, bus bays ${st.busBays}, venue doors ${st.doors}`,
+  );
+  for (const [k, [x, z, h, deck]] of Object.entries(GOLDEN)) {
+    const got = heightAt(x, z),
+      d = roads.deck.at(x, z);
+    ok(Math.abs(got - h) < 1e-6 && Math.abs(d - deck) < 1e-6, `${k}: ground ${got.toFixed(3)} m, deck ${d.toFixed(3)} m (${h.toFixed(3)}, ${deck.toFixed(3)})`);
+  }
+} else console.log("SKIP the wear map and road heights: STREETS_ENABLED is off");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

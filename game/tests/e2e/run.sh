@@ -110,7 +110,6 @@ tabwheel       low  tabwheel.mjs
 marks          low  marks.mjs
 maps           low  maps.mjs
 drops          low  drops.mjs
-streets        low  streets.mjs
 yards          low  yards.mjs
 walkers        low  walkers.mjs
 JOBS

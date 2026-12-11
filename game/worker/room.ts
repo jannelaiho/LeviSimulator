@@ -51,6 +51,8 @@ import {
   FX_DROPS,
   helloFx,
   HELLO_WATCH,
+  WATCH_MARK,
+  validCamId,
   supportsBalancedRobbery,
   SERVER_FX,
   weaponFull,
@@ -139,6 +141,8 @@ interface Attachment {
   dp?: DropSnap;
   /** a webcam watcher (hello HELLO_WATCH): hears the room but is never shown, counted or reached as a player */
   w?: 1;
+  /** the camera that watcher is on ("v") */
+  cam?: string;
 }
 
 interface Conn {
@@ -184,6 +188,8 @@ interface Conn {
   /** the last state has the pee pose; when the pose last ended (ms) */
   peeOn?: boolean;
   peeT?: number;
+  /** last camera report from a watcher (ms) */
+  camT?: number;
   strikes: number;
   dirty: boolean;
   voice?: VoiceConn;
@@ -191,6 +197,9 @@ interface Conn {
 }
 
 const STATE_RATE = 15;
+/** a watcher's camera reports, and the counts sent back */
+const CAM_MIN_MS = 250;
+const VIEWERS_MS = 1000;
 const CHAT_RATE = 1;
 const CHAT_BURST = 3;
 const NICK_COOLDOWN_MS = 10_000;
@@ -223,6 +232,7 @@ export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
   private history: [string, string, number][] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
   /** latest pose per knocked parked car (prop id -> [ms, ...WireParked]); resting ones persist */
   private parked = new Map<number, [number, ...WireParked]>();
@@ -344,7 +354,18 @@ export class Room extends DurableObject<Env> {
       if (m[0] !== "h") return this.strike(ws, c, 1);
       return this.hello(ws, c, m);
     }
-    if (c.a.w) return;
+    if (c.a.w) {
+      // a watcher may only chat and say which camera it watches
+      if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
+      if (m[0] !== "v" || now - (c.camT ?? 0) < CAM_MIN_MS) return;
+      const cam = validCamId(m[1]);
+      if (!cam || cam === c.a.cam) return;
+      c.camT = now;
+      c.a.cam = cam;
+      ws.serializeAttachment(c.a);
+      this.viewersSoon();
+      return;
+    }
 
     switch (m[0]) {
       case "s": {
@@ -365,24 +386,8 @@ export class Room extends DurableObject<Env> {
         this.scheduleFlush();
         return;
       }
-      case "c": {
-        c.chatTok = Math.min(CHAT_BURST, c.chatTok + ((now - c.chatT) / 1000) * CHAT_RATE);
-        c.chatT = now;
-        if (c.chatTok < 1) {
-          this.send(ws, ["e", "rate", "Easy there, chatterbox. One message per second."]);
-          return this.strike(ws, c, 1);
-        }
-        const text = cleanChat(m[1]);
-        if (!text) return;
-        c.chatTok -= 1;
-        this.st.f("chat");
-        this.history.push([c.a.nick, text, now]);
-        pruneChat(this.history, now);
-        if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
-        void this.ctx.storage.put("chat", this.history);
-        this.broadcast(["c", c.a.id, c.a.nick, text, now]);
-        return;
-      }
+      case "c":
+        return this.chat(ws, c, m[1], now, c.a.nick);
       case "n": {
         if (now - c.nickT < NICK_COOLDOWN_MS) {
           this.send(ws, ["e", "rate", "You just changed your name. Give it a few seconds."]);
@@ -775,6 +780,7 @@ export class Room extends DurableObject<Env> {
     this.send(ws, ["w", welcome]);
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
+    else this.send(ws, ["W", this.viewers()]);
     this.statsTick();
     this.reap(ws);
   }
@@ -802,6 +808,45 @@ export class Room extends DurableObject<Env> {
         w.close(4004, "No sign of life");
       } catch {}
     }
+  }
+
+  private chat(ws: WebSocket, c: Conn, raw: unknown, now: number, nick: string): void {
+    c.chatTok = Math.min(CHAT_BURST, c.chatTok + ((now - c.chatT) / 1000) * CHAT_RATE);
+    c.chatT = now;
+    if (c.chatTok < 1) {
+      this.send(ws, ["e", "rate", "Easy there, chatterbox. One message per second."]);
+      return this.strike(ws, c, 1);
+    }
+    const text = cleanChat(raw);
+    if (!text) return;
+    c.chatTok -= 1;
+    this.st.f("chat");
+    this.history.push([nick, text, now]);
+    pruneChat(this.history, now);
+    if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
+    void this.ctx.storage.put("chat", this.history);
+    this.broadcast(["c", c.a.id, nick, text, now]);
+  }
+
+  /** how many watchers are on each camera */
+  private viewers(): Record<string, number> {
+    const n: Record<string, number> = {};
+    for (const o of this.conns.values()) if (o.a.w && o.a.cam) n[o.a.cam] = (n[o.a.cam] ?? 0) + 1;
+    return n;
+  }
+
+  /** tell the watchers the camera counts, at most once a second */
+  private viewersSoon(): void {
+    if (this.viewersTimer) return;
+    this.viewersTimer = setTimeout(() => {
+      this.viewersTimer = null;
+      const s = JSON.stringify(["W", this.viewers()]);
+      for (const [w, o] of this.conns)
+        if (o.a.w)
+          try {
+            w.send(s);
+          } catch {}
+    }, VIEWERS_MS);
   }
 
   private uniqueNick(nick: string, self: WebSocket): string {
@@ -837,6 +882,7 @@ export class Room extends DurableObject<Env> {
     } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
+    if (c?.a.w && c.a.cam) this.viewersSoon();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
     if (ws === this.dpHolder) {
       this.dpHolder = null;

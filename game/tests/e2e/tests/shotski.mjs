@@ -32,7 +32,7 @@ const hud = await until(
   5000,
 );
 console.log("gather prompt:", await prompt(), "| hud:", hud);
-check(/Shot ski/i.test(hud ?? "") && /\bE\b/.test(hud ?? ""), `outdoors: shot ski ordered, HUD says "${hud}"`);
+check(/Shot ski/i.test(hud ?? "") && /\bE let go/.test(hud ?? ""), `outdoors: shot ski ordered, HUD says "${hud}"`);
 await page.keyboard.press("KeyE");
 const gone = await until(page, () => window.__levi.state.shotski.run === null, null, 5000);
 const after = await page.evaluate(() => ({ run: window.__levi.state.shotski.run, money: window.__levi.state.stats.money }));

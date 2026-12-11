@@ -62,15 +62,15 @@ const CSS = `
 .rwheel .hl{opacity:0;transition:opacity .06s}
 .rwheel .slot{position:absolute;width:100px;margin-left:-50px;margin-top:-22px;text-align:center;color:var(--paper);cursor:pointer}
 .rwheel .slot .ic{font-size:22px;line-height:26px;display:block}
-.rwheel .slot .lb{font:700 17px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;display:block;padding-top:2px}
+.rwheel .slot .lb{font:700 17px/1 var(--f-display);display:block;padding-top:2px}
 .rwheel .slot .sb{font-size:10.5px;color:var(--muted);display:block;line-height:1.2;margin-top:2px}
 .rwheel .slot .n{display:inline-block;margin-bottom:3px;min-width:16px;padding:2px 3px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 12px/13px var(--f-display)}
 .rwheel .slot.sel,.rwheel .slot.sel .sb{color:var(--ink)}
 .rwheel .slot.sel .n{background:var(--ink);color:var(--sign)}
 .rwheel .slot.off{opacity:.3}
 .rwheel .mid{position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:var(--paper)}
-.rwheel .mid .t{font:600 12px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--paper)}
-.rwheel .mid .c{font:700 22px/1 var(--f-display);text-transform:uppercase;margin-top:5px;min-height:22px;color:var(--sign)}
+.rwheel .mid .t{font:600 12px/1 var(--f-display);color:var(--paper)}
+.rwheel .mid .c{font:700 22px/1 var(--f-display);margin-top:5px;min-height:22px;color:var(--sign)}
 .rwheel .mid .s{font:600 13px/1.2 var(--f-body);color:var(--paper);margin-top:4px}
 .rwheel .mid .w{font:600 11px/1.2 var(--f-body);color:var(--muted);margin-top:4px}
 .rwheel .mid .k{display:inline-block;min-width:14px;padding:1px 3px 0;margin-right:4px;background:var(--paper);color:var(--ink);border-radius:2px;font:700 11px/12px var(--f-body)}
@@ -380,7 +380,7 @@ export class RadialWheel {
   }
 
   private spokes(n: number): string {
-    const line = "rgba(244,241,232,.2)";
+    const line = "rgba(255,255,255,.2)";
     if (this.g.rx === this.g.ry && !this.edges) {
       const w = 360 / (n || 1);
       return `repeating-conic-gradient(from ${-w / 2}deg, ${line} 0deg ${SPOKE_DEG}deg, transparent ${SPOKE_DEG}deg ${w}deg)`;

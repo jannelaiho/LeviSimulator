@@ -106,7 +106,7 @@ html.touch canvas.gl{touch-action:none}
 html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel{touch-action:pan-y}
 html.touch button,html.touch .map-btn{touch-action:manipulation}
 html.touch .ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom)}
-html.touch .hud-lock,html.touch .hud-hint,html.touch .title p[style]{display:none!important}
+html.touch .hud-lock,html.touch .hud-hint{display:none!important}
 html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
@@ -122,7 +122,7 @@ html.touch:not(.phone) .minimap{bottom:236px} /* tablets: above the HANDS / emot
 html.touch:not(.phone) .minimap-zoom{bottom:422px}
 html.touch:not(.phone):has(.tc:is([data-m=drive],[data-m=gun])) .minimap{bottom:276px} /* above the small USE pill */
 html.touch:not(.phone):has(.tc:is([data-m=drive],[data-m=gun])) .minimap-zoom{bottom:462px}
-html.touch .bg-hud .opt,html.touch .mg .extra>div{pointer-events:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0;background:rgba(244,241,232,.06)}
+html.touch .bg-hud .opt,html.touch .mg .extra>div{pointer-events:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0;background:rgba(255,255,255,.06)}
 html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg .extra b{pointer-events:auto}
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
 .tc.on{display:block}
@@ -161,9 +161,9 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
 /* the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
 .tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
-.tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,15,.25)}
+.tc-fan.tapmode{pointer-events:auto;background:rgba(14,26,61,.25)}
 .tc-fan .fs{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:50%;
-  background:var(--plate-solid);color:var(--paper);box-shadow:inset 0 0 0 1.5px rgba(244,241,232,.45);transform:translate(-50%,-50%);transition:transform .06s}
+  background:var(--plate-solid);color:var(--paper);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);transform:translate(-50%,-50%);transition:transform .06s}
 .tc-fan .fs .ic{width:22px;height:22px}
 .tc-fan .fs b{font:700 10px/1.05 var(--f-body);max-width:92%;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tc-fan .fs.off{opacity:.38}
@@ -171,7 +171,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-fan .fs.tab{border-radius:22px;background:var(--paper);color:var(--ink)}
 .tc-fan .fs.tab.sel{background:var(--sign)}
 .tc-fan .cap{position:absolute;left:50%;top:10px;transform:translateX(-62%);min-width:220px;max-width:46vw;padding:8px 14px 7px;box-sizing:border-box;background:var(--plate-solid);text-align:center}
-.tc-fan .cap b{display:block;font:700 19px/1.1 var(--f-display);text-transform:uppercase;color:var(--sign)}
+.tc-fan .cap b{display:block;font:700 19px/1.1 var(--f-display);color:var(--sign)}
 .tc-fan .cap span{display:block;font:500 12px/1.25 var(--f-body);color:var(--paper);margin-top:3px}
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
@@ -194,12 +194,12 @@ html.phone .minimap{display:none!important}
 .tc-pad .b{position:static;height:56px;min-width:56px}
 .tc-pad .b.big{min-width:96px;height:64px;background:var(--sign);color:var(--ink)}
 .tc-pad .b.big.dn{background:var(--paper)}
-.tc-stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(17,22,28,.28);box-shadow:inset 0 0 0 2px rgba(244,241,232,.35);pointer-events:none;opacity:.55;transition:opacity .15s}
+.tc-stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(27,47,107,.28);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);pointer-events:none;opacity:.55;transition:opacity .15s}
 .tc-stick.act{opacity:1}
 .tc-stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--paper);opacity:.85}
 .tc-stick.run i{background:var(--sign)}
 .tc-rot{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--ink);color:var(--paper);text-align:center;padding:24px;box-sizing:border-box}
-.tc-rot b{font:700 34px/1 var(--f-display);text-transform:uppercase;color:var(--sign)}
+.tc-rot b{font:700 34px/1 var(--f-display);color:var(--sign)}
 .tc-rot span{font:400 15px/1.4 var(--f-body);color:var(--muted);max-width:280px}
 @media (orientation:portrait){html.phone .tc-rot{display:flex}}
 /* phones: smaller HUD plates (the 3D view needs the room) */
@@ -218,8 +218,8 @@ html.phone .rwheel.show{transform:scale(.78)}
 html.phone .rwheel{transform:scale(.7)}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
 html.phone .map.card{zoom:1}
-html.phone .title{padding:12px 16px 16px calc(5vw + env(safe-area-inset-left));justify-content:flex-start;overflow-y:auto;flex-wrap:nowrap}
-html.phone .title>*{flex:none}
+html.phone .poster{margin:8px 0 8px calc(12px + env(safe-area-inset-left));width:min(520px,62vw)}
+html.phone .poster-text{padding:10px 20px 6px}
 html.phone .pf-chars{zoom:.72}
 html.phone .title h1{font-size:clamp(40px,13vh,72px)}
 html.phone .title p{margin:10px 0 12px;font-size:14px}

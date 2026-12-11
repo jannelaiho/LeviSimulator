@@ -2,21 +2,18 @@
 
 const CSS = `
 .intro2{position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden;font-family:var(--f-body,Arial,sans-serif);
-  -webkit-font-smoothing:antialiased;color:#f4f1e8}
+  -webkit-font-smoothing:antialiased;color:#ffffff}
 .intro2 .i2-bar{position:absolute;left:0;right:0;height:0;background:#000}
 .intro2 .i2-bar.t{top:0}.intro2 .i2-bar.b{bottom:0}
 .intro2 .i2-fade{position:absolute;inset:0;background:#000;opacity:1}
 .intro2 .i2-tint{position:absolute;inset:0;opacity:0;mix-blend-mode:screen}
-.intro2 .i2-hint{position:absolute;right:18px;bottom:12px;font:600 11px/1 var(--f-display,Arial,sans-serif);letter-spacing:.14em;
-  text-transform:uppercase;color:rgba(244,241,232,.75);opacity:0;transition:opacity .6s}
-.intro2 .i2-card{position:absolute;left:5vw;font:600 clamp(11px,1.15vw,15px)/1.35 var(--f-display,Arial,sans-serif);
-  letter-spacing:.16em;text-transform:uppercase;color:rgba(244,241,232,.92);opacity:0;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-.intro2 .i2-card b{display:block;font-size:1.6em;letter-spacing:.06em;color:#f4f1e8}
+.intro2 .i2-hint{position:absolute;right:18px;bottom:12px;font:600 11px/1 var(--f-display,Arial,sans-serif);color:rgba(255,255,255,.75);opacity:0;transition:opacity .6s}
+.intro2 .i2-card{position:absolute;left:5vw;font:600 clamp(11px,1.15vw,15px)/1.35 var(--f-display,Arial,sans-serif);color:rgba(255,255,255,.92);opacity:0;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.intro2 .i2-card b{display:block;font-size:1.6em;letter-spacing:.06em;color:#ffffff}
 .intro2 .i2-title{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:left;opacity:0}
-.intro2 .i2-title h1{margin:0;font:700 clamp(56px,10.5vw,128px)/.8 var(--f-display,Arial,sans-serif);letter-spacing:-.005em;
-  text-transform:uppercase;color:#f4f1e8;text-shadow:0 2px 24px rgba(0,0,0,.35)}
-.intro2 .i2-title h1 span{display:table;margin-top:.04em;padding:.12em .1em .02em;background:var(--sign,#f2c200);color:var(--ink,#11161c);text-shadow:none}
-.intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:rgba(244,241,232,.85)}
+.intro2 .i2-title h1{margin:0;font:700 clamp(56px,10.5vw,128px)/.8 var(--f-display,Arial,sans-serif);color:#ffffff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.intro2 .i2-title h1 span{color:inherit}
+.intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);color:rgba(255,255,255,.85)}
 `;
 
 export interface ScreenFx {

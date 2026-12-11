@@ -20,9 +20,9 @@ const CSS = `
 html.phone .net-chat-in{left:18vw;bottom:auto;top:56px;width:64vw;z-index:5}
 html.phone .net-chat-in input{font-size:16px;padding:9px 11px}
 html.phone .net-chat.open{top:calc(106px / .66);bottom:auto;left:calc(18vw / .66);width:calc(64vw / .66);max-height:calc(36vh / .66);z-index:5}
-.net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px 3px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);display:none}
-.net-title{margin:28px 0 0;padding:10px 12px;display:inline-flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-start;max-width:640px;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);pointer-events:auto}
-.net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:0;border:0;border-bottom:2px solid var(--paper);background:rgba(244,241,232,.08);color:var(--paper);outline:none}
+.net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px 3px;font:600 12px/1 var(--f-display);color:var(--paper);display:none}
+.net-title{margin:28px 0 0;padding:10px 12px;display:inline-flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-start;max-width:640px;font:600 13px/1 var(--f-display);color:var(--muted);pointer-events:auto}
+.net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:0;border:0;border-bottom:2px solid var(--paper);background:rgba(255,255,255,.08);color:var(--paper);outline:none}
 .net-title input[type=text]:focus{border-bottom-color:var(--sign)}
 .net-title input[type=text].bad{border-bottom-color:var(--bad)}
 .net-title .mini{padding:7px 10px 5px;font-size:15px;border-width:1px}

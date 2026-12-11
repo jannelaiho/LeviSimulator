@@ -65,8 +65,8 @@ const CROWD = [
 const CSS = `
 .kar{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);width:520px;padding:12px 16px 14px;text-align:center;display:none;z-index:6;pointer-events:none;font-family:var(--f-body);border-top:6px solid #ff5ad8}
 .kar.show{display:block}
-.kar h3{margin:0;padding-top:3px;font:700 26px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--paper)}
-.kar .by{font:600 12px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:3px 0 8px}
+.kar h3{margin:0;padding-top:3px;font:700 26px/1 var(--f-display);color:var(--paper)}
+.kar .by{font:600 12px/1.2 var(--f-display);color:var(--muted);margin:3px 0 8px}
 .kar canvas{display:block;margin:4px auto 6px;background:#14101c}
 .kar .ly{font-size:19px;font-weight:700;min-height:26px;color:var(--paper)}
 .kar .ly .on{color:#ff8fd0}
@@ -74,7 +74,7 @@ const CSS = `
 .kar .row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-top:6px}
 .kar .row b{color:var(--sign)}
 .kar .crowd{font-size:12px;color:var(--sign);min-height:16px;margin-top:4px}
-.kar .help{font:600 12px/1.3 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.kar .help{font:600 12px/1.3 var(--f-display);color:var(--muted);margin-top:8px}
 .kar .help b{color:var(--paper)}
 .kar table{margin:6px auto 0;font-size:13px;border-collapse:collapse}
 .kar td{padding:2px 8px;text-align:left;border-bottom:1px solid var(--rule)}

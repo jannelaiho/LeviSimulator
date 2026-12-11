@@ -18,8 +18,8 @@ export const cellOf = (k: InteractionKind): number => CELL_OF[k];
 function drawAtlas(): HTMLCanvasElement {
   const css = getComputedStyle(document.documentElement);
   const v = (n: string, fb: string) => css.getPropertyValue(n).trim() || fb;
-  const ring = v("--sign", "#ffc400");
-  const paper = v("--paper", "#f4f1e8");
+  const ring = v("--sign", "#ff8a78");
+  const paper = v("--paper", "#ffffff");
   const c = document.createElement("canvas");
   c.width = PX * CELLS;
   c.height = PX;

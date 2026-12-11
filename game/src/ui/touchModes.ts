@@ -91,7 +91,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.tc-e{right:16px;bottom:14px;width:calc(184px*var(--u));height:calc(64px*var(--u));border-radius:32px;padding:0 14px 0 12px}
 .tc .b.tc-e .t{font-size:15px;line-height:1.1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tc .b.tc-e.long .t{font-size:13px}
-.tc .b.tc-e.xlong .t{font-size:12px;letter-spacing:-.01em}
+.tc .b.tc-e.xlong .t{font-size:12px;}
 .tc .b.tc-e .h{font-size:11px}
 .tc .b.tc-e .ring{position:absolute;inset:-4px;border-radius:36px;pointer-events:none;box-shadow:0 0 0 3px var(--bad,#d9503f);clip-path:inset(0 100% 0 0);opacity:0}
 .tc .b.tc-e.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
@@ -128,7 +128,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive] .tc-h .cap{font-size:9px}
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
-.tc .b.x3{text-transform:uppercase}
+.tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
 /* Driving dock: throttle is the only bright, tall target; braking and utilities form a quiet companion column. */
 .tc .b.x3.pedal{border-radius:16px;flex-direction:column;gap:4px;font-size:15px}
@@ -192,10 +192,10 @@ html.tc-game .hud-tl{visibility:hidden}
 /* ---- world tags */
 .tc-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tc-tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 4px;transform:translate(-50%,-100%);touch-action:none}
-.tc-tag span{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 4px;background:var(--plate);color:var(--paper);border-radius:14px;font:600 12px/1.1 var(--f-body);box-shadow:inset 0 0 0 1px rgba(244,241,232,.35)}
+.tc-tag span{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 4px;background:var(--plate);color:var(--paper);border-radius:14px;font:600 12px/1.1 var(--f-body);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .tc-tag.top span{background:var(--sign);color:var(--ink)}
 .tc-tag.dn span{background:var(--paper);color:var(--ink)}
-.tc-tag:after{content:"";position:absolute;left:50%;bottom:2px;width:2px;height:6px;margin-left:-1px;background:rgba(244,241,232,.7)}
+.tc-tag:after{content:"";position:absolute;left:50%;bottom:2px;width:2px;height:6px;margin-left:-1px;background:rgba(255,255,255,.7)}
 .tc:not([data-m=foot]):not([data-m=ski]):not([data-m=seated]) .tc-tags{display:none}
 `;
 

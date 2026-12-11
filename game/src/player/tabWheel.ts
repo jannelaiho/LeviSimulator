@@ -54,14 +54,14 @@ const DROP_HOLD_MS = 600;
 const CSS = `
 .rwheel.one.tabbed .slot .sb{display:block;font-size:10.5px;line-height:1.15;margin-top:2px;color:var(--muted);max-height:2.3em;overflow:hidden}
 .rwheel.one.tabbed .slot.sel .sb{color:var(--ink)}
-.rwheel.one.tabbed .slot .mk{display:inline-flex;align-items:center;gap:2px;margin-top:3px;padding:1px 2px;border-radius:9px;background:rgba(244,241,232,.14);font:700 11px/1 var(--f-display);letter-spacing:.04em;color:var(--sign)}
-.rwheel.one.tabbed .slot.sel .mk{background:rgba(17,22,28,.18);color:var(--ink)}
+.rwheel.one.tabbed .slot .mk{display:inline-flex;align-items:center;gap:2px;margin-top:3px;padding:1px 2px;border-radius:9px;background:rgba(255,255,255,.14);font:700 11px/1 var(--f-display);color:var(--sign)}
+.rwheel.one.tabbed .slot.sel .mk{background:rgba(27,47,107,.18);color:var(--ink)}
 .rwheel.one.tabbed .slot .mk .cy{display:inline-block;padding:2px 6px;font-size:13px;cursor:pointer}
 html.touch .rwheel.one.tabbed .slot .mk{margin-top:4px}
 html.touch .rwheel.one.tabbed .slot .mk .cy{position:relative;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:20px}
 html.touch .rwheel.one.tabbed .slot .mk .cy::after{content:"";position:absolute;inset:-8px}
 .rwheel.one.tabbed .tabbar{position:absolute;transform:translateX(-50%);display:flex;gap:4px;z-index:1}
-.rwheel.one.tabbed .tabbar b{font:700 13px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;padding:6px 12px 5px;border-radius:13px;background:rgba(244,241,232,.12);color:var(--paper);cursor:pointer;white-space:nowrap}
+.rwheel.one.tabbed .tabbar b{font:700 13px/1 var(--f-display);padding:6px 12px 5px;border-radius:13px;background:rgba(255,255,255,.12);color:var(--paper);cursor:pointer;white-space:nowrap}
 .rwheel.one.tabbed .tabbar b .k{display:inline-block;margin-right:6px;padding:1px 4px 0;border-radius:2px;background:var(--paper);color:var(--ink);font-size:11px}
 .rwheel.one.tabbed .tabbar b.on{background:var(--sign);color:var(--ink)}
 .rwheel.one.tabbed .tabbar b.on .k{background:var(--ink);color:var(--sign)}
@@ -70,7 +70,7 @@ html.touch .rwheel.one.tabbed .tabbar b{padding:0 20px;min-height:60px;display:i
 html.touch .rwheel.one.tabbed .tabbar b .k{display:none}
 html.touch .rwheel.one.tabbed .mid{transform:translateY(calc(-50% + 26px))}
 html.touch .rwheel.one.tabbed .mid .c{max-height:2.1em}
-.rwheel.one.tabbed .tabbar .sw{align-self:center;font:700 10px/1 var(--f-display);letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.rwheel.one.tabbed .tabbar .sw{align-self:center;font:700 10px/1 var(--f-display);color:var(--muted);white-space:nowrap}
 html.touch .rwheel.one.tabbed .tabbar .sw{display:none}
 `;
 

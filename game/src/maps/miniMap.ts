@@ -37,7 +37,7 @@ const STORE = "levisim.minimap2.v1";
 const TAU = Math.PI * 2;
 
 const CSS = `
-.minimap.mm2{position:absolute;right:16px;bottom:76px;width:${SIZE}px;height:${SIZE}px;box-sizing:content-box;border:2px solid ${PAL.frame};box-shadow:0 0 0 1px rgba(244,241,232,.5),0 2px 10px rgba(0,0,0,.35);background:${PAL.snow};overflow:hidden;transition:opacity .3s;pointer-events:none}
+.minimap.mm2{position:absolute;right:16px;bottom:76px;width:${SIZE}px;height:${SIZE}px;box-sizing:content-box;border:2px solid ${PAL.frame};box-shadow:0 0 0 1px rgba(255,255,255,.5),0 2px 10px rgba(0,0,0,.35);background:${PAL.snow};overflow:hidden;transition:opacity .3s;pointer-events:none}
 .minimap.mm2 canvas{display:block;width:${SIZE}px;height:${SIZE}px}
 .minimap.mm2.dim{opacity:.6}
 .minimap.mm2 canvas.fade{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
@@ -358,7 +358,7 @@ export class MiniMap {
     c.font = this.fontSmall;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = "#ffc400";
+    c.fillStyle = "#ff8a78";
     c.fillText("N", S / 2, 7.5 * pr);
     const sm = this.scaleM[this.zoom];
     const sl = (sm / v.mpp) * pr;

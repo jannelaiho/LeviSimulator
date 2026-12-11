@@ -18,23 +18,23 @@ export interface DailyUiHost {
 }
 
 const CSS = `
-.dl{display:flex;flex-direction:column;border:2px solid #1c2418;margin-bottom:8px}
-.dl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 8px 5px;background:#1c2418;color:#c6cfb0}
-.dl-h b{font:700 17px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:#fff}
-.dl-h span{font:600 11.5px/1.2 var(--f-display);letter-spacing:.04em;text-align:right;font-variant-numeric:tabular-nums}
-.dl-c{display:flex;gap:8px;padding:6px 6px 7px 6px;border-top:1px solid rgba(28,36,24,.2)}
+.dl{display:flex;flex-direction:column;border:2px solid #1b2f6b;margin-bottom:8px}
+.dl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 8px 5px;background:#1b2f6b;color:#dfe9ef}
+.dl-h b{font:700 17px/1 var(--f-display);color:#fff}
+.dl-h span{font:600 11.5px/1.2 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
+.dl-c{display:flex;gap:8px;padding:6px 6px 7px 6px;border-top:1px solid rgba(27,47,107,.2)}
 .dl-c .m{flex:none;width:22px;text-align:center;font:700 18px/1.1 var(--f-display);color:#8a6100}
 .dl-c .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.dl-c .t em{font:700 10.5px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;font-style:normal;opacity:.6}
-.dl-c .t b{font:700 14.5px/1.1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.dl-c .t em{font:700 10.5px/1 var(--f-display);font-style:normal;opacity:.6}
+.dl-c .t b{font:700 14.5px/1.1 var(--f-display)}
 .dl-c .t span{font-size:12px;line-height:1.3}
 .dl-c .t small{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
 .dl-c.done .t b,.dl-c.done .t span{opacity:.55}
 .dl-c.done .m{color:#2e5a2e}
-.dl-c.bonus{background:rgba(28,36,24,.05)}
-.dl-f{padding:6px 8px;border-top:1px solid rgba(28,36,24,.2);font-size:12px;line-height:1.35}
-.dl-f.all{background:#2e5a2e;color:#f4f1e8}
-.dl-bar{height:6px;background:rgba(28,36,24,.18);position:relative;overflow:hidden}
+.dl-c.bonus{background:rgba(27,47,107,.05)}
+.dl-f{padding:6px 8px;border-top:1px solid rgba(27,47,107,.2);font-size:12px;line-height:1.35}
+.dl-f.all{background:#2e5a2e;color:#ffffff}
+.dl-bar{height:6px;background:rgba(27,47,107,.18);position:relative;overflow:hidden}
 .dl-bar i{position:absolute;left:0;top:0;bottom:0;background:#b8860b}
 `;
 

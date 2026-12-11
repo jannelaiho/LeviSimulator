@@ -94,5 +94,17 @@ console.warn = warn;
 ok(m.LATER_ENABLED === false && m.SPARE_ENABLED === true && m.KEPT_ENABLED === false, "dev server: ?flags= overrides on top");
 delete globalThis.location;
 
+// Sorted flags with a blank line between them let two pull requests that each add a flag rebase without a conflict.
+const real = fs.readFileSync(root + "src/flags.ts", "utf8");
+const names = [...real.matchAll(/^export const ([A-Z_]+)_ENABLED/gm)].map((m) => m[1]);
+ok(
+  names.every((n, i) => i === 0 || names[i - 1] < n),
+  `src/flags.ts lists its flags in alphabetical order (${names.join(" ")})`,
+);
+ok(
+  [...real.matchAll(/^export const [A-Z_]+_ENABLED.*\n(?!$|\n)/gm)].length === 0,
+  "src/flags.ts has a blank line after every flag",
+);
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

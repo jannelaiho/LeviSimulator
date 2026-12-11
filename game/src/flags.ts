@@ -4,6 +4,8 @@
  *
  * Each flag must keep exactly this form, one per line under its comment:
  *     export const NAME_ENABLED: boolean = true;      (or false)
+ * Keep the flags in alphabetical order of their names, with a blank line between them: two pull requests that each
+ * add a flag then change different lines and rebase without a conflict (tests/flags-unit.mjs checks the order).
  * Literal values let the bundler drop the code and lazy chunks of a flag that is off, so players do not
  * download unfinished features. The Worker may import this file too, so it stays plain constants with no imports
  * and no `import.meta`.
@@ -17,29 +19,38 @@
  * the server half of a flag.
  */
 
-/** Rent a snowboard like skis, and a board that handles differently from skis (src/sim/board.ts). */
-export const SNOWBOARD_ENABLED: boolean = true;
+/** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
+export const ENCOUNTERS_ENABLED: boolean = true;
+
+/** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
+export const EQUIP_ENABLED: boolean = true;
+
+/** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
+export const FEED_COMMENTS_ENABLED: boolean = true;
+
+/** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
+export const MEGA_JUMPS_ENABLED: boolean = true;
 
 /** One tabbed wheel for gear and emotes (src/player/tabWheel.ts) in place of the two older wheels. */
 export const ONEWHEEL_ENABLED: boolean = true;
 
-/** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
-export const EQUIP_ENABLED: boolean = true;
-/** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
-export const FEED_COMMENTS_ENABLED: boolean = true;
-/** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */
-export const SLOPE_SHAPES_ENABLED: boolean = true;
-/** Ski grabs held on Space in the air, and the camera swinging out on a big air (src/sim/tricks.ts). */
-export const TRICK_GRABS_ENABLED: boolean = true;
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
 export const RENDER_NEXT_ENABLED: boolean = true;
-/** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
-export const MEGA_JUMPS_ENABLED: boolean = true;
-/** Slope webcams: watch the village and the slopes live from the title screen, without playing (src/webcams). */
-export const WEBCAMS_ENABLED: boolean = true;
-/** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
-export const ENCOUNTERS_ENABLED: boolean = true;
-/** Video on phone calls: the other player through their selfie camera, and moving while on a call (src/voice/video.ts). */
-export const VIDEO_CALLS_ENABLED: boolean = true;
+
+/** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */
+export const SLOPE_SHAPES_ENABLED: boolean = true;
+
+/** Rent a snowboard like skis, and a board that handles differently from skis (src/sim/board.ts). */
+export const SNOWBOARD_ENABLED: boolean = true;
+
 /** Phone touch controls in a fixed thumb-arc grid, with the E text as a caption above it (src/ui/touchArc.ts). */
 export const TOUCH_ARC_ENABLED: boolean = true;
+
+/** Ski grabs held on Space in the air, and the camera swinging out on a big air (src/sim/tricks.ts). */
+export const TRICK_GRABS_ENABLED: boolean = true;
+
+/** Video on phone calls: the other player through their selfie camera, and moving while on a call (src/voice/video.ts). */
+export const VIDEO_CALLS_ENABLED: boolean = true;
+
+/** Slope webcams: watch the village and the slopes live from the title screen, without playing (src/webcams). */
+export const WEBCAMS_ENABLED: boolean = true;

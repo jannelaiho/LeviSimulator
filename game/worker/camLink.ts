@@ -33,6 +33,7 @@ export async function camLink(req: Request, assets: Fetcher): Promise<Response |
     .on("head", { element: (e) => void e.append(`${tags}<meta name="twitter:card" content="summary_large_image" />`, { html: true }) })
     .transform(page);
   const res = new Response(out.body, out);
-  res.headers.set("cache-control", "public, max-age=300");
+  // the page names hashed /assets files, so it must not outlive a deploy in the browser's cache
+  res.headers.set("cache-control", "no-cache");
   return res;
 }

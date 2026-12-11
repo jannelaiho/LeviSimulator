@@ -17,6 +17,7 @@ import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
 import { prefs } from "../ui/prefs";
 import { TOUCH } from "../ui/device";
+import { keyIndex, slotKey } from "../ui/wheelKeys";
 import { panAngle, type Webcam } from "./cams";
 import { camFromPath, camPath } from "./names";
 import "./webcams.css";
@@ -46,7 +47,9 @@ export interface WebcamDeps {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const two = (n: number) => String(n).padStart(2, "0");
 /** the number key that picks camera i: 1–9, then 0 for the tenth */
-export const camKey = (i: number): string => (i < 9 ? String(i + 1) : i === 9 ? "0" : "");
+/** the keys past ten cameras: letters the webcams use for nothing else */
+const CAM_LETTERS = "BDFGH";
+export const camKey = (i: number): string => slotKey(i, CAM_LETTERS);
 
 export class Webcams {
   active = false;
@@ -64,6 +67,7 @@ export class Webcams {
   private readonly who: HTMLElement;
   private readonly list: HTMLElement;
   private readonly autoBtn: HTMLButtonElement;
+  private readonly chatBtn: HTMLButtonElement;
   private readonly counts: number[];
   private readonly onKey = (e: KeyboardEvent) => this.key(e);
   /** the last link copied (tests read it: the clipboard is not readable there) */
@@ -103,6 +107,7 @@ export class Webcams {
     this.who = r.querySelector(".wc-name small")!;
     this.list = r.querySelector(".wc-list")!;
     this.autoBtn = r.querySelector("[data-w=auto]")!;
+    this.chatBtn = r.querySelector("[data-w=chat]")!;
     r.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest("button");
       if (!b) return;
@@ -194,9 +199,13 @@ export class Webcams {
       btn.firstChild!.textContent = "Link copied ";
       clearTimeout(this.shareT);
       this.shareT = window.setTimeout(() => (btn.firstChild!.textContent = "Share link "), 2500);
-    } catch {
+    } catch (e) {
+      // the share sheet was closed: nothing to say
+      if ((e as Error)?.name === "AbortError") return;
       // no clipboard (an insecure page, a refused permission): the address bar holds the same link
       btn.firstChild!.textContent = "Copy the address ";
+      clearTimeout(this.shareT);
+      this.shareT = window.setTimeout(() => (btn.firstChild!.textContent = "Share link "), 4000);
     }
   }
 
@@ -287,6 +296,7 @@ export class Webcams {
     this.stamp.textContent = `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}  ${two(Math.floor(hourOfDay(s)))}:${two(m)}  ${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
     const n = this.counts[this.index];
     const online = this.d.net.client.isOnline;
+    this.chatBtn.hidden = !this.d.net.canChat;
     const v = this.d.net.viewers;
     const eyes = online ? (v[this.d.cams[this.index].id] ?? 1) : 0;
     const here = n ? `${n} ${n === 1 ? "player" : "players"} here now` : "No players here right now";
@@ -312,8 +322,11 @@ export class Webcams {
     else if (c === "Escape" || c === "Backspace") {
       if (this.root.classList.contains("listing")) this.toggleList(false);
       else this.close();
-    } else if (/^(Digit|Numpad)[0-9]$/.test(c) && (Number(c.slice(-1)) || 10) <= this.d.cams.length) this.choose((Number(c.slice(-1)) || 10) - 1);
-    else used = false;
+    } else {
+      const k = e.repeat ? -1 : keyIndex(c, CAM_LETTERS);
+      if (k >= 0 && k < this.d.cams.length) this.choose(k);
+      else used = false;
+    }
     // while watching, no key reaches the title or the game behind the picture
     e.stopPropagation();
     if (used) e.preventDefault();

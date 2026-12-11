@@ -23,7 +23,7 @@ import { NetClient, type NetStatus } from "./client";
 import { RESUME_GRACE_MS } from "./resume";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
-import { FX_LOOT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
+import { FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
 
 /** a weapon index for an "x" message: the wire-safe look-alike, plus the found weapon's own index after it */
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
@@ -294,9 +294,14 @@ export class Net {
     if (this.client.watch && this.client.isOnline) this.client.send(["v", id]);
   }
 
+  /** a watcher can chat once the server relays it; a player who quit to the title still chats as a player */
+  get canChat(): boolean {
+    return this.client.isOnline && (!this.client.watch || !!(this.serverFx & FX_WATCH_CHAT));
+  }
+
   /** open the chat input while watching the webcams (a player opens it from onKey) */
   openChat(): void {
-    if (!this.watching || this.chat.isOpen) return;
+    if (!this.watching || !this.canChat || this.chat.isOpen) return;
     this.o.controls.enabled = false;
     this.chat.open("");
   }

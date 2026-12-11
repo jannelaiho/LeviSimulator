@@ -31,8 +31,11 @@ export const BUDGET = {
 };
 
 const ROOTS = new Set(["world"]);
-/** never culled: the ground and sky have to be there */
-const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake/i;
+/**
+ * never culled: the ground and sky have to be there. The lifts are instanced over the whole map, so the sphere
+ * this cull measures (one instance's, round the world origin) says nothing about where they are.
+ */
+const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
 const tmpS = new THREE.Sphere();
 const hidden: THREE.Object3D[] = [];
 let list: THREE.Mesh[] = [];

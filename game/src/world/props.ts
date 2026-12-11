@@ -8,7 +8,7 @@ import type { DoorInfo, Town } from "./town";
 import type { KeepClear } from "./keepClear";
 import { VILLAGE } from "./town";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
-import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
+import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part, vertexSlice } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
@@ -1043,9 +1043,9 @@ export class Props {
           P[i * 3 + 2] = arr[(lo + i) * 3 + 2] - k.z;
         }
         ng.setAttribute("position", new THREE.BufferAttribute(P, 3));
-        ng.setAttribute("normal", new THREE.BufferAttribute((nor.array as Float32Array).slice(lo * 3, hi * 3), 3));
-        if (col) ng.setAttribute("color", new THREE.BufferAttribute((col.array as Float32Array).slice(lo * 3, hi * 3), 3));
-        if (uv) ng.setAttribute("uv", new THREE.BufferAttribute((uv.array as Float32Array).slice(lo * 2, hi * 2), 2));
+        ng.setAttribute("normal", vertexSlice(nor, lo, hi));
+        if (col) ng.setAttribute("color", vertexSlice(col, lo, hi));
+        if (uv) ng.setAttribute("uv", vertexSlice(uv, lo, hi));
         if (index) {
           const idx: number[] = [];
           const ia = index.array;

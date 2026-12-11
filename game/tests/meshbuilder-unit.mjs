@@ -4,14 +4,18 @@ import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
-  stdin: { contents: `export { MeshBuilder, Proto, C } from "./src/world/mesh.ts"; export * as THREE from "three";`, resolveDir: ROOT, loader: "ts" },
+  stdin: {
+    contents: `export { MeshBuilder, Proto, C, vertexSlice } from "./src/world/mesh.ts"; export * as THREE from "three";`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { MeshBuilder, Proto, C, THREE } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { MeshBuilder, Proto, C, vertexSlice, THREE } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let fails = 0;
 const check = (ok, msg) => {
@@ -31,6 +35,26 @@ check(g.index.count === proto.idx.length * 2, "index covers both copies");
 check(Math.abs(g.boundingBox.max.x - 5.5) < 1e-6 && Math.abs(g.boundingBox.min.x + 5.5) < 1e-6, "bounds computed before the arrays are released");
 const held = b.pos.length + b.nor.length + b.col.length + b.uv.length + b.idx.length + b.extra.length;
 check(held === 0, `builder holds no vertex data after building (${held} numbers left)`);
+
+const nor = g.getAttribute("normal"),
+  col = g.getAttribute("color");
+check(nor.array instanceof Int8Array && nor.itemSize === 4 && nor.normalized, "normals are normalised bytes, padded to 4");
+check(col.array instanceof Uint16Array && col.itemSize === 4 && col.normalized, "colours are normalised 16-bit, padded to 4");
+let nErr = 0,
+  cErr = 0;
+for (let i = 0; i < nv; i++) {
+  for (let k = 0; k < 3; k++) nErr = Math.max(nErr, Math.abs(nor.getComponent(i, k) - proto.nor[i * 3 + k]));
+  cErr = Math.max(cErr, Math.abs(col.getX(i) - 1), Math.abs(col.getY(i)), Math.abs(col.getW(i) - 1));
+}
+check(nErr <= 0.5 / 127 + 1e-6, `normals within half a step (${nErr.toFixed(4)})`);
+check(cErr < 1e-6, "colours exact, alpha 1");
+const part = vertexSlice(nor, 2, 5);
+check(part.array instanceof Int8Array && part.count === 3 && part.normalized && part.getX(0) === nor.getX(2), "a slice keeps the type, layout and values");
+
+const hot = new MeshBuilder();
+hot.add(proto, new THREE.Matrix4(), new THREE.Color(3, 1, 1));
+const hg = hot.geometry();
+check(hg.getAttribute("color").array instanceof Float32Array && Math.abs(hg.getAttribute("color").getX(0) - 3) < 1e-6, "colours above 1 stay float");
 
 if (fails) {
   console.log(`${fails} failed`);

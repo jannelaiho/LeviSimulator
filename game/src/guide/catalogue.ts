@@ -22,7 +22,6 @@ import { CLIMB_ENABLED } from "../flags";
 import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
-import { JOIN_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -398,7 +397,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always · taxi night surcharge after 22",
     price: "Taxi from €9 · bus €4",
     how: "Phone → Ruber · E at a bus stop",
-    on: JOIN_ENABLED,
     done: (c) => c.ach("taxi") || c.ach("ski_bus"),
     app: { id: "taxi", label: "Open Ruber" },
   },

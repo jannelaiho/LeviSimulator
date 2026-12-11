@@ -143,9 +143,13 @@ try {
       const inRoom = await W.evaluate(() => ({ id: window.__levi.state.interior?.id, y: window.__levi.camera?.position?.y }));
       check(!!inRoom.id, `${cams[i].id}: the hidden player is in the room (${inRoom.id}) the camera shows`);
       // the room lives while watched: its people and lights move between two pictures
-      const a = await shot(W, `${cams[i].id}_a`);
+      await shot(W, `${cams[i].id}_a`);
+      // the picture only: the overlay's clock ticks and would always differ
+      const clip = { x: 0, y: 90, width: 1280, height: 500 };
+      const a = await W.screenshot({ clip });
       await W.waitForTimeout(1500);
-      const b = await shot(W, `${cams[i].id}_b`);
+      await shot(W, `${cams[i].id}_b`);
+      const b = await W.screenshot({ clip });
       check(!!a && !!b && !a.equals(b), `${cams[i].id}: the room is not a still picture`);
     } else {
       check(await W.evaluate(() => !window.__levi.state.interior), `${cams[i].id}: outdoors again, nobody left in a room`);

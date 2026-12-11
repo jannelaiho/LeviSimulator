@@ -46,13 +46,12 @@ export class HeldSlots {
     this.map.set(h.tok, { ...h, until: now + RESUME_GRACE_MS });
   }
 
-  /** the slot this page token left behind, removed, if it is still waiting */
+  /** the slot this page token left behind, removed, if it is still waiting; one past its time stays for expire() to announce */
   take(tok: string | undefined, now: number): Held | null {
-    if (!tok) return null;
-    const h = this.map.get(tok);
-    if (!h) return null;
-    this.map.delete(tok);
-    return h.until > now ? h : null;
+    const h = tok ? this.map.get(tok) : undefined;
+    if (!h || h.until <= now) return null;
+    this.map.delete(h.tok);
+    return h;
   }
 
   /** the slots whose wait is over, removed: the room announces these as gone */

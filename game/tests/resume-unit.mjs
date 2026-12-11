@@ -42,12 +42,14 @@ ok(H.expire(6000 + RESUME_GRACE_MS - 1).length === 0, "a slot is kept until its 
 const gone = H.expire(6000 + RESUME_GRACE_MS);
 ok(gone.length === 1 && gone[0].id === 5 && H.map.size === 0, "then it is given up, for the room to announce");
 H.hold(slot("dddddddd", 7), 0);
-ok(H.take("dddddddd", RESUME_GRACE_MS) === null && H.map.size === 0, "a token back too late is a new arrival, and the stale slot is cleared");
+ok(H.take("dddddddd", RESUME_GRACE_MS) === null && H.map.size === 1, "a token back too late is a new arrival; its old slot waits to be announced as gone");
+ok(H.expire(RESUME_GRACE_MS)[0]?.id === 7 && H.map.size === 0, "and expire() announces it");
 
 const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
 const client = readFileSync(new URL("../src/net/client.ts", import.meta.url), "utf8");
 ok(/this\.leave\(ws, keepsSlot\(code\)\)/.test(room), "the room holds a slot only for a close that is not a goodbye");
 ok(/welcome\.re = 1/.test(room), "the room tells a resumed player it is a resume");
+ok(/this\.expireHeld\(\);[^\n]*\n\s*let ghost/.test(room), "a hello first announces slots past their time, so none is dropped silently");
 ok(/failed\(why: string\): void \{\s*this\.drop\(CLOSE_RECONNECTING\)/.test(client), "a client that gives up on a socket says it is coming back");
 ok(/if \(!e\.persisted\) this\.drop\(\);/.test(client), "a page that goes away says goodbye with 1000");
 

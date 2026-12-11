@@ -13,6 +13,7 @@ import {
   buttPose,
   crashPose,
   drunkOverlay,
+  BOARD_STANCE_YAW,
   boardOnShoulder,
   boardPose,
   equipmentBoardYaw,
@@ -512,7 +513,7 @@ export class Avatar {
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
       if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
-      else if (boardRiding) yaw += Math.PI / 2;
+      else if (boardRiding) yaw += BOARD_STANCE_YAW;
     }
     this.drawYaw = yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;

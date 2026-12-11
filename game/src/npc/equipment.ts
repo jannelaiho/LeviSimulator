@@ -52,7 +52,13 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   }
 }
 
+/**
+ * How far a rider's body is turned from the board's direction of travel. Negative puts the left shoulder towards
+ * the nose (regular stance), which is the side boardPose turns the head and torso towards and leans the carve into.
+ */
+export const BOARD_STANCE_YAW = -Math.PI / 2;
+
 export function equipmentBoardYaw(puttingOn: boolean, u: number): number {
   const phase = smooth(clamp01(u));
-  return (puttingOn ? phase : 1 - phase) * (Math.PI / 2);
+  return (puttingOn ? phase : 1 - phase) * BOARD_STANCE_YAW;
 }

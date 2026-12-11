@@ -1,6 +1,6 @@
 /** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
 import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig";
-export { boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
+export { BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 const TH = 0.42,
   SH = 0.42,

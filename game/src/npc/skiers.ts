@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
-import { boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
+import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
 import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -1399,7 +1399,7 @@ export class Skiers {
       } else if (sk.board) {
         sk.fa = null;
         boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
-        yaw += Math.PI / 2;
+        yaw += BOARD_STANCE_YAW;
       } else {
         sk.fa = null;
         skiPose(pose, sk.leanS, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);

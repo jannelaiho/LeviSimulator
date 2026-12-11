@@ -461,7 +461,7 @@ export class TouchControls {
       show(this.cBtn, !!skis && (c.mode === "walk" || c.mode === "ski"));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
-      const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]);
+      const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup =
         !!pr &&
         pr.innerHTML.split(" · ").every((h) => {

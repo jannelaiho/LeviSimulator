@@ -23,6 +23,7 @@ import { livePos } from "../events/rules";
 import { stashCommand, stashLabel } from "./skiStash";
 import { DOOR_REACH } from "./reach";
 import { EQUIP_ENABLED } from "../flags";
+import { sledSim } from "../sledhill/simHook";
 
 export interface BuiltinDeps {
   world: World & { placement?: { nearBuilding(x: number, z: number, margin: number): boolean } };
@@ -255,6 +256,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     label: (s) => {
       const p = s.player;
       const board = s.drive?.skis?.kind === "board";
+      // equipped controls: on a sled the hill's own Q / E handle getting off (with its bail-out at speed)
+      if (EQUIP_ENABLED && sledSim.riding) return null;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
       if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : "";
@@ -272,7 +275,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     hold: (s, c) => {
       const stash = stashCommand(s);
       if (stash) return void c.push(stash);
-      if (EQUIP_ENABLED) return;
+      // equipped controls: C's hold only stashes; with nothing to stash a long press is still a plain C
+      if (EQUIP_ENABLED) return void c.push({ type: "toggleSkis" });
       if ((s.carry?.cigs ?? 0) > 0) c.push({ type: "carry", cmd: { a: "use", smoke: true } });
       else c.push({ type: "carry", cmd: { a: "drop", put: true } });
     },

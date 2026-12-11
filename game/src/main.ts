@@ -1109,7 +1109,7 @@ async function main(): Promise<void> {
     const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
     const onLadder = ladderClimbing(state);
     if (code === "KeyE" || code === "KeyQ") {
-      if (code === "KeyQ" && shift && !state.interior && !onLadder && buttSlide(state, commands)) return;
+      if (code === "KeyQ" && shift && !EQUIP_ENABLED && !state.interior && !onLadder && buttSlide(state, commands)) return;
       if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke();
       return;
     }

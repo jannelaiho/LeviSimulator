@@ -90,8 +90,9 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 - In a cloud agent container (software WebGL, about 4 cores) run `npm run test:pr` with `E2E_WORKERS=1
   E2E_SLOW=2`; two workers run out of memory there. If WebKit is not installed, the `ios` smoke test cannot run:
   say so in the report rather than counting it as a failure of the change.
-- `tools/run-e2e.sh` (and so `test:pr` and `test:fix`) holds a machine-wide runner slot for its build, Worker
-  and suite: one run at a time where Chromium renders in software, two on the GPU (`LEVI_E2E_RUNNERS` changes it).
+- `tools/run-e2e.sh` (and so `test:pr` and `test:fix`) holds a machine-wide runner slot for its Worker and
+  suite (T0 and the build of `test:pr` run before it): one run at a time where Chromium renders in software, two
+  on the GPU (`LEVI_E2E_RUNNERS` changes it).
   A second run, such as a `main` baseline beside a pull request's run, prints that it is waiting and starts when
   the first ends; do not work around it, since two runs at once crash pages in a cloud container.
 

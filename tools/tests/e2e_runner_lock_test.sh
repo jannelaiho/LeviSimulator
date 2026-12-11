@@ -37,13 +37,28 @@ set -e
 [ "$status" -eq 7 ] || fail "exit status $status, expected 7"
 [ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'slot left behind after the command ended'
 
-# A slot whose owner is gone does not block.
+# Runs a command that must finish within 10 s; stock macOS has no timeout(1).
+within_10s() {
+  "$@" &
+  local pid=$! _
+  for _ in $(seq 100); do
+    kill -0 "$pid" 2>/dev/null || { wait "$pid"; return; }
+    sleep 0.1
+  done
+  kill "$pid" 2>/dev/null || true
+  return 124
+}
+
+# A slot whose owner is gone does not block, nor does a pass left by a finished waiter.
 mkdir "$LEVI_E2E_RUNNER_DIR/slot1"
 sh -c 'exit 0' &
 dead=$!
 wait "$dead"
 echo "$dead" >"$LEVI_E2E_RUNNER_DIR/slot1/pid"
-timeout 10 sh "$lock" true || fail 'stale slot of a finished process blocked the run'
+mkdir "$LEVI_E2E_RUNNER_DIR/pass"
+echo "$dead" >"$LEVI_E2E_RUNNER_DIR/pass/pid"
+within_10s sh "$lock" true || fail 'stale slot or pass of a finished process blocked the run'
+[ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'stale slot or pass left behind'
 
 # Stopping the wrapper stops its command and frees the slot.
 sh "$lock" sh -c "echo \$\$ >'$tmp/child'; sleep 30" &
@@ -58,7 +73,7 @@ kill -0 "$child" 2>/dev/null && { kill "$child"; fail 'command kept running afte
 [ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'slot left behind after the wrapper was stopped'
 
 # With two slots, two runs go at once.
-LEVI_E2E_RUNNERS=2 timeout 10 sh "$lock" sh -c "LEVI_E2E_RUNNERS=2 sh '$lock' true" ||
+LEVI_E2E_RUNNERS=2 within_10s sh "$lock" sh -c "LEVI_E2E_RUNNERS=2 sh '$lock' true" ||
   fail 'second of two slots was not used'
 
 printf '%s\n' 'PASS e2e runs wait for a free machine-wide runner slot, pass on exit status and free stale or stopped slots'

@@ -35,7 +35,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const NOT_CONSUMED = new Set(["carrot", "liftpass", "rental", "xcclassic", "xcskate", "smokes"]);
+const NOT_CONSUMED = new Set(["carrot", "liftpass", "rental", "boardrental", "xcclassic", "xcskate", "smokes"]);
 const wrong = [];
 for (const [id, d] of Object.entries(ITEMS)) {
   if (NOT_CONSUMED.has(id)) {

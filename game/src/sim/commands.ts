@@ -299,6 +299,8 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
   if (id === "boardrental" && !SNOWBOARD_ENABLED) return;
   if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (id === "boardrental" && s.drive?.skis)
+    return say(s, `"Whose are those?" The teenager won't swap a board for the ${s.drive.skis.label}. Lose them first.`, "bad");
   if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board. The teenager suggests 'actually riding it'.");
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");

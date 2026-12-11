@@ -61,6 +61,7 @@
  *   ["W", {camId: viewers, …}]               (to watchers only) how many watchers are on each camera; sent on a change, at most
  *                                            once a second, and with every watcher's welcome
  */
+import { place } from "../place/index.ts";
 
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
@@ -71,7 +72,7 @@ export const WATCH_MARK = " 📷";
 export const validCamId = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-zA-Z]{0,15}$/.test(v) ? v : null);
 /** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
-export const DEFAULT_ROOM = "sirkka-1";
+export const DEFAULT_ROOM = place.defaultRoom;
 export const ROOM_CAP = 40;
 export const MAX_MSG_BYTES = 1024;
 export const CHAT_MAX = 200;

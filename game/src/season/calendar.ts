@@ -22,6 +22,7 @@
  *                                (offSeason = true; the calendar resumes with "early" on Oct 1). Fireworks stay for
  *                                sale all year (the big shows only in the New Year window).
  */
+import { place } from "../place/index.ts";
 
 export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek" | "spring" | "vappu";
 
@@ -56,7 +57,7 @@ export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h
   try {
     if (!fmtCache.f)
       fmtCache.f = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Europe/Helsinki",
+        timeZone: place.timeZone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",

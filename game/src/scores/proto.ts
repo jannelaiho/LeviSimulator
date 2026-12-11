@@ -12,6 +12,7 @@
  * Live: when a board's #1 changes hands the rooms get ["F", "s", board, nick, value, period] on the game socket
  * (the room's existing Frostagram relay; Net.onScores).
  */
+import { place } from "../place/index.ts";
 import { cleanChat, cleanNick } from "../net/protocol";
 import { boardOf, type BoardDef } from "./boards";
 
@@ -56,7 +57,7 @@ export function fmtScore(def: BoardDef, v: number, unit = true): string {
   return unit ? (def.unit.startsWith("/") ? n + def.unit : `${n} ${def.unit}`) : n;
 }
 
-const TZ = "Europe/Helsinki";
+const TZ = place.timeZone;
 let fmt: Intl.DateTimeFormat | null = null;
 /** Wall clock in Levi for a UTC ms timestamp. */
 function local(ms: number): { y: number; mo: number; d: number; secs: number } {

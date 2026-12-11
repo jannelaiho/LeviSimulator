@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from pyproj import Transformer
 
 from area import E0, E1, N0, N1
+from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -21,7 +22,7 @@ OUT = ROOT / "game" / "public" / "world"
 
 RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
 CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2  # centre in EPSG:3067 (game origin)
-SIZE = 5400                  # playable area: central village + slopes + surroundings
+SIZE = PLACE["area"]["playSize"]  # playable area: central village + slopes + surroundings
 HALF = SIZE / 2
 CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)  # raw pixels to crop from each side
 
@@ -29,7 +30,7 @@ CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)  # raw pixels to crop from each side
 VILLAGE_CENTRE = (-1450.0, -1800.0)
 VILLAGE_RADIUS = 750.0
 SLOPE_RADIUS = 180.0
-GRID = 1025                  # height samples per side
+GRID = PLACE["area"]["heightGrid"]  # height samples per side
 TEX = 4096                   # terrain texture size
 PAINT = 8192                 # paint masks at 2x, downsample for soft edges
 DEM_RES = 2.0

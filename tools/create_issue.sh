@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# `sh tools/create_issue.sh` runs dash in cloud sessions, which has no pipefail: run under bash instead.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 
 usage() {
@@ -7,9 +9,11 @@ Create an issue with a type and a priority in the current repository.
 
 Usage:
   tools/create_issue.sh --confirm --type Bug|Feature|Task --priority urgent|high|medium|low --title TITLE
-                        [--body TEXT | --body-file PATH] [--project OWNER/NUMBER]
+                        [--body TEXT | --body-file PATH] [--assignee LOGIN|@me] [--project OWNER/NUMBER]
 
 --priority sets the issue's Priority field (tools/set_priority.sh), which the project board shows.
+
+--assignee assigns the new issue (@me: the signed-in GitHub user), which moves it to In Progress on the board.
 
 --project adds the issue to that GitHub Project; its configured workflows manage Status.
 EOF
@@ -26,6 +30,7 @@ title=""
 body=""
 body_file=""
 project=""
+assignee=""
 confirm=false
 
 while (($#)); do
@@ -57,6 +62,11 @@ while (($#)); do
     --body-file)
       (($# >= 2)) || fail "--body-file requires a path"
       body_file=$2
+      shift 2
+      ;;
+    --assignee)
+      (($# >= 2)) || fail "--assignee requires a login or @me"
+      assignee=$2
       shift 2
       ;;
     --project)
@@ -104,7 +114,8 @@ fi
 
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required"
 cd "$repo_root"
-gh api user --jq .login >/dev/null
+login=$(gh api user --jq .login)
+[[ "$assignee" != "@me" ]] || assignee=$login
 
 if [[ -n "$project" ]]; then
   project_id=$(gh project view "$project_number" --owner "$project_owner" --format json --jq .id)
@@ -122,6 +133,12 @@ fi
 "$repo_root/tools/set_priority.sh" --confirm "${issue_url##*/}" "$priority" >/dev/null ||
   fail "created $issue_url but could not set its Priority; set it there or with tools/set_priority.sh, do not file it again"
 printf 'Created %s issue with %s priority: %s\n' "$issue_type" "$priority" "$issue_url"
+
+if [[ -n "$assignee" ]]; then
+  gh api -X POST "repos/{owner}/{repo}/issues/${issue_url##*/}/assignees" -f "assignees[]=$assignee" >/dev/null ||
+    fail "created $issue_url but could not assign it to $assignee; assign it there, do not file it again"
+  printf 'Assigned to %s\n' "$assignee"
+fi
 
 if [[ -n "$project" ]]; then
   gh project item-add "$project_number" --owner "$project_owner" --url "$issue_url" >/dev/null

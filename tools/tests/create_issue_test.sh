@@ -10,6 +10,7 @@ cat >"$tmp/gh" <<'MOCK'
 printf '%s\n' "$*" >>"$GH_CALLS"
 case "$1 $2" in
   "api user")
+    printf '%s\n' tester
     ;;
   "api repos/{owner}/{repo}/issues")
     printf '%s\n' "https://github.com/jannelaiho/LeviSimulator/issues/999"
@@ -59,6 +60,12 @@ for priority in '' critical; do
   fi
 done
 
+: >"$GH_CALLS"
+export GH_SET_TO=Medium
+output=$(cd "$repo_root" && sh tools/create_issue.sh --confirm --type Bug --priority medium --title "Under sh" --assignee @me)
+[[ "$output" == *"Assigned to tester"* ]]
+grep -Fq -- 'api -X POST repos/{owner}/{repo}/issues/999/assignees -f assignees[]=tester' "$GH_CALLS"
+
 export GH_SET_TO=High
 if (cd "$repo_root" && tools/set_priority.sh --confirm 5 low) >/dev/null 2>&1; then
   printf '%s\n' "FAIL a Priority that did not take was reported as set" >&2
@@ -67,4 +74,4 @@ fi
 output=$(cd "$repo_root" && tools/set_priority.sh --confirm 5 high)
 [[ "$output" == "Set issue 5 Priority to High" ]]
 
-printf '%s\n' "PASS issue creation, project placement, type and priority validation"
+printf '%s\n' "PASS issue creation, assignment under sh, project placement, type and priority validation"

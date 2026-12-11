@@ -14,7 +14,7 @@ await build({
       // flagSim first: entering the rig or the look module first meets an import cycle before FEAT exists
       `import "./src/render/flagSim.ts";`,
       `export { FEAT } from "./src/npc/rig.ts";`,
-      `export { cleanCharLook, randomCharLook, featOf, toWire, JACKET_STYLES, BOOT_STYLES, HAND_STYLES } from "./src/profiles/look.ts";`,
+      `export { cleanCharLook, randomCharLook, featOf, toWire, effectiveLook, JACKET_STYLES, BOOT_STYLES, HAND_STYLES } from "./src/profiles/look.ts";`,
       `export { validLook } from "./src/net/protocol.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -32,7 +32,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const M = await import(pathToFileURL(outfile));
 rmSync(dir, { recursive: true, force: true });
-const { cleanCharLook, randomCharLook, featOf, toWire, JACKET_STYLES, BOOT_STYLES, HAND_STYLES, FEAT, validLook } = M;
+const { cleanCharLook, randomCharLook, featOf, toWire, effectiveLook, JACKET_STYLES, BOOT_STYLES, HAND_STYLES, FEAT, validLook } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -63,6 +63,14 @@ ok(wild.hands === 0, "hands out of range are clamped");
 ok(wild.pack === 1 && wild.pass === 0 && wild.stickers === 1, "backpack, lift pass and stickers are clamped to 0 or 1");
 ok(cleanCharLook({ ...old, jacketStyle: 99 }).jacketStyle === JACKET_STYLES.length - 1, "jacket style is clamped to the list");
 ok(HAND_STYLES.length === 2, "two hand styles");
+
+ok(oldL.suit === 0 && effectiveLook(oldL).pants === old.pants, "an old save keeps separate pants");
+const suit = cleanCharLook({ ...old, suit: 1 });
+ok(effectiveLook(suit).pants === old.jacket, "overalls are one colour");
+ok(toWire(effectiveLook(suit))[1] === old.jacket, "other players see the overalls in one colour");
+ok(effectiveLook(suit).pants === old.jacket && suit.pants === old.pants, "the chosen pants colour is kept for when overalls are taken off");
+ok(effectiveLook({ ...suit, wear: ["leather"] }).pants === 0x1e1714, "a reward jacket worn as overalls colours the whole suit");
+ok(effectiveLook({ ...suit, wear: ["gold_suit"] }).pants === 0xb8922f, "a reward suit keeps its own pants");
 
 // Everything a player can pick must survive the old server's check and the 24-bit feat field.
 let wireOk = true;

@@ -13,6 +13,8 @@
  *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
+import { EQUIP_ENABLED } from "../flags";
+import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
@@ -598,13 +600,15 @@ export class TouchControls {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
     const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
+    // equipped controls: the button shows the hotbar's icon (equip/hotbar.feature.ts), the ride's at the wheel
+    const eqIcon = EQUIP_ENABLED && !drive ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
-    const sig = `${vis}|${hand}|${label}`;
+    const sig = `${vis}|${hand}|${eqIcon}|${label}`;
     if (sig === this.hSig) return;
     this.hSig = sig;
     show(this.hBtn, vis);
     const ic: Record<string, keyof typeof ICON> = { drink: "drink", smoke: "smoke", gun: "gun", weapon: "weapon", skis: "ski", none: "hand", horn: "horn" };
-    this.hBtn.querySelector(".ic")!.innerHTML = ICON[ic[hand] ?? "hand"];
+    this.hBtn.querySelector(".ic")!.innerHTML = ICON[eqIcon || (ic[hand] ?? "hand")];
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
   }
 

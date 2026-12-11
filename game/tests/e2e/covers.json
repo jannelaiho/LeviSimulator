@@ -338,7 +338,8 @@
         "game/src/player/throwArc.ts",
         "game/src/player/actions.ts",
         "game/src/player/useItem.ts",
-        "game/src/player/useItem.feature.ts"
+        "game/src/player/useItem.feature.ts",
+        "game/src/equip/"
       ]
     },
     "jump": {

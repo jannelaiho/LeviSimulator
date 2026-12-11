@@ -1258,6 +1258,7 @@ export class InteriorSystem {
     if (pl) this.life.pLook = pl;
     const bare = e.lay.kind === "sauna";
     this.life.pBare = bare;
+    this.life.pHidden = !!this.watchCam;
     const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
     this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
     this.life.updatePlayer(

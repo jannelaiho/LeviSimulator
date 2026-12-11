@@ -142,6 +142,11 @@ try {
       await until(W, () => window.__levi.state.interior?.id, null, 5000);
       const inRoom = await W.evaluate(() => ({ id: window.__levi.state.interior?.id, y: window.__levi.camera?.position?.y }));
       check(!!inRoom.id, `${cams[i].id}: the hidden player is in the room (${inRoom.id}) the camera shows`);
+      // the room lives while watched: its people and lights move between two pictures
+      const a = await shot(W, `${cams[i].id}_a`);
+      await W.waitForTimeout(1500);
+      const b = await shot(W, `${cams[i].id}_b`);
+      check(!!a && !!b && !a.equals(b), `${cams[i].id}: the room is not a still picture`);
     } else {
       check(await W.evaluate(() => !window.__levi.state.interior), `${cams[i].id}: outdoors again, nobody left in a room`);
     }

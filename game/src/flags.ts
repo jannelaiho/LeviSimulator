@@ -21,7 +21,7 @@
 export const ONEWHEEL_ENABLED: boolean = true;
 
 /** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
-export const EQUIP_ENABLED: boolean = false;
+export const EQUIP_ENABLED: boolean = true;
 /** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
 export const FEED_COMMENTS_ENABLED: boolean = true;
 /** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */

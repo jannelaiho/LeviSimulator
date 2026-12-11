@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+lock="$root/tools/e2e-runner-lock.sh"
+tmp=$(mktemp -d)
+first=
+trap '[ -z "$first" ] || kill "$first" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+export LEVI_E2E_RUNNER_DIR="$tmp/locks" LEVI_E2E_RUNNER_POLL=0.2 LEVI_E2E_RUNNERS=1
+
+fail() {
+  echo "FAIL $*" >&2
+  exit 1
+}
+
+# A second run waits until the first one ends.
+sh "$lock" sh -c "echo first-start >>'$tmp/order'; while [ ! -f '$tmp/go' ]; do sleep 0.1; done; echo first-end >>'$tmp/order'" &
+first=$!
+for _ in $(seq 50); do [ -s "$tmp/order" ] && break; sleep 0.1; done
+[ -s "$tmp/order" ] || fail 'first run did not start'
+sh "$lock" sh -c "echo second >>'$tmp/order'" 2>"$tmp/second.err" &
+second=$!
+sleep 1
+grep -q second "$tmp/order" && fail 'second run started while the first held the only slot'
+grep -q 'another E2E run is using this machine' "$tmp/second.err" || fail 'waiting run did not say why it waits'
+touch "$tmp/go"
+wait "$first"
+first=
+wait "$second"
+[ "$(tr '\n' ' ' <"$tmp/order")" = 'first-start first-end second ' ] || fail "runs overlapped: $(cat "$tmp/order")"
+
+# The command's exit status comes through, and the slot is released after a failure.
+set +e
+sh "$lock" sh -c 'exit 7'
+status=$?
+set -e
+[ "$status" -eq 7 ] || fail "exit status $status, expected 7"
+[ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'slot left behind after the command ended'
+
+# A slot whose owner is gone does not block.
+mkdir "$LEVI_E2E_RUNNER_DIR/slot1"
+sh -c 'exit 0' &
+dead=$!
+wait "$dead"
+echo "$dead" >"$LEVI_E2E_RUNNER_DIR/slot1/pid"
+timeout 10 sh "$lock" true || fail 'stale slot of a finished process blocked the run'
+
+# Stopping the wrapper stops its command and frees the slot.
+sh "$lock" sh -c "echo \$\$ >'$tmp/child'; sleep 30" &
+first=$!
+for _ in $(seq 50); do [ -s "$tmp/child" ] && break; sleep 0.1; done
+child=$(cat "$tmp/child")
+kill "$first"
+wait "$first" || true
+first=
+for _ in $(seq 50); do kill -0 "$child" 2>/dev/null || break; sleep 0.1; done
+kill -0 "$child" 2>/dev/null && { kill "$child"; fail 'command kept running after its wrapper was stopped'; }
+[ -z "$(ls -A "$LEVI_E2E_RUNNER_DIR")" ] || fail 'slot left behind after the wrapper was stopped'
+
+# With two slots, two runs go at once.
+LEVI_E2E_RUNNERS=2 timeout 10 sh "$lock" sh -c "LEVI_E2E_RUNNERS=2 sh '$lock' true" ||
+  fail 'second of two slots was not used'
+
+printf '%s\n' 'PASS e2e runs wait for a free machine-wide runner slot, pass on exit status and free stale or stopped slots'

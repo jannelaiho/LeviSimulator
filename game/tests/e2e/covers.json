@@ -51,6 +51,7 @@
   ],
   "flags": {
     "onewheel": ["tabwheel"],
+    "touch_arc": ["touch", "ridetch", "maps"],
     "feed_comments": ["feedcomments", "feed"],
     "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
@@ -361,7 +362,7 @@
     },
     "touch": {
       "script": "touch.mjs",
-      "covers": ["game/src/ui/touch.ts", "game/src/ui/touchModes.ts", "game/src/ui/device.ts"]
+      "covers": ["game/src/ui/touch.ts", "game/src/ui/touchModes.ts", "game/src/ui/touchArc.ts", "game/src/ui/device.ts"]
     },
     "ios": {
       "script": "ios.mjs",

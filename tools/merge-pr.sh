@@ -19,8 +19,11 @@ requires a review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
+A branch that is only behind main is rebased onto it here, as its own committer, and pushed back
+before the fast-forward, provided the rebase applies cleanly and leaves the patch unchanged; a base-only
+rebase keeps the review and the recorded checks. A conflict or a changed patch is refused.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
-their branches are left for the fork owner to clean up.
+their branches are left for the fork owner to clean up, and one that is behind main is refused.
 EOF
 }
 
@@ -138,8 +141,10 @@ local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || fail "worktree HEAD does not match the PR head"
 git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
-git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" ||
-  fail "PR branch is behind origin/main; rebase and rerun checks"
+behind=false
+git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" || behind=true
+[ "$behind" = false ] || [ "$head_repo" = "$repo" ] ||
+  fail "PR branch is behind origin/main and is on a fork; its owner must rebase it"
 if [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     fail "reviewed SHA does not match the current PR head; review the new head"
@@ -148,7 +153,7 @@ if [ "$head_sha" != "$reviewed_sha" ]; then
   reviewed_base=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha")
   reviewed_patch=$(git -C "$worktree" diff --binary "$reviewed_base" "$reviewed_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  current_patch=$(git -C "$worktree" diff --binary "$main_sha" "$head_sha" |
+  current_patch=$(git -C "$worktree" diff --binary "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
   [ -n "$reviewed_patch" ] && [ "$reviewed_patch" = "$current_patch" ] ||
     fail "current PR patch differs from the reviewed patch; review the rebased head"
@@ -180,6 +185,35 @@ current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   fail "PR head moved during verification; review and rerun checks"
+
+if [ "$behind" = true ]; then
+  head_patch=$(git -C "$worktree" diff --binary "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
+    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  # The rebased commits keep their authors; the PR head's committer, already checked not to be an agent,
+  # commits them, so the merge runner's own identity never appears in main's history.
+  committer_name=$(git -C "$worktree" log -1 --format=%cn "$head_sha")
+  committer_email=$(git -C "$worktree" log -1 --format=%ce "$head_sha")
+  if ! GIT_COMMITTER_NAME=$committer_name GIT_COMMITTER_EMAIL=$committer_email \
+    git -C "$worktree" rebase -q "$main_sha" >/dev/null 2>&1; then
+    git -C "$worktree" rebase --abort >/dev/null 2>&1 || true
+    fail "PR branch is behind origin/main and does not rebase onto it cleanly; rebase it by hand and push"
+  fi
+  rebased_sha=$(git -C "$worktree" rev-parse HEAD)
+  rebased_patch=$(git -C "$worktree" diff --binary "$main_sha" "$rebased_sha" |
+    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  [ -n "$head_patch" ] && [ "$head_patch" = "$rebased_patch" ] ||
+    fail "rebasing onto origin/main changes the patch; rebase it by hand and get the change reviewed"
+  # The lease refuses the push if anyone pushed to the branch since it was verified.
+  git -C "$worktree" push --force-with-lease="refs/heads/$branch:$head_sha" origin "$rebased_sha:refs/heads/$branch"
+  attempt=0
+  until [ "$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)" = "$rebased_sha" ]; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 30 ] ||
+      fail "pushed the rebased branch, but GitHub did not show it as the PR head within 30 checks; add the label again"
+    sleep 1
+  done
+  printf 'merge-pr: rebased %s onto origin/main with an unchanged patch\n' "$branch"
+fi
 
 git -C "$worktree" push origin "$branch:main"
 attempt=0

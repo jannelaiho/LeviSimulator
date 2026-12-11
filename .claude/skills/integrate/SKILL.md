@@ -60,8 +60,9 @@ only GitHub's REST API; `gh pr` commands need GraphQL, which cloud sessions do n
 
 ## 3. Rebase only if needed
 
-Fetch and rebase the pull request onto `origin/main`. If the patch is unchanged, keep its review and local
-test evidence. A semantic conflict resolution changes code and requires a delta review and the relevant tests.
+A branch that is only behind `main` needs no rebase from you: the merge rebases it onto `main` itself when
+that applies cleanly and leaves the patch unchanged (step 5). Rebase by hand when it conflicts. If the patch
+is unchanged, keep its review and local test evidence. A semantic conflict resolution changes code and requires a delta review and the relevant tests.
 
 ## 4. Push the rebased branch
 
@@ -81,7 +82,9 @@ gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
 ```
 
 The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box and the
-commit trailers and agent authors against GitHub and fast-forwards `main` to the head. It does not check that
+commit trailers and agent authors against GitHub and fast-forwards `main` to the head. If the branch is
+behind `main`, it first rebases it, keeping each commit's author and the head's committer, checks that the
+patch is unchanged and pushes the rebased branch; a conflict or a changed patch is refused. It does not check that
 the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.

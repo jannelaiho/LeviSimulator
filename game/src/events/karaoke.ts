@@ -79,6 +79,13 @@ const CSS = `
 .kar table{margin:6px auto 0;font-size:13px;border-collapse:collapse}
 .kar td{padding:2px 8px;text-align:left;border-bottom:1px solid var(--rule)}
 .kar tr.me td{color:var(--good);font-weight:700}
+/* phones: the four arrow pads take both bottom corners, so the stage shrinks into the gap between them, clear of Flee */
+html.phone .kar{top:8px;transform:translateX(-50%);width:clamp(240px,calc(100vw - 390px),520px);padding:6px 10px 8px;box-sizing:border-box}
+html.phone .kar h3{font-size:16px;line-height:1.1}
+html.phone .kar :is(.by,.ly2,.help){display:none}
+html.phone .kar canvas{width:100%;height:auto;margin:3px auto 4px}
+html.phone .kar .ly{font-size:14px;min-height:19px}
+html.phone .kar :is(.row,.crowd){font-size:11px;margin-top:2px;min-height:0}
 `;
 
 export function karaokeStage(world: World, v: VenueData): { x: number; z: number; r: number } | null {

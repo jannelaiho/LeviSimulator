@@ -61,6 +61,7 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 
 export { TuikkuSite } from "./src/world/tuikku.ts";
+export { deferredMeshes } from "./src/world/mesh.ts";
 export { isHotTubSeat, seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
 export { standSpot } from "./src/sim/sit.ts";
@@ -203,6 +204,8 @@ M.placeHuts(world);
 const season = M.seasonSpots(world, places);
 console.info = info;
 
+// the game builds chunk meshes as the camera nears them; the seat checks look at every chunk
+M.deferredMeshes.buildAll();
 const meshes = [];
 const scene = new THREE.Group();
 for (const g of [props.group, yards.group, xc?.group, tuikku?.group]) if (g) scene.add(g);

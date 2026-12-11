@@ -84,6 +84,11 @@ export class MeshBuilder {
     return this.idx.length === 0 && this.opIdx === 0;
   }
 
+  /** Indices added so far, built or not. */
+  get indices(): number {
+    return this.idx.length + this.opIdx;
+  }
+
   /** Vertices added so far, built or not: the base index for raw pushes. */
   get count(): number {
     return this.opVerts + this.pos.length / 3;
@@ -421,6 +426,13 @@ interface Pending {
 /** Background building ahead of the camera: how far past a chunk's own range, and how long a frame may spend. */
 const AHEAD = 150;
 const FRAME_MS = 3;
+/**
+ * After a camera cut (intro shots, spawning, a teleport) everything in view is new: show() builds what is within
+ * NEAR_NOW metres at once and the rest for SHOW_MS a frame, so the far details arrive over a few frames instead
+ * of in one long one.
+ */
+const NEAR_NOW = 200;
+const SHOW_MS = 8;
 /** Contents overhang their chunk's square a little, and shadows reach past the view: build with a margin. */
 const MARGIN = 40;
 /** An unbuilt chunk's stand-in bounds: always outside the view, so the renderer never draws or compiles it. */
@@ -442,6 +454,7 @@ export class DeferredMeshes {
   private list: Pending[] = [];
   private cx = 0;
   private cz = 0;
+  private showUntil = 0;
   /**
    * Metres within which the renderer draws chunks at all (render/budget.ts distanceCull, on phones). That cull
    * measures from each mesh's bounding sphere, which can be wider than its square, so a chunk counts as drawable
@@ -486,6 +499,7 @@ export class DeferredMeshes {
     camera.updateMatrixWorld();
     this.cx = camera.position.x;
     this.cz = camera.position.z;
+    this.showUntil = performance.now() + SHOW_MS;
     _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   }
 
@@ -493,7 +507,10 @@ export class DeferredMeshes {
     m.visible = visible;
     if (!visible || !this.list.length) return;
     const p = this.pending.get(m);
-    if (p && this.gap(p, this.cx, this.cz) <= this.drawable(p) && _frustum.intersectsBox(p.box)) this.ensure(m);
+    if (!p) return;
+    const gap = this.gap(p, this.cx, this.cz);
+    if (gap > this.drawable(p) || !_frustum.intersectsBox(p.box)) return;
+    if (gap < NEAR_NOW || performance.now() < this.showUntil) this.ensure(m);
   }
 
   /** Builds waiting chunks within reach of (x, z), nearest first, for a few milliseconds of the frame. */

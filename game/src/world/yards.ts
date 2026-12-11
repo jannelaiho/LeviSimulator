@@ -1033,9 +1033,11 @@ export class Yards {
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.mat, glowU, hf.half, { scale: 1.1 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    let tris = 0;
     const add = (set: Chunked, mat: THREE.Material, name: string, range: number) => {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
+        tris += b.indices / 3;
         const [cx, cz] = set.centre(k);
         const mesh = deferredMeshes.mesh(set, k, mat, range);
         mesh.name = name;
@@ -1058,8 +1060,6 @@ export class Yards {
     }
     add(this.clothB, this.clothMat, "yards-flags", FAR_RANGE);
     for (const c of this.chunks) if (c.mesh.name === "yards-flags") hookFlagMesh(c.mesh, clothDepth);
-    let tris = 0;
-    for (const c of this.chunks) tris += (c.mesh.geometry.index?.count ?? 0) / 3;
     this.counts.triangles = Math.round(tris);
     console.info("[world] yards", Math.round(performance.now() - t0), "ms", this.counts);
   }

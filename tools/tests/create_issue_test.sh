@@ -36,8 +36,8 @@ output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Task --priori
 [[ "$output" == *"Created Task issue with low priority: https://github.com/jannelaiho/LeviSimulator/issues/999"* ]]
 grep -Fq 'api repos/{owner}/{repo}/issues -f title=Test task -f type=Task -f body=Test body --jq .html_url' "$GH_CALLS"
 grep -Fq -- 'api -X POST repos/{owner}/{repo}/issues/999/issue-field-values --input -' "$GH_CALLS"
-! grep -Fq 'labels[]' "$GH_CALLS"
-! grep -Fq 'project item-add' "$GH_CALLS"
+if grep -Fq 'labels[]' "$GH_CALLS"; then printf '%s\n' 'FAIL unexpected call' >&2; exit 1; fi
+if grep -Fq 'project item-add' "$GH_CALLS"; then printf '%s\n' 'FAIL unexpected call' >&2; exit 1; fi
 
 : >"$GH_CALLS"
 export GH_SET_TO=Urgent
@@ -45,8 +45,8 @@ output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Feature --pri
 [[ "$output" == *"Added to project owner/12; configured workflows manage its status"* ]]
 grep -Fq 'project view 12 --owner owner --format json --jq .id' "$GH_CALLS"
 grep -Fq 'project item-add 12 --owner owner --url https://github.com/jannelaiho/LeviSimulator/issues/999' "$GH_CALLS"
-! grep -Fq 'project item-edit' "$GH_CALLS"
-! grep -Fq 'project field-list' "$GH_CALLS"
+if grep -Fq 'project item-edit' "$GH_CALLS"; then printf '%s\n' 'FAIL unexpected call' >&2; exit 1; fi
+if grep -Fq 'project field-list' "$GH_CALLS"; then printf '%s\n' 'FAIL unexpected call' >&2; exit 1; fi
 
 if (cd "$repo_root" && tools/create_issue.sh --confirm --type Unknown --priority low --title "Invalid type") >/dev/null 2>&1; then
   printf '%s\n' "FAIL invalid type was accepted" >&2

@@ -126,8 +126,8 @@ export class MeshBuilder {
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute("normal", packNormals(this.nor));
+    g.setAttribute("color", packColors(this.col));
     if (this.withUv) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
     if (this.withExtra) g.setAttribute("aExtra", new THREE.Float32BufferAttribute(this.extra, 4));
     const n = this.pos.length / 3;
@@ -143,6 +143,32 @@ export class MeshBuilder {
     this.extra = [];
     return g;
   }
+}
+
+// Normals and colours are stored as normalised integers, padded to four components so every vertex stays
+// 4-byte aligned (Metal would otherwise convert the buffer): 12 bytes a vertex instead of 24, on the CPU and the GPU.
+function packNormals(nor: number[]): THREE.BufferAttribute {
+  const n = nor.length / 3;
+  const out = new Int8Array(n * 4);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, nor[i * 3 + k])) * 127);
+  return new THREE.BufferAttribute(out, 4, true);
+}
+
+// 16 bits a channel: 8-bit linear colour would band visibly in dark paint.
+function packColors(col: number[]): THREE.BufferAttribute {
+  for (const c of col) if (!(c >= 0 && c <= 1)) return new THREE.Float32BufferAttribute(col, 3);
+  const n = col.length / 3;
+  const out = new Uint16Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(col[i * 3 + k] * 65535);
+    out[i * 4 + 3] = 65535;
+  }
+  return new THREE.BufferAttribute(out, 4, true);
+}
+
+/** Vertices lo..hi of an attribute, in its own type and layout. */
+export function vertexSlice(a: THREE.BufferAttribute, lo: number, hi: number): THREE.BufferAttribute {
+  return new THREE.BufferAttribute(a.array.slice(lo * a.itemSize, hi * a.itemSize), a.itemSize, a.normalized);
 }
 
 export const C = (c: THREE.ColorRepresentation) => new THREE.Color(c);

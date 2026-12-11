@@ -6,6 +6,7 @@
  * Nothing here plays: the title's sim state stays paused. Only its player position moves to the camera, because
  * the NPCs fill the world around the player, and the avatar is hidden while it stands there.
  */
+import { markerCtx } from "../ui/markers";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -54,6 +55,9 @@ const two = (n: number) => String(n).padStart(2, "0");
 const CAM_LETTERS = "BDFGH";
 export const camKey = (i: number): string => slotKey(i, CAM_LETTERS);
 
+const IDLE_SECONDS = 4;
+const INPUTS = ["pointermove", "pointerdown", "touchstart", "wheel", "keydown"];
+
 export class Webcams {
   active = false;
   index = 0;
@@ -73,6 +77,9 @@ export class Webcams {
   private readonly chatBtn: HTMLButtonElement;
   private readonly counts: number[];
   private readonly onKey = (e: KeyboardEvent) => this.key(e);
+  /** seconds without input before the controls, chat and speech bubbles step aside */
+  private quiet = 0;
+  private readonly onInput = () => this.wake();
   /** the last link copied (tests read it: the clipboard is not readable there) */
   shared = "";
   private shareT = 0;
@@ -138,6 +145,9 @@ export class Webcams {
     this.d.net.watch(true);
     this.root.classList.add("show");
     addEventListener("keydown", this.onKey, true);
+    for (const t of INPUTS) addEventListener(t, this.onInput, true);
+    markerCtx.tv = true;
+    this.wake();
     this.setAuto(!held);
     this.pick(at);
   }
@@ -146,6 +156,9 @@ export class Webcams {
     if (!this.active) return;
     this.active = false;
     removeEventListener("keydown", this.onKey, true);
+    for (const t of INPUTS) removeEventListener(t, this.onInput, true);
+    markerCtx.tv = false;
+    document.documentElement.classList.remove("wc-idle");
     this.d.commands.length = 0; // a hit from this very frame's NPCs, after tick() emptied the queue
     this.toggleList(false);
     this.root.classList.remove("show");
@@ -239,6 +252,12 @@ export class Webcams {
     this.autoBtn.querySelector(".wc-state")!.textContent = on ? "on" : "off";
   }
 
+  /** any input brings the controls and chat back */
+  private wake(): void {
+    this.quiet = 0;
+    document.documentElement.classList.remove("wc-idle");
+  }
+
   toggleList(on = !this.root.classList.contains("listing")): void {
     this.root.classList.toggle("listing", on);
     this.root.querySelector("[data-w=list]")!.setAttribute("aria-expanded", String(on));
@@ -263,6 +282,9 @@ export class Webcams {
     else s.time += dt * TIME_SCALE;
     this.clock += dt;
     this.onCam += dt;
+    this.quiet += dt;
+    const idle = this.quiet >= IDLE_SECONDS && !this.d.net.chat.isOpen && !this.root.classList.contains("listing");
+    document.documentElement.classList.toggle("wc-idle", idle);
     if (this.auto && this.onCam >= AUTO_SECONDS && !this.root.classList.contains("listing")) this.pick(this.nextAuto());
     this.uiT += dt;
     if (this.uiT >= 0.5) {

@@ -51,6 +51,14 @@ try {
     "C opens the webcams and the title steps aside",
   );
   check(!!(await until(W, () => window.__leviNet.watching && window.__leviNet.client.isOnline, null, 20000)), "the watcher is connected to the room");
+  // a clean TV view: no marker beams, and after a few quiet seconds the controls step aside until the next input
+  check(await W.evaluate(() => document.documentElement.classList.contains("wc-idle") === false), "controls show at first");
+  check(!!(await until(W, () => document.documentElement.classList.contains("wc-idle"), null, 9000)), "the controls hide after a quiet while");
+  check((await W.evaluate(() => getComputedStyle(document.querySelector(".wc-bar")).opacity)) === "0", "the camera bar is invisible while idle");
+  await shot(W, "0_idle");
+  await W.mouse.move(300, 300);
+  check(await W.evaluate(() => !document.documentElement.classList.contains("wc-idle")), "moving the mouse brings the controls back");
+  check(await W.evaluate(() => window.__levi && true), "debug handle present");
 
   const cams = await W.evaluate(() =>
     window.__levi.webcams.d.cams.map((c) => ({ id: c.id, inside: !!c.inside, eye: c.eye, ground: window.__levi.world.heightAt(c.eye[0], c.eye[2]) })),

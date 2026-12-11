@@ -1456,7 +1456,7 @@ async function main(): Promise<void> {
         }
       }
     }
-    markerCtx.hide = choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active;
+    markerCtx.hide = markerCtx.tv || choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active;
     tours.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
     guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);

@@ -81,6 +81,9 @@ Add `?debug` to the URL to expose development handles such as `window.__levi`, `
 - **World data:** a Python pipeline converts openly licensed source data into the committed terrain and
   feature files.
 
+To build a game like this one, including how AI agents build it, see
+[docs/how-to-build.md](docs/how-to-build.md).
+
 ## Project layout
 
 | Path | Purpose |

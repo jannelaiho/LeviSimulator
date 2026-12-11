@@ -30,7 +30,6 @@ const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weap
 import type { WireInvite } from "./protocol";
 import { xcToWire } from "./protocol";
 import { readFeedToken } from "./feedProto";
-import { XC_ENABLED } from "../flags";
 import {
   cleanNick,
   cleanRoom,
@@ -751,7 +750,7 @@ export class Net {
     flags |= this.lampBits?.() ?? 0;
     if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT);
     // on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
-    if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
+    if (p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
       vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
     if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p);

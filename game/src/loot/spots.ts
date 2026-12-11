@@ -13,7 +13,6 @@ import { iceField } from "../sim/iceField";
 import { heatSources } from "../world/heat";
 import { tourSites } from "../tours/sites";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import { FIRE as SLED_FIRE, toWorld as sledAt } from "../sledhill/site";
 import { CK, type ClimbShape } from "../sim/climbShape";
 import { CAT, WALLET_OWNERS, type LootKind, type SpotCat } from "./defs";
@@ -93,10 +92,8 @@ export function lootSpots(world: World): LootSpot[] {
   const fires: [number, number][] = [];
   const t = tourSites(f);
   fires.push([t.reindeer.kota.x, t.reindeer.kota.z], [t.safari.fire[0], t.safari.fire[1]]);
-  if (XC_ENABLED) {
-    const k = xcNet(f).kota;
-    if (k) fires.push([k.x, k.z]);
-  }
+  const k = xcNet(f).kota;
+  if (k) fires.push([k.x, k.z]);
   const q = sledAt(SLED_FIRE.s, SLED_FIRE.u);
   fires.push([q.x, q.z]);
   for (const h of heatSources()) if (h.kind === "basket" && near(h.x, h.z, 1600)) fires.push([h.x, h.z]);

@@ -11,7 +11,6 @@ import { stepIce, tickIce } from "./ice";
 import { stepPee, peeWalk } from "./pee";
 import { tickShotSki } from "./shotski";
 import { tickXc } from "./xc";
-import { XC_ENABLED } from "../flags";
 import { stepLiftDrop } from "./liftExit";
 import { tickCoat } from "./coat";
 import { progressAfter, progressBefore } from "./progress";
@@ -75,7 +74,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickParty(s, w, dt);
     tickIce(s, input, w, dt);
     tickShotSki(s, input, w, dt);
-    if (XC_ENABLED) tickXc(s, w, dt);
+    tickXc(s, w, dt);
     tickCoat(s, w, dt);
     tickThings(s, w, dt);
     s.stats.energy = 100;

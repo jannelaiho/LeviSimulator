@@ -34,7 +34,6 @@ import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING } from "./spots";
@@ -1290,7 +1289,7 @@ export class Props {
       .add(new Proto([{ geo: atlasQuad(sw, sh, rect, lx, ly + sh / 2, 0.045), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
   }
   drawSlopeMap(forestDensity: (x: number, z: number) => number): void {
-    const xc = XC_ENABLED ? xcNet(this.f).trails : [];
+    const xc = xcNet(this.f).trails;
     drawSlopeMapSliced(this.sm.canvas, { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1 }, (ms) => {
       this.sm.texture.needsUpdate = true;
       (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms };

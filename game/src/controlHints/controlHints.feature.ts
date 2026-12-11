@@ -1,6 +1,6 @@
 /** Brief desktop movement hints, and the full set while on the dog sled; touch keeps its existing context-sensitive controls. */
 import { defineFeature } from "../features/context";
-import { EQUIP_ENABLED, XC_ENABLED } from "../flags";
+import { EQUIP_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
 import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
@@ -109,7 +109,7 @@ export default defineFeature("controlHints", {
         events.karaoke.active ||
         interiors.bar.busy ||
         (brawl.guarding && !(EQUIP_ENABLED && fightOn));
-      const mode = hintMode(frame.state, XC_ENABLED);
+      const mode = hintMode(frame.state);
       const timed = timer.visible(frame.active ? mode : null, frame.clock);
       // the sled keeps its guide up for the whole ride, as the car does
       const husky = !!tours?.huskyRiding;

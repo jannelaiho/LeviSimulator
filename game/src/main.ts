@@ -54,7 +54,6 @@ import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade";
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { CongaGlue } from "./player/conga";
-import { XC_ENABLED } from "./flags";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { Phone } from "./player/phone";
 import { Notifier } from "./ui/notif";
@@ -771,7 +770,7 @@ async function main(): Promise<void> {
           throw: throws.canThrow(),
           mode: state.player.mode,
           shotski: !!state.shotski?.run,
-          xc: XC_ENABLED && state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt,
+          xc: state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt,
           mg: events.karaoke.active
             ? "karaoke"
             : minigames.current === minigames.ice

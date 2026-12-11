@@ -4,7 +4,6 @@
  * ground: clear of buildings, poles and the things placed after the world loaded (rental huts, the season's
  * decorations, src/world/takenSpots.ts). Ids are stable; the big map draws the same list.
  */
-import { XC_ENABLED } from "../flags";
 import { spotTaken } from "../world/takenSpots";
 import { TUIKKU_NAME } from "../world/tuikkuPlan";
 import type { WorldFeatures } from "../types";
@@ -128,7 +127,7 @@ export function hopSpots(w: SimWorld): readonly Hotspot[] {
   let l = LISTS.get(w);
   if (!l) {
     const f = w.features;
-    const xc = XC_ENABLED ? (xcNet(f).course?.start ?? xcNet(f).kota) : null;
+    const xc = xcNet(f).course?.start ?? xcNet(f).kota;
     const club = apresVenue(f);
     l = hotspotsOf(
       f,

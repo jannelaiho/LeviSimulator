@@ -59,7 +59,7 @@ export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
-export { XC_ENABLED } from "./src/flags.ts";
+
 export { TuikkuSite } from "./src/world/tuikku.ts";
 export { isHotTubSeat, seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
@@ -161,7 +161,7 @@ const info = console.info;
 console.info = noop;
 const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
 const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
 if (xc)
   for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
     l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);

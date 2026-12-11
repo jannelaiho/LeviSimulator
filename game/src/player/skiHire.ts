@@ -25,7 +25,6 @@ import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import { deliveryQuote, REISSUE_FEE, SKI_LABEL, skiHireMenu, type SkiKind } from "../sim/skiHire";
 import { xcNet, type XcHit } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import type { Pt } from "../types";
 import type { loadWorld } from "../world";
 import type { NpcSystem } from "../npc";
@@ -258,7 +257,7 @@ export function placeHuts(w: GameWorld): Hut[] {
   const half = w.meta.size / 2 - 80;
   const lifts = f.lifts.filter((l) => l.points.length >= 2);
   const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park" || p.type === "sled") && p.points.length >= 2);
-  const net = XC_ENABLED ? xcNet(f) : null;
+  const net = xcNet(f);
   const segD = (x: number, z: number, a: Pt, b: Pt): number => {
     const ux = b[0] - a[0],
       uz = b[1] - a[1];
@@ -579,7 +578,7 @@ export class SkiHire {
         return { x: top[0] + ((top[0] - prev[0]) / d) * 25, z: top[1] + ((top[1] - prev[1]) / d) * 25, direct: false, where: `at the top of ${l.name}` };
       }
     }
-    const onPiste = !!w.pisteAt(p.x, p.z) || (XC_ENABLED && !!xcNet(w.features).at(p.x, p.z, HIT, 8));
+    const onPiste = !!w.pisteAt(p.x, p.z) || !!xcNet(w.features).at(p.x, p.z, HIT, 8);
     if (!onPiste) {
       const near = this.nearestTrack(p.x, p.z);
       if (near && near.d > 140) return { x: near.x, z: near.z, direct: false, where: `the nearest ${near.what}, ${Math.round(near.d)} m away` };
@@ -1231,7 +1230,7 @@ export class SkiHire {
       ];
       if (!st.hasLiftPass && st.hasSkis && !st.xcSkis) opts[0].label = "Lift pass";
       if (!st.hasLiftPass) opts.push({ kind: "downhill", pass: false, label: "Downhill skis only" });
-      if (XC_ENABLED) opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
+      opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
       html += `<div class="ph-sec">Deliver to me · €${fee} delivery</div>`;
       opts.forEach((o, i) => {
         const q = deliveryQuote(s, o.kind, o.pass, fee);

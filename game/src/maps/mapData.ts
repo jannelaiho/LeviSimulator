@@ -6,7 +6,6 @@
  */
 import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../types";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import { uprightAngle } from "./mapMath";
 import { stopShown } from "../bus/stopNames";
 
@@ -151,13 +150,11 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
     if (p.type !== "downhill" && p.type !== "snow_park" && p.type !== "sled") continue;
     add(shapeOf(p.area ? "pisteArea" : "piste", p.points, p.area, p.difficulty));
   }
-  if (XC_ENABLED) {
-    for (const t of xcNet(f).trails) {
-      const pts: Pt[] = [];
-      for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
-      pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
-      add(shapeOf("latu", pts, false, t.lit ? "lit" : ""));
-    }
+  for (const t of xcNet(f).trails) {
+    const pts: Pt[] = [];
+    for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
+    pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
+    add(shapeOf("latu", pts, false, t.lit ? "lit" : ""));
   }
   const roads = f.roads.filter((r) => r.kind !== "track").sort((a, b) => STREET_PRIO[a.kind] - STREET_PRIO[b.kind]);
   for (const r of roads) add(shapeOf("road", r.points, false, r.kind, r.width));

@@ -28,7 +28,6 @@ import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
-import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
@@ -49,7 +48,7 @@ const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before 
 export const BUILD_FLAGS: Flags = {
   tours: true,
   scores: true,
-  xc: XC_ENABLED,
+  xc: true,
   forest: FOREST_LIFE,
   ride: true,
   snowball: true,

@@ -6,7 +6,6 @@ import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
 import { stepXc } from "./xc";
-import { XC_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
@@ -40,7 +39,7 @@ function jumpMode(s: SimState, inp: SimInput): "walk" | "ski" | null {
   if (s.blackout || s.interior || p.fall || p.bench || p.clm || p.pee || p.liftDrop) return null;
   if ((s.brawl?.downT ?? 0) > 0 || inp.speedMul !== undefined) return null;
   if (p.mode === "walk") return "walk";
-  if (p.mode === "ski" && !(p.butt && sledSim.riding) && !(XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt)) return "ski";
+  if (p.mode === "ski" && !(p.butt && sledSim.riding) && !(s.stats.xcSkis && s.stats.hasSkis && !p.butt)) return "ski";
   return null;
 }
 
@@ -277,7 +276,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
   if (p.butt && sledSim.step?.(s, inp0, w, dt)) return;
-  if (XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt);
+  if (s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt);
   const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;
   const st = s.stats;
   const drunk = st.intox / 100;

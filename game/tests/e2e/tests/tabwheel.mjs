@@ -25,6 +25,9 @@ try {
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
+  // a locked pointer sends every click to the canvas; these checks click the wheel itself
+  await P.evaluate(() => document.exitPointerLock());
+  await until(P, () => !document.pointerLockElement);
   if ((await P.evaluate(() => window.__levi.wheels.variant)) !== "tabs") await skipFlagOff(browser, "onewheel");
   await P.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
   check(!!(await until(P, () => !!window.__levi.state.carry)), "hands state ready");

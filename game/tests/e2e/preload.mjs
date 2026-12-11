@@ -67,11 +67,12 @@ const drawLess = (first) => {
 };
 
 if (room) {
-  const wrapPage = async (p) => {
+  const wrapPage = async (p, isChromium) => {
     if (p.__e2eWrapped) return p;
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
-    if (DRAW_LESS) await p.addInitScript(drawLess, 3);
+    // Chromium only: WebKit is not on SwiftShader, and ios counts drawn frames
+    if (DRAW_LESS && isChromium) await p.addInitScript(drawLess, 3);
     // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
     if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);
@@ -86,9 +87,9 @@ if (room) {
     };
     return p;
   };
-  const wrapCtx = (c) => {
+  const wrapCtx = (c, isChromium) => {
     const np = c.newPage.bind(c);
-    c.newPage = async (...a) => wrapPage(await np(...a));
+    c.newPage = async (...a) => wrapPage(await np(...a), isChromium);
     return c;
   };
   for (const [type, isChromium] of [
@@ -99,9 +100,9 @@ if (room) {
     type.launch = async (opts = {}, ...rest) => {
       const b = await launch(isChromium ? { ...opts, args: [...(opts.args ?? []), ...AUDIO_ARGS] } : opts, ...rest);
       const nc = b.newContext.bind(b);
-      b.newContext = async (...x) => wrapCtx(await nc(...scaled(isChromium, x)));
+      b.newContext = async (...x) => wrapCtx(await nc(...scaled(isChromium, x)), isChromium);
       const np = b.newPage.bind(b);
-      b.newPage = async (...x) => wrapPage(await np(...scaled(isChromium, x)));
+      b.newPage = async (...x) => wrapPage(await np(...scaled(isChromium, x)), isChromium);
       return b;
     };
   }

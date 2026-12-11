@@ -16,7 +16,7 @@ import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
-import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice";
+import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
 import {
   DROP_BURST,
@@ -131,6 +131,8 @@ interface Attachment {
   /** client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
   tok?: string;
   v?: 1;
+  /** the phone call (worker/voice.ts keepCall) */
+  cl?: WireCall;
   fx?: number;
   ft?: string;
   /** when this page session joined (ms), for the anonymous session-length buckets */

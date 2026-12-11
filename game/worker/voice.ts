@@ -59,9 +59,14 @@ export interface VoiceConn extends CallSlot {
 }
 
 export interface VConn {
-  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string };
+  /** cl: the phone call, kept in the attachment so a room waking from hibernation still knows it (keepCall) */
+  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall };
   voice?: VoiceConn;
 }
+
+/** [peer id, 0 out / 1 in / 2 live, start ms] */
+export type WireCall = [number, 0 | 1 | 2, number];
+const CALL_STS = ["out", "in", "live"] as const;
 
 export interface VoiceRoom {
   conns: Map<WebSocket, VConn>;
@@ -84,7 +89,30 @@ const ROOM_MINT_EVERY_MS = 2000;
 const TALK_MIN_MS = 500;
 const roomMints = new WeakMap<object, { tok: number; t: number }>();
 
-const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG_BURST, sigT: Date.now(), onT: 0, credT: 0 });
+const vc = (c: VConn): VoiceConn =>
+  (c.voice ??= {
+    pairs: new Map(),
+    sigTok: SIG_BURST,
+    sigT: Date.now(),
+    onT: 0,
+    credT: 0,
+    call: c.a.cl ? { peer: c.a.cl[0], st: CALL_STS[c.a.cl[1]], t: c.a.cl[2] } : null,
+  });
+
+/** Copy a connection's call into its attachment (saved only when it changed). */
+function keepCall(R: VoiceRoom, ws: WebSocket, c: VConn): void {
+  const k = c.voice?.call ?? null;
+  const was = c.a.cl;
+  if (!k) {
+    if (!was) return;
+    delete c.a.cl;
+  } else {
+    const st = CALL_STS.indexOf(k.st) as 0 | 1 | 2;
+    if (was && was[0] === k.peer && was[1] === st && was[2] === k.t) return;
+    c.a.cl = [k.peer, st, k.t];
+  }
+  R.save(ws, c);
+}
 
 const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) });
 
@@ -102,6 +130,8 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         t: VConn | null = null;
       for (const [w2, o] of R.conns) if (o.a.id === z.to && o.a.id) (tw = w2), (t = o);
       const r = callOp(z.op, side(c), t ? side(t) : null, now, z.reason);
+      keepCall(R, ws, c);
+      if (tw && t) keepCall(R, tw, t);
       if (r.toA) R.send(ws, r.toA);
       if (r.toB && tw) R.send(tw, r.toB[1] === "ring" ? [...r.toB, c.a.nick ?? ""] : r.toB);
       return true;
@@ -224,9 +254,11 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
     const call = activeCall(v, Date.now());
     if (call) {
       v.call = null;
+      if (ws) keepCall(R, ws, c);
       for (const [w2, o] of R.conns)
         if (o !== c && o.a.id === call.peer) {
           if (o.voice?.call?.peer === c.a.id) o.voice.call = null;
+          keepCall(R, w2, o);
           R.send(w2, ["Z", "hangup", c.a.id]);
         }
     }

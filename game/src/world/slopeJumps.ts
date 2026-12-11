@@ -227,12 +227,21 @@ export class SlopeJumps {
       const base = pos.length / 3;
       const mega = j.K !== undefined;
       const hw = j.W / 2 + (mega ? 1.5 : 0.6);
-      const NA = mega ? 48 : NA0;
       const span = mega ? j.L + j.K! + j.LD! + 0.5 : j.L + 0.25;
-      for (let i = 0; i <= NA; i++) {
-        const d = -j.L + span * (i / NA);
-        for (let k = 0; k <= NL; k++) {
-          const lat = -hw + (2 * hw * k) / NL;
+      const NA = mega ? 48 : NA0;
+      const ds: number[] = [];
+      for (let i = 0; i <= NA; i++) ds.push(-j.L + span * (i / NA));
+      const lats: number[] = [];
+      for (let k = 0; k <= NL; k++) lats.push(-hw + (2 * hw * k) / NL);
+      if (mega) {
+        // the coarse rows can miss the lip's dye band and the bend where the sides fall away, leaving no lip line and a skier floating over the drawn edge
+        ds.push(-0.3, 0);
+        lats.push(-(j.W / 2 - 1), j.W / 2 - 1);
+        ds.sort((a, b) => a - b);
+        lats.sort((a, b) => a - b);
+      }
+      for (const d of ds) {
+        for (const lat of lats) {
           const x = j.x + j.dx * d - j.dz * lat,
             z = j.z + j.dz * d + j.dx * lat;
           const lipFace = d > 0 && !mega;
@@ -242,10 +251,12 @@ export class SlopeJumps {
           col.push(c.r, c.g, c.b);
         }
       }
-      for (let i = 0; i < NA; i++)
-        for (let k = 0; k < NL; k++) {
-          const a = base + i * (NL + 1) + k,
-            b = a + NL + 1;
+      const nd = ds.length - 1,
+        nl = lats.length - 1;
+      for (let i = 0; i < nd; i++)
+        for (let k = 0; k < nl; k++) {
+          const a = base + i * (nl + 1) + k,
+            b = a + nl + 1;
           idx.push(a, a + 1, b, a + 1, b + 1, b);
         }
     }

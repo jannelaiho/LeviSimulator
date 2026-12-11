@@ -9,7 +9,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
     contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts";
-      export { SlopeShapes } from "./src/world/slopeShapes.ts"; export { findMegaJumps, flyMega, megaProfile } from "./src/world/megaJumps.ts";`,
+      export { SlopeShapes } from "./src/world/slopeShapes.ts"; export { findMegaJumps, flyMega, megaProfile } from "./src/world/megaJumps.ts"; export { WorldQueries } from "./src/world/queries.ts";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -35,8 +35,9 @@ const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset 
 const info = console.info;
 console.info = () => {};
 const t0 = performance.now();
-// without the game's obstacle, road and path check (WorldQueries needs the whole world built)
-const megas = M.findMegaJumps(hf, f);
+// with the game's road and path check; its obstacles (trees, poles) are only known once the whole world is built
+const q = new M.WorldQueries(f, meta.size / 2);
+const megas = M.findMegaJumps(hf, f, (x, z) => !q.isOnRoad(x, z) && !q.isOnPath(x, z));
 const ms = performance.now() - t0;
 const jumps = new M.SlopeJumps(hf, f, undefined, megas);
 const shapes = new M.SlopeShapes(hf, f, jumps);

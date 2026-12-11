@@ -70,7 +70,8 @@ Add `?debug` to the URL to expose development handles such as `window.__levi`, `
 
 ## How it is built
 
-- **Client:** [three.js](https://threejs.org/), TypeScript and [Vite](https://vite.dev/).
+- **Client:** [three.js](https://threejs.org/), TypeScript and [Vite](https://vite.dev/). Why not Unity:
+  [docs/rendering-engine.md](docs/rendering-engine.md).
 - **Simulation:** plain, serialisable state advanced on a fixed tick through a command queue. Rendering reads
   the simulation and does not write it.
 - **Server:** a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with

@@ -28,6 +28,7 @@ import {
   type MoveId,
   type Zone,
 } from "../combat/moves";
+import { COUNTER_SPEED, COUNTER_T } from "../combat/tactics";
 import { addHeat, clearWanted, coolRate, tickWanted, wantedOf, type WantedState } from "./wanted";
 
 export type SwingKind = "punch" | "haymaker" | "shove";
@@ -51,6 +52,7 @@ export interface BrawlState {
     slow?: number;
     step?: number;
     hit?: boolean;
+    counter?: boolean;
   } | null;
   strikeSeq: number;
   strikeKind: SwingKind;
@@ -87,6 +89,11 @@ export interface BrawlState {
   hitSeq?: number;
   blocks?: number;
   slips?: number;
+  /** seconds left in which the next swing is a counter (after a block or a slipped blow), whether the last
+   *  strike was one, and how many were thrown */
+  counter?: number;
+  strikeCounter?: boolean;
+  counters?: number;
 }
 
 export type BrawlCommand =
@@ -201,6 +208,12 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
         move = n === 0 ? "jab" : n === 1 ? "cross" : "hook";
         b.combo = n + 1;
       } else if (c.kind === "punch") b.combo = 0;
+      const counter = (b.counter ?? 0) > 0 && move !== "stomp";
+      // a counter opens with the rear hand, not a jab
+      if (counter && move === "jab") {
+        move = "cross";
+        b.combo = 2;
+      }
       // a dropkick needs a run-up or to be in the air already; otherwise it's a push kick
       if (move === "dropkick" && p.mode !== "inside" && Math.hypot(p.vx, p.vz) < 4 && p.grounded) move = "pushkick";
       const kind = MOVES[move].base;
@@ -214,12 +227,14 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       const drunk = st.intox / 100;
       const sl = sloppiness(drunk);
       let missP = drunk * 0.3 + (tired ? 0.2 : 0);
-      if (kind === "shove") missP *= 0.5;
+      if (kind === "shove" || counter) missP *= 0.5;
       const miss = rand(s) < missP;
       const wpn = kind !== "shove" && !isKick(move) ? s.crime?.weapon?.id : undefined;
-      const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1) * sl.slow;
+      const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1) * sl.slow * (counter ? COUNTER_SPEED : 1);
       const step = Number.isFinite(c.step) ? clamp(c.step ?? 0, 0, 0.6) : 0;
-      b.swing = { kind, t: 0, dur: md.dur * slow, hitAt: md.hitAt * slow, miss, fell: move === "dropkick", move, slow, step };
+      b.swing = { kind, t: 0, dur: md.dur * slow, hitAt: md.hitAt * slow, miss, fell: move === "dropkick", move, slow, step, counter };
+      if (counter) b.counters = (b.counters ?? 0) + 1;
+      b.counter = 0;
       b.guard = 0;
       b.dodge = null;
       if (tired && b.msgCd <= 0) {
@@ -288,6 +303,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       if (fight && b.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && str < 3) {
         b.slips = (b.slips ?? 0) + 1;
         b.calm = 0;
+        b.counter = COUNTER_T;
         return;
       }
       const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
@@ -303,6 +319,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
         } else {
           b.blocks = (b.blocks ?? 0) + 1;
           b.calm = 0;
+          if (fight) b.counter = COUNTER_T;
           st.energy = clamp(st.energy - 1, 0, 100);
           p.vx += dx * 0.7;
           p.vz += dz * 0.7;
@@ -317,6 +334,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.calm = 0;
       b.swing = null;
       b.dodge = null;
+      b.counter = 0;
       st.energy = clamp(st.energy - 4 * str, 0, 100);
       b.dignity = clamp(b.dignity - 7 * str, 0, 100);
       st.fun += 1;
@@ -423,6 +441,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
       b.strikeKind = sw.kind;
       b.strikeMiss = sw.miss;
       b.strikeMove = sw.move ?? DEFAULT_MOVE[sw.kind];
+      b.strikeCounter = !!sw.counter;
       const lunge = sw.move ? MOVES[sw.move].lunge : sw.kind === "haymaker" ? 2.2 : sw.kind === "shove" ? 1.6 : 1.1;
       p.vx += -Math.sin(yaw) * lunge;
       p.vz += -Math.cos(yaw) * lunge;
@@ -473,6 +492,7 @@ function stepStance(s: SimState, w: SimWorld, b: BrawlState, dt: number): void {
   if (b.guardBroken) b.guardBroken = Math.max(0, b.guardBroken - dt);
   if (b.grace) b.grace = Math.max(0, b.grace - dt);
   if (b.dodgeCd) b.dodgeCd = Math.max(0, b.dodgeCd - dt);
+  if (b.counter) b.counter = Math.max(0, b.counter - dt);
   if (b.stunRecent) b.stunRecent = Math.max(0, b.stunRecent - dt * 0.45);
   if (b.groggy) {
     b.groggy = Math.max(0, b.groggy - dt * 0.05);

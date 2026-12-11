@@ -18,6 +18,7 @@ import { guardArms, movePose, reactPose } from "../combat/poses";
 import type { SweepHit } from "../combat/hit";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import { bumpReaction } from "./bumpReaction";
+import { COUNTER_DMG, COUNTER_PUSH, swingDone, takeTurn, waitVelocity } from "../combat/tactics";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
 export interface FightWorld extends WallWorld {
@@ -66,6 +67,7 @@ export interface PlayerHit {
 }
 
 const AIR = new THREE.Vector3();
+const WAIT = { x: 0, z: 0 };
 const NRM = new THREE.Vector3();
 const CAND: { b: Body; score: number }[] = [];
 const PROPS: import("../world/props").Knockable[] = [];
@@ -97,6 +99,8 @@ export class Brawl {
   readonly stats = { hits: 0, blocked: 0, wallHits: 0, chain: 0, lastDv: 0, guarded: 0, props: 0, npcSwings: 0, npcKicks: 0 };
   playerSwing: { id: number; move: MoveId; t: number; hitAt: number } | null = null;
   playerGuard = false;
+  /** NPCs pressing the attack this frame (bouncers and patrol not counted) */
+  private engaged = 0;
 
   get active(): number {
     return this.list.length;
@@ -219,7 +223,7 @@ export class Brawl {
     yaw: number,
     miss: boolean,
     mod?: AttackMod | null,
-    opt?: { move?: MoveId; sweep?: SweepHit | null },
+    opt?: { move?: MoveId; sweep?: SweepHit | null; counter?: boolean },
   ): AttackResult {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
@@ -248,6 +252,7 @@ export class Brawl {
         move: opt.move,
         zone: h.zone,
         side: h.side,
+        counter: opt.counter,
       });
     }
     const reach = mod ? Math.max(0.9, mod.range - 0.55) : kind === "haymaker" ? 1.05 : kind === "shove" ? 0.85 : 0.95;
@@ -333,7 +338,7 @@ export class Brawl {
     mod: AttackMod | null,
     res: AttackResult,
     run = 0,
-    opt?: { move?: MoveId; zone?: Zone; side?: number },
+    opt?: { move?: MoveId; zone?: Zone; side?: number; counter?: boolean },
   ): AttackResult {
     if (b.react) {
       res.hit = true;
@@ -355,7 +360,7 @@ export class Brawl {
     const zone: Zone = opt?.zone ?? (kind === "shove" ? "body" : "head");
     const g = b.fight;
     let broke = false;
-    if (g && (g.guard ?? 0) > 0 && g.mode === "angry" && Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz > 0.2) {
+    if (g && !opt?.counter && (g.guard ?? 0) > 0 && g.mode === "angry" && Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz > 0.2) {
       if (md && !md.breaksGuard) {
         g.vx += fx * 0.8;
         g.vz += fz * 0.8;
@@ -371,9 +376,14 @@ export class Brawl {
     const m = massOf(b);
     const base = md ? md.push : mod ? mod.push : kind === "shove" ? 2.6 : kind === "haymaker" ? 2.1 : 1.1;
     const carry = run * (opt?.move === "dropkick" ? 0.6 : kind === "shove" ? 0.55 : kind === "haymaker" ? 0.35 : 0.2);
-    const dv = Math.min(9, ((base + carry) / m) * (broke ? 0.7 : 1));
+    const ctr = opt?.counter && md ? 1 : 0;
+    const dv = Math.min(9, ((base + carry) / m) * (broke ? 0.7 : 1) * (ctr ? COUNTER_PUSH : 1));
     this.stats.lastDv = dv;
-    const dmg = (md ? md.dmg : mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4) * (1 + Math.min(0.6, run * 0.08)) * (broke ? 0.6 : 1);
+    const dmg =
+      (md ? md.dmg : mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4) *
+      (1 + Math.min(0.6, run * 0.08)) *
+      (broke ? 0.6 : 1) *
+      (ctr ? COUNTER_DMG : 1);
     const f = this.start(b, "stagger", Math.min(1.1, 0.3 + dv * 0.13));
     f.hp -= dmg;
     f.vx = fx * dv;
@@ -448,6 +458,13 @@ export class Brawl {
     const dt = c.dt;
     const world = c.world;
     this.heightAt ??= (x, z) => world.heightAt(x, z);
+    this.engaged = 0;
+    for (const b of this.list) {
+      const f = b.fight;
+      if (!f) continue;
+      if (f.mode !== "angry") f.engaged = false;
+      else if (f.engaged && b.kind !== "bouncer" && b.kind !== "patrol") this.engaged++;
+    }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       const f = b.fight;
@@ -570,11 +587,23 @@ export class Brawl {
         case "angry": {
           b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 8);
           const sk = skillOf(b);
+          const law = b.kind === "bouncer" || b.kind === "patrol";
+          this.engaged = takeTurn(f, law, this.engaged, dt, this.rng);
           if (this.playerDown || c.pmode === "inside" || c.pmode === "drive") {
             if (f.t > 3) f.t = 3;
             const brake = Math.exp(-14 * dt);
             f.vx *= brake;
             f.vz *= brake;
+            mx = f.vx * dt;
+            mz = f.vz * dt;
+          } else if (!f.engaged && f.swing <= 0) {
+            // waiting for a turn: hold off at the ring and sidestep, now and then the other way
+            if (f.circle === undefined || this.rng.chance(dt * 0.25)) f.circle = this.rng.chance(0.5) ? 1 : -1;
+            const sp = (3 - (b.drunk ?? 0)) / 3;
+            waitVelocity(dx, dz, d, f.circle, WAIT);
+            const follow = 1 - Math.exp(-6 * dt);
+            f.vx += (WAIT.x * sp - f.vx) * follow;
+            f.vz += (WAIT.z * sp - f.vz) * follow;
             mx = f.vx * dt;
             mz = f.vz * dt;
           } else if (d > 1.05) {
@@ -606,6 +635,7 @@ export class Brawl {
             f.swing -= dt;
             if (f.swing <= 0) {
               f.swing = -(0.9 + this.rng.next() * 0.9) * sk.slow;
+              this.engaged = swingDone(f, law, this.engaged, this.rng);
               const mv = f.nmove ?? "cross";
               const md = MOVES[mv];
               const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
@@ -646,7 +676,7 @@ export class Brawl {
                 break;
               }
             }
-          } else if (d < 1.6 && !this.playerDown && !(f.guard && f.guard > 0.3)) {
+          } else if (f.engaged && d < 1.6 && !this.playerDown && !(f.guard && f.guard > 0.3)) {
             let mv: MoveId;
             if (b.kind === "bouncer" || b.kind === "patrol") mv = "shove";
             else {

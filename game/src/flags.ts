@@ -49,4 +49,4 @@ export const SEASON_ENABLED: boolean = true;
 /** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
 export const EQUIP_ENABLED: boolean = false;
 /** The fell above the village drawn 1.2 times steeper than surveyed, with faster skiing at speed (src/world/fell.ts). */
-export const STEEPER_FELL_ENABLED: boolean = false;
+export const STEEPER_FELL_ENABLED: boolean = true;

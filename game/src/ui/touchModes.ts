@@ -19,6 +19,7 @@ import * as THREE from "three";
 import type { TouchCtx } from "./touch";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
+import { TOUCH_ARC_ENABLED } from "../flags";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
@@ -448,7 +449,9 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
     if (this.talkBtn) {
-      const on = !covered && m !== "game" && !!voiceApi.available?.();
+      // on phones the idle Talk button is hidden to keep the screen clear; it shows while a mute toggle is useful
+      const idle = TOUCH_ARC_ENABLED && (voiceApi.talkPill?.() ?? "talk") === "talk";
+      const on = !covered && m !== "game" && !!voiceApi.available?.() && !idle;
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);
       const lb = on ? (voiceApi.talkPill?.() ?? "talk") : this.talkLabel;

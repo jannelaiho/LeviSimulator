@@ -504,7 +504,8 @@ export class TouchControls {
       // the arc layout drops the skis button while E already offers the same thing
       // (only when C has no hold of its own, which would then have no touch route)
       const eSame = TOUCH_ARC_ENABLED && !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
-      show(this.cBtn, !!skis && !eSame && (c.mode === "walk" || c.mode === "ski"));
+      // the arc layout also drops it on foot, where the skis are not on
+      show(this.cBtn, !!skis && !eSame && (c.mode === "ski" || (c.mode === "walk" && !TOUCH_ARC_ENABLED)));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);

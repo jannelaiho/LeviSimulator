@@ -4,7 +4,7 @@ Detail moved out of [CLAUDE.md](../CLAUDE.md). The short rules stay there.
 
 ## Review and keeping pull requests moving
 
-   A new head SHA is not by itself a new review trigger. If the reviewed patch is unchanged and the head changed
+A new head SHA is not by itself a new review trigger. If the reviewed patch is unchanged and the head changed
 only in commit metadata or ancestry (for example, a base-only rebase), keep the existing review and do not
 launch another reviewer. Review the delta only when the patch actually changed, and recheck unresolved
 blocking findings.

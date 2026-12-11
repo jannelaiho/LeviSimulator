@@ -4,7 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": true },
+    // traces sampled at 10% to stay inside the free plan's event allowance
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
   },
   "assets": {
     "directory": "./dist",

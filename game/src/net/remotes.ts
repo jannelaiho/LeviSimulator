@@ -9,6 +9,7 @@ import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
+  BOARD_STANCE_YAW,
   buttPose,
   boardOnShoulder,
   boardPose,
@@ -706,7 +707,7 @@ export class RemotePlayer {
         const aiming = performance.now() / 1000 < this.aimUntil;
         gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
         if (aiming) {
-          const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? Math.PI / 2 : 0);
+          const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
           tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
         }
       }
@@ -902,7 +903,7 @@ export class RemotePlayer {
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);
       if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
-      else if (boardRiding) poseYaw += Math.PI / 2;
+      else if (boardRiding) poseYaw += BOARD_STANCE_YAW;
     }
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);

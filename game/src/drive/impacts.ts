@@ -28,9 +28,11 @@ import {
   hitDeer,
   rideInto,
   runOver,
+  selfFalls,
   seriousCollision,
   skiCrash as skiCrashSim,
   smashProp,
+  staggerFromBump,
   type DeerOutcome,
   type HitWhat,
 } from "../sim/impacts";
@@ -38,7 +40,7 @@ import { VEHICLE_MASS } from "../sim/carCrash";
 import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
-import { applyBrawlCommand, brawlState } from "../sim/brawl";
+import { brawlState } from "../sim/brawl";
 import type { SkierHit } from "../npc/skiers";
 import { toast } from "../sim/state";
 import { audio } from "../audio";
@@ -169,7 +171,20 @@ export class Impacts {
   private trafficT = 0;
   private edgeT = 0;
   private treeT = 0;
-  readonly stats = { runOver: 0, props: 0, skiCrashes: 0, flattened: 0, trees: 0, edges: 0, remote: 0, dodged: 0, rideBumps: 0, rideSits: 0, rideDown: 0 };
+  readonly stats = {
+    runOver: 0,
+    props: 0,
+    skiCrashes: 0,
+    flattened: 0,
+    trees: 0,
+    edges: 0,
+    remote: 0,
+    staggered: 0,
+    dodged: 0,
+    rideBumps: 0,
+    rideSits: 0,
+    rideDown: 0,
+  };
   ride: RideHitter | null = null;
   readonly debug = { forest: forestRegistry, towers: liftTowers };
 
@@ -276,16 +291,16 @@ export class Impacts {
     if (seriousCollision("ski", rel)) {
       audio.play("thump", p, { gain: 0.9 });
       this.d.npcs.pow(pick(SKI_POW), p.x, p.y + 1.4, p.z, rel > 8);
-      const line = pick(HIT_BY_SKIER);
-      if (rel >= 7 || p.mode === "crashed") this.flattened(s, this.d.simWorld, p.vx * 0.3 + h.vx * 0.55, p.vz * 0.3 + h.vz * 0.55, line);
-      else if (p.mode === "ski") {
-        this.yard.mute = 0.6;
-        crash(s, line);
-        p.vx = p.vx * 0.4 + h.vx * 0.45;
-        p.vz = p.vz * 0.4 + h.vz * 0.45;
-        p.vy = 0;
-      } else applyBrawlCommand(s, { a: "getHit", strength: 2, dx: ux, dz: uz, by: "skier", text: line }, this.d.simWorld);
-      this.stats.skiCrashes++;
+      if (p.mode === "crashed" || selfFalls(rel, s.stats.intox / 100)) {
+        this.flattened(s, this.d.simWorld, p.vx * 0.3 + h.vx * 0.55, p.vz * 0.3 + h.vz * 0.55, pick(HIT_BY_SKIER));
+        this.stats.skiCrashes++;
+        return;
+      }
+      // the skier who ran into you goes down (src/npc/skiers.ts); you are shoved aside and stay up
+      p.vx = p.vx * 0.5 + ux * (1 + rel * 0.15);
+      p.vz = p.vz * 0.5 + uz * (1 + rel * 0.15);
+      staggerFromBump(s, ux, uz, rel);
+      this.stats.staggered++;
       return;
     }
     audio.play("thump", p, { gain: 0.3 });
@@ -295,9 +310,9 @@ export class Impacts {
     if (p.mode === "ski") p.wobble = Math.max(p.wobble ?? 0, 0.3 + rel * 0.08);
   };
 
-  private skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): void {
+  private skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): boolean {
     this.yard.mute = 0.6;
-    skiCrashSim(s, into, vx, vz, person);
+    return skiCrashSim(s, into, vx, vz, person);
   }
   private flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
     this.yard.mute = 0.6;
@@ -1254,8 +1269,8 @@ export class Impacts {
         net.sendImpact(id, HIT_SKI, spd * 3.6);
         this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
         audio.play("thump", p, { gain: 0.9 });
-        this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-        toast(s, `You skied into ${r.nick}. Yard sale for two!`, "bad");
+        const fell = this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
+        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}. They went down. You somehow stayed up.`, "bad");
         this.stats.remote++;
       }
       return;
@@ -1326,6 +1341,15 @@ export class Impacts {
     dx /= d;
     dz /= d;
     const v = Math.max(3, kmh / 3.6);
+    if (kind === HIT_SKI && (p.mode === "ski" || p.mode === "walk") && !this.ridingNick(nick) && !selfFalls(v, s.stats.intox / 100)) {
+      p.vx += dx * (1 + v * 0.15);
+      p.vz += dz * (1 + v * 0.15);
+      staggerFromBump(s, dx, dz, v);
+      toast(s, `${nick} skied into you. You wobble, but you stay up.`, "info");
+      audio.play("thump", null, { gain: 0.6 });
+      this.stats.staggered++;
+      return;
+    }
     if (kind === HIT_CAR)
       this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), `${nick} ran you over! You do a lovely triple axel into the snow.`);
     else if (this.ridingNick(nick))

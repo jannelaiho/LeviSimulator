@@ -7,7 +7,7 @@ const out = await build({
       `export { fallRecovery, stepFall } from "./src/sim/fall.ts";`,
       `export { knockdownDuration } from "./src/sim/brawl.ts";`,
       `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
-      `export { seriousCollision } from "./src/sim/impacts.ts";`,
+      `export { seriousCollision, selfFalls, skiCrash } from "./src/sim/impacts.ts";`,
       `export { crash } from "./src/sim/physics.ts";`,
       `export { applySkiStashCommand } from "./src/sim/skiStash.ts";`,
       `export { xcBalanceLimit } from "./src/sim/xc.ts";`,
@@ -22,7 +22,19 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { newState, stepFall, crash, applySkiStashCommand, fallRecovery, knockdownDuration, xcBalanceLimit, walkCollisionDownTime, seriousCollision } = M;
+const {
+  newState,
+  stepFall,
+  crash,
+  applySkiStashCommand,
+  fallRecovery,
+  knockdownDuration,
+  xcBalanceLimit,
+  walkCollisionDownTime,
+  seriousCollision,
+  selfFalls,
+  skiCrash,
+} = M;
 
 let failed = 0;
 const check = (condition, name) => {
@@ -101,6 +113,26 @@ check(walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) > 0, "ordin
 check(!seriousCollision("ski", 6.9) && seriousCollision("ski", 7), "slow ski bumps stay soft below the crash threshold");
 check(!seriousCollision("vehicle", 4.9) && seriousCollision("vehicle", 5), "a slow vehicle brush is not a run-over");
 check(!seriousCollision("ride", 6.9) && seriousCollision("ride", 7), "a slow reindeer bump stays soft below the crash threshold");
+check(!selfFalls(7, 0) && !selfFalls(12, 0) && selfFalls(14, 0), "running into a person takes you down only at about 50 km/h");
+check(selfFalls(10.5, 1) && !selfFalls(10.5, 0), "drunk, a smaller bump takes you down");
+
+function skiInto(speed, into, person, intox = 0) {
+  const s = newState(0, 0, 1);
+  s.stats.hasSkis = true;
+  s.stats.intox = intox;
+  s.player.mode = "ski";
+  s.player.vz = -speed;
+  const fell = skiCrash(s, into, 0, -speed * 0.45, person);
+  return { fell, mode: s.player.mode, wobble: s.player.wobble ?? 0, vz: s.player.vz };
+}
+const bump = skiInto(9, "person", true);
+check(
+  !bump.fell && bump.mode === "ski" && bump.wobble > 0.4 && bump.vz > -9,
+  `skiing into a person at 32 km/h staggers you and slows you (${JSON.stringify(bump)})`,
+);
+check(skiInto(15, "person", true).mode === "crashed", "skiing into a person at 54 km/h is still a yard sale");
+check(skiInto(9, "deer", true).mode === "crashed", "a reindeer stands its ground: skiing into one at 32 km/h still takes you down");
+check(skiInto(9, "tree", false).mode === "crashed", "a tree still takes you down");
 
 if (failed) {
   console.log(`${failed} test(s) failed`);

@@ -107,22 +107,49 @@ export function smashProp(s: SimState, kind: string, kmh: number): void {
   }
 }
 
-export function skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): void {
+/**
+ * Speed (m/s) at which running into a person takes you down too: about 50 km/h sober, 36 km/h very drunk.
+ * Below it the person you hit still goes flying, but you only stagger.
+ */
+export function selfFallSpeed(drunk: number): number {
+  return 14 - 4 * clamp(Number.isFinite(drunk) ? drunk : 0, 0, 1);
+}
+
+export function selfFalls(speed: number, drunk: number): boolean {
+  return Number.isFinite(speed) && speed >= selfFallSpeed(drunk);
+}
+
+/** A bump you stay up through: a wobble on skis, a stumbling step on foot. (ux, uz) is the way you are pushed. */
+export function staggerFromBump(s: SimState, ux: number, uz: number, speed: number): void {
+  const p = s.player;
+  if (p.mode === "ski") p.wobble = Math.max(p.wobble ?? 0, clamp(0.45 + speed * 0.035, 0.45, 0.95));
+  else if (p.mode === "walk") {
+    p.trip = { t: 0, dur: 0.42, ang: Math.atan2(ux || p.vx, uz || p.vz) };
+    p.wobble = Math.max(p.wobble ?? 0, 0.55);
+  }
+}
+
+/** Returns whether the player went down. */
+export function skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): boolean {
   const p = s.player;
   const b = brawlState(s);
-  if (p.mode !== "ski" && p.mode !== "walk") return;
+  if (p.mode !== "ski" && p.mode !== "walk") return false;
   const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : (SKI_INTO_PROP[into] ?? "YARD SALE!");
-  if (p.mode === "ski") crash(s, line);
-  else {
+  let fell = true;
+  if (p.mode === "ski") {
+    // a person gives way, unlike a tree or a reindeer standing its ground
+    fell = !person || into === "deer" || selfFalls(Math.hypot(p.vx, p.vz), s.stats.intox / 100);
+    if (fell) crash(s, line);
+    else staggerFromBump(s, vx, vz, Math.hypot(p.vx, p.vz));
+  } else {
     const down = walkCollisionDownTime(Math.max(Math.hypot(p.vx, p.vz), Math.hypot(vx, vz)));
     b.downT = b.downTotal = down;
     if (down > 0) {
       b.downBack = true;
       b.downHands = false;
     } else {
-      const h = Math.atan2(vx || p.vx, vz || p.vz);
-      p.trip = { t: 0, dur: 0.42, ang: h };
-      p.wobble = Math.max(p.wobble ?? 0, 0.55);
+      staggerFromBump(s, vx, vz, 0);
+      fell = false;
     }
     void line;
   }
@@ -135,6 +162,7 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
     b.heat = clamp(b.heat + (into === "patrol" ? 12 : 3), 0, 100);
     b.calm = 0;
   }
+  return fell;
 }
 
 export function walkCollisionDownTime(speed: number): number {

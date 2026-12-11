@@ -18,7 +18,7 @@
  */
 
 /** Rent a snowboard like skis, and a board that handles differently from skis (src/sim/board.ts). */
-export const SNOWBOARD_ENABLED: boolean = false;
+export const SNOWBOARD_ENABLED: boolean = true;
 
 /** One tabbed wheel for gear and emotes (src/player/tabWheel.ts) in place of the two older wheels. */
 export const ONEWHEEL_ENABLED: boolean = true;

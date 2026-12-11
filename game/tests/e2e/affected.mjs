@@ -100,7 +100,8 @@ const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 function main() {
   const base = process.argv[2] ?? "origin/main";
   const smoke = !process.argv.slice(3).includes("--no-smoke");
-  const noCap = process.argv.slice(3).includes("--no-cap");
+  // only a pull request against a branch is capped: a release (tag or first commit) and a fix delta (a commit) run what they pick
+  const capped = !process.argv.slice(3).includes("--no-cap") && (process.argv[2] === undefined || /^origin\//.test(process.argv[2]));
   process.chdir(git(["rev-parse", "--show-toplevel"]));
   let from;
   try {
@@ -120,7 +121,7 @@ function main() {
     if (fs.existsSync(p)) scripts[name] = fs.readFileSync(p, "utf8");
   }
   const runSh = runShChange(git(["diff", "-U0", "--no-renames", from, "--", RUN_SH]));
-  const r = affected(files, map, { flags, scripts, runSh, smoke, ...(noCap ? { cap: null } : {}) });
+  const r = affected(files, map, { flags, scripts, runSh, smoke, ...(capped ? {} : { cap: null }) });
   console.log(`${files.length} files changed since ${base}`);
   for (const fl of flags) if (!map.flags[fl]?.length) console.log(`flag ${fl}: no e2e test covers it`);
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);

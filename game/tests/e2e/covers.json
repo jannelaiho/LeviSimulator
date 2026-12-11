@@ -22,7 +22,7 @@
     "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
     "game/src/sim/types.ts": [],
     "game/src/ui/screens.ts": ["loading"],
-    "game/worker/room.ts": ["pvp", "sledhill-mp"],
+    "game/worker/room.ts": ["pvp", "sledhill-mp", "reconnect"],
     "game/worker/index.ts": [],
     "game/src/flags.ts": [],
     "game/src/types.ts": [],
@@ -228,6 +228,10 @@
     "meetup": {
       "script": "meetup.mjs",
       "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts", "game/src/player/phoneTaxi.ts"]
+    },
+    "reconnect": {
+      "script": "reconnect.mjs",
+      "covers": ["game/src/net/resume.ts", "game/src/net/client.ts"]
     },
     "vehicle-visibility": {
       "script": "vehicle-visibility.mjs",

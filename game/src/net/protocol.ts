@@ -305,6 +305,8 @@ export interface Welcome {
   drops?: import("../drops/proto").WireDrop[];
   dv?: number[];
   ft?: string;
+  /** 1: this hello took back the slot the same page held before its connection dropped (src/net/resume.ts) */
+  re?: 1;
 }
 
 /**

@@ -194,6 +194,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
 | `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
 | `pvp` | `pvp.mjs` | Player hits player: hit lands, knock-down seen by the other client |
+| `reconnect` | `reconnect.mjs` | Two players: a dropped connection resumes the same player with no leave or arrival seen, chat missed meanwhile arrives once, a player who never returns leaves after the 30 s grace, a closed page leaves at once |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
 | `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
 | `molkky` | `molkky.mjs` | Nothing stands on the mölkky pitch (no tree, prop, pole, sign or snow bank between the line and the pins' scatter ground) and its sign stands beside it; a game of aimed and wild throws with the locals: whenever a throw settles, every pin stands on the ground in the field, inside nothing and apart from the others, and the mölkky lies inside nothing |

@@ -20,6 +20,7 @@ import type { Look } from "../npc/rig";
 import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
+import { RESUME_GRACE_MS } from "./resume";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
 import { FX_LOOT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
@@ -76,6 +77,8 @@ export interface NetOptions {
 
 const SEND_MS = 100;
 const KEEPALIVE_MS = 20_000;
+/** a drop shorter than this reconnects without a toast */
+const OFFLINE_TOAST_MS = 6_000;
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const _hsl = { h: 0, s: 0, l: 0 };
 const nickColor = (n: number) => {
@@ -99,6 +102,14 @@ export class Net {
   private localChatPos = new THREE.Vector3();
   private pendingRemoteChat: { id: number; remote: RemotePlayer; nick: string; text: string }[] = [];
   private everOnline = false;
+  /** the room of the last welcome: a welcome back into it after a drop keeps the others drawn */
+  private welcomeRoom = "";
+  /** the last welcome resumed our earlier place in the room (same id) rather than joining afresh */
+  resumed = false;
+  /** newest chat line time seen (server ms), so a welcome after a drop replays only what we missed */
+  private lastChatAt = 0;
+  private offlineT = 0;
+  private forgetT = 0;
   private offlineToasted = false;
   private hudT = 0;
   interiorFlags?: () => number;
@@ -147,12 +158,22 @@ export class Net {
           this.selfId = w.id;
           this.serverFx = typeof w.fx === "number" ? w.fx : 0;
           this.feedToken = readFeedToken(w.ft);
-          this.remotes.clear();
+          const back = this.everOnline && w.room === this.welcomeRoom;
+          this.welcomeRoom = w.room;
+          this.resumed = !!w.re;
+          clearTimeout(this.forgetT);
+          if (!back) this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t);
+          // back in the same room after a drop: keep everyone still here where they stand (no blink), drop the rest
+          const here = new Set<number>();
           for (const p of w.players) {
-            const r = this.remotes.add(p.id, p.nick, p.look);
-            if (p.s) r.push(sampleFrom(0, p.s));
+            here.add(p.id);
+            const had = this.remotes.map.get(p.id);
+            const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
+            if (r === had) r.look = toLook(p.look);
+            if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
           }
+          for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
           if (w.nick !== this.id.nick) {
             this.id.nick = w.nick;
             saveIdentity(this.id);
@@ -163,9 +184,12 @@ export class Net {
             if (v) this.onParked?.(0, v);
           }
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
-          if (!this.everOnline) for (const [nick, text, at] of w.chat) this.chat.line("chat", text, nick, undefined, at ?? null);
+          // after a drop, show only what was said while we were away
+          for (const [nick, text, at] of w.chat)
+            if (!back || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
+          for (const [, , at] of w.chat) if (typeof at === "number") this.lastChatAt = Math.max(this.lastChatAt, at);
           this.everOnline = true;
-          if (w.players.length)
+          if (w.players.length && !back)
             this.chat.line(
               "sys",
               `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
@@ -176,14 +200,10 @@ export class Net {
           this.remotes.add(id, nick, look);
           this.chat.line("sys", `${nick} arrived in Sirkka`);
         },
-        leave: (id) => {
-          this.onParkedLeave?.(id);
-          const r = this.remotes.map.get(id);
-          if (r) this.chat.line("sys", `${r.nick} flew home`);
-          this.remotes.remove(id);
-        },
+        leave: (id) => this.leaveRemote(id),
         states: (ms, list) => this.remotes.ingest(ms, list, this.selfId),
         chat: (id, nick, text, at) => {
+          if (at !== undefined) this.lastChatAt = Math.max(this.lastChatAt, at);
           const r = this.remotes.map.get(id);
           this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null);
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
@@ -283,11 +303,18 @@ export class Net {
     return false;
   }
 
+  private leaveRemote(id: number): void {
+    this.onParkedLeave?.(id);
+    const r = this.remotes.map.get(id);
+    if (r) this.chat.line("sys", `${r.nick} flew home`);
+    this.remotes.remove(id);
+  }
+
   private onStatus(s: NetStatus, why: string): void {
     if (s === "offline") {
-      this.remotes.clear();
       this.selfId = 0;
-      if (!this.offlineToasted) {
+      const toast = () => {
+        if (this.offlineToasted || this.client.status === "online") return;
         this.offlineToasted = true;
         this.o.toast({
           text: this.everOnline
@@ -295,9 +322,28 @@ export class Net {
             : "Offline mode: the server is having a sauna break. Carry on solo, we'll keep trying.",
           kind: "info",
         });
+      };
+      // a short drop usually resumes before anyone notices: the others stay where they stood, and the room keeps
+      // our place for as long, so only a drop that lasts is worth a toast and an empty village
+      if (why === "stopped") {
+        // the player turned online play off: nothing was lost, and turning it back on is a fresh arrival
+        clearTimeout(this.offlineT);
+        clearTimeout(this.forgetT);
+        this.forgetT = 0;
+        this.welcomeRoom = "";
+        this.remotes.clear();
+      } else if (!this.forgetT) {
+        this.offlineT = window.setTimeout(toast, this.everOnline ? OFFLINE_TOAST_MS : 0);
+        this.forgetT = window.setTimeout(() => {
+          this.forgetT = 0;
+          if (this.client.status !== "online") this.remotes.clear();
+        }, RESUME_GRACE_MS);
       }
       if (why && why !== "stopped") console.info("[net] offline:", why);
     } else if (s === "online") {
+      clearTimeout(this.offlineT);
+      clearTimeout(this.forgetT);
+      this.forgetT = 0;
       if (this.offlineToasted) this.o.toast({ text: "Back online! Other skiers are visible again.", kind: "good" });
       this.offlineToasted = false;
     }

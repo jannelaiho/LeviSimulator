@@ -1,7 +1,6 @@
 // Procedural texture atlas for prop signs: trail map, piste signs, street names, flags, banners.
 import * as THREE from "three";
 import { rng } from "./util";
-import { YARDS_ENABLED } from "../flags";
 
 const REUSE_Y0 = 608,
   REUSE_Y1 = 940;
@@ -349,19 +348,18 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       reg("dir" + i, x, y, 384, 80);
     });
 
-  if (YARDS_ENABLED)
-    KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
-      const x = i * 384,
-        y = 940;
-      g.fillStyle = bg;
-      g.fillRect(x, y, 384, 80);
-      g.strokeStyle = fg;
-      g.lineWidth = 4;
-      g.strokeRect(x + 6, y + 6, 372, 68);
-      text(s, x + 192, y + 32, 34, fg, "center", 360);
-      text(sub, x + 192, y + 62, 20, fg, "center", 360);
-      reg("kiosk" + i, x, y, 384, 80);
-    });
+  KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
+    const x = i * 384,
+      y = 940;
+    g.fillStyle = bg;
+    g.fillRect(x, y, 384, 80);
+    g.strokeStyle = fg;
+    g.lineWidth = 4;
+    g.strokeRect(x + 6, y + 6, 372, 68);
+    text(s, x + 192, y + 32, 34, fg, "center", 360);
+    text(sub, x + 192, y + 62, 20, fg, "center", 360);
+    reg("kiosk" + i, x, y, 384, 80);
+  });
 
   for (const { it, x, y } of packed) {
     it.draw(x, y);

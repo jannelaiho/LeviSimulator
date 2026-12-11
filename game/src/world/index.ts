@@ -31,7 +31,6 @@ import { KeepClear } from "./keepClear";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
-import { YARDS_ENABLED } from "../flags";
 import { setOpenYardForest } from "./openYards/dress";
 import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
@@ -140,16 +139,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad("Preparing the forest…", onProgress);
   const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
   const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));
-  const forestGray = YARDS_ENABLED
-    ? await readGrayPng(new Uint8Array(forestBuf), () => {
-        const w = forestImg.width,
-          h = forestImg.height;
-        const rgba = imagePixels(forestImg, w, h);
-        const px = new Uint8Array(w * h);
-        for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4];
-        return { width: w, height: h, px };
-      })
-    : null;
+  const forestGray = await readGrayPng(new Uint8Array(forestBuf), () => {
+    const w = forestImg.width,
+      h = forestImg.height;
+    const rgba = imagePixels(forestImg, w, h);
+    const px = new Uint8Array(w * h);
+    for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4];
+    return { width: w, height: h, px };
+  });
 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -191,7 +188,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   if (xcTracks)
     for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
-  if (forestGray) setOpenYardForest(forestGray, half);
+  setOpenYardForest(forestGray, half);
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
   await reportLoad("Placing village details…", onProgress);

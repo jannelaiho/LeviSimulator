@@ -86,7 +86,6 @@ import { SNOWBALL_ENABLED } from "./flags";
 import { FootKnock } from "./props/footKnock";
 import { Scores } from "./scores";
 import { SCORES_ENABLED } from "./flags";
-import { ACHIEVEMENTS_ENABLED } from "./flags";
 import { ToursGlue } from "./tours";
 import { TOURS_ENABLED } from "./flags";
 import { Guide } from "./guide";
@@ -962,39 +961,38 @@ async function main(): Promise<void> {
   brawl.knock = footKnock;
   host.provide("footKnock", footKnock);
   let achv: import("./achievements").Achievements | null = null;
-  if (ACHIEVEMENTS_ENABLED)
-    void import("./achievements")
-      .then((m) => {
-        achv = new m.Achievements({
-          world,
-          net,
-          commands,
-          hud,
-          getState: () => state,
-          char: () => profiles.playing,
-          charIds: () => profiles.store.list.map((c) => c.id),
-          pbs: (id) => scores?.store.of(id).pb ?? {},
-          save,
-        });
-        phone.achvApp = achv.phoneApp();
-        const a = achv;
-        void import("./daily")
-          .then((d) => {
-            daily = new d.Daily({
-              world,
-              net,
-              commands,
-              hud,
-              getState: () => state,
-              char: () => profiles.playing,
-              save,
-              achv: a,
-              tile: phone.achvApp,
-            });
-          })
-          .catch((e) => console.warn("[daily] failed to load", e));
-      })
-      .catch((e) => console.warn("[achv] failed to load", e));
+  void import("./achievements")
+    .then((m) => {
+      achv = new m.Achievements({
+        world,
+        net,
+        commands,
+        hud,
+        getState: () => state,
+        char: () => profiles.playing,
+        charIds: () => profiles.store.list.map((c) => c.id),
+        pbs: (id) => scores?.store.of(id).pb ?? {},
+        save,
+      });
+      phone.achvApp = achv.phoneApp();
+      const a = achv;
+      void import("./daily")
+        .then((d) => {
+          daily = new d.Daily({
+            world,
+            net,
+            commands,
+            hud,
+            getState: () => state,
+            char: () => profiles.playing,
+            save,
+            achv: a,
+            tile: phone.achvApp,
+          });
+        })
+        .catch((e) => console.warn("[daily] failed to load", e));
+    })
+    .catch((e) => console.warn("[achv] failed to load", e));
   let daily: import("./daily").Daily | null = null;
   const guide = new Guide({
     scene,

@@ -2,7 +2,6 @@
  * Registry of leaderboards. One entry per board; any system may add its own boards here (mark the line
  * with your tag). The leaderboard system owns everything else in this folder.
  */
-import { ACHIEVEMENTS_ENABLED } from "../flags";
 
 export interface BoardDef {
   id: string;
@@ -276,36 +275,28 @@ export const BOARDS: BoardDef[] = [
     max: 100,
     how: "Aurora hunt: phone camera at the north sky.",
   },
-  ...(ACHIEVEMENTS_ENABLED
-    ? [
-        {
-          id: "achv.points",
-          group: "Achievements",
-          title: "Achievement points",
-          unit: "pts",
-          best: "max",
-          min: 1,
-          max: 5000,
-          quiet: true,
-          how: "Points from achievement tiers.",
-        } satisfies BoardDef,
-      ]
-    : []),
-  ...(ACHIEVEMENTS_ENABLED
-    ? [
-        {
-          id: "daily.streak",
-          group: "Achievements",
-          title: "Daily challenge streak",
-          unit: "days",
-          best: "max",
-          min: 1,
-          max: 3650,
-          quiet: true,
-          how: "Days in a row with all three daily challenges done.",
-        } satisfies BoardDef,
-      ]
-    : []),
+  {
+    id: "achv.points",
+    group: "Achievements",
+    title: "Achievement points",
+    unit: "pts",
+    best: "max",
+    min: 1,
+    max: 5000,
+    quiet: true,
+    how: "Points from achievement tiers.",
+  },
+  {
+    id: "daily.streak",
+    group: "Achievements",
+    title: "Daily challenge streak",
+    unit: "days",
+    best: "max",
+    min: 1,
+    max: 3650,
+    quiet: true,
+    how: "Days in a row with all three daily challenges done.",
+  },
 ];
 
 let byId: Map<string, BoardDef> | null = null;

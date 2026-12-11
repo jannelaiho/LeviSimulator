@@ -1472,7 +1472,7 @@ async function main(): Promise<void> {
     host.frame("afterRemotes", frameInfo);
     conga.update(paused ? 0 : dt, state);
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
-    const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
+    const indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, clock, camera);
     shotski.late(dt, camera);
     conga.late(dt, camera);
     gfx.setHour(skyHour);

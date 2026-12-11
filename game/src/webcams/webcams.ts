@@ -323,8 +323,12 @@ export class Webcams {
     for (let i = 0; i < cams.length; i++) this.counts[i] = 0;
     for (const r of this.d.net.remotes.map.values()) {
       const c = r.cur;
-      if (!c || c.interior || c.mode === "inside") continue;
-      for (let i = 0; i < cams.length; i++) if (Math.hypot(c.x - cams[i].at[0], c.z - cams[i].at[2]) < NEAR_M) this.counts[i]++;
+      if (!c || (c.mode === "inside" && !c.interior)) continue;
+      if (c.interior) {
+        for (let i = 0; i < cams.length; i++) if (cams[i].inside && c.interior === cams[i].inside) this.counts[i]++;
+        continue;
+      }
+      for (let i = 0; i < cams.length; i++) if (!cams[i].inside && Math.hypot(c.x - cams[i].at[0], c.z - cams[i].at[2]) < NEAR_M) this.counts[i]++;
     }
   }
 

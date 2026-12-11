@@ -513,6 +513,8 @@ export class InteriorLife {
   private readonly frusS = new THREE.Sphere();
   pLook: Look = playerLook();
   pBare = false;
+  /** a webcam watcher stands in the room unseen */
+  pHidden = false;
   pPlungeAt: { x: number; z: number } | null = null;
   pOverlay: ((p: Pose) => void) | null = null;
   pHand: ((p: Pose, yaw: number, turn: boolean) => void) | null = null;
@@ -1182,7 +1184,7 @@ export class InteriorLife {
     this.pDrawn.z = rz;
     this.pDrawn.yaw = ryaw;
     this.playerBatch.begin();
-    this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pBare ? bareLook(this.pLook) : this.pLook, 0, this.pHead);
+    if (!this.pHidden) this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pBare ? bareLook(this.pLook) : this.pLook, 0, this.pHead);
     this.playerBatch.end();
   }
 }

@@ -51,6 +51,11 @@ export class Proto {
 
 const _n = new THREE.Matrix3();
 const _v = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+
+/** Numbers kept per deferred add(): matrix, tint, paint, then where each raw stream stood (see MeshBuilder). */
+const OP = 16 + 4 + 4 + 6;
+const NO_EXTRA = [0, 0, 0, 0];
 
 export class MeshBuilder {
   pos: number[] = [];
@@ -59,24 +64,63 @@ export class MeshBuilder {
   uv: number[] = [];
   idx: number[] = [];
   extra: number[] = [];
+  /**
+   * A deferred builder records each add() and makes its vertices only when the geometry is built. Callers may
+   * still push raw vertices (pos, nor, ...) in between, with indices counted from `count`: every op remembers
+   * where each raw stream stood, so the build interleaves them exactly as an eager builder would have.
+   */
+  private ops: Proto[] = [];
+  private opNum: number[] = [];
+  private opExtra: (number[] | undefined)[] = [];
+  private opVerts = 0;
+  private opIdx = 0;
   constructor(
     readonly withUv = false,
     readonly withExtra = false,
+    readonly deferred = false,
   ) {}
 
   get empty(): boolean {
-    return this.idx.length === 0;
+    return this.idx.length === 0 && this.opIdx === 0;
+  }
+
+  /** Vertices added so far, built or not: the base index for raw pushes. */
+  get count(): number {
+    return this.opVerts + this.pos.length / 3;
   }
 
   add(p: Proto, m: THREE.Matrix4, tint?: THREE.Color | null, paint?: THREE.Color | null, extra?: number[]): void {
-    _n.getNormalMatrix(m);
+    if (!this.deferred) return this.emit(p, m.elements, 0, tint, paint, extra);
+    const o = this.opNum;
+    for (let i = 0; i < 16; i++) o.push(m.elements[i]);
+    if (tint) o.push(1, tint.r, tint.g, tint.b);
+    else o.push(0, 0, 0, 0);
+    if (paint) o.push(1, paint.r, paint.g, paint.b);
+    else o.push(0, 0, 0, 0);
+    o.push(this.pos.length, this.nor.length, this.col.length, this.uv.length, this.idx.length, this.extra.length);
+    this.ops.push(p);
+    this.opExtra.push(extra?.slice());
+    this.opVerts += p.pos.length / 3;
+    this.opIdx += p.idx.length;
+  }
+
+  private emit(
+    p: Proto,
+    e: ArrayLike<number>,
+    eo: number,
+    tint: { r: number; g: number; b: number } | null | undefined,
+    paint: { r: number; g: number; b: number } | null | undefined,
+    extra: number[] | undefined,
+  ): void {
+    _m.fromArray(e, eo);
+    _n.getNormalMatrix(_m);
     const base = this.pos.length / 3;
-    const e = m.elements;
+    const m = _m.elements;
     for (let i = 0; i < p.pos.length; i += 3) {
       const x = p.pos[i],
         y = p.pos[i + 1],
         z = p.pos[i + 2];
-      this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      this.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
       _v.set(p.nor[i], p.nor[i + 1], p.nor[i + 2])
         .applyMatrix3(_n)
         .normalize();
@@ -95,7 +139,7 @@ export class MeshBuilder {
         b *= tint.b;
       }
       this.col.push(r, g, b);
-      if (this.withExtra) this.extra.push(...(extra ?? [0, 0, 0, 0]));
+      if (this.withExtra) this.extra.push(...(extra ?? NO_EXTRA));
     }
     if (this.withUv) {
       if (p.uv) for (let i = 0; i < p.uv.length; i++) this.uv.push(p.uv[i]);
@@ -104,8 +148,45 @@ export class MeshBuilder {
     for (let i = 0; i < p.idx.length; i++) this.idx.push(base + p.idx[i]);
   }
 
+  /** Makes the recorded vertices, in call order with the raw pushes. */
+  private replay(): void {
+    if (!this.ops.length) return;
+    const raw = [this.pos, this.nor, this.col, this.uv, this.idx, this.extra];
+    const out: number[][] = [[], [], [], [], [], []];
+    [this.pos, this.nor, this.col, this.uv, this.idx, this.extra] = out;
+    const at = [0, 0, 0, 0, 0, 0];
+    const catchUp = (to: ArrayLike<number> | null, o: number) => {
+      for (let s = 0; s < 6; s++) {
+        const r = raw[s],
+          d = out[s],
+          end = to ? to[o + s] : r.length;
+        for (let i = at[s]; i < end; i++) d.push(r[i]);
+        at[s] = end;
+      }
+    };
+    const n = this.opNum,
+      tint = { r: 0, g: 0, b: 0 },
+      paint = { r: 0, g: 0, b: 0 };
+    for (let k = 0; k < this.ops.length; k++) {
+      const o = k * OP;
+      catchUp(n, o + 24);
+      tint.r = n[o + 17];
+      tint.g = n[o + 18];
+      tint.b = n[o + 19];
+      paint.r = n[o + 21];
+      paint.g = n[o + 22];
+      paint.b = n[o + 23];
+      this.emit(this.ops[k], n, o, n[o + 16] ? tint : null, n[o + 20] ? paint : null, this.opExtra[k]);
+    }
+    catchUp(null, 0);
+    this.ops = [];
+    this.opNum = [];
+    this.opExtra = [];
+    this.opVerts = this.opIdx = 0;
+  }
+
   tri(a: number[], b: number[], c: number[], color: THREE.Color): void {
-    const base = this.pos.length / 3;
+    const base = this.count;
     const ux = b[0] - a[0],
       uy = b[1] - a[1],
       uz = b[2] - a[2];
@@ -123,8 +204,9 @@ export class MeshBuilder {
     this.idx.push(base, base + 1, base + 2);
   }
 
-  geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
+  geometry(into = new THREE.BufferGeometry()): THREE.BufferGeometry {
+    this.replay();
+    const g = into;
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", packNormals(this.nor));
     g.setAttribute("color", packColors(this.col));
@@ -303,6 +385,7 @@ export class Chunked {
     readonly half: number,
     readonly withUv = false,
     readonly withExtra = false,
+    readonly deferred = false,
   ) {}
   key(x: number, z: number): number {
     const dim = Math.ceil((this.half * 2) / this.size);
@@ -313,7 +396,7 @@ export class Chunked {
   at(x: number, z: number): MeshBuilder {
     const k = this.key(x, z);
     let b = this.map.get(k);
-    if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.withExtra)));
+    if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.withExtra, this.deferred)));
     return b;
   }
   centre(k: number): [number, number] {
@@ -321,3 +404,134 @@ export class Chunked {
     return [-this.half + ((k % dim) + 0.5) * this.size, -this.half + (Math.floor(k / dim) + 0.5) * this.size];
   }
 }
+
+interface Pending {
+  m: THREE.Mesh;
+  b: MeshBuilder;
+  box: THREE.Box3;
+  x: number;
+  z: number;
+  /** half the chunk's square, with the margin */
+  h: number;
+  range: number;
+  /** position in DeferredMeshes.list */
+  i: number;
+}
+
+/** Background building ahead of the camera: how far past a chunk's own range, and how long a frame may spend. */
+const AHEAD = 150;
+const FRAME_MS = 3;
+/** Contents overhang their chunk's square a little, and shadows reach past the view: build with a margin. */
+const MARGIN = 40;
+/** An unbuilt chunk's stand-in bounds: always outside the view, so the renderer never draws or compiles it. */
+const NOWHERE = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0);
+const SQRT3 = Math.sqrt(3);
+const _frustum = new THREE.Frustum();
+const _pv = new THREE.Matrix4();
+
+/**
+ * Chunk meshes whose vertices are made only when the camera first looks their way: most of the world is never
+ * seen from the hotel, and building all of it held up the title screen and took memory phones don't have.
+ * Everything that decides what stands where and what collides still runs while loading; only the triangles wait.
+ * A system shows its chunks through show(), which builds a chunk on the spot when it is in view and the
+ * background builder in update() has not got to it yet. An unbuilt chunk is never drawn, so one that is in range
+ * but behind the camera can wait.
+ */
+export class DeferredMeshes {
+  private pending = new Map<THREE.Object3D, Pending>();
+  private list: Pending[] = [];
+  private cx = 0;
+  private cz = 0;
+  /**
+   * Metres within which the renderer draws chunks at all (render/budget.ts distanceCull, on phones). That cull
+   * measures from each mesh's bounding sphere, which can be wider than its square, so a chunk counts as drawable
+   * a sphere's radius early: its contents fit in a box as wide as the square and at most as tall.
+   */
+  drawRange = Infinity;
+
+  /** The mesh for one chunk of a set: built now when the set is not deferred, else when first needed. */
+  mesh(set: Chunked, k: number, mat: THREE.Material, range: number): THREE.Mesh {
+    const b = set.map.get(k);
+    if (!b) throw new Error(`no chunk ${k}`);
+    if (!b.deferred) return new THREE.Mesh(b.geometry(), mat);
+    const g = new THREE.BufferGeometry();
+    g.boundingSphere = NOWHERE.clone();
+    const m = new THREE.Mesh(g, mat);
+    m.visible = false;
+    const [x, z] = set.centre(k),
+      h = set.size / 2 + MARGIN;
+    const box = new THREE.Box3(new THREE.Vector3(x - h, -1e4, z - h), new THREE.Vector3(x + h, 1e4, z + h));
+    const p: Pending = { m, b, box, x, z, h, range, i: this.list.length };
+    this.pending.set(m, p);
+    this.list.push(p);
+    return m;
+  }
+
+  /** Builds the mesh's geometry now if it is still waiting: before anything reads or edits its vertices. */
+  ensure(m: THREE.Object3D): void {
+    const p = this.pending.get(m);
+    if (!p) return;
+    this.pending.delete(m);
+    const last = this.list.pop() as Pending;
+    if (last !== p) {
+      this.list[p.i] = last;
+      last.i = p.i;
+    }
+    p.b.geometry(p.m.geometry);
+  }
+
+  /** Call before the systems' show() calls in a frame, with the camera that will draw it. */
+  look(camera: THREE.Camera): void {
+    if (!this.list.length) return;
+    camera.updateMatrixWorld();
+    this.cx = camera.position.x;
+    this.cz = camera.position.z;
+    _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  }
+
+  show(m: THREE.Object3D, visible: boolean): void {
+    m.visible = visible;
+    if (!visible || !this.list.length) return;
+    const p = this.pending.get(m);
+    if (p && this.gap(p, this.cx, this.cz) <= this.drawable(p) && _frustum.intersectsBox(p.box)) this.ensure(m);
+  }
+
+  /** Builds waiting chunks within reach of (x, z), nearest first, for a few milliseconds of the frame. */
+  update(x: number, z: number): void {
+    const t0 = performance.now();
+    while (this.list.length) {
+      let best: Pending | null = null,
+        bd = Infinity;
+      for (let i = 0; i < this.list.length; i++) {
+        const p = this.list[i],
+          d = this.gap(p, x, z);
+        if (d < bd && d < Math.min(p.range, this.drawable(p)) + AHEAD) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (!best) return;
+      this.ensure(best.m);
+      if (performance.now() - t0 >= FRAME_MS) return;
+    }
+  }
+
+  buildAll(): void {
+    while (this.list.length) this.ensure(this.list[this.list.length - 1].m);
+  }
+
+  get waiting(): number {
+    return this.list.length;
+  }
+
+  /** Ground distance from (x, z) to the chunk's square. */
+  private gap(p: Pending, x: number, z: number): number {
+    return Math.hypot(Math.max(0, Math.abs(p.x - x) - p.h), Math.max(0, Math.abs(p.z - z) - p.h));
+  }
+
+  private drawable(p: Pending): number {
+    return this.drawRange + p.h * SQRT3;
+  }
+}
+
+export const deferredMeshes = new DeferredMeshes();

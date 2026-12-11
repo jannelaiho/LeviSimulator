@@ -8,7 +8,24 @@ import type { DoorInfo, Town } from "./town";
 import type { KeepClear } from "./keepClear";
 import { VILLAGE } from "./town";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
-import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part, vertexSlice } from "./mesh";
+import {
+  C,
+  Chunked,
+  deferredMeshes,
+  type MeshBuilder,
+  PAINT,
+  Proto,
+  atlasQuad,
+  box,
+  cyl,
+  deform,
+  place,
+  placeTilted,
+  rod,
+  sphere,
+  type Part,
+  vertexSlice,
+} from "./mesh";
 import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
@@ -753,20 +770,20 @@ export class Props {
   ) {
     this.group.name = "props";
     const half = hf.half;
-    this.solid = new Chunked(NEAR_CHUNK, half);
-    this.far = new Chunked(CHUNK, half);
+    this.solid = new Chunked(NEAR_CHUNK, half, false, false, true);
+    this.far = new Chunked(CHUNK, half, false, false, true);
     this.banks = new Chunked(CHUNK, half);
-    this.glowB = new Chunked(CHUNK, half);
-    this.signB = new Chunked(NEAR_CHUNK, half, true);
+    this.glowB = new Chunked(CHUNK, half, false, false, true);
+    this.signB = new Chunked(NEAR_CHUNK, half, true, false, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
-    this.yardB = BUDGET.on ? new Chunked(YARD_CHUNK, half) : null;
-    this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true) : null;
-    this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half) : null;
+    this.yardB = BUDGET.on ? new Chunked(YARD_CHUNK, half, false, false, true) : null;
+    this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true, false, true) : null;
+    this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half, false, false, true) : null;
     this.yardBulbs = this.yardB ? new Map() : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE));
-    this.mapB = new Chunked(NEAR_CHUNK, half, true);
-    this.pinB = new Chunked(NEAR_CHUNK, half, true);
+    this.mapB = new Chunked(NEAR_CHUNK, half, true, false, true);
+    this.pinB = new Chunked(NEAR_CHUNK, half, true, false, true);
     this.smView = slopeMapView(hf, f);
     this.sm = slopeMapTexture(LOW_END ? 0.5 : 1);
 
@@ -912,6 +929,7 @@ export class Props {
     if (!t || t.hidden === hidden) return;
     const mesh = this.meshOf.get(t.b);
     if (!mesh) return;
+    deferredMeshes.ensure(mesh);
     const attr = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
     const a = t.v0 * 3,
@@ -945,7 +963,7 @@ export class Props {
     const lens = new Map<MeshBuilder, number>();
     for (const set of [this.solid, this.far, this.signB]) {
       const b = set.at(x, z);
-      lens.set(b, b.pos.length / 3);
+      lens.set(b, b.count);
     }
     this.kSnap = { x, z, lens, obs: this.q.obstacleCount };
   }
@@ -955,7 +973,7 @@ export class Props {
     if (!sn) return;
     const ranges: KnockRange[] = [];
     for (const [b, v0] of sn.lens) {
-      const vn = b.pos.length / 3 - v0;
+      const vn = b.count - v0;
       if (vn > 0) ranges.push({ b, v0, vn, saved: null });
     }
     if (!ranges.length) return;
@@ -1020,6 +1038,7 @@ export class Props {
       for (const rg of k.ranges) {
         const mesh = this.meshOf.get(rg.b);
         if (!mesh) continue;
+        deferredMeshes.ensure(mesh);
         const g = mesh.geometry;
         const pos = g.getAttribute("position") as THREE.BufferAttribute;
         const arr = pos.array as Float32Array;
@@ -1140,7 +1159,7 @@ export class Props {
   ): void {
     const s = opts.s ?? 1;
     const b = (opts.builder ?? this.solid).at(x, z);
-    this.lastPut = { b, v0: b.pos.length / 3, p, x, z, yaw, paint: opts.paint ?? null };
+    this.lastPut = { b, v0: b.count, p, x, z, yaw, paint: opts.paint ?? null };
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
   }
   private signQuad(
@@ -2286,7 +2305,7 @@ export class Props {
     edge: number,
   ): void {
     const b: MeshBuilder = this.banks.at(run[Math.floor(run.length / 2)].x, run[Math.floor(run.length / 2)].z);
-    const base = b.pos.length / 3;
+    const base = b.count;
     const np = PROF.length;
     const n = run.length;
     for (let i = 0; i < n; i++) {
@@ -2694,7 +2713,7 @@ float bankNoise(vec2 p) {
     const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE) => {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
-        const mesh = new THREE.Mesh(b.geometry(), mat);
+        const mesh = deferredMeshes.mesh(set, k, mat, range);
         this.meshOf.set(b, mesh);
         mesh.name = name;
         mesh.matrixAutoUpdate = false;
@@ -2777,7 +2796,7 @@ float bankNoise(vec2 p) {
     for (const c of this.chunks) {
       const d = Math.hypot(c.cx - p.x, c.cz - p.z);
       const vis = d < c.range;
-      for (const m of c.meshes) m.visible = vis;
+      for (const m of c.meshes) deferredMeshes.show(m, vis);
     }
   }
 }

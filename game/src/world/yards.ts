@@ -5,7 +5,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
 import { type GlowMap, type GlowUniforms, applyGlow } from "./lights";
-import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
+import { C, Chunked, deferredMeshes, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
 import { addThinPole } from "./thinSolids";
 import { addSeat } from "./seats";
@@ -1016,9 +1016,9 @@ export class Yards {
   ) {
     this.group.name = "yards";
     const t0 = performance.now();
-    this.near = new Chunked(CHUNK, hf.half);
-    this.far = new Chunked(CHUNK, hf.half);
-    this.glowB = new Chunked(CHUNK, hf.half);
+    this.near = new Chunked(CHUNK, hf.half, false, false, true);
+    this.far = new Chunked(CHUNK, hf.half, false, false, true);
+    this.glowB = new Chunked(CHUNK, hf.half, false, false, true);
     this.clothB = new Chunked(CHUNK, hf.half, false, true);
     for (const d of town.doors) {
       const k = this.cell(d.x, d.z);
@@ -1036,11 +1036,11 @@ export class Yards {
     const add = (set: Chunked, mat: THREE.Material, name: string, range: number) => {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
-        const mesh = new THREE.Mesh(b.geometry(), mat);
+        const [cx, cz] = set.centre(k);
+        const mesh = deferredMeshes.mesh(set, k, mat, range);
         mesh.name = name;
         mesh.matrixAutoUpdate = false;
         this.group.add(mesh);
-        const [cx, cz] = set.centre(k);
         this.chunks.push({ mesh, cx, cz, range });
       }
     };
@@ -1298,7 +1298,7 @@ export class Yards {
   update(camera: THREE.Camera): void {
     const p = camera.position;
     const k = yardRange.scale;
-    for (const c of this.chunks) c.mesh.visible = Math.hypot(c.cx - p.x, c.cz - p.z) < c.range * k;
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < c.range * k);
   }
 }
 

@@ -1,11 +1,12 @@
 // Node unit checks for MeshBuilder (src/world/mesh.ts): once a builder has made its geometry it lets go of its
-// number arrays, which held several hundred MB on the title screen and got the page killed on iPhones.
+// number arrays, which held several hundred MB on the title screen and got the page killed on iPhones. A deferred
+// builder makes the same geometry as an eager one, and DeferredMeshes builds a chunk only when it is needed.
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { MeshBuilder, Proto, C, vertexSlice } from "./src/world/mesh.ts"; export * as THREE from "three";`,
+    contents: `export { MeshBuilder, Proto, C, Chunked, DeferredMeshes, vertexSlice } from "./src/world/mesh.ts"; export * as THREE from "three";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -15,7 +16,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { MeshBuilder, Proto, C, vertexSlice, THREE } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { MeshBuilder, Proto, C, Chunked, DeferredMeshes, vertexSlice, THREE } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
 
 let fails = 0;
 const check = (ok, msg) => {
@@ -82,6 +85,85 @@ const hg = hot.geometry();
 check(hg.getAttribute("color").array instanceof Float32Array && Math.abs(hg.getAttribute("color").getX(0) - 3) < 1e-6, "colours above 1 stay float");
 const hotPart = vertexSlice(hg.getAttribute("color"), 1, 4);
 check(hotPart.array instanceof Float32Array && hotPart.itemSize === 3 && !hotPart.normalized && hotPart.count === 3, "a slice of float colours stays float");
+
+// A deferred builder: adds recorded, raw vertices pushed in between, then built. Same bytes as building eagerly.
+const sphereProto = new Proto([{ geo: new THREE.SphereGeometry(0.7, 7, 5), color: C("#ff00ff") }], true);
+const fill = (b) => {
+  const tint = new THREE.Color(0.5, 0.25, 1),
+    paint = new THREE.Color(0.1, 0.9, 0.3),
+    m = new THREE.Matrix4(),
+    extra = [7, 8, 9, 10];
+  for (let i = 0; i < 6; i++) {
+    m.makeRotationFromEuler(new THREE.Euler(i * 0.3, i * 0.7, 0)).setPosition(i * 1.37, i * 0.11, -i * 2.9);
+    b.add(i % 2 ? sphereProto : proto, m, i % 3 ? tint : null, i % 2 ? paint : null, i % 4 ? extra : undefined);
+    // a caller's scratch values change after the call: a deferred builder must have copied them
+    tint.r += 0.05;
+    paint.g -= 0.1;
+    extra[0]++;
+    m.identity();
+    if (i % 2) {
+      const base = b.count;
+      b.pos.push(i, 0, 0, i, 1, 0, i + 1, 1, 0);
+      b.nor.push(0, 0, 1, 0, 0, 1, 0, 0, 1);
+      b.col.push(0.2, 0.4, 0.6, 0.2, 0.4, 0.6, 0.2, 0.4, 0.6);
+      b.uv.push(0, 0, 0, 1, 1, 1);
+      b.extra.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      b.idx.push(base, base + 1, base + 2);
+    } else b.tri([i, 2, 0], [i, 3, 0], [i + 1, 3, 1], new THREE.Color(0.9, 0.8, 0.7));
+  }
+  return b;
+};
+const eager = fill(new MeshBuilder(true, true));
+const lazy = fill(new MeshBuilder(true, true, true));
+check(
+  lazy.count === eager.count && !lazy.empty && lazy.pos.length < eager.pos.length,
+  `a deferred builder counts its vertices before making them (${lazy.count})`,
+);
+const eg = eager.geometry(),
+  lg = lazy.geometry();
+const same = (a, b) =>
+  a.length === b.length && Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
+for (const k of ["position", "normal", "color", "uv", "aExtra"])
+  check(same(eg.getAttribute(k).array, lg.getAttribute(k).array), `deferred ${k} matches the eager build byte for byte`);
+check(same(eg.index.array, lg.index.array), "deferred index matches the eager build byte for byte");
+check(lazy.pos.length + lazy.idx.length === 0 && lazy.count === 0, "a deferred builder lets go of everything once built");
+
+// DeferredMeshes: nothing is built until a chunk is shown in view or the background builder reaches it.
+const dm = new DeferredMeshes();
+const set = new Chunked(100, 1000, false, false, true);
+const mat = new THREE.MeshBasicMaterial();
+const at = (x, z) => set.at(x, z).add(proto, new THREE.Matrix4().makeTranslation(x, 0, z));
+at(50, 50); // the camera's chunk
+at(50, -350); // ahead, 300 m off
+at(50, 650); // behind, out of reach
+at(-850, 50); // far to the side
+const meshes = new Map();
+for (const k of set.map.keys()) meshes.set(k, dm.mesh(set, k, mat, 400));
+const meshAt = (x, z) => meshes.get(set.key(x, z));
+check(dm.waiting === 4 && !meshAt(50, 50).geometry.getAttribute("position"), "deferred chunks start unbuilt");
+const cam = new THREE.PerspectiveCamera(60, 1, 0.3, 3000);
+cam.position.set(50, 10, 60);
+cam.lookAt(50, 10, -1000);
+cam.updateProjectionMatrix();
+dm.look(cam);
+for (const [k, m] of meshes) dm.show(m, Math.hypot(...set.centre(k).map((v, i) => v - (i ? 60 : 50))) < 450);
+check(
+  !!meshAt(50, 50).geometry.getAttribute("position") && !!meshAt(50, -350).geometry.getAttribute("position"),
+  "chunks in range and in view are built when shown",
+);
+check(meshAt(50, 50).geometry.boundingSphere.radius > 0, "a built chunk has real bounds");
+check(!meshAt(50, 650).geometry.getAttribute("position") && !meshAt(-850, 50).geometry.getAttribute("position"), "chunks out of range stay unbuilt");
+dm.update(50, 60);
+check(dm.waiting === 1 && !!meshAt(50, 650).geometry.getAttribute("position"), "the background builder takes what is within reach");
+dm.drawRange = 100;
+const lazy2 = new Chunked(100, 1000, false, false, true);
+lazy2.at(50, -550).add(proto, new THREE.Matrix4().makeTranslation(50, 0, -550));
+const k2 = lazy2.key(50, -550);
+const m2 = dm.mesh(lazy2, k2, mat, 1000);
+dm.show(m2, true);
+check(!m2.geometry.getAttribute("position"), "a chunk beyond the phones' draw range waits even when in view");
+dm.buildAll();
+check(dm.waiting === 0 && !!m2.geometry.getAttribute("position") && !!meshAt(-850, 50).geometry.getAttribute("position"), "buildAll builds the rest");
 
 if (fails) {
   console.log(`${fails} failed`);

@@ -35,7 +35,7 @@ const _a = [0, 0, 0],
   _d = [0, 0, 0];
 
 export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], col: THREE.Color, n: number[]): void {
-  const base = B.pos.length / 3;
+  const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
   for (let i = 0; i < 4; i++) {
     B.nor.push(n[0], n[1], n[2]);
@@ -113,7 +113,7 @@ export function extrude(
 }
 
 function triN(B: MeshBuilder, a: number[], b: number[], c: number[], col: THREE.Color, n: number[]): void {
-  const base = B.pos.length / 3;
+  const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
   for (let i = 0; i < 3; i++) {
     B.nor.push(n[0], n[1], n[2]);

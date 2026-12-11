@@ -9,6 +9,7 @@ import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
+import { deferredMeshes } from "./mesh";
 import { LIFT as XC_LIFT } from "./xcTracks";
 import { Nature } from "./nature";
 import { Roadside } from "./roadside";
@@ -93,6 +94,8 @@ export interface WorldInternals {
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
   addSolids(solids: ExtraSolids): void;
+  /** Builds every chunk mesh still waiting for the camera (tests compare whole worlds). */
+  buildDeferred(): void;
   ground: {
     hf: Heightfield;
     uniforms: import("./terrain").TerrainUniforms;
@@ -119,6 +122,7 @@ async function reportLoad(message: string, onProgress?: WorldLoadProgress): Prom
 
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
   const t0 = performance.now();
+  deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
   await reportLoad("Downloading the map and terrain…", onProgress);
   const meta = await fetchJson<WorldMeta>("meta.json");
   const [features, heightBuf, terrainImg, forestBuf] = await Promise.all([
@@ -371,7 +375,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     liftNear,
     liftPath: (lift) => lifts.path(lift),
     setTimeOfDay,
+    buildDeferred: () => deferredMeshes.buildAll(),
     update(dt, camera) {
+      deferredMeshes.look(camera);
       sky.update(dt, camera);
       lifts.update(dt);
       pool.update(dt, camera);
@@ -391,6 +397,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
       snowfall.update(dt, camera, exposure, vh);
       plumes.update(dt, vh);
+      deferredMeshes.update(camera.position.x, camera.position.z);
     },
   };
 }

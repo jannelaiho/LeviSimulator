@@ -1120,7 +1120,7 @@ export class ShotSkiGlue {
       : free > 0 && run.fillAt > 0 && run.t < run.fillAt
         ? `Shot ski · ${free} free · others can join with <b>E</b>`
         : "Shot ski · grip it…";
-    html += ` · <b>Q</b> let go`;
+    html += ` · <b>${EQUIP_ENABLED ? "E" : "Q"}</b> let go`;
     el.innerHTML = html;
     el.style.display = "block";
     void s;

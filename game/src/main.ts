@@ -1063,7 +1063,9 @@ async function main(): Promise<void> {
       if (code === "KeyM" || code === "Escape" || code === "KeyE") toggleMap(false);
       return;
     }
+    // equipped controls: Q uses, puts down and drags whatever is in the hand, so X and Z retire
     if (
+      !EQUIP_ENABLED &&
       (code === "KeyX" || code === "KeyZ") &&
       carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, choice.isOpen)
     )

@@ -1,5 +1,5 @@
 /** Loading screen, title screen and help overlay. */
-import { ONEWHEEL_ENABLED } from "../flags";
+import { EQUIP_ENABLED, ONEWHEEL_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -80,10 +80,20 @@ export class HelpScreen {
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run"],
       ["Space", "Jump (hold: higher) · handbrake"],
-      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"],
-      ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"],
-      ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
-      ["R (hold)", "Throw what you carry · with a gun: reload"],
+      ...(EQUIP_ENABLED
+        ? ([
+            ["E / hold E", "The world: talk, sit, open, ride, get off · hold: grab, dig, pick up"],
+            ["Q / hold Q", "What you hold (bottom right): drink, swing, fire, smoke · empty hands punch · hold: throw it, or a haymaker"],
+            ["C / hold C", "Skis on / off · hold: stash them · Shift+C: butt-slide"],
+            ["F / G / V", "Punch · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
+            ["R (hold)", "Throw what you carry, like hold Q · with a gun: reload"],
+          ] as [string, string][])
+        : ([
+            ["E / hold E", "Interact · hold: grab, brush, dig, pick up"],
+            ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"],
+            ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
+            ["R (hold)", "Throw what you carry · with a gun: reload"],
+          ] as [string, string][])),
       [
         "Y / I · 1–8",
         ONEWHEEL_ENABLED ? "Hold: the wheel on Emotes · Gear (Q / right click: other tab) · 1–8: use a slot" : "Hold: emotes · equipment · 1–8: use a slot",
@@ -100,7 +110,7 @@ export class HelpScreen {
       "help",
       `<div class="card"><h2>How to Lapland</h2>
        <table>${rows.map(([k, v]) => `<tr><td>${keycaps(k)}</td><td>${v}</td></tr>`).join("")}</table>
-       <div class="menu-foot"><span>Everything else: the prompt at the bottom of the screen tells you what E and Q do right now.</span><span>H / Esc to close</span></div></div>`,
+       <div class="menu-foot"><span>${EQUIP_ENABLED ? "Three rules: E is the world, Q is what you hold, C is your skis. The prompt and the slot at the bottom say what they do right now." : "Everything else: the prompt at the bottom of the screen tells you what E and Q do right now."}</span><span>H / Esc to close</span></div></div>`,
     );
     this.o.addEventListener("click", () => this.toggle(false));
   }

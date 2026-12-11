@@ -80,7 +80,14 @@ export class LiftRiders {
       else if (w > 1.6 && bb.min.y < -3.4) kind = "gondola";
       else if (w > 0.8 && w < 1.3) kind = "tbar";
       else if (w < 0.6) kind = "platter";
-      if (kind) this.sets.push({ mesh: im, kind, load: new Int8Array(im.count).fill(-1), last: new Float32Array(im.count * 7), own: new Array<Look[] | null>(im.count).fill(null) });
+      if (kind)
+        this.sets.push({
+          mesh: im,
+          kind,
+          load: new Int8Array(im.count).fill(-1),
+          last: new Float32Array(im.count * 7),
+          own: new Array<Look[] | null>(im.count).fill(null),
+        });
     });
   }
 

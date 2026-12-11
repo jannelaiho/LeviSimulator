@@ -87,7 +87,7 @@ Things to know before changing code:
    [CONTRIBUTING.md](CONTRIBUTING.md); report any failure to update its project status.
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
-   for your build (`VITE_FLAGS=things npx vite build`, or `?flags=things` on the dev server) instead of editing the file.
+   for your build (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.
    A finished feature ships switched on. A feature branch ends with a commit that only flips its own flag, once
    the branch is reviewed and its tests pass with the flag on. A flag stays off only when something concrete
    makes the feature unfit to ship, and the pull request says what is missing.

@@ -48,8 +48,8 @@ If it lists a file as "not in covers.json", add the file to the entry of the tes
 A test whose feature flag is off prints `SKIP` and is counted as skipped, not passed; that is not coverage. Say so in the report. To
 cover a held-back feature, build with its flag switched on: `VITE_FLAGS=<name> npm run build` (names and
 defaults in `src/flags.ts`; see "Held-back features" in `tests/e2e/README.md`). Never edit `src/flags.ts` for a test.
-The local Worker keeps the defaults, so the server half of `join`, `achievements`, `daily` (accepted leaderboards)
-and `voice` (relay) is not covered by an override build; say so in the report when it matters.
+The local Worker keeps the defaults, so a flag's server half is not covered by an override build; say so in the report
+when it matters.
 
 ## 2. Build and start a server
 

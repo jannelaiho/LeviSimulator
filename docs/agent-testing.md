@@ -16,6 +16,10 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
   or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
+- **A change with no game code runs no browser test.** `test:affected` answers `NONE` for documents, rules,
+  workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
+  changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
+  first, so a `FULL` answer without `--full-selection` stops before T0.
 - **The smoke set** is `sanity|ios|touch|feed|social`. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.

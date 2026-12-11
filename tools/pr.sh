@@ -11,6 +11,7 @@ Usage:
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX]
 
 The default runs T0 and the affected E2E tests plus smoke once for the pull request.
+A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
 --full-selection names the tests for changed files when test:affected returns FULL.
 EOF
@@ -52,9 +53,29 @@ done
 root=$(git rev-parse --show-toplevel)
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
+  base=$reviewed_sha
+else
+  base=origin/main
 fi
-sh "$root/tools/check.sh"
-export LEVI_CHECKED_BUILD=1
+
+# Settle the E2E selection before T0, so a FULL answer without --full-selection stops in seconds, not after the build.
+sh "$root/tools/ensure-game-deps.sh"
+selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | tail -n 1)
+if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
+  printf 'test:pr: test:affected answered FULL; pass --full-selection with the tests for the changed files\n' >&2
+  exit 2
+fi
+
+# A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its
+# type-checks, build and unit tests, and test:affected answers NONE, which runs no browser test.
+from=$(git -C "$root" merge-base "$base" HEAD)
+if { git -C "$root" diff --name-only "$from"; git -C "$root" ls-files --others --exclude-standard; } | grep -q '^game/'; then
+  sh "$root/tools/check.sh"
+  export LEVI_CHECKED_BUILD=1
+else
+  printf 'test:pr: no file under game/ changed; skipping the game type-checks, build and unit tests\n'
+  sh "$root/tools/check.sh" --no-game
+fi
 if [ "$fix" = true ]; then
   if [ -n "$full_selection" ]; then
     sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke \

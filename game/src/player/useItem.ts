@@ -135,6 +135,10 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
       else if (k?.kind === "smoke" && s.player.mode !== "lift") c.push({ type: "carry", cmd: { a: "drop", put: true } });
     },
     release: () => p.throwEnd(),
+    latches: (s) => {
+      const k = hands(s)?.kind;
+      return k === "drink" || k === "weapon" || k === "snowball";
+    },
   };
 
   const gun: ContextAction = {

@@ -47,6 +47,8 @@ export interface ContextAction {
   /** label for the long press (null / "" = don't show it) */
   holdLabel?(s: SimState): string | null;
   release?(s: SimState, commands: Command[]): void;
+  /** the hold lasts until release (a wind-up), so the hold-toggle setting may keep it on after the key is let go */
+  latches?(s: SimState): boolean;
   pressed?(s: SimState): void;
   raw?: boolean;
   /** while available (label not null), no lower-priority action on the same key is offered or run */
@@ -446,7 +448,7 @@ export class ActionKeys {
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
   private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
-  /** accessibility setting: a hold that lasts (wind-up, drag) stays on after the key is let go, until the next press */
+  /** accessibility setting: a hold that lasts (a wind-up, see ContextAction.latches) stays on after the key is let go, until the next press */
   latchHolds = false;
   private latched = false;
 
@@ -496,7 +498,7 @@ export class ActionKeys {
       const i = list.findIndex((q) => q.a === a);
       return i >= 0 && this.runFrom(list.slice(i), s);
     } else if (this.held && this.held.key === key) {
-      if (this.latchHolds && !this.latched && this.held.a.release) {
+      if (this.latchHolds && !this.latched && this.held.a.latches?.(s)) {
         this.latched = true;
         return true;
       }

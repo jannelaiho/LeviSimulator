@@ -14,6 +14,10 @@
  *                                         (Welcome.ft); both checked with that Room DO
  *   POST   /api/feed/<id>/like?room=       toggle my like -> { liked, likes }
  *   POST   /api/feed/<id>/flag             JSON { kind: "hide" | "report" } -> { ok, hidden }
+ *   GET    /api/feed/<id>/comments         the newest comments, oldest first -> { comments: FeedComment[], count, owner }
+ *   POST   /api/feed/<id>/comments?room=   JSON { text, nick, col } -> { comment, count }; pushed as ["c", id, nick, count]
+ *   DELETE /api/feed/<id>/comments/<cid>   my own comment, or any comment on my post -> { ok, count }
+ *   POST   /api/feed/<id>/comments/<cid>/flag  report a comment: hidden for me at once, for all after FEED_REPORT_HIDE
  *   DELETE /api/feed/<id>                  my own post
  *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1), which also
  *                                         lifts the per-network limits for local tests (feedLimits.ts)
@@ -24,11 +28,12 @@
  * not ring a banner each time.
  */
 import { DurableObject } from "cloudflare:workers";
-import { LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
+import { COMMENT_COUNT_SQL, COMMENTS_SQL, commentFromRow, dropComments, type FeedExec, LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
 import { feedDebug, netLimits } from "./feedLimits";
 import { cleanRoom } from "../src/net/protocol";
 import {
   cleanCaption,
+  cleanComment,
   cleanFilter,
   cleanNick,
   cleanShort,
@@ -46,7 +51,11 @@ import {
   FEED_PLACE_MAX,
   FEED_REPORT_HIDE,
   FEED_TAG_GAP_MS,
+  type FeedComment,
+  FEED_COMMENTS_PER_POST,
   type FeedPost,
+  commentPush,
+  commentRefusal,
   postPush,
   postQuiet,
   readFeedToken,
@@ -106,12 +115,15 @@ export class Feed extends DurableObject<Env> {
   private sql: SqlStorage;
   private ipLog = new Map<string, number[]>();
   private ipTags = new Map<string, number[]>();
+  private ipComments = new Map<string, number[]>();
   private act = new Map<string, { tok: number; t: number }>();
+  private run: FeedExec;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    migrateFeed((q, ...a) => this.sql.exec<Row>(q, ...a).toArray());
+    this.run = (q, ...a) => this.sql.exec<Row>(q, ...a).toArray();
+    migrateFeed(this.run);
   }
 
   private get vars(): { FEED_DEBUG?: unknown } {
@@ -137,6 +149,9 @@ export class Feed extends DurableObject<Env> {
     if (path === "/" && req.method === "POST") return this.post(req, who, now, room);
     if (path === "/debug/fill" && req.method === "POST") return this.debugFill(Math.min(400, Number(url.searchParams.get("n")) || 0), who, now);
 
+    const cm = /^\/(\d{1,9})\/comments(?:\/(\d{1,9})(\/flag)?)?$/.exec(path);
+    if (cm) return this.comments(req, who, now, Number(cm[1]), cm[2] ? Number(cm[2]) : 0, !!cm[3]);
+
     const m = /^\/(\d{1,9})(\/like|\/flag)?$/.exec(path);
     if (!m) return err(404, "Not found");
     const id = Number(m[1]);
@@ -145,6 +160,7 @@ export class Feed extends DurableObject<Env> {
       if (!r.rowsWritten) return err(404, "Not your post (or already gone)");
       this.sql.exec(`DELETE FROM likes WHERE post = ?`, id);
       this.sql.exec(`DELETE FROM flags WHERE post = ?`, id);
+      dropComments(this.run, id, true);
       return json({ ok: true });
     }
     if (req.method !== "POST" || !m[2]) return err(405, "Method not allowed");
@@ -177,6 +193,78 @@ export class Feed extends DurableObject<Env> {
       this.sql.exec(`UPDATE posts SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, id);
     }
     return json({ ok: true, hidden });
+  }
+
+  private commentCount(post: number): number {
+    return Number(this.sql.exec<Row>(COMMENT_COUNT_SQL, post).one().n);
+  }
+
+  private async comments(req: Request, who: string, now: number, post: number, cid: number, flag: boolean): Promise<Response> {
+    const p = this.sql.exec<Row>(`SELECT who FROM posts WHERE id = ? AND hidden = 0`, post).toArray()[0];
+    if (!p) return err(404, "That post is gone");
+    const owner = p.who === who;
+    if (!cid && req.method === "GET") {
+      const comments = this.run(COMMENTS_SQL, who, post, who).map(commentFromRow).reverse();
+      return json({ comments, count: this.commentCount(post), owner });
+    }
+    if (!this.actOk(who, now)) return err(429, "Slow down a little.");
+    if (!cid && req.method === "POST") return this.addComment(req, who, now, post);
+    if (cid && !flag && req.method === "DELETE") {
+      // the post's author may clear any comment under it; everyone else only their own
+      const r = owner
+        ? this.sql.exec(`DELETE FROM comments WHERE id = ? AND post = ?`, cid, post)
+        : this.sql.exec(`DELETE FROM comments WHERE id = ? AND post = ? AND who = ?`, cid, post, who);
+      if (!r.rowsWritten) return err(404, "Not your comment (or already gone)");
+      this.sql.exec(`DELETE FROM cflags WHERE comment = ?`, cid);
+      return json({ ok: true, count: this.commentCount(post) });
+    }
+    if (cid && flag && req.method === "POST") {
+      const c = this.sql.exec<Row>(`SELECT who FROM comments WHERE id = ? AND post = ?`, cid, post).toArray()[0];
+      if (!c) return err(404, "That comment is gone");
+      if (c.who === who) return err(400, "That's your own comment: delete it instead.");
+      const added = this.sql.exec(`INSERT OR IGNORE INTO cflags(comment, who) VALUES(?, ?)`, cid, who).rowsWritten > 0;
+      let hidden = false;
+      if (added) {
+        const reports = Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM cflags WHERE comment = ?`, cid).one().n);
+        hidden = reports >= FEED_REPORT_HIDE;
+        this.sql.exec(`UPDATE comments SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, cid);
+      }
+      return json({ ok: true, hidden });
+    }
+    return err(405, "Method not allowed");
+  }
+
+  private async addComment(req: Request, who: string, now: number, post: number): Promise<Response> {
+    let body: Record<string, unknown>;
+    try {
+      const text = await req.text();
+      if (text.length > 4096) return err(413, "That comment is too long.");
+      body = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return err(400, "Bad request");
+    }
+    const text = cleanComment(body.text);
+    if (!text) return err(400, "Write something first.");
+    this.sql.exec(`DELETE FROM commentlog WHERE ts < ?`, now - HOUR);
+    const mine = this.run(`SELECT ts FROM commentlog WHERE who = ?`, who).map((r) => Number(r.ts));
+    const count = this.commentCount(post);
+    const no = commentRefusal(mine, count, now);
+    if (no) return err(count >= FEED_COMMENTS_PER_POST ? 409 : 429, no);
+    const lim = netLimits(this.vars);
+    const ip = req.headers.get("cf-connecting-ip") ?? "local";
+    const ipl = (this.ipComments.get(ip) ?? []).filter((t) => now - t < HOUR);
+    if (ipl.length >= lim.ipCommentsPerHour) return err(429, "Lots of comments from your network. Try again in a bit.");
+    const nick = cleanNick(body.nick) || "Tourist";
+    const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
+    this.sql.exec(`INSERT INTO comments(post, ts, who, nick, col, text) VALUES(?, ?, ?, ?, ?, ?)`, post, now, who, nick, col, text);
+    const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
+    this.sql.exec(`INSERT INTO commentlog(who, ts) VALUES(?, ?)`, who, now);
+    ipl.push(now);
+    this.ipComments.set(ip, ipl);
+    if (this.ipComments.size > 2000) for (const [k, v] of this.ipComments) if (!v.length || now - v[v.length - 1] > HOUR) this.ipComments.delete(k);
+    this.push(commentPush(post, nick, count + 1), now);
+    const comment: FeedComment = { id, ts: now, nick, col, text, mine: true };
+    return json({ comment, count: count + 1 }, 201);
   }
 
   private image(id: number): Response {
@@ -327,6 +415,7 @@ export class Feed extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM posts WHERE id <= ?`, id);
     this.sql.exec(`DELETE FROM likes WHERE post <= ?`, id);
     this.sql.exec(`DELETE FROM flags WHERE post <= ?`, id);
+    dropComments(this.run, id, false);
   }
 
   private actOk(who: string, now: number): boolean {

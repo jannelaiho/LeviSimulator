@@ -68,7 +68,8 @@
     "drops": ["drops"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
     "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
-    "yards": ["sit", "molkky", "things"]
+    "yards": ["sit", "molkky", "things"],
+    "feed_comments": ["feedcomments", "feed"]
   },
   "tests": {
     "walkers": {
@@ -448,6 +449,17 @@
         "game/worker/feedDb.ts",
         "game/worker/feedLimits.ts",
         "game/src/player/phone.ts"
+      ]
+    },
+    "feedcomments": {
+      "script": "feedcomments.mjs",
+      "covers": [
+        "game/src/player/frostafeed.ts",
+        "game/src/net/feedProto.ts",
+        "game/src/ui/notif.ts",
+        "game/worker/feed.ts",
+        "game/worker/feedDb.ts",
+        "game/worker/feedLimits.ts"
       ]
     },
     "feedtags": {

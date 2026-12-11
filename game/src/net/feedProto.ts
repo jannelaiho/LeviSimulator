@@ -47,13 +47,38 @@ export interface FeedPost {
   liked: boolean;
   mine: boolean;
   tags?: string[];
+  /** comments the post has; old servers send none, read as 0 */
+  comments?: number;
+}
+
+export const FEED_COMMENT_MAX = 120;
+/** a post takes no more comments after this many; keeps one post's thread readable on a phone */
+export const FEED_COMMENTS_PER_POST = 100;
+/** the newest this-many comments are listed under a post */
+export const FEED_COMMENT_PAGE = 50;
+export const FEED_COMMENT_GAP_MS = 4_000;
+export const FEED_COMMENTS_PER_HOUR = 60;
+
+export interface FeedComment {
+  id: number;
+  /** server ms */
+  ts: number;
+  nick: string;
+  col: number;
+  text: string;
+  /** I wrote it */
+  mine: boolean;
+}
+
+export function cleanComment(raw: unknown): string {
+  return cleanShort(raw, FEED_COMMENT_MAX);
 }
 
 /**
  * Socket push from room to client. tags and quiet are optional trailing fields so old clients read only
  * the original tuple prefix and old servers may omit both fields without breaking newer clients.
  */
-export type FeedPush = ["p", number, string] | ["p", number, string, string[], 0 | 1] | ["l", number, string, number];
+export type FeedPush = ["p", number, string] | ["p", number, string, string[], 0 | 1] | ["l", number, string, number] | ["c", number, string, number];
 
 export const FEED_TAG_MAX = 3;
 /** an author's post this soon after their previous one rings no banner for anybody (ms) */
@@ -135,4 +160,35 @@ export function readPostPush(m: unknown[]): PostPush | null {
   if (m[0] !== "p" || typeof m[1] !== "number" || !Number.isInteger(m[1]) || m[1] <= 0 || typeof m[2] !== "string") return null;
   const tags = Array.isArray(m[3]) ? m[3].filter((t): t is string => typeof t === "string" && cleanNick(t) === t).slice(0, FEED_TAG_MAX) : [];
   return { id: m[1], nick: m[2], tags, quiet: m[4] === 1 };
+}
+
+/**
+ * A new comment, pushed as ["c", post id, commenter's nick, the post's comment count]. Clients from before comments
+ * ignore an unknown kind; the count lets an open feed update the post without fetching it.
+ */
+export interface CommentPush {
+  post: number;
+  nick: string;
+  count: number;
+}
+
+export function commentPush(post: number, nick: string, count: number): FeedPush {
+  return ["c", post, nick, count];
+}
+
+export function readCommentPush(m: unknown[]): CommentPush | null {
+  if (m[0] !== "c" || typeof m[1] !== "number" || !Number.isInteger(m[1]) || m[1] <= 0) return null;
+  if (typeof m[2] !== "string" || typeof m[3] !== "number" || !Number.isInteger(m[3]) || m[3] < 0) return null;
+  return { post: m[1], nick: cleanNick(m[2]) || "Someone", count: m[3] };
+}
+
+/**
+ * Whether a comment may go up now: `mine` are this key's earlier comment times (ms, any order), `count` the post's
+ * comments so far. An error a player can read, or "" when it may.
+ */
+export function commentRefusal(mine: readonly number[], count: number, now: number): string {
+  if (count >= FEED_COMMENTS_PER_POST) return "That post has enough comments already.";
+  if (mine.some((t) => now - t < FEED_COMMENT_GAP_MS)) return "One comment at a time.";
+  if (mine.filter((t) => now - t < 3_600_000).length >= FEED_COMMENTS_PER_HOUR) return "That's a lot of comments this hour. Go ski a bit.";
+  return "";
 }

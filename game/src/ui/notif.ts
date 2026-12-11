@@ -46,7 +46,14 @@ export const MAX_WAIT_MS = 120_000;
 export const GATHER_MS = 1_500;
 export const LIST_MAX = 10;
 /** per-key banner cooldowns (ms); the prefix before the first "." also matches */
-export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, calls: 0 };
+export const COOLDOWN: Record<string, number> = {
+  "feed.post": 45_000,
+  "feed.like": 30_000,
+  "feed.comment": 30_000,
+  "feed.milestone": 0,
+  scores: 60_000,
+  calls: 0,
+};
 
 const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", calls: "friends" };
 APP_ICON.guide = "guide";

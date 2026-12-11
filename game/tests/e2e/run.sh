@@ -53,6 +53,7 @@ sledhill-run   low  sledhill-run.mjs
 sledhill-tube  low  sledhill-tube.mjs
 sledhill-kids  low  sledhill-kids.mjs
 feedtags       low  feedtags.mjs
+feedcomments   low  feedcomments.mjs
 sit            low  sit.mjs
 ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs

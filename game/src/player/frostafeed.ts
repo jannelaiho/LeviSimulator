@@ -2,15 +2,17 @@
  * Frostagram feed: post a snap, scroll everyone's snaps in the phone, like / report / hide / delete.
  *
  * Server: worker/feed.ts (one global Feed Durable Object, HTTP under /api/feed, images as cacheable GETs).
- * Live: the room relays ["F", "p", id, nick] (new post → "New posts" pill) and ["F", "l", id, nick, likes]
- * (a like → quiet toast if it's one of my posts) over the game socket (net.onFeed).
+ * Live: the room relays ["F", "p", id, nick] (new post → "New posts" pill), ["F", "l", id, nick, likes]
+ * (a like → quiet toast if it's one of my posts) and ["F", "c", id, nick, count] (a comment → the count, and a
+ * banner on my own posts) over the game socket (net.onFeed).
  *
  * Phone wiring (src/player/phone.ts): feedJpeg() in afterRender, offer() shows the post sheet in the selfie
  * overlay, render() fills the "feed" phone screen, teardown() when leaving it.
  * Only canvas captures of the game are ever posted (there is no file picker); the server checks JPEG + size.
  */
+import { FEED_COMMENTS_ENABLED } from "../flags";
 import type { Net } from "../net";
-import { FEED_CAPTION_MAX, FEED_KEY_RE, FEED_PAGE, type FeedPost } from "../net/feedProto";
+import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
 import { notify } from "../ui/notif";
@@ -80,9 +82,29 @@ const CSS = `
 .fg-sheet .fg-tagrow:empty{display:none}
 .fg-tags{font-size:12px;margin-top:-2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-post.fg-hi{outline:3px solid #c0202c;outline-offset:3px} /* the post a notification opened */
+.fg-post .fg-cmt{display:inline-flex;align-items:center;gap:5px;padding:4px 6px 2px 2px}
+.fg-cmt svg{width:18px;height:18px;fill:none;stroke:#1c2418;stroke-width:2}
+.fg-cmt.on svg{fill:#1c2418}
+.fg-cmts{display:none;flex-direction:column;gap:5px;padding:4px 0 2px;border-top:1px solid rgba(28,36,24,.25)}
+.fg-cmts.show{display:flex}
+.fg-c{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.3}
+.fg-c i{width:9px;height:9px;flex:none;margin-top:3px;box-shadow:0 0 0 1px #1c2418}
+.fg-c .t{flex:1;min-width:0;word-wrap:break-word}
+.fg-c .t b{margin-right:5px}
+.fg-c .m{opacity:.6;font-size:11px;white-space:nowrap}
+.fg-c .fg-cx{padding:0 4px;font:700 13px/1 var(--f-body);opacity:.7}
+.fg-c .fg-cx.sure{opacity:1;padding:2px 6px 0;background:#1c2418;color:#c6cfb0;font:700 11px/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase}
+.fg-cnone{font-size:11.5px;opacity:.65;font-style:italic}
+.fg-cin{display:flex;gap:6px;align-items:center}
+.fg-cin input{flex:1;min-width:0;font:inherit;font-size:13px;padding:5px 6px;border:0;border-radius:0;border-bottom:2px solid #1c2418;background:rgba(28,36,24,.08);color:#1c2418;outline:none}
+.fg-post .fg-cin button{padding:5px 8px 3px;background:#1c2418;color:#c6cfb0;font:700 12px/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase}
+.fg-post .fg-cin button[disabled]{opacity:.5;cursor:default}
+.fg-cst{font-size:11.5px;color:#c0202c;min-height:0}
+.fg-cst:empty{display:none}
 .ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 2px currentColor} /* the camera, one obvious tap from the feed */
 `;
 
+const BUBBLE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H10l-4.5 4v-4H4z"/></svg>`;
 const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>`;
 
 interface Store {
@@ -199,6 +221,8 @@ export class FrostaFeed {
   private told = new Set<string>();
   private want = 0;
   lastError = "";
+  /** comments are built in (for tests: window.__levi.phone.feed.comments) */
+  readonly comments = FEED_COMMENTS_ENABLED;
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
 
@@ -371,6 +395,8 @@ export class FrostaFeed {
       if (!this.view && m[1] > this.st.seen && typeof m[2] === "string" && m[2] !== this.o.net.id.nick) {
         notify({ app: "feed", key: "feed.post", text: `${m[2].slice(0, 16)} posted a photo`, many: (n) => `${n} new photos on Frostagram`, item: m[1] });
       }
+    } else if (m[0] === "c") {
+      if (FEED_COMMENTS_ENABLED) this.onComment(m);
     } else if (m[0] === "l" && typeof m[1] === "number" && typeof m[3] === "number") {
       const likes = m[3];
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
@@ -405,6 +431,26 @@ export class FrostaFeed {
       this.likeToast = { t: now, n: 0, last: "" };
       this.o.toast(n > 1 ? `${who} and ${n - 1} more liked your Frostagram post` : `${who} liked your Frostagram post (${likes})`, "info");
     }
+  }
+
+  private onComment(m: unknown[]): void {
+    const c = readCommentPush(m);
+    if (!c) return;
+    const self = c.nick === this.o.net.id.nick;
+    const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${c.post}"]`);
+    if (card) {
+      const n = card.querySelector(".fg-cmt span");
+      if (n) n.textContent = String(c.count);
+      if (!self && card.querySelector(".fg-cmts.show")) void this.loadComments(card, c.post);
+    }
+    if (!self && this.st.mine.includes(c.post))
+      notify({
+        app: "feed",
+        key: "feed.comment",
+        text: `${c.nick.slice(0, 16)} commented on your photo`,
+        many: (n) => `${n} new comments on your photos`,
+        item: c.post,
+      });
   }
 
   render(body: HTMLElement, head: HTMLElement, camera: () => void): void {
@@ -569,6 +615,7 @@ export class FrostaFeed {
         else if (r.liked) stat({ k: "liked", id: p.id });
       } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
     };
+    if (FEED_COMMENTS_ENABLED) this.commentsUi(el, p);
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;
     const gone = (text: string) => {
       this.view?.io.unobserve(img);
@@ -600,6 +647,124 @@ export class FrostaFeed {
     }
     el.querySelector<HTMLButtonElement>(".fg-more")!.onclick = () => menu.classList.toggle("show");
     return el;
+  }
+
+  /** The speech bubble with the post's comment count, and the thread it opens under the post. */
+  private commentsUi(el: HTMLElement, p: FeedPost): void {
+    const btn = document.createElement("button");
+    btn.className = "fg-cmt";
+    btn.title = "Comments";
+    btn.innerHTML = `${BUBBLE}<span></span>`;
+    btn.querySelector("span")!.textContent = String(p.comments ?? 0);
+    el.querySelector(".fg-like")!.after(btn);
+    const box = document.createElement("div");
+    box.className = "fg-cmts";
+    box.innerHTML =
+      `<div class="fg-clist"></div><div class="fg-cst"></div>` +
+      `<div class="fg-cin"><input type="text" maxlength="${FEED_COMMENT_MAX}" placeholder="Add a comment" autocomplete="off" spellcheck="false" enterkeyhint="send">` +
+      `<button>Send</button></div>`;
+    el.append(box);
+    const input = box.querySelector("input")!;
+    const send = box.querySelector<HTMLButtonElement>(".fg-cin button")!;
+    const status = box.querySelector<HTMLElement>(".fg-cst")!;
+    btn.onclick = () => {
+      const open = !box.classList.contains("show");
+      box.classList.toggle("show", open);
+      btn.classList.toggle("on", open);
+      if (!open) return input.blur();
+      void this.loadComments(el, p.id);
+      if (!TOUCH) setTimeout(() => input.focus(), 0);
+    };
+    const submit = async () => {
+      const text = input.value.trim();
+      if (!text || send.disabled) return;
+      send.disabled = true;
+      status.textContent = "";
+      const r = await this.api<{ comment?: FeedComment; count?: number }>("POST", `/${p.id}/comments`, {
+        text,
+        nick: this.o.net.id.nick,
+        col: this.o.net.id.look[0],
+      });
+      send.disabled = false;
+      if (r?.comment) {
+        input.value = "";
+        const list = box.querySelector<HTMLElement>(".fg-clist")!;
+        list.querySelector(".fg-cnone")?.remove();
+        list.append(this.commentRow(r.comment, p.id, el, true));
+        this.setCount(el, r.count);
+      } else status.textContent = r?.error ?? "Offline: the comment didn't go.";
+    };
+    send.onclick = () => void submit();
+    input.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
+      // typing a comment must not move, emote or leave the phone
+      e.stopPropagation();
+      if (e.key === "Enter") e.preventDefault(), void submit();
+      else if (e.key === "Escape") e.preventDefault(), input.blur();
+    });
+  }
+
+  private setCount(el: HTMLElement, n: number | undefined): void {
+    const span = el.querySelector(".fg-cmt span");
+    if (span && typeof n === "number") span.textContent = String(n);
+  }
+
+  private async loadComments(el: HTMLElement, post: number): Promise<void> {
+    const list = el.querySelector<HTMLElement>(".fg-clist");
+    if (!list) return;
+    const r = await this.api<{ comments?: FeedComment[]; count?: number; owner?: boolean }>("GET", `/${post}/comments`);
+    if (!el.isConnected) return;
+    if (!r?.comments) {
+      list.innerHTML = "";
+      const none = document.createElement("div");
+      none.className = "fg-cnone";
+      none.textContent = r ? (r.error ?? "Comments are having a sauna break.") : "Offline: comments need a connection.";
+      list.append(none);
+      return;
+    }
+    list.innerHTML = "";
+    for (const c of r.comments) list.append(this.commentRow(c, post, el, !!r.owner));
+    if (!r.comments.length) list.innerHTML = `<div class="fg-cnone">No comments yet. Say something nice.</div>`;
+    this.setCount(el, r.count);
+  }
+
+  /** One comment; its button deletes it when it's mine or under my post, and reports it otherwise (two taps either way). */
+  private commentRow(c: FeedComment, post: number, el: HTMLElement, owner: boolean): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "fg-c";
+    row.dataset.id = String(c.id);
+    row.innerHTML = `<i></i><span class="t"><b></b><span></span></span><span class="m"></span><button class="fg-cx"></button>`;
+    row.querySelector<HTMLElement>("i")!.style.background = `#${c.col.toString(16).padStart(6, "0")}`;
+    row.querySelector(".t b")!.textContent = c.mine ? `${c.nick} (you)` : c.nick;
+    row.querySelector(".t span")!.textContent = c.text;
+    row.querySelector(".m")!.textContent = ago(c.ts);
+    const x = row.querySelector<HTMLButtonElement>(".fg-cx")!;
+    const del = c.mine || owner;
+    x.textContent = del ? "×" : "⋯";
+    x.title = del ? "Delete" : "Report";
+    x.onclick = async () => {
+      if (!x.classList.contains("sure")) {
+        x.classList.add("sure");
+        x.textContent = del ? "Delete?" : "Report";
+        return;
+      }
+      const gone = (text: string) => {
+        const g = document.createElement("div");
+        g.className = "fg-cnone";
+        g.textContent = text;
+        row.replaceWith(g);
+      };
+      if (del) {
+        const r = await this.api<{ ok?: boolean; count?: number }>("DELETE", `/${post}/comments/${c.id}`);
+        if (r?.ok) gone("Comment deleted."), this.setCount(el, r.count);
+        else this.o.toast(r?.error ?? "Couldn't delete: offline?", "bad");
+      } else {
+        gone("Reported. Hidden for you. Kiitos.");
+        const r = await this.api<{ ok?: boolean }>("POST", `/${post}/comments/${c.id}/flag`);
+        if (!r?.ok) this.o.toast(r?.error ?? "Offline: it'll be back next time.", "bad");
+      }
+    };
+    return row;
   }
 }
 

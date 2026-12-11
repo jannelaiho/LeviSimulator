@@ -22,7 +22,6 @@ export const JOIN_ENABLED: boolean = true;
 export const ONEWHEEL_ENABLED: boolean = true;
 
 export const VOICE_ENABLED: boolean = true;
-export const LOOT_ENABLED: boolean = true;
 export const ACHIEVEMENTS_ENABLED: boolean = true;
 export const DAILY_ENABLED: boolean = true;
 export const SCORES_ENABLED: boolean = true;

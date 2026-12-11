@@ -24,7 +24,6 @@ import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
 import { JOIN_ENABLED } from "../flags";
-import { LOOT_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -283,7 +282,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "New finds every day",
     price: "Free",
     how: "Look for a sparkle · E pick up · Q put down",
-    on: LOOT_ENABLED,
     done: (c) => (c.s.loot?.taken.length ?? 0) > 0 || (c.s.loot?.pocket.length ?? 0) > 0,
   },
   {

@@ -99,7 +99,6 @@ import { mountJoin } from "./events/join";
 import { JOIN_ENABLED } from "./flags";
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy, ladderClimbing } from "./sim/climb";
-import { LOOT_ENABLED } from "./flags";
 import { EQUIP_ENABLED } from "./flags";
 import { LootGlue } from "./loot";
 import { FeatureHost } from "./features/host";
@@ -837,22 +836,20 @@ async function main(): Promise<void> {
       })
     : null;
   if (scores) phone.scoresApp = scores.phoneApp();
-  const loot = LOOT_ENABLED
-    ? new LootGlue({
-        scene,
-        world,
-        npcs,
-        avatar,
-        crime,
-        rig,
-        net,
-        wheels,
-        commands,
-        getState: () => state,
-        toast: (text) => hud.toast({ text, kind: "info" }),
-        dayShift: () => worldClock.dayShift,
-      })
-    : null;
+  const loot = new LootGlue({
+    scene,
+    world,
+    npcs,
+    avatar,
+    crime,
+    rig,
+    net,
+    wheels,
+    commands,
+    getState: () => state,
+    toast: (text) => hud.toast({ text, kind: "info" }),
+    dayShift: () => worldClock.dayShift,
+  });
   const snowball = SNOWBALL_ENABLED
     ? new SnowballGlue({
         scene,
@@ -1402,7 +1399,7 @@ async function main(): Promise<void> {
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
-    loot?.update(dt, paused);
+    loot.update(dt, paused);
     host.frame("player", frameInfo);
     hunt.update();
     throws.update(dt, paused);

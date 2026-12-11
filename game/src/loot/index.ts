@@ -18,7 +18,7 @@
  *  - Things on the ground (a found weapon put down with Q, a pocket thing left behind when your pockets are full)
  *    are announced on the relay: others see them and can pick them up (it vanishes for the dropper too).
  *
- * main.ts: const loot = LOOT_ENABLED ? new LootGlue({...}) : null; loot.update(dt, paused) after crime.update.
+ * main.ts: const loot = new LootGlue({...}); loot.update(dt, paused) after crime.update.
  */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";

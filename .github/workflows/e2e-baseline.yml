@@ -1,14 +1,13 @@
 name: E2E baseline
 
-# Runs the smoke set and every test named in known-failures.txt on main once a night, and records the result on the
+# Runs the smoke set and every test named in known-failures.txt on main when asked, and records the result on the
 # e2e-baseline branch (main.json for the latest, runs/<sha>.json per commit). tools/run-e2e.sh compares a failed
 # run with it, so nobody has to run main again to see whether a failure is theirs. Chromium draws WebGL in
 # software here, as in a cloud agent container.
-# A night when main has not moved since the last baseline costs only the check. The standard runner of a private
-# repository is 2 cores, half the cloud container, hence E2E_SLOW=2.
+# Only on demand, to spend Actions minutes only when a baseline is needed: a thread whose run failed starts it
+# (POST actions/workflows/e2e-baseline.yml/dispatches with ref=main). A commit of main that has a baseline costs
+# only the check. The standard runner of a private repository is 2 cores, half the cloud container, hence E2E_SLOW=2.
 on:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       force:

@@ -1,4 +1,4 @@
-// Node unit checks for the nightly E2E baseline of main (tests/e2e/baseline.mjs), no browser: a run's results are read
+// Node unit checks for the E2E baseline of main (tests/e2e/baseline.mjs), no browser: a run's results are read
 // as run.sh judges them, and a pull request's failures are told apart from failures main has too.
 import fs from "node:fs";
 import os from "node:os";

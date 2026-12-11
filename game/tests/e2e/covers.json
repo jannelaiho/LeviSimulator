@@ -10,6 +10,7 @@
     "game/src/sim/state.ts",
     "game/src/world/index.ts",
     "game/src/world/terrain.ts",
+    "game/src/world/fell.ts",
     "game/public/world/",
     "tools/",
     "game/package-lock.json",

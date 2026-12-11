@@ -220,6 +220,13 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?:
   return { y, towers };
 }
 
+/** The deck's height: the highest ground under the station's length, so no slope comes up through it. */
+function stationDeck(g: (i: number) => number, n: number, end: number, hs: number): number {
+  let top = -Infinity;
+  for (let k = 0; k <= hs; k++) top = Math.max(top, g(end === 0 ? Math.min(n - 1, k) : Math.max(0, end - k)));
+  return top;
+}
+
 /**
  * Inside a station the rope runs level at boarding height, so chairs and cabins come down to the deck and swing
  * round the bull wheel where people can see them; past the roof it climbs to the first tower.
@@ -230,7 +237,7 @@ function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: numb
   if (n < 2 * hs + 4) return;
   for (const end of [0, n - 1]) {
     const dir = end === 0 ? 1 : -1;
-    const level = g(end) + st.low;
+    const level = stationDeck(g, n, end, hs) + st.low;
     const inner = towers.length > 2 ? (end === 0 ? towers[1] : towers[towers.length - 2]) : (n - 1) >> 1;
     const reach = Math.abs(inner - end);
     for (let k = 0; k <= Math.min(hs, reach); k++) y[end + dir * k] = level;
@@ -343,11 +350,15 @@ function stationGeo(st: StationShape): THREE.BufferGeometry {
     snow = "#eef3fa",
     lamp = "#ffcf80",
     dark = "#2a2c30";
-  const parts = [colored(new THREE.BoxGeometry(W, 1.2, L).translate(0, -0.45, 0), "#4a4e55")];
-  const postH = roof + 2;
+  // a plinth and long posts under the deck: where the ground falls away under a station it stands on them
+  const parts = [
+    colored(new THREE.BoxGeometry(W, 0.6, L).translate(0, -0.15, 0), "#4a4e55"),
+    colored(new THREE.BoxGeometry(W - 1, 5.5, L - 1).translate(0, -3.2, 0), "#6b6f75"),
+  ];
+  const postH = roof + 6;
   for (const x of [-1, 1])
     for (const z of [-1, 0, 1])
-      parts.push(colored(new THREE.BoxGeometry(0.35, postH, 0.35).translate(x * (W / 2 - 0.3), postH / 2 - 2, z * (half - 0.5)), steel));
+      parts.push(colored(new THREE.BoxGeometry(0.35, postH, 0.35).translate(x * (W / 2 - 0.3), postH / 2 - 6, z * (half - 0.5)), steel));
   for (const x of [-1, 1]) parts.push(colored(new THREE.BoxGeometry(0.3, 0.5, L).translate(x * (W / 2 - 0.3), roof - 0.25, 0), steel));
   parts.push(
     colored(new THREE.BoxGeometry(W + 1.22, 0.12, L + 1.22).translate(0, roof + 0.05, 0), lamp),
@@ -416,11 +427,13 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
         uz = (b[1] - a[1]) / len;
       for (const bd of f.buildings) {
         if (bd.venueId || out.has(bd.id)) continue;
+        let hit = false;
         for (const t of [-1, -0.5, 0, 0.5, 1])
-          if (insidePoly(a[0] + ux * t * shape.half, a[1] + uz * t * shape.half, bd.points)) {
-            out.add(bd.id);
-            break;
+          for (const w of [-1, 0, 1]) {
+            const side = (w * shape.width) / 2;
+            hit ||= insidePoly(a[0] + ux * t * shape.half - uz * side, a[1] + uz * t * shape.half + ux * side, bd.points);
           }
+        if (hit) out.add(bd.id);
       }
     }
   }
@@ -477,7 +490,8 @@ export class Lifts {
       const u0 = this.dirAt(centre, 0),
         u1 = this.dirAt(centre, n - 1);
       // the ride starts at the boarding gate: the rider walks the deck to the wheel instead of jumping onto it
-      if (shape) path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, up.p[1], up.p[2] - u0.z * shape.half));
+      // stepLift draws the rider 2.5 m under the path, so this point puts them on the deck at the gate
+      if (shape) path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, up.p[1] - shape.low + 3, up.p[2] - u0.z * shape.half));
       const towers = cu.towers.map((i) => new THREE.Vector3(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]));
       for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
 
@@ -543,7 +557,7 @@ export class Lifts {
         const dir = this.dirAt(centre, end);
         const x = centre[end * 3],
           z = centre[end * 3 + 1],
-          g = centre[end * 3 + 2];
+          g = shape ? stationDeck((i) => centre[i * 3 + 2], n, end, Math.round(shape.half / STEP)) : centre[end * 3 + 2];
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         if (!shape) {
           huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));

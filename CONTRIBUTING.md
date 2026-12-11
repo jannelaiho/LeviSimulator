@@ -96,7 +96,8 @@ repository is private also the `repo` scope, so it can read the issue.
    `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
    `.claude/skills/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
-   branch had a base-only rebase, add `--rebased-after-review`. A branch that is only behind `main` is rebased
+   branch was rebased without a conflict resolved by hand (the patch is unchanged, or only lines next to it
+   changed on `main`), add `--rebased-after-review`. A branch that is only behind `main` is rebased
    onto it and pushed by the merge itself when the rebase is clean and the patch unchanged; a conflict is
    refused and needs a rebase by hand. Run it from the target repository checkout.
    If an independent agent posted under a contributor's account, verify its independence, ensure the review

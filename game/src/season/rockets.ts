@@ -4,7 +4,6 @@
  */
 import type { SimState } from "../sim/types";
 import type { EquipSlot } from "../player/wheels";
-import { SEASON_ENABLED } from "../flags";
 
 export function rocketCount(s: SimState): number {
   const n = s.seasonRockets;
@@ -14,13 +13,13 @@ export function rocketCount(s: SimState): number {
 export function rocketActionLabel(s: SimState, canAnimate: boolean): string | null {
   const n = rocketCount(s);
   const p = s.player;
-  if (!SEASON_ENABLED || n === 0 || !canAnimate || s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;
+  if (n === 0 || !canAnimate || s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;
   return `Light a rocket (${n} left)`;
 }
 
 export function rocketWheelSlots(s: SimState, light: () => void, canAnimate: boolean): EquipSlot[] {
   const n = rocketCount(s);
-  if (!SEASON_ENABLED || n === 0) return [];
+  if (n === 0) return [];
   return [
     {
       icon: "🎆",

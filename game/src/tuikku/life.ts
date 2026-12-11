@@ -16,7 +16,6 @@ import { FEAT } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { wx } from "../weather/state";
 import { quality } from "../render/quality";
-import { SEASON_ENABLED } from "../flags";
 import { claimSlot, releaseSlot } from "../world/seats";
 import { unseen, type Ctx } from "../npc/common";
 import { tuikkuPlan, type TuikkuPlan } from "../world/tuikkuPlan";
@@ -109,7 +108,7 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
     const sea = wx.season;
     const terrace =
       (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) ||
-      (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
+      ((sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
 
     if (open) {
       const n = low ? 3 : 6;

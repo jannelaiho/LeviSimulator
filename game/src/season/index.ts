@@ -5,7 +5,6 @@
  * Debug: URL ?date=2026-12-31T23:50 (Helsinki local), or window.__leviSeason.setDate("12-24") / .clear().
  * The debug date is an offset added to the wall clock, so it keeps running from the given moment.
  */
-import { SEASON_ENABLED } from "../flags";
 import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
 
 let offsetMs = 0;
@@ -30,7 +29,7 @@ const DEFAULT: Season = {
 
 export function season(): Season {
   if (!fromUrl) urlDate(Date.now()); // a ?date= override must hold from the very first schedule built
-  return SEASON_ENABLED && !neutral ? cur : DEFAULT;
+  return neutral ? DEFAULT : cur;
 }
 
 function urlDate(wallMs: number): void {
@@ -81,7 +80,7 @@ export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
 export function isRealNewYear(): boolean {
-  return SEASON_ENABLED && !neutral && realNewYear(lastWall + offsetMs);
+  return !neutral && realNewYear(lastWall + offsetMs);
 }
 export function onSeasonChange(fn: (s: Season, prev: Season) => void): void {
   listeners.push(fn);

@@ -38,7 +38,10 @@ case "$*" in
   'api repos/{owner}/{repo} --jq .full_name') echo upstream/project ;;
   'api repos/upstream/project/pulls/42')
     jq -n --arg sha "$TEST_SHA" \
-      '{state:"open",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+      '{state:"open",body:"Closes #7\nRelated to #8, fixes #9",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+  'api repos/upstream/project/issues/7 --jq if .pull_request then "pr" else .state end') echo open ;;
+  'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
+  'api -X PATCH repos/upstream/project/issues/'*) printf '%s\n' "$*" >>"$CLOSED" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"src/example.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits')
     jq -n --arg login "$COMMIT_AUTHOR" '[[{author: (if $login == "" then null else {login:$login} end)}]]' ;;
@@ -57,7 +60,7 @@ EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/sleep"
-export ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
+export CLOSED="$tmp/closed" ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
 
 check_gate() {
   local expected=$1
@@ -104,6 +107,8 @@ echo 0 >"$STATE_COUNT"
 rm -f "$PUSH_MARKER" "$PUSH_MARKER.seen"
 RACE=true check_gate 0
 grep -Fq 'was already removed' "$tmp/output"
+[[ $(sort -u "$CLOSED") = 'api -X PATCH repos/upstream/project/issues/7 -f state=closed -f state_reason=completed' ]] || {
+  echo 'FAIL merge did not close exactly the open issue the description closes' >&2; cat "$CLOSED" >&2; exit 1; }
 git -C "$tmp/repo" worktree add -q -B feature "$tmp/worktree" "$sha"
 echo 0 >"$STATE_COUNT"
 rm -f "$PUSH_MARKER" "$PUSH_MARKER.seen"
@@ -114,3 +119,4 @@ printf '%s\n' 'PASS independent review gate and explicit same-account agent atte
 printf '%s\n' 'PASS merge rejects a worktree subdirectory before any GitHub writes'
 printf '%s\n' 'PASS merge cleanup waits for GitHub and preserves the worktree on timeout'
 printf '%s\n' 'PASS merge treats a branch deleted by the cleanup workflow as removed, and stops when a delete really fails'
+printf '%s\n' 'PASS merge closes the open issues the description names'

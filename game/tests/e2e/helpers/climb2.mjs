@@ -1,6 +1,6 @@
 // Shared setup of the climb2-* parts (was one script, tests/climb2.mjs): one player, the recorder of climb
 import { chromium } from "playwright";
-import { GPU_ARGS, simWait, until, watchErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, simWait, until, watchErrors, boot } from "../lib.mjs";
 
 export async function openClimb() {
   const browser = await chromium.launch({ args: GPU_ARGS });
@@ -88,7 +88,9 @@ export async function openClimb() {
   };
   // waits in sim seconds, and the debug time scale (__levi.timeScale: k whole frames of the same length a drawn frame)
   const wait = (s) => simWait(A, s);
-  const fast = (k) => A.evaluate((k) => window.__levi.timeScale(k), k);
+  // a frame never covers more than 0.1 s, and on software rendering (slow frames) the extra frames of a time scale lose
+  // sim steps, so a scripted body and the player's perch drift apart: there the scale stays 1
+  const fast = (k) => A.evaluate((k) => window.__levi.timeScale(k), SOFTWARE ? 1 : k);
   return { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn, wait, fast };
 }
 

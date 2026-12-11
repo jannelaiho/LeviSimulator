@@ -26,6 +26,16 @@ if (lane) {
   });
   await rec();
   await wait(2.5);
+  // the rider can be in a brief hop (perch.air) at the moment of the sample: take the first sample riding for real
+  await untilSim(
+    A,
+    () => {
+      const p = window.__levi.state.player;
+      return !!p.perch && p.perch.air === undefined;
+    },
+    null,
+    0.5,
+  );
   const { mid, b1 } = await A.evaluate(() => {
     const p = window.__levi.state.player;
     return {

@@ -14,10 +14,6 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-climb2-top   #312  software ^riding on the bus top$
-climb2-car   #312  software ^carried along on the moving roof
-climb2-car   #312  software ^shoved off the roof while down: a fall from the top
-climb2-car   #312  software ^a hard turn at speed throws you off
 shotski      #378  software ^watchdog: test still running after
 shotski      #378  software ^exception: [a-zA-Z.]+: Target crashed
 shotski      #378  software ^walked into the bar \(v0\)$

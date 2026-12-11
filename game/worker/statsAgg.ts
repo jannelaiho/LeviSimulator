@@ -5,7 +5,7 @@
 
 export const LEN_EDGES_MIN = [1, 5, 15, 30, 60, 120] as const;
 export const LEN_LABELS = ["<1m", "1–5m", "5–15m", "15–30m", "30–60m", "1–2h", "2h+"] as const;
-export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 64 };
+export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 96 };
 export const ROOM_STALE_MS = 15 * 60_000;
 export const HOURS_KEEP = 14 * 24;
 export const DAYS_KEEP = 90;

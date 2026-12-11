@@ -77,6 +77,7 @@
     <section class="card"><h2>Rooms now</h2><div id="rooms"></div></section>
     <section class="card"><h2>Voice usage vs caps</h2><div id="voice"></div></section>
     <section class="card"><h2>Stats cost (free plan)</h2><div id="cost"></div></section>
+    <section class="card wide"><h2>New players and returns</h2><div class="scroll" id="eng"></div></section>
     <section class="card wide"><h2>Feature use and errors</h2><div class="sub">Server-seen events (relayed messages), counts</div><div class="scroll" id="feat"></div></section>
   </main>
 </div>
@@ -273,8 +274,15 @@ function render(j) {
 
   var f1 = today.f || {}, f7 = sumMaps(d7, "f"), f90 = sumMaps(d90, "f");
   var names = Object.keys(f90).sort(function (a, b) { return (f90[b] || 0) - (f90[a] || 0); });
-  var LBL = { chat: "Chat messages", ping: "Meet-here pings", invite: "Invites", hit: "Hits (melee / ski / car)", shot: "Gun shots", throw: "Throws", rob: "Robbery attempts", outfit: "Outfit changes", park: "Parked-car shoves", voiceOn: "Voice switched on", voiceCred: "Voice credential requests", full: "Room full redirects", proto: "Outdated client (reload asked)", badHello: "Bad hello", strike: "Rate-limit / invalid strikes (points)", kicked: "Closed for abuse", wsErr: "Socket errors" };
+  var LBL = { "v:new": "Visits · first ever", "v:d0": "Visits · same day as first", "v:d1": "Visits · next day (day 1)", "v:d2": "Visits · days 2–6", "v:d7": "Visits · day 7 or later", "s:ski": "First step · skied 50 m", "s:lift": "First step · rode a lift", "s:inside": "First step · went inside", "s:drink": "First step · had a drink", "s:drive": "First step · drove", "s:crash": "First step · crashed", "s:min5": "First step · played 5 min", "s:min15": "First step · played 15 min", chat: "Chat messages", ping: "Meet-here pings", invite: "Invites", hit: "Hits (melee / ski / car)", shot: "Gun shots", throw: "Throws", rob: "Robbery attempts", outfit: "Outfit changes", park: "Parked-car shoves", voiceOn: "Voice switched on", voiceCred: "Voice credential requests", full: "Room full redirects", proto: "Outdated client (reload asked)", badHello: "Bad hello", strike: "Rate-limit / invalid strikes (points)", kicked: "Closed for abuse", wsErr: "Socket errors" };
   var label = function (k) { if (LBL[k]) return LBL[k]; var m = /^q:([\w]+)(?:\.(\w+))?$/.exec(k); return m ? "Quest relay · " + m[1] + (m[2] ? " (" + m[2] + ")" : "") : k; };
+  var eng = function (m) {
+    var nw = m["v:new"] || 0, ret = (m["v:d1"] || 0) + (m["v:d2"] || 0) + (m["v:d7"] || 0), all = nw + ret + (m["v:d0"] || 0);
+    var pc = function (n, d) { return d ? Math.round((100 * n) / d) + "%" : "–"; };
+    var rows = ["ski", "lift", "inside", "drink", "drive", "crash", "min5", "min15"].map(function (s) { return "<tr><td>" + esc(label("s:" + s)) + "</td><td>" + fmt(m["s:" + s] || 0) + "</td><td>" + pc(m["s:" + s] || 0, nw) + "</td></tr>"; }).join("");
+    return '<p class="sub">New browsers: <b style="color:var(--text)">' + fmt(nw) + "</b> · day-1 visits: " + fmt(m["v:d1"] || 0) + " (" + pc(m["v:d1"] || 0, nw) + " of new) · visits from returning browsers: " + pc(ret, all) + "</p><table><tr><th>First step (first day only)</th><th>Browsers</th><th>Of new</th></tr>" + rows + "</table>";
+  };
+  $("eng").innerHTML = eng(f7) + '<p class="sub">Last 7 days. Counted per browser, not per person; browsers that already played before this launch count as new once.</p>';
   $("feat").innerHTML = names.length ? "<table><tr><th>Event</th><th>Today</th><th>7 days</th><th>90 days</th></tr>" + names.map(function (k) { return "<tr><td>" + esc(label(k)) + "</td><td>" + fmt(f1[k] || 0) + "</td><td>" + fmt(f7[k] || 0) + "</td><td>" + fmt(f90[k] || 0) + "</td></tr>"; }).join("") + "</table>" : '<p class="sub">No events yet.</p>';
 }
 

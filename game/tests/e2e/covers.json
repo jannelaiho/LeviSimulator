@@ -526,6 +526,10 @@
         "game/src/ui/touch.ts"
       ]
     },
+    "typing": {
+      "script": "typing.mjs",
+      "covers": ["game/src/ui/typing.ts", "game/src/player/controls.ts", "game/src/player/phone.ts", "game/src/voice/calls.ts"]
+    },
     "tabwheel": {
       "script": "tabwheel.mjs",
       "covers": [

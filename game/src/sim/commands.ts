@@ -1,7 +1,8 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim";
-import { EQUIP_ENABLED } from "../flags";
+import { ENCOUNTERS_ENABLED, EQUIP_ENABLED } from "../flags";
 import { applyDropCommand } from "../drops/sim";
+import { applyEncounterCommand } from "../encounters/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
 import { applyClimbCommand } from "./climb";
@@ -260,6 +261,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "drops":
       applyDropCommand(s, cmd.cmd);
+      break;
+
+    case "encounter":
+      if (ENCOUNTERS_ENABLED) applyEncounterCommand(s, cmd.cmd);
       break;
 
     case "teleport":

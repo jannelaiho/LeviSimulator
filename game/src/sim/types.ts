@@ -179,6 +179,7 @@ export interface SimState {
   tours?: import("../tours/state").ToursState;
   things?: import("../things/sim").ThingsState;
   drops?: import("../drops/sim").DropsState;
+  encounters?: import("../encounters/sim").EncounterState;
 }
 
 export interface SimInput {
@@ -297,4 +298,5 @@ export type Command =
   | { type: "coat"; cmd: import("./coat").CoatCommand }
   | import("./skiHire").SkiHireCommand
   | import("./climb").ClimbCommand
-  | { type: "drops"; cmd: import("../drops/sim").DropCommand };
+  | { type: "drops"; cmd: import("../drops/sim").DropCommand }
+  | { type: "encounter"; cmd: import("../encounters/sim").EncounterCommand };

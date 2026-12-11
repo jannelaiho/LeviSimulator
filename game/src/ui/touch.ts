@@ -471,9 +471,18 @@ export class TouchControls {
       // fight while something is in hand
       show(this.tBtn, !EQUIP_ENABLED && !!c.throw && !c.gun);
       show(this.fBtn, EQUIP_ENABLED ? foot && !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
-      const skis = EQUIP_ENABLED ? parsePrompt(c.c ?? "").label : "";
+      const cp = c.c ?? "";
+      if (cp !== this.cSig) {
+        const { label, hold } = parsePrompt(cp);
+        this.cSig = cp;
+        this.cLabel = label;
+        this.cLower = label.toLowerCase();
+        this.cHold = hold;
+      }
+      const skis = EQUIP_ENABLED ? this.cLabel : "";
       // the arc layout drops the skis button while E already offers the same thing
-      const eSame = TOUCH_ARC_ENABLED && !!skis && this.eLower.startsWith(skis.toLowerCase());
+      // (only when C has no hold of its own, which would then have no touch route)
+      const eSame = TOUCH_ARC_ENABLED && !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
       show(this.cBtn, !!skis && !eSame && (c.mode === "walk" || c.mode === "ski"));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
@@ -605,6 +614,10 @@ export class TouchControls {
   /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
   private eSig = "";
   private eLower = "";
+  private cSig = "";
+  private cLabel = "";
+  private cLower = "";
+  private cHold = "";
   private setE(html: string): void {
     if (html === this.eSig) return;
     this.eSig = html;

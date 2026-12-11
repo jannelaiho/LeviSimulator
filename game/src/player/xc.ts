@@ -53,7 +53,7 @@ export class XcGlue {
 
   constructor(private o: XcGlueOpts) {
     this.net = xcNet(o.world.features);
-    this.skiers = new XcSkiers(o.world);
+    this.skiers = new XcSkiers(o.world, o.npcs.brawl);
     o.npcs.setXcPlayerCollision(this.skiers);
     o.npcs.extras.push(this.skiers.update);
     const st = document.createElement("style");

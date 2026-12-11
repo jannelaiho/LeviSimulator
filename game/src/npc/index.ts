@@ -70,6 +70,7 @@ interface XcPlayerCollision {
   readonly remote: Float64Array;
   readonly remoteSpeed: Float32Array;
   remoteN: number;
+  moving(out: Body[]): void;
 }
 
 export class NpcSystem {
@@ -437,6 +438,7 @@ export class NpcSystem {
     if (!this.enabled) return out;
     for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
     this.skiers.moving(out);
+    this.xcPlayers?.moving(out);
     return out;
   }
 

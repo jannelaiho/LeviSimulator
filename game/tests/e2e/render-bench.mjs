@@ -42,8 +42,9 @@ try {
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
   const date = opt("date", "");
-  // season=live keeps the real calendar; the date is set after loading, through the season's debug handle
-  const q = "&season=live";
+  // with --date the season runs live and the date is set after loading, through the season's debug handle;
+  // without it the neutral season keeps runs on different days comparable
+  const q = date ? "&season=live" : "";
   const t0 = Date.now();
   await page.goto(`${base.replace(/\/$/, "")}/?debug${q}${neutralQuery(q)}`);
   await waitTitle(page);

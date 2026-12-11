@@ -3,7 +3,7 @@
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
 //
 //   node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--webgpu]
-//        [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"]
+//        [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 //
 // Prints one line of JSON. --phone is iPhone 13 in landscape (its screen size, pixel ratio and touch).
 import fs from "node:fs";
@@ -31,7 +31,8 @@ fs.mkdirSync(out, { recursive: true });
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
 const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
 if (webgpu) args.push("--enable-unsafe-webgpu");
-const browser = await chromium.launch({ args, channel: "chromium" });
+// --headed: a visible window, where a headless browser offers no WebGPU adapter
+const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
 const res = { label, tier, phone, webgpu };
 try {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });

@@ -9,7 +9,7 @@ a release. It does not run in GitHub Actions.
 
 ## Which tests to run
 
-Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you open a pull request"):
+Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../../docs/agent-testing.md)):
 
 - **A pull request:** run `npm run test:pr` from `game/`. It runs T0 and the affected tests plus smoke while
   independent review is running. Merge immediately once the local checks and review pass.

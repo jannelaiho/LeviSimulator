@@ -1,0 +1,66 @@
+# Testing rules for agents
+
+The full rules for tests, moved out of [CLAUDE.md](../CLAUDE.md) so they load only when a task needs them. CLAUDE.md
+keeps the short version; this file is the detail. The `e2e` skill has the failure procedure and
+[game/tests/e2e/README.md](../game/tests/e2e/README.md) every setting and the list of tests.
+
+Testing comes in four tiers. Each stage runs its tier once:
+
+| Tier | What | When |
+|---|---|---|
+| T0 | format, check, both type-checks, build, unit tests | every code change; a release runs the same checks locally on the release commit |
+| T1 | the affected e2e tests plus the smoke set | once per pull request, in parallel with independent review |
+| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
+| T3 | the full e2e suite | only when the owner asks for it |
+
+- **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
+  a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
+  or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
+- **The smoke set** is `sanity|ios|touch|feed|social`. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
+  `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
+  fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
+- **Turning on a flag** runs that feature's tests, not the full suite.
+- **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while independent review runs.
+  A code change after that run invalidates T1. A base-only rebase keeps it.
+- **A blocking review finding starts a short fix loop.** Fix and push, then run
+  `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
+  repeating smoke. The reviewer checks only the delta and its interaction
+  with the earlier review.
+- **The pull request gates run in parallel:** local T0/T1 and independent review. Once they pass for the same
+  code, merge immediately. There is no merge-time or batch E2E stage.
+- **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
+  harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
+  `npm run test:affected` answers `FULL`, run the tests whose files changed plus the smoke set, and say in the
+  pull request that the full suite was not run.
+- **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
+  the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
+  as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
+  three times only when it failed alone.
+- **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
+- **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
+  marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to
+  check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
+  too, file the issue and add the entry in its own pull request (the `e2e` skill).
+- **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
+  E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
+
+If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
+a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
+until it passes. A test that also fails on `main` and has an open issue does not block the pull request: link the
+issue next to the output and tick the `npm run test:pr` box. Such a failure belongs in `known-failures.txt`.
+
+Headless browsers are heavy on this game, and several agents may share one machine:
+
+- **Start every script that opens a browser through the gate:** `sh tests/e2e/gate.sh node my-look.mjs`. It
+  waits for one of a few machine-wide slots. The suite runner counts as one script; give it 2 or 3 workers.
+- Launch Chromium with `--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS; without them it
+  renders on the CPU.
+- Use `&lowgfx=1` unless you are judging looks. One browser per script; a multiplayer look opens its two or
+  three clients in that one browser. Always close it, and check nothing of yours is left running.
+- Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
+  never another checkout's `dist`.
+- Prove logic with a unit test where that shows the same thing.
+
+**Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
+with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and
+it waits forever.

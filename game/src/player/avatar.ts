@@ -258,6 +258,8 @@ export class Avatar {
     }
     if (!st.hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
+    // a grab held into a crash must not flash on again when the skier is back up
+    if (mode !== "ski") this.grabAmt = 0;
     this.prevButt = !!p.butt;
     if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
     else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
@@ -333,7 +335,7 @@ export class Avatar {
       if (!p.grounded) airPose(t, p.airTime, time);
       if (TRICK_GRABS_ENABLED) {
         this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
-        if (this.grabAmt > 0.01 && !this.board) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
+        if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
       }
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 12;

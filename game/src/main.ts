@@ -485,6 +485,15 @@ async function main(): Promise<void> {
     (v) => setPrefs({ aimToggle: v >= 0.5 }),
     (v) => (v >= 0.5 ? "toggle" : "hold"),
   );
+  addSettingSlider(
+    "Key holds: hold / toggle",
+    0,
+    1,
+    1,
+    () => (prefs.holdToggle ? 1 : 0),
+    (v) => setPrefs({ holdToggle: v >= 0.5 }),
+    (v) => (v >= 0.5 ? "toggle" : "hold"),
+  );
   mountMarkerSetting();
   const applyFov = () => {
     if (rig.aim > 0.001) return;
@@ -559,6 +568,11 @@ async function main(): Promise<void> {
   };
 
   const keys = new ActionKeys(commands);
+  const applyHoldToggle = () => {
+    keys.latchHolds = prefs.holdToggle;
+  };
+  applyHoldToggle();
+  onPrefs(applyHoldToggle);
   const promptFade = new PromptFade();
   let promptAll = "";
   let stillSince = 0;

@@ -11,6 +11,7 @@ export interface Prefs {
   aimSens: number;
   scopeSens: number;
   aimToggle: boolean;
+  holdToggle: boolean;
   spawnNear: boolean;
   spawnWho: string;
 }
@@ -25,6 +26,7 @@ const DEFAULTS: Prefs = {
   aimSens: 1,
   scopeSens: 1,
   aimToggle: false,
+  holdToggle: false,
   spawnNear: false,
   spawnWho: "",
 };

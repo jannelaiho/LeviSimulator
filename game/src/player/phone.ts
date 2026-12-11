@@ -343,13 +343,15 @@ export class Phone {
   /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app) {
-      if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
+      // P opens the phone; O is the old key, kept as an alias for a release
+      if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
       if (this.notifKey?.()) return true;
       this.open();
       return true;
     }
     if (this.app === "selfie" && this.feed.sheetOpen) return (this.feed.sheetKey(code), true);
-    if (code === "KeyO") return (this.close(), true);
+    // in the selfie camera P takes the picture (selfieAct), so only O closes the phone there
+    if (code === "KeyO" || (code === "KeyP" && this.app !== "selfie")) return (this.close(), true);
     if (code === "Escape") {
       if (this.app === "selfie" && this.o.net.client.isOnline) return (this.show("feed"), true);
       if (this.app === "scores" && this.scoresApp?.back()) return true;

@@ -1,5 +1,5 @@
 /**
- * Sim side of happenings: announcements, start/end toasts, attendance rewards, joining in (P), slalom
+ * Sim side of happenings: announcements, start/end toasts, attendance rewards, joining in (E), slalom
  * timing, bets, votes, dares, achievements. Mutates SimState stats and pushes toasts into s.events.
  * Saved state lives in an optional `happenings` field on SimState (old saves simply lack it).
  */

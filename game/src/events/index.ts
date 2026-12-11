@@ -9,7 +9,7 @@
  *   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net });
  *   events.tick(state, dt, commands)          after the sim steps (before toasts are drained)
  *   events.update(dt, state, camera, paused)  before npcs.update
- *   if (events.onKey(code, e, state, commands)) return;   old-key aliases: J panel · Shift+J target · P join · L ping
+ *   if (events.onKey(code, e, state, commands)) return;   old-key aliases: J panel · Shift+J target · L ping
  *   E near a happening: rules.action(s) / rules.act(s, commands) (src/player/builtinActions.ts)
  *   M map side panel:   showScheduleIn(el) + onKey("KeyL" / Shift+"KeyJ") from its buttons
  *   events.prompt(state)                      HUD prompt near an event
@@ -313,7 +313,7 @@ export class EventSystem {
 
   prompt(s: SimState): string | null {
     const a = this.rules.action(s);
-    return a ? `<b>P</b>: ${a.label}` : null;
+    return a ? `<b>E</b>: ${a.label}` : null;
   }
 
   onKey(code: string, e: KeyboardEvent, s: SimState, commands: Command[]): boolean {
@@ -326,7 +326,6 @@ export class EventSystem {
       } else this.ui.toggle();
       return true;
     }
-    if (code === "KeyP") return this.rules.act(s, commands);
     if (code === "KeyL") {
       this.dropPing(s);
       return true;

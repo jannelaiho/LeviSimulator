@@ -243,7 +243,7 @@ export class Notifier {
 
   private show(it: Item, now: number): void {
     const touch = document.documentElement.classList.contains("touch");
-    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : "Phone <kbd>O</kbd> to see it"}</small></span>`;
+    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : "Phone <kbd>P</kbd> to see it"}</small></span>`;
     this.ban.querySelector("b")!.textContent = it.text;
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
@@ -277,7 +277,7 @@ export class Notifier {
     if (show) {
       const tl = this.o.hudRoot.querySelector(".hud-tl");
       if (tl && this.chip.parentElement !== tl) tl.append(this.chip);
-      const html = `Phone <b>${n > 9 ? "9+" : n}</b> · <kbd>O</kbd>`;
+      const html = `Phone <b>${n > 9 ? "9+" : n}</b> · <kbd>P</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
     }
     const ph = document.querySelector<HTMLElement>(".tc-ph");

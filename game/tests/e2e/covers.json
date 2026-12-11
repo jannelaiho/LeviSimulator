@@ -62,7 +62,6 @@
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
     "onewheel": ["tabwheel"],
-    "maprework": ["maps"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
     "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
     "yards": ["sit", "molkky", "things"],

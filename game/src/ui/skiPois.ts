@@ -1,6 +1,6 @@
 /**
  * Rental points + the SkiBuddy courier on the minimap and the trail map (M). Filled by src/player/skiHire.ts,
- * drawn by src/ui/minimap.ts and src/ui/map.ts. No three.js here.
+ * drawn by src/maps/miniMap.ts and src/maps/bigMap.ts. No three.js here.
  */
 export interface SkiPoi {
   x: number;

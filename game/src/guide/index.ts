@@ -4,7 +4,7 @@
  *   phoneApp()        the phone app (src/player/phone.ts guideApp): groups, open now, price, a done tick, and
  *                     "Show on map" (the waypoint: src/events guideTarget = beacon + map marker + edge arrow),
  *                     "Taxi there" (Ruber's callTaxi to the start point) and the feature's own app
- *   mapPois()         activity start points for the big map (M), drawn by src/ui/map.ts (name on hover / tap)
+ *   mapPois()         activity start points for the big map (M), drawn by src/maps/bigMap.ts (name on hover / tap)
  *   update()          clears the waypoint on arrival; at most one suggestion per 10 min of play and three per
  *                     session, never in the first 2 min, only for things never done, through src/ui/notif.ts
  *   brochure racks    by the hotel door and the square (E opens the app), an Erä-Pöllö sign by the Ski Rental

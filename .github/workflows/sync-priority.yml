@@ -63,12 +63,23 @@ jobs:
               user(login: $owner) {
                 projectV2(number: $number) {
                   id
-                  field(name: "Priority") {
-                    ... on ProjectV2SingleSelectField { id options { id name } }
+                  fields(first: 50) {
+                    nodes {
+                      __typename
+                      ... on ProjectV2FieldCommon { id name dataType }
+                      ... on ProjectV2SingleSelectField { options { id name } }
+                    }
                   }
                 }
               }
             }')
+          # field(name:) returned a Priority field with no options although the board shows them, so list every
+          # field and keep the single-select one named Priority that has the most options.
+          all_fields=$(jq -c '[.data.user.projectV2.fields.nodes[]? | {name, type: (.dataType // .__typename), options: ((.options // []) | length)}]' <<<"$project")
+          echo "Board fields: $all_fields"
+          project=$(jq '.data.user.projectV2.field = ([.data.user.projectV2.fields.nodes[]?
+            | select(.__typename == "ProjectV2SingleSelectField" and ((.name // "") | ascii_downcase) == "priority")]
+            | sort_by(.options | length) | last)' <<<"$project")
           project_id=$(jq -r '.data.user.projectV2.id' <<<"$project")
           field_id=$(jq -r '.data.user.projectV2.field.id // ""' <<<"$project")
           if [ -z "$field_id" ]; then
@@ -90,7 +101,7 @@ jobs:
               | (map(select(.exact)) + .) | first.id // ""' <<<"$project")
             if [ -z "$option_id" ]; then
               names=$(jq -r '[.data.user.projectV2.field.options[]?.name] | map("\"" + . + "\"") | join(", ")' <<<"$project")
-              echo "::error::The board's Priority field has no option matching \"$priority\". Its options are: ${names:-none}. Rename one to Urgent, High, Medium or Low."
+              echo "::error::The board's Priority field has no option matching \"$priority\". Its options are: ${names:-none}. Board fields: $all_fields. Rename one to Urgent, High, Medium or Low."
               exit 1
             fi
           fi

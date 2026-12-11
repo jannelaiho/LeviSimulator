@@ -34,7 +34,8 @@ import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
-import { CONTEXT_HINTS_ENABLED } from "../flags";
+import { CONTEXT_HINTS_ENABLED, EQUIP_ENABLED } from "../flags";
+import { inHand, type Equipped } from "../sim/equipped";
 import {
   AURORA_GUIDE,
   AURORA_LINES,
@@ -72,6 +73,9 @@ import { REKI, SLED, SLEIGH } from "./models";
 import { ToursView } from "./view";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
+
+/** reused by the husky Q hint each frame */
+const HINT_EQ: Equipped = { kind: "empty", id: null };
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -578,9 +582,11 @@ export class ToursGlue {
       priority: PRIORITY.drive,
       raw: true,
       blocks: true,
-      label: () => {
+      label: (s) => {
         const a = this.active;
         if (a?.kind !== "husky" || a.run.phase === "off") return null;
+        // equipped controls: on the runners Q uses what you hold; with empty hands it stays idle (no punching)
+        if (EQUIP_ENABLED && inHand(s, null, HINT_EQ).kind !== "empty") return null;
         if (TOUCH || CONTEXT_HINTS_ENABLED || a.run.phase === "finish" || a.age > 22) return "";
         return "<b>A</b>/<b>D</b> lean · <b>S</b> brake · <b>W</b> kick · <b>Shift</b> run behind";
       },

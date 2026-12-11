@@ -56,6 +56,7 @@ import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
 import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
+import { EQUIP_ENABLED } from "../flags";
 
 interface NetLike {
   selfId: number;
@@ -282,8 +283,9 @@ export class ShotSkiGlue {
     });
     registerAction({
       id: "shotski:leave",
-      key: "Q",
-      priority: PRIORITY.drive + 50,
+      // equipped controls: an exit, so E (above shotski:busy, which keeps E quiet during a run)
+      key: EQUIP_ENABLED ? "E" : "Q",
+      priority: EQUIP_ENABLED ? PRIORITY.interior + 40 : PRIORITY.drive + 50,
       where: "both",
       label: (s) => (s.shotski?.run?.phase === "gather" ? "Let go of the shot ski" : null),
       run: (s, cmds) => {

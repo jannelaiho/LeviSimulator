@@ -31,6 +31,8 @@ export interface TouchCtx {
   game: null | "game" | "karaoke";
   e: string;
   q: string;
+  /** the C prompt (skis on / off, butt-slide) with EQUIP_ENABLED; "" otherwise */
+  c?: string;
   gun: boolean;
   throw?: boolean;
   mode: string;
@@ -134,6 +136,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-jump{right:16px;bottom:16px;width:68px;height:68px!important}
 .tc-f{right:96px;bottom:12px;width:54px;height:54px!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
+.tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* equipped controls: skis pill, left of the USE plate */
 /* E: a fixed-size plate (icon · what it does · "hold: …"); Q is the round HANDS button */
 .tc .b.tc-e{right:160px;bottom:14px;width:188px;height:54px;padding:0 10px 0 8px;justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
 .tc .b.tc-e.dn{background:var(--paper)}
@@ -273,6 +276,7 @@ export class TouchControls {
   private tBtn: HTMLDivElement;
   private jumpBtn: HTMLDivElement;
   private fBtn: HTMLDivElement;
+  private cBtn: HTMLDivElement;
   private menuBtn: HTMLDivElement;
   private menuOpen = false;
   private menuT = 0;
@@ -325,6 +329,8 @@ export class TouchControls {
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
+    // equipped controls: skis on C get their own pill, shown only where C does something
+    this.cBtn = this.button(this.act, "tc-c", "Skis", "KeyC", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
     this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
@@ -451,6 +457,9 @@ export class TouchControls {
       show(this.gBtn, c.gun);
       show(this.tBtn, !!c.throw && !c.gun);
       show(this.fBtn, foot || c.gun);
+      const skis = EQUIP_ENABLED ? parsePrompt(c.c ?? "").label : "";
+      show(this.cBtn, !!skis && (c.mode === "walk" || c.mode === "ski"));
+      if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]);
       const dup =
@@ -1124,9 +1133,9 @@ function parsePrompt(html: string): { label: string; hold: string } {
     const t = stripEmoji(part.replace(/<[^>]*>/g, ""))
       .replace(/\s+/g, " ")
       .trim();
-    const m = /^Hold\s+[EQ]\s*:\s*(.*)$/i.exec(t);
+    const m = /^Hold\s+[EQC]\s*:\s*(.*)$/i.exec(t);
     if (m) hold ||= m[1];
-    else if (!label) label = t.replace(/^[EQ]\s*:\s*/, "");
+    else if (!label) label = t.replace(/^[EQC]\s*:\s*/, "");
   }
   return { label, hold };
 }

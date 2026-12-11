@@ -39,6 +39,7 @@ import { PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
+import { EQUIP_ENABLED } from "../flags";
 
 const CONGA_E_START = false;
 
@@ -276,14 +277,16 @@ export class CongaGlue {
       label: () => (this.mode === 1 ? "Stop the conga" : null),
       run: () => void this.stop("stop"),
     });
-    registerAction({
-      id: "conga:stop:q",
-      key: "Q",
-      priority: PRIORITY.drive + 50,
-      where: "both",
-      label: () => (this.mode === 1 ? "Stop the conga" : null),
-      run: () => void this.stop("stop"),
-    });
+    // equipped controls: leaving is an exit, and exits live on E (conga:stop)
+    if (!EQUIP_ENABLED)
+      registerAction({
+        id: "conga:stop:q",
+        key: "Q",
+        priority: PRIORITY.drive + 50,
+        where: "both",
+        label: () => (this.mode === 1 ? "Stop the conga" : null),
+        run: () => void this.stop("stop"),
+      });
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         this.mode === 1

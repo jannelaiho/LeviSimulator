@@ -135,8 +135,8 @@ Things to know before changing code:
    that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
    so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
-   for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` and
-   `e2e-baseline` (written only by its workflow) are the permanent branches besides `main`.
+   for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the
+   one permanent branch besides `main`.
 
 ## Coding conventions
 
@@ -208,11 +208,8 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
   marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to
-  check a listed failure. For an unlisted failure, read the **baseline of `main`** instead of running `main`:
-  `tools/run-e2e.sh` prints, after a failed run, which failed checks also fail there (the `e2e-baseline` branch,
-  recorded on demand by `.github/workflows/e2e-baseline.yml`; with no baseline of a recent `main`, start the
-  workflow as the `e2e` skill says and carry on). Run `main` yourself only when the failing test is not in the
-  baseline; if a check fails on `main` too, file the issue and add the entry in its own pull request (the `e2e` skill).
+  check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
+  too, file the issue and add the entry in its own pull request (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
   E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
 

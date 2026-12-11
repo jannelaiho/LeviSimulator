@@ -263,23 +263,6 @@ its own small pull request, so the next branch does not have to find it out agai
 known failure removes its entries; the list should stay close to empty. `node tests/known-failures-unit.mjs` checks
 the matching and that every entry names a test in `run.sh`.
 
-### The baseline of main
-
-`.github/workflows/e2e-baseline.yml` runs the smoke set and every test named in `known-failures.txt` on `main` when
-someone starts it (software WebGL, `E2E_SLOW=2` on a 2-core runner; it skips a commit that has a baseline), and records
-the results on the `e2e-baseline` branch: `main.json` for the latest and `runs/<sha>.json` for each commit. Each
-test has its `result` (`pass`, `flaky`, `skip`, `known`, `fail`, `crash`, `no-verdict`) and its `FAIL` lines;
-`knownNotSeen` lists entries of `known-failures.txt` that held. Read it with
-`gh api -H 'Accept: application/vnd.github.raw' 'repos/jannelaiho/LeviSimulator/contents/main.json?ref=e2e-baseline'`.
-
-When a run of `tools/run-e2e.sh` fails, it runs `node tests/e2e/baseline.mjs compare <out>`, which reads the
-baseline of the branch's merge base (or the latest) and prints, for each failed test, whether its failed checks also
-fail on `main` (numbers in a `FAIL` line are ignored when matching). Use that instead of running `main` again.
-`E2E_BASELINE_COMPARE=0` leaves the comparison out. It has no schedule, to spend Actions minutes only when needed:
-start it with "Run workflow" (optionally `force`) or
-`gh api -X POST repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/dispatches -f ref=main`, which
-`compare` prints when it has no baseline of the branch's base.
-
 ## How it works
 
 - `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then gives the

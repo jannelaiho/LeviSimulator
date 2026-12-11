@@ -89,7 +89,7 @@ ok(!comment.other && comment.added.length === 0, "a changed comment line in run.
 ok(runShChange("@@ -105 +105 @@\n-xargs -P 1 # one\n+xargs -P 2 # one\n").other, "a code line with a comment after it is still a change");
 r = pick([RUN_SH]);
 ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
-r = pick(["game/src/player/actions.ts"]);
+r = pick(["game/src/player/actions.ts"], { cap: null });
 ok(r.tests.has("things") && r.tests.has("tabwheel"), `the action keys pick things (Hold E ranking) and tabwheel (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);
 ok(r.full.length === 1, "the sim step means the full suite");
@@ -108,6 +108,22 @@ ok(
 );
 r = pick(["game/src/somewhere/new.ts"]);
 ok(r.unmapped.length === 1 && names(r) === smoke, "a file the map does not know is reported, with the smoke set");
+
+// the cap keeps the named tests and the smoke set, and trims the tests only a changed file matched
+const hubFiles = Object.entries(map.tests).flatMap(([, t]) => t.covers).filter((p) => !p.endsWith("/"));
+const wide = [...new Set(hubFiles)].filter((p) => entriesCovering(p) >= 5).slice(0, 4);
+function entriesCovering(p) {
+  return entries.filter(([, t]) => t.covers.includes(p)).length;
+}
+r = pick(wide, { cap: 3 });
+ok(r.tests.size <= map.smoke.length + 3 && r.dropped.length > 0, `the cap trims tests matched only by wide files (${r.tests.size} picked, ${r.dropped.length} left out)`);
+r = pick(wide, { cap: null });
+ok(r.dropped.length === 0 && r.tests.size > map.smoke.length + 3, "without a cap nothing is left out");
+r = pick(["game/src/main.ts", ...wide], { cap: 0 });
+ok(["flow", "timescale", ...map.smoke].every((n) => r.tests.has(n)), "a cap never drops the smoke set or a shared file's named tests");
+r = pick(["game/tests/e2e/tests/sit.mjs", ...wide], { cap: 0 });
+ok(r.tests.has("sit"), "a changed test script always runs");
+ok(Number.isInteger(map.cap) && map.cap > 0, "covers.json sets a cap");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

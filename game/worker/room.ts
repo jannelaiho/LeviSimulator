@@ -709,6 +709,7 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
+    this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
     let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
       tok,
       Date.now(),
@@ -736,8 +737,7 @@ export class Room extends DurableObject<Env> {
     this.st.join(m[5], tok, !!ghost);
     c.a.look = look;
     c.a.fx = helloFx(m[6]);
-    // a resumed player keeps the name they had, even if they typed another meanwhile on a page that kept the old one
-    c.a.nick = this.uniqueNick((ghost && id === ghost.id ? ghost.nick : cleanNick(m[2])) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
+    c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
     c.a.ft = feedToken();
     if (ghost && id === ghost.id) {
       // keep the last known state so others don't see the player blink out while the new socket warms up
@@ -822,6 +822,9 @@ export class Room extends DurableObject<Env> {
       this.held.hold({ tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk }, Date.now());
       this.st.f("held");
       this.armHeld();
+      try {
+        ws.serializeAttachment({ ...a, id: 0, dp: undefined }); // a second close or error event on it must not hold the slot again
+      } catch {}
     } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
     if (c && c.a.id > 0 && !keep) this.broadcast(["l", c.a.id]);

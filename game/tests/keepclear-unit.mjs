@@ -102,14 +102,14 @@ const KNOCKABLES = 3766;
 const KNOCKABLE_FP = "f00a450e";
 /** The open-area dressing's own, after those: count and the same hash of its ids. Saves and the room's parked-car
  * memory name them too, so a change to the dressing that renumbers them must update these and say so. */
-const YARD_TAKEABLES = 2645;
-const YARD_TAKEABLE_FP = "8a5fe0ae";
-const YARD_KNOCKABLES = 1150;
-const YARD_KNOCKABLE_FP = "d52c0c7f";
+const YARD_TAKEABLES = 2639;
+const YARD_TAKEABLE_FP = "1cc92e2e";
+const YARD_KNOCKABLES = 1091;
+const YARD_KNOCKABLE_FP = "ab8a938f";
 const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "7a83cc36";
+const FELL_TAKEABLE_FP = "9f3140ba";
 const FELL_KNOCKABLES = 30;
-const FELL_KNOCKABLE_FP = "0f516236";
+const FELL_KNOCKABLE_FP = "614dcc25";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {

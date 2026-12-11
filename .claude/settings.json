@@ -7,6 +7,11 @@
             "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR/.github/hooks/ensure-dependencies.sh\"",
             "timeout": 300
+          },
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/tools/set-git-identity.sh\" || true",
+            "timeout": 30
           }
         ]
       }

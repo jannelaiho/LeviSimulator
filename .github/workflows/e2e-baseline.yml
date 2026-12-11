@@ -61,6 +61,8 @@ jobs:
           selection="sanity|ios|touch|feed|social|$(node game/tests/e2e/baseline.mjs tests game/tests/e2e/known-failures.txt)"
           echo "selection=$selection"
           sh tools/run-e2e.sh --tests "$selection" --out "$RUNNER_TEMP/e2e" || true
+          # no jobs list: the build, the Worker or the header check stopped it before any test, so nothing to record
+          [ -s "$RUNNER_TEMP/e2e/jobs-all.txt" ] || { echo "the suite did not start"; exit 1; }
           node game/tests/e2e/baseline.mjs collect "$RUNNER_TEMP/e2e" "$SHA" "$selection" >"$RUNNER_TEMP/baseline.json"
           cat "$RUNNER_TEMP/e2e/summary.md" >>"$GITHUB_STEP_SUMMARY" || true
         env:

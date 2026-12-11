@@ -26,6 +26,16 @@ ok(flaky.result === "flaky" && flaky.firstFails[0] === "banner", "failed in the 
 ok(r("x", [{ rc: 137, seconds: 3, tries: 2 }], log("PASS a")).result === "crash", "a kill with no FAIL line is a crash");
 ok(r("x", [{ rc: 0, seconds: 3, tries: 1 }], log("SKIP no relay")).result === "skip", "a SKIP is a skip, not a pass");
 ok(r("x", [{ rc: 0, seconds: 3, tries: 1 }], log("PASS a")).result === "no-verdict", "no ALL OK is no verdict");
+const sf = r(
+  "x",
+  [
+    { rc: 1, seconds: 3, tries: 1 },
+    { rc: 0, seconds: 3, tries: 2 },
+  ],
+  log("SKIP no relay"),
+  log("FAIL wave", "SOME FAILED"),
+);
+ok(sf.result === "fail" && sf.fails[0] === "wave", "failed in the pool and skipped alone is a failure, with the pool's checks");
 ok(r("x", undefined, "").result === "not-run", "a test with no run is not-run");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-unit-"));

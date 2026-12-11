@@ -206,9 +206,8 @@ html.phone .minimap{display:none!important}
 html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html.phone .minimap,html.phone .minimap-zoom,html.phone .drv-panel,
 html.phone .drv-heat,html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
-/* minigame panels: top left beside Quit, clear of the left stick; the key hints mean nothing on touch */
+/* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px}
-html.phone .mg .help{display:none}
 html.phone .minimap{zoom:.5;right:auto;left:16px;bottom:auto;top:150px}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
 html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}

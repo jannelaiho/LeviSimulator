@@ -12,7 +12,8 @@ minutes on one issue.
 ## When an issue needs a spec
 
 - It has no `## Spec` section in its body.
-- It is open and not assigned (someone who is already working on it owns the scope).
+- It is open and not yet being worked on (an assignee with an open pull request owns the scope). The thread
+  that is about to start on an issue may spec it first.
 - It is not an epic or a plan tracker. For those, spec the child issues instead.
 
 ## Steps
@@ -37,6 +38,8 @@ minutes on one issue.
 **Acceptance checks**
 - [ ] Observable result, each one testable.
 
+**Approach:** the way to do it, in one or two sentences. When the issue lists options, pick one and say why.
+
 **Likely files:** `game/src/...` (why), new `game/src/.../x.feature.ts`; flag `X_ENABLED` (yes/no).
 
 **Tests:** unit `game/tests/x-unit.mjs` (add/extend); E2E picked by test:affected: `name`, `name`.
@@ -50,4 +53,5 @@ minutes on one issue.
 ```
 
 6. If the type or Priority looks wrong, say so in the spec's Risk line; do not change them yourself.
-7. Report back in one line per issue: the issue in plain words, its size, and any open question for Janne.
+7. Report back to whoever asked, in one line per issue: the issue in plain words, its size, the approach, and any
+   open question. Open questions for Janne go on a decision card, never as plain text.

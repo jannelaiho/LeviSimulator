@@ -414,9 +414,9 @@ try {
     await tap(await centreWhen(".tc-x"));
     await until(ph, () => !window.__levi.phone.isOpen);
     check(await until(ph, () => window.__levi.maps.mini.debugState().visible), "phone: and comes back");
-    await tap(await centreWhen(".tc-h"));
+    await tap(await centreWhen(".tc-items"));
     const wheelOpen = await until(ph, () => window.__levi.wheels.info.open !== null);
-    check(!!wheelOpen, `phone: the Hands button opens a wheel (${wheelOpen})`);
+    check(!!wheelOpen, `phone: the items button opens a wheel (${wheelOpen})`);
     if (wheelOpen) {
       check(await until(ph, () => !window.__levi.maps.mini.debugState().visible), "phone: the minimap steps aside for a wheel");
       await shot(ph, "phone-wheel");

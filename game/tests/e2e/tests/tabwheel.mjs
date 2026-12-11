@@ -78,6 +78,9 @@ try {
   const hub = await slotXY(-1);
   await P.mouse.click(hub.x, hub.y, { button: "right" });
   check(await focusIs("emotes"), "a right click on the middle switches too, and does not close");
+  // clicks need a free cursor: while the pointer is locked the mouse only steers the wheel
+  await P.evaluate(() => document.exitPointerLock?.());
+  await until(P, () => !document.pointerLockElement, null, 3000);
   const gearTab = await centre(".rwheel.one.tabbed .tabbar b[data-tab=gear]");
   await P.mouse.click(gearTab.x, gearTab.y);
   check(await focusIs("gear"), "a click on the Gear tab shows Gear");
@@ -420,10 +423,16 @@ try {
   const ttil = (fn, arg) => until(T, fn, arg, 3000).then((v) => !!v);
   const tfocus = (f) => ttil((f) => window.__levi.wheels.info.focus === f && window.__levi.wheels.isOpen, f);
   const tat = (a) => ttil((a) => window.__levi.wheels.info.stacks[2]?.at === a && window.__levi.wheels.isOpen, a);
+  // the items button opens the wheel with a tap; a drag off HANDS (before the hold starts a throw) opens it too
+  await ttap(await tcentre(".tc-items"));
+  check(await tfocus("gear"), "phone: a tap on the items button opens the wheel on Gear");
+  await T.keyboard.press("Escape");
+  check(await ttil(() => !window.__levi.wheels.isOpen), "phone: Escape closes it");
   const hands = await tcentre(".tc-h");
-  await touch("touchStart", [hands]);
+  // sent together: a slow frame between them would run out the 150 ms drag window and turn the press into a hold
+  await Promise.all([touch("touchStart", [hands]), touch("touchMove", [{ x: hands.x, y: hands.y - 30 }])]);
   const thub = await until(T, () => window.__levi.wheels.oneSlotPoint(-1), null, 5000);
-  check(!!thub, "phone: holding HANDS opens the wheel");
+  check(!!thub, "phone: dragging off HANDS opens the wheel");
   await touch("touchMove", [thub]);
   await touch("touchEnd", []);
   check(await tfocus("gear"), "phone: it stays open on Gear");

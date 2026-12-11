@@ -76,6 +76,13 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
     const base: P = [front.x, front.z];
     add("village", "front", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
   }
+  // the busy lift bottoms beside the front slope, close and low enough to see who stands in the queue
+  const express = lift("lift50918631");
+  const north = lift("lift23483657");
+  if (express && north) {
+    const foot: P = [(express[0][0] + north[0][0]) / 2, (express[0][1] + north[0][1]) / 2];
+    add("village", "liftBase", along(foot, express[1], -38, 10), 8, foot, 1.5, 54, 0.1);
+  }
 
   // the fell: the front slopes' top, the World Cup slope, the summit and the other lift bases
   if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);

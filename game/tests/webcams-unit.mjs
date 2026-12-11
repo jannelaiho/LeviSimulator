@@ -29,7 +29,7 @@ const features = JSON.parse(fs.readFileSync(new URL("../public/world/features.js
 const cams = webcamsOf(features, () => 300);
 const ids = cams.map((c) => c.id);
 ok(
-  ids.join() === "square,street,apres,porsas,front,frontTop,worldcup,summit,gondola,south",
+  ids.join() === "square,street,apres,porsas,front,liftBase,frontTop,worldcup,summit,gondola,south",
   `every camera is found in the world data, in list order (${ids.join()})`,
 );
 ok(cams.findIndex((c) => c.group === "slopes") === cams.filter((c) => c.group === "village").length, "the village's cameras come first, then the fell's");

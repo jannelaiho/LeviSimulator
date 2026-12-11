@@ -8,6 +8,7 @@ export const CAM_NAMES = {
   apres: ["Après-ski", "Outside the après-ski club"],
   porsas: ["Hullu Porsas Areena", "The club and the road past it"],
   front: ["Eturinne", "The front slope from the bottom"],
+  liftBase: ["Eturinne lifts", "The queue at the gondola and the chairlift"],
   frontTop: ["Glacier Express top", "The top station and the front slopes"],
   worldcup: ["World Cup slope", "Levi Black, the slalom course"],
   summit: ["Levi summit", "The top of the fell and the gondola"],

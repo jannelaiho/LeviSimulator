@@ -102,7 +102,7 @@ climb          low  climb.mjs
 jump           low  jump.mjs
 sledhill-mp    low  sledhill-mp.mjs
 reconnect      low  reconnect.mjs
-shotski        full shotski.mjs
+shotski        low  shotski.mjs
 flow           full flow.mjs
 loading        full loading.mjs
 wxseason       low  weather-season.mjs

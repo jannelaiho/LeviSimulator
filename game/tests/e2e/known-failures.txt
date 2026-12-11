@@ -14,6 +14,3 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-shotski      #378  software ^watchdog: test still running after
-shotski      #378  software ^exception: [a-zA-Z.]+: Target crashed
-shotski      #378  software ^walked into the bar \(v0\)$

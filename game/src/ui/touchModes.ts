@@ -157,7 +157,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.talk small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
 .tc[data-m=drive] .b.x3.talk{top:calc(72px + 52px*var(--u))}
-.tc .b.x3.hb{right:calc(122px*var(--u));bottom:calc(100px*var(--u));width:calc(98px*var(--u));height:calc(42px*var(--u))!important;border-radius:14px;font-size:11px;padding:2px 0 0}
+.tc .b.x3.hb{right:calc(122px*var(--u));bottom:calc(100px*var(--u));width:calc(98px*var(--u));height:max(44px,calc(44px*var(--u)))!important;border-radius:14px;font-size:11px;padding:2px 0 0}  /* 44 px: the smallest target a thumb hits reliably, also on 667-wide phones */
 .tc .b.x3.fire{right:16px;bottom:16px;width:calc(84px*var(--u));height:calc(84px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:17px;padding:3px 0 0}
 .tc .b.x3.fire.dn{background:var(--paper)}
 .tc .b.x3.aim{right:calc(112px*var(--u));bottom:22px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:50%;padding:3px 0 0}

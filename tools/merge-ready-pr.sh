@@ -10,6 +10,7 @@ Usage:
 
 Run by the "Merge when ready" workflow when the "ready to merge" label is added. It works out
 the arguments for tools/merge-pr.sh from the pull request itself:
+- an already merged pull request is left alone;
 - a draft pull request, or one that changes .github/workflows/, is refused;
 - a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
@@ -60,6 +61,12 @@ esac
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 
 pr_json=$(gh api "repos/$repo/pulls/$pr")
+# A second label add after the merge starts another run; there is nothing left to do, and failing would make the
+# workflow report a clean-up failure that did not happen.
+if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
+  printf 'merge-ready: pull request %s is already merged; nothing to do\n' "$pr"
+  exit 0
+fi
 [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || fail "pull request is a draft; mark it ready for review first"
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)

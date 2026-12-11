@@ -142,10 +142,11 @@ function fetchBaseline(sha) {
   return get("main.json");
 }
 
-function mergeBase() {
+/** `git <args…> <remote>/main` with the canonical repository's remote: upstream in a fork's checkout, else origin. */
+function onMain(...args) {
   for (const remote of ["upstream", "origin"]) {
     try {
-      return execFileSync("git", ["merge-base", "HEAD", `${remote}/main`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      return execFileSync("git", [...args, `${remote}/main`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     } catch {
       // no such remote here
     }
@@ -169,7 +170,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const runs = parseTimes(read(path.join(out, "times.txt")));
     const mine = {};
     for (const t of jobNames(out)) mine[t] = testResult(entries, t, runs.get(t), read(path.join(out, `${t}.log`)), "");
-    const base = mergeBase();
+    const base = onMain("merge-base", "HEAD");
     let baseline;
     try {
       baseline = fetchBaseline(base);
@@ -182,7 +183,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const report = compare(baseline, mine);
     if (report.length === 0) process.exit(0);
     const which = baseline.sha === base ? "this branch's base" : `not this branch's base ${base.slice(0, 7) || "(unknown)"}`;
-    if (baseline.sha !== base) console.log(`e2e baseline: for a baseline of the current main, start one with: ${DISPATCH}`);
+    // a baseline of main's latest commit (as last fetched) is as good as it gets: another run would only skip
+    if (baseline.sha !== base && baseline.sha !== onMain("rev-parse"))
+      console.log(`e2e baseline: for a baseline of the current main, start one with: ${DISPATCH}`);
     console.log(`e2e baseline: main ${baseline.sha.slice(0, 7)} (${which}), recorded ${baseline.recordedAt}, ${baseline.render} WebGL`);
     for (const l of report) console.log(`  ${l}`);
   } else {

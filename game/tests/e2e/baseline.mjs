@@ -51,6 +51,8 @@ export function testResult(entries, test, runs, log, try1) {
   else if (issues) Object.assign(out, { result: "known", issues });
   else if (out.fails.length > 0 || ran.includes("SOME FAILED")) out.result = "fail";
   else if (rc !== 0) out.result = "crash";
+  // failed in the pool and skipped alone: the skip does not cancel the failure
+  else if (ran.some((l) => l.startsWith("SKIP ")) && out.tries === 2) Object.assign(out, { result: "fail", fails: failLines(try1) });
   else if (ran.some((l) => l.startsWith("SKIP "))) out.result = "skip";
   else if (!ran.includes("ALL OK") || !ran.some((l) => l.startsWith("PASS "))) out.result = "no-verdict";
   else out.result = out.tries === 2 ? "flaky" : "pass";

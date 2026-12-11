@@ -5,7 +5,6 @@ import { validLook } from "./protocol";
 import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
-import { DROPS_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { CLOSE_RECONNECTING } from "./resume";
 
@@ -43,7 +42,7 @@ export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
-const FX = FX_LOOT | FX_ROBBERY | (DROPS_ENABLED ? FX_DROPS : 0);
+const FX = FX_LOOT | FX_ROBBERY | FX_DROPS;
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 /** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */

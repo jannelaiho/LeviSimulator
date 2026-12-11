@@ -446,6 +446,9 @@ export class ActionKeys {
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
   private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
+  /** accessibility setting: a hold that lasts (wind-up, drag) stays on after the key is let go, until the next press */
+  latchHolds = false;
+  private latched = false;
 
   constructor(private commands: Command[]) {}
 
@@ -454,6 +457,10 @@ export class ActionKeys {
   }
 
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
+    if (this.latched && this.held?.key === key) {
+      this.cancel(s);
+      return true;
+    }
     this.cancel(s);
     let list = available(key, s);
     if (key === "E") {
@@ -489,7 +496,12 @@ export class ActionKeys {
       const i = list.findIndex((q) => q.a === a);
       return i >= 0 && this.runFrom(list.slice(i), s);
     } else if (this.held && this.held.key === key) {
+      if (this.latchHolds && !this.latched && this.held.a.release) {
+        this.latched = true;
+        return true;
+      }
       const a = this.held.a;
+      this.latched = false;
       this.held = null;
       a.release?.(s, this.commands);
     }
@@ -517,6 +529,7 @@ export class ActionKeys {
 
   cancel(s?: SimState): void {
     this.pending = null;
+    this.latched = false;
     if (this.held && s) this.held.a.release?.(s, this.commands);
     this.held = null;
   }

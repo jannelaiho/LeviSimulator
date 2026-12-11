@@ -100,6 +100,52 @@ try {
   } finally {
     blocker();
   }
+
+  // the hold-toggle setting: a lasting hold stays on after the key is let go, and the next press ends it
+  const wind = registerAction({
+    id: "test:wind",
+    key: "C",
+    priority: 100,
+    label: () => "Wind up",
+    run: () => void log.push("tap"),
+    hold: () => void log.push("wind"),
+    release: () => void log.push("let go"),
+  });
+  const stash = registerAction({
+    id: "test:stash",
+    key: "Q",
+    priority: 300,
+    label: () => "Stash",
+    run: () => void log.push("stash tap"),
+    hold: () => void log.push("stash"),
+  });
+  try {
+    const latch = new ActionKeys([]);
+    log.length = 0;
+    latch.press("C", state, 20);
+    latch.tick(state, 20 + HOLD_S + 0.1);
+    latch.release("C", state);
+    ok(log.join() === "wind,let go", `without the setting, letting go ends the hold (${log.join()})`);
+    latch.latchHolds = true;
+    log.length = 0;
+    latch.press("C", state, 30);
+    latch.tick(state, 30 + HOLD_S + 0.1);
+    latch.release("C", state);
+    ok(log.join() === "wind" && latch.holding("C")?.id === "test:wind", `with it, the hold stays on after the key is let go (${log.join()})`);
+    latch.press("C", state, 31);
+    latch.release("C", state);
+    ok(log.join() === "wind,let go" && !latch.holding("C"), `the next press ends it and starts nothing new (${log.join()})`);
+    log.length = 0;
+    latch.press("Q", state, 40);
+    latch.tick(state, 40 + HOLD_S + 0.1);
+    latch.release("Q", state);
+    latch.press("Q", state, 41);
+    latch.release("Q", state);
+    ok(log.join() === "stash,stash tap", `a one-shot hold is not latched: the next press acts at once (${log.join()})`);
+  } finally {
+    wind();
+    stash();
+  }
 } finally {
   e();
   q();

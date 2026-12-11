@@ -21,6 +21,7 @@ import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints 
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
+import { SKIS_KEY } from "./keyNames";
 
 const BRAKE_MUL = 2.2;
 
@@ -382,7 +383,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     case "enterOwn": {
       const sledKind = c.a === "enterOwn" ? d.vehicles.find((q) => q.id === c.id)?.kind : c.kind;
       const sledSki = p.mode === "ski" && sledKind === "snowmobile";
-      if (p.mode === "ski" && !sledSki) return toast(s, "Take your skis off first (Q). Ski boots on the pedals are a crime of their own.", "bad");
+      if (p.mode === "ski" && !sledSki) return toast(s, `Take your skis off first (${SKIS_KEY}). Ski boots on the pedals are a crime of their own.`, "bad");
       if (p.mode !== "walk" && !sledSki) return;
       let v: VehicleState | null = null;
       if (c.a === "enterOwn") {
@@ -2174,7 +2175,7 @@ const OWNER_SHOUTS = [
 function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: number, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
-  if (p.mode !== "walk") return toast(s, "Take your own skis off first (Q). Even thieves have standards.", "bad");
+  if (p.mode !== "walk") return toast(s, `Take your own skis off first (${SKIS_KEY}). Even thieves have standards.`, "bad");
   if (Math.hypot(x - p.x, z - p.z) > 4 || d.taken.includes(itemId)) return;
   if (s.stats.hasSkis) return toast(s, "You already have skis. Two pairs would be greedy, even for a thief.", "bad");
   const m = skiLabel(itemId, board);
@@ -2190,7 +2191,7 @@ function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: nu
         : board
           ? " You'll ride it like skis. Nobody will notice. (Everybody will notice.)"
           : "";
-  toast(s, `You "borrow" a pair of ${m.label}.${extra} Q to put them on.`, m.kind === "race" ? "good" : "drunk");
+  toast(s, `You "borrow" a pair of ${m.label}.${extra} ${SKIS_KEY} to put them on.`, m.kind === "race" ? "good" : "drunk");
   if (rand(s) < 0.45) {
     let best = null as (typeof w.features.venues)[number] | null;
     let bd = 40;

@@ -44,6 +44,7 @@ import { audit, lootSpots, stock, hashStr, type LootSpot, type Stocked } from ".
 import { disposeLootGeometries, glowDisc, pocketModel, sparkle } from "./models";
 import { LootNet } from "./net";
 import type { LootCommand, LootState } from "./sim";
+import { EQUIP_ENABLED } from "../flags";
 
 export interface LootOptions {
   scene: THREE.Scene;
@@ -350,14 +351,21 @@ export class LootGlue {
         return true;
       }
       const def = WEAPONS[kind];
-      const how = def.throwOnly
-        ? "LMB: throw."
-        : kind === "slingshot"
-          ? `LMB: fire a pebble (${def.dur} left).`
-          : def.throwable
-            ? "LMB: swing · Shift+LMB: throw."
-            : "LMB: swing it.";
-      const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how} (Q puts it down.)`;
+      const how = EQUIP_ENABLED
+        ? def.throwOnly
+          ? "Q: throw."
+          : kind === "slingshot"
+            ? `Q: fire a pebble (${def.dur} left).`
+            : "Q: swing · hold Q: throw."
+        : def.throwOnly
+          ? "LMB: throw."
+          : kind === "slingshot"
+            ? `LMB: fire a pebble (${def.dur} left).`
+            : def.throwable
+              ? "LMB: swing · Shift+LMB: throw."
+              : "LMB: swing it.";
+      const down = EQUIP_ENABLED ? "(Hands free on the Gear wheel puts it down.)" : "(Q puts it down.)";
+      const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how} ${down}`;
       this.o.commands.push({ type: "crime", cmd: { a: "take", w: kind, text } });
       audio.play("clack", null, { gain: 0.6, pitch: 0.9 });
     } else if (kind === "flare") {

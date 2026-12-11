@@ -21,6 +21,7 @@ import { clamp, quip, toast } from "./state";
 import { tempC } from "./pee";
 import { xcNet, type XcHit } from "./xcTrack";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
+import { SKIS_KEY } from "./keyNames";
 
 export type XcStyle = "classic" | "skate";
 /** technique codes (render + wire; keep the order) */
@@ -567,7 +568,7 @@ export function applyXcCommand(s: SimState, c: XcCommand, w: SimWorld): void {
   switch (c.op) {
     case "start": {
       const co = net.course;
-      if (!co || !onXc(s)) return toast(s, "Put your cross-country skis on first (Q).", "info");
+      if (!co || !onXc(s)) return toast(s, `Put your cross-country skis on first (${SKIS_KEY}).`, "info");
       if (Math.hypot(p.x - co.start.x, p.z - co.start.z) > 30) return;
       x.race = { t: 0, next: 0, pappa: !!c.pappa, away: 0 };
       x.last = null;

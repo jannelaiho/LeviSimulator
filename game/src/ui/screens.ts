@@ -83,7 +83,7 @@ export class HelpScreen {
       ...(EQUIP_ENABLED
         ? ([
             ["E / hold E", "The world: talk, sit, open, ride, get off · hold: grab, dig, pick up"],
-            ["Q / hold Q", "What you hold (bottom right): drink, swing, fire, smoke · empty hands punch · hold: throw it, or a haymaker"],
+            ["Q / hold Q", "What you hold (bottom right): drink, swing, fire, smoke · empty hands punch · hold: throw it, a haymaker, or stub out a smoke"],
             ["C / hold C", "Skis on / off · hold: stash them · Shift+C: butt-slide"],
             ["F / G / V", "Punch · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
             ["R (hold)", "Throw what you carry, like hold Q · with a gun: reload"],

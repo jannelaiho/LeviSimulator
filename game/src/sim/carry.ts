@@ -12,6 +12,10 @@ import { applyBumCommand } from "./bum";
 import { wx } from "../weather/state";
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
+import { EQUIP_ENABLED } from "../flags";
+
+/** what hold Q does to a drink: with equipped controls it throws it (the Gear wheel's Hands free puts it down) */
+const HOLD_DRINK = EQUIP_ENABLED ? "throw it" : "put it down";
 
 export const SIPS: Partial<Record<ItemId, number>> = {
   beer: 5,
@@ -181,7 +185,10 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
     st.money -= price;
     c.cigs += CIGS_PER_PACK;
     noteHand(s, "take", "pack");
-    say(s, `${pick(s, def.lines)} (${c.cigs} in the pack. Hold Q with empty hands to light one — outside, please.)`);
+    say(
+      s,
+      `${pick(s, def.lines)} (${c.cigs} in the pack. ${EQUIP_ENABLED ? "Light one from the Gear wheel (hold I)" : "Hold Q with empty hands to light one"} — outside, please.)`,
+    );
     return true;
   }
   const n = SIPS[id];
@@ -196,10 +203,10 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
   noteHand(s, "take", id);
   const how =
     id === "kuohari"
-      ? "Q: pop it (stand back) · hold Q: put it down."
+      ? `Q: pop it (stand back) · hold Q: ${HOLD_DRINK}.`
       : id === "flask"
-        ? "Q: a nip · hold Q: put it down. A Lapland survival tool."
-        : "Q: sip · hold Q: put it down. Take-away terrace culture!";
+        ? `Q: a nip · hold Q: ${HOLD_DRINK}. A Lapland survival tool.`
+        : `Q: sip · hold Q: ${HOLD_DRINK}. Take-away terrace culture!`;
   say(s, `${def.name}, to go.${swap} ${how}`, "good");
   return true;
 }

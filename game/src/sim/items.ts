@@ -1,6 +1,7 @@
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
+import { SKIS_KEY } from "./keyNames";
 
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
 
@@ -636,21 +637,21 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: "Ski rental (whole trip)",
     price: 45,
     cat: "skis",
-    lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
+    lines: [`Skis, boots, poles. The boots fit like medieval torture devices. Press ${SKIS_KEY} to put skis on.`],
   },
   xcclassic: {
     name: "Cross-country skis, classic (whole trip)",
     short: "XC skis, classic",
     price: 29,
     cat: "skis",
-    lines: ["Long skinny skis with grip wax, light boots, poles up to your armpits. Q to put them on, then find the latu (dashed blue on the map)."],
+    lines: [`Long skinny skis with grip wax, light boots, poles up to your armpits. ${SKIS_KEY} to put them on, then find the latu (dashed blue on the map).`],
   },
   xcskate: {
     name: "Cross-country skis, skate (whole trip)",
     short: "XC skis, skate",
     price: 32,
     cat: "skis",
-    lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
+    lines: [`Short stiff skate skis, poles up to your chin. ${SKIS_KEY} to put them on. The skate lane is the wide groomed bit next to the tracks.`],
   },
   haalarikalja: {
     name: 'Student beer ("haalarikalja", plastic cup)',

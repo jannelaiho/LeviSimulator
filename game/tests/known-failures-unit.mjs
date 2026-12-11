@@ -40,8 +40,18 @@ ok(left.join(",") === "336", "a listed check that held is reported as not seen")
 ok(unseen(list, "touch", log("SKIP no WebGL")).length === 0, "a skipped test says nothing about its listed checks");
 ok(unseen(list, "touch", "").length === 0, "a test with no log says nothing about its listed checks");
 
+const both2 = `x #1 ^a\ny #2 software ^b`;
+ok(parseKnown(both2, true).length === 2, "an entry marked software counts where WebGL is drawn in software");
+ok(
+  parseKnown(both2, false)
+    .map((e) => e.test)
+    .join() === "x",
+  "and is left out on a GPU machine",
+);
+ok(parseKnown(both2, true)[1].source === "^b", "the software mark is not part of the pattern");
+
 const here = new URL("e2e/", import.meta.url);
-const real = parseKnown(fs.readFileSync(new URL("known-failures.txt", here), "utf8"));
+const real = parseKnown(fs.readFileSync(new URL("known-failures.txt", here), "utf8"), true);
 const jobs = new Set(
   fs
     .readFileSync(new URL("run.sh", here), "utf8")

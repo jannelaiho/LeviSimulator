@@ -4,20 +4,28 @@
 //   node known.mjs match <list> <test> <log>   prints the issues ("#336 #366") and exits 0 when the log has FAIL lines
 //                                              and every one of them is listed for that test; exits 1 otherwise
 //   node known.mjs unseen <list> <out> <test>… prints each listed check of these tests that did not fail this run
+//   node known.mjs check <list>                exits 2 with the reason when the list does not parse
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const V = /^(\[[0-9.]+s\] )?/; // log lines carry an elapsed-time prefix
+// as tests/e2e/lib.mjs decides it: Chromium draws WebGL in software off macOS unless E2E_RENDER=gpu
+const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 
-/** Entries of the list: `<test> #<issue> <regular expression over the text after "FAIL ">`. */
-export function parseKnown(text) {
+/**
+ * Entries of the list: `<test> #<issue> [software] <regular expression over the text after "FAIL ">`. An entry marked
+ * `software` was seen only where WebGL is drawn in software, and is left out (`software` false) on a GPU machine.
+ */
+export function parseKnown(text, software = SOFTWARE) {
   const entries = [];
   for (const [i, raw] of text.split("\n").entries()) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const m = /^(\S+)\s+#(\d+)\s+(.+)$/.exec(line);
-    if (!m) throw new Error(`known-failures.txt:${i + 1}: expected "<test> #<issue> <regex>", got: ${line}`);
-    entries.push({ test: m[1], issue: Number(m[2]), check: new RegExp(m[3]), source: m[3] });
+    const m = /^(\S+)\s+#(\d+)\s+(?:(software)\s+)?(.+)$/.exec(line);
+    if (!m) throw new Error(`known-failures.txt:${i + 1}: expected "<test> #<issue> [software] <regex>", got: ${line}`);
+    const check = new RegExp(m[4]);
+    if (m[3] && !software) continue;
+    entries.push({ test: m[1], issue: Number(m[2]), check, source: m[4] });
   }
   return entries;
 }
@@ -65,8 +73,16 @@ const read = (file) => {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, list, ...rest] = process.argv.slice(2);
-  const entries = parseKnown(read(list));
-  if (mode === "match") {
+  let entries;
+  try {
+    entries = parseKnown(read(list));
+  } catch (e) {
+    console.error(String(e.message));
+    process.exit(2);
+  }
+  if (mode === "check") {
+    // parsed above
+  } else if (mode === "match") {
     const [test, log] = rest;
     const issues = knownIssues(entries, test, read(log));
     if (!issues) process.exit(1);
@@ -79,7 +95,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       }
     }
   } else {
-    console.error("usage: node known.mjs match <list> <test> <log> | unseen <list> <out> <test>...");
+    console.error("usage: node known.mjs match <list> <test> <log> | unseen <list> <out> <test>... | check <list>");
     process.exit(2);
   }
 }

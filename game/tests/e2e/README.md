@@ -251,10 +251,12 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
 ### Known failures on main
 
 `tests/e2e/known-failures.txt` lists checks that fail on `main`, one per line with the open issue about it and a
-regular expression over the text of its `FAIL` line. A test whose every `FAIL` line is listed for it is a
-known failure: it is counted as `known failures on main` in the summary, not run again alone, and does not fail the
+regular expression over the text of its `FAIL` line. An entry marked `software` was seen only with software WebGL
+and is left out of a GPU run. A test that ended with its verdict or the watchdog and whose every `FAIL` line is
+listed for it is a known failure: it is counted as `known failures on main` in the summary, not run again alone, and does not fail the
 run (exit 0); its `FAIL` lines are still printed. One unlisted `FAIL` line, a crash or a missing verdict makes it a
-real failure as before. When a listed check holds, the run prints `known failure did not occur: …`: if the issue's
+real failure as before, and a test that failed in the pool in an unlisted check and only in listed ones alone is
+reported as flaky with its first run's output. When a listed check holds, the run prints `known failure did not occur: …`: if the issue's
 fix has merged, take the entry off the list. `E2E_KNOWN=/dev/null` counts every failure.
 
 So a failure that is not on the list is not on `main`'s list of known problems: treat it as caused by the change

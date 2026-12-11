@@ -1,8 +1,12 @@
 # E2E checks known to fail on main. run.sh counts a test whose every FAIL line matches an entry for that test as a
-# "known failure": it is not run again alone and does not fail the run. Any other FAIL line is still a failure.
+# "known failure": it is not run again alone and does not fail the run. Any other FAIL line is still a failure, and
+# so is a test killed or crashed after a listed check. An entry for the watchdog or a crash hides any hang or crash
+# in that test until its issue is fixed: fix those first.
 #
-# One entry per line: <test> #<open issue> <regular expression over the text after "FAIL ">
+# One entry per line: <test> #<open issue> [software] <regular expression over the text after "FAIL ">
 #  - <test> is the job name in run.sh (touch, sweepfix, ...).
+#  - "software": seen only where Chromium draws WebGL in software (Linux, cloud containers); a GPU run (macOS, or
+#    E2E_RENDER=gpu) leaves the entry out and counts such a failure as before.
 #  - Every entry has an open issue that says what fails and why. Add an entry only after the same check failed
 #    on a build of main, and file the issue first (tools/create_issue.sh).
 #  - The pull request that fixes a failure removes its entries. run.sh prints "known failure did not occur" for an
@@ -10,36 +14,36 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-touch        #336  ^driving \[drive\]: .*\(b x3 drv hb\)
-touch        #336  ^mounted layout$
-touch        #336  ^GALLOP and JUMP shown$
-touch        #366  ^karaoke pad:
-touch        #366  ^exception: Error: no Flee button
-sweepfix     #341  ^shop wheel: undefined slots on the first ring
-sweepfix     #341  ^exception: TypeError: Cannot set properties of undefined \(setting 'smoke'\)
-sweepfix     #341  ^watchdog: test still running after
-sweepfix     #341  ^exception: [a-zA-Z.]+: Target crashed
-feedtags     #373  ^C: O opens the feed at A's post$
-feedtags     #373  ^the post shows its tag \(""\)$
-feedtags     #373  ^B: O opens the feed at the post B is tagged in$
-feedtags     #373  ^B sees the tag on the post$
-feedtags     #373  ^C: A's second post so soon rings nothing
-feedtags     #373  ^B: nor for B$
-things       #318  ^prompt at the ATM \(""\)$
-things       #318  ^E opens the ATM wheel$
-things       #318  ^withdraw €200 \(−€2 fee\): money 2500 → 
-things       #318  ^the withdrawal is answered with the wheel open, below it \(null\)$
-things       #318  ^the wheel stays open and a second withdrawal the same day is greyed out \(\{"open":false
-things       #318  ^prompt at the vending machine \(""\)$
-things       #318  ^hand warmers bought for €3 \(money 2500 → 2500, warmers 0\)$
-things       #318  ^aurora out: facing (a bench near the fire|the door with a log)
-things       #318  ^E opens the notice$
-knock        #318  ^prompt offers Hold E \(""\)$
-climb2-top   #312  ^riding on the bus top$
-climb2-car   #312  ^carried along on the moving roof
-climb2-car   #312  ^shoved off the roof while down: a fall from the top
-climb2-car   #312  ^a hard turn at speed throws you off
-timescale    #312  ^(back at )?time scale 1:? the sim keeps real time
-shotski      #378  ^watchdog: test still running after
-shotski      #378  ^exception: [a-zA-Z.]+: Target crashed
-shotski      #378  ^walked into the bar \(v0\)$
+touch        #336  software ^driving \[drive\]: .*\(b x3 drv hb\)
+touch        #336  software ^mounted layout$
+touch        #336  software ^GALLOP and JUMP shown$
+touch        #366  software ^karaoke pad:
+touch        #366  software ^exception: Error: no Flee button
+sweepfix     #341  software ^shop wheel: undefined slots on the first ring
+sweepfix     #341  software ^exception: TypeError: Cannot set properties of undefined \(setting 'smoke'\)
+sweepfix     #341  software ^watchdog: test still running after
+sweepfix     #341  software ^exception: [a-zA-Z.]+: Target crashed
+feedtags     #373  software ^C: O opens the feed at A's post$
+feedtags     #373  software ^the post shows its tag \(""\)$
+feedtags     #373  software ^B: O opens the feed at the post B is tagged in$
+feedtags     #373  software ^B sees the tag on the post$
+feedtags     #373  software ^C: A's second post so soon rings nothing
+feedtags     #373  software ^B: nor for B$
+things       #318  software ^prompt at the ATM \(""\)$
+things       #318  software ^E opens the ATM wheel$
+things       #318  software ^withdraw €200 \(−€2 fee\): money 2500 → 
+things       #318  software ^the withdrawal is answered with the wheel open, below it \(null\)$
+things       #318  software ^the wheel stays open and a second withdrawal the same day is greyed out \(\{"open":false
+things       #318  software ^prompt at the vending machine \(""\)$
+things       #318  software ^hand warmers bought for €3 \(money 2500 → 2500, warmers 0\)$
+things       #318  software ^aurora out: facing (a bench near the fire|the door with a log)
+things       #318  software ^E opens the notice$
+knock        #318  software ^prompt offers Hold E \(""\)$
+climb2-top   #312  software ^riding on the bus top$
+climb2-car   #312  software ^carried along on the moving roof
+climb2-car   #312  software ^shoved off the roof while down: a fall from the top
+climb2-car   #312  software ^a hard turn at speed throws you off
+timescale    #312  software ^(back at )?time scale 1:? the sim keeps real time
+shotski      #378  software ^watchdog: test still running after
+shotski      #378  software ^exception: [a-zA-Z.]+: Target crashed
+shotski      #378  software ^walked into the bar \(v0\)$

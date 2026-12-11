@@ -9,8 +9,9 @@
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test
-#                                     whose every FAIL line is listed there is a "known failure", not retried and not a
-#                                     failure of the run; E2E_KNOWN=/dev/null counts every failure
+#                                     that ended with a verdict (exit 1) or the watchdog (124) and whose every FAIL line is
+#                                     listed there is a "known failure", not retried and not a failure of the run;
+#                                     E2E_KNOWN=/dev/null counts every failure
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
 # Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1), with
@@ -18,6 +19,9 @@
 # and "; known: <name>(#<issue>)" when a test failed only in checks listed in known-failures.txt (exit 0 likewise).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
+# is_known <name> <log> <rc>: the test ended on its own (its verdict, or the watchdog) and failed only in checks that
+# known-failures.txt lists for it; prints the issues. A kill or crash after a listed check is not known.
+is_known() { { [ "$3" = "1" ] || [ "$3" = "124" ]; } && node "$HERE/known.mjs" match "$KNOWN" "$1" "$2"; }
 # A run is good when it exited 0, printed no FAIL line, and either skipped or ended with ALL OK after a PASS line.
 good() { [ "$2" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$1" && { grep -q -E "${V}SKIP " "$1" || { grep -q -E "${V}ALL OK" "$1" && grep -q -E "${V}PASS " "$1"; }; }; }
 
@@ -44,6 +48,7 @@ fi
 E2E_BASE=${1:-${E2E_BASE:-http://127.0.0.1:8787}}
 E2E_OUT=${E2E_OUT:-$HERE/out}
 KNOWN=${E2E_KNOWN:-$HERE/known-failures.txt}
+node "$HERE/known.mjs" check "$KNOWN" || { echo "SUITE FAILED: $KNOWN does not parse"; exit 1; }
 WORKERS=${2:-${E2E_WORKERS:-3}}
 export E2E_BASE E2E_OUT
 mkdir -p "$E2E_OUT/shots"
@@ -132,7 +137,7 @@ if [ "${E2E_RETRY:-1}" -ge 1 ]; then
     [ -z "$n" ] && continue
     rc=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | tail -n 1 | sed -E 's/.* rc=([0-9]+) .*/\1/')
     # a failure main already has would fail alone too: running it again only costs time
-    good "$E2E_OUT/$n.log" "$rc" || node "$HERE/known.mjs" match "$KNOWN" "$n" "$E2E_OUT/$n.log" > /dev/null || echo "$n $g $f 2" >> "$AGAIN"
+    good "$E2E_OUT/$n.log" "$rc" || is_known "$n" "$E2E_OUT/$n.log" "$rc" > /dev/null || echo "$n $g $f 2" >> "$AGAIN"
   done < "$ALL"
 fi
 if [ -s "$AGAIN" ]; then
@@ -156,7 +161,14 @@ while read -r n rest; do
   rc=$(echo "$line" | sed -E 's/.* rc=([0-9]+) .*/\1/')
   secs=$(echo "$line" | sed -E 's/.* ([0-9]+s) .*/\1/')
   tries=$(echo "$line" | sed -E 's/.*tries=([0-9]+).*/\1/')
-  if issues=$(node "$HERE/known.mjs" match "$KNOWN" "$n" "$log" 2>/dev/null); then known="$known $n($(echo "$issues" | tr ' ' ','))"; res="known failure on main: $issues"
+  if issues=$(is_known "$n" "$log" "$rc"); then
+    known="$known $n($(echo "$issues" | tr ' ' ','))"; res="known failure on main: $issues"
+    # its first run in the pool failed in something else too (or crashed): that is not known, so report it as flaky
+    # with that run's output, as any test that failed in the pool and not alone
+    rc1=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | head -n 1 | sed -E 's/.* rc=([0-9]+) .*/\1/')
+    if [ "$tries" = "2" ] && ! is_known "$n" "$E2E_OUT/$n.try1.log" "$rc1" > /dev/null; then
+      flaky="$flaky $n"; res="$res; flaky: its first run failed in checks that are not listed"
+    fi
   elif grep -q -E "${V}(FAIL|SOME FAILED)" "$log" 2>/dev/null; then bad="$bad $n"; res="FAILED"
   elif [ "$rc" != "0" ]; then crashed="$crashed $n(rc=${rc:-none})"; res="CRASHED (exit ${rc:-none})"
   # failed in the pool and skipped alone: the skip does not cancel the failure
@@ -192,7 +204,7 @@ if [ -n "$known" ]; then
   { echo; echo "Known failures on main (tests/e2e/known-failures.txt), not counted as failures:"; echo '```'; echo "$kf"; echo '```'; } >> "$SUM"
 fi
 # a listed check that held: fixed (take it off the list) or, for an intermittent one, lucky this time
-gone=$(node "$HERE/known.mjs" unseen "$KNOWN" "$E2E_OUT" $(cut -d' ' -f1 "$ALL") 2>/dev/null)
+gone=$(node "$HERE/known.mjs" unseen "$KNOWN" "$E2E_OUT" $(cut -d' ' -f1 "$ALL"))
 if [ -n "$gone" ]; then
   echo "$gone"
   { echo; echo "$gone" | sed 's/^/- /'; } >> "$SUM"

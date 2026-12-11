@@ -3,7 +3,6 @@
  * with your tag). The leaderboard system owns everything else in this folder.
  */
 import { ACHIEVEMENTS_ENABLED } from "../flags";
-import { JOIN_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 
 export interface BoardDef {
@@ -226,20 +225,16 @@ export const BOARDS: BoardDef[] = [
     digits: 2,
     how: "Hold E on open snow: base, middle, head. Walk the base along to make it bigger.",
   },
-  ...(JOIN_ENABLED
-    ? [
-        {
-          id: "event.torch",
-          group: "Village",
-          title: "Torchlight descent, time in formation",
-          unit: "%",
-          best: "max",
-          min: 1,
-          max: 100,
-          how: "Take a torch at the top before the descent starts and stay in the line.",
-        } satisfies BoardDef,
-      ]
-    : []),
+  {
+    id: "event.torch",
+    group: "Village",
+    title: "Torchlight descent, time in formation",
+    unit: "%",
+    best: "max",
+    min: 1,
+    max: 100,
+    how: "Take a torch at the top before the descent starts and stay in the line.",
+  },
   {
     id: "tours.husky",
     group: "Tours",

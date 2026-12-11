@@ -158,9 +158,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
   tex.colorSpace = THREE.SRGBColorSpace;
-  // the ?webgpu trial's node renderer (src/render/next/webgpu.ts) has no WebGL capabilities object
-  const caps: THREE.WebGLCapabilities | undefined = renderer.capabilities;
-  tex.anisotropy = Math.min(8, caps ? caps.getMaxAnisotropy() : 8);
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
   const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2);
   root.add(terrain.mesh, terrain.detail);

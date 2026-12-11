@@ -1,8 +1,8 @@
 // Renderer comparison: load time, memory, frame time, draw calls and a screenshot per stop, for one build and one
-// setup per run. Compare a build with RENDER_NEXT_ENABLED off against one with it on, and that build with ?webgpu.
+// setup per run. Compare a build with RENDER_NEXT_ENABLED off against one with it on.
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
 //
-//   node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--webgpu]
+//   node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone]
 //        [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 //
 // Prints one line of JSON. --phone is iPhone 13 in landscape (its screen size, pixel ratio and touch).
@@ -15,7 +15,7 @@ const a = process.argv.slice(2);
 const [base, out, label] = a;
 if (!base || !out || !label) {
   console.error(
-    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--webgpu] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops]",
+    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops]",
   );
   process.exit(2);
 }
@@ -23,17 +23,15 @@ const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
 const has = (k) => a.includes(`--${k}`);
 const tier = opt("tier", "high");
 const phone = has("phone");
-const webgpu = has("webgpu");
 const seconds = Number(opt("seconds", 5));
 const stops = opt("at", "square;front").split(";");
 fs.mkdirSync(out, { recursive: true });
 
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
 const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
-if (webgpu) args.push("--enable-unsafe-webgpu");
-// --headed: a visible window, where a headless browser offers no WebGPU adapter
+// --headed: a visible window, which some GPUs need to draw at full speed
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
-const res = { label, tier, phone, webgpu };
+const res = { label, tier, phone };
 // every console message of the page, for a run that never gets far enough to report anything else
 const consoleLines = [];
 try {
@@ -44,7 +42,8 @@ try {
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
   const date = opt("date", "");
-  const q = `${webgpu ? "&webgpu" : ""}${date ? `&date=2027-${date}T12:00` : ""}`;
+  // season=live keeps the real calendar; the date is set after loading, through the season's debug handle
+  const q = "&season=live";
   const t0 = Date.now();
   await page.goto(`${base.replace(/\/$/, "")}/?debug${q}${neutralQuery(q)}`);
   await waitTitle(page);
@@ -53,10 +52,7 @@ try {
   res.titleHeapMB = await heap();
   await enterGame(page);
   res.inGameMs = Date.now() - t0;
-  res.backend = await page.evaluate(() => {
-    const r = window.__levi.renderer;
-    return r.isWebGPURenderer ? (r.backend.isWebGPUBackend ? "webgpu" : "webgpu on webgl2") : "webgl";
-  });
+  if (date) await page.evaluate((d) => window.__leviSeason.setDate(d), date);
   await page.evaluate(() => (window.__leviWeather.force = { snow: 0, cloud: 0 }));
   if (opt("time", "")) {
     const [h, m] = opt("time").split(":").map(Number);
@@ -117,7 +113,6 @@ try {
     res.stops.push({ where, shot, ...perf });
   }
   res.gameHeapMB = await heap();
-  res.hiddenGlsl = await page.evaluate(() => [...(window.__levi.renderNext?.hiddenGlsl ?? [])]);
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));
 } catch (e) {
   res.error = String(e).split("\n")[0].slice(0, 300);

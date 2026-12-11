@@ -1233,8 +1233,11 @@ async function main(): Promise<void> {
   let timeScale = 1;
   let virtMs = 0;
 
+  let frameStart = performance.now() / 1000;
   const frame = (now: number, bg = false, scaled = false) => {
     if (!bg) {
+      // a key let go during this frame's work is still down when keys.tick runs: judge a hold at the frame's start
+      frameStart = now / 1000;
       requestAnimationFrame(frame);
       if (document.hidden) return;
       if (timeScale > 1 && !introPlaying) {
@@ -1299,7 +1302,7 @@ async function main(): Promise<void> {
         }
       }
       setViewYaw(rig.yaw);
-      keys.tick(state);
+      keys.tick(state, performance.now() / 1000, frameStart);
       if (n > 0) brawl.afterStep();
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);

@@ -1,4 +1,4 @@
-// Node unit checks for the context action registry: wall ladders and blocking actions.
+// Node unit checks for the context action registry: wall ladders, blocking actions and taps on actions with no hold on offer.
 import { build } from "esbuild";
 
 const out = await build({
@@ -148,6 +148,32 @@ try {
   } finally {
     wind();
     stash();
+  }
+  log.length = 0;
+  let offered = false;
+  const plain = registerAction({
+    id: "test:hold-off",
+    key: "Q",
+    priority: 300,
+    label: () => "Slide",
+    holdLabel: () => (offered ? "Stash" : null),
+    run: () => void log.push("slide"),
+    hold: () => void log.push("stash"),
+  });
+  try {
+    keys.press("Q", state, 30);
+    keys.tick(state, 30 + HOLD_S + 0.1);
+    keys.release("Q", state);
+    ok(log.join() === "slide", `a long press on an action with no hold on offer runs it as a tap (${log.join()})`);
+    log.length = 0;
+    offered = true;
+    keys.press("Q", state, 40);
+    keys.tick(state, 40 + HOLD_S + 0.1);
+    keys.release("Q", state);
+    ok(log.join() === "stash", `with a hold on offer a long press still holds (${log.join()})`);
+    log.length = 0;
+  } finally {
+    plain();
   }
 } finally {
   e();

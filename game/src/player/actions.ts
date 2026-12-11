@@ -478,8 +478,10 @@ export class ActionKeys {
     if (!list.length) return false;
     const a = list[0].a;
     a.pressed?.(s);
-    const quietHold = !!a.hold && !!a.holdLabel && !a.holdLabel(s) && key === "E" && !!holdAlt(a, s);
-    if (a.hold && !quietHold) {
+    const hl = a.hold && a.holdLabel ? a.holdLabel(s) : undefined;
+    const quietHold = !!a.hold && !!a.holdLabel && !hl && key === "E" && !!holdAlt(a, s);
+    // a hold that is not on offer (holdLabel null) runs nothing: a long press is then just the tap
+    if (a.hold && hl !== null && !quietHold) {
       this.pending = { key, a, t0: now, hold: a.hold };
       return true;
     }
@@ -512,14 +514,15 @@ export class ActionKeys {
     return true;
   }
 
-  tick(s: SimState, now = performance.now() / 1000): void {
+  /** `heldAt`: when the keys were last known down (the frame's start, before input queued behind its work) */
+  tick(s: SimState, now = performance.now() / 1000, heldAt = now): void {
     if (ladderClimbing(s)) {
       this.cancel(s);
       return;
     }
     pick("E", s, now);
     const p = this.pending;
-    if (p && now - p.t0 >= HOLD_S) {
+    if (p && heldAt - p.t0 >= HOLD_S) {
       this.pending = null;
       if (p.alt && p.altHold && p.alt.hold) {
         this.held = { key: p.key, a: p.alt };

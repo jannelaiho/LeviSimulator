@@ -14,7 +14,6 @@ import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
 import { TOURS_ENABLED } from "../flags";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
-import { SLEDHILL_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
 import { CLIMB_ENABLED } from "../flags";
 
@@ -182,7 +181,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always · floodlit 14:30–21:45",
     price: "Free",
     how: "E take a sled (hold E: tube) · E sit · A/D lean · S brake",
-    on: SLEDHILL_ENABLED,
     at: () => ({ x: SLED_HILL.x, z: SLED_HILL.z }),
     done: (c) => c.pb("sled.speed") || c.pb("sled.dist") || c.ls("levi.sled.hint"),
     tip: (c, d) => (c.hour >= 9 && c.hour < 21.5 ? `Kelkkamäki, the sled hill, is ${d}. Sleds are free. Dignity is not.` : null),

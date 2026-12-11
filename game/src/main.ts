@@ -89,7 +89,6 @@ import { TOURS_ENABLED } from "./flags";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
 import { SledHill } from "./sledhill";
-import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join";
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy, ladderClimbing } from "./sim/climb";
@@ -896,20 +895,18 @@ async function main(): Promise<void> {
   brawl.busy = () => !!ride.riding || ladderClimbing(state);
   impacts.ride = ride;
   host.provide("ride", ride);
-  const sledHill = SLEDHILL_ENABLED
-    ? new SledHill({
-        scene,
-        world,
-        simWorld,
-        npcs,
-        net,
-        avatar,
-        commands,
-        getState: () => state,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        busy: () => !!ride.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
-      })
-    : null;
+  const sledHill = new SledHill({
+    scene,
+    world,
+    simWorld,
+    npcs,
+    net,
+    avatar,
+    commands,
+    getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    busy: () => !!ride.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+  });
   host.provide("sledHill", sledHill);
   const join = mountJoin({
     scene,
@@ -936,7 +933,7 @@ async function main(): Promise<void> {
     busy: () =>
       minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
         ? "finish the game first"
-        : ride.riding || tours?.riding || sledHill?.riding || join.bus.riding
+        : ride.riding || tours?.riding || sledHill.riding || join.bus.riding
           ? "hop off first"
           : null,
   });
@@ -945,7 +942,7 @@ async function main(): Promise<void> {
   map.hopBusy = () =>
     minigames.current || conga.active || snowball.fight.joined
       ? "finish the game first"
-      : ride.riding || tours?.riding || sledHill?.riding || join.bus.riding
+      : ride.riding || tours?.riding || sledHill.riding || join.bus.riding
         ? "hop off first"
         : null;
   const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
@@ -1279,7 +1276,7 @@ async function main(): Promise<void> {
         events.step(state, TICK);
         ride.tick(state, TICK);
         footKnock?.tick(state, TICK);
-        sledHill?.tick(state, TICK);
+        sledHill.tick(state, TICK);
         join.tick(state, TICK);
         acc -= TICK;
         if (++n > 8) {
@@ -1375,7 +1372,7 @@ async function main(): Promise<void> {
     host.frame("pose", frameInfo);
     tours?.pose(avatar.root, pos);
     ride.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
-    sledHill?.frame(avatar.root, pos, paused ? 0 : dt);
+    sledHill.frame(avatar.root, pos, paused ? 0 : dt);
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state);
     avatar.board = state.drive?.skis?.kind === "board";

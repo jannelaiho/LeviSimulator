@@ -18,7 +18,6 @@ import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
 import { TOURS_ENABLED } from "../flags";
 import { tourKeepClear } from "../tours/sites";
-import { SLEDHILL_ENABLED } from "../flags";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { openYardHit } from "./openYards/dress";
@@ -447,7 +446,7 @@ export class ForestDressing {
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
     if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false;
-    if (SLEDHILL_ENABLED && sledOnSite(x, z, 8 + r)) return false;
+    if (sledOnSite(x, z, 8 + r)) return false;
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
     if (openYardHit(x, z, r + 0.3)) return false;
     return true;

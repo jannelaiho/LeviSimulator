@@ -10,7 +10,6 @@ import type { KnockKind, TakeableKind } from "../props";
 import { C } from "../mesh";
 import { rng } from "../util";
 import type { GrayImage } from "../grayPng";
-import { SLEDHILL_ENABLED } from "../../flags";
 import { sledClear } from "../../sledhill/site";
 import { TOURS_ENABLED } from "../../flags";
 import { tourSites } from "../../tours/sites";
@@ -289,7 +288,7 @@ class Dresser {
   constructor(private k: YardKit) {
     this.k = this.levelled(k);
     const ko: number[] = [...k.keepOut];
-    if (SLEDHILL_ENABLED) ko.push(...sledClear());
+    ko.push(...sledClear());
     if (TOURS_ENABLED) ko.push(...tourSites(k.f).clear);
     ko.push(k.square[0], k.square[1], 52);
     const rs = reservedSpots({ f: k.f, q: k.q, heightAt: (x, z) => k.hf.heightAt(x, z), square: k.square });

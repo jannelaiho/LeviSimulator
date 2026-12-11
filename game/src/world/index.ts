@@ -24,7 +24,6 @@ import { XC_ENABLED } from "../flags";
 import { TOURS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { tourLights } from "../tours/lights";
-import { SLEDHILL_ENABLED } from "../flags";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
 import { WorldQueries } from "./queries";
 import { KeepClear } from "./keepClear";
@@ -213,16 +212,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     props.avoid.push(...tuikku.clear);
     root.add(tuikku.group);
   }
-  if (SLEDHILL_ENABLED) {
-    props.avoid.push(...sledClear());
-    for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
-      glow.add(l.tx, l.tz, 22, 0.55);
-      lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
-    }
-    const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
-    glow.add(f.x, f.z, 9, 0.6);
-    lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
+  props.avoid.push(...sledClear());
+  for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
+    glow.add(l.tx, l.tz, 22, 0.55);
+    lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
   }
+  const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
+  glow.add(f.x, f.z, 9, 0.6);
+  lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
   await reportLoad("Planting the forest…", onProgress);
   const forest = new Forest(hf, features, forestImg, props.avoid);
   props.drawSlopeMap(forest.densityAt);

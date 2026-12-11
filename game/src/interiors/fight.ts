@@ -84,7 +84,7 @@ export interface IndoorBrawl {
     yaw: number,
     miss: boolean,
     mod: AttackMod | null,
-    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
+    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean; counter?: boolean },
   ): AttackResult & { warned?: boolean };
   softOk?(s: SimState, remote: boolean): boolean;
   readonly targets?: readonly Body[];
@@ -615,7 +615,7 @@ export class BarFight implements IndoorBrawl {
     yaw: number,
     miss: boolean,
     mod: AttackMod | null,
-    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
+    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean; counter?: boolean },
   ): AttackResult & { warned?: boolean } {
     const was = opt?.warn ? new Set(this.list.filter((q) => q.fight)) : null;
     const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod, opt);

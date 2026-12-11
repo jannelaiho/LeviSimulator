@@ -29,6 +29,7 @@ import { effortSfx, impactSfx } from "../combat/sfx";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 import { prefs } from "../ui/prefs";
+import { COUNTER_PVP_MS, COUNTER_PVP_STRENGTH } from "../combat/tactics";
 
 export interface StrikeInfo {
   kind: SwingKind;
@@ -112,6 +113,8 @@ export class BrawlGlue {
   private soft = false;
   /** other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
   private warnedRemote = new Map<number, number>();
+  /** other players who blocked or slipped our last blow: id -> performance.now() ms until which their hit is a counter */
+  private exposedTo = new Map<number, number>();
   private hitSeen = -1;
   private swingRef: object | null = null;
   private swingId = 0;
@@ -121,7 +124,18 @@ export class BrawlGlue {
     meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean;
   } | null = null;
   readonly reachOf = reachOf;
-  readonly stats = { pvpSent: 0, pvpThrottled: 0, pvpFar: 0, pvpBlocked: 0, pvpSlipped: 0, pvpSyncMs: [] as number[], sweeps: 0, sweepHits: 0, props: 0 };
+  readonly stats = {
+    pvpSent: 0,
+    pvpThrottled: 0,
+    pvpFar: 0,
+    pvpBlocked: 0,
+    pvpSlipped: 0,
+    pvpCountered: 0,
+    pvpSyncMs: [] as number[],
+    sweeps: 0,
+    sweepHits: 0,
+    props: 0,
+  };
 
   connectNet(net: Net): void {
     this.net = net;
@@ -192,7 +206,13 @@ export class BrawlGlue {
     dx /= d;
     dz /= d;
     const md = move ? MOVES[move] : null;
-    const strength = md && !weapon ? md.strength : pvpStrength(kind, weapon);
+    let strength = md && !weapon ? md.strength : pvpStrength(kind, weapon);
+    // they blocked or slipped our blow a moment ago and hit back while we were open: a counter
+    const countered = !!md && !weapon && attacker >= 0 && (this.exposedTo.get(attacker) ?? 0) > performance.now();
+    if (countered) {
+      this.exposedTo.delete(attacker);
+      strength = Math.max(strength, COUNTER_PVP_STRENGTH);
+    }
     const wid = weaponAt(weapon);
     const def = wid ? WEAPONS[wid] : null;
     const zone: Zone = move === "lowkick" ? "leg" : move === "pushkick" || move === "shove" || move === "dropkick" || move === "stomp" ? "body" : "head";
@@ -210,7 +230,9 @@ export class BrawlGlue {
               ? `${nick} kicks you into the snow.`
               : kind === "haymaker"
                 ? `${nick} lands a haymaker on you.`
-                : `${nick} sends you into the snow.`;
+                : countered
+                  ? `${nick} counters. You walked right into it.`
+                  : `${nick} sends you into the snow.`;
     const b = st.brawl;
     const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : (this.hooks?.attackYaw() ?? p.yaw);
     const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
@@ -220,6 +242,7 @@ export class BrawlGlue {
       type: "brawl",
       cmd: { a: "getHit", strength, dx, dz, by: "person", text, zone, side, move: move ?? undefined, breaksGuard: md?.breaksGuard },
     });
+    if (countered && !slipped && !blocked) this.stats.pvpCountered++;
     if (slipped) {
       this.stats.pvpSlipped++;
       playFx("whoosh", 0.4);
@@ -639,8 +662,11 @@ export class BrawlGlue {
   ): void {
     const b = s.brawl!;
     const r = this.net!.remotes.map.get(id);
-    const guarded = r?.cur ? moveCode(r.cur.flags, indoor) === STANCE.guard && !(r.cur.flags & 24576) && !MOVES[move].breaksGuard : false;
+    const stance = r?.cur && !(r.cur.flags & 24576) ? moveCode(r.cur.flags, indoor) : 0;
+    const guarded = stance === STANCE.guard && !MOVES[move].breaksGuard;
     if (!this.sendPvp(id, kind, wi)) return;
+    if (guarded || stance === STANCE.dodge) this.exposedTo.set(id, performance.now() + COUNTER_PVP_MS);
+    else this.exposedTo.delete(id);
     if (guarded) impactSfx(h, h.zone, MOVES[move].strength, true);
     else {
       impactSfx(h, h.zone, MOVES[move].strength);
@@ -684,7 +710,7 @@ export class BrawlGlue {
       const h = b.strikeMiss ? null : this.sweepNow(s, move, it.x, it.y, it.z, it.yaw, this.indoor.targets, wid);
       const rem = h ? (h.ref as { remote?: number }).remote : undefined;
       if (h && rem !== undefined) return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, true);
-      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft });
+      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft, counter: b.strikeCounter });
       if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
       this.commands.push({
         type: "brawl",
@@ -754,7 +780,7 @@ export class BrawlGlue {
           const run = Math.max(0, (Number.isFinite(p.vx) ? p.vx : 0) * fx + (Number.isFinite(p.vz) ? p.vz : 0) * fz);
           if (this.knock.meleeHitProps(p, { x: fx, z: fz }, reachOf(move), MOVES[move].push + run * 0.5, move)) this.stats.props++;
         }
-        const r = this.npcs.attack(b.strikeKind, p.x, p.z, yaw, b.strikeMiss, null, { move, sweep: h });
+        const r = this.npcs.attack(b.strikeKind, p.x, p.z, yaw, b.strikeMiss, null, { move, sweep: h, counter: b.strikeCounter });
         if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
         // blood only from the face (and never on kids): other blows report as a shove (src/player/crime.ts)
         const face = r.zone === "head" && r.victim?.kind !== "kid" && !r.blocked;

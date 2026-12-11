@@ -248,7 +248,8 @@ check(!!downSeen, "A sees B knocked down");
 check(heat > 0, `A's heat went up (${(heat ?? 0).toFixed(1)})`);
 await Promise.all([shot(B, "B"), shot(A, "A")]);
 
-// code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side.
+// code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side,
+// and B's answer inside the window is a counter on both screens.
 const placeB = async (d) => {
   await B.evaluate(
     ({ x, z, d }) => {
@@ -365,8 +366,46 @@ else {
   }
   const bState = await B.evaluate(() => ({ down: window.__levi.state.brawl.downT, blocks: window.__levi.state.brawl.blocks ?? 0 }));
   check(blocked > 0 && !(bState.down > 0), `B's guard blocked A's cross (blocks ${bState.blocks}, down ${bState.down})`);
-  await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
   await Promise.all([shot(B, "B_guard"), shot(A, "A_guard")]);
+  // counter: B, still guarding, blocks another cross and hits straight back inside the window. B's swing is a
+  // quicker counter, and A (who saw B's guard when its own blow landed) takes it as a counter
+  let countered = false;
+  for (let n = 0; n < 4 && !countered; n++) {
+    const before = await A.evaluate(() => window.__leviBrawl.stats.pvpCountered);
+    const answer = B.evaluate(
+      () =>
+        new Promise((done) => {
+          const L = window.__levi;
+          const b0 = L.state.brawl.blocks ?? 0;
+          const iv = setInterval(() => {
+            const b = L.state.brawl;
+            if ((b.blocks ?? 0) <= b0) return;
+            clearInterval(iv);
+            L.state.player.yaw = Math.PI;
+            L.commands.push({ type: "brawl", cmd: { a: "swing", kind: "punch" } });
+            setTimeout(() => done({ counter: !!L.state.brawl.swing?.counter, move: L.state.brawl.swing?.move ?? null }), 50);
+          }, 10);
+          setTimeout(() => {
+            clearInterval(iv);
+            done(null);
+          }, 3000);
+        }),
+    );
+    await A.evaluate(() => {
+      const L = window.__levi,
+        p = L.state.player;
+      p.yaw = 0;
+      p.vx = p.vz = 0;
+      L.commands.push({ type: "brawl", cmd: { a: "swing", kind: "punch", move: "cross" } });
+    });
+    const b = await answer;
+    if (!b) continue;
+    check(b.counter && b.move === "cross", `B's answer to the block is a counter cross (${JSON.stringify(b)})`);
+    countered = !!(await until(A, (k) => window.__leviBrawl.stats.pvpCountered > k, before, 3000));
+    await until(B, () => !window.__levi.state.brawl?.swing, null, 3000);
+  }
+  check(countered, "A takes B's answer as a counter");
+  await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
 }
 checkNoErrors("A", A);
 checkNoErrors("B", B);

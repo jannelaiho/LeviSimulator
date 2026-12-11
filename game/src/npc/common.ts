@@ -36,6 +36,12 @@ export interface FightState {
   nmove?: import("../combat/moves").MoveId | null;
   mt?: number;
   seenSwing?: number;
+  /** pressing the attack (else waiting at the ring, src/combat/tactics.ts); swings left in this flurry;
+   *  seconds before it may press in again; which way it sidesteps (+1 / -1) */
+  engaged?: boolean;
+  flurry?: number;
+  rest?: number;
+  circle?: number;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild";
 

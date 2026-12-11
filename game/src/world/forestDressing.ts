@@ -16,7 +16,6 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
-import { TOURS_ENABLED } from "../flags";
 import { tourKeepClear } from "../tours/sites";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
@@ -445,7 +444,7 @@ export class ForestDressing {
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
-    if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false;
+    if (tourKeepClear(x, z, r)) return false;
     if (sledOnSite(x, z, 8 + r)) return false;
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
     if (openYardHit(x, z, r + 0.3)) return false;

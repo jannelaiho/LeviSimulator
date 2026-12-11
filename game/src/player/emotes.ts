@@ -8,7 +8,6 @@
  */
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
-import { TOURS_ENABLED } from "../flags";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {
@@ -192,7 +191,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === PEE_EMOTE) return peePose(p, at);
   if (id === CUFF_EMOTE) return cuffPose(p, at);
   if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
-  if (TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)) return tourEmotePose(p, id, at);
+  if (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE) return tourEmotePose(p, id, at);
   const def = emoteDef(id);
   if (!def) return 14;
   switch (id) {
@@ -376,7 +375,7 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CUFF_EMOTE &&
       id !== CONGA_EMOTE &&
       id !== CONGA_HEAD_EMOTE &&
-      !(TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)))
+      !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (e) e.id = 0;
     return rate;

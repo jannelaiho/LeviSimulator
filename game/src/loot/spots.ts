@@ -11,7 +11,6 @@ import * as THREE from "three";
 import type { World } from "../types";
 import { iceField } from "../sim/iceField";
 import { heatSources } from "../world/heat";
-import { TOURS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
@@ -92,10 +91,8 @@ export function lootSpots(world: World): LootSpot[] {
   };
 
   const fires: [number, number][] = [];
-  if (TOURS_ENABLED) {
-    const t = tourSites(f);
-    fires.push([t.reindeer.kota.x, t.reindeer.kota.z], [t.safari.fire[0], t.safari.fire[1]]);
-  }
+  const t = tourSites(f);
+  fires.push([t.reindeer.kota.x, t.reindeer.kota.z], [t.safari.fire[0], t.safari.fire[1]]);
   if (XC_ENABLED) {
     const k = xcNet(f).kota;
     if (k) fires.push([k.x, k.z]);

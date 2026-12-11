@@ -21,7 +21,6 @@ import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { XC_ENABLED } from "../flags";
-import { TOURS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { tourLights } from "../tours/lights";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
@@ -207,7 +206,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   // after the shapes: a pole on a banked turn stands on the bank, not buried in it
   const pistes = new PisteExtras((x, z) => hf.heightAt(x, z) + (shapes ? shapes.bump(x, z) : 0), features, glow, lightSources);
   root.add(venueWindows.group);
-  if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear);
+  props.avoid.push(...tourSites(features).clear);
   if (tuikku) {
     props.avoid.push(...tuikku.clear);
     root.add(tuikku.group);
@@ -241,7 +240,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
-  if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
+  lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
   const extrasNear = (x: number, z: number, r: number): boolean => {

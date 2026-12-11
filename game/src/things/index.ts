@@ -32,7 +32,6 @@ import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
-import { TOURS_ENABLED } from "../flags";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
@@ -127,13 +126,11 @@ export class ThingsGlue {
       const k = xcNet(f).kota;
       if (k) registerHeat({ id: `xc:kota:${Math.round(k.x)}:${Math.round(k.z)}`, kind: "kota", x: k.x, z: k.z, r: 6, power: 1.2 });
     }
-    if (TOURS_ENABLED) {
-      const t = tourSites(f);
-      const [fx, fz] = t.safari.fire;
-      registerHeat({ id: "tour:laavu", kind: "laavu", x: fx, z: fz, r: 4.5, power: 1, flame: true });
-      const k = t.reindeer.kota;
-      registerHeat({ id: "tour:kota", kind: "kota", x: k.x, z: k.z, r: 5, power: 1 });
-    }
+    const t = tourSites(f);
+    const [fx, fz] = t.safari.fire;
+    registerHeat({ id: "tour:laavu", kind: "laavu", x: fx, z: fz, r: 4.5, power: 1, flame: true });
+    const k = t.reindeer.kota;
+    registerHeat({ id: "tour:kota", kind: "kota", x: k.x, z: k.z, r: 5, power: 1 });
   }
 
   private registerTubs(): void {

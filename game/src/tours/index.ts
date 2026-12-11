@@ -9,7 +9,7 @@
  *   pose(root, pos)       before avatar.update(): the avatar's height on the sled (no sinking into the snow)
  *   update(...)           every frame: props, animals, guides, waypoint, sounds
  *
- * Everything is gated by TOURS_ENABLED (src/flags.ts) at the call sites. The player stays in mode "walk"
+ * The player stays in mode "walk"
  * on the dog sled, in the sleigh and on the cargo sled (position pinned every tick, like the reindeer derby); on
  * the snowmobile safari they drive a normal sim vehicle. Other players see the pose through two wire-only emote
  * ids (pose.ts) and the view draws the sled / team / sleigh under them.

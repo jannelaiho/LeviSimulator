@@ -11,6 +11,7 @@ Usage:
 Run by the "Merge when ready" workflow when the "ready to merge" label is added. It works out
 the arguments for tools/merge-pr.sh from the pull request itself:
 - a draft pull request, or one that changes .github/workflows/, is refused;
+- a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
 - a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
 - any other change needs the ticked `npm run test:pr` box in the body and a posted review whose
@@ -64,6 +65,13 @@ branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 [ "$head_repo" = "$repo" ] || fail "only branches of $repo can be merged here"
+# Every pull request but Dependabot's links its issue, with the words tools/open-pr.sh writes: Closes #N, or
+# Related to #N when it does not complete it. merge-pr.sh closes the Closes/Fixes/Resolves ones.
+if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bot]' ]; then
+  printf '%s\n' "$pr_json" | jq -r '.body // ""' |
+    grep -Eiq '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[[:space:]]+#[0-9]+' ||
+    fail "the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue"
+fi
 
 docs_only=true
 for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do

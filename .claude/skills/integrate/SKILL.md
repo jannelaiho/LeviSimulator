@@ -83,8 +83,8 @@ Tick the `npm run test:pr` box in the description, mark the pull request ready f
 gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
 ```
 
-The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box and the
-commit trailers and agent authors against GitHub and fast-forwards `main` to the head. If the branch is
+The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box, a `Closes #N` (or `Related to #N`)
+line for the issue (Dependabot's pull requests excepted) and the commit trailers and agent authors against GitHub and fast-forwards `main` to the head. If the branch is
 behind `main`, it first rebases it, keeping each commit's author and the head's committer, checks that the
 patch is unchanged and pushes the rebased branch; a conflict or a changed patch is refused. It does not check that
 the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and

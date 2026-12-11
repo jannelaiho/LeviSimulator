@@ -167,7 +167,7 @@ PARODY = {
     "Old Mates": "Old Pals", "Subway": "Sabwei", "Boneless LEVI South Point": "Bonefull Levi South Point",
     "Pannukakkutalo": "Pannukakkutalli", "Hölmöla": "Hölmöländ", "Lift Après Ski & Night Club": "Hissi Après Ski & Night Club",
     "Sirkan Tähti": "Sirkan Tähdet", "Utsu": "Utsuu", "Hotel Levi Panorama": "Hotel Levi Panodraama",
-    "Levi Chalets 1": "Levi Chalets 1", "S-market": "Ä-market", "Pihvipirtti": "Pihvipörtti",
+    "Levi Chalets 1": "Levi Chalettes 1", "S-market": "Ä-market", "Pihvipirtti": "Pihvipörtti",
     "Ravintola Messi": "Ravintola Mässy", "Hotel Lost in Levi": "Hotel Lost in Lappi",
     "Lomakurun Keidas": "Lomakurun Keitaat", "Poron Bensis": "Porsaan Bensis",
 }

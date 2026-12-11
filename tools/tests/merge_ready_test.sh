@@ -21,8 +21,8 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api repos/upstream/project/pulls/42')
-    jq -n --argjson draft "$DRAFT" --arg body "$BODY" \
-      '{draft:$draft,body:$body,head:{ref:"feature",sha:"head",repo:{full_name:"upstream/project"}}}' ;;
+    jq -n --argjson draft "$DRAFT" --arg body "$BODY" --arg login "$LOGIN" \
+      '{draft:$draft,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:"upstream/project"}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -51,18 +51,24 @@ expect() {
   fi
 }
 
-export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false BODY='- [x] `npm run test:pr` passed on the head commit' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
+export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false LOGIN=jannelaiho BODY=$'Closes #7\n\n- [x] `npm run test:pr` passed on the head commit' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
 expect 0 '--reviewed-sha head --checks-passed --same-account-agent-review --confirm'
 DRAFT=true expect 2 'is a draft'
 FILE=.github/workflows/x.yml expect 2 'may not change workflows'
-BODY='- [ ] `npm run test:pr` passed' expect 2 'tick the'
+BODY=$'Closes #7\n- [ ] `npm run test:pr` passed' expect 2 'tick the'
+BODY='- [x] `npm run test:pr` passed on the head commit' expect 2 'links no issue'
+BODY=$'Fixes: #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
+BODY='- [x] `npm run test:pr` passed, see #7' expect 2 'links no issue'
+FILE=README.md BODY='' expect 2 'links no issue'
+BODY=$'Related to #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
+LOGIN='dependabot[bot]' BODY='- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
 VERDICT='blocking findings' expect 2 'latest review verdict'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
 EMAIL=noreply@anthropic.com expect 2 'authored or committed by an agent'
 COMMITTER=noreply@anthropic.com expect 2 'authored or committed by an agent'
 EMAIL=198982749+Copilot@users.noreply.github.com expect 2 'authored or committed by an agent'
 FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
-FILE=.claude/settings.json BODY='' expect 2 'tick the'
+FILE=.claude/settings.json BODY='Closes #7' expect 2 'tick the'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
-FILE=README.md BODY='' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
-printf '%s\n' 'PASS merge-when-ready refuses drafts, workflow changes, AI trailers, unticked checks, outsiders and blocking verdicts'
+FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
+printf '%s\n' 'PASS merge-when-ready refuses drafts, workflow changes, unlinked issues, AI trailers, unticked checks, outsiders and blocking verdicts'

@@ -71,7 +71,6 @@ ride-herds     low  ride-herds.mjs
 ridetch        low  ride-touch.mjs
 climb2-car     low  climb2-car.mjs
 clock          low  clock.mjs
-taxi-destinations low taxi-destinations.mjs
 police         low  police.mjs
 climb2-hop     low  climb2-hop.mjs
 touch          full touch.mjs

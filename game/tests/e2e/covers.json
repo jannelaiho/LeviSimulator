@@ -228,11 +228,7 @@
     },
     "meetup": {
       "script": "meetup.mjs",
-      "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts"]
-    },
-    "taxi-destinations": {
-      "script": "taxi-destinations.mjs",
-      "covers": ["game/src/player/phone.ts", "game/src/player/phoneTaxi.ts"]
+      "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts", "game/src/player/phoneTaxi.ts"]
     },
     "vehicle-visibility": {
       "script": "vehicle-visibility.mjs",

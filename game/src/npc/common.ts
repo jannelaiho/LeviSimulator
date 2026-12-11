@@ -37,10 +37,11 @@ export interface FightState {
   mt?: number;
   seenSwing?: number;
   /** pressing the attack (else waiting at the ring, src/combat/tactics.ts); swings left in this flurry;
-   *  seconds before it may press in again; which way it sidesteps (+1 / -1) */
+   *  seconds before it may press in again; seconds this turn has gone without a swing; which way it sidesteps */
   engaged?: boolean;
   flurry?: number;
   rest?: number;
+  idle?: number;
   circle?: number;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild";

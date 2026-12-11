@@ -17,6 +17,8 @@ export const FLURRY_EXTRA = 2;
 /** seconds an attacker that backed off waits before it may press in again */
 export const REST_MIN = 1.1;
 export const REST_EXTRA = 1;
+/** seconds an attacker may go without a swing (stuck behind a table, the player out of reach) before it gives up its turn */
+export const TURN_IDLE = 5;
 
 const RADIAL_MAX = 2.2;
 const SIDESTEP = 1.1;
@@ -45,6 +47,8 @@ export interface TurnState {
   engaged?: boolean;
   flurry?: number;
   rest?: number;
+  /** seconds this turn has gone without a swing */
+  idle?: number;
 }
 
 /** Whether an angry NPC that is not yet attacking may take a turn now. */
@@ -53,13 +57,21 @@ export function mayEngage(engaged: number, rest: number): boolean {
 }
 
 /**
- * Per frame for an angry NPC: count its rest down and take a free turn. Bouncers and ski patrol (law) always
+ * Per frame for an angry NPC: count its rest down, take a free turn, and give up a turn that has gone
+ * TURN_IDLE seconds without a swing. Bouncers and ski patrol (law) always
  * press in and hold no slot. Returns the number of NPCs attacking after this one.
  */
 export function takeTurn(f: TurnState, law: boolean, engaged: number, dt: number, rng: { next(): number }): number {
   if (f.rest) f.rest = Math.max(0, f.rest - dt);
-  if (f.engaged || !(law || mayEngage(engaged, f.rest ?? 0))) return engaged;
+  if (f.engaged) {
+    if (law || (f.idle = (f.idle ?? 0) + dt) < TURN_IDLE) return engaged;
+    f.engaged = false;
+    f.rest = REST_MIN + rng.next() * REST_EXTRA;
+    return Math.max(0, engaged - 1);
+  }
+  if (!(law || mayEngage(engaged, f.rest ?? 0))) return engaged;
   f.engaged = true;
+  f.idle = 0;
   f.flurry = FLURRY_MIN + Math.min(FLURRY_EXTRA - 1, Math.floor(rng.next() * FLURRY_EXTRA));
   return law ? engaged : engaged + 1;
 }
@@ -67,6 +79,7 @@ export function takeTurn(f: TurnState, law: boolean, engaged: number, dt: number
 /** After each swing an attacker throws: once its flurry is over it backs off and rests. Returns the new count. */
 export function swingDone(f: TurnState, law: boolean, engaged: number, rng: { next(): number }): number {
   if (law || !f.engaged) return engaged;
+  f.idle = 0;
   f.flurry = (f.flurry ?? 1) - 1;
   if (f.flurry > 0) return engaged;
   f.engaged = false;
@@ -81,7 +94,7 @@ export const COUNTER_SPEED = 0.72;
 /** A counter's damage and knock on an NPC; it also goes through the NPC's guard (they're still off balance). */
 export const COUNTER_DMG = 1.5;
 export const COUNTER_PUSH = 1.25;
-/** PvP: how long (ms) after your own blow is blocked or slipped a hit from that player counts as a counter
+/** PvP: how long (ms) after your own blow meets their guard a hit from that player counts as a counter
  *  (their window plus the wire delay), and the strength it lands with at least. */
 export const COUNTER_PVP_MS = 1600;
 export const COUNTER_PVP_STRENGTH = 2;

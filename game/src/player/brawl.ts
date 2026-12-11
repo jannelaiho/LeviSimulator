@@ -113,7 +113,7 @@ export class BrawlGlue {
   private soft = false;
   /** other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
   private warnedRemote = new Map<number, number>();
-  /** other players who blocked or slipped our last blow: id -> performance.now() ms until which their hit is a counter */
+  /** other players whose guard met our last blow: id -> performance.now() ms until which their hit is a counter */
   private exposedTo = new Map<number, number>();
   private hitSeen = -1;
   private swingRef: object | null = null;
@@ -663,9 +663,12 @@ export class BrawlGlue {
     const b = s.brawl!;
     const r = this.net!.remotes.map.get(id);
     const stance = r?.cur && !(r.cur.flags & 24576) ? moveCode(r.cur.flags, indoor) : 0;
+    const facing = !!r?.cur && fx * Math.sin(r.cur.yaw) + fz * Math.cos(r.cur.yaw) > 0.2;
     const guarded = stance === STANCE.guard && !MOVES[move].breaksGuard;
     if (!this.sendPvp(id, kind, wi)) return;
-    if (guarded || stance === STANCE.dodge) this.exposedTo.set(id, performance.now() + COUNTER_PVP_MS);
+    // only a guard counts: a dodge shows on the wire for longer than it slips blows, so seeing one proves nothing
+    // their guard only blocks what comes from in front (src/sim/brawl.ts getHit)
+    if (guarded && facing) this.exposedTo.set(id, performance.now() + COUNTER_PVP_MS);
     else this.exposedTo.delete(id);
     if (guarded) impactSfx(h, h.zone, MOVES[move].strength, true);
     else {

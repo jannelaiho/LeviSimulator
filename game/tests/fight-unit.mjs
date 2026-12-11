@@ -5,7 +5,7 @@ import { build } from "esbuild";
 const out = await build({
   stdin: {
     contents: `
-      export { MAX_ENGAGED, RING, COUNTER_T, COUNTER_SPEED, mayEngage, swingDone, takeTurn, waitVelocity } from "./src/combat/tactics.ts";
+      export { MAX_ENGAGED, RING, COUNTER_T, COUNTER_SPEED, mayEngage, swingDone, takeTurn, TURN_IDLE, waitVelocity } from "./src/combat/tactics.ts";
       export { applyBrawlCommand, stepBrawl, brawlState } from "./src/sim/brawl.ts";
       export { MOVES } from "./src/combat/moves.ts";
     `,
@@ -76,6 +76,26 @@ const check = (ok, name, extra = "") => {
   check(turns.size === 5, "attackers back off and every one gets a turn", `${turns.size} of 5`);
   check(swings > 10, "the attacks keep coming", `${swings} swings in 20 s`);
   check(law.engaged && lawSwings >= 15, "a bouncer always presses in and takes no one's slot", `${lawSwings} swings`);
+}
+
+// --- an attacker that can't reach the player (stuck behind a table) gives up its turn
+{
+  const rng = { next: () => 0.5 };
+  const stuck = {},
+    other = {},
+    third = {};
+  for (let t = 0; t < m.TURN_IDLE + 0.5; t += 0.1) {
+    // as src/npc/fight.ts: recount each frame; `other` keeps swinging, `stuck` never gets a swing in
+    let engaged = [stuck, other, third].filter((f) => f.engaged).length;
+    for (const f of [stuck, other, third]) engaged = m.takeTurn(f, false, engaged, 0.1, rng);
+    other.flurry = 99;
+    engaged = m.swingDone(other, false, engaged, rng);
+  }
+  check(!stuck.engaged && third.engaged, "a turn with no swing for TURN_IDLE seconds is handed on", `stuck ${stuck.engaged}, next ${third.engaged}`);
+  const bouncer = {};
+  m.takeTurn(bouncer, true, 0, 0, rng);
+  for (let t = 0; t < m.TURN_IDLE * 2; t += 0.1) m.takeTurn(bouncer, true, 0, 0.1, rng);
+  check(bouncer.engaged, "a bouncer never gives up");
 }
 
 // --- counter window in the sim

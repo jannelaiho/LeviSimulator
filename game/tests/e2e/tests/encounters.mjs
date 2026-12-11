@@ -79,12 +79,16 @@ try {
       await tp(who.x + fx * 1.2, who.z + fz * 1.2, Math.atan2(fx, fz));
       await until(P, (w) => Math.hypot(window.__levi.state.player.x - w.x, window.__levi.state.player.z - w.z) < 3, who, 5000);
       await simWait(P, 0.3);
+      // whoever force() picks is fine: the nearest suitable person may be someone beside the one walked up to
       const kind = await P.evaluate(() => {
         const E = window.__levi.encounters;
         E.cur = null;
-        return E.force(window.__levi.state) && E.cur.b === window.__encBody ? E.cur.kind : (E.cur = null);
+        return E.force(window.__levi.state) ? E.cur.kind : null;
       });
-      if (!kind) continue;
+      if (!kind) {
+        console.log(`  ${tag} try ${n + 1} (${who.role}): nobody near to ask`);
+        continue;
+      }
       const label = LABELS[kind];
       const shown = await until(P, (l) => (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " ").includes(l), label, 4000);
       if (!shown) {

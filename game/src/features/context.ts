@@ -22,6 +22,7 @@ import type { WorldClock } from "../net/worldClock";
 import type { Profiles } from "../profiles";
 import type { InteriorSystem } from "../interiors";
 import type { CrimeGlue } from "../player/crime";
+import type { ThrowGlue } from "../player/throwables";
 import type { EventSystem } from "../events";
 import type { QuestSystem } from "../quests";
 import type { ActionKeys } from "../player/actions";
@@ -47,6 +48,7 @@ export interface Handles {
   profiles: Profiles;
   interiors: InteriorSystem;
   crime: CrimeGlue;
+  throws: ThrowGlue;
   events: EventSystem;
   quests: QuestSystem;
   keys: ActionKeys;

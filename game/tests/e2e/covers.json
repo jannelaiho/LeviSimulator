@@ -331,7 +331,14 @@
     },
     "snowball": {
       "script": "snowball.mjs",
-      "covers": ["game/src/snowball/", "game/src/player/throwables.ts", "game/src/player/throwArc.ts", "game/src/player/actions.ts"]
+      "covers": [
+        "game/src/snowball/",
+        "game/src/player/throwables.ts",
+        "game/src/player/throwArc.ts",
+        "game/src/player/actions.ts",
+        "game/src/player/useItem.ts",
+        "game/src/player/useItem.feature.ts"
+      ]
     },
     "jump": {
       "script": "jump.mjs",

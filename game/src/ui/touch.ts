@@ -158,6 +158,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-ph .ic{width:24px;height:24px}
 .tc .b.tc-items{right:184px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
 .tc-items .ic{width:24px;height:24px}
+.tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
 /* the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
 .tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
 .tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,15,.25)}
@@ -1371,7 +1372,6 @@ function patchTexts(): void {
       ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
       ["Yellow button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
       ["Hands", "Tap: use what you hold · hold and slide: items and emotes"],
-      ["Items", "The bag button, top right: your items, phone and emotes"],
       ["Labels in the world", "Tap one to use that thing"],
       ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
       ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath"],

@@ -33,7 +33,6 @@ import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { TOURS_ENABLED } from "../flags";
-import { SLEDHILL_ENABLED } from "../flags";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
@@ -507,9 +506,7 @@ export class ThingsGlue {
         else {
           o.openMap();
           o.toast(
-            b.kind === "xcmap"
-              ? "Ladut (ski trails): the blue lines. You are the arrow."
-              : `Slope map: you are the arrow.${SLEDHILL_ENABLED ? " The sled hill is east of Lastenmaa." : ""}`,
+            b.kind === "xcmap" ? "Ladut (ski trails): the blue lines. You are the arrow." : `Slope map: you are the arrow. The sled hill is east of Lastenmaa.`,
             "info",
           );
         }

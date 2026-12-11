@@ -42,4 +42,4 @@ export const ENCOUNTERS_ENABLED: boolean = true;
 /** Video on phone calls: the other player through their selfie camera, and moving while on a call (src/voice/video.ts). */
 export const VIDEO_CALLS_ENABLED: boolean = true;
 /** Phone touch controls in a fixed thumb-arc grid, with the E text as a caption above it (src/ui/touchArc.ts). */
-export const TOUCH_ARC_ENABLED: boolean = false;
+export const TOUCH_ARC_ENABLED: boolean = true;

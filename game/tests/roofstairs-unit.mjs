@@ -56,7 +56,7 @@ export { SlopeJumps } from "./src/world/slopeJumps.ts";
 export { Props } from "./src/world/props.ts";
 export { setSolidSink } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
-export { XC_ENABLED, ROOFSTAIRS_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED } from "./src/flags.ts";
 export * as P from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { RoofStairsView, RANGE, RANGE_LOW } from "./src/roofstairs/view.ts";
@@ -85,7 +85,6 @@ const ok = (c, m) => {
 };
 
 {
-  ok(M.ROOFSTAIRS_ENABLED, "ROOFSTAIRS_ENABLED is on in src/flags.ts");
   const ids = Array.from({ length: 4000 }, (_, i) => `b${1000003 * i + 17}`);
   const share = ids.filter((id) => P.picked(id)).length / ids.length;
   ok(share > 0.35 && share < 0.45, `about ${P.SHARE}% of buildings are picked (${(share * 100).toFixed(1)}%)`);

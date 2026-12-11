@@ -9,7 +9,6 @@ import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
-import { ROOFSTAIRS_ENABLED } from "../flags";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 
@@ -693,7 +692,7 @@ export class Town {
       },
     });
     const infos: RoofInfo[] = [info];
-    if (ROOFSTAIRS_ENABLED && !this.sinking) this.roofInfo.set(bd.id, info);
+    if (!this.sinking) this.roofInfo.set(bd.id, info);
 
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
@@ -1103,7 +1102,7 @@ export class Town {
             const gz = ex.glaze.get(i);
             if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue;
             windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
-            if (ROOFSTAIRS_ENABLED && !this.sinking) {
+            if (!this.sinking) {
               let wl = this.windows.get(bd.id);
               if (!wl) this.windows.set(bd.id, (wl = []));
               wl.push(F.ax + F.ux * gx0, F.az + F.uz * gx0, F.ax + F.ux * gx1, F.az + F.uz * gx1, gy0, gy1);

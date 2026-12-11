@@ -58,7 +58,6 @@
     "sledhill": ["sledhill-run", "sledhill-tube", "sledhill-kids", "sledhill-flow", "sledhill-mp"],
     "ride": ["ride-basic", "ride-smart", "ride-ends", "ride-herds", "ridetch"],
     "climb": ["climb", "climb2-hop", "climb2-car", "climb2-top"],
-    "roofstairs": ["roofstairs", "climb", "climb2-hop", "climb2-car", "climb2-top", "sit", "molkky", "things"],
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
     "onewheel": ["tabwheel"],

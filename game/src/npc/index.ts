@@ -71,6 +71,7 @@ interface XcPlayerCollision {
   readonly remoteSpeed: Float32Array;
   remoteN: number;
   moving(out: Body[]): void;
+  owns(b: Body): boolean;
 }
 
 export class NpcSystem {

@@ -85,7 +85,6 @@ import { SnowballGlue } from "./snowball";
 import { FootKnock } from "./props/footKnock";
 import { Scores } from "./scores";
 import { ToursGlue } from "./tours";
-import { TOURS_ENABLED } from "./flags";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
 import { SledHill } from "./sledhill";
@@ -790,7 +789,7 @@ async function main(): Promise<void> {
                       : "arm"
                   : null,
           ride: !!ride.riding,
-          tour: tours?.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
+          tour: tours.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
           derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
           conga: conga.active,
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
@@ -859,24 +858,22 @@ async function main(): Promise<void> {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     clockOffset: () => worldClock.debugOffsetMs,
   });
-  const tours = TOURS_ENABLED
-    ? new ToursGlue({
-        scene,
-        world,
-        npcs,
-        net,
-        events,
-        avatar,
-        camera,
-        commands,
-        getState: () => state,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        lastShot: () => phone.lastShot,
-        closePhone: () => phone.close(),
-        choice,
-      })
-    : null;
-  if (tours) phone.toursApp = tours.phoneApp();
+  const tours = new ToursGlue({
+    scene,
+    world,
+    npcs,
+    net,
+    events,
+    avatar,
+    camera,
+    commands,
+    getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    lastShot: () => phone.lastShot,
+    closePhone: () => phone.close(),
+    choice,
+  });
+  phone.toursApp = tours.phoneApp();
   host.provide("tours", tours);
   const ride = new ReindeerRide({
     scene,
@@ -887,7 +884,7 @@ async function main(): Promise<void> {
     commands,
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () => !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+    busy: () => !!tours.riding || conga.active || !!state.shotski?.run || !!minigames.current,
     tours,
     print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz),
   });
@@ -905,7 +902,7 @@ async function main(): Promise<void> {
     commands,
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () => !!ride.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+    busy: () => !!ride.riding || !!tours.riding || conga.active || !!state.shotski?.run || !!minigames.current,
   });
   host.provide("sledHill", sledHill);
   const join = mountJoin({
@@ -933,7 +930,7 @@ async function main(): Promise<void> {
     busy: () =>
       minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
         ? "finish the game first"
-        : ride.riding || tours?.riding || sledHill.riding || join.bus.riding
+        : ride.riding || tours.riding || sledHill.riding || join.bus.riding
           ? "hop off first"
           : null,
   });
@@ -942,7 +939,7 @@ async function main(): Promise<void> {
   map.hopBusy = () =>
     minigames.current || conga.active || snowball.fight.joined
       ? "finish the game first"
-      : ride.riding || tours?.riding || sledHill.riding || join.bus.riding
+      : ride.riding || tours.riding || sledHill.riding || join.bus.riding
         ? "hop off first"
         : null;
   const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
@@ -994,8 +991,8 @@ async function main(): Promise<void> {
     closePhone: () => phone.close(),
     openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
     online: () => net.client.isOnline,
-    tourStart: tours ? (id) => tours.startOf(id) : null,
-    tourDesk: () => tours?.desk ?? null,
+    tourStart: (id) => tours.startOf(id),
+    tourDesk: () => tours.desk ?? null,
     ice: () => minigames.ice.hut,
     molkky: () => minigames.molkky.site,
     fightSpot: () => snowball.fight.spots[0] ?? null,
@@ -1266,13 +1263,13 @@ async function main(): Promise<void> {
         conga.steer(state, input);
         snowball.steer(input);
         crime.guns.steer(input);
-        tours?.steer(state, input);
+        tours.steer(state, input);
         ride.steer(state, input);
         join.steer(input);
         if (brushHeld()) input.brush = true;
         host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
-        tours?.tick(state, TICK);
+        tours.tick(state, TICK);
         events.step(state, TICK);
         ride.tick(state, TICK);
         footKnock?.tick(state, TICK);
@@ -1370,7 +1367,7 @@ async function main(): Promise<void> {
       avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0;
     }
     host.frame("pose", frameInfo);
-    tours?.pose(avatar.root, pos);
+    tours.pose(avatar.root, pos);
     ride.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
     sledHill.frame(avatar.root, pos, paused ? 0 : dt);
     host.frame("beforeAvatar", frameInfo);
@@ -1440,7 +1437,7 @@ async function main(): Promise<void> {
       }
     }
     markerCtx.hide = choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active;
-    tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
+    tours.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
     guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join.update(paused || !playing ? 0 : dt, state);

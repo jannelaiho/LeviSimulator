@@ -7,7 +7,6 @@ import { iceField } from "../sim/iceField";
 import { bareLook } from "../npc/look";
 import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { newPose } from "../npc/rig";
-import { newXcAnim, xcPose } from "../npc/xcAnim";
 import { applyEmote, congaPose } from "../player/emotes";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { skyNight } from "../drive/vehicleLook";
@@ -16,7 +15,6 @@ import { Particles, type EmitterSample } from "./particles";
 import { easeInOut, easeOut, lerp, smooth } from "./camera";
 import type { CardDef } from "./overlay";
 import { DogTeam, Reki, Sleigh } from "./tourcast";
-import { TOURS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "../tours/path";
 import { benchPose, mushPose, reinsPose } from "../tours/pose";
@@ -102,7 +100,6 @@ export class Stage {
   v = V();
   w = V();
   private o4 = [0, 0, 0, 0];
-  private xc = newXcAnim();
   private hf: { heightAt(x: number, z: number): number } | null;
 
   constructor(
@@ -122,12 +119,10 @@ export class Stage {
     this.deer = [new Deer(this.root, 1), new Deer(this.root, 0.92)];
     this.gear = new Gear(this.root, this.cast.hero.gear);
     this.holes = this.makeHoles();
-    if (TOURS_ENABLED) {
-      this.team = new DogTeam(this.root);
-      this.sleigh = new Sleigh(this.root);
-      this.reki = new Reki(this.root);
-      this.convoy = ["#b3262b", "#1f5fae", "#3f8f5a", "#2b2f38"].map((c) => new Car("snowmobile", c, this.root));
-    }
+    this.team = new DogTeam(this.root);
+    this.sleigh = new Sleigh(this.root);
+    this.reki = new Reki(this.root);
+    this.convoy = ["#b3262b", "#1f5fae", "#3f8f5a", "#2b2f38"].map((c) => new Car("snowmobile", c, this.root));
     const k = low ? 0.5 : 1;
     this.spray = this.addParts({
       count: Math.round(160 * k),
@@ -819,56 +814,8 @@ export class Stage {
       cue(s5 + (tumble0 - tau0) + 0.9, "thud", 0, 0.45);
     }
 
-    if (!TOURS_ENABLED) {
-      const dur = 3.0,
-        v = 5.6;
-      const kunto =
-        f.pistes.find((q) => q.type === "nordic" && /kuntorata/i.test(q.name ?? "")) ??
-        f.pistes.filter((q) => q.type === "nordic" && !q.area).sort((a, b) => b.points.length - a.points.length)[0];
-      const trail = new Path(kunto.points);
-      let s0 = trail.total * 0.62;
-      {
-        let bd = Infinity;
-        for (let s = trail.total * 0.3; s < trail.total * 0.85; s += 10) {
-          const a = trail.at(s),
-            b = trail.at(s + 25);
-          const d = Math.abs(Math.atan2(a[2], a[3]) - Math.atan2(b[2], b[3]));
-          const slope = Math.abs(this.gy(a[0], a[1]) - this.gy(b[0], b[1]));
-          if (d + slope * 0.1 < bd) {
-            bd = d + slope * 0.1;
-            s0 = s;
-          }
-        }
-      }
-      const look = hero;
-      add({
-        name: "xc",
-        dur,
-        tod: 15.3,
-        wx: WX({ snow: 0.35, cloud: 0.5, windX: 0.4 }),
-        run: (t) => {
-          const s = s0 + v * t;
-          const o = this.at(trail, s);
-          const x = o[0],
-            z = o[1],
-            yaw = yawOf(o[2], o[3]);
-          const y = this.gy(x, z);
-          const phase = (t / 0.72) % 1;
-          xcPose(p, this.xc, { tech: 3, phase, lean: 0, slopePitch: 0, speed: v, time: t, seed: 0.6, sink: 0, tired: 0.1 }, 10);
-          cast.add(x, y, z, yaw, p, look);
-          const c = this.at(trail, s + 6.5 - 1.2 * t);
-          const [rx, rz] = rightOf(c[2], c[3]);
-          const cp = V(c[0] + rx * 2.6, 0, c[1] + rz * 2.6);
-          cp.y = this.gy(cp.x, cp.z) + 1.25;
-          this.aim(cp, V(x, y + 1.0, z), 44);
-          return this.focus.set(x, y, z);
-        },
-      });
-      cue(T - dur, "wind", dur, 0.6);
-    }
-
-    const sites = TOURS_ENABLED ? tourSites(f) : null;
-    if (sites && this.team) {
+    const sites = tourSites(f);
+    if (this.team) {
       const team = this.team;
       const loop = sites.husky.loop;
       const P = this.pp;
@@ -995,7 +942,7 @@ export class Stage {
       cue(sh + tTip + uL, "thud", 0, 0.9);
       cue(sh + tTip + 0.6, "bark", 0, 1);
     }
-    if (sites && this.convoy.length) {
+    if (this.convoy.length) {
       const loop = sites.safari.loop;
       const dur = 3.0,
         v = 8.5,
@@ -1079,7 +1026,7 @@ export class Stage {
       cue(T - dur + 0.3, "engine", dur - 0.3, 0.5);
       cue(T - dur + 1.0, "whoop", 0, 0.8);
     }
-    if (sites && this.sleigh) {
+    if (this.sleigh) {
       const sleigh = this.sleigh;
       const loop = sites.reindeer.loop;
       const dur = 3.2,
@@ -1637,7 +1584,7 @@ export class Stage {
       village,
       club: { door, ox, oz, cx, cz },
     });
-    this.compose(TOURS_ENABLED ? PLAN : PLAN.filter((s) => s[0] !== "husky"));
+    this.compose(PLAN);
   }
 
   /**

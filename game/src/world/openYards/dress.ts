@@ -11,7 +11,6 @@ import { C } from "../mesh";
 import { rng } from "../util";
 import type { GrayImage } from "../grayPng";
 import { sledClear } from "../../sledhill/site";
-import { TOURS_ENABLED } from "../../flags";
 import { tourSites } from "../../tours/sites";
 import { addSeat } from "../seats";
 import { addThinPole } from "../thinSolids";
@@ -289,7 +288,7 @@ class Dresser {
     this.k = this.levelled(k);
     const ko: number[] = [...k.keepOut];
     ko.push(...sledClear());
-    if (TOURS_ENABLED) ko.push(...tourSites(k.f).clear);
+    ko.push(...tourSites(k.f).clear);
     ko.push(k.square[0], k.square[1], 52);
     const rs = reservedSpots({ f: k.f, q: k.q, heightAt: (x, z) => k.hf.heightAt(x, z), square: k.square });
     ko.push(...rs.circles);

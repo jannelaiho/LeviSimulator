@@ -11,7 +11,6 @@ type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import type { CrimeSpots } from "../player/crimeSpots";
 import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
-import { TOURS_ENABLED } from "../flags";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
@@ -101,7 +100,6 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry => ({
   when: hoursText(TOURS[id]),
   price: `€${TOURS[id].price}`,
   how: "Book in the Safaris app or at the kiosk, then follow the arrow.",
-  on: TOURS_ENABLED,
   at: (c) => c.tourSpot(id),
   open: (c) => hourOpen(TOURS[id], c.hour),
   done: (c) => !!c.s.tours?.done?.[id] || c.ach(`tour_${id}`),

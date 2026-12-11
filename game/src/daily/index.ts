@@ -28,7 +28,6 @@ import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
-import { TOURS_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 import { AchEngine, type Env } from "../achievements/engine";
@@ -48,7 +47,7 @@ const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before 
 
 /** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = {
-  tours: TOURS_ENABLED,
+  tours: true,
   scores: true,
   xc: XC_ENABLED,
   forest: FOREST_LIFE,

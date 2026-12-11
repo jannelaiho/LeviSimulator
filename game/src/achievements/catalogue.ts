@@ -8,7 +8,6 @@
  *
  * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
  */
-import { TOURS_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 
@@ -594,7 +593,7 @@ const DEFS: AchDef[] = [
     rw: [E, M],
   },
 
-  { id: "tour_husky", group: "Tours", name: "Mush!", desc: "Finish the husky safari.", m: "tour:husky", n: [1], pts: [5], rw: [E], on: TOURS_ENABLED },
+  { id: "tour_husky", group: "Tours", name: "Mush!", desc: "Finish the husky safari.", m: "tour:husky", n: [1], pts: [5], rw: [E] },
   {
     id: "tour_safari",
     group: "Tours",
@@ -604,7 +603,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [5],
     rw: [E],
-    on: TOURS_ENABLED,
   },
   {
     id: "tour_reindeer",
@@ -615,7 +613,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [5],
     rw: [E],
-    on: TOURS_ENABLED,
   },
   {
     id: "tour_aurora",
@@ -626,9 +623,8 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [5],
     rw: [E],
-    on: TOURS_ENABLED,
   },
-  { id: "tours_all", group: "Tours", name: "Brochure Completed", desc: "Do all four tours.", m: "tour_kinds", n: [4], pts: [25], rw: [X], on: TOURS_ENABLED },
+  { id: "tours_all", group: "Tours", name: "Brochure Completed", desc: "Do all four tours.", m: "tour_kinds", n: [4], pts: [25], rw: [X] },
   {
     id: "musher_fall",
     group: "Tours",
@@ -638,7 +634,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [10],
     rw: [M],
-    on: TOURS_ENABLED,
   },
   {
     id: "musher_fast",
@@ -649,7 +644,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [25],
     rw: [H],
-    on: TOURS_ENABLED,
   },
   {
     id: "killswitch",
@@ -660,7 +654,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [10],
     rw: [M],
-    on: TOURS_ENABLED,
   },
 
   { id: "cabinet", group: "Collecting", name: "Trophy Cabinet", desc: "Earn {n}.", m: "earned", n: [10, 30, 60], unit: "achievements", pts: T3, rw: [M, H, X] },

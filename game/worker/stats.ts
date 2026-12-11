@@ -39,6 +39,7 @@ import { parseEvents } from "../src/telemetry/engage";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
+export const STATS_EV_ROOM = "~ev";
 export const STATS_BUDGET_ROOM = "~voice-budget";
 const REPORT_MIN_MS = 60_000;
 const FORCED_MIN_MS = 1_000;
@@ -199,7 +200,7 @@ export async function statsAdd(storage: DurableObjectStorage, req: Request): Pro
   } catch {
     return new Response(null, { status: 400 });
   }
-  if (!r || typeof r.room !== "string" || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(r.room)) return new Response(null, { status: 400 });
+  if (!r || typeof r.room !== "string" || !(r.room === STATS_EV_ROOM || /^[a-z0-9][a-z0-9-]{0,31}$/.test(r.room))) return new Response(null, { status: 400 });
   // from here on only storage awaits: the input gate keeps this read-modify-write atomic
   const now = Date.now();
   const cur: Cur = (await storage.get<Cur>("cur")) ?? { hk: "", h: emptyAgg(), rooms: {} };
@@ -270,20 +271,30 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
 
 /**
  * POST /api/ev {"e":[names]}: the client's anonymous first-step and return counters (src/telemetry/engage.ts). Only
- * fixed names are kept, so the body can't carry anything else; it joins the ledger as feature counts under the
- * report room "ev", which holds no players. Always answers 204 so the page never sees a difference when stats are off.
+ * fixed names are kept, so the body can't carry anything else. Anyone can call it, so a request never costs a ledger
+ * write of its own: names are added up in this isolate and flushed as ONE report at most every EV_FLUSH_MS (the same
+ * "pending delta" idea as StatsPend), which bounds the cost whatever is sent. They join the ledger under the
+ * report room "~ev", which holds no players and which no player can pick (cleanRoom never makes a "~" name).
+ * What waits in an isolate that is then evicted is lost; these are counters, not records. Always answers 204 so the
+ * page never sees a difference when stats are off.
  */
+const EV_FLUSH_MS = 30_000;
+const EV_BODY_MAX = 512;
+let evPend: Record<string, number> = {};
+let evLast = 0;
+
 export async function statsEvent(req: Request, env: StatsEnv): Promise<Response> {
   const done = new Response(null, { status: 204 });
   if (!env.STATS_KEY || req.method !== "POST") return done;
   try {
-    const len = Number(req.headers.get("content-length") ?? 0);
-    if (len > 512) return done;
-    const keys = parseEvents(JSON.parse(await req.text()));
-    if (!keys.length) return done;
-    const f: Record<string, number> = {};
-    for (const k of keys) f[k] = 1;
-    const r: Report = { room: "ev", on: 0, pk: 0, a: { f } };
+    const text = await req.text();
+    if (text.length > EV_BODY_MAX) return done;
+    for (const k of parseEvents(JSON.parse(text))) evPend[k] = (evPend[k] ?? 0) + 1;
+    const now = Date.now();
+    if (now - evLast < EV_FLUSH_MS || !Object.keys(evPend).length) return done;
+    const r: Report = { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f: evPend } };
+    evPend = {};
+    evLast = now;
     const res = await env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM)).fetch("https://stats/stats-add", { method: "POST", body: JSON.stringify(r) });
     void res.body?.cancel().catch(() => {});
   } catch {

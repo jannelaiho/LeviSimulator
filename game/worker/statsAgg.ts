@@ -1,11 +1,13 @@
 /**
- * Pure aggregation for the owner stats dashboard (worker/stats.ts): no imports, no I/O, so the Node unit test
+ * Pure aggregation for the owner stats dashboard (worker/stats.ts): imports only the pure event-name list, no I/O, so the Node unit test
  * (tests/stats-unit.mjs) can load it directly. Everything here is an anonymous counter: no names, no IPs, no ids.
  */
 
+import { EVENT_KEYS } from "../src/telemetry/engage.ts";
+
 export const LEN_EDGES_MIN = [1, 5, 15, 30, 60, 120] as const;
 export const LEN_LABELS = ["<1m", "1–5m", "5–15m", "15–30m", "30–60m", "1–2h", "2h+"] as const;
-export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 96 };
+export const MAP_CAP: Record<"dev" | "gfx" | "ver" | "f", number> = { dev: 8, gfx: 8, ver: 12, f: 64 };
 export const ROOM_STALE_MS = 15 * 60_000;
 export const HOURS_KEEP = 14 * 24;
 export const DAYS_KEEP = 90;
@@ -36,7 +38,8 @@ export function lenBucket(ms: number): number {
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, 1e9) : 0);
 
 export function bump(m: Record<string, number>, k: string, n: number, cap: number): void {
-  if (!(k in m) && Object.keys(m).length >= cap) k = "other";
+  // the fixed engagement names never fall into "other" because clients chose the free-form keys first
+  if (!(k in m) && !EVENT_KEYS.includes(k) && Object.keys(m).length >= cap) k = "other";
   m[k] = (m[k] ?? 0) + n;
 }
 

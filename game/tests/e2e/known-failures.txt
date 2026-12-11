@@ -18,7 +18,6 @@ climb2-top   #312  software ^riding on the bus top$
 climb2-car   #312  software ^carried along on the moving roof
 climb2-car   #312  software ^shoved off the roof while down: a fall from the top
 climb2-car   #312  software ^a hard turn at speed throws you off
-timescale    #312  software ^(back at )?time scale 1:? the sim keeps real time
 shotski      #378  software ^watchdog: test still running after
 shotski      #378  software ^exception: [a-zA-Z.]+: Target crashed
 shotski      #378  software ^walked into the bar \(v0\)$

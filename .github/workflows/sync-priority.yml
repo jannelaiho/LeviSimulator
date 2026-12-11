@@ -1,7 +1,7 @@
 name: Sync issue priority to the board
 
 # An issue's "priority: urgent|high|medium|low" label is the source of truth, since every agent and script can set
-# it; this copies it into the issue's own Priority field, which the board shows.
+# it; this copies it into the issue's own Priority field and into the board's Priority column.
 on:
   issues:
     types: [labeled, unlabeled]
@@ -66,3 +66,112 @@ jobs:
             exit 1
           }
           echo "Set the issue's Priority to $set_to."
+      - name: Set the board's Priority field
+        env:
+          # The built-in Actions token cannot edit a project owned by a user account.
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          LABEL_TOKEN: ${{ github.token }}
+          PROJECT_OWNER: jannelaiho
+          PROJECT_NUMBER: "1"
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          ISSUE_ID: ${{ github.event.issue.node_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The PROJECT_TOKEN secret is not set, so the board was not updated."
+            exit 1
+          fi
+
+          # Read the labels now rather than from the event, so the last of several quick changes wins.
+          priority=$(GH_TOKEN=$LABEL_TOKEN gh api "repos/$REPO/issues/$ISSUE/labels" \
+            --jq '[.[].name | select(startswith("priority:")) | sub("^priority: *"; "")] | last // ""')
+
+          project=$(gh api graphql -f owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" -f query='
+            query($owner: String!, $number: Int!) {
+              user(login: $owner) {
+                projectV2(number: $number) {
+                  id
+                  fields(first: 50) {
+                    nodes {
+                      __typename
+                      ... on ProjectV2FieldCommon { id name dataType }
+                      ... on ProjectV2SingleSelectField { options { id name } }
+                    }
+                  }
+                }
+              }
+            }')
+          # field(name:) returned a Priority field with no options although the board shows them, so list every
+          # field and keep the single-select one named Priority that has the most options.
+          all_fields=$(jq -c '[.data.user.projectV2.fields.nodes[]? | {name, type: (.dataType // .__typename), options: ((.options // []) | length)}]' <<<"$project")
+          echo "Board fields: $all_fields"
+          project=$(jq '.data.user.projectV2.field = ([.data.user.projectV2.fields.nodes[]?
+            | select(.__typename == "ProjectV2SingleSelectField" and ((.name // "") | ascii_downcase) == "priority")]
+            | sort_by(.options | length) | last)' <<<"$project")
+          project_id=$(jq -r '.data.user.projectV2.id' <<<"$project")
+          field_id=$(jq -r '.data.user.projectV2.field.id // ""' <<<"$project")
+          if [ -z "$field_id" ]; then
+            echo "::error::The board has no single-select Priority field. Add one with the options Urgent, High, Medium and Low."
+            exit 1
+          fi
+          option_id=""
+          if [ -n "$priority" ]; then
+            # Option names may carry emoji, a P0-P3 number or extra words ("🔴 P0 Urgent", "P2", "Medium priority"),
+            # so match the label word or its P-number on letters and digits only.
+            option_id=$(jq -r --arg p "$priority" '
+              ($p | ascii_downcase) as $w
+              | ({"urgent": "p0", "high": "p1", "medium": "p2", "low": "p3"}[$w]) as $alias
+              | [.data.user.projectV2.field.options[]?
+                 | (.name | ascii_downcase | gsub("[^a-z0-9]"; "")) as $n
+                 | select($n == $alias or ($n | contains($w)))
+                 | {id, exact: ($n == $w or $n == $alias)}]
+              # An exact name wins over one that only contains the word ("High" before "Very high").
+              | (map(select(.exact)) + .) | first.id // ""' <<<"$project")
+            if [ -z "$option_id" ]; then
+              names=$(jq -r '[.data.user.projectV2.field.options[]?.name] | map("\"" + . + "\"") | join(", ")' <<<"$project")
+              echo "::error::The board's Priority field has no option matching \"$priority\". Its options are: ${names:-none}. Board fields: $all_fields. Rename one to Urgent, High, Medium or Low."
+              exit 1
+            fi
+          fi
+
+          # A token without the repo scope cannot see an issue in a private repository.
+          if ! issue=$(gh api graphql -f issue="$ISSUE_ID" -f query='
+            query($issue: ID!) {
+              node(id: $issue) {
+                ... on Issue { projectItems(first: 20) { nodes { id project { id } } } }
+              }
+            }'); then
+            echo "::error::PROJECT_TOKEN cannot read this issue. While the repository is private, the token needs the repo scope as well as project."
+            exit 1
+          fi
+          item_id=$(jq -r --arg p "$project_id" '.data.node.projectItems.nodes[] | select(.project.id == $p) | .id' <<<"$issue")
+
+          if [ -z "$option_id" ]; then
+            if [ -n "$item_id" ]; then
+              gh api graphql -f project="$project_id" -f item="$item_id" -f field="$field_id" -f query='
+                mutation($project: ID!, $item: ID!, $field: ID!) {
+                  clearProjectV2ItemFieldValue(input: { projectId: $project, itemId: $item, fieldId: $field }) {
+                    projectV2Item { id }
+                  }
+                }' > /dev/null
+            fi
+            echo "No priority label; cleared the board's Priority."
+            exit 0
+          fi
+
+          if [ -z "$item_id" ]; then
+            item_id=$(gh api graphql -f project="$project_id" -f issue="$ISSUE_ID" -f query='
+              mutation($project: ID!, $issue: ID!) {
+                addProjectV2ItemById(input: { projectId: $project, contentId: $issue }) { item { id } }
+              }' --jq '.data.addProjectV2ItemById.item.id')
+          fi
+
+          gh api graphql -f project="$project_id" -f item="$item_id" -f field="$field_id" -f option="$option_id" -f query='
+            mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+              updateProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $item, fieldId: $field,
+                value: { singleSelectOptionId: $option }
+              }) { projectV2Item { id } }
+            }' > /dev/null
+          echo "Set the board's Priority to $priority."

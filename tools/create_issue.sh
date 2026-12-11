@@ -9,7 +9,7 @@ Usage:
   tools/create_issue.sh --confirm --type Bug|Feature|Task --priority urgent|high|medium|low --title TITLE
                         [--body TEXT | --body-file PATH] [--project OWNER/NUMBER]
 
---priority adds the matching "priority: ..." label; a workflow copies it into the issue's Priority field.
+--priority adds the matching "priority: ..." label; a workflow copies it into the issue's and the board's Priority fields.
 
 --project adds the issue to that GitHub Project; its configured workflows manage Status.
 EOF

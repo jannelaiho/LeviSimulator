@@ -289,7 +289,7 @@ async function main(): Promise<void> {
     if (!loaded) {
       hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" });
       hud.toast({
-        text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (O) → SkiBuddy delivers.",
+        text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.",
         kind: "good",
         after: true,
       });

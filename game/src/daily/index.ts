@@ -224,7 +224,7 @@ export class Daily {
     if (cur && !cur.told) {
       cur.told = true;
       this.dirty = true;
-      this.o.hud.toast({ text: "Today's three challenges are up. Phone (O) → Achievements.", kind: "info", after: true });
+      this.o.hud.toast({ text: "Today's three challenges are up. Phone (P) → Achievements.", kind: "info", after: true });
     }
     const fresh = state !== this.st;
     this.st = state;

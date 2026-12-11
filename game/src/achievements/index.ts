@@ -178,7 +178,7 @@ export class Achievements {
       const got = e.evaluate(true);
       c.init = true;
       this.granted(got, ch.id);
-      if (got.length) this.o.hud.toast({ text: `★ ${got.length} achievement${got.length > 1 ? "s" : ""} on record. Phone (O) → Achievements.`, kind: "good" });
+      if (got.length) this.o.hud.toast({ text: `★ ${got.length} achievement${got.length > 1 ? "s" : ""} on record. Phone (P) → Achievements.`, kind: "good" });
       this.store.touch();
       this.store.flush();
       return this.tick(dt);

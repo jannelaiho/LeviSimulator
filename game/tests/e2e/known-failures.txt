@@ -16,8 +16,6 @@
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
 touch        #336  software ^mounted layout$
 touch        #336  software ^GALLOP and JUMP shown$
-touch        #366  software ^karaoke pad:
-touch        #366  software ^exception: Error: no Flee button
 things       #318  software ^prompt at the ATM \(""\)$
 things       #318  software ^E opens the ATM wheel$
 things       #318  software ^withdraw €200 \(−€2 fee\): money 2500 → 

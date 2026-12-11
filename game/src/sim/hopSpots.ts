@@ -4,8 +4,9 @@
  * ground: clear of buildings, poles and the things placed after the world loaded (rental huts, the season's
  * decorations, src/world/takenSpots.ts). Ids are stable; the big map draws the same list.
  */
-import { XC_ENABLED } from "../flags";
+import { TUIKKU_ENABLED, XC_ENABLED } from "../flags";
 import { spotTaken } from "../world/takenSpots";
+import { TUIKKU_NAME } from "../world/tuikkuPlan";
 import type { WorldFeatures } from "../types";
 import type { SimWorld, Vec3 } from "./types";
 import { xcNet } from "./xcTrack";
@@ -46,6 +47,9 @@ const TOPS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480533", "suntop", "Sunny Express top", "The south slopes"],
 ];
 
+// The top section of Levi Black, the World Cup slalom slope; its first point is the start.
+const WORLD_CUP = "piste1222956566";
+
 export function hotspotsOf(
   f: WorldFeatures,
   square: At,
@@ -69,6 +73,20 @@ export function hotspotsOf(
     const top = pts[pts.length - 1],
       bottom = pts[0];
     add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - bottom[0], top[1] - bottom[1]));
+  }
+  const fell = TUIKKU_ENABLED ? f.venues.find((v) => v.name === TUIKKU_NAME) : undefined;
+  if (fell) add("tuikku", fell.name, "The fell restaurant and its sun terrace", { x: fell.door[0], z: fell.door[1] });
+  const wc = f.pistes.find((p) => p.id === WORLD_CUP)?.points;
+  if (wc && wc.length >= 2) {
+    const start = wc[0],
+      end = wc[wc.length - 1];
+    add(
+      "worldcup",
+      "World Cup start",
+      "The top of Levi Black, the slalom slope",
+      { x: start[0], z: start[1] },
+      Math.atan2(start[0] - end[0], start[1] - end[1]),
+    );
   }
   return out;
 }

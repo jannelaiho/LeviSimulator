@@ -95,6 +95,10 @@ export class LiftRiders {
     return this.boarding?.drawn ?? 0;
   }
 
+  get boardedCount(): number {
+    return this.boarding?.boarded ?? 0;
+  }
+
   get carrierSets(): number {
     return this.sets.length;
   }

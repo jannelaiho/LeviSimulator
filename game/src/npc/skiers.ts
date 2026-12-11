@@ -1370,8 +1370,9 @@ export class Skiers {
     for (const [k, q] of this.queues) {
       if (!k.startsWith(liftId + "|")) continue;
       while (out.length < n && q.length) {
-        let at = 0;
-        for (let i = 1; i < q.length; i++) if (back(q[i]) < back(q[at])) at = i;
+        let at = -1;
+        for (let i = 0; i < q.length; i++) if (!q[i].fight && (at < 0 || back(q[i]) < back(q[at]))) at = i;
+        if (at < 0) break;
         const [m] = q.splice(at, 1);
         out.push({ x: m.x, z: m.z, look: m.look, seed: m.seed, board: m.board });
       }
@@ -1394,7 +1395,7 @@ export class Skiers {
     const dt = Math.min(0.1, Math.max(0, c.dt));
     for (const [k, q] of this.queues) {
       for (const m of q) {
-        if (m.tx === undefined || m.tz === undefined) continue;
+        if (m.tx === undefined || m.tz === undefined || m.fight) continue;
         const dx = m.tx - m.x,
           dz = m.tz - m.z;
         const d = Math.hypot(dx, dz);

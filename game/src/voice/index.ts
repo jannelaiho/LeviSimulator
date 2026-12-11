@@ -520,6 +520,8 @@ export class VoiceSystem {
     this.icons.update(now);
     const on = this.settings.on && this.status !== "off";
     if (!on) return;
+    // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
+    if (this.touchTalk && (!this.o.active() || this.covered)) this.touchTalk = false;
     if (!this.o.active()) {
       if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.talkingNow = false;

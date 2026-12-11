@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { at, distToPolyline, nearestDir, type SlopeJumps } from "./slopeJumps";
+import { at as pointAlong, distToPolyline, nearestDir, type SlopeJumps } from "./slopeJumps";
 import { polylineLength } from "./util";
 
 export interface Rollers {
@@ -50,10 +50,10 @@ const STATION = 140;
 const SCAN = 15;
 const MAX_SHAPES = 220;
 /** berm cross-section, metres out from the centreline: wall from U0 to U1, flat top to U2, back down by U3 */
-const U0 = 10;
-const U1 = 17;
-const U2 = 20;
-const U3 = 25.5;
+const U0 = 9;
+const U1 = 16;
+const U2 = 17;
+const U3 = 22;
 /** metres at each end of a berm over which it grows from nothing */
 const BERM_FADE = 12;
 const BERM_HALF = 25;
@@ -140,8 +140,10 @@ export class SlopeShapes {
       return true;
     };
 
+    // only downhill runs get shapes: trees stand back 22.5 m from those (trees.ts) but only 7 m from a snow park line,
+    // and a berm reaches U3 out
     const runs = allRuns
-      .filter((p) => p.id !== EVENT_PISTE && p.difficulty !== "novice")
+      .filter((p) => p.type === "downhill" && p.id !== EVENT_PISTE && p.difficulty !== "novice")
       .map((p) => ({ p, len: polylineLength(p.points) }))
       .filter((r) => r.len > 200)
       .sort((a, b) => b.len - a.len);
@@ -187,9 +189,9 @@ export class SlopeShapes {
     awayFromEnds: (x: number, z: number) => boolean,
     own: Pt[],
   ): Berm | null {
-    const a = at(pts, s - 25),
-      b = at(pts, s),
-      c = at(pts, s + 25);
+    const a = pointAlong(pts, s - 25),
+      b = pointAlong(pts, s),
+      c = pointAlong(pts, s + 25);
     const d1x = b[0] - a[0],
       d1z = b[1] - a[1],
       d2x = c[0] - b[0],
@@ -197,14 +199,15 @@ export class SlopeShapes {
     const turn = Math.atan2(d1x * d2z - d1z * d2x, d1x * d2x + d1z * d2z);
     if (Math.abs(turn) < 0.25 || Math.abs(turn) > 1.2) return null;
     const drop =
-      this.hf.heightAt(at(pts, s - BERM_HALF)[0], at(pts, s - BERM_HALF)[1]) - this.hf.heightAt(at(pts, s + BERM_HALF)[0], at(pts, s + BERM_HALF)[1]);
+      this.hf.heightAt(pointAlong(pts, s - BERM_HALF)[0], pointAlong(pts, s - BERM_HALF)[1]) -
+      this.hf.heightAt(pointAlong(pts, s + BERM_HALF)[0], pointAlong(pts, s + BERM_HALF)[1]);
     if (drop < 4 || drop > 30) return null;
     if (!awayFromEnds(b[0], b[1])) return null;
     const n = Math.round((2 * BERM_HALF) / BERM_STEP) + 1;
     let xs = new Float64Array(n),
       zs = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const q = at(pts, s - BERM_HALF + i * BERM_STEP);
+      const q = pointAlong(pts, s - BERM_HALF + i * BERM_STEP);
       xs[i] = q[0];
       zs[i] = q[1];
     }
@@ -252,9 +255,9 @@ export class SlopeShapes {
     own: Pt[],
   ): Rollers | null {
     const len = ROLLER_N * ROLLER_P;
-    const a = at(pts, s - 20),
-      b = at(pts, s),
-      c = at(pts, s + len + 5);
+    const a = pointAlong(pts, s - 20),
+      b = pointAlong(pts, s),
+      c = pointAlong(pts, s + len + 5);
     const ux = b[0] - a[0],
       uz = b[1] - a[1],
       ul = Math.hypot(ux, uz) || 1;
@@ -336,7 +339,7 @@ export class SlopeShapes {
       if (sh.kind === "rollers") {
         const len = sh.n * sh.P,
           hw = sh.W / 2,
-          NA = sh.n * 10,
+          NA = sh.n * 8,
           NL = 8;
         grid(
           NA,

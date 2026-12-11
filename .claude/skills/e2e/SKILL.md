@@ -113,12 +113,18 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
    - Passed alone (`flaky: <name>`): report it as flaky with its first run's output from `<test>.try1.log`; it gets
      fixed in its own pull request. Do not run it again to prove it, and do not add sleeps, retries or wider
      timeouts to make it pass.
-5. **Read the nightly baseline of `main`, do not run `main`.** After a failed run, `tools/run-e2e.sh` prints an
+5. **Read the baseline of `main`, do not run `main`.** After a failed run, `tools/run-e2e.sh` prints an
    `e2e baseline:` block from the `e2e-baseline` branch: for each failed test, whether every failed check also fails
    on `main` ("not caused by this branch"), none does, or only some do (it lists the new ones). A failure `main`
    has too is not yours: report it with the baseline's commit, and if it is not listed yet, file the issue and add
    the entry as below. To read it by hand: `gh api -H 'Accept: application/vnd.github.raw'
    'repos/jannelaiho/LeviSimulator/contents/main.json?ref=e2e-baseline'` (or `runs/<sha>.json`).
+   Baselines are recorded only on demand, to save Actions minutes. When there is none, or the failing test's
+   checks are not in it, start one for the current `main` (it prints the command):
+   `gh api -X POST repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/dispatches -f ref=main`.
+   It takes about half an hour and skips a commit that has one. Carry on with other work and run
+   `node tests/e2e/baseline.mjs compare <out>` from `game/` once `runs/<sha>.json` exists. Do not start it again
+   while one is running (`gh api 'repos/jannelaiho/LeviSimulator/actions/workflows/e2e-baseline.yml/runs?status=in_progress'`).
 6. Only when the failing test is not in the baseline and its failure cannot be caused by your change (it is in a
    test and code your change does not touch), run that one test against a build of `main` in a worktree. If `main` fails the same way,
    file an issue (`tools/create_issue.sh`, type Bug) and add the failing checks to `known-failures.txt` in a

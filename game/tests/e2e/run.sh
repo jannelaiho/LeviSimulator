@@ -88,6 +88,7 @@ touch          full touch.mjs
 control-hints  low  control-hints.mjs
 title-intro    full title-intro.mjs
 title-hotel    full title-hotel.mjs
+webcams        low  webcams.mjs
 hunt           low  hunt.mjs
 molkky         full molkky.mjs
 snowball       full snowball.mjs

@@ -60,6 +60,7 @@ The real files are the best examples: `src/player/bear.feature.ts` (publishes a 
 | `ctx.onTick("beforeStep", fn)` | Work on each fixed simulation step, right before `step()`. |
 | `ctx.onPromptOverride(fn)` | Replace the whole prompt line while `fn` returns text. |
 | `ctx.onPisteName(fn)` | The trail name on the HUD when the player is on no downhill piste. |
+| `ctx.onWorldLive(fn)` | While `fn` returns true off-trip (the title screen), the NPCs keep moving. |
 | `ctx.debug(name, value)` / `ctx.debugGlobal("__leviX", value)` | Debug handles for tests, published only in dev builds and with `?debug`. |
 | `ctx.onDispose(fn)` | Undo listeners and scene objects. The game does not tear down today; tests can. |
 

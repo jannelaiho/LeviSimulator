@@ -1,0 +1,126 @@
+// Slope webcams: a page that does not play watches the village and the slopes from the title. A player is online at
+// the front slope; the watcher opens the webcams with C, sees that player on the Eturinne camera (and the count in
+// its list), and the player never hears of the watcher. Every camera stands above the ground, the NPCs move while
+// watching, number keys and the arrows switch cameras, Esc goes back to the title as it was, and the same page then
+// plays normally and is seen by the other player.
+import { chromium } from "playwright";
+import {
+  BASE,
+  GPU_ARGS,
+  boot,
+  check,
+  checkNoErrors,
+  exception,
+  finish,
+  neutralQuery,
+  shot,
+  skipFlagOff,
+  startNew,
+  skipIntro,
+  until,
+  waitTitle,
+  watchErrors,
+} from "../lib.mjs";
+
+const browser = await chromium.launch({ args: GPU_ARGS });
+try {
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxW = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const W = watchErrors(await ctxW.newPage());
+  await W.goto(`${BASE}/?debug${neutralQuery()}`);
+  await waitTitle(W);
+  if (!(await W.evaluate(() => !!window.__levi?.webcams))) await skipFlagOff(browser, "webcams");
+
+  const A = watchErrors(await ctxA.newPage());
+  await boot(A, { online: true });
+  const front = await W.evaluate(() => window.__levi.webcams.d.cams.find((c) => c.id === "front").at);
+  await A.evaluate(([x, , z]) => window.__levi.commands.push({ type: "teleport", x, z }), front);
+
+  // a fresh page has no character: the link sits under "Create character"
+  check(await W.isVisible(".pf-x"), "the title offers Watch the slope webcams");
+  await shot(W, "0_title");
+  const before = await W.evaluate(() => {
+    const p = window.__levi.state.player;
+    return { x: p.x, z: p.z, status: window.__leviNet.client.status };
+  });
+  await W.keyboard.press("KeyC");
+  check(
+    !!(await until(W, () => document.querySelector(".webcam.show") && !document.querySelector(".title.show"), null, 10000)),
+    "C opens the webcams and the title steps aside",
+  );
+  check(!!(await until(W, () => window.__leviNet.watching && window.__leviNet.client.isOnline, null, 20000)), "the watcher is connected to the room");
+
+  const cams = await W.evaluate(() =>
+    window.__levi.webcams.d.cams.map((c) => ({ id: c.id, eye: c.eye, ground: window.__levi.world.heightAt(c.eye[0], c.eye[2]) })),
+  );
+  check(cams.length >= 8 && new Set(cams.map((c) => c.id)).size === cams.length, `${cams.length} cameras with distinct ids`);
+  const low = cams.filter((c) => !(c.eye[1] > c.ground + 4));
+  check(!low.length, `every camera stands on its pole above the ground (${low.map((c) => c.id).join(", ") || "all"})`);
+
+  // the watcher sees the player at the front slope; the player sees nobody new
+  check(!!(await until(W, () => [...window.__leviNet.remotes.map.values()].some((r) => r.cur), null, 20000)), "the watcher sees the player online");
+  await W.keyboard.press(`Digit${cams.findIndex((c) => c.id === "front") + 1}`);
+  check(
+    !!(await until(W, () => /1 player here/.test(document.querySelector(".wc-name small")?.textContent ?? ""), null, 15000)),
+    "Eturinne says one player is there now",
+  );
+  check(await W.evaluate(() => !window.__levi.webcams.auto), "picking a camera turns Auto off");
+  await shot(W, "1_front");
+  const aSees = await A.evaluate(() => ({ n: window.__leviNet.remotes.map.size, count: window.__leviNet.playerCount }));
+  check(aSees.n === 0 && aSees.count === 1, `the player is not told about the watcher (remotes ${aSees.n}, online ${aSees.count})`);
+
+  // the camera is on its pole, the avatar is hidden, and the NPCs live on
+  const view = await W.evaluate(() => {
+    const L = window.__levi,
+      c = L.webcams.d.cams[L.webcams.index];
+    return {
+      d: Math.hypot(L.camera.position.x - c.eye[0], L.camera.position.y - c.eye[1], L.camera.position.z - c.eye[2]),
+      avatar: L.avatar.root.visible,
+      t: L.npcs.time,
+    };
+  });
+  check(view.d < 0.01 && !view.avatar, `the picture comes from the camera (${view.d.toFixed(3)} m off) and the avatar is hidden`);
+  check(!!(await until(W, (t) => window.__levi.npcs.time > t + 1, view.t, 15000)), "the NPCs keep moving while watching");
+
+  await W.keyboard.press("KeyC");
+  check(await W.isVisible(".wc-list"), "C shows the camera list");
+  const listed = await W.evaluate(() => [...document.querySelectorAll(".wc-list button")].map((b) => b.querySelector("em").textContent));
+  check(listed.filter(Boolean).length >= 1, `the list shows where the players are (${listed.join("|")})`);
+  await shot(W, "2_list");
+  await W.keyboard.press("Escape");
+  check(!(await W.isVisible(".wc-list")) && (await W.isVisible(".webcam")), "Esc closes the list first");
+
+  for (let i = 0; i < cams.length; i++) {
+    await W.keyboard.press(`Digit${(i + 1) % 10}`);
+    const on = await W.evaluate(() => window.__levi.webcams.index);
+    check(on === i, `key ${(i + 1) % 10} shows ${cams[i].id}`);
+    await W.waitForTimeout(400);
+    await shot(W, `cam_${i + 1}_${cams[i].id}`);
+  }
+  await W.keyboard.press("ArrowRight");
+  check((await W.evaluate(() => window.__levi.webcams.index)) === 0, "→ wraps around to the first camera");
+  await W.click("[data-w=auto]");
+  check(await W.evaluate(() => window.__levi.webcams.auto), "the Auto button turns cycling back on");
+
+  await W.keyboard.press("Escape");
+  check(
+    !!(await until(W, () => !!document.querySelector(".title.show") && !document.querySelector(".webcam.show"), null, 10000)),
+    "Esc goes back to the title",
+  );
+  const after = await W.evaluate(() => {
+    const p = window.__levi.state.player;
+    return { x: p.x, z: p.z, watching: window.__leviNet.watching, status: window.__leviNet.client.status, avatar: window.__levi.avatar.root.visible };
+  });
+  check(after.x === before.x && after.z === before.z && after.avatar, "the title's view is back as it was");
+  check(!after.watching && after.status !== "online", `the watcher left the room (${after.status})`);
+
+  // the same page now plays: it joins as a player and the other player sees it
+  await startNew(W);
+  check(await skipIntro(W), "the watcher can start a trip afterwards");
+  check(!!(await until(A, () => window.__leviNet.remotes.map.size === 1, null, 30000)), "the player sees the former watcher arrive");
+  checkNoErrors("watcher", W);
+  checkNoErrors("player", A);
+} catch (e) {
+  await exception(e);
+}
+await finish(browser);

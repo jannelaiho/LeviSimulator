@@ -57,6 +57,7 @@ export class Profiles {
   private swallow = false;
   playing: CharMeta | null = null;
   onQuit: (() => void) | null = null;
+  private links: { code: string; key: string; label: string; run: () => void }[] = [];
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -205,9 +206,10 @@ export class Profiles {
       : "";
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
-    const side = `${this.hotelHtml()}${intro}`;
+    const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${esc(l.label)} <kbd>${l.key}</kbd></button>`).join("");
+    const side = `${this.hotelHtml()}${intro}${extra}`;
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
-    this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro}</div>${migrated}`;
+    this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro + extra}</div>${migrated}`;
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online);
 
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
@@ -226,6 +228,7 @@ export class Profiles {
     on("new", () => void this.newCharacter());
     on("play", () => this.play());
     on("intro", () => this.watchIntro());
+    this.box.querySelectorAll<HTMLButtonElement>("[data-x]").forEach((b) => (b.onclick = () => this.runLink(Number(b.dataset.x))));
     on("hotel", () => this.startAtHotel());
     on("menu", () => this.toggleMenu());
     on("no", () => {
@@ -364,6 +367,25 @@ export class Profiles {
     h.start();
   }
 
+  /**
+   * Another way off the title besides playing (src/webcams): a link beside "Watch the intro" and its key. The
+   * character preview is let go first, as for a trip; toTitle() brings it back.
+   */
+  addTitleLink(code: string, key: string, label: string, run: () => void): void {
+    this.links.push({ code, key, label, run });
+    this.render();
+  }
+
+  private runLink(i: number): void {
+    const l = this.links[i];
+    if (!l) return;
+    this.menuOpen = false;
+    this.confirm = "";
+    this.render();
+    this.releasePreview();
+    l.run();
+  }
+
   private watchIntro(): void {
     if (!this.o.watchIntro) return;
     this.menuOpen = false;
@@ -428,6 +450,13 @@ export class Profiles {
           e.preventDefault();
           e.stopPropagation();
           this.startAtHotel();
+          return;
+        }
+        const link = this.links.findIndex((l) => l.code === e.code);
+        if (link >= 0 && !e.repeat && !this.menuOpen && !this.renaming) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.runLink(link);
           return;
         }
         if (e.code === "KeyI" && !e.repeat && !this.menuOpen && !this.renaming && this.o.watchIntro) {

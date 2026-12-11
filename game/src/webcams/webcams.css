@@ -1,0 +1,217 @@
+/*
+ * The webcam screen. The picture is the 3D view itself; on it, what a resort webcam burns into its image (the
+ * place, the date, the time and the temperature, top left, white with a hard black edge), and below it one
+ * signage plate to change camera. Square corners and the yellow accent for the chosen camera, as everywhere.
+ */
+.webcam {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  z-index: 30;
+}
+.webcam.show {
+  display: block;
+}
+
+.wc-osd {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  color: #fff;
+  font-family: var(--f-body);
+  text-shadow: var(--outline);
+  line-height: 1.25;
+}
+.wc-place {
+  font-size: 20px;
+  font-weight: 700;
+}
+.wc-stamp {
+  margin-top: 2px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.wc-live {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font: 700 15px var(--f-body);
+  text-shadow: var(--outline);
+}
+.wc-live i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 1px #000;
+  animation: wc-rec 2s steps(1) infinite;
+}
+@keyframes wc-rec {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-live i {
+    animation: none;
+  }
+}
+
+.wc-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+.wc-bar > *,
+.wc-list button {
+  background: var(--plate);
+  color: var(--paper);
+  border: 0;
+  border-radius: 0;
+}
+.wc-bar button,
+.wc-list button {
+  font: 600 15px var(--f-display);
+  letter-spacing: 0.02em;
+  padding: 0 14px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.wc-bar button:hover,
+.wc-list button:hover {
+  background: var(--plate-solid);
+}
+.wc-bar button:focus-visible,
+.wc-list button:focus-visible {
+  outline: 2px solid var(--sign);
+  outline-offset: -2px;
+}
+.wc-bar kbd,
+.wc-list kbd {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.wc-step kbd {
+  margin: 0;
+  font-size: 14px;
+}
+.wc-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 220px;
+  padding: 4px 16px;
+}
+.wc-name b {
+  font: 600 22px var(--f-display);
+  line-height: 1.05;
+}
+.wc-name small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wc-bar [aria-pressed="true"] {
+  background: var(--sign);
+  color: var(--ink);
+}
+
+.wc-list {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 58px);
+  transform: translateX(-50%);
+  display: none;
+  grid-template-columns: repeat(2, minmax(220px, 300px));
+  gap: 2px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.webcam.listing .wc-list {
+  display: grid;
+}
+.wc-list h3 {
+  grid-column: 1 / -1;
+  margin: 8px 0 2px;
+  color: #fff;
+  font: 600 15px var(--f-display);
+  text-shadow: var(--outline);
+}
+.wc-list h3:first-child {
+  margin-top: 0;
+}
+.wc-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 8px 12px;
+}
+.wc-list button kbd {
+  margin: 0;
+  min-width: 18px;
+}
+.wc-list button span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.wc-list button small {
+  color: var(--muted);
+  font: 400 12px var(--f-body);
+  letter-spacing: 0;
+}
+/* how many players are at that camera now; empty when none */
+.wc-list button em {
+  font-style: normal;
+  color: var(--sign);
+  font-size: 18px;
+}
+.wc-list button[aria-current="true"] {
+  box-shadow: inset 4px 0 0 var(--sign);
+}
+
+.touch .wc-bar kbd:not(.wc-step kbd),
+.touch .wc-list kbd {
+  display: none;
+}
+@media (max-width: 700px), (max-height: 460px) {
+  .wc-name {
+    min-width: 0;
+    flex: 1;
+  }
+  .wc-name b {
+    font-size: 18px;
+  }
+  .wc-bar {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    flex-wrap: wrap;
+  }
+  .wc-list {
+    grid-template-columns: minmax(0, 1fr);
+    left: 12px;
+    right: 12px;
+    transform: none;
+    max-height: calc(100vh - 170px);
+  }
+  .wc-place {
+    font-size: 16px;
+  }
+  .wc-stamp {
+    font-size: 13px;
+  }
+}

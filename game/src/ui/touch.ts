@@ -156,6 +156,8 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-emo .ic{width:26px;height:26px}
 .tc .b.tc-ph{right:72px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: follows the money plate (placePhone) */
 .tc-ph .ic{width:24px;height:24px}
+.tc .b.tc-items{right:184px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
+.tc-items .ic{width:24px;height:24px}
 /* the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
 .tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
 .tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,15,.25)}
@@ -257,6 +259,7 @@ export class TouchControls {
   private hBtn: HTMLDivElement;
   private emoBtn: HTMLDivElement;
   private phBtn: HTMLDivElement;
+  private itemsBtn: HTMLDivElement;
   private fanEl: HTMLDivElement;
   private fan: {
     page: FanPage;
@@ -345,8 +348,25 @@ export class TouchControls {
     this.emoBtn.innerHTML = `<span class="ic">${ICON.smile}</span>`;
     this.phBtn = div("b tc-ph round", this.act);
     this.phBtn.innerHTML = `<span class="ic">${ICON.phone}</span>`;
+    this.itemsBtn = div("b tc-items round", this.act);
+    this.itemsBtn.setAttribute("aria-label", "Items");
+    this.itemsBtn.innerHTML = `<span class="ic">${ICON.bag}</span>`;
     this.fanEl = div("tc-fan hide", this.el);
     this.fanButton(this.hBtn, "equip");
+    // the items wheel (Tab on a keyboard) has to be reachable without the HANDS slide gesture
+    this.itemsBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.itemsBtn.classList.add("dn")), { passive: false });
+    this.itemsBtn.addEventListener(
+      "touchend",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.itemsBtn.classList.contains("dn")) return;
+        this.itemsBtn.classList.remove("dn");
+        if (!this.fan && this.hBtn.offsetParent) this.openFan("equip", this.hBtn, -1, true);
+      },
+      { passive: false },
+    );
+    this.itemsBtn.addEventListener("touchcancel", () => this.itemsBtn.classList.remove("dn"));
     this.fanButton(this.emoBtn, "emote");
     this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
     this.phBtn.addEventListener(
@@ -645,6 +665,7 @@ export class TouchControls {
     // hand / skis icon, and the wheel keeps the horn
     const eqIcon = EQUIP_ENABLED && !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
+    show(this.itemsBtn, !drive && c.mode !== "crashed");
     const sig = `${vis}|${hand}|${eqIcon}|${label}`;
     if (sig === this.hSig) return;
     this.hSig = sig;
@@ -890,6 +911,8 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
+    const iv = `${right + (TOUCH_ARC_ENABLED ? 112 : 56)}px`;
+    if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
     const mv = `${right + 56}px`;
     if (TOUCH_ARC_ENABLED && this.top.style.right !== mv) this.top.style.right = mv;
   }
@@ -1209,6 +1232,7 @@ export const ICON = {
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
   buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
   seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
+  bag: svg('<path d="M7 8V6.5a5 5 0 0 1 10 0V8M5 8h14l1 13H4zM9 13h6"/>'),
   hand: svg(
     '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>',
   ),
@@ -1347,6 +1371,7 @@ function patchTexts(): void {
       ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
       ["Yellow button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
       ["Hands", "Tap: use what you hold · hold and slide: items and emotes"],
+      ["Items", "The bag button, top right: your items, phone and emotes"],
       ["Labels in the world", "Tap one to use that thing"],
       ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
       ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath"],

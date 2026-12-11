@@ -14,20 +14,32 @@ import type { WireLook } from "../net/protocol";
 /** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
-export const HAIR_COLOURS = [0x151515, 0x2a1c14, 0x3a2a1e, 0x4a3426, 0x6b4a2e, 0x8a6038, 0xb89060, 0xd4b47a, 0x7a3a1e, 0xa4532a, 0x8a8a88, 0xd6d4d0];
+/** The first 10 are natural shades a random character picks from; the rest are greys and dyes. */
+export const HAIR_COLOURS = [
+  0x151515, 0x2a1c14, 0x3a2a1e, 0x4a3426, 0x6b4a2e, 0x8a6038, 0xb89060, 0xd4b47a, 0x7a3a1e, 0xa4532a, 0x8a8a88, 0xd6d4d0, 0xe8dcc0, 0x9a2a3a, 0xc85a8a,
+  0x3a5a9a, 0x3a7a6a, 0x6a4a9a,
+];
 export const JACKET_COLOURS = [
   0xc23a2c, 0xd8662a, 0xd9a92e, 0x2e8cc0, 0x24509e, 0x3a8a58, 0xa8336a, 0x5c3f96, 0xe6e4de, 0x17807c, 0x1c1f26, 0x2b3a52, 0x8a2a2e, 0x46525e, 0x3a4436,
-  0xb8ae98,
+  0xb8ae98, 0x6fb8d8, 0xe8a0b4, 0xa8d060, 0x7a1e3a, 0xc8b030, 0x9ab0a0, 0xd8c8a8, 0x2a2a6a,
 ];
-export const PANTS_COLOURS = [0x141519, 0x22262e, 0x2c3444, 0x1d2a40, 0x383c44, 0x46494f, 0xd8d6d0, 0x3b2e22, 0x2e3a2c, 0xc23a2c];
-export const HAT_COLOURS = [0xb0302c, 0xe2dfd8, 0x1f3352, 0x2a7d74, 0xc9a456, 0xc98656, 0x5e4e6a, 0x1a1a1a, 0xc43a6e, 0x6e8a34, 0x3a6ab0, 0x6e4e36, 0x8a8a86];
+export const PANTS_COLOURS = [
+  0x141519, 0x22262e, 0x2c3444, 0x1d2a40, 0x383c44, 0x46494f, 0xd8d6d0, 0x3b2e22, 0x2e3a2c, 0xc23a2c, 0x24509e, 0x5c3f96, 0x8a7a5a, 0xd9a92e,
+];
+export const HAT_COLOURS = [
+  0xb0302c, 0xe2dfd8, 0x1f3352, 0x2a7d74, 0xc9a456, 0xc98656, 0x5e4e6a, 0x1a1a1a, 0xc43a6e, 0x6e8a34, 0x3a6ab0, 0x6e4e36, 0x8a8a86, 0xd8662a, 0xe8a0b4,
+  0x6fb8d8,
+];
 export const ACCENT_COLOURS = [0xe6e4de, 0x161616, 0xd9a92e, 0xc23a2c, 0x2e8cc0, 0x3a8a58, 0xd4587e, 0x24509e, 0xd8662a, 0x5e636b];
-export const GEAR_COLOURS = [0xe8e8e6, 0x141414, 0xb83a3a, 0xd8b04a, 0x2a9a7a, 0x1e6e9a, 0xd8702a, 0x5e3aa0, 0x3a3d42];
+export const GEAR_COLOURS = [0xe8e8e6, 0x141414, 0xb83a3a, 0xd8b04a, 0x2a9a7a, 0x1e6e9a, 0xd8702a, 0x5e3aa0, 0x3a3d42, 0xa8d060, 0xc8ccd2, 0x7a4a2a];
 export const HAIR_STYLES = ["Short", "Ponytail", "Braids", "Shaved"];
 export const FACE_STYLES = ["Clean", "Moustache", "Beard", "Full beard"];
-export const JACKET_STYLES = ["Plain", "Two-tone", "Stripe", "Fur hood", "Reflective"];
+export const JACKET_STYLES = ["Plain", "Two-tone", "Stripe", "Fur hood", "Reflective", "Patrol", "Expedition"];
 export const PANTS_STYLES = ["Plain", "Cargo"];
 export const HAT_STYLES = ["Beanie", "Helmet & goggles", "Fur hat"];
+export const HAND_STYLES = ["Mittens", "Gloves"];
+export const BOOT_STYLES = ["Laced", "Ski boots", "Gaiters"];
+export const OFF_ON = ["None", "On"];
 
 export interface CharLook {
   skin: number;
@@ -46,6 +58,12 @@ export interface CharLook {
   goggles: boolean;
   scarf: number;
   gear: number;
+  hands: number;
+  boots: number;
+  /** 0/1 (numbers so the creator's segmented buttons set them like every other style) */
+  pack: number;
+  pass: number;
+  stickers: number;
   wear: string[];
 }
 
@@ -70,6 +88,11 @@ export function randomCharLook(): CharLook {
     goggles: hatType === 0 && Math.random() < 0.4,
     scarf: Math.random() < 0.4 ? jacket : pick(HAT_COLOURS),
     gear: pick(GEAR_COLOURS),
+    hands: Math.random() < 0.7 ? 0 : 1,
+    boots: Math.random() < 0.6 ? 0 : pick([1, 2]),
+    pack: Math.random() < 0.15 ? 1 : 0,
+    pass: Math.random() < 0.5 ? 1 : 0,
+    stickers: hatType === 1 && Math.random() < 0.5 ? 1 : 0,
     wear: [],
   };
 }
@@ -96,6 +119,12 @@ export function cleanCharLook(v: unknown): CharLook {
     goggles: !!o.goggles,
     scarf: colour(o.scarf, d.scarf),
     gear: colour(o.gear, d.gear),
+    // saves from before these existed default to how every character looked then
+    hands: Math.round(clampN(o.hands, 0, HAND_STYLES.length - 1, 0)),
+    boots: Math.round(clampN(o.boots, 0, BOOT_STYLES.length - 1, 0)),
+    pack: Math.round(clampN(o.pack, 0, 1, 0)),
+    pass: Math.round(clampN(o.pass, 0, 1, 0)),
+    stickers: Math.round(clampN(o.stickers, 0, 1, 0)),
     wear: Array.isArray(o.wear) ? o.wear.filter((x): x is string => typeof x === "string" && x in REWARD_LOOKS).slice(0, 8) : [],
   };
 }
@@ -125,17 +154,24 @@ export function effectiveLook(l: CharLook, unlocked?: string[]): CharLook {
   return o;
 }
 
-function featOf(l: CharLook): number {
-  let f = FEAT.POCKETS | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
+/** Every option is an existing rig feature bit below 1 << 24, so it reaches other players in the wire look's feat field. */
+export function featOf(l: CharLook): number {
+  let f = FEAT.POCKETS | FEAT.SMILE;
+  if (l.hands === 0) f |= FEAT.MITTEN;
+  f |= l.boots === 1 ? FEAT.BUCKLES : FEAT.LACES;
+  if (l.boots === 2) f |= FEAT.GAITER;
+  if (l.pack) f |= FEAT.BACKPACK;
+  if (l.pass) f |= FEAT.PASS;
+  if (l.stickers && l.hatType === 1) f |= FEAT.STICKERS;
   if (l.hairStyle !== 3) f |= FEAT.HAIR;
   if (l.hairStyle === 1) f |= FEAT.PONYTAIL;
   if (l.hairStyle === 2) f |= FEAT.BRAIDS;
   if (l.face === 1 || l.face === 3) f |= FEAT.MUSTACHE;
   if (l.face === 2 || l.face === 3) f |= FEAT.BEARD;
-  if (l.jacketStyle === 1) f |= FEAT.TWO_TONE;
+  if (l.jacketStyle === 1 || l.jacketStyle === 5 || l.jacketStyle === 6) f |= FEAT.TWO_TONE;
   if (l.jacketStyle === 2) f |= FEAT.STRIPE;
-  if (l.jacketStyle === 3) f |= FEAT.FUR_TRIM;
-  if (l.jacketStyle === 4) f |= FEAT.REFLECT;
+  if (l.jacketStyle === 3 || l.jacketStyle === 6) f |= FEAT.FUR_TRIM;
+  if (l.jacketStyle === 4 || l.jacketStyle === 5) f |= FEAT.REFLECT;
   if (l.pantsStyle === 1) f |= FEAT.CARGO;
   if (l.goggles && l.hatType === 0) f |= FEAT.GOGGLES_UP;
   return f;

@@ -9,7 +9,11 @@ const AUDIO_ARGS = process.env.E2E_AUDIO === "null" ? ["--mute-audio", "--disabl
 const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 const SCALE = SOFTWARE ? Number(process.env.E2E_SCALE ?? 0.5) : 0;
 const scaled = (isChromium, x) => (isChromium && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
-const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? 3);
+// Software WebGL spends ~90% of a frame drawing (about 0.3 frames a second with two pages on 4 cores), so a logic test
+// there draws only what it looks at: the first frames (shaders compile, a broken one still shows up), a frame the test
+// asks for (window.__e2eDraw, set by shot() in lib.mjs), and the frame a phone photo copies. E2E_DRAW=all draws every frame.
+const DRAW_LESS = LOW && SOFTWARE && process.env.E2E_DRAW !== "all";
+const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? (DRAW_LESS ? 1 : 3));
 
 const capFrames = (skip) => {
   const raf = window.requestAnimationFrame.bind(window),
@@ -38,11 +42,38 @@ const capFrames = (skip) => {
   };
 };
 
+const drawLess = (first) => {
+  let gfx;
+  window.__e2eDraw = 0;
+  Object.defineProperty(window, "__gfx", {
+    configurable: true,
+    get: () => gfx,
+    set(v) {
+      gfx = v;
+      const render = v.render.bind(v);
+      let drawn = 0;
+      v.render = (scene, camera, outdoor) => {
+        if (drawn < first || window.__e2eDraw > 0 || window.__levi?.phone?.wantShot) {
+          drawn++;
+          if (window.__e2eDraw > 0) window.__e2eDraw--;
+          return render(scene, camera, outdoor);
+        }
+        // what three.js's render() would have updated, for the code that reads world matrices (bubbles, labels)
+        if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
+        if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+      };
+    },
+  });
+};
+
 if (room) {
   const wrapPage = async (p) => {
     if (p.__e2eWrapped) return p;
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
+    if (DRAW_LESS) await p.addInitScript(drawLess, 3);
+    // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
+    if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);
     p.goto = (url, opts) => {
       try {

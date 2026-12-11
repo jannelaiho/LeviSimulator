@@ -1,5 +1,5 @@
 /** Loading screen, title screen and help overlay. */
-import { ONEWHEEL_ENABLED, VOICE_ENABLED } from "../flags";
+import { ONEWHEEL_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -89,16 +89,12 @@ export class HelpScreen {
         ONEWHEEL_ENABLED ? "Hold: the wheel on Emotes · Gear (Q / right click: other tab) · 1–8: use a slot" : "Hold: emotes · equipment · 1–8: use a slot",
       ],
       ["P / M", "Phone (O works too) · map"],
-      ["T", "Chat"],
+      ["Enter", "Chat"],
+      ["T", "Hold to talk (voice chat)"],
       ["U / K", "Online: join / skip other players · accept / decline an invite"],
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];
-    if (VOICE_ENABLED) {
-      const chat = rows.findIndex(([, v]) => v === "Chat");
-      if (chat >= 0) rows[chat] = ["Enter", "Chat"];
-      rows.splice(chat >= 0 ? chat + 1 : rows.length - 2, 0, ["T", "Hold to talk (voice chat)"]);
-    }
     this.o = overlay(
       parent,
       "help",

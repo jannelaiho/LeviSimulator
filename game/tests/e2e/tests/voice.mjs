@@ -1,7 +1,7 @@
 // Proximity voice chat, privacy first. Two players in one browser (fake microphone):
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, skip, skipFlagOff, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, skip, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=voice-${Date.now() % 1e6}`;
@@ -85,10 +85,7 @@ try {
   const [A, B] = await Promise.all([player(), player()]);
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other in the room");
-  // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/flags.ts)
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice, null, 2000)));
-  if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e))))
-    await skipFlagOff(browser, "voice", " (no voice module loaded)");
   check(loaded[0] && loaded[1], "voice module loaded (lazy chunk)");
   const ids = { a: await A.evaluate(() => window.__leviNet.selfId), b: await B.evaluate(() => window.__leviNet.selfId) };
 

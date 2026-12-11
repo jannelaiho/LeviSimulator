@@ -19,7 +19,6 @@ import * as THREE from "three";
 import type { TouchCtx } from "./touch";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
-import { VOICE_ENABLED } from "../flags";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
@@ -300,13 +299,11 @@ export class TouchModes {
     this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
     this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
     this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
-    if (VOICE_ENABLED) {
-      this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
-      const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
-      addEventListener("blur", off);
-      addEventListener("pagehide", off);
-      document.addEventListener("visibilitychange", () => document.hidden && off());
-    }
+    this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
+    const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
+    addEventListener("blur", off);
+    addEventListener("pagehide", off);
+    document.addEventListener("visibilitychange", () => document.hidden && off());
     this.gp = div("tc-gp hide", this.el);
   }
 

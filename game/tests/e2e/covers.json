@@ -50,7 +50,6 @@
   ],
   "flags": {
     "join": ["bus-line", "bus-torch"],
-    "voice": ["voice"],
     "achievements": ["daily"],
     "daily": ["daily"],
     "snowball": ["snowball"],

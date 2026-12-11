@@ -37,10 +37,6 @@ import {
   type BudgetState,
 } from "../src/voice/proto";
 import type { WireState } from "../src/net/protocol";
-import { VOICE_ENABLED } from "../src/flags";
-
-export const VOICE_SERVER_ON: boolean = VOICE_ENABLED;
-
 export interface VoiceEnv {
   ROOMS: DurableObjectNamespace;
   TURN_KEY_ID?: string;
@@ -93,7 +89,6 @@ const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG
 const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) });
 
 export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[], now: number): boolean {
-  if (!VOICE_SERVER_ON) return m[0] === "a" || m[0] === "i" || m[0] === "d" || m[0] === "z";
   switch (m[0]) {
     case "z": {
       const v = vc(c);
@@ -246,7 +241,6 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
 type Mint = { ok: true; ice: unknown[]; user: string } | { ok: false; why: "unavailable" | "resting" };
 
 async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
-  if (!VOICE_SERVER_ON) return { ok: false, why: "unavailable" };
   if (env.VOICE_DEV_TURN) {
     const [url, username, credential] = env.VOICE_DEV_TURN.split("|");
     const ice = cleanIceServers([{ urls: [url], username, credential }]);
@@ -299,7 +293,6 @@ async function revoke(env: VoiceEnv, user: string): Promise<void> {
 const REAL_EVERY_MS = 15 * 60_000;
 
 export async function budgetFetch(storage: DurableObjectStorage, env: VoiceEnv, req: Request): Promise<Response> {
-  if (!VOICE_SERVER_ON) return Response.json({ ok: false }, { status: 404 });
   let bytes = 0;
   try {
     bytes = Number(((await req.json()) as { bytes?: unknown }).bytes);

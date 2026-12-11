@@ -36,7 +36,7 @@ in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/pro
 and `timescale` for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
 tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
 only adds or removes job lines gets the jobs it adds; any other change to it prints `FULL`. A file the map does not
-know is listed with the smoke set: add it to the test that covers it. The tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
+know is listed with the smoke set: add it to the test that covers it. For a pull request (the default base `origin/main`; a release tag or a commit base is never capped) the tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 
 One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").

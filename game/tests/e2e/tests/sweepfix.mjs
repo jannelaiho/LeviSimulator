@@ -70,8 +70,8 @@ try {
       dl = Math.hypot(dx, dz) || 1;
     for (const k of [2, 1.2, 2.8]) {
       await tp(v.door[0] + (dx / dl) * k, v.door[1] + (dz / dl) * k, Math.atan2(dx, dz));
-      await P.waitForTimeout(600);
-      if (/Enter/.test(await prompt())) break;
+      // on a slow machine the door prompt can take a while to come up
+      if (await until(P, () => /Enter/.test(window.__leviPromptAll()), null, 1500)) break;
     }
     await P.keyboard.press("KeyE");
     if (refused) {

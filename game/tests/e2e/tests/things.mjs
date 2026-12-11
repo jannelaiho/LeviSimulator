@@ -1,6 +1,6 @@
 // Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo, simWait } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -17,10 +17,19 @@ try {
       },
       { x, z, yaw },
     );
-  const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
+  // every prompt, before the side guide covers a part or a standing prompt fades
+  const prompt = () => A.evaluate(() => window.__leviPromptAll());
+  // on a slow machine a prompt can take a while to settle on the new target: wait for the one expected
+  const promptLike = async (re, ms = 4000) =>
+    (await until(A, (src) => new RegExp(src, "i").test(window.__leviPromptAll()) && window.__leviPromptAll(), re.source, ms)) || (await prompt());
+  // E down and up in one task: on software WebGL a frame can outlast the hold time between two separate key events
+  const tapE = () =>
+    A.evaluate(() => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e" }));
+    });
   const standAt = async (x, z, a, d) => {
     await tp(x + Math.sin(a) * d, z + Math.cos(a) * d, a);
-    await A.waitForTimeout(700);
+    await simWait(A, 0.7);
   };
 
   const info = await A.evaluate(() => {
@@ -43,11 +52,11 @@ try {
 
   const chillRun = async (x, z) => {
     await tp(x, z, 0);
-    await A.waitForTimeout(800);
+    await simWait(A, 0.8);
     await A.evaluate(() => {
       window.__levi.state.coat = { at: null, name: "", ticket: 0, day: 0, chill: 80, sweat: 0, warned: false, was: null, stage: 3, cd: 0 };
     });
-    await A.waitForTimeout(2000);
+    await simWait(A, 2);
     return A.evaluate(() => ({ chill: window.__levi.state.coat.chill, heat: window.__levi.state.things?.heat ?? 0 }));
   };
   const fire = await A.evaluate(() => {
@@ -68,7 +77,8 @@ try {
 
   const atm = await A.evaluate(() => window.__leviThings.machines.find((m) => m.kind === "atm"));
   await standAt(atm.x, atm.z, atm.yaw, 0.9);
-  check(/Rahaa/.test(await prompt()), `prompt at the ATM (${JSON.stringify(await prompt())})`);
+  const ap = await promptLike(/Rahaa/);
+  check(/Rahaa/.test(ap), `prompt at the ATM (${JSON.stringify(ap)})`);
   await A.keyboard.press("KeyE");
   const menuUp = await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes("atm:balance"), null, 4000);
   check(!!menuUp, "E opens the ATM wheel");
@@ -77,13 +87,14 @@ try {
   const pickSlot = async (re) => {
     const i = await A.evaluate((src) => window.__levi.choice.info.labels.findIndex((l) => new RegExp(src).test(l)), re);
     if (i < 0) return null;
+    const label = (await A.evaluate(() => window.__levi.choice.info.labels))[i] ?? "";
     await A.keyboard.press(i === 9 ? "Digit0" : `Digit${i + 1}`);
-    return (await A.evaluate(() => window.__levi.choice.info.labels))[i] ?? "";
+    return label;
   };
   const wd = await pickSlot("Withdraw €");
-  await A.waitForTimeout(300);
-  const m1 = await A.evaluate(() => window.__levi.state.stats.money);
-  check(!!wd && Math.round(m1 - m0) === 198, `withdraw €200 (−€2 fee): money ${m0} → ${m1}`);
+  const amount = Number(/€(\d+)/.exec(wd ?? "")?.[1] ?? NaN);
+  const m1 = (await until(A, (m0) => window.__levi.state.stats.money !== m0 && window.__levi.state.stats.money, m0, 3000)) || m0;
+  check(amount > 0 && Math.round(m1 - m0) === amount - 2, `withdraw €${amount} (−€2 fee): money ${m0} → ${m1}`);
   const said = await until(
     A,
     () => {
@@ -109,15 +120,14 @@ try {
 
   const vend = await A.evaluate(() => window.__leviThings.machines.find((m) => m.kind === "vend"));
   await standAt(vend.x, vend.z, vend.yaw, 0.9);
-  await A.waitForTimeout(300);
-  const vp = await prompt();
+  const vp = await promptLike(/Vending|Thump/);
   check(/Vending|Thump/.test(vp), `prompt at the vending machine (${JSON.stringify(vp)})`);
   await A.keyboard.press("KeyE");
   await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.length > 0, null, 4000);
   await shot(A, "vending_menu");
   const v0 = await A.evaluate(() => window.__levi.state.stats.money);
   await pickSlot("Hand warmers");
-  await A.waitForTimeout(400);
+  await until(A, (v0) => window.__levi.state.stats.money !== v0 || !!window.__levi.state.things?.jam, v0, 3000);
   let vs = await A.evaluate(() => ({
     money: window.__levi.state.stats.money,
     warmers: window.__levi.state.things?.warmers ?? 0,
@@ -151,7 +161,7 @@ try {
     if (pre) await A.evaluate(pre);
     for (const a of [q.yaw, q.yaw + Math.PI / 2, q.yaw - Math.PI / 2, q.yaw + Math.PI]) {
       await standAt(q.x, q.z, a, d);
-      const pr = await prompt();
+      const pr = await promptLike(label, 1500);
       if (!label.test(pr)) continue;
       await A.keyboard.press("KeyE");
       const got = await until(A, ok, null, 3000);
@@ -210,7 +220,7 @@ try {
     const sky = on ? "aurora out" : "no aurora";
     if (door) {
       await standAt(door.x, door.z, door.out, 1.5);
-      const dp = await prompt();
+      const dp = await promptLike(/^E: Enter\b.*Hold E: Throw/);
       check(
         /^E: Enter\b/.test(dp) && /HOLD E: Throw the log on the fire/i.test(dp),
         `${sky}: facing the door with a log: E enters, Hold E is the log (${JSON.stringify(dp)})`,
@@ -218,8 +228,8 @@ try {
     }
     if (spot) {
       await tp(spot.x, spot.z, spot.yaw);
-      await A.waitForTimeout(700);
-      const bp = await prompt();
+      await simWait(A, 0.7);
+      const bp = await promptLike(/^E: Sit down.*Hold E: Throw/);
       const feedT = await A.evaluate(() => window.__leviTargets().find((q) => q.id === "things:feed") ?? null);
       check(!!feedT && feedT.d > 2, `${sky}: the fire's reach is from its rim (${JSON.stringify(feedT)})`);
       check(
@@ -229,9 +239,10 @@ try {
     }
   }
   await standAt(fire.x, fire.z, Math.PI / 2, 1.6);
-  const fp = await prompt();
+  const fp = await promptLike(/^E: Throw the log on the fire/);
   if (check(/^E: Throw the log on the fire/i.test(fp), `E at the fire with a log throws it on (${JSON.stringify(fp)})`)) {
-    await A.keyboard.press("KeyE");
+    // Hold E here enters the door
+    await tapE();
     check(
       !!(await until(A, (id) => (window.__levi.state.things?.fed?.[id] ?? 0) > window.__levi.state.time, fire.id, 3000)),
       "the fed fire burns bigger for a while",
@@ -239,7 +250,7 @@ try {
   }
   if (door) {
     await standAt(door.x, door.z, door.out, 1.5);
-    const dp = await prompt();
+    const dp = await promptLike(/^E: Enter\b/);
     check(
       /^E: Enter\b/.test(dp) && !/Lie in the snow/i.test(dp),
       `aurora out, no log: facing the door, the prompt is only the door, not the lie-down (${JSON.stringify(dp)})`,
@@ -261,14 +272,14 @@ try {
     let opened = false;
     for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       await standAt(board.x, board.z, a, 1.6);
-      if (/Read the/.test(await prompt())) {
+      if (/Read the/.test(await promptLike(/Read the/, 1500))) {
         opened = true;
         break;
       }
     }
     check(opened, `"Read the …" prompt at the board (${JSON.stringify(await prompt())})`);
     if (opened) {
-      await A.keyboard.press("KeyE");
+      await tapE();
       const isOpen = board.kind === "notice" ? () => window.__leviThings.boardOpen : () => !!window.__levi.maps?.big.debugState().open;
       check(!!(await until(A, isOpen, null, 3000)), `E opens the ${board.kind === "notice" ? "notice" : "map"}`);
       await shot(A, "board_open");

@@ -190,6 +190,17 @@ for (const [id, lift] of [
   const down = (bottom[0] - top[0]) * -Math.sin(h?.yaw ?? NaN) + (bottom[1] - top[1]) * -Math.cos(h?.yaw ?? NaN);
   ok(!!h && h.x === top[0] && h.z === top[1] && down > 0, `${id}: at the top of ${lift}, facing down the slope`);
 }
+{
+  const h = hotspotById(W, "worldcup");
+  const pts = features.pistes.find((p) => p.id === "piste1222956566").points;
+  const start = pts[0],
+    end = pts[pts.length - 1];
+  const down = (end[0] - start[0]) * -Math.sin(h?.yaw ?? NaN) + (end[1] - start[1]) * -Math.cos(h?.yaw ?? NaN);
+  ok(!!h && Math.hypot(h.x - start[0], h.z - start[1]) < 25 && down > 0, "worldcup: at the start of Levi Black, facing down the slope");
+  const t = hotspotById(W, "tuikku");
+  const door = features.venues.find((v) => v.name === "Tuikkuu").door;
+  ok(!!t && Math.hypot(t.x - door[0], t.z - door[1]) < 25, "tuikku: by the fell restaurant's door");
+}
 const ids = hopSpots(W).map((h) => h.id);
 ok(new Set(ids).size === ids.length, "hotspot ids are unique");
 const top = st();

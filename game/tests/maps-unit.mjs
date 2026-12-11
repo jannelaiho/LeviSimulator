@@ -201,8 +201,25 @@ ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:0
   ok(list.length >= 6 && list.length <= 16, `a short list: ${list.length} hotspots (${ids.join(", ")})`);
   ok(
     JSON.stringify(ids) ===
-      JSON.stringify(["hotel", "front", "summit", "gondola", "south", "west", "east", "square", "xc", "apres", "glacier", "rakka", "sixtop", "suntop"]),
-    "the hotel, the front slope, the summit, the main lift bases, the square, the XC start, the après club and the slope tops, in that order",
+      JSON.stringify([
+        "hotel",
+        "front",
+        "summit",
+        "gondola",
+        "south",
+        "west",
+        "east",
+        "square",
+        "xc",
+        "apres",
+        "glacier",
+        "rakka",
+        "sixtop",
+        "suntop",
+        "tuikku",
+        "worldcup",
+      ]),
+    "the hotel, the front slope, the summit, the main lift bases, the square, the XC start, the après club, the slope tops, Tuikkuu and the World Cup start, in that order",
   );
   ok(new Set(ids).size === ids.length && list.every((h) => h.name && h.what), "ids are unique and every hotspot has a name and a line for the card");
   const half = 2700;
@@ -213,12 +230,12 @@ ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:0
   const sp = (id) => f.spawns.find((s) => s.id === id);
   ok(list[0].x === sp("village").x + 1 && list[2].z === sp("summit").z, "spawn hotspots start from the spawn points");
   ok(
-    kept.length === 14 && list.find((h) => h.id === "apres").name === club.name,
+    kept.length === 16 && list.find((h) => h.id === "apres").name === club.name,
     "every one is put on free ground by the caller, the club under its in-game name",
   );
   ok(!/[A-Z][a-z]+ Poro\b|Zero Point|Levitunturi Hotel/.test(list.map((h) => h.name).join("|")), "no real business name among the hotspots");
   const none = hotspotsOf(f, null, null, null, settle);
-  ok(none.length === 11, "with no square, XC start or club, the spawn and slope-top hotspots remain");
+  ok(none.length === 13, "with no square, XC start or club, the spawn, slope-top, Tuikkuu and World Cup hotspots remain");
   const dropped = hotspotsOf(f, { x: 0, z: 0 }, { x: 0, z: 0 }, null, () => null);
   ok(dropped.length === 0, "a hotspot with no free ground is left out rather than put somewhere solid");
   ok(apresVenue(f)?.name === club.name, "the après venue is the foam-party club, as the happenings use it");

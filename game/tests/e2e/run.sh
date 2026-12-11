@@ -116,6 +116,7 @@ clock2         low  clock-happenings.mjs
 celeb          low  celeb-arrive.mjs
 things         low  things.mjs
 spots          low  spots.mjs
+lift-board     low  lift-board.mjs
 skirob         low  skirob.mjs
 xc-collision   low  xc-collision.mjs
 timescale      low  timescale.mjs

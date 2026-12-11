@@ -11,6 +11,7 @@ import { lodFor, slopeLife, unseen, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, HIP_H, type Look } from "./rig";
 import { hash01, Rng } from "./rng";
+import { chairSeatOffset, LiftBoarding, type QueueSource } from "./boarding";
 
 type CarrierKind = "chair" | "gondola" | "tbar" | "platter";
 interface CarrierSet {
@@ -18,6 +19,8 @@ interface CarrierSet {
   kind: CarrierKind;
   load: Int8Array;
   last: Float32Array;
+  /** who boarded this carrier from the queue, so they are the ones seated and the ones who get off at the top */
+  own: (Look[] | null)[];
 }
 
 interface Dismount {
@@ -49,13 +52,16 @@ export class LiftRiders {
   private pose = newPose();
   private off: Dismount[] = [];
   private primed = false;
+  private boarding: LiftBoarding | null = null;
   drawn = 0;
 
   constructor(
     scene: THREE.Scene,
     private world: World,
     seed: number,
+    queue?: QueueSource,
   ) {
+    if (queue) this.boarding = new LiftBoarding(world, queue);
     const r = new Rng(seed);
     for (let i = 0; i < LOOKS; i++) {
       const l = makeLook(r, r.chance(0.15) ? "kid" : "ski");
@@ -74,8 +80,12 @@ export class LiftRiders {
       else if (w > 1.6 && bb.min.y < -3.4) kind = "gondola";
       else if (w > 0.8 && w < 1.3) kind = "tbar";
       else if (w < 0.6) kind = "platter";
-      if (kind) this.sets.push({ mesh: im, kind, load: new Int8Array(im.count).fill(-1), last: new Float32Array(im.count * 7) });
+      if (kind) this.sets.push({ mesh: im, kind, load: new Int8Array(im.count).fill(-1), last: new Float32Array(im.count * 7), own: new Array<Look[] | null>(im.count).fill(null) });
     });
+  }
+
+  get boardingDrawn(): number {
+    return this.boarding?.drawn ?? 0;
   }
 
   get carrierSets(): number {
@@ -84,6 +94,7 @@ export class LiftRiders {
 
   render(c: Ctx): void {
     this.drawn = 0;
+    this.boarding?.render(c);
     const life = slopeLife(c.hour);
     const pose = this.pose;
     const arr = (s: CarrierSet) => s.mesh.instanceMatrix.array as Float32Array;
@@ -101,12 +112,18 @@ export class LiftRiders {
         if (!goingUp) {
           if (set.load[i] > 0) this.dismount(c, set, i);
           set.load[i] = -1;
+          set.own[i] = null;
           continue;
         }
         const h = hash01(i, set.kind.length, 31);
         if (set.load[i] < 0) {
+          // people waiting at the boarding gate's loading point sit down on the chair that swings past them
+          const boarded = set.kind === "chair" && this.boarding ? this.boarding.claim(x, y, z) : null;
           // seated while the carrier is off-screen / out of range, so nobody pops onto a chair at the bottom
-          if (life <= 0 || npcLiftClosedAt(x, z)) set.load[i] = 0;
+          if (boarded) {
+            set.load[i] = boarded.length;
+            set.own[i] = boarded;
+          } else if (life <= 0 || npcLiftClosedAt(x, z)) set.load[i] = 0;
           else if (this.primed && !unseen(c, x, y - 3, z, FAR + 10)) {
             this.remember(set, a, i);
             continue;
@@ -125,8 +142,8 @@ export class LiftRiders {
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI;
         if (set.kind === "chair") {
           for (let k = 0; k < riders; k++) {
-            const look = this.looks[(i * 7 + k * 13) % LOOKS];
-            const sx = -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0);
+            const look = set.own[i]?.[k] ?? this.looks[(i * 7 + k * 13) % LOOKS];
+            const sx = chairSeatOffset(k, riders);
             seat.set(sx, -2.52, -0.02).applyMatrix4(m);
             const lod = lodFor(c, seat.x, seat.y - 1, seat.z, FAR);
             if (lod < 0) continue;
@@ -161,6 +178,7 @@ export class LiftRiders {
       }
     }
     this.renderDismounts(c);
+    this.drawn += this.boarding?.drawn ?? 0;
     this.primed = true;
   }
 
@@ -188,8 +206,8 @@ export class LiftRiders {
     const riders = set.load[i];
     for (let k = 0; k < riders; k++) {
       const chair = set.kind === "chair";
-      const look = this.looks[chair ? (i * 7 + k * 13) % LOOKS : (i * 5 + k * 11) % LOOKS];
-      const lat = chair ? -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0) : riders === 2 ? (k ? 0.38 : -0.38) : 0;
+      const look = (chair ? set.own[i]?.[k] : null) ?? this.looks[chair ? (i * 7 + k * 13) % LOOKS : (i * 5 + k * 11) % LOOKS];
+      const lat = chair ? chairSeatOffset(k, riders) : riders === 2 ? (k ? 0.38 : -0.38) : 0;
       const gx = x + L[o + 5] * lat,
         gz = z + L[o + 6] * lat;
       this.off.push({

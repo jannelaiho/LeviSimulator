@@ -52,6 +52,8 @@ export interface NpcStats {
   skiers: number;
   liftQueue: number;
   liftRiders: number;
+  /** queue members walking through the gate and waiting for a chair */
+  liftBoarding: number;
   vehicles: number;
   groomers: number;
   reindeer: number;
@@ -122,7 +124,7 @@ export class NpcSystem {
     this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);
     this.skiers = new Skiers(world, seed * 202);
-    this.riders = new LiftRiders(scene, world, seed * 303);
+    this.riders = new LiftRiders(scene, world, seed * 303, this.skiers);
     this.vehicles = new Vehicles(world, seed * 404);
     this.deer = new Reindeer(world, seed * 505);
     this.deer.vehicles = this.vehicles;
@@ -605,6 +607,7 @@ export class NpcSystem {
       skiers: this.skiers.activeCount,
       liftQueue: this.skiers.queueCount,
       liftRiders: this.riders.drawn,
+      liftBoarding: this.riders.boardingDrawn,
       vehicles: this.vehicles.activeCount,
       groomers: this.vehicles.groomerCount,
       reindeer: this.deer.activeCount,

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
+import type { QueueLeaver } from "./boarding";
 import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -102,6 +103,15 @@ interface QueueMember extends Body {
   seed: number;
   board: boolean;
   act: number;
+  /** where this member is shuffling up to after the ones in front have gone to board */
+  tx?: number;
+  tz?: number;
+}
+
+/** How many a queue refills to, and when the next arrival turns up. */
+interface QueueFill {
+  cap: number;
+  next: number;
 }
 
 const pt = [0, 0, 0, 0];
@@ -119,6 +129,7 @@ export class Skiers {
   private rng: Rng;
   private pose = newPose();
   private queues = new Map<string, QueueMember[]>();
+  private fills = new WeakMap<QueueMember[], QueueFill>();
   private views = new Map<string, QueueMember[]>();
   private spots: number[] = [];
   private hot: number[] = [];
@@ -1212,6 +1223,7 @@ export class Skiers {
       }
     }
     this.syncGroups(c, this.queues, want, (k) => this.makeQueue(k, life));
+    this.tickQueues(c);
     const vw = new Set<string>();
     const hh = ((c.hour % 24) + 24) % 24;
     if (hh >= 10 && hh < 16)
@@ -1336,7 +1348,105 @@ export class Skiers {
       out[i].board = out[i].role === "boarder";
     }
     for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
+    // a chairlift queue keeps being fed from behind while its front boards (see takeQueueFront)
+    if (lift.type === "chair_lift") this.fills.set(out, { cap: out.length, next: 0 });
     return out;
+  }
+
+  /**
+   * The front of a chairlift's queue walks off to board a chair (boarding.ts): the n members nearest the gate leave
+   * the queue and everyone behind shuffles up into the gap.
+   */
+  takeQueueFront(liftId: string, n: number): QueueLeaver[] {
+    const out: QueueLeaver[] = [];
+    const lift = this.world.features.lifts.find((l) => l.id === liftId);
+    if (!lift) return out;
+    const [bx, bz] = lift.points[0];
+    const [nx, nz] = lift.points[1];
+    const ul = Math.hypot(nx - bx, nz - bz) || 1;
+    const ux = (nx - bx) / ul,
+      uz = (nz - bz) / ul;
+    const back = (m: QueueMember) => (bx - m.x) * ux + (bz - m.z) * uz;
+    for (const [k, q] of this.queues) {
+      if (!k.startsWith(liftId + "|")) continue;
+      while (out.length < n && q.length) {
+        let at = 0;
+        for (let i = 1; i < q.length; i++) if (back(q[i]) < back(q[at])) at = i;
+        const [m] = q.splice(at, 1);
+        out.push({ x: m.x, z: m.z, look: m.look, seed: m.seed, board: m.board });
+      }
+      if (!out.length) continue;
+      // each row is 2.2 m deep and holds four: closing up by the rows' share keeps the gaps even
+      const step = (2.2 * out.length) / 4;
+      for (const m of q) {
+        const d = Math.min(step, Math.max(0, back(m) - 10.5));
+        if (d < 0.1) continue;
+        m.tx = (m.tx ?? m.x) + ux * d;
+        m.tz = (m.tz ?? m.z) + uz * d;
+      }
+      break;
+    }
+    return out;
+  }
+
+  /** Queue members closing up walk to their new place; a chairlift's queue gains an arrival now and then, out of sight. */
+  private tickQueues(c: Ctx): void {
+    const dt = Math.min(0.1, Math.max(0, c.dt));
+    for (const [k, q] of this.queues) {
+      for (const m of q) {
+        if (m.tx === undefined || m.tz === undefined) continue;
+        const dx = m.tx - m.x,
+          dz = m.tz - m.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) {
+          m.tx = m.tz = undefined;
+          continue;
+        }
+        const s = Math.min(d, 1.1 * dt);
+        m.x += (dx / d) * s;
+        m.z += (dz / d) * s;
+        m.y = this.world.heightAt(m.x, m.z);
+        m.yaw += angDiff(m.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 6);
+      }
+      const fill = this.fills.get(q);
+      if (!fill || q.length >= fill.cap || c.time < fill.next) continue;
+      const lift = this.world.features.lifts.find((l) => k.startsWith(l.id + "|"));
+      if (!lift) continue;
+      fill.next = c.time + 3.5;
+      const [bx, bz] = lift.points[0];
+      const [nx, nz] = lift.points[1];
+      const ul = Math.hypot(nx - bx, nz - bz) || 1;
+      const ux = (nx - bx) / ul,
+        uz = (nz - bz) / ul;
+      let tail = 0;
+      for (const m of q) tail = Math.max(tail, (bx - m.x) * ux + (bz - m.z) * uz);
+      // a new arrival joins behind the last one, but only where nobody is looking
+      const back = Math.max(11, tail + 1.4) + 1;
+      const col = this.rng.range(-1.5, 1.5);
+      const x = bx - ux * back - uz * col,
+        z = bz - uz * back + ux * col;
+      const y = this.world.heightAt(x, z);
+      if (!unseen(c, x, y, z, 250) || !spotFree(this.world, x, z, 0.3)) continue;
+      const look = makeLook(this.rng, this.rng.chance(0.12) ? "kid" : "ski");
+      if (look.scale < 0.8) look.hatType = 1;
+      const boarder = this.rng.chance(0.2);
+      q.push({
+        x,
+        y,
+        z,
+        r: 0.45,
+        h: 1.95 * look.scale,
+        role: boarder ? "boarder" : "skier",
+        look,
+        yaw: Math.atan2(-ux, -uz),
+        seed: this.rng.next() * 100,
+        board: boarder,
+        act: 0,
+        kind: look.scale < 0.8 ? "kid" : "person",
+        fight: null,
+        friends: null,
+      });
+    }
   }
 
   moving(out: Body[]): void {
@@ -1424,6 +1534,13 @@ export class Skiers {
         if (m.act > 0 && lod > 0 && (m.x - c.cam.x) ** 2 + (m.z - c.cam.z) ** 2 < 120 * 120) lod = 0;
         if (lod < 0) continue;
         if (B && B.pose(m, pose, c.time)) {
+          c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
+          continue;
+        }
+        if (m.tx !== undefined) {
+          walkPose(pose, c.time * 4 + m.seed, 1.1 / (m.look.scale || 1));
+          if (m.board) boardOnShoulder(pose);
+          else pose.skis = 2;
           c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
           continue;
         }

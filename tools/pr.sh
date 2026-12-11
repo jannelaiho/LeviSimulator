@@ -67,9 +67,18 @@ if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
 fi
 
 # A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its
-# type-checks, build and unit tests, and test:affected answers NONE, which runs no browser test.
+# type-checks, build and unit tests, and test:affected answers NONE, which runs no browser test. A script that a
+# game unit test names (tools/release-notes.mjs) counts as game code, since only those unit tests check it.
 from=$(git -C "$root" merge-base "$base" HEAD)
-if { git -C "$root" diff --name-only "$from"; git -C "$root" ls-files --others --exclude-standard; } | grep -q '^game/'; then
+game_changed=false
+for file in $({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$root" ls-files --others --exclude-standard; }); do
+  case "$file" in
+    game/*) game_changed=true ;;
+    *) ! grep -qF "$file" "$root"/game/tests/*-unit.mjs || game_changed=true ;;
+  esac
+  [ "$game_changed" = false ] || break
+done
+if [ "$game_changed" = true ]; then
   sh "$root/tools/check.sh"
   export LEVI_CHECKED_BUILD=1
 else

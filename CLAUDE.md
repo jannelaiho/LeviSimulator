@@ -126,7 +126,8 @@ coordinates, ground height, controls, debug handles, how features register) and
 
 Run `npm run test:pr` from `game/` before opening a pull request. It runs T0 (`npm run format`, `npm run check`,
 `npx tsc --noEmit -p .`, `npx tsc -p worker --noEmit`, `npm run build`, `npm run test:unit` in `game/`), then the
-affected E2E tests plus smoke (`tools/run-e2e.sh --affected`; `npm run test:affected` prints the pick).
+affected E2E tests plus smoke (`tools/run-e2e.sh --affected`; `npm run test:affected` prints the pick). A change
+with no game code runs no E2E test, and one with no file under `game/` skips the game type-checks, build and unit tests.
 
 The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md):
 

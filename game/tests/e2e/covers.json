@@ -13,7 +13,13 @@
     "game/src/world/terrain.ts",
     "game/src/world/fell.ts",
     "game/public/world/",
-    "tools/",
+    "tools/area.py",
+    "tools/augment_features.py",
+    "tools/build_buildings.py",
+    "tools/build_lakes.py",
+    "tools/build_world.py",
+    "tools/fetch_nls.py",
+    "tools/fetch_osm.py",
     "game/package-lock.json",
     "game/vite.config.ts"
   ],
@@ -36,7 +42,7 @@
     "^\\.claude/",
     "^\\.github/",
     "^docs/",
-    "^tools/[^/]+\\.(sh|mjs)$",
+    "^tools/(?!run-e2e\\.sh$|e2e-runner-lock\\.sh$|ensure-game-deps\\.sh$)[^/]+\\.(sh|mjs)$",
     "^tools/tests/.*_test\\.sh$",
     "^tools/tests/run\\.sh$",
     "^game/tests/[^/]+-unit\\.mjs$",
@@ -352,7 +358,10 @@
         "game/src/drive/",
         "game/src/sim/carPhysics.ts",
         "game/src/world/roads.ts",
-        "game/src/world/roadDeck.ts"
+        "game/src/world/roadDeck.ts",
+        "tools/run-e2e.sh",
+        "tools/e2e-runner-lock.sh",
+        "tools/ensure-game-deps.sh"
       ]
     },
     "settings": {

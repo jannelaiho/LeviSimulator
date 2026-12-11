@@ -633,7 +633,7 @@ export class TouchControls {
   }
 
   /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
-  private eSig = "";
+  private eSig: string | null = null; // null until the first prompt, so E starts hidden rather than blank
   private eLower = "";
   private cSig = "";
   private cLabel = "";

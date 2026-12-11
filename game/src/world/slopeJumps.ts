@@ -16,8 +16,9 @@ interface Jump {
 
 const CELL = 40;
 const EVENT_PISTE = "piste1378406771";
-const SPACING = 120; // metres between jump stations on one run
-const MAX_JUMPS = 150;
+const SPACING = 90; // metres between jump stations on one run
+const SCAN = 15; // metres to slide along a run looking for the next spot that fits
+const MAX_JUMPS = 450;
 const SIZE = {
   s: { L: 5.5, H: 1, W: 3.6 },
   m: { L: 7, H: 1.55, W: 4 },
@@ -68,6 +69,19 @@ export class SlopeJumps {
       }
       return [x0, x1, z0, z1];
     });
+    const runBoxes = allRuns.map((p) => {
+      let x0 = Infinity,
+        x1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity;
+      for (const [x, z] of p.points) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
+      }
+      return [x0 - 12, x1 + 12, z0 - 12, z1 + 12];
+    });
     const clearLine = (own: Pt[], jx: number, jz: number, dx: number, dz: number, hw: number) => {
       for (const [ex, ez] of ends) if (Math.hypot(ex - jx - dx * 20, ez - jz - dz * 20) < 45 || Math.hypot(ex - jx, ez - jz) < 45) return false;
       for (const [bx, bz] of liftBottoms) if (Math.hypot(bx - jx - dx * 20, bz - jz - dz * 20) < 80) return false;
@@ -78,8 +92,10 @@ export class SlopeJumps {
         for (const [x0, x1, z0, z1] of boxes) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
         if (d >= -2 && obstacleNear) for (let lat = -hw; lat <= hw; lat += hw) if (obstacleNear(x - dz * lat, z + dx * lat, 1.5)) return false;
         if (d >= 0)
-          for (const p of allRuns) {
-            if (p.points === own) continue;
+          for (let i = 0; i < allRuns.length; i++) {
+            const p = allRuns[i],
+              [x0, x1, z0, z1] = runBoxes[i];
+            if (p.points === own || x < x0 || x > x1 || z < z0 || z > z1) continue;
             const q = nearestDir(p.points, x, z);
             if (q.d < 12 && Math.abs(q.dx * dx + q.dz * dz) < 0.85) return false;
           }
@@ -89,7 +105,7 @@ export class SlopeJumps {
     const runs = allRuns
       .filter((p) => p.id !== EVENT_PISTE)
       .map((p) => ({ p, len: polylineLength(p.points), steep: p.difficulty === "advanced" || p.difficulty === "expert" }))
-      .filter((r) => r.len > 260)
+      .filter((r) => r.len > 160)
       // steep runs first, so the cap doesn't run out before they get their large / extra-large kickers
       .sort((a, b) => Number(b.steep) - Number(a.steep) || b.len - a.len);
     for (const { p, len } of runs) {
@@ -98,9 +114,12 @@ export class SlopeJumps {
       const park = p.type === "snow_park";
       const novice = p.difficulty === "novice";
       const steep = p.difficulty === "advanced" || p.difficulty === "expert";
-      const step = park ? 60 : novice ? 170 : SPACING;
+      const step = park ? 60 : novice ? 130 : SPACING;
       let station = 0;
-      for (let s = park ? 60 : novice ? 110 : 90; s < len - 90 && this.jumps.length < MAX_JUMPS; s += step) {
+      let last = -Infinity;
+      // a spot that doesn't fit only moves the search on a little, so a bend or a flat patch doesn't cost the whole station
+      for (let s = park || !novice ? 60 : 110; s < len - 70 && this.jumps.length < MAX_JUMPS; s += SCAN) {
+        if (s - last < step) continue;
         const a = at(pts, s - 30),
           b = at(pts, s),
           c = at(pts, s + 35);
@@ -128,7 +147,8 @@ export class SlopeJumps {
           distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 &&
           distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 &&
           clearLine(p.points, jx, jz, dx, dz, 3);
-        if (!ok(x, z, 55) || !lands(x, z)) continue;
+        if (!ok(x, z, 45) || !lands(x, z)) continue;
+        last = s;
         this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
         if (!novice && this.jumps.length < MAX_JUMPS) {
           const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";

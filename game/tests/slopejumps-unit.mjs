@@ -1,0 +1,74 @@
+// Node unit checks for the snow kickers along the pistes (src/world/slopeJumps.ts): the real world data gets kickers
+// all over the fell, not just on a few of the longest runs, and every one keeps its flight line on its own run.
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+// the terrain module reads saved settings as it loads
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+const out = await build({
+  stdin: {
+    contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts";`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const W = ROOT + "public/world/";
+const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+const hb = readFileSync(W + meta.heightFile);
+const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+const info = console.info;
+console.info = () => {};
+const jumps = new M.SlopeJumps(hf, f).jumps;
+console.info = info;
+
+const length = (pts) => {
+  let s = 0;
+  for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return s;
+};
+const dist = (pts, x, z) => {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1],
+      [bx, bz] = pts[i];
+    const vx = bx - ax,
+      vz = bz - az,
+      l2 = vx * vx + vz * vz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+    best = Math.min(best, Math.hypot(ax + vx * t - x, az + vz * t - z));
+  }
+  return best;
+};
+const runs = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2);
+const long = runs.filter((p) => p.id !== "piste1378406771" && length(p.points) > 300);
+const bare = long.filter((p) => !jumps.some((j) => dist(p.points, j.x, j.z) < 12));
+
+ok(jumps.length >= 300, `kickers all over the fell (${jumps.length})`);
+ok(
+  bare.length <= long.length / 10,
+  `nearly every run over 300 m has a kicker (${long.length - bare.length} of ${long.length}${bare.length ? `; bare: ${bare.map((p) => p.id).join(", ")}` : ""})`,
+);
+let close = 0;
+for (let i = 0; i < jumps.length; i++)
+  for (let k = i + 1; k < jumps.length; k++) if (Math.hypot(jumps[i].x - jumps[k].x, jumps[i].z - jumps[k].z) < 11) close++;
+ok(close === 0, `no two kickers overlap (${close} closer than 11 m)`);
+const event = f.pistes.find((p) => p.id === "piste1378406771");
+ok(!event || !jumps.some((j) => dist(event.points, j.x, j.z) < 8), "the event piste keeps its own course clear");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

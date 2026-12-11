@@ -199,6 +199,6 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
   for (const r of REWARDS) {
     if (p.unlocked.includes(r.id) || !r.ok(s, p)) continue;
     p.unlocked.push(r.id);
-    toast(s, `Unlocked: ${r.name}. Wear it from Profile on your phone (O).`, "good");
+    toast(s, `Unlocked: ${r.name}. Wear it from Profile on your phone (P).`, "good");
   }
 }

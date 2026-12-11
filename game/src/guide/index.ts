@@ -410,7 +410,7 @@ export class Guide {
     } catch {
       return null;
     }
-    return touch ? "New here? Phone → Visit Sirkka lists everything there is to do." : "New here? Phone (O) → Visit Sirkka lists everything there is to do.";
+    return touch ? "New here? Phone → Visit Sirkka lists everything there is to do." : "New here? Phone (P) → Visit Sirkka lists everything there is to do.";
   }
 
   private freeSpot(cx: number, cz: number, r0: number, r1: number): { x: number; z: number } | null {

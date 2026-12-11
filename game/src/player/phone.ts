@@ -1,5 +1,5 @@
 /**
- * The phone (O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
+ * The phone (P or O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
  *
  *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi"); cancel while it comes / waits (taxiphone: the only way to call one, C is gone)
  *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
@@ -8,7 +8,7 @@
  *   4 Moogle Maps  the trail map (M)
  *
  * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
- * Keys: 1–4 open an app · ↑/↓ + Enter or the mouse · Esc = back / close · O = close.
+ * Keys: 1–4 open an app · ↑/↓ + Enter or the mouse · Esc = back / close · P or O = close (P snaps in the selfie camera).
  *
  * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
  * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
@@ -517,11 +517,11 @@ export class Phone {
     if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]);
     const keys = (this.homeKeys = namedKeys(
       apps.map((a) => a[1]),
-      "OEWSAD",
+      "OPEWSAD",
     ));
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `${keys[k]} · ` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
+      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / P close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);
   }

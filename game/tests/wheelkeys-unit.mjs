@@ -40,9 +40,9 @@ const names = [
   "Visit Sirkka",
   "Oops",
 ];
-const keys = namedKeys(names, "OEWSAD");
+const keys = namedKeys(names, "OPEWSAD");
 ok(keys.slice(0, 10).join("") === "1234567890" && keys[10] === "V", `phone: 11th tile = V (${keys[10]})`);
-ok(keys[11] && !"OEWSADV".includes(keys[11]), `phone: 12th tile avoids reserved / taken letters (${keys[11]})`);
+ok(keys[11] && !"OPEWSADV".includes(keys[11]), `phone: 12th tile avoids reserved / taken letters (${keys[11]})`);
 
 const G = [
   { id: "food", label: "Food", icon: "" },

@@ -2005,7 +2005,7 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   p.y = w.heightAt(at[0], at[1]);
   toast(
     s,
-    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : " No skis? Phone (O) → SkiBuddy brings them."}`,
+    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : " No skis? Phone (P) → SkiBuddy brings them."}`,
     "good",
   );
 }

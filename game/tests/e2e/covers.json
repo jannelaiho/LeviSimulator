@@ -573,7 +573,7 @@
     },
     "maps": {
       "script": "maps.mjs",
-      "covers": ["game/src/maps/", "game/src/sim/hop.ts", "game/src/sim/hopSpots.ts"]
+      "covers": ["game/src/maps/", "game/src/sim/hop.ts", "game/src/sim/hopSpots.ts", "game/src/ui/style.css"]
     }
   }
 }

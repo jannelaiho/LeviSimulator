@@ -407,10 +407,12 @@ html.touch .ui .toast {
   box-shadow: inset 3px 0 0 var(--drunk);
 }
 
-/* Overlays (menus, map, help, title) */
+/* Overlays (menus, map, help, title). Above the speech bubbles and the subtitle strip (z-index 5, on the body),
+   below the phone and the HUD readouts that sit at 30 and up. */
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 20;
   display: none;
   align-items: center;
   justify-content: center;

@@ -64,6 +64,8 @@ coordinates, ground height, controls, debug handles, how features register) and
    pull request without a linked issue; Dependabot's pull requests are the exception. Every issue you file has a type (Bug, Feature or Task) and a
    Priority (urgent, high, medium or low): create it with `tools/create_issue.sh --assignee @me`, which requires both, sets
    the issue's Priority field (not a label; change it later with `tools/set_priority.sh`) and assigns it.
+   An issue picked up without a `## Spec` section gets one first (the `spec` skill), so the work starts from a
+   goal, acceptance checks and likely files rather than a title.
    Before starting, fetch the canonical repository's `main`: use `origin` when it points to this repository, or
    `upstream` when `origin` points to your fork. Create the task branch from that remote's latest `main`, not a
    potentially stale local `main`; rebase an existing task branch onto that latest commit before making changes.
@@ -150,4 +152,5 @@ linked code, what you did not verify, release-note lines) is in [docs/agent-pull
 
 Procedures that are too long for this file live in `.claude/skills/` and load when their task comes up: `e2e` (run
 tests, explain a failure), `review`, `release`, `integrate` (merge reviewed pull requests), `switch-on` (ship a
-feature behind a flag), `look` (screenshots and frame measurements).
+feature behind a flag), `look` (screenshots and frame measurements), `spec` (turn a thin issue into a spec before
+work starts).

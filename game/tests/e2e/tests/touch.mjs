@@ -245,7 +245,8 @@ try {
     }));
   if (!kv) console.log("no karaoke bar in this world");
   if (sing) {
-    await sleep(800);
+    // the pad comes with the song's first frames, which a slow machine takes seconds to reach
+    await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 8000);
     const lanes = await page.evaluate(() => [...document.querySelectorAll(".tc-gp .b")].map((b) => b.textContent));
     check((await layoutOk("karaoke")) === "game" && lanes.length === 5, `karaoke pad: ${lanes.join(" ")}`);
     await shot(page, "karaoke");

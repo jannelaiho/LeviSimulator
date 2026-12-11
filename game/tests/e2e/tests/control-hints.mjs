@@ -49,7 +49,8 @@ check(
     () => {
       const guide = document.querySelector(".context-guide")?.textContent ?? "";
       const prompt = document.querySelector(".hud-prompt")?.textContent ?? "";
-      return guide.includes("Skis off") && !prompt.includes("Skis off");
+      // with equipped controls the guide's C row reads "Skis on / off"
+      return /Skis (off|on \/ off)/.test(guide) && !prompt.includes("Skis off");
     },
     null,
     5000,

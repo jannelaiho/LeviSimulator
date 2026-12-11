@@ -80,11 +80,14 @@ jobs:
             # Option names may carry emoji, a P0-P3 number or extra words ("🔴 P0 Urgent", "P2", "Medium priority"),
             # so match the label word or its P-number on letters and digits only.
             option_id=$(jq -r --arg p "$priority" '
-              ({"urgent": "p0", "high": "p1", "medium": "p2", "low": "p3"}[$p | ascii_downcase]) as $alias
+              ($p | ascii_downcase) as $w
+              | ({"urgent": "p0", "high": "p1", "medium": "p2", "low": "p3"}[$w]) as $alias
               | [.data.user.projectV2.field.options[]?
                  | (.name | ascii_downcase | gsub("[^a-z0-9]"; "")) as $n
-                 | select($n == $alias or ($n | contains($p | ascii_downcase)))
-                 | .id] | first // ""' <<<"$project")
+                 | select($n == $alias or ($n | contains($w)))
+                 | {id, exact: ($n == $w or $n == $alias)}]
+              # An exact name wins over one that only contains the word ("High" before "Very high").
+              | (map(select(.exact)) + .) | first.id // ""' <<<"$project")
             if [ -z "$option_id" ]; then
               names=$(jq -r '[.data.user.projectV2.field.options[]?.name] | map("\"" + . + "\"") | join(", ")' <<<"$project")
               echo "::error::The board's Priority field has no option matching \"$priority\". Its options are: ${names:-none}. Rename one to Urgent, High, Medium or Low."

@@ -68,7 +68,7 @@ export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
-export { XC_ENABLED, YARDS_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest, openYardStats } from "./src/world/openYards/dress.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -83,17 +83,6 @@ export { TuikkuSite } from "./src/world/tuikku.ts";
   platform: "node",
   write: false,
   logLevel: "silent",
-  plugins: [
-    {
-      name: "yards-on",
-      setup(b) {
-        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-          contents: readFileSync(a.path, "utf8").replace(/YARDS_ENABLED: boolean = false/, "YARDS_ENABLED: boolean = true"),
-          loader: "ts",
-        }));
-      },
-    },
-  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { KeepClear } = M;
@@ -281,19 +270,12 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
       .map((k) => `${k.id}:${k.kind}`)
       .join("|"),
   );
-  const sameCount = (n, want) => (M.YARDS_ENABLED ? n > want : n === want);
   ok(
     tk.every((t, i) => t && t.id === i),
     `takeable ids run 0..${tk.length - 1} with no gap`,
   );
-  ok(
-    sameCount(tk.length, TAKEABLES) && takeFp === TAKEABLE_FP,
-    `takeable ids, kinds and colours as before (${tk.length} ${takeFp}, want ${TAKEABLES} ${TAKEABLE_FP})`,
-  );
-  ok(
-    sameCount(kn.length, KNOCKABLES) && knockFp === KNOCKABLE_FP,
-    `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`,
-  );
+  ok(tk.length > TAKEABLES && takeFp === TAKEABLE_FP, `takeable ids, kinds and colours as before (${tk.length} ${takeFp}, want ${TAKEABLES} ${TAKEABLE_FP})`);
+  ok(kn.length > KNOCKABLES && knockFp === KNOCKABLE_FP, `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`);
   const yardTakeFp = fnv(
     tk
       .slice(TAKEABLES, TAKEABLES + YARD_TAKEABLES)

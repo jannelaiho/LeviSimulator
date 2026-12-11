@@ -78,17 +78,6 @@ export * as THREE from "three";
   platform: "node",
   write: false,
   logLevel: "silent",
-  plugins: [
-    {
-      name: "yards-on",
-      setup(b) {
-        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-          contents: readFileSync(a.path, "utf8").replace(/YARDS_ENABLED: boolean = false/, "YARDS_ENABLED: boolean = true"),
-          loader: "ts",
-        }));
-      },
-    },
-  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE } = M;

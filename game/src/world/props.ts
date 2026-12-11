@@ -31,7 +31,6 @@ import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, sl
 import { LOW_END } from "../ui/device";
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
-import { YARDS_ENABLED } from "../flags";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
@@ -761,7 +760,7 @@ export class Props {
     this.glowB = new Chunked(CHUNK, half);
     this.signB = new Chunked(NEAR_CHUNK, half, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
-    this.yardB = YARDS_ENABLED && BUDGET.on ? new Chunked(YARD_CHUNK, half) : null;
+    this.yardB = BUDGET.on ? new Chunked(YARD_CHUNK, half) : null;
     this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true) : null;
     this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half) : null;
     this.yardBulbs = this.yardB ? new Map() : null;
@@ -791,11 +790,7 @@ export class Props {
     this.placeEaveLights();
     this.addLampKnockables();
     placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
-    if (YARDS_ENABLED) this.yardGlowU = glowU;
-    else {
-      this.placeFellSkiRacks();
-      this.build(glowU);
-    }
+    this.yardGlowU = glowU;
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
   }

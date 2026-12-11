@@ -21,7 +21,6 @@ import { tourKeepClear } from "../tours/sites";
 import { SLEDHILL_ENABLED } from "../flags";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
-import { YARDS_ENABLED } from "../flags";
 import { openYardHit } from "./openYards/dress";
 
 export const FOREST_DRESSING = true;
@@ -450,7 +449,7 @@ export class ForestDressing {
     if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false;
     if (SLEDHILL_ENABLED && sledOnSite(x, z, 8 + r)) return false;
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
-    if (YARDS_ENABLED && openYardHit(x, z, r + 0.3)) return false;
+    if (openYardHit(x, z, r + 0.3)) return false;
     return true;
   }
   private clearOfTrunks(x: number, z: number, r: number): boolean {

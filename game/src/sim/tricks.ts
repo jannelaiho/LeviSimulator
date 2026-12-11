@@ -5,7 +5,8 @@
  *
  * A key held at take-off doesn't count until it's released once (so tucking off a lip doesn't
  * auto-flip you). Rotation builds up while the key is held; when released it keeps a little momentum
- * and is gently pulled to the nearest clean landing angle. Land within ~40° of upright, or else.
+ * and, once it is near a clean landing angle, is gently pulled onto it. Rotation let go far from one carries on
+ * where its momentum takes it; land on your back, head or side and you fall.
  */
 import { TRICK_GRABS_ENABLED } from "../flags";
 import { clamp, pick, rand, toast } from "./state";
@@ -48,6 +49,9 @@ const HOLD = 0.22;
 const TAU = Math.PI * 2;
 const FLIP_MAX = 8.2;
 const SPIN_MAX = 9.5;
+/** How far off a clean landing angle (rad) a let-go flip or spin is still pulled onto it. */
+const SAVE_FLIP = 1.1;
+const SAVE_SPIN = 0.9;
 
 export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean): void {
   const p = s.player;
@@ -71,8 +75,12 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (drunk > 0.4) t.fv += Math.sin(s.time * 3.7) * (drunk - 0.4) * 2 * dt;
   t.flip += t.fv * dt;
   t.spin += t.sv * dt;
-  if (Math.abs(f) <= 0.1) t.flip += (Math.round(t.flip / TAU) * TAU - t.flip) * (1 - Math.exp(-5 * dt));
-  if (Math.abs(r) <= 0.1) t.spin += (Math.round(t.spin / Math.PI) * Math.PI - t.spin) * (1 - Math.exp(-5 * dt));
+  const pull = 1 - Math.exp(-5 * dt);
+  const flipRes = Math.round(t.flip / TAU) * TAU - t.flip;
+  const spinRes = Math.round(t.spin / Math.PI) * Math.PI - t.spin;
+  // only a rotation already near a clean landing is saved; a half flip thrown and let go stays half a flip
+  if (Math.abs(f) <= 0.1 && Math.abs(flipRes) < SAVE_FLIP) t.flip += flipRes * pull;
+  if (Math.abs(r) <= 0.1 && Math.abs(spinRes) < SAVE_SPIN) t.spin += spinRes * pull;
 }
 
 function grabAir(t: TrickState, inp: SimInput, dt: number, p: SimState["player"]): void {
@@ -113,7 +121,8 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const flips = Math.round(Math.abs(t.flip) / TAU);
   const halfSpins = Math.round(Math.abs(t.spin) / Math.PI);
   const tried = Math.abs(t.flip) > 1.2 || Math.abs(t.spin) > 1.2;
-  const flipTol = onSkis ? 1.25 : 1.7;
+  // forgiving: only a landing about square on the back, the head or the side falls
+  const flipTol = onSkis ? 1.5 : 1.8;
   const spinTol = onSkis ? 1.3 : 1.7;
   if (Math.abs(flipRes) > flipTol) {
     return flipRes * Math.sign(t.flip || 1) > 0

@@ -185,5 +185,38 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   ok(/japan grab/i.test(said(s)), `a grab in a spin is a japan (${said(s)})`);
 }
 
+// a flip let go far from a clean landing is not straightened for you: a quarter flip ends on your head
+{
+  const flipFor = (hold) => {
+    const s = state();
+    fly(s, [
+      [0.1, input()],
+      [hold, input({ forward: -1 })],
+      [2, input()],
+    ]);
+    const flip = s.player.trick.flip;
+    return { s, flip, bad: M.trickLand(s, true) };
+  };
+  const quarter = flipFor(0.5);
+  ok(typeof quarter.bad === "string", `a quarter flip let go lands badly and falls (${quarter.flip.toFixed(2)} rad, ${quarter.bad})`);
+  const nearly = flipFor(0.9);
+  ok(nearly.bad === null && /flip/i.test(said(nearly.s)), `a flip let go near the end is pulled round to a clean landing (${nearly.bad ?? said(nearly.s)})`);
+  const tap = flipFor(0.3);
+  ok(tap.bad === null, `a tap of the flip key that barely tilts you settles back upright (${tap.bad})`);
+}
+// a spin let go near a clean half turn lands, one landed square sideways falls
+{
+  const s = state();
+  fly(s, [
+    [0.1, input()],
+    [0.55, input({ right: -1 })],
+    [1.5, input()],
+  ]);
+  ok(M.trickLand(s, true) === null, `a 180 let go just short is pulled round (${said(s)})`);
+  const side = state();
+  fly(side, [[0.1, input()]]);
+  side.player.trick.spin = Math.PI / 2;
+  ok(typeof M.trickLand(side, true) === "string", "landing square sideways falls");
+}
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

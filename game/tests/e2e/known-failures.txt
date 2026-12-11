@@ -14,7 +14,6 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-touch        #336  software ^driving \[drive\]: .*\(b x3 drv hb\)
 touch        #336  software ^mounted layout$
 touch        #336  software ^GALLOP and JUMP shown$
 touch        #366  software ^karaoke pad:

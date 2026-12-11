@@ -153,10 +153,12 @@ export class CameraRig {
       dist *= 1 + BIG_AIR_BACK * this.bigK;
     }
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
+    // the orbit direction, swung out on a big air; the wall and hill march below must look the same way
+    const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     {
       const cp0 = Math.cos(pitch);
-      const sx = Math.sin(this.yaw) * cp0;
-      const sz = Math.cos(this.yaw) * cp0;
+      const sx = Math.sin(oy) * cp0;
+      const sz = Math.cos(oy) * cp0;
       const sy = Math.sin(pitch);
       const y0 = py + this.lookH;
       const steps = Math.min(48, Math.max(6, Math.ceil(dist / 0.35)));
@@ -207,7 +209,6 @@ export class CameraRig {
       this.target.y += 0.1 * aim;
     }
     const cp = Math.cos(pitch);
-    const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     let cx = ox + Math.sin(oy) * cp * dist;
     let cz = oz + Math.cos(oy) * cp * dist;
     let cy = this.target.y + Math.sin(pitch) * dist;

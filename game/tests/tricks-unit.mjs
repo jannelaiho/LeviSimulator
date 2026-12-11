@@ -34,20 +34,21 @@ const ok = (c, m) => {
 
 const DT = 1 / 60;
 const state = () => ({
-  player: { trick: null, jumpCharge: undefined },
+  player: { trick: null, jumpCharge: undefined, airTime: 0 },
   stats: { intox: 0, fun: 0, energy: 50 },
   record: { crashes: 0 },
   events: [],
   time: 0,
   rng: 7,
 });
-const input = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, jumpHeld: false, camYaw: 0, ...o });
+const input = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: !!o.jumpHeld, camYaw: 0, ...o });
 /** steps of air: each [seconds, input] */
 const fly = (s, steps) => {
   for (const [secs, inp] of steps)
     for (let t = 0; t < secs; t += DT) {
       M.trickAir(s, inp, DT, true);
       s.time += DT;
+      s.player.airTime += DT;
     }
 };
 const said = (s) => s.events.map((e) => e.text).join(" | ");
@@ -57,7 +58,7 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   fly(s, [
     [0.1, input()],
     [0.6, input({ jumpHeld: true })],
-    [0.3, input()],
+    [0.6, input()],
   ]);
   const bad = M.trickLand(s, true);
   ok(bad === null && /Mute grab!/.test(said(s)), `a straight air with Space held is a mute grab (${said(s)})`);
@@ -103,9 +104,47 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   s.player.jumpCharge = { t: 0, mode: "ski" };
   fly(s, [
     [0.1, input()],
-    [0.3, input({ jumpHeld: true })],
+    [0.5, input({ jumpHeld: true })],
   ]);
   ok(s.player.jumpCharge === undefined, "the grab takes the held Space from the jump charge");
+}
+{
+  const s = state();
+  fly(s, [
+    [0.1, input()],
+    [0.25, input({ jumpHeld: true })],
+  ]);
+  s.player.jumpCharge = { t: 0.1, mode: "ski" };
+  M.trickAir(s, input({ jumpHeld: true }), DT, true);
+  const bad = M.trickLand(s, true);
+  ok(bad === null && s.player.jumpCharge !== undefined, "a press just before touchdown is still the buffered jump, not a crash");
+}
+{
+  const s = state();
+  fly(s, [
+    [0.05, input()],
+    [0.6, input({ jumpHeld: true })],
+    [0.1, input()],
+  ]);
+  M.trickLand(s, true);
+  ok(s.events.length === 0, `a grab on a short hop scores nothing (${said(s)})`);
+}
+{
+  const s = state();
+  fly(s, [
+    [0.1, input()],
+    [0.3, input({ jumpHeld: true, jumpCharge: false })],
+  ]);
+  ok(!s.player.trick.grabbing, "Space given to a menu or a dodge does not grab");
+}
+{
+  const s = state();
+  s.player.butt = true;
+  fly(s, [
+    [0.1, input()],
+    [0.6, input({ jumpHeld: true })],
+  ]);
+  ok(!s.player.trick.grabbing, "no grab on a bum slide");
 }
 // a backflip started first, then a grab: a safety grab, named with the flip
 {

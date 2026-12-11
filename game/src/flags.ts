@@ -23,7 +23,6 @@ export const STREETS_ENABLED: boolean = true;
 export const TUIKKU_ENABLED: boolean = true;
 export const THINGS_ENABLED: boolean = true;
 export const JOIN_ENABLED: boolean = true;
-export const MEETUP_ENABLED: boolean = true;
 export const ROOFSTAIRS_ENABLED: boolean = true;
 export const ONEWHEEL_ENABLED: boolean = true;
 export const MAPREWORK_ENABLED: boolean = true;

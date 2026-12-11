@@ -1,29 +1,11 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
-// SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
 import { chromium } from "playwright";
-import {
-  GPU_ARGS,
-  check,
-  exception,
-  finish,
-  until,
-  untilNode,
-  untilSim,
-  shot,
-  watchErrors,
-  checkNoErrors,
-  boot,
-  skipFlagOff,
-  skipIntro,
-  sleep,
-  SLACK,
-} from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, untilSim, shot, watchErrors, checkNoErrors, boot, skipIntro, sleep, SLACK } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
   const [A, B] = await Promise.all([player(), player()]);
   await Promise.all([A, B].map((p) => boot(p, { query: "&lowgfx=1", online: true })));
-  if (!(await A.evaluate(() => !!window.__levi.social.meetup))) await skipFlagOff(browser, "meetup");
   check(
     !!(await untilNode(
       async () => (await A.evaluate(() => window.__leviNet.remotes.map.size)) && (await B.evaluate(() => window.__leviNet.remotes.map.size)),

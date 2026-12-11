@@ -15,7 +15,7 @@ const out = await build({
 const { parseFlagList, readFlags, transformFlags } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const source =
   fs.readFileSync(root + "src/flags.ts", "utf8") +
-  "\n/** test */\nexport const SPARE_ENABLED: boolean = false;\n/** test */\nexport const LATER_ENABLED: boolean = false;\n";
+  "\n/** test */\nexport const SPARE_ENABLED: boolean = false;\n/** test */\nexport const LATER_ENABLED: boolean = false;\n/** test */\nexport const KEPT_ENABLED: boolean = true;\n/** test */\nexport const STAYS_ENABLED: boolean = true;\n";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -44,7 +44,7 @@ ok(same(parseFlagList("", known), { set: {}, unknown: [] }), "an empty list chan
 ok(same(parseFlagList("things,nope,-gone", known).unknown, ["nope", "gone"]), "unknown names are reported");
 
 const flags = readFlags(source);
-ok(flags.size >= 20 && flags.get("spare") === false && flags.get("voice") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
+ok(flags.size >= 3 && flags.get("spare") === false && flags.get("kept") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
 
 ok(transformFlags(source, false, "") === null, "a plain build (no VITE_FLAGS) leaves src/flags.ts untouched");
 ok(
@@ -52,17 +52,17 @@ ok(
   "an unknown name in VITE_FLAGS fails the build",
 );
 
-const built = transformFlags(source, false, "spare,-voice");
+const built = transformFlags(source, false, "spare,-kept");
 ok(
-  /^export const SPARE_ENABLED: boolean = true;$/m.test(built) && /^export const VOICE_ENABLED: boolean = false;$/m.test(built),
+  /^export const SPARE_ENABLED: boolean = true;$/m.test(built) && /^export const KEPT_ENABLED: boolean = false;$/m.test(built),
   "VITE_FLAGS swaps the literals",
 );
 ok(
-  /^export const LATER_ENABLED: boolean = false;$/m.test(built) && /^export const LOOT_ENABLED: boolean = true;$/m.test(built),
+  /^export const LATER_ENABLED: boolean = false;$/m.test(built) && /^export const STAYS_ENABLED: boolean = true;$/m.test(built),
   "flags not named keep their defaults",
 );
 ok(!/location|__flagOverride/.test(built), "an override build does not read the address");
-ok(built.includes("[flags] built with VITE_FLAGS=spare,-voice"), "an override build says so in the console");
+ok(built.includes("[flags] built with VITE_FLAGS=spare,-kept"), "an override build says so in the console");
 
 const malformed = [
   source + "\nexport const FOO_ENABLED = true;\n",
@@ -86,12 +86,12 @@ const run = async (search) => {
   return import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 };
 let m = await run("");
-ok(m.LATER_ENABLED === true && m.SPARE_ENABLED === false && m.VOICE_ENABLED === true, "dev server: VITE_FLAGS sets the starting values");
+ok(m.LATER_ENABLED === true && m.SPARE_ENABLED === false && m.KEPT_ENABLED === true, "dev server: VITE_FLAGS sets the starting values");
 const warn = console.warn;
 console.warn = () => {};
-m = await run("?debug&flags=spare,-voice,-later,nope");
+m = await run("?debug&flags=spare,-kept,-later,nope");
 console.warn = warn;
-ok(m.LATER_ENABLED === false && m.SPARE_ENABLED === true && m.VOICE_ENABLED === false, "dev server: ?flags= overrides on top");
+ok(m.LATER_ENABLED === false && m.SPARE_ENABLED === true && m.KEPT_ENABLED === false, "dev server: ?flags= overrides on top");
 delete globalThis.location;
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

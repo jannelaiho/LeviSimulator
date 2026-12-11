@@ -47,7 +47,9 @@ ${ON}.tc-combat .tc-c{display:none!important}
 .tc.arc .tc-top{left:auto;right:128px;top:6px;transform:none;flex-direction:column;align-items:flex-end;gap:6px}
 .tc.arc .tc-top .b.tc-menu{width:48px;height:48px;min-width:0;padding:0;border-radius:50%;font-size:22px}
 .tc.arc .tc-top .tc-menu .ic{width:24px;height:24px}
-.tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:3px 16px 0}
+.tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:3px 16px 0;background:var(--plate-solid)}
+/* the open list is taller than the gap above the thumb grid on small phones; the grid steps aside until it folds */
+html.tc-menu-open .tc.arc .tc-act{visibility:hidden}
 /* tablets keep a minimap in the bottom-right: lift it clear of the E caption */
 html.touch:not(.phone):has(.tc.arc) .minimap{bottom:320px}
 html.touch:not(.phone):has(.tc.arc) .minimap-zoom{bottom:506px}

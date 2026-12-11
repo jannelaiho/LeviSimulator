@@ -90,7 +90,7 @@ ok(runShChange("@@ -105 +105 @@\n-xargs -P 1 # one\n+xargs -P 2 # one\n").other,
 r = pick([RUN_SH]);
 ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
 r = pick(["game/src/player/actions.ts"]);
-ok(r.tests.has("things") && r.tests.has("wheels"), `the action keys pick things (Hold E ranking) and wheels (${names(r)})`);
+ok(r.tests.has("things") && r.tests.has("tabwheel"), `the action keys pick things (Hold E ranking) and tabwheel (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);
 ok(r.full.length === 1, "the sim step means the full suite");
 r = pick(["tools/build_world.py"]);

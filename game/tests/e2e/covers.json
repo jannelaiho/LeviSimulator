@@ -63,7 +63,7 @@
     "roofstairs": ["roofstairs", "climb", "climb2-hop", "climb2-car", "climb2-top", "sit", "molkky", "things"],
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
-    "onewheel": ["tabwheel", "wheels"],
+    "onewheel": ["tabwheel"],
     "maprework": ["maps"],
     "drops": ["drops"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
@@ -499,20 +499,6 @@
         "game/src/ui/touch.ts"
       ]
     },
-    "wheels": {
-      "script": "wheels.mjs",
-      "covers": [
-        "game/src/ui/radialWheel.ts",
-        "game/src/ui/wheelKeys.ts",
-        "game/src/ui/wheelArc.ts",
-        "game/src/player/wheels.ts",
-        "game/src/player/emotes.ts",
-        "game/src/player/phone.ts",
-        "game/src/player/phoneIcons.ts",
-        "game/src/player/actions.ts",
-        "game/src/player/builtinActions.ts"
-      ]
-    },
     "tabwheel": {
       "script": "tabwheel.mjs",
       "covers": [
@@ -527,7 +513,8 @@
         "game/src/player/emotes.ts",
         "game/src/player/guns.ts",
         "game/src/player/actions.ts",
-        "game/src/loot/index.ts"
+        "game/src/loot/index.ts",
+        "game/src/player/phoneIcons.ts"
       ]
     },
     "marks": {

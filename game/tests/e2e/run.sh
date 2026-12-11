@@ -109,6 +109,7 @@ wxseason       low  weather-season.mjs
 conga          low  conga.mjs
 music          low  conga-music.mjs
 voice          low  voice.mjs
+videocall      low  videocall.mjs
 bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
 clock2         low  clock-happenings.mjs

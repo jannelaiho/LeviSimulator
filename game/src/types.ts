@@ -122,6 +122,8 @@ export interface World {
   // poles) thinner than this radius (m) don't block either
   collide(pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number): boolean;
   climbShapes?(x: number, z: number, r: number, out: import("./sim/climbShape").ClimbShape[]): number;
+  /** forest density 0..1 at x,z (src/world/trees.ts). Optional: absent = no forest. */
+  forestDensityAt?(x: number, z: number): number;
   /** metres of ploughed bank / wall drift snow above the bare terrain at x,z (0 = none). src/world/snowBanks.ts */
   snowBankAt?(x: number, z: number): number;
   snowBanks?: { depthAt(x: number, z: number): number; tileCount: number; tris: number; buildMs: number };

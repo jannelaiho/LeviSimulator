@@ -11,14 +11,20 @@
  *    Open mic between the two by default; the audio is band-passed like a phone and not positional. If the
  *    microphone is refused the call still connects one way, and the screen says so.
  *  - Nothing is recorded. A call ends when either side hangs up, leaves the room or turns voice off.
+ *  - With video (voice/video.ts): the call screen shows the other player through their selfie camera, drawn
+ *    from their synced pose. Once a call connects the phone goes away so both can keep moving, and a small call
+ *    tile shows the picture instead; P or a tap on the tile brings the call screen back.
  * Wire: proto.ts ("z" / "Z", callOp).
  */
 import { notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
+import type { CallVideo } from "./video";
+import { VIDEO_H, VIDEO_W } from "./selfie";
 
 export interface PhoneLike {
   open(): void;
+  close(): void;
   readonly isOpen: boolean;
   calls?: (el: HTMLElement) => void;
 }
@@ -38,7 +44,39 @@ const CSS = `
 .vc-call button.go{background:#2e8b57;color:#fff}
 .vc-call button.stop{background:#b3261e;color:#fff}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
+/* video: the picture fills the screen, the name and clock sit on a strip above it, the buttons on one below */
+.vc-call.vid{padding:0;gap:0;justify-content:flex-start;background:#0d1014}
+.vc-call .vc-vid{display:none}
+.vc-call.vid .vc-vid{display:block;flex:1;min-height:0;width:100%;object-fit:cover;background:#1c2418}
+.vc-call.vid .vc-info{display:contents}
+.vc-call.vid .who,.vc-call.vid .st{position:absolute;top:0;padding:7px 10px 5px;color:#c6cfb0;font:700 15px/1 var(--f-display,sans-serif);letter-spacing:.04em}
+.vc-call.vid .who{left:0;right:64px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#1c2418d9}
+.vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#1c2418d9}
+.vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#c6cfb0;color:#7a1d10}
+.vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#1c2418;width:100%;box-sizing:border-box;flex-wrap:nowrap}
+.vc-call.vid .keys{padding:0 6px 7px;background:#1c2418;color:#c6cfb0;width:100%;box-sizing:border-box}
+/* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
+.vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
+  border-radius:12px 12px 14px 14px;background:#1b2027;border:2px solid #2c333d;pointer-events:auto;cursor:pointer;color:#c6cfb0;font:700 12px/1.15 var(--f-display,sans-serif)}
+.vc-pip.show{display:flex}
+.vc-pip canvas{display:block;width:100%;aspect-ratio:3/4;background:#1c2418;box-shadow:inset 0 0 0 2px #0d1014}
+.vc-pip .ln{display:flex;align-items:center;gap:4px;padding:4px 1px 0}
+.vc-pip .ln b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.vc-pip .ln span{font-variant-numeric:tabular-nums;opacity:.8}
+.vc-pip .ln button{all:unset;width:22px;height:18px;display:grid;place-items:center;background:#b3261e;color:#fff;font:700 12px/1 var(--f-body,sans-serif);cursor:pointer}
+.vc-pip .ln button:focus-visible{outline:2px solid #c6cfb0}
+.vc-pip .hint{padding-top:3px;font:500 10.5px/1.1 var(--f-body,sans-serif);opacity:.65}
+html.touch .vc-pip .hint{display:none}
+html.phone .vc-pip{top:calc(70px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:92px}
 `;
+
+const videoCanvas = (cls: string): HTMLCanvasElement => {
+  const c = document.createElement("canvas");
+  c.width = VIDEO_W;
+  c.height = VIDEO_H;
+  if (cls) c.className = cls;
+  return c;
+};
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -53,17 +91,48 @@ export class CallManager {
   private tone: number | null = null;
   private timer = 0;
   private listHtml = "";
+  /** the call screen's text and buttons (the video canvas beside it is kept, not redrawn with the text) */
+  private info: HTMLDivElement;
+  private vid: HTMLCanvasElement | null = null;
+  private pip: HTMLDivElement | null = null;
+  private pipCanvas: HTMLCanvasElement | null = null;
+  private pipLine: HTMLDivElement | null = null;
+  private pipHtml = "";
 
   constructor(
     private v: VoiceSystem,
     private phone: () => PhoneLike | null,
     private profileId: () => string,
+    private video: CallVideo | null = null,
   ) {
     const style = document.createElement("style");
     style.textContent = CSS;
     document.head.append(style);
     this.el = document.createElement("div");
     this.el.className = "vc-call";
+    this.info = document.createElement("div");
+    this.info.className = "vc-info";
+    if (video) {
+      this.vid = videoCanvas("vc-vid");
+      this.el.append(this.vid);
+      this.pip = document.createElement("div");
+      this.pip.className = "vc-pip";
+      this.pipCanvas = videoCanvas("");
+      this.pipLine = document.createElement("div");
+      this.pipLine.className = "ln";
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "P call screen";
+      this.pip.append(this.pipCanvas, this.pipLine, hint);
+      for (const t of ["mousedown", "touchstart"]) this.pip.addEventListener(t, (e) => e.stopPropagation());
+      this.pip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if ((e.target as HTMLElement).closest("[data-c=hangup]")) return this.hangup();
+        this.phone()?.open();
+        this.render();
+      });
+    }
+    this.el.append(this.info);
     for (const t of ["click", "mousedown", "keydown"]) this.el.addEventListener(t, (e) => e.stopPropagation());
     this.el.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
@@ -93,6 +162,16 @@ export class CallManager {
     };
     hook();
     setInterval(() => this.tick(), 500);
+  }
+
+  /** pictures drawn on this call so far (for the tests) */
+  get videoFrames(): number {
+    return this.video?.frames ?? 0;
+  }
+
+  /** calls show the other player's picture (VIDEO_CALLS_ENABLED) */
+  get hasVideo(): boolean {
+    return !!this.video;
   }
 
   get livePeer(): number {
@@ -181,6 +260,7 @@ export class CallManager {
           this.t0 = performance.now();
           this.muted = false;
           this.line = "";
+          this.startVideo();
           this.render();
         }
         return;
@@ -210,6 +290,7 @@ export class CallManager {
   }
 
   private end(line: string): void {
+    this.stopVideo();
     this.stopTone();
     this.st = "idle";
     this.muted = false;
@@ -238,6 +319,56 @@ export class CallManager {
     this.render();
   }
 
+  /** The call has connected: put the phone away so both can keep moving; the call tile takes over. */
+  private startVideo(): void {
+    const video = this.video;
+    if (!video) return;
+    video.reset();
+    const r = this.v.net.remotes.map.get(this.peer);
+    if (r) r.keepPosed = true;
+    this.phone()?.close();
+  }
+
+  private stopVideo(): void {
+    if (!this.video) return;
+    const r = this.v.net.remotes.map.get(this.peer);
+    if (r) r.keepPosed = false;
+    this.pip?.classList.remove("show");
+  }
+
+  /** Every frame, before the game draws: the picture for whichever call view is on screen. */
+  frame(dt: number): void {
+    const video = this.video,
+      pip = this.pip;
+    if (!video || !pip || this.st !== "live") return;
+    const ph = this.phone();
+    const tile = !ph?.isOpen;
+    if (tile !== pip.classList.contains("show")) {
+      pip.classList.toggle("show", tile);
+      if (tile) this.renderPip();
+    }
+    const r = this.v.net.remotes.map.get(this.peer);
+    if (!r) return;
+    const out = tile ? this.pipCanvas : this.screenUp() ? this.vid : null;
+    if (out) video.frame(dt, r, out);
+  }
+
+  private renderPip(): void {
+    const pip = this.pip,
+      line = this.pipLine;
+    if (!pip || !line) return;
+    const host = document.querySelector<HTMLElement>(".ph")?.parentElement;
+    if (host && pip.parentElement !== host) host.append(pip);
+    if (!pip.classList.contains("show")) return;
+    const age = Math.floor((performance.now() - this.t0) / 1000);
+    const html =
+      `<b>${esc(this.nick)}</b><span>${this.muted ? "muted" : `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`}</span>` +
+      `<button data-c="hangup" aria-label="Hang up">✕</button>`;
+    if (html === this.pipHtml) return;
+    this.pipHtml = html;
+    line.innerHTML = html;
+  }
+
   private screenUp(): boolean {
     return this.el.classList.contains("show") && this.st !== "idle" && !!this.phone()?.isOpen;
   }
@@ -247,6 +378,8 @@ export class CallManager {
     if (host && this.el.parentElement !== host) host.append(this.el);
     const show = this.st !== "idle" || !!this.line;
     this.el.classList.toggle("show", show);
+    this.el.classList.toggle("vid", !!this.vid && this.st === "live");
+    this.renderPip();
     if (!show) return;
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
@@ -267,7 +400,7 @@ export class CallManager {
         ? `<div class="warn">No microphone: they can't hear you (you can still listen).</div>`
         : "";
     const html = `<div class="who">${esc(this.nick)}</div><div class="st">${esc(st)}</div>${warn}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
-    if (this.el.innerHTML !== html) this.el.innerHTML = html;
+    if (this.info.innerHTML !== html) this.info.innerHTML = html;
   }
 
   /** WhatsSnow → Calls: everyone in the room, tap to call; Do not disturb */

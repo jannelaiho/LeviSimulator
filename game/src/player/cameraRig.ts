@@ -2,12 +2,11 @@
 import { prefs } from "../ui/prefs";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
-import { STEEPER_FELL_ENABLED } from "../flags";
 
 // At speed on skis the camera drops, closes in and widens, so the slope ahead falls away.
-const SPEED_PITCH = STEEPER_FELL_ENABLED ? 0.16 : 0.1;
-const SPEED_CLOSE = STEEPER_FELL_ENABLED ? 0.2 : 0.14;
-const SPEED_FOV = STEEPER_FELL_ENABLED ? 14 : 11;
+const SPEED_PITCH = 0.16;
+const SPEED_CLOSE = 0.2;
+const SPEED_FOV = 14;
 
 const _eye = new THREE.Vector3();
 

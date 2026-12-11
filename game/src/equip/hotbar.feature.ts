@@ -1,7 +1,8 @@
 /**
  * The equipped item, always in view (EQUIP_ENABLED): a one-slot hotbar left of the minimap with the item's icon,
  * the Q keycap and what Q does with it, and the same icon on the touch HANDS button (equipShown). Janne asked
- * for this slot to be permanent and fully visible (10 Dec), unlike the prompt line, which fades.
+ * for this slot to be permanent and fully visible (10 Dec), unlike the prompt line, which fades. Under it, two small
+ * keys teach what players kept missing (11 Dec): Tab opens the inventory, and what C does with the skis right now.
  */
 import { defineFeature } from "../features/context";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
@@ -13,10 +14,10 @@ import type { ItemId } from "../sim/types";
 import { TUBE } from "../sledhill/physics";
 import { TOUCH } from "../ui/device";
 import { ICON } from "../ui/touch";
-import { equipShown, slotIcon, slotName, slotVerb } from "./slot";
+import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `
-.hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:230px;box-sizing:border-box;padding:8px 12px 8px 10px;border-left:3px solid var(--sign);color:var(--paper)}
+.hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:260px;box-sizing:border-box;padding:8px 12px 8px 10px;border-left:3px solid var(--sign);color:var(--paper)}
 .hud-equip .ic{display:grid;place-items:center;flex:none;width:34px;height:34px}
 .hud-equip .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hud-equip .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -24,6 +25,10 @@ const CSS = `
 .hud-equip .vb .kc{margin-right:7px}
 .hud-equip .vb.none{color:var(--muted)}
 .hud-equip .nm{font:500 12px/1.1 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-equip .hk{display:flex;gap:10px;margin-top:3px;font:500 11px/16px var(--f-body);color:var(--muted);white-space:nowrap}
+.hud-equip .hk span{display:inline-flex;align-items:center;gap:5px}
+.hud-equip .hk kbd{min-width:20px;padding:0 4px;box-sizing:border-box;text-align:center;background:rgba(244,241,232,.12);box-shadow:none;border-radius:3px;color:var(--paper);font:600 10px/15px var(--f-display);vertical-align:0}
+.hud-equip .hk .c[hidden]{display:none}
 .ui.pregame .hud-equip{display:none}
 `;
 
@@ -40,18 +45,22 @@ export default defineFeature(
       let root: HTMLDivElement | null = null,
         ic: HTMLSpanElement | null = null,
         vb: HTMLSpanElement | null = null,
-        nm: HTMLSpanElement | null = null;
+        nm: HTMLSpanElement | null = null,
+        ck: HTMLSpanElement | null = null,
+        cl: HTMLSpanElement | null = null;
       if (!TOUCH) {
         const style = document.createElement("style");
         style.textContent = CSS;
         document.head.append(style);
         root = document.createElement("div");
         root.className = "panel hud-equip";
-        root.innerHTML = `<span class="ic"></span><div class="tx"><span class="vb"></span><span class="nm"></span></div>`;
+        root.innerHTML = `<span class="ic"></span><div class="tx"><span class="vb"></span><span class="nm"></span><div class="hk"><span><kbd>Tab</kbd>Inventory</span><span class="c" hidden><kbd>C</kbd><span class="cl"></span></span></div></div>`;
         ctx.hud.root.append(root);
         ic = root.querySelector(".ic");
         vb = root.querySelector(".vb");
         nm = root.querySelector(".nm");
+        ck = root.querySelector(".hk .c");
+        cl = root.querySelector(".hk .cl");
         ctx.onDispose(() => {
           root!.remove();
           style.remove();
@@ -60,7 +69,8 @@ export default defineFeature(
       let next = 0;
       let shownIcon = "",
         shownVerb = "\u0000",
-        shownName = "";
+        shownName = "",
+        shownC = "\u0000";
       ctx.onFrame("afterRemotes", (f) => {
         if (!f.playing || f.clock < next) return;
         next = f.clock + VERB_S;
@@ -104,6 +114,21 @@ export default defineFeature(
         if (shownName !== name) {
           shownName = name;
           nm!.textContent = name;
+        }
+        const c = current("C", s);
+        let cLabel: string | null = null;
+        if (c) {
+          try {
+            cLabel = c.label(s);
+          } catch {
+            cLabel = null;
+          }
+        }
+        const cHint = skisHint(cLabel);
+        if (shownC !== cHint) {
+          shownC = cHint;
+          ck!.hidden = !cHint;
+          cl!.textContent = cHint;
         }
       });
       ctx.debug("equipHotbar", equipShown);

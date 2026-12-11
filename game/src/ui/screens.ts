@@ -95,8 +95,10 @@ export class HelpScreen {
             ["R (hold)", "Throw what you carry · with a gun: reload"],
           ] as [string, string][])),
       [
-        "Y / I · 1–8",
-        ONEWHEEL_ENABLED ? "Hold: the wheel on Emotes · Gear (Q / right click: other tab) · 1–8: use a slot" : "Hold: emotes · equipment · 1–8: use a slot",
+        ONEWHEEL_ENABLED ? "Tab / I / Y · 1–8" : "Y / I · 1–8",
+        ONEWHEEL_ENABLED
+          ? "Hold: the inventory wheel (Tab: the tab used last, I: Gear, Y: Emotes; Q / right click: other tab) · 1–8: use a slot"
+          : "Hold: emotes · equipment · 1–8: use a slot",
       ],
       ["P / M", "Phone (O works too) · map"],
       ["Enter", "Chat"],

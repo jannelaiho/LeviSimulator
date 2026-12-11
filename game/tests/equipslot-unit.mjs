@@ -10,7 +10,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { slotIcon, slotVerb, slotName } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { slotIcon, slotVerb, slotName, skisHint } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -25,6 +25,8 @@ const name = (e) =>
     (w) => `w:${w}`,
   );
 
+ok(skisHint("Skis on") === "Skis on" && skisHint("Snowboard off") === "Snowboard off", "the C hint says what C does");
+ok(skisHint("") === "" && skisHint(null) === "", "a silent or missing C action shows no C hint");
 ok(slotIcon(E("empty")) === "hand" && slotVerb(E("empty"), "use:fists", "") === "Punch", "empty hands: a hand and Punch");
 ok(slotVerb(E("empty"), null, null) === "", "empty hands where Q does nothing (the lift): no verb");
 ok(slotVerb(E("empty"), "skis", "Skis on") === "Skis on", "empty hands next to skis: the slot says what Q really does");

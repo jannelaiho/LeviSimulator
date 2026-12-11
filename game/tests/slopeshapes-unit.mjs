@@ -37,6 +37,8 @@ const info = console.info;
 console.info = () => {};
 const jumps = new M.SlopeJumps(hf, f);
 const t0 = performance.now();
+// without the game's obstacle, road and path check (WorldQueries needs the whole world built), so the game gets a
+// few shapes fewer than counted here
 const field = new M.SlopeShapes(hf, f, jumps);
 const ms = performance.now() - t0;
 console.info = info;
@@ -66,16 +68,34 @@ if (event)
 ok(onEvent === 0, "the event piste keeps its course clear");
 
 // smooth: over every shape, no step between points 0.25 m apart is steeper than 45°
+const downhill = f.pistes.filter((p) => p.type === "downhill" && !p.area && p.points.length >= 2);
+const dist = (pts, x, z) => {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1],
+      [bx, bz] = pts[i];
+    const vx = bx - ax,
+      vz = bz - az,
+      l2 = vx * vx + vz * vz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+    best = Math.min(best, Math.hypot(ax + vx * t - x, az + vz * t - z));
+  }
+  return best;
+};
 let worst = 0,
-  tallest = 0;
+  tallest = 0,
+  inTrees = 0;
 for (const s of shapes)
   for (let x = s.x0; x <= s.x1; x += 0.5)
     for (let z = s.z0; z <= s.z1; z += 0.5) {
       const h = field.bump(x, z);
       tallest = Math.max(tallest, h);
+      // the forest keeps 22.5 m clear each side of a downhill run (trees.ts); raised snow beyond would bury trunks
+      if (h > 0.05 && Math.round(x * 2) % 4 === 0 && Math.round(z * 2) % 4 === 0 && !downhill.some((p) => dist(p.points, x, z) < 22.5)) inTrees++;
       worst = Math.max(worst, Math.abs(field.bump(x + 0.25, z) - h) / 0.25, Math.abs(field.bump(x, z + 0.25) - h) / 0.25);
     }
 ok(worst < 1, `surface has no steps or walls (steepest ${worst.toFixed(2)})`);
+ok(inTrees === 0, `no raised snow where the forest grows (${inTrees} points)`);
 ok(tallest > 2.5 && tallest < 3.8, `berms stand ${tallest.toFixed(2)} m at most`);
 
 // a fast skier straight down a roller section leaves the ground at a crest
@@ -111,7 +131,7 @@ for (const b of berms) {
   const ox = (-tz / tl) * b.o,
     oz = (tx / tl) * b.o;
   const h = (u) => M.bermHeight(b, b.xs[i] + ox * u, b.zs[i] + oz * u);
-  if (h(9) === 0 && h(13) > 0.3 && h(16) > h(13) && h(20) > 1.5 && M.bermHeight(b, b.xs[i] - ox * 12, b.zs[i] - oz * 12) === 0) banked++;
+  if (h(8.5) === 0 && h(12) > 0.3 && h(15) > h(12) && h(16.5) > 1.5 && M.bermHeight(b, b.xs[i] - ox * 12, b.zs[i] - oz * 12) === 0) banked++;
 }
 ok(banked === berms.length, `every berm rises on the outside of its turn (${banked} of ${berms.length})`);
 

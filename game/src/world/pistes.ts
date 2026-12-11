@@ -1,7 +1,6 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
 import * as THREE from "three";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
-import type { Heightfield } from "./terrain";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { polylineLength, walkPolyline } from "./util";
 
@@ -13,7 +12,8 @@ export class PisteExtras {
   markerCount = 0;
   floodCount = 0;
 
-  constructor(hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
+  /** `ground`: the snow surface the poles stand on, including the shaped snow of the runs */
+  constructor(ground: (x: number, z: number) => number, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
     this.group.name = "piste-extras";
     const markers: { x: number; y: number; z: number; c: string }[] = [];
     const floods: { x: number; y: number; z: number; yaw: number }[] = [];
@@ -26,7 +26,7 @@ export class PisteExtras {
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
-        markers.push({ x: mx, y: hf.heightAt(mx, mz), z: mz, c: color });
+        markers.push({ x: mx, y: ground(mx, mz), z: mz, c: color });
       });
       if (p.lit === false) continue;
       if (p.lit === undefined && (len < 200 || p.difficulty === "advanced" || p.difficulty === "expert" || p.difficulty === "freeride")) continue;
@@ -36,7 +36,7 @@ export class PisteExtras {
         const side = i % 2 ? 19 : -19;
         const fx = x - dz * side,
           fz = z + dx * side;
-        const y = hf.heightAt(fx, fz);
+        const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
         glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 38, 0.5);
       });

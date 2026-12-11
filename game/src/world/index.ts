@@ -186,7 +186,6 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null;
   const lifts = new Lifts(hf, features, glow, lightSources);
-  const pistes = new PisteExtras(hf, features, glow, lightSources);
   const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xcTracks) root.add(xcTracks.group);
   if (xcTracks)
@@ -210,6 +209,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     ? new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z))
     : null;
   if (shapes) root.add(shapes.group);
+  // after the shapes: a pole on a banked turn stands on the bank, not buried in it
+  const pistes = new PisteExtras((x, z) => hf.heightAt(x, z) + (shapes ? shapes.bump(x, z) : 0), features, glow, lightSources);
   root.add(venueWindows.group);
   if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear);
   if (tuikku) {

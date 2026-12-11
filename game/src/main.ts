@@ -1172,6 +1172,9 @@ async function main(): Promise<void> {
 
   const promptText = (): string => {
     const p = state.player;
+    // the side guide's fight list follows the hint below; every early return leaves it off
+    const hints = host.maybe("controlHints");
+    hints?.fight(false);
     if (state.blackout) return "";
     if (choice.isOpen) return state.venueLine ? escapeHtml(stripEmoji(state.venueLine)) : "";
     const override = host.promptOverride(state);
@@ -1194,15 +1197,12 @@ async function main(): Promise<void> {
     const eId = focusE()?.id ?? "E";
     const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
     const standingE = isStandingE(eId, ePrompt) || ambientE;
-    const covered = host.maybe("controlHints")?.showActions(standingE, ePrompt, qPrompt);
+    const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (covered?.q) parts[1] = "";
-    // equipped controls: the bottom line keeps only new E targets; Q and C live in the hotbar and the side guide,
-    // standing exits (Get out, Stand up) in the ride's guide
-    if (EQUIP_ENABLED) {
-      parts[1] = "";
-      if (isStandingE(eId, ePrompt) && !ambientE) parts[0] = "";
-    }
+    // equipped controls: Q and C live in the hotbar and the side guide; a standing exit leaves the line only when the
+    // ride's guide shows it (covered.e above), so exits without a guide (the conga, busking) stay
+    if (EQUIP_ENABLED) parts[1] = "";
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") stillSince = now;
     // a new fight (none for FIGHT_OVER_S before): show the fight keys once, unless riding / driving / in a menu
@@ -1219,8 +1219,9 @@ async function main(): Promise<void> {
       fightSeen = now;
     }
     const fightOn = fightOk && now - fightHintAt < FIGHT_HINT_S;
-    host.maybe("controlHints")?.fight(fightOn);
-    const fightHint = fightOn && !EQUIP_ENABLED ? FIGHT_HINT : "";
+    hints?.fight(fightOn);
+    // with the equipped controls the guide carries the fight keys; without a guide they stay on the line
+    const fightHint = fightOn && (!EQUIP_ENABLED || !hints) ? FIGHT_HINT : "";
     return promptFade.compose(
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },

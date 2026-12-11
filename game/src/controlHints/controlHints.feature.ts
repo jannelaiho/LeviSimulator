@@ -65,7 +65,12 @@ export default defineFeature(
         seated: guide("Seated", ""),
         fight: guide(
           "Fight",
-          row("Q", "Punch") + row("Hold Q", "Haymaker") + row("V", "Kick") + row("G", "Shove") + row("Hold G", "Guard") + row("Space", "Dodge (guarding)"),
+          row("Q", "Punch (empty hands)") +
+            row("Hold Q", "Haymaker (empty hands)") +
+            row("V", "Kick") +
+            row("G", "Shove") +
+            row("Hold G", "Guard") +
+            row("Space", "Dodge (guarding)"),
         ),
       };
       let fightOn = false;

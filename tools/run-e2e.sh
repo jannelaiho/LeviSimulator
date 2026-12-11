@@ -156,8 +156,8 @@ if [ "$mode" = affected ]; then
 fi
 
 [ -n "$selection" ] || fail "no e2e tests were selected"
-# Two runs at once run a cloud container out of memory, so the build, the Worker and the suite wait for a machine-wide
-# runner slot. The selection is settled by now, so the run starts again under the lock with it as --tests.
+# Two runs at once run a cloud container out of memory, so the build (when this script does it), the Worker and the
+# suite wait for a machine-wide runner slot. test:pr and test:fix build before this, outside the slot. The selection is settled by now, so the run starts again under the lock with it as --tests.
 if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
   if [ -z "${LEVI_E2E_RUNNERS:-}" ]; then
     e2e_render=${E2E_RENDER:-}

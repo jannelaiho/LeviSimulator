@@ -44,7 +44,7 @@
     "^game/tests/e2e/covers\\.json$",
     "^game/tests/e2e/affected\\.(mjs|sh)$",
     "^game/tests/e2e/known(\\.mjs|-failures\\.txt)$",
-    "^tools/(pr|run-e2e|merge-pr|merge-ready-pr)\\.sh$",
+    "^tools/(pr|run-e2e|e2e-runner-lock|merge-pr|merge-ready-pr)\\.sh$",
     "^game/biome\\.json$",
     "^\\.gitignore$"
   ],

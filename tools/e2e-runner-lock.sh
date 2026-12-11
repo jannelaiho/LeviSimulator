@@ -24,6 +24,8 @@ mkdir -p "$e2e_lock_dir" || exit 2
 e2e_lock_held=
 e2e_lock_child=
 e2e_lock_release() {
+  [ "${e2e_lock_in_pass:-false}" = false ] || rm -rf "$e2e_lock_pass"
+  e2e_lock_in_pass=false
   [ -z "$e2e_lock_held" ] || rm -rf "$e2e_lock_held"
   e2e_lock_held=
 }
@@ -39,7 +41,7 @@ trap 'e2e_lock_stop 129' HUP
 trap 'e2e_lock_stop 130' INT
 trap 'e2e_lock_stop 143' TERM
 
-# A slot whose owner is gone is stale. A slot without its pid yet is being taken, unless that is a minute old.
+# A slot or pass whose owner is gone is stale. One without its pid yet is being taken, unless that is a minute old.
 e2e_lock_stale() {
   e2e_lock_owner=$(cat "$1/pid" 2>/dev/null || true)
   if [ -n "$e2e_lock_owner" ]; then
@@ -49,9 +51,20 @@ e2e_lock_stale() {
   fi
 }
 
+# Waiters look at and take slots one at a time, under the pass directory: two waiters clearing the same stale slot
+# could otherwise each think the slot they then take is theirs.
+e2e_lock_pass=$e2e_lock_dir/pass
+e2e_lock_in_pass=false
 e2e_lock_started=$(date +%s)
 e2e_lock_said=false
 while [ -z "$e2e_lock_held" ]; do
+  if ! mkdir "$e2e_lock_pass" 2>/dev/null; then
+    if e2e_lock_stale "$e2e_lock_pass"; then rm -rf "$e2e_lock_pass"; fi
+    sleep "${LEVI_E2E_RUNNER_POLL:-5}"
+    continue
+  fi
+  e2e_lock_in_pass=true
+  echo $$ >"$e2e_lock_pass/pid"
   e2e_lock_i=1
   e2e_lock_owners=
   while [ "$e2e_lock_i" -le "$e2e_lock_slots" ]; do
@@ -65,6 +78,8 @@ while [ -z "$e2e_lock_held" ]; do
     e2e_lock_owners="$e2e_lock_owners $(cat "$e2e_lock_slot/pid" 2>/dev/null || true)"
     e2e_lock_i=$((e2e_lock_i + 1))
   done
+  rm -rf "$e2e_lock_pass"
+  e2e_lock_in_pass=false
   [ -z "$e2e_lock_held" ] || break
   if [ "$e2e_lock_said" = false ]; then
     printf 'e2e: another E2E run is using this machine (pid%s); waiting for it to finish\n' "$e2e_lock_owners" >&2

@@ -4,6 +4,7 @@ import { EQUIP_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
 import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
+import { onBoard } from "../sim/board";
 
 interface ControlHints {
   showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
@@ -115,7 +116,7 @@ export default defineFeature("controlHints", {
       const husky = !!tours?.huskyRiding;
       const whole = EQUIP_ENABLED && !husky ? (fightOn ? "fight" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
       const visible = (husky || !!whole || timed) && !blocked;
-      const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && frame.state.drive?.skis?.kind === "board" ? "board" : mode));
+      const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && onBoard(frame.state) ? "board" : mode));
       if (visible && renderedMode && renderedMode !== rendered) {
         base =
           renderedMode === "husky"

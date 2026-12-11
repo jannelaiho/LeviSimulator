@@ -9,6 +9,8 @@ import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
+  BOARD_SKID_EDGE,
+  BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   buttPose,
   boardOnShoulder,
@@ -47,6 +49,7 @@ import { remoteFightPose } from "../combat/remotePose";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
+import { SNOWBOARD_ENABLED } from "../flags";
 
 export interface CarPose {
   x: number;
@@ -330,6 +333,8 @@ export class RemotePlayer {
   private pose: Pose = newPose();
   private lean = 0;
   private tuck = 0;
+  /** 0..1 how far into a heel-side braking skid a board is (player/avatar.ts does the same) */
+  private skid = 0;
   /** walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
   private gt = newGait(Math.random() * 6);
   private gY = NaN;
@@ -551,6 +556,8 @@ export class RemotePlayer {
     const k = 1 - Math.exp(-8 * dt);
     this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
+    const skidding = SNOWBOARD_ENABLED && mode === "ski" && flags & F.board && flags & F.plough && s.speed > 1;
+    this.skid += ((skidding ? 1 : 0) - this.skid) * k;
     if (dt > 0) {
       const jx = s.x - this.lastX,
         jz = s.z - this.lastZ;
@@ -631,7 +638,7 @@ export class RemotePlayer {
       const fx = -Math.sin(s.yaw),
         fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-      if (flags & F.board) boardPose(tp, this.lean, pitch, time, this.seed);
+      if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed);
       else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
       if (!(flags & F.board) && flags & F.pole && grounded) {
         // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
@@ -903,7 +910,7 @@ export class RemotePlayer {
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);
       if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
-      else if (boardRiding) poseYaw += BOARD_STANCE_YAW;
+      else if (boardRiding) poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);

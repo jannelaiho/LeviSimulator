@@ -1,6 +1,7 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim";
-import { ENCOUNTERS_ENABLED, EQUIP_ENABLED } from "../flags";
+import { ENCOUNTERS_ENABLED, EQUIP_ENABLED, SNOWBOARD_ENABLED } from "../flags";
+import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
 import { applyThingsCommand } from "../things/sim";
@@ -154,7 +155,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
             "info",
             900,
           );
-        else quip(s, s.drive?.skis?.kind === "board" ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900);
+        else quip(s, onBoard(s) ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900);
       }
       break;
 
@@ -296,10 +297,12 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const def = ITEMS[id];
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
-  if (id === "rental" && st.hasSkis && !st.xcSkis) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (id === "boardrental" && !SNOWBOARD_ENABLED) return;
+  if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board. The teenager suggests 'actually riding it'.");
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
-  if (id !== "liftpass" && id !== "rental" && !xcKind && bannedAt(s, s.player.venueId))
+  if (id !== "liftpass" && id !== "rental" && id !== "boardrental" && !xcKind && bannedAt(s, s.player.venueId))
     return say(s, '"You\'re the one who was punching people outside. Not tonight." The bartender serves the next person.', "bad");
   const price = priceOf(s, id, w);
   if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
@@ -316,14 +319,24 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1;
   if (id === "rental") {
     if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. ";
+    else if (ownsBoard(st)) line0 = "You hand back the board for two planks. ";
     st.hasSkis = true;
     st.xcSkis = undefined;
+    st.board = undefined;
     noteRental(s, "downhill");
+  }
+  if (id === "boardrental") {
+    if (st.hasSkis) line0 = "You swap your skis for a board at the counter. ";
+    st.hasSkis = true;
+    st.xcSkis = undefined;
+    st.board = true;
+    noteRental(s, "board");
   }
   if (xcKind) {
     if (st.hasSkis) line0 = "You swap your skis at the counter. ";
     st.hasSkis = true;
     st.xcSkis = xcKind;
+    st.board = undefined;
     noteRental(s, xcKind);
   }
   noteHand(s, consumeKind(id) ?? "take", id);

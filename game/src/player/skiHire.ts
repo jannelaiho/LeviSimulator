@@ -23,7 +23,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
-import { deliveryQuote, REISSUE_FEE, SKI_LABEL, skiHireMenu, type SkiKind } from "../sim/skiHire";
+import { deliveryQuote, ownKind, REISSUE_FEE, SKI_LABEL, skiHireMenu, type SkiKind } from "../sim/skiHire";
+import { SNOWBOARD_ENABLED } from "../flags";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import type { Pt } from "../types";
 import type { loadWorld } from "../world";
@@ -611,7 +612,12 @@ export class SkiHire {
     if (this.courier) return "One courier at a time. They're all called Jari.";
     if (s.blackout) return "Not now.";
     const q = deliveryQuote(s, kind, pass, this.deliveryFee(s));
-    if (q.nothing) return kind === "downhill" ? "You've already got skis and a pass." : "You've already got those.";
+    if (q.nothing)
+      return kind === "downhill"
+        ? "You've already got skis and a pass."
+        : kind === "board"
+          ? "You've already got a board and a pass."
+          : "You've already got those.";
     if (s.stats.money < q.total) return `That's €${q.total}. You have €${Math.round(s.stats.money)}.`;
     return null;
   }
@@ -1193,8 +1199,9 @@ export class SkiHire {
     if (!c) {
       const m = this.meetPoint(s);
       const st = s.stats;
+      const own = ownKind(s);
       const has = st.hasSkis
-        ? `You have <b>${st.xcSkis ? SKI_LABEL[st.xcSkis] : "downhill skis"}</b>${st.hasLiftPass ? " and a <b>lift pass</b>" : ", no lift pass"}.`
+        ? `You have <b>${own ? SKI_LABEL[own] : (s.drive?.skis?.label ?? "downhill skis")}</b>${st.hasLiftPass ? " and a <b>lift pass</b>" : ", no lift pass"}.`
         : st.skiRental
           ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. A fresh pair is €${REISSUE_FEE}.`
           : "No skis yet.";
@@ -1228,16 +1235,21 @@ export class SkiHire {
       const opts: { kind: SkiKind; pass: boolean; label: string }[] = [
         { kind: "downhill", pass: true, label: st.hasLiftPass ? "Downhill skis" : "Downhill skis + lift pass" },
       ];
-      if (!st.hasLiftPass && st.hasSkis && !st.xcSkis) opts[0].label = "Lift pass";
+      const own = ownKind(s);
+      if (!st.hasLiftPass && own === "downhill") opts[0].label = "Lift pass";
       if (!st.hasLiftPass) opts.push({ kind: "downhill", pass: false, label: "Downhill skis only" });
+      if (SNOWBOARD_ENABLED) {
+        opts.push({ kind: "board", pass: !st.hasLiftPass, label: st.hasLiftPass ? "Snowboard" : own === "board" ? "Lift pass" : "Snowboard + lift pass" });
+        if (!st.hasLiftPass) opts.push({ kind: "board", pass: false, label: "Snowboard only" });
+      }
       opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
       html += `<div class="ph-sec">Deliver to me · €${fee} delivery</div>`;
       opts.forEach((o, i) => {
         const q = deliveryQuote(s, o.kind, o.pass, fee);
-        if (!o.pass && o.kind === "downhill" && q.skis === 0) return;
+        if (!o.pass && (o.kind === "downhill" || o.kind === "board") && q.skis === 0) return;
         const why = this.canOrder(s, o.kind, o.pass);
-        const parts = [q.skis ? `skis €${q.skis}` : "", q.pass ? `pass €${q.pass}` : ""].filter(Boolean).join(" + ");
-        html += `<button class="ph-row" data-i="${i}" ${why ? `disabled title="${why.replace(/"/g, "&quot;")}"` : ""}><span>🎿</span><span class="n">${o.label}<br><small style="opacity:.75">${parts || "nothing to bring"} + delivery</small></span><span class="m">€${q.total}</span></button>`;
+        const parts = [q.skis ? `${o.kind === "board" ? "board" : "skis"} €${q.skis}` : "", q.pass ? `pass €${q.pass}` : ""].filter(Boolean).join(" + ");
+        html += `<button class="ph-row" data-i="${i}" ${why ? `disabled title="${why.replace(/"/g, "&quot;")}"` : ""}><span>${o.kind === "board" ? "🏂" : "🎿"}</span><span class="n">${o.label}<br><small style="opacity:.75">${parts || "nothing to bring"} + delivery</small></span><span class="m">€${q.total}</span></button>`;
       });
       html += `<div class="ph-card">Or walk to a <b>SkiBuddy hut</b> (blue ski sign on the map) at any lift base, the XC start or a hotel reception (ski storage).</div>`;
       body.dataset.opts = JSON.stringify(opts);

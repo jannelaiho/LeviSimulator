@@ -14,6 +14,7 @@ import { clamp, pick, rand, toast, skipTime } from "./state";
 import { lakeAt, thicknessAt, type IceSample, type LakeInfo } from "./iceField";
 import type { VehicleKind } from "./driveTypes";
 import type { SimInput, SimState, SimWorld } from "./types";
+import { onBoard } from "./board";
 
 export interface IceHole {
   id: number;
@@ -379,8 +380,9 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   p.vx = p.vy = p.vz = 0;
   st.fun += 8;
   if (st.hasSkis && rand(s) < 0.5) {
+    const board = onBoard(s);
     st.hasSkis = false;
-    toast(s, "Your rental skis sink gracefully to the bottom. The rental shop will be thrilled.", "bad");
+    toast(s, `Your ${board ? "snowboard sinks" : "rental skis sink"} gracefully to the bottom. The rental shop will be thrilled.`, "bad");
   }
   toast(s, line, "bad");
 }

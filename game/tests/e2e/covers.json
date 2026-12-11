@@ -54,7 +54,8 @@
     "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
-    "encounters": ["encounters"]
+    "encounters": ["encounters"],
+    "snowboard": ["sanity", "control-hints", "jump"]
   },
   "tests": {
     "walkers": {
@@ -344,6 +345,7 @@
         "game/src/ui/hud.ts",
         "game/src/sim/physics.ts",
         "game/src/sim/skiHire.ts",
+        "game/src/sim/board.ts",
         "game/src/player/skiHire.ts",
         "game/src/drive/",
         "game/src/sim/carPhysics.ts",

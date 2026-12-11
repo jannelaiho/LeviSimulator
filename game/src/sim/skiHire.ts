@@ -15,16 +15,26 @@ import type { SimState, SimWorld } from "./types";
 import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
 import { SKIS_KEY } from "./keyNames";
+import { ownsBoard } from "./board";
+import { SNOWBOARD_ENABLED } from "../flags";
 
-export type SkiKind = "downhill" | "classic" | "skate";
+const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
+
+export type SkiKind = "downhill" | "classic" | "skate" | "board";
 export type SkiHireCommand = { type: "skiHire"; a: "reissue" } | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number } | SkiStashCommand;
 
 export const REISSUE_FEE = 8;
 export const DELIVERY_MIN = 9;
 export const DELIVERY_MAX = 29;
 
-const RENT_ITEM = { downhill: "rental", classic: "xcclassic", skate: "xcskate" } as const;
-export const SKI_LABEL: Record<SkiKind, string> = { downhill: "downhill skis", classic: "XC classic skis", skate: "XC skate skis" };
+const RENT_ITEM = { downhill: "rental", classic: "xcclassic", skate: "xcskate", board: "boardrental" } as const;
+export const SKI_LABEL: Record<SkiKind, string> = { downhill: "downhill skis", classic: "XC classic skis", skate: "XC skate skis", board: "snowboard" };
+/** "a fresh pair of …" reads wrong for a board */
+const freshOne = (kind: SkiKind): string => (kind === "board" ? "a fresh snowboard" : `a fresh pair of ${SKI_LABEL[kind]}`);
+
+/** What your own pair is, if you carry one; a "borrowed" pair does not count. */
+export const ownKind = (s: SimState): SkiKind | null =>
+  s.stats.hasSkis && !s.drive?.skis ? (s.stats.xcSkis ?? (ownsBoard(s.stats) ? "board" : "downhill")) : null;
 
 export function deliveryQuote(
   s: SimState,
@@ -34,9 +44,9 @@ export function deliveryQuote(
 ): { skis: number; pass: number; fee: number; total: number; nothing: boolean } {
   const st = s.stats;
   const same = st.skiRental === kind;
-  const have = st.hasSkis && !s.drive?.skis && (kind === "downhill" ? !st.xcSkis : st.xcSkis === kind);
+  const have = ownKind(s) === kind;
   const skis = have ? 0 : same ? REISSUE_FEE : ITEMS[RENT_ITEM[kind]].price;
-  const lp = pass && kind === "downhill" && !st.hasLiftPass ? ITEMS.liftpass.price : 0;
+  const lp = pass && (kind === "downhill" || kind === "board") && !st.hasLiftPass ? ITEMS.liftpass.price : 0;
   const f = Math.max(DELIVERY_MIN, Math.min(DELIVERY_MAX, Math.round(fee)));
   return { skis, pass: lp, fee: f, total: skis + lp + f, nothing: have && !lp };
 }
@@ -61,12 +71,13 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
     out.push({
       kind: "action",
       id: "skihire:reissue",
-      label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`,
-      short: "Fresh rental pair",
+      label: `Lost your rental ${SKI_LABEL[st.skiRental]}? ${st.skiRental === "board" ? "A fresh one" : "Fresh pair"} on your contract`,
+      short: st.skiRental === "board" ? "Fresh rental board" : "Fresh rental pair",
       price: REISSUE_FEE,
     });
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
+  if (SNOWBOARD_ENABLED) out.push(it("boardrental"));
   if (opts.pass !== false) out.push(it("liftpass"));
   if (opts.xc) out.push(it("xcclassic"), it("xcskate"));
   return out;
@@ -83,10 +94,11 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
     give(s, st.skiRental);
     return toast(
       s,
-      `"Lost them? Happens every day." A fresh pair of ${SKI_LABEL[st.skiRental]}, same contract, €${REISSUE_FEE}. ${SKIS_KEY} to put them on.`,
+      `"Lost them? Happens every day." ${capital(freshOne(st.skiRental))}, same contract, €${REISSUE_FEE}. ${SKIS_KEY} to put ${st.skiRental === "board" ? "it" : "them"} on.`,
       "good",
     );
   }
+  if (c.kind === "board" && !SNOWBOARD_ENABLED) return;
   const q = deliveryQuote(s, c.kind, c.pass, c.fee);
   if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier sighs, zips the bag shut and leaves.`, "bad");
   st.money -= q.total;
@@ -109,6 +121,7 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
 function give(s: SimState, kind: SkiKind): void {
   const st = s.stats;
   st.hasSkis = true;
-  st.xcSkis = kind === "downhill" ? undefined : kind;
+  st.xcSkis = kind === "classic" || kind === "skate" ? kind : undefined;
+  st.board = kind === "board" || undefined;
   st.skiRental = kind;
 }

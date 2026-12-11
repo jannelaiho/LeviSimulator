@@ -19,7 +19,8 @@ import type { Net } from "../net";
 import { registerAction, PRIORITY } from "./actions";
 import { propsRegistry } from "../world/props";
 import { eventMarkers } from "../events/markers";
-import { canStash, stashOf, stashName, STASH_REACH, type SkiStash } from "../sim/skiStash";
+import { canStash, stashIsBoard, stashOf, stashName, STASH_REACH, type SkiStash } from "../sim/skiStash";
+import { onBoard } from "../sim/board";
 
 const QID = "skistash";
 const STASH_RESEND_S = 20;
@@ -94,7 +95,7 @@ export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rac
 export function stashLabel(s: SimState): string | null {
   const sp = stashSpot(s);
   if (!sp) return null;
-  const gear = s.drive?.skis?.kind === "board" ? "snowboard" : "skis";
+  const gear = onBoard(s) ? "snowboard" : "skis";
   return sp.rack ? `stash ${gear} in the rack` : `plant ${gear} in the snow`;
 }
 
@@ -249,7 +250,7 @@ export class SkiStashView {
   update(dt: number): void {
     const s = this.o.getState();
     const st = stashOf(s);
-    const board = st?.stolen?.kind === "board";
+    const board = !!st && stashIsBoard(st);
     const sig = st ? `${st.x}|${st.z}|${st.yaw}|${st.rack}|${colorOf(st)}|${board}` : "";
     if ((this.mine?.sig ?? "") !== sig) {
       if (this.mine) this.group.remove(this.mine.g);

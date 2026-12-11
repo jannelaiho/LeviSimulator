@@ -46,6 +46,7 @@ import { TabWheel } from "./tabWheel";
 import { DROP_KEY } from "./wheelParts";
 import { openTab } from "../ui/tabWheelLayout";
 import { SKIS_KEY } from "../sim/keyNames";
+import { onBoard } from "../sim/board";
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -795,7 +796,7 @@ export class Wheels {
 
     const ground = !hasSkis && walk ? reachable(s) : null;
     const stash = stashCommand(s);
-    const board = s.drive?.skis?.kind === "board";
+    const board = onBoard(s);
     const gear = board ? "Snowboard" : "Skis";
     const gearIcon = board ? "🏂" : "🎿";
     const skisDown: EquipSlot =

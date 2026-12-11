@@ -18,7 +18,7 @@ export { newState } from "./src/sim/state.ts";
 export { surfaceAt } from "./src/sim/climbShape.ts";
 export { brawlState } from "./src/sim/brawl.ts";
 export { crash } from "./src/sim/physics.ts";
-export { CLIMB_ENABLED } from "./src/flags.ts";
+
 `,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -110,8 +110,6 @@ const run = (s, w, n, inp = {}, onTick) => {
   }
   return depth;
 };
-
-ok(M.CLIMB_ENABLED, "CLIMB_ENABLED is on in src/flags.ts");
 
 for (const deg of [0, 20, 36, 45]) {
   const w = house(deg);

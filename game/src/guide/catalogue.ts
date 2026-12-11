@@ -14,7 +14,6 @@ import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
-import { CLIMB_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -242,7 +241,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Free",
     how: "Space next to a wall or rock · W pull up · S let go",
-    on: CLIMB_ENABLED,
   },
   {
     id: "drive",

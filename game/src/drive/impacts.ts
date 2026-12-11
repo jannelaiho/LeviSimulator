@@ -16,7 +16,6 @@
  *           frame: impacts.update(state, dt, paused)   (after drive.update)
  */
 import { climbBusy } from "../sim/climb";
-import { CLIMB_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -399,7 +398,7 @@ export class Impacts {
         (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") &&
         !s.blackout &&
         !s.interior &&
-        !(CLIMB_ENABLED && climbBusy(s))
+        !climbBusy(s)
       ) {
         const dx = p.x - q.x,
           dz = p.z - q.z;
@@ -941,7 +940,7 @@ export class Impacts {
   private traffic(s: SimState): void {
     const p = s.player;
     if (this.trafficT > 0 || (s.brawl?.downT ?? 0) > 0) return;
-    if (CLIMB_ENABLED && climbBusy(s)) return;
+    if (climbBusy(s)) return;
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;

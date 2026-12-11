@@ -9,7 +9,6 @@
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
 import { aboveVehicle } from "./climb";
-import { CLIMB_ENABLED } from "../flags";
 import { wx } from "../weather/state";
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state";
 import { bankAt, vehicleBankDrag } from "./snowBank";
@@ -1299,7 +1298,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       const dx = p.x - q.x,
         dz = p.z - q.z;
       if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
-      if (CLIMB_ENABLED && aboveVehicle(s, q.y, q.kind)) continue;
+      if (aboveVehicle(s, q.y, q.kind)) continue;
       const fx = -Math.sin(q.yaw),
         fz = -Math.cos(q.yaw);
       const lf = dx * fx + dz * fz;
@@ -1319,7 +1318,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       if (p.mode === "ski" && p.speed > 8) p.vx = p.vz = 0;
     }
     const pc = d.police;
-    if (pc && !(CLIMB_ENABLED && aboveVehicle(s, w.heightAt(p.x, p.z), "police"))) {
+    if (pc && !aboveVehicle(s, w.heightAt(p.x, p.z), "police")) {
       const ps = VEHICLE_SPECS.police;
       const dx = p.x - pc.x,
         dz = p.z - pc.z;

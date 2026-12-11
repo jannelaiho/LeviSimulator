@@ -10,7 +10,6 @@ import { XC_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
-import { CLIMB_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
@@ -73,7 +72,7 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  const feet = CLIMB_ENABLED && (p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined)) ? p.y : undefined;
+  const feet = p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined) ? p.y : undefined;
   let hit = w.collide(POS, r, feet);
   if (p.mode === "walk" && w.collideThin?.(POS, r)) {
     hit = true;
@@ -109,7 +108,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   const drunk = st.intox / 100;
   sampleSurface(s, w);
   if (p.fall) p.fall = null;
-  if (CLIMB_ENABLED && climbStep(s, inp, w, dt)) return;
+  if (climbStep(s, inp, w, dt)) return;
   const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0;
 
   let tvx = 0;
@@ -224,7 +223,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     return;
   }
   let ground = w.heightAt(p.x, p.z) + bankB;
-  if (CLIMB_ENABLED) ground = climbGround(s, w, ground, dt);
+  ground = climbGround(s, w, ground, dt);
   const spd0 = Math.hypot(p.vx, p.vz);
   if (p.grounded && p.jumpGo !== undefined && st.energy > 3 && !p.jumpWind) {
     if (spd0 < 0.8 && p.jumpGo === 0) {
@@ -245,7 +244,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.y += p.vy * dt;
     trickAir(s, inp, dt, false);
     if (p.y <= ground) {
-      if (CLIMB_ENABLED && climbLand(s, ground)) return;
+      if (climbLand(s, ground)) return;
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
@@ -435,7 +434,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   p.x = nx;
   p.z = nz;
   let h = w.heightAt(nx, nz) + bankK;
-  if (CLIMB_ENABLED && p.perch) h = climbGround(s, w, h, dt);
+  if (p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
     // Worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
     if (skiCrestLaunch(ny, h, v, dt)) {
@@ -454,7 +453,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     p.vy -= vn * N.y;
     p.vz -= vn * N.z;
     p.y = h;
-    if (CLIMB_ENABLED && p.perch?.air !== undefined && climbLand(s, h)) {
+    if (p.perch?.air !== undefined && climbLand(s, h)) {
       return;
     }
     p.grounded = true;
@@ -525,7 +524,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 }
 
 export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
-  if (CLIMB_ENABLED && climbCrashed(s, w, dt)) return;
+  if (climbCrashed(s, w, dt)) return;
   stepFall(s, w, dt);
 }
 

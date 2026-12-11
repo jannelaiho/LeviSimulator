@@ -20,7 +20,6 @@ import { bankSki } from "./snowBank";
 import { clamp, quip, toast } from "./state";
 import { tempC } from "./pee";
 import { xcNet, type XcHit } from "./xcTrack";
-import { CLIMB_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 export type XcStyle = "classic" | "skate";
@@ -389,7 +388,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   p.z += p.vz * dt;
   const ny = p.y + p.vy * dt;
   let h = w.heightAt(p.x, p.z) + bankK;
-  if (CLIMB_ENABLED && p.perch) h = climbGround(s, w, h, dt);
+  if (p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
     if (ny > h + 0.45 && v > 9) {
       p.grounded = false;
@@ -398,7 +397,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     } else p.y = h;
   } else if (ny <= h) {
     p.y = h;
-    if (CLIMB_ENABLED && p.perch?.air !== undefined && climbLand(s, h)) return;
+    if (p.perch?.air !== undefined && climbLand(s, h)) return;
     p.grounded = true;
     const hard = -p.vy;
     p.vy = 0;
@@ -410,7 +409,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   const bx = p.x,
     bz = p.z;
   const pos = { x: p.x, y: p.y, z: p.z };
-  const feet = CLIMB_ENABLED && p.perch && p.perch.air === undefined ? p.y : undefined;
+  const feet = p.perch && p.perch.air === undefined ? p.y : undefined;
   if (w.collide(pos, 0.4, feet)) {
     p.x = pos.x;
     p.z = pos.z;

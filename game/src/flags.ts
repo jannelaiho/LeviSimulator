@@ -20,7 +20,6 @@
 
 export const ONEWHEEL_ENABLED: boolean = true;
 
-export const CLIMB_ENABLED: boolean = true;
 /** Cross-country skiing: rental items, tracks, XC movement, NPCs, wire bits (src/sim/xcTrack.ts). */
 export const XC_ENABLED: boolean = true;
 /** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */

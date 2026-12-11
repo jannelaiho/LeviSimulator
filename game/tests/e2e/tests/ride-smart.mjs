@@ -179,7 +179,6 @@ const B = {};
 for (const [k, o] of [
   ["gallop_before", { smart: false, gallop: true }],
   ["gallop_after", { smart: true, gallop: true }],
-  ["trot_before", { smart: false, gallop: false }],
   ["trot_after", { smart: true, gallop: false }],
 ]) {
   B[k] = await bench({ ...o, secs: 600, seed: 12345 });

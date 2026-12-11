@@ -66,6 +66,7 @@ try {
     () =>
       new Promise((res) => {
         let n = 0;
+        if ("__e2eDraw" in window) window.__e2eDraw = 10; // a run that skips drawing (preload.mjs) draws these ten
         const f = () => (++n < 10 ? requestAnimationFrame(f) : res(window.__levi.renderer.info.programs.length));
         requestAnimationFrame(f);
       }),

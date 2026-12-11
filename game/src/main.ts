@@ -82,7 +82,6 @@ import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
 import { SnowballGlue } from "./snowball";
-import { SNOWBALL_ENABLED } from "./flags";
 import { FootKnock } from "./props/footKnock";
 import { Scores } from "./scores";
 import { ToursGlue } from "./tours";
@@ -844,26 +843,24 @@ async function main(): Promise<void> {
     toast: (text) => hud.toast({ text, kind: "info" }),
     dayShift: () => worldClock.dayShift,
   });
-  const snowball = SNOWBALL_ENABLED
-    ? new SnowballGlue({
-        scene,
-        world,
-        npcs,
-        avatar,
-        crime,
-        throws,
-        rig,
-        net,
-        camera,
-        commands,
-        getState: () => state,
-        hudRoot: hud.root,
-        places: events.places,
-        active: (t, kind) => events.rules.active(t, kind as never),
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        clockOffset: () => worldClock.debugOffsetMs,
-      })
-    : null;
+  const snowball = new SnowballGlue({
+    scene,
+    world,
+    npcs,
+    avatar,
+    crime,
+    throws,
+    rig,
+    net,
+    camera,
+    commands,
+    getState: () => state,
+    hudRoot: hud.root,
+    places: events.places,
+    active: (t, kind) => events.rules.active(t, kind as never),
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    clockOffset: () => worldClock.debugOffsetMs,
+  });
   const tours = TOURS_ENABLED
     ? new ToursGlue({
         scene,
@@ -940,7 +937,7 @@ async function main(): Promise<void> {
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     busy: () =>
-      minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined
+      minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
         ? "finish the game first"
         : ride?.riding || tours?.riding || sledHill?.riding || join.bus.riding
           ? "hop off first"
@@ -949,7 +946,7 @@ async function main(): Promise<void> {
   social.meetup = meetup;
   phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   map.hopBusy = () =>
-    minigames.current || conga.active || snowball?.fight.joined
+    minigames.current || conga.active || snowball.fight.joined
       ? "finish the game first"
       : ride?.riding || tours?.riding || sledHill?.riding || join.bus.riding
         ? "hop off first"
@@ -1007,7 +1004,7 @@ async function main(): Promise<void> {
     tourDesk: () => tours?.desk ?? null,
     ice: () => minigames.ice.hut,
     molkky: () => minigames.molkky.site,
-    fightSpot: () => snowball?.fight.spots[0] ?? null,
+    fightSpot: () => snowball.fight.spots[0] ?? null,
     fireworks: () => {
       const sp = host.get("season").standPos;
       return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
@@ -1090,7 +1087,7 @@ async function main(): Promise<void> {
     }
     if (code === "KeyR" && crime.guns.reloadKey()) return;
     if (code === "KeyR" && throws.press()) return;
-    if (code === "KeyR" && !state.interior && snowball?.press()) return;
+    if (code === "KeyR" && !state.interior && snowball.press()) return;
     if (state.interior && brawl.indoorOk) {
       if (code === "KeyF") {
         if (shift) brawl.swing("haymaker");
@@ -1136,7 +1133,7 @@ async function main(): Promise<void> {
     if (code === "KeyR") throws.release();
     if (code === "KeyG") brawl.release("guard");
     if (code === "KeyV") brawl.release("kick");
-    if (code === "KeyR") snowball?.release();
+    if (code === "KeyR") snowball.release();
     if (code === "KeyQ" && !keys.release("Q", state)) promptFade.poke();
     if (EQUIP_ENABLED && code === "KeyC") keys.release("C", state);
   };
@@ -1273,7 +1270,7 @@ async function main(): Promise<void> {
         prev.z = p.z;
         controls.sample(rig.yaw, input);
         conga.steer(state, input);
-        snowball?.steer(input);
+        snowball.steer(input);
         crime.guns.steer(input);
         tours?.steer(state, input);
         ride?.steer(state, input);
@@ -1393,7 +1390,7 @@ async function main(): Promise<void> {
     host.frame("player", frameInfo);
     hunt.update();
     throws.update(dt, paused);
-    snowball?.update(dt, paused);
+    snowball.update(dt, paused);
     host.frame("beforeDrive", frameInfo);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);

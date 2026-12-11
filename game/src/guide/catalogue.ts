@@ -16,7 +16,6 @@ import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SLEDHILL_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
-import { SNOWBALL_ENABLED } from "../flags";
 import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
 
@@ -317,7 +316,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Snowballs always · the big fight 12:30–17:00",
     price: "Free · winners split €40",
     how: "R scoop · hold R big ball · R/left mouse throw · E at the sign: join",
-    on: SNOWBALL_ENABLED,
     at: (c) => c.fightSpot,
     open: (c) => c.hour >= 12.5 && c.hour < 17,
     done: (c) => c.pb("town.snowball"),

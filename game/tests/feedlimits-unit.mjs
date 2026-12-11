@@ -18,7 +18,7 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const LIVE = { ipMinGapMs: 10_000, ipPerHour: 40, countNet: true };
+const LIVE = { ipMinGapMs: 10_000, ipPerHour: 40, ipCommentsPerHour: 120, countNet: true };
 for (const [env, what] of [
   [{}, "no FEED_DEBUG var"],
   [{ FEED_DEBUG: undefined }, "FEED_DEBUG undefined"],
@@ -28,11 +28,17 @@ for (const [env, what] of [
   [{ FEED_DEBUG: "true" }, 'FEED_DEBUG "true"'],
 ]) {
   ok(!feedDebug(env), `${what}: not a test worker (no debug fill)`);
-  ok(same(netLimits(env), LIVE), `${what}: the production limits, 10 s between a network's posts, 40 an hour, the network counts for banners and tags`);
+  ok(
+    same(netLimits(env), LIVE),
+    `${what}: the production limits, 10 s between a network's posts, 40 an hour, 120 comments an hour, the network counts for banners and tags`,
+  );
 }
 const dbg = netLimits({ FEED_DEBUG: "1" });
 ok(feedDebug({ FEED_DEBUG: "1" }), 'FEED_DEBUG "1": a test worker');
-ok(dbg.ipMinGapMs === 0 && dbg.ipPerHour === Number.POSITIVE_INFINITY && dbg.countNet === false, 'FEED_DEBUG "1": the network does not count');
+ok(
+  dbg.ipMinGapMs === 0 && dbg.ipPerHour === Number.POSITIVE_INFINITY && dbg.ipCommentsPerHour === Number.POSITIVE_INFINITY && dbg.countNet === false,
+  'FEED_DEBUG "1": the network does not count',
+);
 ok(same(netLimits({}), LIVE), "asking with FEED_DEBUG on leaves the production limits as they were");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

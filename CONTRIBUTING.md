@@ -40,6 +40,10 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
 
 ## Making a change
 
+Every piece of work starts from an issue, even a small fix asked for in passing or a task that ends without a pull
+request, such as a release or a plan. Search the open issues first; if none covers the work, file one with
+`tools/create_issue.sh` before you begin, so the project board shows everything that is under way.
+
 Before starting work on a tracked issue, check its status in the
 [Levi Simulator project](https://github.com/users/jannelaiho/projects/1). Assign the issue to yourself: the
 `Move assigned issue to In Progress` workflow then moves it from **Todo** to **In Progress**, adding it to the

@@ -13,9 +13,11 @@ Usage:
 --repo OWNER/REPO names the target repository; it defaults to the checkout's GitHub repository.
 
 Use only after the pull request's local checks and an independent no-blocking-findings review.
---rebased-after-review permits a base-only rebase when the old reviewed patch and the
-current PR patch have the same stable patch id. Any substantive code change still
-requires a review of the current head.
+--rebased-after-review permits a rebase after review when the old reviewed patch and the
+current PR patch have the same stable patch id, or when the reviewed patch applies to the
+new base without a conflict and gives exactly the head's files (main changed lines next to
+the branch's own). A conflict resolved by hand, or any other change, still requires a
+review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
@@ -151,12 +153,23 @@ if [ "$head_sha" != "$reviewed_sha" ]; then
   git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
     fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   reviewed_base=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha")
+  NL='
+'
+  head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
   reviewed_patch=$(git -C "$worktree" diff --binary "$reviewed_base" "$reviewed_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  current_patch=$(git -C "$worktree" diff --binary "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
+  current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  [ -n "$reviewed_patch" ] && [ "$reviewed_patch" = "$current_patch" ] ||
-    fail "current PR patch differs from the reviewed patch; review the rebased head"
+  if [ -z "$reviewed_patch" ] || [ "$reviewed_patch" != "$current_patch" ]; then
+    # Main changed lines near the branch's own: the review still holds if git, applying the reviewed patch to
+    # the new base with no conflict, builds exactly the head's tree. A conflict resolved by hand can place or
+    # change lines in ways a patch comparison does not see, so it needs a review of the resolution.
+    replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$reviewed_base" \
+      "$head_base" "$reviewed_sha" 2>/dev/null) ||
+      fail "the reviewed patch conflicts with the new base; review the conflict resolution in the rebased head"
+    [ "${replayed%%"$NL"*}" = "$(git -C "$worktree" rev-parse "$head_sha^{tree}")" ] ||
+      fail "current PR patch differs from the reviewed patch; review the rebased head"
+  fi
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)

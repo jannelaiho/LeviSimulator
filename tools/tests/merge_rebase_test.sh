@@ -81,4 +81,46 @@ status=$(run_merge --rebased-after-review)
 test "$status" = 2
 grep -Fq 'current PR patch differs from the reviewed patch' "$tmp/output"
 
-printf '%s\n' 'PASS merge accepts only a patch-equivalent rebase after review'
+# Main changed a line next to the branch's change: a clean rebase keeps the review, a conflict resolved by
+# hand or a line moved by hand does not.
+printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$tmp/repo/example.ts"
+git -C "$tmp/repo" commit -q -am "main lines"
+git -C "$tmp/worktree" reset -q --hard "$(git -C "$tmp/repo" rev-parse HEAD)"
+sed -i.bak 's/four/FOUR/' "$tmp/worktree/example.ts" && rm "$tmp/worktree/example.ts.bak"
+git -C "$tmp/worktree" commit -q -am "feature line"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+main_commit() {
+  sed -i.bak "$1" "$tmp/repo/example.ts" && rm "$tmp/repo/example.ts.bak"
+  git -C "$tmp/repo" commit -q -am "main context"
+  main=$(git -C "$tmp/repo" rev-parse HEAD)
+  git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+}
+rebased() {
+  git -C "$tmp/worktree" reset -q --hard "$reviewed"
+  if ! git -C "$tmp/worktree" rebase "$main" >/dev/null 2>&1; then
+    printf '%b' "$1" >"$tmp/worktree/example.ts"
+    git -C "$tmp/worktree" add example.ts
+    GIT_EDITOR=true git -C "$tmp/worktree" rebase --continue >/dev/null 2>&1
+  fi
+  git -C "$tmp/worktree" rev-parse HEAD
+}
+main_commit 's/two/TWO/'
+TEST_HEAD=$(rebased '')
+export TEST_HEAD TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+status=$(run_merge --rebased-after-review)
+test "$status" = 41 || { cat "$tmp/output" >&2; exit 1; }
+git -C "$tmp/worktree" reset -q --hard "$TEST_HEAD"
+printf 'one\nTWO\nthree\nfive\nsix\nFOUR\nseven\n' >"$tmp/worktree/example.ts"
+git -C "$tmp/worktree" commit -q --amend -am "feature line moved by hand"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_merge --rebased-after-review)
+test "$status" = 2
+grep -Fq 'current PR patch differs from the reviewed patch' "$tmp/output"
+main_commit 's/three/THREE/'
+TEST_HEAD=$(rebased 'one\nTWO\nTHREE\nFOUR\nfive\nsix\nseven\n')
+TEST_MAIN=$main
+status=$(run_merge --rebased-after-review)
+test "$status" = 2
+grep -Fq 'the reviewed patch conflicts with the new base' "$tmp/output"
+
+printf '%s\n' 'PASS merge keeps a review only for a patch-equivalent or cleanly replayed rebase'

@@ -1,6 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim";
-import { DROPS_ENABLED, LOOT_ENABLED, THINGS_ENABLED } from "../flags";
+import { DROPS_ENABLED, EQUIP_ENABLED, LOOT_ENABLED, THINGS_ENABLED } from "../flags";
 import { applyDropCommand } from "../drops/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
@@ -139,7 +139,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
           p.vx *= 0.5;
           p.vz *= 0.5;
           p.vy = 0;
-          quip(s, "A/D steer · S brake · Q stand up", "info", 900);
+          quip(s, EQUIP_ENABLED ? "A/D steer · S brake · C stand up" : "A/D steer · S brake · Q stand up", "info", 900);
           return;
         }
         p.mode = "ski";

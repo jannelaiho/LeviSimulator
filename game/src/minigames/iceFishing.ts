@@ -484,7 +484,8 @@ export class IceFishing implements Minigame {
       id: "outgames:showOff",
       // equipped controls: showing people your catch is about them, so E
       key: EQUIP_ENABLED ? "E" : "Q",
-      priority: PRIORITY.hands + 10,
+      // on E it ranks below lifts, doors and people, which have a target in front of you
+      priority: EQUIP_ENABLED ? PRIORITY.lift - 50 : PRIORITY.hands + 10,
       label: (s) => {
         const m = s.minigames;
         if (!m?.cooler.length || s.player.mode !== "walk" || this.active) return null;

@@ -382,7 +382,7 @@ let appear: { a: ContextAction; since: number } | null = null;
 let shownE: { a: ContextAction; t: number } | null = null;
 
 function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avail | null {
-  if (key === "Q") return available(key, s)[0] ?? null;
+  if (key !== "E") return available(key, s)[0] ?? null;
   lastPick = pickE(s, now);
   return lastPick ? lastPick.e : null;
 }

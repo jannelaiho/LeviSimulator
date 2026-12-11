@@ -228,7 +228,7 @@ export class CongaGlue {
   private inT = 0;
   private tailX = 0;
   private tailZ = 0;
-  private bubbles = new Bubbles(document.body);
+  private bubbles = new Bubbles();
   private cue: HTMLDivElement;
   private cueText = "";
   private cueOn = false;

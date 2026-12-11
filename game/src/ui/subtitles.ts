@@ -43,6 +43,14 @@ html.touch .subs .sub-line:nth-last-child(n+3){display:none}
  border-right:1px solid var(--rule,rgba(244,241,232,.35));border-bottom:1px solid var(--rule,rgba(244,241,232,.35));transform:translateX(-50%) rotate(45deg)}
 .chat-bubble b{font-weight:700;margin-right:4px}`;
 
+/**
+ * Where speech goes: inside the game root, not on the body. The root is position:fixed, so it is its own stacking
+ * layer; anything on the body above it would draw over the big map, the menus and the phone, which live inside it.
+ */
+export function speechLayer(): HTMLElement {
+  return document.getElementById("app") ?? document.body;
+}
+
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -68,7 +76,7 @@ class Strip {
     document.head.append(css);
     this.root = document.createElement("div");
     this.root.className = "subs";
-    document.body.append(this.root);
+    speechLayer().append(this.root);
     return this.root;
   }
 

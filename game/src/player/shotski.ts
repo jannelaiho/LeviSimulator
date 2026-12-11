@@ -148,7 +148,7 @@ const SKI_Y = 1.2;
 const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|waiter|barista|reception|cashier|clerk|arm wrestler|darts|band|toilet/i;
 
 export class ShotSkiGlue {
-  private bubbles = new Bubbles(document.body);
+  private bubbles = new Bubbles();
   private hud: HTMLDivElement;
   /** the centred minigame overlay (get ready, 3 · 2 · 1 · KIPPIS, timing meter, result) */
   private mg: {

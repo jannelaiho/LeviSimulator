@@ -1,7 +1,7 @@
 /** NPC dialogue lines, and the Bubbles front end that shows speech over its speaker and in the subtitle strip. */
 import * as THREE from "three";
 import type { Rng } from "./rng";
-import { subtitles, type Sub } from "../ui/subtitles";
+import { speechLayer, subtitles, type Sub } from "../ui/subtitles";
 
 export type Role =
   | "local"
@@ -399,7 +399,7 @@ export class Bubbles {
   private viewportH = 0;
   private mutedUntil = 0;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement = speechLayer()) {
     this.root = document.createElement("div");
     this.root.className = "npc-bubbles";
     Object.assign(this.root.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });

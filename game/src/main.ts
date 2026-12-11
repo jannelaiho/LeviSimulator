@@ -154,7 +154,7 @@ async function main(): Promise<void> {
   avatar.heightAt = (x, z) => world.heightAt(x, z);
   scene.add(avatar.root);
   scene.add(flagSimGroup);
-  const npcs = new NpcSystem(scene, world, document.body);
+  const npcs = new NpcSystem(scene, world, app);
   const rig = new CameraRig(camera);
   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
   const impacts = new Impacts({ scene, world, simWorld, npcs, drive, avatar, getState: () => state });

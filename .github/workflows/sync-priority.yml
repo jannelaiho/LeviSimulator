@@ -51,7 +51,10 @@ jobs:
           priority=$(gh api "repos/$REPO/issues/$ISSUE/labels" \
             --jq '[.[].name | select(startswith("priority:")) | sub("^priority: *"; "")] | last // ""')
           if [ -z "$priority" ]; then
-            gh api -X DELETE "repos/$REPO/issues/$ISSUE/issue-field-values/$FIELD_ID" --silent
+            # A field that was never set answers 404, which leaves the issue as wanted.
+            if ! out=$(gh api -X DELETE "repos/$REPO/issues/$ISSUE/issue-field-values/$FIELD_ID" --silent 2>&1); then
+              grep -q "404" <<<"$out" || { echo "::error::Could not clear Priority: $out"; exit 1; }
+            fi
             echo "No priority label; cleared the issue's Priority."
             exit 0
           fi

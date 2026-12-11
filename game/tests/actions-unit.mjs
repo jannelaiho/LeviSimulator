@@ -172,6 +172,12 @@ try {
     keys.release("Q", state);
     ok(log.join() === "stash", `with a hold on offer a long press still holds (${log.join()})`);
     log.length = 0;
+    // a slow frame: the tick runs past HOLD_S, but the keys were last seen down at the frame's start, before it
+    keys.press("Q", state, 50);
+    keys.tick(state, 50 + HOLD_S + 0.1, 50 + HOLD_S - 0.1);
+    keys.release("Q", state);
+    ok(log.join() === "slide", `a tap whose key-up waited behind a slow frame stays a tap (${log.join()})`);
+    log.length = 0;
   } finally {
     plain();
   }

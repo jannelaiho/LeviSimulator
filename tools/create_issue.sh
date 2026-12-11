@@ -3,11 +3,13 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Create a typed issue in the current repository.
+Create an issue with a type and a priority in the current repository.
 
 Usage:
-  tools/create_issue.sh --confirm --type Bug|Feature|Task --title TITLE [--body TEXT | --body-file PATH]
-                        [--project OWNER/NUMBER]
+  tools/create_issue.sh --confirm --type Bug|Feature|Task --priority high|medium|low --title TITLE
+                        [--body TEXT | --body-file PATH] [--project OWNER/NUMBER]
+
+--priority adds the matching "priority: ..." label; a workflow copies it into the board's Priority field.
 
 --project adds the issue to that GitHub Project; its configured workflows manage Status.
 EOF
@@ -19,6 +21,7 @@ fail() {
 }
 
 issue_type=""
+priority=""
 title=""
 body=""
 body_file=""
@@ -34,6 +37,11 @@ while (($#)); do
     --type)
       (($# >= 2)) || fail "--type requires a value"
       issue_type=$2
+      shift 2
+      ;;
+    --priority)
+      (($# >= 2)) || fail "--priority requires a value"
+      priority=$2
       shift 2
       ;;
     --title)
@@ -71,6 +79,10 @@ case "$issue_type" in
   Bug|Feature|Task) ;;
   *) fail "--type must be Bug, Feature, or Task" ;;
 esac
+case "$priority" in
+  high|medium|low) ;;
+  *) fail "--priority must be high, medium, or low" ;;
+esac
 [[ -z "$body_file" || -z "$body" ]] || fail "use either --body or --body-file, not both"
 [[ "$confirm" == true ]] || fail "creating an issue requires --confirm"
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -100,12 +112,14 @@ if [[ -n "$project" ]]; then
 fi
 
 if [[ -n "$body_file" ]]; then
-  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" -F body=@"$body_file" --jq .html_url)
+  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" \
+    -f "labels[]=priority: $priority" -F body=@"$body_file" --jq .html_url)
 else
-  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" -f body="$body" --jq .html_url)
+  issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" \
+    -f "labels[]=priority: $priority" -f body="$body" --jq .html_url)
 fi
 
-printf 'Created %s issue: %s\n' "$issue_type" "$issue_url"
+printf 'Created %s issue with %s priority: %s\n' "$issue_type" "$priority" "$issue_url"
 
 if [[ -n "$project" ]]; then
   gh project item-add "$project_number" --owner "$project_owner" --url "$issue_url" >/dev/null

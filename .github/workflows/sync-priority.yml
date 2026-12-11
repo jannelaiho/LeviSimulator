@@ -1,0 +1,124 @@
+name: Sync issue priority to the board
+
+# Cloud agent sessions can label an issue but cannot edit the board's fields, so an issue's
+# "priority: high|medium|low" label is the source of truth and this copies it into the board's Priority field.
+on:
+  issues:
+    types: [labeled, unlabeled]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: sync-priority-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: startsWith(github.event.label.name, 'priority:')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep one priority label
+        if: github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          set -euo pipefail
+          # The newest priority label wins; removing an older one starts another run, which finds this one.
+          gh api "repos/$REPO/issues/$ISSUE/labels" --jq '.[].name' | while IFS= read -r name; do
+            case "$name" in
+              "$LABEL") ;;
+              priority:*) gh api -X DELETE "repos/$REPO/issues/$ISSUE/labels/$(jq -rn --arg n "$name" '$n | @uri')" --silent ;;
+            esac
+          done
+      - name: Set the board's Priority field
+        env:
+          # The built-in Actions token cannot edit a project owned by a user account.
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          LABEL_TOKEN: ${{ github.token }}
+          PROJECT_OWNER: jannelaiho
+          PROJECT_NUMBER: "1"
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          ISSUE_ID: ${{ github.event.issue.node_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The PROJECT_TOKEN secret is not set, so the board was not updated."
+            exit 1
+          fi
+
+          # Read the labels now rather than from the event, so the last of several quick changes wins.
+          priority=$(GH_TOKEN=$LABEL_TOKEN gh api "repos/$REPO/issues/$ISSUE/labels" \
+            --jq '[.[].name | select(startswith("priority:")) | sub("^priority: *"; "")] | last // ""')
+
+          project=$(gh api graphql -f owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" -f query='
+            query($owner: String!, $number: Int!) {
+              user(login: $owner) {
+                projectV2(number: $number) {
+                  id
+                  field(name: "Priority") {
+                    ... on ProjectV2SingleSelectField { id options { id name } }
+                  }
+                }
+              }
+            }')
+          project_id=$(jq -r '.data.user.projectV2.id' <<<"$project")
+          field_id=$(jq -r '.data.user.projectV2.field.id // ""' <<<"$project")
+          if [ -z "$field_id" ]; then
+            echo "::error::The board has no single-select Priority field. Add one with the options High, Medium and Low."
+            exit 1
+          fi
+          option_id=""
+          if [ -n "$priority" ]; then
+            option_id=$(jq -r --arg p "$priority" \
+              '.data.user.projectV2.field.options[]? | select((.name | ascii_downcase) == ($p | ascii_downcase)) | .id' <<<"$project")
+            if [ -z "$option_id" ]; then
+              echo "::error::The board's Priority field has no option named \"$priority\". Add it, or rename the option to match the label."
+              exit 1
+            fi
+          fi
+
+          # A token without the repo scope cannot see an issue in a private repository.
+          if ! issue=$(gh api graphql -f issue="$ISSUE_ID" -f query='
+            query($issue: ID!) {
+              node(id: $issue) {
+                ... on Issue { projectItems(first: 20) { nodes { id project { id } } } }
+              }
+            }'); then
+            echo "::error::PROJECT_TOKEN cannot read this issue. While the repository is private, the token needs the repo scope as well as project."
+            exit 1
+          fi
+          item_id=$(jq -r --arg p "$project_id" '.data.node.projectItems.nodes[] | select(.project.id == $p) | .id' <<<"$issue")
+
+          if [ -z "$option_id" ]; then
+            if [ -n "$item_id" ]; then
+              gh api graphql -f project="$project_id" -f item="$item_id" -f field="$field_id" -f query='
+                mutation($project: ID!, $item: ID!, $field: ID!) {
+                  clearProjectV2ItemFieldValue(input: { projectId: $project, itemId: $item, fieldId: $field }) {
+                    projectV2Item { id }
+                  }
+                }' > /dev/null
+            fi
+            echo "No priority label; cleared the board's Priority."
+            exit 0
+          fi
+
+          if [ -z "$item_id" ]; then
+            item_id=$(gh api graphql -f project="$project_id" -f issue="$ISSUE_ID" -f query='
+              mutation($project: ID!, $issue: ID!) {
+                addProjectV2ItemById(input: { projectId: $project, contentId: $issue }) { item { id } }
+              }' --jq '.data.addProjectV2ItemById.item.id')
+          fi
+
+          gh api graphql -f project="$project_id" -f item="$item_id" -f field="$field_id" -f option="$option_id" -f query='
+            mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+              updateProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $item, fieldId: $field,
+                value: { singleSelectOptionId: $option }
+              }) { projectV2Item { id } }
+            }' > /dev/null
+          echo "Set the board's Priority to $priority."

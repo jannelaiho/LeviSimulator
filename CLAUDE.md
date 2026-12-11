@@ -115,6 +115,12 @@ coordinates, ground height, controls, debug handles, how features register) and
    so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
    for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the
    one permanent branch besides `main`.
+8. **Decide and keep going.** When you are fairly sure which option is right, take it, say which you took and why,
+   and carry on; do not wait for the owner on choices a reviewer can check and a later commit can undo. Ask the owner
+   only about a step that cannot be undone or reaches outside the repository (a release, a workflow merge, rewriting
+   history, a message to someone), or a choice that changes what the task is for. Ask once, with your recommended
+   answer, and work on that answer while you wait unless the step is irreversible. If the owner does not answer,
+   park the task and pick up other work.
 
 ## The game's house rules
 

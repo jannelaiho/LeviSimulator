@@ -8,7 +8,6 @@
  *
  * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
  */
-import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 
 export type Group =
@@ -230,7 +229,6 @@ const DEFS: AchDef[] = [
     scale: 0.001,
     pts: T3,
     rw: R3,
-    on: XC_ENABLED,
   },
   {
     id: "xc_trial",
@@ -241,7 +239,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [5],
     rw: [E],
-    on: XC_ENABLED,
   },
   {
     id: "xc_pappa",
@@ -252,7 +249,6 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [25],
     rw: [H],
-    on: XC_ENABLED,
   },
 
   {

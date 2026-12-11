@@ -12,7 +12,6 @@
 import { ITEMS } from "./items";
 import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
-import { XC_ENABLED } from "../flags";
 import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
 
@@ -68,7 +67,7 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
   if (opts.pass !== false) out.push(it("liftpass"));
-  if (XC_ENABLED && opts.xc) out.push(it("xcclassic"), it("xcskate"));
+  if (opts.xc) out.push(it("xcclassic"), it("xcskate"));
   return out;
 }
 

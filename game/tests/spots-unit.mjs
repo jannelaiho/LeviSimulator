@@ -59,7 +59,7 @@ export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
-export { XC_ENABLED } from "./src/flags.ts";
+
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -187,7 +187,7 @@ const ok = (c, m) => {
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
   // the panorama restaurant's deck, stairs and racks are solids the lift and hut spots must stay clear of
   const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);

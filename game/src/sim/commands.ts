@@ -19,7 +19,6 @@ import { applyBarGameCommand } from "./bargames";
 import { applyShotSkiCommand } from "./shotski";
 import { applyCongaCommand } from "./conga";
 import { applyXcCommand } from "./xc";
-import { XC_ENABLED } from "../flags";
 import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat";
 import { CLUB_DOOR, clubConcept } from "./clubs";
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
@@ -240,7 +239,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
 
     case "xc":
-      if (XC_ENABLED) applyXcCommand(s, cmd.cmd, w);
+      applyXcCommand(s, cmd.cmd, w);
       break;
 
     case "skiHire":
@@ -293,7 +292,6 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
   if (id === "rental" && st.hasSkis && !st.xcSkis) return say(s, "You already have skis. Two pairs would be greedy.");
-  if (!XC_ENABLED && (id === "xcclassic" || id === "xcskate")) return;
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
   if (id !== "liftpass" && id !== "rental" && !xcKind && bannedAt(s, s.player.venueId))

@@ -20,7 +20,6 @@ import { Town } from "./town";
 import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
-import { XC_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { tourLights } from "../tours/lights";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
@@ -180,11 +179,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   const lifts = new Lifts(hf, features, glow, lightSources);
-  const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
-  if (xcTracks) root.add(xcTracks.group);
-  if (xcTracks)
-    for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
+  const xcTracks = new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  root.add(xcTracks.group);
+  for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
   setOpenYardForest(forestGray, half);
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
@@ -194,8 +192,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xcTracks)
-    for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
   const venueWindows = new VenueWindows(town, features.venues);
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r));
   root.add(jumps.group);
@@ -288,7 +285,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     snowfall.setNight(night);
     plumes.setNight(night);
     lifts.setNight(night);
-    xcTracks?.setNight(night);
+    xcTracks.setNight(night);
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
     pool.strength = 0.5 + 0.5 * night;
@@ -357,7 +354,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     windows: town.windows,
     addSolids: (solids) => void extras.push(solids),
     snowBanks: bankField,
-    xcTracks: xcTracks ?? undefined,
+    xcTracks,
     placement: {
       occHit: (x, z, r) => props.occ.hit(x, z, r) || extrasNear(x, z, r),
       obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
@@ -382,7 +379,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       roadside.update(camera);
       wallDrifts.update(camera);
       roads.update(camera, dt);
-      xcTracks?.update(dt, camera);
+      xcTracks.update(dt, camera);
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
       yards.update(camera);

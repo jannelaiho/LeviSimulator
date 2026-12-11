@@ -1,4 +1,3 @@
-import { XC_ENABLED } from "../flags";
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
@@ -842,7 +841,7 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")];
+      return [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")];
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":

@@ -2,7 +2,7 @@
  * Cross-country skiing glue (render side): feeds the avatar its XC technique / phase, the NPC XC skiers
  * (src/npc/xcSkiers.ts), the course + kota E actions, and a small HUD while on XC skis: technique, a rhythm cue
  * (a bar that fills towards the ideal moment for the next kick; flashes green on a good one, red on a mash),
- * stamina, cold / glide, and the course timer with Pappa's gap. Nothing here runs when XC_ENABLED is false.
+ * stamina, cold / glide, and the course timer with Pappa's gap.
  */
 import type { PisteData, World } from "../types";
 import type { Command, SimState } from "../sim";

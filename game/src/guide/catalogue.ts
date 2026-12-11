@@ -12,7 +12,6 @@ import type { Places } from "../events/places";
 import type { CrimeSpots } from "../player/crimeSpots";
 import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import { T as SLED_HILL } from "../sledhill/site";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
@@ -131,7 +130,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always. The lit loop is the one to do in the dark.",
     price: "Track free · XC skis €29–32",
     how: "Hold W to ski (tap it on the beat for a bit more speed) · Space double-pole · E at the start: time trial",
-    on: XC_ENABLED,
     at: (c) => {
       const k = xcNet(c.world.features).course?.start;
       return k ? { x: k.x, z: k.z } : null;

@@ -30,7 +30,6 @@ import { SEATS_DEBUG } from "../world/seats";
 import { openYardStats } from "../world/openYards/dress";
 import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
@@ -122,10 +121,8 @@ export class ThingsGlue {
       else if (p.name === "kotas") registerHeat({ id, kind: "kota", x: p.x, z: p.z, r: 4.6, power: 0.9, hours: [15, 2] });
       else if (p.name === "grills") registerHeat({ id, kind: "grill", x: p.x, z: p.z, r: 2.6, power: 0.75, flame: true, manual: true });
     });
-    if (XC_ENABLED) {
-      const k = xcNet(f).kota;
-      if (k) registerHeat({ id: `xc:kota:${Math.round(k.x)}:${Math.round(k.z)}`, kind: "kota", x: k.x, z: k.z, r: 6, power: 1.2 });
-    }
+    const xcKota = xcNet(f).kota;
+    if (xcKota) registerHeat({ id: `xc:kota:${Math.round(xcKota.x)}:${Math.round(xcKota.z)}`, kind: "kota", x: xcKota.x, z: xcKota.z, r: 6, power: 1.2 });
     const t = tourSites(f);
     const [fx, fz] = t.safari.fire;
     registerHeat({ id: "tour:laavu", kind: "laavu", x: fx, z: fz, r: 4.5, power: 1, flame: true });
@@ -355,8 +352,7 @@ export class ThingsGlue {
     const f = this.o.world.features;
     for (const b of propsRegistry.current?.slopeMaps ?? [])
       this.addBoard({ kind: "map", x: b.x, z: b.z, name: "Slope map" }, Math.sin(b.yaw), Math.cos(b.yaw), 0.25, 1.5);
-    if (XC_ENABLED)
-      for (const b of xcNet(f).boards) this.addBoard({ kind: "xcmap", x: b.x, z: b.z, name: "Ski trail map" }, -Math.sin(b.yaw), -Math.cos(b.yaw), 0.05, 0.92);
+    for (const b of xcNet(f).boards) this.addBoard({ kind: "xcmap", x: b.x, z: b.z, name: "Ski trail map" }, -Math.sin(b.yaw), -Math.cos(b.yaw), 0.05, 0.92);
   }
 
   private addBoard(b: Board, nx: number, nz: number, out: number, half: number): void {

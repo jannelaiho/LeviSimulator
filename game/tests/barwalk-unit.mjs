@@ -61,7 +61,7 @@ export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTO
 export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
-export { XC_ENABLED } from "./src/flags.ts";
+
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -213,7 +213,7 @@ const where = (l) =>
   const info = console.info;
   console.info = noop;
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);

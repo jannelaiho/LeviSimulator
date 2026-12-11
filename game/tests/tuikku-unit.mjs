@@ -60,7 +60,7 @@ export { Rand, hashStr, makeCollider, makeLayout } from "./src/interiors/layout.
 export { roomGroups } from "./src/interiors/life.ts";
 export { ITEMS } from "./src/sim/items.ts";
 export { counterChoices, COUNTER_GROUPS } from "./src/ui/counterChoices.ts";
-export { XC_ENABLED } from "./src/flags.ts";
+
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -186,7 +186,7 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
     const glow = new M.GlowMap(meta.size / 2, 8);
     const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
     const site = withSite ? M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group) : null;
-    const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+    const xc = new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex);
     if (xc)
       for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
         l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);

@@ -81,7 +81,8 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 - The last argument is the number of parallel browsers. Use 2 or 3 on a shared or busy machine. More is not
   faster once the machine is loaded, and load is the main cause of false failures.
 - The run ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` or `SUITE FAILED: tests: …`, with
-  `; flaky: <names>` after the counts when a test failed in the pool and passed when the runner ran it again alone.
+  `; flaky: <names>` after the counts when a test failed in the pool and passed when the runner ran it again alone,
+  and `; known: <name>(#<issue>)` when a test failed only in checks listed in `tests/e2e/known-failures.txt`.
   Per-test logs are in `tests/e2e/out/<test>.log` (a flaky test's first run in `<test>.try1.log`), screenshots in
   `tests/e2e/out/shots/`.
 - On macOS the browsers render on the GPU. Elsewhere they render in software, several times slower: raise
@@ -94,17 +95,25 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 
 1. Read its log; every check is a `PASS` or `FAIL` line, and the first `FAIL` is usually the cause of the rest.
 2. Look at its screenshots.
-3. The runner has already run every test that failed in the pool once more, alone, after the pool. That is the
+3. **Known failures on main.** A test listed as `known:` failed only in checks that `tests/e2e/known-failures.txt`
+   lists as failing on `main`, each with its issue. It does not fail the run, and it is not yours: do not run it
+   again, and do not run `main` to check it. Report it with its issue (the summary has its `FAIL` lines). If the
+   run printed `known failure did not occur` for an entry whose issue's fix has merged, remove the entry in your
+   pull request.
+4. The runner has already run every other test that failed in the pool once more, alone, after the pool. That is the
    only rerun; do not run it again yourself.
-   - Failed alone too (listed as failed): it is real. Either your change broke it, or your change intentionally
-     altered what it asserts. Fix the code, or update the test in the same pull request and say why. Only now
-     may you run it three times, to tell a steady failure from an intermittent one.
+   - Failed alone too (listed as failed): treat it as caused by your change. Either your change broke it, or your
+     change intentionally altered what it asserts. Fix the code, or update the test in the same pull request and
+     say why. Only now may you run it three times, to tell a steady failure from an intermittent one.
    - Passed alone (`flaky: <name>`): report it as flaky with its first run's output from `<test>.try1.log`; it gets
      fixed in its own pull request. Do not run it again to prove it, and do not add sleeps, retries or wider
      timeouts to make it pass.
-4. To find out whether a failure is yours, run the same test against a build of `main` in a worktree.
+5. Only when a failure that is not on the list cannot be caused by your change (it is in a test and code your
+   change does not touch), run that one test against a build of `main` in a worktree. If `main` fails the same way,
+   file an issue (`tools/create_issue.sh`, type Bug) and add the failing checks to `known-failures.txt` in a
+   separate small pull request, so no other branch has to rerun it; link the issue in your report.
 
-Never delete or weaken a check to get a green run.
+Never delete or weaken a check to get a green run, and never list a check you have not seen fail on `main`.
 
 ## 5. Clean up and report
 

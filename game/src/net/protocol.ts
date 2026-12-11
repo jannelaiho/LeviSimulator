@@ -8,6 +8,8 @@
  *
  * Client -> server
  *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
+ *   ["h", PROTO, nick, look, null, info, fx, HELLO_WATCH]  a webcam watcher's hello (src/webcams): it gets the welcome and every
+ *                                            broadcast, sends nothing more, and nobody hears of it ("j" / "l", the roster, the count)
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
@@ -57,6 +59,8 @@
  */
 
 export const PROTO = 1;
+/** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
+export const HELLO_WATCH = 1;
 /** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = "sirkka-1";

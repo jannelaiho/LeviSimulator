@@ -50,6 +50,7 @@ import {
   FX_LOOT,
   FX_DROPS,
   helloFx,
+  HELLO_WATCH,
   supportsBalancedRobbery,
   SERVER_FX,
   weaponFull,
@@ -136,6 +137,8 @@ interface Attachment {
   pk?: number[];
   sp?: StatsSnap;
   dp?: DropSnap;
+  /** a webcam watcher (hello HELLO_WATCH): hears the room but is never shown, counted or reached as a player */
+  w?: 1;
 }
 
 interface Conn {
@@ -289,7 +292,7 @@ export class Room extends DurableObject<Env> {
     if (req.method === "GET" && new URL(req.url).pathname === "/feed-roster") {
       const q = new URL(req.url).searchParams;
       const players: { nick: string; ft?: string }[] = [];
-      for (const c of this.conns.values()) if (c.a.id) players.push({ nick: c.a.nick, ft: c.a.ft });
+      for (const c of this.conns.values()) if (c.a.id && !c.a.w) players.push({ nick: c.a.nick, ft: c.a.ft });
       const nicks = rosterFor(players, q.get("tok") ?? "", q.get("nick") ?? "");
       return new Response(JSON.stringify(nicks), { headers: { "content-type": "application/json" } });
     }
@@ -341,6 +344,7 @@ export class Room extends DurableObject<Env> {
       if (m[0] !== "h") return this.strike(ws, c, 1);
       return this.hello(ws, c, m);
     }
+    if (c.a.w) return;
 
     switch (m[0]) {
       case "s": {
@@ -602,7 +606,7 @@ export class Room extends DurableObject<Env> {
         const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
         let sent = 0;
         for (const [w2, o] of this.conns) {
-          if (o === c || !o.a.id || (v.to && o.a.id !== v.to)) continue;
+          if (o === c || !o.a.id || o.a.w || (v.to && o.a.id !== v.to)) continue;
           if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
           pair.set(o.a.id, now);
           const by = (o.invBy ??= new Map());
@@ -708,7 +712,9 @@ export class Room extends DurableObject<Env> {
       ws.close(1008, "Bad hello");
       return;
     }
-    const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
+    const watch = m[7] === HELLO_WATCH;
+    // a watcher takes no player's slot back and leaves none behind: it has no page token here
+    const tok = !watch && typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
     this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
     let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
       tok,
@@ -734,7 +740,10 @@ export class Room extends DurableObject<Env> {
     c.a.tok = tok;
     c.a.id = id;
     c.a.jt = ghost?.jt ?? Date.now();
-    this.st.join(m[5], tok, !!ghost);
+    if (watch) {
+      c.a.w = 1;
+      this.st.f("watch");
+    } else this.st.join(m[5], tok, !!ghost);
     c.a.look = look;
     c.a.fx = helloFx(m[6]);
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
@@ -748,7 +757,7 @@ export class Room extends DurableObject<Env> {
     } else c.a.pk = [];
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
-    for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
+    for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look && !o.a.w) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     // a dropped player is still in the room until their slot expires; the newcomer hears the "l" then
     for (const h of this.held.map.values()) if (h.look) players.push({ id: h.id, nick: h.nick, look: h.look, s: h.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // old lines are not replayed; write only if something expired
@@ -765,7 +774,7 @@ export class Room extends DurableObject<Env> {
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
-    this.broadcast(["j", id, c.a.nick, look], ws);
+    if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
     this.statsTick();
     this.reap(ws);
   }
@@ -797,7 +806,7 @@ export class Room extends DurableObject<Env> {
 
   private uniqueNick(nick: string, self: WebSocket): string {
     const taken = new Set<string>();
-    for (const [w, o] of this.conns) if (w !== self && o.a.id > 0) taken.add(o.a.nick.toLowerCase());
+    for (const [w, o] of this.conns) if (w !== self && o.a.id > 0 && !o.a.w) taken.add(o.a.nick.toLowerCase());
     for (const h of this.held.map.values()) taken.add(h.nick.toLowerCase());
     if (!taken.has(nick.toLowerCase())) return nick;
     for (let n = 2; n < 1000; n++) {
@@ -816,7 +825,7 @@ export class Room extends DurableObject<Env> {
   private leave(ws: WebSocket, hold = false): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
-    const keep = hold && !!c && c.a.id > 0 && !!c.a.tok;
+    const keep = hold && !!c && c.a.id > 0 && !!c.a.tok && !c.a.w;
     if (keep) {
       const a = c.a;
       this.held.hold({ tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk }, Date.now());
@@ -827,8 +836,8 @@ export class Room extends DurableObject<Env> {
       } catch {}
     } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
-    if (c && c.a.id > 0 && !keep) this.broadcast(["l", c.a.id]);
-    if (c && c.a.id > 0 && !keep) this.st.leave(c.a.jt, c.a.tok);
+    if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
+    if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
     if (ws === this.dpHolder) {
       this.dpHolder = null;
       this.dropsStash();
@@ -980,7 +989,7 @@ export class Room extends DurableObject<Env> {
   /** players online now + the room name to the stats ledger, when a report is due (never throws) */
   private statsTick(roomChanged = false): void {
     let on = 0;
-    for (const o of this.conns.values()) if (o.a.id > 0) on++;
+    for (const o of this.conns.values()) if (o.a.id > 0 && !o.a.w) on++;
     this.st.tick(this.roomName, on, roomChanged && on === 0);
   }
 

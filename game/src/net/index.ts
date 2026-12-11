@@ -172,7 +172,7 @@ export class Net {
             if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
           }
           for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
-          if (w.nick !== this.id.nick) {
+          if (w.nick !== this.id.nick && !this.client.watch) {
             this.id.nick = w.nick;
             saveIdentity(this.id);
           }
@@ -187,7 +187,7 @@ export class Net {
             if (!back || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
           for (const [, , at] of w.chat) if (typeof at === "number") this.lastChatAt = Math.max(this.lastChatAt, at);
           this.everOnline = true;
-          if (w.players.length && !back)
+          if (w.players.length && !back && !this.client.watch)
             this.chat.line(
               "sys",
               `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
@@ -243,8 +243,8 @@ export class Net {
         },
         notice: (_code, text) => this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
-        ping: (id, nick, x, z, label) => this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
-        quest: (id, nick, op, qid, data) => this.onQuest?.(id, nick, op, qid, data),
+        ping: (id, nick, x, z, label) => !this.client.watch && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
+        quest: (id, nick, op, qid, data) => !this.client.watch && this.onQuest?.(id, nick, op, qid, data),
         robbed: (id, nick) => this.onRobbed?.(id, nick),
         parked: (id, pk) => this.onParked?.(id, pk),
         shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch),
@@ -254,7 +254,8 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok),
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
-        feed: (m) => (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
+        // a watcher is nobody: quest parties, map pings and feed news are for players
+        feed: (m) => !this.client.watch && (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
       },
       () => [this.id.nick, this.wireLook()],
     );
@@ -265,8 +266,30 @@ export class Net {
 
   start(): void {
     if (this.started) return;
+    if (this.client.watch) this.watch(false);
     this.started = true;
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
+  }
+
+  /** connected only to watch (src/webcams): the others are drawn, and the room shows nobody for us */
+  get watching(): boolean {
+    return this.client.watch && !this.started;
+  }
+
+  /** watch the room from the title screen without joining it, or stop; a trip's start() ends a watch first */
+  watch(on: boolean): void {
+    if (this.started || on === this.client.watch) return;
+    if (on) {
+      if (!this.id.online) return;
+      this.client.watch = true;
+      this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
+      return;
+    }
+    this.client.stop();
+    this.client.watch = false;
+    // the trip that may follow arrives afresh: its welcome offers the taxi to the others again
+    this.everOnline = false;
+    this.arrivePending = 0;
   }
 
   sendNick(nick: string): void {

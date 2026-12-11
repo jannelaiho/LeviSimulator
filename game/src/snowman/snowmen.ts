@@ -117,6 +117,7 @@ export class Snowmen {
       run: (s, commands) => actionById("crime:snowball")?.run(s, commands) ?? false,
       hold: (s) => void this.start(s),
       release: () => void (this.rolling = false),
+      latches: () => this.rolling,
       at: (s) => {
         const c = this.near(s);
         return c ? { x: c.x, z: c.z, r: R[0] * c.size } : null;

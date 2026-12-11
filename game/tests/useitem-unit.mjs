@@ -47,6 +47,7 @@ const ports = {
     winding = false;
     log.push("throw");
   },
+  winding: () => winding,
   swing: (kind) => void log.push(kind),
   fire: () => void log.push("fire"),
   fightOk: () => fightOk,
@@ -122,6 +123,17 @@ try {
   reset();
   hold(s);
   ok(log.join() === "wind,throw" && commands.length === 0, "a drink: a hold winds up and throws it");
+  // the hold-toggle setting keeps the wind-up on after the key is let go; the next press throws
+  keys.latchHolds = true;
+  reset();
+  keys.press("Q", s, clock);
+  keys.tick(s, clock + HOLD_S + 0.05);
+  keys.release("Q", s);
+  ok(log.join() === "wind", `hold toggle: the wind-up stays on after Q is let go (${log.join()})`);
+  keys.press("Q", s, clock + 1);
+  keys.release("Q", s);
+  ok(log.join() === "wind,throw" && commands.length === 0, `hold toggle: the next Q throws, and does not sip (${log.join()})`);
+  keys.latchHolds = false;
 
   s.carry.hand.sips = 0;
   reset();

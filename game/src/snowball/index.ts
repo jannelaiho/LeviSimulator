@@ -323,6 +323,7 @@ export class SnowballGlue {
       run: (s) => (EQUIP_ENABLED && !TOUCH ? false : this.startScoop(s, false, false)),
       hold: (s) => void (EQUIP_ENABLED ? this.startScoop(s, false, true) : this.startScoop(s, true, false)),
       release: () => this.release(),
+      latches: () => !!this.scoop?.holding,
     });
     if (!EQUIP_ENABLED)
       registerAction({

@@ -30,7 +30,6 @@ export const MAPREWORK_ENABLED: boolean = true;
 export const DROPS_ENABLED: boolean = true;
 
 export const CONTEXT_HINTS_ENABLED: boolean = true;
-export const MARKS_ENABLED: boolean = true;
 export const VOICE_ENABLED: boolean = true;
 export const LOOT_ENABLED: boolean = true;
 export const GUIDE_ENABLED: boolean = true;

@@ -51,7 +51,6 @@
   "flags": {
     "context_hints": ["control-hints"],
     "things": ["things"],
-    "marks": ["marks"],
     "join": ["bus-line", "bus-torch"],
     "meetup": ["meetup"],
     "voice": ["voice"],

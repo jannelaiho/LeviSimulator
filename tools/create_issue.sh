@@ -6,7 +6,7 @@ usage() {
 Create an issue with a type and a priority in the current repository.
 
 Usage:
-  tools/create_issue.sh --confirm --type Bug|Feature|Task --priority high|medium|low --title TITLE
+  tools/create_issue.sh --confirm --type Bug|Feature|Task --priority urgent|high|medium|low --title TITLE
                         [--body TEXT | --body-file PATH] [--project OWNER/NUMBER]
 
 --priority adds the matching "priority: ..." label; a workflow copies it into the board's Priority field.
@@ -80,8 +80,8 @@ case "$issue_type" in
   *) fail "--type must be Bug, Feature, or Task" ;;
 esac
 case "$priority" in
-  high|medium|low) ;;
-  *) fail "--priority must be high, medium, or low" ;;
+  urgent|high|medium|low) ;;
+  *) fail "--priority must be urgent, high, medium, or low" ;;
 esac
 [[ -z "$body_file" || -z "$body" ]] || fail "use either --body or --body-file, not both"
 [[ "$confirm" == true ]] || fail "creating an issue requires --confirm"

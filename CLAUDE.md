@@ -76,7 +76,7 @@ Things to know before changing code:
 
 1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue;
    Dependabot's pull requests are the exception. Every issue you file has a type (Bug, Feature or Task) and one
-   `priority: high|medium|low` label: create it with `tools/create_issue.sh`, which requires both.
+   `priority: urgent|high|medium|low` label: create it with `tools/create_issue.sh`, which requires both.
    Before starting, fetch the canonical repository's `main`: use `origin` when it points to this repository, or
    `upstream` when `origin` points to your fork. Create the task branch from that remote's latest `main`, not a
    potentially stale local `main`; rebase an existing task branch onto that latest commit before making changes.

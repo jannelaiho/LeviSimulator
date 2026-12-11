@@ -119,7 +119,8 @@ else
     -f body="$body" --jq .html_url)
 fi
 
-"$repo_root/tools/set_priority.sh" --confirm "${issue_url##*/}" "$priority" >/dev/null
+"$repo_root/tools/set_priority.sh" --confirm "${issue_url##*/}" "$priority" >/dev/null ||
+  fail "created $issue_url but could not set its Priority; set it there or with tools/set_priority.sh, do not file it again"
 printf 'Created %s issue with %s priority: %s\n' "$issue_type" "$priority" "$issue_url"
 
 if [[ -n "$project" ]]; then

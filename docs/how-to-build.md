@@ -207,7 +207,7 @@ The owner talks to one coordinator agent in a project chat. The coordinator file
 
 ### The life of one change
 
-1. **Issue first.** Every piece of work has a GitHub issue before it starts, even a chat request or a plan. A script (`create_issue.sh`) refuses to file one without a type (Bug, Feature, Task) and a priority label. Assigning the issue moves it to In Progress on the project board through a workflow.
+1. **Issue first.** Every piece of work has a GitHub issue before it starts, even a chat request or a plan. A script (`create_issue.sh`) refuses to file one without a type (Bug, Feature, Task) and a priority, which it sets in the issue's Priority field. Assigning the issue moves it to In Progress on the project board through a workflow.
 2. **One thread, one branch.** The thread branches from the latest `main`, in its own container or git worktree.
 3. **Build behind a flag** if the feature is unfinished. Commits are atomic, `type: summary`, and type-check at every commit.
 4. **T0, then a draft pull request** opened by a helper script that links the issue with `Closes #N` and fills the template: what changed in player words, what was run, screenshots, what was not verified, and release-note lines.

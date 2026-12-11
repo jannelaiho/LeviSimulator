@@ -173,8 +173,9 @@ try {
       window.__levi.rig.yaw = 0;
     }, spot);
     await A.waitForTimeout(1200);
-    await until(A, () => /Roll a snowball/.test(document.querySelector(".hud-prompt")?.innerText ?? "") || null, null, 4000);
-    const pr = await A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
+    // open snow's hold is a standing prompt: the side guide may carry it instead of the line
+    await until(A, () => /Roll a snowball/.test(window.__leviPromptAll()) || null, null, 4000);
+    const pr = await A.evaluate(() => window.__leviPromptAll());
     check(/Roll a snowball/.test(pr), `prompt offers Hold E (${JSON.stringify(pr)})`);
     for (let i = 0; i < 3; i++) {
       await A.keyboard.down("KeyE");

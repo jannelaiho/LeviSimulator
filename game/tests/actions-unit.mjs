@@ -110,6 +110,7 @@ try {
     run: () => void log.push("tap"),
     hold: () => void log.push("wind"),
     release: () => void log.push("let go"),
+    latches: () => true,
   });
   const stash = registerAction({
     id: "test:stash",
@@ -118,6 +119,8 @@ try {
     label: () => "Stash",
     run: () => void log.push("stash tap"),
     hold: () => void log.push("stash"),
+    release: () => void log.push("stash release"),
+    latches: () => false,
   });
   try {
     const latch = new ActionKeys([]);
@@ -141,7 +144,7 @@ try {
     latch.release("Q", state);
     latch.press("Q", state, 41);
     latch.release("Q", state);
-    ok(log.join() === "stash,stash tap", `a one-shot hold is not latched: the next press acts at once (${log.join()})`);
+    ok(log.join() === "stash,stash release,stash tap", `a hold that does not last is not latched: the next press acts at once (${log.join()})`);
   } finally {
     wind();
     stash();

@@ -1133,8 +1133,8 @@ export class Impacts {
         if (!deer) this.d.npcs.say(b.kind === "kid" ? pick(KID_VICTIM) : pick(SKI_VICTIM), b.x, b.y + b.h + 0.6, b.z);
         this.d.npcs.panic(b.x, b.z, 16, SKI_BYSTANDER, b);
         const into = deer ? "deer" : b.kind === "patrol" ? "patrol" : "person";
-        this.skiCrash(s, into, p.vx * (deer ? -0.15 : 0.45), p.vz * (deer ? -0.15 : 0.45), true);
-        this.stats.skiCrashes++;
+        if (this.skiCrash(s, into, p.vx * (deer ? -0.15 : 0.45), p.vz * (deer ? -0.15 : 0.45), true)) this.stats.skiCrashes++;
+        else this.stats.staggered++;
         return;
       }
       this.d.npcs.bump(b, p.vx * 0.6, p.vz * 0.6);
@@ -1270,7 +1270,7 @@ export class Impacts {
         this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
         audio.play("thump", p, { gain: 0.9 });
         const fell = this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}. They went down. You somehow stayed up.`, "bad");
+        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}. You somehow stayed on your skis.`, "bad");
         this.stats.remote++;
       }
       return;

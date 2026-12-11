@@ -106,9 +106,18 @@ try {
   check(!!yes, `a passer-by asks and the prompt line offers the answer (${JSON.stringify(yes)})`);
   if (yes) {
     const s0 = await seq();
-    await P.keyboard.press("KeyE");
-    const line = await until(P, (q) => (window.__levi.state.encounters?.seq ?? 0) > q && window.__levi.state.encounters.line, s0, 4000);
-    check(!!line, `E says yes to "${yes.label}" and the ${yes.role} answers: ${JSON.stringify(line)}`);
+    const fun0 = await P.evaluate(() => window.__levi.state.stats.fun);
+    // down and up in one task: on software WebGL a frame can outlast the hold time between two separate key events
+    await P.evaluate(() => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e" }));
+    });
+    const got = await until(
+      P,
+      (q) => ((window.__levi.state.encounters?.seq ?? 0) > q ? { line: window.__levi.state.encounters.line, fun: window.__levi.state.stats.fun } : null),
+      s0,
+      4000,
+    );
+    check(!!got && got.fun > fun0, `E says yes to "${yes.label}" (fun ${fun0} → ${got?.fun}) and they answer: ${JSON.stringify(got?.line)}`);
     check(await P.evaluate(() => window.__levi.encounters.cur === null), "the ask is over once answered");
   }
 

@@ -255,7 +255,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     label: (s) => {
       const p = s.player;
       const board = s.drive?.skis?.kind === "board";
-      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
+      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : EQUIP_ENABLED ? null : "";
       if (p.mode !== "walk") return null;
       const l = !s.stats.hasSkis
         ? buttSlope(world, p.x, p.z)

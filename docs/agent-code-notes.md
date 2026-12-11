@@ -1,0 +1,27 @@
+# Things to know before changing code
+
+Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it before touching the game or the worker;
+[CONVENTIONS.md](../CONVENTIONS.md) says how code is written.
+
+- **Simulation and rendering are separate.** `game/src/sim` holds plain serialisable state, advanced on a fixed
+  tick through a command queue. Rendering reads it and never writes it.
+- **Coordinates.** `x = E − 409000`, `z = 7521000 − N` (ETRS-TM35FIN metres). Forward for a yaw is
+  `(−sin yaw, −cos yaw)`.
+- **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+- **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
+  (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
+  exactly one key (`game/src/ui/wheelKeys.ts`).
+- **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
+  stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
+  the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
+  other players. Append; never renumber.
+- **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
+- **Debug handles** for tests live on `window.__levi` (state, commands, world, npcs and most systems),
+  `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.
+- **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
+  automatically ([game/src/features/README.md](game/src/features/README.md)). It gets the shared services
+  through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug
+  handle. Do not add construction or per-frame calls for a new feature to `main.ts`.
+- **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
+  features. Keep edits there small and additive, and rebase often; never reformat or reorder them.

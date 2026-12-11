@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { LiftData, LiftType, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
+import { liftStation } from "./spots";
+import { addThinPole } from "./thinSolids";
 
 const STEP = 2;
 
@@ -61,6 +63,51 @@ class Line {
   }
 }
 
+/** An open bottom or top station: a roofed deck the carriers run through at boarding height. */
+interface StationShape {
+  /** half its length along the line (m), as the queue and the entrance in spots.ts expect */
+  half: number;
+  /** the rope's height above the deck, so a chair seat or a cabin floor is about half a metre up */
+  low: number;
+  width: number;
+  roof: number;
+  /** the bull wheel's radius: half the distance between the up and down ropes */
+  gap: number;
+}
+
+function stationShape(type: LiftType, spec: LiftSpec): StationShape | undefined {
+  if (spec.surface || !spec.carrier) return undefined;
+  const low = spec.carrier === "gondola" ? 4.1 : 3.2;
+  return { half: liftStation(type).halfL, low, width: spec.gap * 2 + 6, roof: low + 1.6, gap: spec.gap };
+}
+
+/** A half circle round a bull wheel, from the end of one rope to the start of the other. */
+interface Turn {
+  cx: number;
+  cz: number;
+  /** unit vector from the centre to the start of the turn */
+  ax: number;
+  az: number;
+  /** unit vector the turn bulges towards (out of the station's far end) */
+  bx: number;
+  bz: number;
+  r: number;
+  y0: number;
+  y1: number;
+  length: number;
+}
+
+function makeTurn(from: Line, fromEnd: boolean, to: Line, toEnd: boolean, bulgeX: number, bulgeZ: number): Turn {
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3();
+  from.at(fromEnd ? from.length : 0, a);
+  to.at(toEnd ? to.length : 0, b);
+  const cx = (a.x + b.x) / 2,
+    cz = (a.z + b.z) / 2;
+  const r = Math.max(0.01, Math.hypot(a.x - b.x, a.z - b.z) / 2);
+  return { cx, cz, ax: (a.x - cx) / r, az: (a.z - cz) / r, bx: bulgeX, bz: bulgeZ, r, y0: a.y, y1: b.y, length: Math.PI * r };
+}
+
 interface LiftRuntime {
   data: LiftData;
   spec: LiftSpec;
@@ -73,6 +120,9 @@ interface LiftRuntime {
   offset: number;
   groups?: [number, number];
   tint?: string;
+  /** round the top wheel (up rope to down rope) and the bottom wheel (down rope to up rope); none on drag lifts */
+  topTurn?: Turn;
+  bottomTurn?: Turn;
 }
 
 /** Ground track of a lift resampled every STEP metres: [x, z, groundY] triples. */
@@ -105,7 +155,7 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
   return out;
 }
 
-function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Float32Array; towers: number[] } {
+function cableHeights(track: number[], spec: LiftSpec, towerCount = 0, station?: StationShape): { y: Float32Array; towers: number[] } {
   const n = track.length / 3;
   const g = (i: number) => track[i * 3 + 2];
   const y = new Float32Array(n);
@@ -166,7 +216,32 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Flo
       y[i] = Math.max(ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6, g(i) + 2);
     }
   }
+  if (station) lowerAtStations(y, g, towers, station);
   return { y, towers };
+}
+
+/**
+ * Inside a station the rope runs level at boarding height, so chairs and cabins come down to the deck and swing
+ * round the bull wheel where people can see them; past the roof it climbs to the first tower.
+ */
+function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape): void {
+  const n = y.length;
+  const hs = Math.round(st.half / STEP);
+  if (n < 2 * hs + 4) return;
+  for (const end of [0, n - 1]) {
+    const dir = end === 0 ? 1 : -1;
+    const level = g(end) + st.low;
+    const inner = towers.length > 2 ? (end === 0 ? towers[1] : towers[towers.length - 2]) : (n - 1) >> 1;
+    const reach = Math.abs(inner - end);
+    for (let k = 0; k <= Math.min(hs, reach); k++) y[end + dir * k] = level;
+    if (reach <= hs + 1) continue;
+    const top = y[inner];
+    for (let k = hs + 1; k < reach; k++) {
+      const i = end + dir * k;
+      const f = (k - hs) / (reach - hs);
+      y[i] = Math.max(level + (top - level) * f - Math.sin(f * Math.PI) * 0.4, g(i) + st.low);
+    }
+  }
 }
 
 function makeLine(track: number[], y: Float32Array, reverse: boolean): Line {
@@ -244,6 +319,114 @@ function platterGeo(): THREE.BufferGeometry {
   ]);
 }
 
+function turnAt(t: Turn, s: number, out: THREE.Vector3): THREE.Vector3 {
+  const th = Math.min(Math.PI, Math.max(0, s / t.r));
+  const c = Math.cos(th),
+    sn = Math.sin(th);
+  return out.set(t.cx + (t.ax * c + t.bx * sn) * t.r, t.y0 + ((t.y1 - t.y0) * th) / Math.PI, t.cz + (t.az * c + t.bz * sn) * t.r);
+}
+function turnYaw(t: Turn, s: number): number {
+  const th = Math.min(Math.PI, Math.max(0, s / t.r));
+  return Math.atan2(-t.ax * Math.sin(th) + t.bx * Math.cos(th), -t.az * Math.sin(th) + t.bz * Math.cos(th));
+}
+
+/**
+ * An open station in its own frame: +z up the line, the deck top at y 0.15, the bull wheel at the rope's height in
+ * the middle. A roof on six posts, the drive house on the roof above the wheel, nothing at the sides or the ends,
+ * so the queue, the wheel and the carriers coming round it are all in sight. About 560 triangles.
+ */
+function stationGeo(st: StationShape): THREE.BufferGeometry {
+  const { half, low, width: W, roof, gap } = st;
+  const L = half * 2;
+  const steel = "#5d6b78",
+    timber = "#7a5a40",
+    snow = "#eef3fa",
+    lamp = "#ffcf80",
+    dark = "#2a2c30";
+  const parts = [colored(new THREE.BoxGeometry(W, 1.2, L).translate(0, -0.45, 0), "#4a4e55")];
+  const postH = roof + 2;
+  for (const x of [-1, 1])
+    for (const z of [-1, 0, 1])
+      parts.push(colored(new THREE.BoxGeometry(0.35, postH, 0.35).translate(x * (W / 2 - 0.3), postH / 2 - 2, z * (half - 0.5)), steel));
+  for (const x of [-1, 1]) parts.push(colored(new THREE.BoxGeometry(0.3, 0.5, L).translate(x * (W / 2 - 0.3), roof - 0.25, 0), steel));
+  parts.push(
+    colored(new THREE.BoxGeometry(W + 1.22, 0.12, L + 1.22).translate(0, roof + 0.05, 0), lamp),
+    colored(new THREE.BoxGeometry(W + 1.2, 0.45, L + 1.2).translate(0, roof + 0.25, 0), timber),
+    colored(new THREE.BoxGeometry(W + 1.25, 0.12, L + 1.25).translate(0, roof + 0.52, 0), snow),
+  );
+  // the bull wheel: a red rim round a grey spoke disc, hung from the drive shaft
+  parts.push(
+    colored(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
+    colored(new THREE.CylinderGeometry(gap - 0.35, gap - 0.35, 0.36, 24).translate(0, low + 0.15, 0), "#9aa1a9"),
+    colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark),
+  );
+  const hw = gap + 0.6,
+    hy = roof + 0.58;
+  parts.push(
+    colored(new THREE.BoxGeometry(hw * 2, 2.2, hw * 2).translate(0, hy + 1.1, 0), steel),
+    colored(new THREE.BoxGeometry(hw * 2 + 0.04, 0.35, hw * 2 + 0.04).translate(0, hy + 1.45, 0), lamp),
+    colored(new THREE.BoxGeometry(hw * 2 + 0.3, 0.15, hw * 2 + 0.3).translate(0, hy + 2.27, 0), snow),
+  );
+  return merge(parts);
+}
+
+/** The boarding gate at a bottom station's entrance: turnstiles across the queue lanes, rails out to the posts. */
+function gateGeo(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const x of [-3, -1.5, 0, 1.5, 3]) {
+    parts.push(colored(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(x, 0.5, 0), "#2a2c30"));
+    if (x < 3) parts.push(colored(new THREE.BoxGeometry(0.55, 0.05, 0.05).translate(x + 0.4, 0.88, 0), "#c8ccd2"));
+  }
+  for (const side of [-1, 1]) {
+    parts.push(
+      colored(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.95, 0), "#e0a020"),
+      colored(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.5, 0), "#e0a020"),
+    );
+  }
+  return merge(parts);
+}
+
+function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]): boolean {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [x1, z1] = poly[i],
+      [x2, z2] = poly[j];
+    if (z1 > z !== z2 > z && x < ((x2 - x1) * (z - z1)) / (z2 - z1) + x1) c = !c;
+  }
+  return c;
+}
+
+/**
+ * The map's own buildings that a chairlift or gondola line runs into at one of its stations. The open station
+ * stands in their place, so they are left out of the world: otherwise people would queue into their walls. A
+ * venue's building is always kept.
+ */
+export function stationBuildingIds(f: WorldFeatures): Set<string> {
+  const out = new Set<string>();
+  for (const l of f.lifts) {
+    const shape = l.points.length > 1 ? stationShape(l.type, specFor(l.type)) : undefined;
+    if (!shape) continue;
+    const n = l.points.length;
+    for (const [a, b] of [
+      [l.points[0], l.points[1]],
+      [l.points[n - 1], l.points[n - 2]],
+    ]) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const ux = (b[0] - a[0]) / len,
+        uz = (b[1] - a[1]) / len;
+      for (const bd of f.buildings) {
+        if (bd.venueId || out.has(bd.id)) continue;
+        for (const t of [-1, -0.5, 0, 0.5, 1])
+          if (insidePoly(a[0] + ux * t * shape.half, a[1] + uz * t * shape.half, bd.points)) {
+            out.add(bd.id);
+            break;
+          }
+      }
+    }
+  }
+  return out;
+}
+
 export const liftTowers: number[] = [];
 
 export class Lifts {
@@ -266,7 +449,9 @@ export class Lifts {
     const barMats: THREE.Matrix4[] = [];
     const padMats: THREE.Matrix4[] = [];
     const cablePts: number[] = [];
-    const stationMats: { m: THREE.Matrix4; big: boolean }[] = [];
+    const stationKinds = new Map<string, { shape: StationShape; mats: THREE.Matrix4[] }>();
+    const gateMats: THREE.Matrix4[] = [];
+    const huts: THREE.Matrix4[] = [];
     const carpetPts: number[] = [];
 
     for (const data of f.lifts) {
@@ -277,7 +462,8 @@ export class Lifts {
       const upTrack = groundTrack(data.points, hf, spec.gap);
       const downTrack = groundTrack(data.points, hf, -spec.gap);
       const centre = groundTrack(data.points, hf, 0);
-      const cu = cableHeights(centre, spec, look?.towers ?? 0);
+      const shape = stationShape(data.type, spec);
+      const cu = cableHeights(centre, spec, look?.towers ?? 0, shape);
       const n = Math.min(upTrack.length, downTrack.length, centre.length) / 3;
       const yUp = cu.y.slice(0, n),
         yDown = cu.y.slice(0, n);
@@ -288,6 +474,10 @@ export class Lifts {
       const pushPath = (i: number) => path.push(new THREE.Vector3(up.p[i * 3], up.p[i * 3 + 1] - drop, up.p[i * 3 + 2]));
       for (let i = 0; i < n; i += 2) pushPath(i);
       if ((n - 1) % 2) pushPath(n - 1);
+      const u0 = this.dirAt(centre, 0),
+        u1 = this.dirAt(centre, n - 1);
+      // the ride starts at the boarding gate: the rider walks the deck to the wheel instead of jumping onto it
+      if (shape) path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, up.p[1], up.p[2] - u0.z * shape.half));
       const towers = cu.towers.map((i) => new THREE.Vector3(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]));
       for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
 
@@ -304,9 +494,13 @@ export class Lifts {
         groups: look?.groups,
         tint: look?.bubble,
       };
+      if (shape) {
+        rt.topTurn = makeTurn(up, true, down, false, u1.x, u1.z);
+        rt.bottomTurn = makeTurn(down, true, up, false, -u0.x, -u0.z);
+      }
       if (spec.carrier) {
         rt.carrierStart = counts[spec.carrier];
-        rt.carrierCount = look?.groups ? look.groups[0] * look.groups[1] : Math.floor((up.length * 2) / spec.spacing);
+        rt.carrierCount = look?.groups ? look.groups[0] * look.groups[1] : Math.floor(this.loopLength(rt) / spec.spacing);
         counts[spec.carrier] += rt.carrierCount;
       }
       this.lifts.push(rt);
@@ -330,27 +524,48 @@ export class Lifts {
       }
       for (const line of [up, down]) {
         const k = 5;
-        for (let i = 0; i + k < n; i += k)
+        let i = 0;
+        for (; i + k < n; i += k)
           cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);
+        if (i < n - 1)
+          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(n - 1) * 3], line.p[(n - 1) * 3 + 1], line.p[(n - 1) * 3 + 2]);
+      }
+      for (const turn of [rt.topTurn, rt.bottomTurn]) {
+        if (!turn) continue;
+        const segs = 8;
+        for (let k = 0; k < segs; k++) {
+          turnAt(turn, (k / segs) * turn.length, this.tmp);
+          turnAt(turn, ((k + 1) / segs) * turn.length, this.tmp2);
+          cablePts.push(this.tmp.x, this.tmp.y, this.tmp.z, this.tmp2.x, this.tmp2.y, this.tmp2.z);
+        }
       }
       for (const end of [0, n - 1]) {
         const dir = this.dirAt(centre, end);
         const x = centre[end * 3],
           z = centre[end * 3 + 1],
           g = centre[end * 3 + 2];
-        const big = !spec.surface;
-        const mm = new THREE.Matrix4().compose(
-          new THREE.Vector3(x, g, z),
-          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z)),
-          big
-            ? new THREE.Vector3(spec.gap * 2 + 6, data.type === "gondola" ? spec.cable + 1 : spec.cable, data.type === "gondola" ? 22 : 14)
-            : new THREE.Vector3(3, 2.6, 3),
-        );
-        stationMats.push({ m: mm, big });
-        if (big) {
-          glow.add(x, z, 30, 0.6);
-          lights.push({ x, y: g + 4, z, color: new THREE.Color("#ffe2b0"), intensity: 120, distance: 30 });
+        const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
+        if (!shape) {
+          huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));
+          continue;
         }
+        const key = `${shape.gap}|${shape.half}|${shape.low}`;
+        let kind = stationKinds.get(key);
+        if (!kind) stationKinds.set(key, (kind = { shape, mats: [] }));
+        kind.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, this.one));
+        if (end === 0) gateMats.push(new THREE.Matrix4().compose(new THREE.Vector3(x - dir.x * shape.half, g, z - dir.z * shape.half), rot, this.one));
+        // the roof's posts stand beside the queue maze's outer ropes; people and cars go round them
+        for (const side of [-1, 1])
+          for (const along of [-1, 0, 1]) {
+            const a = along * (shape.half - 0.5),
+              b = side * (shape.width / 2 - 0.3);
+            const px = x + dir.x * a + dir.z * b,
+              pz = z + dir.z * a - dir.x * b;
+            addThinPole(px, pz, 0.25, "liftStation");
+            liftTowers.push(px, pz, 0.25);
+          }
+        glow.add(x, z, 30, 0.6);
+        lights.push({ x, y: g + shape.roof - 0.5, z, color: new THREE.Color("#ffe2b0"), intensity: 120, distance: 30 });
       }
     }
 
@@ -380,17 +595,28 @@ export class Lifts {
       this.group.add(pads);
     }
 
-    const bodyGeo = merge([
-      colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
-      colored(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
-      colored(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
-    ]);
     const stationMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ffb050", emissiveIntensity: 0 });
-    const stations = new THREE.InstancedMesh(bodyGeo, stationMat, stationMats.length);
-    stationMats.forEach((s, i) => stations.setMatrixAt(i, s.m));
-    stations.computeBoundingSphere();
     this.stationMat = stationMat;
-    this.group.add(stations);
+    const instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string) => {
+      if (!mats.length) return;
+      const im = new THREE.InstancedMesh(geo, stationMat, mats.length);
+      mats.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.computeBoundingSphere();
+      im.name = name;
+      this.group.add(im);
+    };
+    // the drag lifts' drive hut stays a small closed box beside the track
+    instanced(
+      merge([
+        colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
+        colored(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
+        colored(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
+      ]),
+      huts,
+      "lift-huts",
+    );
+    for (const { shape, mats } of stationKinds.values()) instanced(stationGeo(shape), mats, "lift-stations");
+    instanced(gateGeo(), gateMats, "lift-gates");
 
     const cg = new THREE.BufferGeometry();
     cg.setAttribute("position", new THREE.Float32BufferAttribute(cablePts, 3));
@@ -470,6 +696,10 @@ export class Lifts {
     return new THREE.Vector3(track[b * 3] - track[a * 3], 0, track[b * 3 + 1] - track[a * 3 + 1]).normalize();
   }
 
+  private loopLength(rt: LiftRuntime): number {
+    return rt.up.length * 2 + (rt.topTurn?.length ?? 0) + (rt.bottomTurn?.length ?? 0);
+  }
+
   path(lift: LiftData): THREE.Vector3[] {
     const rt = this.byId.get(lift.id);
     return rt ? rt.path.map((p) => p.clone()) : [];
@@ -489,17 +719,28 @@ export class Lifts {
       if (!rt.carrierCount || !rt.spec.carrier) continue;
       const im = this.carriers.get(rt.spec.carrier)!;
       const L = rt.up.length;
-      const loop = L * 2;
+      const tTop = rt.topTurn?.length ?? 0;
+      const loop = this.loopLength(rt);
       const surface = rt.spec.surface;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
         let s = (rt.offset + this.time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
-        const line = goingUp ? rt.up : rt.down;
-        if (!goingUp) s -= L;
-        line.at(s, this.tmp);
-        line.at(s + 2, this.tmp2);
-        const yaw = Math.atan2(this.tmp2.x - this.tmp.x, this.tmp2.z - this.tmp.z);
+        let yaw: number;
+        const turn = s < L ? null : s < L + tTop ? rt.topTurn : s >= 2 * L + tTop ? rt.bottomTurn : null;
+        if (turn) {
+          s -= turn === rt.topTurn ? L : 2 * L + tTop;
+          turnAt(turn, s, this.tmp);
+          yaw = turnYaw(turn, s);
+        } else {
+          const line = goingUp ? rt.up : rt.down;
+          if (!goingUp) s -= L + tTop;
+          // the last two metres look back, so a carrier reaching the wheel keeps its heading
+          const back = s > line.length - 2;
+          line.at(back ? s - 2 : s + 2, this.tmp2);
+          line.at(s, this.tmp);
+          yaw = back ? Math.atan2(this.tmp.x - this.tmp2.x, this.tmp.z - this.tmp2.z) : Math.atan2(this.tmp2.x - this.tmp.x, this.tmp2.z - this.tmp.z);
+        }
         this.e.set(surface && goingUp ? -0.5 : 0, yaw, 0, "YXZ");
         this.q.setFromEuler(this.e);
         this.m.compose(this.tmp, this.q, this.one);

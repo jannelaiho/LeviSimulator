@@ -19,7 +19,6 @@ import { T as SLED_HILL } from "../sledhill/site";
 import { SNOWBALL_ENABLED } from "../flags";
 import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
-import { VOICE_ENABLED } from "../flags";
 import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
@@ -583,7 +582,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "When playing online",
     price: "Free",
     how: "Hold T to talk (touch: the TALK pill) · chat stays on Enter",
-    on: VOICE_ENABLED,
     open: (c) => c.online,
   },
   {
@@ -596,7 +594,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "When playing online",
     price: "Free (roaming not included)",
     how: "Phone → WhatsSnow → Calls · pick a player",
-    on: VOICE_ENABLED,
     open: (c) => c.online,
     app: { id: "friends", label: "Open WhatsSnow" },
   },

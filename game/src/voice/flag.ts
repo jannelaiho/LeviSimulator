@@ -1,5 +1,4 @@
-// Proximity voice chat (src/voice). The switch is VOICE_ENABLED in src/flags.ts, for client AND server
-import { VOICE_ENABLED } from "../flags";
+// Hooks into proximity voice chat (src/voice) for the rest of the client.
 
 export const voiceApi: {
   setTalking?: (on: boolean) => void;
@@ -11,4 +10,4 @@ export const voiceApi: {
   speaking?: () => ReadonlySet<number>;
 } = {};
 
-export const voiceTakesT = (e?: { isTrusted?: boolean }): boolean => VOICE_ENABLED && e?.isTrusted !== false;
+export const voiceTakesT = (e?: { isTrusted?: boolean }): boolean => e?.isTrusted !== false;

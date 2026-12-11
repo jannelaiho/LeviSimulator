@@ -1,5 +1,5 @@
 /**
- * Proximity voice chat between players. Lazy chunk (main.ts imports it only when VOICE_ENABLED).
+ * Proximity voice chat between players. Lazy chunk, loaded by voice.feature.ts.
  *
  * Privacy (the hard requirement):
  *  - (voice2) Everyone listens by default (no microphone, no prompt); the microphone is only requested the first

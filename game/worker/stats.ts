@@ -35,7 +35,6 @@ import {
   type Report,
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
-import { VOICE_SERVER_ON } from "./voice";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
@@ -257,7 +256,7 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
   let month = 0;
   for (const [k, v] of Object.entries(st.days ?? {})) if (k >= cut) month += v;
   return Response.json({
-    enabled: VOICE_SERVER_ON,
+    enabled: true,
     estMonth: month,
     estDay: st.days?.[today] ?? 0,
     realMonth: st.real ?? null,

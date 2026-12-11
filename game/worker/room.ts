@@ -16,7 +16,7 @@ import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
-import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice";
+import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
 import {
   DROP_BURST,
@@ -322,7 +322,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(VOICE_SERVER_ON && msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) {
+    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) {
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }

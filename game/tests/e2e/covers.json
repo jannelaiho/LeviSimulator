@@ -49,7 +49,6 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "context_hints": ["control-hints"],
     "things": ["things"],
     "join": ["bus-line", "bus-torch"],
     "voice": ["voice"],

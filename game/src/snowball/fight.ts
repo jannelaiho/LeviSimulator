@@ -145,6 +145,12 @@ export class Fight {
     const anchors: [number, number, string][] = [[P.square[0], P.square[1], NAMES_SPOT[0]]];
     if (P.hotels[0]) anchors.push([P.hotels[0][0], P.hotels[0][1], NAMES_SPOT[1]]);
     anchors.push([P.torch.base[0], P.torch.base[1], NAMES_SPOT[2]]);
+    // A station deck is no collider, so keep arenas clear of both ends of every lift by distance.
+    const stations: [number, number][] = [];
+    for (const l of w.features.lifts) {
+      const n = l.points.length;
+      if (n > 0) stations.push([l.points[0][0], l.points[0][1]], [l.points[n - 1][0], l.points[n - 1][1]]);
+    }
     const v = new THREE.Vector3();
     const ok = (cx: number, cz: number, ax: number, az: number): number => {
       const g0 = w.heightAt(cx, cz);
@@ -158,6 +164,8 @@ export class Fight {
           if (w.collide(v, 0.9)) return -1;
           if (Math.abs(w.heightAt(x, z) - g0) > 2.2) return -1;
           for (const a of avoid) if (Math.hypot(a[0] - x, a[1] - z) < 7) return -1;
+          for (const a of stations) if (Math.hypot(a[0] - x, a[1] - z) < 30) return -1;
+          if (w.pisteAt(x, z)) return -1;
           if (w.isOnRoad(x, z)) road++;
           n++;
         }

@@ -194,7 +194,6 @@ export interface SimInput {
   brush?: boolean;
   /** walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
   speedMul?: number;
-  xcAuto?: boolean;
   aim?: boolean;
 }
 

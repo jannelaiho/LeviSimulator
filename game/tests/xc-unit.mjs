@@ -1,0 +1,115 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: [`export { newState } from "./src/sim/state.ts";`, `export { stepXc, xcOf, XT } from "./src/sim/xc.ts";`].join("\n"),
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { newState, stepXc, xcOf, XT } = M;
+
+let failed = 0;
+const check = (condition, name) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${name}`);
+  if (!condition) failed++;
+};
+
+// a flat, straight, narrow classic track running north (−z) from the origin
+const track = {
+  id: "t",
+  name: "",
+  type: "nordic",
+  difficulty: "unknown",
+  area: false,
+  points: [
+    [0, 100],
+    [0, -100],
+  ],
+};
+const flat = {
+  features: { buildings: [], pistes: [track], lifts: [], roads: [] },
+  heightAt: () => 0,
+  normalAt: (_x, _z, o) => {
+    o.x = 0;
+    o.y = 1;
+    o.z = 0;
+    return o;
+  },
+  pisteAt: () => null,
+  isOnRoad: () => false,
+  collide: () => false,
+  liftPath: () => null,
+};
+
+const DT = 1 / 60;
+function skier(yaw = 0) {
+  const s = newState(0, 80, 1);
+  s.time = 15 * 3600;
+  s.stats.hasSkis = true;
+  s.stats.xcSkis = "classic";
+  Object.assign(s.player, { mode: "ski", x: 0, y: 0, z: 80, yaw, vx: 0, vy: 0, vz: 0, grounded: true, butt: false });
+  return s;
+}
+function input(forward = 0, right = 0, jumpHeld = false) {
+  return { forward, right, run: false, jump: false, jumpHeld, camYaw: 0 };
+}
+function ride(s, seconds, make) {
+  for (let i = 0; i < seconds / DT; i++) stepXc(s, make(i * DT), flat, DT);
+}
+
+// holding W alone strides at a steady, useful pace
+{
+  const s = skier();
+  ride(s, 12, () => input(1));
+  const x = xcOf(s);
+  check(s.player.mode === "ski", "holding W on a flat track never crashes");
+  check(s.player.speed > 3, `holding W keeps a good cruising speed (${s.player.speed.toFixed(2)} m/s)`);
+  check(80 - s.player.z > 28, `holding W covers ground (${(80 - s.player.z).toFixed(1)} m in 12 s)`);
+  check(x.tech === XT.stride, "holding W on the flat is a diagonal stride");
+  check(x.stam > 50, `twelve seconds of held striding leaves plenty of stamina (${x.stam.toFixed(0)})`);
+}
+
+// tapping W on the beat stays worth a little more than holding it
+{
+  const held = skier();
+  ride(held, 12, () => input(1));
+  const tapped = skier();
+  ride(tapped, 12, (t) => input(t % 0.72 < 0.1 ? 1 : 0));
+  check(80 - tapped.player.z > 80 - held.player.z, "well-timed W taps beat simply holding W");
+}
+
+// holding Space double-poles by itself
+{
+  const s = skier();
+  ride(s, 8, () => input(0, 0, true));
+  check(s.player.speed > 2.5, `holding Space double-poles along (${s.player.speed.toFixed(2)} m/s)`);
+}
+
+// steering away from the grooves is immediate: no hold-to-step-out lock
+{
+  const s = skier();
+  ride(s, 4, () => input(1));
+  const yaw0 = s.player.yaw;
+  ride(s, 0.5, () => input(1, 1));
+  check(Math.abs(s.player.yaw - yaw0) > 0.3, `D turns you out of the classic tracks right away (${(s.player.yaw - yaw0).toFixed(2)} rad)`);
+}
+
+// with no steering, a slightly crooked start is lined up with the track
+{
+  const s = skier(0.25);
+  ride(s, 3, () => input(1));
+  check(Math.abs(s.player.yaw) < 0.08, `the track lines up a skier who is not steering (yaw ${s.player.yaw.toFixed(3)})`);
+}
+
+if (failed) {
+  console.log(`${failed} xc check(s) failed`);
+  process.exit(1);
+}
+console.log("xc: all checks passed");

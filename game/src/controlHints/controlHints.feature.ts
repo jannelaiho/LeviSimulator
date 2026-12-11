@@ -48,7 +48,7 @@ export default defineFeature(
         walkTired: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
         inside: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
         ski: guide("Skiing", row("W", "Pole / tuck") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Jump") + skisRow),
-        xc: guide("Cross-country", row("W", "Stride") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Double-pole") + skisRow),
+        xc: guide("Cross-country", row("W", "Hold to ski") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Hold to double-pole") + skisRow),
         lift: guide("Lift", row("Space", "Hold to fast-forward")),
       };
       const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump") + skisRow);

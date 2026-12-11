@@ -16,7 +16,9 @@ import type { WorldClock } from "../net/worldClock";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
 import { prefs } from "../ui/prefs";
+import { TOUCH } from "../ui/device";
 import { panAngle, type Webcam } from "./cams";
+import { camFromPath, camPath } from "./names";
 import "./webcams.css";
 
 /** seconds on one camera before Auto moves on */
@@ -64,8 +66,11 @@ export class Webcams {
   private readonly autoBtn: HTMLButtonElement;
   private readonly counts: number[];
   private readonly onKey = (e: KeyboardEvent) => this.key(e);
+  /** the last link copied (tests read it: the clipboard is not readable there) */
+  shared = "";
+  private shareT = 0;
 
-  constructor(private readonly d: WebcamDeps) {
+  constructor(readonly d: WebcamDeps) {
     this.counts = d.cams.map(() => 0);
     const r = document.createElement("div");
     r.className = "webcam";
@@ -77,7 +82,7 @@ export class Webcams {
       <div class="wc-list" role="menu">${d.cams
         .map(
           (c, i) =>
-            `${i === 0 || d.cams[i - 1].group !== c.group ? `<h3>${c.group === "village" ? "In the village" : "On the fell"}</h3>` : ""}<button role="menuitem" data-cam="${i}">${camKey(i) ? `<kbd>${camKey(i)}</kbd>` : "<kbd></kbd>"}<span><b>${esc(c.name)}</b><small>${esc(c.what)}</small></span><em></em></button>`,
+            `${i === 0 || d.cams[i - 1].group !== c.group ? `<h3>${c.group === "village" ? "In the village" : "On the fell"}</h3>` : ""}<button role="menuitem" data-cam="${i}">${camKey(i) ? `<kbd>${camKey(i)}</kbd>` : "<kbd></kbd>"}<span><b>${esc(c.name)}</b><small>${esc(c.what)}</small></span><i class="wc-eyes"></i><em></em></button>`,
         )
         .join("")}</div>
       <div class="wc-bar">
@@ -86,6 +91,8 @@ export class Webcams {
         <button class="wc-step" data-w="next" aria-label="Next camera"><kbd>→</kbd></button>
         <button data-w="list" aria-expanded="false">Cameras <kbd>C</kbd></button>
         <button data-w="auto" aria-pressed="true">Auto <kbd>A</kbd></button>
+        <button data-w="chat">Chat <kbd>Enter</kbd></button>
+        <button data-w="share">Share link <kbd>L</kbd></button>
         <button data-w="back">Back <kbd>Esc</kbd></button>
       </div>`;
     d.parent.append(r);
@@ -105,13 +112,16 @@ export class Webcams {
       else if (w === "next") this.choose(this.index + 1);
       else if (w === "list") this.toggleList();
       else if (w === "auto") this.setAuto(!this.auto);
+      else if (w === "chat") this.d.net.openChat();
+      else if (w === "share") void this.share();
       else if (w === "back") this.close();
     });
     // the page's own keys and the game's must not see clicks and keys meant for this screen
     for (const t of ["pointerdown", "mousedown", "touchstart", "wheel"]) r.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
   }
 
-  open(at = 0): void {
+  /** `held`: start on that camera with Auto off (a camera's link) */
+  open(at = 0, held = false): void {
     if (this.active || !this.d.cams.length) return;
     const p = this.d.state().player;
     this.saved = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, rigYaw: this.d.rig.yaw };
@@ -120,7 +130,7 @@ export class Webcams {
     this.d.net.watch(true);
     this.root.classList.add("show");
     addEventListener("keydown", this.onKey, true);
-    this.setAuto(true);
+    this.setAuto(!held);
     this.pick(at);
   }
 
@@ -146,6 +156,7 @@ export class Webcams {
     this.d.camera.updateProjectionMatrix();
     this.d.rig.snap();
     this.d.avatar.root.visible = true;
+    if (camFromPath(location.pathname)) history.replaceState(null, "", `/${location.search}${location.hash}`);
     this.d.backToTitle();
   }
 
@@ -166,6 +177,27 @@ export class Webcams {
     this.place.textContent = `Levi, ${c.name}`;
     this.name.textContent = c.name;
     this.list.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === this.index)));
+    // the address names the camera, so copying it from the address bar shares this camera too
+    history.replaceState(null, "", `${camPath(c.id)}${location.search}${location.hash}`);
+    this.d.net.sendCam(c.id);
+  }
+
+  /** this camera's link: the phone's share sheet, or the clipboard (the button says it was copied) */
+  async share(): Promise<void> {
+    const c = this.d.cams[this.index];
+    const url = `${location.origin}${camPath(c.id)}`;
+    const btn = this.root.querySelector<HTMLButtonElement>("[data-w=share]")!;
+    try {
+      if (TOUCH && navigator.share) return void (await navigator.share({ title: `Levi webcam: ${c.name}`, url }));
+      await navigator.clipboard.writeText(url);
+      this.shared = url;
+      btn.firstChild!.textContent = "Link copied ";
+      clearTimeout(this.shareT);
+      this.shareT = window.setTimeout(() => (btn.firstChild!.textContent = "Share link "), 2500);
+    } catch {
+      // no clipboard (an insecure page, a refused permission): the address bar holds the same link
+      btn.firstChild!.textContent = "Copy the address ";
+    }
   }
 
   /** a camera the viewer picked: it stays until they pick another or turn Auto back on */
@@ -255,18 +287,28 @@ export class Webcams {
     this.stamp.textContent = `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}  ${two(Math.floor(hourOfDay(s)))}:${two(m)}  ${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
     const n = this.counts[this.index];
     const online = this.d.net.client.isOnline;
-    this.who.textContent = !online ? this.d.cams[this.index].what : n ? `${n} ${n === 1 ? "player" : "players"} here now` : "No players here right now";
+    const v = this.d.net.viewers;
+    const eyes = online ? (v[this.d.cams[this.index].id] ?? 1) : 0;
+    const here = n ? `${n} ${n === 1 ? "player" : "players"} here now` : "No players here right now";
+    this.who.textContent = !online ? this.d.cams[this.index].what : `${here}, ${eyes} watching`;
     this.list.querySelectorAll("em").forEach((e, i) => (e.textContent = online && this.counts[i] ? String(this.counts[i]) : ""));
+    this.list.querySelectorAll(".wc-eyes").forEach((e, i) => {
+      const k = online ? (v[this.d.cams[i].id] ?? 0) : 0;
+      e.textContent = k ? `${k} watching` : "";
+    });
   }
 
   private key(e: KeyboardEvent): void {
-    if (!this.active) return;
+    // the chat input takes its own keys (Enter sends, Esc cancels)
+    if (!this.active || this.d.net.chat.isOpen) return;
     const c = e.code;
     let used = true;
     if (c === "ArrowLeft") this.choose(this.index - 1);
     else if (c === "ArrowRight") this.choose(this.index + 1);
     else if (c === "KeyC" && !e.repeat) this.toggleList();
     else if (c === "KeyA" && !e.repeat) this.setAuto(!this.auto);
+    else if ((c === "Enter" || c === "NumpadEnter" || c === "KeyT") && !e.repeat) this.d.net.openChat();
+    else if (c === "KeyL" && !e.repeat) void this.share();
     else if (c === "Escape" || c === "Backspace") {
       if (this.root.classList.contains("listing")) this.toggleList(false);
       else this.close();

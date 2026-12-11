@@ -25,7 +25,8 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome ci .",
-    "release": "sh ../tools/release.sh"
+    "release": "sh ../tools/release.sh",
+    "webcam-stills": "node tools/webcam-stills.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

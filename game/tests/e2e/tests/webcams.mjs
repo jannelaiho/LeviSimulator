@@ -2,7 +2,9 @@
 // the front slope; the watcher opens the webcams with C, sees that player on the Eturinne camera (and the count in
 // its list), and the player never hears of the watcher. Every camera stands above the ground, the NPCs move while
 // watching, number keys and the arrows switch cameras, Esc goes back to the title as it was, and the same page then
-// plays normally and is seen by the other player; quit to the title, it can watch again without being moved.
+// plays normally and is seen by the other player; quit to the title, it can watch again without being moved. While
+// watching, the room counts the viewers per camera and the viewer chats with the player; the address and Share link
+// name the camera, and a /cam/<id> link opens straight on it with a preview for chat apps.
 import { chromium } from "playwright";
 import {
   BASE,
@@ -82,6 +84,36 @@ try {
   check(view.d < 0.01 && !view.avatar, `the picture comes from the camera (${view.d.toFixed(3)} m off) and the avatar is hidden`);
   check(!!(await until(W, (t) => window.__levi.npcs.time > t + 1, view.t, 15000)), "the NPCs keep moving while watching");
 
+  // the room counts who watches which camera, and a watcher can chat with the players
+  check(
+    !!(await until(W, () => /, 1 watching$/.test(document.querySelector(".wc-name small")?.textContent ?? ""), null, 15000)),
+    "Eturinne says one viewer watches it",
+  );
+  await W.keyboard.press("Enter");
+  check(await W.isVisible(".net-chat-in.show"), "Enter opens the chat while watching");
+  await W.keyboard.type("Hei from the webcam");
+  await W.keyboard.press("Enter");
+  const heard = await until(
+    A,
+    () => [...document.querySelectorAll(".net-chat .ln")].map((l) => l.textContent).find((t) => /Hei from the webcam/.test(t)) ?? null,
+    null,
+    15000,
+  );
+  check(/📷/.test(heard ?? ""), `the player reads the viewer's line, marked as a webcam viewer (${heard})`);
+  await A.evaluate(() => window.__leviNet.client.send(["c", "Wave to the camera"]));
+  check(
+    !!(await until(W, () => [...document.querySelectorAll(".net-chat .ln")].some((l) => /Wave to the camera/.test(l.textContent)), null, 15000)),
+    "the viewer reads the player's line",
+  );
+  check(await W.evaluate(() => window.__levi.webcams.active && !document.querySelector(".net-chat-in.show")), "sending closes the input and the webcams stay");
+
+  // the address names the camera, and Share link copies it
+  await ctxW.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+  await W.keyboard.press("KeyL");
+  const link = await until(W, () => window.__levi.webcams.shared || null, null, 5000);
+  const path = await W.evaluate(() => location.pathname);
+  check(link === `${new URL(W.url()).origin}/cam/front` && path === "/cam/front", `Share link copies this camera's address (${link}, ${path})`);
+
   await W.keyboard.press("KeyC");
   check(await W.isVisible(".wc-list"), "C shows the camera list");
   const listed = await W.evaluate(() => [...document.querySelectorAll(".wc-list button")].map((b) => b.querySelector("em").textContent));
@@ -107,6 +139,7 @@ try {
     !!(await until(W, () => !!document.querySelector(".title.show") && !document.querySelector(".webcam.show"), null, 10000)),
     "Esc goes back to the title",
   );
+  check((await W.evaluate(() => location.pathname)) === "/", "the address is the game's again");
   const after = await W.evaluate(() => {
     const p = window.__levi.state.player;
     return { x: p.x, z: p.z, watching: window.__leviNet.watching, status: window.__leviNet.client.status, avatar: window.__levi.avatar.root.visible };
@@ -133,6 +166,26 @@ try {
   const now = await A.evaluate(() => [...window.__leviNet.remotes.map.values()][0]?.cur);
   check(!!stood && !!now && Math.hypot(now.x - stood.x, now.z - stood.z) < 1, "the others see them stand where the trip ended, not under the camera");
   await W.keyboard.press("Escape");
+
+  // a camera's link opens the game on that camera, and carries a preview for chat apps
+  await W.goto(`${BASE}/cam/worldcup?debug${neutralQuery()}`);
+  await waitTitle(W).catch(() => {});
+  check(
+    !!(await until(W, () => window.__levi?.webcams?.active && window.__levi.webcams.d.cams[window.__levi.webcams.index].id === "worldcup", null, 30000)),
+    "/cam/worldcup opens the World Cup slope camera",
+  );
+  const head = await W.evaluate(() => ({
+    title: document.title,
+    image: document.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? "",
+    auto: window.__levi.webcams.auto,
+  }));
+  check(
+    head.title === "Levi webcam: World Cup slope" && /\/webcams\/worldcup\.jpg$/.test(head.image),
+    `the link's preview names it (${head.title}, ${head.image})`,
+  );
+  check(!head.auto, "a linked camera stays put");
+  const img = await fetch(head.image);
+  check(img.ok && /image\/jpeg/.test(img.headers.get("content-type") ?? ""), `its preview picture is there (${img.status})`);
   checkNoErrors("watcher", W);
   checkNoErrors("player", A);
 } catch (e) {

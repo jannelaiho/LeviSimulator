@@ -107,6 +107,9 @@ repository is private also the `repo` scope, so it can read the issue.
 11. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.
+12. After adding or moving a slope webcam (`game/src/webcams/cams.ts`), render the link-preview stills in
+    `game/public/webcams/` again: serve a fresh build with `npx wrangler dev --port 8787` and run
+    `npm run webcam-stills -- http://127.0.0.1:8787` from `game/`.
 
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.

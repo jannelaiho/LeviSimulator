@@ -1,11 +1,11 @@
 // The slope webcams' list (src/webcams/cams.ts): every camera is built from the world data, keeps its id, looks at
-// something near enough to see, and the number keys name the first ten.
+// something near enough to see; its link (/cam/<id>) names it, and its id passes the room's check.
 import fs from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/webcams/cams.ts";`,
+    contents: `export * from "./src/webcams/cams.ts"; export * from "./src/webcams/names.ts"; export { validCamId } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -15,7 +15,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { webcamsOf, panAngle } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { webcamsOf, panAngle, CAM_NAMES, camFromPath, camPath, validCamId } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -38,6 +40,20 @@ for (const c of cams) {
   ok(c.fov >= 45 && c.fov <= 65 && c.name && c.what, `${c.id}: a webcam's field of view and a name`);
   ok(Math.abs(panAngle(c, 12)) <= c.pan + 1e-9 && panAngle(c, 0) === 0, `${c.id}: the sweep stays within ${c.pan} rad`);
 }
+ok(Object.keys(CAM_NAMES).join() === ids.join(), "every named camera is placed, in the same order (links and the list agree)");
+ok(
+  ids.every((id) => validCamId(id) === id),
+  "every id passes the wire check for a watcher's camera",
+);
+ok(ids.every((id) => camFromPath(camPath(id)) === id) && camFromPath("/cam/front/") === "front", "a camera's link names it again");
+ok(
+  camFromPath("/cam/nope") === null &&
+    camFromPath("/cam/") === null &&
+    camFromPath("/cam/front/x") === null &&
+    camFromPath("/") === null &&
+    camFromPath("/cam/constructor") === null,
+  "anything else names no camera",
+);
 const empty = webcamsOf({ lifts: [], pistes: [], buildings: [], roads: [], venues: [], spawns: [] }, () => 0);
 ok(empty.length === 1 && empty[0].id === "square", "without the world's lifts and places only the village square is left");
 

@@ -18,7 +18,8 @@ import type { CameraRig } from "../player/cameraRig";
 import { prefs } from "../ui/prefs";
 import { TOUCH } from "../ui/device";
 import { keyIndex, slotKey } from "../ui/wheelKeys";
-import { panAngle, type Webcam } from "./cams";
+import { insideView, panAngle, type Webcam } from "./cams";
+import type { InteriorLayout } from "../interiors/layout";
 import { camFromPath, camPath } from "./names";
 import "./webcams.css";
 
@@ -36,6 +37,8 @@ export interface WebcamDeps {
   avatar: Avatar;
   rig: CameraRig;
   heightAt: (x: number, z: number) => number;
+  /** the rooms of the cameras inside a venue: their layout, and the hook that places the camera once the room's own camera has */
+  interiors: { layout: (id: string) => InteriorLayout | null; watchCam: ((camera: THREE.PerspectiveCamera) => void) | null };
   state: () => SimState;
   /** the sim's command queue: nothing the NPCs do to the hidden player may wait in it for the next trip */
   commands: Command[];
@@ -94,7 +97,7 @@ export class Webcams {
         <div class="wc-name"><b></b><small></small></div>
         <button class="wc-step" data-w="next" aria-label="Next camera"><kbd>→</kbd></button>
         <button data-w="list" aria-expanded="false">Cameras <kbd>C</kbd></button>
-        <button data-w="auto" aria-pressed="true">Auto <kbd>A</kbd></button>
+        <button data-w="auto" aria-pressed="true" title="Switch to the next camera by itself every 20 seconds">Auto: <b class="wc-state">on</b> <kbd>A</kbd></button>
         <button data-w="chat">Chat <kbd>Enter</kbd></button>
         <button data-w="share">Share link <kbd>L</kbd></button>
         <button data-w="back">Back <kbd>Esc</kbd></button>
@@ -156,6 +159,7 @@ export class Webcams {
       p.yaw = s.yaw;
       this.d.rig.yaw = s.rigYaw;
     }
+    this.leaveRoom();
     this.saved = null;
     this.d.camera.fov = prefs.fov;
     this.d.camera.updateProjectionMatrix();
@@ -172,13 +176,25 @@ export class Webcams {
     this.uiT = 1;
     const c = this.d.cams[this.index];
     // the NPCs fill the world around the player: stand the (hidden) player under the camera
-    const p = this.d.state().player;
-    p.x = c.eye[0];
-    p.z = c.eye[2];
-    p.y = this.d.heightAt(p.x, p.z);
-    p.yaw = Math.atan2(-(c.at[0] - c.eye[0]), -(c.at[2] - c.eye[2]));
-    this.d.rig.yaw = p.yaw;
-    this.d.rig.snap();
+    const st = this.d.state();
+    const p = st.player;
+    const lay = c.inside ? this.d.interiors.layout(c.inside) : null;
+    const view = lay ? insideView(lay) : null;
+    if (c.inside && lay && view) {
+      // inside: the hidden player stands at the room's door, where nothing there can reach them, and the room's own
+      // camera is replaced by the webcam's after it has been placed
+      this.view = view;
+      this.d.interiors.watchCam = (cam) => this.aimInside(cam);
+      st.interior = { id: c.inside, x: lay.spawn.x, y: 0, z: lay.spawn.z, yaw: lay.spawn.yaw, seat: -1 };
+    } else {
+      this.leaveRoom();
+      p.x = c.eye[0];
+      p.z = c.eye[2];
+      p.y = this.d.heightAt(p.x, p.z);
+      p.yaw = Math.atan2(-(c.at[0] - c.eye[0]), -(c.at[2] - c.eye[2]));
+      this.d.rig.yaw = p.yaw;
+      this.d.rig.snap();
+    }
     this.place.textContent = `Levi, ${c.name}`;
     this.name.textContent = c.name;
     this.list.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === this.index)));
@@ -220,6 +236,7 @@ export class Webcams {
     this.auto = on;
     this.onCam = 0;
     this.autoBtn.setAttribute("aria-pressed", String(on));
+    this.autoBtn.querySelector(".wc-state")!.textContent = on ? "on" : "off";
   }
 
   toggleList(on = !this.root.classList.contains("listing")): void {
@@ -255,6 +272,28 @@ export class Webcams {
     }
   }
 
+  private view: { eye: [number, number, number]; at: [number, number, number] } | null = null;
+
+  /** back to the village: the room's picture and the hidden player's place in it go */
+  private leaveRoom(): void {
+    this.view = null;
+    this.d.interiors.watchCam = null;
+    this.d.state().interior = null;
+  }
+
+  private aimInside(cam: THREE.PerspectiveCamera): void {
+    const v = this.view;
+    if (!this.active || !v) return;
+    cam.position.set(v.eye[0], v.eye[1], v.eye[2]);
+    cam.lookAt(v.at[0], v.at[1], v.at[2]);
+    const fov = this.d.cams[this.index].fov;
+    if (cam.fov !== fov) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    cam.updateMatrixWorld();
+  }
+
   /** "player": the avatar stands under the camera and must not be seen there */
   hideAvatar(): void {
     if (this.active) this.d.avatar.root.visible = false;
@@ -262,7 +301,7 @@ export class Webcams {
 
   /** "sky": after the follow camera has moved, put the picture back on the pole */
   aim(): void {
-    if (!this.active) return;
+    if (!this.active || this.view) return;
     const c = this.d.cams[this.index];
     const cam = this.d.camera;
     cam.position.set(c.eye[0], c.eye[1], c.eye[2]);

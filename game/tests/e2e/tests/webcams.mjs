@@ -53,10 +53,10 @@ try {
   check(!!(await until(W, () => window.__leviNet.watching && window.__leviNet.client.isOnline, null, 20000)), "the watcher is connected to the room");
 
   const cams = await W.evaluate(() =>
-    window.__levi.webcams.d.cams.map((c) => ({ id: c.id, eye: c.eye, ground: window.__levi.world.heightAt(c.eye[0], c.eye[2]) })),
+    window.__levi.webcams.d.cams.map((c) => ({ id: c.id, inside: !!c.inside, eye: c.eye, ground: window.__levi.world.heightAt(c.eye[0], c.eye[2]) })),
   );
   check(cams.length >= 8 && new Set(cams.map((c) => c.id)).size === cams.length, `${cams.length} cameras with distinct ids`);
-  const low = cams.filter((c) => !(c.eye[1] > c.ground + 4));
+  const low = cams.filter((c) => !c.inside && !(c.eye[1] > c.ground + 4));
   check(!low.length, `every camera stands on its pole above the ground (${low.map((c) => c.id).join(", ") || "all"})`);
 
   // the watcher sees the player at the front slope; the player sees nobody new
@@ -138,7 +138,14 @@ try {
     const on = await W.evaluate(() => window.__levi.webcams.index);
     check(on === i, `key ${key} shows ${cams[i].id}`);
     // a picture costs seconds on software WebGL: only the two cameras this change is about
-    if (cams[i].id === "front" || cams[i].id === "liftBase") {
+    if (cams[i].inside) {
+      await until(W, () => window.__levi.state.interior?.id, null, 5000);
+      const inRoom = await W.evaluate(() => ({ id: window.__levi.state.interior?.id, y: window.__levi.camera?.position?.y }));
+      check(!!inRoom.id, `${cams[i].id}: the hidden player is in the room (${inRoom.id}) the camera shows`);
+    } else {
+      check(await W.evaluate(() => !window.__levi.state.interior), `${cams[i].id}: outdoors again, nobody left in a room`);
+    }
+    if (["front", "liftBase", "tuikku", "tuikkuIn", "porsasIn"].includes(cams[i].id)) {
       await W.waitForTimeout(400);
       await shot(W, `cam_${i + 1}_${cams[i].id}`);
     }

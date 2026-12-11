@@ -29,11 +29,14 @@ const features = JSON.parse(fs.readFileSync(new URL("../public/world/features.js
 const cams = webcamsOf(features, () => 300);
 const ids = cams.map((c) => c.id);
 ok(
-  ids.join() === "square,street,apres,porsas,front,liftBase,frontTop,worldcup,summit,gondola,south",
+  ids.join() === "square,street,apres,porsas,porsasIn,front,liftBase,frontTop,worldcup,tuikku,tuikkuIn,summit,gondola,south",
   `every camera is found in the world data, in list order (${ids.join()})`,
 );
 ok(cams.findIndex((c) => c.group === "slopes") === cams.filter((c) => c.group === "village").length, "the village's cameras come first, then the fell's");
-for (const c of cams) {
+for (const c of cams.filter((c) => c.inside)) {
+  ok(c.name && c.what && c.fov >= 45 && c.fov <= 80, `${c.id}: an indoor camera in ${c.inside} with a name`);
+}
+for (const c of cams.filter((c) => !c.inside)) {
   const d = Math.hypot(c.at[0] - c.eye[0], c.at[2] - c.eye[2]);
   ok(d > 15 && d < 300, `${c.id}: looks at something ${d.toFixed(0)} m away`);
   ok(c.eye[1] - 300 >= 7 && c.eye[1] - 300 <= 32, `${c.id}: on a pole ${(c.eye[1] - 300).toFixed(0)} m up`);

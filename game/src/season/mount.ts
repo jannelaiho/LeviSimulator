@@ -37,7 +37,6 @@ import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
 import { SEASON_ENABLED } from "../flags";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
-import { WEATHER_EVENTS_ENABLED } from "../flags";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
@@ -696,7 +695,7 @@ export class SeasonWx {
 
     this.updateWeatherFx(s, dt, camera, indoors);
     this.updateBoards(dt, camera);
-    if (WEATHER_EVENTS_ENABLED && wx.kind === "blizzard" && wx.k > 0.2) this.refundTours(s);
+    if (wx.kind === "blizzard" && wx.k > 0.2) this.refundTours(s);
 
     if (this.hemi && this.fw.flash.r + this.fw.flash.g + this.fw.flash.b > 0.01) {
       const dd = Math.hypot(camera.position.x - this.sites.main[0][0], camera.position.z - this.sites.main[0][1]);
@@ -848,7 +847,7 @@ export class SeasonWx {
 
   private updateWeatherFx(s: SimState, dt: number, camera: THREE.Camera, indoors: boolean): void {
     const W = this.o.world;
-    const bl = WEATHER_EVENTS_ENABLED && wx.kind === "blizzard" ? wx.k : 0;
+    const bl = wx.kind === "blizzard" ? wx.k : 0;
     this.drift.visible = bl > 0.05 && !indoors;
     if (this.drift.visible) {
       const n = Math.round(this.driftN * bl);

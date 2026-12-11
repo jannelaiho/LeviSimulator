@@ -19,7 +19,6 @@
  *   tours/state.ts        safari bookings blocked / refunded: tourWeatherBlock()
  *   player/phone.ts       weather line + cold battery: wxPhoneLine(), wx.battery
  */
-import { WEATHER_EVENTS_ENABLED } from "../flags";
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
 import { worldMinutes } from "../net/worldClock";
@@ -123,7 +122,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     wx.today = forecastLine(day, sea.id);
     wx.tomorrow = forecastLine(day + 1, sea.id);
   }
-  const live = WEATHER_EVENTS_ENABLED && !calm ? eventAt(now, sea.id, forced) : null;
+  const live = !calm ? eventAt(now, sea.id, forced) : null;
   const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
   wx.ev = live?.ev ?? null;
   wx.phase = live?.phase ?? null;

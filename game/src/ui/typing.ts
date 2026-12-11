@@ -11,5 +11,6 @@ export function isTextField(t: EventTarget | null): boolean {
 
 /** True when this key press edits the text of a focused field. */
 export function typesIntoField(e: KeyboardEvent): boolean {
-  return isTextField(e.target) && (e.key.length === 1 || EDIT_KEYS.has(e.key));
+  // an IME composing a word reports key "Process" with the code of the physical key
+  return isTextField(e.target) && (e.isComposing || e.key === "Process" || e.key.length === 1 || EDIT_KEYS.has(e.key));
 }

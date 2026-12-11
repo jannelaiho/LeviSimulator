@@ -9,7 +9,11 @@ import { TOUCH } from "../../ui/device";
 const RES = TOUCH ? 256 : 512;
 // redo the map once the light has turned this far (radians)
 const TURN = 0.004;
-const PEN = 0.012;
+// half width of the shade's soft edge (radians): the sun's disc gives a sharp edge, twilight's broad glow a wide one
+const PEN_SUN = 0.012;
+const PEN_TWILIGHT = 0.06;
+// how much of the light the terrain can take away: all of the sun, a little of twilight
+const STRENGTH_TWILIGHT = 0.3;
 
 /** [half size of the world, 1 / size, strength 0..1, 0]; shared by reference with every material's uniforms. */
 export const TERRAIN_SHADE_P = new Float32Array([2700, 1 / 5400, 0, 0]);
@@ -53,6 +57,7 @@ export class TerrainShade {
   private job = 0;
   private done = new THREE.Vector3(0, -1, 0);
   private want = new THREE.Vector3();
+  private donePen = 0;
   private fresh: Uint8Array | null = null;
   /** milliseconds the last map took in the worker */
   lastMs = 0;
@@ -75,22 +80,32 @@ export class TerrainShade {
     this.worker.postMessage({ heights: heights.slice(), n, size });
   }
 
-  /** Per frame: lightDir points from the ground towards the light; strength fades the shade (0 indoors). */
-  update(lightDir: THREE.Vector3, strength: number): void {
-    TERRAIN_SHADE_P[2] = strength;
+  /** Per frame: lightDir points from the ground towards the light; sun is how much of it is the sun's disc (0..1). */
+  update(lightDir: THREE.Vector3, sun: number): void {
+    TERRAIN_SHADE_P[2] = STRENGTH_TWILIGHT + (1 - STRENGTH_TWILIGHT) * sun;
+    const pen = PEN_TWILIGHT + (PEN_SUN - PEN_TWILIGHT) * sun;
     if (this.fresh && tex) {
       (tex.image.data as Uint8Array).set(this.fresh);
       this.fresh = null;
       tex.needsUpdate = true;
       this.renderer.initTexture(tex);
     }
-    if (this.busy || lightDir.angleTo(this.done) < TURN) return;
+    if (this.busy || (lightDir.angleTo(this.done) < TURN && Math.abs(pen - this.donePen) < 0.004)) return;
     this.want.copy(lightDir).normalize();
     this.done.copy(this.want);
+    this.donePen = pen;
     this.busy = true;
     this.sent = performance.now();
     const w = this.want;
-    this.worker.postMessage({ job: { id: ++this.job, res: RES, dx: w.x, dy: w.y, dz: w.z, pen: PEN } });
+    this.worker.postMessage({ job: { id: ++this.job, res: RES, dx: w.x, dy: w.y, dz: w.z, pen } });
+  }
+
+  /** The shade at a ground point, 0..1, as the materials read it (nearest texel); for tests. */
+  sample(x: number, z: number): number {
+    if (!tex) return 1;
+    const c = Math.min(RES - 1, Math.max(0, Math.floor((x * TERRAIN_SHADE_P[1] + 0.5) * RES)));
+    const r = Math.min(RES - 1, Math.max(0, Math.floor((z * TERRAIN_SHADE_P[1] + 0.5) * RES)));
+    return (tex.image.data as Uint8Array)[r * RES + c] / 255;
   }
 
   dispose(): void {

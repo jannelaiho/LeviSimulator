@@ -3,10 +3,11 @@
  * and the timed course. Plain TS, deterministic, no three.js.
  *
  * Technique (XcState.tech) follows from skis, slope, lane and input:
- *   classic skis in the tracks: W taps in rhythm = diagonal stride (kick-and-glide; a held W shuffles, mashing
- *     slips), Space taps = double-pole (best on flats / gentle downhills), steep climbs switch to herringbone,
- *     W held going fast downhill = tuck, S = snowplough. The tracks soft-lock your heading; hold A/D to step out.
- *   skate skis: W taps = V-skate strokes (faster, more tiring), Space = double-pole, steep = herringbone.
+ *   classic skis: hold W = diagonal stride at a steady rhythm (tapping W in time with the rhythm bar is a little
+ *     faster; mashing slips), hold or tap Space = double-pole (best on flats / gentle downhills), steep climbs
+ *     switch to herringbone, W held going fast downhill = tuck, S = snowplough. The tracks gently line you up
+ *     while you are not steering; A/D always steer, so nobody has to fight the grooves.
+ *   skate skis: the same, with V-skate strokes (faster, more tiring).
  *   off the groomed corridor: deep snow, slow, you sink in; skating barely works.
  * Glide depends on the cold (sim/pee.ts tempC): below about -15 °C the snow turns slow and "sticky".
  * Effort drains XcState.stam and heats you up; sweaty and standing still you get cold (the kota fixes both).
@@ -57,9 +58,6 @@ export interface XcState {
   heat: number;
   sweat: number;
   chill: number;
-  lock: number;
-  stepT: number;
-  relock: number;
   lane: number;
   lit: boolean;
   /** 0..1 sinking into deep snow (render) */
@@ -99,9 +97,6 @@ export function xcOf(s: SimState): XcState {
       heat: 0,
       sweat: 0,
       chill: 0,
-      lock: 0,
-      stepT: 0,
-      relock: 0,
       lane: 0,
       lit: false,
       sink: 0,
@@ -142,6 +137,8 @@ const IDEAL = [0.8, 0.72, 1.05, 0.82, 0.5, 1, 1, 0.75];
 const VMAX = [0, 7.2, 8.6, 9.2, 2.2, 0, 0, 2.4];
 const KICK = [0, 0.72, 0.86, 0.9, 0.55, 0, 0, 0.42];
 const COST = [0, 0.75, 1.0, 1.25, 0.95, 0, 0, 1.1];
+/** stroke quality when W or Space is simply held: good enough to enjoy the tracks, below a well-timed tap */
+const HELD_Q = 0.85;
 
 export function xcBalanceLimit(plough: boolean, drunk: number, rise: number): number {
   const downhill = clamp(-rise, 0, 0.35);
@@ -179,55 +176,28 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   w.normalAt(p.x, p.z, N);
   let v = Math.hypot(p.vx, p.vy, p.vz);
 
-  x.relock = Math.max(0, x.relock - dt);
   const fx0 = -Math.sin(p.yaw),
     fz0 = -Math.cos(p.yaw);
-  if (hit && lane === 1 && style === "classic" && !x.lock && x.relock <= 0 && p.grounded) {
-    const al = fx0 * hit.tx + fz0 * hit.tz;
-    if (Math.abs(al) > 0.88) x.lock = al > 0 ? 1 : -1;
-  }
-  if (x.lock && (!hit || lane === 0 || Math.abs(hit.u - hit.uc) > 0.9 || style !== "classic")) x.lock = 0;
   p.steer += (inp.right - p.steer) * (1 - Math.exp(-(12 * (1 - 0.8 * drunk) + 0.8) * dt));
-  if (x.lock && hit) {
-    const ty = Math.atan2(-hit.tx * x.lock, -hit.tz * x.lock);
-    p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 7 * dt);
-    const rx = -hit.tz,
-      rz = hit.tx;
-    const off = hit.uc - hit.u;
-    const k = Math.min(1, 6 * dt);
-    p.x += rx * off * k;
-    p.z += rz * off * k;
-    if (Math.abs(inp.right) > 0.5) {
-      x.stepT += dt;
-      if (x.stepT > 0.32) {
-        x.lock = 0;
-        x.relock = 1.2;
-        x.stepT = 0;
-        const side = Math.sign(inp.right);
-        const sx = Math.cos(p.yaw) * side,
-          sz = -Math.sin(p.yaw) * side;
-        p.x += sx * 0.35;
-        p.z += sz * 0.35;
-        p.vx += sx * 0.8;
-        p.vz += sz * 0.8;
-      }
-    } else x.stepT = 0;
-  } else {
-    x.stepT = 0;
-    const tt = clamp(v / 4, 0, 1);
-    const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
-    p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
-    if (hit && (lane === 2 || lane === 3) && Math.abs(inp.right) < 0.1 && p.grounded) {
-      const al = fx0 * hit.tx + fz0 * hit.tz;
-      if (Math.abs(al) > 0.9) {
-        const sg = Math.sign(al);
-        const ut = style === "skate" && hit.wide ? (hit.uc - 0.65 - hit.hw) / 2 : hit.uc;
-        const ty = Math.atan2(-hit.tx * sg, -hit.tz * sg) - sg * clamp((ut - hit.u) * 0.15, -0.2, 0.2);
-        p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 3 * dt);
+  const tt = clamp(v / 4, 0, 1);
+  const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
+  p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
+  // the track lines you up only while you are not steering, so leaving it or turning back is never a fight
+  if (hit && lane > 0 && Math.abs(inp.right) < 0.1 && p.grounded) {
+    const al = fx0 * hit.tx + fz0 * hit.tz;
+    if (Math.abs(al) > 0.85) {
+      const sg = Math.sign(al);
+      const ut = lane === 1 || style === "classic" || !hit.wide ? hit.uc : (hit.uc - 0.65 - hit.hw) / 2;
+      const ty = Math.atan2(-hit.tx * sg, -hit.tz * sg) - sg * clamp((ut - hit.u) * 0.15, -0.2, 0.2);
+      p.yaw += angleDiff(p.yaw, ty) * Math.min(1, (lane === 1 ? 5 : 3) * dt);
+      if (lane === 1) {
+        const k = Math.min(1, 2 * dt);
+        p.x += -hit.tz * (hit.uc - hit.u) * k;
+        p.z += hit.tx * (hit.uc - hit.u) * k;
       }
     }
-    if (drunk > 0.3) p.yaw += (drunk - 0.3) * 0.5 * Math.sin(s.time * 2.1) * dt;
   }
+  if (drunk > 0.3) p.yaw += (drunk - 0.3) * 0.5 * Math.sin(s.time * 2.1) * dt;
 
   const fx = -Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
@@ -272,23 +242,24 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   x.tech = tech;
   p.tuck = tech === XT.tuck;
 
-  const auto = !!inp.xcAuto;
-  const holdKick = wDown && !fastDown && x.hold > 0.45 && x.sinceKick > (auto ? (IDEAL[tech] ?? 0.8) : 0.55);
+  const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
+  // holding W keeps a steady rhythm by itself; a tap in time with it is the optional skill bonus
+  const holdKick = wDown && !wTap && !fastDown && x.sinceKick > IDEAL[kt];
   if ((wTap && !fastDown) || holdKick) {
-    const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
-    let q = holdKick && !wTap ? (auto ? 0.82 : 0.5) : quality(x.sinceKick, IDEAL[kt]);
+    let q = holdKick ? HELD_Q : quality(x.sinceKick, IDEAL[kt]);
     if (q > 0) {
       // classic grip: on a steep bit the wax lets go unless you herringbone; skating on classic tracks is cramped
       if (kt === XT.stride && rise > 0.105) q *= 0.7;
       if (kt === XT.skate && lane === 1 && !hit?.wide) q *= 0.75;
       if (kt === XT.stride && lane === 2) q *= 0.9;
       if (kt === XT.skate && deep) q *= 0.3;
-      stroke(s, x, kt, q, v, rise, holdKick && !wTap);
+      stroke(s, x, kt, q, v, rise, holdKick);
       if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100);
     }
   }
-  if (poleTap && tech !== XT.tuck) {
-    const q = quality(x.sincePole, IDEAL[XT.dpole]);
+  const holdPole = !!inp.jumpHeld && !poleTap && !wDown && x.sincePole > IDEAL[XT.dpole];
+  if ((poleTap || holdPole) && tech !== XT.tuck) {
+    const q = holdPole ? HELD_Q : quality(x.sincePole, IDEAL[XT.dpole]);
     if (q > 0) {
       x.tech = tech = XT.dpole;
       const qq = q * clamp(1 - Math.max(0, rise - 0.03) * 7, 0.15, 1) * (deep ? 0.35 : 1);
@@ -358,7 +329,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       const lx = p.vx - along * dx,
         ly = p.vy - along * dy,
         lz = p.vz - along * dz;
-      const grip = x.lock ? 14 : deep ? 9 : tech === XT.plough ? 7 : 5;
+      const grip = lane === 1 ? 12 : deep ? 9 : tech === XT.plough ? 7 : 5;
       const keep = Math.exp(-grip * dt);
       p.vx = along * dx + lx * keep;
       p.vy = along * dy + ly * keep;
@@ -459,20 +430,16 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
 
   const sp = Math.hypot(p.vx, p.vz);
   if (p.grounded) {
-    let lat = 0;
-    if (x.lock && hit) lat = sp * sp * Math.abs(hit.curv);
-    else lat = sp * Math.abs(p.steer) * clamp(sp / (5 + 0.8 * sp), 0.6, 1.5);
+    const lat = sp * Math.abs(p.steer) * clamp(sp / (5 + 0.8 * sp), 0.6, 1.5);
     const lim = xcBalanceLimit(p.plough, drunk, rise);
     x.wob = clamp(x.wob + (lat > lim ? (lat - lim) * 0.55 : -0.8) * dt, 0, 1.2);
     if (x.wob > 0.35) p.wobble = Math.max(p.wobble ?? 0, x.wob);
     if (x.wob >= 1) {
       x.wob = 0;
-      x.lock = 0;
       quip(s, "The latu turned. You didn't.", "bad", 60);
       return crash(s, "The latu turned. You didn't.");
     }
     if (deep && sp > 7.6 && x.sink > 0.3) {
-      x.lock = 0;
       quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
       return crash(s, "Lawn dart.");
     }
@@ -489,7 +456,7 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   const ideal = IDEAL[tech];
   const since = tech === XT.dpole ? x.sincePole : x.sinceKick;
   const inTime = !held && since > 0.7 * ideal && since < 1.6 * ideal;
-  x.flow = clamp(x.flow + (inTime ? 0.2 : held ? -0.08 : -0.3), 0, 1);
+  x.flow = clamp(x.flow + (held ? -0.05 : inTime ? 0.2 : -0.3), 0, 1);
   x.flash = q > 0.75 ? 1 : q < 0.3 ? -1 : 0.3;
   x.q = q;
   const up = Math.max(0, rise);
@@ -538,7 +505,6 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
     if (was < 0.35 && x.chill >= 0.35) toast(s, "Sweaty base layer + " + T + " °C = instant regret. Keep moving, or get a hot drink at the kota.", "bad");
   } else if (moving || p.mode === "inside") x.chill = clamp(x.chill - 0.03 * dt, 0, 1);
   if (x.stam < 12 && on && x.sinceKick < 0.3 && Math.floor(s.time) % 3 === 0) quip(s, "Your legs file a formal complaint. Glide for a bit.", "bad", 120);
-  x.lock = on ? x.lock : 0;
   x.wob = on ? x.wob : 0;
 
   const r = x.race;

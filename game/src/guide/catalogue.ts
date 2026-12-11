@@ -144,7 +144,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "The latu start by the kota (blue dashed lines on the map).",
     when: "Always. The lit loop is the one to do in the dark.",
     price: "Track free · XC skis €29–32",
-    how: "Tap W in rhythm · Space double-pole · E at the start: time trial",
+    how: "Hold W to ski (tap it on the beat for a bit more speed) · Space double-pole · E at the start: time trial",
     on: XC_ENABLED,
     at: (c) => {
       const k = xcNet(c.world.features).course?.start;

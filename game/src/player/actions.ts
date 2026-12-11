@@ -22,7 +22,8 @@
  * Optional extras:
  *   key: "Q"                    secondary key instead of E
  *   where: "indoors" | "both"   default "outdoors" (walkable interiors are separate scenes)
- *   holdLabel / hold            a long-press variant (≥ HOLD_S); then the tap fires on key release
+ *   holdLabel / hold            a long-press variant (≥ HOLD_S); then the tap fires on key release (holdLabel null: no
+ *                               long press now, the tap fires on key down)
  *   release                     called when a hold ends (for "keep doing it while held")
  *   raw: true                   label() already contains its own key markup (<b>E</b> …)
  *   blocks: true                while available, lower-priority actions on its key are not offered
@@ -44,7 +45,7 @@ export interface ContextAction {
   label(s: SimState): string | null;
   run(s: SimState, commands: Command[]): boolean | void;
   hold?(s: SimState, commands: Command[]): void;
-  /** label for the long press (null / "" = don't show it) */
+  /** label for the long press: "" = a hidden long press, null = no long press now (the tap fires at once) */
   holdLabel?(s: SimState): string | null;
   release?(s: SimState, commands: Command[]): void;
   /** the hold lasts until release (a wind-up), so the hold-toggle setting may keep it on after the key is let go */

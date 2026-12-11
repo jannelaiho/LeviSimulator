@@ -1,5 +1,5 @@
 /**
- * Glue for the things that do something (feature flag: THINGS_ENABLED in src/flags.ts):
+ * Glue for the things that do something:
  *
  *  1. Warmth from fires: registers heat sources (src/world/heat.ts) for the yard fire pits / kotas / grills (from
  *     src/world/placed.ts), the XC trail kota, the safari kota + laavu, forest laavus, open-yard hot tubs. Fire

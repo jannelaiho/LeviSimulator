@@ -19,7 +19,6 @@ import { stepSit } from "./sit";
 import { tickClimb } from "./climb";
 import { CLIMB_ENABLED } from "../flags";
 import { tickThings } from "../things/sim";
-import { THINGS_ENABLED } from "../flags";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
@@ -79,7 +78,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickShotSki(s, input, w, dt);
     if (XC_ENABLED) tickXc(s, w, dt);
     tickCoat(s, w, dt);
-    if (THINGS_ENABLED) tickThings(s, w, dt);
+    tickThings(s, w, dt);
     s.stats.energy = 100;
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;

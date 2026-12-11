@@ -193,6 +193,24 @@ ok(M.inHours(23, [15, 3]) && M.inHours(2, [15, 3]) && !M.inHours(3, [15, 3]) && 
     bodies.pop();
   }
   ok(kinds.size >= 1 && [...kinds].every((k) => k === "coin"), `an après-skier only ever bets on a coin (${[...kinds]})`);
+  bodies.length = 0;
+  body("tourist", 11, 0.5);
+  s.time = 12 * 60;
+  E.cur = null;
+  E.wait = 0;
+  s.player.vx = s.player.vz = 0;
+  M.promptFor("E", s, 300);
+  E.update(0.1, s, false);
+  ok(E.cur === null, "a player standing still is not stopped");
+  const seat = M.registerAction({ id: "seat-test", priority: M.PRIORITY.seat, focus: "static", label: () => "Sit down", run: () => true });
+  s.player.vx = 1.2;
+  for (let k = 0; k < 5; k++) M.promptFor("E", s, 301 + k * 0.1);
+  E.update(0.1, s, false);
+  ok(E.cur === null, "nobody stops a player whose E prompt is about something else");
+  seat();
+  for (let k = 0; k < 5; k++) M.promptFor("E", s, 302 + k * 0.1);
+  E.update(0.1, s, false);
+  ok(E.cur !== null && E.cur.b.role === "tourist", "walking past with nothing else on E, a tourist stops you");
   E.dispose();
   ok(M.actionById("encounter") == null, "dispose takes the E action away");
 }

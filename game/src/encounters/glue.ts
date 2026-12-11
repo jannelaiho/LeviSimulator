@@ -19,7 +19,7 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import { roleName, type Role } from "../npc/talk";
-import { aimAt, PRIORITY, registerAction } from "../player/actions";
+import { aimAt, focusEAction, PRIORITY, registerAction } from "../player/actions";
 import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
 
 /** seconds of walking about the village before the first encounter, and between two */
@@ -33,6 +33,8 @@ const ANSWER_R = 7;
 /** an ask left unanswered this long, or the player this far away, ends it */
 const PATIENCE = 14;
 const WALK_OFF = 12;
+/** m/s: the player counts as walking about above this */
+const WALKING = 0.5;
 /** the village: within this many metres of some venue's door */
 const VILLAGE_R = 140;
 
@@ -214,6 +216,9 @@ export class Encounters {
       return;
     }
     if (!this.eligible(s)) return;
+    // only someone walking past is stopped, and never while E is about something else (a seat, a door, a person)
+    const p = s.player;
+    if (!(Math.hypot(p.vx, p.vz) > WALKING) || focusEAction()) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = this.start(s, ENCOUNTER_KINDS, false) ? between(GAP) : RETRY;

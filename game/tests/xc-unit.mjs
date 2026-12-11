@@ -101,6 +101,24 @@ function ride(s, seconds, make) {
   check(Math.abs(s.player.yaw - yaw0) > 0.3, `D turns you out of the classic tracks right away (${(s.player.yaw - yaw0).toFixed(2)} rad)`);
 }
 
+// a touch stick pushed slightly off straight still gets lined up by the track
+{
+  const s = skier(0.25);
+  ride(s, 3, () => input(1, 0.2));
+  check(Math.abs(s.player.yaw) < 0.15, `a slightly off-centre stick still follows the track (yaw ${s.player.yaw.toFixed(3)})`);
+}
+
+// after the first press, held strokes never flash the rhythm bar green; that is kept for taps on the beat
+{
+  const s = skier();
+  let green = false;
+  for (let i = 0; i < 8 / DT; i++) {
+    stepXc(s, input(1), flat, DT);
+    if (i * DT > 1 && xcOf(s).flash > 0.5) green = true;
+  }
+  check(!green, "holding W never flashes the rhythm bar green");
+}
+
 // with no steering, a slightly crooked start is lined up with the track
 {
   const s = skier(0.25);

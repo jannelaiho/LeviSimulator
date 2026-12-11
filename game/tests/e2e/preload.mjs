@@ -10,8 +10,9 @@ const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gp
 const SCALE = SOFTWARE ? Number(process.env.E2E_SCALE ?? 0.5) : 0;
 const scaled = (isChromium, x) => (isChromium && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
 // Software WebGL spends ~90% of a frame drawing (about 0.3 frames a second with two pages on 4 cores), so a logic test
-// there draws only what it looks at: the first frames (shaders compile, a broken one still shows up), a frame the test
-// asks for (window.__e2eDraw, set by shot() in lib.mjs), and the frame a phone photo copies. E2E_DRAW=all draws every frame.
+// there draws only what it looks at: a frame the test asks for (window.__e2eDraw, set by shot() in lib.mjs) and the
+// frame a phone photo copies. Not even the title screen is drawn: compiling the shaders for a first frame took ~10 s of
+// every start, and the first screenshot compiles them anyway. E2E_DRAW=all draws every frame.
 const DRAW_LESS = LOW && SOFTWARE && process.env.E2E_DRAW !== "all";
 const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? (DRAW_LESS ? 1 : 3));
 
@@ -42,7 +43,7 @@ const capFrames = (skip) => {
   };
 };
 
-const drawLess = (first) => {
+const drawLess = () => {
   let gfx;
   window.__e2eDraw = 0;
   Object.defineProperty(window, "__gfx", {
@@ -50,11 +51,11 @@ const drawLess = (first) => {
     get: () => gfx,
     set(v) {
       gfx = v;
+      // no shader warm-up either: it compiles every material in the background for frames that are never drawn
+      if (v.renderer) v.renderer.compileAsync = undefined;
       const render = v.render.bind(v);
-      let drawn = 0;
       v.render = (scene, camera, outdoor) => {
-        if (drawn < first || window.__e2eDraw > 0 || window.__levi?.phone?.wantShot) {
-          drawn++;
+        if (window.__e2eDraw > 0 || window.__levi?.phone?.wantShot) {
           if (window.__e2eDraw > 0) window.__e2eDraw--;
           return render(scene, camera, outdoor);
         }
@@ -72,7 +73,7 @@ if (room) {
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
     // Chromium only: WebKit is not on SwiftShader, and ios counts drawn frames
-    if (DRAW_LESS && isChromium) await p.addInitScript(drawLess, 3);
+    if (DRAW_LESS && isChromium) await p.addInitScript(drawLess);
     // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
     if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);

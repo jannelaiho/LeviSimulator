@@ -128,6 +128,7 @@ export class Webcams {
     if (!this.active) return;
     this.active = false;
     removeEventListener("keydown", this.onKey, true);
+    this.d.commands.length = 0; // a hit from this very frame's NPCs, after tick() emptied the queue
     this.toggleList(false);
     this.root.classList.remove("show");
     this.d.net.watch(false);

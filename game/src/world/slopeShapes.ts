@@ -103,14 +103,16 @@ export class SlopeShapes {
     // where a kicker's skier is: the ramp and the whole flight and landing
     const kickerZone = new Map<number, Pt[]>();
     for (const j of jumps.jumps)
-      for (let d = -j.L; d <= 50; d += 5) {
-        const x = j.x + j.dx * d,
-          z = j.z + j.dz * d;
-        const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-        const l = kickerZone.get(k);
-        if (l) l.push([x, z]);
-        else kickerZone.set(k, [[x, z]]);
-      }
+      for (let d = -j.L; d <= (j.F ?? 50); d += 5)
+        // a mega jump is as wide as a plain kicker's whole lane, so its edges count too
+        for (const lat of j.K === undefined ? [0] : [-j.W / 2 - 1.5, 0, j.W / 2 + 1.5]) {
+          const x = j.x + j.dx * d - j.dz * lat,
+            z = j.z + j.dz * d + j.dx * lat;
+          const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
+          const l = kickerZone.get(k);
+          if (l) l.push([x, z]);
+          else kickerZone.set(k, [[x, z]]);
+        }
     const nearKicker = (x: number, z: number, r: number): boolean => {
       const cx = Math.floor(x / CELL),
         cz = Math.floor(z / CELL);

@@ -17,18 +17,16 @@ export default defineFeature("voice", {
     let calls: CallManager | null = null;
     // the phone's arc layout has no Talk button; the equipment wheel carries it, and a tap there starts or stops talking
     if (TOUCH && TOUCH_ARC_ENABLED) {
-      let talking = false;
       const NONE: EquipSlot[] = [];
       const slot: EquipSlot = { icon: "🎙️", label: "Talk", group: "hands", run: () => {} };
       slot.run = () => {
         const pill = voiceApi.talkPill?.() ?? "talk";
-        if (pill === "talk") talking = !talking;
-        voiceApi.setTalking?.(pill === "talk" ? talking : true);
+        voiceApi.setTalking?.(pill === "talk" ? !voiceApi.touchTalking?.() : true);
       };
       ctx.get("wheels").equipExtras.push(() => {
-        if (!voiceApi.available?.()) return NONE;
+        if (!voiceApi.available?.() || voiceApi.inOpenMeeting?.()) return NONE;
         const pill = voiceApi.talkPill?.() ?? "talk";
-        slot.label = pill === "talk" ? (talking ? "Stop talking" : "Talk") : pill === "mute" ? "Mute" : "Unmute";
+        slot.label = pill === "talk" ? (voiceApi.touchTalking?.() ? "Stop talking" : "Talk") : pill === "mute" ? "Mute" : "Unmute";
         return [slot];
       });
     }

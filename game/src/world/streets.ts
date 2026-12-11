@@ -8,7 +8,6 @@ import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { weather } from "../render/weather";
 import { wx } from "../weather/state";
-import { STREETS_ENABLED } from "../flags";
 import {
   VILLAGE_X,
   VILLAGE_Z,
@@ -48,7 +47,7 @@ export interface StreetStats {
 export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
   const t0 = performance.now();
   const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
-  if (!STREETS_ENABLED || typeof document === "undefined") return stats;
+  if (typeof document === "undefined") return stats;
   const RES = quality.tier === "low" || LOW_END ? WEAR_RES_LOW : WEAR_RES;
   const s = RES / WEAR_SIZE;
   const X = (x: number) => (x - WEAR_X0) * s,
@@ -243,7 +242,6 @@ const WX_EASE_S = 2;
 
 /** Per frame: weather / season -> uStreetWx (eased), quality tier -> uStreetTier. */
 export function updateStreets(dt = 1 / 60): void {
-  if (!STREETS_ENABLED) return;
   if (!forceChecked) {
     forceChecked = true;
     if (typeof location !== "undefined") forced = new URLSearchParams(location.search).get("streets");
@@ -440,4 +438,4 @@ if (uStreetTier > 0.5 && uStreetBox.w > 0.5) {
 }
 `;
 
-export const STREET_GLSL = STREETS_ENABLED ? { common: COMMON, frag: FRAG, emis: EMIS } : { common: "", frag: "", emis: "" };
+export const STREET_GLSL = { common: COMMON, frag: FRAG, emis: EMIS };

@@ -19,7 +19,6 @@
  */
 
 export const YARDS_ENABLED: boolean = true;
-export const STREETS_ENABLED: boolean = true;
 export const TUIKKU_ENABLED: boolean = true;
 export const THINGS_ENABLED: boolean = true;
 export const JOIN_ENABLED: boolean = true;

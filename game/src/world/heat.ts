@@ -11,8 +11,6 @@
  *   registerHeat({ id: "basket:123:456", kind: "basket", x, z, r: 3.5, power: 1 });
  */
 
-import { THINGS_ENABLED } from "../flags";
-
 export type HeatKind = "basket" | "firepit" | "kota" | "laavu" | "grill" | "tub" | "heater";
 
 export interface HeatSource {
@@ -34,7 +32,6 @@ const grid = new Map<number, number[]>();
 const key = (i: number, j: number) => j * 100003 + i;
 
 export function registerHeat(h: HeatSource): void {
-  if (!THINGS_ENABLED) return;
   if (ids.has(h.id) || !Number.isFinite(h.x) || !Number.isFinite(h.z)) return;
   ids.add(h.id);
   const n = list.push(h) - 1;

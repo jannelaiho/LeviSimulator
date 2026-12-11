@@ -99,7 +99,6 @@ import { mountJoin } from "./events/join";
 import { JOIN_ENABLED } from "./flags";
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy, ladderClimbing } from "./sim/climb";
-import { THINGS_ENABLED } from "./flags";
 import { LOOT_ENABLED } from "./flags";
 import { EQUIP_ENABLED } from "./flags";
 import { LootGlue } from "./loot";
@@ -1074,7 +1073,7 @@ async function main(): Promise<void> {
     if (code === "KeyH") return help.toggle();
     if (help.isOpen && code === "Escape") return help.toggle(false);
     if (map.isOpen) {
-      if (code === "KeyM" || code === "Escape" || (code === "KeyE" && THINGS_ENABLED)) toggleMap(false);
+      if (code === "KeyM" || code === "Escape" || code === "KeyE") toggleMap(false);
       return;
     }
     if (

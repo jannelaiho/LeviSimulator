@@ -4,8 +4,6 @@
  * kotas, fire pits). Plain data, deterministic (same seeded placement on all clients). No three.js.
  */
 
-import { THINGS_ENABLED } from "../flags";
-
 export interface PlacedProp {
   name: string;
   x: number;
@@ -23,7 +21,6 @@ const key = (i: number, j: number) => j * 100003 + i;
 const listeners: ((p: PlacedProp) => void)[] = [];
 
 export function placedYard(name: string, x: number, y: number, z: number, yaw: number, variant = 0): void {
-  if (!THINGS_ENABLED) return;
   const p: PlacedProp = { name, x, y, z, yaw, variant, id: `${name}:${Math.round(x * 10)}:${Math.round(z * 10)}` };
   list.push(p);
   const k = key(Math.floor(x / CELL), Math.floor(z / CELL));

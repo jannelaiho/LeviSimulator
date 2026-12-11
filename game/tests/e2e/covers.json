@@ -49,7 +49,6 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "things": ["things"],
     "join": ["bus-line", "bus-torch"],
     "voice": ["voice"],
     "achievements": ["daily"],

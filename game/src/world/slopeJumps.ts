@@ -252,7 +252,7 @@ function shape(j: Jump, x: number, z: number, smooth = false): number {
 
 const key = (cx: number, cz: number) => (cx + 1000) * 4096 + (cz + 1000);
 
-function at(pts: Pt[], s: number): Pt {
+export function at(pts: Pt[], s: number): Pt {
   if (s <= 0) return pts[0];
   for (let i = 1; i < pts.length; i++) {
     const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -265,7 +265,7 @@ function at(pts: Pt[], s: number): Pt {
   return pts[pts.length - 1];
 }
 
-function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
+export function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
   let best = Infinity,
     bdx = 1,
     bdz = 0;
@@ -287,7 +287,7 @@ function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; d
   return { d: best, dx: bdx, dz: bdz };
 }
 
-function distToPolyline(pts: Pt[], x: number, z: number): number {
+export function distToPolyline(pts: Pt[], x: number, z: number): number {
   let best = Infinity;
   for (let i = 1; i < pts.length; i++) {
     const [ax, az] = pts[i - 1],

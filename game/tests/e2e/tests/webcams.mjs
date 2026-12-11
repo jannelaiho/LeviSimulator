@@ -85,9 +85,17 @@ try {
   check(!!(await until(W, (t) => window.__levi.npcs.time > t + 1, view.t, 15000)), "the NPCs keep moving while watching");
 
   // the room counts who watches which camera, and a watcher can chat with the players
+  // the room's own count, not the caption's fallback for the camera you are on
+  check(!!(await until(W, () => window.__leviNet.viewers.front === 1, null, 15000)), "the room counts one viewer on Eturinne");
+  const eyes = await W.evaluate(() => ({
+    caption: document.querySelector(".wc-name small")?.textContent ?? "",
+    listed: [...document.querySelectorAll(".wc-list button")].map((b) => b.querySelector(".wc-eyes").textContent),
+    front: window.__levi.webcams.d.cams.findIndex((c) => c.id === "front"),
+  }));
+  check(/, 1 watching$/.test(eyes.caption), `Eturinne says one viewer watches it (${eyes.caption})`);
   check(
-    !!(await until(W, () => /, 1 watching$/.test(document.querySelector(".wc-name small")?.textContent ?? ""), null, 15000)),
-    "Eturinne says one viewer watches it",
+    eyes.listed[eyes.front] === "1 watching" && eyes.listed.filter(Boolean).length === 1,
+    `the list shows the viewer on Eturinne only (${eyes.listed.join("|")})`,
   );
   await W.keyboard.press("Enter");
   check(await W.isVisible(".net-chat-in.show"), "Enter opens the chat while watching");
@@ -123,9 +131,10 @@ try {
   check(!(await W.isVisible(".wc-list")) && (await W.isVisible(".webcam")), "Esc closes the list first");
 
   for (let i = 0; i < cams.length; i++) {
-    await W.keyboard.press(`Digit${(i + 1) % 10}`);
+    const key = i < 10 ? `Digit${(i + 1) % 10}` : `Key${"BDFGH"[i - 10]}`;
+    await W.keyboard.press(key);
     const on = await W.evaluate(() => window.__levi.webcams.index);
-    check(on === i, `key ${(i + 1) % 10} shows ${cams[i].id}`);
+    check(on === i, `key ${key} shows ${cams[i].id}`);
     await W.waitForTimeout(400);
     await shot(W, `cam_${i + 1}_${cams[i].id}`);
   }
@@ -151,6 +160,8 @@ try {
   await startNew(W);
   check(await skipIntro(W), "the watcher can start a trip afterwards");
   check(!!(await until(A, () => window.__leviNet.remotes.map.size === 1, null, 30000)), "the player sees the former watcher arrive");
+  // let the arrival settle first: the drawn copy still glides from where it was first heard of
+  await W.waitForTimeout(3000);
 
   // a player who quits to the title stays in the room; watching from there must not carry them from pole to pole
   await W.evaluate(() => window.__leviProfiles.onQuit());

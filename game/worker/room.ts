@@ -357,12 +357,15 @@ export class Room extends DurableObject<Env> {
     if (c.a.w) {
       // a watcher may only chat and say which camera it watches
       if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
-      if (m[0] !== "v" || now - (c.camT ?? 0) < CAM_MIN_MS) return;
+      if (m[0] !== "v") return;
       const cam = validCamId(m[1]);
       if (!cam || cam === c.a.cam) return;
-      c.camT = now;
+      // the latest camera always counts; only the stored copy is throttled, since the count reads the live one
       c.a.cam = cam;
-      ws.serializeAttachment(c.a);
+      if (now - (c.camT ?? 0) >= CAM_MIN_MS) {
+        c.camT = now;
+        ws.serializeAttachment(c.a);
+      }
       this.viewersSoon();
       return;
     }

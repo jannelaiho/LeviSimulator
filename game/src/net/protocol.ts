@@ -137,7 +137,9 @@ export const FLAGS_MAX = 0x3fffffff;
 export const FX_LOOT = 1;
 export const FX_DROPS = 2;
 export const FX_ROBBERY = 4;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY;
+/** the server relays a webcam watcher's chat (an older one drops it) */
+export const FX_WATCH_CHAT = 8;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);

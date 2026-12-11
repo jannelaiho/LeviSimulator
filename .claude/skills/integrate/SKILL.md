@@ -66,6 +66,8 @@ is unchanged, keep its review and local test evidence. A semantic conflict resol
 
 ## 4. Push the rebased branch
 
+Only after a rebase by hand:
+
 ```sh
 git push --force-with-lease origin <branch>
 ```

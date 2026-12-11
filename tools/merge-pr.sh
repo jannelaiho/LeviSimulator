@@ -187,7 +187,9 @@ remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
   fail "PR head moved during verification; review and rerun checks"
 
 if [ "$behind" = true ]; then
-  head_patch=$(git -C "$worktree" diff --binary "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
+  # Without context lines, a change main made next to the branch's lines does not count as a different patch;
+  # the 3-way rebase already placed the lines, and the check is that they are the same lines.
+  head_patch=$(git -C "$worktree" diff --binary -U0 "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
   # The rebased commits keep their authors; the PR head's committer, already checked not to be an agent,
   # commits them, so the merge runner's own identity never appears in main's history.
@@ -199,12 +201,13 @@ if [ "$behind" = true ]; then
     fail "PR branch is behind origin/main and does not rebase onto it cleanly; rebase it by hand and push"
   fi
   rebased_sha=$(git -C "$worktree" rev-parse HEAD)
-  rebased_patch=$(git -C "$worktree" diff --binary "$main_sha" "$rebased_sha" |
+  rebased_patch=$(git -C "$worktree" diff --binary -U0 "$main_sha" "$rebased_sha" |
     git -C "$worktree" patch-id --stable | cut -d' ' -f1)
   [ -n "$head_patch" ] && [ "$head_patch" = "$rebased_patch" ] ||
-    fail "rebasing onto origin/main changes the patch; rebase it by hand and get the change reviewed"
+    fail "rebasing onto origin/main changes the patch; rebase it by hand, and get the changed lines reviewed"
   # The lease refuses the push if anyone pushed to the branch since it was verified.
-  git -C "$worktree" push --force-with-lease="refs/heads/$branch:$head_sha" origin "$rebased_sha:refs/heads/$branch"
+  git -C "$worktree" push --force-with-lease="refs/heads/$branch:$head_sha" origin "$rebased_sha:refs/heads/$branch" ||
+    fail "could not push the rebased branch; the branch may have moved, so check it and add the label again"
   attempt=0
   until [ "$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)" = "$rebased_sha" ]; do
     attempt=$((attempt + 1))

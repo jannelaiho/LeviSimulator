@@ -24,7 +24,7 @@ setup() {
   as_person -C "$tmp/seed" checkout -q -b feature
   "$@"
   as_person -C "$tmp/seed" checkout -q main
-  printf 'one\ntwo\nthree\nmain\n' >"$tmp/seed/shared.ts"
+  if [[ -n ${MAIN_EDIT:-} ]]; then sed -i "$MAIN_EDIT" "$tmp/seed/shared.ts"; else echo main >>"$tmp/seed/shared.ts"; fi
   as_person -C "$tmp/seed" commit -q -am main
   git -C "$tmp/seed" push -q "$tmp/origin.git" main feature
   git clone -q "$tmp/origin.git" "$tmp/repo"
@@ -106,4 +106,16 @@ status=$(run_merge)
   exit 1
 }
 [[ -z $(git -C "$tmp/merge-pr-42" status --porcelain) ]] || { echo 'FAIL a failed rebase was left in progress' >&2; exit 1; }
+
+# main changing a line next to the branch's own lines leaves the branch's patch the same.
+feature_nearby() {
+  printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$tmp/seed/shared.ts"
+  as_person -C "$tmp/seed" commit -q -am "longer base"
+  git -C "$tmp/seed" branch -f main HEAD
+  sed -i 's/^four$/FOUR/' "$tmp/seed/shared.ts"
+  as_person -C "$tmp/seed" commit -q -am feature
+}
+MAIN_EDIT='s/^six$/SIX/' setup feature_nearby
+status=$(run_merge)
+[[ $status == 0 ]] || { cat "$tmp/output" >&2; echo 'FAIL a change next to the branch lines was refused' >&2; exit 1; }
 printf '%s\n' 'PASS merge rebases a branch that is only behind main and refuses one that conflicts'

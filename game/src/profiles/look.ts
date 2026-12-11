@@ -40,6 +40,7 @@ export const HAT_STYLES = ["Beanie", "Helmet & goggles", "Fur hat"];
 export const HAND_STYLES = ["Mittens", "Gloves"];
 export const BOOT_STYLES = ["Laced", "Ski boots", "Gaiters"];
 export const OFF_ON = ["None", "On"];
+export const SUIT_STYLES = ["Jacket & pants", "Overalls"];
 
 export interface CharLook {
   skin: number;
@@ -64,6 +65,8 @@ export interface CharLook {
   pack: number;
   pass: number;
   stickers: number;
+  /** 1 = one-piece overalls: the pants take the jacket's colour */
+  suit: number;
   wear: string[];
 }
 
@@ -93,6 +96,7 @@ export function randomCharLook(): CharLook {
     pack: Math.random() < 0.15 ? 1 : 0,
     pass: Math.random() < 0.5 ? 1 : 0,
     stickers: hatType === 1 && Math.random() < 0.5 ? 1 : 0,
+    suit: Math.random() < 0.12 ? 1 : 0,
     wear: [],
   };
 }
@@ -125,6 +129,7 @@ export function cleanCharLook(v: unknown): CharLook {
     pack: Math.round(clampN(o.pack, 0, 1, 0)),
     pass: Math.round(clampN(o.pass, 0, 1, 0)),
     stickers: Math.round(clampN(o.stickers, 0, 1, 0)),
+    suit: Math.round(clampN(o.suit, 0, 1, 0)),
     wear: Array.isArray(o.wear) ? o.wear.filter((x): x is string => typeof x === "string" && x in REWARD_LOOKS).slice(0, 8) : [],
   };
 }
@@ -150,7 +155,14 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
 
 export function effectiveLook(l: CharLook, unlocked?: string[]): CharLook {
   const o = { ...l, wear: [...l.wear] };
-  for (const id of l.wear) if (REWARD_LOOKS[id] && (!unlocked || unlocked.includes(id))) REWARD_LOOKS[id].apply(o);
+  let suitReward = false;
+  for (const id of l.wear)
+    if (REWARD_LOOKS[id] && (!unlocked || unlocked.includes(id))) {
+      REWARD_LOOKS[id].apply(o);
+      if (REWARD_LOOKS[id].slot === "suit") suitReward = true;
+    }
+  // After the rewards, so a reward jacket worn as overalls stays one colour; a reward suit sets its own pants.
+  if (o.suit && !suitReward) o.pants = o.jacket;
   return o;
 }
 

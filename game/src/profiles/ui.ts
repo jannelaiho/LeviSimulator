@@ -23,6 +23,7 @@ import {
   OFF_ON,
   PANTS_COLOURS,
   PANTS_STYLES,
+  SUIT_STYLES,
   randomCharLook,
   REWARD_LOOKS,
   SKIN_ORDER,
@@ -53,6 +54,7 @@ const LOOK_NUMBER_KEYS = [
   "pack",
   "pass",
   "stickers",
+  "suit",
 ] as const;
 
 export function guard(el: HTMLElement): void {
@@ -173,8 +175,9 @@ export class Creator {
       f("Detail", sw("accent", ACCENT_COLOURS)) +
       f("Lift pass", seg("pass", OFF_ON)) +
       `<div class="pf-sec">Pants</div>` +
+      f("Outfit", seg("suit", SUIT_STYLES)) +
       f("Style", seg("pantsStyle", PANTS_STYLES)) +
-      f("Colour", sw("pants", PANTS_COLOURS)) +
+      (L.suit ? "" : f("Colour", sw("pants", PANTS_COLOURS))) +
       `<div class="pf-sec">Hands &amp; feet</div>` +
       f("Hands", seg("hands", HAND_STYLES)) +
       f("Boots", seg("boots", BOOT_STYLES)) +
@@ -238,7 +241,8 @@ export class Creator {
             if (!key) return;
             L[key] = value;
           }
-          if (g.dataset.seg === "hatType") return this.rerender();
+          // these show or hide other rows
+          if (g.dataset.seg === "hatType" || g.dataset.seg === "suit") return this.rerender();
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();
         };

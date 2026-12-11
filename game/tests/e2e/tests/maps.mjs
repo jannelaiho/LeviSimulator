@@ -232,7 +232,7 @@ try {
   await until(page, () => window.__levi.maps.big.debugState().open);
   check(!!square && (await pickOn(square.name)), "the village square hotspot is on the map");
   bs = await page.evaluate(view);
-  check(bs.teleport === "off" && /^Teleport: recharging, ready in [12]:\d\d$/.test(bs.hopText), `straight after, it is recharging ("${bs.hopText}")`);
+  check(bs.teleport === "off" && /^Teleport: recharging, ready in 0:\d\d$/.test(bs.hopText), `straight after, it is recharging ("${bs.hopText}")`);
   await shot(page, "recharging");
   await page.evaluate(() => {
     window.__levi.state.cooldown.hop = undefined;

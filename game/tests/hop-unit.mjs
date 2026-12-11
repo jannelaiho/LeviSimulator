@@ -135,9 +135,9 @@ ok(
   "every refusal has a reason for the card",
 );
 
-const c = st((s) => (s.cooldown.hop = s.time - 30));
-ok(hopBlock(c) === "cooldown" && hopWait(c) === HOP_COOLDOWN - 30, `recharging: ${HOP_COOLDOWN - 30} game minutes (seconds) to go`);
-ok(HOP_COOLDOWN === 120, "free, and two minutes to recharge");
+const c = st((s) => (s.cooldown.hop = s.time - 5));
+ok(hopBlock(c) === "cooldown" && hopWait(c) === HOP_COOLDOWN - 5, `recharging: ${HOP_COOLDOWN - 5} seconds to go`);
+ok(HOP_COOLDOWN === 15, "free, and 15 seconds to recharge");
 ok(hopBlock(st((s) => (s.cooldown.hop = s.time - HOP_COOLDOWN))) === null, "ready again once it has recharged");
 ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went back (a new world clock) does not lock it");
 

@@ -5,6 +5,7 @@ import { validLook } from "./protocol";
 import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
+import { HELLO_WATCH } from "./protocol";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { CLOSE_RECONNECTING } from "./resume";
 
@@ -88,6 +89,8 @@ function serverUrl(room: string): string {
 
 export class NetClient {
   status: NetStatus = "idle";
+  /** the next hello only watches (src/webcams): the room shows us to nobody and we send nothing after it */
+  watch = false;
   room = DEFAULT_ROOM;
   /** round-trip time in ms (smoothed), -1 unknown */
   ping = -1;
@@ -212,7 +215,7 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX]));
+      ws.send(JSON.stringify(this.watch ? ["h", PROTO, nick, look, null, helloInfo(), FX, HELLO_WATCH] : ["h", PROTO, nick, look, SESSION, helloInfo(), FX]));
       this.lastRx = performance.now();
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {

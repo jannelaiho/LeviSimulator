@@ -600,8 +600,9 @@ export class TouchControls {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
     const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    // equipped controls: the button shows the hotbar's icon (equip/hotbar.feature.ts), the ride's at the wheel
-    const eqIcon = EQUIP_ENABLED && !drive ? equipShown.icon : "";
+    // equipped controls: the button shows the hotbar's icon (equip/hotbar.feature.ts); empty hands keep the old
+    // hand / skis icon, and the wheel keeps the horn
+    const eqIcon = EQUIP_ENABLED && !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
     const sig = `${vis}|${hand}|${eqIcon}|${label}`;
     if (sig === this.hSig) return;

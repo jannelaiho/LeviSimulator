@@ -153,7 +153,7 @@ export class Net {
     this.chat.onSubmit = (t) => this.submit(t);
     this.chat.onClose = () => {
       o.controls.enabled = true;
-      o.controls.lock();
+      if (!this.watching) o.controls.lock(); // the webcams keep the mouse free
     };
     this.client = new NetClient(
       {
@@ -184,6 +184,7 @@ export class Net {
             saveIdentity(this.id);
           }
           this.lastSent = "";
+          if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
             if (v) this.onParked?.(0, v);
@@ -211,6 +212,8 @@ export class Net {
           if (at !== undefined) this.lastChatAt = Math.max(this.lastChatAt, at);
           const r = this.remotes.map.get(id);
           this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null);
+          // a watcher's own line: nobody stands anywhere to say it
+          if (this.client.watch && id === this.selfId) return;
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
           if (id === this.selfId && o.avatar) {
             const root = o.avatar.root;
@@ -262,6 +265,9 @@ export class Net {
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
         // a watcher is nobody: quest parties, map pings and feed news are for players
+        viewers: (counts) => {
+          this.viewers = counts;
+        },
         feed: (m) => !this.client.watch && (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
       },
       () => [this.id.nick, this.wireLook()],
@@ -276,6 +282,23 @@ export class Net {
     if (this.client.watch) this.watch(false);
     this.started = true;
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
+  }
+
+  /** (watchers) viewers per camera id, as the room last said */
+  viewers: Record<string, number> = {};
+  private watchCam = "";
+
+  /** (watchers) tell the room which camera we watch; said again after every reconnect */
+  sendCam(id: string): void {
+    this.watchCam = id;
+    if (this.client.watch && this.client.isOnline) this.client.send(["v", id]);
+  }
+
+  /** open the chat input while watching the webcams (a player opens it from onKey) */
+  openChat(): void {
+    if (!this.watching || this.chat.isOpen) return;
+    this.o.controls.enabled = false;
+    this.chat.open("");
   }
 
   /** connected only to watch (src/webcams): the others are drawn, and the room shows nobody for us */
@@ -300,6 +323,9 @@ export class Net {
     this.chatSeenRoom = this.client.room;
     this.client.stop();
     this.client.watch = false;
+    this.viewers = {};
+    this.watchCam = "";
+    if (this.chat.isOpen) this.chat.close(false);
     // the trip that may follow arrives afresh: its welcome offers the taxi to the others again
     this.everOnline = false;
     this.arrivePending = 0;

@@ -5,7 +5,7 @@ import { validLook } from "./protocol";
 import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
-import { HELLO_WATCH } from "./protocol";
+import { HELLO_WATCH, validCamId } from "./protocol";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { CLOSE_RECONNECTING } from "./resume";
 
@@ -37,6 +37,8 @@ export interface NetHandlers {
   inviteWithdrawn?(id: number, act: string): void;
   status(s: NetStatus, why: string): void;
   feed?(m: unknown[]): void;
+  /** (watchers) how many watchers each camera has */
+  viewers?(counts: Record<string, number>): void;
 }
 
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
@@ -359,6 +361,14 @@ export class NetClient {
       case "F":
         h.feed?.(m.slice(1));
         break;
+      case "W": {
+        const v = m[1];
+        if (!v || typeof v !== "object" || Array.isArray(v)) break;
+        const counts: Record<string, number> = {};
+        for (const [k, n] of Object.entries(v)) if (validCamId(k) && typeof n === "number" && n > 0) counts[k] = Math.min(9999, Math.floor(n));
+        h.viewers?.(counts);
+        break;
+      }
       case "A":
       case "I":
       case "D":

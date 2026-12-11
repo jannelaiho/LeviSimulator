@@ -9,7 +9,9 @@
  * Client -> server
  *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
  *   ["h", PROTO, nick, look, null, info, fx, HELLO_WATCH]  a webcam watcher's hello (src/webcams): it gets the welcome and every
- *                                            broadcast, sends nothing more, and nobody hears of it ("j" / "l", the roster, the count)
+ *                                            broadcast, and nobody hears of it ("j" / "l", the roster, the count). After it a watcher
+ *                                            sends only "c" (relayed with its nick marked by WATCH_MARK) and "v"; the room drops the rest
+ *   ["v", camId]                             (watcher) the camera I am watching now (validCamId; <= 4/s)
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
@@ -56,11 +58,17 @@
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
  *   ["M", op, …]                             a dropped thing lies there / is gone / was refused (src/drops/proto.ts; FX_DROPS only)
+ *   ["W", {camId: viewers, …}]               (to watchers only) how many watchers are on each camera; sent on a change, at most
+ *                                            once a second, and with every watcher's welcome
  */
 
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
 export const HELLO_WATCH = 1;
+/** added to a watcher's nick on its chat lines, so the players know a webcam viewer is talking */
+export const WATCH_MARK = " 📷";
+/** a webcam id as src/webcams/cams.ts names them */
+export const validCamId = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-zA-Z]{0,15}$/.test(v) ? v : null);
 /** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = "sirkka-1";

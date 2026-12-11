@@ -1,7 +1,7 @@
 // The debug time scale (__levi.timeScale, src/main.ts), offline: at k = 1 the sim keeps real time; at k = 4 it runs
 // (extra frames of the same length, never a longer step). Per-frame code runs k times as often too: a paddock reindeer
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, watchErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, check, finish, watchErrors, boot, sleep } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 960, height: 540 } }));
@@ -18,6 +18,9 @@ const rate = async (k, ms) => {
   return (b[0] - a[0]) / ((b[1] - a[1]) / 1000);
 };
 
+// 60 steps a second is real time. Where the browser draws in software a slow frame costs steps (a frame never covers
+// more than 0.1 s), so there the lower bound is only "clearly running, not paused or crawling"
+const REAL_MIN = SOFTWARE ? 30 : 45;
 const N = 150;
 const fall = (k) =>
   page.evaluate(
@@ -94,7 +97,7 @@ const NEAR = 0.3;
 const r1 = await rate(1, 3000);
 const r4 = await rate(4, 3000);
 console.log(`sim steps a wall second: k=1 ${r1.toFixed(1)}, k=4 ${r4.toFixed(1)}`);
-check(r1 > 45 && r1 < 66, `time scale 1: the sim keeps real time (${r1.toFixed(1)} steps a second, 60 is real time)`);
+check(r1 > REAL_MIN && r1 < 66, `time scale 1: the sim keeps real time (${r1.toFixed(1)} steps a second, 60 is real time)`);
 check(r4 > 2.5 * r1, `time scale 4: the sim runs several times as fast (${(r4 / r1).toFixed(2)} x)`);
 
 const a = await fall(1);
@@ -120,5 +123,5 @@ if (check(!!w1 && !!w4 && !!w1b, "a paddock reindeer to let out")) {
 
 const rb = await rate(1, 2000);
 console.log(`sim steps a wall second back at k=1: ${rb.toFixed(1)}`);
-check(rb > 45 && rb < 66, `back at time scale 1 the sim keeps real time again (${rb.toFixed(1)} steps a second)`);
+check(rb > REAL_MIN && rb < 66, `back at time scale 1 the sim keeps real time again (${rb.toFixed(1)} steps a second)`);
 await finish(browser);

@@ -1,4 +1,4 @@
-// Shot ski (full graphics): outdoors, order a shot ski and let go with Q; indoors at the bar, order from the
+// Shot ski: outdoors, order a shot ski and let go with Q; indoors at the bar, order from the
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });

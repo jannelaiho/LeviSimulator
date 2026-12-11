@@ -5,7 +5,7 @@ import { build } from "esbuild";
 const out = await build({
   stdin: {
     contents: [
-      `export { ActionKeys, available, registerAction, PRIORITY, HOLD_S } from "./src/player/actions.ts";`,
+      `export { ActionKeys, available, promptFor, registerAction, PRIORITY, HOLD_S } from "./src/player/actions.ts";`,
       `export { useItemActions, PUNCH_AFTER_EMPTY_S } from "./src/player/useItem.ts";`,
     ].join("\n"),
     resolveDir: process.cwd(),
@@ -17,7 +17,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ActionKeys, available, registerAction, PRIORITY, HOLD_S, useItemActions, PUNCH_AFTER_EMPTY_S } = await import(
+const { ActionKeys, available, promptFor, registerAction, PRIORITY, HOLD_S, useItemActions, PUNCH_AFTER_EMPTY_S } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -218,6 +218,9 @@ try {
   keys.press("C", s, clock);
   keys.release("C", s);
   ok(log.join() === "skis", "skis on C: C toggles them");
+  const door = registerAction({ id: "door", priority: PRIORITY.door, label: () => "Enter the bar", run: () => {} });
+  ok(promptFor("C", s) === "<b>C</b>: Skis on", "the C prompt names the skis, not the E target in front");
+  door();
   skisC();
 } finally {
   for (const off of offs) off();

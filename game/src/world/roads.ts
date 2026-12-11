@@ -6,7 +6,6 @@ import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets";
-import { STREETS_ENABLED } from "../flags";
 import { RoadDeck } from "./roadDeck";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
@@ -101,7 +100,7 @@ export class RoadSurface {
       this.counts.doorPaths++;
     }
     for (const b of bays) this.pad(b);
-    if (STREETS_ENABLED) this.streets = buildStreetWear(f, q, doors, bays);
+    this.streets = buildStreetWear(f, q, doors, bays);
     this.counts.roadKm = Math.round(this.counts.roadKm);
     this.counts.pathKm = Math.round(this.counts.pathKm);
 
@@ -122,7 +121,7 @@ export class RoadSurface {
           uGlowMap: tu.uGlowMap,
           uGlowStrength: tu.uGlowStrength,
           uHiDetail: tu.uHiDetail,
-          ...(STREETS_ENABLED ? streetUniforms : {}),
+          ...streetUniforms,
         });
         sh.vertexShader = sh.vertexShader
           .replace(
@@ -214,7 +213,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   }
 
   update(camera: THREE.Camera, dt: number): void {
-    if (STREETS_ENABLED) updateStreets(dt);
+    updateStreets(dt);
     const p = camera.position;
     for (const c of this.chunks) {
       const bs = c.mesh.geometry.boundingSphere!;

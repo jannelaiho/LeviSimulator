@@ -63,7 +63,6 @@
     "season": ["wxseason"],
     "onewheel": ["tabwheel"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
-    "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
     "yards": ["sit", "molkky", "things"],
     "feed_comments": ["feedcomments", "feed"]
   },

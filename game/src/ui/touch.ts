@@ -270,6 +270,8 @@ export class TouchControls {
   } | null = null;
   private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
   private oneId = -1;
+  /** equipped controls: the touch holding Q down on HANDS (a charge has started), or -1 */
+  private qHeld = -1;
   private wordsT = 0;
   private jumpLabel = "Jump";
   private gBtn: HTMLDivElement;
@@ -401,6 +403,7 @@ export class TouchControls {
       this.m3.reset();
       this.cancelConfirm();
       if (this.press) clearTimeout(this.press.timer), (this.press = null);
+      this.qHeld = -1;
       if (this.fan) this.closeFan();
       for (const b of this.el.querySelectorAll(".dn")) b.classList.remove("dn");
       releaseAll();
@@ -455,8 +458,10 @@ export class TouchControls {
       const foot = c.mode === "walk" || c.mode === "inside";
       show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
-      show(this.tBtn, !!c.throw && !c.gun);
-      show(this.fBtn, foot || c.gun);
+      // equipped controls: HANDS throws (hold) and punches (tap with empty hands); HIT stays only for a punch in a
+      // fight while something is in hand
+      show(this.tBtn, !EQUIP_ENABLED && !!c.throw && !c.gun);
+      show(this.fBtn, EQUIP_ENABLED ? !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
       const skis = EQUIP_ENABLED ? parsePrompt(c.c ?? "").label : "";
       show(this.cBtn, !!skis && (c.mode === "walk" || c.mode === "ski"));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
@@ -632,13 +637,22 @@ export class TouchControls {
         if (this.press || this.fan) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
+        // equipped controls: HANDS is Q. A drag in the first moments opens the fan; after that Q goes down, so
+        // holding charges a throw (a haymaker with empty hands) and a drag no longer opens the fan
+        const equipQ = EQUIP_ENABLED && page === "equip";
         this.press = {
           id: t.identifier,
           x0: t.clientX,
           y0: t.clientY,
           page,
           el: b,
-          timer: window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS),
+          timer: equipQ
+            ? window.setTimeout(() => {
+                this.press = null;
+                this.qHeld = t.identifier;
+                sendKey("KeyQ", true);
+              }, Q_DRAG_MS)
+            : window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS),
         };
       },
       { passive: false },
@@ -661,12 +675,16 @@ export class TouchControls {
       e.stopPropagation();
       b.classList.remove("dn");
       if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", false);
+      if (this.qHeld >= 0 && page === "equip" && [...e.changedTouches].some((q) => q.identifier === this.qHeld)) {
+        this.qHeld = -1;
+        return void sendKey("KeyQ", false);
+      }
       const p = this.press;
       if (p) {
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
-        if (page === "equip" && parsePrompt(this.c.q).label) tapKey("KeyQ");
+        if (page === "equip" && (EQUIP_ENABLED || parsePrompt(this.c.q).label)) tapKey("KeyQ");
         else this.openFan(page, b, -1, true);
         return;
       }
@@ -1123,6 +1141,8 @@ function show(el: HTMLElement, on: boolean): void {
 }
 
 const HOLD_MS = 260;
+/** equipped controls: how long HANDS waits for a drag (the fan) before Q goes down */
+const Q_DRAG_MS = 150;
 const ALT_HOLD_MS = 600;
 
 function parsePrompt(html: string): { label: string; hold: string } {

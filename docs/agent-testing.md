@@ -44,7 +44,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
   marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to
   check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
-  too, file the issue and add the entry in its own pull request (the `e2e` skill).
+  too, file the issue and add the entry as its own commit in the pull request that found it (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
   E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
 

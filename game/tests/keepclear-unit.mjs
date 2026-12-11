@@ -368,7 +368,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
       if (world.placement.nearBuilding(x, z, 0)) add("in a building", x, z);
       if (world.isOnRoad(x, z)) add("on a road or path", x, z);
       if (world.pisteAt(x, z)) add("on a piste", x, z);
-      if (world.keepClear.hit(x, z, 0)) add("in a door way or counter queue", x, z);
+      if (world.keepClear.hit(x, z, 0) || own.hit(x, z, 0)) add("in a door way or counter queue", x, z);
       for (const s of f.busStops ?? []) if (Math.hypot(s.x - x, s.z - z) < 4) add("at a bus stop", x, z);
       for (const l of f.lifts) if (l.points.length >= 2 && Math.hypot(l.points[0][0] - x, l.points[0][1] - z) < queue(l)) add("in a lift queue", x, z);
       for (const h of huts) if (Math.hypot(h.x - x, h.z - z) < 4.5) add("at a rental hut", x, z);

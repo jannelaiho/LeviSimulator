@@ -265,6 +265,9 @@ export class VoiceSystem {
   get inMeet(): boolean {
     return this.o.active() && this.o.getState().interior?.id === VOICE_MEET_ROOM;
   }
+  get touchHeld(): boolean {
+    return this.touchTalk;
+  }
   get meetOpenHere(): boolean {
     return this.inMeet && this.settings.meetOpen && this.settings.on && this.settings.mode !== "listen";
   }
@@ -1012,6 +1015,8 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.setTalking = (on) => v.setTalking(on);
   voiceApi.available = () => v.available() && v.canTalk;
   voiceApi.talkPill = () => v.talkPill;
+  voiceApi.touchTalking = () => v.touchHeld;
+  voiceApi.inOpenMeeting = () => v.meetOpenHere;
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();

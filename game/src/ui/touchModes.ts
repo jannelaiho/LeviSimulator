@@ -449,8 +449,10 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
     if (this.talkBtn) {
-      // on phones the idle Talk button is hidden to keep the screen clear; it shows while a mute toggle is useful
-      const idle = TOUCH_ARC_ENABLED && (voiceApi.talkPill?.() ?? "talk") === "talk";
+      // on phones the idle Talk button is hidden to keep the screen clear, where the equipment wheel (walking, skiing,
+      // lifts) carries Talk instead; it stays in the other modes and in the open-mic meeting room
+      const idle =
+        TOUCH_ARC_ENABLED && (m === "foot" || m === "ski" || m === "lift") && (voiceApi.talkPill?.() ?? "talk") === "talk" && !voiceApi.inOpenMeeting?.();
       const on = !covered && m !== "game" && !!voiceApi.available?.() && !idle;
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);

@@ -68,10 +68,10 @@ export interface Flight {
   z: number;
 }
 
-/** A skier going straight off the lip at speed v0 (before the ramp slows them), as physics.ts flies one. */
+/** A skier leaving the lip at speed v0, as physics.ts flies one. The in-run's fall roughly pays for the ramp's climb, so any speed up to the cap can reach the lip. */
 export function flyMega(hf: Heightfield, m: MegaShape, x0: number, z0: number, dx: number, dz: number, v0: number): Flight {
   const ground = (d: number) => hf.heightAt(x0 + dx * d, z0 + dz * d) + megaProfile(m, d);
-  const v = Math.sqrt(Math.max(1, v0 * v0 - 2 * G * m.H));
+  const v = v0;
   // the ramp's angle at the lip over the terrain's own fall line
   const fall = (hf.heightAt(x0 - dx, z0 - dz) - hf.heightAt(x0 + dx, z0 + dz)) / 2;
   const k = -fall + (1.35 * m.H) / m.L;

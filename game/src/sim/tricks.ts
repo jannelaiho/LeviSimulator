@@ -11,6 +11,7 @@
 import { TRICK_GRABS_ENABLED } from "../flags";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimInput, SimState } from "./types";
+import { onBoard } from "./board";
 
 export interface TrickState {
   /** pitch rotation (radians, + = backwards) */
@@ -110,7 +111,7 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   p.trick = null;
   if (!t) return null;
   if (t.grabbing && (t.grab ?? 0) >= GRAB_MIN)
-    return s.drive?.skis?.kind === "board"
+    return onBoard(s)
       ? "You landed still holding your board. The board was not ready to land. YARD SALE!"
       : pick(s, [
           "You landed still holding your skis. Your skis were not ready to land. YARD SALE!",

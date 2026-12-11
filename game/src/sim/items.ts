@@ -2,6 +2,7 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 import { SKIS_KEY } from "./keyNames";
+import { SNOWBOARD_ENABLED } from "../flags";
 
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
 
@@ -653,6 +654,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "skis",
     lines: [`Short stiff skate skis, poles up to your chin. ${SKIS_KEY} to put them on. The skate lane is the wide groomed bit next to the tracks.`],
   },
+  boardrental: {
+    name: "Snowboard rental (whole trip)",
+    short: "Snowboard",
+    price: 45,
+    cat: "skis",
+    lines: [`A snowboard, soft boots and a helmet that smells of someone else. ${SKIS_KEY} to strap in. Sit down to rest, like everyone else.`],
+  },
   haalarikalja: {
     name: 'Student beer ("haalarikalja", plastic cup)',
     price: 4,
@@ -842,7 +850,9 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")];
+      return SNOWBOARD_ENABLED
+        ? [item("rental"), item("boardrental"), item("liftpass"), item("xcclassic"), item("xcskate")]
+        : [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")];
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":

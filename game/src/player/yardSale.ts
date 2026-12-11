@@ -9,6 +9,7 @@ import type { World } from "../types";
 import type { SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import { audio } from "../audio";
+import { onBoard } from "../sim/board";
 
 interface Piece {
   mesh: THREE.Mesh;
@@ -209,7 +210,7 @@ export class YardSale {
       this.group.add(mesh);
       this.pieces.push(pc);
     };
-    if (s.drive?.skis?.kind === "board") make(false, true);
+    if (onBoard(s)) make(false, true);
     else {
       make(false, false);
       make(false, false);

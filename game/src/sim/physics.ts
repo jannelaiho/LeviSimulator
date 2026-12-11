@@ -6,6 +6,8 @@ import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
 import { stepXc } from "./xc";
+import { BOARD_POWDER_MU, BOARD_PUSH, BOARD_SKID_MU, onBoard } from "./board";
+import { SNOWBOARD_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
@@ -318,6 +320,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   dz /= dl;
 
   p.plough = inp.forward < -0.1 && !skidIn;
+  const board = SNOWBOARD_ENABLED && !p.butt && onBoard(s);
   const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
   p.tuck = (inp.forward > 0.1 || (inp.run && inp.forward > -0.1)) && !poling && !p.butt && v > 8;
 
@@ -340,7 +343,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
           ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1)
           : clamp((8.5 - v) / 4, 0, 1);
       const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2;
-      const push = (inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade;
+      const push = ((inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade) * (board ? BOARD_PUSH : 1);
       ax += dx * push;
       ay += dy * push;
       az += dz * push;
@@ -390,9 +393,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0) {
-      let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : 0.12;
+      let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : board ? BOARD_POWDER_MU : 0.12;
       if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15);
-      if (p.plough) mu += 0.35;
+      if (p.plough) mu += board ? BOARD_SKID_MU : 0.35;
       if (p.pisteId || p.onPath) mu *= wx.skiMu;
       const drag = p.tuck ? SKI_DRAG_TUCK : SKI_DRAG;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;

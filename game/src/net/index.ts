@@ -54,6 +54,7 @@ import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
 import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
+import { onBoard } from "../sim/board";
 
 export interface RideOffer {
   id: number;
@@ -725,7 +726,7 @@ export class Net {
     if (p.plough) flags |= F.plough;
     if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) {
       flags |= F.hasSkis;
-      if (s.drive?.skis?.kind === "board") flags |= F.board;
+      if (onBoard(s)) flags |= F.board;
     }
     if (s.carry?.hand) flags |= F.cup;
     if (p.mode === "lift" && p.liftId) {

@@ -94,6 +94,7 @@ import { LootGlue } from "./loot";
 import { FeatureHost } from "./features/host";
 import { FEATURES } from "./features/registry";
 import type { FrameInfo, TickInfo } from "./features/context";
+import { onBoard } from "./sim/board";
 
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
@@ -1388,7 +1389,7 @@ async function main(): Promise<void> {
     sledHill.frame(avatar.root, pos, paused ? 0 : dt);
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state);
-    avatar.board = state.drive?.skis?.kind === "board";
+    avatar.board = onBoard(state);
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);

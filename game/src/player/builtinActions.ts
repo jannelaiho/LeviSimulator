@@ -24,6 +24,7 @@ import { stashCommand, stashLabel } from "./skiStash";
 import { DOOR_REACH } from "./reach";
 import { EQUIP_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook";
+import { onBoard } from "../sim/board";
 
 export interface BuiltinDeps {
   world: World & { placement?: { nearBuilding(x: number, z: number, margin: number): boolean } };
@@ -255,7 +256,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     priority: PRIORITY.skis,
     label: (s) => {
       const p = s.player;
-      const board = s.drive?.skis?.kind === "board";
+      const board = onBoard(s);
       // equipped controls: on a sled the hill's own Q / E handle getting off (with its bail-out at speed)
       if (EQUIP_ENABLED && sledSim.riding) return null;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";

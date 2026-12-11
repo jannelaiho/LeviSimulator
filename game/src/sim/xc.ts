@@ -488,6 +488,8 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
 export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   const st = s.stats;
   if (!st.hasSkis && st.xcSkis) st.xcSkis = undefined;
+  // the snowboard mark belongs to the same lost pair
+  if (!st.hasSkis && st.board) st.board = undefined;
   const x = s.xc;
   if (!x) return;
   const p = s.player;

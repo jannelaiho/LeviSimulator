@@ -13,6 +13,8 @@ import {
   buttPose,
   crashPose,
   drunkOverlay,
+  BOARD_SKID_EDGE,
+  BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   boardOnShoulder,
   boardPose,
@@ -43,7 +45,7 @@ import { benchPose } from "./sit";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
-import { TRICK_GRABS_ENABLED } from "../flags";
+import { SNOWBOARD_ENABLED, TRICK_GRABS_ENABLED } from "../flags";
 import type { GrabKind } from "../sim/tricks";
 
 const NUM_KEYS = [
@@ -166,6 +168,8 @@ export class Avatar {
   gearOff = false;
   skisAway = false;
   board = false;
+  /** 0..1 how far into a heel-side braking skid the board is */
+  private skid = 0;
   rollFor = 0.45;
   private chair = chairProp();
   private gondola = gondolaProp();
@@ -245,6 +249,8 @@ export class Avatar {
     const k = 1 - Math.exp(-8 * dt);
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
+    const skidding = SNOWBOARD_ENABLED && this.board && mode === "ski" && p.plough && !p.butt && p.speed > 1;
+    this.skid += ((skidding ? 1 : 0) - this.skid) * k;
     const skiCharge = mode === "ski" && p.jumpCharge ? 0.45 + 0.55 * jumpLevel(p.jumpCharge.t) : 0;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : skiCharge) - this.tuckAmt) * k;
     const liftType = mode === "lift" && p.liftId ? (this.liftTypes.get(p.liftId) ?? "chair_lift") : "";
@@ -330,7 +336,7 @@ export class Avatar {
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 40;
     } else if (mode === "ski") {
-      if (this.board) boardPose(t, this.lean, slopePitch, time, 0.3);
+      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3);
       else skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);
@@ -513,7 +519,7 @@ export class Avatar {
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
       if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
-      else if (boardRiding) yaw += BOARD_STANCE_YAW;
+      else if (boardRiding) yaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
     this.drawYaw = yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;

@@ -28,6 +28,8 @@ export interface SkiStash {
   yaw: number;
   rack: boolean;
   xc?: "classic" | "skate";
+  /** your own snowboard (sim/board.ts) */
+  board?: boolean;
   stolen?: StolenSkis | null;
 }
 
@@ -56,16 +58,20 @@ export function canStash(s: SimState): boolean {
 }
 
 export function stashName(st: SkiStash): string {
-  return st.stolen ? `the ${st.stolen.label}` : st.xc ? "your XC skis" : "your skis";
+  return st.stolen ? `the ${st.stolen.label}` : st.xc ? "your XC skis" : st.board ? "your snowboard" : "your skis";
 }
+
+/** Whether a stashed pair is a snowboard, your own or a "borrowed" one. */
+export const stashIsBoard = (st: SkiStash): boolean => (st.stolen ? st.stolen.kind === "board" : !!st.board);
 
 function takeOff(s: SimState, x: number, z: number, yaw: number, rack: boolean): SkiStash {
   const st = s.stats;
   const d = s.drive;
-  const rec: SkiStash = { x, z, yaw, rack, xc: st.xcSkis, stolen: d?.skis ?? null };
+  const rec: SkiStash = { x, z, yaw, rack, xc: st.xcSkis, board: st.board, stolen: d?.skis ?? null };
   if (d) d.skis = null;
   st.hasSkis = false;
   st.xcSkis = undefined;
+  st.board = undefined;
   return rec;
 }
 
@@ -73,6 +79,7 @@ function putOn(s: SimState, rec: SkiStash): void {
   const st = s.stats;
   st.hasSkis = true;
   st.xcSkis = rec.xc;
+  st.board = rec.board;
   if (rec.stolen && s.drive) s.drive.skis = rec.stolen;
 }
 
@@ -95,7 +102,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     const old = stashOf(s);
     const rec = takeOff(s, c.x, c.z, c.yaw, c.rack);
     setStash(s, rec);
-    const what = rec.stolen ? `the ${rec.stolen.label}` : "your skis";
+    const what = stashName(rec);
     const msg = c.rack
       ? `You slot ${what} into the rack. Light as a feather now. (E at the rack: take them)`
       : `You plant ${what} upright in the snow, poles crossed, like a proper local. (E: take them)`;

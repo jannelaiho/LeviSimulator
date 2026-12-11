@@ -58,6 +58,13 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
  */
 export const BOARD_STANCE_YAW = -Math.PI / 2;
 
+/**
+ * Braking on a board (S) is a heel-side skid: the board swings across the slope, so the rider turns from the stance
+ * towards the direction of travel, and sits back onto the heel edge (a negative edge for boardPose).
+ */
+export const BOARD_SKID_YAW = 0.9;
+export const BOARD_SKID_EDGE = -0.6;
+
 export function equipmentBoardYaw(puttingOn: boolean, u: number): number {
   const phase = smooth(clamp01(u));
   return (puttingOn ? phase : 1 - phase) * BOARD_STANCE_YAW;

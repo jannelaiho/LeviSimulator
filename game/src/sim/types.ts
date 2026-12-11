@@ -125,7 +125,9 @@ export interface Stats {
   bladder?: number;
   carrots?: number;
   xcSkis?: "classic" | "skate";
-  skiRental?: "downhill" | "classic" | "skate";
+  /** your own pair is a snowboard (sim/board.ts) */
+  board?: boolean;
+  skiRental?: "downhill" | "classic" | "skate" | "board";
 }
 
 export type ToastKind = "info" | "good" | "bad" | "drunk";
@@ -258,6 +260,7 @@ export type ItemId =
   | "sake"
   | "xcclassic"
   | "xcskate"
+  | "boardrental"
   | "haalarikalja"
   | "discopink"
   | "porsasshot"

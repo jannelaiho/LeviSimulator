@@ -51,4 +51,4 @@ export const EQUIP_ENABLED: boolean = false;
 /** The fell above the village drawn 1.2 times steeper than surveyed, with faster skiing at speed (src/world/fell.ts). */
 export const STEEPER_FELL_ENABLED: boolean = true;
 /** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
-export const FEED_COMMENTS_ENABLED: boolean = false;
+export const FEED_COMMENTS_ENABLED: boolean = true;

@@ -51,7 +51,7 @@ const SURVEY = [
 ];
 const NO: Record<EncounterKind, string[]> = {
   photo: ['"Oh. No worries, we\'ll ask the reindeer."', '"Ok! Selfie stick it is."'],
-  directions: ["\"No problem, I'll ask Google. Google also doesn't know.\"", '"Ok, thanks anyway."'],
+  directions: ["\"No problem, I'll ask the map app. The map app also doesn't know.\"", '"Ok, thanks anyway."'],
   coin: ['"Coward. Respect, though."', '"Smart. I cheat."'],
   flask: ['"More for me." A long sip. Then another.', '"Suit yourself. It was going to be a beautiful friendship."'],
   survey: ['"Of course. Have a lovely day!" They go and ask a reindeer.', '"No problem!" They tick "unfriendly" anyway.'],

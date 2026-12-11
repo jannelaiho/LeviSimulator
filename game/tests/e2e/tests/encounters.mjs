@@ -31,7 +31,24 @@ try {
   const bar = await P.evaluate(() => window.__levi.world.features.venues.find((v) => v.kind === "bar"));
   await tp(bar.door[0] + 6, bar.door[1] + 6);
   await until(P, (b) => Math.hypot(window.__levi.state.player.x - b.door[0] - 6, window.__levi.state.player.z - b.door[1] - 6) < 2, bar, 5000);
-  await P.waitForTimeout(2500);
+  /** Wait until someone who can ask something is about near the player. */
+  const crowd = () =>
+    until(
+      P,
+      () => {
+        const p = window.__levi.state.player;
+        return window.__levi.npcs.bodies.some(
+          (b) =>
+            ["tourist", "local", "partier", "drunk", "snowshoer"].includes(b.role) &&
+            b.kind === "person" &&
+            b.holdTalk &&
+            Math.hypot(b.x - p.x, b.z - p.z) < 40,
+        );
+      },
+      null,
+      8000,
+    );
+  await crowd();
   check(await P.evaluate(() => window.__levi.encounters.eligible(window.__levi.state)), "outside a village bar on foot counts as the village");
 
   /** Stand in front of someone who can ask something and start an encounter with them. */
@@ -54,7 +71,7 @@ try {
       });
       if (!who) {
         await tp(bar.door[0] - 8 + n * 3, bar.door[1] + 4);
-        await P.waitForTimeout(2000);
+        await crowd();
         continue;
       }
       const fx = -Math.sin(who.yaw),
@@ -93,18 +110,27 @@ try {
 
   const no = await meet("no");
   if (no) {
-    const before = await P.evaluate(() => ({ seq: window.__levi.state.encounters?.seq ?? 0, money: window.__levi.state.stats.money }));
+    const before = await P.evaluate(() => ({
+      seq: window.__levi.state.encounters?.seq ?? 0,
+      money: window.__levi.state.stats.money,
+      fun: window.__levi.state.stats.fun,
+    }));
     await P.keyboard.down("KeyE");
     await P.waitForTimeout(700);
     await P.keyboard.up("KeyE");
     const after = await until(
       P,
       (q) =>
-        (window.__levi.state.encounters?.seq ?? 0) > q.seq ? { money: window.__levi.state.stats.money, line: window.__levi.state.encounters.line } : null,
+        (window.__levi.state.encounters?.seq ?? 0) > q.seq
+          ? { money: window.__levi.state.stats.money, fun: window.__levi.state.stats.fun, line: window.__levi.state.encounters.line }
+          : null,
       before,
       4000,
     );
-    check(!!after && after.money === before.money, `Hold E says no to "${no.label}", no money changes hands: ${JSON.stringify(after)}`);
+    check(
+      !!after && after.money === before.money && after.fun === before.fun,
+      `Hold E says no to "${no.label}": a reply, and no money or fun changes (${JSON.stringify(before)} → ${JSON.stringify(after)})`,
+    );
   } else check(false, "found a second passer-by to say no to");
 
   const walk = await meet("walk away");

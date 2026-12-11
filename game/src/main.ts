@@ -95,7 +95,6 @@ import { ACHIEVEMENTS_ENABLED } from "./flags";
 import { DAILY_ENABLED } from "./flags";
 import { ToursGlue } from "./tours";
 import { TOURS_ENABLED } from "./flags";
-import { GUIDE_ENABLED } from "./flags";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
 import { RIDE_ENABLED } from "./flags";
@@ -1016,48 +1015,44 @@ async function main(): Promise<void> {
       })
       .catch((e) => console.warn("[achv] failed to load", e));
   let daily: import("./daily").Daily | null = null;
-  const guide = GUIDE_ENABLED
-    ? new Guide({
-        scene,
-        world,
-        commands,
-        getState: () => state,
-        places: events.places,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        target: (t) => (events.guideTarget = t),
-        openGuide: (id) => phone.openAt("guide", id),
-        closePhone: () => phone.close(),
-        openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
-        online: () => net.client.isOnline,
-        tourStart: tours ? (id) => tours.startOf(id) : null,
-        tourDesk: () => tours?.desk ?? null,
-        ice: () => minigames.ice.hut,
-        molkky: () => minigames.molkky.site,
-        fightSpot: () => snowball?.fight.spots[0] ?? null,
-        fireworks: () => {
-          const sp = host.get("season").standPos;
-          return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
-        },
-        meet: () => {
-          const d = interiors.interiorWorld(MEET_ID)?.door;
-          return d ? { x: d.x, z: d.z } : null;
-        },
-        ach: (id) => {
-          const ch = profiles.playing;
-          return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
-        },
-        pb: (b) => {
-          const ch = profiles.playing;
-          return !!(ch && scores && scores.store.of(ch.id).pb[b]);
-        },
-        live: (k) => !!events.rules.active(state.time, k as never),
-      })
-    : null;
-  if (guide) {
-    phone.guideApp = guide.phoneApp();
-    map.guidePois = () => guide.mapPois();
-    guideFirst = () => guide.firstHint(TOUCH);
-  }
+  const guide = new Guide({
+    scene,
+    world,
+    commands,
+    getState: () => state,
+    places: events.places,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    target: (t) => (events.guideTarget = t),
+    openGuide: (id) => phone.openAt("guide", id),
+    closePhone: () => phone.close(),
+    openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
+    online: () => net.client.isOnline,
+    tourStart: tours ? (id) => tours.startOf(id) : null,
+    tourDesk: () => tours?.desk ?? null,
+    ice: () => minigames.ice.hut,
+    molkky: () => minigames.molkky.site,
+    fightSpot: () => snowball?.fight.spots[0] ?? null,
+    fireworks: () => {
+      const sp = host.get("season").standPos;
+      return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
+    },
+    meet: () => {
+      const d = interiors.interiorWorld(MEET_ID)?.door;
+      return d ? { x: d.x, z: d.z } : null;
+    },
+    ach: (id) => {
+      const ch = profiles.playing;
+      return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
+    },
+    pb: (b) => {
+      const ch = profiles.playing;
+      return !!(ch && scores && scores.store.of(ch.id).pb[b]);
+    },
+    live: (k) => !!events.rules.active(state.time, k as never),
+  });
+  phone.guideApp = guide.phoneApp();
+  map.guidePois = () => guide.mapPois();
+  guideFirst = () => guide.firstHint(TOUCH);
   profiles.onQuit = () => {
     if (!playing) return;
     save();
@@ -1479,7 +1474,7 @@ async function main(): Promise<void> {
     }
     markerCtx.hide = choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active;
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
-    guide?.update(dt, playing, paused || choice.isOpen || phone.isOpen);
+    guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join?.update(paused || !playing ? 0 : dt, state);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);

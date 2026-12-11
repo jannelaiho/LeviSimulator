@@ -53,7 +53,8 @@
     "feed_comments": ["feedcomments", "feed"],
     "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
-    "webcams": ["webcams"]
+    "webcams": ["webcams"],
+    "encounters": ["encounters"]
   },
   "tests": {
     "walkers": {
@@ -506,6 +507,10 @@
     "skirob": {
       "script": "skirob.mjs",
       "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts", "game/src/player/actions.ts"]
+    },
+    "encounters": {
+      "script": "encounters.mjs",
+      "covers": ["game/src/encounters/"]
     },
     "drops": {
       "script": "drops.mjs",

@@ -58,6 +58,7 @@ import { PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isGun } from "../combat/weapons";
 import { isLootWeapon } from "../loot/defs";
+import { EQUIP_ENABLED } from "../flags";
 
 export interface CrimeHooks {
   choice: ChoiceWheel;
@@ -306,19 +307,21 @@ export class CrimeGlue implements StrikeHooks {
       label: (s) => this.jobHint(s) || null,
       run: () => false,
     });
-    registerAction({
-      id: "crime:dropWeapon",
-      key: "Q",
-      priority: PRIORITY.hands - 10,
-      where: "both",
-      label: (s) => {
-        const w = s.crime?.weapon;
-        if (!w || s.player.mode === "drive" || s.player.mode === "lift") return null;
-        if (isGun(w.id)) return `Sling the ${WEAPONS[w.id].name.toLowerCase()}`;
-        return `Put ${WEAPONS[w.id].a} down`;
-      },
-      run: (_s, c) => void c.push({ type: "crime", cmd: { a: "drop" } }),
-    });
+    // with EQUIP_ENABLED, Q swings, fires or throws the weapon (useItem.feature.ts)
+    if (!EQUIP_ENABLED)
+      registerAction({
+        id: "crime:dropWeapon",
+        key: "Q",
+        priority: PRIORITY.hands - 10,
+        where: "both",
+        label: (s) => {
+          const w = s.crime?.weapon;
+          if (!w || s.player.mode === "drive" || s.player.mode === "lift") return null;
+          if (isGun(w.id)) return `Sling the ${WEAPONS[w.id].name.toLowerCase()}`;
+          return `Put ${WEAPONS[w.id].a} down`;
+        },
+        run: (_s, c) => void c.push({ type: "crime", cmd: { a: "drop" } }),
+      });
   }
 
   connectInteriors(interiors: InteriorSystem): void {

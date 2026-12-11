@@ -20,6 +20,7 @@
  * frame: throws.update(dt, paused) after crime.update.
  */
 import * as THREE from "three";
+import { EQUIP_ENABLED } from "../flags";
 import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
 import type { Pose } from "../npc/rig";
@@ -72,6 +73,8 @@ const G = 9.81;
 const H = 1 / 120;
 /** seconds from letting go of R to the thing leaving the hands (arms whip forward first) */
 export const REL_T = 0.09;
+/** seconds into a wind-up before the arc shows (EQUIP_ENABLED) */
+export const ARC_AFTER_S = 0.15;
 const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
 const GHOST_KEEP = 25;
@@ -929,7 +932,7 @@ export class ThrowGlue {
     this.drawIndoor(s);
     if (!this.hinted && !paused && this.held(s) && THROW[this.held(s)!].big) {
       this.hinted = true;
-      this.o.toast("R: throw it (hold to wind up for more power).", "info");
+      this.o.toast(EQUIP_ENABLED ? "Hold Q: throw it (longer = more power)." : "R: throw it (hold to wind up for more power).", "info");
     }
   }
 
@@ -958,7 +961,8 @@ export class ThrowGlue {
         else s.player.yaw = turn(s.player.yaw);
       }
       const env = this.env(s);
-      if (env && dt > 0) {
+      // with Q a tap throws too, so the arc waits until the press is plainly a hold
+      if (env && dt > 0 && (!EQUIP_ENABLED || w.t >= ARC_AFTER_S)) {
         const from = this.launchPoint(s, w.kind, V3);
         const v = this.velocity(s, w.kind, w.charge, from, this.me(s).yaw, V4);
         this.arc.show(env, from, v, THROW[w.kind].drag, w.charge, this.clock);

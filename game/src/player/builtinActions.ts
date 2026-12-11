@@ -22,6 +22,7 @@ import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
 import { stashCommand, stashLabel } from "./skiStash";
 import { DOOR_REACH } from "./reach";
+import { EQUIP_ENABLED } from "../flags";
 
 export interface BuiltinDeps {
   world: World & { placement?: { nearBuilding(x: number, z: number, margin: number): boolean } };
@@ -217,33 +218,35 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     if (c.smoke) return "drag";
     return c.hand ? "glass" : null;
   };
-  registerAction({
-    id: "hands",
-    key: "Q",
-    priority: PRIORITY.hands,
-    where: "both",
-    label: (s) => {
-      const u = handsUse(s);
-      const c = s.carry!;
-      if (u === "sip") return `Sip your ${drinkName(c.hand!.item)} (${c.hand!.sips}/${c.hand!.total})`;
-      if (u === "drag") return `Drag (${c.smoke!.drags} left)`;
-      if (u === "glass") return "Put the empty glass down";
-      return null;
-    },
-    run: (s, c) => {
-      const u = handsUse(s);
-      if (!u) return false;
-      if (u === "glass") c.push({ type: "carry", cmd: { a: "drop", put: true } });
-      else c.push({ type: "carry", cmd: { a: "use", smoke: u === "drag" } });
-      if (s.carry?.hand && s.carry.smoke) nextDrag = u === "sip";
-    },
-    holdLabel: (s) => {
-      const c = s.carry;
-      if (!c || (!c.hand && !c.smoke) || s.player.mode === "drive" || s.player.mode === "lift") return null;
-      return c.hand ? (c.hand.sips ? `put the ${drinkName(c.hand.item)} down` : null) : "stub it out";
-    },
-    hold: (s, c) => void c.push({ type: "carry", cmd: { a: "drop", put: true } }),
-  });
+  // with EQUIP_ENABLED, useItem.feature.ts owns Q for whatever is in the hands
+  if (!EQUIP_ENABLED)
+    registerAction({
+      id: "hands",
+      key: "Q",
+      priority: PRIORITY.hands,
+      where: "both",
+      label: (s) => {
+        const u = handsUse(s);
+        const c = s.carry!;
+        if (u === "sip") return `Sip your ${drinkName(c.hand!.item)} (${c.hand!.sips}/${c.hand!.total})`;
+        if (u === "drag") return `Drag (${c.smoke!.drags} left)`;
+        if (u === "glass") return "Put the empty glass down";
+        return null;
+      },
+      run: (s, c) => {
+        const u = handsUse(s);
+        if (!u) return false;
+        if (u === "glass") c.push({ type: "carry", cmd: { a: "drop", put: true } });
+        else c.push({ type: "carry", cmd: { a: "use", smoke: u === "drag" } });
+        if (s.carry?.hand && s.carry.smoke) nextDrag = u === "sip";
+      },
+      holdLabel: (s) => {
+        const c = s.carry;
+        if (!c || (!c.hand && !c.smoke) || s.player.mode === "drive" || s.player.mode === "lift") return null;
+        return c.hand ? (c.hand.sips ? `put the ${drinkName(c.hand.item)} down` : null) : "stub it out";
+      },
+      hold: (s, c) => void c.push({ type: "carry", cmd: { a: "drop", put: true } }),
+    });
 
   registerAction({
     id: "skis",
@@ -254,8 +257,19 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const board = s.drive?.skis?.kind === "board";
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
-      if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : "";
-      return p.onRoad === false || p.onPath ? (board ? "Snowboard on" : s.stats.xcSkis ? "XC skis on" : "Skis on") : "";
+      const l = !s.stats.hasSkis
+        ? buttSlope(world, p.x, p.z)
+          ? "Butt-slide"
+          : ""
+        : p.onRoad === false || p.onPath
+          ? board
+            ? "Snowboard on"
+            : s.stats.xcSkis
+              ? "XC skis on"
+              : "Skis on"
+          : "";
+      // a silent skis toggle would take an empty-handed Q from the fists; the stash stays on its hold
+      return EQUIP_ENABLED && !l && !stashLabel(s) ? null : l;
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {
@@ -263,11 +277,13 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       if (p.butt || (p.mode === "ski" && p.speed > 1.5)) return null;
       const stash = stashLabel(s);
       if (stash) return stash;
+      if (EQUIP_ENABLED) return null;
       return (s.carry?.cigs ?? 0) > 0 || s.stats.hasSkis ? "" : null;
     },
     hold: (s, c) => {
       const stash = stashCommand(s);
       if (stash) return void c.push(stash);
+      if (EQUIP_ENABLED) return;
       if ((s.carry?.cigs ?? 0) > 0) c.push({ type: "carry", cmd: { a: "use", smoke: true } });
       else c.push({ type: "carry", cmd: { a: "drop", put: true } });
     },

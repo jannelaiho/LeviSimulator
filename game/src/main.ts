@@ -400,6 +400,7 @@ async function main(): Promise<void> {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
   });
   throws.connectNet(net);
+  host.provide("throws", throws);
   crime.guns.attach(rig, camera);
   crime.guns.keysTaken = () => wheels.isOpen;
   drive.connectNet(net, commands);

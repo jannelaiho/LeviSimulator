@@ -51,6 +51,7 @@
   "flags": {
     "onewheel": ["tabwheel"],
     "feed_comments": ["feedcomments", "feed"],
+    "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"]
   },
   "tests": {
@@ -358,7 +359,15 @@
     },
     "ios": {
       "script": "ios.mjs",
-      "covers": ["game/src/ui/device.ts", "game/src/render/quality.ts", "game/src/render/budget.ts", "game/src/render/index.ts"]
+      "covers": [
+        "game/src/ui/device.ts",
+        "game/src/render/quality.ts",
+        "game/src/render/budget.ts",
+        "game/src/render/index.ts",
+        "game/src/render/atmosphere.ts",
+        "game/src/render/next/",
+        "game/src/world/sky.ts"
+      ]
     },
     "flow": {
       "script": "flow.mjs",

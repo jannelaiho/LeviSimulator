@@ -19,10 +19,6 @@ touch        #336  software ^mounted layout$
 touch        #336  software ^GALLOP and JUMP shown$
 touch        #366  software ^karaoke pad:
 touch        #366  software ^exception: Error: no Flee button
-sweepfix     #341  software ^shop wheel: undefined slots on the first ring
-sweepfix     #341  software ^exception: TypeError: Cannot set properties of undefined \(setting 'smoke'\)
-sweepfix     #341  software ^watchdog: test still running after
-sweepfix     #341  software ^exception: [a-zA-Z.]+: Target crashed
 things       #318  software ^prompt at the ATM \(""\)$
 things       #318  software ^E opens the ATM wheel$
 things       #318  software ^withdraw €200 \(−€2 fee\): money 2500 → 

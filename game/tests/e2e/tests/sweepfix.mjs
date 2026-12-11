@@ -1,7 +1,7 @@
 // Small fixes from the interaction sweep, one player, offline:
 //   - (bum) bum a cigarette from a smoker, asking twice is refused, kids / poliisi are never offered, an NPC asks you
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, simWait } from "../lib.mjs";
+import { GPU_ARGS, SLACK, SOFTWARE, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, simWait } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -106,7 +106,8 @@ try {
     const wx = pt.x + (ax / al) * off,
       wz = pt.z + (az / al) * off;
     await P.evaluate((a) => window.__levi.commands.push({ type: "interiorWarp", ...a }), { x: wx, z: wz, yaw: Math.atan2(-(pt.x - wx), -(pt.z - wz)) });
-    await P.waitForTimeout(900);
+    // sim time, not wall time: on a slow machine 900 ms of wall time is too few steps to settle at the point
+    await simWait(P, 0.9);
     return pt;
   }
 
@@ -315,7 +316,9 @@ try {
       });
       await until(P, () => (window.__levi.events.rules.sledStatus(window.__levi.state)?.wait ?? 1) <= 0, null, 4000);
       const cdp = await ctx.newCDPSession(P);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      // a slow machine is the point of the measurement; software WebGL is slow already, and 4x on top of it leaves
+      // the page too slow to finish the test
+      if (!SOFTWARE) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await P.evaluate(() => {
         const L = window.__levi,
           d = new L.camera.position.constructor();
@@ -370,7 +373,7 @@ try {
         c.on = false;
         return { pitch: +c.pitch.toFixed(2), turn: Math.round(c.turn), frames: c.frames, at: c.at, sink: +c.sink.toFixed(3) };
       });
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      if (!SOFTWARE) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       check(cam.frames > 30, `derby: ${cam.frames} frames recorded while driving out of the start`);
       check(cam.sink <= DERBY_SINK, `derby: the driver is drawn at the sled's height (worst ${cam.sink} m off, at most ${DERBY_SINK})`);
       check(cam.pitch <= DERBY_PITCH, `derby: camera pitch changes at most ${DERBY_PITCH}° a frame (worst ${cam.pitch}°)`);

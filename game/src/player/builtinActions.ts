@@ -250,26 +250,15 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
 
   registerAction({
     id: "skis",
-    key: "Q",
+    key: EQUIP_ENABLED ? "C" : "Q",
     priority: PRIORITY.skis,
     label: (s) => {
       const p = s.player;
       const board = s.drive?.skis?.kind === "board";
-      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : EQUIP_ENABLED ? null : "";
+      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
-      const l = !s.stats.hasSkis
-        ? buttSlope(world, p.x, p.z)
-          ? "Butt-slide"
-          : ""
-        : p.onRoad === false || p.onPath
-          ? board
-            ? "Snowboard on"
-            : s.stats.xcSkis
-              ? "XC skis on"
-              : "Skis on"
-          : "";
-      // a silent skis toggle would take an empty-handed Q from the fists; the stash stays on its hold
-      return EQUIP_ENABLED && !l && !stashLabel(s) ? null : l;
+      if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : "";
+      return p.onRoad === false || p.onPath ? (board ? "Snowboard on" : s.stats.xcSkis ? "XC skis on" : "Skis on") : "";
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

@@ -207,6 +207,18 @@ try {
   tap(s);
   ok(log.join() === "skis", "empty hands next to a labelled Q action: that action runs, not a punch");
   skis();
+
+  // with the equipped controls the skis live on C: Q punches next to them, C toggles them
+  const skisC = registerAction({ id: "skis", key: "C", priority: PRIORITY.skis, label: () => "Skis on", run: () => void log.push("skis") });
+  clock += PUNCH_AFTER_EMPTY_S;
+  reset();
+  tap(s);
+  ok(log.join() === "punch", "skis on C: an empty-handed Q punches");
+  reset();
+  keys.press("C", s, clock);
+  keys.release("C", s);
+  ok(log.join() === "skis", "skis on C: C toggles them");
+  skisC();
 } finally {
   for (const off of offs) off();
 }

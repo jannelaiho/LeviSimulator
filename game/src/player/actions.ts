@@ -33,7 +33,8 @@ import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
 
-export type ActionKey = "E" | "Q";
+/** C (EQUIP_ENABLED) carries skis on / off, butt-slide and the stash, off Q now that Q punches with empty hands */
+export type ActionKey = "E" | "Q" | "C";
 
 export interface ContextAction {
   id: string;

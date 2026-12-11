@@ -156,7 +156,7 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
   const fists: ContextAction = {
     id: "use:fists",
     key: "Q",
-    // below every labelled Q action that is not about the hands (skis on, put the sled down), until those move
+    // below every labelled Q action that is not about the hands (put the sled down, a ride's verb)
     priority: 100,
     where: "both",
     label: (s) => (fistsHere(s) ? "" : null),

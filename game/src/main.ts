@@ -107,6 +107,7 @@ import { CLIMB_ENABLED } from "./flags";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { THINGS_ENABLED } from "./flags";
 import { LOOT_ENABLED } from "./flags";
+import { EQUIP_ENABLED } from "./flags";
 import { LootGlue } from "./loot";
 import { FeatureHost } from "./features/host";
 import { FEATURES } from "./features/registry";
@@ -784,6 +785,7 @@ async function main(): Promise<void> {
           game: events.karaoke.active ? "karaoke" : minigames.current || interiors.bar.busy ? "game" : null,
           e: brawl.down || state.blackout ? "" : promptFor("E", state),
           q: brawl.down || state.blackout ? "" : promptFor("Q", state),
+          c: EQUIP_ENABLED && !brawl.down && !state.blackout ? promptFor("C", state) : "",
           gun: !!crime.guns.drawn(),
           throw: throws.canThrow(),
           mode: state.player.mode,
@@ -1111,6 +1113,10 @@ async function main(): Promise<void> {
       if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke();
       return;
     }
+    // equipped controls: skis on C (hold: stash, Shift: butt-slide); in a car C stays the car's
+    if (EQUIP_ENABLED && code === "KeyC" && !state.interior && !onLadder) {
+      if (shift ? buttSlide(state, commands) : keys.press("C", state)) return;
+    }
     if (code === "KeyR" && crime.guns.reloadKey()) return;
     if (code === "KeyR" && throws.press()) return;
     if (code === "KeyR" && !state.interior && snowball?.press()) return;
@@ -1161,6 +1167,7 @@ async function main(): Promise<void> {
     if (code === "KeyV") brawl.release("kick");
     if (code === "KeyR") snowball?.release();
     if (code === "KeyQ" && !keys.release("Q", state)) promptFade.poke();
+    if (EQUIP_ENABLED && code === "KeyC") keys.release("C", state);
   };
 
   const promptText = (): string => {
@@ -1176,7 +1183,10 @@ async function main(): Promise<void> {
     if (info?.only) return info.text;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const ePrompt = sideDrivingGuide ? "" : promptFor("E", state);
-    const qPrompt = sideDrivingGuide ? "" : promptFor("Q", state);
+    const qOnly = sideDrivingGuide ? "" : promptFor("Q", state);
+    // equipped controls: the skis key rides along with Q as a standing prompt (it fades the same way)
+    const cPrompt = EQUIP_ENABLED && !sideDrivingGuide ? promptFor("C", state) : "";
+    const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
     if (p.mode === "lift" && (!CONTEXT_HINTS_ENABLED || TOUCH)) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return parts.filter(Boolean).join(" · ");

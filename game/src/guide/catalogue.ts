@@ -19,7 +19,6 @@ import { T as SLED_HILL } from "../sledhill/site";
 import { SNOWBALL_ENABLED } from "../flags";
 import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
-import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
@@ -541,7 +540,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "New challenges every day",
     price: "Free",
     how: "Phone → Achievements",
-    on: ACHIEVEMENTS_ENABLED,
     app: { id: "achv", label: "Open Achievements" },
   },
   {

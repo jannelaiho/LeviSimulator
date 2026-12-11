@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
-import { C, Chunked, Proto, cyl, deform, place, sphere } from "./mesh";
+import { C, Chunked, deferredMeshes, Proto, cyl, deform, place, sphere } from "./mesh";
 import { rng, walkPolyline } from "./util";
 
 const CHUNK = 450;
@@ -39,7 +39,7 @@ export class Roadside {
 
   constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries) {
     this.group.name = "roadside";
-    const set = new Chunked(CHUNK, hf.half);
+    const set = new Chunked(CHUNK, hf.half, false, false, true);
     const pole = poleProto();
     const rocks = [boulderProto(3), boulderProto(7), boulderProto(11)];
     const m = new THREE.Matrix4();
@@ -82,10 +82,10 @@ export class Roadside {
     }
     for (const [k, b] of set.map) {
       if (b.empty) continue;
-      const mesh = new THREE.Mesh(b.geometry(), this.material);
+      const mesh = deferredMeshes.mesh(set, k, this.material, RANGE);
+      const [cx, cz] = set.centre(k);
       mesh.name = "roadside";
       mesh.matrixAutoUpdate = false;
-      const [cx, cz] = set.centre(k);
       this.chunks.push({ mesh, cx, cz });
       this.group.add(mesh);
     }
@@ -97,6 +97,6 @@ export class Roadside {
 
   update(camera: THREE.Camera): void {
     const p = camera.position;
-    for (const c of this.chunks) c.mesh.visible = Math.hypot(c.cx - p.x, c.cz - p.z) < RANGE;
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < RANGE);
   }
 }

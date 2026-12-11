@@ -6,7 +6,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { type GlowUniforms, applyGlow } from "./lights";
-import { C, Chunked, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
+import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
 import { addThinPole } from "./thinSolids";
 
@@ -173,8 +173,8 @@ export class Nature {
   ) {
     this.group.name = "nature";
     const t0 = performance.now();
-    this.near = new Chunked(CHUNK, hf.half);
-    this.far = new Chunked(CHUNK, hf.half);
+    this.near = new Chunked(CHUNK, hf.half, false, false, true);
+    this.far = new Chunked(CHUNK, hf.half, false, false, true);
     for (const l of f.lifts)
       for (let i = 1; i < l.points.length; i++) this.liftSegs.push(l.points[i - 1][0], l.points[i - 1][1], l.points[i][0], l.points[i][1]);
 
@@ -195,10 +195,10 @@ export class Nature {
     ] as const)
       for (const [k, b] of set.map) {
         if (b.empty) continue;
-        const mesh = new THREE.Mesh(b.geometry(), this.material);
+        const [cx, cz] = set.centre(k);
+        const mesh = deferredMeshes.mesh(set, k, this.material, range);
         mesh.name = name;
         mesh.matrixAutoUpdate = false;
-        const [cx, cz] = set.centre(k);
         this.chunks.push({ mesh, cx, cz, range });
         this.group.add(mesh);
       }
@@ -530,6 +530,6 @@ export class Nature {
 
   update(camera: THREE.Camera): void {
     const p = camera.position;
-    for (const c of this.chunks) c.mesh.visible = Math.hypot(c.cx - p.x, c.cz - p.z) < c.range;
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < c.range);
   }
 }

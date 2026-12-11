@@ -4,7 +4,7 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
-import { Chunked, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
+import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
@@ -33,7 +33,7 @@ const _lo = new THREE.Color(),
 const FLOOR_RAISE = 0.45;
 
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
-  const base = B.pos.length / 3;
+  const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
   for (const col of [lo, lo, hi, hi]) {
     B.nor.push(n[0], n[1], n[2]);
@@ -346,8 +346,8 @@ export class Town {
     const walls = new Builder();
     const logs = new Builder();
     const roofs = new Builder();
-    const det = new Chunked(300, hf.half);
-    const glo = new Chunked(600, hf.half);
+    const det = new Chunked(300, hf.half, false, false, true);
+    const glo = new Chunked(600, hf.half, false, false, true);
     const r = rng(42);
     const col = new THREE.Color();
     const P = protos();
@@ -424,9 +424,9 @@ export class Town {
     this.detailMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.detailMat, glowU, hf.half, { scale: 1.2 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    for (const [k, b] of det.map) {
+    for (const k of det.map.keys()) {
       const [cx, cz] = det.centre(k);
-      const m = new THREE.Mesh(b.geometry(), this.detailMat);
+      const m = deferredMeshes.mesh(det, k, this.detailMat, 1500);
       m.name = "building-details";
       this.group.add(m);
       this.details.push({ mesh: m, cx, cz, range: 1500 });
@@ -439,9 +439,9 @@ export class Town {
       this.group.add(m);
       this.details.push({ mesh: m, cx, cz, range: TRIM_RANGE, fine: true });
     }
-    for (const [k, b] of glo.map) {
+    for (const k of glo.map.keys()) {
       const [cx, cz] = glo.centre(k);
-      const m = new THREE.Mesh(b.geometry(), glowMat);
+      const m = deferredMeshes.mesh(glo, k, glowMat, 1500);
       m.name = "building-lamps";
       this.group.add(m);
       this.details.push({ mesh: m, cx, cz, range: 1500 });
@@ -542,12 +542,13 @@ export class Town {
     venue?: VenueData,
   ): void {
     const old = { ...bd, ...bd.was, landmark: bd.was?.landmark ?? undefined, was: undefined } as BuildingData;
+    // never built: deferred chunk builders only record what the old building would have added
     const sink = {
       walls: new Builder(),
       roofs: new Builder(),
-      det: new Chunked(300, hf.half),
-      glo: new Chunked(600, hf.half),
-      fine: new Chunked(TRIM_CHUNK, hf.half),
+      det: new Chunked(300, hf.half, false, false, true),
+      glo: new Chunked(600, hf.half, false, false, true),
+      fine: new Chunked(TRIM_CHUNK, hf.half, false, false, true),
     };
     const n0 = this.chimneys.length,
       f0 = this.venueFronts.length,
@@ -1301,7 +1302,7 @@ export class Town {
   update(camera: THREE.Camera): void {
     const p = camera.position;
     const k = yardRange.scale;
-    for (const d of this.details) d.mesh.visible = Math.hypot(d.cx - p.x, d.cz - p.z) < (d.fine ? d.range * k : d.range);
+    for (const d of this.details) deferredMeshes.show(d.mesh, Math.hypot(d.cx - p.x, d.cz - p.z) < (d.fine ? d.range * k : d.range));
     for (const s of this.signs) s.visible = Math.hypot(s.position.x - p.x, s.position.z - p.z) < 600;
   }
 }

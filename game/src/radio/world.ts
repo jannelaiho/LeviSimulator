@@ -5,6 +5,7 @@
  */
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
+import { fellY } from "../world/fell";
 import { weather } from "../render/weather";
 import { tempC } from "../sim/pee";
 import { wantedOf } from "../sim/wanted";
@@ -160,7 +161,7 @@ function place(s: SimState): string {
   const p = s.player;
   const dv = Math.hypot(p.x + 1450, p.z + 1800);
   if (dv < 600) return "the village";
-  if (p.y > 380) return "the top of the fell";
+  if (p.y > fellY(380)) return "the top of the fell";
   if (dv < 2000) return "the front slopes";
   return "the back roads";
 }

@@ -3,7 +3,7 @@
  *
  * COORDINATES (game units = metres)
  *   x = east  (+x is east)
- *   y = up    (real elevation above sea level, metres, e.g. Levi summit ~531)
+ *   y = up    (metres above sea level; the fell above 240 m is drawn steeper than surveyed, world/fell.ts)
  *   z = south (+z is south, so north is -z)
  *   Origin (0,0) is the centre of the play area (currently 5.4 x 5.4 km); x,z are in [-size/2, size/2].
  *   Real-world: x = E - 409000, z = 7521000 - N  (ETRS-TM35FIN / EPSG:3067)

@@ -3,6 +3,8 @@ import { SlopeJumps } from "./slopeJumps";
 import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
+import { fellY } from "./fell";
+
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
 import { LIFT as XC_LIFT } from "./xcTracks";
@@ -41,6 +43,10 @@ import { BUDGET } from "../render/budget";
 import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids";
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
+
+/** Camera heights (m) over which the open fell top turns windy: snow blows sideways and drifts on clear days. */
+const EXPOSED_FROM = fellY(445);
+const EXPOSED_AT = fellY(505);
 
 const BASE = "/world/";
 const LOAD_PAINT_TIMEOUT_MS = 50;
@@ -383,7 +389,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       props.update(dt, camera);
       yards.update(camera);
       const vh = renderer.domElement.height;
-      const exposure = THREE.MathUtils.smoothstep(camera.position.y, 445, 505);
+      const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
       snowfall.update(dt, camera, exposure, vh);
       plumes.update(dt, vh);
     },

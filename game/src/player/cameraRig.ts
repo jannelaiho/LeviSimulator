@@ -2,6 +2,12 @@
 import { prefs } from "../ui/prefs";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
+import { STEEPER_FELL_ENABLED } from "../flags";
+
+// At speed on skis the camera drops, closes in and widens, so the slope ahead falls away.
+const SPEED_PITCH = STEEPER_FELL_ENABLED ? 0.16 : 0.1;
+const SPEED_CLOSE = STEEPER_FELL_ENABLED ? 0.2 : 0.14;
+const SPEED_FOV = STEEPER_FELL_ENABLED ? 14 : 11;
 
 const _eye = new THREE.Vector3();
 
@@ -125,8 +131,8 @@ export class CameraRig {
       this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
     }
     const sk = this.spdK;
-    const pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - 0.1 * sk);
-    dist *= 1 - 0.14 * sk;
+    const pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
+    dist *= 1 - SPEED_CLOSE * sk;
     if (aim > 0) dist += (2.1 - dist) * aim;
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
@@ -280,7 +286,7 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
       this.fovBase = 0;
     } else {
-      this.fovAdd += (11 * sk - this.fovAdd) * (1 - Math.exp(-2 * dt));
+      this.fovAdd += (SPEED_FOV * sk - this.fovAdd) * (1 - Math.exp(-2 * dt));
       const add = this.fovAdd > 0.02 ? this.fovAdd : 0;
       if (add !== this.fovSet) {
         this.camera.fov = prefs.fov + add;

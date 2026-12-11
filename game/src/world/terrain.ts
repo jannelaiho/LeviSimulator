@@ -4,6 +4,10 @@ import * as THREE from "three";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
+import { fellY } from "./fell";
+
+/** A survey elevation as a GLSL float literal, in game height. */
+const glslY = (m: number): string => fellY(m).toFixed(1);
 
 export class Heightfield {
   readonly n: number;
@@ -21,7 +25,7 @@ export class Heightfield {
     const k = (meta.heightMax - meta.heightMin) / 65535;
     const count = this.n * this.n;
     this.h = new Float32Array(count);
-    for (let i = 0; i < count; i++) this.h[i] = meta.heightMin + v.getUint16(i * 2, true) * k;
+    for (let i = 0; i < count; i++) this.h[i] = fellY(meta.heightMin + v.getUint16(i * 2, true) * k);
   }
 
   heightAt(x: number, z: number): number {
@@ -271,7 +275,7 @@ surfN.xz += (vec2(nz(wp / 1.6), nz(wp / 1.6 + 0.4)) - 0.5) * 0.6 * berm * off;
 // beyond a few hundred metres the photo takes over (forest texture, clearings)
 col = mix(col, photo, smoothstep(450.0, 950.0, dist));
 // ---- open fell top: wind-scoured snow, sastrugi, rime-covered rock, tundra specks
-float top = smoothstep(440.0, 485.0, vWPos.y);
+float top = smoothstep(${glslY(440)}, ${glslY(485)}, vWPos.y);
 if (top > 0.0) {
   vec2 wd = vec2(0.8, 0.6);
   vec2 wq = vec2(-wd.y, wd.x);
@@ -284,7 +288,7 @@ if (top > 0.0) {
   col *= mix(1.0, (0.92 + drift * 0.12 + cross * 0.012) * 1.015, top * off);
   col = mix(col, col * vec3(0.88, 0.95, 1.07), top * off * lee * 0.5);
   col = mix(col, col * vec3(0.9, 0.95, 1.04), top * 0.6);
-  float rock = smoothstep(0.66, 0.74, nz(wp / 23.0) * 0.6 + n3 * 0.15 + nz(wp / 7.0) * 0.25 + slope * 0.9) * smoothstep(468.0, 500.0, vWPos.y) * off;
+  float rock = smoothstep(0.66, 0.74, nz(wp / 23.0) * 0.6 + n3 * 0.15 + nz(wp / 7.0) * 0.25 + slope * 0.9) * smoothstep(${glslY(468)}, ${glslY(500)}, vWPos.y) * off;
   col = mix(col, vec3(0.2, 0.19, 0.18) * (0.75 + 0.5 * n3), rock * 0.8);
   float speck = smoothstep(0.70, 0.78, nz(wp / 1.3) * 0.7 + nz(wp / 0.37) * 0.3) * smoothstep(0.5, 0.7, nz(wp / 31.0));
   col = mix(col, vec3(0.16, 0.13, 0.13), speck * top * off * 0.55 * (1.0 - rock));

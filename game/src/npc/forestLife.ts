@@ -27,6 +27,7 @@
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
 import type { World } from "../types";
+import { fellY } from "../world/fell";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
@@ -48,6 +49,8 @@ export const FOREST_VILLAGE = { x: -1450, z: -1800, r: 300 };
 const SCENE_GAP: [number, number] = [180, 360];
 const FIRST_SCENE: [number, number] = [70, 130];
 const LOW = BUDGET.on;
+/** Above this height (m) the bare fell counts as wild ground, forest or not. */
+const OPEN_FELL = fellY(400);
 const MAX_ANIMALS = LOW ? 9 : 16;
 const MAX_LOOSE = LOW ? 4 : 7;
 const MAX_PEOPLE = LOW ? 8 : 14;
@@ -576,7 +579,7 @@ export class ForestLife {
   }
   woodsAt(x: number, z: number): boolean {
     if (this.builtAt(x, z) >= CORE) return false;
-    return this.density(x, z) > 0.08 || this.world.heightAt(x, z) > 400;
+    return this.density(x, z) > 0.08 || this.world.heightAt(x, z) > OPEN_FELL;
   }
   builtAt(x: number, z: number): number {
     if (!this.built) this.buildGrids();
@@ -618,7 +621,7 @@ export class ForestLife {
     if (!cross && (w.isOnRoad(x, z) || w.pisteAt(x, z))) return false;
     _V.set(x, 0, z);
     if (w.collide(_V, 1.0)) return false;
-    if (minForest > 0 && this.density(x, z) < minForest && w.heightAt(x, z) < 400) return false;
+    if (minForest > 0 && this.density(x, z) < minForest && w.heightAt(x, z) < OPEN_FELL) return false;
     return Number.isFinite(w.heightAt(x, z));
   }
   private findSpot(c: Ctx, dMin: number, dMax: number, minForest = 0.05, needUnseen = true, aheadBias = 0): { x: number; z: number } | null {
@@ -1307,7 +1310,7 @@ export class ForestLife {
         else
           for (let k = 0; k < 20 && !sp; k++) {
             const q = this.findSpot(c, 45, 90, 0, true);
-            if (q && (this.density(q.x, q.z) < 0.25 || this.world.heightAt(q.x, q.z) > 420)) sp = q;
+            if (q && (this.density(q.x, q.z) < 0.25 || this.world.heightAt(q.x, q.z) > fellY(420))) sp = q;
           }
         if (!sp) return null;
         const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;

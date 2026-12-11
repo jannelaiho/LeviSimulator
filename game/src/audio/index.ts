@@ -7,6 +7,8 @@
 import { wx } from "../weather/state";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
+import { fellY } from "../world/fell";
+
 import type { LiftType, VenueData, VenueKind, World } from "../types";
 import { clamp01, Engine, loadSettings, rnd, saveSettings, setPos, Smooth, type AudioSettings } from "./engine";
 import { crackleBuffer, renderBabble } from "./music";
@@ -21,6 +23,10 @@ import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic";
 import { rideNow } from "../player/rideNow";
+
+/** Heights (m) over which the open-fell wind fades in. */
+const FELL_WIND_FROM = fellY(300);
+const FELL_WIND_SPAN = fellY(500) - FELL_WIND_FROM;
 
 export type { AudioSettings } from "./engine";
 export type { SfxOpts } from "./sfx";
@@ -692,7 +698,7 @@ export class GameAudio {
       this.slowScan(p.x, p.z, info.npcs);
     }
 
-    const fell = clamp01((p.y - 300) / 200);
+    const fell = clamp01((p.y - FELL_WIND_FROM) / FELL_WIND_SPAN);
     const gust = 0.5 + 0.5 * Math.sin(this.clock * 0.31) * Math.sin(this.clock * 0.173 + 1) + 0.2 * Math.sin(this.clock * 1.3);
     const spd = mode === "drive" ? 0 : p.speed;
     const onLift = mode === "lift";

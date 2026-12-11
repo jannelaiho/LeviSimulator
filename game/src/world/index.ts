@@ -4,7 +4,6 @@ import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
-
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
 import { LIFT as XC_LIFT } from "./xcTracks";

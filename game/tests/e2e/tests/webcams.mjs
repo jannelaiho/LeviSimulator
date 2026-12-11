@@ -99,6 +99,8 @@ try {
   );
   await W.keyboard.press("Enter");
   check(await W.isVisible(".net-chat-in.show"), "Enter opens the chat while watching");
+  // the input takes focus a task later (chat.ts), so typing at once can land before it
+  check(!!(await until(W, () => !!document.activeElement?.closest(".net-chat-in"), null, 5000)), "the chat input has the keyboard");
   await W.keyboard.type("Hei from the webcam");
   await W.keyboard.press("Enter");
   const heard = await until(
@@ -135,8 +137,11 @@ try {
     await W.keyboard.press(key);
     const on = await W.evaluate(() => window.__levi.webcams.index);
     check(on === i, `key ${key} shows ${cams[i].id}`);
-    await W.waitForTimeout(400);
-    await shot(W, `cam_${i + 1}_${cams[i].id}`);
+    // a picture costs seconds on software WebGL: only the two cameras this change is about
+    if (cams[i].id === "front" || cams[i].id === "liftBase") {
+      await W.waitForTimeout(400);
+      await shot(W, `cam_${i + 1}_${cams[i].id}`);
+    }
   }
   await W.keyboard.press("ArrowRight");
   check((await W.evaluate(() => window.__levi.webcams.index)) === 0, "→ wraps around to the first camera");
@@ -161,7 +166,21 @@ try {
   check(await skipIntro(W), "the watcher can start a trip afterwards");
   check(!!(await until(A, () => window.__leviNet.remotes.map.size === 1, null, 30000)), "the player sees the former watcher arrive");
   // let the arrival settle first: the drawn copy still glides from where it was first heard of
-  await W.waitForTimeout(3000);
+  await until(
+    A,
+    () => {
+      // two samples half a second apart within a few centimetres
+      const c = [...window.__leviNet.remotes.map.values()][0]?.cur;
+      const w = window.__e2eStill;
+      const t = performance.now();
+      if (!c) return false;
+      if (w && t - w.t < 500) return false;
+      window.__e2eStill = { x: c.x, z: c.z, t };
+      return !!w && Math.hypot(c.x - w.x, c.z - w.z) < 0.05;
+    },
+    null,
+    15000,
+  );
 
   // a player who quits to the title stays in the room; watching from there must not carry them from pole to pole
   await W.evaluate(() => window.__leviProfiles.onQuit());
@@ -175,12 +194,16 @@ try {
   await W.keyboard.press("Digit8");
   await W.waitForTimeout(3000);
   const now = await A.evaluate(() => [...window.__leviNet.remotes.map.values()][0]?.cur);
-  check(!!stood && !!now && Math.hypot(now.x - stood.x, now.z - stood.z) < 1, "the others see them stand where the trip ended, not under the camera");
+  const moved = stood && now ? Math.hypot(now.x - stood.x, now.z - stood.z) : -1;
+  check(moved >= 0 && moved < 1, `the others see them stand where the trip ended, not under the camera (${moved.toFixed(1)} m)`);
   await W.keyboard.press("Escape");
 
   // a camera's link opens the game on that camera, and carries a preview for chat apps
+  // the player's page is done: closing it leaves the CPU to the linked page's world build (minutes on software WebGL)
+  checkNoErrors("player", A);
+  await A.close();
   await W.goto(`${BASE}/cam/worldcup?debug${neutralQuery()}`);
-  await waitTitle(W).catch(() => {});
+  // no waitTitle: the link opens the webcam at once, so the title never shows
   check(
     !!(await until(W, () => window.__levi?.webcams?.active && window.__levi.webcams.d.cams[window.__levi.webcams.index].id === "worldcup", null, 30000)),
     "/cam/worldcup opens the World Cup slope camera",
@@ -198,7 +221,6 @@ try {
   const img = await fetch(head.image);
   check(img.ok && /image\/jpeg/.test(img.headers.get("content-type") ?? ""), `its preview picture is there (${img.status})`);
   checkNoErrors("watcher", W);
-  checkNoErrors("player", A);
 } catch (e) {
   await exception(e);
 }

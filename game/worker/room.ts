@@ -848,6 +848,8 @@ export class Room extends DurableObject<Env> {
         if (o.a.w)
           try {
             w.send(s);
+            // the camera a quick switch ended on (the switch itself stores at most every CAM_MIN_MS)
+            w.serializeAttachment(o.a);
           } catch {}
     }, VIEWERS_MS);
   }

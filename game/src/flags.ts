@@ -46,3 +46,5 @@ export const CLIMB_ENABLED: boolean = true;
 export const XC_ENABLED: boolean = true;
 export const WEATHER_EVENTS_ENABLED: boolean = true;
 export const SEASON_ENABLED: boolean = true;
+/** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
+export const EQUIP_ENABLED: boolean = false;

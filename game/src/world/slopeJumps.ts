@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
+import { megaProfile, type MegaJump } from "./megaJumps";
 
 interface Jump {
   x: number;
@@ -12,6 +13,11 @@ interface Jump {
   L: number;
   H: number;
   W: number;
+  /** a mega jump: table and landing hill past the lip (megaJumps.ts) */
+  K?: number;
+  LD?: number;
+  /** metres past the lip the flights reach, kept clear (a plain kicker's is 50) */
+  F?: number;
 }
 
 const CELL = 40;
@@ -36,10 +42,23 @@ export class SlopeJumps {
     private hf: Heightfield,
     f: WorldFeatures,
     obstacleNear?: (x: number, z: number, r: number) => boolean,
+    megas: readonly MegaJump[] = [],
   ) {
     this.group.name = "slope-jumps";
     const lifts = f.lifts.map((l) => l.points);
+    for (const m of megas) this.jumps.push({ ...m });
+    /** inside a mega jump's ramp, flight or landing, with `pad` metres to spare */
+    const inMega = (x: number, z: number, pad: number) => {
+      for (const m of megas) {
+        const rx = x - m.x,
+          rz = z - m.z;
+        const d = rx * m.dx + rz * m.dz;
+        if (d > -m.L - pad && d < m.F + pad && Math.abs(-rx * m.dz + rz * m.dx) < m.W / 2 + pad) return true;
+      }
+      return false;
+    };
     const ok = (x: number, z: number, minD: number) => {
+      if (inMega(x, z, 12)) return false;
       for (const j of this.jumps) if (Math.hypot(j.x - x, j.z - z) < minD) return false;
       for (const pts of lifts) if (distToPolyline(pts, x, z) < 30) return false;
       for (const b of f.buildings) {
@@ -144,6 +163,8 @@ export class SlopeJumps {
           z = b[1] + dx * sideSign * off;
         // the flight line must stay on the run: a bend would send you into the trees
         const lands = (jx: number, jz: number) =>
+          !inMega(jx + dx * 25, jz + dz * 25, 8) &&
+          !inMega(jx + dx * 45, jz + dz * 45, 8) &&
           distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 &&
           distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 &&
           clearLine(p.points, jx, jz, dx, dz, 3);
@@ -159,7 +180,7 @@ export class SlopeJumps {
       }
     }
     for (const j of this.jumps) {
-      const r = j.L + j.W;
+      const r = reach(j);
       for (let cx = Math.floor((j.x - r) / CELL); cx <= Math.floor((j.x + r) / CELL); cx++)
         for (let cz = Math.floor((j.z - r) / CELL); cz <= Math.floor((j.z + r) / CELL); cz++) {
           const k = key(cx, cz);
@@ -186,12 +207,15 @@ export class SlopeJumps {
   near(x: number, z: number): boolean {
     const l = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return false;
-    for (const j of l) if (Math.abs(x - j.x) < j.L + j.W && Math.abs(z - j.z) < j.L + j.W) return true;
+    for (const j of l) {
+      const r = reach(j);
+      if (Math.abs(x - j.x) < r && Math.abs(z - j.z) < r) return true;
+    }
     return false;
   }
 
   private buildMesh(): void {
-    const NA = 14,
+    const NA0 = 14,
       NL = 8;
     const pos: number[] = [],
       col: number[] = [],
@@ -201,14 +225,17 @@ export class SlopeJumps {
       dye = new THREE.Color("#ff6a1a");
     for (const j of this.jumps) {
       const base = pos.length / 3;
-      const hw = j.W / 2 + 0.6;
+      const mega = j.K !== undefined;
+      const hw = j.W / 2 + (mega ? 1.5 : 0.6);
+      const NA = mega ? 48 : NA0;
+      const span = mega ? j.L + j.K! + j.LD! + 0.5 : j.L + 0.25;
       for (let i = 0; i <= NA; i++) {
-        const d = -j.L + (j.L + 0.25) * (i / NA);
+        const d = -j.L + span * (i / NA);
         for (let k = 0; k <= NL; k++) {
           const lat = -hw + (2 * hw * k) / NL;
           const x = j.x + j.dx * d - j.dz * lat,
             z = j.z + j.dz * d + j.dx * lat;
-          const lipFace = d > 0;
+          const lipFace = d > 0 && !mega;
           const h = lipFace ? 0 : shape(j, x, z);
           pos.push(x, this.hf.heightAt(x, z) + h + 0.02, z);
           const c = d > -0.45 && d <= 0 && Math.abs(lat) < j.W / 2 ? dye : Math.abs(lat) > j.W / 2 - 0.3 ? side : snow;
@@ -236,9 +263,24 @@ export class SlopeJumps {
   }
 }
 
+/** How far (m) from its lip point a jump's shape reaches, for the grid and `near`. */
+function reach(j: Jump): number {
+  return Math.max(j.L, (j.K ?? 0) + (j.LD ?? 0)) + j.W;
+}
+
 function shape(j: Jump, x: number, z: number, smooth = false): number {
   const rx = x - j.x,
     rz = z - j.z;
+  if (j.K !== undefined) {
+    const lat = Math.abs(-rx * j.dz + rz * j.dx);
+    const hw = j.W / 2;
+    if (lat >= hw + 1.5) return 0;
+    const edge = lat <= hw - 1 ? 1 : 1 - (lat - (hw - 1)) / 2.5;
+    const d = rx * j.dx + rz * j.dz;
+    // for normals the ramp carries on just past the lip, as on a plain kicker, so the skier leaves at the ramp's angle
+    const h = smooth && d >= 0 && d < 0.6 ? j.H + ((1.35 * j.H) / j.L) * d : megaProfile(j as Required<Jump>, d);
+    return h * Math.max(0, edge);
+  }
   let d = rx * j.dx + rz * j.dz;
   if (smooth && d >= 0 && d < 0.6) d = -1e-3;
   if (d >= 0 || d <= -j.L) return 0;

@@ -34,10 +34,14 @@ if (webgpu) args.push("--enable-unsafe-webgpu");
 // --headed: a visible window, where a headless browser offers no WebGPU adapter
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
 const res = { label, tier, phone, webgpu };
+// every console message of the page, for a run that never gets far enough to report anything else
+const consoleLines = [];
 try {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
   const page = watchErrors(await ctx.newPage());
+  page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));
+  page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
   const date = opt("date", "");
   const q = `${webgpu ? "&webgpu" : ""}${date ? `&date=2027-${date}T12:00` : ""}`;
@@ -116,7 +120,8 @@ try {
   res.hiddenGlsl = await page.evaluate(() => [...(window.__levi.renderNext?.hiddenGlsl ?? [])]);
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));
 } catch (e) {
-  res.error = String(e).slice(0, 400);
+  res.error = String(e).split("\n")[0].slice(0, 300);
+  res.console = consoleLines.filter((l) => !/^(debug|log): \[wrangler/.test(l)).slice(-25);
 } finally {
   await browser.close();
 }

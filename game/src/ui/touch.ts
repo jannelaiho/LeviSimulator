@@ -461,7 +461,7 @@ export class TouchControls {
       // equipped controls: HANDS throws (hold) and punches (tap with empty hands); HIT stays only for a punch in a
       // fight while something is in hand
       show(this.tBtn, !EQUIP_ENABLED && !!c.throw && !c.gun);
-      show(this.fBtn, EQUIP_ENABLED ? !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
+      show(this.fBtn, EQUIP_ENABLED ? foot && !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
       const skis = EQUIP_ENABLED ? parsePrompt(c.c ?? "").label : "";
       show(this.cBtn, !!skis && (c.mode === "walk" || c.mode === "ski"));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
@@ -634,7 +634,7 @@ export class TouchControls {
         e.preventDefault();
         e.stopPropagation();
         const t = e.changedTouches[0];
-        if (this.press || this.fan) return;
+        if (this.press || this.fan || this.qHeld >= 0) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
         // equipped controls: HANDS is Q. A drag in the first moments opens the fan; after that Q goes down, so
@@ -674,7 +674,10 @@ export class TouchControls {
       e.preventDefault();
       e.stopPropagation();
       b.classList.remove("dn");
-      if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", false);
+      if (page === "equip" && this.c.mode === "drive") {
+        this.qHeld = -1;
+        return void sendKey("KeyQ", false);
+      }
       if (this.qHeld >= 0 && page === "equip" && [...e.changedTouches].some((q) => q.identifier === this.qHeld)) {
         this.qHeld = -1;
         return void sendKey("KeyQ", false);

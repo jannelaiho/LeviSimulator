@@ -7,10 +7,19 @@ import { fileURLToPath } from "node:url";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const LIMIT_MS = 120000;
+// Last run's times, so the slowest tests start first and the pool does not end waiting on one long test.
+const TIMES = path.join(dir, "..", "node_modules", ".cache", "unit-times.json");
+let last = {};
+try {
+  last = JSON.parse(fs.readFileSync(TIMES, "utf8"));
+} catch {
+  // no earlier run in this checkout: name order, new tests first
+}
 const files = fs
   .readdirSync(dir)
   .filter((f) => f.endsWith("-unit.mjs"))
-  .sort();
+  .sort()
+  .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
 const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, os.availableParallelism()));
 
 const run = (f) =>
@@ -43,7 +52,14 @@ const worker = async () => {
 const t0 = Date.now();
 await Promise.all(Array.from({ length: jobs }, worker));
 const failed = results.filter((r) => r.code !== 0);
-for (const r of results) process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
+try {
+  fs.mkdirSync(path.dirname(TIMES), { recursive: true });
+  fs.writeFileSync(TIMES, JSON.stringify(Object.fromEntries(results.map((r) => [r.f, r.s]))));
+} catch (e) {
+  console.log(`unit: could not record the test times (${e.message}); next run starts them in name order`);
+}
+for (const r of [...results].sort((a, b) => (a.f < b.f ? -1 : 1)))
+  process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
 console.log(`unit: ${files.length - failed.length} of ${files.length} passed in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`);
 if (failed.length) console.log(`FAILED: ${failed.map((r) => r.f).join(" ")}`);
 process.exit(failed.length ? 1 : 0);

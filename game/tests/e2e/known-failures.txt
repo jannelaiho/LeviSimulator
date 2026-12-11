@@ -23,12 +23,6 @@ sweepfix     #341  software ^shop wheel: undefined slots on the first ring
 sweepfix     #341  software ^exception: TypeError: Cannot set properties of undefined \(setting 'smoke'\)
 sweepfix     #341  software ^watchdog: test still running after
 sweepfix     #341  software ^exception: [a-zA-Z.]+: Target crashed
-feedtags     #373  software ^C: O opens the feed at A's post$
-feedtags     #373  software ^the post shows its tag \(""\)$
-feedtags     #373  software ^B: O opens the feed at the post B is tagged in$
-feedtags     #373  software ^B sees the tag on the post$
-feedtags     #373  software ^C: A's second post so soon rings nothing
-feedtags     #373  software ^B: nor for B$
 things       #318  software ^prompt at the ATM \(""\)$
 things       #318  software ^E opens the ATM wheel$
 things       #318  software ^withdraw €200 \(−€2 fee\): money 2500 → 

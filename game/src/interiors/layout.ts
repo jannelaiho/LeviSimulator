@@ -13,7 +13,6 @@ import { arena } from "./arena";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle";
 import { clubConcept, type ClubConcept } from "../sim/clubs";
 import { CLUB_BUILDERS } from "./clubs";
-import { TUIKKU_ENABLED } from "../flags";
 import { isTuikku, tuikkuLayout } from "./tuikku";
 import { MEET_ID, meetLayout } from "./meetroom";
 
@@ -359,7 +358,7 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   const seed = hashStr(inp.id + ":" + inp.kind);
   const r = new Rand(seed);
   const sz = (lo: number, hi: number, k: number) => Math.round(Math.min(hi, Math.max(lo, inp.area > 0 ? Math.sqrt(inp.area) * k : (lo + hi) / 2)) * 2) / 2;
-  if (TUIKKU_ENABLED && inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed);
+  if (inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed);
   if (inp.id === MEET_ID) return meetLayout(inp, r, seed);
   switch (inp.kind) {
     case "bar":

@@ -18,7 +18,6 @@
  * leaderboards the Worker accepts, src/scores/boards.ts) and VOICE_ENABLED (whether the Worker relays voice).
  */
 
-export const TUIKKU_ENABLED: boolean = true;
 export const THINGS_ENABLED: boolean = true;
 export const JOIN_ENABLED: boolean = true;
 export const ROOFSTAIRS_ENABLED: boolean = true;

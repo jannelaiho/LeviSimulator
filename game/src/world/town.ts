@@ -9,7 +9,7 @@ import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
-import { ROOFSTAIRS_ENABLED, TUIKKU_ENABLED } from "../flags";
+import { ROOFSTAIRS_ENABLED } from "../flags";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 
@@ -372,11 +372,11 @@ export class Town {
     this.coreStreets = new LK.CoreStreets(f.roads);
     this.lightsRef = lights;
     for (const bd of f.buildings) {
-      if (bd.was && !(TUIKKU_ENABLED && tuikkuSink(bd.id, hf.half))) {
+      if (bd.was && !tuikkuSink(bd.id, hf.half)) {
         this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
         continue;
       }
-      const tk = TUIKKU_ENABLED ? tuikkuSink(bd.id, hf.half) : null,
+      const tk = tuikkuSink(bd.id, hf.half),
         n0 = this.chimneys.length,
         f0 = this.venueFronts.length;
       this.addBuilding(

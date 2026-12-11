@@ -20,7 +20,6 @@ import { SNOWBALL_ENABLED } from "../flags";
 import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
 import { SEASON_ENABLED } from "../flags";
-import { TUIKKU_ENABLED } from "../flags";
 import { VOICE_ENABLED } from "../flags";
 import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
@@ -392,7 +391,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Menu prices",
     how: "E at the door",
-    on: TUIKKU_ENABLED,
     at: (c) => venue(c.world, /tuikku/i),
   },
   {

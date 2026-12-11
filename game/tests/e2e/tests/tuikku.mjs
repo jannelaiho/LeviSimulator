@@ -1,5 +1,5 @@
 // Tuikkuu, the panorama restaurant, two players online: A on a desktop walks up to the door and goes in
-// SKIP unless `tuikku` is on (`VITE_FLAGS=tuikku`). Unit checks: `node tests/tuikku-unit.mjs`.
+// Unit checks: `node tests/tuikku-unit.mjs`.
 import { chromium, devices } from "playwright";
 import {
   BASE,
@@ -16,7 +16,6 @@ import {
   waitTitle,
   startNew,
   skipIntro,
-  skipFlagOff,
   worldTo,
   sleep,
 } from "../lib.mjs";
@@ -74,7 +73,7 @@ try {
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const A = watchErrors(await ctxA.newPage());
   await boot(A, { online: true });
-  if (!(await A.evaluate(() => !!window.__levi.scene.getObjectByName("tuikku")))) await skipFlagOff(browser, "tuikku");
+  check(await A.evaluate(() => !!window.__levi.scene.getObjectByName("tuikku")), "Tuikkuu is in the world");
   check(!!(await worldTo(A, 12 * 60)), "A: lunchtime in the world");
   await A.evaluate(() => (window.__levi.state.stats.money = 200));
 

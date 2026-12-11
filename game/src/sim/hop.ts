@@ -9,7 +9,7 @@ import { hotelStartBlock, HOTEL_BLOCK_TEXT, type HotelBlock } from "./hotelStart
 import { pick, toast } from "./state";
 import type { SimState } from "./types";
 
-export const HOP_COOLDOWN = 120;
+export const HOP_COOLDOWN = 15;
 
 export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "carried" | "fight" | "air" | "seated" | "race" | "cooldown";
 
@@ -78,7 +78,7 @@ export function hopStart(s: SimState): boolean {
     pick(s, [
       "Teleported. Your ears pop. The taxi drivers will never know.",
       "Teleported. A reindeer saw it happen and has decided not to talk about it.",
-      "Teleported. It takes a couple of minutes to recharge, like you.",
+      "Teleported. It takes a few seconds to recharge, like you.",
     ]),
     "info",
   );

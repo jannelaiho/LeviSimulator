@@ -58,7 +58,6 @@
     "sledhill": ["sledhill-run", "sledhill-tube", "sledhill-kids", "sledhill-flow", "sledhill-mp"],
     "ride": ["ride-basic", "ride-smart", "ride-ends", "ride-herds", "ridetch"],
     "climb": ["climb", "climb2-hop", "climb2-car", "climb2-top"],
-    "season": ["wxseason"],
     "onewheel": ["tabwheel"],
     "feed_comments": ["feedcomments", "feed"]
   },

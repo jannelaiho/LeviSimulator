@@ -35,7 +35,6 @@ import { fmtTemp } from "../weather/events";
 import { toursOf } from "../tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
-import { SEASON_ENABLED } from "../flags";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
@@ -351,7 +350,6 @@ export class SeasonWx {
     const sy = W.heightAt(this.standPos[0], this.standPos[1]);
     this.stand.position.set(this.standPos[0], sy, this.standPos[1]);
     this.stand.rotation.y = Math.atan2(sx - this.standPos[0], sz - this.standPos[1]);
-    this.stand.visible = SEASON_ENABLED;
 
     const ch = new THREE.BoxGeometry(0.6, 0.08, 1.3);
     ch.rotateX(-0.45);
@@ -438,8 +436,7 @@ export class SeasonWx {
       id: "season:rockets-buy",
       priority: PRIORITY.door - 10,
       focus: "static",
-      label: (s) =>
-        SEASON_ENABLED && this.nearStand(s) ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${rocketCount(s) ? ` (you have ${rocketCount(s)})` : ""}` : null,
+      label: (s) => (this.nearStand(s) ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${rocketCount(s) ? ` (you have ${rocketCount(s)})` : ""}` : null),
       run: (s) => this.buyRockets(s),
       at: () => this.standSpots[0] ?? null,
     });
@@ -474,7 +471,6 @@ export class SeasonWx {
       l.bulk *= 1.07;
       if (l.hatType === 0 && h(2) < 0.35) l.hatType = 2;
     }
-    if (!SEASON_ENABLED) return l;
     if (sea.xmas >= 0.6 && l.hatType === 0 && h(3) < 0.2 * sea.xmas) {
       l.hat = RED.clone();
       l.accent = WHITE.clone();
@@ -612,8 +608,8 @@ export class SeasonWx {
     const indoors = !!s.interior || s.player.mode === "inside";
     this.actors.begin();
 
-    const xm = SEASON_ENABLED ? sea.xmas : 0;
-    if (this.xmasLights) this.xmasLights.visible = !(SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0)));
+    const xm = sea.xmas;
+    if (this.xmasLights) this.xmasLights.visible = !(sea.id === "spring" || sea.id === "vappu" || (sea.id === "early" && sea.xmas === 0));
     const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
     this.trees.count = nTrees;
     this.trees.visible = this.treeLights.visible = nTrees > 0 && !indoors;
@@ -658,7 +654,7 @@ export class SeasonWx {
 
     const terrace =
       (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) ||
-      (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
+      ((sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
     this.chairs.visible = terrace && !indoors;
     if (terrace && !indoors)
       this.chairSpots.forEach(([x, z, yaw], i) => {
@@ -667,7 +663,7 @@ export class SeasonWx {
         this.actors.set(a, x, W.heightAt(x, z) + 0.35, z, yaw, "sit");
       });
 
-    const nye = SEASON_ENABLED && sea.id === "nye";
+    const nye = sea.id === "nye";
     this.updateNewYear(s, nye, now, h, indoors, viewportH, camera, dt, paused);
 
     if (indoors && !this.wasIndoors && !paused) {
@@ -677,12 +673,12 @@ export class SeasonWx {
         (line = "The bar is packed: the whole fell came in out of the blizzard. Ski boots steaming on every radiator."), this.toldKey.add("in:" + ev);
       else if (wx.kind === "cold" && !this.toldKey.has("in:" + ev))
         (line = "−30 outside: everyone is ordering glögi and hot chocolate. Your glasses fog up so hard you order from memory."), this.toldKey.add("in:" + ev);
-      else if (SEASON_ENABLED && sea.id === "vappu" && !this.toldKey.has("in:vappu"))
+      else if (sea.id === "vappu" && !this.toldKey.has("in:vappu"))
         (line = "Vappu! White student caps on every head, sima and munkki on every table, streamers in the ceiling fan."), this.toldKey.add("in:vappu");
       if (line) s.events.push({ text: line, kind: "info" });
     }
     this.wasIndoors = indoors;
-    const sunny = (wx.kind === "bluebird" && wx.k > 0.5) || (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && wx.daylight > 0.6);
+    const sunny = (wx.kind === "bluebird" && wx.k > 0.5) || ((sea.id === "spring" || sea.id === "vappu") && wx.daylight > 0.6);
     if (sunny && !indoors && h > 10 && h < 16 && !paused) {
       this.sunT += dt;
       const key = "sun:" + Math.floor(now / 1440);
@@ -958,7 +954,7 @@ export class SeasonWx {
         `Now ${fmtTemp(wx.tempC)} · wind ${Math.round(wx.windMs)} m/s`,
         `Today: ${wx.today}`,
         `Tomorrow: ${wx.tomorrow}`,
-        SEASON_ENABLED ? sea.name : "",
+        sea.name,
       ];
       const text = lines.join("|");
       if (text === b.text) continue;

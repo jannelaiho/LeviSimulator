@@ -234,8 +234,32 @@ function tapInOneTask(page) {
   return page;
 }
 
+/**
+ * While the pointer is locked on the canvas the browser sends every mouse event to the canvas, so Playwright finds
+ * the canvas on top of any button it aims at and waits out its timeout. A player presses Esc before clicking a
+ * button; page.click by selector does the same.
+ */
+function releasePointerForClicks(page) {
+  if (page.__releasePointer) return page;
+  page.__releasePointer = true;
+  const real = page.click.bind(page);
+  page.click = async (selector, options) => {
+    const freed = await page
+      .evaluate(() => {
+        if (!document.pointerLockElement) return false;
+        document.exitPointerLock();
+        return true;
+      })
+      .catch(() => false);
+    if (freed) await page.waitForFunction(() => !document.pointerLockElement, null, { timeout: 5000 }).catch(() => {});
+    return real(selector, options);
+  };
+  return page;
+}
+
 export function watchErrors(page) {
   tapInOneTask(page);
+  releasePointerForClicks(page);
   page.errors = [];
   page.on("console", (m) => {
     if (m.type() === "error") page.errors.push(m.text());

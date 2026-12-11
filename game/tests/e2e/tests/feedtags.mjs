@@ -107,11 +107,13 @@ try {
   const cLine = await until(C, (n) => window.__leviNotif.log.some((t) => t === `${n} posted a photo`), nA, 15000);
   console.log("C banners", await banners(C));
   check(!!cLine, `C (not tagged): the plain line "${nA} posted a photo"`);
-  await shot(C, "C_plain_line");
+  // O opens the post only while its banner shows: press it before a screenshot, which a slow machine can take
+  // longer to draw than the banner stays up
   await until(C, () => document.querySelector(".nt-ban.show"), null, 5000);
   await C.keyboard.press("KeyO");
   const cOpen = await until(C, (id) => window.__levi.phone.app === "feed" && !!document.querySelector(`.fg-post.fg-hi[data-id="${id}"]`), a1, 15000);
   check(!!cOpen, "C: O opens the feed at A's post");
+  await shot(C, "C_feed_at_post");
   const tagLine = await C.evaluate((id) => document.querySelector(`.fg-post[data-id="${id}"] .fg-tags`)?.textContent ?? "", a1);
   check(tagLine === `with ${nB}`, `the post shows its tag ("${tagLine}")`);
   await C.evaluate(() => window.__levi.phone.close());
@@ -124,7 +126,6 @@ try {
   check(!!bLine && bShown[bLines0] === `${nA} tagged you in a photo`, `B: the first line names A ("${bShown[bLines0]}")`);
   check(!(await B.evaluate(() => window.__leviNotif.queue.has("feed.post"))), "B: the plain line about C's post is dropped, not stacked");
   await until(B, () => document.querySelector(".nt-ban.show"), null, 5000);
-  await shot(B, "B_tag_line");
   await B.keyboard.press("KeyO");
   const bOpen = await until(B, (id) => window.__levi.phone.app === "feed" && !!document.querySelector(`.fg-post.fg-hi[data-id="${id}"]`), a1, 15000);
   check(!!bOpen, "B: O opens the feed at the post B is tagged in");

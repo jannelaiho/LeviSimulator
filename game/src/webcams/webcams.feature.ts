@@ -26,6 +26,7 @@ export default defineFeature(
         rig: ctx.rig,
         heightAt: (x, z) => ctx.world.heightAt(x, z),
         state: ctx.state,
+        commands: ctx.commands,
         leaveTitle: () => title.hide(),
         backToTitle: () => {
           title.show();

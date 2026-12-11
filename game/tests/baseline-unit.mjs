@@ -36,6 +36,16 @@ const sf = r(
   log("FAIL wave", "SOME FAILED"),
 );
 ok(sf.result === "fail" && sf.fails[0] === "wave", "failed in the pool and skipped alone is a failure, with the pool's checks");
+const sk = r(
+  "x",
+  [
+    { rc: 124, seconds: 3, tries: 1 },
+    { rc: 0, seconds: 3, tries: 2 },
+  ],
+  log("SKIP no relay"),
+  log("PASS a"),
+);
+ok(sk.result === "crash" && sk.tail.includes("PASS a"), "killed in the pool with no FAIL line and skipped alone is a crash");
 ok(r("x", undefined, "").result === "not-run", "a test with no run is not-run");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-unit-"));

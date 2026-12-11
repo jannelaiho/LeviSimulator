@@ -52,12 +52,15 @@ export function testResult(entries, test, runs, log, try1) {
   else if (out.fails.length > 0 || ran.includes("SOME FAILED")) out.result = "fail";
   else if (rc !== 0) out.result = "crash";
   // failed in the pool and skipped alone: the skip does not cancel the failure
-  else if (ran.some((l) => l.startsWith("SKIP ")) && out.tries === 2) Object.assign(out, { result: "fail", fails: failLines(try1) });
-  else if (ran.some((l) => l.startsWith("SKIP "))) out.result = "skip";
+  // (a pool run killed with no FAIL line was a crash)
+  else if (ran.some((l) => l.startsWith("SKIP ")) && out.tries === 2) {
+    const fails = failLines(try1);
+    Object.assign(out, fails.length > 0 ? { result: "fail", fails } : { result: "crash", tail: try1.split("\n").slice(-12).join("\n") });
+  } else if (ran.some((l) => l.startsWith("SKIP "))) out.result = "skip";
   else if (!ran.includes("ALL OK") || !ran.some((l) => l.startsWith("PASS "))) out.result = "no-verdict";
   else out.result = out.tries === 2 ? "flaky" : "pass";
   if (out.result === "flaky") out.firstFails = failLines(try1);
-  if (out.result === "crash" || out.result === "no-verdict") out.tail = log.split("\n").slice(-12).join("\n");
+  if ((out.result === "crash" && !out.tail) || out.result === "no-verdict") out.tail = log.split("\n").slice(-12).join("\n");
   return out;
 }
 

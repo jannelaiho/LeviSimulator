@@ -44,7 +44,7 @@ ok(hopBlock(st((s) => (s.player.mode = "drive"))) === "vehicle", "driving: refus
 ok(hopBlock(st((s) => (s.player.mode = "lift"))) === "vehicle", "on a lift: refused");
 ok(hopBlock(st((s) => setCarried(s, { itemId: 5, label: "Fizzer pair" }))) === null, "carrying stolen skis: allowed");
 ok(hopBlock(st((s) => (driveOf(s).skis = { itemId: 6, label: "Atomik pair" }))) === null, "wearing stolen skis: allowed");
-ok(hopBlock(st((s) => (driveOf(s).chaser = { phase: "chase" }))) === "chased", "the skis' owner chasing you: refused");
+ok(hopBlock(st((s) => (driveOf(s).chaser = { x: 0, z: 0, t: 1, itemId: 5, shout: "" }))) === "chased", "the skis' owner chasing you: refused");
 ok(hopBlock(st((s) => (s.ice = { swim: { t: 4 }, rescue: null }))) === "ice", "in an ice hole: refused");
 ok(
   hopBlock(

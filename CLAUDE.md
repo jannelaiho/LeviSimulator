@@ -79,8 +79,9 @@ Things to know before changing code:
    including work asked for in a chat message and work that never becomes a pull request (a release, a plan):
    search for an open one first, otherwise file it yourself without being asked, assign it so the board shows it
    as In Progress, and close it with the pull request (`Closes #N`) or a comment naming the result. Never open a
-   pull request without a linked issue; Dependabot's pull requests are the exception. Every issue you file has a type (Bug, Feature or Task) and one
-   `priority: urgent|high|medium|low` label: create it with `tools/create_issue.sh`, which requires both.
+   pull request without a linked issue; Dependabot's pull requests are the exception. Every issue you file has a type (Bug, Feature or Task) and a
+   Priority (urgent, high, medium or low): create it with `tools/create_issue.sh`, which requires both and sets the
+   issue's Priority field (not a label; change it later with `tools/set_priority.sh`).
    Before starting, fetch the canonical repository's `main`: use `origin` when it points to this repository, or
    `upstream` when `origin` points to your fork. Create the task branch from that remote's latest `main`, not a
    potentially stale local `main`; rebase an existing task branch onto that latest commit before making changes.

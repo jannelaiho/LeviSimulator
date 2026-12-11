@@ -25,6 +25,7 @@ expect_no_confirmation() {
 
 expect_no_confirmation tools/pr-assets.sh feature branch screenshot.png
 expect_no_confirmation tools/create_issue.sh --type Task --priority low --title task
+expect_no_confirmation tools/set_priority.sh 1 low
 expect_no_confirmation tools/open-pr.sh --repo owner/repo --issue 1 --title title --body-file body.md
 expect_no_confirmation tools/update-pr.sh 1 --repo owner/repo --push
 expect_no_confirmation tools/review-pr.sh post 1 --review-file review.json

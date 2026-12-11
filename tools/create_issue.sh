@@ -9,7 +9,7 @@ Usage:
   tools/create_issue.sh --confirm --type Bug|Feature|Task --priority urgent|high|medium|low --title TITLE
                         [--body TEXT | --body-file PATH] [--project OWNER/NUMBER]
 
---priority adds the matching "priority: ..." label; a workflow copies it into the issue's Priority field.
+--priority sets the issue's Priority field (tools/set_priority.sh), which the project board shows.
 
 --project adds the issue to that GitHub Project; its configured workflows manage Status.
 EOF
@@ -113,12 +113,13 @@ fi
 
 if [[ -n "$body_file" ]]; then
   issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" \
-    -f "labels[]=priority: $priority" -F body=@"$body_file" --jq .html_url)
+    -F body=@"$body_file" --jq .html_url)
 else
   issue_url=$(gh api 'repos/{owner}/{repo}/issues' -f title="$title" -f type="$issue_type" \
-    -f "labels[]=priority: $priority" -f body="$body" --jq .html_url)
+    -f body="$body" --jq .html_url)
 fi
 
+"$repo_root/tools/set_priority.sh" --confirm "${issue_url##*/}" "$priority" >/dev/null
 printf 'Created %s issue with %s priority: %s\n' "$issue_type" "$priority" "$issue_url"
 
 if [[ -n "$project" ]]; then

@@ -1,4 +1,5 @@
 // Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
+import { cohortOf, cleanData, parseEvents, newSteps } from "../src/telemetry/engage.ts";
 import { lenBucket, emptyAgg, mergeAgg, applyReport, onlineTotal, hourKey, hourStart, dayKey, MAP_CAP, ROOM_STALE_MS, LEN_LABELS } from "../worker/statsAgg.ts";
 
 let bad = 0;
@@ -55,6 +56,22 @@ ok(cur.hk === "2026120622" && cur.h.n === 1 && cur.h.pk === 1, "new hour starts 
 
 const rooms = { a: [2, 0], b: [3, ROOM_STALE_MS + 10] };
 ok(onlineTotal(rooms, ROOM_STALE_MS + 20) === 3 && !("a" in rooms), "rooms silent for 15 min no longer count");
+
+// engagement counters
+ok(cohortOf(null, "2026-12-11") === "new", "no stored day -> new");
+ok(cohortOf("2026-12-11", "2026-12-11") === "d0" && cohortOf("2026-12-12", "2026-12-11") === "d0", "same day (or clock went back) -> d0");
+ok(cohortOf("2026-12-10", "2026-12-11") === "d1" && cohortOf("2026-12-31", "2027-01-01") === "d1", "next day, also over a year end -> d1");
+ok(cohortOf("2026-12-01", "2026-12-04") === "d2" && cohortOf("2026-12-01", "2026-12-08") === "d7", "2-6 days -> d2, 7+ -> d7");
+ok(
+  cleanData("junk", "2026-12-11").first === "2026-12-11" && cleanData({ first: "2026-02-31x", steps: ["ski", "bad", "ski"] }, "2026-12-11").steps.length === 1,
+  "stored data is cleaned",
+);
+ok(parseEvents({ e: ["v:new", "s:ski", "s:ski", "x:evil", 5, "v:d1", "s:lift", "s:drink"] }).length === 4, "only known names, deduped, at most 4");
+ok(parseEvents(null).length === 0 && parseEvents({ e: "v:new" }).length === 0, "bad bodies give nothing");
+const ed = { first: "2026-12-11", steps: [] };
+const pr = { skied: 10, lift: true, inside: false, drinks: 0, drive: false, crashed: false, played: 301 };
+ok(newSteps(ed, pr).join() === "lift,min5", "new steps reported");
+ok(newSteps(ed, pr).length === 0, "a step is reported once");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

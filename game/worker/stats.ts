@@ -35,6 +35,7 @@ import {
   type Report,
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
+import { parseEvents } from "../src/telemetry/engage";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
@@ -265,6 +266,30 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
     capMonth: Math.min(Number(env.VOICE_MONTH_GB) > 0 ? Number(env.VOICE_MONTH_GB) : VOICE_MONTH_GB, 950) * 1e9,
     capDay: Math.min(Number(env.VOICE_DAY_GB) > 0 ? Number(env.VOICE_DAY_GB) : VOICE_DAY_GB, 950) * 1e9,
   });
+}
+
+/**
+ * POST /api/ev {"e":[names]}: the client's anonymous first-step and return counters (src/telemetry/engage.ts). Only
+ * fixed names are kept, so the body can't carry anything else; it joins the ledger as feature counts under the
+ * report room "ev", which holds no players. Always answers 204 so the page never sees a difference when stats are off.
+ */
+export async function statsEvent(req: Request, env: StatsEnv): Promise<Response> {
+  const done = new Response(null, { status: 204 });
+  if (!env.STATS_KEY || req.method !== "POST") return done;
+  try {
+    const len = Number(req.headers.get("content-length") ?? 0);
+    if (len > 512) return done;
+    const keys = parseEvents(JSON.parse(await req.text()));
+    if (!keys.length) return done;
+    const f: Record<string, number> = {};
+    for (const k of keys) f[k] = 1;
+    const r: Report = { room: "ev", on: 0, pk: 0, a: { f } };
+    const res = await env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM)).fetch("https://stats/stats-add", { method: "POST", body: JSON.stringify(r) });
+    void res.body?.cancel().catch(() => {});
+  } catch {
+    /* counters never matter to play */
+  }
+  return done;
 }
 
 const BASE_HEADERS: Record<string, string> = {

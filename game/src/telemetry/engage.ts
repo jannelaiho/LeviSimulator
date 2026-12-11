@@ -1,0 +1,81 @@
+/**
+ * Anonymous engagement counters: which first steps a browser reaches and how long after its first visit it returns.
+ * The browser keeps its own first-visit day and the steps it has reached in localStorage and sends only fixed event
+ * names (below) to POST /api/ev, which adds them to the owner stats ledger (worker/stats.ts). No id, name, address
+ * or timestamp is sent, so a counter can't be tied to a person. Plain TS with no DOM: the Node test loads it.
+ */
+
+/** first-time milestones, each counted once per browser */
+export const STEPS = ["ski", "lift", "inside", "drink", "drive", "crash", "min5", "min15"] as const;
+export type Step = (typeof STEPS)[number];
+
+/** visit cohorts, one counted per page load */
+export const COHORTS = ["new", "d0", "d1", "d2", "d7"] as const;
+export type Cohort = (typeof COHORTS)[number];
+
+export const EVENT_KEYS: readonly string[] = [...COHORTS.map((c) => `v:${c}`), ...STEPS.map((s) => `s:${s}`)];
+export const EVENT_MAX = 4;
+
+export interface EngageData {
+  /** first visit, local date YYYY-MM-DD */
+  first: string;
+  steps: string[];
+}
+
+const DAY_MS = 86_400_000;
+const dayNum = (ymd: string): number => Date.parse(ymd + "T00:00:00Z") / DAY_MS;
+
+/** which cohort a page load belongs to. `fresh` = nothing stored yet. */
+export function cohortOf(first: string | null, today: string): Cohort {
+  if (!first) return "new";
+  const d = Math.round(dayNum(today) - dayNum(first));
+  if (!(d > 0)) return "d0";
+  return d === 1 ? "d1" : d < 7 ? "d2" : "d7";
+}
+
+export function cleanData(v: unknown, today: string): EngageData {
+  const o = (v && typeof v === "object" ? v : {}) as Partial<EngageData>;
+  const first = typeof o.first === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.first) && Number.isFinite(dayNum(o.first)) ? o.first : today;
+  const steps = Array.isArray(o.steps) ? o.steps.filter((s): s is string => (STEPS as readonly string[]).includes(s as string)) : [];
+  return { first, steps: [...new Set(steps)] };
+}
+
+/** worker side: keep only known event names, at most EVENT_MAX of them */
+export function parseEvents(body: unknown): string[] {
+  const e = (body as { e?: unknown } | null)?.e;
+  if (!Array.isArray(e)) return [];
+  return [...new Set(e.filter((k): k is string => typeof k === "string" && EVENT_KEYS.includes(k)))].slice(0, EVENT_MAX);
+}
+
+/** What the player has done so far this page load; one object reused by the caller. */
+export interface Progress {
+  skied: number;
+  lift: boolean;
+  inside: boolean;
+  drinks: number;
+  drive: boolean;
+  crashed: boolean;
+  played: number;
+}
+
+const SKI_M = 50;
+
+/** the steps `p` has reached that `data` has not recorded yet; records them */
+export function newSteps(data: EngageData, p: Progress): Step[] {
+  const out: Step[] = [];
+  const hit = (s: Step, ok: boolean): void => {
+    if (ok && !data.steps.includes(s)) {
+      data.steps.push(s);
+      out.push(s);
+    }
+  };
+  hit("ski", p.skied >= SKI_M);
+  hit("lift", p.lift);
+  hit("inside", p.inside);
+  hit("drink", p.drinks > 0);
+  hit("drive", p.drive);
+  hit("crash", p.crashed);
+  hit("min5", p.played >= 300);
+  hit("min15", p.played >= 900);
+  return out;
+}

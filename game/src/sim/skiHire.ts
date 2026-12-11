@@ -14,6 +14,7 @@ import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
+import { SKIS_KEY } from "./keyNames";
 
 export type SkiKind = "downhill" | "classic" | "skate";
 export type SkiHireCommand = { type: "skiHire"; a: "reissue" } | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number } | SkiStashCommand;
@@ -80,7 +81,11 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
     if (st.money < REISSUE_FEE) return toast(s, `A fresh pair is €${REISSUE_FEE}. Your wallet says no.`, "bad");
     st.money -= REISSUE_FEE;
     give(s, st.skiRental);
-    return toast(s, `"Lost them? Happens every day." A fresh pair of ${SKI_LABEL[st.skiRental]}, same contract, €${REISSUE_FEE}. Q to put them on.`, "good");
+    return toast(
+      s,
+      `"Lost them? Happens every day." A fresh pair of ${SKI_LABEL[st.skiRental]}, same contract, €${REISSUE_FEE}. ${SKIS_KEY} to put them on.`,
+      "good",
+    );
   }
   const q = deliveryQuote(s, c.kind, c.pass, c.fee);
   if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier sighs, zips the bag shut and leaves.`, "bad");
@@ -98,7 +103,7 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
     st.hasLiftPass = true;
     bits.push("a lift pass");
   }
-  toast(s, `SkiBuddy: ${bits.length ? bits.join(" + ") : "a hug"} delivered. €${q.total} (incl. €${q.fee} delivery). Q to put them on.`, "good");
+  toast(s, `SkiBuddy: ${bits.length ? bits.join(" + ") : "a hug"} delivered. €${q.total} (incl. €${q.fee} delivery). ${SKIS_KEY} to put them on.`, "good");
 }
 
 function give(s: SimState, kind: SkiKind): void {

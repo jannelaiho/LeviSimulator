@@ -20,6 +20,7 @@
 import type { SimState } from "./types";
 import type { StolenSkis } from "./driveTypes";
 import { toast } from "./state";
+import { SKIS_KEY } from "./keyNames";
 
 export interface SkiStash {
   x: number;
@@ -118,7 +119,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     }
     putOn(s, rec);
     setStash(s, null);
-    return toast(s, `${rec.rack ? "Out of the rack" : "Pulled out of the snow"}: ${stashName(rec)} ${whereTo(s)}. Q to put them on.`, "good");
+    return toast(s, `${rec.rack ? "Out of the rack" : "Pulled out of the snow"}: ${stashName(rec)} ${whereTo(s)}. ${SKIS_KEY} to put them on.`, "good");
   }
   if (rec.stolen) return toast(s, `"Those aren't ours." The clerk won't fetch ${rec.stolen.label} for you. Go get them yourself.`, "bad");
   if (s.stats.hasSkis) return toast(s, "You already carry a pair. Get the other one yourself.", "info");
@@ -128,7 +129,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
   setStash(s, null);
   toast(
     s,
-    `"Left them somewhere? Happens every day." A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. Q to put them on.`,
+    `"Left them somewhere? Happens every day." A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. ${SKIS_KEY} to put them on.`,
     "good",
   );
 }

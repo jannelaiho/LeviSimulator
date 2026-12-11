@@ -64,6 +64,11 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
     if (!c.hand || c.hand.sips <= 0) return "glass";
     return c.smoke && nextDrag ? "drag" : "sip";
   };
+  /** a swing lands only on foot, on skis or in a room where a fight is allowed (never on the lift) */
+  const swingHere = (s: SimState): boolean => {
+    const m = s.player.mode;
+    return (m === "walk" || m === "ski" || m === "inside") && p.fightOk(s);
+  };
   const punchReady = (): boolean => pressedAt - emptiedAt >= PUNCH_AFTER_EMPTY_S;
 
   const item: ContextAction = {
@@ -79,7 +84,7 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
         case "snowball":
           return "Throw the snowball";
         case "weapon":
-          return `Swing the ${p.weaponName(k.id!)}`;
+          return swingHere(s) ? `Swing the ${p.weaponName(k.id!)}` : null;
         case "drink": {
           const u = drinkUse(s);
           if (u === "glass") return "Put the empty glass down";
@@ -147,11 +152,7 @@ export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
     },
   };
 
-  const fistsHere = (s: SimState): boolean => {
-    const m = s.player.mode;
-    if (m !== "walk" && m !== "ski" && m !== "inside") return false;
-    return held(s).kind === "empty" && p.fightOk(s);
-  };
+  const fistsHere = (s: SimState): boolean => held(s).kind === "empty" && swingHere(s);
   const fists: ContextAction = {
     id: "use:fists",
     key: "Q",

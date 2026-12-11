@@ -160,6 +160,10 @@ try {
   hold(s);
   ok(log.join() === "wind,throw", "a weapon: a hold throws it");
 
+  s.player.mode = "lift";
+  ok(top(s) !== "use:item", "a weapon on the lift: Q offers no swing");
+  s.player.mode = "walk";
+
   s.crime.weapon = { id: "pistol", dur: 1 };
   ok(top(s) === "use:gun", "a gun takes Q");
   reset();

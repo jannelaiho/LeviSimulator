@@ -1,14 +1,13 @@
 // Real Levi is a gentle fell: most red runs average 10–13°. The fell above the village is drawn taller so the runs
 // feel steep enough to be fun. The map does not move, and nothing below FELL_FOOT changes, so the village, the
 // lakes and everything placed around them stay exactly where they were.
-import { STEEPER_FELL_ENABLED } from "../flags";
 
 /** Survey elevation (m) below which the ground is drawn as surveyed: above the village, the lakes and the lift bottoms. */
 export const FELL_FOOT = 240;
 /** Height band (m) above FELL_FOOT over which the stretch eases in, so no crease shows where it starts. */
 const EASE = 60;
 /** How much steeper the fell is drawn above FELL_FOOT + EASE than the survey says. */
-export const FELL_STRETCH = STEEPER_FELL_ENABLED ? 1.2 : 1;
+export const FELL_STRETCH = 1.2;
 
 const K = FELL_STRETCH - 1;
 /** Game height of FELL_FOOT + EASE, where the full stretch starts. */

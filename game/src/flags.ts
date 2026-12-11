@@ -48,8 +48,6 @@ export const WEATHER_EVENTS_ENABLED: boolean = true;
 export const SEASON_ENABLED: boolean = true;
 /** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
 export const EQUIP_ENABLED: boolean = false;
-/** The fell above the village drawn 1.2 times steeper than surveyed, with faster skiing at speed (src/world/fell.ts). */
-export const STEEPER_FELL_ENABLED: boolean = true;
 /** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
 export const FEED_COMMENTS_ENABLED: boolean = true;
 /** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */

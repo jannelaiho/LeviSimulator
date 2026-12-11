@@ -31,17 +31,6 @@ export { fellY, surveyM, FELL_STRETCH, FELL_FOOT } from "./src/world/fell.ts";
   platform: "node",
   write: false,
   logLevel: "silent",
-  plugins: [
-    {
-      name: "steeper-on",
-      setup(b) {
-        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-          contents: readFileSync(a.path, "utf8").replace(/STEEPER_FELL_ENABLED: boolean = false/, "STEEPER_FELL_ENABLED: boolean = true"),
-          loader: "ts",
-        }));
-      },
-    },
-  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 

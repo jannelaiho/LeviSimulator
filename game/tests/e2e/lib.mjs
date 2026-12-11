@@ -198,7 +198,43 @@ export async function untilNode(pred, timeout = 15000, every = 100) {
   }
 }
 
+/** Keys the in-page tap may send; the rest (KeyT needs a trusted event, chords, text fields) use Playwright's own press. */
+const TAPPABLE = /^(Key[A-SU-Z]|Digit\d|Space|Tab|Escape|Enter|Arrow(Up|Down|Left|Right)|Backquote)$/;
+const KEY_NAMES = { Space: " ", Tab: "Tab", Escape: "Escape", Enter: "Enter" };
+
+/**
+ * Makes a plain page.keyboard.press a tap that cannot be stretched into a hold. Playwright sends the key down, waits
+ * for the page to answer it, and only then sends the key up, so on a slow software-WebGL frame the page sees a
+ * press that lasted a whole frame and the game rightly reads a hold. Sending both events in one task keeps the
+ * press short however slow the frame is.
+ */
+function tapInOneTask(page) {
+  if (page.__tapInOneTask) return page;
+  page.__tapInOneTask = true;
+  const real = page.keyboard.press.bind(page.keyboard);
+  page.keyboard.press = async (key, options) => {
+    if (options?.delay || !TAPPABLE.test(key)) return real(key, options);
+    const sent = await page
+      .evaluate(
+        ([code, name]) => {
+          const a = document.activeElement;
+          if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false;
+          const k = /^Key/.test(code) ? code.slice(3).toLowerCase() : /^Digit/.test(code) ? code.slice(5) : name;
+          const init = { code, key: k, bubbles: true, cancelable: true, composed: true };
+          (a ?? document.body).dispatchEvent(new KeyboardEvent("keydown", init));
+          (a ?? document.body).dispatchEvent(new KeyboardEvent("keyup", init));
+          return true;
+        },
+        [key, KEY_NAMES[key] ?? key],
+      )
+      .catch(() => false);
+    if (!sent) return real(key, options);
+  };
+  return page;
+}
+
 export function watchErrors(page) {
+  tapInOneTask(page);
   page.errors = [];
   page.on("console", (m) => {
     if (m.type() === "error") page.errors.push(m.text());

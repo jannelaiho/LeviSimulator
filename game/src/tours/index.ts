@@ -34,7 +34,7 @@ import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
-import { CONTEXT_HINTS_ENABLED, EQUIP_ENABLED } from "../flags";
+import { EQUIP_ENABLED } from "../flags";
 import { inHand, type Equipped } from "../sim/equipped";
 import {
   AURORA_GUIDE,
@@ -587,8 +587,7 @@ export class ToursGlue {
         if (a?.kind !== "husky" || a.run.phase === "off") return null;
         // equipped controls: on the runners Q uses what you hold; with empty hands it stays idle (no punching)
         if (EQUIP_ENABLED && inHand(s, null, HINT_EQ).kind !== "empty") return null;
-        if (TOUCH || CONTEXT_HINTS_ENABLED || a.run.phase === "finish" || a.age > 22) return "";
-        return "<b>A</b>/<b>D</b> lean · <b>S</b> brake · <b>W</b> kick · <b>Shift</b> run behind";
+        return "";
       },
       run: () => {},
     });

@@ -38,7 +38,6 @@ import { Minimap } from "./ui/minimap";
 import { BigMap } from "./maps/bigMap";
 import { MiniMap } from "./maps/miniMap";
 import { MAPREWORK_ENABLED } from "./flags";
-import { CONTEXT_HINTS_ENABLED } from "./flags";
 import { EventSystem } from "./events";
 import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
@@ -1183,7 +1182,7 @@ async function main(): Promise<void> {
     const cPrompt = EQUIP_ENABLED && !sideDrivingGuide ? promptFor("C", state) : "";
     const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
-    if (p.mode === "lift" && (!CONTEXT_HINTS_ENABLED || TOUCH)) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
+    if (p.mode === "lift" && TOUCH) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return parts.filter(Boolean).join(" · ");
     promptAll = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";

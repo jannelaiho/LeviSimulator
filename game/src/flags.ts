@@ -27,7 +27,6 @@ export const ROOFSTAIRS_ENABLED: boolean = true;
 export const ONEWHEEL_ENABLED: boolean = true;
 export const MAPREWORK_ENABLED: boolean = true;
 
-export const CONTEXT_HINTS_ENABLED: boolean = true;
 export const VOICE_ENABLED: boolean = true;
 export const LOOT_ENABLED: boolean = true;
 export const ACHIEVEMENTS_ENABLED: boolean = true;

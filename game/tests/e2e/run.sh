@@ -104,7 +104,6 @@ things         low  things.mjs
 spots          low  spots.mjs
 skirob         low  skirob.mjs
 xc-collision   low  xc-collision.mjs
-equipment      low  equipment.mjs
 timescale      low  timescale.mjs
 tabwheel       low  tabwheel.mjs
 marks          low  marks.mjs

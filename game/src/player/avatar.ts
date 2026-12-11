@@ -42,6 +42,8 @@ import { benchPose } from "./sit";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
+import { TRICK_GRABS_ENABLED } from "../flags";
+import type { GrabKind } from "../sim/tricks";
 
 const NUM_KEYS = [
   "rootPitch",
@@ -141,6 +143,8 @@ export class Avatar {
   private bathing = false;
   private lean = 0;
   private tuckAmt = 0;
+  /** 0..1 how far the hands have reached the skis for a grab */
+  private grabAmt = 0;
   private drawYaw = 0;
   private prevMode = "";
   private equipmentT = 1;
@@ -327,6 +331,10 @@ export class Avatar {
       else skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);
+      if (TRICK_GRABS_ENABLED) {
+        this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
+        if (this.grabAmt > 0.01 && !this.board) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
+      }
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 12;
     } else if (mode === "crashed") {
@@ -608,6 +616,39 @@ export function airPose(t: Pose, airTime: number, time: number): void {
     t.shR += Math.sin(time * 4.2 + Math.PI) * 0.45 * big;
     t.armOutL += 0.35 * big;
     t.armOutR += 0.35 * big;
+  }
+}
+
+/** Knees pulled up to the chest and a hand (or both) on the skis, blended in by g 0..1. */
+export function grabPose(t: Pose, g: number, kind: GrabKind): void {
+  t.hipL += 0.9 * g;
+  t.hipR += 0.9 * g;
+  t.kneeL += 1.1 * g;
+  t.kneeR += 1.1 * g;
+  t.crouch += 0.1 * g;
+  t.torsoPitch += 0.45 * g;
+  t.headPitch -= 0.2 * g;
+  if (kind === "mute") reachArm(t, g, true, 0.95, 0.35, 0.15);
+  else if (kind === "japan") {
+    reachArm(t, g, false, 1.05, -0.1, 0.25);
+    t.torsoRoll += 0.25 * g;
+    t.legOutL += 0.15 * g;
+  } else if (kind === "safety") reachArm(t, g, false, 0.25, 0.45, 0.05);
+  else {
+    reachArm(t, g, true, 0.85, 0.3, 0.1);
+    reachArm(t, g, false, 0.85, 0.3, 0.1);
+  }
+}
+
+function reachArm(t: Pose, g: number, left: boolean, sh: number, out: number, elbow: number): void {
+  if (left) {
+    t.shL += (sh - t.shL) * g;
+    t.armOutL += (out - t.armOutL) * g;
+    t.elbowL += (elbow - t.elbowL) * g;
+  } else {
+    t.shR += (sh - t.shR) * g;
+    t.armOutR += (out - t.armOutR) * g;
+    t.elbowR += (elbow - t.elbowR) * g;
   }
 }
 

@@ -1,11 +1,13 @@
 /**
- * Air tricks: flips (W front / S back) and spins (A / D) while airborne, on skis or on foot.
+ * Air tricks: flips (W front / S back) and spins (A / D) while airborne, on skis or on foot, and on skis grabs
+ * (Space held in the air: the touch JUMP button is the same key).
  * Plain TS over SimState. The renderer reads p.trick.flip / p.trick.spin to rotate the avatar.
  *
  * A key held at take-off doesn't count until it's released once (so tucking off a lip doesn't
  * auto-flip you). Rotation builds up while the key is held; when released it keeps a little momentum
  * and is gently pulled to the nearest clean landing angle. Land within ~40° of upright, or else.
  */
+import { TRICK_GRABS_ENABLED } from "../flags";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimInput, SimState } from "./types";
 
@@ -21,7 +23,22 @@ export interface TrickState {
   armR: boolean;
   holdF?: number;
   holdR?: number;
+  /** Space must be released once after take-off before it grabs (so the take-off's own jump key doesn't) */
+  armG?: boolean;
+  holdG?: number;
+  /** seconds of the grab held so far this air (the renderer blends the grab pose in while `grabbing`) */
+  grab?: number;
+  grabbing?: boolean;
+  grabKind?: GrabKind;
 }
+
+export type GrabKind = "mute" | "japan" | "safety" | "truck";
+const GRAB_NAMES: Record<GrabKind, string> = { mute: "Mute grab", japan: "Japan grab", safety: "Safety grab", truck: "Truck driver" };
+/** seconds Space is held in the air before the hands reach the skis */
+export const GRAB_HOLD = 0.12;
+/** a grab held at least this long (s) scores; one held from GRAB_TWEAK is "tweaked" */
+export const GRAB_MIN = 0.3;
+export const GRAB_TWEAK = 1.1;
 
 /** Seconds a key must be held in the air before it starts a flip / spin. */
 const HOLD = 0.22;
@@ -37,7 +54,9 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (!t.armF && Math.abs(inp.forward) < 0.1) t.armF = true;
   if (!t.armR && Math.abs(inp.right) < 0.1) t.armR = true;
   const drunk = s.stats.intox / 100;
-  const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35);
+  if (TRICK_GRABS_ENABLED && onSkis) grabAir(t, inp, dt, p);
+  // both hands on the skis leave less to throw a rotation with
+  const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35) * (t.grabbing ? 0.65 : 1);
   t.holdF = t.armF && Math.abs(inp.forward) > 0.1 ? (t.holdF ?? 0) + dt : 0;
   t.holdR = t.armR && Math.abs(inp.right) > 0.1 ? (t.holdR ?? 0) + dt : 0;
   const f = t.holdF >= HOLD ? inp.forward : 0;
@@ -54,11 +73,35 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (Math.abs(r) <= 0.1) t.spin += (Math.round(t.spin / Math.PI) * Math.PI - t.spin) * (1 - Math.exp(-5 * dt));
 }
 
+function grabAir(t: TrickState, inp: SimInput, dt: number, p: SimState["player"]): void {
+  const held = !!inp.jumpHeld;
+  if (t.armG === undefined) t.armG = !held;
+  else if (!t.armG && !held) t.armG = true;
+  t.holdG = t.armG && held ? (t.holdG ?? 0) + dt : 0;
+  const was = !!t.grabbing;
+  t.grabbing = t.holdG >= GRAB_HOLD;
+  if (!t.grabbing) return;
+  // the hold is the grab's, not a jump to charge for the landing
+  p.jumpCharge = undefined;
+  if (!was) {
+    const flipping = Math.abs(t.fv) > 2,
+      spinning = Math.abs(t.sv) > 2;
+    // a fresh grab in the same air keeps the name of the first one
+    t.grabKind ??= flipping && spinning ? "truck" : spinning ? "japan" : flipping ? "safety" : "mute";
+  }
+  t.grab = (t.grab ?? 0) + dt;
+}
+
 export function trickLand(s: SimState, onSkis: boolean): string | null {
   const p = s.player;
   const t = p.trick;
   p.trick = null;
   if (!t) return null;
+  if (t.grabbing)
+    return pick(s, [
+      "You landed still holding your skis. Your skis were not ready to land. YARD SALE!",
+      "Never stopped grabbing. Grabbed the snow with your face instead.",
+    ]);
   const flipRes = t.flip - Math.round(t.flip / TAU) * TAU;
   const spinRes = t.spin - Math.round(t.spin / Math.PI) * Math.PI;
   const flips = Math.round(Math.abs(t.flip) / TAU);
@@ -73,17 +116,25 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   }
   if (Math.abs(spinRes) > spinTol)
     return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
-  if (!tried || (flips === 0 && halfSpins === 0)) return null;
+  const grab = (t.grab ?? 0) >= GRAB_MIN && t.grabKind ? t.grab! : 0;
+  if (!grab && (!tried || (flips === 0 && halfSpins === 0))) return null;
 
   const drunk = s.stats.intox / 100;
-  const name = trickName(flips, Math.sign(t.flip), halfSpins);
-  const fun = (flips * 7 + halfSpins * 2.5 + (flips && halfSpins ? 4 : 0)) * (onSkis ? 1 : 0.7) * (1 + drunk);
+  const spun = tried && (flips > 0 || halfSpins > 0);
+  const grabName = grab ? (grab >= GRAB_TWEAK ? `tweaked ${GRAB_NAMES[t.grabKind!].toLowerCase()}` : GRAB_NAMES[t.grabKind!]) : "";
+  const name = spun
+    ? `${trickName(flips, Math.sign(t.flip), halfSpins)}${grab ? ` with a ${grabName.toLowerCase()}` : ""}`
+    : grabName.replace(/^./, (c) => c.toUpperCase());
+  const grabFun = grab ? 3 + 2 * Math.min(grab, 2) : 0;
+  const grabPts = grab ? 30 + Math.round(40 * Math.min(grab, 2)) : 0;
+  const fun = ((spun ? flips * 7 + halfSpins * 2.5 + (flips && halfSpins ? 4 : 0) : 0) + grabFun) * (onSkis ? 1 : 0.7) * (1 + drunk);
   s.stats.fun += fun;
   if (halfSpins % 2 === 1 && onSkis) {
     p.vx *= 0.7;
     p.vz *= 0.7;
   }
-  const sc = styleScore(s, Math.round((flips * 70 + halfSpins * 25 + (flips && halfSpins ? 40 : 0)) * (onSkis ? 1 : 0.7) * (1 + drunk)));
+  const base = spun ? flips * 70 + halfSpins * 25 + (flips && halfSpins ? 40 : 0) : 0;
+  const sc = styleScore(s, Math.round((base + grabPts) * (onSkis ? 1 : 0.7) * (1 + drunk)));
   const cheer =
     drunk > 0.5
       ? pick(s, [

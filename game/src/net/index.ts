@@ -828,7 +828,8 @@ export class Net {
         }
       }
     }
-    const localHidden = s.player.mode === "inside" || !!s.interior;
+    // a player who quit to the title from indoors still has an indoor state: the webcams look outside
+    const localHidden = (s.player.mode === "inside" || !!s.interior) && !this.watching;
     this.remotes.update(dt, time, camera, hourOfDay(s), localHidden);
     this.flushRemoteChat();
     this.afterRemotes?.();

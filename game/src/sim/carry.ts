@@ -13,6 +13,7 @@ import { wx } from "../weather/state";
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 import { EQUIP_ENABLED } from "../flags";
+import { SKIS_KEY } from "./keyNames";
 
 /** what hold Q does to a drink: with equipped controls it throws it (the Gear wheel's Hands free puts it down) */
 const HOLD_DRINK = EQUIP_ENABLED ? "throw it" : "put it down";
@@ -474,7 +475,9 @@ function drop(s: SimState, put = false): void {
     if (!s.drive?.skis)
       return toast(
         s,
-        p.mode === "ski" ? "Your skis stay with you. Tap Q to take them off." : "Your skis stay with you. Tap Q when you want them back on your feet.",
+        p.mode === "ski"
+          ? `Your skis stay with you. Tap ${SKIS_KEY} to take them off.`
+          : `Your skis stay with you. Tap ${SKIS_KEY} when you want them back on your feet.`,
       );
     if (p.mode === "inside") return toast(s, "Not in here. The cloakroom attendant guards your skis with her life.", "bad");
     if (p.mode === "ski") {
@@ -507,7 +510,7 @@ function pickUp(s: SimState, g: GroundItem): void {
   if (g.kind === "skis") {
     s.stats.hasSkis = true;
     if (g.stolen && s.drive) s.drive.skis = g.stolen;
-    toast(s, g.stolen ? `You pick up the ${g.stolen.label} again. Still not yours.` : "Skis back on your shoulder. Q to put them on.", "good");
+    toast(s, g.stolen ? `You pick up the ${g.stolen.label} again. Still not yours.` : `Skis back on your shoulder. ${SKIS_KEY} to put them on.`, "good");
     return;
   }
   c.hand = { item: g.item ?? "beer", sips: g.sips ?? 0, total: g.total ?? 4 };

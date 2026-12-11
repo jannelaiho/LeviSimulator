@@ -83,7 +83,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
   if (c.a === "away") {
     if (c.on && !canPutAway(s)) return toast(s, s.drive?.skis ? "Those aren't yours to tuck away. You carry the evidence." : "No skis to put away.", "info");
     (s as WithStash).skisAway = c.on;
-    return toast(s, c.on ? "Skis put away. Hands free, shoulders happy. Q still puts them straight on." : "Skis back on your shoulder.", "info");
+    return toast(s, c.on ? `Skis put away. Hands free, shoulders happy. ${SKIS_KEY} still puts them straight on.` : "Skis back on your shoulder.", "info");
   }
   if (c.a === "stash") {
     if (!canStash(s)) return;

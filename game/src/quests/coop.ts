@@ -30,6 +30,7 @@
 import { F } from "../net/protocol";
 import type { SimState } from "../sim";
 import { GIVERS, QUEST_BY_ID, type QCtx, type QuestDef, type Target } from "./defs";
+import { SKIS_KEY } from "../sim/keyNames";
 
 export interface CoopNet {
   selfId: number;
@@ -592,7 +593,7 @@ export class Coop {
       const n = this.name(g, id);
       if (!m) bad.push(`${n} not in sight`);
       else if (m.interior) bad.push(`${n} is indoors`);
-      else if (m.mode !== "walk" && m.mode !== "crashed") bad.push(m.mode === "ski" ? `${n}: skis off (Q)` : `${n} must walk`);
+      else if (m.mode !== "walk" && m.mode !== "crashed") bad.push(m.mode === "ski" ? `${n}: skis off (${SKIS_KEY})` : `${n} must walk`);
       else if (!ms.some((o, j) => j !== i && o && d2(m.x, m.z, o.x, o.z) <= CONGA_GAP)) bad.push(`${n} too far from the line`);
     });
     return { ok: !bad.length, why: bad.slice(0, 2).join(" · ") };
@@ -855,7 +856,7 @@ export class Coop {
         const best = Math.max(0, ...g.members.filter((m) => m !== this.self).map((m) => g.prog.get(m) ?? 0));
         prog = `you ${Math.floor(g.myProg)} m · best rival ${Math.floor(best)} m / ${BUTT_GOAL}`;
         const me = this.member(this.self);
-        if (!me?.butt) step = "Sit down on a slope (no skis: Q) and slide next to a rival";
+        if (!me?.butt) step = `Sit down on a slope (no skis: ${SKIS_KEY}) and slide next to a rival`;
         break;
       }
     }

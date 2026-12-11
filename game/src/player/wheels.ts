@@ -45,6 +45,7 @@ import { EQUIP_ENABLED, ONEWHEEL_ENABLED } from "../flags";
 import { TabWheel } from "./tabWheel";
 import { DROP_KEY } from "./wheelParts";
 import { openTab } from "../ui/tabWheelLayout";
+import { SKIS_KEY } from "../sim/keyNames";
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -829,7 +830,7 @@ export class Wheels {
       ? {
           icon: "🎒",
           label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
-          sub: away ? "back on your shoulder" : "Q still puts them on",
+          sub: away ? "back on your shoulder" : `${SKIS_KEY} still puts them on`,
           run: push({ type: "skiHire", a: "away", on: !away }),
         }
       : {

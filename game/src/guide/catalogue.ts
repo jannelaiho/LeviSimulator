@@ -13,6 +13,8 @@ import type { CrimeSpots } from "../player/crimeSpots";
 import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
+import { SKIS_KEY } from "../sim/keyNames";
+import { EQUIP_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -115,7 +117,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Ski Rental north of the hotels, or a SkiBuddy hut at any lift base.",
     when: "All day. Whiteouts put the upper lifts on hold.",
     price: "Skis €45 per trip · lift pass €62 per day",
-    how: "Q skis on/off · E at a lift · W pole · A/D carve · S plough · Space jump",
+    how: `${SKIS_KEY} skis on/off · E at a lift · W pole · A/D carve · S plough · Space jump`,
     at: rental,
     done: (c) => c.ach("km_down") || c.ach("lifts"),
     app: { id: "ski", label: "SkiBuddy delivery" },
@@ -265,7 +267,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Fire sites, woodpiles, behind bars, lift huts, lakes, roofs.",
     when: "New finds every day",
     price: "Free",
-    how: "Look for a sparkle · E pick up · Q put down",
+    how: EQUIP_ENABLED ? "Look for a sparkle · E pick up · Q swing · hold Q throw" : "Look for a sparkle · E pick up · Q put down",
     done: (c) => (c.s.loot?.taken.length ?? 0) > 0 || (c.s.loot?.pocket.length ?? 0) > 0,
   },
   {

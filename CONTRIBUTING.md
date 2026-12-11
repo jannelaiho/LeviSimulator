@@ -28,9 +28,8 @@ have access to the maintainers' project:
 tools/create_issue.sh --confirm --type Task --priority low --title "Update the guide" --project OWNER/1
 ```
 
-The Levi Simulator project has enabled built-in workflows including `Item added to project`, `Item closed`,
-`Pull request linked to issue`, and `Pull request merged`. Let those workflows manage the `Status` field, except
-for the start-work checkpoint below.
+The `Sync board status` workflow (see below) manages the board's `Status` field; the project's own built-in
+workflows may set it too, and the sync agrees with them.
 
 The script requires an authenticated GitHub CLI (`gh auth login`). Project placement also requires access to
 that project and the `project` scope (`gh auth refresh --hostname github.com --scopes project`). Use
@@ -44,22 +43,13 @@ Every piece of work starts from an issue, even a small fix asked for in passing 
 request, such as a release or a plan. Search the open issues first; if none covers the work, file one with
 `tools/create_issue.sh` before you begin, so the project board shows everything that is under way.
 
-Before starting work on a tracked issue, check its status in the
-[Levi Simulator project](https://github.com/users/jannelaiho/projects/1). Assign the issue to yourself: the
-`Move assigned issue to In Progress` workflow then moves it from **Todo** to **In Progress**, adding it to the
-project first if it is missing. Check that the workflow run succeeded. Without assigning, move it on the board, or run:
-
-```sh
-gh project item-edit 1 --owner jannelaiho \
-  --url https://github.com/jannelaiho/LeviSimulator/issues/ISSUE_NUMBER \
-  --field "Status" --value "In Progress"
-```
-
-Replace `ISSUE_NUMBER` with the issue number. If it is already **In Progress**, leave it there; do not move an
-issue back from a later status. If the issue is not on the project or you cannot update it, report the problem
-instead of silently leaving the board unchanged. Project access and the `project` scope are required for the CLI.
-The workflow uses the `PROJECT_TOKEN` repository secret: a classic token with the `project` scope, and while the
-repository is private also the `repo` scope, so it can read the issue.
+Assign the issue to yourself before you start. The `Sync board status` workflow moves it on the
+[Levi Simulator project](https://github.com/users/jannelaiho/projects/1) by itself: assigned → **In Progress**, a
+pull request that closes it (`Closes #N`) → **In Review**, closed → **Done**. It adds the issue to the board if it is
+missing, and a daily sweep repairs anything an event missed. Nobody edits the board by hand, and cloud agents cannot.
+If the workflow run fails, it comments on the issue; report that. The workflow uses the `PROJECT_TOKEN` repository
+secret: a classic token with the `project` scope, and while the repository is private also the `repo` scope.
+`tools/sync-board.sh` is what it runs.
 
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).

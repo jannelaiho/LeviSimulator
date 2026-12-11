@@ -21,8 +21,8 @@ A comedic multiplayer browser game set in the real village of Sirkka and the Lev
 
 Contributor workflows have human- and agent-runnable commands in `tools/`, documented in
 [CONTRIBUTING.md](CONTRIBUTING.md); use those scripts rather than duplicating their logic. Any external write
-requires its script's `--confirm` flag. Project status is managed by the enabled GitHub Project workflows, except
-for the start-work checkpoint in CONTRIBUTING.md. Pull request helpers accept the canonical target repository
+requires its script's `--confirm` flag. Project board status is moved by the `Sync board status` workflow alone; never
+edit it by hand. Pull request helpers accept the canonical target repository
 explicitly, so contributors can push from a fork without targeting their fork's main branch.
 
 **Before changing code read [docs/agent-code-notes.md](docs/agent-code-notes.md)** (simulation vs rendering,
@@ -70,8 +70,8 @@ coordinates, ground height, controls, debug handles, how features register) and
    Use branch names `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. A cloud agent session that may push only
    its own `claude/…` branch uses that branch; its commits and pull request title carry the type. Work in a git worktree when other work
    is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
-   working tree. Before starting work on a tracked issue, follow the start-work checkpoint in
-   [CONTRIBUTING.md](CONTRIBUTING.md); report any failure to update its project status.
+   working tree. Assigning the issue and linking the pull request with `Closes #N` is all the board needs; report a
+   failed `Sync board status` run.
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.

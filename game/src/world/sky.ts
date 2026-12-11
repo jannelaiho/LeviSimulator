@@ -1,7 +1,7 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
 import { rng } from "./util";
-import { FOG_A, FOG_B } from "../render/atmosphere";
+import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
@@ -297,6 +297,7 @@ export class Sky {
         this.twilight = Math.max(this.twilight, S);
       }
     }
+    SUN_DISC.amount = S;
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());

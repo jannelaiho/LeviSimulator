@@ -9,6 +9,9 @@ import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
 import { ShadowCadence } from "./shadowCadence";
+import { RENDER_NEXT_ENABLED } from "../flags";
+import { SUN_HAZE_DIR } from "./next/sunHaze";
+import { TERRAIN_SHADE_P } from "./next/terrainShade";
 
 export { quality, mountQualitySetting } from "./quality";
 
@@ -120,7 +123,8 @@ export class Graphics {
     r.setPixelRatio(Math.min(devicePixelRatio, s.dpr));
     yardRange.scale = s.yardRange;
     r.setSize(innerWidth, innerHeight);
-    if (s.post && !this.composer) {
+    // the node renderer (?webgpu trial) cannot run the GLSL passes; it draws straight to the screen
+    if (s.post && !this.composer && !(RENDER_NEXT_ENABLED && (r as { isWebGPURenderer?: boolean }).isWebGPURenderer)) {
       const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: s.msaa });
       this.composer = new EffectComposer(r, rt);
       this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());
@@ -314,9 +318,16 @@ export class Graphics {
 
   render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void {
     let saved: Float32Array | null = null;
+    let terrShade = 0,
+      sunHaze = 0;
     if (!outdoor) {
       saved = FOG_A.slice();
       FOG_A.fill(0);
+      if (RENDER_NEXT_ENABLED) {
+        terrShade = TERRAIN_SHADE_P[2];
+        sunHaze = SUN_HAZE_DIR[3];
+        TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
+      }
     }
     const lit = this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
@@ -361,6 +372,12 @@ export class Graphics {
       this.renderer.info.reset();
       this.composer.render();
     } else this.renderer.render(scene, camera);
-    if (saved) FOG_A.set(saved);
+    if (saved) {
+      FOG_A.set(saved);
+      if (RENDER_NEXT_ENABLED) {
+        TERRAIN_SHADE_P[2] = terrShade;
+        SUN_HAZE_DIR[3] = sunHaze;
+      }
+    }
   }
 }

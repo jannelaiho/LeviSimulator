@@ -1,6 +1,6 @@
 // NPC invites (forced yes / no), a companion follows and leaves, Hold E opens the NPC menu, giving a drink
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -45,6 +45,33 @@ try {
   })();
   check(!!ped, `a lone walker to invite: ${JSON.stringify(ped)}`);
   if (ped) {
+    // within earshot (a refusal from further away makes no bubble) and on screen (one behind the camera is hidden),
+    // but far enough to walk up
+    const near0 = await A.evaluate(() => {
+      const q = window.__socPed,
+        p = window.__levi.state.player,
+        d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d <= 8) return { x: p.x, z: p.z };
+      const t = { x: q.x + ((p.x - q.x) * 6) / d, z: q.z + ((p.z - q.z) * 6) / d };
+      window.__levi.commands.push({ type: "teleport", ...t });
+      return t;
+    });
+    await until(
+      A,
+      (t) => {
+        const p = window.__levi.state.player;
+        return Math.hypot(p.x - t.x, p.z - t.z) < 0.5;
+      },
+      near0,
+      10000,
+    );
+    await A.evaluate(() => {
+      const q = window.__socPed,
+        p = window.__levi.state.player;
+      p.yaw = window.__levi.rig.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
+      p.vx = p.vz = 0;
+    });
+    await simWait(A, 1);
     const no = await A.evaluate(() => {
       const S = window.__leviSocial.npc;
       S.force = 0.999;
@@ -123,10 +150,10 @@ try {
       p.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
     });
     await A.waitForTimeout(400);
+    // the hold is timed per frame: keep E down until the wheel opens, however few frames the machine draws
     await A.keyboard.down("KeyE");
-    await A.waitForTimeout(700);
-    await A.keyboard.up("KeyE");
     const menu = await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.labels.some((l) => /See you later/.test(l)), null, 4000);
+    await A.keyboard.up("KeyE");
     check(!!menu, 'Hold E on the companion opens the choice wheel ("See you later" on it)');
     await shot(A, "npc-menu");
     await A.keyboard.press("Escape");

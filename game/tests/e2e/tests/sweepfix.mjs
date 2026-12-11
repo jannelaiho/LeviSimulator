@@ -70,10 +70,14 @@ try {
       dl = Math.hypot(dx, dz) || 1;
     for (const k of [2, 1.2, 2.8]) {
       await tp(v.door[0] + (dx / dl) * k, v.door[1] + (dz / dl) * k, Math.atan2(dx, dz));
-      // on a slow machine the door prompt can take a while to come up
+      // the prompt line still shows the last door until the sim has moved the player; then wait for this one
+      await simWait(P, 0.3);
       if (await until(P, () => /Enter/.test(window.__leviPromptAll()), null, 1500)) break;
     }
-    await P.keyboard.press("KeyE");
+    // down and up in one task: on a slow machine a frame can outlast the hold time between two separate key events
+    await P.evaluate(() => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e" }));
+    });
     if (refused) {
       const inside = (id) => P.evaluate((id) => window.__levi.state.interior?.id === id, id);
       await untilNode(async () => toasts.some((t) => refused.test(t)) || (await inside(v.id)), 6000);

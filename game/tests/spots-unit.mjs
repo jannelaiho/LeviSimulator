@@ -188,9 +188,8 @@ const ok = (c, m) => {
   // the panorama restaurant's deck, stairs and racks are solids the lift and hut spots must stay clear of
   const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xc)
-    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
   for (const l of f.lifts) if (l.points.length >= 2) M.interactionSpots.add(M.liftEntrySpot(l, (x, z) => q.nearBuilding(x, z, 0.3)));
   const keepClear = new M.KeepClear();
   keepClear.doors(town.doors, f.venues);

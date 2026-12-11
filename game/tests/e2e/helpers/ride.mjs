@@ -1,4 +1,4 @@
-// Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
+// Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline
 import { chromium } from "playwright";
 import { GPU_ARGS, check, until, watchErrors, boot } from "../lib.mjs";
 import { need } from "./part.mjs";

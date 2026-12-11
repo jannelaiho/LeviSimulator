@@ -187,9 +187,8 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
     const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
     const site = withSite ? M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group) : null;
     const xc = new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex);
-    if (xc)
-      for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-        l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
     const keepClear = new M.KeepClear();
     keepClear.doors(town.doors, f.venues);
     const props = new M.Props(hf, f, q, town, glow, [], terrain.uniforms, keepClear);

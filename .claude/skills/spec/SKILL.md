@@ -1,0 +1,53 @@
+---
+name: spec
+description: Turn a thin GitHub issue into a clear spec (goal, acceptance checks, likely files, tests, open questions, size) before anyone starts work on it. Use when asked to spec, refine or triage an issue, or before starting a thread on an issue that has no spec yet.
+---
+
+# Writing a spec for an issue
+
+A thread that starts from a clear spec asks fewer questions and finishes sooner. You write the spec; you do not
+start the work. Specs are cheap: run on Sonnet, search with a Haiku subagent, and spend no more than a few
+minutes on one issue.
+
+## When an issue needs a spec
+
+- It has no `## Spec` section in its body.
+- It is open and not assigned (someone who is already working on it owns the scope).
+- It is not an epic or a plan tracker. For those, spec the child issues instead.
+
+## Steps
+
+1. Read the issue and its comments (`gh api repos/{owner}/{repo}/issues/N` and `.../comments`). Keep the
+   author's words: you add a section, you never rewrite what they wrote.
+2. Find where the change lands. Search the code for the names in the issue; read
+   [docs/agent-code-notes.md](../../../docs/agent-code-notes.md) for how features register. Note the
+   `*.feature.ts` file to add or change, and whether it needs a flag in `game/src/flags.ts`.
+3. Find the tests: the unit test to add or extend (`game/tests/*-unit.mjs`), and what
+   `game/tests/e2e/covers.json` maps the likely files to.
+4. Decide what you can. Pick the option a careful contributor would pick, following CLAUDE.md and the house
+   rules (minimal HUD, touch route, low-graphics cost, parody names). Leave as an open question only what
+   changes the goal or cannot be undone, and give your recommended answer with it.
+5. Append the spec to the issue body (`gh api -X PATCH repos/{owner}/{repo}/issues/N -F body=@file`), in this shape:
+
+```markdown
+## Spec
+
+**Goal:** one or two sentences on what a player (or contributor) gets.
+
+**Acceptance checks**
+- [ ] Observable result, each one testable.
+
+**Likely files:** `game/src/...` (why), new `game/src/.../x.feature.ts`; flag `X_ENABLED` (yes/no).
+
+**Tests:** unit `game/tests/x-unit.mjs` (add/extend); E2E picked by test:affected: `name`, `name`.
+
+**Risk:** none, or the area (wire protocol, saved ids, worker, workflows, release) and what to watch.
+
+**Size:** S (under an hour), M (a few hours) or L (split it: list the child issues).
+
+**Open questions** (recommended answer first)
+- Question? Recommended: answer, because reason.
+```
+
+6. If the type or Priority looks wrong, say so in the spec's Risk line; do not change them yourself.
+7. Report back in one line per issue: the issue in plain words, its size, and any open question for Janne.

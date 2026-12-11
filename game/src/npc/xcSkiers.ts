@@ -434,6 +434,11 @@ export class XcSkiers {
     for (const sk of this.list) if (sk.on && !sk.fight && !sk.hurt) out.push(sk);
   }
 
+  owns(b: Body): boolean {
+    for (const sk of this.list) if (sk === b) return true;
+    return false;
+  }
+
   get active(): { id: number; kind: Kind; x: number; z: number; v: number; tech: number; fight: string | null; hurt: boolean }[] {
     return this.list
       .filter((s) => s.on)

@@ -55,6 +55,7 @@ import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
 import { mooseCarHit } from "../player/mooseGlue";
 import { sledSim } from "../sledhill/simHook";
+import { onXc } from "../sim/xc";
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -1096,10 +1097,13 @@ export class Impacts {
     const look = Math.min(0.15, 0.6 / spd) * spd;
     const qx = p.x + (p.vx / spd) * look,
       qz = p.z + (p.vz / spd) * look;
+    const xc = onXc(s) ? this.d.npcs.xcPlayerCollision : null;
     for (const b of this.d.npcs.hittables(this.bodies)) {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
       if (Math.abs(b.x - p.x) > 4 || Math.abs(b.z - p.z) > 4) continue;
+      // a player on XC skis shares the latu with the NPC XC skiers: they step round each other (xcSkiers.ts separate), nobody is skittled
+      if (xc?.owns(b)) continue;
       // small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
       if (b.kind === "wild" && (b.h <= 0.3 || b.r < 0.29)) continue;
       if (segDist(b.x, b.z, p.x, p.z, qx, qz) > 0.42 + b.r) continue;

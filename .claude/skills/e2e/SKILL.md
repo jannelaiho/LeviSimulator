@@ -115,8 +115,10 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
      timeouts to make it pass.
 5. Only when a failure that is not on the list cannot be caused by your change (it is in a test and code your
    change does not touch), run that one test against a build of `main` in a worktree. If `main` fails the same way,
-   file an issue (`tools/create_issue.sh`, type Bug) and add the failing checks to `known-failures.txt` in a
-   separate small pull request, so no other branch has to rerun it; link the issue in your report.
+   file an issue (`tools/create_issue.sh`, type Bug) and add the failing checks to `known-failures.txt` as a
+   separate commit in your own pull request (`test: list <test> <check> as a known failure`), so no other branch
+   has to rerun it once yours merges; link the issue in your report. A cloud session that may push only its own
+   branch does the same; it does not need a second pull request.
 
 Never delete or weaken a check to get a green run, and never list a check you have not seen fail on `main`.
 

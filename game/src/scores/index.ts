@@ -12,7 +12,7 @@
  *   - the phone app (./app.ts): boards by group, today / this week / all time, top entries, your rank
  *
  * main.ts wiring (all marked "(scores)"):
- *   const scores = SCORES_ENABLED ? new Scores({ net, toast, char: () => profiles.playing, charIds: … }) : null;
+ *   const scores = new Scores({ net, toast, char: () => profiles.playing, charIds: … });
  *   phone.scoresApp = scores.phoneApp();      and      scores.update(dt, state, playing) once a frame
  * Debug: window.__leviScores (with ?debug).
  */

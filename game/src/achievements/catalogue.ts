@@ -9,7 +9,6 @@
  * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
  */
 import { TOURS_ENABLED } from "../flags";
-import { SCORES_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 
@@ -136,7 +135,6 @@ const DEFS: AchDef[] = [
     unit: "km/h",
     pts: T3,
     rw: [E, M, { ...X, look: "achv_gold_beanie" }],
-    on: SCORES_ENABLED,
   },
   {
     id: "jump",
@@ -148,7 +146,6 @@ const DEFS: AchDef[] = [
     unit: "m",
     pts: T3,
     rw: R3,
-    on: SCORES_ENABLED,
   },
   {
     id: "trick",
@@ -160,7 +157,6 @@ const DEFS: AchDef[] = [
     unit: "pts",
     pts: T3,
     rw: R3,
-    on: SCORES_ENABLED,
   },
   {
     id: "combo",

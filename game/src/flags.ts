@@ -20,7 +20,6 @@
 
 export const ONEWHEEL_ENABLED: boolean = true;
 
-export const SCORES_ENABLED: boolean = true;
 export const SNOWBALL_ENABLED: boolean = true;
 export const SLEDHILL_ENABLED: boolean = true;
 export const TOURS_ENABLED: boolean = true;

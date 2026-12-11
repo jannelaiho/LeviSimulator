@@ -35,7 +35,6 @@ import { HUNT_QID } from "../net/protocol";
 import { audio } from "../audio";
 import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight";
 import { reportScore } from "../scores/report";
-import { SCORES_ENABLED } from "../flags";
 
 const GAME = new Set<AnimalKind>(["hare", "ptarmigan", "capercaillie", "fox"]);
 const PROTECTED_HEAT: Partial<Record<AnimalKind, number>> = { wolverine: 92, owl: 40, jay: 35, squirrel: 30, raven: 30 };
@@ -336,7 +335,7 @@ export class HuntGlue {
     const fair = weighed && this.legal.has(k.ref);
     this.legal.delete(k.ref);
     const scale = weighed ? `, ${fmtKg(wk, k.kg)} on the pocket scale` : "";
-    const off = weighed && !fair && SCORES_ENABLED ? " (Poached game stays off the Kunniataulu.)" : "";
+    const off = weighed && !fair ? " (Poached game stays off the Kunniataulu.)" : "";
     if (fair) reportScore(k.kind === "ptarmigan" || k.kind === "capercaillie" ? "hunt.bird" : "hunt.fur", k.kg, NAME[k.kind]);
     this.log.push(`take ${k.kind} ${k.kg}${fair ? " legal" : ""}`);
     if (k.kind === "fox") {

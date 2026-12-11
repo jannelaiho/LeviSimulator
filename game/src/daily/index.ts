@@ -29,7 +29,6 @@ import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOURS_ENABLED } from "../flags";
-import { SCORES_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 import { RIDE_ENABLED } from "../flags";
@@ -52,7 +51,7 @@ const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before 
 /** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = {
   tours: TOURS_ENABLED,
-  scores: SCORES_ENABLED,
+  scores: true,
   xc: XC_ENABLED,
   forest: FOREST_LIFE,
   ride: RIDE_ENABLED,
@@ -269,7 +268,7 @@ export class Daily {
       const owed = [...named.map((e) => e.owed), all.owed, ...(all.milestone ? [all.milestone] : [])];
       text = `${names ? `${names}: done. ` : ""}All three daily challenges done! ${rewardLine(owed)}.${all.streak > 1 ? ` Streak: ${all.streak} days.` : ""}`;
       if (this.o.net.client.isOnline) this.o.net.sendQuest("mark", QID, [all.streak, this.data.cur?.day ?? 0]);
-      if (SCORES_ENABLED) reportScore("daily.streak", all.streak);
+      reportScore("daily.streak", all.streak);
     } else if (names) text = `Challenge done: ${names}. ${rewardLine(named.map((e) => e.owed))}.`;
     if (text) {
       this.o.hud.toast({ text, kind: "good" });

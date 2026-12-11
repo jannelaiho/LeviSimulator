@@ -110,17 +110,25 @@ r = pick(["game/src/somewhere/new.ts"]);
 ok(r.unmapped.length === 1 && names(r) === smoke, "a file the map does not know is reported, with the smoke set");
 
 // the cap keeps the named tests and the smoke set, and trims the tests only a changed file matched
-const hubFiles = Object.entries(map.tests).flatMap(([, t]) => t.covers).filter((p) => !p.endsWith("/"));
+const hubFiles = Object.entries(map.tests)
+  .flatMap(([, t]) => t.covers)
+  .filter((p) => !p.endsWith("/"));
 const wide = [...new Set(hubFiles)].filter((p) => entriesCovering(p) >= 5).slice(0, 4);
 function entriesCovering(p) {
   return entries.filter(([, t]) => t.covers.includes(p)).length;
 }
 r = pick(wide, { cap: 3 });
-ok(r.tests.size <= map.smoke.length + 3 && r.dropped.length > 0, `the cap trims tests matched only by wide files (${r.tests.size} picked, ${r.dropped.length} left out)`);
+ok(
+  r.tests.size <= map.smoke.length + 3 && r.dropped.length > 0,
+  `the cap trims tests matched only by wide files (${r.tests.size} picked, ${r.dropped.length} left out)`,
+);
 r = pick(wide, { cap: null });
 ok(r.dropped.length === 0 && r.tests.size > map.smoke.length + 3, "without a cap nothing is left out");
 r = pick(["game/src/main.ts", ...wide], { cap: 0 });
-ok(["flow", "timescale", ...map.smoke].every((n) => r.tests.has(n)), "a cap never drops the smoke set or a shared file's named tests");
+ok(
+  ["flow", "timescale", ...map.smoke].every((n) => r.tests.has(n)),
+  "a cap never drops the smoke set or a shared file's named tests",
+);
 r = pick(["game/tests/e2e/tests/sit.mjs", ...wide], { cap: 0 });
 ok(r.tests.has("sit"), "a changed test script always runs");
 ok(Number.isInteger(map.cap) && map.cap > 0, "covers.json sets a cap");

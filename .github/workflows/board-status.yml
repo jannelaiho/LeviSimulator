@@ -1,0 +1,61 @@
+name: Sync board status
+
+# Moves issues on the project board without a manual step: assigned -> In Progress, a pull request that closes the
+# issue -> In Review, closed -> Done. The daily sweep repairs anything an event missed (for example an issue closed by
+# a fast-forward push of main, or one that was never added to the board).
+on:
+  issues:
+    types: [opened, reopened, assigned, unassigned, closed]
+  # pull_request_target so pull requests from forks get the secret; this workflow never checks out or runs their code.
+  pull_request_target:
+    types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: board-status
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tools from the default branch
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/sync-board.sh
+
+      - name: Sync the board
+        id: sync
+        env:
+          # The built-in Actions token cannot edit a project owned by a user account. A classic token with the
+          # project scope, plus repo while the repository is private.
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ISSUE: ${{ github.event.issue.number }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = issues ]; then
+            tools/sync-board.sh issue "$ISSUE"
+          elif [ "$EVENT" = pull_request_target ]; then
+            tools/sync-board.sh pr "$PR"
+          else
+            tools/sync-board.sh sweep
+          fi
+
+      - name: Say on the issue that the board did not update
+        if: failure() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+            --body "The board status did not update (see the workflow run: $RUN_URL). The daily sweep will retry."

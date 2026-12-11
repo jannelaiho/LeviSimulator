@@ -218,7 +218,8 @@ function tapInOneTask(page) {
       .evaluate(
         ([code, name]) => {
           const a = document.activeElement;
-          if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false;
+          // anything focused but the page itself (a button, a link, a field) needs the browser's own key handling
+          if (a && a !== document.body && a !== document.documentElement && a.tagName !== "CANVAS") return false;
           const k = /^Key/.test(code) ? code.slice(3).toLowerCase() : /^Digit/.test(code) ? code.slice(5) : name;
           const init = { code, key: k, bubbles: true, cancelable: true, composed: true };
           (a ?? document.body).dispatchEvent(new KeyboardEvent("keydown", init));

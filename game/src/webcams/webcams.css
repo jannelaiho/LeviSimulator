@@ -229,3 +229,21 @@
     font-size: 13px;
   }
 }
+
+/* a clean "TV" view: after a few quiet seconds the controls, chat and speech step aside until the next input */
+.wc-bar,
+.wc-live {
+  transition: opacity 0.4s;
+}
+html.wc-idle .webcam .wc-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+html.wc-idle .net-chat:not(.open),
+html.wc-idle .npc-bubbles,
+html.wc-idle .subs {
+  display: none;
+}
+html.wc-idle body {
+  cursor: none;
+}

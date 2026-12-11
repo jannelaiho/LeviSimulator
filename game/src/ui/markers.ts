@@ -38,6 +38,8 @@ export function setMarkerMode(m: MarkerMode): void {
 
 export const markerCtx = {
   hide: false,
+  /** the webcam picture is up: a clean view with no markers (main.ts folds it into hide each frame) */
+  tv: false,
 };
 
 /** Distances in metres (from the camera for world markers, from the player for the arrow). */

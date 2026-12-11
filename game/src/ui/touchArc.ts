@@ -2,13 +2,16 @@
  * The thumb-arc layout for touch controls: the right-thumb buttons sit in a fixed 3 × 2 grid in the corner, so a
  * button keeps its place from mode to mode and the thumb can learn it.
  *
- *   top row      [guard]     [HANDS]   [context: skis / kick]
- *   bottom row   [hit, aim]  [E]       [JUMP]
+ *   top row      [guard]  [HANDS]  [context: skis / kick]
+ *   bottom row   [hit]    [E]      [JUMP]
  *
  * E is a round button with only its icon; what it does is a caption above the grid that touches pass through.
  * Emotes are reached from the HANDS wheel's Emotes tab, so the separate emote button is not shown.
  * Only the walking, skiing, seated and lift modes use it so far; the other modes keep the layout in touchModes.ts.
+ * Menu is a round button left of the phone button in the top-right corner, and opens its items as a list below it.
  */
+
+export const MENU_ICON = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></span>`;
 /** Grid columns and rows, as offsets of each button's right / bottom edge from the screen corner. */
 const C1 = "16px";
 const C2 = "calc(16px + 84px*var(--u))";
@@ -40,4 +43,12 @@ ${ON} .tc-emo{display:none!important}
 ${ON}.tc-combat .b.x3.kick{right:calc(${C1} + 12px*var(--u));bottom:${R2};width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%}
 ${ON}.tc-combat .b.x3.grd{right:${C3};bottom:${R2};width:calc(56px*var(--u));height:calc(56px*var(--u))!important;border-radius:50%}
 ${ON}.tc-combat .tc-c{display:none!important}
+/* Menu: round, top-right beside the phone button (placePhone sets its right); the items drop down as a list */
+.tc.arc .tc-top{left:auto;right:128px;top:6px;transform:none;flex-direction:column;align-items:flex-end;gap:6px}
+.tc.arc .tc-top .b.tc-menu{width:48px;height:48px;min-width:0;padding:0;border-radius:50%;font-size:22px}
+.tc.arc .tc-top .tc-menu .ic{width:24px;height:24px}
+.tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:3px 16px 0}
+/* tablets keep a minimap in the bottom-right: lift it clear of the E caption */
+html.touch:not(.phone):has(.tc.arc) .minimap{bottom:320px}
+html.touch:not(.phone):has(.tc.arc) .minimap-zoom{bottom:506px}
 `;

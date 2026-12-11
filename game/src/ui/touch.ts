@@ -14,7 +14,7 @@
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
 import { EQUIP_ENABLED, TOUCH_ARC_ENABLED } from "../flags";
-import { ARC_CSS } from "./touchArc";
+import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
@@ -320,7 +320,8 @@ export class TouchControls {
     this.stickEl.append(this.knob);
     this.top = div("tc-top", this.el);
     this.menuBtn = div("b tc-menu", this.top);
-    this.menuBtn.textContent = "Menu";
+    if (TOUCH_ARC_ENABLED) this.menuBtn.innerHTML = MENU_ICON;
+    else this.menuBtn.textContent = "Menu";
     const swallow = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -471,7 +472,9 @@ export class TouchControls {
       show(this.tBtn, !EQUIP_ENABLED && !!c.throw && !c.gun);
       show(this.fBtn, EQUIP_ENABLED ? foot && !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
       const skis = EQUIP_ENABLED ? parsePrompt(c.c ?? "").label : "";
-      show(this.cBtn, !!skis && (c.mode === "walk" || c.mode === "ski"));
+      // the arc layout drops the skis button while E already offers the same thing
+      const eSame = TOUCH_ARC_ENABLED && !!skis && this.eLower.startsWith(skis.toLowerCase());
+      show(this.cBtn, !!skis && !eSame && (c.mode === "walk" || c.mode === "ski"));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
@@ -592,7 +595,8 @@ export class TouchControls {
   private setMenu(on: boolean): void {
     this.menuOpen = on;
     this.top.classList.toggle("open", on);
-    this.menuBtn.textContent = on ? "×" : "Menu";
+    if (TOUCH_ARC_ENABLED) this.menuBtn.innerHTML = on ? "×" : MENU_ICON;
+    else this.menuBtn.textContent = on ? "×" : "Menu";
     document.documentElement.classList.toggle("tc-menu-open", on);
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
@@ -600,10 +604,12 @@ export class TouchControls {
 
   /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
   private eSig = "";
+  private eLower = "";
   private setE(html: string): void {
     if (html === this.eSig) return;
     this.eSig = html;
     const { label, hold } = parsePrompt(html);
+    this.eLower = label.toLowerCase();
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
@@ -871,6 +877,8 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
+    const mv = `${right + 56}px`;
+    if (TOUCH_ARC_ENABLED && this.top.style.right !== mv) this.top.style.right = mv;
   }
 
   private wheel(code: string): void {

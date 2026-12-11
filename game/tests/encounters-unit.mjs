@@ -9,7 +9,7 @@ const out = await build({
       `export { applyEncounterCommand, encountersOf, ENCOUNTER_KINDS, COIN_BET, FLASK_INTOX, TIPSY } from "./src/encounters/sim.ts";`,
       `export { Encounters, inHours } from "./src/encounters/glue.ts";`,
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
-      `export { actionById, promptFor } from "./src/player/actions.ts";`,
+      `export { actionById, promptFor, registerAction, PRIORITY } from "./src/player/actions.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -143,6 +143,22 @@ ok(M.inHours(23, [15, 3]) && M.inHours(2, [15, 3]) && !M.inHours(3, [15, 3]) && 
   ok(E.force(s, "photo") && E.cur?.b === t && t.talked === 1 && said.length === 1, "a tourist near the player stops and asks for a photo");
   const a = M.actionById("encounter");
   ok(a.label(s) === "Take their photo" && a.holdLabel(s) === "say no", "E takes the photo, Hold E says no");
+  {
+    // someone else right in front of the player: E still answers the one who asked
+    const off = M.registerAction({
+      id: "talk",
+      priority: M.PRIORITY.talk,
+      focus: "mobile",
+      label: () => "Talk to the skier",
+      run: () => true,
+      aim: () => 1,
+      at: (st) => ({ x: st.player.x - 0.6, z: st.player.z }),
+    });
+    let shown = "";
+    for (let k = 0; k < 10; k++) shown = M.promptFor("E", s, 100 + k * 0.1);
+    off();
+    ok(/Take their photo/.test(shown) && /say no/.test(shown), `E answers the asker even with someone else nearer (${shown})`);
+  }
   const cmds = [];
   a.run(s, cmds);
   ok(
@@ -153,6 +169,12 @@ ok(M.inHours(23, [15, 3]) && M.inHours(2, [15, 3]) && !M.inHours(3, [15, 3]) && 
   E.update(0.016, s, false);
   ok(said.length === 2 && said[1] === s.encounters.line, "the tourist says the sim's reply");
   ok(!E.force(s, "photo"), "the same person does not ask again straight away");
+  const t3 = body("tourist", 11.5, 0.5);
+  ok(E.force(s, "survey") && E.cur?.b === t3, "another tourist asks for the survey");
+  const no = [];
+  a.hold(s, no);
+  ok(no.length === 1 && no[0].cmd.kind === "survey" && no[0].cmd.yes === false && E.cur === null, "Hold E sends a no and ends the ask");
+  bodies.splice(bodies.indexOf(t3), 1);
   const t2 = body("tourist", 13, 0);
   ok(E.force(s, "directions") && /Bar Testi/.test(said.at(-1)), "a tourist asks the way to one of the village's places");
   s.player.x = 13 + 20;

@@ -18,7 +18,7 @@ import { hourOfDay } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
-import { ROLE_LABEL, type Role } from "../npc/talk";
+import { roleName, type Role } from "../npc/talk";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
 
@@ -121,7 +121,7 @@ export class Encounters {
       },
       aim: (s) => {
         const e = this.asking(s);
-        return e ? Math.max(0.95, aimAt(s.player.x, s.player.z, s.player.yaw, e.b.x, e.b.z)) : 0;
+        return e ? aimAt(s.player.x, s.player.z, s.player.yaw, e.b.x, e.b.z) : 0;
       },
       at: () => (this.cur ? { x: this.cur.b.x, y: this.cur.b.y, z: this.cur.b.z } : null),
     });
@@ -190,9 +190,7 @@ export class Encounters {
   }
 
   private say(b: Body, text: string): void {
-    const role = b.role ?? "local";
-    const who = ROLE_LABEL[role].charAt(0).toUpperCase() + ROLE_LABEL[role].slice(1);
-    this.o.npcs.bubbles.say(text, this.v.set(b.x, b.y + b.h + 0.25, b.z), { who });
+    this.o.npcs.bubbles.say(text, this.v.set(b.x, b.y + b.h + 0.25, b.z), { who: roleName(b.role) });
   }
 
   update(dt: number, s: SimState, paused: boolean): void {

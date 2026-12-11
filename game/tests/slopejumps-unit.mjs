@@ -1,5 +1,5 @@
 // Node unit checks for the snow kickers along the pistes (src/world/slopeJumps.ts): the real world data gets kickers
-// all over the fell, not just on a few of the longest runs, and every one keeps its flight line on its own run.
+// all over the fell, not just on a few of the longest runs, each lands on a run and none lands on another.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -67,6 +67,19 @@ let close = 0;
 for (let i = 0; i < jumps.length; i++)
   for (let k = i + 1; k < jumps.length; k++) if (Math.hypot(jumps[i].x - jumps[k].x, jumps[i].z - jumps[k].z) < 11) close++;
 ok(close === 0, `no two kickers overlap (${close} closer than 11 m)`);
+let inFlight = 0;
+for (const a of jumps)
+  for (const b of jumps) {
+    if (a === b) continue;
+    const ahead = (b.x - a.x) * a.dx + (b.z - a.z) * a.dz,
+      side = Math.abs(-(b.x - a.x) * a.dz + (b.z - a.z) * a.dx);
+    if (ahead > 2 && ahead < 55 && side < 6) inFlight++;
+  }
+ok(inFlight === 0, `no kicker sits in another one's flight or landing (${inFlight})`);
+const own = jumps.filter((j) =>
+  runs.some((p) => dist(p.points, j.x + j.dx * 25, j.z + j.dz * 25) < 11 && dist(p.points, j.x + j.dx * 45, j.z + j.dz * 45) < 13),
+);
+ok(own.length === jumps.length, `every kicker lands on a run (${own.length} of ${jumps.length})`);
 const event = f.pistes.find((p) => p.id === "piste1378406771");
 ok(!event || !jumps.some((j) => dist(event.points, j.x, j.z) < 8), "the event piste keeps its own course clear");
 

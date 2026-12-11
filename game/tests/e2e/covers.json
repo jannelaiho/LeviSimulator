@@ -68,7 +68,7 @@
     "drops": ["drops"],
     "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
     "streets": ["flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"],
-    "yards": ["yards", "sit", "molkky", "things"]
+    "yards": ["sit", "molkky", "things"]
   },
   "tests": {
     "equipment": {
@@ -133,7 +133,8 @@
         "game/src/world/seats.ts",
         "game/src/world/tuikku.ts",
         "game/src/minigames/molkky.ts",
-        "game/src/player/actions.ts"
+        "game/src/player/actions.ts",
+        "game/src/world/openYards/"
       ]
     },
     "ride-basic": {
@@ -310,7 +311,14 @@
     },
     "molkky": {
       "script": "molkky.mjs",
-      "covers": ["game/src/minigames/", "game/src/sim/minigames.ts", "game/src/world/trees.ts", "game/src/world/keepClear.ts", "game/src/world/thinSolids.ts"]
+      "covers": [
+        "game/src/minigames/",
+        "game/src/sim/minigames.ts",
+        "game/src/world/trees.ts",
+        "game/src/world/keepClear.ts",
+        "game/src/world/thinSolids.ts",
+        "game/src/world/openYards/"
+      ]
     },
     "hunt": {
       "script": "hunt.mjs",
@@ -529,10 +537,6 @@
     "maps": {
       "script": "maps.mjs",
       "covers": ["game/src/maps/", "game/src/sim/hop.ts", "game/src/sim/hopSpots.ts"]
-    },
-    "yards": {
-      "script": "yards.mjs",
-      "covers": ["game/src/world/openYards/", "game/src/world/takenSpots.ts", "game/src/world/props.ts"]
     }
   }
 }

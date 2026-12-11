@@ -1,5 +1,5 @@
 // The E2E baseline of main: what the smoke set and the tests in known-failures.txt did on a recent commit of main,
-// recorded each night by .github/workflows/e2e-baseline.yml on the e2e-baseline branch. A pull request whose run
+// recorded on demand by .github/workflows/e2e-baseline.yml on the e2e-baseline branch. A pull request whose run
 // fails compares its failures with it instead of running main again.
 //   node baseline.mjs collect <out> <sha> <selection>  prints the baseline JSON of a finished run.sh output directory
 //   node baseline.mjs compare <out>                    prints, for each test that failed in <out>, whether the same
@@ -15,6 +15,7 @@ import { failLines, knownIssues, parseKnown, unseen } from "./known.mjs";
 export const BRANCH = "e2e-baseline";
 const REPO = process.env.E2E_BASELINE_REPO || "jannelaiho/LeviSimulator";
 const V = /^(\[[0-9.]+s\] )?/;
+const DISPATCH = `gh api -X POST repos/${REPO}/actions/workflows/e2e-baseline.yml/dispatches -f ref=main`;
 
 const read = (file) => {
   try {
@@ -174,13 +175,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       baseline = fetchBaseline(base);
     } catch {
       console.log(
-        `e2e baseline: no baseline read from the ${BRANCH} branch of ${REPO} (none recorded yet, or gh cannot reach it); compare by hand (the e2e skill)`,
+        `e2e baseline: no baseline read from the ${BRANCH} branch of ${REPO} (none recorded yet, or gh cannot reach it); record one with: ${DISPATCH}`,
       );
       process.exit(0);
     }
     const report = compare(baseline, mine);
     if (report.length === 0) process.exit(0);
     const which = baseline.sha === base ? "this branch's base" : `not this branch's base ${base.slice(0, 7) || "(unknown)"}`;
+    if (baseline.sha !== base) console.log(`e2e baseline: for a baseline of the current main, start one with: ${DISPATCH}`);
     console.log(`e2e baseline: main ${baseline.sha.slice(0, 7)} (${which}), recorded ${baseline.recordedAt}, ${baseline.render} WebGL`);
     for (const l of report) console.log(`  ${l}`);
   } else {

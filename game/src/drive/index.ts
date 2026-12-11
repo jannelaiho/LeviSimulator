@@ -37,7 +37,6 @@ import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
 import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
-import { CLIMB_ENABLED } from "../flags";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -240,7 +239,7 @@ export class DriveSystem {
   }
 
   private computeTarget(s: SimState): Target | null {
-    if (CLIMB_ENABLED && climbBusy(s)) return null;
+    if (climbBusy(s)) return null;
     const p = s.player;
     const d = driveOf(s);
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;

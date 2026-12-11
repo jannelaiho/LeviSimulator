@@ -53,7 +53,6 @@ import {
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
-import { CLIMB_ENABLED } from "../flags";
 import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 
@@ -755,7 +754,7 @@ export class Net {
     if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
       vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
     if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol;
-    if (CLIMB_ENABLED && (p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p);
+    if ((p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p);
     if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "ski") && !veh && !interior && !vcol) vcol = this.joinBits?.() || 0; // only into an empty vcol: never over XC / reindeer / climb / sled codes
     return [

@@ -49,7 +49,6 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "climb": ["climb", "climb2-hop", "climb2-car", "climb2-top"],
     "onewheel": ["tabwheel"],
     "feed_comments": ["feedcomments", "feed"]
   },

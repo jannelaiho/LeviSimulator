@@ -89,7 +89,6 @@ import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
 import { SledHill } from "./sledhill";
 import { mountJoin } from "./events/join";
-import { CLIMB_ENABLED } from "./flags";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { EQUIP_ENABLED } from "./flags";
 import { LootGlue } from "./loot";
@@ -1287,7 +1286,7 @@ async function main(): Promise<void> {
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);
       // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
-      if (n > 0 && !ride.riding && !join.busy && !(CLIMB_ENABLED && climbBusy(state))) {
+      if (n > 0 && !ride.riding && !join.busy && !climbBusy(state)) {
         const shoved = npcs.pushPlayer(
           p,
           n * TICK,

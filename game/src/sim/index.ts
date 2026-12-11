@@ -17,7 +17,6 @@ import { tickCoat } from "./coat";
 import { progressAfter, progressBefore } from "./progress";
 import { stepSit } from "./sit";
 import { tickClimb } from "./climb";
-import { CLIMB_ENABLED } from "../flags";
 import { tickThings } from "../things/sim";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
@@ -70,7 +69,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     }
     tickStats(s, w, dt);
     tickDrive(s, input, w, dt);
-    if (CLIMB_ENABLED) tickClimb(s, w, dt);
+    tickClimb(s, w, dt);
     tickCarry(s, w, dt);
     tickCrime(s, dt);
     tickParty(s, w, dt);

@@ -1,6 +1,6 @@
 /** Anonymous first-step and return counters (src/telemetry/engage.ts). */
 import { defineFeature } from "../features/context";
-import { cleanData, cohortOf, newSteps, type EngageData, type Progress } from "./engage";
+import { cleanData, cohortOf, newSteps, visitEvent, type EngageData, type Progress } from "./engage";
 
 const KEY = "levisim.eng.v1";
 const CHECK_S = 2;
@@ -30,7 +30,7 @@ export default defineFeature("engage", {
       stored = !!s;
       raw = s ? JSON.parse(s) : null;
     } catch {
-      /* private mode: counted as new every time, which only over-counts new visits */
+      /* private mode: every load counts as a new browser and re-sends its steps, which only over-counts */
     }
     const data: EngageData = cleanData(raw, today);
     const save = (): void => {
@@ -39,11 +39,13 @@ export default defineFeature("engage", {
       } catch {}
     };
     const cohort = cohortOf(stored ? data.first : null, today);
-    send([`v:${cohort}`]);
+    const visit = visitEvent(data, stored, today);
+    if (visit) send([visit]);
     save();
     // first steps are the first day's story; a later day reaching one for the first time says nothing about onboarding
     const early = cohort === "new" || cohort === "d0";
     let base: { skied: number; drinks: number } | null = null;
+    let prev = "";
 
     const p: Progress = { skied: 0, lift: false, inside: false, drinks: 0, drive: false, crashed: false, played: 0 };
     let t = 0;
@@ -59,10 +61,14 @@ export default defineFeature("engage", {
       base ??= { skied: s.record.distanceSkied, drinks: s.record.drinks };
       p.skied = Math.max(0, s.record.distanceSkied - base.skied);
       p.drinks = Math.max(0, s.record.drinks - base.drinks);
-      p.lift ||= mode === "lift";
-      p.inside ||= mode === "inside";
-      p.drive ||= mode === "drive";
-      p.crashed ||= mode === "crashed";
+      // a save that resumes inside, on a lift or in a car must not count as doing it: only a change of mode does
+      if (prev && prev !== mode) {
+        p.lift ||= mode === "lift";
+        p.inside ||= mode === "inside";
+        p.drive ||= mode === "drive";
+        p.crashed ||= mode === "crashed";
+      }
+      prev = mode;
       const got = newSteps(data, p);
       if (got.length) {
         send(got.map((g) => `s:${g}`));

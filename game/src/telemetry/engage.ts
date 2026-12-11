@@ -19,6 +19,8 @@ export const EVENT_MAX = 4;
 export interface EngageData {
   /** first visit, local date YYYY-MM-DD */
   first: string;
+  /** the last day a visit was counted, so reloads and extra tabs count once a day */
+  last: string;
   steps: string[];
 }
 
@@ -33,11 +35,21 @@ export function cohortOf(first: string | null, today: string): Cohort {
   return d === 1 ? "d1" : d < 7 ? "d2" : "d7";
 }
 
+/** the visit event for this page load, or null when today's visit was already counted (records it) */
+export function visitEvent(data: EngageData, stored: boolean, today: string): string | null {
+  if (stored && data.last === today) return null;
+  const ev = `v:${cohortOf(stored ? data.first : null, today)}`;
+  data.last = today;
+  return ev;
+}
+
 export function cleanData(v: unknown, today: string): EngageData {
   const o = (v && typeof v === "object" ? v : {}) as Partial<EngageData>;
   const first = typeof o.first === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.first) && Number.isFinite(dayNum(o.first)) ? o.first : today;
+  const ymdOk = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(dayNum(v));
+  const last = ymdOk(o.last) ? o.last : "";
   const steps = Array.isArray(o.steps) ? o.steps.filter((s): s is string => (STEPS as readonly string[]).includes(s as string)) : [];
-  return { first, steps: [...new Set(steps)] };
+  return { first, last, steps: [...new Set(steps)] };
 }
 
 /** worker side: keep only known event names, at most EVENT_MAX of them */

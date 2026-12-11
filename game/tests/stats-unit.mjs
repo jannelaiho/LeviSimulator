@@ -1,5 +1,5 @@
 // Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
-import { cohortOf, cleanData, parseEvents, newSteps } from "../src/telemetry/engage.ts";
+import { cohortOf, visitEvent, cleanData, parseEvents, newSteps } from "../src/telemetry/engage.ts";
 import { lenBucket, emptyAgg, mergeAgg, applyReport, onlineTotal, hourKey, hourStart, dayKey, MAP_CAP, ROOM_STALE_MS, LEN_LABELS } from "../worker/statsAgg.ts";
 
 let bad = 0;
@@ -68,7 +68,17 @@ ok(
 );
 ok(parseEvents({ e: ["v:new", "s:ski", "s:ski", "x:evil", 5, "v:d1", "s:lift", "s:drink"] }).length === 4, "only known names, deduped, at most 4");
 ok(parseEvents(null).length === 0 && parseEvents({ e: "v:new" }).length === 0, "bad bodies give nothing");
-const ed = { first: "2026-12-11", steps: [] };
+const vd = { first: "2026-12-10", last: "", steps: [] };
+ok(visitEvent(vd, false, "2026-12-11") === "v:new" && vd.last === "2026-12-11", "first ever visit counts as new");
+ok(visitEvent(vd, true, "2026-12-11") === null, "a reload the same day counts nothing");
+ok(visitEvent(vd, true, "2026-12-12") === "v:d2", "a visit on a later day counts once");
+const be = emptyAgg();
+for (const k of ["a", "b", "c"]) mergeAgg(be, { f: { [k]: 1 } });
+const cap = {};
+for (let i = 0; i < MAP_CAP.f; i++) cap["x" + i] = 1;
+mergeAgg(be, { f: { ...cap, "s:ski": 4 } });
+ok(be.f["s:ski"] === 4, "fixed event names are never folded into other");
+const ed = { first: "2026-12-11", last: "", steps: [] };
 const pr = { skied: 10, lift: true, inside: false, drinks: 0, drive: false, crashed: false, played: 301 };
 ok(newSteps(ed, pr).join() === "lift,min5", "new steps reported");
 ok(newSteps(ed, pr).length === 0, "a step is reported once");

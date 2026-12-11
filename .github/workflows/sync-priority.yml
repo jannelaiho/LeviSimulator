@@ -9,13 +9,13 @@ on:
 permissions:
   issues: write
 
-concurrency:
-  group: sync-priority-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   sync:
     if: startsWith(github.event.label.name, 'priority:')
+    # On the job, so other labels' runs do not queue here and cancel a pending priority run.
+    concurrency:
+      group: sync-priority-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Keep one priority label
@@ -27,8 +27,11 @@ jobs:
           LABEL: ${{ github.event.label.name }}
         run: |
           set -euo pipefail
-          # The newest priority label wins; removing an older one starts another run, which finds this one.
-          gh api "repos/$REPO/issues/$ISSUE/labels" --jq '.[].name' | while IFS= read -r name; do
+          # The newest priority label wins. When several were added at once, an earlier run has already removed
+          # this one; removing the others too would leave none.
+          labels=$(gh api "repos/$REPO/issues/$ISSUE/labels" --jq '.[].name')
+          grep -Fxq -- "$LABEL" <<<"$labels" || exit 0
+          printf '%s\n' "$labels" | while IFS= read -r name; do
             case "$name" in
               "$LABEL") ;;
               priority:*) gh api -X DELETE "repos/$REPO/issues/$ISSUE/labels/$(jq -rn --arg n "$name" '$n | @uri')" --silent ;;

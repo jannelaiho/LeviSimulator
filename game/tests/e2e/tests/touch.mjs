@@ -191,6 +191,8 @@ try {
     });
     await sleep(700);
     if (await page.evaluate(() => window.__levi.ride.riding)) {
+      // on a slow machine the touch buttons take a few frames to switch to the mounted set
+      await until(page, () => document.querySelector(".tc")?.dataset.m === "mount" && !!document.querySelector(".tc-jump"), null, 5000);
       check((await layoutOk("reindeer")) === "mount", "mounted layout");
       check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown");
       await page.evaluate(() => {

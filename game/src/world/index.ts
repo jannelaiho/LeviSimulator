@@ -1,5 +1,7 @@
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
 import { SlopeJumps } from "./slopeJumps";
+import { SlopeShapes } from "./slopeShapes";
+import { SLOPE_SHAPES_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
@@ -204,6 +206,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const venueWindows = new VenueWindows(town, features.venues);
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r));
   root.add(jumps.group);
+  const shapes = SLOPE_SHAPES_ENABLED
+    ? new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z))
+    : null;
+  if (shapes) root.add(shapes.group);
   root.add(venueWindows.group);
   if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear);
   if (tuikku) {
@@ -320,12 +326,12 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     root,
     venueWindows,
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex },
-    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + (shapes ? shapes.bump(x, z) : 0) + roads.deck.at(x, z),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     normalAt: (x, z, out) => {
-      if (!jumps.near(x, z)) return hf.normalAt(x, z, out);
+      if (!jumps.near(x, z) && !shapes?.near(x, z)) return hf.normalAt(x, z, out);
       const e = 0.35,
-        H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true);
+        H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + (shapes ? shapes.bump(a, b) : 0);
       return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
     },
     pisteAt: (x, z) => queries.pisteAt(x, z),

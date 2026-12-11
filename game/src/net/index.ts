@@ -93,6 +93,10 @@ export class Net {
   /** true = joined but don't send our state yet (the "near players" start is still placing us) */
   holdSend = false;
   private started = false;
+  /** a player back on the title watches the webcams on their own connection: their state is not sent meanwhile */
+  private watchHeld = false;
+  /** the room a watch just left: a trip's welcome into it replays only the chat the watcher has not shown */
+  private chatSeenRoom = "";
   private sendT = 0;
   private lastSent = "";
   private lastSentAt = 0;
@@ -157,6 +161,8 @@ export class Net {
           this.serverFx = typeof w.fx === "number" ? w.fx : 0;
           this.feedToken = readFeedToken(w.ft);
           const back = this.everOnline && w.room === this.welcomeRoom;
+          const seen = back || w.room === this.chatSeenRoom;
+          this.chatSeenRoom = "";
           this.welcomeRoom = w.room;
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
@@ -184,7 +190,7 @@ export class Net {
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
           // after a drop, show only what was said while we were away
           for (const [nick, text, at] of w.chat)
-            if (!back || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
+            if (!seen || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
           for (const [, , at] of w.chat) if (typeof at === "number") this.lastChatAt = Math.max(this.lastChatAt, at);
           this.everOnline = true;
           if (w.players.length && !back && !this.client.watch)
@@ -273,18 +279,24 @@ export class Net {
 
   /** connected only to watch (src/webcams): the others are drawn, and the room shows nobody for us */
   get watching(): boolean {
-    return this.client.watch && !this.started;
+    return (this.client.watch && !this.started) || this.watchHeld;
   }
 
   /** watch the room from the title screen without joining it, or stop; a trip's start() ends a watch first */
   watch(on: boolean): void {
-    if (this.started || on === this.client.watch) return;
+    // quit to the title but still in the room: stay connected and stand still where the trip ended
+    if (this.started) {
+      this.watchHeld = on;
+      return;
+    }
+    if (on === this.client.watch) return;
     if (on) {
       if (!this.id.online) return;
       this.client.watch = true;
       this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
       return;
     }
+    this.chatSeenRoom = this.client.room;
     this.client.stop();
     this.client.watch = false;
     // the trip that may follow arrives afresh: its welcome offers the taxi to the others again
@@ -803,7 +815,7 @@ export class Net {
       const vehicle = drive.vehicles.find((v) => v.id === drive.current);
       if (vehicle) this.localChatPos.set(vehicle.x, vehicle.y, vehicle.z);
     }
-    if (this.started && this.client.isOnline && !this.holdSend) {
+    if (this.started && this.client.isOnline && !this.holdSend && !this.watchHeld) {
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
         this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS);

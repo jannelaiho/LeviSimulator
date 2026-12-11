@@ -326,8 +326,9 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     const aId = await A.evaluate(() => window.__leviNet.selfId);
     const bareB = await until(B, (id) => window.__leviNet.remotes.map.get(id)?.renderedLook.bare || null, aId, 4000);
     check(!!bareB, "the other multiplayer client sees the same bathing outfit");
-    const out = await until(A, () => (document.querySelector(".hud-prompt")?.innerText.includes("Get out of the hot tub") ? true : null), null, 3000);
-    check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await prompt(A))})`);
+    // the seated guide carries a standing exit on desktop, so read every prompt, not only the line
+    const out = await until(A, () => (window.__leviPromptAll().includes("Get out of the hot tub") ? true : null), null, 3000);
+    check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await A.evaluate(() => window.__leviPromptAll()))})`);
     await shot(A, "hot_tub");
     await A.keyboard.press("KeyE");
     const stood = await until(

@@ -36,7 +36,8 @@ Things to know before changing code:
 - **Coordinates.** `x = E − 409000`, `z = 7521000 − N` (ETRS-TM35FIN metres). Forward for a yaw is
   `(−sin yaw, −cos yaw)`.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
-- **Controls** are registered in `game/src/player/actions.ts`. Every wheel slot, phone tile and menu entry has
+- **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
+  (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
   exactly one key (`game/src/ui/wheelKeys.ts`).
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and

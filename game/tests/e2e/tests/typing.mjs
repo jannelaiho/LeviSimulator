@@ -31,6 +31,8 @@ try {
 
   await P.evaluate(() => window.__levi.phone.open("friends"));
   check(!!(await until(P, () => !!document.querySelector(".ph-in input"), null, 5000)), "the phone chat is open");
+  // the calls list's Do not disturb box sits above the chat field (it once took the chat field's key guard)
+  check(!!(await until(P, () => !!document.querySelector(".ph-calls [data-dnd]"), null, 10000)), "the calls list is shown above the chat");
   await P.click(".ph-in input");
   check(await P.evaluate(() => document.activeElement === document.querySelector(".ph-in input")), "the chat field has focus");
   const before = await snap();
@@ -55,6 +57,7 @@ try {
   check(!!(await until(P, () => !window.__levi.phone.app, null, 3000)), "P closes the phone once out of the field");
   checkNoErrors("typing", P);
 } catch (e) {
-  exception(e);
+  await exception(e);
+} finally {
+  await finish(browser);
 }
-await finish(browser);

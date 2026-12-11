@@ -183,7 +183,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
   p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
   // the track lines you up only while you are not steering, so leaving it or turning back is never a fight
-  if (hit && lane > 0 && Math.abs(inp.right) < 0.1 && p.grounded) {
+  // 0.3, not 0: a touch stick pushed a few degrees off straight still counts as not steering
+  if (hit && lane > 0 && Math.abs(inp.right) < 0.3 && p.grounded) {
     const al = fx0 * hit.tx + fz0 * hit.tz;
     if (Math.abs(al) > 0.85) {
       const sg = Math.sign(al);
@@ -457,7 +458,8 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   const since = tech === XT.dpole ? x.sincePole : x.sinceKick;
   const inTime = !held && since > 0.7 * ideal && since < 1.6 * ideal;
   x.flow = clamp(x.flow + (held ? -0.05 : inTime ? 0.2 : -0.3), 0, 1);
-  x.flash = q > 0.75 ? 1 : q < 0.3 ? -1 : 0.3;
+  // green is kept for a tap on the beat, so the optional rhythm bonus has its own feedback
+  x.flash = q > 0.75 && !held ? 1 : q < 0.3 ? -1 : 0.3;
   x.q = q;
   const up = Math.max(0, rise);
   const vm = VMAX[tech] * (1 - Math.min(0.6, up * 3));

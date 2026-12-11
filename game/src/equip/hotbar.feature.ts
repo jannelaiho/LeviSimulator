@@ -8,7 +8,7 @@ import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { EQUIP_ENABLED } from "../flags";
 import { current } from "../player/actions";
 import { drinkName } from "../sim";
-import { equipped, type EquipCtx, type Equipped } from "../sim/equipped";
+import { equipped, inHand, type EquipCtx, type Equipped } from "../sim/equipped";
 import type { ItemId } from "../sim/types";
 import { TUBE } from "../sledhill/physics";
 import { TOUCH } from "../ui/device";
@@ -71,8 +71,10 @@ export default defineFeature(
         const act = tours?.active;
         ectx.mount = ride?.ride ? "reindeer" : act?.kind === "husky" ? "husky" : act?.kind === "reindeer" ? "sleigh" : null;
         ectx.sled = sled?.carry ? (sled.carry.sled.kind === TUBE ? "tube" : "toboggan") : null;
-        equipped(s, ectx, eq);
         const q = current("Q", s);
+        // when Q goes to the hands (sipping on the lift, smoking with a sled), show the hands, as useItem sees them
+        if (q?.id.startsWith("use:")) inHand(s, null, eq);
+        else equipped(s, ectx, eq);
         let qLabel: string | null = null;
         if (q) {
           try {

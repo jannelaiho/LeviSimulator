@@ -56,6 +56,14 @@ export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null)
   return "";
 }
 
+/**
+ * The C hint under the slot: what C does now ("Skis on", "Snowboard off", "Butt-slide"), or "" when C has nothing to
+ * say. A silent C (the skis' "" on a road) shows nothing, so the hint never promises what C will not do.
+ */
+export function skisHint(cLabel: string | null): string {
+  return cLabel ? shortLabel(cLabel) : "";
+}
+
 /** "Pat the reindeer" → "Pat the reindeer"; drops a trailing count "(3/4)" and any markup */
 function shortLabel(l: string): string {
   return l

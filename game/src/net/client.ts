@@ -7,6 +7,7 @@ import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { DROPS_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
+import { CLOSE_RECONNECTING } from "./resume";
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -47,6 +48,10 @@ const FX = FX_LOOT | FX_ROBBERY | (DROPS_ENABLED ? FX_DROPS : 0);
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 /** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
+/** back from a hidden tab or a network change with nothing heard for this long: ask the server right away */
+const WAKE_QUIET_MS = 5_000;
+/** and give up on the socket if that ping is not answered in this time */
+const WAKE_PROBE_MS = 4_000;
 // replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
 // Never the nick: a different player with the same name has a different token. Other tabs have their own token.
 const TAB_KEY = "levisim.net.tab";
@@ -98,15 +103,43 @@ export class NetClient {
   private openTimer = 0;
   private stopped = true;
   private fatal = false;
+  private probeTimer = 0;
 
   constructor(
     private h: NetHandlers,
     private hello: () => [string, WireLook],
   ) {
-    if (typeof window !== "undefined")
+    if (typeof window !== "undefined") {
       window.addEventListener("pagehide", (e) => {
         if (!e.persisted) this.drop();
       });
+      // a phone that slept, a tab that was hidden or a laptop back on Wi-Fi: timers were paused, so a dead socket
+      // or a pending retry would otherwise only be noticed seconds to a minute later
+      const wake = () => this.wake();
+      window.addEventListener("pageshow", wake);
+      window.addEventListener("online", wake);
+      document.addEventListener("visibilitychange", wake);
+    }
+  }
+
+  /** check the connection now: reconnect at once if it is down, and probe it if it has been quiet */
+  private wake(): void {
+    if (this.stopped || this.fatal || document.visibilityState === "hidden") return;
+    if (this.status === "offline") return this.open();
+    const ws = this.ws;
+    if (this.status !== "online" || !ws || ws.readyState !== WebSocket.OPEN) return;
+    const now = performance.now();
+    if (now - this.lastRx < WAKE_QUIET_MS) return;
+    clearTimeout(this.probeTimer);
+    this.pingSent = this.pingOut = now;
+    try {
+      ws.send("ping");
+    } catch {
+      return this.failed("send failed");
+    }
+    this.probeTimer = window.setTimeout(() => {
+      if (this.ws === ws && this.lastRx < now) this.failed("no reply after wake");
+    }, WAKE_PROBE_MS);
   }
 
   start(room = DEFAULT_ROOM): void {
@@ -147,22 +180,24 @@ export class NetClient {
     this.h.status(s, why);
   }
 
-  private drop(): void {
+  /** close the socket; 1000 tells the room we left, CLOSE_RECONNECTING that we are coming back */
+  private drop(code = 1000): void {
     clearInterval(this.pingTimer);
     clearTimeout(this.openTimer);
+    clearTimeout(this.probeTimer);
     const ws = this.ws;
     this.ws = null;
     if (ws) {
       ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
       try {
-        ws.close(1000);
+        ws.close(code);
       } catch {}
     }
   }
 
   private open(): void {
     clearTimeout(this.retryTimer);
-    this.drop();
+    this.drop(CLOSE_RECONNECTING);
     if (this.stopped) return;
     this.setStatus("connecting", "");
     let ws: WebSocket;
@@ -199,12 +234,14 @@ export class NetClient {
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return;
       if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0);
+      // the room forgot us after a long silence (a hidden tab): we are back, so rejoin now
+      if (ev.code === 4004) this.fails = 0;
       this.failed(ev.reason || `closed ${ev.code}`);
     };
   }
 
   private failed(why: string): void {
-    this.drop();
+    this.drop(CLOSE_RECONNECTING);
     this.setStatus("offline", why);
     if (this.stopped || this.fatal) return;
     const s = BACKOFF[Math.min(this.fails, BACKOFF.length - 1)];

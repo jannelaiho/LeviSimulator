@@ -10,6 +10,7 @@
  * The server is a relay with validation; the game sim stays authoritative on each client.
  */
 import { pruneChat } from "./chatKeep";
+import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
@@ -231,6 +232,9 @@ export class Room extends DurableObject<Env> {
   private reapT = 0;
   private drops = new DropTable();
   private dpHolder: WebSocket | null = null;
+  /** slots of players whose connection dropped, waiting for them to reconnect (src/net/resume.ts) */
+  private held = new HeldSlots();
+  private heldTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -668,7 +672,7 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
-    this.leave(ws);
+    this.leave(ws, keepsSlot(code));
     try {
       if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
       else ws.close();
@@ -677,7 +681,7 @@ export class Room extends DurableObject<Env> {
 
   async webSocketError(ws: WebSocket): Promise<void> {
     this.st.f("wsErr");
-    this.leave(ws);
+    this.leave(ws, true);
   }
 
   private conn(ws: WebSocket): Conn | null {
@@ -705,7 +709,10 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = null;
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
+      tok,
+      Date.now(),
+    );
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
@@ -719,6 +726,7 @@ export class Room extends DurableObject<Env> {
         }
     const used = new Set<number>();
     for (const o of this.conns.values()) used.add(o.a.id);
+    for (const h of this.held.map.values()) used.add(h.id);
     let id = 1;
     while (used.has(id)) id++;
     if (ghost && !used.has(ghost.id)) id = ghost.id;
@@ -728,7 +736,8 @@ export class Room extends DurableObject<Env> {
     this.st.join(m[5], tok, !!ghost);
     c.a.look = look;
     c.a.fx = helloFx(m[6]);
-    c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
+    // a resumed player keeps the name they had, even if they typed another meanwhile on a page that kept the old one
+    c.a.nick = this.uniqueNick((ghost && id === ghost.id ? ghost.nick : cleanNick(m[2])) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
     c.a.ft = feedToken();
     if (ghost && id === ghost.id) {
       // keep the last known state so others don't see the player blink out while the new socket warms up
@@ -740,9 +749,12 @@ export class Room extends DurableObject<Env> {
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
+    // a dropped player is still in the room until their slot expires; the newcomer hears the "l" then
+    for (const h of this.held.map.values()) if (h.look) players.push({ id: h.id, nick: h.nick, look: h.look, s: h.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // old lines are not replayed; write only if something expired
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX };
     welcome.ft = c.a.ft;
+    if (ghost && id === ghost.id) welcome.re = 1;
     if (c.a.fx & FX_DROPS) {
       const gone = this.drops.sweep(Date.now());
       if (gone.length) this.dropsChanged(gone);
@@ -766,6 +778,7 @@ export class Room extends DurableObject<Env> {
   private reap(self: WebSocket): void {
     const now = Date.now();
     this.reapT = now;
+    this.expireHeld();
     for (const [w, o] of [...this.conns]) {
       if (w === self || o.a.id <= 0) continue;
       let last = Math.max(o.born, o.a.rx);
@@ -785,6 +798,7 @@ export class Room extends DurableObject<Env> {
   private uniqueNick(nick: string, self: WebSocket): string {
     const taken = new Set<string>();
     for (const [w, o] of this.conns) if (w !== self && o.a.id > 0) taken.add(o.a.nick.toLowerCase());
+    for (const h of this.held.map.values()) taken.add(h.nick.toLowerCase());
     if (!taken.has(nick.toLowerCase())) return nick;
     for (let n = 2; n < 1000; n++) {
       const suf = String(n);
@@ -794,39 +808,69 @@ export class Room extends DurableObject<Env> {
     return nick;
   }
 
-  private leave(ws: WebSocket): void {
+  /**
+   * a socket closed. With `hold` (the connection dropped rather than the player leaving) a joined player with a
+   * page token keeps their slot for RESUME_GRACE_MS: nobody is told they left, their parked cars stay theirs,
+   * and a hello with the same token picks it up again. Otherwise, or when the wait runs out, they leave.
+   */
+  private leave(ws: WebSocket, hold = false): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
-    const release = (propId: number) => {
-      const parked = this.parked.get(propId);
-      if (!parked || !(parked[9] & PK.taken)) return;
-      let owned = false;
-      for (const other of this.conns.values()) {
-        if (other.a.pk?.includes(propId)) {
-          owned = true;
-          break;
-        }
-      }
-      if (owned) return;
-      const pose = releaseParked(parked.slice(1) as WireParked);
-      this.parked.set(propId, [Date.now(), ...pose]);
-      this.saveParked();
-      this.broadcast(["K", c?.a.id ?? 0, ...pose]);
-    };
-    for (const propId of c?.a.pk ?? []) release(propId);
-    if (![...this.conns.values()].some((other) => other.a.id > 0 && other.a.pk === undefined)) {
-      const owned = new Set<number>();
-      for (const other of this.conns.values()) for (const propId of other.a.pk ?? []) owned.add(propId);
-      for (const parked of this.parked.values()) if (parked[9] & PK.taken && !owned.has(parked[1])) release(parked[1]);
-    }
+    const keep = hold && !!c && c.a.id > 0 && !!c.a.tok;
+    if (keep) {
+      const a = c.a;
+      this.held.hold({ tok: a.tok!, id: a.id, nick: a.nick, look: a.look, s: a.s, rx: a.rx, jt: a.jt, out: a.out, pk: a.pk }, Date.now());
+      this.st.f("held");
+      this.armHeld();
+    } else this.releaseCars(c?.a.pk ?? [], c?.a.id ?? 0);
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false);
-    if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
-    if (c && c.a.id > 0) this.st.leave(c.a.jt, c.a.tok);
+    if (c && c.a.id > 0 && !keep) this.broadcast(["l", c.a.id]);
+    if (c && c.a.id > 0 && !keep) this.st.leave(c.a.jt, c.a.tok);
     if (ws === this.dpHolder) {
       this.dpHolder = null;
       this.dropsStash();
     }
     this.statsTick(true);
+  }
+
+  /** free the parked cars a departing player drove (by id) that nobody else still holds, and any orphaned ones */
+  private releaseCars(pk: number[], by: number): void {
+    const owned = (propId: number) => this.held.owns(propId) || [...this.conns.values()].some((other) => other.a.pk?.includes(propId));
+    const release = (propId: number) => {
+      const parked = this.parked.get(propId);
+      if (!parked || !(parked[9] & PK.taken) || owned(propId)) return;
+      const pose = releaseParked(parked.slice(1) as WireParked);
+      this.parked.set(propId, [Date.now(), ...pose]);
+      this.saveParked();
+      this.broadcast(["K", by, ...pose]);
+    };
+    for (const propId of pk) release(propId);
+    if (![...this.conns.values()].some((other) => other.a.id > 0 && other.a.pk === undefined))
+      for (const parked of this.parked.values()) if (parked[9] & PK.taken) release(parked[1]);
+  }
+
+  /**
+   * a timer for the next held slot to run out. While it is pending the object is not hibernated, which costs at
+   * most RESUME_GRACE_MS of wall time per drop; if the object is evicted anyway (a deploy), every socket closes
+   * with it and each client's fresh welcome replaces the roster, so a lost hold leaves no ghost behind.
+   */
+  private armHeld(): void {
+    if (this.heldTimer) clearTimeout(this.heldTimer);
+    this.heldTimer = null;
+    const due = this.held.nextDue(Date.now());
+    if (due >= 0) this.heldTimer = setTimeout(() => this.expireHeld(), due + 50);
+  }
+
+  private expireHeld(): void {
+    const gone: Held[] = this.held.expire(Date.now());
+    for (const h of gone) {
+      this.st.f("heldOut");
+      this.broadcast(["l", h.id]);
+      this.st.leave(h.jt, h.tok);
+      this.releaseCars(h.pk ?? [], h.id);
+    }
+    if (gone.length) this.statsTick(true);
+    this.armHeld();
   }
 
   private dropMessage(ws: WebSocket, c: Conn, m: unknown[], now: number): void {

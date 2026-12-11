@@ -89,6 +89,7 @@ pvp            low  pvp.mjs
 climb          low  climb.mjs
 jump           low  jump.mjs
 sledhill-mp    low  sledhill-mp.mjs
+reconnect      low  reconnect.mjs
 shotski        full shotski.mjs
 flow           full flow.mjs
 loading        full loading.mjs

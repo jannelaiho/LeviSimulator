@@ -13,7 +13,8 @@ Usage:
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added.
 --no-smoke omits the smoke set. Use it for a focused follow-up after review.
---workers defaults to $E2E_WORKERS, or 2. E2E_SLOW is passed through to the tests.
+--workers defaults to $E2E_WORKERS, or 2; 1 where Chromium draws WebGL in software (off macOS unless
+  E2E_RENDER=gpu). E2E_SLOW is passed through to the tests.
 EOF
 }
 
@@ -27,7 +28,7 @@ selection=
 base=
 full_selection=
 smoke=true
-workers=${E2E_WORKERS:-2}
+workers=${E2E_WORKERS:-}
 port=8798
 output=
 while [ "$#" -gt 0 ]; do
@@ -88,6 +89,13 @@ done
 [ -z "$base" ] || [ "$mode" = affected ] || fail "--base requires --affected"
 [ -z "$full_selection" ] || [ "$mode" = affected ] || fail "--full-selection requires --affected"
 [ "$smoke" = true ] || [ "$mode" = affected ] || fail "--no-smoke requires --affected"
+if [ -z "$workers" ]; then
+  # Software WebGL (the default off macOS, see tests/e2e/lib.mjs) needs every core for one test: two at once on a
+  # 4-core machine starve each other into timeouts.
+  render=${E2E_RENDER:-}
+  [ -n "$render" ] || { [ "$(uname -s)" = Darwin ] && render=gpu || render=software; }
+  if [ "$render" = software ]; then workers=1; else workers=2; fi
+fi
 case "$workers" in
   ''|*[!0-9]*) fail "--workers must be a positive integer" ;;
 esac

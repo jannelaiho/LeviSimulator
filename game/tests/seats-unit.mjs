@@ -222,15 +222,77 @@ scene.updateMatrixWorld(true);
 scene.traverse((o) => {
   if (o.isMesh) meshes.push(o);
 });
-const rc = new THREE.Raycaster();
-const down = new THREE.Vector3(0, -1, 0);
-const from = new THREE.Vector3();
+// Every ray here points straight down, so index the drawn triangles by the 1 m ground cells they cover and test
+// only the cell's: three.js's Raycaster tries every triangle of every chunk mesh it passes, ~30 s for these rays.
+const CELL = 1;
+const cells = new Map();
+const tris = [];
+const cellKey = (i, k) => i * 65536 + k;
+{
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    m = new THREE.Matrix4(),
+    im = new THREE.Matrix4();
+  const addTri = (ax, ay, az, bx, by, bz, cx, cy, cz, side) => {
+    const t = tris.length;
+    tris.push({ a: new THREE.Vector3(ax, ay, az), b: new THREE.Vector3(bx, by, bz), c: new THREE.Vector3(cx, cy, cz), side });
+    const i0 = Math.floor(Math.min(ax, bx, cx) / CELL),
+      i1 = Math.floor(Math.max(ax, bx, cx) / CELL),
+      k0 = Math.floor(Math.min(az, bz, cz) / CELL),
+      k1 = Math.floor(Math.max(az, bz, cz) / CELL);
+    for (let i = i0; i <= i1; i++)
+      for (let k = k0; k <= k1; k++) {
+        const key = cellKey(i, k);
+        const l = cells.get(key);
+        if (l) l.push(t);
+        else cells.set(key, [t]);
+      }
+  };
+  for (const mesh of meshes) {
+    const g = mesh.geometry,
+      pos = g.attributes.position,
+      idx = g.index;
+    if (g.morphAttributes.position || mesh.isSkinnedMesh) throw new Error(`topBetween: ${mesh.name || "a mesh"} is morphed or skinned`);
+    const mats = Array.isArray(mesh.material) ? mesh.material : null;
+    const groups = mats ? g.groups : [{ start: 0, count: Infinity, materialIndex: -1 }];
+    const n = mesh.isInstancedMesh ? mesh.count : 1;
+    for (let inst = 0; inst < n; inst++) {
+      m.copy(mesh.matrixWorld);
+      if (mesh.isInstancedMesh) m.multiply(im.fromArray(mesh.instanceMatrix.array, inst * 16));
+      for (const gr of groups) {
+        const side = (mats ? mats[gr.materialIndex] : mesh.material)?.side;
+        if (side === undefined) continue;
+        const total = idx ? idx.count : pos.count;
+        const start = Math.max(gr.start, g.drawRange.start),
+          end = Math.min(total, gr.start + gr.count, g.drawRange.start + g.drawRange.count);
+        for (let j = start; j + 2 < end; j += 3) {
+          const ia = idx ? idx.getX(j) : j,
+            ib = idx ? idx.getX(j + 1) : j + 1,
+            ic = idx ? idx.getX(j + 2) : j + 2;
+          a.fromBufferAttribute(pos, ia).applyMatrix4(m);
+          b.fromBufferAttribute(pos, ib).applyMatrix4(m);
+          c.fromBufferAttribute(pos, ic).applyMatrix4(m);
+          addTri(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, side);
+        }
+      }
+    }
+  }
+}
+const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+const hit = new THREE.Vector3();
+/** the highest drawn surface a ray from y1 straight down meets before y0 (three.js Mesh.raycast's face rules), or null */
 const topBetween = (x, z, y1, y0) => {
-  from.set(x, y1, z);
-  rc.set(from, down);
-  rc.far = y1 - y0;
-  const h = rc.intersectObjects(meshes, false);
-  return h.length ? h[0].point.y : null;
+  ray.origin.set(x, y1, z);
+  const l = cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+  let best = null;
+  for (const ti of l ?? []) {
+    const t = tris[ti];
+    const r =
+      t.side === THREE.BackSide ? ray.intersectTriangle(t.c, t.b, t.a, true, hit) : ray.intersectTriangle(t.a, t.b, t.c, t.side === THREE.FrontSide, hit);
+    if (r && y1 - r.y >= 0 && y1 - r.y <= y1 - y0 && (best === null || r.y > best)) best = r.y;
+  }
+  return best;
 };
 
 /** metres the drawn surface may lie below / above the seat height a sitter is posed at: the slats under a snow or

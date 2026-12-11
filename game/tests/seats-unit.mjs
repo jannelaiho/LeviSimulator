@@ -59,7 +59,7 @@ export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
-export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED } from "./src/flags.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 export { isHotTubSeat, seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
@@ -160,7 +160,7 @@ const lights = [];
 const info = console.info;
 console.info = noop;
 const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-const tuikku = M.TUIKKU_ENABLED ? M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group) : null;
+const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
 const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
 if (xc)
   for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
@@ -364,8 +364,7 @@ const kotaMiddle = kota.filter((s) => {
 });
 ok(kota.length === 2 && kotaMiddle.length === 2, `both fire logs by the kota offer their middle place (${kotaMiddle.length} of ${kota.length})`);
 const tk = families.get("tuikku");
-if (M.TUIKKU_ENABLED)
-  ok(!!tk && tk.taken >= tk.slots * 0.5, `Tuikkuu's terrace chairs and picnic benches offer at least half their places (${tk?.taken} of ${tk?.slots})`);
+ok(!!tk && tk.taken >= tk.slots * 0.5, `Tuikkuu's terrace chairs and picnic benches offer at least half their places (${tk?.taken} of ${tk?.slots})`);
 ok(!!tori && tori.taken >= tori.slots * 0.5, `the hotel square's planters keep at least half their rim as seats (${tori?.taken} of ${tori?.slots})`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

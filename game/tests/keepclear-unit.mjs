@@ -68,7 +68,7 @@ export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
-export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED } from "./src/flags.ts";
 export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest, openYardStats } from "./src/world/openYards/dress.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -202,7 +202,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   const info = console.info;
   console.info = noop;
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
+  M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)

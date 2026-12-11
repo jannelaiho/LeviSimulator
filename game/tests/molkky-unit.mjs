@@ -64,7 +64,7 @@ export { seasonSpots } from "./src/season/mount.ts";
 export * as P from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
 export { takeSpot, clearTakenSpots } from "./src/world/takenSpots.ts";
-export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED } from "./src/flags.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 `,
     resolveDir: ROOT,
@@ -367,7 +367,7 @@ const rng = (seed) => () => {
     const info = console.info;
     console.info = noop;
     const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
-    if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group);
+    M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group);
     const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
     if (xc)
       for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)

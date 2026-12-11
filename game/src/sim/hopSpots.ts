@@ -4,7 +4,7 @@
  * ground: clear of buildings, poles and the things placed after the world loaded (rental huts, the season's
  * decorations, src/world/takenSpots.ts). Ids are stable; the big map draws the same list.
  */
-import { TUIKKU_ENABLED, XC_ENABLED } from "../flags";
+import { XC_ENABLED } from "../flags";
 import { spotTaken } from "../world/takenSpots";
 import { TUIKKU_NAME } from "../world/tuikkuPlan";
 import type { WorldFeatures } from "../types";
@@ -74,7 +74,7 @@ export function hotspotsOf(
       bottom = pts[0];
     add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - bottom[0], top[1] - bottom[1]));
   }
-  const fell = TUIKKU_ENABLED ? f.venues.find((v) => v.name === TUIKKU_NAME) : undefined;
+  const fell = f.venues.find((v) => v.name === TUIKKU_NAME);
   if (fell) add("tuikku", fell.name, "The fell restaurant and its sun terrace", { x: fell.door[0], z: fell.door[1] });
   const wc = f.pistes.find((p) => p.id === WORLD_CUP)?.points;
   if (wc && wc.length >= 2) {

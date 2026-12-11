@@ -34,7 +34,6 @@ import { Yards } from "./yards";
 import { setOpenYardForest } from "./openYards/dress";
 import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
-import { TUIKKU_ENABLED } from "../flags";
 import { TuikkuSite } from "./tuikku";
 import { Plumes, Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
@@ -181,7 +180,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
-  const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null;
+  const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   const lifts = new Lifts(hf, features, glow, lightSources);
   const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xcTracks) root.add(xcTracks.group);

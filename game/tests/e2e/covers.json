@@ -62,7 +62,6 @@
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
     "onewheel": ["tabwheel"],
-    "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
     "feed_comments": ["feedcomments", "feed"]
   },
   "tests": {

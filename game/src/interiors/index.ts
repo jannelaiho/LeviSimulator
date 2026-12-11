@@ -26,7 +26,6 @@ import { STYLE_COPY } from "../sim/venueStyle";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx, strobeLevel } from "./clubFx";
 import { isTuikku, tuikkuMenu } from "./tuikku";
-import { TUIKKU_ENABLED } from "../flags";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -849,7 +848,7 @@ export class InteriorSystem {
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
     if (this.meetHook?.use(p, s)) return;
-    if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
+    if ((p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
       const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
       return H.openCounter(lay.name, m.sub, m.items, m.line);
     }

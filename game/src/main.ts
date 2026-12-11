@@ -1197,6 +1197,12 @@ async function main(): Promise<void> {
     const covered = host.maybe("controlHints")?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (covered?.q) parts[1] = "";
+    // equipped controls: the bottom line keeps only new E targets; Q and C live in the hotbar and the side guide,
+    // standing exits (Get out, Stand up) in the ride's guide
+    if (EQUIP_ENABLED) {
+      parts[1] = "";
+      if (isStandingE(eId, ePrompt) && !ambientE) parts[0] = "";
+    }
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") stillSince = now;
     // a new fight (none for FIGHT_OVER_S before): show the fight keys once, unless riding / driving / in a menu
@@ -1212,7 +1218,9 @@ async function main(): Promise<void> {
       if (now - fightSeen > FIGHT_OVER_S && now - fightHintAt > FIGHT_HINT_GAP && fightOk) fightHintAt = now;
       fightSeen = now;
     }
-    const fightHint = fightOk && now - fightHintAt < FIGHT_HINT_S ? FIGHT_HINT : "";
+    const fightOn = fightOk && now - fightHintAt < FIGHT_HINT_S;
+    host.maybe("controlHints")?.fight(fightOn);
+    const fightHint = fightOn && !EQUIP_ENABLED ? FIGHT_HINT : "";
     return promptFade.compose(
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },

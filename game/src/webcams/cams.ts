@@ -6,6 +6,7 @@
  */
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { WorldFeatures } from "../types";
+import { CAM_NAMES, type CamId } from "./names";
 
 export interface Webcam {
   /** stable: tests and the camera list refer to it */
@@ -44,65 +45,50 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const piste = (id: string) => ends(f.pistes.find((q) => q.id === id)?.points);
   const road = (id: string) => f.roads.find((r) => r.id === id)?.points;
   const venue = (re: RegExp) => f.venues.find((v) => re.test(v.name));
-  const add = (group: Webcam["group"], id: string, name: string, what: string, eye: P, up: number, at: P, atUp: number, fov: number, pan = 0) =>
-    out.push({ id, group, name, what, eye: [eye[0], h(eye[0], eye[1]) + up, eye[1]], at: [at[0], h(at[0], at[1]) + atUp, at[1]], fov, pan });
+  const add = (group: Webcam["group"], id: CamId, eye: P, up: number, at: P, atUp: number, fov: number, pan = 0) =>
+    out.push({
+      id,
+      group,
+      name: CAM_NAMES[id][0],
+      what: CAM_NAMES[id][1],
+      eye: [eye[0], h(eye[0], eye[1]) + up, eye[1]],
+      at: [at[0], h(at[0], at[1]) + atUp, at[1]],
+      fov,
+      pan,
+    });
 
   // the village: the square, the main street, the after-ski door, the big club and the front slope's foot
   const tori = road("r31763944");
   const square: P = tori ? [tori.reduce((a, p) => a + p[0], 0) / tori.length, tori.reduce((a, p) => a + p[1], 0) / tori.length] : VILLAGE_SQUARE;
-  add("village", "square", "Levin tori", "The village square", along(square, VILLAGE_SQUARE, 24, 0), 30, along(square, VILLAGE_SQUARE, -14), 0, 60, 0.1);
+  add("village", "square", along(square, VILLAGE_SQUARE, 24, 0), 30, along(square, VILLAGE_SQUARE, -14), 0, 60, 0.1);
   const street = road("r23447653");
   if (street && street.length >= 4) {
     const e = street[street.length - 1];
-    add(
-      "village",
-      "street",
-      "Hissitie",
-      "Sirkka's main street",
-      along(e, street[street.length - 4], -12, 7),
-      8,
-      along(e, street[street.length - 4], 110),
-      0,
-      54,
-      0.08,
-    );
+    add("village", "street", along(e, street[street.length - 4], -12, 7), 8, along(e, street[street.length - 4], 110), 0, 54, 0.08);
   }
   const hissi = venue(/Hissi Apr/i) ?? f.venues.find((v) => v.kind === "club");
-  if (hissi) add("village", "apres", "Après-ski", `Outside ${hissi.name}`, along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
+  if (hissi) add("village", "apres", along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
   const areena = venue(/Porsas Areena/i) ?? venue(/Hullu Porsas/i);
-  if (areena) add("village", "porsas", areena.name, "The club and the road past it", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
+  if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
   const glacier = lift("lift1101784316");
   const front = f.spawns.find((s) => s.id === "frontslope");
   if (glacier && front) {
     const base: P = [front.x, front.z];
-    add("village", "front", "Eturinne", "The front slope from the bottom", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
+    add("village", "front", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
   }
 
   // the fell: the front slopes' top, the World Cup slope, the summit and the other lift bases
-  if (glacier)
-    add(
-      "slopes",
-      "frontTop",
-      "Glacier Express top",
-      "The top station and the front slopes",
-      along(glacier[1], glacier[0], 110, 30),
-      18,
-      glacier[1],
-      3,
-      52,
-      0.1,
-    );
+  if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);
   // Levi Black: the World Cup slalom slope's top section, from beside the course looking up to the start
   const wc = piste("piste1222956566");
   const wcMid = piste("piste1222956565");
-  if (wc && wcMid) add("slopes", "worldcup", "World Cup slope", "Levi Black, the slalom course", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
+  if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
   const summit = f.spawns.find((s) => s.id === "summit");
   const g2000 = lift("lift23480535");
-  if (summit && g2000)
-    add("slopes", "summit", "Levi summit", "The top of the fell and the gondola", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);
-  if (g2000) add("slopes", "gondola", "Gondoli 2000", "The gondola's bottom station", along(g2000[0], g2000[1], 70, 22), 12, g2000[0], 2, 54);
+  if (summit && g2000) add("slopes", "summit", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);
+  if (g2000) add("slopes", "gondola", along(g2000[0], g2000[1], 70, 22), 12, g2000[0], 2, 54);
   const south = lift("lift23480533");
-  if (south) add("slopes", "south", "Levi South", "Sunny Express and the South slopes", along(south[0], south[1], 80, 26), 12, south[0], 2, 56);
+  if (south) add("slopes", "south", along(south[0], south[1], 80, 26), 12, south[0], 2, 56);
   return out;
 }
 

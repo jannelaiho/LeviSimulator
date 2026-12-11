@@ -173,6 +173,12 @@
   font: 400 12px var(--f-body);
   letter-spacing: 0;
 }
+/* how many people watch that camera now; empty when nobody */
+.wc-list button .wc-eyes {
+  font: italic 400 12px var(--f-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
 /* how many players are at that camera now; empty when none */
 .wc-list button em {
   font-style: normal;

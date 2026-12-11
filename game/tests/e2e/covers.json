@@ -550,7 +550,17 @@
     },
     "webcams": {
       "script": "webcams.mjs",
-      "covers": ["game/src/webcams/", "game/src/net/client.ts", "game/src/features/host.ts", "game/src/profiles/index.ts"]
+      "covers": [
+        "game/src/webcams/",
+        "game/src/net/client.ts",
+        "game/src/features/host.ts",
+        "game/src/profiles/index.ts",
+        "game/worker/camLink.ts",
+        "game/worker/index.ts",
+        "game/wrangler.jsonc",
+        "game/public/webcams/",
+        "game/tools/webcam-stills.mjs"
+      ]
     },
     "maps": {
       "script": "maps.mjs",

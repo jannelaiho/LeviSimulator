@@ -8,6 +8,7 @@
  *   /api/feed…                  (feed) Frostagram feed -> Durable Object `Feed` (one global instance, worker/feed.ts)
  *   /api/scores…                (scores) leaderboards -> Durable Object `Scores` (one global instance, worker/scores.ts)
  *   GET /stats, /api/stats      (stats) private owner dashboard (worker/stats.ts); 404 unless the STATS_KEY secret is set
+ *   GET /cam/<id>               the game page opened on one webcam, with a link preview for chat apps (worker/camLink.ts)
  */
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 
@@ -15,6 +16,7 @@ export { Room } from "./room";
 export { Feed } from "./feed";
 export { Scores } from "./scores";
 import { statsRoute, type StatsEnv } from "./stats";
+import { camLink } from "./camLink";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -77,6 +79,8 @@ export default {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);
       if (r) return r;
     }
+    const cam = await camLink(req, env.ASSETS);
+    if (cam) return cam;
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     // a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)

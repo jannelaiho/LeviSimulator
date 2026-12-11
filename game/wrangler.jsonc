@@ -14,7 +14,8 @@
     "not_found_handling": "none",
     // Only /api/* reaches the Worker; every other request is served straight from the static assets (free).
     // (stats) plus /stats, the private owner dashboard page (worker/stats.ts)
-    "run_worker_first": ["/api/*", "/stats"]
+    // and /cam/*, a webcam link: the game page with that camera's link preview (worker/camLink.ts)
+    "run_worker_first": ["/api/*", "/stats", "/cam/*"]
   },
   // Multiplayer rooms: one SQLite-backed Durable Object per room id (the only DO backend on the Workers Free plan).
   "durable_objects": {

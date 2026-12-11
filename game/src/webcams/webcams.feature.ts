@@ -13,11 +13,12 @@ declare module "../features/context" {
 export default defineFeature(
   "webcams",
   WEBCAMS_ENABLED && {
-    after: ["title", "profiles", "net", "worldClock"],
+    after: ["title", "profiles", "net", "worldClock", "interiors"],
     mount(ctx) {
       const title = ctx.get("title");
       const profiles = ctx.get("profiles");
       const cams = new Webcams({
+        interiors: ctx.get("interiors"),
         cams: webcamsOf(ctx.world.features, (x, z) => ctx.world.heightAt(x, z)),
         camera: ctx.camera,
         parent: ctx.hud.root,

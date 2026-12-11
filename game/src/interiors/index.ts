@@ -502,6 +502,9 @@ export class InteriorSystem {
     }, 180);
   }
 
+  /** a webcam inside this room: it places the camera after the follow camera has, so the picture is the webcam's */
+  watchCam: ((camera: THREE.PerspectiveCamera) => void) | null = null;
+
   requestEnter(id: string): void {
     if (this.busy || this.pending) return;
     const e = this.entry(id);
@@ -1290,6 +1293,7 @@ export class InteriorSystem {
 
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
+    this.watchCam?.(camera);
     this.bar.frame(dt, s, camera, rig);
     this.life.see(camera, e.col);
     this.bubbles.update(dt, camera, innerWidth, innerHeight);

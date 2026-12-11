@@ -5,6 +5,7 @@
  * Pure data, no three.js, so a unit test can check that every camera stands above ground and sees open sky.
  */
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
+import type { Rect } from "../interiors/layout";
 import type { WorldFeatures } from "../types";
 import { CAM_NAMES, type CamId } from "./names";
 
@@ -21,6 +22,8 @@ export interface Webcam {
   at: [number, number, number];
   /** vertical field of view, degrees */
   fov: number;
+  /** a camera inside a venue: its id. eye and at then stay unset (zero) and the view comes from the room (insideView) */
+  inside?: string;
   /** half the slow sweep of a panning camera, radians (0: fixed) */
   pan: number;
 }
@@ -36,6 +39,26 @@ function along(a: P, b: P, d: number, side = 0): [number, number] {
   const ux = dx / l,
     uz = dz / l;
   return [a[0] + ux * d - uz * side, a[1] + uz * d + ux * side];
+}
+
+function inside(group: Webcam["group"], id: CamId, venueId: string): Webcam {
+  return { id, group, name: CAM_NAMES[id][0], what: CAM_NAMES[id][1], eye: [0, 0, 0], at: [0, 0, 0], fov: 70, pan: 0, inside: venueId };
+}
+
+/**
+ * Where an indoor camera stands: high in the corner of the room you walk into, by the door wall, looking across it.
+ * Interior coordinates (the room's own frame, door in the south wall), from the layout's rooms and spawn.
+ */
+export function insideView(lay: { rooms: readonly (Rect & { h: number; outdoor?: boolean })[]; spawn: { x: number; z: number } }): {
+  eye: [number, number, number];
+  at: [number, number, number];
+} | null {
+  const rooms = lay.rooms.filter((r) => !r.outdoor);
+  const here = rooms.find((r) => lay.spawn.x >= r.x0 && lay.spawn.x <= r.x1 && lay.spawn.z >= r.z0 && lay.spawn.z <= r.z1) ?? rooms[0];
+  if (!here) return null;
+  const cx = (here.x0 + here.x1) / 2;
+  const cz = (here.z0 + here.z1) / 2;
+  return { eye: [here.x1 - 0.5, Math.min(here.h - 0.35, 2.7), here.z1 - 0.5], at: [cx, 1, cz - (here.z1 - here.z0) * 0.1] };
 }
 
 export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
@@ -70,6 +93,9 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   if (hissi) add("village", "apres", along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
   const areena = venue(/Porsas Areena/i) ?? venue(/Hullu Porsas/i);
   if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
+  // the club's own dance floor, from the room's corner (the view comes from the interior's layout when it is picked)
+  const club = f.venues.find((v) => v.name === "Hullu Porsas" && v.kind === "club");
+  if (club) out.push(inside("village", "porsasIn", club.id));
   const glacier = lift("lift1101784316");
   const front = f.spawns.find((s) => s.id === "frontslope");
   const express = lift("lift50918631");
@@ -92,6 +118,12 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const wc = piste("piste1222956566");
   const wcMid = piste("piste1222956565");
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
+  // the fell restaurant on the shoulder north of the summit, from its door side, and its panorama hall
+  const tuikku = venue(/^Tuikkuu$/);
+  if (tuikku) {
+    add("slopes", "tuikku", along([tuikku.x, tuikku.z], tuikku.door, 52, 16), 11, [tuikku.x, tuikku.z], 7, 54, 0.06);
+    out.push(inside("slopes", "tuikkuIn", tuikku.id));
+  }
   const summit = f.spawns.find((s) => s.id === "summit");
   const g2000 = lift("lift23480535");
   if (summit && g2000) add("slopes", "summit", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);

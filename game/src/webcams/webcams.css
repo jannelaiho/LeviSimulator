@@ -126,6 +126,14 @@
   background: var(--sign);
   color: var(--ink);
 }
+.wc-bar [data-w="auto"][aria-pressed="false"] {
+  opacity: 0.7;
+}
+.wc-state {
+  display: inline-block;
+  min-width: 2.2ch;
+  font-weight: 700;
+}
 
 .wc-list {
   position: absolute;

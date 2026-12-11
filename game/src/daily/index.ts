@@ -31,7 +31,6 @@ import { audio } from "../audio";
 import { TOURS_ENABLED } from "../flags";
 import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
-import { RIDE_ENABLED } from "../flags";
 import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
@@ -53,7 +52,7 @@ export const BUILD_FLAGS: Flags = {
   scores: true,
   xc: XC_ENABLED,
   forest: FOREST_LIFE,
-  ride: RIDE_ENABLED,
+  ride: true,
   snowball: true,
   sled: false,
 };

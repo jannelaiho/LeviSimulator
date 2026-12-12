@@ -40,7 +40,10 @@ export function cleanMsg(m: unknown): string {
     .replace(/[?&]\w+=\S*/g, "")
     .replace(/\b[0-9a-f]{8,}\b/gi, "<id>")
     .replace(/\d{3,}/g, "<n>")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .split("")
+    .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c))
+    .join("")
+    .replace(/ +/g, " ")
     .trim()
     .slice(0, ERR_MSG_MAX);
 }

@@ -49,9 +49,6 @@ export const SLOPE_SHAPES_ENABLED: boolean = true;
 /** Rent a snowboard like skis, and a board that handles differently from skis (src/sim/board.ts). */
 export const SNOWBOARD_ENABLED: boolean = true;
 
-/** Phone touch controls in a fixed thumb-arc grid, with the E text as a caption above it (src/ui/touchArc.ts). */
-export const TOUCH_ARC_ENABLED: boolean = true;
-
 /** Ski grabs held on Space in the air, and the camera swinging out on a big air (src/sim/tricks.ts). */
 export const TRICK_GRABS_ENABLED: boolean = true;
 

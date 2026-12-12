@@ -13,7 +13,7 @@
  *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
-import { EQUIP_ENABLED, TOUCH_ARC_ENABLED } from "../flags";
+import { EQUIP_ENABLED } from "../flags";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
@@ -134,12 +134,10 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b.dn .k{background:var(--ink);color:var(--sign)}
 .tc .b .t{overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
 .tc .hide{display:none!important}
-.tc-jump{right:16px;bottom:16px;width:68px;height:68px!important}
-.tc-f{right:96px;bottom:12px;width:54px;height:54px!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
 .tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* equipped controls: skis pill, left of the USE plate */
 /* E: a fixed-size plate (icon · what it does · "hold: …"); Q is the round HANDS button */
-.tc .b.tc-e{right:160px;bottom:14px;width:188px;height:54px;padding:0 10px 0 8px;justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
+.tc .b.tc-e{justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
 .tc .b.tc-e.dn{background:var(--paper)}
 .tc-e .tx{display:flex;flex-direction:column;min-width:0;gap:2px;text-align:left}
 .tc .b.tc-e .t{max-width:none;font:700 15px/1.1 var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -148,11 +146,11 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-e .h:empty{display:none}
 .tc .ic{display:grid;place-items:center;flex:none;width:28px;height:28px}
 .tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tc .b.tc-h{right:166px;bottom:76px;width:64px;height:64px;flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
+.tc .b.tc-h{flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
 .tc-h .ic{width:26px;height:26px}
 .tc-h .cap{font:700 10px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-h .cap:empty{display:none}
-.tc .b.tc-emo{right:28px;bottom:98px;width:48px;height:48px;padding:0;border-radius:50%}
+.tc .b.tc-emo{width:48px;height:48px;padding:0;border-radius:50%}
 .tc-emo .ic{width:26px;height:26px}
 .tc .b.tc-ph{right:72px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: follows the money plate (placePhone) */
 .tc-ph .ic{width:24px;height:24px}
@@ -325,8 +323,7 @@ export class TouchControls {
     this.stickEl.append(this.knob);
     this.top = div("tc-top", this.el);
     this.menuBtn = div("b tc-menu", this.top);
-    if (TOUCH_ARC_ENABLED) this.menuBtn.innerHTML = MENU_ICON;
-    else this.menuBtn.textContent = "Menu";
+    this.menuBtn.innerHTML = MENU_ICON;
     const swallow = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -403,13 +400,11 @@ export class TouchControls {
       },
       restick: () => this.restick(),
     });
-    if (TOUCH_ARC_ENABLED) {
-      const arc = document.createElement("style");
-      arc.id = "touch-arc-css";
-      arc.textContent = ARC_CSS; // after the mode layouts, which it overrides
-      document.head.append(arc);
-      this.el.classList.add("arc");
-    }
+    const arc = document.createElement("style");
+    arc.id = "touch-arc-css";
+    arc.textContent = ARC_CSS; // after the mode layouts, which it overrides
+    document.head.append(arc);
+    this.el.classList.add("arc");
     this.xBtn = this.button(this.el, "tc-x", "×", "Escape", "tap");
     const rot = div("tc-rot", document.body);
     rot.innerHTML = "<b>Turn sideways</b><span>Levi Simulator plays in landscape. The fell is wider than it is tall.</span>";
@@ -504,9 +499,9 @@ export class TouchControls {
       const skis = EQUIP_ENABLED ? this.cLabel : "";
       // the arc layout drops the skis button while E already offers the same thing
       // (only when C has no hold of its own, which would then have no touch route)
-      const eSame = TOUCH_ARC_ENABLED && !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
-      // the arc layout also drops it on foot, where the skis are not on
-      show(this.cBtn, !!skis && !eSame && (c.mode === "ski" || (c.mode === "walk" && !TOUCH_ARC_ENABLED)));
+      const eSame = !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
+      // on foot the skis are not on, so the button only shows while skiing
+      show(this.cBtn, !!skis && !eSame && c.mode === "ski");
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
@@ -627,8 +622,7 @@ export class TouchControls {
   private setMenu(on: boolean): void {
     this.menuOpen = on;
     this.top.classList.toggle("open", on);
-    if (TOUCH_ARC_ENABLED) this.menuBtn.innerHTML = on ? "×" : MENU_ICON;
-    else this.menuBtn.textContent = on ? "×" : "Menu";
+    this.menuBtn.innerHTML = on ? "×" : MENU_ICON;
     document.documentElement.classList.toggle("tc-menu-open", on);
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
@@ -914,10 +908,10 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
-    const iv = `${right + (TOUCH_ARC_ENABLED ? 112 : 56)}px`;
+    const iv = `${right + 112}px`;
     if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
     const mv = `${right + 56}px`;
-    if (TOUCH_ARC_ENABLED && this.top.style.right !== mv) this.top.style.right = mv;
+    if (this.top.style.right !== mv) this.top.style.right = mv;
   }
 
   private wheel(code: string): void {
@@ -1373,7 +1367,7 @@ function patchTexts(): void {
       ["Right thumb", "Drag to look around"],
       ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
       ["Yellow button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
-      ["Hands", "Tap: use what you hold · hold and slide: items and emotes"],
+      ["Hands", "Tap: use what you hold · start dragging at once: items and emotes"],
       ["Labels in the world", "Tap one to use that thing"],
       ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
       ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath"],

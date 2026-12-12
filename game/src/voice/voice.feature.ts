@@ -3,7 +3,7 @@
  * only during a trip, never on the title screen or in the arrival cinematic.
  */
 import { defineFeature } from "../features/context";
-import { TOUCH_ARC_ENABLED, VIDEO_CALLS_ENABLED } from "../flags";
+import { VIDEO_CALLS_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import type { EquipSlot } from "../player/wheels";
 import { voiceApi } from "./flag";
@@ -16,7 +16,7 @@ export default defineFeature("voice", {
     const profiles = ctx.get("profiles");
     let calls: CallManager | null = null;
     // the phone's arc layout has no Talk button; the equipment wheel carries it, and a tap there starts or stops talking
-    if (TOUCH && TOUCH_ARC_ENABLED) {
+    if (TOUCH) {
       const NONE: EquipSlot[] = [];
       const slot: EquipSlot = { icon: "🎙️", label: "Talk", group: "hands", run: () => {} };
       slot.run = () => {

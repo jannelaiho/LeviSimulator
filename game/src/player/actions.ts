@@ -110,7 +110,12 @@ function fits(a: ContextAction, key: ActionKey, s: SimState): boolean {
   return s.interior ? w !== "outdoors" : w !== "indoors";
 }
 
+let pass = 0;
+/** Counts available() passes, so a label() and at() that share a costly search can run it once a pass. */
+export const actionPass = (): number => pass;
+
 export function available(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
+  pass++;
   const out: { a: ContextAction; label: string }[] = [];
   if (s.blackout) return out;
   for (const a of actions) {
@@ -158,6 +163,25 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     heldUnder = firstHold(out, 1, s);
   }
   return out;
+}
+// The prompt line, the key tick, the hotbar and the touch buttons each ask for the same list every frame, and every
+// label() searches around the player. document.timeline's time stays the same through one frame's work, so a list
+// is reused within the frame it was made in. A key press always makes a fresh list (available() itself).
+type Listed = { t: number; s: SimState | null; list: { a: ContextAction; label: string }[] };
+const listed: Record<ActionKey, Listed> = {
+  E: { t: Number.NaN, s: null, list: [] },
+  Q: { t: Number.NaN, s: null, list: [] },
+  C: { t: Number.NaN, s: null, list: [] },
+};
+function availableThisFrame(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
+  const t = typeof document === "undefined" ? null : document.timeline?.currentTime;
+  if (typeof t !== "number") return available(key, s);
+  const c = listed[key];
+  if (c.t === t && c.s === s) return c.list;
+  c.list = available(key, s);
+  c.t = t;
+  c.s = s;
+  return c.list;
 }
 function firstHold(list: { a: ContextAction }[], from: number, s: SimState): ContextAction | null {
   for (let i = from; i < list.length; i++) {
@@ -348,7 +372,7 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
     shownE = null;
     return null;
   }
-  const list = ranked(available("E", s), s);
+  const list = ranked(availableThisFrame("E", s), s);
   const top = list[0];
   const room = s.interior?.id ?? "";
   const cur = committed;
@@ -387,7 +411,7 @@ let appear: { a: ContextAction; since: number } | null = null;
 let shownE: { a: ContextAction; t: number } | null = null;
 
 function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avail | null {
-  if (key !== "E") return available(key, s)[0] ?? null;
+  if (key !== "E") return availableThisFrame(key, s)[0] ?? null;
   lastPick = pickE(s, now);
   return lastPick ? lastPick.e : null;
 }
@@ -403,7 +427,7 @@ export function focusE(): { id: string; label: string; stale: boolean } | null {
 export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] {
   const out: { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] = [];
   const top = lastPick && !lastPick.hidden ? lastPick.e.a : null;
-  for (const e of ranked(available("E", s), s)) {
+  for (const e of ranked(availableThisFrame("E", s), s)) {
     if (!e.label || !e.a.at || e.a.raw) continue;
     let p: { x: number; y?: number; z: number } | null = null;
     try {

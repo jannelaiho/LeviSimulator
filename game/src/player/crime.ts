@@ -54,7 +54,7 @@ import { placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
-import { PRIORITY, registerAction } from "./actions";
+import { actionPass, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isGun } from "../combat/weapons";
 import { isLootWeapon } from "../loot/defs";
@@ -266,11 +266,11 @@ export class CrimeGlue implements StrikeHooks {
         priority,
         minor,
         label: (s) => {
-          const t = this.target(s);
+          const t = this.bandTarget(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
         },
         at: (s) => {
-          const t = this.target(s);
+          const t = this.bandTarget(s);
           if (!t || !kinds.includes(t.k)) return null;
           return "b" in t ? { x: t.b.x, z: t.b.z } : "spot" in t ? { x: t.spot.x, z: t.spot.z } : null;
         },
@@ -533,6 +533,19 @@ export class CrimeGlue implements StrikeHooks {
       }
     }
     return false;
+  }
+
+  private memo: { pass: number; s: SimState | null; t: Target | null } = { pass: -1, s: null, t: null };
+  /** target() once per pass over the actions: five bands ask for it, each for the label and again for the place */
+  private bandTarget(s: SimState): Target | null {
+    const m = this.memo,
+      n = actionPass();
+    if (m.pass !== n || m.s !== s) {
+      m.t = this.target(s);
+      m.pass = n;
+      m.s = s;
+    }
+    return m.t;
   }
 
   private target(s: SimState): Target | null {

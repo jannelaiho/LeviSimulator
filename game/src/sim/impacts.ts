@@ -165,10 +165,13 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   return fell;
 }
 
+/** On foot a sprint (7.8 m/s) into a person only staggers you; a fall needs a real impact, such as a downhill run or ice. */
+const WALK_FALL_SPEED = 9.5;
+
 export function walkCollisionDownTime(speed: number): number {
   const impact = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-  if (impact < 5.8) return 0;
-  return 1.1 + clamp((impact - 5.8) * 0.55, 0, 1.1);
+  if (impact < WALK_FALL_SPEED) return 0;
+  return 1.1 + clamp((impact - WALK_FALL_SPEED) * 0.55, 0, 1.1);
 }
 
 export function rideInto(s: SimState, what: HitWhat, k: number): void {

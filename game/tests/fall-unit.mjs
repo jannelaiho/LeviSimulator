@@ -110,7 +110,10 @@ check(
 const flatLimit = xcBalanceLimit(false, 0, 0);
 check(xcBalanceLimit(false, 0, -0.25) > flatLimit && xcBalanceLimit(true, 0, 0) > flatLimit, "XC skis tolerate downhill corners and an active plough");
 check(xcBalanceLimit(false, 0.5, 0) < flatLimit, "intoxication still reduces XC balance margin");
-check(walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) > 0, "ordinary walking impacts stagger while sprint impacts can knock you down");
+check(
+  walkCollisionDownTime(4.8) === 0 && walkCollisionDownTime(7.8) === 0 && walkCollisionDownTime(11) > 0,
+  "walking and sprinting bumps stagger, only a fast impact knocks you down",
+);
 check(!seriousCollision("ski", 6.9) && seriousCollision("ski", 7), "slow ski bumps stay soft below the crash threshold");
 check(!seriousCollision("vehicle", 4.9) && seriousCollision("vehicle", 5), "a slow vehicle brush is not a run-over");
 check(!seriousCollision("ride", 6.9) && seriousCollision("ride", 7), "a slow reindeer bump stays soft below the crash threshold");

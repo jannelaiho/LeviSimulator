@@ -15,12 +15,13 @@ case "$*" in
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
+  'api repos/upstream/project/pulls/42/reviews --input -') cat >"$POSTED" ;;
   'api repos/upstream/project/pulls/42/reviews --input '*) echo '{}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls"
+export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted"
 printf '%s\n' '{"commit_id":"abc","event":"COMMENT"}' >"$tmp/review.json"
 handoff=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
 grep -Fq 'Follow-up review after old' <<<"$handoff"
@@ -28,4 +29,7 @@ grep -Fq 'git diff old abc' <<<"$handoff"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm >/dev/null
 grep -Fq 'api repos/upstream/project/pulls/42' "$GH_CALLS"
 grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
-printf '%s\n' 'PASS review handoff and submission target upstream explicitly'
+printf '%s\n' '## Independent review of abc' '' 'Verdict: no blocking findings, see `run()`' >"$tmp/review.md"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.md" --confirm
+jq -e '.commit_id == "abc" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
+printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

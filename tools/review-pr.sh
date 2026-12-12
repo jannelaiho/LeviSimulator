@@ -9,6 +9,9 @@ Usage:
   tools/review-pr.sh handoff PR --repo OWNER/REPO [--previous-reviewed-sha SHA]
   tools/review-pr.sh post PR --repo OWNER/REPO --review-file PATH --confirm
 
+--review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
+"comments": [...]}, for findings on lines) or just the summary as Markdown, which is posted as a COMMENT on the
+current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
@@ -115,9 +118,14 @@ case "$mode" in
     fi
     [ -f "$review_file" ] || fail "review file not found: $review_file"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
-    jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
-      fail "review must be a COMMENT for the current PR head $head_sha"
-    gh api "repos/$repo/pulls/$pr/reviews" --input "$review_file"
+    if jq -e 'type == "object"' "$review_file" >/dev/null 2>&1; then
+      jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
+        fail "the JSON review must have \"event\": \"COMMENT\" and \"commit_id\": \"$head_sha\" (the current head)"
+      gh api "repos/$repo/pulls/$pr/reviews" --input "$review_file"
+    else
+      jq -Rs --arg sha "$head_sha" '{commit_id: $sha, event: "COMMENT", body: .}' "$review_file" |
+        gh api "repos/$repo/pulls/$pr/reviews" --input -
+    fi
     ;;
   -h|--help)
     usage

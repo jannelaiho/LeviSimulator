@@ -16,6 +16,8 @@
  *   social.propose(act, x, z, interior?, opts)                 ask the local player first ("invite the others? U")
  *   social.addHint(fn)                                         extra text / score for a suggestion about a player,
  *                                                              e.g. "a shot ski needs 4" for someone in a bar
+ *   social.addPlace(fn)                                        what to invite to from where the player is, before the
+ *                                                              built-in places (any = also a plain "come here")
  * main.ts: construct after the phone; onKey() in controls.onPress; update() every frame.
  */
 import type { Command, SimState } from "../sim";
@@ -43,6 +45,7 @@ export const ACTS: Record<string, { icon: string; name: string; follow?: boolean
   darts: { icon: "🎯", name: "darts" },
   arm: { icon: "💪", name: "arm wrestling" },
   sauna: { icon: "🧖", name: "the sauna" },
+  cabin: { icon: "🏡", name: "a cabin sauna" },
   ski: { icon: "⛷️", name: "a run together", follow: true },
   gondola: { icon: "🚡", name: "the gondola" },
   karaoke: { icon: "🎤", name: "karaoke" },
@@ -65,6 +68,16 @@ export interface Doing {
   group: string;
   moving: boolean;
   meet?: { x: number; z: number; label: string };
+}
+
+/** An invitation the player could send from where they are. */
+export interface SocialPlace {
+  act: string;
+  x: number;
+  z: number;
+  interior: string;
+  label: string;
+  need: number;
 }
 
 export interface SocialOffer {
@@ -191,6 +204,7 @@ export class SocialSystem {
   private target: Target | null = null;
   private invites: Invite[] = [];
   private hints: ((d: Doing) => SocialHint | null)[] = [];
+  private places: ((s: SimState, any: boolean) => SocialPlace | null)[] = [];
   private companySince = 0;
   private quietUntil = 0;
   private keyT = new Map<string, number>();
@@ -230,6 +244,10 @@ export class SocialSystem {
 
   addHint(fn: (d: Doing) => SocialHint | null): void {
     this.hints.push(fn);
+  }
+
+  addPlace(fn: (s: SimState, any: boolean) => SocialPlace | null): void {
+    this.places.push(fn);
   }
 
   get others(): number {
@@ -341,7 +359,7 @@ export class SocialSystem {
     this.o.closePhone?.();
   }
 
-  myOffer(s: SimState): { act: string; x: number; z: number; interior: string; label: string; need: number } {
+  myOffer(s: SimState): SocialPlace {
     return this.context(s, true) ?? { act: "meet", ...this.here(s), need: 0 };
   }
 
@@ -791,7 +809,11 @@ export class SocialSystem {
     this.show(best.line);
   }
 
-  private context(s: SimState, any = false): { act: string; x: number; z: number; interior: string; label: string; need: number } | null {
+  private context(s: SimState, any = false): SocialPlace | null {
+    for (const f of this.places) {
+      const c = f(s, any);
+      if (c) return c;
+    }
     const p = s.player;
     if (s.interior) {
       const v = this.venueOf(s.interior.id);

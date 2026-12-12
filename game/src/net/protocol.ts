@@ -602,6 +602,14 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
   return true;
 }
 
+/**
+ * Cabin guests (src/cabins/guests.ts) ride on the quest relay with questId "cabin"; the invitation itself is an
+ * ordinary "v" invite with act "cabin" and the host's room id ("cabin1:k3x9q2") as its interior:
+ *   join  [room]          a guest asks the host of that room for its decorations
+ *   prog  [room, mask]    the host's decorations, one bit each in catalogue order (sent on a join or a change)
+ * The generic validQuest check is all the server does; clients take a room's decorations only from its host.
+ */
+
 /** stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
   const ix = Math.round(dx * 50) + 256,

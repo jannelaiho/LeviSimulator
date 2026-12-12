@@ -61,6 +61,8 @@ export interface CabinState {
   decor: DecorId[];
   /** bought decorations put away, so not shown */
   away: DecorId[];
+  /** names this character's own room in each cabin (ROOM_TOKEN), so other key holders of the same cabin are elsewhere */
+  room?: string;
 }
 type WithCabins = SimState & { cabins?: CabinState };
 
@@ -91,9 +93,24 @@ export function cleanCabins(s: SimState): CabinState {
   c.owned = Array.isArray(c.owned) ? c.owned.filter(isCabin) : [];
   c.decor = Array.isArray(c.decor) ? c.decor.filter(isDecor) : [];
   c.away = Array.isArray(c.away) ? c.away.filter(isDecor) : [];
+  if (c.room !== undefined && !(typeof c.room === "string" && ROOM_TOKEN.test(c.room))) delete c.room;
   const r = c.rent;
   if (r !== undefined && (!r || typeof r !== "object" || !isCabin(r.id) || typeof r.until !== "number" || !Number.isFinite(r.until))) delete c.rent;
   return c;
+}
+
+/** The token in a cabin room id: short, and only characters the wire allows in an interior id. */
+export const ROOM_TOKEN = /^[a-z0-9]{6}$/;
+
+/** This character's room token, made on first use; random, since nothing else names a character across devices. */
+export function roomToken(s: SimState): string {
+  const c = cabinOf(s);
+  if (typeof c.room !== "string" || !ROOM_TOKEN.test(c.room)) {
+    let t = "";
+    for (let i = 0; i < 6; i++) t += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)];
+    c.room = t;
+  }
+  return c.room;
 }
 
 export const cabinDef = (id: string): CabinDef | undefined => CABINS.find((c) => c.id === id);

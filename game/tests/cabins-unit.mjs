@@ -1,6 +1,7 @@
 // Node unit checks for player cabins (src/cabins): renting and buying take the money once, a short wallet buys
 // nothing, a rent ends at noon after its last night, decorations are bought once and can be put away, the state
 // survives a save, a bad save is cleaned, and the room lays out every decoration with the same id giving the same room.
+// Guests: each key holder has a room of their own, an invitation lets a player in, and only the host furnishes it.
 import { build } from "esbuild";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +16,7 @@ await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export * from "./src/cabins/catalogue.ts";`,
+      `export * from "./src/cabins/guests.ts";`,
       `export { cabinLayout, CATALOGUE_AT } from "./src/cabins/layout.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
       `export { newState, serialize, deserialize, day } from "./src/sim/state.ts";`,
@@ -142,6 +144,59 @@ const fresh = (money = 5000) => {
   ok(free(full.spawn.x, full.spawn.z), "the player arrives clear of the furniture with everything out");
   ok(free(g.CATALOGUE_AT.x, g.CATALOGUE_AT.z + 0.3), "the catalogue can be reached with everything out");
   for (const p of full.points) if (p.kind !== "exit") ok(free(p.x, p.z), `the ${p.kind} spot is reachable with everything out`);
+}
+{
+  const s = fresh();
+  const t = g.roomToken(s);
+  ok(g.ROOM_TOKEN.test(t) && g.roomToken(s) === t, "a character's room token is made once and kept");
+  const back = g.deserialize(g.serialize(s));
+  ok(g.cleanCabins(back).room === t, "the room token survives a save");
+  ok(g.roomToken(fresh()) !== t, "another character gets another room");
+  const bad1 = fresh();
+  bad1.cabins = { v: 1, owned: [], decor: [], away: [], room: "x:y/../" };
+  ok(g.cleanCabins(bad1).room === undefined, "a broken room token is dropped from a save");
+  const id = g.roomId("cabin2", t);
+  ok(id.length <= 32 && /^[\w:.-]+$/.test(id), "a room id fits the wire's interior id and quest string rules");
+  ok(g.cabinOfRoom(id) === "cabin2" && g.cabinOfRoom("cabin2") === "cabin2", "a room id names its cabin");
+  ok(g.cabinOfRoom("cabin20:abcdef") === null && g.cabinOfRoom("hotel:cabin1") === null, "other ids name no cabin");
+  ok(JSON.stringify(g.parseRoom(id)) === JSON.stringify({ cabin: "cabin2", token: t }), "a room id splits into cabin and token");
+  ok(
+    [null, 5, "cabin2", "cabin9:abcdef", "cabin2:ABCDEF", "cabin2:abc", "cabin2:abcdef:x"].every((v) => g.parseRoom(v) === null),
+    "anything else is not a host room",
+  );
+}
+{
+  const all = g.DECOR.map((d) => d.id);
+  ok(JSON.stringify(g.decorFromMask(g.decorMask(all))) === JSON.stringify(all), "every decoration survives the wire mask");
+  ok(g.decorFromMask(g.decorMask(["bear", "plant"])).join() === "plant,bear", "a mask carries just the decorations out");
+  ok(g.decorMask([]) === 0 && g.decorFromMask(0).length === 0, "an empty room is mask 0");
+}
+{
+  const G = new g.Guests();
+  const up = new Set([7, 8]);
+  const online = (id) => up.has(id);
+  const room = g.roomId("cabin1", "abc123");
+  ok(!G.invited(7, "Anna", "cabin1") && !G.invited(7, "Anna", "hotel:3"), "an invitation to a shared or other room is no pass");
+  ok(G.passFor("cabin1", online) === null, "an uninvited player has no way into someone's cabin");
+  ok(G.invited(7, "Anna", room) && G.passFor("cabin1", online)?.nick === "Anna", "an invitation lets the guest into that cabin");
+  ok(G.passFor("cabin2", online) === null, "but not into another cabin");
+  G.invited(7, "Anna", g.roomId("cabin3", "abc123"));
+  ok(G.passes.length === 1 && G.passFor("cabin3", online) && !G.passFor("cabin1", online), "a host's newer invitation replaces the older one");
+  ok(JSON.stringify(G.decorOf(room)) === "[]", "a room is bare until its host says otherwise");
+  const room3 = g.roomId("cabin3", "abc123");
+  ok(!G.decorFrom(8, room3, 1, false), "a stranger cannot furnish someone else's room");
+  ok(G.decorFrom(7, room3, g.decorMask(["bear"]), false), "the host furnishes their room");
+  ok(G.decorOf(room3).join() === "bear", "the guest lays the room out with the host's decorations");
+  ok(!G.decorFrom(7, room3, g.decorMask(["bear"]), false), "the same decorations again change nothing");
+  ok(G.decorFrom(8, room, 2, true), "someone standing in the room may furnish it (a guest who reloaded inside has no pass)");
+  ok(
+    [-1, 1.5, 1 << g.DECOR.length, "3", null].every((m) => !G.decorFrom(7, room3, m, true)) && !G.decorFrom(7, "cabin3", 1, true),
+    "a broken mask or a shared room is ignored",
+  );
+  up.delete(7);
+  ok(G.passFor("cabin3", online) === null, "a pass ends when its host leaves");
+  G.prune(online);
+  ok(G.passes.length === 0, "and is dropped");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

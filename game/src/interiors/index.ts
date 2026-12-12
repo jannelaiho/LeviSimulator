@@ -359,7 +359,7 @@ export class InteriorSystem {
       const b = f.buildings.find((q) => q.venueId === v.id);
       lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
       door = { x: v.door[0], z: v.door[1], yaw: Math.atan2(-(v.door[0] - v.x), -(v.door[1] - v.z)) };
-    } else if (this.rooms.has(id)) {
+    } else if (this.rooms.has(id) || this.resolveRoom(id)) {
       const pr = this.rooms.get(id)!;
       lay = pr.layout();
       door = { x: pr.door[0], z: pr.door[1], yaw: pr.yaw };
@@ -415,6 +415,19 @@ export class InteriorSystem {
 
   addRoom(r: PrivateRoom): void {
     this.rooms.set(r.id, r);
+  }
+
+  /**
+   * Makes private rooms whose ids are not known ahead, such as each key holder's own room in a cabin. Asked once
+   * for an unknown id; a room it returns is kept like one from addRoom.
+   */
+  roomResolver: ((id: string) => PrivateRoom | null) | null = null;
+
+  private resolveRoom(id: string): boolean {
+    const r = this.roomResolver?.(id);
+    if (!r || r.id !== id) return false;
+    this.rooms.set(id, r);
+    return true;
   }
 
   /** Lays a private room out again from its feature, now if the player is in it, else on the next visit. */

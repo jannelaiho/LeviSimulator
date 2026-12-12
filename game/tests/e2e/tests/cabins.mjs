@@ -71,15 +71,21 @@ const rented = await until(page, (id) => window.__levi.state.cabins?.rent?.id ==
 const money = await page.evaluate(() => window.__levi.state.stats.money);
 check(!!rented && money === 4850, `rented for €150 (€${money} left)`);
 check(await pickId(`cabin:enter:${cab.id}`), "with the key the deal turns into Go in");
-const inside = await until(page, (id) => window.__levi.state.interior?.id === id && window.__levi.state.player.mode === "inside", cab.id, 15000);
+// each key holder's own room is the cabin id with a token after a colon, once guests can be invited
+const inside = await until(
+  page,
+  (id) => /^[^:]+/.exec(window.__levi.state.interior?.id ?? "")?.[0] === id && window.__levi.state.player.mode === "inside",
+  cab.id,
+  15000,
+);
 check(!!inside, `walked into ${cab.name}`);
 await page.waitForTimeout(800);
 await shot(page, "inside-bare");
 
-const room = await page.evaluate((id) => {
-  const lay = window.__levi.interiors.layout(id);
+const room = await page.evaluate(() => {
+  const lay = window.__levi.interiors.layout(window.__levi.state.interior.id);
   return { points: lay.points.map((p) => p.kind), props: lay.props.length };
-}, cab.id);
+});
 check(room.points.includes("bed") && room.points.includes("kiuas"), `the room has a bed and a sauna stove (${room.points.join(",")})`);
 
 await page.evaluate(() => {
@@ -103,10 +109,10 @@ await page.evaluate(() => {
     pick({ kind: "action", id: `cabin:decor:${id}`, label: id, price: 0 });
 });
 await page.keyboard.press("Escape");
-const decor = await page.evaluate((id) => {
+const decor = await page.evaluate(() => {
   const L = window.__levi;
-  return { money: L.state.stats.money, owned: L.state.cabins.decor, props: L.interiors.layout(id).props.map((p) => p.t) };
-}, cab.id);
+  return { money: L.state.stats.money, owned: L.state.cabins.decor, props: L.interiors.layout(L.state.interior.id).props.map((p) => p.t) };
+});
 check(decor.owned.length === 8, `eight decorations bought (${decor.owned.join(",")})`);
 check(decor.money === 4850 - 40 - 45 - 180 - 260 - 320 - 90 - 60 - 25, `each costs its price (€${decor.money} left)`);
 check(

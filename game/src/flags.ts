@@ -28,6 +28,9 @@ export const BLACKOUT_DREAM_ENABLED: boolean = true;
 /** Rent or buy a log cabin near the village, decorate it, heat its sauna and sleep there (src/cabins). */
 export const CABINS_ENABLED: boolean = true;
 
+/** Invite other players into your cabin: each key holder has a room of their own, laid out with their decorations (src/cabins). */
+export const CABIN_GUESTS_ENABLED: boolean = false;
+
 /** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
 export const CLOUD_SAVE_ENABLED: boolean = true;
 

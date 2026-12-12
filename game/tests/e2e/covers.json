@@ -71,6 +71,7 @@
     "shop": ["shop"],
     "cabins": ["cabins", "cabinsphone"],
     "odd_jobs": ["jobs"],
+    "cabin_guests": ["cabinguests", "cabins"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -623,6 +624,10 @@
     "cabins": {
       "script": "cabins.mjs",
       "covers": ["game/src/cabins/", "game/src/recap/"]
+    },
+    "cabinguests": {
+      "script": "cabinguests.mjs",
+      "covers": ["game/src/cabins/"]
     },
     "cabinsphone": {
       "script": "cabinsphone.mjs",

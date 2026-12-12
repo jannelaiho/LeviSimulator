@@ -41,7 +41,7 @@ export function renderFeedback(root: HTMLElement): void {
         referrerPolicy: "no-referrer",
         keepalive: true,
       }).catch(() => {});
-      root.innerHTML = `<div class="rw"><span class="n">Thanks! It reached the developers anonymously.</span></div>`;
+      root.innerHTML = `<div class="rw"><span class="n">Thanks! Sent anonymously.</span></div>`;
     };
   };
 }

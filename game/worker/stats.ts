@@ -453,14 +453,15 @@ export function parseFeedback(body: unknown, now: number): Feedback | null {
 
 function fbOver(ip: string, now: number): boolean {
   if (now - fbHour.t >= 3600_000) fbHour = { t: now, n: 0 };
-  if (++fbHour.n > FB_PER_HOUR) return true;
+  if (fbHour.n >= FB_PER_HOUR) return true;
   if (fbRate.size > 2000) fbRate = new Map();
   const r = fbRate.get(ip);
-  if (!r || now - r.t >= FB_WINDOW_MS) {
-    fbRate.set(ip, { t: now, n: 1 });
-    return false;
-  }
-  return ++r.n > FB_PER_IP;
+  // the isolate-wide count only grows for an address still under its own limit, so one address cannot use it all up
+  if (r && now - r.t < FB_WINDOW_MS && r.n >= FB_PER_IP) return true;
+  if (!r || now - r.t >= FB_WINDOW_MS) fbRate.set(ip, { t: now, n: 1 });
+  else r.n++;
+  fbHour.n++;
+  return false;
 }
 
 export async function statsFeedback(req: Request, env: StatsEnv, ctx: ExecutionContext): Promise<Response> {

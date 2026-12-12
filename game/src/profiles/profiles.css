@@ -746,9 +746,16 @@
 .pf-sheet .fb-stars button {
   all: unset;
   cursor: pointer;
+  box-sizing: border-box;
+  min-width: 34px;
+  padding: 6px 4px;
+  text-align: center;
   font-size: 22px;
   line-height: 1;
   color: #1c2418;
+}
+.pf-sheet .fb-stars button:focus-visible {
+  outline: 2px solid #1c2418;
 }
 .pf-sheet .fb-form textarea {
   box-sizing: border-box;

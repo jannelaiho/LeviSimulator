@@ -10,16 +10,24 @@ characters, music and trouble are fictional.
 
 ## Highlights
 
-- **Real terrain.** Ski, carve, jump and ride the lifts of Levi across polar day, blue twilight and aurora-lit
-  polar night.
-- **A changing village.** Walk, drive, take a taxi, stop at fictional bars and nightclubs, and take part in
-  daily events.
-- **Activities and co-op.** Try minigames, carry out solo or shared quests, and post in-game photos to
-  Frostagram.
-- **Multiplayer.** Players in one room share a world clock, events, chat, emotes and interactions.
-- **Desktop and touch.** Play with a keyboard and mouse or with touch controls on phones and tablets.
+- **Real terrain.** Ski, snowboard, carve, jump and ride the lifts of Levi across polar day, blue twilight and
+  aurora-lit polar night. Mega jumps, trick grabs and slope shapes are in.
+- **A changing village.** Walk, drive, take a taxi, visit fictional bars and nightclubs, watch the webcams and
+  take part in daily events and encounters. A Yeti lurks in the forest.
+- **Things to do.** Odd jobs and delivery runs for pay, shops and equipment, minigames, photo goals, the
+  founding-tester fire gear gift, and Frostagram for posting photos.
+- **A story.** *Local Legend*: quest-giver arcs with in-engine cutscenes, plus an arrival day, a daily Today
+  card, a day recap and titles earned from your standing.
+- **Your own place.** Rent or buy a cabin, decorate it and use its private rooms. Snowmen you build stay in the
+  room after you leave, until they melt.
+- **Multiplayer.** Players in one room share a world clock, events, chat, emotes, video calls and interactions.
+  Race ghost runs, including your friends' ghosts.
+- **Your character follows you.** Cloud save backs the character up under a short recovery code, so you can
+  continue on another device.
+- **Desktop and touch.** Play with a keyboard and mouse, a touchpad, or touch controls on phones and tablets
+  (reworked controls, wheel menus and a redesigned HUD and menus).
 
-Press **H** in the game to see the controls.
+Open the game menu in the game to see the controls (**H** on desktop).
 
 ## Run locally
 
@@ -30,9 +38,6 @@ cd game
 npm ci
 npm run dev
 ```
-
-Copilot sessions restore these dependencies automatically when they open a fresh worktree or when the
-package manifest or lockfile changes.
 
 Open `http://localhost:5173`. This Vite server supports single-player development and hot reload. It does not
 start the Cloudflare Worker, so multiplayer and the feed will not connect.
@@ -66,7 +71,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
 documented in [game/tests/e2e/README.md](game/tests/e2e/README.md).
 
 Add `?debug` to the URL to expose development handles such as `window.__levi`, `window.__leviNet` and
-`window.__leviQuests` in the browser console.
+`window.__leviQuests` in the browser console. Unfinished features sit behind an `…_ENABLED` constant in
+`game/src/flags.ts`; try one with `?flags=<name>` on the dev server.
+
+`npm run test:pr` (from `game/`) runs the full pre-pull-request check: format, lint, type-checks, build, unit
+tests and the affected end-to-end tests. It takes about 10 minutes.
+
+Agents and AI-assisted contributors: read [CLAUDE.md](CLAUDE.md) (also `AGENTS.md`) and
+[docs/agent-code-notes.md](docs/agent-code-notes.md) first.
 
 ## How it is built
 
@@ -101,6 +113,11 @@ To build a game like this one in another place, including how AI agents build it
 | `game/src/audio/` | Procedural music and sound |
 | `game/src/ui/` | HUD, menus, map and help |
 | `game/src/features/` | Self-registering features and their services |
+| `game/src/legend/`, `game/src/cutscene/` | Local Legend story arcs and the cutscene player |
+| `game/src/cabins/`, `game/src/jobs/` | Player cabins, odd jobs and deliveries |
+| `game/src/ghost/`, `game/src/photogoals/`, `game/src/yeti/` | Ghost races, photo goals, the Yeti |
+| `places/` | Place packs: the data that describes a place (`places/levi`) |
+| `docs/` | Rendering notes, agent code notes, testing and pull request rules, the build guide |
 | `game/worker/` | Cloudflare Worker, Durable Objects and server routes |
 | `game/public/world/` | Generated terrain and map data |
 | `tools/` | Python world-data pipeline and repository tooling |
@@ -129,11 +146,13 @@ when authorized source data must be refreshed.
 
 ## Deployment
 
-Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan.
+Production is a single Cloudflare Worker that also serves the static game on the Workers Free plan. Room, feed,
+score and stats state live in Durable Objects (`game/worker/`).
 Publishing a semantically versioned GitHub Release (`vMAJOR.MINOR.PATCH`) runs
 [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests run formatting, lint, type-checks,
 build, unit tests and affected end-to-end tests locally before they are merged. Deployment is owner-managed and
-is not part of a normal contribution.
+is not part of a normal contribution. The repository is public; contributions go through issues and pull
+requests as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits and licences
 

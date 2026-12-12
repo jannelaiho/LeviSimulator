@@ -107,5 +107,27 @@ moved.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0, 9));
 frame();
 ok(moved.children[0].matrixWorld.elements[14] === 9, "applyMatrix4 on a group moves its children");
 
+const car = new THREE.Group();
+const body = new THREE.Group();
+const panel = new THREE.Mesh();
+body.add(panel);
+car.add(body);
+scene.add(car);
+frame();
+car.position.set(7, 0, 0);
+const seat = car.localToWorld(new THREE.Vector3());
+frame();
+ok(seat.x === 7 && panel.matrixWorld.elements[12] === 7, "a group whose world matrix was read before the frame still moves its meshes");
+
+const off = new THREE.Group();
+const offKid = new THREE.Mesh();
+off.add(offKid);
+off.position.set(3, 0, 0);
+scene.add(off);
+frame();
+offKid.matrixWorldNeedsUpdate = false;
+off.localToWorld(new THREE.Vector3());
+ok(!offKid.matrixWorldNeedsUpdate, "reading an unmoved group away from the origin does not mark its children");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

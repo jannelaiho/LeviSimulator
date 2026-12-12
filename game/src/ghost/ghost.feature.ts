@@ -2,7 +2,8 @@
  * Ghost races: skiing a downhill piste from its top to its bottom records the run, the fastest one per piste is kept on
  * this device, and the next run from the top is raced against a translucent ghost of it. A small readout shows the gap
  * in seconds while a ghost run is on, and the result at the finish. There is nothing to start or open: it is always on
- * for every long downhill piste.
+ * for every long downhill piste. New bests are also uploaded (src/ghost/proto.ts), and the Kunniataulu app can swap the
+ * ghost on a piste for another player's run (src/ghost/rivals.ts).
  */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -33,14 +34,26 @@ import {
   type Hit,
   type Run,
 } from "./model";
+import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
+import { RivalsView } from "./rivals";
 
 declare module "../features/context" {
   interface Handles {
-    ghost: { courses: readonly Course[]; book: () => Book; active: () => { id: string; t: number } | null };
+    ghost: {
+      courses: readonly Course[];
+      book: () => Book;
+      active: () => { id: string; t: number } | null;
+      rival: (piste: string) => { id: string; nick: string; time: number } | null;
+      sync: (piste: string) => Promise<void>;
+    };
   }
 }
 
 const KEY = "levisim.ghost.v1";
+const RIVAL_KEY = "levisim.ghost.rival.v1";
+const SENT_KEY = "levisim.ghost.sent.v1";
+const OWNER_KEY = "levisim.ghost.owner.v1";
+const MAX_RIVALS = 8;
 const MAX_COURSES_KEPT = 40;
 const SAMPLE_S = 0.25;
 const RESULT_S = 7;
@@ -58,10 +71,36 @@ const CSS = `
 .ghost-plate .ahead{color:var(--sign)}
 `;
 
+interface Rival {
+  id: string;
+  nick: string;
+  time: number;
+  /** the packed run, kept so the rival works offline */
+  r: string;
+}
+
+const readJson = <T>(key: string): Record<string, T> => {
+  try {
+    const j = JSON.parse(localStorage.getItem(key) ?? "{}") as unknown;
+    return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, T>) : {};
+  } catch {
+    return {};
+  }
+};
+const writeJson = (key: string, v: unknown): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch (e) {
+    console.warn("ghost: could not save", key, e);
+  }
+};
+
 export default defineFeature(
   "ghost",
   GHOST_RACES_ENABLED && {
+    after: ["scores"],
     mount(ctx) {
+      const scores = ctx.get("scores");
       const world = ctx.world;
       const courses: Course[] = [];
       for (const p of world.features.pistes) {
@@ -85,6 +124,89 @@ export default defineFeature(
           console.warn("ghost: could not save the run", e);
         }
       };
+
+      // another player's run chosen for a piste, and the best time already sent per character and piste
+      const rivals: Record<string, Rival> = readJson<Rival>(RIVAL_KEY);
+      const sent: Record<string, number> = readJson<number>(SENT_KEY);
+      // which character recorded each saved best: the book is per device, so a second character must not upload the first one's run
+      const owner: Record<string, string> = readJson<string>(OWNER_KEY);
+      const rivalRuns = new Map<string, Run>();
+      const rivalRun = (id: string): Run | null => {
+        const r = rivals[id];
+        if (!r) return null;
+        let run = rivalRuns.get(id) ?? null;
+        if (!run) {
+          run = unpackRun(r.r, r.time);
+          if (run) rivalRuns.set(id, run);
+          else delete rivals[id];
+        }
+        return run;
+      };
+      // the ghost a start races: the chosen rival's run, else this device's best
+      const ghostFor = (id: string): Run | null => rivalRun(id) ?? book[id] ?? null;
+      const rivalOf = (id: string): Rival | null => (rivalRun(id) ? rivals[id] : null);
+      const esc = (v: string): string => v.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+      // the plate's third figure while racing another player: their name, escaped once per start
+      const versusOf = (id: string): string => {
+        const r = rivalOf(id);
+        return r ? `<i>vs ${esc(r.nick)}</i>` : "";
+      };
+      const syncing = new Set<string>();
+      const sync = async (id: string): Promise<void> => {
+        const ch = scores.link.char();
+        const mine = book[id];
+        if (!scores.link.uploads || !ch || !mine || !scores.link.online() || syncing.has(id)) return;
+        // a best from before owners were recorded goes to the first character that asks
+        if (owner[id] === undefined) {
+          owner[id] = ch.id;
+          writeJson(OWNER_KEY, owner);
+        }
+        if (owner[id] !== ch.id) return;
+        const k = `${ch.id}/${id}`;
+        if (sent[k] !== undefined && sent[k] <= mine.time) return;
+        syncing.add(id);
+        try {
+          const r = await scores.link.call<GhostPutReply>("POST", "/ghost", { p: id, t: mine.time, r: packRun(mine), nick: scores.link.nick() }, { c: ch.id });
+          // the server already holding a faster run, or refusing a malformed one, will not change by asking again, so both count as sent; a busy server does not
+          if (r && (r.status === 200 || r.status === 400)) {
+            sent[k] = mine.time;
+            writeJson(SENT_KEY, sent);
+          }
+        } finally {
+          syncing.delete(id);
+        }
+      };
+      const choose = async (id: string, row: GhostRow | null): Promise<boolean> => {
+        if (!row) {
+          delete rivals[id];
+          rivalRuns.delete(id);
+          writeJson(RIVAL_KEY, rivals);
+          return true;
+        }
+        const r = await scores.link.call<GhostRun>("GET", "/ghost/run", undefined, { p: id, id: row[3] });
+        const run = r?.run ? unpackRun(r.run, r.time) : null;
+        if (!r || !run) return false;
+        delete rivals[id];
+        rivals[id] = { id: row[3], nick: r.nick, time: r.time, r: r.run };
+        rivalRuns.set(id, run);
+        const ids = Object.keys(rivals);
+        for (let i = 0; ids.length - i > MAX_RIVALS; i++) delete rivals[ids[i]], rivalRuns.delete(ids[i]);
+        writeJson(RIVAL_KEY, rivals);
+        return true;
+      };
+      scores.extra = new RivalsView({
+        courses,
+        online: scores.link.online,
+        uploads: scores.link.uploads,
+        call: scores.link.call,
+        charId: () => scores.link.char()?.id ?? null,
+        myBest: (id) => book[id],
+        chosen: (id) => {
+          const r = rivalOf(id);
+          return r ? { id: r.id, nick: r.nick, time: r.time } : null;
+        },
+        choose,
+      }).extra;
 
       const style = document.createElement("style");
       style.textContent = CSS;
@@ -135,6 +257,7 @@ export default defineFeature(
       let lastZ = 0;
       let lastS = 0;
       let state: unknown = null;
+      let versus = "";
 
       const stop = (): void => {
         course = null;
@@ -156,8 +279,22 @@ export default defineFeature(
           delete book[c.id];
           book[c.id] = run;
           save();
+          const who = scores.link.char();
+          if (who) {
+            owner[c.id] = who.id;
+            writeJson(OWNER_KEY, owner);
+          }
+          void sync(c.id);
         }
-        const verdict = !best ? "first run saved" : faster ? `new best, ${fmtGap(run.time - best.time)} s` : `best ${fmtTime(best.time)}`;
+        const rv = rivalOf(c.id);
+        const verdict =
+          rv && run.time < rv.time
+            ? `beat ${esc(rv.nick)}, ${fmtGap(run.time - rv.time)} s`
+            : !best
+              ? "first run saved"
+              : faster
+                ? `new best, ${fmtGap(run.time - best.time)} s`
+                : `best ${fmtTime(best.time)}`;
         set(`<b>${fmtTime(run.time)}</b><i>${c.name ? `${c.name} · ` : ""}${verdict}</i>`);
         resultT = RESULT_S;
         course = null;
@@ -185,7 +322,9 @@ export default defineFeature(
             const c = cands[0];
             course = c;
             locked = cands.length === 1;
-            ghost = book[c.id] ?? null;
+            ghost = ghostFor(c.id);
+            versus = versusOf(c.id);
+            void sync(c.id);
             t = 0;
             off = 0;
             sample = 0;
@@ -224,7 +363,8 @@ export default defineFeature(
             }
             if (c !== course) {
               course = c;
-              ghost = book[c.id] ?? null;
+              ghost = ghostFor(c.id);
+              versus = versusOf(c.id);
               batch.group.visible = !!ghost;
               if (!ghost) hide();
             }
@@ -237,7 +377,7 @@ export default defineFeature(
           if (lastS >= c.len - FINISH_R && hit.d < OFF_M) return void finish(c, p);
           if (ghost) {
             const behind = gap(ghost, t, lastS);
-            set(`<b class="${behind <= 0 ? "ahead" : ""}">${fmtGap(behind)}</b><i>${fmtTime(t)}</i>`);
+            set(`<b class="${behind <= 0 ? "ahead" : ""}">${fmtGap(behind)}</b><i>${fmtTime(t)}</i>${versus}`);
           }
         }
 
@@ -260,13 +400,24 @@ export default defineFeature(
         }
       });
 
-      ctx.debug("ghost", { courses, book: () => book, active: () => (course ? { id: course.id, t } : null) });
+      const handle = {
+        courses,
+        book: () => book,
+        active: () => (course ? { id: course.id, t } : null),
+        rival: (id: string) => {
+          const r = rivalOf(id);
+          return r ? { id: r.id, nick: r.nick, time: r.time } : null;
+        },
+        sync,
+      };
+      ctx.debug("ghost", handle);
       ctx.onDispose(() => {
+        scores.extra = null;
         style.remove();
         plate.remove();
         root.removeFromParent();
       });
-      return { courses, book: () => book, active: () => (course ? { id: course.id, t } : null) };
+      return handle;
     },
   },
 );

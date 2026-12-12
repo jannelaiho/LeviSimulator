@@ -583,6 +583,8 @@ async function main(): Promise<void> {
   const FIGHT_HINT_S = 4,
     FIGHT_HINT_GAP = 75,
     FIGHT_OVER_S = 10;
+  // the side guide lists the fight keys for as long as the fight goes on, and a moment after
+  const FIGHT_GUIDE_LINGER_S = 5;
   const FIGHT_HINT = "<b>F</b>: Punch · <b>V</b>: Kick · <b>G</b>: Shove · <b>Hold G</b>: Guard";
   let fightSeen = -1e9,
     fightHintAt = -1e9;
@@ -1184,7 +1186,7 @@ async function main(): Promise<void> {
       fightSeen = now;
     }
     const fightOn = fightOk && now - fightHintAt < FIGHT_HINT_S;
-    hints?.fight(fightOn);
+    hints?.fight(fightOk && now - fightSeen < FIGHT_GUIDE_LINGER_S);
     // with the equipped controls the guide carries the fight keys; without a guide they stay on the line
     const fightHint = fightOn && (!EQUIP_ENABLED || !hints) ? FIGHT_HINT : "";
     return promptFade.compose(

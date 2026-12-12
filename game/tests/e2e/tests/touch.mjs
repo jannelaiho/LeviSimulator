@@ -64,11 +64,14 @@ const layoutOk = async (name) => {
         p = p.parentElement;
       }
       const q = e.getBoundingClientRect();
-      if (!hid && q.width > 0) out.push({ c: e.className, x: q.left, y: q.top, w: q.width, h: q.height });
+      const svg = e.querySelector("svg");
+      const empty = !e.textContent.trim() && !(svg && svg.innerHTML.trim());
+      if (!hid && q.width > 0) out.push({ c: e.className, x: q.left, y: q.top, w: q.width, h: q.height, empty });
     }
     return { out, m: document.querySelector(".tc")?.dataset.m, W: innerWidth, H: innerHeight };
   });
   const small = r.out.filter((o) => o.w < 44 || o.h < 44).map((o) => o.c);
+  const empty = r.out.filter((o) => o.empty).map((o) => o.c);
   let ov = 0;
   for (let i = 0; i < r.out.length; i++)
     for (let j = i + 1; j < r.out.length; j++) {
@@ -78,14 +81,22 @@ const layoutOk = async (name) => {
     }
   const mid = r.out.filter((o) => o.x < r.W * 0.7 && o.x + o.w > r.W * 0.3 && o.y < r.H * 0.7 && o.y + o.h > r.H * 0.2).map((o) => o.c);
   check(
-    !small.length && !ov && !mid.length,
-    `${name} [${r.m}]: ${r.out.length} buttons, >= 44 px (${small.join(",") || "ok"}), ${ov} overlaps, centre clear (${mid.join(",") || "ok"})`,
+    !small.length && !ov && !mid.length && !empty.length,
+    `${name} [${r.m}]: ${r.out.length} buttons, >= 44 px (${small.join(",") || "ok"}), ${ov} overlaps, centre clear (${mid.join(",") || "ok"}), none blank (${empty.join(",") || "ok"})`,
   );
   return r.m;
 };
 try {
   check((await layoutOk("on foot")) === "foot", "on-foot layout");
   check(!!(await center(".tc-e, .tc-h")), "USE / HANDS in the thumb arc");
+  const hb = await center(".tc-h");
+  if (check(!!hb, "HANDS on screen")) {
+    // sent together: a slow frame between them would run out the 150 ms drag window and turn the tap into a hold
+    await Promise.all([touch("touchStart", [{ ...hb, id: 3 }]), touch("touchEnd", [])]);
+    check(!!(await until(page, () => window.__levi.wheels.isOpen, null, 5000)), "a tap on HANDS with empty hands opens the gear wheel");
+    await page.keyboard.press("Escape");
+    check(!!(await until(page, () => !window.__levi.wheels.isOpen, null, 5000)), "Escape closes it");
+  }
 
   const jb = await center(".tc-jump");
   if (check(!!jb, "JUMP on screen")) {

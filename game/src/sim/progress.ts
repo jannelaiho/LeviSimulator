@@ -67,6 +67,10 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
         { id: "legend_ski_school", name: "Ski school jacket", need: "Pirjo's story, Demo day", ok: () => false },
         { id: "legend_mokki_hat", name: "Mökki host sauna hat", need: "Teemu's story, Sauna night", ok: () => false },
         { id: "legend_concierge_scarf", name: "Concierge scarf", need: "Sanna's story, Hotel inspection", ok: () => false },
+        { id: "legend_souvenir_hat", name: "Souvenir bobble hat", need: "Günther's story, Farewell night", ok: () => false },
+        { id: "legend_sculptor_smock", name: "Sculptor's smock", need: "Veikko's story, Gallery opening", ok: () => false },
+        { id: "legend_herder_coat", name: "Herder's wool coat", need: "Jouni's story, Poro parade", ok: () => false },
+        { id: "legend_safari_suit", name: "Safari guide suit", need: "Raimo's story, Campfire safari", ok: () => false },
       ]
     : []),
   // bought at a ski rental counter (src/shop), never by this loop

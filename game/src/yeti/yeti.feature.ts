@@ -13,8 +13,10 @@ import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
 import { makeYeti, poseYeti } from "./model";
-import { NOTICE_M, stepYeti, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
+import { NOTICE_M, stepYeti, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
+import { progOf } from "../sim/progress";
+import { toast as simToast } from "../sim/state";
 
 declare module "../features/context" {
   interface Handles {
@@ -564,9 +566,15 @@ export default defineFeature("yeti", {
         key: "E",
         priority,
         label: (s) => ((s.player.mode === "drive") === driving && yeti.canPhoto() ? "Take a photo" : null),
-        run: () => {
+        run: (s) => {
           if (!yeti.canPhoto()) return false;
           yeti.photo();
+          const p = progOf(s);
+          const drop = yetiDrop(p.unlocked, Math.random());
+          if (drop) {
+            p.unlocked.push(drop.id);
+            simToast(s, `The Yeti left something behind: ${drop.name}. Wear it from Profile on your phone (P).`, "good");
+          }
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
         at: () => (yeti.active && !yeti.lurking ? { x: yeti.rig.root.position.x, z: yeti.rig.root.position.z, y: yeti.rig.root.position.y + 1.5 } : null),

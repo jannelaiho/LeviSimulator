@@ -60,6 +60,10 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
   { id: "gift_fire_overalls", name: "Founding Tester fire overalls", need: "A gift code", ok: () => false },
   { id: "gift_fire_beanie", name: "Founding Tester fire beanie", need: "A gift code", ok: () => false },
   { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false },
+  // dropped by photographing the Yeti (src/yeti), never by this loop
+  { id: "yeti_parka", name: "Yeti-fur parka", need: "Photograph the Yeti", ok: () => false },
+  { id: "yeti_hat", name: "Yeti-fur hat", need: "Rare drop when photographing the Yeti", ok: () => false },
+  { id: "yeti_scarf", name: "Yeti-fur scarf", need: "Rare drop when photographing the Yeti", ok: () => false },
   // granted by finishing Pirjo's Local Legend arc (src/legend), never by this loop
   { id: "legend_ski_school", name: "Ski school jacket", need: "Pirjo's story, Demo day", ok: () => false },
   { id: "legend_mokki_hat", name: "Mökki host sauna hat", need: "Teemu's story, Sauna night", ok: () => false },

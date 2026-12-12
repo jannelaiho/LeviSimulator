@@ -170,6 +170,10 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   legend_sculptor_smock: { slot: "jacket", apply: (l) => ((l.jacket = 0xcfd6dc), (l.accent = 0x8a6a3a), (l.jacketStyle = 3)) },
   legend_herder_coat: { slot: "jacket", apply: (l) => ((l.jacket = 0x3f5e8a), (l.accent = 0xb8322c), (l.jacketStyle = 3)) },
   legend_safari_suit: { slot: "suit", apply: (l) => ((l.jacket = 0x2f6b3a), (l.pants = 0x2a2f33), (l.accent = 0xe8a23a), (l.jacketStyle = 4)) },
+  // dropped by the Yeti (src/yeti): its pale fur, in shapes that already exist
+  yeti_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0xe6edf2), (l.accent = 0xb9c6d0), (l.jacketStyle = 3)) },
+  yeti_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0xe6edf2)) },
+  yeti_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0xb9c6d0) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 

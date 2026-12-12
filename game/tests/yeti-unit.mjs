@@ -77,5 +77,14 @@ b.tz = -30;
 run(b, 0, -29, 1, 5);
 ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
 
+// loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
+const L = R.YETI_LOOT.map((l) => l.id);
+ok(R.yetiDrop([], 0.99)?.id === L[0], "first photo always drops the parka");
+ok(R.yetiDrop([L[0]], 0.99) === null, "later photo drops nothing on a bad roll");
+ok(R.yetiDrop([L[0]], 0.01)?.id === L[1], "later photo drops the hat on a good roll");
+ok(R.yetiDrop([L[0], L[1]], 0.01)?.id === L[2], "then the scarf");
+ok(R.yetiDrop(L, 0) === null, "a full set drops nothing");
+ok(R.yetiDrop([L[1]], 0.5)?.id === L[0], "a missing parka is dropped first");
+
 if (fail) process.exit(1);
 console.log("yeti-unit: ok");

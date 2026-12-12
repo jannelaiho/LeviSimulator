@@ -28,3 +28,4 @@ snowball #416 software ^the prompt offers the scoop on E
 snowball #416 software ^watchdog: test still running
 tabwheel #418 software ^phone: holding HANDS opens the wheel
 tabwheel #418 software ^exception: TypeError: Cannot read properties of null
+snowball #416 software ^exception: Error: the sim stalled

@@ -1,6 +1,21 @@
 // Snowballs + Lumisota, two players in one room:
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, untilSim, worldTo } from "../lib.mjs";
+import {
+  GPU_ARGS,
+  check,
+  exception,
+  finish,
+  until,
+  untilNode,
+  shot,
+  watchErrors,
+  checkNoErrors,
+  boot,
+  sharedClock,
+  sleep,
+  untilSim,
+  worldTo,
+} from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const room = "snowball" + Math.floor(Math.random() * 1e6);

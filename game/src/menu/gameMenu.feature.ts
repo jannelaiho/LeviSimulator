@@ -88,7 +88,8 @@ export default defineFeature("gameMenu", {
       ctx.controls.enabled = true;
     }
     function show(): boolean {
-      if (open || ctx.ui.overlayOpen()) return false;
+      // controls are off while a minigame or cutscene owns the player: leave those alone
+      if (open || !ctx.controls.enabled || ctx.ui.overlayOpen()) return false;
       open = true;
       sel = 0;
       mark();
@@ -105,7 +106,7 @@ export default defineFeature("gameMenu", {
         e.stopImmediatePropagation();
         e.preventDefault();
         if (e.repeat) return;
-        if (e.code === "Escape") close();
+        if (e.code === "Escape") close(), ctx.controls.lock();
         else if (e.code === "ArrowDown" || e.code === "KeyS") (sel = (sel + 1) % btns.length), mark();
         else if (e.code === "ArrowUp" || e.code === "KeyW") (sel = (sel + btns.length - 1) % btns.length), mark();
         else if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") btns[sel].click();

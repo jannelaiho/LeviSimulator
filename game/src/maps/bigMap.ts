@@ -119,6 +119,7 @@ export class BigMap {
   /** faded circles for rumours: a rough area, never an exact spot (alpha 0..1) */
   private dashZone: number[] = [];
   private fontZone = "";
+  private fontZoneLabel = "";
   zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   hotspots: () => readonly Hotspot[] = () => [];
   hopWhy: () => string | null = () => null;
@@ -203,6 +204,7 @@ export class BigMap {
     this.pr = Math.min(this.tiles.pr, MAP_DPR_MAX);
     this.dashZone = [];
     this.fontZone = "";
+    this.fontZoneLabel = "";
     this.fonts = new LabelFonts(this.pr);
     this.fontName = `700 ${Math.round(13 * this.pr)}px ${FONT}`;
     this.fontEvent = `600 ${Math.round(12 * this.pr)}px ${FONT}`;
@@ -356,12 +358,37 @@ export class BigMap {
     this.view.cx = px;
     this.view.cz = pz;
     this.view.mpp = Math.min(this.maxMpp, this.view.mpp);
+    this.frameZones();
     clampView(this.view, this.tiles.data.half);
     this.pick(null);
     this.drawnCx = this.drawnCz = this.drawnMpp = NaN;
     this.baseAt = 0;
     this.dirty = true;
     this.frame();
+  }
+
+  /** A rumour circle is 200 m or more from the player, so a map opened on the player would hide it: zoom out until both are in view. */
+  private frameZones(): void {
+    const v = this.view;
+    let x0 = this.px,
+      x1 = this.px,
+      z0 = this.pz,
+      z1 = this.pz;
+    let any = false;
+    for (const zn of this.zones()) {
+      if (zn.a < 0.2) continue;
+      any = true;
+      x0 = Math.min(x0, zn.x - zn.r);
+      x1 = Math.max(x1, zn.x + zn.r);
+      z0 = Math.min(z0, zn.z - zn.r);
+      z1 = Math.max(z1, zn.z + zn.r);
+    }
+    if (!any) return;
+    // the margin keeps the circle clear of the map's own buttons and its label
+    const need = Math.max(((x1 - x0) * 1.5) / v.w, ((z1 - z0) * 1.6) / v.h);
+    v.mpp = Math.min(this.maxMpp, Math.max(v.mpp, need));
+    v.cx = (x0 + x1) / 2;
+    v.cz = (z0 + z1) / 2;
   }
 
   close(): void {
@@ -598,7 +625,10 @@ export class BigMap {
 
     const zs = this.zones();
     if (zs.length && !this.dashZone.length) this.dashZone = [6 * pr, 6 * pr];
-    if (zs.length && !this.fontZone) this.fontZone = `bold ${Math.round(34 * pr)}px sans-serif`;
+    if (zs.length && !this.fontZone) {
+      this.fontZone = `bold ${Math.round(34 * pr)}px sans-serif`;
+      this.fontZoneLabel = `bold ${Math.round(13 * pr)}px sans-serif`;
+    }
     for (const zn of zs) {
       const zx = screenX(v, zn.x) * pr,
         zy = screenY(v, zn.z) * pr,
@@ -625,6 +655,8 @@ export class BigMap {
       c.textBaseline = "middle";
       c.strokeText("?", zx, zy);
       c.fillText("?", zx, zy);
+      c.font = this.fontZoneLabel;
+      haloText(c, "Search area", zx, zy + zr + 14 * pr, "#3a2a7a", 3 * pr);
       c.globalAlpha = 1;
     }
     c.textAlign = "left";

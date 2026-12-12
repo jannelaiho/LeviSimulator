@@ -35,6 +35,17 @@ const pickId = async (id) => {
 
 const doors = await page.evaluate(() => window.__levi.cabins.doors());
 check(doors.length >= 3, `cabins with doors near the village (${doors.map((d) => d.name).join(", ")})`);
+const drawn = await page.evaluate(() =>
+  window.__levi.cabins.doors().map((d) => {
+    let best = Infinity;
+    for (const q of window.__levi.world.doors) best = Math.min(best, Math.hypot(q.x - d.door[0], q.z - d.door[1]));
+    return best;
+  }),
+);
+check(
+  drawn.every((m) => m < 4),
+  `every cabin is entered at the door the town drew on it (${drawn.map((m) => m.toFixed(1)).join(", ")} m)`,
+);
 const cab = doors[0];
 await page.evaluate(({ door, yaw }) => {
   const L = window.__levi;

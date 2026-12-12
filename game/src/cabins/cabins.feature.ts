@@ -212,7 +212,7 @@ export default defineFeature(
             kind: "action",
             id: `${PREFIX}rent:${id}`,
             label: other ? `Rent it instead of ${other} (that key goes back)` : `Rent it for ${RENT_NIGHTS} nights (check-out at noon)`,
-            short: `Rent ${RENT_NIGHTS} nights`,
+            short: other ? "Rent instead" : `Rent ${RENT_NIGHTS} nights`,
             price: RENT_PRICE,
             group: "cabin",
           });

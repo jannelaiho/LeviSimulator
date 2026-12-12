@@ -738,6 +738,7 @@
     opacity: 0;
     transform: scale(0.94);
   }
+}
 .pf-sheet .fb-stars {
   display: flex;
   gap: 4px;

@@ -2,7 +2,7 @@
 // of the browser's renderer and GPU processes, per scene, with vsync on in a visible window. Run it on a real GPU
 // (macOS) against two builds to compare; on software WebGL the numbers say little.
 //
-//   node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0]
+//   node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"]
 //
 // Prints one JSON line per scene and a summary table. --fps sets the frame-rate setting (default: the game's own).
 import { chromium } from "playwright";
@@ -18,6 +18,36 @@ const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
 const tier = opt("tier", "high");
 const seconds = Number(opt("seconds", 15));
 const fps = opt("fps", "");
+// --profile <scene>: a CPU profile of that scene, printed as the functions with the most self time
+// (build with `npx vite build --minify false` for readable names)
+const profile = opt("profile", "");
+let hot = [];
+const topFunctions = (p) => {
+  const per = (p.endTime - p.startTime) / 1000 / p.samples.length;
+  const node = new Map(p.nodes.map((n) => [n.id, n.callFrame]));
+  const parent = new Map();
+  for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const key = (id) => {
+    const f = node.get(id);
+    return `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+  };
+  const self = new Map();
+  const total = new Map();
+  for (const id of p.samples) {
+    self.set(key(id), (self.get(key(id)) ?? 0) + per);
+    // time in a function and everything it called, each function once per sample however deep it recurses
+    const seen = new Set();
+    for (let n = id; n !== undefined; n = parent.get(n)) seen.add(key(n));
+    for (const k of seen) total.set(k, (total.get(k) ?? 0) + per);
+  }
+  const s = (p.endTime - p.startTime) / 1e6;
+  const top = (m, n) =>
+    [...m]
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, n)
+      .map(([k, ms]) => `${(ms / s).toFixed(1).padStart(7)} ms/s  ${k}`);
+  return ["self time:", ...top(self, 30), "", "total time (with callees):", ...top(total, 60)];
+};
 
 const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium", headless: false });
 const bcdp = await browser.newBrowserCDPSession();
@@ -35,6 +65,10 @@ try {
   page.setDefaultTimeout(180000);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Performance.enable");
+  if (profile) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  }
   await page.goto(`${base.replace(/\/$/, "")}/?debug${neutralQuery("")}`);
   await waitTitle(page);
   // count draws to the screen: the last pass of a frame renders to the canvas, with or without post-processing
@@ -57,24 +91,23 @@ try {
     return by;
   };
   const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-  const measure = async (scene, front = page) => {
-    await front.waitForTimeout(3000);
-    const raf =
-      front !== page
-        ? Promise.resolve(0)
-        : page.evaluate(
-            (ms) =>
-              new Promise((done) => {
-                let n = 0;
-                const t0 = performance.now();
-                const f = () => (n++, performance.now() - t0 < ms ? requestAnimationFrame(f) : done(n));
-                requestAnimationFrame(f);
-              }),
-            seconds * 1000,
-          );
+  const measure = async (scene) => {
+    await page.waitForTimeout(3000);
+    const raf = page.evaluate(
+      (ms) =>
+        new Promise((done) => {
+          let n = 0;
+          const t0 = performance.now();
+          const f = () => (n++, performance.now() - t0 < ms ? requestAnimationFrame(f) : done(n));
+          requestAnimationFrame(f);
+        }),
+      seconds * 1000,
+    );
     const d0 = await page.evaluate(() => window.__benchDraws ?? 0);
     const [c0, m0, t0] = [await cpu(), await metrics(), Date.now()];
-    await front.waitForTimeout(seconds * 1000);
+    if (profile === scene) await cdp.send("Profiler.start");
+    await page.waitForTimeout(seconds * 1000);
+    if (profile === scene) hot = topFunctions((await cdp.send("Profiler.stop")).profile);
     const [c1, m1, t1] = [await cpu(), await metrics(), Date.now()];
     const d1 = await page.evaluate(() => window.__benchDraws ?? 0);
     const s = (t1 - t0) / 1000;
@@ -115,11 +148,6 @@ try {
   await page.keyboard.press("KeyM");
   await measure("big map open");
   await page.keyboard.press("Escape");
-  // another tab in front: the game's tab is hidden, as when the player switches tabs
-  const other = await ctx.newPage();
-  await other.goto("about:blank");
-  await other.bringToFront();
-  await measure("hidden tab", other);
 } catch (e) {
   console.log(JSON.stringify({ label, error: String(e).split("\n")[0].slice(0, 300) }));
 } finally {
@@ -131,3 +159,4 @@ for (const r of rows)
   console.log(
     `${r.scene.padEnd(16)} ${String(r.drawsPerS).padStart(7)} ${String(r.rafPerS).padStart(6)} ${String(r.mainBusyPct).padStart(6)} ${String(r.scriptPct).padStart(8)} ${String(r.rendererCpuPct).padStart(10)} ${String(r.gpuCpuPct).padStart(5)} ${String(r.browserCpuPct).padStart(9)} ${String(r.calls).padStart(6)}`,
   );
+if (hot.length) console.log(`\nCPU profile of ${profile}\n${hot.join("\n")}`);

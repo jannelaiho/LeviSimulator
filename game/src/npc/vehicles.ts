@@ -209,7 +209,12 @@ const ROWS: [ShapeKind, number][] = [
 const STYLE_ROW = [7, 8, 0, 9, 10, 11, 12, 13, 14, 15];
 const STYLE_SPAWN = [0.14, 0.26, 0.43, 0.58, 0.68, 0.76, 0.82, 0.86, 0.93, 1];
 const NROWS = ROWS.length;
-const ROW_CAP = [...CAP, 12, 12, 12, 12, 12, 12, 12, 12, 12];
+/**
+ * Buses also come from the bus line and the tour coach (scripted props), so the bus row holds every bus that can
+ * exist at once: a bus left out by the cap would be invisible and still run people over.
+ */
+const BUS_ROW_CAP = 6;
+const ROW_CAP = [...CAP.map((n, t) => (t === 2 ? BUS_ROW_CAP : n)), 12, 12, 12, 12, 12, 12, 12, 12, 12];
 let TSHAPES: ReturnType<typeof vehicleShape>[] = [];
 function vehicleGeos(): THREE.BufferGeometry[][] {
   TSHAPES = ROWS.map(([k, v]) => vehicleShape(k, v));
@@ -1090,7 +1095,7 @@ export class Vehicles {
     }
     for (const e of this.extras) {
       const i = counts[e.t]++;
-      if (i >= CAP[e.t]) continue;
+      if (i >= ROW_CAP[e.t]) continue;
       for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
       this.meshes[e.t][0].setColorAt(i, e.color);
       this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);

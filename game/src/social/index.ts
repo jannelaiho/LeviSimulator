@@ -569,8 +569,7 @@ export class SocialSystem {
   private venueOf(interior: string): { id: string; name: string; kind: string; x: number; z: number } | null {
     const vid = interior.split(":")[0];
     const v = this.o.world.features.venues.find((q) => q.id === vid);
-    // a room only some players may build (someone else's cabin) is still at its building's door
-    const iw = this.o.interiors.interiorWorld(interior) ?? this.o.interiors.interiorWorld(vid);
+    const iw = this.o.interiors.interiorWorld(interior);
     if (!v && !iw) return null;
     return { id: vid, name: iw?.name || v?.name || "somewhere warm", kind: v?.kind ?? "", x: iw ? iw.door.x : v!.door[0], z: iw ? iw.door.z : v!.door[1] };
   }

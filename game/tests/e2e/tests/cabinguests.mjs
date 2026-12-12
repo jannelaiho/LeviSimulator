@@ -51,6 +51,9 @@ check(
   `without an invitation the door only offers a rent or a sale (${before.join(",")})`,
 );
 
+const door = await B.evaluate((r) => ({ built: window.__levi.interiors.layout(r) !== null, door: window.__levi.interiors.interiorWorld(r)?.door }), roomA);
+check(!door.built && !!door.door, "an uninvited player does not build the host's room but still knows its door");
+
 const offer = await A.evaluate(() => {
   const L = window.__levi;
   const m = L.social.myOffer(L.state);
@@ -65,13 +68,10 @@ check(rows.includes(`cabin:visit:${cab.id}`), `the guest's door offers the host'
 const furnished = await until(B, (r) => window.__levi.interiors.layout(r)?.props.some((p) => p.t === "bear"), roomA, 10000);
 check(!!furnished, "the guest's copy of the host's room has the host's bear before going in");
 
-// one E tap as a single key event pair: a slow software frame can turn a held press into Hold E
-for (let i = 0; i < 6 && (await inside(B)) !== roomA; i++) {
-  await B.evaluate(() => {
-    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
-  });
-  await until(B, (r) => window.__levi.state.interior?.id === r, roomA, 3000);
-}
+// one E tap as a single key event pair (a slow software frame can turn a held press into Hold E): one is enough
+await B.evaluate(() => {
+  for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
+});
 check(
   !!(await until(B, (r) => window.__levi.state.interior?.id === r && window.__levi.state.player.mode === "inside", roomA, 15000)),
   "the guest goes into the host's room",

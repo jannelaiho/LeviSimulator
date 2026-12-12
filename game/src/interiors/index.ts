@@ -59,6 +59,8 @@ import { toLook } from "../net/identity";
 import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
+/** sub-room ids whose plain building id is remembered for interiorWorld */
+const BASE_KEEP = 64;
 
 export interface InteriorHooks {
   push(cmd: Command): void;
@@ -238,6 +240,7 @@ export class InteriorSystem {
   private music = new InteriorAudio();
   private extra: ExtraDoor[] = [];
   private rooms = new Map<string, PrivateRoom>();
+  private baseOf = new Map<string, string>();
   private cur: string | null = null;
   private fadeEl: HTMLDivElement;
   private busy = false;
@@ -391,8 +394,22 @@ export class InteriorSystem {
     return this.remotePoses.get(id)?.tag ?? null;
   }
 
+  /**
+   * A room this player cannot build (another player's own room in a cabin, "cabin1:k3x9q2") still has its
+   * building's door, so callers that only want the door use the plain id's room.
+   */
   interiorWorld(id: string): InteriorWorld | null {
-    return this.entry(id)?.iw ?? null;
+    const iw = this.entry(id)?.iw;
+    if (iw) return iw;
+    let base = this.baseOf.get(id);
+    if (base === undefined) {
+      const i = id.indexOf(":");
+      base = i > 0 ? id.slice(0, i) : "";
+      // remote players report these every frame; bounded, since a client may make up any number of ids
+      if (this.baseOf.size >= BASE_KEEP) this.baseOf.clear();
+      this.baseOf.set(id, base);
+    }
+    return base ? (this.entry(base)?.iw ?? null) : null;
   }
 
   layout(id: string): InteriorLayout | null {

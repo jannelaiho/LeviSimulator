@@ -54,6 +54,7 @@ export default defineFeature(
         return true;
       };
       ctx.onDispose(addCounterExtra({ rows, pick }));
+      ctx.debug("shop", { rows, pick });
       ctx.onTick("afterStep", () => renewSeasonPass(ctx.state()));
     },
   },

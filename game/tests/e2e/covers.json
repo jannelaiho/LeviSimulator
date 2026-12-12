@@ -63,6 +63,7 @@
     "encounters": ["encounters"],
     "blackout_dream": ["dream"],
     "local_legend": ["legend"],
+    "shop": ["shop"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -557,6 +558,10 @@
     "dream": {
       "script": "dream.mjs",
       "covers": ["game/src/dream/", "game/src/sim/dream.ts", "game/src/sim/stats.ts", "game/src/player/effects.ts"]
+    },
+    "shop": {
+      "script": "shop.mjs",
+      "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts"]
     },
     "legend": {
       "script": "legend.mjs",

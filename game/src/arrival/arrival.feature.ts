@@ -79,7 +79,7 @@ export default defineFeature(
 
       function finishStep(s: WithArrival, id: StepId): void {
         const a = s.arrival;
-        if (!a || !complete(a, id)) return;
+        if (!a || !isOn(a) || !complete(a, id)) return;
         const step = STEPS.find((x) => x.id === id)!;
         if (guide.isMarked(markId(step))) guide.clearWaypoint();
         if (a.done.length >= STEPS.length) {

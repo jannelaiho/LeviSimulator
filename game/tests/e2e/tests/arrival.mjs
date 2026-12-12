@@ -44,6 +44,10 @@ check(await until(page, () => /Arrival day/.test(document.querySelector(".arr")?
 await page.click(".arr [data-a=skip]");
 check(await until(page, () => (document.querySelector(".arr")?.style.display ?? "") === "none", null, 3000), "Skip hides the panel");
 
+const skipped = await page.evaluate(() => window.__levi.state.stats.money);
+await page.evaluate(() => window.__levi.arrival.finish("snap"));
+check((await page.evaluate(() => window.__levi.state.stats.money)) === skipped, "a skipped arrival pays nothing for a later post");
+
 checkNoErrors("arrival", page);
 await browser.close();
 finish();

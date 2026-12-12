@@ -74,7 +74,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or
 weaken it in a pull request about something else (a flaky test goes in its own deleting pull request, see above). A test that also fails on `main` and has an open issue does not block the pull request: link the
-issue next to the output and tick the `npm run test:pr` box. Such a failure belongs in `known-failures.txt`.
+issue next to the output and tick the `npm run test:pr` box. Only a deterministic failure belongs in `known-failures.txt`; a flaky one is deleted.
 
 Headless browsers are heavy on this game, and several agents may share one machine:
 

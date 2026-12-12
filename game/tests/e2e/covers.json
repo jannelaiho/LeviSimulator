@@ -65,6 +65,7 @@
     "webcams": ["webcams"],
     "arrival": ["arrival"],
     "ghost_races": ["ghost", "ghost-rivals"],
+    "races": ["race"],
     "encounters": ["encounters"],
     "blackout_dream": ["dream"],
     "local_legend": ["legend", "legend-arcs", "legend-scenes"],
@@ -247,6 +248,10 @@
     "ghost-rivals": {
       "script": "ghost-rivals.mjs",
       "covers": ["game/src/ghost/", "game/src/scores/app.ts", "game/worker/scores.ts"]
+    },
+    "race": {
+      "script": "race.mjs",
+      "covers": ["game/src/race/", "game/src/ghost/model.ts", "game/src/ghost/ghost.feature.ts"]
     },
     "arrival": {
       "script": "arrival.mjs",

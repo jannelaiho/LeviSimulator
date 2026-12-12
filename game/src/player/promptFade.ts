@@ -35,6 +35,7 @@ const STANDING_E = new Set([
   "sit:stand",
   "tours:husky",
   "shotski:leave",
+  "race:leave",
 ]);
 const STANDING_RE =
   /^(<b>[^<]*<\/b>:?\s*)*(Get out|Bail out|Jump out|Crawl out|Abandon the|Step (out|off|back)|Get off|Jump off|Get up|Stand up|Leave the|Stop the conga|Stop busking|Let go|Zip up|Give up)/i;

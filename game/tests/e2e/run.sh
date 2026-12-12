@@ -76,6 +76,7 @@ game-menu      low  game-menu.mjs
 arrival        low  arrival.mjs
 ghost          low  ghost.mjs
 ghost-rivals   low  ghost-rivals.mjs
+race           low  race.mjs
 recap          low  recap.mjs
 tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs

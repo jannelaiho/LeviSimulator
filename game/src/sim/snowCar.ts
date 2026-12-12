@@ -20,7 +20,7 @@ import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { clamp, pick, toast } from "./state";
 import { lakeAt } from "./iceField";
 import { MASS } from "./carPhysics";
-import { driveOf } from "./vehicle";
+import { driveOf } from "./vehicleBase";
 
 const G = 9.81;
 const BRAKE_MUL = 2.2;

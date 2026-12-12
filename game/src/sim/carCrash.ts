@@ -15,8 +15,9 @@
  */
 import { clamp, pick, rand, toast } from "./state";
 import { bankAt, vehicleBankRide } from "./snowBank";
-import { crash } from "./physics";
-import { collideVehicle, driveOf, exitVehicle, VEHICLE_SPECS } from "./vehicle";
+import { crash } from "./crashState";
+import { collideVehicle, exitVehicle } from "./vehicle";
+import { driveOf, VEHICLE_SPECS } from "./vehicleBase";
 import { addHeat as wantedHeat, policeNoise } from "./wanted";
 import type { FlipState, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";

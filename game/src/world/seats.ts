@@ -10,7 +10,7 @@
  * surface is too low or too high above the ground there is no seat.
  * Layouts are the same for everyone, so a remote player's seat height is looked up here too (src/net/remotes.ts).
  */
-import { propsRegistry } from "./props";
+import { propsRegistry } from "./propsRegistry";
 
 export interface SeatSpot {
   key: string;

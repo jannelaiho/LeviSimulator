@@ -11,7 +11,8 @@
  * call seen() whenever they can see the player. Not seen for SEARCH_AT seconds -> "search", then they
  * give up ("lost"). Getting caught goes through the existing arrest (sim/brawl.ts) / resolveStop (vehicle.ts).
  */
-import { POLICE_HEAT, brawlState, type BrawlState } from "./brawl";
+import { POLICE_HEAT, brawlState } from "./brawlState";
+import type { BrawlState } from "./brawl";
 import { clamp, hourOfDay, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import {

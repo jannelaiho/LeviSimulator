@@ -1,3 +1,1 @@
-audio/congaMusic.ts audio/index.ts interiors/life.ts npc/anim.ts npc/look.ts npc/rig.ts npc/shirt.ts player/emotes.ts render/flagCloth.ts render/flagSim.ts render/quality.ts render/weather.ts render/wind.ts tours/pose.ts ui/audioSettings.ts
-sim/brawl.ts sim/carCrash.ts sim/climb.ts sim/dream.ts sim/pee.ts sim/physics.ts sim/snowCar.ts sim/stats.ts sim/vehicle.ts sim/wanted.ts sim/xc.ts
-world/looksProps.ts world/openYards/dress.ts world/props.ts world/seats.ts world/thinSolids.ts world/town.ts world/tuikku.ts world/yards.ts
+sim/carCrash.ts sim/vehicle.ts

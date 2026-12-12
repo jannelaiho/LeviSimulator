@@ -1,6 +1,6 @@
 // Graphics quality tiers (Low / Medium / High / Auto), persisted in localStorage.
 import { LOW_END, TOUCH } from "../ui/device";
-import { addSettingToggle } from "../ui/audioSettings";
+import { addSettingToggle } from "../ui/settingToggle";
 import { stylePrefs } from "./style";
 import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
 

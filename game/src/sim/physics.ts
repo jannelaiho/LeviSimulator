@@ -1,7 +1,8 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
-import { brawlState } from "./brawl";
+import { brawlState } from "./brawlState";
+import { crash } from "./crashState";
+export { crash };
 import { stepFall } from "./fall";
-import { skisAway } from "./skiStash";
 import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
@@ -81,25 +82,6 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   p.x = POS.x;
   p.z = POS.z;
   return hit;
-}
-
-export function crash(s: SimState, line?: string): void {
-  const p = s.player;
-  if (p.mode !== "crashed") {
-    p.fallWearingSkis = s.stats.hasSkis && (p.mode === "ski" ? !p.butt : p.mode === "lift" || !skisAway(s));
-  }
-  p.mode = "crashed";
-  p.crashT = 3.5;
-  p.fall = null;
-  p.trip = null;
-  p.wobble = 0;
-  p.trick = null;
-  p.tuck = false;
-  p.plough = false;
-  s.record.crashes++;
-  s.stats.energy = clamp(s.stats.energy - 6, 0, 100);
-  s.stats.fun += 3;
-  void line;
 }
 
 export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {

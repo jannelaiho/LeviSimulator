@@ -20,7 +20,7 @@
  *  - Distance contest (cmd.vs, from another player's relayed result, src/player/pee.ts).
  *  - Hidden record (PeeState.n / art / best / lamps / wins), shown on the profile sheet once you have one.
  */
-import { brawlState } from "./brawl";
+import { brawlState } from "./brawlState";
 import { clamp, day, hourOfDay, pick, rand, toast, quip } from "./state";
 import { addHeat } from "./wanted";
 import type { SimInput, SimState } from "./types";

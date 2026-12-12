@@ -14,7 +14,7 @@
  * The global energy / warmth stats stay pinned (sim/index.ts keeps the game cold- and fatigue-free), so these
  * live here and only matter on XC skis.
  */
-import { crash } from "./physics";
+import { crash } from "./crashState";
 import { climbGround, climbLand } from "./climb";
 import { bankSki } from "./snowBank";
 import { clamp, quip, toast } from "./state";

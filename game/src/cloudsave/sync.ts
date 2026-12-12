@@ -21,6 +21,8 @@ const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;
 const GET_TIMEOUT_MS = 10_000;
 const PUT_TIMEOUT_MS = 15_000;
+/** unanswered writes remembered: more than a phone fails in a row between two answered ones */
+const SENT_KEEP = 8;
 
 export interface SyncHost {
   readonly store: CharStore;
@@ -64,7 +66,7 @@ export class CloudSync {
   /** the character's code, made on first use */
   ensureLink(c: CharMeta): CloudLink {
     if (c.cloud) return c.cloud;
-    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: "", full: "" };
+    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
     this.host.store.update(c.id, { cloud: link });
     return link;
   }
@@ -88,9 +90,13 @@ export class CloudSync {
     return { json, sum: await digest(own), full: await digest(json) };
   }
 
-  /** whether the stored backup is a write of this device's (its reply may have been lost) or this device's progress */
+  /**
+   * Whether the stored backup is a write of this device's whose reply was lost, or holds exactly this device's save.
+   * Matching only what this device sent (not what it last synced) keeps another device's later write of the same save
+   * with new achievements from being taken for this one's.
+   */
   private mine(link: CloudLink, head: CloudHead, now: string): boolean {
-    return !!head.sum && (head.sum === link.sent || head.sum === link.sum || head.sum === now);
+    return !!head.sum && (link.sent.includes(head.sum) || head.sum === now);
   }
 
   /** takes the stored revision as this device's own; anything newer here goes out with the next backup */
@@ -142,7 +148,9 @@ export class CloudSync {
           return false;
         }
         // remembered before sending: if the reply never arrives, the server's checksum still says the write was ours
-        this.host.store.update(c.id, { cloud: { ...link, sent: p.sum } });
+        // every unanswered write is kept (a few), since a later one may fail outright after an earlier one landed
+        const sent = link.sent.includes(p.sum) ? link.sent : [...link.sent, p.sum].slice(-SENT_KEEP);
+        this.host.store.update(c.id, { cloud: { ...link, sent } });
         this.last.set(c.id, Date.now());
         const r = await this.call<PutReply>(
           "PUT",
@@ -159,7 +167,7 @@ export class CloudSync {
           return false;
         }
         if (!r.v.stale) {
-          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: p.sum, full: p.full } });
+          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
           return true;
         }
@@ -209,7 +217,7 @@ export class CloudSync {
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
     const sum = p?.sum ?? "";
-    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: sum, full: p?.full ?? "" } });
+    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
   }
 
   /**
@@ -251,7 +259,7 @@ export class CloudSync {
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
     const sum = p?.sum ?? "";
-    store.update(c.id, { cloud: { key, rev: r.v.rev, at: r.v.at, sum, sent: sum, full: p?.full ?? "" } });
+    store.update(c.id, { cloud: { key, rev: r.v.rev, at: r.v.at, sum, sent: [], full: p?.full ?? "" } });
     return c;
   }
 }

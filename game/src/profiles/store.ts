@@ -44,8 +44,8 @@ export interface CloudLink {
   at: number;
   /** checksum of the save, name and look at that moment: a different one now means progress not backed up yet */
   sum: string;
-  /** the same checksum of the last write sent, answered or not: a server holding it holds this device's progress */
-  sent: string;
+  /** the same checksum of each write sent since the last answered one: a server holding one holds this device's write */
+  sent: string[];
   /** checksum of everything last written, achievements and bests included (they load later than the save) */
   full: string;
 }
@@ -264,7 +264,14 @@ function cleanLink(x: unknown): CloudLink | undefined {
   if (typeof o.key !== "string" || !CLOUD_KEY_RE.test(o.key)) return undefined;
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  return { key: o.key, rev: n(o.rev), at: n(o.at), sum: str(o.sum), sent: str(o.sent), full: str(o.full) };
+  return {
+    key: o.key,
+    rev: n(o.rev),
+    at: n(o.at),
+    sum: str(o.sum),
+    sent: Array.isArray(o.sent) ? o.sent.filter((x): x is string => typeof x === "string").slice(-8) : [],
+    full: str(o.full),
+  };
 }
 
 /** the offline code's checksum (FNV-1a, base36): catches a mistyped or cut code */

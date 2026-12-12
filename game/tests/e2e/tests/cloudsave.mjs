@@ -101,12 +101,21 @@ try {
       throw new TypeError("reply lost");
     };
     const ok = await P.cloud.push(P.playing);
+    // and the retry with newer progress never gets through at all (offline)
+    window.__levi.state.stats.money = 6100;
+    P.save(window.__levi.state);
+    for (let i = 0; i < 100 && P.cloud.busy.size; i++) await new Promise((r) => setTimeout(r, 100));
+    window.fetch = async (url, init) => {
+      if (init?.method === "PUT") throw new TypeError("offline");
+      return real(url, init);
+    };
+    const ok2 = await P.cloud.push(P.playing);
     window.fetch = real;
     const rev = P.playing.cloud.rev;
     await P.cloud.beforePlay(P.playing);
-    return { ok, revBefore: rev, key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.note };
+    return { ok: ok || ok2, revBefore: rev, key: P.playing.cloud.key, rev: P.playing.cloud.rev, note: P.cloud.note };
   });
-  check(!lost.ok && lost.revBefore === a2.rev, "the write's reply never arrived");
+  check(!lost.ok && lost.revBefore === a2.rev, "the write's reply never arrived, and the retry never got through");
   check(lost.key === K && lost.rev === a2.rev + 1 && !lost.note, `A takes the landed write as its own: same code, rev ${lost.rev}`);
   await B.click(".pf-acts [data-k=play]");
   check(await until(B, () => window.__levi?.state?.player && document.querySelector(".hud-clock")?.offsetParent !== null, null, 60000), "B starts the trip");
@@ -161,7 +170,6 @@ try {
   const none = await api("Z".repeat(20));
   check(none.status === 200 && none.body.rev === 0 && !none.body.data, "an unknown code finds nothing");
 
-  // the refusals asked for above are logged by the browser as failed loads
   // the offline LEVI1 code still imports, now with the data kept outside the save
   const offline = await A.evaluate(async () => {
     const P = window.__leviProfiles;
@@ -180,6 +188,7 @@ try {
   );
   check(!offline.linked, "an offline import starts without a backup code of its own");
 
+  // the refusals asked for above are logged by the browser as failed loads
   checkNoErrors("cloudsave A", A, /Failed to load resource: the server responded with a status of (400|413)/);
   checkNoErrors("cloudsave B", B);
 } catch (e) {

@@ -2,7 +2,7 @@ import { dreaming } from "../sim/dream";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
-import { current as currentAction, focusE, focusEAction, isIdleOption, promptFor } from "../player/actions";
+import { current as currentAction, focusE, focusEAction, isIdleOption, PRIORITY, promptFor } from "../player/actions";
 import { isAmbientE, isStandingE } from "../player/promptFade";
 import type { Game } from "./game";
 
@@ -41,7 +41,9 @@ export class PromptLine {
     const info = drive.info(state);
     if (info?.only) return info.text;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
-    const ePrompt = sideDrivingGuide ? "" : promptFor("E", state);
+    // the driving guide's own E row says "Get out"; only an action ranked above getting out (a race start) shows here
+    const eLine = promptFor("E", state);
+    const ePrompt = sideDrivingGuide && (focusEAction()?.priority ?? 0) <= PRIORITY.seat ? "" : eLine;
     const qOnly = sideDrivingGuide ? "" : promptFor("Q", state);
     // the skis key rides along with Q as a standing prompt (it fades the same way)
     const cPrompt = !sideDrivingGuide ? promptFor("C", state) : "";

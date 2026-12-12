@@ -1,10 +1,11 @@
 // Node unit checks for live races between players (src/race/model.ts) and the room's check of their messages
-// (validRace in src/net/protocol.ts): hosting, joining, the start, standings, a dropped connection, stale racers.
+// (validRace in src/net/protocol.ts): hosting, joining, the start, standings, a dropped connection, stale racers; and the
+// vehicle routes (src/race/routes.ts): joining road ways, cutting, checkpoints, judging against the stretch ahead.
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/race/model.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -262,6 +263,133 @@ const advance = (s, ...ps) => {
   J.step(500, 300, 1, 0, 0, true, 1, 0.25);
   check(J.step(500, 200, 1, 0, 0, true, 1.25, 0.25) === "on" && J.s === 300, "the furthest point counts, not a step back");
   check(J.step(500, 490, 2, 0, 0, true, 2, 0.25) === "finish", "near the bottom on the line is the finish");
+}
+
+{
+  // three ways of a track meeting end to end (one drawn backwards), a junction, and a path that is not a track
+  const roads = [
+    {
+      id: "t1",
+      kind: "track",
+      width: 3,
+      points: [
+        [0, 0],
+        [300, 0],
+      ],
+    },
+    {
+      id: "t2",
+      kind: "track",
+      width: 3,
+      points: [
+        [600, 0],
+        [300, 0],
+      ],
+    },
+    {
+      id: "t3",
+      kind: "track",
+      width: 3,
+      points: [
+        [600, 0],
+        [900, 0],
+      ],
+    },
+    {
+      id: "p1",
+      kind: "path",
+      width: 2,
+      points: [
+        [900, 0],
+        [1500, 0],
+      ],
+    },
+  ];
+  const ch = m.chains(roads, ["track"]);
+  check(ch.length === 1 && ch[0].pts.length === 4 && ch[0].pts[0][0] === 0 && ch[0].pts[3][0] === 900, "ways meeting at plain joints join into one line");
+  const fork = m.chains(
+    [
+      ...roads,
+      {
+        id: "t4",
+        kind: "track",
+        width: 3,
+        points: [
+          [300, 0],
+          [300, 500],
+        ],
+      },
+    ],
+    ["track"],
+  );
+  check(fork.length === 3, `a junction of three ways ends the lines there (${fork.length})`);
+  const rs = m.buildRoutes(roads);
+  const sm = rs.filter((c) => c.kind === "snowmobile");
+  check(sm.length === 2 && sm[0].id === "sm:t1:a" && sm[1].id === "sm:t1:b", "a route is raced from either end, with a stable id");
+  check(sm[1].pts[0][0] === 900 && Math.abs(sm[1].len - 900) < 1e-6, "the other way starts at the other end");
+  check(
+    rs.some((c) => c.kind === "kicksled" && c.len === 600),
+    "a footpath is a kick-sled route",
+  );
+  const long = m.cut(
+    "x",
+    "",
+    "car",
+    [
+      [0, 0],
+      [5000, 0],
+    ],
+    800,
+    3000,
+  );
+  check(long.len === 3000 && long.pts[1][0] === 3000, "a long line is cut to a race length");
+  check(
+    m.cut(
+      "x",
+      "",
+      "car",
+      [
+        [0, 0],
+        [500, 0],
+      ],
+      800,
+      3000,
+    ) === null,
+    "a short line is no route",
+  );
+  check(long.gates.length === 15 && long.gates[14] === 3000, `checkpoints every ~200 m, the finish last (${long.gates.length})`);
+  check(m.nextGate(long, 0) === 0 && m.nextGate(long, 250) === 1 && m.nextGate(long, 3000) === 15, "the next checkpoint follows the racer");
+  check(m.raceKindOf("taxi") === "car" && m.raceKindOf("kicksled") === "kicksled" && m.raceKindOf("snowcat") === null, "vehicle kinds race in classes");
+
+  // a hairpin: out 500 m east, back 500 m west 30 m to the north
+  const pin = m.cut(
+    "h",
+    "",
+    "car",
+    [
+      [0, 0],
+      [500, 0],
+      [500, 30],
+      [0, 30],
+    ],
+    100,
+    3000,
+  );
+  const h = { s: 0, d: 0 };
+  m.projectSpan(pin, 10, 30, -40, 200, h);
+  check(h.s < 200 && h.d > 25, `near the start, the far leg of a hairpin is not the route yet (s ${h.s.toFixed(0)}, ${h.d.toFixed(0)} m off)`);
+  m.projectSpan(pin, 10, 30, 900, 1100, h);
+  check(Math.abs(h.s - 1020) < 1 && h.d < 1, "on the way back it is");
+  const pt = m.pointAt(pin, 515, [0, 0]);
+  check(pt[0] === 500 && pt[1] === 15, "a point along the route");
+
+  const J = new m.Judge();
+  J.reset(0, 0, 20, 6);
+  let v = "on";
+  for (let i = 0; i < 40 && v === "on"; i++) v = J.step(500, 10 + i, 25, 0, 0, true, i * 0.25, 0.25);
+  check(v === "out", "a kick sled 25 m off its path for long is out, where a skier would not be");
+  J.reset(0, 0, 20, 6);
+  check(J.step(500, 5, 1, 0, 0, false, 1, 0.25) === "out", "getting off the vehicle is out");
 }
 
 if (failures) {

@@ -196,6 +196,8 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** the door a delivery run goes to (src/jobs) */
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** the next checkpoint of a live race along a route (src/race) */
+  raceTarget: { x: number; z: number; label: string; icon: string /** icon and label together */; text: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   tracked: ArrowTarget | null = null;
@@ -596,6 +598,13 @@ export class EventSystem {
       eventMarkers.push({ x: jt.x, z: jt.z, icon: jt.icon, label: jt.label, active: true, kind: "quest" });
       this.beacons.add(jt.x, gy, jt.z, jt.icon, "quest", cam, true);
       this.targets.unshift({ key: "job", x: jt.x, y: gy, z: jt.z, label: `${jt.icon} ${jt.label}`, kind: "quest" });
+    }
+    const rt = this.raceTarget;
+    if (rt) {
+      const gy = w.heightAt(rt.x, rt.z);
+      eventMarkers.push({ x: rt.x, z: rt.z, icon: rt.icon, label: rt.label, active: true, kind: "quest" });
+      this.beacons.add(rt.x, gy, rt.z, rt.icon, "quest", cam, true);
+      this.targets.unshift({ key: "race", x: rt.x, y: gy, z: rt.z, label: rt.text, kind: "quest" });
     }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;

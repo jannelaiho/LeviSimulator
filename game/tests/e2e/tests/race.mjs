@@ -1,5 +1,6 @@
 // Live races between players (src/race): one player hosts at the top of a piste, the other joins there, the host starts
-// the 3-2-1, both ski down, and both see the same standings. The ghost readout stays away during the race.
+// the 3-2-1, both ski down, and both see the same standings. The ghost readout stays away during the race. Then the same
+// two race snowmobiles along a snowmobile track, led by the checkpoint arrow.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
 
@@ -12,7 +13,7 @@ try {
   check(await until(B, () => window.__leviNet.remotes.map.size > 0, null, 30000), "both ways");
 
   const course = await A.evaluate(() => {
-    const c = [...window.__levi.race.courses].sort((a, b) => a.len - b.len)[0];
+    const c = window.__levi.race.courses.filter((k) => k.kind === "ski").sort((a, b) => a.len - b.len)[0];
     return { id: c.id, name: c.name, len: c.len, x: c.pts[0][0], z: c.pts[0][1] };
   });
 
@@ -119,6 +120,122 @@ try {
   check(JSON.stringify(times[0]) === JSON.stringify(times[1]), `both players see the same times (${JSON.stringify(times[0])})`);
   await shot(B, "standings");
   check((await phase(A)) === "over", "the standings stay up");
+
+  // the vehicle race: leave the standings, sit on snowmobiles at the start of the shortest snowmobile route
+  for (const P of [A, B])
+    check(await P.evaluate(() => /^Leave the race/.test(window.__levi.race.label() ?? "") && window.__levi.race.act()), "leaving the finished race");
+  const route = await A.evaluate(() => {
+    const c = window.__levi.race.courses.filter((k) => k.kind === "snowmobile").sort((a, b) => a.len - b.len)[0];
+    return { id: c.id, len: c.len, x: c.pts[0][0], z: c.pts[0][1] };
+  });
+  // Places the player's snowmobile (and so the player) along the route every frame: `speed` 0 holds it at the start.
+  const ride = (page, dx, speed) =>
+    page.evaluate(
+      ({ id, dx, speed }) =>
+        new Promise((done) => {
+          const L = window.__levi;
+          const c = L.race.courses.find((k) => k.id === id);
+          const p = L.state.player;
+          if (p.mode !== "drive") {
+            // a snowmobile is boarded from skis, a few metres from where it is asked for
+            p.x = c.pts[0][0] + dx;
+            p.z = c.pts[0][1];
+            p.y = L.world.heightAt(p.x, p.z);
+            p.vx = p.vy = p.vz = p.speed = 0;
+            p.mode = "ski";
+            L.commands.push({ type: "drive", cmd: { a: "enterNpc", kind: "snowmobile", x: p.x, z: p.z, yaw: 0, color: "#d12a2a" } });
+          }
+          window.__ride = (window.__ride ?? 0) + 1;
+          const me = window.__ride;
+          let s = 0;
+          let last = performance.now();
+          const at = (d) => {
+            let i = 0;
+            while (i < c.cum.length - 2 && c.cum[i + 1] < d) i++;
+            const k = Math.min(1, Math.max(0, (d - c.cum[i]) / (c.cum[i + 1] - c.cum[i])));
+            return [c.pts[i][0] + (c.pts[i + 1][0] - c.pts[i][0]) * k, c.pts[i][1] + (c.pts[i + 1][1] - c.pts[i][1]) * k];
+          };
+          const step = () => {
+            if (window.__ride !== me) return done(null);
+            const now = performance.now();
+            s += speed * Math.min(0.1, (now - last) / 1000);
+            last = now;
+            const [x, z] = at(s);
+            const [x2, z2] = at(s + 3);
+            const yaw = Math.atan2(-(x2 - x), -(z2 - z));
+            const d = L.state.drive;
+            const v = d?.vehicles.find((q) => q.id === d.current);
+            for (const o of v ? [v, p] : [p]) {
+              o.x = x + (speed ? 0 : dx);
+              o.z = z;
+              o.y = L.world.heightAt(o.x, o.z);
+              o.yaw = yaw;
+              o.vx = o.vz = 0;
+            }
+            if (v) v.speed = speed;
+            if (speed && s >= c.len) return done(true);
+            requestAnimationFrame(step);
+          };
+          step();
+        }),
+      { id: route.id, dx, speed },
+    );
+  ride(A, 0, 0);
+  ride(B, 4, 0);
+  check(await until(A, () => window.__levi.state.player.mode === "drive", null, 5000), "on a snowmobile");
+  check(
+    await until(A, () => /^Host a snowmobile race/.test(window.__levi.race.label() ?? ""), null, 10000),
+    "at a snowmobile track's end, E offers to host a snowmobile race",
+  );
+  // at the wheel a tap of E is "Get out": the race is on Hold E there, and the prompt line says so
+  const line = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
+  const offered = await until(A, () => /Hold E:? Host a snowmobile race/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 5000);
+  check(offered, `the prompt line offers the race on Hold E (${await line()})`);
+  const key = (page, type) => page.evaluate((type) => window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true })), type);
+  const holdE = async (page) => {
+    await key(page, "keydown");
+    await page.waitForTimeout(900);
+    await key(page, "keyup");
+  };
+  // a tap of E at the wheel still gets out, even with a race on offer; then back on the snowmobile
+  await A.evaluate(() => {
+    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
+  });
+  check(await until(A, () => window.__levi.state.player.mode !== "drive", null, 5000), "a tap of E at the wheel still gets out");
+  ride(A, 0, 0);
+  check(
+    await until(A, () => /Hold E:? Host a snowmobile race/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 10000),
+    "back on, the race is offered again",
+  );
+  await holdE(A);
+  check(
+    await until(A, () => window.__levi.race.book.race?.phase === "gather" && window.__levi.state.player.mode === "drive", null, 5000),
+    "Hold E hosts the snowmobile race, still on the snowmobile",
+  );
+  check(await until(B, () => /^Join .*'s snowmobile race/.test(window.__levi.race.label() ?? ""), null, 15000), "the other rider is offered to join");
+  // the host only takes a joiner it sees at the start, so wait for the rider's position to arrive there
+  check(
+    await until(A, ({ x, z }) => [...window.__leviNet.remotes.map.values()].some((q) => q.cur && Math.hypot(q.cur.x - x, q.cur.z - z) < 30), route, 15000),
+    "the host sees the other rider at the start",
+  );
+  await holdE(B);
+  check(await until(B, () => !!window.__levi.race.book.race && window.__levi.state.player.mode === "drive", null, 5000), "Hold E joins it");
+  check(await until(A, () => /^Start the race \(2 racers\)/.test(window.__levi.race.label() ?? ""), null, 10000), "the host can start");
+  await holdE(A);
+  check(await until(A, () => window.__levi.race.book.race?.phase !== "gather" && window.__levi.state.player.mode === "drive", null, 5000), "Hold E starts it");
+  check(await until(A, () => window.__levi.race.book.race?.phase === "run", null, 8000), "GO for the host");
+  check(await until(B, () => window.__levi.race.book.race?.phase === "run", null, 8000), "GO for the joiner");
+  const fast = ride(A, 0, 45);
+  const slow = ride(B, 0, 30);
+  check(await until(B, () => /km to go/.test(document.querySelector(".race-plate.on")?.innerText ?? ""), null, 5000), "the plate says how far is left");
+  check(await until(B, () => /Checkpoint|Finish/.test(window.__levi.events?.raceTarget?.text ?? ""), null, 5000), "the waypoint leads to the next checkpoint");
+  await shot(B, "snowmobile-race");
+  await Promise.all([fast, slow]);
+  check(await until(B, () => window.__levi.race.book.race?.phase === "over", null, 20000), "the snowmobile race is over");
+  const sa = await plate(A);
+  const sb = await plate(B);
+  check(/^1st/.test(sa) && /^2nd/.test(sb), `the faster rider wins (${sa} | ${sb})`);
+  check(await B.evaluate(() => window.__levi.events?.raceTarget == null), "the waypoint is gone after the finish");
 
   checkNoErrors("host", A);
   checkNoErrors("joiner", B);

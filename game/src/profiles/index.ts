@@ -59,6 +59,8 @@ export class Profiles {
   private swallow = false;
   playing: CharMeta | null = null;
   onQuit: (() => void) | null = null;
+  /** extra sections a feature adds to the Profile sheet above the wardrobe, as escaped HTML */
+  readonly sections: ((s: SimState) => string)[] = [];
   private links: { code: string; key: string; label: string; run: () => void }[] = [];
 
   constructor(private o: ProfilesOptions) {
@@ -573,7 +575,8 @@ export class Profiles {
     }).join("");
     const q = (s as SimState & { quests?: { total?: number } }).quests?.total ?? 0;
     const st = styleOf(s);
-    body.innerHTML = `<div class="pf-sheet">${skills}
+    const extra = this.sections.map((f) => f(s)).join("");
+    body.innerHTML = `<div class="pf-sheet">${skills}${extra}
       <div class="ph-sec" style="margin-top:8px">Wardrobe</div>${rewards}
       ${c && giftEligible(c.name, p.unlocked) ? `<div class="rw"><span class="n">A Founding Tester gift is waiting for you.</span><button data-claim>Claim gift</button></div>` : ""}
       <div class="rw"><input data-gift type="text" maxlength="24" placeholder="Gift code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-redeem>Redeem</button></div>

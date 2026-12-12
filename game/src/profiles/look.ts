@@ -155,6 +155,8 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   gift_fire_skis: { slot: "gear", apply: (l) => (l.gear = FOUNDER_GEAR) },
   gift_fire_overalls: { slot: "suit", apply: (l) => ((l.jacket = 0x1a1412), (l.pants = 0x1a1412), (l.accent = 0xe8321a), (l.jacketStyle = 2)) },
   gift_fire_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0x1a1412)) },
+  // Local Legend favour (src/legend): Pirjo's ski school colours
+  legend_ski_school: { slot: "jacket", apply: (l) => ((l.jacket = 0xb3202a), (l.accent = 0xf2f2f0), (l.jacketStyle = 2)) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 

@@ -62,6 +62,7 @@
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
     "encounters": ["encounters"],
+    "local_legend": ["legend"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -536,6 +537,10 @@
     "encounters": {
       "script": "encounters.mjs",
       "covers": ["game/src/encounters/"]
+    },
+    "legend": {
+      "script": "legend.mjs",
+      "covers": ["game/src/legend/"]
     },
     "drops": {
       "script": "drops.mjs",

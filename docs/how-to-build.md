@@ -179,7 +179,7 @@ Agents need fast, trustworthy checks they can run themselves in a cloud containe
 | Tier | What | When |
 | --- | --- | --- |
 | T0 | Format, lint, both type-checks (client and Worker), build, unit tests | Every code change |
-| T1 | Affected end-to-end tests plus a smoke set | Once per pull request, while review runs |
+| T1 | Affected end-to-end tests plus a smoke set | Once per pull request, after review is clean |
 | T2 | Affected tests since the last release, smoke set, then a live sanity check | Each release |
 | T3 | The full end-to-end suite | Only when the owner asks |
 
@@ -211,7 +211,7 @@ The owner talks to one coordinator agent in a project chat. The coordinator file
 2. **One thread, one branch.** The thread branches from the latest `main`, in its own container or git worktree.
 3. **Build behind a flag** if the feature is unfinished. Commits are atomic, `type: summary`, and type-check at every commit.
 4. **T0, then a draft pull request** opened by a helper script that links the issue with `Closes #N` and fills the template: what changed in player words, what was run, screenshots, what was not verified, and release-note lines.
-5. **T1 and independent review in parallel.** A separate review agent, which did not write the code, reviews the exact head commit and posts findings on the lines plus a verdict. A blocking finding starts a short fix loop that re-runs only the tests mapped to the fix, and the reviewer checks only the delta.
+5. **Independent review, then T1.** A separate review agent, which did not write the code, reviews the exact head commit and posts findings on the lines plus a verdict. A blocking finding starts a short fix loop that re-runs only the affected tests, the reviewer checks only the delta, and the full T1 run happens once the review is clean.
 6. **Merge by label.** The thread marks the PR ready and adds a `ready to merge` label. A GitHub workflow checks for a review on that head with "no blocking findings", a ticked test box and a closing issue reference, then squash-merges it into `main` and deletes the branch. A rebase onto a newer `main` that replays cleanly keeps the review. Changes to workflows themselves are merged by the owner.
 7. **Release by a person.** Releases are a GitHub Release tagged `vX.Y.Z`, which triggers the deploy workflow. Agents prepare release notes but never deploy on their own initiative.
 8. **Workflow notes.** Each thread ends its report with the friction it hit, and files an issue for each concrete improvement, so the process improves itself.

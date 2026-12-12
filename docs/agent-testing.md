@@ -41,7 +41,9 @@ Testing comes in four tiers. Each stage runs its tier once:
   session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
   use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not
   happen. It is never required; the cloud run counts the same.
-- **A blocking review finding starts a short fix loop.** Fix and push, then run
+- **A blocking review finding starts a short fix loop.** Fix and push, re-check with the affected tests, and
+  have the delta reviewed; the full `test:pr` still runs once after that. Only when `test:pr` already ran on an
+  earlier head, run
   `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
   repeating smoke. The reviewer checks only the delta and its interaction
   with the earlier review.

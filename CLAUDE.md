@@ -139,7 +139,7 @@ coordinates, ground height, controls, debug handles, how features register) and
   step aside when a menu or the phone is open.
 - **Low graphics is a real tier.** Say what a visual change costs there (triangles, draw calls, texture memory).
 
-## Checks before you open a pull request
+## Checks before a pull request merges
 
 While iterating, run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`), not the full
 `test:pr`. Open the pull request as a draft, get the independent review, and run `npm run test:pr` from `game/`

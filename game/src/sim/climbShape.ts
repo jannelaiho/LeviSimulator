@@ -72,13 +72,6 @@ export interface ClimbShape {
   grid?: TopGrid | null;
 }
 
-export function minTop(sh: { h: number; ck: number }): number {
-  if (sh.ck === CK.car) return sh.h * 0.66;
-  if (sh.ck === CK.van) return Math.min(1.1, sh.h);
-  if (sh.ck === CK.pickup) return Math.min(1.05, sh.h);
-  return sh.h;
-}
-
 /** top height above base at a local position (|lz| / hd = u 0..1); beyond the ends and sides = the edge height */
 export function profileTop(h: number, ck: number, hd: number, lz: number, lx = 0, grid: TopGrid | null = null): number {
   return grid ? gridTop(grid, lx, lz) : profile({ h, ck, hd } as ClimbShape, 0, Math.min(hd, Math.abs(lz)));

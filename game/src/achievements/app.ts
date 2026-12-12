@@ -8,7 +8,7 @@
  */
 import type { PhoneScoresApp } from "../scores/app";
 import { TOUCH } from "../ui/device";
-import { ACHIEVEMENTS, GROUPS, need, TIER_NAMES, totals, type AchDef, type Group, type Reward, type Targets } from "./catalogue";
+import { ACHIEVEMENTS, GROUPS, need, TIER_NAMES, totals, type AchDef, type Group, type Targets } from "./catalogue";
 import type { CharAch, Owed } from "./engine";
 
 export interface AchAppHost {
@@ -252,5 +252,3 @@ export class AchApp {
     body.scrollTop = 0;
   }
 }
-
-export const tierReward = (d: AchDef, t: number): Reward => d.rw[t] ?? {};

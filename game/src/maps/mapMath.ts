@@ -138,7 +138,6 @@ export function pickBand(bands: readonly number[], devMpp: number): number {
 }
 
 /** Tile index range covering [a, b) metres with tiles of `span` metres starting at `origin`. */
-export const tileFrom = (a: number, origin: number, span: number): number => Math.floor((a - origin) / span);
 
 /**
  * Whether the maps wear the night palette at this game hour: when the sky is dark, as src/world/sky.ts draws it.

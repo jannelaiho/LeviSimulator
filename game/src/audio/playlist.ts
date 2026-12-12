@@ -178,19 +178,6 @@ export const PALETTES: Partial<Record<VenueStyle, Palette>> = {
     "small",
   ),
 };
-export const CLUB_APRES = P(
-  [
-    ["schlager", 3],
-    ["eurodance", 2],
-    ["humppa", 1],
-    ["house", 1],
-  ],
-  0.9,
-  1.1,
-  [15, 4],
-  "hall",
-  0.4,
-);
 
 export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
   disco: P(

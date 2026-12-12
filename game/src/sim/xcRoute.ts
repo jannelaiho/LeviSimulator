@@ -29,7 +29,6 @@ const CELL = 32;
 const REACH = PISTE_HW + 3.4 + CLEAR + 4;
 
 export const OB = { building: 0, piste: 1, lift: 2, road: 3 } as const;
-export const OB_NAMES = ["building", "piste", "lift", "road"];
 
 interface Poly {
   cat: number;

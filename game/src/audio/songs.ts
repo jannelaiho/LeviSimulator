@@ -1117,7 +1117,6 @@ const G: Record<GenreId, Genre> = {
   },
 };
 
-export const GENRES = Object.keys(G) as GenreId[];
 export const genreName = (g: GenreId) => G[g].name;
 
 const TITLE_A = [

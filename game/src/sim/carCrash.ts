@@ -59,10 +59,6 @@ export const VEHICLE_MASS: Record<string, number> = {
   snowcat: 8500,
 };
 
-export function isFlipped(v: VehicleState): boolean {
-  return !!v.flip && v.flip.rest;
-}
-
 const upY = (f: FlipState) => Math.cos(f.roll) * Math.cos(f.pitch);
 
 export function repairVehicle(v: VehicleState): void {

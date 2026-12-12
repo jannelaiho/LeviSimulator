@@ -80,9 +80,6 @@ export function xcNet(f: WorldFeatures): XcNet {
   return n;
 }
 
-export function xcNetRaw(f: WorldFeatures): XcNet {
-  return build(f, false);
-}
 const OBS = new WeakMap<WorldFeatures, Obstacles>();
 export function xcObstacles(f: WorldFeatures): Obstacles {
   let o = OBS.get(f);

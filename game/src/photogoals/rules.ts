@@ -5,8 +5,6 @@
  */
 export type Moment = "aurora" | "storm" | "bluebird" | "mate";
 
-export const MOMENTS: readonly Moment[] = ["aurora", "storm", "bluebird", "mate"];
-
 /** a friend only counts when close enough to be recognised in the shot */
 export const MATE_RANGE = 14;
 /** visible aurora (weather.aurora) needed for a northern-lights shot */

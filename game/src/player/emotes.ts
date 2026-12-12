@@ -51,7 +51,6 @@ export const EMOTES: EmoteDef[] = [
   },
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
 ];
-export const EMOTE_COUNT = EMOTES.length;
 /** wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
 export const PEE_EMOTE = 9;
 /** wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */

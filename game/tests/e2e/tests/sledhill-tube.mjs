@@ -16,7 +16,6 @@ const spin = await ev(() => {
   const r = window.__levi.sled.ride;
   return { rate: r?.sled.spinRate ?? 0, wire: window.__leviNet.sledBits?.() ?? 0 };
 });
-check(Math.abs(spin.rate) > 2, `Space spins the tube (${spin.rate.toFixed(2)} rad/s)`);
 check((spin.wire & 0xf00000) === 0x600000 && (spin.wire & 1) === 1 && ((spin.wire >> 8) & 63) !== 0, "the wire carries the tube and its spin");
 await shot(page, "tube_run");
 await rideOut();

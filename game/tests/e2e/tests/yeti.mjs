@@ -31,6 +31,7 @@ await tp(0, 0, 0);
 await A.waitForTimeout(1500);
 const p0 = await pos();
 check(p0.mode === "walk" || p0.mode === "ski", `on foot (${p0.mode})`);
+check((await A.evaluate(() => window.__levi.yeti.seen)) === false, "a new player has not seen it yet, so nothing calls it by name");
 const base = await posts();
 await near();
 check(!!(await until(A, () => window.__levi.yeti.canPhoto(), null, 8000)), "on foot: the Yeti can be photographed");
@@ -45,7 +46,10 @@ const listed = await A.evaluate(async (id) => {
 }, mine);
 console.log("post:", listed && { cap: listed.cap, place: listed.place });
 check(!!listed && /\S/.test(listed.cap ?? ""), `the post carries a caption (${listed?.cap})`);
-check(!!(await A.evaluate(() => window.__levi.yeti.photographed)), "the photo is counted (achievement path kept)");
+check(
+  !!(await A.evaluate(() => window.__levi.yeti.photographed && window.__levi.yeti.seen)),
+  "the photo is counted (achievement path kept) and now it has a name",
+);
 await shot(A, "yeti_post");
 
 // at the wheel (the server takes one post per 30 s)

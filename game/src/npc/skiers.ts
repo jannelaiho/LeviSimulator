@@ -108,6 +108,12 @@ interface QueueMember extends Body {
   tz?: number;
 }
 
+/** The rope maze in front of a lift (world/props.ts placeLiftBases): four 1.5 m lanes at a chairlift or gondola, two at a T-bar. */
+const LANE_W = 1.5;
+const queueLanes = (type: string): number => (type === "gondola" || type === "chair_lift" ? 4 : 2);
+/** metres across the line from its centre to the middle of lane k of n, so the queue stands between the ropes */
+const laneCentre = (k: number, n: number): number => (k - (n - 1) / 2) * LANE_W;
+
 /** How many a queue refills to, and when the next arrival turns up. */
 interface QueueFill {
   cap: number;
@@ -1318,15 +1324,15 @@ export class Skiers {
     const big = lift.type === "gondola" || lift.name.includes("Express");
     const half = lift.type === "gondola" ? 12 : lift.type === "chair_lift" ? 8.5 : 3;
     const n = Math.round((big ? r.range(22, 40) : r.range(6, 14)) * Math.max(0.3, life) * (0.5 + 0.5 * this.budget));
-    const perRow = lift.type === "t-bar" ? 2 : lift.type === "gondola" ? 3 : 4;
+    const perRow = queueLanes(lift.type);
     const out: QueueMember[] = [];
     const yaw = Math.atan2(-ux, -uz);
     for (let i = 0; i < n; i++) {
-      const row = Math.floor(i / perRow),
-        col = (i % perRow) - (perRow - 1) / 2;
+      const row = Math.floor(i / perRow);
       const back = half + 2 + row * 2.2 + r.range(-0.3, 0.3);
-      const x = bx - ux * back + px * (col * 1.0 + r.range(-0.15, 0.15));
-      const z = bz - uz * back + pz * (col * 1.0 + r.range(-0.15, 0.15));
+      const across = laneCentre(i % perRow, perRow) + r.range(-0.2, 0.2);
+      const x = bx - ux * back + px * across;
+      const z = bz - uz * back + pz * across;
       const look = makeLook(r, r.chance(0.12) ? "kid" : "ski");
       if (look.scale < 0.8) look.hatType = 1;
       out.push({
@@ -1423,7 +1429,8 @@ export class Skiers {
       for (const m of q) tail = Math.max(tail, (bx - m.x) * ux + (bz - m.z) * uz);
       // a new arrival joins behind the last one, but only where nobody is looking
       const back = Math.max(11, tail + 1.4) + 1;
-      const col = this.rng.range(-1.5, 1.5);
+      const lanes = queueLanes(lift.type);
+      const col = laneCentre(q.length % lanes, lanes) + this.rng.range(-0.2, 0.2);
       const x = bx - ux * back - uz * col,
         z = bz - uz * back + ux * col;
       const y = this.world.heightAt(x, z);

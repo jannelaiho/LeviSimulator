@@ -63,7 +63,7 @@
     "ghost_races": ["ghost"],
     "encounters": ["encounters"],
     "blackout_dream": ["dream"],
-    "local_legend": ["legend", "legend-arcs"],
+    "local_legend": ["legend", "legend-arcs", "legend-scenes"],
     "shop": ["shop"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
@@ -599,7 +599,11 @@
     },
     "legend-arcs": {
       "script": "legend-arcs.mjs",
-      "covers": ["game/src/legend/finales-more.ts", "game/src/legend/steps.ts", "game/src/cutscene/scenes-more.ts"]
+      "covers": ["game/src/legend/finales-more.ts", "game/src/legend/steps.ts"]
+    },
+    "legend-scenes": {
+      "script": "legend-scenes.mjs",
+      "covers": ["game/src/cutscene/scenes-more.ts"]
     },
     "drops": {
       "script": "drops.mjs",

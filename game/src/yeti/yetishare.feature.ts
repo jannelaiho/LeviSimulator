@@ -50,7 +50,8 @@ export default defineFeature(
       };
       // before the Yeti moves this frame, so a handover happens before an owner walking indoors sends it home
       ctx.onFrame("sky", (f) => {
-        if (!f.playing || f.paused) return;
+        // on while paused too: a player studying the search circle on the map still owns the creature
+        if (!f.playing) return;
         const p = f.state.player;
         const b = yeti.brain;
         const outdoors = !f.state.interior && OUT_MODES.has(p.mode);

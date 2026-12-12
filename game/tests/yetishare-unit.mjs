@@ -69,6 +69,10 @@ const host = () => ({
   mirroring() {
     return this.mirror;
   },
+  ep: 0,
+  epoch() {
+    return this.ep;
+  },
 });
 const player = (id) => {
   const p = { id, online: true, host: host(), log: [] };
@@ -77,6 +81,10 @@ const player = (id) => {
       self: () => (p.online ? p.id : 0),
       send: (op, data) => {
         if (!p.online || busy) return false;
+        if (p.tokens !== undefined) {
+          if (p.tokens < 1) return false;
+          p.tokens -= 1;
+        }
         p.log.push(op);
         for (const o of room.values()) if (o !== p && o.online) o.share.onMsg(p.id, op, structuredClone(data), T);
         return true;
@@ -125,15 +133,23 @@ a.host.ev.pose.state = "curious";
 tickAll(0.1);
 ok(b.host.shown.at(-1) === "curious", "a state change is sent at once");
 const n = b.host.shown.length;
-tickAll(3);
-ok(b.host.shown.length >= n + 2, "the pose is resent about once a second: " + (b.host.shown.length - n));
+tickAll(11);
+ok(b.host.shown.length >= n + 2, "with nobody near it the pose is resent every few seconds: " + (b.host.shown.length - n));
+const n2 = b.host.shown.length;
+for (let t = 0; t < 3; t += 0.1) {
+  T += 0.1;
+  a.share.tick(T, 50, { id: 7, d: 100 });
+}
+ok(b.host.shown.length >= n2 + 2, "with a player near it about once a second: " + (b.host.shown.length - n2));
 
 // a nearer player takes the creature over, and does not hand it straight back
 a.share.tick(T, 60, { id: 7, d: 50 });
 ok(a.share.role === "owner", "no handover for a player only a little nearer");
 a.share.tick(T, 80, { id: 7, d: 50 });
-ok(a.share.role === "mirror" && a.host.mirror && a.share.owner === 7, "the owner hands it to a clearly nearer player");
+ok(a.share.role === "owner" && !a.host.mirror, "the owner keeps running it until the heir answers");
 ok(b.share.role === "owner" && !b.host.mirror && b.share.ev === a.share.ev, "the nearer player runs it now");
+b.share.tick(T, 50, null);
+ok(a.share.role === "mirror" && a.host.mirror && a.share.owner === 7, "the heir's first word makes the old owner a copy");
 b.share.tick(T, 50, { id: 3, d: 80 });
 ok(b.share.role === "owner", "and keeps it");
 tickAll(2);
@@ -194,6 +210,34 @@ b.share.onMsg(0, "open", S.encodeOpen(5, lair()), T);
 b.share.onMsg(3, "open", ["x"], T);
 b.share.onMsg(3, "prog", S.encodePose(77, { x: 0, z: 0, yaw: 0, state: "wave", v: 0 }), T);
 ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "echo, nobody, junk and an unknown event's pose change nothing");
+
+// a handover the heir never answers (an older client) is called off, and that player is not offered it again soon
+{
+  room.clear();
+  const c = player(1);
+  c.host.ev = { lair: lair(), pose: { x: 100, z: 200, yaw: 0, state: "curious", v: 0 } };
+  c.host.ev.lair.lurking = false;
+  room.set(50, { id: 50, online: true, share: { onMsg() {} } });
+  const n0 = c.share.stats.passes;
+  for (let t = 0; t < 30; t += 0.1) {
+    T += 0.1;
+    c.share.tick(T, 100, { id: 50, d: 20 });
+  }
+  ok(c.share.stats.passes - n0 === 1, "an unanswered handover is offered once: " + (c.share.stats.passes - n0));
+  ok(c.share.role === "owner" && !c.host.mirror, "and the owner runs it all along");
+  // a nearly spent relay budget still gets the pose and a handover out
+  c.log.length = 0;
+  c.tokens = 0;
+  c.host.ev.pose.state = "wave";
+  for (let t = 0; t < 3; t += 0.1) {
+    T += 0.1;
+    c.tokens = Math.min(1, c.tokens + 0.1 * 0.4);
+    c.share.tick(T, 100, { id: 50, d: 20 });
+  }
+  ok(c.log.includes("prog"), "a state change gets out a token at a time: " + c.log);
+  room.delete(50);
+  room.delete(1);
+}
 
 if (fail) {
   console.log(`yetishare-unit: ${fail} failed`);

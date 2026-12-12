@@ -102,6 +102,11 @@ export class YetiGlue implements ShareHost {
   private rx = 0;
   private rz = 0;
   private poseAge = 0;
+  /** lair() and pose() fill these in place: the share reads them every frame */
+  private readonly lairOut: Lair = { x: 0, z: 0, off: 0, left: 0, lurking: false };
+  private readonly poseOut: Pose = { x: 0, z: 0, yaw: 0, state: "wander", v: 0 };
+  /** counts the creatures started here, so the room hears of a new one even when it replaces the last at once */
+  private started = 0;
   /** this player's circle for the room's event has ended (they found it), so the owner's heartbeats do not bring it back */
   private circleDone = false;
   /** true once it has been properly in view, ever: from then on it may be called by name */
@@ -194,6 +199,7 @@ export class YetiGlue implements ShareHost {
       this.lairZ = z;
       this.fitZone(px, pz);
       this.rumourLeft = this.roomLeft = RUMOUR_S;
+      this.started++;
       this.circleDone = false;
       const b = this.brain;
       b.state = "wander";
@@ -306,6 +312,8 @@ export class YetiGlue implements ShareHost {
       return;
     }
     if (this.lurking) {
+      // an owner who took it over after their own circle ended still ends it for the room when the rumour runs out
+      if (this.roomLeft <= 0 && !this.zones.length) return this.remove();
       this.rest -= dt;
       const d = Math.hypot(px - this.brain.x, pz - this.brain.z);
       if (!outdoors || d > WAKE_DIST || this.rest > 0) return;
@@ -367,12 +375,30 @@ export class YetiGlue implements ShareHost {
   // The room's side (ShareHost): what the owner tells the others, and drawing what they are told.
 
   lair(): Lair | null {
-    return this.active ? { x: this.lairX, z: this.lairZ, off: this.offDir, left: this.roomLeft, lurking: this.lurking } : null;
+    if (!this.active) return null;
+    const l = this.lairOut;
+    l.x = this.lairX;
+    l.z = this.lairZ;
+    l.off = this.offDir;
+    l.left = this.roomLeft;
+    l.lurking = this.lurking;
+    return l;
   }
 
   pose(): Pose | null {
+    if (!this.active || this.lurking) return null;
     const b = this.brain;
-    return this.active && !this.lurking ? { x: b.x, z: b.z, yaw: b.yaw, state: b.state, v: b.v } : null;
+    const p = this.poseOut;
+    p.x = b.x;
+    p.z = b.z;
+    p.yaw = b.yaw;
+    p.state = b.state;
+    p.v = b.v;
+    return p;
+  }
+
+  epoch(): number {
+    return this.started;
   }
 
   adopt(l: Lair, fresh: boolean): void {
@@ -467,6 +493,7 @@ export class YetiGlue implements ShareHost {
     b.yaw = yaw + Math.PI;
     this.rx = b.x;
     this.rz = b.z;
+    this.started++;
     this.lairX = b.x;
     this.lairZ = b.z;
     this.mirror = false;

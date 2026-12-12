@@ -4,14 +4,16 @@
  *
  * One player owns the event and runs the creature (rules.ts) on their own screen; everyone else draws a copy from what
  * the owner sends. The owner is whoever heard the rumour first. It hands the creature to a player who is clearly
- * nearer, so the player it is curious about is the one whose moves it reacts to. When the owner leaves or falls
+ * nearer, so the player it is curious about is the one whose moves it reacts to; the owner keeps running it until the
+ * heir answers as owner, and skips a player who does not (an older client). When the owner leaves or falls
  * silent, the others take it over from their copy; two claims on one room settle on the lower player id.
  *
  * It rides the room's quest relay (["q", op, "yeti", ints], validQuest), so the worker needs no change and clients
  * that do not know "yeti" ignore it and keep their own private Yeti:
  *   open [ev, lairXcm, lairZcm, offMrad, leftS, bits]   the event: where it waits, the circle's offset, seconds the
  *                                                        rumour still runs, bit 1 = waiting hidden at its lair
- *   prog [ev, xCm, zCm, yawMrad, state, vCm]            where it is and what it is doing while it is out
+ *   prog [ev, xCm, zCm, yawMrad, state, vCm]            where it is and what it is doing while it is out (each second
+ *                                                        while another player is near it, and on every change)
  *   pass [ev, newOwner]                                  the sender hands the event to that player
  *   done [ev]                                            it is over for everyone
  * `ev` is a random event number; it tells one sighting from the next.
@@ -41,6 +43,12 @@ export interface Pose {
 const BEAT_LURK_S = 4;
 const BEAT_OUT_S = 6;
 const POSE_S = 1;
+/** the pose is sent this often while no other player outdoors is within WATCH_R of the creature */
+const POSE_FAR_S = 5;
+const WATCH_R = 400;
+/** a handover the heir has not answered in HAND_S is called off, and that player is not offered it again for REFUSED_S */
+const HAND_S = 3;
+export const REFUSED_S = 60;
 /** a copy whose owner has said nothing for this long takes the event over */
 export const SILENT_S = 12;
 /** another player takes the creature over once they are this much nearer to it than the owner, and within HEIR_R of it */
@@ -111,6 +119,8 @@ export interface ShareHost {
   /** true: draw a copy of someone else's creature; false: run it here */
   setMirror(on: boolean): void;
   mirroring(): boolean;
+  /** goes up each time a new creature is started here */
+  epoch(): number;
 }
 
 export type Role = "idle" | "owner" | "mirror";
@@ -122,8 +132,15 @@ export class YetiShare {
   readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
   private heard = 0;
   private beatAt = 0;
-  private poseAt = 0;
-  private sentKey = "";
+  /** when the pose was last sent */
+  private poseAt = Number.NEGATIVE_INFINITY;
+  private sentState = "";
+  private sentLurk: boolean | null = null;
+  private epoch = -1;
+  /** a handover waiting for the heir's first word, and players who did not answer one */
+  private handTo = 0;
+  private handUntil = 0;
+  private readonly refused = new Map<number, number>();
   private doneEv = 0;
   private doneUntil = 0;
 
@@ -164,24 +181,50 @@ export class YetiShare {
     if (this.role === "idle") {
       this.role = "owner";
       this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
+      this.epoch = this.host.epoch();
+      this.handTo = 0;
+      this.resend();
+    }
+    if (this.epoch !== this.host.epoch()) {
+      // a new creature replaced the last one here at once (a debug call): the room hears of it as a new event
+      this.epoch = this.host.epoch();
+      this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
+      this.handTo = 0;
       this.resend();
     }
     this.owner = self;
     if (!self || this.io.alone()) return;
-    if (heir && heir.d < HEIR_R && heir.d + HANDOFF_M < mine && this.pass(now, l, heir.id)) return;
-    const p = this.host.pose();
-    const key = p ? p.state : "lurk";
-    if (key !== this.sentKey || now >= this.beatAt) {
-      if (!this.io.send("open", encodeOpen(this.ev, l))) return;
-      this.stats.sent++;
-      this.beatAt = now + (p ? BEAT_OUT_S : BEAT_LURK_S);
-      if (!p) this.sentKey = key;
+    if (this.handTo) {
+      // the creature keeps running here, unseen by the room, until the heir answers; one who never does is skipped for a while
+      if (now < this.handUntil) return;
+      this.refused.set(this.handTo, now + REFUSED_S);
+      this.handTo = 0;
+      this.resend();
     }
-    if (p && (key !== this.sentKey || now >= this.poseAt)) {
-      if (!this.io.send("prog", encodePose(this.ev, p))) return;
-      this.stats.sent++;
-      this.poseAt = now + POSE_S;
-      this.sentKey = key;
+    if (heir && heir.d < HEIR_R && heir.d + HANDOFF_M < mine && !(now < (this.refused.get(heir.id) ?? 0))) {
+      if (this.io.send("pass", [this.ev, heir.id])) {
+        this.stats.sent++;
+        this.stats.passes++;
+        this.handTo = heir.id;
+        this.handUntil = now + HAND_S;
+      }
+      return;
+    }
+    // the pose first: each message stands alone, so a nearly spent relay budget still moves the copies
+    const p = this.host.pose();
+    if (p && (p.state !== this.sentState || now - this.poseAt >= (heir && heir.d < WATCH_R ? POSE_S : POSE_FAR_S))) {
+      if (this.io.send("prog", encodePose(this.ev, p))) {
+        this.stats.sent++;
+        this.poseAt = now;
+        this.sentState = p.state;
+      }
+    }
+    if (!p !== this.sentLurk || now >= this.beatAt) {
+      if (this.io.send("open", encodeOpen(this.ev, l))) {
+        this.stats.sent++;
+        this.beatAt = now + (p ? BEAT_OUT_S : BEAT_LURK_S);
+        this.sentLurk = !p;
+      }
     }
   }
 
@@ -201,6 +244,7 @@ export class YetiShare {
       if (v[1] === self) {
         this.role = "owner";
         this.owner = self;
+        this.epoch = this.host.epoch();
         this.host.setMirror(false);
         this.resend();
       } else {
@@ -233,12 +277,14 @@ export class YetiShare {
       return;
     }
     if (this.role === "owner") {
-      // two of us claimed the same event (the owner left and we both took over)
-      if (from > self) {
+      // the heir answering a handover with its first word as owner; otherwise two of us claimed the same event
+      // (the owner left and we both took over)
+      if (from !== this.handTo && from > self) {
         this.beatAt = 0;
         return;
       }
       this.role = "mirror";
+      this.handTo = 0;
       this.host.setMirror(true);
     }
     this.owner = from;
@@ -247,25 +293,12 @@ export class YetiShare {
     if (prog) this.host.show(prog.pose);
   }
 
-  private pass(now: number, l: Lair, to: number): boolean {
-    const p = this.host.pose();
-    // the heir gets the latest state first, so it carries on from where the creature is now
-    if (!this.io.send("open", encodeOpen(this.ev, l))) return false;
-    if (p && !this.io.send("prog", encodePose(this.ev, p))) return false;
-    if (!this.io.send("pass", [this.ev, to])) return false;
-    this.stats.sent += p ? 3 : 2;
-    this.stats.passes++;
-    this.role = "mirror";
-    this.owner = to;
-    this.heard = now;
-    this.host.setMirror(true);
-    return true;
-  }
-
   private claim(): void {
     this.stats.claims++;
+    this.handTo = 0;
     this.role = "owner";
     this.owner = this.io.self();
+    this.epoch = this.host.epoch();
     this.host.setMirror(false);
     this.resend();
   }
@@ -279,7 +312,8 @@ export class YetiShare {
 
   private resend(): void {
     this.beatAt = 0;
-    this.poseAt = 0;
-    this.sentKey = "";
+    this.poseAt = Number.NEGATIVE_INFINITY;
+    this.sentState = "";
+    this.sentLurk = null;
   }
 }

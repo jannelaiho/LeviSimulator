@@ -223,7 +223,8 @@ export default defineFeature(
           id: "race.drive",
           key: "E",
           priority: PRIORITY.seat + 5,
-          label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? "" : null),
+          // the tap's own label (the seat's "Get out"), so the touch E button keeps this first and offers the hold
+          label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? (ctx.drive.eLabel(s) ?? "") : null),
           holdLabel: (s) => (s.player.mode === "drive" && !leaving() ? pick(s) : null),
           run: () => false,
           hold: (s) => void doAct(s),

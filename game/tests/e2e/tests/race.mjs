@@ -197,6 +197,16 @@ try {
     await page.waitForTimeout(900);
     await key(page, "keyup");
   };
+  // a tap of E at the wheel still gets out, even with a race on offer; then back on the snowmobile
+  await A.evaluate(() => {
+    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
+  });
+  check(await until(A, () => window.__levi.state.player.mode !== "drive", null, 5000), "a tap of E at the wheel still gets out");
+  ride(A, 0, 0);
+  check(
+    await until(A, () => /Hold E:? Host a snowmobile race/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 10000),
+    "back on, the race is offered again",
+  );
   await holdE(A);
   check(
     await until(A, () => window.__levi.race.book.race?.phase === "gather" && window.__levi.state.player.mode === "drive", null, 5000),
@@ -226,12 +236,6 @@ try {
   const sb = await plate(B);
   check(/^1st/.test(sa) && /^2nd/.test(sb), `the faster rider wins (${sa} | ${sb})`);
   check(await B.evaluate(() => window.__levi.events?.raceTarget == null), "the waypoint is gone after the finish");
-
-  // a tap of E at the wheel still gets out, standings or not
-  await A.evaluate(() => {
-    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
-  });
-  check(await until(A, () => window.__levi.state.player.mode !== "drive", null, 5000), "a tap of E at the wheel still gets out");
 
   checkNoErrors("host", A);
   checkNoErrors("joiner", B);

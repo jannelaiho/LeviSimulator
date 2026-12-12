@@ -23,7 +23,11 @@ export class Minigames {
   private froze = false;
   private cam = new THREE.Vector3();
 
+  /** Stand-ins for the hut's and the court's lights until the games build theirs: a change in the scene's light count recompiles every lit material. */
+  private reserve = [new THREE.PointLight(0, 0), new THREE.PointLight(0, 0)];
+
   constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {
+    c.scene.add(...this.reserve);
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
       const g = this.current;
@@ -55,6 +59,9 @@ export class Minigames {
     this.ice = new IceFishing(this.c);
     this.molkky = new Molkky(this.c);
     this.list = [this.ice, this.molkky];
+    // the court is built on first use of its site; build it now so both real lights replace the stand-ins in one step
+    void this.molkky.spot;
+    for (const l of this.reserve) l.removeFromParent();
   }
 
   get current(): Minigame | null {

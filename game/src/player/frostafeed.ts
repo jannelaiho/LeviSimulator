@@ -336,7 +336,9 @@ export class FrostaFeed {
 
   /** Post a shot straight away with a caption (the Yeti photo): the same switch in Settings turns it off. */
   async autoPost(jpeg: string, meta: PostMeta, cap: string): Promise<void> {
-    if (!this.st.prompt || !this.o.net.client.isOnline || this.posting) return;
+    if (!this.st.prompt || !this.o.net.client.isOnline) return;
+    if (this.posting) return void this.o.toast("Frostagram is busy with another post. That shot stayed on your phone.", "info");
+    const first = !this.st.noted;
     this.posting = true;
     const r = await this.api<{ post?: FeedPost; error?: string }>("POST", "", {
       img: jpeg.slice(jpeg.indexOf(",") + 1),
@@ -344,9 +346,9 @@ export class FrostaFeed {
       ...meta,
     });
     this.posting = false;
-    if (!r?.post) return void this.o.toast("The Yeti shot stayed on your phone: Frostagram would not take it.", "info");
+    if (!r?.post) return void this.o.toast("That shot stayed on your phone: Frostagram would not take it.", "info");
     this.recordPost(r.post.id, null);
-    this.o.toast("Posted to Frostagram.", "good");
+    this.o.toast(first ? "Posted to Frostagram, visible to all players. Switch it off in Settings." : "Posted to Frostagram.", "good");
     this.o.onPosted?.();
   }
 

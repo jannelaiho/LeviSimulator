@@ -36,10 +36,10 @@ export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody a
 
 /** Frostagram captions for the photo; the phone posts the frame the player just saw. */
 const CAPTIONS = [
-  "Yeti. Real. Look at the blur.",
+  "Something big and white out in the trees. Look at the blur.",
   "Told you. Nobody believed me at the bar.",
-  "Big, white and shy. Not the Sunday skier I expected.",
-  "Levi fell has a resident. Zoom did not help.",
+  "Mysterious creature, shy, very photogenic. Zoom did not help.",
+  "Levi fell keeps secrets. Here is one of them.",
 ];
 
 const rand = (r: [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
@@ -233,18 +233,23 @@ export default defineFeature("yeti", {
       const outdoors = !inside && (p.mode === "walk" || p.mode === "ski" || driving);
       yeti.update(f.playing && !f.paused, outdoors, inside, p.x, p.z, f.paused ? 0 : f.dt, f.clock, driving);
     });
-    registerAction({
-      id: "yeti.photo",
-      key: "E",
-      priority: 740,
-      label: () => (yeti.canPhoto() ? "Take a photo" : null),
-      run: () => {
-        if (!yeti.canPhoto()) return false;
-        yeti.photo();
-        phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
-      },
-      at: () => (yeti.active ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
-    });
+    // at the wheel the seat action ("Get out", 950) holds E, so the driver's photo ranks above it
+    for (const [id, priority, driving] of [
+      ["yeti.photo", 740, false],
+      ["yeti.photo.drive", 960, true],
+    ] as const)
+      registerAction({
+        id,
+        key: "E",
+        priority,
+        label: (s) => ((s.player.mode === "drive") === driving && yeti.canPhoto() ? "Take a photo" : null),
+        run: () => {
+          if (!yeti.canPhoto()) return false;
+          yeti.photo();
+          phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+        },
+        at: () => (yeti.active ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
+      });
     ctx.debug("yeti", yeti);
     ctx.onDispose(() => ctx.scene.remove(yeti.rig.root));
     return yeti;

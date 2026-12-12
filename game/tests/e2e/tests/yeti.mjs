@@ -48,7 +48,8 @@ check(!!listed && /\S/.test(listed.cap ?? ""), `the post carries a caption (${li
 check(!!(await A.evaluate(() => window.__levi.yeti.photographed)), "the photo is counted (achievement path kept)");
 await shot(A, "yeti_post");
 
-// at the wheel
+// at the wheel (the server takes one post per 30 s)
+await A.waitForTimeout(31000);
 await A.evaluate(() => {
   const p = window.__levi.state.player;
   window.__levi.commands.push({ type: "drive", cmd: { a: "enterNpc", kind: "car", x: p.x + 3, z: p.z, yaw: p.yaw, color: "#2e8cc0" } });
@@ -59,5 +60,10 @@ await A.evaluate(() => {
   window.__levi.yeti.wait = 0;
 });
 await near();
-check(!!(await until(A, () => window.__levi.yeti.canPhoto(), null, 8000)), "driving: the Yeti is still there and can be photographed");
+check(!!(await until(A, () => window.__levi.yeti.canPhoto(), null, 8000)), "driving: the Yeti can be photographed");
+await until(A, () => /photo/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
+const before = await posts();
+await tapE();
+check(!!(await until(A, (n) => window.__levi.phone.feed.st.mine.length > n, before, 20000)), "driving: E took the photo and posted it");
+check((await pos()).mode === "drive", "still in the car (E did not get out)");
 await finish(browser);

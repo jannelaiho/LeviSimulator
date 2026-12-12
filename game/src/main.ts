@@ -54,7 +54,6 @@ import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { Phone } from "./player/phone";
-import { SkiHire } from "./player/skiHire";
 import { skiHireMenu } from "./sim/skiHire";
 import { skisAway } from "./sim/skiStash";
 import { SocialSystem } from "./social";
@@ -72,7 +71,6 @@ import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
 import { markerCtx, mountMarkerSetting } from "./ui/markers";
 import { TOUCH } from "./ui/device";
 import { Profiles } from "./profiles";
-import { ShotSkiGlue } from "./player/shotski";
 import { TouchControls } from "./ui/touch";
 import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
@@ -181,6 +179,7 @@ async function main(): Promise<void> {
       overlayOpen: () => overlayOpen(),
       choice,
       toggleMap: (on) => toggleMap(on),
+      openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
     },
   });
   host.start();
@@ -502,8 +501,6 @@ async function main(): Promise<void> {
   const pickEntry = (e: MenuEntry) => {
     if (pickCounterExtra(e)) return;
     if (crime.onPick(e)) return;
-    if (shotski.onPick(e)) return;
-    if (skiHire.onPick(e)) return;
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
     else commands.push({ type: "act", action: e.id as ActionId });
     interiors.onPick(e);
@@ -532,7 +529,7 @@ async function main(): Promise<void> {
       onLeave: o.onLeave,
     });
   };
-  const counterRows = (sub: string, rows: MenuEntry[]) => withCounterExtras(sub, shotski.extendMenu(sub, crime.extendMenu(sub, rows)));
+  const counterRows = (sub: string, rows: MenuEntry[]) => withCounterExtras(sub, crime.extendMenu(sub, rows));
   const openBooth = (liftName: string) => {
     const at = { x: state.player.x, z: state.player.z };
     openCounter(
@@ -621,23 +618,6 @@ async function main(): Promise<void> {
   host.require("pee");
   police.attach({ commands, avatar, net, drive }); // cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
-  const shotski = new ShotSkiGlue({
-    scene,
-    world,
-    simWorld,
-    npcs,
-    avatar,
-    interiors,
-    net,
-    commands,
-    getState: () => state,
-    hudRoot: hud.root,
-    rig,
-    hooks: {
-      openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
-    },
-  });
-  host.provide("shotski", shotski);
   const phone = new Phone({
     hudRoot: hud.root,
     controls,
@@ -679,6 +659,7 @@ async function main(): Promise<void> {
     },
   });
   phone.together = (el) => social.fillPhone(el);
+  host.provide("social", social);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
   const socialX = installSocialExtras({
     world,
@@ -692,10 +673,6 @@ async function main(): Promise<void> {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     choice,
   });
-  shotski.onOpenSlots = (x, z, interior, free) => {
-    const door = interior ? interiors.interiorWorld(interior)?.door : null;
-    social.offer("shotski", door ? door.x : x, door ? door.z : z, interior ?? "", { need: free, quiet: true });
-  };
   const touch = TOUCH
     ? new TouchControls({
         controls,
@@ -746,20 +723,6 @@ async function main(): Promise<void> {
       })
     : null;
   phone.extraApp = profiles.phoneApp(() => state);
-  const skiHire = new SkiHire({
-    scene,
-    world,
-    npcs,
-    net,
-    interiors,
-    events,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
-  });
-  phone.skiApp = skiHire.phoneApp();
-  host.provide("skiHire", skiHire);
   const join = mountJoin({
     scene,
     world,
@@ -894,7 +857,7 @@ async function main(): Promise<void> {
     if (!playing) return;
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
-    if (!choice.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return;
+    if (!choice.isOpen && !map.isOpen && !help.isOpen && host.get("shotski").onKey(code)) return;
     if (!choice.isOpen && !map.isOpen && !help.isOpen && host.get("conga").onKey(code)) return;
     if (net.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     if (social.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
@@ -1301,17 +1264,14 @@ async function main(): Promise<void> {
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join.update(paused || !playing ? 0 : dt, state);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
-    shotski.update(paused ? 0 : dt, clock);
     npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     host.frame("afterNpcs", frameInfo);
-    skiHire.update(paused || !playing ? 0 : dt);
     host.frame("beforeNet", frameInfo);
     if (!scaled) net.update(dt, state, camera, clock);
     join.frame(paused ? 0 : dt, pos, p.yaw, avatar);
     host.frame("afterRemotes", frameInfo);
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, clock, camera);
-    shotski.late(dt, camera);
     host.frame("late", frameInfo);
     gfx.setHour(skyHour);
     if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
@@ -1339,7 +1299,6 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
   startBackgroundTicker(() => frame(performance.now() + virtMs, true));
 
-  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSkis: skiHire });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviClock: worldClock });
   const levi =
     import.meta.env.DEV || location.search.includes("debug")
@@ -1363,8 +1322,6 @@ async function main(): Promise<void> {
           wheels,
           phone,
           social,
-          shotski,
-          skiHire,
           choice,
           timeScale(k: number) {
             timeScale = Math.max(1, Math.min(16, Math.round(k) || 1));

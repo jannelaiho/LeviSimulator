@@ -392,6 +392,7 @@
         "game/src/sim/skiHire.ts",
         "game/src/sim/board.ts",
         "game/src/player/skiHire.ts",
+        "game/src/player/skiHire.feature.ts",
         "game/src/drive/",
         "game/src/sim/carPhysics.ts",
         "game/src/world/roads.ts",
@@ -458,6 +459,7 @@
       "script": "shotski.mjs",
       "covers": [
         "game/src/player/shotski.ts",
+        "game/src/player/shotski.feature.ts",
         "game/src/player/shotskiPose.ts",
         "game/src/world/spots.ts",
         "game/src/sim/shotski.ts",

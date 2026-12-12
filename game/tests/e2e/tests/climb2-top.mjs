@@ -56,7 +56,6 @@ if (lane) {
   );
   const r = await stopRec();
   const q = await pstate();
-  const down = r.crashed || q.mode === "crashed";
   console.log(`bus turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)} ${q.mode} perch ${q.pid}`);
   await setTick(null);
   await wait(6);

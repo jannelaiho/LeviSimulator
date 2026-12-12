@@ -4,7 +4,7 @@
 # in that test until its issue is fixed: fix those first.
 #
 # One entry per line: <test> #<open issue> [software] <regular expression over the text after "FAIL ">
-#  - <test> is the job name in run.sh (touch, sweepfix, ...).
+#  - <test> is the job name in run.sh (touch, sanity, ...).
 #  - "software": seen only where Chromium draws WebGL in software (Linux, cloud containers); a GPU run (macOS, or
 #    E2E_RENDER=gpu) leaves the entry out and counts such a failure as before.
 #  - Every entry has an open issue that says what fails and why. Add an entry only after the same check failed

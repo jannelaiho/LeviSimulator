@@ -12,7 +12,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("footKnock", {
-  after: ["brawl", "net", "snowball", "ride"],
+  after: ["brawl", "net", "snowball", "ride", "impacts"],
   mount(ctx) {
     const footKnock = new FootKnock({
       scene: ctx.scene,
@@ -27,7 +27,7 @@ export default defineFeature("footKnock", {
     });
     ctx.get("brawl").knock = footKnock;
     ctx.onTick("afterStep", (t) => footKnock.tick(t.state, t.dt));
-    ctx.onFrame("afterVehicles", (f) => footKnock.frame(f.dt, f.paused));
+    ctx.onFrame("afterVehicles", (f) => footKnock.frame(f.dt, f.paused), { after: ["impacts"] });
     ctx.debugGlobal("__leviKnock", footKnock);
     return footKnock;
   },

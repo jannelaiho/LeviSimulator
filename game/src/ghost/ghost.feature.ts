@@ -108,7 +108,8 @@ export default defineFeature(
       ctx.scene.add(root);
       batch.group.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (m && "opacity" in m) {
+        // only the body parts: the blob shadow keeps its own blending and draw order
+        if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
           m.transparent = true;
           m.opacity = GHOST_OPACITY;
           m.depthWrite = true;
@@ -242,7 +243,8 @@ export default defineFeature(
 
         if (dt > 0) rec.push(t, p.x, p.z, p.yaw, lastS, flagsOf(p), leanOf(p));
 
-        if (ghost && ghostAt(ghost, t, g)) {
+        if (ghost && !ghostAt(ghost, t, g)) batch.group.visible = false;
+        else if (ghost) {
           const bd = (g[4] & F_BOARD) !== 0;
           resetPose(pose);
           const pitch = Math.atan2(

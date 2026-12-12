@@ -145,7 +145,7 @@ ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went
 
 const hotel = hotspotById(W, "hotel");
 ok(
-  hopSpots(W).length >= 10 && hopSpots(W).length <= 16 && !!hotel,
+  hopSpots(W).length >= 10 && hopSpots(W).length <= 20 && !!hotel,
   `the sim holds the list (${hopSpots(W)
     .map((h) => h.id)
     .join(", ")})`,
@@ -191,6 +191,19 @@ for (const [id, lift] of [
     bottom = pts[0];
   const down = (bottom[0] - top[0]) * -Math.sin(h?.yaw ?? NaN) + (bottom[1] - top[1]) * -Math.cos(h?.yaw ?? NaN);
   ok(!!h && h.x === top[0] && h.z === top[1] && down > 0, `${id}: at the top of ${lift}, facing down the slope`);
+}
+for (const [id, piste] of [
+  ["southpark", "piste23490796"],
+  ["slope13", "piste33513170"],
+  ["slope7b", "piste23490817"],
+  ["slope8", "piste854933534"],
+]) {
+  const h = hotspotById(W, id);
+  const pts = features.pistes.find((p) => p.id === piste).points;
+  const start = pts[0],
+    next = pts[Math.min(3, pts.length - 1)];
+  const down = (next[0] - start[0]) * -Math.sin(h?.yaw ?? NaN) + (next[1] - start[1]) * -Math.cos(h?.yaw ?? NaN);
+  ok(!!h && Math.hypot(h.x - start[0], h.z - start[1]) < 25 && down > 0, `${id}: at the top of ${piste}, facing down the slope`);
 }
 {
   const h = hotspotById(W, "worldcup");

@@ -26,7 +26,7 @@ import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { ACH_BY_ID, ACHIEVEMENTS, TIER_NAMES, type Targets } from "./catalogue";
-import { AchEngine, type CharAch, type Env, type Grant, type Owed } from "./engine";
+import { AchEngine, cleanChar, type CharAch, type Env, type Grant, type Owed } from "./engine";
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
@@ -120,6 +120,13 @@ export class Achievements {
   private mine(): CharAch | null {
     const c = this.o.char();
     return c ? this.store.of(c.id) : null;
+  }
+
+  /** a restored character's achievements (Profiles.carry), replacing what this device had for that id */
+  adopt(char: string, v: unknown): void {
+    this.store.put(char, cleanChar(v));
+    this.engines.delete(char);
+    if (this.playingId === char) this.playingId = "";
   }
 
   engine(): AchEngine | null {

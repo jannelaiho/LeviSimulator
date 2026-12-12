@@ -21,6 +21,7 @@ export default defineFeature("scores", {
       char: () => profiles.playing,
       charIds: () => profiles.store.list.map((c) => c.id),
     });
+    profiles.carry("pb", { read: (id) => scores.store.peekPb(id), write: (id, v) => scores.store.adoptPb(id, v) });
     ctx.get("phone").scoresApp = scores.phoneApp();
     ctx.onFrame("afterVehicles", (f) => scores.update(f.paused ? 0 : f.dt, f.state, f.active));
     return scores;

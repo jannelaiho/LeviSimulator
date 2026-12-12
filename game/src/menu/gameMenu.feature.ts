@@ -22,6 +22,7 @@ const CSS = `
   color:var(--paper);font:inherit;text-align:left;cursor:pointer}
 .gm button:hover,.gm button:focus-visible,.gm button.sel{background:var(--sign);color:var(--ink);outline:none}
 .gm button kbd{font:inherit;font-size:12px;opacity:.6}
+html.touch .gm button kbd{display:none}
 .gm button+button{border-top:1px solid var(--rule)}
 `;
 

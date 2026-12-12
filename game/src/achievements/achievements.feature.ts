@@ -46,6 +46,7 @@ export default defineFeature("achvLoader", {
         phone.achvApp = achv.phoneApp();
         ctx.provide("achievements", achv);
         const a = achv;
+        profiles.carry("achv", { read: (id) => a.store.peek(id), write: (id, v) => a.adopt(id, v) });
         void import("../daily")
           .then((d) => {
             daily = new d.Daily({

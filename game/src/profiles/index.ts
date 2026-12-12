@@ -8,6 +8,7 @@
  *   save():            profiles.save(state)
  * The phone gets a "Profile" app (character sheet + wardrobe): phone.extraApp = profiles.phoneApp(getState).
  */
+import { phoneRoute } from "../ui/hints";
 import { day, deserialize, type SimState } from "../sim";
 import { toast } from "../sim/state";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
@@ -732,7 +733,7 @@ export class Profiles {
     const grant = (): void => {
       this.claimGift(s);
       this.equipGift(s);
-      toast(s, "Founding Tester set unlocked and equipped. Change it in Phone (P) → Profile → Wardrobe.", "good");
+      toast(s, `Founding Tester set unlocked and equipped. Change it in ${phoneRoute("Profile → Wardrobe")}.`, "good");
       this.renderSheet(body, s);
     };
     const claim = body.querySelector<HTMLButtonElement>("[data-claim]");

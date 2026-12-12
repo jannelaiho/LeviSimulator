@@ -15,6 +15,7 @@
  * main.ts wiring (all marked "(achv)"): construct after Scores; phone.achvApp = achv.phoneApp();
  * achv.update(dt, state, playing) once a frame. Debug: window.__leviAchv (with ?debug).
  */
+import { phoneRoute } from "../ui/hints";
 import type { Command, SimState } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
@@ -185,7 +186,8 @@ export class Achievements {
       const got = e.evaluate(true);
       c.init = true;
       this.granted(got, ch.id);
-      if (got.length) this.o.hud.toast({ text: `★ ${got.length} achievement${got.length > 1 ? "s" : ""} on record. Phone (P) → Achievements.`, kind: "good" });
+      if (got.length)
+        this.o.hud.toast({ text: `★ ${got.length} achievement${got.length > 1 ? "s" : ""} on record. ${phoneRoute("Achievements")}.`, kind: "good" });
       this.store.touch();
       this.store.flush();
       return this.tick(dt);

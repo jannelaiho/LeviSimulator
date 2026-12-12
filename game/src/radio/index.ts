@@ -28,6 +28,7 @@ import type { LiftType, VenueData, World } from "../types";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
+import { TOUCH } from "../ui/device";
 import { subtitles, type Sub } from "../ui/subtitles";
 import { RADIO_GRAPH_DELAY, RadioFeed } from "./feed";
 import { itemAt, LIBRARY, PRESENTERS, seasonAt, songOf, STATION, type Item } from "./station";
@@ -419,7 +420,7 @@ export class RadioSystem {
       if (!this.pref.hinted && vol > 0) {
         this.pref.hinted = true;
         this.save();
-        this.toastFn?.(`${STATION.name} ${STATION.freq} is on. K: louder / off.`);
+        this.toastFn?.(`${STATION.name} ${STATION.freq} is on. ${TOUCH ? "Tap RADIO" : "K"}: louder / off.`);
       }
       carT *= 0.25 + 0.75 * q;
       const st = (1 - q) * (1 - q) * 0.5 + (this.cutT > 0.6 ? 0.25 : 0);

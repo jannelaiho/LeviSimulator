@@ -2,6 +2,7 @@
  * The "Gear to keep" shelf at the ski rental counters: wardrobe pieces worn straight after paying, and a season lift
  * pass that leaves a day pass in the pocket every morning (src/shop/catalogue.ts).
  */
+import { phoneRoute } from "../ui/hints";
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
 import type { MenuEntry } from "../sim/items";
@@ -43,7 +44,7 @@ export default defineFeature("shop", {
       audio.play("cash", null, { gain: 0.6 });
       if (r.look) {
         profiles.wear(s, [r.look.id]);
-        ctx.toast(`${r.look.name}: yours. ${r.look.line} Swap outfits in Phone (P) → Profile.`, "good");
+        ctx.toast(`${r.look.name}: yours. ${r.look.line} Swap outfits in ${phoneRoute("Profile")}.`, "good");
       } else {
         profiles.save(s);
         ctx.toast("Season pass: today's lift pass is on it, and a fresh one every morning of the trip.", "good");

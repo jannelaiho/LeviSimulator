@@ -137,6 +137,11 @@ Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; place
 `VITE_FLAGS`), `--shot <name>`, `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
 triangles each top-level scene root contributes.
 
+`tests/e2e/touch-audit.mjs` is an opt-in phone audit, not part of the suite: it visits every touch mode at several phone
+sizes, dumps the visible buttons and flags blank, off-screen and overlapping ones. Run it through the gate with a dev
+server up (`sh tests/e2e/gate.sh node tests/e2e/touch-audit.mjs`); `WK=1` uses WebKit for full-size shots, and
+`E2E_SCALE=2` is very slow on software WebGL.
+
 ## Run one test
 
 ```sh

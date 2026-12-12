@@ -32,4 +32,7 @@ grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
 printf '%s\n' '## Independent review of abc' '' 'Verdict: no blocking findings, see `run()`' >"$tmp/review.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.md" --confirm
 jq -e '.commit_id == "abc" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
+printf '%s\n' '{"commit_id": "abc", "body": "broken' 'line"}' >"$tmp/broken.json"
+! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/broken.json" --confirm 2>"$tmp/err"
+grep -Fq 'is not valid JSON' "$tmp/err"
 printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

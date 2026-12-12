@@ -118,7 +118,9 @@ case "$mode" in
     fi
     [ -f "$review_file" ] || fail "review file not found: $review_file"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
-    if jq -e 'type == "object"' "$review_file" >/dev/null 2>&1; then
+    # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
+    if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
+      jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
       jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
         fail "the JSON review must have \"event\": \"COMMENT\" and \"commit_id\": \"$head_sha\" (the current head)"
       gh api "repos/$repo/pulls/$pr/reviews" --input "$review_file"

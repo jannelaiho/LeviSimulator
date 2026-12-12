@@ -22,8 +22,8 @@ The issue lines go below the leading attribution lines (an HTML comment or "_Req
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
-A branch rewritten since its last push (a rebase) is pushed with --force-with-lease against the pull request's
-  head, so it never overwrites commits it has not seen.
+A branch rewritten since its last push (a rebase) is pushed with --force-with-lease, and only when every commit
+  on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
 It warns when a code change's description has no `npm run test:pr` box, which the merge needs.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
@@ -193,6 +193,11 @@ fi
 if [ "$remote_sha" = "$(git -C "$root" rev-parse HEAD)" ]; then
   :
 elif [ -n "$remote_sha" ] && ! git -C "$root" merge-base --is-ancestor "$remote_sha" HEAD 2>/dev/null; then
+  # Rewritten since the last push: replace the remote branch only when this checkout has its head and every one
+  # of its commits is in HEAD by patch, so a commit pushed from elsewhere (a suggestion applied on GitHub) is never lost.
+  git -C "$root" cat-file -e "$remote_sha^{commit}" 2>/dev/null &&
+    [ -z "$(git -C "$root" cherry HEAD "$remote_sha" | grep '^+' || true)" ] ||
+    fail "the remote branch has commits that are not in HEAD ($remote_sha); fetch them (git fetch $remote $branch) and merge or rebase them in, or push by hand if dropping them is intended"
   git -C "$root" push -q --force-with-lease="refs/heads/$branch:$remote_sha" --set-upstream "$remote" "HEAD:refs/heads/$branch"
 else
   git -C "$root" push -q --set-upstream "$remote" "HEAD:refs/heads/$branch"
@@ -205,6 +210,7 @@ if [ -z "$existing" ]; then
 else
   number=$(printf '%s\n' "$existing" | jq -r .number)
   [ "$draft" = false ] || warn "--draft is ignored for an open pull request"
+  [ -n "$body_file" ] || [ -z "$issues" ] || warn "--issue is ignored without --body-file; the description is unchanged"
   if [ -n "$title" ] && [ -n "$body_file" ]; then
     gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
   elif [ -n "$title" ]; then

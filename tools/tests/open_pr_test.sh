@@ -68,11 +68,22 @@ grep -Fq 'nothing was pushed' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && ! -d .git/rebase-merge && ! -d .git/rebase-apply && -z $(git status --porcelain) ]] ||
   { echo 'FAIL a conflicting rebase was left behind' >&2; exit 1; }
 
-# --no-rebase pushes the branch as it is; a branch rebased by hand is pushed with a lease on the PR head.
+# --no-rebase pushes the branch as it is; a branch rewritten by hand with the same patches is pushed with a lease.
 run 0 --no-rebase --title t
-g checkout -q -B feature "$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)"
-printf 'other\n' >other.txt && g add other.txt && g commit -qm 'feat: rewritten'
-run 0 --title t
+g commit -q --amend -m 'feat: a change, reworded'
+run 0 --no-rebase --title t
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL rewritten branch not pushed' >&2; exit 1; }
 
-printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, warns on a missing test:pr box and aborts a conflicting rebase cleanly'
+# A commit pushed from elsewhere (a suggestion applied on GitHub) is never dropped by a rewritten local branch.
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B feature FETCH_HEAD && printf 's\n' >s.txt && g add s.txt && g commit -qm 'fix: suggestion' && g push -q origin feature)
+suggested=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$suggested\"},\"body\":\"Closes #7\"}"
+g commit -q --amend -m 'feat: rewritten again'
+run 2 --no-rebase
+grep -Fq 'commits that are not in HEAD' "$tmp/out"
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$suggested" ]] || { echo 'FAIL the suggestion commit was overwritten' >&2; exit 1; }
+g fetch -q origin feature && g rebase -q FETCH_HEAD
+run 0 --no-rebase --issue 9
+grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
+
+printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, warns on a missing test:pr box, aborts a conflicting rebase cleanly and never drops a remote commit'

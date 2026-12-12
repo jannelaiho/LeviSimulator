@@ -103,6 +103,7 @@ export class NpcShare {
   private keepers: number[] = [];
   private keepT = 0;
   private self = 0;
+  private wasOn = false;
   private mooseN = 0;
   private copies = new Map<number, Copy>();
   private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
@@ -141,7 +142,8 @@ export class NpcShare {
     for (const [id, t] of this.heard) {
       if (id >= self || now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
-      if (s && !s.interior) this.keepers.push(s.x, s.z);
+      // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
+      if (s && !s.interior && (s.mode === "walk" || s.mode === "ski" || s.mode === "drive" || s.mode === "crashed")) this.keepers.push(s.x, s.z);
     }
   }
 
@@ -160,8 +162,10 @@ export class NpcShare {
     cam.getWorldPosition(this.sight.cam);
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.sight.frustum.setFromProjectionMatrix(this.pm);
-    if (this.self !== this.d.net.selfId) {
+    // a new connection (another room, a reconnect) usually gets the same low id back: reset on the way down too
+    if (this.self !== this.d.net.selfId || this.wasOn !== this.on) {
       this.self = this.d.net.selfId;
+      this.wasOn = this.on;
       this.reset();
     }
     if (!this.on) {
@@ -192,7 +196,10 @@ export class NpcShare {
     for (const p of this.picks) if (p.b === b) return;
     this.picks.push({ b, look, kind, d });
     const o = this.owned.get(b);
-    if (o && !linger) o.idle = 0;
+    if (o && !linger) {
+      o.idle = 0;
+      o.look = look;
+    }
   }
 
   private sendOwned(): void {
@@ -222,6 +229,9 @@ export class NpcShare {
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
         if (o.idle > LINGER_S || o.kind === NPC_KIND.moose || (b as { active?: boolean }).active === false) continue;
+        // an officer back in the van rides along with it: not a walker to draw
+        const mode = (b as { mode?: unknown }).mode;
+        if (o.kind === NPC_KIND.officer && (mode === "ride" || mode === "board")) continue;
         const d = Math.hypot(b.x - px, b.z - pz);
         if (d < POLICE_R) this.pick(b, o.look, o.kind, d + 2000, true);
       }

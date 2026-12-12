@@ -106,7 +106,7 @@ try {
   checkNoErrors("first player", P);
   checkNoErrors("second player", Q);
 } catch (e) {
-  exception(e);
+  await exception(e);
 } finally {
   await finish(browser);
 }

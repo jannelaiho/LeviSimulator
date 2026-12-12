@@ -23,5 +23,9 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug
   handle. Do not add construction or per-frame calls for a new feature to `main.ts`.
+- **Where the game is assembled.** `main.ts` only calls the stages in `game/src/boot/`: `setup.ts` builds the
+  shared systems in order into one `Game` object (`game.ts`), `input.ts` binds the keys, `frame.ts` is the per-frame
+  loop and `promptLine.ts` the prompt line. A stage reads only what earlier stages made; later ones are reached
+  lazily through `g.` inside callbacks.
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.

@@ -188,7 +188,9 @@ const walk = (d) => {
   }
 };
 walk(path.join(ROOT, "src"));
-const main = fs.readFileSync(path.join(ROOT, "src/main.ts"), "utf8");
+// main.ts and the setup stages in src/boot/ are where the shared systems are published
+const bootDir = path.join(ROOT, "src/boot");
+const main = [path.join(ROOT, "src/main.ts"), ...fs.readdirSync(bootDir).map((n) => path.join(bootDir, n))].map((f) => fs.readFileSync(f, "utf8")).join("\n");
 const published = new Set([...main.matchAll(/host\.provide\("(\w+)"/g)].map((m) => m[1]));
 const ids = new Map();
 const afters = [];

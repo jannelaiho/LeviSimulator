@@ -38,6 +38,8 @@ declare module "../features/context" {
 /** metres from a course's top where a race can be hosted or joined; walking further than LEAVE_R off the start drops out */
 const START_R = 25;
 const LEAVE_R = 60;
+/** starts this close to each other count as the same one */
+const SAME_START_M = 3;
 /** a host only takes joiners this close to the start (their last known position) */
 const NEAR_R = START_R + 15;
 /** seconds between position checks while racing, as the ghost races do */
@@ -138,20 +140,28 @@ export default defineFeature(
         if (!ride) return null;
         for (const o of book.offers.values()) {
           const c = byId.get(o.course);
-          if (!c || c.kind !== ride || Math.hypot(p.x - o.x, p.z - o.z) > START_R) continue;
+          // an offer whose start is not its course's start (a modified client) would send joiners down a line far away
+          if (!c || c.kind !== ride || Math.hypot(p.x - o.x, p.z - o.z) > START_R || Math.hypot(c.pts[0][0] - o.x, c.pts[0][1] - o.z) > START_R) continue;
           actOffer = o;
           return ((act = "join"), `Join ${escapeHtml(o.nick)}'s ${RIDE[ride]}race ${along(c)}`);
         }
         const v = ride === "ski" ? null : currentVehicle(s);
         if ((v ? Math.abs(v.speed) : p.speed) > 4 || net.remotes.map.size === 0) return null;
-        // the nearest start: road ends are shared by several routes
-        let best = START_R;
+        // the nearest start; where routes share one (a road end, a junction) the one the player faces down
+        const yaw = v ? v.yaw : p.yaw;
+        const fx = -Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        let near = START_R;
+        for (const c of courses) if (c.kind === ride) near = Math.min(near, Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]));
+        let face = -2;
         actCourse = null;
         for (const c of courses) {
-          if (c.kind !== ride) continue;
-          const d = Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]);
-          if (d > best) continue;
-          best = d;
+          if (c.kind !== ride || Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > Math.min(START_R, near + SAME_START_M)) continue;
+          const dx = c.pts[1][0] - c.pts[0][0];
+          const dz = c.pts[1][1] - c.pts[0][1];
+          const f = (fx * dx + fz * dz) / (Math.hypot(dx, dz) || 1);
+          if (f <= face) continue;
+          face = f;
           actCourse = c;
         }
         if (!actCourse) return null;
@@ -188,27 +198,28 @@ export default defineFeature(
         return false;
       };
       const leaving = (): boolean => act === "leave" || act === "cancel" || act === "done";
-      const off = registerAction({
-        id: "race",
-        key: "E",
-        priority: PRIORITY.talk - 10,
-        label: (s) => {
-          const l = pick(s);
-          return leaving() ? null : l;
-        },
-        run: (s) => doAct(s),
-      });
-      // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it
-      const offLeave = registerAction({
-        id: "race:leave",
-        key: "E",
-        priority: PRIORITY.talk - 11,
-        label: (s) => {
-          const l = pick(s);
-          return leaving() ? l : null;
-        },
-        run: (s) => doAct(s),
-      });
+      // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it. At the wheel the
+      // seat action ("Get out") holds E, so a driver's race controls rank above it
+      const offs: (() => void)[] = [];
+      for (const [id, priority, driving, leaves] of [
+        ["race", PRIORITY.talk - 10, false, false],
+        ["race:leave", PRIORITY.talk - 11, false, true],
+        ["race.drive", PRIORITY.seat + 6, true, false],
+        ["race:leave.drive", PRIORITY.seat + 5, true, true],
+      ] as const)
+        offs.push(
+          registerAction({
+            id,
+            key: "E",
+            priority,
+            label: (s) => {
+              if ((s.player.mode === "drive") !== driving) return null;
+              const l = pick(s);
+              return leaving() === leaves ? l : null;
+            },
+            run: (s) => doAct(s),
+          }),
+        );
 
       const hit: Hit = { s: 0, d: 0 };
       let state: unknown = null;
@@ -345,8 +356,7 @@ export default defineFeature(
       };
       ctx.debug("race", handle);
       ctx.onDispose(() => {
-        off();
-        offLeave();
+        for (const o of offs) o();
         net.onQuest = prevQ;
         aim(null, 0);
         style.remove();

@@ -187,16 +187,31 @@ try {
     await until(A, () => /^Host a snowmobile race/.test(window.__levi.race.label() ?? ""), null, 10000),
     "at a snowmobile track's end, E offers to host a snowmobile race",
   );
-  check(await A.evaluate(() => window.__levi.race.act()), "hosting the snowmobile race");
+  // at the wheel E is "Get out" too: the race has to win the prompt and the key itself
+  check(
+    await until(A, () => /Host a snowmobile race/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 5000),
+    "the prompt line offers the race, not getting out",
+  );
+  const pressE = (page) =>
+    page.evaluate(() => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
+    });
+  await pressE(A);
+  check(
+    await until(A, () => window.__levi.race.book.race?.phase === "gather" && window.__levi.state.player.mode === "drive", null, 5000),
+    "E hosts the snowmobile race, still on the snowmobile",
+  );
   check(await until(B, () => /^Join .*'s snowmobile race/.test(window.__levi.race.label() ?? ""), null, 15000), "the other rider is offered to join");
   // the host only takes a joiner it sees at the start, so wait for the rider's position to arrive there
   check(
     await until(A, ({ x, z }) => [...window.__leviNet.remotes.map.values()].some((q) => q.cur && Math.hypot(q.cur.x - x, q.cur.z - z) < 30), route, 15000),
     "the host sees the other rider at the start",
   );
-  check(await B.evaluate(() => window.__levi.race.act()), "joining it");
+  await pressE(B);
+  check(await until(B, () => !!window.__levi.race.book.race && window.__levi.state.player.mode === "drive", null, 5000), "E joins it");
   check(await until(A, () => /^Start the race \(2 racers\)/.test(window.__levi.race.label() ?? ""), null, 10000), "the host can start");
-  check(await A.evaluate(() => window.__levi.race.act()), "starting");
+  await pressE(A);
+  check(await until(A, () => window.__levi.race.book.race?.phase !== "gather" && window.__levi.state.player.mode === "drive", null, 5000), "E starts it");
   check(await until(A, () => window.__levi.race.book.race?.phase === "run", null, 8000), "GO for the host");
   check(await until(B, () => window.__levi.race.book.race?.phase === "run", null, 8000), "GO for the joiner");
   const fast = ride(A, 0, 45);

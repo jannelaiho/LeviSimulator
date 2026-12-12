@@ -43,6 +43,18 @@ const capFrames = (skip) => {
   };
 };
 
+// Software raster paints every blurred box-shadow and text-shadow of the HUD again whenever it changes, which kept the
+// page at 8-14 simulation ticks a second of 60 on 4 cores (47 without them): a logic test has no use for the shadows.
+// shot() in lib.mjs switches this sheet off for the frame it photographs.
+const noShadows = () => {
+  document.addEventListener("DOMContentLoaded", () => {
+    const s = document.createElement("style");
+    s.id = "e2e-no-shadows";
+    s.textContent = "*,*::before,*::after{box-shadow:none!important;text-shadow:none!important}";
+    document.head.append(s);
+  });
+};
+
 const drawLess = () => {
   let gfx;
   window.__e2eDraw = 0;
@@ -73,7 +85,10 @@ if (room) {
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
     // Chromium only: WebKit is not on SwiftShader, and ios counts drawn frames
-    if (DRAW_LESS && isChromium) await p.addInitScript(drawLess);
+    if (DRAW_LESS && isChromium) {
+      await p.addInitScript(drawLess);
+      await p.addInitScript(noShadows);
+    }
     // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
     if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);

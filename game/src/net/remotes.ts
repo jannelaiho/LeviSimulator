@@ -35,6 +35,7 @@ import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type Wir
 import { xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
+import { FOUNDER_TITLE, isFounderGear } from "../gift/gift";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
@@ -297,6 +298,38 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   return { sprite, redraw };
 }
 
+/** A small line above a nameplate (the Founding Tester title). A child of the tag, so the tag itself keeps its shape. */
+function makeTitle(parent: THREE.Sprite): { sprite: THREE.Sprite; set: (t: string) => void } {
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 20;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sprite.renderOrder = 999;
+  sprite.center.set(0.5, 0);
+  sprite.position.set(0, 1, 0); // local to the tag: one tag-height up
+  sprite.scale.set(1, 0.3125, 1);
+  sprite.visible = false;
+  parent.add(sprite);
+  const set = (t: string) => {
+    sprite.visible = !!t;
+    if (!t) return;
+    const g = cv.getContext("2d")!;
+    g.clearRect(0, 0, 256, 20);
+    g.font = "bold 17px system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineWidth = 3;
+    g.strokeStyle = "rgba(10,14,24,0.8)";
+    g.strokeText(t, 128, 11, 250);
+    g.fillStyle = "#ffb43a";
+    g.fillText(t, 128, 11, 250);
+    tex.needsUpdate = true;
+  };
+  return { sprite, set };
+}
+
 export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
 /** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
 export interface RemoteHandGate extends GateIn {
@@ -329,6 +362,7 @@ export class RemotePlayer {
   private outsideScene = true;
   readonly group = new THREE.Group();
   private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
+  private title: { sprite: THREE.Sprite; set: (t: string) => void };
   private target: Pose = newPose();
   private pose: Pose = newPose();
   private lean = 0;
@@ -397,8 +431,15 @@ export class RemotePlayer {
   ) {
     this.look = toLook(look);
     this.tag = makeTag(nick, this.look.jacket);
+    this.title = makeTitle(this.tag.sprite);
+    this.retitle(look);
     this.group.add(this.tag.sprite);
     this.group.name = `remote-${id}`;
+  }
+
+  /** a new look arrived: the nameplate title follows the skis */
+  retitle(look: WireLook): void {
+    this.title.set(isFounderGear(look[4]) ? FOUNDER_TITLE : "");
   }
 
   rename(n: string): void {
@@ -448,6 +489,8 @@ export class RemotePlayer {
     this.group.removeFromParent();
     (this.tag.sprite.material as THREE.SpriteMaterial).map?.dispose();
     this.tag.sprite.material.dispose();
+    (this.title.sprite.material as THREE.SpriteMaterial).map?.dispose();
+    this.title.sprite.material.dispose();
     this.vehicle?.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material !== MAT_GLASS && o.material !== MAT_DARK && o.material !== MAT_METAL) (o.material as THREE.Material).dispose();
     });
@@ -931,6 +974,7 @@ export class RemotePlayer {
     sp.scale.set(h * 4, h, 1);
     const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
     sp.material.opacity = op;
+    this.title.sprite.material.opacity = op;
     sp.visible = op > 0.02;
   }
 }

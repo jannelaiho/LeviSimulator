@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
+import { FOUNDER_GEAR } from "../gift/gift";
 
 /** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
@@ -150,6 +151,10 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   achv_sauna_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0xd9ccb0)) },
   achv_poro_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0x6b4a32), (l.accent = 0xe6e4de), (l.jacketStyle = 3)) },
   achv_hivis: { slot: "jacket", apply: (l) => ((l.jacket = 0xd8e030), (l.accent = 0x2b3a52), (l.jacketStyle = 4)) },
+  // Founding Tester gift (src/gift): the skis' colour is the mark other players read
+  gift_fire_skis: { slot: "gear", apply: (l) => (l.gear = FOUNDER_GEAR) },
+  gift_fire_overalls: { slot: "suit", apply: (l) => ((l.jacket = 0x1a1412), (l.pants = 0x1a1412), (l.accent = 0xe8321a), (l.jacketStyle = 2)) },
+  gift_fire_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0x1a1412)) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 

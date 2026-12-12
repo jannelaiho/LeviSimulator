@@ -683,3 +683,14 @@
   opacity: 0.6;
   text-decoration: none;
 }
+.pf-sheet .rw input[data-gift] {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 5px;
+  font: 700 12px / 1 var(--f-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid #1c2418;
+  color: #1c2418;
+}

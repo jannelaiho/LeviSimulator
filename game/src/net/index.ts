@@ -175,7 +175,7 @@ export class Net {
             here.add(p.id);
             const had = this.remotes.map.get(p.id);
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
-            if (r === had) r.look = toLook(p.look);
+            if (r === had) (r.look = toLook(p.look)), r.retitle(p.look);
             if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
           }
           for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
@@ -236,7 +236,7 @@ export class Net {
         },
         look: (id, look) => {
           const r = this.remotes.map.get(id);
-          if (r) r.look = toLook(look);
+          if (r) (r.look = toLook(look)), r.retitle(look);
         },
         rename: (id, nick) => {
           if (id === this.selfId) {

@@ -271,6 +271,12 @@ export class Phone {
   }
 
   openAt(app: string, item?: number | string): void {
+    if (app === "maps") {
+      if (this.app) this.close();
+      this.o.toggleMap(true);
+      this.onShow?.("maps");
+      return;
+    }
     if (app === "guide" && this.guideApp) {
       this.guideApp.focus(item);
       return this.app ? this.show("guide") : this.open("guide");

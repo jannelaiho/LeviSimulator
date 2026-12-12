@@ -71,37 +71,63 @@ await tapE();
 check(!!(await until(A, (n) => window.__levi.phone.feed.st.mine.length > n, before, 20000)), "driving: E took the photo and posted it");
 check((await pos()).mode === "drive", "still in the car (E did not get out)");
 
-// a rumour: a rough circle on the map and a phone notice that never names the creature
+// a rumour reaches the player anywhere: a rough circle on the map, a phone notice that opens the map and never names the
+// creature, and the creature waiting inside the circle
 await A.keyboard.press("KeyE").catch(() => {});
 await A.evaluate(() => {
   const y = window.__levi.yeti;
   y.active = false;
   y.rig.root.visible = false;
-  y.wait = 100;
+  y.wait = 0.2;
   window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } });
 });
-check(!!(await until(A, () => window.__levi.yeti.zones.length === 1, null, 15000)), "a rumour circle appears before the next sighting");
+check(
+  !!(await until(A, () => window.__levi.yeti.zones.length === 1 && window.__levi.yeti.lurking, null, 15000)),
+  "a rumour circle appears with the creature waiting in it",
+);
 const rum = await A.evaluate(() => {
   const y = window.__levi.yeti;
   const p = window.__levi.state.player;
   const z = y.zones[0];
-  return { d: Math.hypot(z.x - p.x, z.z - p.z), r: z.r, notes: (window.__leviNotif?.items ?? []).map((x) => x.text) };
+  return {
+    d: Math.hypot(y.brain.x - z.x, y.brain.z - z.z),
+    dp: Math.hypot(y.brain.x - p.x, y.brain.z - p.z),
+    r: z.r,
+    notes: (window.__leviNotif?.items ?? []).map((x) => ({ t: x.text, app: x.app })),
+  };
 });
 console.log("rumour:", rum);
-check(rum.d > rum.r, `the circle is not on top of the player (${Math.round(rum.d)} m away, radius ${rum.r})`);
-check(
-  rum.notes.some((t) => /mystical/.test(t)) && !rum.notes.some((t) => /yeti/i.test(t.replace(/Photographic evidence/, ""))),
-  `the notice is vague (${rum.notes.at(-1)})`,
-);
-// a faded rumour must not hold the sighting back: the player is far from the circle, yet the next one comes
+check(rum.d < rum.r && rum.d > 5, `the creature is inside the circle but not at its centre (${Math.round(rum.d)} m of ${rum.r})`);
+check(rum.dp > 150, `and well away from the player (${Math.round(rum.dp)} m)`);
+check(rum.notes.some((n) => /mystical/.test(n.t) && n.app === "maps") && !rum.notes.some((n) => /yeti/i.test(n.t)), "the notice is vague and opens the map");
+// it stays put until the player comes looking, then the circle clears once it has been in view
 await A.evaluate(() => {
   const y = window.__levi.yeti;
-  y.rumourLeft = 0.2;
+  window.__levi.commands.push({ type: "teleport", x: y.brain.x + 100, z: y.brain.z, yaw: 0 });
+  window.__levi.rig.yaw = 0;
+});
+check(!!(await until(A, () => !window.__levi.yeti.lurking && window.__levi.yeti.active, null, 15000)), "walking into the area wakes the sighting");
+check((await A.evaluate(() => window.__levi.yeti.zones.length)) === 1, "the circle stays while the creature is not yet found");
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  const p = window.__levi.state.player;
+  y.spawnAhead(p.x, p.z, window.__levi.rig.yaw, 25);
+});
+check(!!(await until(A, () => window.__levi.yeti.zones.length === 0, null, 8000)), "the circle clears once the creature has been in view");
+// a rumour nobody follows fades and the creature goes
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.active = false;
+  y.rig.root.visible = false;
   y.wait = 0.2;
 });
+check(!!(await until(A, () => window.__levi.yeti.lurking, null, 15000)), "a second rumour");
+await A.evaluate(() => {
+  window.__levi.yeti.rumourLeft = 0.2;
+});
 check(
-  !!(await until(A, () => window.__levi.yeti.active && window.__levi.yeti.zones.length === 0, null, 30000)),
-  "once the rumour has faded the next sighting still comes",
+  !!(await until(A, () => !window.__levi.yeti.active && window.__levi.yeti.zones.length === 0, null, 8000)),
+  "an unanswered rumour fades and the creature leaves",
 );
 await A.evaluate(() => {
   const y = window.__levi.yeti;
@@ -110,6 +136,8 @@ await A.evaluate(() => {
   y.rumourLeft = 600;
   y.zones.push({ x: window.__levi.state.player.x + 250, z: window.__levi.state.player.z, r: 150, a: 1 });
 });
+await A.waitForTimeout(1500);
+await shot(A, "yeti_rumour_minimap");
 await A.keyboard.press("KeyM");
 await A.waitForTimeout(1500);
 await shot(A, "yeti_rumour_map");

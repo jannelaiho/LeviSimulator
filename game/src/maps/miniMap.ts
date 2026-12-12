@@ -89,8 +89,11 @@ export class MiniMap {
   private scaleM = [50, 100, 200];
   private fontSmall: string;
   private fontNick: string;
+  private fontZone = "";
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
+  /** rumour areas (the Yeti): drawn as a tinted circle, with an arrow on the rim while the area is off the map */
+  zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   draws = 0;
   onTap: () => void = () => {};
 
@@ -303,6 +306,7 @@ export class MiniMap {
     boxes.block(0, SIZE - 22, 52, SIZE);
     drawLabels(c, this.tiles.data, v, this.fonts, boxes, MAX_LABELS);
 
+    this.drawZones(c, v, pr, S);
     const r = 5.5 * pr;
     const data = this.tiles.data;
     if (data.home) this.place(data.home, r);
@@ -429,6 +433,47 @@ export class MiniMap {
     c.lineWidth = pr;
     c.strokeStyle = "#fff";
     c.stroke();
+  }
+
+  private drawZones(c: CanvasRenderingContext2D, v: typeof this.view, pr: number, S: number): void {
+    for (const zn of this.zones()) {
+      const zx = screenX(v, zn.x) * pr,
+        zy = screenY(v, zn.z) * pr,
+        zr = (zn.r / v.mpp) * pr;
+      c.globalAlpha = 0.4 * zn.a;
+      c.fillStyle = "#a78bff";
+      c.beginPath();
+      c.arc(zx, zy, zr, 0, TAU);
+      c.fill();
+      c.globalAlpha = 0.95 * zn.a;
+      c.strokeStyle = "#fff";
+      c.lineWidth = 2 * pr;
+      c.stroke();
+      c.globalAlpha = 1;
+      const h = S / 2;
+      if (Math.hypot(zx - h, zy - h) > h + zr) {
+        // the area is off the map: a "?" chip on the rim, on the line towards it
+        const a = Math.atan2(zy - h, zx - h);
+        const px = h + Math.cos(a) * (h - 12 * pr),
+          py = h + Math.sin(a) * (h - 12 * pr);
+        c.globalAlpha = zn.a;
+        c.fillStyle = "#a78bff";
+        c.strokeStyle = "#fff";
+        c.lineWidth = 2 * pr;
+        c.beginPath();
+        c.arc(px, py, 8 * pr, 0, TAU);
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#fff";
+        if (!this.fontZone) this.fontZone = `bold ${Math.round(12 * pr)}px sans-serif`;
+        c.font = this.fontZone;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("?", px, py + pr);
+        c.textAlign = "left";
+        c.globalAlpha = 1;
+      }
+    }
   }
 
   private drawTargetOrArrow(tg: MapTarget): void {

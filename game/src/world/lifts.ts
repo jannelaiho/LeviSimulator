@@ -236,6 +236,9 @@ const DECK_CLEAR = 0.2;
 const DECK_TOP = 0.15;
 /** metres past a deck's edge over which its walking surface slopes down to the snow */
 const DECK_SKIRT = 0.5;
+/** side of the squares deckAt files the decks in, so a lookup far from every lift costs one map miss */
+const DECK_CELL = 32;
+const deckCell = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
 
 /**
  * A station deck's base height: the highest ground anywhere under its footprint, both the half on the line's side
@@ -485,6 +488,8 @@ export class Lifts {
   private one = new THREE.Vector3(1, 1, 1);
   /** each station deck as [x, z, dir x, dir z, half length, half width, top y], for deckAt */
   private decks: number[] = [];
+  /** the decks (offsets into decks) reaching into each DECK_CELL square: heightAt asks deckAt everywhere on the map */
+  private deckCells = new Map<number, number[]>();
 
   constructor(hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
     this.group.name = "lifts";
@@ -517,6 +522,15 @@ export class Lifts {
             z = centre[end * 3 + 1];
           decks[k] = stationGround(hf, x, z, d.x, d.z, shape);
           this.decks.push(x, z, d.x, d.z, shape.half, shape.width / 2, decks[k] + DECK_TOP);
+          const reach = Math.hypot(shape.half, shape.width / 2) + DECK_SKIRT;
+          const at = this.decks.length - 7;
+          for (let cz = Math.floor((z - reach) / DECK_CELL); cz <= Math.floor((z + reach) / DECK_CELL); cz++)
+            for (let cx = Math.floor((x - reach) / DECK_CELL); cx <= Math.floor((x + reach) / DECK_CELL); cx++) {
+              const key = deckCell(cx, cz);
+              const list = this.deckCells.get(key);
+              if (list) list.push(at);
+              else this.deckCells.set(key, [at]);
+            }
         }
       }
       const cu = cableHeights(centre, spec, look?.towers ?? 0, shape, decks);
@@ -770,7 +784,9 @@ export class Lifts {
   deckAt(x: number, z: number): number {
     const d = this.decks;
     let top = -Infinity;
-    for (let i = 0; i < d.length; i += 7) {
+    const near = this.deckCells.get(deckCell(Math.floor(x / DECK_CELL), Math.floor(z / DECK_CELL)));
+    if (!near) return top;
+    for (const i of near) {
       const out = this.pastDeck(i, x, z, DECK_SKIRT);
       if (out <= DECK_SKIRT) top = Math.max(top, d[i + 6] - out * 2);
     }

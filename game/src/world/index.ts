@@ -336,6 +336,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     forestDensityAt: (x, z) => forest.densityAt(x, z),
     normalAt: (x, z, out) => {
+      // a station deck is level, so nobody standing on it is pulled down the snow's slope beneath
+      const deck = lifts.deckAt(x, z);
+      if (deck > -Infinity && deck >= hf.heightAt(x, z)) return out.set(0, 1, 0);
       if (!jumps.near(x, z) && !shapes?.near(x, z)) return hf.normalAt(x, z, out);
       const e = 0.35,
         H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + (shapes ? shapes.bump(a, b) : 0);

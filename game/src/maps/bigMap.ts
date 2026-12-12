@@ -929,7 +929,7 @@ export class BigMap {
     latu.className = "sw";
     latu.style.background = `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
-    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "bus", "activity"] as const) {
+    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "activity"] as const) {
       const cv = document.createElement("canvas");
       cv.width = cv.height = Math.round(18 * this.pr);
       drawPlaceIcon(cv.getContext("2d")!, k, cv.width / 2, cv.height / 2, cv.width * (k === "home" ? 0.32 : 0.4));

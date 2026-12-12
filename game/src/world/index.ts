@@ -18,7 +18,7 @@ import { SnowBankField } from "./snowBanks";
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
-import { Town } from "./town";
+import { Town, type DoorInfo } from "./town";
 import { Lifts, stationBuildingIds } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
@@ -93,6 +93,8 @@ export interface WorldInternals {
   keepClear: KeepClear;
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
+  /** the street door drawn on each building, for features that let the player in where the door is */
+  doors: readonly DoorInfo[];
   addSolids(solids: ExtraSolids): void;
   /** Builds every chunk mesh still waiting for the camera (tests compare whole worlds). */
   buildDeferred(): void;
@@ -372,6 +374,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     keepClear,
     roofs: town.roofInfo,
     windows: town.windows,
+    doors: town.doors,
     addSolids: (solids) => void extras.push(solids),
     snowBanks: bankField,
     xcTracks,

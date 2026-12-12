@@ -34,6 +34,28 @@ function applyMatrix4AndMark<T extends Object3D>(this: T, m: Matrix4): void {
   this.matrixWorldNeedsUpdate = true;
 }
 
+// updateWorldMatrix (what localToWorld and getWorldPosition call) works out this object's world matrix and clears its
+// stale flag without touching the children. Stock three.js never noticed, because every updateMatrix re-marked the
+// object, so the next updateMatrixWorld refreshed the subtree anyway. Now a moved group whose world matrix was already
+// worked out earlier in the frame (a rider seated with root.localToWorld) would leave its meshes where they were:
+// an invisible vehicle under a visible rider. When the world matrix changed, mark the children.
+const worldBefore: number[] = new Array(16).fill(0);
+const updateWorldMatrix = Object3D.prototype.updateWorldMatrix;
+
+function updateWorldMatrixMarkingChildren(this: Object3D, updateParents = false, updateChildren = false, force = false): void {
+  // the recursive calls below share worldBefore, so they run before it is filled; with updateChildren the subtree is refreshed anyway
+  if (updateChildren) return updateWorldMatrix.call(this, updateParents, true, force);
+  if (updateParents && this.parent) this.parent.updateWorldMatrix(true, false);
+  const e = this.matrixWorld.elements;
+  for (let i = 0; i < 16; i++) worldBefore[i] = e[i];
+  updateWorldMatrix.call(this, false, false, force);
+  for (let i = 0; i < 16; i++) {
+    if (e[i] === worldBefore[i]) continue;
+    for (const c of this.children) c.matrixWorldNeedsUpdate = true;
+    return;
+  }
+}
+
 let installed = false;
 
 export function installStaticGroups(): void {
@@ -43,5 +65,6 @@ export function installStaticGroups(): void {
     proto.updateMatrix = updateMatrixIfMoved;
     proto.add = addAndMark;
     proto.applyMatrix4 = applyMatrix4AndMark;
+    proto.updateWorldMatrix = updateWorldMatrixMarkingChildren;
   }
 }

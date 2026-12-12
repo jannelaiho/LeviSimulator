@@ -102,6 +102,17 @@ interface ExtraDoor {
   yaw: number;
 }
 
+/**
+ * A room only some players may go into, such as a rented cabin. Its door is left out of doorNear, so the feature
+ * that owns it decides who gets in; its layout comes from that feature and can change (refreshRoom).
+ */
+export interface PrivateRoom {
+  id: string;
+  door: [number, number];
+  yaw: number;
+  layout(): InteriorLayout;
+}
+
 export interface IndoorFigure {
   id: number;
   x: number;
@@ -226,6 +237,7 @@ export class InteriorSystem {
   private life = new InteriorLife();
   private music = new InteriorAudio();
   private extra: ExtraDoor[] = [];
+  private rooms = new Map<string, PrivateRoom>();
   private cur: string | null = null;
   private fadeEl: HTMLDivElement;
   private busy = false;
@@ -347,6 +359,10 @@ export class InteriorSystem {
       const b = f.buildings.find((q) => q.venueId === v.id);
       lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
       door = { x: v.door[0], z: v.door[1], yaw: Math.atan2(-(v.door[0] - v.x), -(v.door[1] - v.z)) };
+    } else if (this.rooms.has(id)) {
+      const pr = this.rooms.get(id)!;
+      lay = pr.layout();
+      door = { x: pr.door[0], z: pr.door[1], yaw: pr.yaw };
     } else {
       const x = this.extra.find((q) => q.id === id);
       if (x) {
@@ -397,6 +413,28 @@ export class InteriorSystem {
     return best;
   }
 
+  addRoom(r: PrivateRoom): void {
+    this.rooms.set(r.id, r);
+  }
+
+  /** Lays a private room out again from its feature, now if the player is in it, else on the next visit. */
+  refreshRoom(id: string): void {
+    if (!this.rooms.has(id)) return;
+    this.entries.delete(id);
+    const b = this.built.get(id);
+    if (b) {
+      b.root.removeFromParent();
+      b.dispose();
+      this.built.delete(id);
+    }
+    if (this.cur !== id) return;
+    const e = this.entry(id);
+    const nb = this.ensureBuilt(id);
+    if (!e || !nb) return;
+    nb.root.visible = true;
+    this.fight.reset(e.lay, e.col);
+  }
+
   private setupMeet(): void {
     const m = meetDoor(this.o.world);
     if (!m) return;
@@ -422,36 +460,8 @@ export class InteriorSystem {
       }
     }
     if (!best) return;
-    const c = centroid(best.points);
-    let ex = c[0],
-      ez = c[1],
-      el = Infinity;
-    const pts = best.points;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i],
-        b = pts[(i + 1) % pts.length];
-      const mx = (a[0] + b[0]) / 2,
-        mz = (a[1] + b[1]) / 2;
-      const d = Math.hypot(mx - sp.x, mz - sp.z);
-      if (d < el && Math.hypot(b[0] - a[0], b[1] - a[1]) > 2) {
-        el = d;
-        ex = mx;
-        ez = mz;
-      }
-    }
-    const ox = ex - c[0],
-      oz = ez - c[1];
-    const ol = Math.hypot(ox, oz) || 1;
-    const p = new THREE.Vector3();
-    let dx = ex + (ox / ol) * 1.2,
-      dz = ez + (oz / ol) * 1.2;
-    for (let k = 1.2; k < 6; k += 0.4) {
-      dx = ex + (ox / ol) * k;
-      dz = ez + (oz / ol) * k;
-      p.set(dx, 0, dz);
-      if (!this.o.world.collide(p, 0.5)) break;
-    }
-    const yaw = Math.atan2(-(ox / ol), -(oz / ol));
+    const { door, yaw } = doorOnWall(best.points, [sp.x, sp.z], (p, r) => this.o.world.collide(p, r));
+    const [dx, dz] = door;
     this.extra.push({ id: "mokki", name: "your friend's mökki (cabin party!)", kind: "cabin", door: [dx, dz], yaw });
     const g = new THREE.Group();
     const y = this.o.world.heightAt(dx, dz);
@@ -1660,6 +1670,46 @@ function polyArea(pts: [number, number][]): number {
   }
   return Math.abs(a) / 2;
 }
+/**
+ * A street door for a building that has none: on the middle of the wall nearest `toward`, stepped out until a
+ * player standing there is clear of the building. yaw faces away from the wall.
+ */
+export function doorOnWall(
+  pts: [number, number][],
+  toward: [number, number],
+  collide: (p: THREE.Vector3, r: number) => boolean,
+): { door: [number, number]; yaw: number } {
+  const c = centroid(pts);
+  let ex = c[0],
+    ez = c[1],
+    el = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i],
+      b = pts[(i + 1) % pts.length];
+    const mx = (a[0] + b[0]) / 2,
+      mz = (a[1] + b[1]) / 2;
+    const d = Math.hypot(mx - toward[0], mz - toward[1]);
+    if (d < el && Math.hypot(b[0] - a[0], b[1] - a[1]) > 2) {
+      el = d;
+      ex = mx;
+      ez = mz;
+    }
+  }
+  const ox = ex - c[0],
+    oz = ez - c[1];
+  const ol = Math.hypot(ox, oz) || 1;
+  const p = new THREE.Vector3();
+  let dx = ex + (ox / ol) * 1.2,
+    dz = ez + (oz / ol) * 1.2;
+  for (let k = 1.2; k < 6; k += 0.4) {
+    dx = ex + (ox / ol) * k;
+    dz = ez + (oz / ol) * k;
+    p.set(dx, 0, dz);
+    if (!collide(p, 0.5)) break;
+  }
+  return { door: [dx, dz], yaw: Math.atan2(-(ox / ol), -(oz / ol)) };
+}
+
 function centroid(pts: [number, number][]): [number, number] {
   let x = 0,
     z = 0;

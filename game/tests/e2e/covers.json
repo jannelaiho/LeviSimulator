@@ -65,6 +65,7 @@
     "blackout_dream": ["dream"],
     "local_legend": ["legend", "legend-arcs", "legend-scenes"],
     "shop": ["shop"],
+    "cabins": ["cabins", "cabinsphone"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -613,6 +614,14 @@
     "dream": {
       "script": "dream.mjs",
       "covers": ["game/src/dream/", "game/src/sim/dream.ts", "game/src/sim/stats.ts", "game/src/player/effects.ts"]
+    },
+    "cabins": {
+      "script": "cabins.mjs",
+      "covers": ["game/src/cabins/", "game/src/recap/"]
+    },
+    "cabinsphone": {
+      "script": "cabinsphone.mjs",
+      "covers": ["game/src/cabins/phone.feature.ts", "game/src/cabins/phoneApp.ts", "game/src/cabins/phoneModel.ts", "game/src/player/phone.ts"]
     },
     "shop": {
       "script": "shop.mjs",

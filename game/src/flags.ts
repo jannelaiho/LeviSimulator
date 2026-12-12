@@ -25,6 +25,9 @@ export const ARRIVAL_ENABLED: boolean = true;
 /** Blackout dream: a drink blackout sometimes drops the player into a short playable nightmare (src/sim/dream.ts, src/dream). */
 export const BLACKOUT_DREAM_ENABLED: boolean = true;
 
+/** Rent or buy a log cabin near the village, decorate it, heat its sauna and sleep there (src/cabins). */
+export const CABINS_ENABLED: boolean = true;
+
 /** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
 export const CLOUD_SAVE_ENABLED: boolean = true;
 

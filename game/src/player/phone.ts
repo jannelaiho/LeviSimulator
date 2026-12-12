@@ -49,7 +49,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide";
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide" | "cabins";
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -134,6 +134,7 @@ const HEAD_ICON: Partial<Record<App, string>> = {
   achv: "achv",
   scores: "scores",
   guide: "guide",
+  cabins: "cabins",
 };
 
 const FILTERS: { name: string; css: string; tint: string | null }[] = [
@@ -164,6 +165,16 @@ export class Phone {
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
+  /** the cabin shop: a feature fills it in; render() draws into the body and is called again after each buy */
+  cabinsApp: {
+    name: string;
+    sub: string;
+    color: string;
+    title: string;
+    foot: string;
+    render: (body: HTMLElement, full: boolean) => void;
+    back: () => boolean;
+  } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   private chatLog: { sys: boolean; text: string }[] = [];
@@ -249,7 +260,8 @@ export class Phone {
       (this.toursApp ? 1 : 0) +
       (this.scoresApp ? 1 : 0) +
       (this.achvApp ? 1 : 0) +
-      (this.guideApp ? 1 : 0)
+      (this.guideApp ? 1 : 0) +
+      (this.cabinsApp ? 1 : 0)
     );
   }
 
@@ -365,6 +377,7 @@ export class Phone {
       if (this.app === "scores" && this.scoresApp?.back()) return true;
       if (this.app === "achv" && this.achvApp?.back()) return true;
       if (this.app === "guide" && this.guideApp?.back()) return true;
+      if (this.app === "cabins" && this.cabinsApp?.back()) return true;
       if (this.app === "home") this.close();
       else this.show("home");
       return true;
@@ -399,13 +412,12 @@ export class Phone {
     if (n === 1) this.show("taxi");
     else if (n === 2) this.show("friends");
     else if (n === 3) this.show(this.o.net.client.isOnline ? "feed" : "selfie");
-    else if (n === 5 && this.extraApp) this.show("extra");
-    else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski");
-    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp) this.show("tours");
-    else if (n === this.appCount() && this.guideApp) this.show("guide");
-    else if (n === this.appCount() - (this.guideApp ? 1 : 0) && this.scoresApp) this.show("scores");
-    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.achvApp) this.show("achv");
-    else if (n === 4) {
+    else if (n >= 5) {
+      // the home grid's own order: an app added later needs no number arithmetic here
+      const id = this.homeIds[n - 1];
+      if (id === "profile") this.show("extra");
+      else if (id === "ski" || id === "tours" || id === "achv" || id === "scores" || id === "guide" || id === "cabins") this.show(id);
+    } else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
     }
@@ -479,6 +491,19 @@ export class Phone {
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
+      case "cabins":
+        if (this.cabinsApp) {
+          const app = this.cabinsApp;
+          if (full) {
+            app.render(this.frame(app.title, app.foot), true);
+            this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+          } else {
+            // the app redraws only when what it shows changed, so a key held on a button keeps its focus
+            const b = this.scr.querySelector<HTMLElement>(".ph-body");
+            if (b) app.render(b, false);
+          }
+        }
+        break;
       case "scores":
         if (full && this.scoresApp) {
           const app = this.scoresApp;
@@ -509,6 +534,7 @@ export class Phone {
   }
 
   private homeKeys: string[] = [];
+  private homeIds: string[] = [];
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
@@ -523,6 +549,8 @@ export class Phone {
     if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]);
     if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]);
     if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]);
+    if (this.cabinsApp) apps.push(["cabins", this.cabinsApp.name, this.cabinsApp.sub, this.cabinsApp.color]);
+    this.homeIds = apps.map((a) => a[0]);
     const keys = (this.homeKeys = namedKeys(
       apps.map((a) => a[1]),
       "OPEWSAD",

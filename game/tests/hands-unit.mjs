@@ -35,7 +35,15 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const NOT_CONSUMED = new Set(["carrot", "liftpass", "rental", "boardrental", "xcclassic", "xcskate", "smokes"]);
+// Passes and rented gear are only taken (every "skis" item, so a new rental needs no edit here); the two shop
+// oddities are named.
+const NOT_CONSUMED = new Set([
+  "carrot",
+  "smokes",
+  ...Object.entries(ITEMS)
+    .filter(([, d]) => d.cat === "skis")
+    .map(([id]) => id),
+]);
 const wrong = [];
 for (const [id, d] of Object.entries(ITEMS)) {
   if (NOT_CONSUMED.has(id)) {

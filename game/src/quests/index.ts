@@ -20,14 +20,26 @@ import { shortLabel } from "../ui/choiceLayout";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import type { EventSystem } from "../events";
-import { Actors, type Actor } from "../events/actors";
+import { Actors, type Act, type Actor } from "../events/actors";
 import { eventMarkers } from "../events/markers";
 import { doorFront } from "../events/places";
 import { livePos, STAR_AWAY } from "../events/rules";
 import { audio } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { Coop, type CoopNet } from "./coop";
-import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
+import {
+  GIVERS,
+  QUESTS,
+  QUEST_BY_ID,
+  type GiverId,
+  type Pt2,
+  type QCtx,
+  type QuestDef,
+  type QuestExtra,
+  type QuestPlaces,
+  type QuestRun,
+  type Target,
+} from "./defs";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
@@ -71,6 +83,8 @@ export interface QuestStory {
   tag(s: SimState, def: QuestDef): string | null;
   /** called once a quest is finished, before it is paid; returns a few words for the quest-complete toast */
   done(s: SimState, def: QuestDef): string;
+  /** called when the player talks to a giver; returning true holds the giver's wheel until the story calls `open` */
+  greet?(s: SimState, giver: GiverId, open: () => void): boolean;
 }
 
 interface GiverSpot {
@@ -192,6 +206,12 @@ export class QuestSystem {
   readonly coop: Coop;
   /** set by a story feature that layers arcs over the quests; null while none is on */
   story: QuestStory | null = null;
+  /** an action a story asks a giver to play in place of their usual one */
+  readonly giverActs = new Map<GiverId, Act>();
+  /** extra people a story stands in the world for a moment, drawn like quest extras but facing `yaw` */
+  readonly cast: (QuestExtra & { yaw: number })[] = [];
+  /** hides the givers' markers and the quest waypoint while a story owns the screen */
+  quiet = false;
   private givers: GiverSpot[] = [];
   private actors = new Actors();
   private tracker: QuestTracker;
@@ -676,6 +696,7 @@ export class QuestSystem {
       this.complete(s, r, def);
       return true;
     }
+    if (this.story?.greet?.(s, g.id, () => this.openMain(this.state ?? s, g.id))) return true;
     this.openMain(s, g.id);
     return true;
   }
@@ -893,7 +914,7 @@ export class QuestSystem {
     if (q.focus >= views.length) q.focus = 0;
     const focus = views[q.focus] ?? null;
     this.o.events.questTarget =
-      focus?.target && !hidden
+      focus?.target && !hidden && !this.quiet
         ? { key: `quest:${focus.title}`, x: focus.target.x, z: focus.target.z, label: focus.target.label, icon: focus.target.icon }
         : null;
 
@@ -933,7 +954,8 @@ export class QuestSystem {
         );
         g.actor = a;
         const yaw = spd > 0.4 ? yawOf(mx, mz) : dp < 10 ? yawOf(p.x - g.rx, p.z - g.rz) : g.yaw;
-        const act = spd > 0.4 ? "walk" : g.id === "sculptor" ? "shovel" : g.id === "tourist" && !mine ? "phone" : dp < 6 ? "wave" : "idle";
+        const act =
+          this.giverActs.get(g.id) ?? (spd > 0.4 ? "walk" : g.id === "sculptor" ? "shovel" : g.id === "tourist" && !mine ? "phone" : dp < 6 ? "wave" : "idle");
         this.actors.set(a, g.rx, gy, g.rz, yaw, act, spd);
       } else g.actor = null;
       let mark = "";
@@ -942,7 +964,7 @@ export class QuestSystem {
       else if (offers.includes(g.id)) mark = "!";
       const mkm = markerMode();
       const ga = mkm === "all" ? 1 : mkm === "off" ? 0 : fadeBand(dc, MARK.giverNear, MARK.giverFar);
-      const show = !!mark && !indoors && !hidden && !markerCtx.hide && dc < 300 && ga > 0.01;
+      const show = !!mark && !indoors && !hidden && !this.quiet && !markerCtx.hide && dc < 300 && ga > 0.01;
       g.sprite.visible = show;
       g.sprite.material.opacity = ga;
       g.sprite.material.depthTest = mkm !== "all";
@@ -982,6 +1004,10 @@ export class QuestSystem {
           const a = this.actors.get(`quest-x:${e.key}`, e.outfit, e.role);
           this.actors.set(a, e.x, w.heightAt(e.x, e.z), e.z, yawOf(p.x - e.x, p.z - e.z), e.act, 0);
         }
+      }
+      for (const e of this.cast) {
+        const a = this.actors.get(`quest-c:${e.key}`, e.outfit, e.role);
+        this.actors.set(a, e.x, w.heightAt(e.x, e.z), e.z, e.yaw, e.act, 0);
       }
     }
     this.actors.end();

@@ -18,6 +18,8 @@ export interface LegendSave {
   steps: Partial<Record<GiverId, number>>;
   /** venue id where staff prices apply, set when Jonna's favour is granted */
   bar?: string;
+  /** cutscenes already played for this character (ids in src/cutscene/scenes.ts), so each plays once */
+  seen?: string[];
 }
 
 type S = SimState & { legend?: LegendSave; quests?: { done?: Record<string, number> } };
@@ -65,6 +67,7 @@ export function legendOf(s: SimState): LegendSave {
     if (n === undefined || !validStep(n)) l.steps[arc.giver] = retroCredit(arc, done);
   }
   if (l.bar !== undefined && typeof l.bar !== "string") l.bar = undefined;
+  if (l.seen !== undefined && !(Array.isArray(l.seen) && l.seen.every((id) => typeof id === "string"))) l.seen = undefined;
   return l;
 }
 

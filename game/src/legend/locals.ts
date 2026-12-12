@@ -5,7 +5,7 @@
 import type { SimState } from "../sim";
 import { GIVERS } from "../quests/defs";
 import { ARC_BY_GIVER, ARC_STEPS, LOCALS } from "./arcs";
-import { LOCAL_STANDING, REGULAR_STANDING, standingOf, stepOf, titleOf } from "./state";
+import { LOCAL_STANDING, legendOf, REGULAR_STANDING, standingOf, stepOf, titleOf } from "./state";
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const pips = (n: number) => "●".repeat(n) + "○".repeat(ARC_STEPS - n);
@@ -16,15 +16,25 @@ function nextTitle(standing: number): string {
   return "";
 }
 
+/** The latest cutscene of this giver the character has seen, which the row offers to replay. */
+function replayOf(seen: readonly string[] | undefined, g: string): string | null {
+  if (!seen) return null;
+  for (const kind of ["finale", "meet"]) if (seen.includes(`${g}_${kind}`)) return `${g}_${kind}`;
+  return null;
+}
+
 export function localsHtml(s: SimState): string {
   const standing = standingOf(s);
+  const seen = legendOf(s).seen;
   const rows = LOCALS.map((g) => {
     const arc = ARC_BY_GIVER.get(g);
     const name = esc(GIVERS[g].label);
     if (!arc) return `<div class="rw locked"><span class="n">${name}</span><span>${pips(0)}</span></div>`;
     const n = stepOf(s, g);
     const note = n >= ARC_STEPS ? `Favour: ${arc.favour.label}` : arc.problem;
-    return `<div class="rw" data-local="${g}"><span class="n">${name}<br><small>${esc(note)}</small></span><span>${pips(n)}</span></div>`;
+    const replay = replayOf(seen, g);
+    const btn = replay ? `<button data-replay="${replay}" title="Replay the scene">▶</button>` : "";
+    return `<div class="rw" data-local="${g}"><span class="n">${name}<br><small>${esc(note)}</small></span><span>${pips(n)}</span>${btn}</div>`;
   }).join("");
   return `<div class="ph-sec" style="margin-top:8px">Locals</div>
     <div class="st" data-legend-title>${esc(titleOf(s).name)} · standing ${standing}${nextTitle(standing)}</div>${rows}`;

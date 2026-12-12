@@ -16,6 +16,10 @@ const CSS = `
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
+/* phones: the input sits at the top, clear of the on-screen keyboard and the thumb controls; 16px stops iOS zooming the page on focus */
+html.phone .net-chat-in{left:18vw;bottom:auto;top:56px;width:64vw;z-index:5}
+html.phone .net-chat-in input{font-size:16px;padding:9px 11px}
+html.phone .net-chat.open{top:calc(106px / .66);bottom:auto;left:calc(18vw / .66);width:calc(64vw / .66);max-height:calc(36vh / .66);z-index:5}
 .net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px 3px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);display:none}
 .net-title{margin:28px 0 0;padding:10px 12px;display:inline-flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-start;max-width:640px;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);pointer-events:auto}
 .net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:0;border:0;border-bottom:2px solid var(--paper);background:rgba(244,241,232,.08);color:var(--paper);outline:none}
@@ -62,6 +66,7 @@ export class ChatUi {
     this.input.maxLength = CHAT_MAX;
     this.input.placeholder = "Say something…  (Enter send · Esc cancel · /help)";
     this.input.autocomplete = "off";
+    this.input.enterKeyHint = "send";
     this.input.spellcheck = false;
     this.inWrap.append(this.input);
     this.status = document.createElement("div");

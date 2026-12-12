@@ -12,7 +12,7 @@ A comedic multiplayer browser game set in the real village of Sirkka and the Lev
 
 | Path | What it is |
 |---|---|
-| `game/src` | The client: three.js, TypeScript, built with Vite |
+| `game/src` | The client: three.js, TypeScript, built with Vite. `main.ts` only calls the stages in `boot/` |
 | `game/worker` | The server: a Cloudflare Worker with Durable Objects (`room.ts`, `feed.ts`, `scores.ts`, `stats.ts`) |
 | `game/tests` | Unit tests (`*-unit.mjs`), the live header check (`headers.mjs`) and the Playwright suite (`e2e/`) |
 | `game/public/world` | Generated world data. Never edit by hand; change the tool that writes it |
@@ -32,7 +32,7 @@ coordinates, ground height, controls, debug handles, how features register) and
 - **The wire protocol** (`game/src/net/protocol.ts`, validated in `game/worker/room.ts`) must keep working with the
   previous client and server: add capability bits or optional trailing fields; never renumber or reuse.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids are referenced by saves and other players: append, never renumber.
-- **A new feature is a `*.feature.ts` file** found automatically; do not add construction or per-frame calls to `main.ts`.
+- **A new feature is a `*.feature.ts` file** found automatically; do not add construction or per-frame calls to `main.ts` or `boot/`.
   Keep edits to the shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `sim/types.ts`) small and additive.
 - Comments explain why and carry **no feature tags** such as `(loot)`; nothing is allocated in code that runs every frame.
 
@@ -141,38 +141,28 @@ coordinates, ground height, controls, debug handles, how features register) and
 
 ## Checks before a pull request merges
 
-While iterating, run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`), not the full
-`test:pr`. Open the pull request as a draft, get the independent review, and run `npm run test:pr` from `game/`
-**once, after the review is clean**, on the head you mean to merge. A review that changes code makes the run
-stale, which is why the run waits. The merge gate still needs the ticked box on the final head. Tests must press
-the real keys or touch controls the player uses (through the prompt), never call feature code directly. The run
-takes about 10 minutes. Run it in the
-**foreground** (`npm run test:pr > /tmp/test-pr.log 2>&1` with the longest shell timeout, 600000 ms in a cloud session)
-and do not end your turn, or reply, until it ends with a `test:pr: PASSED` line or a failure: a run left going when
-the turn ends is stopped with the session and lost. If the shell times out first, block on the log in the foreground
-again (docs/agent-testing.md). Runs never overlap. Format only with `npm run format` (Biome), never Prettier. It runs T0 (`npm run format`, `npm run check`,
-`npx tsc --noEmit -p .`, `npx tsc -p worker --noEmit`, `npm run build` in `game/`; `npm run test:unit` runs beside the browser tests), then the
-affected E2E tests plus smoke (`tools/run-e2e.sh --affected`; `npm run test:affected` prints the pick). A change
-with no game code (docs, rules, contributor scripts) runs no E2E test, and when it also leaves `game/` and the scripts
-the game unit tests check untouched, T0 skips the game type-checks, build and unit tests.
+Full rules, tiers and the smoke set: [docs/agent-testing.md](docs/agent-testing.md). The ones agents break:
 
-The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md):
-
-- Each stage runs its tier once; a pull request has one E2E gate (T1), run after the independent review is clean.
-  A code change after that run invalidates T1; a base-only rebase keeps it. Rebase onto latest `main` before running it.
-- The smoke set is `sanity|ios|touch`; `feed|social` (two browsers, ~4 minutes) join it only when a changed file is listed under `netSmoke.covers` in `game/tests/e2e/covers.json` (net, social, worker code) or the selection is FULL. The full suite (T3) runs only when the owner asks.
-- **Passed on retry:** the runner reruns each test that failed in the pool once more, alone. If it passes alone, the
-  box may be ticked: `test:pr` ends with `PASSED ON RETRY` and a line to paste under Checks. The pull request must
-  list each such test with its first run's failing check and an open issue for it (search first, else file a Bug,
-  Priority medium); say so in the review. A test that fails alone too is a failure: no box. Never run it again to
-  get a clean pass.
-- A test failing for a reason unrelated to your change: say so with the output; never delete or weaken it in an unrelated
-  pull request (a flaky test or check is deleted in its own pull request, see `docs/agent-testing.md`) and never retry it
-  until it passes. Known failures on `main` are in `game/tests/e2e/known-failures.txt`; do not rerun `main` to check them.
-- Start every script that opens a browser through the gate: `sh tests/e2e/gate.sh node my-look.mjs`. Test a frozen
-  build, use `&lowgfx=1` unless judging looks, close every browser you open.
+- While iterating run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`). Open a draft, get
+  the independent review, then run `npm run test:pr` from `game/` **once**, on the head you mean to merge, after
+  rebasing onto latest `main`. A code change after that run makes it stale; a base-only rebase does not. It runs T0
+  (format, check, both type-checks, build, unit tests) and the affected E2E tests plus smoke, about 10 minutes.
+  A change with no game code runs no E2E test. Format only with `npm run format` (Biome), never Prettier.
+- **Never end your turn, or reply, while `test:pr` runs:** a run left going is stopped with the session and lost.
+  Run it in the foreground, output to a log (`npm run test:pr > /tmp/test-pr.log 2>&1`, shell timeout 600000 ms);
+  if the shell times out first, wait on the log in the foreground again (the command is in docs/agent-testing.md)
+  until it prints `test:pr: PASSED` or a failure. Runs never overlap.
+- Tests press the real keys or touch controls and the prompt, never call feature code directly. If your change
+  alters behaviour a test asserts, update the test in the same pull request.
+- **Flaky tests are deleted, not quarantined**, in their own pull request. `game/tests/e2e/known-failures.txt`
+  lists only deterministic failures on `main`, each with an open issue; do not rerun `main` to check them.
+- A test failing for a reason unrelated to your change: say so with the output; never delete or weaken it in an
+  unrelated pull request and never retry it until it passes.
+- `PASSED ON RETRY` (a test failed in the pool and passed alone) lets you tick the box. List each such test in the
+  pull request with its first failing check and an open issue (Bug, Priority medium).
+- Start every script that opens a browser through the gate: `sh tests/e2e/gate.sh node my-look.mjs`. Use `&lowgfx=1`
+  unless judging looks, and close every browser you open.
 - Wait on a process id or a log marker with a time limit; never loop on `pgrep -f`.
-- If your change alters behaviour a test asserts, update the test in the same pull request.
 
 The pull request template has every heading to fill in; what a pull request must say (screenshots on `pr-assets`,
 linked code, what you did not verify, release-note lines) is in [docs/agent-pull-requests.md](docs/agent-pull-requests.md).

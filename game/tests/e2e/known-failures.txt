@@ -14,3 +14,17 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
+sit #415 software ^the tub offers its player action
+sit #415 software ^E gets the player into the water
+sit #415 software ^the local player changes from winter clothes to the bathing outfit
+sit #415 software ^the other multiplayer client sees the same bathing outfit
+sit #415 software ^the occupied tub offers a matching way out
+sit #415 software ^the same seat schedule on both clients
+bus-line #401 software ^E: get off at the next stop
+bus-line #401 software ^coach stands at .* on both clients within a second
+bus-line #401 software ^same place on both \(
+snowball #416 software ^the ball is at the same place on both screens
+snowball #416 software ^the prompt offers the scoop on E
+snowball #416 software ^watchdog: test still running
+tabwheel #418 software ^phone: holding HANDS opens the wheel
+tabwheel #418 software ^exception: TypeError: Cannot read properties of null

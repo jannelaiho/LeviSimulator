@@ -1,6 +1,6 @@
 // Snowballs + Lumisota, two players in one room:
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, untilSim, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const room = "snowball" + Math.floor(Math.random() * 1e6);
@@ -48,18 +48,14 @@ try {
   );
   check(!!placed, "B stands 10 m in front of A");
   await A.bringToFront();
-  await A.keyboard.down("KeyR");
-  await sleep(100);
-  await A.keyboard.up("KeyR");
-  check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000)), "A scoops a snowball with R");
+  await A.keyboard.press("KeyR");
+  check(!!(await untilSim(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 4)), "A scoops a snowball with R");
   check(!!(await until(B, (id) => (window.__leviSnow.remoteAnim?.get(id)?.scoop ?? 0) > 0, ids[0], 3000)), "B sees A scooping");
   let hit = false,
     tries = 0;
   for (; tries < 4 && !hit; tries++) {
     if (tries) {
-      await A.keyboard.down("KeyR");
-      await sleep(100);
-      await A.keyboard.up("KeyR");
+      await A.keyboard.press("KeyR");
       await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000);
     }
     await A.evaluate(() => {
@@ -229,10 +225,8 @@ try {
       5000,
     );
     check(!!pr, `the prompt offers the scoop on E and the snowman on Hold E (${JSON.stringify(pr)})`);
-    await A.keyboard.down("KeyE");
-    await sleep(100);
-    await A.keyboard.up("KeyE");
-    check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000)), "a tap of E scoops a snowball");
+    await A.keyboard.press("KeyE");
+    check(!!(await untilSim(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 4)), "a tap of E scoops a snowball");
   }
   await A.evaluate(([x, z]) => window.__levi.commands.push({ type: "teleport", x, z }), at);
   await until(A, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 1, at, 5000);
@@ -298,9 +292,7 @@ try {
   );
   let out = false;
   for (let t = 0; t < 4 && !out; t++) {
-    await A.keyboard.down("KeyR");
-    await sleep(100);
-    await A.keyboard.up("KeyR");
+    await A.keyboard.press("KeyR");
     await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000);
     await A.evaluate(() => {
       const p = window.__levi.state.player;

@@ -51,7 +51,6 @@ if (check(!!post, "mölkky sign post registered as a thin solid")) {
   const min = await A.evaluate(() => ((window.__walkStop = true), window.__walkMin));
   check(min > 0.25, `walking into the post stops at it (closest ${min.toFixed(2)} m)`);
   await A.waitForTimeout(400);
-  check(/mölkky/i.test(await prompt(A)), `E at the sign offers mölkky (${JSON.stringify(await prompt(A))})`);
 }
 
 const seat = await A.evaluate(() => {

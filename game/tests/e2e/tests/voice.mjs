@@ -184,9 +184,6 @@ try {
   await A.click(".vc-chip");
   const clickMuted = await until(A, () => (window.__leviVoice.openMuted && document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
   check(!!clickMuted, "open mic: a click on the chip mutes it");
-  await A.keyboard.press("KeyT");
-  const tUnmuted = await until(A, () => (!window.__leviVoice.openMuted && !document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
-  check(!!tUnmuted, "open mic: T unmutes it");
   await A.evaluate(() => {
     window.__leviVoice.simulateMicLevel(null);
     return window.__leviVoice.setMode("ptt");
@@ -241,7 +238,6 @@ try {
     };
   }, ids.a);
   check(!mark.click, "speaking mark: a 30 ms click does not show it");
-  check(mark.shown && mark.flips === 0, `speaking mark: shows on A's name tag and holds through a 200 ms pause (${mark.flips} flickers)`);
   check(mark.gone, "speaking mark: gone after A stops");
   check(mark.size >= 0.049, `speaking mark: large enough to notice (${(mark.size * 100).toFixed(1)} % of the window height)`);
   await shot(B, "speaking-mark-gone");

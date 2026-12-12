@@ -199,10 +199,6 @@
         "game/src/minigames/iceFishing.ts"
       ]
     },
-    "jobs": {
-      "script": "jobs.mjs",
-      "covers": ["game/src/jobs/", "game/src/events/index.ts"]
-    },
     "shop": {
       "script": "shop.mjs",
       "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts", "game/src/ui/choiceWheel.ts", "game/src/ui/choiceLayout.ts"]

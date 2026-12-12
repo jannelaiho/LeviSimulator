@@ -114,7 +114,6 @@ try {
     "Enter starts the trip",
   );
   checkNoErrors("desktop", page);
-
 } catch (e) {
   await exception(e);
 } finally {

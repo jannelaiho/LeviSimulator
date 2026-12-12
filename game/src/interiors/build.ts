@@ -4,7 +4,7 @@
  * planes (signs, TV, windows, menu board) and small animated objects (fire, LED floor, club beams).
  */
 import * as THREE from "three";
-import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture, type MatClass } from "./geo";
+import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
 import { styleMenu, ITEMS } from "../sim/items";
 import { STYLE_COPY } from "../sim/venueStyle";

@@ -40,7 +40,7 @@ const LINES: Partial<Record<YetiEvent, (named: boolean) => string>> = {
   bolt: (n) => `${n ? "The Yeti" : "The creature"} startles and bolts into the forest. Sorry, mate.`,
 };
 const SEEN_KEY = "levi.yeti.seen";
-const SEEN_VIEW = 0.6;
+const SEEN_EDGE = 0.9;
 const SEEN_DIST = 70;
 export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
 
@@ -128,6 +128,12 @@ export class YetiGlue {
       dz = z - this.o.camera.position.z;
     const l = Math.hypot(dx, dy, dz) || 1;
     return (D.x * dx + D.y * dy + D.z * dz) / l;
+  }
+
+  /** Inside the picture, not merely in front of the camera: a creature at the edge of the screen has not been seen. */
+  private onScreen(x: number, y: number, z: number): boolean {
+    V.set(x, y, z).project(this.o.camera);
+    return V.z < 1 && Math.abs(V.x) < SEEN_EDGE && Math.abs(V.y) < SEEN_EDGE;
   }
 
   private markSeen(): void {
@@ -251,7 +257,7 @@ export class YetiGlue {
     const b = this.brain;
     const y = this.o.world.heightAt(b.x, b.z);
     const d = Math.hypot(px - b.x, pz - b.z);
-    if (!this.seen && d < SEEN_DIST && this.inView(b.x, y + 1.2, b.z) > SEEN_VIEW) this.markSeen();
+    if (!this.seen && d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) this.markSeen();
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);

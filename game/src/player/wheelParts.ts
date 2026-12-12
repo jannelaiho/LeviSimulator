@@ -26,14 +26,14 @@ export interface TabWheelHost {
   drop(what: string): void;
 }
 
-const DESKTOP_MIN = 400;
+const DESKTOP_MIN = 340;
 const DESKTOP_ROOM = 64;
 const TOUCH_SIDE = 10;
 const TOUCH_TOP = 6;
 const TOUCH_CLEAR = 6;
 const X_BTN = 60;
 const SLOT_MIN = 54;
-const SLOT_MAX = 120;
+const SLOT_MAX = 84;
 
 export const EXTRA_ICON = {
   wave: svg(
@@ -111,18 +111,18 @@ export const WHEEL_CSS = `
 .rwheel.one .ring,.rwheel.one .hl{-webkit-mask:radial-gradient(closest-side,transparent 0 calc(var(--hub) - .4%),#000 var(--hub) 99.3%,transparent 99.8%);mask:radial-gradient(closest-side,transparent 0 calc(var(--hub) - .4%),#000 var(--hub) 99.3%,transparent 99.8%)}
 html.wheel-open .ui .hud-prompt,html.wheel-open .ui .toasts{visibility:hidden}
 .rwheel.one .slot{width:var(--sw,90px);margin:0 0 0 calc(var(--sw,90px) / -2);transform:translateY(-50%)}
-.rwheel.one .slot .ic{display:block;width:24px;height:24px;margin:0 auto;padding:3px;border-radius:50%;box-sizing:content-box}
-.rwheel.one .slot .ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rwheel.one .slot .ic{display:block;width:20px;height:20px;margin:0 auto;padding:3px;border-radius:50%;box-sizing:content-box}
+.rwheel.one .slot .ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .rwheel.one .slot.held .ic{background:var(--sign);color:var(--ink)}
 .rwheel.one .slot.sel.held .ic{background:var(--ink);color:var(--sign)}
-.rwheel.one .slot .lb{font:700 13px/1.05 var(--f-display);padding-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.one .slot .lb{font:600 12px/1.05 var(--f-display);padding-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.one .slot .sb{display:none}
 .rwheel.one .slot .n{margin-bottom:2px}
 .rwheel.one .slot.off{opacity:.34}
 .rwheel.one .stick{display:none}
 .rwheel.one .mid{pointer-events:none}
 .rwheel.one .mid .t{display:none}
-.rwheel.one .mid .c{font:700 20px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;margin-top:0}
+.rwheel.one .mid .c{font:700 18px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;margin-top:0}
 .rwheel.one .mid .s{color:var(--muted)}
 html.touch .rwheel.one .slot .n{display:none}
 html.touch .rwheel.one .slot .lb{font-size:12px}

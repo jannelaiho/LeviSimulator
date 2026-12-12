@@ -11,6 +11,7 @@ import { ARC_STEPS } from "../legend/arcs";
 import { legendOf, stepOf } from "../legend/state";
 import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
+import { prefs } from "../ui/prefs";
 import { CutscenePlayer } from "./player";
 import { SCENE_BY_ID, SCENES } from "./scenes";
 import { frameOf, type Scene } from "./script";
@@ -54,6 +55,7 @@ export default defineFeature(
       const phone = ctx.get("phone");
       const player = new CutscenePlayer({ app: ctx.app, camera: ctx.camera, world: ctx.world, quests, rig: ctx.rig });
       let fightAt = 0;
+      let hitSeq = 0;
       let note = "";
       let noteT = 0;
 
@@ -64,8 +66,12 @@ export default defineFeature(
       };
       const safe = (s: SimState): boolean => {
         const p = s.player;
-        return p.mode === "walk" && !s.interior && !hurt(s) && !p.clm && !p.perch && Math.hypot(p.vx, p.vz) < STILL && now() - brawl.fightAt > CALM_S;
+        if (p.mode !== "walk" || s.interior || hurt(s) || p.clm || p.perch || Math.hypot(p.vx, p.vz) >= STILL) return false;
+        // the camera must be in its plain view (not aiming, not widened by speed), since its field of view is put back after
+        return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001 && Math.abs(ctx.camera.fov - prefs.fov) < 0.5;
       };
+      /** any blow taken counts, not only a fist fight: snowballs, shots and shoves raise the hit counter too */
+      const hits = (s: SimState): number => s.brawl?.hitSeq ?? 0;
 
       /** Starts a scene by its giver; `force` (tests) skips the safe-spot rules. */
       const start = (s: SimState, sc: Scene, force: boolean, after?: () => void): boolean => {
@@ -75,6 +81,7 @@ export default defineFeature(
         if (!force && (!safe(s) || Math.hypot(p.x - at.x, p.z - at.z) > NEAR)) return false;
         markSeen(s, sc);
         fightAt = brawl.fightAt;
+        hitSeq = hits(s);
         player.play(sc, frameOf(at.x, at.z, p.x, p.z, p.yaw + Math.PI), (how) => {
           if (how !== "abort") after?.();
         });
@@ -114,7 +121,7 @@ export default defineFeature(
       ctx.onFrame("sky", (f) => {
         if (noteT > 0) noteT -= f.dt;
         const s = f.state;
-        if (player.playing && (s.player.mode !== "walk" || s.interior || hurt(s) || brawl.fightAt !== fightAt)) player.stop("abort");
+        if (player.playing && (s.player.mode !== "walk" || s.interior || hurt(s) || brawl.fightAt !== fightAt || hits(s) !== hitSeq)) player.stop("abort");
         player.frame(f.paused ? 0 : f.dt);
       });
 

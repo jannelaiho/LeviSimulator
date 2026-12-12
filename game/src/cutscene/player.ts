@@ -127,7 +127,8 @@ export class CutscenePlayer {
     const sc = this.scene;
     if (!sc) return;
     this.scene = null;
-    this.swallowUntil = performance.now() + SWALLOW_MS;
+    // only a skip has the rest of its click or tap still to come; after an end or an abort the next tap is the player's
+    if (how === "skip") this.swallowUntil = performance.now() + SWALLOW_MS;
     if (this.sub) subtitles.drop(this.sub);
     this.sub = null;
     this.d.quests.giverActs.delete(sc.giver);

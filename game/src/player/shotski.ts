@@ -1133,7 +1133,7 @@ export class ShotSkiGlue {
       st.textContent = `
 .shotski-mg{position:absolute;left:50%;top:13%;transform:translateX(-50%);min-width:340px;padding:12px 22px 14px;text-align:center;display:none;pointer-events:none;z-index:5;transition:opacity .35s}
 .shotski-mg .k{font:600 12px/14px var(--f-body);letter-spacing:.18em;text-transform:uppercase;opacity:.7}
-.shotski-mg .big{font:700 64px/68px var(--f-display);color:var(--paper);margin:2px 0 0}
+.shotski-mg .big{font:600 64px/68px var(--f-display);color:var(--paper);margin:2px 0 0}
 .shotski-mg .big.go{color:var(--good)}
 .shotski-mg .big.num{color:var(--sign)}
 .shotski-mg .big.bad{color:var(--bad)}

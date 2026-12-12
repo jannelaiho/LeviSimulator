@@ -332,11 +332,11 @@ export class Profiles {
       ren.addEventListener("click", (e) => e.stopPropagation());
     }
     const menu = this.box.querySelector<HTMLElement>(".pf-menu");
-    // the poster clips its overflow, so flip against its edge as well as the window's
-    const frame = this.box.closest(".poster")?.getBoundingClientRect();
+    // the menu column bounds it, so flip against its edge as well as the window's
+    const frame = this.box.closest(".title-menu")?.getBoundingClientRect();
     if (menu && menu.getBoundingClientRect().right > Math.min(innerWidth, frame?.right ?? innerWidth) - 6) {
       menu.classList.add("flip");
-      // a lone card in a narrow poster has no room either side, so the menu drops below it
+      // a lone card in a narrow menu has no room either side, so the menu drops below it
       if (menu.getBoundingClientRect().left < Math.max(0, frame?.left ?? 0) + 6) menu.classList.replace("flip", "below");
     }
     const f = this.focusNext;

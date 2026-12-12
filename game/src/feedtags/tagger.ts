@@ -12,7 +12,7 @@ import { chipRefuge, chipStep, postNotice, tagCandidates, toggleTag } from "./ru
 
 const CSS = `
 .fg-sheet .fg-tagrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.fg-sheet .fg-tagrow>span{font:700 12px/1 var(--f-display);color:var(--muted);margin-right:2px}
+.fg-sheet .fg-tagrow>span{font:600 12px/1 var(--f-display);color:var(--muted);margin-right:2px}
 .fg-sheet .fg-tagrow button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px 4px;font:600 13px/1 var(--f-body);letter-spacing:0;text-transform:none;max-width:190px}
 .fg-sheet .fg-tagrow button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-sheet .fg-tagrow button.on{background:var(--sign);color:var(--ink)}

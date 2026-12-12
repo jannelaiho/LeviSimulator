@@ -1,38 +1,36 @@
 /*
- * "Juliste" theme: a 1970s Finnish travel poster, screen-printed in a few inks. In the game the HUD plates are
- * solid blue ink; menus and cards are paper sheets printed in blue (.sheet flips the tokens). Red is the second
- * ink: the primary action, money, and the slightly misregistered edge under ink blocks. Flat colour, no glow,
- * no soft shadows, no rounded corners. System fonts only: a bundled font would have to be CC0.
+ * Quiet theme: small translucent dark plates over the 3D scene, near-white text, one pale ice-blue accent and
+ * nothing decorative (no borders, offsets or glows). The scene is the picture; the UI stays out of its way.
+ * No backdrop blur: it re-samples the canvas every frame, which low graphics and phones cannot spare.
+ * System fonts only: a bundled font would have to be CC0.
  * Tokens live here; module stylesheets (minimap, phone, wheels, …) use these vars.
  */
 :root {
-  /* the inks themselves; these never flip */
-  --blue: #1b2f6b;
-  --red: #d7263d;
-  --spruce: #1f4d3a;
-  --sheet: #dfe9ef;
+  /* fixed colours that never change with context */
+  --blue: #232a33;
+  --red: #d8615a;
+  --spruce: #3f6d59;
+  --sheet: rgba(14, 18, 24, 0.78);
   /* roles, for text and plates over the 3D scene */
-  --ink: #16244f;
-  --plate: rgba(27, 47, 107, 0.94);
-  --plate-solid: #1b2f6b;
-  --paper: #e9f0f4;
-  --muted: #a9bed0;
-  --rule: rgba(223, 233, 239, 0.2);
-  --frost: rgba(223, 233, 239, 0.1);
-  /* a red tint (the sun at 60 %): readable on blue ink, and blue ink reads on it */
-  --sign: #ff8a78;
-  --info: #5aa9c9;
-  --good: #6fd3a3;
-  --bad: #ff6b6b;
-  --drunk: #c79bff;
-  --r: 0;
-  --r-sm: 0;
-  /* the second ink printed a few pixels off */
-  --mis: 3px 3px 0 var(--red);
-  --f-display: "Avenir Next Condensed", Futura, "Bahnschrift Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
-  --f-body: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* hard 1px outline for text drawn straight over the 3D scene */
-  --outline: 1px 0 0 #16244f, -1px 0 0 #16244f, 0 1px 0 #16244f, 0 -1px 0 #16244f;
+  --ink: #0e1218;
+  --plate: rgba(14, 18, 24, 0.7);
+  --plate-solid: #171c23;
+  --paper: #f2f4f6;
+  --muted: rgba(242, 244, 246, 0.6);
+  --rule: rgba(242, 244, 246, 0.14);
+  --frost: rgba(242, 244, 246, 0.08);
+  --sign: #a6d0ec;
+  --info: #8fbcdc;
+  --good: #86d3a6;
+  --bad: #f08477;
+  --drunk: #c7a6f2;
+  --r: 8px;
+  --r-sm: 5px;
+  --mis: none;
+  --f-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-display: var(--f-body);
+  /* soft shadow for text drawn straight over the 3D scene */
+  --outline: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 1px rgba(0, 0, 0, 0.7);
   /* legacy names (other modules still read these) */
   --panel: var(--plate);
   --panel-solid: var(--plate-solid);
@@ -41,24 +39,11 @@
   --accent2: var(--sign);
   --text: var(--paper);
 }
-/* a paper sheet printed in blue: menus, cards, the title poster. Flipping the role tokens here re-colours every
-   module style inside it that uses them. */
+/* menus and cards: the same dark glass, a little denser so long text reads over snow */
 .sheet,
 .card {
-  --ink: #e9f0f4;
-  --plate: #cbdae4;
-  --plate-solid: #dfe9ef;
-  --paper: #1b2f6b;
-  --muted: #425786;
-  --rule: rgba(27, 47, 107, 0.2);
-  --frost: rgba(27, 47, 107, 0.08);
-  --sign: #d7263d;
-  --good: #1f7a4f;
-  --bad: #c41e35;
-  --info: #2f6fa8;
-  --outline: none;
   background: var(--sheet);
-  color: var(--blue);
+  color: var(--paper);
 }
 
 #app {
@@ -115,18 +100,18 @@
   display: none !important;
 }
 
-/* Keycap: <b> in prompts, <kbd> in help */
+/* Keycap: <b> in prompts, <kbd> in help. A small light chip, the one solid thing in a line of text. */
 .hud-prompt b,
 kbd,
 .kc {
   display: inline-block;
-  min-width: 24px;
-  padding: 3px 7px 2px;
+  min-width: 20px;
+  padding: 2px 6px;
   box-sizing: border-box;
-  background: var(--paper);
+  border-radius: 4px;
+  background: rgba(242, 244, 246, 0.9);
   color: var(--ink);
-  box-shadow: 2px 2px 0 var(--red);
-  font: 800 16px / 18px var(--f-display);
+  font: 600 12px / 16px var(--f-body);
   text-align: center;
   text-transform: uppercase;
   vertical-align: 1px;
@@ -139,44 +124,43 @@ kbd,
   vertical-align: bottom;
 }
 
-/* Small caps label used across plates */
+/* Small label used across plates */
 .lbl,
 .bar,
 .hud-mode {
-  font: 600 12px / 1 var(--f-display);
+  font: 500 11px / 1.2 var(--f-body);
   color: var(--muted);
 }
 
-/* HUD: clock plate (top left) */
-/* (minhud) a small time chip; it only grows when a bar (intoxication, heat) has something to say */
+/* HUD: clock (top left). A small time chip; it only grows when a bar (intoxication, heat) has something to say. */
 .hud-tl {
   position: absolute;
   top: 16px;
   left: 16px;
-  padding: 6px 14px 5px;
+  padding: 6px 12px;
   min-width: 0;
   box-sizing: border-box;
 }
 .hud-tl .bar {
-  width: 190px;
-  margin-top: 7px;
+  width: 180px;
+  margin-top: 6px;
 }
 .hud-clock {
-  font: 800 24px / 0.9 var(--f-display);
+  font: 500 18px / 1 var(--f-body);
   font-variant-numeric: tabular-nums;
-  padding-top: 3px;
 }
 .hud-clock small {
   display: block;
-  margin: 5px 0 0;
-  font: 600 12px / 1 var(--f-display);
+  margin: 4px 0 0;
+  font: 500 11px / 1 var(--f-body);
   color: var(--muted);
 }
 .bar {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .bar .track {
-  height: 4px;
+  height: 3px;
+  border-radius: 2px;
   background: var(--rule);
   overflow: hidden;
   margin-top: 5px;
@@ -186,26 +170,28 @@ kbd,
   transition: width 0.25s;
 }
 
-/* money plate (top right): a price sign */
+/* money (top right) */
 .hud-tr {
   position: absolute;
   top: 16px;
   right: 16px;
-  padding: 7px 14px 5px;
+  padding: 6px 12px;
   text-align: right;
-  background: #b81d33;
-  color: #e9f0f4;
-  box-shadow: 3px 3px 0 var(--blue);
-  transition: opacity 0.4s;
+  border-radius: var(--r);
+  background: var(--plate);
+  color: var(--paper);
+  transition:
+    opacity 0.4s,
+    box-shadow 0.4s;
 }
-/* the wallet always shows (players could not tell how much they had); a change rings it for a few seconds */
+/* the wallet always shows (players could not tell how much they had); a change lights its edge for a few seconds */
 .hud-tr:not(.idle) {
-  box-shadow: 3px 3px 0 var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--sign);
 }
 .hud-mode {
   display: none;
 }
-/* (minhud) the car's name shows for a few seconds when you get in (drive/hud.ts adds .show) */
+/* the car's name shows for a few seconds when you get in (drive/hud.ts adds .show) */
 .drv-name {
   display: none;
 }
@@ -213,21 +199,22 @@ kbd,
   display: block;
 }
 .hud-money {
-  font: 800 27px / 0.9 var(--f-display);
+  font: 500 18px / 1 var(--f-body);
   font-variant-numeric: tabular-nums;
-  padding-top: 3px;
 }
 .hud-cash {
-  font: 600 12px / 1 var(--f-display);
+  font: 500 11px / 1 var(--f-body);
+  color: var(--muted);
   margin-top: 4px;
   white-space: nowrap;
 }
 .hud-fun {
-  font: 600 12px / 1 var(--f-display);
+  font: 500 11px / 1 var(--f-body);
+  color: var(--muted);
   margin-top: 4px;
 }
 .hud-items {
-  font-size: 12px;
+  font-size: 11px;
   margin-top: 4px;
 }
 .hud-items span {
@@ -242,54 +229,53 @@ kbd,
   color: var(--ink);
 }
 
-/* speed plate (bottom left, only on skis / lift) */
+/* speed (bottom left, only on skis / lift) */
 .hud-bl {
   position: absolute;
   left: 16px;
   bottom: 16px;
-  padding: 10px 14px 10px;
-  min-width: 170px;
+  padding: 8px 12px;
+  min-width: 150px;
 }
 .hud-mode {
   color: var(--sign);
 }
 .hud-speed {
-  font: 800 48px / 0.9 var(--f-display);
+  font: 300 36px / 1 var(--f-body);
   font-variant-numeric: tabular-nums;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .hud-speed small {
-  font: 600 14px var(--f-display);
+  font: 500 12px var(--f-body);
   color: var(--muted);
   margin-left: 4px;
 }
 .hud-piste {
-  font: 600 14px / 1.2 var(--f-body);
+  font: 500 13px / 1.2 var(--f-body);
   margin-top: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   display: inline-block;
   flex: none;
-  box-shadow: 0 0 0 1px var(--paper);
+  box-shadow: 0 0 0 1px rgba(242, 244, 246, 0.7);
 }
 
-/* prompt: one ink strip at the bottom, keycap + words */
-/* (fix3) prompt + toasts read like the subtitles (src/ui/subtitles.ts: bottom 18 px, 17 px text): one bottom-centre stack.
-   Bottom up: subtitles (2 lines while a prompt shows) · the prompt in a fixed slot (84 px) · one toast (128 px) */
+/* prompt: one quiet strip at the bottom, keycap + words. It reads like the subtitles (src/ui/subtitles.ts): one
+   bottom-centre stack. Bottom up: subtitles (2 lines while a prompt shows) · the prompt in a fixed slot (84 px) · one toast (128 px) */
 .hud-prompt {
   position: absolute;
   left: 50%;
   bottom: 84px;
   transform: translateX(-50%);
-  padding: 7px 16px 7px 8px;
+  padding: 6px 14px 6px 7px;
   border-radius: var(--r);
-  font: 600 17px / 26px var(--f-body);
+  font: 500 15px / 24px var(--f-body);
   width: max-content;
   max-width: min(880px, calc(100vw - 460px));
   box-sizing: border-box;
@@ -297,23 +283,22 @@ kbd,
   text-wrap: balance;
   display: none;
   background: var(--plate);
-}
-.hud-prompt {
+  /* standing controls fade */
   transition: opacity 0.35s ease;
-} /* (prompt2) standing controls fade */
+}
 .hud-prompt b {
-  margin-right: 8px;
+  margin-right: 7px;
 }
 .hud-prompt strong {
   color: var(--sign);
-  font-weight: 700;
+  font-weight: 600;
 }
 .hud-hint {
   position: absolute;
   right: 16px;
   bottom: 16px;
-  padding: 5px 8px 3px;
-  font: 600 12px / 1 var(--f-display);
+  padding: 5px 8px;
+  font: 500 11px / 1 var(--f-body);
   color: var(--muted);
 }
 .hud-lock {
@@ -321,13 +306,13 @@ kbd,
   left: 50%;
   top: 16px;
   transform: translateX(-50%);
-  padding: 6px 12px 4px;
-  font: 600 13px / 1 var(--f-display);
+  padding: 6px 12px;
+  font: 500 12px / 1 var(--f-body);
   color: var(--paper);
   display: none;
 }
 
-/* toasts: (fix3) one at a time (hud.ts), bottom centre above the prompt slot, subtitle type; status = a small square,
+/* toasts: one at a time (hud.ts), bottom centre above the prompt slot, subtitle type; status = a small dot,
    info = none. Max two lines at the width cap (the border is the padding so the clamp does not leak a third line);
    the full text stays in the DOM. hud.ts placeToasts() lifts it over a wrapped prompt / the social line and narrows
    it (--toast-w) beside chat lines or the open phone. The prompt wraps (max two lines) instead of reaching the minimap. */
@@ -336,7 +321,7 @@ kbd,
   left: 50%;
   bottom: 128px;
   transform: translateX(-50%);
-  width: var(--toast-w, min(560px, 64vw));
+  width: var(--toast-w, min(520px, 64vw));
   display: flex;
   flex-direction: column-reverse;
   gap: 4px;
@@ -346,13 +331,13 @@ kbd,
 .toast {
   padding: 0;
   border: solid transparent;
-  border-width: 4px 12px 5px;
+  border-width: 5px 12px 6px;
   max-width: 100%;
   box-sizing: border-box;
   border-radius: var(--r);
   background: var(--plate);
   color: var(--paper);
-  font: 500 17px / 1.3 var(--f-body);
+  font: 400 14px / 1.35 var(--f-body);
   text-align: center;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -367,8 +352,8 @@ kbd,
 .toast.drunk::before {
   content: "";
   display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   margin: 0 8px 1px 0;
   background: var(--good);
@@ -411,17 +396,8 @@ html.phone .ui .toasts {
   width: min(330px, 42vw);
 }
 html.touch .ui .toast {
-  font-size: 14px;
+  font-size: 13px;
   text-align: left;
-}
-.toast.good {
-  box-shadow: inset 3px 0 0 var(--good);
-}
-.toast.bad {
-  box-shadow: inset 3px 0 0 var(--bad);
-}
-.toast.drunk {
-  box-shadow: inset 3px 0 0 var(--drunk);
 }
 
 /* Overlays (menus, map, help, title). Above the speech bubbles and the subtitle strip (z-index 5, in #app),
@@ -433,157 +409,117 @@ html.touch .ui .toast {
   display: none;
   align-items: center;
   justify-content: center;
-  background: rgba(14, 26, 61, 0.5);
+  background: rgba(8, 10, 14, 0.45);
   pointer-events: auto;
 }
 .overlay.show {
   display: flex;
 }
 .card {
-  box-shadow: 6px 6px 0 var(--blue);
-  padding: 24px 30px 18px;
-  min-width: 380px;
-  max-width: 560px;
+  border-radius: 12px;
+  padding: 22px 26px 18px;
+  min-width: 360px;
+  max-width: 540px;
   box-sizing: border-box;
 }
 .card h2 {
-  margin: 0 0 12px;
-  font: 800 40px / 0.95 var(--f-display);
-  color: var(--blue);
+  margin: 0 0 14px;
+  font: 600 20px / 1.2 var(--f-body);
+  color: var(--paper);
 }
 .menu-foot {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   margin-top: 12px;
-  font: 400 13px / 1.3 var(--f-body);
+  font: 400 12px / 1.3 var(--f-body);
   color: var(--muted);
 }
+/* buttons: text on a faint fill; the primary one is the only light thing on screen */
 .btn {
-  padding: 12px 22px 10px;
+  padding: 10px 16px;
   border: 0;
-  background: var(--blue);
-  color: #e9f0f4;
-  box-shadow: var(--mis);
-  font: 700 22px / 1 var(--f-display);
+  border-radius: var(--r);
+  background: var(--frost);
+  color: var(--paper);
+  font: 500 15px / 1.1 var(--f-body);
   text-align: left;
   cursor: pointer;
+  transition: background 0.15s;
 }
 .btn:hover {
-  background: #24408f;
+  background: rgba(242, 244, 246, 0.16);
 }
 .btn.primary {
-  background: var(--red);
-  box-shadow: 3px 3px 0 var(--blue);
+  background: var(--paper);
+  color: var(--ink);
 }
 .btn.primary:hover {
-  background: #e8394f;
+  background: #fff;
 }
 .btn:focus-visible {
   outline: 2px solid var(--sign);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-/* Title: a travel poster pinned over the village. The picture on top, the name, then everything you can press. */
+/* Title: the village stays the picture. A dark fade on the left carries the name and everything you can press. */
 .title {
-  align-items: stretch;
+  align-items: center;
   justify-content: flex-start;
   text-align: left;
-  background: linear-gradient(90deg, rgba(14, 26, 61, 0.45), rgba(14, 26, 61, 0.1) 60%);
+  background: linear-gradient(90deg, rgba(8, 11, 16, 0.84), rgba(8, 11, 16, 0.6) 34%, rgba(8, 11, 16, 0) 62%);
 }
-.poster {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  margin: 32px 0 32px max(72px, 6vw);
-  width: min(540px, 46vw);
-  overflow: hidden auto;
-  box-shadow: 0 2px 0 rgba(14, 26, 61, 0.35);
-}
-/* paper grain: a fine noise printed in multiply */
-.poster::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.3;
-  mix-blend-mode: multiply;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .3 0 0 0 0 .35 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-.poster-art {
-  display: block;
-  flex: none;
-  width: 100%;
-  height: clamp(110px, 26vh, 220px);
-}
-/* the sun is drawn first so it rises from behind the ridge; overprinting red on blue read as a black disc */
-.poster-art .sun {
-  fill: var(--red);
-}
-.poster-art .fell {
-  fill: var(--blue);
-}
-.poster-art .trees {
-  fill: var(--spruce);
-}
-.poster-text {
-  position: relative;
-  z-index: 1;
+.title-menu {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 18px 40px 8px;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: hidden auto;
+  width: min(460px, 44vw);
+  padding: 24px 0 24px max(56px, 6vw);
+  color: var(--paper);
 }
 .title h1 {
   margin: 0;
-  font: 800 clamp(60px, 7.6vw, 100px) / 0.8 var(--f-display);
-  letter-spacing: -0.02em;
-  color: var(--blue);
+  font: 600 32px / 1.1 var(--f-body);
+  letter-spacing: -0.01em;
+  color: var(--paper);
 }
 .title h1 span {
-  display: block;
-  margin-top: 6px;
-  font-size: 0.44em;
-  letter-spacing: 0;
-  color: var(--red);
+  font-weight: 300;
+  color: var(--muted);
 }
 .title p {
-  margin: 12px 0 20px;
-  font: 500 17px / 1.4 var(--f-body);
-  color: var(--blue);
-  max-width: 420px;
+  margin: 6px 0 22px;
+  font: 400 14px / 1.45 var(--f-body);
+  color: var(--muted);
+  max-width: 400px;
 }
 .title .buttons {
   display: flex;
-  gap: 12px;
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+  max-width: 300px;
 }
 .title .title-slot {
   align-self: stretch;
 }
-.poster-foot {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  margin-top: auto;
-  padding: 12px 40px 16px;
-  font: 700 15px / 1 var(--f-display);
-  color: var(--muted);
-}
 .title .fine {
   position: absolute;
-  right: 24px;
-  bottom: 16px;
-  /* starts right of the poster so it never covers it, and sits on its own plate to stay readable over snow */
-  left: calc(max(72px, 6vw) + min(540px, 46vw) + 24px);
+  right: 20px;
+  bottom: 14px;
+  /* starts right of the menu so it never covers it */
+  left: calc(max(56px, 6vw) + min(460px, 44vw) + 24px);
   margin-left: auto;
   width: fit-content;
   max-width: 420px;
-  padding: 6px 10px;
-  font: 400 11px / 1.45 var(--f-body);
-  color: #e9f0f4;
-  background: rgba(14, 26, 61, 0.72);
+  padding: 5px 9px;
+  border-radius: var(--r-sm);
+  font: 400 10.5px / 1.45 var(--f-body);
+  color: var(--muted);
+  background: rgba(8, 11, 16, 0.5);
   text-align: right;
 }
 .loading {
@@ -591,13 +527,14 @@ html.touch .ui .toast {
   align-items: flex-start;
   padding-left: 8vw;
   box-sizing: border-box;
-  background: var(--ink);
+  background: #0e1218;
   color: var(--paper);
 }
 .loading .plane {
   width: min(360px, 84vw);
-  height: 6px;
+  height: 3px;
   margin-top: 16px;
+  border-radius: 2px;
   background: var(--rule);
   position: relative;
   overflow: hidden;
@@ -613,7 +550,7 @@ html.touch .ui .toast {
 }
 .loading .msg {
   max-width: 84vw;
-  font: 700 clamp(30px, 6vw, 48px) / 1 var(--f-display);
+  font: 500 clamp(22px, 4vw, 30px) / 1.15 var(--f-body);
   margin-top: 16px;
 }
 .loading .status {
@@ -651,45 +588,38 @@ html.touch .ui .toast {
   }
 }
 
-/* Help: the three rules as ink blocks, then the handful of other keys */
+/* Help: the three rules side by side, then the handful of other keys */
 .help .card {
-  max-width: 760px;
+  max-width: 720px;
 }
 .help-rules {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 6px 0 18px;
+  gap: 10px;
+  margin: 4px 0 18px;
 }
 .help-rule {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 16px 16px;
-  color: #e9f0f4;
-  background: var(--blue);
-}
-.help-rule:nth-child(2) {
-  background: #b81d33;
-}
-.help-rule:nth-child(3) {
-  background: var(--spruce);
+  padding: 14px 14px 16px;
+  border-radius: var(--r);
+  background: var(--frost);
 }
 .help-rule kbd {
   align-self: flex-start;
   margin-bottom: 6px;
-  min-width: 40px;
-  padding: 7px 8px 5px;
-  background: #e9f0f4;
-  color: var(--blue);
-  box-shadow: none;
-  font-size: 22px;
+  min-width: 28px;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 18px;
 }
 .help-rule b {
-  font: 800 24px / 1 var(--f-display);
+  font: 600 16px / 1.2 var(--f-body);
 }
 .help-rule span {
-  font: 500 14px / 1.35 var(--f-body);
+  font: 400 13px / 1.4 var(--f-body);
+  color: var(--muted);
 }
 .help-keys {
   display: grid;
@@ -698,7 +628,7 @@ html.touch .ui .toast {
   margin: 0;
   padding: 0;
   list-style: none;
-  font: 500 15px / 1.3 var(--f-body);
+  font: 400 14px / 1.3 var(--f-body);
 }
 .help-keys li {
   display: flex;
@@ -710,9 +640,6 @@ html.touch .ui .toast {
   display: flex;
   gap: 4px;
   white-space: nowrap;
-}
-.help-keys kbd {
-  font-size: 14px;
 }
 
 /* Map */
@@ -726,7 +653,7 @@ html.touch .ui .toast {
 .map .legend {
   display: flex;
   gap: 14px;
-  font: 600 12px / 1 var(--f-display);
+  font: 500 11px / 1 var(--f-body);
   color: var(--muted);
   margin-top: 10px;
   align-items: center;
@@ -750,9 +677,9 @@ html.touch .ui .toast {
   height: 34px;
   border-radius: 50%;
   border: 0;
-  background: var(--ink);
+  background: var(--plate-solid);
   color: var(--paper);
-  font: 700 22px / 1 var(--f-display);
+  font: 400 20px / 1 var(--f-body);
   cursor: pointer;
 }
 .map-zoom button:hover {
@@ -761,28 +688,25 @@ html.touch .ui .toast {
 }
 .map-btn {
   text-align: left;
-  padding: 9px 12px 7px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--r-sm);
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 16px / 1.1 var(--f-display);
+  background: var(--frost);
+  color: var(--paper);
+  font: 500 14px / 1.1 var(--f-body);
   cursor: pointer;
 }
 .map-btn:hover {
-  background: var(--sign);
+  background: rgba(242, 244, 246, 0.16);
 }
 
-/* (mobile) short screens (landscape phones, small windows): the poster tightens and the fine print drops closer to the edge */
+/* short screens (landscape phones, small windows): the menu tightens and the fine print drops closer to the edge */
 @media (max-height: 520px) {
-  .poster {
-    margin-block: 10px;
+  .title-menu {
+    padding-block: 10px;
   }
-  .poster-art {
-    height: 22vh;
-  }
-  .title h1 {
-    font-size: clamp(40px, 13vh, 72px);
+  .title p {
+    margin-bottom: 12px;
   }
   .title .fine {
     bottom: 8px;

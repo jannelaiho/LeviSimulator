@@ -16,7 +16,7 @@ const CSS = `
 .snd-panel.show{display:block}
 /* rows other modules add (voice text the longest) outgrow a laptop window: scroll instead of running off the top */
 html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:calc(100vh - 222px);overflow-y:auto}
-.snd-panel h4{margin:0 0 8px;font:700 18px/1 var(--f-display);}
+.snd-panel h4{margin:0 0 8px;font:600 18px/1 var(--f-display);}
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}

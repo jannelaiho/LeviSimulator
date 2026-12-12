@@ -11,7 +11,7 @@ const CSS = `
 .intro2 .i2-card{position:absolute;left:5vw;font:600 clamp(11px,1.15vw,15px)/1.35 var(--f-display,Arial,sans-serif);color:rgba(255,255,255,.92);opacity:0;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .intro2 .i2-card b{display:block;font-size:1.6em;letter-spacing:.06em;color:#ffffff}
 .intro2 .i2-title{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:left;opacity:0}
-.intro2 .i2-title h1{margin:0;font:700 clamp(56px,10.5vw,128px)/.8 var(--f-display,Arial,sans-serif);color:#ffffff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.intro2 .i2-title h1{margin:0;font:600 clamp(56px,10.5vw,128px)/.8 var(--f-display,Arial,sans-serif);color:#ffffff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
 .intro2 .i2-title h1 span{color:inherit}
 .intro2 .i2-title p{margin:.9em 0 0;font:600 clamp(11px,1.2vw,15px)/1 var(--f-display,Arial,sans-serif);color:rgba(255,255,255,.85)}
 `;

@@ -21,8 +21,8 @@ const FADE_IN = 14;
 const FADE_OUT = 7;
 /** how often players who left the room are cleared out (ms) */
 const SWEEP_MS = 1000;
-const SIGN = "#ff8a78";
-const INK = "#1b2f6b";
+const SIGN = "#a6d0ec";
+const INK = "#232a33";
 
 interface Mark {
   sprite: THREE.Sprite;

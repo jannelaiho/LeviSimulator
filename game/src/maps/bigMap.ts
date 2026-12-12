@@ -42,13 +42,13 @@ const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
 const LEGEND_STORE = "levisim.mapLegend.v1";
 
 const CSS = `
-.overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(14,26,61,.6)}
+.overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(8,11,16,.6)}
 .map2-stage{position:relative;flex:1;min-width:0;background:${PAL.snow};border-top:6px solid var(--sign);overflow:hidden;user-select:none;-webkit-user-select:none}
 .map2-stage>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab;will-change:transform}
 .map2-stage>canvas.drag{cursor:grabbing}
 .map2-stage>canvas.dyn{pointer-events:none}
 .map2-ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.map2 .map2-ctl button,.map2-keybtn{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:700 22px/1 var(--f-display);cursor:pointer;display:grid;place-items:center}
+.map2 .map2-ctl button,.map2-keybtn{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:600 22px/1 var(--f-display);cursor:pointer;display:grid;place-items:center}
 .map2 .map2-ctl button:hover,.map2-keybtn:hover{background:var(--sign);color:var(--ink)}
 .map2 .map2-ctl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2}
 .map2 .map2-ctl .wide{font-size:14px;}
@@ -65,20 +65,20 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-legend canvas{width:18px;height:18px;flex:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
 .map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:5px 8px 3px;pointer-events:none}
-.map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:700 12px/1 var(--f-display);text-align:center;border-radius:2px}
+.map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:600 12px/1 var(--f-display);text-align:center;border-radius:2px}
 html.touch .map2-hint{display:none}
 .map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
 .map2-card .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
-.map2-card b{font:700 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map2-card b{font:600 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small{font:500 13px/1.2 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small.hop{color:#b9adff}
 .map2-card small.hop.no{color:var(--sign)}
 .map2-card small.hop:empty{display:none}
 .map2-card button:disabled{opacity:.45;cursor:default}
 .map2-card button{flex:none;min-height:40px}
-.map2-card .x{background:none;border:0;color:var(--paper);font:700 22px/1 var(--f-display);min-width:40px;cursor:pointer}
+.map2-card .x{background:none;border:0;color:var(--paper);font:600 22px/1 var(--f-display);min-width:40px;cursor:pointer}
 html.touch .map2-card button{min-height:44px}
 .map2 .map-side{width:290px;flex:none;display:flex;flex-direction:column;gap:4px;overflow:auto;background:var(--plate-solid);padding:10px;box-sizing:border-box}
 html.phone .overlay.map2{padding:6px}

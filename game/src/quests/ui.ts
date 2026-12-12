@@ -7,7 +7,7 @@ const CSS = `
 .qt.show{display:block}
 .qt-h{font:600 12px/1 var(--f-display);color:var(--good);display:flex;justify-content:space-between;gap:6px}
 .qt-h span{color:var(--muted)}
-.qt-t{font:700 19px/1.05 var(--f-display);margin-top:6px;color:var(--paper)}
+.qt-t{font:600 19px/1.05 var(--f-display);margin-top:6px;color:var(--paper)}
 .qt-s{color:var(--paper);margin-top:3px}
 .qt-p{color:var(--sign);margin-top:2px;font-variant-numeric:tabular-nums}
 .qt-w{color:var(--muted);margin-top:2px;font-size:11.5px}

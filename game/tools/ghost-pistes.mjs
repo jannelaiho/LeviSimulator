@@ -1,6 +1,6 @@
 // Writes worker/ghost-pistes.json: the ids of the real downhill pistes a ghost can be uploaded for.
 // The worker imports this short list instead of the whole world file, which is most of its size.
-// Run it after anything rewrites public/world/features.json; tests/ghost-pistes-unit.mjs fails when it is stale.
+// tools/build_world.py runs it after writing the world file; run it yourself after anything else rewrites public/world/features.json; tests/ghost-pistes-unit.mjs fails when it is stale.
 import fs from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -11,7 +11,7 @@ export function ghostPisteIds() {
 }
 
 export const OUT = `${ROOT}worker/ghost-pistes.json`;
-export const render = () => `${JSON.stringify(ghostPisteIds())}\n`;
+export const render = () => `${JSON.stringify(ghostPisteIds(), null, 2)}\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   fs.writeFileSync(OUT, render());

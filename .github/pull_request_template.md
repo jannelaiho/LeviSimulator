@@ -9,7 +9,7 @@
 
 ## Checks
 
-- [ ] `npm run test:pr` passed on the head commit (list the selected E2E tests and result below)
+- [ ] `npm run test:pr` passed on the head commit, run after the review was clean (list the selected E2E tests and result below)
 
 <!-- A test that failed in the pool and passed on the runner's one rerun: add a line "Passed on retry: <test> (<failing check>; issue #N)" (test:pr prints it). -->
 <!-- Which e2e tests ran, pass and fail counts, and any that skipped. -->

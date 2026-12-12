@@ -33,7 +33,7 @@ Merge only when all of these hold:
    git log --format=%B origin/main..HEAD | grep -ciE "co-authored|generated with"    # 0
    ```
 
-3. **Evidence:** the pull request has one passing `npm run test:pr` run for the code. A blocking-review
+3. **Evidence:** the pull request has one passing `npm run test:pr` run for the code, started after the review was clean. A blocking-review
    fix uses `npm run test:fix -- <reviewed-commit>`, which reruns T0 and does not repeat smoke.
 4. **The tree is clean:** `git status --short` prints nothing, and the branch is pushed.
 

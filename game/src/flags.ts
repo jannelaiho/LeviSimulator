@@ -50,7 +50,7 @@ export const LOCAL_LEGEND_ENABLED: boolean = true;
 export const MEGA_JUMPS_ENABLED: boolean = true;
 
 /** Delivery runs from "drivers wanted" boards beside a few venues, paid per run with a tip for speed (src/jobs). */
-export const ODD_JOBS_ENABLED: boolean = false;
+export const ODD_JOBS_ENABLED: boolean = true;
 
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
 export const RENDER_NEXT_ENABLED: boolean = true;

@@ -12,7 +12,8 @@
  *
  * Same local frame as layout.ts: street door on the south wall (+z), spawn just inside facing north.
  */
-import { exitDoor, FACE, L, STOOL_Y, type InteriorLayout, type LayoutInput, type Rand, type Spot } from "./layout";
+import { exitDoor, FACE, L, STOOL_Y } from "./layoutKit";
+import type { InteriorLayout, LayoutInput, Rand, Spot } from "./layout";
 import type { ClubConcept } from "../sim/clubs";
 
 const PI = Math.PI;

@@ -6,7 +6,7 @@
  * what it knows about the person (role, smoker, how drunk, next to a bar); the sim keeps a per-person cooldown and a
  * short "moocher" counter that decays, so asking the same person twice or everyone in a row goes worse.
  */
-import { BURN_S, carryOf, DRAGS } from "./carry";
+import { BURN_S, carryOf, DRAGS } from "./carryState";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimState } from "./types";
 

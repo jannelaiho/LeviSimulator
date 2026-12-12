@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layout";
-import { mats, plane, shade, wpos, type Ctx } from "./build";
+import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { strobeLevel } from "./clubFx";
 import { LOW_END } from "../ui/device";
 

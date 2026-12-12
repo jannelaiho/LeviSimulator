@@ -3,7 +3,8 @@
  * (src/interiors/band.ts), a standing floor in front of it, a long bar on the east wall and high
  * tables at the back. Plain data like the other layouts (layout.ts).
  */
-import { exitDoor, FACE, L, type InteriorLayout, type LayoutInput, type Rand } from "./layout";
+import { exitDoor, FACE, L } from "./layoutKit";
+import type { InteriorLayout, LayoutInput, Rand } from "./layout";
 
 const PI = Math.PI;
 export const STAGE_H = 1.1;

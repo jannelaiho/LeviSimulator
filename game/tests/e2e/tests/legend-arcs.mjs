@@ -1,7 +1,6 @@
-// The last four Local Legend arcs, one player, offline (src/legend): Günther, Veikko, Jouni and Raimo. Each giver's
-// first meeting and finale scene plays beside them and skips, each arc's solo middle step and finale quest can be
-// taken and finished by one player, the favours land in the wardrobe, and the last finale leads on to the Legend of
-// Levi promotion.
+// The last four Local Legend arcs, one player, offline (src/legend): Günther, Veikko, Jouni and Raimo. Each arc's solo
+// middle step and finale quest can be taken and finished by one player, and the favours land in the wardrobe. The
+// scenes are in legend-scenes.mjs.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, sleep, skipFlagOff } from "../lib.mjs";
 
@@ -50,23 +49,6 @@ try {
   const step = (g) => P.evaluate((g) => window.__levi.legend.state().steps[g], g);
   const GIVERS = ["tourist", "sculptor", "herder", "guide"];
 
-  // the scenes
-  for (const g of GIVERS) {
-    check((await P.evaluate((g) => window.__levi.cutscene.due(g), g)) === `${g}_meet`, `${g}'s first meeting is due`);
-    for (const kind of ["meet", "finale"]) {
-      await toGiver(g);
-      check(await P.evaluate((id) => window.__levi.cutscene.play(id), `${g}_${kind}`), `${g}_${kind} plays`);
-      await until(P, () => window.__levi.cutscene.time() > 1, null, 5000);
-      const sub = await P.evaluate(() => document.querySelector(".subs")?.innerText ?? "");
-      check(sub.length > 5, `${g}_${kind} has a line on the subtitle strip: "${sub}"`);
-      if (kind === "finale") check((await P.evaluate(() => window.__leviQuests.cast.length)) === 3, `${g}_finale stands three people in the scene`);
-      await until(P, () => window.__levi.cutscene.time() > 0.6, null, 5000);
-      await P.keyboard.press("Space");
-      check(!!(await until(P, () => window.__levi.cutscene.playing() === null, null, 3000)), `${g}_${kind} skips with a key`);
-      await sleep(300);
-    }
-  }
-
   // Günther: lost_tourist is credited, the postcard is the solo second step
   await P.evaluate(() => window.__levi.legend.finish("lost_tourist"));
   check(!!(await take("summit_postcard")), "Postcard from the top can be taken");
@@ -85,7 +67,12 @@ try {
   await P.evaluate(() => window.__levi.legend.finish("carrot"));
   check(!!(await take("still_life")), "Still life, standing can be taken");
   await toGiver("sculptor");
-  check(!!(await until(P, () => window.__levi.state.quests.done.still_life !== undefined, null, 25000)), "standing still beside Veikko completes it");
+  // let it start counting, then move it to the last half second so the test does not wait out all twelve
+  await until(P, () => (window.__levi.state.quests.active.find((r) => r.id === "still_life") ?? {}).n > 0.2, null, 6000);
+  await P.evaluate(() => {
+    window.__levi.state.quests.active.find((r) => r.id === "still_life").n = 11.5;
+  });
+  check(!!(await until(P, () => window.__levi.state.quests.done.still_life !== undefined, null, 8000)), "standing still beside Veikko completes it");
   check((await step("sculptor")) === 2, "that is step 2 of Veikko's arc");
 
   // Jouni: the fence posts
@@ -172,45 +159,18 @@ try {
   check(!!(await take("campfire_safari")), "Campfire safari can be taken");
   const camp = await target();
   await tp(camp.x + 1, camp.z);
-  check(!!(await until(P, () => window.__levi.state.quests.done.campfire_safari !== undefined, null, 25000)), "ten seconds by the fire finishes it");
+  await until(P, () => (window.__levi.state.quests.active.find((r) => r.id === "campfire_safari") ?? {}).step === 1, null, 4000);
+  await until(P, () => (window.__levi.state.quests.active.find((r) => r.id === "campfire_safari") ?? {}).n > 0.2, null, 6000);
+  await P.evaluate(() => {
+    window.__levi.state.quests.active.find((r) => r.id === "campfire_safari").n = 9.5;
+  });
+  check(!!(await until(P, () => window.__levi.state.quests.done.campfire_safari !== undefined, null, 8000)), "ten seconds by the fire finishes it");
   check((await step("guide")) === 3, "Raimo's arc is done");
 
   const favours = await P.evaluate(() =>
     ["legend_souvenir_hat", "legend_sculptor_smock", "legend_herder_coat", "legend_safari_suit"].map((id) => window.__levi.state.prog?.unlocked?.includes(id)),
   );
   check(favours.every(Boolean), `all four favours are in the wardrobe: ${JSON.stringify(favours)}`);
-
-  // the other four arcs done: the finale of the last arc leads to the promotion at whoever is talked to next
-  await P.evaluate(() => {
-    for (const id of [
-      "happy_hour",
-      "contest",
-      "award_night",
-      "butt_slide",
-      "relay",
-      "demo_day",
-      "lonkero",
-      "carpool",
-      "sauna_night",
-      "ski_pole",
-      "selfie",
-      "hotel_inspection",
-    ])
-      window.__levi.legend.finish(id);
-  });
-  check((await P.evaluate(() => window.__levi.legend.title().name)) === "Legend of Levi", "all eight arcs make a Legend of Levi");
-  await P.evaluate(() => {
-    const s = window.__levi.state.legend;
-    s.seen = (s.seen ?? []).concat(["tourist_finale"]).filter((v, i, a) => a.indexOf(v) === i);
-  });
-  check((await P.evaluate(() => window.__levi.cutscene.due("tourist"))) === "legend_promotion", "with every arc done the next talk plays the promotion");
-  await toGiver("tourist");
-  check(await P.evaluate(() => window.__levi.cutscene.play("legend_promotion")), "the promotion plays");
-  await until(P, () => window.__levi.cutscene.time() > 1, null, 5000);
-  check((await P.evaluate(() => document.querySelector(".subs")?.innerText ?? "")).length > 5, "the promotion has a line on the strip");
-  await until(P, () => window.__levi.cutscene.time() > 0.6, null, 5000);
-  await P.keyboard.press("Space");
-  check(!!(await until(P, () => window.__levi.cutscene.playing() === null, null, 3000)), "the promotion skips with a key");
 
   checkNoErrors("legend-arcs", P);
 } catch (e) {

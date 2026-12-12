@@ -31,7 +31,6 @@ import type { ShotSkiGlue } from "../player/shotski";
 import type { SkiHire } from "../player/skiHire";
 import type { Phone } from "../player/phone";
 import type { FootKnock } from "../props/footKnock";
-import type { SnowballGlue } from "../snowball";
 import type { mountJoin } from "../events/join";
 import type { TitleScreen } from "../ui/screens";
 import type { Guide } from "../guide";
@@ -56,7 +55,6 @@ export interface Handles {
   skiHire: SkiHire;
   phone: Phone;
   footKnock: FootKnock;
-  snowball: SnowballGlue;
   join: ReturnType<typeof mountJoin> | null;
   guide: Guide;
   /** published once the daily module has loaded */

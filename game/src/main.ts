@@ -77,7 +77,6 @@ import { TouchControls } from "./ui/touch";
 import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
-import { SnowballGlue } from "./snowball";
 import { Guide } from "./guide";
 import { mountJoin } from "./events/join";
 import { climbBusy, ladderClimbing } from "./sim/climb";
@@ -761,25 +760,6 @@ async function main(): Promise<void> {
   });
   phone.skiApp = skiHire.phoneApp();
   host.provide("skiHire", skiHire);
-  const snowball = new SnowballGlue({
-    scene,
-    world,
-    npcs,
-    avatar,
-    crime,
-    throws: host.get("throws"),
-    rig,
-    net,
-    camera,
-    commands,
-    getState: () => state,
-    hudRoot: hud.root,
-    places: events.places,
-    active: (t, kind) => events.rules.active(t, kind as never),
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    clockOffset: () => worldClock.debugOffsetMs,
-  });
-  host.provide("snowball", snowball);
   const join = mountJoin({
     scene,
     world,
@@ -803,7 +783,7 @@ async function main(): Promise<void> {
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     busy: () =>
-      host.get("minigames").current || state.shotski?.run || host.get("conga").active || snowball.fight.joined
+      host.get("minigames").current || state.shotski?.run || host.get("conga").active || host.get("snowball").fight.joined
         ? "finish the game first"
         : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
           ? "hop off first"
@@ -812,7 +792,7 @@ async function main(): Promise<void> {
   social.meetup = meetup;
   phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   map.hopBusy = () =>
-    host.get("minigames").current || host.get("conga").active || snowball.fight.joined
+    host.get("minigames").current || host.get("conga").active || host.get("snowball").fight.joined
       ? "finish the game first"
       : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
         ? "hop off first"
@@ -868,7 +848,7 @@ async function main(): Promise<void> {
     tourDesk: () => host.get("tours").desk ?? null,
     ice: () => host.get("minigames").ice.hut,
     molkky: () => host.get("minigames").molkky.site,
-    fightSpot: () => snowball.fight.spots[0] ?? null,
+    fightSpot: () => host.get("snowball").fight.spots[0] ?? null,
     fireworks: () => {
       const sp = host.get("season").standPos;
       return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
@@ -955,7 +935,7 @@ async function main(): Promise<void> {
     }
     if (code === "KeyR" && crime.guns.reloadKey()) return;
     if (code === "KeyR" && host.get("throws").press()) return;
-    if (code === "KeyR" && !state.interior && snowball.press()) return;
+    if (code === "KeyR" && !state.interior && host.get("snowball").press()) return;
     if (state.interior && brawl.indoorOk) {
       if (code === "KeyF") {
         if (shift) brawl.swing("haymaker");
@@ -1001,7 +981,7 @@ async function main(): Promise<void> {
     if (code === "KeyR") host.get("throws").release();
     if (code === "KeyG") brawl.release("guard");
     if (code === "KeyV") brawl.release("kick");
-    if (code === "KeyR") snowball.release();
+    if (code === "KeyR") host.get("snowball").release();
     if (code === "KeyQ" && !keys.release("Q", state)) promptFade.poke();
     if (EQUIP_ENABLED && code === "KeyC") keys.release("C", state);
   };
@@ -1143,7 +1123,6 @@ async function main(): Promise<void> {
         prev.z = p.z;
         controls.sample(rig.yaw, input);
         host.tick("steer", tickInfo);
-        snowball.steer(input);
         crime.guns.steer(input);
         host.get("tours").steer(state, input);
         host.get("ride").steer(state, input);
@@ -1255,7 +1234,6 @@ async function main(): Promise<void> {
     applyTrickRotation(avatar.root, p);
     crime.update(dt, paused);
     host.frame("player", frameInfo);
-    snowball.update(dt, paused);
     host.frame("beforeDrive", frameInfo);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     host.frame("afterVehicles", frameInfo);
@@ -1362,7 +1340,6 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => frame(performance.now() + virtMs, true));
 
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSkis: skiHire });
-  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSnow: snowball });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviClock: worldClock });
   const levi =
     import.meta.env.DEV || location.search.includes("debug")

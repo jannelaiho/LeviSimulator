@@ -28,7 +28,10 @@ const resolve = (from, spec) => {
 const RE = /^\s*(?:import|export)(?!\s+type\b)\s*(?:[^;'"]*?\sfrom\s*)?["']([^"']+)["']/gm;
 const edges = new Map();
 for (const f of files) {
-  const text = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const text = fs
+    .readFileSync(f, "utf8")
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   const out = new Set();
   for (const m of text.matchAll(RE)) {
     const t = resolve(f, m[1]);

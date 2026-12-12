@@ -2,7 +2,6 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 import { SKIS_KEY } from "./keyNames";
-import { SNOWBOARD_ENABLED } from "../flags";
 
 export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
 
@@ -850,9 +849,7 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return SNOWBOARD_ENABLED
-        ? [item("rental"), item("boardrental"), item("liftpass"), item("xcclassic"), item("xcskate")]
-        : [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")];
+      return [item("rental"), item("boardrental"), item("liftpass"), item("xcclassic"), item("xcskate")];
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":

@@ -8,7 +8,6 @@
  * and, once it is near a clean landing angle, is gently pulled onto it. Rotation let go far from one carries on
  * where its momentum takes it; land on your back, head or side and you fall.
  */
-import { TRICK_GRABS_ENABLED } from "../flags";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimInput, SimState } from "./types";
 import { onBoard } from "./board";
@@ -61,7 +60,7 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (!t.armF && Math.abs(inp.forward) < 0.1) t.armF = true;
   if (!t.armR && Math.abs(inp.right) < 0.1) t.armR = true;
   const drunk = s.stats.intox / 100;
-  if (TRICK_GRABS_ENABLED && onSkis && !p.butt) grabAir(t, inp, dt, p);
+  if (onSkis && !p.butt) grabAir(t, inp, dt, p);
   // both hands on the skis leave less to throw a rotation with
   const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35) * (t.grabbing ? 0.65 : 1);
   t.holdF = t.armF && Math.abs(inp.forward) > 0.1 ? (t.holdF ?? 0) + dt : 0;

@@ -5,7 +5,7 @@
 // skips each, the camera comes back where it was and her wheel opens; a stumble cuts a scene short; the Locals list
 // replays a seen scene.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, sleep, skipFlagOff } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -13,7 +13,6 @@ try {
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
-  if (!(await P.evaluate(() => !!window.__levi.legend))) await skipFlagOff(browser, "local_legend");
 
   const prompt = () => P.evaluate(() => (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "));
   const toJonna = async () => {

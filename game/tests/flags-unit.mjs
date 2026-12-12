@@ -46,28 +46,27 @@ ok(same(parseFlagList("things,nope,-gone", known).unknown, ["nope", "gone"]), "u
 const flags = readFlags(source);
 ok(flags.size >= 3 && flags.get("spare") === false && flags.get("kept") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
 
-const untouched = transformFlags(source, false, "");
+const untouched = transformFlags(source, false, "", undefined, ["later"]);
 ok(
   untouched !== null && untouched.split("\n").filter((l) => l.startsWith("export const") && l.includes("__flagOverride")).length === 1,
   "a plain build (no VITE_FLAGS) rewrites only the preview flag and leaves the other flags as written",
 );
 ok(transformFlags("export const KEPT_ENABLED: boolean = true;\n", false, "") === null, "a plain build with no preview flag leaves the file untouched");
 // preview flags: a plain build reads ?flags= for them only, and only to turn them on
-const withPreview = source.replace(/^(export const LOCAL_LEGEND_ENABLED: boolean =) \w+;/m, "$1 false;");
-const plain = (await transform(transformFlags(withPreview, false, ""), { loader: "ts", format: "esm" })).code;
+const plain = (await transform(transformFlags(source, false, "", undefined, ["later"]), { loader: "ts", format: "esm" })).code;
 const runPlain = async (search) => {
   globalThis.location = { search };
   const code = plain.replace(/import\.meta\.env/g, "({ DEV: false })") + `\n// ${Math.random()}`;
   return import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 };
 let pm = await runPlain("");
-ok(pm.LOCAL_LEGEND_ENABLED === false && pm.KEPT_ENABLED === true && pm.SPARE_ENABLED === false, "a plain build keeps the defaults");
-pm = await runPlain("?flags=local_legend,spare,-kept");
-ok(pm.LOCAL_LEGEND_ENABLED === true, "a plain build lets ?flags= switch a preview flag on");
+ok(pm.LATER_ENABLED === false && pm.KEPT_ENABLED === true && pm.SPARE_ENABLED === false, "a plain build keeps the defaults");
+pm = await runPlain("?flags=later,spare,-kept");
+ok(pm.LATER_ENABLED === true, "a plain build lets ?flags= switch a preview flag on");
 ok(pm.SPARE_ENABLED === false && pm.KEPT_ENABLED === true, "a plain build ignores ?flags= for every other flag");
-globalThis.location = { search: "?flags=-local_legend" };
-pm = await runPlain("?flags=-local_legend");
-ok(pm.LOCAL_LEGEND_ENABLED === false, "a plain build cannot switch a preview flag off either");
+globalThis.location = { search: "?flags=-later" };
+pm = await runPlain("?flags=-later");
+ok(pm.LATER_ENABLED === false, "a plain build cannot switch a preview flag off either");
 delete globalThis.location;
 
 ok(

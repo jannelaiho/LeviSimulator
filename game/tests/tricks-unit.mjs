@@ -2,7 +2,6 @@
 // take-off, the grab is named by the rotation it starts in, a long one is tweaked, it slows rotation, a grab held
 // into the landing is a crash, and a clean one scores on its own or with a flip.
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
@@ -12,17 +11,6 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  plugins: [
-    {
-      name: "grabs-on",
-      setup(b) {
-        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-          contents: readFileSync(a.path, "utf8").replace(/TRICK_GRABS_ENABLED: boolean = false/, "TRICK_GRABS_ENABLED: boolean = true"),
-          loader: "ts",
-        }));
-      },
-    },
-  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 

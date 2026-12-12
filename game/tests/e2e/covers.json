@@ -59,22 +59,11 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "feed_comments": ["feedcomments", "feed"],
-    "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
-    "webcams": ["webcams"],
-    "arrival": ["arrival"],
-    "ghost_races": ["ghost", "ghost-rivals"],
     "races": ["race"],
-    "encounters": ["encounters"],
-    "blackout_dream": ["dream"],
-    "local_legend": ["legend", "legend-arcs", "legend-scenes"],
-    "shop": ["shop"],
     "cabins": ["cabins", "cabinsphone"],
     "odd_jobs": ["jobs"],
-    "cabin_guests": ["cabinguests", "cabins"],
-    "snowboard": ["sanity", "control-hints", "jump"],
-    "video_calls": ["videocall", "voice"]
+    "cabin_guests": ["cabinguests", "cabins"]
   },
   "tests": {
     "walkers": {

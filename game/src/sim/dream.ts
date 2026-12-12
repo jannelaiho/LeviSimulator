@@ -8,7 +8,6 @@
  * (sim/stats.ts). step() leaves a blackout alone, so the feature (src/dream/dream.feature.ts) runs tickDream on each
  * fixed step before it; that keeps sim/index.ts, which every E2E test depends on, untouched. Plain state, no three.js.
  */
-import { BLACKOUT_DREAM_ENABLED } from "../flags";
 import { stepWalk } from "./physics";
 import { rand } from "./state";
 import type { SimInput, SimState, SimWorld } from "./types";
@@ -31,7 +30,7 @@ export interface Dream {
 }
 
 /** share of walking drink blackouts that turn into a dream; 0 leaves the blackout exactly as it was */
-export const DREAM_CHANCE = BLACKOUT_DREAM_ENABLED ? 0.5 : 0;
+export const DREAM_CHANCE = 0.5;
 /** real seconds before the dream gives up on the player */
 export const DREAM_LEN = 75;
 /** metres: near enough to the light to be home, near enough to the thing to be caught */

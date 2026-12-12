@@ -3,7 +3,7 @@
 // (wake on that doorstep, wallet intact) or when the thing catches the player (the usual blackout carries them off),
 // after which the fog and the crowd come back.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -11,7 +11,6 @@ try {
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
-  if (!(await P.evaluate(() => !!window.__levi.dream))) await skipFlagOff(browser, "blackout_dream");
   const prompt = () => P.evaluate(() => (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "));
   const look = () =>
     P.evaluate(() => {

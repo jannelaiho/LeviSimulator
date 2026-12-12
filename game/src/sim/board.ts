@@ -9,7 +9,6 @@
  *    of the binding, and S scrubs speed in a heel-side skid that bites harder than a snowplough.
  */
 import type { SimState, Stats } from "./types";
-import { SNOWBOARD_ENABLED } from "../flags";
 
 /** Off-piste rolling friction on a board, against 0.12 for skis. */
 export const BOARD_POWDER_MU = 0.07;
@@ -19,7 +18,7 @@ export const BOARD_PUSH = 0.6;
 export const BOARD_SKID_MU = 0.45;
 
 /** The player's own pair, ignoring a "borrowed" one. */
-export const ownsBoard = (st: Stats): boolean => SNOWBOARD_ENABLED && st.hasSkis && !!st.board && !st.xcSkis;
+export const ownsBoard = (st: Stats): boolean => st.hasSkis && !!st.board && !st.xcSkis;
 
 /** Whether the gear on (or over the shoulder of) the player is a snowboard. */
 export function onBoard(s: SimState): boolean {

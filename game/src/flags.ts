@@ -19,12 +19,6 @@
  * the server half of a flag.
  */
 
-/** Arrival day: five guided first steps for a new character, as a small panel (src/arrival). */
-export const ARRIVAL_ENABLED: boolean = true;
-
-/** Blackout dream: a drink blackout sometimes drops the player into a short playable nightmare (src/sim/dream.ts, src/dream). */
-export const BLACKOUT_DREAM_ENABLED: boolean = true;
-
 /** Rent or buy a log cabin near the village, decorate it, heat its sauna and sleep there (src/cabins). */
 export const CABINS_ENABLED: boolean = true;
 
@@ -34,47 +28,11 @@ export const CABIN_GUESTS_ENABLED: boolean = true;
 /** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
 export const CLOUD_SAVE_ENABLED: boolean = true;
 
-/** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
-export const ENCOUNTERS_ENABLED: boolean = true;
-
 /** The equipped item that Q uses and the one-slot hotbar that shows it (src/sim/equipped.ts). */
 export const EQUIP_ENABLED: boolean = true;
-
-/** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
-export const FEED_COMMENTS_ENABLED: boolean = true;
-
-/** Ghost races: the best run down a piste is kept and raced as a translucent ghost on the next one (src/ghost). */
-export const GHOST_RACES_ENABLED: boolean = true;
-
-/** Local Legend: three-step story arcs per quest giver that earn standing and a holiday title (src/legend). */
-export const LOCAL_LEGEND_ENABLED: boolean = true;
-
-/** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
-export const MEGA_JUMPS_ENABLED: boolean = true;
 
 /** Delivery runs from "drivers wanted" boards beside a few venues, paid per run with a tip for speed (src/jobs). */
 export const ODD_JOBS_ENABLED: boolean = true;
 
 /** Live races between players down a piste, hosted and joined at its top (src/race). */
 export const RACES_ENABLED: boolean = true;
-
-/** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
-export const RENDER_NEXT_ENABLED: boolean = true;
-
-/** Gear to keep and a season lift pass for sale at the ski rental counters (src/shop). */
-export const SHOP_ENABLED: boolean = true;
-
-/** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */
-export const SLOPE_SHAPES_ENABLED: boolean = true;
-
-/** Rent a snowboard like skis, and a board that handles differently from skis (src/sim/board.ts). */
-export const SNOWBOARD_ENABLED: boolean = true;
-
-/** Ski grabs held on Space in the air, and the camera swinging out on a big air (src/sim/tricks.ts). */
-export const TRICK_GRABS_ENABLED: boolean = true;
-
-/** Video on phone calls: the other player through their selfie camera, and moving while on a call (src/voice/video.ts). */
-export const VIDEO_CALLS_ENABLED: boolean = true;
-
-/** Slope webcams: watch the village and the slopes live from the title screen, without playing (src/webcams). */
-export const WEBCAMS_ENABLED: boolean = true;

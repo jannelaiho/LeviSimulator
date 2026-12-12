@@ -16,7 +16,6 @@ import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
 import { SKIS_KEY } from "./keyNames";
 import { ownsBoard } from "./board";
-import { SNOWBOARD_ENABLED } from "../flags";
 
 const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
 
@@ -77,7 +76,7 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
     });
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
-  if (SNOWBOARD_ENABLED) out.push(it("boardrental"));
+  out.push(it("boardrental"));
   if (opts.pass !== false) out.push(it("liftpass"));
   if (opts.xc) out.push(it("xcclassic"), it("xcskate"));
   return out;
@@ -98,7 +97,6 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
       "good",
     );
   }
-  if (c.kind === "board" && !SNOWBOARD_ENABLED) return;
   const q = deliveryQuote(s, c.kind, c.pass, c.fee);
   if (st.money < q.total) return toast(s, `Card declined (€${q.total}). The courier sighs, zips the bag shut and leaves.`, "bad");
   st.money -= q.total;

@@ -51,7 +51,6 @@ import { remoteFightPose } from "../combat/remotePose";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
-import { SNOWBOARD_ENABLED } from "../flags";
 
 export interface CarPose {
   x: number;
@@ -674,7 +673,7 @@ export class RemotePlayer {
     const k = 1 - Math.exp(-8 * dt);
     this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
-    const skidding = SNOWBOARD_ENABLED && mode === "ski" && flags & F.board && flags & F.plough && s.speed > 1;
+    const skidding = mode === "ski" && flags & F.board && flags & F.plough && s.speed > 1;
     this.skid += ((skidding ? 1 : 0) - this.skid) * k;
     if (dt > 0) {
       const jx = s.x - this.lastX,

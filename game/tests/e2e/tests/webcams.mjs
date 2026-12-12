@@ -16,7 +16,6 @@ import {
   finish,
   neutralQuery,
   shot,
-  skipFlagOff,
   startNew,
   skipIntro,
   until,
@@ -31,7 +30,6 @@ try {
   const W = watchErrors(await ctxW.newPage());
   await W.goto(`${BASE}/?debug${neutralQuery()}`);
   await waitTitle(W);
-  if (!(await W.evaluate(() => !!window.__levi?.webcams))) await skipFlagOff(browser, "webcams");
 
   const A = watchErrors(await ctxA.newPage());
   await boot(A, { online: true });

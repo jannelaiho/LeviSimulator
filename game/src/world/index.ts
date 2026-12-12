@@ -1,7 +1,6 @@
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
 import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
-import { MEGA_JUMPS_ENABLED, SLOPE_SHAPES_ENABLED } from "../flags";
 import { findMegaJumps } from "./megaJumps";
 import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
@@ -203,18 +202,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
   const venueWindows = new VenueWindows(town, features.venues);
-  const megas = MEGA_JUMPS_ENABLED
-    ? findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z))
-    : [];
+  const megas = findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z));
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r), megas);
   root.add(jumps.group);
-  const shapes = SLOPE_SHAPES_ENABLED
-    ? new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z))
-    : null;
-  if (shapes) root.add(shapes.group);
+  const shapes = new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z));
+  root.add(shapes.group);
   // after the shapes: a pole on a banked turn stands on the bank, not buried in it
   const pistes = new PisteExtras(
-    (x, z) => hf.heightAt(x, z) + (shapes ? shapes.bump(x, z) : 0),
+    (x, z) => hf.heightAt(x, z) + shapes.bump(x, z),
     features,
     glow,
     lightSources,

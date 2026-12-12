@@ -45,7 +45,6 @@ import { benchPose } from "./sit";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
-import { SNOWBOARD_ENABLED, TRICK_GRABS_ENABLED } from "../flags";
 import type { GrabKind } from "../sim/tricks";
 
 const NUM_KEYS = [
@@ -249,7 +248,7 @@ export class Avatar {
     const k = 1 - Math.exp(-8 * dt);
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
-    const skidding = SNOWBOARD_ENABLED && this.board && mode === "ski" && p.plough && !p.butt && p.speed > 1;
+    const skidding = this.board && mode === "ski" && p.plough && !p.butt && p.speed > 1;
     this.skid += ((skidding ? 1 : 0) - this.skid) * k;
     const skiCharge = mode === "ski" && p.jumpCharge ? 0.45 + 0.55 * jumpLevel(p.jumpCharge.t) : 0;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : skiCharge) - this.tuckAmt) * k;
@@ -340,10 +339,8 @@ export class Avatar {
       else skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);
-      if (TRICK_GRABS_ENABLED) {
-        this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
-        if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
-      }
+      this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
+      if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 12;
     } else if (mode === "crashed") {

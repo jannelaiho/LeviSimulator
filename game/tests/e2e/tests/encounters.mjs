@@ -2,7 +2,7 @@
 // ask on the prompt line, E answers yes and the person replies, Hold E says no and changes no money, and walking
 // away ends an ask nobody answered.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, simWait, skipFlagOff } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, simWait } from "../lib.mjs";
 
 const LABELS = {
   photo: "Take their photo",
@@ -18,7 +18,6 @@ try {
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
-  if (!(await P.evaluate(() => !!window.__levi.encounters))) await skipFlagOff(browser, "encounters");
   const tp = (x, z, yaw = 0) =>
     P.evaluate(
       (a) => {

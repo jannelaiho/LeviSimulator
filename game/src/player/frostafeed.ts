@@ -10,7 +10,6 @@
  * overlay, render() fills the "feed" phone screen, teardown() when leaving it.
  * Only canvas captures of the game are ever posted (there is no file picker); the server checks JPEG + size.
  */
-import { FEED_COMMENTS_ENABLED } from "../flags";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -226,7 +225,7 @@ export class FrostaFeed {
   private want = 0;
   lastError = "";
   /** comments are built in (for tests: window.__levi.phone.feed.comments) */
-  readonly comments = FEED_COMMENTS_ENABLED;
+  readonly comments = true;
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
 
@@ -422,7 +421,7 @@ export class FrostaFeed {
         notify({ app: "feed", key: "feed.post", text: `${m[2].slice(0, 16)} posted a photo`, many: (n) => `${n} new photos on Frostagram`, item: m[1] });
       }
     } else if (m[0] === "c") {
-      if (FEED_COMMENTS_ENABLED) this.onComment(m);
+      this.onComment(m);
     } else if (m[0] === "l" && typeof m[1] === "number" && typeof m[3] === "number") {
       const likes = m[3];
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
@@ -641,7 +640,7 @@ export class FrostaFeed {
         else if (r.liked) stat({ k: "liked", id: p.id });
       } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
     };
-    if (FEED_COMMENTS_ENABLED) this.commentsUi(el, p);
+    this.commentsUi(el, p);
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;
     const gone = (text: string) => {
       this.view?.io.unobserve(img);

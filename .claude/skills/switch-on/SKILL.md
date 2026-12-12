@@ -78,3 +78,11 @@ git diff --stat HEAD~1       # one file
 - **What you did not verify:** devices not tried, multiplayer cases, the server half of a flag.
 - Release-note lines under **Features**, **Fixes**, **Technical improvements** or **Known issues**.
 - If the flag stays off: what concretely is missing.
+
+## 9. After the merge: file the flag's removal
+
+A flag that ships on is a kill switch only until the feature has proved itself, so it must not stay. Once the
+flip merges, file a Task with low priority (`tools/create_issue.sh`), unassigned: "Delete `<NAME>_ENABLED` and its
+off-path". Whoever picks it up deletes the flag, every branch that only ran with it off, any test that patched
+or skipped on it, its `flags` entry in `game/tests/e2e/covers.json`, and its `PREVIEW_FLAGS` entry, once the
+feature has been live for a day in a release with no reason to switch it off.

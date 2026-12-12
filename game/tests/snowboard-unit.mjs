@@ -1,8 +1,6 @@
 // Node unit checks for the rentable snowboard (src/sim/board.ts, src/sim/skiHire.ts, src/sim/skiStash.ts, the
-// rental counter in src/sim/commands.ts) and how a board handles against skis in src/sim/physics.ts, with
-// SNOWBOARD_ENABLED switched on for the bundle.
+// rental counter in src/sim/commands.ts) and how a board handles against skis in src/sim/physics.ts.
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
 
 const out = await build({
   stdin: {
@@ -22,17 +20,6 @@ const out = await build({
   platform: "neutral",
   write: false,
   logLevel: "silent",
-  plugins: [
-    {
-      name: "snowboard-on",
-      setup(b) {
-        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-          contents: readFileSync(a.path, "utf8").replace(/SNOWBOARD_ENABLED: boolean = false/, "SNOWBOARD_ENABLED: boolean = true"),
-          loader: "ts",
-        }));
-      },
-    },
-  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { step, newState, TICK, onBoard, skiHireMenu, deliveryQuote, applySkiHireCommand, venueMenu, driveOf } = M;

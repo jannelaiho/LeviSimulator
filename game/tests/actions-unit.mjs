@@ -138,6 +138,27 @@ try {
     latch.press("C", state, 31);
     latch.release("C", state);
     ok(log.join() === "wind,let go" && !latch.holding("C"), `the next press ends it and starts nothing new (${log.join()})`);
+    let over = false;
+    const spent = registerAction({
+      id: "test:spent",
+      key: "C",
+      priority: 200,
+      label: () => "Spent",
+      run: () => void log.push("spent tap"),
+      hold: () => void log.push("spent"),
+      release: () => void log.push("spent release"),
+      latches: () => !over,
+    });
+    log.length = 0;
+    wind();
+    latch.press("C", state, 35);
+    latch.tick(state, 35 + HOLD_S + 0.1);
+    latch.release("C", state);
+    over = true;
+    latch.press("C", state, 36);
+    latch.release("C", state);
+    spent();
+    ok(log.join() === "spent,spent release,spent tap", `a latched hold that ended by itself does not swallow the next press (${log.join()})`);
     log.length = 0;
     latch.press("Q", state, 40);
     latch.tick(state, 40 + HOLD_S + 0.1);

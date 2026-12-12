@@ -186,6 +186,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
+  let liftClock: number | null = null;
   const lifts = new Lifts(hf, features, glow, lightSources);
   const xcTracks = new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   root.add(xcTracks.group);
@@ -386,10 +387,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     liftPath: (lift) => lifts.path(lift),
     setTimeOfDay,
     buildDeferred: () => deferredMeshes.buildAll(),
+    setLiftClock(sec) {
+      liftClock = sec;
+    },
     update(dt, camera) {
       deferredMeshes.look(camera);
       sky.update(dt, camera);
-      lifts.update(dt);
+      lifts.update(dt, liftClock);
       pool.update(dt, camera);
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);

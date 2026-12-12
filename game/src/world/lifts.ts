@@ -108,6 +108,13 @@ function makeTurn(from: Line, fromEnd: boolean, to: Line, toEnd: boolean, bulgeX
   return { cx, cz, ax: (a.x - cx) / r, az: (a.z - cz) / r, bx: bulgeX, bz: bulgeZ, r, y0: a.y, y1: b.y, length: Math.PI * r };
 }
 
+/** Same start phase for every client: a lift's chairs must sit in the same places on every screen. */
+function idOffset(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10000) / 100;
+}
+
 interface LiftRuntime {
   data: LiftData;
   spec: LiftSpec;
@@ -567,7 +574,7 @@ export class Lifts {
         path,
         carrierStart: 0,
         carrierCount: 0,
-        offset: Math.random() * 100,
+        offset: idOffset(data.id),
         groups: look?.groups,
         tint: look?.bubble,
       };
@@ -823,8 +830,9 @@ export class Lifts {
     this.stationMat.emissiveIntensity = 0.06 * n;
   }
 
-  update(dt: number): void {
-    this.time += dt;
+  /** Online, `sharedSec` is the server clock in seconds and the chairs follow it; offline pass null. */
+  update(dt: number, sharedSec: number | null = null): void {
+    this.time = sharedSec ?? this.time + dt;
     for (const rt of this.lifts) {
       if (!rt.carrierCount || !rt.spec.carrier) continue;
       const im = this.carriers.get(rt.spec.carrier)!;

@@ -133,6 +133,8 @@ export interface World {
   /** Nearest lift BOTTOM station within maxDist metres, else null. */
   liftNear(x: number, z: number, maxDist: number): LiftData | null;
   liftPath(lift: LiftData): THREE.Vector3[];
+  /** server clock in seconds while online (chairs run on shared time), null offline */
+  setLiftClock(sec: number | null): void;
   /** Set lighting/sky for local time of day in hours (0-24). December polar night: sun never rises. */
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;

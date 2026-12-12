@@ -78,9 +78,7 @@ import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
 import { SnowballGlue } from "./snowball";
-import { ToursGlue } from "./tours";
 import { Guide } from "./guide";
-import { ReindeerRide } from "./player/reindeerRide";
 import { mountJoin } from "./events/join";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { EQUIP_ENABLED } from "./flags";
@@ -732,8 +730,8 @@ async function main(): Promise<void> {
                       ? "darts"
                       : "arm"
                   : null,
-          ride: !!ride.riding,
-          tour: tours.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
+          ride: !!host.get("ride").riding,
+          tour: host.get("tours").riding ? (host.get("tours").active?.kind === "husky" ? "husky" : "seat") : null,
           derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
           conga: host.get("conga").active,
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
@@ -782,39 +780,6 @@ async function main(): Promise<void> {
     clockOffset: () => worldClock.debugOffsetMs,
   });
   host.provide("snowball", snowball);
-  const tours = new ToursGlue({
-    scene,
-    world,
-    npcs,
-    net,
-    events,
-    avatar,
-    camera,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    lastShot: () => phone.lastShot,
-    closePhone: () => phone.close(),
-    choice,
-  });
-  phone.toursApp = tours.phoneApp();
-  host.provide("tours", tours);
-  const ride = new ReindeerRide({
-    scene,
-    world,
-    npcs,
-    net,
-    avatar,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () => !!tours.riding || host.get("conga").active || !!state.shotski?.run || !!host.get("minigames").current,
-    tours,
-    print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz),
-  });
-  crime.guns.busy = () => !!ride.riding || ladderClimbing(state);
-  brawl.busy = () => !!ride.riding || ladderClimbing(state);
-  host.provide("ride", ride);
   const join = mountJoin({
     scene,
     world,
@@ -840,7 +805,7 @@ async function main(): Promise<void> {
     busy: () =>
       host.get("minigames").current || state.shotski?.run || host.get("conga").active || snowball.fight.joined
         ? "finish the game first"
-        : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
+        : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
           ? "hop off first"
           : null,
   });
@@ -849,7 +814,7 @@ async function main(): Promise<void> {
   map.hopBusy = () =>
     host.get("minigames").current || host.get("conga").active || snowball.fight.joined
       ? "finish the game first"
-      : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
+      : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
         ? "hop off first"
         : null;
   let achv: import("./achievements").Achievements | null = null;
@@ -899,8 +864,8 @@ async function main(): Promise<void> {
     closePhone: () => phone.close(),
     openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
     online: () => net.client.isOnline,
-    tourStart: (id) => tours.startOf(id),
-    tourDesk: () => tours.desk ?? null,
+    tourStart: (id) => host.get("tours").startOf(id),
+    tourDesk: () => host.get("tours").desk ?? null,
     ice: () => host.get("minigames").ice.hut,
     molkky: () => host.get("minigames").molkky.site,
     fightSpot: () => snowball.fight.spots[0] ?? null,
@@ -1180,15 +1145,15 @@ async function main(): Promise<void> {
         host.tick("steer", tickInfo);
         snowball.steer(input);
         crime.guns.steer(input);
-        tours.steer(state, input);
-        ride.steer(state, input);
+        host.get("tours").steer(state, input);
+        host.get("ride").steer(state, input);
         join.steer(input);
         if (brushHeld()) input.brush = true;
         host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
-        tours.tick(state, TICK);
+        host.get("tours").tick(state, TICK);
         events.step(state, TICK);
-        ride.tick(state, TICK);
+        host.get("ride").tick(state, TICK);
         join.tick(state, TICK);
         host.tick("afterStep", tickInfo);
         acc -= TICK;
@@ -1203,7 +1168,7 @@ async function main(): Promise<void> {
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);
       // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
-      if (n > 0 && !ride.riding && !join.busy && !climbBusy(state)) {
+      if (n > 0 && !host.get("ride").riding && !join.busy && !climbBusy(state)) {
         const shoved = npcs.pushPlayer(
           p,
           n * TICK,
@@ -1283,8 +1248,6 @@ async function main(): Promise<void> {
       avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0;
     }
     host.frame("pose", frameInfo);
-    tours.pose(avatar.root, pos);
-    ride.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state);
     avatar.board = onBoard(state);
@@ -1303,7 +1266,18 @@ async function main(): Promise<void> {
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);
     socialX?.update(dt, state, paused || !playing);
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked))
-      rig.update(pos.x, pos.y + (ride.camLift() ?? 0) + (join.camLift() ?? 0), pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
+      rig.update(
+        pos.x,
+        pos.y + (host.get("ride").camLift() ?? 0) + (join.camLift() ?? 0),
+        pos.z,
+        p,
+        mouse,
+        dt,
+        clock,
+        state.stats.intox,
+        world.heightAt,
+        camBlocked,
+      );
 
     weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k));
     const skyHour = worldClock.skyHour(hourOfDay(state), dt);
@@ -1344,7 +1318,7 @@ async function main(): Promise<void> {
     }
     markerCtx.hide =
       markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
-    tours.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
+    host.get("tours").update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
     guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join.update(paused || !playing ? 0 : dt, state);
@@ -1413,8 +1387,6 @@ async function main(): Promise<void> {
           phone,
           social,
           shotski,
-          tours,
-          ride,
           skiHire,
           choice,
           timeScale(k: number) {

@@ -90,6 +90,7 @@
       "covers": [
         "game/src/controlHints/",
         "game/src/tours/index.ts",
+        "game/src/tours/tours.feature.ts",
         "game/src/npc/equipment.ts",
         "game/src/npc/anim.ts",
         "game/src/npc/rig.ts",
@@ -141,6 +142,7 @@
       "script": "ride-basic.mjs",
       "covers": [
         "game/src/player/reindeerRide.ts",
+        "game/src/player/reindeerRide.feature.ts",
         "game/src/player/reindeerRidePose.ts",
         "game/src/player/ridePose.ts",
         "game/src/player/rideNow.ts",
@@ -154,19 +156,26 @@
     },
     "ride-smart": {
       "script": "ride-smart.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
+      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
     },
     "ride-ends": {
       "script": "ride-ends.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/rideNow.ts", "game/src/sim/brawl.ts", "game/src/sim/ice.ts", "game/src/sim/impacts.ts"]
+      "covers": [
+        "game/src/player/reindeerRide.ts",
+        "game/src/player/reindeerRide.feature.ts",
+        "game/src/player/rideNow.ts",
+        "game/src/sim/brawl.ts",
+        "game/src/sim/ice.ts",
+        "game/src/sim/impacts.ts"
+      ]
     },
     "ride-herds": {
       "script": "ride-herds.mjs",
-      "covers": ["game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts", "game/src/player/reindeerRide.ts"]
+      "covers": ["game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts", "game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts"]
     },
     "ridetch": {
       "script": "ride-touch.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"]
+      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"]
     },
     "sweepfix": {
       "script": "sweepfix.mjs",
@@ -545,6 +554,7 @@
         "game/src/player/builtinActions.ts",
         "game/src/guide/index.ts",
         "game/src/tours/index.ts",
+        "game/src/tours/tours.feature.ts",
         "game/src/season/mount.ts",
         "game/src/minigames/iceFishing.ts"
       ]

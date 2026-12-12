@@ -4,6 +4,7 @@
  */
 
 import { EVENT_KEYS } from "../src/telemetry/engage.ts";
+import type { ErrReport } from "../src/telemetry/errors.ts";
 
 export const LEN_EDGES_MIN = [1, 5, 15, 30, 60, 120] as const;
 export const LEN_LABELS = ["<1m", "1–5m", "5–15m", "15–30m", "30–60m", "1–2h", "2h+"] as const;
@@ -103,4 +104,28 @@ export function applyReport(cur: Cur, r: Report, now: number): { hk: string; h: 
   mergeAgg(cur.h, { ...r.a, pk: 0, rep: 1 });
   cur.h.pk = Math.max(cur.h.pk, others + Math.max(on, Math.min(500, num(r.pk))));
   return done;
+}
+
+/** one row per Finnish day and report hash: count, last message, builds and device classes seen (capped maps) */
+const ERR_ROWS_PER_DAY = 100;
+
+export interface ErrRow {
+  k: string;
+  m: string;
+  n: number;
+  b: Record<string, number>;
+  d: Record<string, number>;
+}
+
+/** pure: add n reports of r to a day's rows (a full day drops new hashes, never grows) */
+export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
+  let row = rows[r.h];
+  if (!row) {
+    if (Object.keys(rows).length >= ERR_ROWS_PER_DAY) return;
+    row = rows[r.h] = { k: r.k, m: r.m, n: 0, b: {}, d: {} };
+  }
+  row.n += n;
+  row.m = r.m;
+  bump(row.b, r.b, n, 4);
+  bump(row.d, r.d, n, 4);
 }

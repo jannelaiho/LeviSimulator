@@ -18,6 +18,8 @@
  */
 import {
   emptyAgg,
+  addErr,
+  type ErrRow,
   bump,
   MAP_CAP,
   lenBucket,
@@ -36,6 +38,7 @@ import {
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
 import { parseEvents } from "../src/telemetry/engage";
+import { parseErrors, type ErrReport } from "../src/telemetry/errors";
 import STATS_PAGE from "./stats.html";
 
 export const STATS_ROOM = "~stats";
@@ -247,6 +250,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     hours: hours.sort((a, b) => a.t - b.t),
     days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
     lenLabels: LEN_LABELS,
+    errors: await errTop(storage),
   });
 }
 
@@ -270,37 +274,139 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
 }
 
 /**
- * POST /api/ev {"e":[names]}: the client's anonymous first-step and return counters (src/telemetry/engage.ts). Only
- * fixed names are kept, so the body can't carry anything else. Anyone can call it, so a request never costs a ledger
- * write of its own: names are added up in this isolate and flushed as ONE report at most every EV_FLUSH_MS (the same
- * "pending delta" idea as StatsPend), which bounds the cost whatever is sent. They join the ledger under the
- * report room "~ev", which holds no players and which no player can pick (cleanRoom never makes a "~" name).
- * What waits in an isolate that is then evicted is lost; these are counters, not records. Always answers 204 so the
- * page never sees a difference when stats are off.
+ * POST /api/ev: the client's anonymous counters, either {"e":[names]} (first steps and returns, src/telemetry/engage.ts)
+ * or {"x":[reports]} (client errors, src/telemetry/errors.ts). Only fixed names and re-cleaned short reports are
+ * kept. Anyone can call it, so a request never costs a ledger write of its own: it is added up in this isolate and
+ * flushed as ONE ledger call EV_FLUSH_MS later (a waitUntil timer, so a quiet spell doesn't strand the last events),
+ * which bounds the cost whatever is sent. Each client address gets EV_PER_MIN requests a minute, counted in memory
+ * only and never stored. Event names join the ledger under the report room "~ev", which holds no players and which
+ * no player can pick (cleanRoom never makes a "~" name). Always answers 204 so the page never sees a difference when
+ * stats are off.
  */
-const EV_FLUSH_MS = 30_000;
-const EV_BODY_MAX = 512;
+const EV_FLUSH_MS = 15_000;
+const EV_BODY_MAX = 1024;
+const EV_PER_MIN = 20;
+const EV_ERR_KEYS = 40;
 let evPend: Record<string, number> = {};
-let evLast = 0;
+let evErr = new Map<string, ErrReport & { n: number }>();
+let evTimer = false;
+let evRate = new Map<string, { t: number; n: number }>();
 
-export async function statsEvent(req: Request, env: StatsEnv): Promise<Response> {
+/** the body as text, or null when it is larger than EV_BODY_MAX (read with a cap, never whole) */
+async function readCapped(req: Request): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > EV_BODY_MAX || !req.body) return null;
+  const rd = req.body.getReader();
+  const dec = new TextDecoder();
+  let out = "";
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) return out + dec.decode();
+    n += value.byteLength;
+    if (n > EV_BODY_MAX) {
+      void rd.cancel().catch(() => {});
+      return null;
+    }
+    out += dec.decode(value, { stream: true });
+  }
+}
+
+function overRate(ip: string, now: number): boolean {
+  if (evRate.size > 2000) evRate = new Map();
+  const r = evRate.get(ip);
+  if (!r || now - r.t >= 60_000) {
+    evRate.set(ip, { t: now, n: 1 });
+    return false;
+  }
+  return ++r.n > EV_PER_MIN;
+}
+
+async function flushEv(env: StatsEnv): Promise<void> {
+  const f = evPend;
+  const errs = [...evErr.values()];
+  evPend = {};
+  evErr = new Map();
+  evTimer = false;
+  const ledger = env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM));
+  const post = async (path: string, body: unknown): Promise<void> => {
+    const res = await ledger.fetch(`https://stats${path}`, { method: "POST", body: JSON.stringify(body) });
+    void res.body?.cancel().catch(() => {});
+  };
+  try {
+    if (Object.keys(f).length) await post("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f } } satisfies Report);
+    if (errs.length) await post("/stats-err", { errs });
+  } catch {
+    /* counters never matter to play */
+  }
+}
+
+export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionContext): Promise<Response> {
   const done = new Response(null, { status: 204 });
   if (!env.STATS_KEY || req.method !== "POST") return done;
   try {
-    const text = await req.text();
-    if (text.length > EV_BODY_MAX) return done;
-    for (const k of parseEvents(JSON.parse(text))) evPend[k] = (evPend[k] ?? 0) + 1;
-    const now = Date.now();
-    if (now - evLast < EV_FLUSH_MS || !Object.keys(evPend).length) return done;
-    const r: Report = { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f: evPend } };
-    evPend = {};
-    evLast = now;
-    const res = await env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM)).fetch("https://stats/stats-add", { method: "POST", body: JSON.stringify(r) });
-    void res.body?.cancel().catch(() => {});
+    if (overRate(req.headers.get("cf-connecting-ip") ?? "?", Date.now())) return done;
+    const text = await readCapped(req);
+    if (text === null) return done;
+    const body = JSON.parse(text);
+    for (const k of parseEvents(body)) evPend[k] = (evPend[k] ?? 0) + 1;
+    for (const r of parseErrors(body)) {
+      const key = `${r.h}|${r.b}|${r.d}`;
+      const e = evErr.get(key);
+      if (e) e.n++;
+      else if (evErr.size < EV_ERR_KEYS) evErr.set(key, { ...r, n: 1 });
+    }
+    if (!evTimer && (Object.keys(evPend).length || evErr.size)) {
+      evTimer = true;
+      ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
+    }
   } catch {
     /* counters never matter to play */
   }
   return done;
+}
+
+const E = "e:";
+const ERR_DAYS_KEEP = 14;
+const ERR_TOP = 25;
+
+export async function statsErrAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
+  let list: unknown[];
+  try {
+    const j = (await req.json()) as { errs?: unknown };
+    list = Array.isArray(j.errs) ? j.errs.slice(0, 64) : [];
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const key = E + dayKey(Date.now());
+  const rows = (await storage.get<Record<string, ErrRow>>(key)) ?? {};
+  for (const e of list) {
+    const r = parseErrors({ x: [e] })[0];
+    const n = Math.min(1000, Math.max(1, Math.floor(Number((e as { n?: unknown })?.n)) || 1));
+    if (r) addErr(rows, r, n);
+  }
+  await storage.put(key, rows);
+  const old = [...(await storage.list({ prefix: E, end: E + dayKey(Date.now() - ERR_DAYS_KEEP * 86_400_000), limit: 64 })).keys()];
+  if (old.length) await storage.delete(old);
+  return new Response(null, { status: 204 });
+}
+
+/** top errors over the kept days (the last 7 for the total), each with today's count */
+export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> {
+  const today = E + dayKey(Date.now());
+  const since = E + dayKey(Date.now() - 6 * 86_400_000);
+  const all = new Map<string, ErrRow & { h: string; today: number }>();
+  for (const [k, rows] of await storage.list<Record<string, ErrRow>>({ prefix: E, start: since })) {
+    for (const [h, r] of Object.entries(rows)) {
+      const a = all.get(h) ?? { ...r, h, n: 0, b: {}, d: {}, today: 0 };
+      a.n += r.n;
+      a.m = r.m;
+      if (k === today) a.today += r.n;
+      for (const [x, v] of Object.entries(r.b)) bump(a.b, x, v, 4);
+      for (const [x, v] of Object.entries(r.d)) bump(a.d, x, v, 4);
+      all.set(h, a);
+    }
+  }
+  return [...all.values()].sort((x, y) => y.n - x.n).slice(0, ERR_TOP);
 }
 
 const BASE_HEADERS: Record<string, string> = {

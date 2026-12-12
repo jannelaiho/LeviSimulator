@@ -57,7 +57,9 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/      longest first
 # (order: the measured times of the 2026-12-06 runs; longest first, so the pool ends evenly)
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
-grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
+# the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
+ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
+grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
 sledhill-flow  low  sledhill-flow.mjs
 sledhill-run   low  sledhill-run.mjs
 sledhill-tube  low  sledhill-tube.mjs
@@ -135,7 +137,7 @@ walkers        low  walkers.mjs
 typing         low  typing.mjs
 legend         low  legend.mjs
 JOBS
-[ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY:-.*}" >&2; exit 1; }
+[ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
 echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers, output in $E2E_OUT"

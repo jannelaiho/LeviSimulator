@@ -144,9 +144,12 @@ export default defineFeature("gameMenu", {
       const lost = wasLocked && !locked;
       wasLocked = locked;
       if (!lost) return;
-      const now = performance.now();
-      const leftWindow = document.hidden || !document.hasFocus() || now - blurAt < 1000;
-      if (now - ctx.controls.unlockAskedAt > 1000 && now - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) show();
+      const lostAt = performance.now();
+      // the window's blur can arrive just after the capture is released, so decide a moment later
+      setTimeout(() => {
+        const leftWindow = document.hidden || !document.hasFocus() || blurAt > lostAt - 1000;
+        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) show();
+      }, 150);
     });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });
     ctx.onDispose(() => (close(), root.remove(), style.remove()));

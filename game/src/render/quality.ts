@@ -2,6 +2,7 @@
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/audioSettings";
 import { stylePrefs } from "./style";
+import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
 
 export type Tier = "low" | "medium" | "high";
 export type TierSetting = Tier | "auto";
@@ -154,7 +155,7 @@ export function mountQualitySetting(): void {
   sel.addEventListener("change", () => quality.set(sel.value as TierSetting));
   quality.onChange(() => ((sel.options[0] as HTMLOptionElement).textContent = label()));
   l.append(sel);
-  box.prepend(l);
+  box.prepend(l, frameRateSetting());
   addSettingToggle(
     "Outlines",
     () => stylePrefs.outlines,
@@ -165,6 +166,24 @@ export function mountQualitySetting(): void {
     () => stylePrefs.lighting,
     (on) => stylePrefs.set("lighting", on),
   );
+}
+
+function frameRateSetting(): HTMLLabelElement {
+  const l = document.createElement("label");
+  l.className = "gfx-fps";
+  l.textContent = "Frame rate";
+  const sel = document.createElement("select");
+  sel.style.cssText = "background:#16233a;color:#e8f1ff;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 4px;font:inherit";
+  for (const v of FPS_CHOICES) {
+    const o = document.createElement("option");
+    o.value = String(v);
+    o.textContent = v === 0 ? "Screen rate" : `${v} fps`;
+    sel.append(o);
+  }
+  sel.value = String(frameCap.fps);
+  sel.addEventListener("change", () => frameCap.set(Number(sel.value) as FpsChoice));
+  l.append(sel);
+  return l;
 }
 
 /**

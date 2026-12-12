@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose } from "../npc/anim";
+import { QUIET_FPS } from "../render/frameCap";
 
 export class LookPreview {
   canvas!: HTMLCanvasElement;
@@ -103,6 +104,8 @@ export class LookPreview {
     let last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
+      // a turning figure needs no more than the quiet rate, and the title world draws behind it
+      if (now - last < 1000 / QUIET_FPS - 4) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       this.t += dt;

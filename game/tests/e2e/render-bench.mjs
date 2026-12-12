@@ -36,7 +36,8 @@ const res = { label, tier, phone };
 const consoleLines = [];
 try {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });
-  await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
+  // no frame cap, so a frame's time is its work
+  await ctx.addInitScript((t) => (localStorage.setItem("levisim.gfx", t), localStorage.setItem("levisim.fps", "0")), tier);
   const page = watchErrors(await ctx.newPage());
   page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));

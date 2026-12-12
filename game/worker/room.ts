@@ -94,7 +94,9 @@ import {
   PARK_RATE,
   PK,
   FX_NPCS,
+  NPC_MSG_MAX,
   NPC_RANGE_CM,
+  NPC_RELAY_CM,
   NPC_RATE,
   validNpcEntries,
   INVITE_ALL_MS,
@@ -354,7 +356,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) {
+    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",')) && !(msg.length <= NPC_MSG_MAX && msg.startsWith('["l",'))) {
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -698,7 +700,11 @@ export class Room extends DurableObject<Env> {
         if (!list) return this.strike(ws, c, 2);
         if (!list.length && m.length > 1) return;
         const out = ["L", c.a.id, now, ...list];
-        for (const [w2, o] of this.conns) if (o !== c && o.a.id && !o.a.w && (o.a.fx ?? 0) & FX_NPCS) this.send(w2, out);
+        // only players who could see these NPCs; a player with no state yet hears the next one
+        for (const [w2, o] of this.conns) {
+          const b = o.a.s;
+          if (o !== c && o.a.id && !o.a.w && (o.a.fx ?? 0) & FX_NPCS && b && a && Math.hypot(a[0] - b[0], a[2] - b[2]) <= NPC_RELAY_CM) this.send(w2, out);
+        }
         return;
       }
       case "a":

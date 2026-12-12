@@ -110,6 +110,8 @@ const BLACK = C("#121316"),
 export class Pedestrians {
   readonly net: RoadNet;
   private peds: Ped[] = [];
+  /** src/npcshare: another player runs the crowd at (x, z), so no walker of mine spawns or stays there unseen */
+  suppress: ((x: number, z: number) => boolean) | null = null;
   private segW: Float32Array;
   private venueCur: (Cursor | null)[];
   private near: number[] = [];
@@ -384,6 +386,7 @@ export class Pedestrians {
       if (d < SPAWN_R && d > 12 && this.doorOk(c, vs[vi].door[0], vs[vi].door[1])) placed = this.fromDoor(p, c, vi);
     }
     if (!placed && !this.spawnOnRoad(p, c, !initial)) return;
+    if (this.suppress?.(p.x, p.z)) return;
     p.y = this.world.heightAt(p.x, p.z);
     p.yaw = r.next() * 6.28;
     p.active = true;
@@ -536,7 +539,11 @@ export class Pedestrians {
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
       const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ));
-      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st && unseen(c, p.x, p.y, p.z))) {
+      const ceded = !special && p.leader === null && !p.fight && !p.st && !!this.suppress?.(p.x, p.z);
+      if (
+        dKeep > DESPAWN_R ||
+        ((ceded || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st)) && unseen(c, p.x, p.y, p.z))
+      ) {
         this.deactivate(p);
         active = this.activeCount;
         continue;
@@ -1462,6 +1469,79 @@ export class Pedestrians {
     p.active = true;
     return p;
   }
+  /** src/npcshare: each walker another player could be shown (not seated, not in a fight, not following the player) */
+  shareable(fn: (p: Ped) => void): void {
+    for (const p of this.peds) if (p.active && !p.st && !p.stUp && !p.fight && !p.conga && !p.guide && !p.trail) fn(p);
+  }
+
+  /** src/npcshare: a walker another player showed me becomes mine, walking on along the pavement where it stands */
+  adopt(x: number, z: number, yaw: number, look: Look): Ped | null {
+    const c = this.lastCtx;
+    const p = this.free();
+    if (!c || !p) return null;
+    this.base(p);
+    p.kind = "person";
+    p.role = "tourist";
+    p.sled = false;
+    p.carry = false;
+    p.drunk = 0;
+    p.conga = false;
+    p.guide = false;
+    p.trailD = 0;
+    p.trail = null;
+    p.look = look;
+    p.h = 1.95 * look.scale;
+    p.speed = this.rng.range(1.15, 1.5);
+    p.x = x;
+    p.z = z;
+    p.y = this.world.heightAt(x, z);
+    p.yaw = yaw;
+    const cur = this.net.nearest(x, z, 40);
+    if (cur) {
+      this.net.sample(cur, tmp);
+      // walk on the way it was facing
+      if (tmp[2] * -Math.sin(yaw) + tmp[3] * -Math.cos(yaw) < 0) {
+        const t = this.net.segLen(cur) - cur.t;
+        cur.i += cur.dir;
+        cur.dir = -cur.dir as 1 | -1;
+        cur.t = Math.max(0, t);
+      }
+      p.cur = cur;
+      p.mode = 0;
+    } else {
+      p.mode = 1;
+      p.tx = x;
+      p.tz = z;
+    }
+    p.moving = 0;
+    p.active = true;
+    return p;
+  }
+
+  /** src/npcshare: another player took this walker over; the ones following it walk on by themselves */
+  handOff(p: Ped): void {
+    for (const q of this.peds)
+      if (q.active && q.leader === p) {
+        q.leader = null;
+        const cur = this.net.nearest(q.x, q.z, 40);
+        if (cur) {
+          q.cur = cur;
+          q.mode = 0;
+        } else {
+          q.mode = 1;
+          q.tx = q.x;
+          q.tz = q.z;
+        }
+      }
+    if (p.friends) {
+      const i = p.friends.indexOf(p);
+      if (i >= 0) p.friends.splice(i, 1);
+    }
+    p.friends = null;
+    p.active = false;
+    p.fight = null;
+  }
+
   nearestWalker(x: number, z: number): Ped | null {
     let best: Ped | null = null,
       bd = Number.POSITIVE_INFINITY;

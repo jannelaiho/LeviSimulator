@@ -151,7 +151,9 @@ export const FX_ROBBERY = 4;
 export const FX_WATCH_CHAT = 8;
 /** the server relays NPC poses ("l" / "L"): a client sends them only to a server that announced this, which relays them only to clients that did */
 export const FX_NPCS = 16;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS;
+/** the server takes the larger "l" (NPC_ENTRIES_MAX entries in up to NPC_MSG_MAX bytes) and the van kind; an older one strikes them */
+export const FX_CROWD = 32;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
@@ -718,19 +720,28 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
 /**
  * Village NPCs shared between players (src/npcshare). Each client runs its own crowd; the player an NPC is
  * involved with (a fight, an arrest, a moose near them) owns it and sends its pose, and other players draw a copy.
- * Client -> server ["l", entry, …], at most NPC_ENTRIES entries, NPC_RATE messages a second; with no entries it
+ * Client -> server ["l", entry, …], at most NPC_ENTRIES entries (NPC_ENTRIES_MAX with FX_CROWD), NPC_RATE messages a second; with no entries it
  * says "I share NPCs" (sent every few seconds), which tells a player near me that I keep the area's animals. An entry is
  *   [slot, kind, x, y, z, yaw, speed, flags, ...look]
  * slot 0..255 is the owner's handle for that NPC while it is sent, kind an NPC_KIND, x/y/z cm (near the sender:
  * NPC_RANGE_CM), yaw 0..4095, speed cm/s, flags as in WireState for people (down, swing and move bits) or the
  * kind's own state code, and the look (0 or NPC_LOOK_LEN ints) when the receiver may not have it yet.
+ * With FX_CROWD: a van's flags are its state (0 arriving, 1 parked, 2 leaving); a walker is a villager of the
+ * sender's crowd, shown to the players who cede that area to the sender; and a take entry
+ *   [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]
+ * says the sender has taken over owner's walker in ownerSlot (it hit it, or ran it over) and sends it as newSlot now.
  */
-export const NPC_KIND = { person: 0, officer: 1, moose: 2 } as const;
-export const NPC_KINDS = 3;
+export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5 } as const;
+export const NPC_KINDS = 6;
+/** entries a server without FX_CROWD takes in one "l"; one with it takes NPC_ENTRIES_MAX in up to NPC_MSG_MAX bytes */
 export const NPC_ENTRIES = 4;
+export const NPC_ENTRIES_MAX = 16;
+export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
+/** the server relays an "l" only to players within this of its sender */
+export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],
   [0, NPC_KINDS - 1],
@@ -746,7 +757,7 @@ export const NPC_HEAD_LEN = NPC_HEAD.length;
 /** Validate the entries of an "l" message (from index `from`). Null if any is malformed; entries where `near` is false are dropped. */
 export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number) => boolean): number[][] | null {
   const n = a.length - from;
-  if (n < 0 || n > NPC_ENTRIES) return null;
+  if (n < 0 || n > NPC_ENTRIES_MAX) return null;
   const out: number[][] = [];
   for (let i = from; i < a.length; i++) {
     const e = a[i];

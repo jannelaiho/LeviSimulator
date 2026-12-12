@@ -17,6 +17,7 @@ import {
   mmToClock,
   raceOrder,
   REINDEER,
+  HERD_REACH,
   REINDEER_ODDS,
   sculptureWinner,
   seedDay,
@@ -194,6 +195,19 @@ export function entourageAt(P: Places, h: Happening, now: number, i: number, out
   return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start) - lag, i, out);
 }
 
+/** Reindeer i of the herd: strolls the main road past the bus stop, the leader first, strays swaying either side. */
+export function herdAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
+  const t = clamp((now - h.start) / (h.end - h.start), 0, 1);
+  const s = P.bus.stop - HERD_REACH + 2 * HERD_REACH * t - i * 3.5;
+  P.bus.path.at(s, out);
+  const dx = out[2],
+    dz = out[3];
+  const sway = Math.sin(i * 2.3 + now * 0.2) * 1.6;
+  out[0] -= dz * sway;
+  out[1] += dx * sway;
+  return out;
+}
+
 export const STAR_FAR = -1,
   STAR_AWAY = 0,
   STAR_COMING = 1,
@@ -209,6 +223,9 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
     case "celeb":
       entourageAt(P, h, now, 0, o6);
       for (let k = 0; k < 4; k++) out[k] = o6[k];
+      return out;
+    case "herd":
+      herdAt(P, h, now, 0, out);
       return out;
     case "torch":
       P.torch.path.at(torchS(P, h, now), out);

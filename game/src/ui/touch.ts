@@ -13,7 +13,6 @@
  *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
-import { EQUIP_ENABLED } from "../flags";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
@@ -31,10 +30,9 @@ export interface TouchCtx {
   game: null | "game" | "karaoke";
   e: string;
   q: string;
-  /** the C prompt (skis on / off, butt-slide) with EQUIP_ENABLED; "" otherwise */
+  /** the C prompt (skis on / off, butt-slide) */
   c?: string;
   gun: boolean;
-  throw?: boolean;
   mode: string;
   shotski?: boolean;
   xc?: boolean;
@@ -134,7 +132,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b .t{overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
 .tc .hide{display:none!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
-.tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* equipped controls: skis pill, left of the USE plate */
+.tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* skis pill, left of the USE plate */
 /* E: a fixed-size plate (icon · what it does · "hold: …"); Q is the round HANDS button */
 .tc .b.tc-e{justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
 .tc .b.tc-e.dn{background:var(--paper)}
@@ -256,7 +254,6 @@ export class TouchControls {
   private wordsT = 0;
   private jumpLabel = "Jump";
   private gBtn: HTMLDivElement;
-  private tBtn: HTMLDivElement;
   private jumpBtn: HTMLDivElement;
   private fBtn: HTMLDivElement;
   private cBtn: HTMLDivElement;
@@ -312,10 +309,9 @@ export class TouchControls {
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
-    // equipped controls: skis on C get their own pill, shown only where C does something
+    // skis on C get their own pill, shown only where C does something
     this.cBtn = this.button(this.act, "tc-c", "Skis", "KeyC", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
-    this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
     this.eBtn.innerHTML = `<span class="ic"></span><span class="tx"><span class="t"></span><span class="h"></span></span><i class="ring"></i>`;
     this.hBtn = div("b tc-h round", this.act);
@@ -456,10 +452,9 @@ export class TouchControls {
       const foot = c.mode === "walk" || c.mode === "inside";
       show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
-      // equipped controls: HANDS throws (hold) and punches (tap with empty hands); HIT stays only for a punch in a
+      // HANDS throws (hold) and punches (tap with empty hands); HIT stays only for a punch in a
       // fight while something is in hand
-      show(this.tBtn, !EQUIP_ENABLED && !!c.throw && !c.gun);
-      show(this.fBtn, EQUIP_ENABLED ? foot && !!c.fighting && !c.gun && equipShown.icon !== "hand" : foot || c.gun);
+      show(this.fBtn, foot && !!c.fighting && !c.gun && equipShown.icon !== "hand");
       const cp = c.c ?? "";
       if (cp !== this.cSig) {
         const { label, hold } = parsePrompt(cp);
@@ -468,7 +463,7 @@ export class TouchControls {
         this.cLower = label.toLowerCase();
         this.cHold = hold;
       }
-      const skis = EQUIP_ENABLED ? this.cLabel : "";
+      const skis = this.cLabel;
       // the arc layout drops the skis button while E already offers the same thing
       // (only when C has no hold of its own, which would then have no touch route)
       const eSame = !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
@@ -630,9 +625,9 @@ export class TouchControls {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
     const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    // equipped controls: the button shows the hotbar's icon (equip/hotbar.feature.ts); empty hands keep the old
+    // the button shows the hotbar's icon (equip/hotbar.feature.ts); empty hands keep the old
     // hand / skis icon, and the wheel keeps the horn
-    const eqIcon = EQUIP_ENABLED && !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
+    const eqIcon = !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
     show(this.itemsBtn, !drive && c.mode !== "crashed");
     const sig = `${vis}|${hand}|${eqIcon}|${label}`;
@@ -654,9 +649,9 @@ export class TouchControls {
         if (this.press || this.qHeld >= 0) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
-        // equipped controls: HANDS is Q. A drag in the first moments opens the wheel; after that Q goes down, so
+        // HANDS is Q. A drag in the first moments opens the wheel; after that Q goes down, so
         // holding charges a throw (a haymaker with empty hands) and a drag no longer opens the wheel
-        const equipQ = EQUIP_ENABLED && page === "equip";
+        const equipQ = page === "equip";
         this.press = {
           id: t.identifier,
           x0: t.clientX,
@@ -703,7 +698,7 @@ export class TouchControls {
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
-        if (page === "equip" && (EQUIP_ENABLED || parsePrompt(this.c.q).label)) tapKey("KeyQ");
+        if (page === "equip") tapKey("KeyQ");
         else this.openOne(page, b, -1, true);
         return;
       }

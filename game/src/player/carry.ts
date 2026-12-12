@@ -4,8 +4,7 @@
  * and the old X / Z key aliases (the Q / E actions live in src/player/builtinActions.ts).
  */
 import * as THREE from "three";
-import type { Command, GroundItem, SimState } from "../sim";
-import { ladderClimbing } from "../sim/climb";
+import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import { HIP_H } from "../npc/rig";
 import { audio } from "../audio";
@@ -118,19 +117,6 @@ export class CarryView {
     this.flyer = this.drinkMesh("beer", 0, 1);
     this.flyer.visible = false;
     this.group.add(this.flyer);
-  }
-
-  onKey(code: string, shift: boolean, s: SimState, commands: Command[], menuOpen: boolean): boolean {
-    if (s.blackout || ladderClimbing(s)) return false;
-    if (code === "KeyX") {
-      commands.push({ type: "carry", cmd: { a: "use", smoke: shift } });
-      return true;
-    }
-    if (code === "KeyZ" && !menuOpen) {
-      commands.push({ type: "carry", cmd: { a: "drop" } });
-      return true;
-    }
-    return false;
   }
 
   update(s: SimState, dt: number, time: number): void {

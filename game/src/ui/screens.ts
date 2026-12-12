@@ -1,5 +1,4 @@
 /** Loading screen, title screen and help overlay. */
-import { EQUIP_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -79,17 +78,11 @@ export class HelpScreen {
   constructor(parent: HTMLElement) {
     // Only the keys you need before the prompt can help: everything contextual (riding, technique, minigames)
     // is explained by the prompt when it applies. Don't add contextual rows.
-    const rules: [string, string, string][] = EQUIP_ENABLED
-      ? [
-          ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
-          ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
-          ["C", "Your skis", "On and off. Hold to stash them. Shift+C to butt-slide."],
-        ]
-      : [
-          ["E", "The world", "Talk, sit, open, ride. Hold to grab, dig or pick up."],
-          ["Q", "Drink and skis", "Drink, smoke, skis on and off. Hold to put things down."],
-          ["R", "Throw", "Hold to throw what you carry. With a gun: reload."],
-        ];
+    const rules: [string, string, string][] = [
+      ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
+      ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
+      ["C", "Your skis", "On and off. Hold to stash them. Shift+C to butt-slide."],
+    ];
     const rows: [string, string][] = [
       ["W A S D", "Move, Shift to run"],
       ["Space", "Jump, hold for higher"],

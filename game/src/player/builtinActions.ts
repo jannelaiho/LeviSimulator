@@ -4,12 +4,12 @@
  *
  *   E: walkable interiors · get out of a vehicle · pick up · vehicles / skis / hop in (hold: brush / dig) ·
  *      join a happening · talk · venue doors · lifts · lift ticket booths
- *   Q: at the wheel: horn (hold: max wipers) · drink / cigarette in hand (hold: put it down) ·
- *      skis on / off, butt-slide, get up (hold, empty hands: light a cigarette, else put the skis down)
+ *   Q: at the wheel: horn (hold: max wipers)
+ *   C: skis on / off, butt-slide, get up (hold: stash them)
  */
 import { buttSlope } from "../sim/commands";
 import { liftClosedReason, liftGateNote } from "../weather/runtime";
-import { reachable, groundLabel, drinkName, type Command, type SimState } from "../sim";
+import { reachable, groundLabel, type Command, type SimState } from "../sim";
 import type { LiftData, World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { DriveSystem } from "../drive";
@@ -22,7 +22,6 @@ import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
 import { stashCommand, stashLabel } from "./skiStash";
 import { DOOR_REACH } from "./reach";
-import { EQUIP_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook";
 import { onBoard } from "../sim/board";
 
@@ -210,55 +209,15 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     hold: () => {},
   });
 
-  let nextDrag = false;
-  const handsUse = (s: SimState): "sip" | "drag" | "glass" | null => {
-    const c = s.carry;
-    if (!c || s.player.mode === "drive" || s.player.mode === "crashed") return null;
-    const sip = !!c.hand && c.hand.sips > 0;
-    if (sip && c.smoke) return nextDrag ? "drag" : "sip";
-    if (sip) return "sip";
-    if (c.smoke) return "drag";
-    return c.hand ? "glass" : null;
-  };
-  // with EQUIP_ENABLED, useItem.feature.ts owns Q for whatever is in the hands
-  if (!EQUIP_ENABLED)
-    registerAction({
-      id: "hands",
-      key: "Q",
-      priority: PRIORITY.hands,
-      where: "both",
-      label: (s) => {
-        const u = handsUse(s);
-        const c = s.carry!;
-        if (u === "sip") return `Sip your ${drinkName(c.hand!.item)} (${c.hand!.sips}/${c.hand!.total})`;
-        if (u === "drag") return `Drag (${c.smoke!.drags} left)`;
-        if (u === "glass") return "Put the empty glass down";
-        return null;
-      },
-      run: (s, c) => {
-        const u = handsUse(s);
-        if (!u) return false;
-        if (u === "glass") c.push({ type: "carry", cmd: { a: "drop", put: true } });
-        else c.push({ type: "carry", cmd: { a: "use", smoke: u === "drag" } });
-        if (s.carry?.hand && s.carry.smoke) nextDrag = u === "sip";
-      },
-      holdLabel: (s) => {
-        const c = s.carry;
-        if (!c || (!c.hand && !c.smoke) || s.player.mode === "drive" || s.player.mode === "lift") return null;
-        return c.hand ? (c.hand.sips ? `put the ${drinkName(c.hand.item)} down` : null) : "stub it out";
-      },
-      hold: (s, c) => void c.push({ type: "carry", cmd: { a: "drop", put: true } }),
-    });
-
   registerAction({
     id: "skis",
-    key: EQUIP_ENABLED ? "C" : "Q",
+    key: "C",
     priority: PRIORITY.skis,
     label: (s) => {
       const p = s.player;
       const board = onBoard(s);
-      // equipped controls: on a sled the hill's own Q / E handle getting off (with its bail-out at speed)
-      if (EQUIP_ENABLED && sledSim.riding) return null;
+      // on a sled the hill's own Q / E handle getting off (with its bail-out at speed)
+      if (sledSim.riding) return null;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
       if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : "";
@@ -270,16 +229,13 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       if (p.butt || (p.mode === "ski" && p.speed > 1.5)) return null;
       const stash = stashLabel(s);
       if (stash) return stash;
-      if (EQUIP_ENABLED) return null;
-      return (s.carry?.cigs ?? 0) > 0 || s.stats.hasSkis ? "" : null;
+      return null;
     },
     hold: (s, c) => {
       const stash = stashCommand(s);
       if (stash) return void c.push(stash);
-      // equipped controls: C's hold only stashes; with nothing to stash a long press is still a plain C
-      if (EQUIP_ENABLED) return void c.push({ type: "toggleSkis" });
-      if ((s.carry?.cigs ?? 0) > 0) c.push({ type: "carry", cmd: { a: "use", smoke: true } });
-      else c.push({ type: "carry", cmd: { a: "drop", put: true } });
+      // C's hold only stashes; with nothing to stash a long press is still a plain C
+      c.push({ type: "toggleSkis" });
     },
   });
 }

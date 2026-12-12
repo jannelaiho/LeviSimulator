@@ -60,7 +60,6 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "races": ["race"],
     "cabins": ["cabins", "cabinsphone"],
     "odd_jobs": ["jobs"],

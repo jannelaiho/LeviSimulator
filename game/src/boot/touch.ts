@@ -1,5 +1,4 @@
 import { radioAvailable } from "../radio/api";
-import { EQUIP_ENABLED } from "../flags";
 import { preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
@@ -21,9 +20,8 @@ export const mountTouch = (g: Game): TouchControls | null => {
       game: events.karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),
       q: brawl.down || g.run.state.blackout ? "" : promptFor("Q", g.run.state),
-      c: EQUIP_ENABLED && !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
+      c: !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
       gun: !!crime.guns.drawn(),
-      throw: host.get("throws").canThrow(),
       mode: g.run.state.player.mode,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,

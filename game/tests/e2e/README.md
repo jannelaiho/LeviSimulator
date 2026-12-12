@@ -103,7 +103,7 @@ Every feature flag and its default is in `src/flags.ts`. A test whose feature is
 on for that build only, without editing the source:
 
 ```sh
-VITE_FLAGS=equip npm run build                  # or: npx vite build --outDir <dir>
+VITE_FLAGS=<name> npm run build                  # or: npx vite build --outDir <dir>
 ONLY="<its tests>" npm run test:e2e -- http://127.0.0.1:8787
 ```
 
@@ -111,7 +111,7 @@ ONLY="<its tests>" npm run test:e2e -- http://127.0.0.1:8787
 unknown name fails the build. The build prints `VITE_FLAGS overrides: …` and the game logs
 `[flags] built with VITE_FLAGS=…` in the console. Overrides reach the client only; the local Worker runs the
 defaults, so an override build does not cover a flag's server half. On the dev server (`npm run dev`, never for
-these tests) `?flags=equip` does the same per page load. A plain `npm run build` ignores both.
+these tests) `?flags=<name>` does the same per page load. A plain `npm run build` ignores both.
 
 ## Sharing a machine
 

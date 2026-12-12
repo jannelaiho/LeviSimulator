@@ -25,7 +25,6 @@ import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./co
 import { biteMul } from "../sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { setThinSolids } from "../world/thinSolids";
-import { EQUIP_ENABLED } from "../flags";
 
 const HOLE_LIFE = 900;
 const MAX_HOLES = 14;
@@ -482,10 +481,10 @@ export class IceFishing implements Minigame {
     });
     registerAction({
       id: "outgames:showOff",
-      // equipped controls: showing people your catch is about them, so E
-      key: EQUIP_ENABLED ? "E" : "Q",
+      // showing people your catch is about them, so E
+      key: "E",
       // on E it ranks below lifts, doors and people, which have a target in front of you
-      priority: EQUIP_ENABLED ? PRIORITY.lift - 50 : PRIORITY.hands + 10,
+      priority: PRIORITY.lift - 50,
       label: (s) => {
         const m = s.minigames;
         if (!m?.cooler.length || s.player.mode !== "walk" || this.active) return null;

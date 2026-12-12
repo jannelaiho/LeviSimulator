@@ -1,6 +1,5 @@
 /** Brief desktop movement hints, and the full set while on the dog sled; touch keeps its existing context-sensitive controls. */
 import { defineFeature } from "../features/context";
-import { EQUIP_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
 import { hintMode, HintTimer, wholeRide, type HintMode } from "./mode";
@@ -40,8 +39,8 @@ export default defineFeature("controlHints", {
   after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl"],
   mount(ctx) {
     if (TOUCH) return null;
-    // equipped controls: skis live on C, which the bottom line no longer mentions
-    const skisRow = EQUIP_ENABLED ? row("C", "Skis on / off") : "";
+    // skis live on C, which the bottom line no longer mentions
+    const skisRow = row("C", "Skis on / off");
     const guides: Record<HintMode, string> = {
       walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump") + skisRow),
       walkTired: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
@@ -103,18 +102,16 @@ export default defineFeature("controlHints", {
         !!minigames.current ||
         conga.active ||
         !!join?.busy ||
-        (!EQUIP_ENABLED && !!ride?.riding) ||
         (!!tours?.riding && !tours.huskyRiding) ||
-        (!EQUIP_ENABLED && !!sled?.riding) ||
         !!crime.guns.drawn() ||
         events.karaoke.active ||
         interiors.bar.busy ||
-        (brawl.guarding && !(EQUIP_ENABLED && fightOn));
+        (brawl.guarding && !fightOn);
       const mode = hintMode(frame.state);
       const timed = timer.visible(frame.active ? mode : null, frame.clock);
       // the sled keeps its guide up for the whole ride, as the car does
       const husky = !!tours?.huskyRiding;
-      const whole = EQUIP_ENABLED && !husky ? (fightOn ? "fight" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
+      const whole = !husky ? (fightOn ? "fight" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
       const visible = (husky || !!whole || timed) && !blocked;
       const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && onBoard(frame.state) ? "board" : mode));
       if (visible && renderedMode && renderedMode !== rendered) {
@@ -152,7 +149,7 @@ export default defineFeature("controlHints", {
         return { e: next.e, q: next.q };
       },
       fight(on: boolean) {
-        fightOn = EQUIP_ENABLED && on;
+        fightOn = on;
       },
     };
   },

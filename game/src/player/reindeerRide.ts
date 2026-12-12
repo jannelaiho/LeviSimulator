@@ -62,7 +62,6 @@ import { registerAction, PRIORITY, aimAt } from "./actions";
 import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
-import { EQUIP_ENABLED } from "../flags";
 
 export const WALK_V = 1.6;
 export const TROT_V = 4.5;
@@ -402,8 +401,8 @@ export class ReindeerRide {
     registerAction({
       id: "ride:pat",
       key: "Q",
-      // equipped controls: the ride's own verb outranks what the rider holds
-      priority: EQUIP_ENABLED ? PRIORITY.drive : PRIORITY.skis + 20,
+      // the ride's own verb outranks what the rider holds
+      priority: PRIORITY.drive,
       label: (s) => (this.ride && s.player.mode === "walk" ? "Pat the reindeer" : null),
       run: () => {
         const r = this.ride;

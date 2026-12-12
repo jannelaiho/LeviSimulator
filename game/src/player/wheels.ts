@@ -30,7 +30,6 @@ import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes
 import { TOUCH } from "../ui/device";
 import { actionById, type ContextAction } from "./actions";
 import { ladderClimbing } from "../sim/climb";
-import { EQUIP_ENABLED } from "../flags";
 import { TabWheel } from "./tabWheel";
 import { openTab } from "../ui/tabWheelLayout";
 import { SKIS_KEY } from "../sim/keyNames";
@@ -423,7 +422,7 @@ export class Wheels {
           : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
         : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
     if (wp && !isGun(wp.id)) weapon.what = "weapon";
-    const scoop = (TOUCH || EQUIP_ENABLED) && !wp ? actionById("crime:snowball") : null;
+    const scoop = !wp ? actionById("crime:snowball") : null;
     if (scoop && scoop.label(s) !== null)
       weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => scoopOnce(scoop, o.getState(), o.commands) };
     const guns = ownedGuns(s);
@@ -539,9 +538,9 @@ export class Wheels {
   }
 }
 
-/** the wheel's scoop: with equipped controls the action scoops on its hold, so press and let go at once */
+/** the wheel's scoop: the action scoops on its hold, so press and let go at once */
 function scoopOnce(a: ContextAction, s: SimState, commands: Command[]): void {
-  if (EQUIP_ENABLED && !TOUCH && a.hold) {
+  if (!TOUCH && a.hold) {
     a.hold(s, commands);
     a.release?.(s, commands);
   } else a.run(s, commands);

@@ -72,7 +72,6 @@ import { Graphics, mountQualitySetting } from "./render";
 import { weatherFrame } from "./render/weather";
 import { flagSimGroup, updateFlagSims } from "./render/flagSim";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
-import { HuntGlue } from "./player/hunting";
 import { markerCtx, mountMarkerSetting } from "./ui/markers";
 import { TOUCH } from "./ui/device";
 import { Minigames } from "./minigames";
@@ -527,7 +526,6 @@ async function main(): Promise<void> {
   const pickEntry = (e: MenuEntry) => {
     if (pickCounterExtra(e)) return;
     if (crime.onPick(e)) return;
-    if (hunt.onPick(e)) return;
     if (shotski.onPick(e)) return;
     if (skiHire.onPick(e)) return;
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
@@ -558,7 +556,7 @@ async function main(): Promise<void> {
       onLeave: o.onLeave,
     });
   };
-  const counterRows = (sub: string, rows: MenuEntry[]) => withCounterExtras(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows))));
+  const counterRows = (sub: string, rows: MenuEntry[]) => withCounterExtras(sub, shotski.extendMenu(sub, crime.extendMenu(sub, rows)));
   const openBooth = (liftName: string) => {
     const at = { x: state.player.x, z: state.player.z };
     openCounter(
@@ -647,19 +645,6 @@ async function main(): Promise<void> {
   host.require("pee");
   police.attach({ commands, avatar, net, drive }); // cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
-  host.require("bear", "moose", "forest");
-  const hunt = new HuntGlue({
-    npcs,
-    guns: crime.guns,
-    world,
-    blood: crime.blood,
-    commands,
-    getState: () => state,
-    toast: (text, kind) => hud.toast({ text, kind }),
-    hudRoot: hud.root,
-    lastShot: () => phone.lastShot,
-  });
-  hunt.connectNet(net);
   const minigames = new Minigames({
     scene,
     world,
@@ -1373,7 +1358,6 @@ async function main(): Promise<void> {
     carry.update(state, dt, clock);
     crime.update(dt, paused);
     host.frame("player", frameInfo);
-    hunt.update();
     throws.update(dt, paused);
     snowball.update(dt, paused);
     host.frame("beforeDrive", frameInfo);
@@ -1500,7 +1484,6 @@ async function main(): Promise<void> {
           crime,
           wheels,
           phone,
-          hunt,
           minigames,
           social,
           shotski,

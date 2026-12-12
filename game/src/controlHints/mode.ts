@@ -18,7 +18,7 @@ export function hintMode(s: SimState): HintMode | null {
 }
 
 /**
- * A ride whose guide stays up for all of it (EQUIP_ENABLED): the reindeer and the sled-hill sled (client state, so
+ * A ride whose guide stays up for all of it: the reindeer and the sled-hill sled (client state, so
  * passed in), the chairlift and a seat. Null on foot, on skis, in a car (which has its own guide) and when knocked out.
  */
 export function wholeRide(s: SimState, reindeer: boolean, sled: boolean): "reindeer" | "sled" | "chairlift" | "seated" | null {

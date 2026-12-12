@@ -14,7 +14,6 @@ import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
-import { EQUIP_ENABLED } from "../flags";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -267,7 +266,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Fire sites, woodpiles, behind bars, lift huts, lakes, roofs.",
     when: "New finds every day",
     price: "Free",
-    how: EQUIP_ENABLED ? "Look for a sparkle · E pick up · Q swing · hold Q throw" : "Look for a sparkle · E pick up · Q put down",
+    how: "Look for a sparkle · E pick up · Q swing · hold Q throw",
     done: (c) => (c.s.loot?.taken.length ?? 0) > 0 || (c.s.loot?.pocket.length ?? 0) > 0,
   },
   {

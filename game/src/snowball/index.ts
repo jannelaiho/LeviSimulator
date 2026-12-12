@@ -50,7 +50,6 @@ import { Forts } from "./forts";
 import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
-import { EQUIP_ENABLED } from "../flags";
 
 export interface SnowballOptions {
   scene: THREE.Scene;
@@ -316,23 +315,15 @@ export class SnowballGlue {
       id: "crime:snowball",
       priority: 120,
       minor: true,
-      label: (s) => (this.canScoop(s) ? (TOUCH || EQUIP_ENABLED ? "" : "Scoop a snowball") : null),
-      holdLabel: (s) => (this.canScoop(s) && !TOUCH ? (EQUIP_ENABLED ? "Scoop a snowball" : "Pack a big one") : null),
-      // equipped controls: a tap on open snow is not a scoop (it reaches whatever else E has here); hold E scoops,
+      label: (s) => (this.canScoop(s) ? "" : null),
+      holdLabel: (s) => (this.canScoop(s) && !TOUCH ? "Scoop a snowball" : null),
+      // a tap on open snow is not a scoop (it reaches whatever else E has here); hold E scoops,
       // and holding on past the scoop packs a big one
-      run: (s) => (EQUIP_ENABLED && !TOUCH ? false : this.startScoop(s, false, false)),
-      hold: (s) => void (EQUIP_ENABLED ? this.startScoop(s, false, true) : this.startScoop(s, true, false)),
+      run: (s) => (TOUCH ? this.startScoop(s, false, false) : false),
+      hold: (s) => void this.startScoop(s, false, true),
       release: () => this.release(),
       latches: () => !!this.scoop?.holding,
     });
-    if (!EQUIP_ENABLED)
-      registerAction({
-        id: "snowball:pack",
-        priority: 110,
-        minor: true,
-        label: (s) => (this.canScoop(s) ? "" : null),
-        run: (s) => this.startScoop(s, true, false),
-      });
     registerAction({
       id: "snowball:fight",
       priority: PRIORITY.event,
@@ -413,7 +404,7 @@ export class SnowballGlue {
 
   private finishScoop(s: SimState, big: boolean): void {
     this.scoop = null;
-    const how = TOUCH ? "Throw button: throw it." : EQUIP_ENABLED ? "Q: throw it (hold for power)." : "R: throw (hold for power) · LMB: quick throw.";
+    const how = TOUCH ? "Throw button: throw it." : "Q: throw it (hold for power).";
     const text = this.firstScoop
       ? big
         ? `You pack a big, dense snowball. It could knock over a drunk. ${how}`

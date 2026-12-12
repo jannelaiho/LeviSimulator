@@ -2,7 +2,6 @@ import { dreaming } from "../sim/dream";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
-import { EQUIP_ENABLED } from "../flags";
 import { current as currentAction, focusE, focusEAction, isIdleOption, promptFor } from "../player/actions";
 import { isAmbientE, isStandingE } from "../player/promptFade";
 import type { Game } from "./game";
@@ -44,8 +43,8 @@ export class PromptLine {
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const ePrompt = sideDrivingGuide ? "" : promptFor("E", state);
     const qOnly = sideDrivingGuide ? "" : promptFor("Q", state);
-    // equipped controls: the skis key rides along with Q as a standing prompt (it fades the same way)
-    const cPrompt = EQUIP_ENABLED && !sideDrivingGuide ? promptFor("C", state) : "";
+    // the skis key rides along with Q as a standing prompt (it fades the same way)
+    const cPrompt = !sideDrivingGuide ? promptFor("C", state) : "";
     const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
     if (p.mode === "lift" && TOUCH) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
@@ -56,10 +55,9 @@ export class PromptLine {
     const standingE = isStandingE(eId, ePrompt) || ambientE;
     const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
-    if (covered?.q) parts[1] = "";
-    // equipped controls: Q and C live in the hotbar and the side guide; a standing exit leaves the line only when the
+    // Q and C live in the hotbar and the side guide; a standing exit leaves the line only when the
     // ride's guide shows it (covered.e above), so exits without a guide (the conga, busking) stay
-    if (EQUIP_ENABLED) parts[1] = "";
+    parts[1] = "";
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") this.stillSince = now;
     // a new fight (none for FIGHT_OVER_S before): show the fight keys once, unless riding / driving / in a menu
@@ -77,8 +75,8 @@ export class PromptLine {
     }
     const fightOn = fightOk && now - this.fightHintAt < FIGHT_HINT_S;
     hints?.fight(fightOk && now - this.fightSeen < FIGHT_GUIDE_LINGER_S);
-    // with the equipped controls the guide carries the fight keys; without a guide they stay on the line
-    const fightHint = fightOn && (!EQUIP_ENABLED || !hints) ? FIGHT_HINT : "";
+    // the guide carries the fight keys; without a guide they stay on the line
+    const fightHint = fightOn && !hints ? FIGHT_HINT : "";
     return promptFade.compose(
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },

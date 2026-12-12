@@ -1,5 +1,4 @@
 import { audio } from "../audio";
-import { EQUIP_ENABLED } from "../flags";
 import { ladderClimbing } from "../sim/climb";
 import { buttSlide } from "../player/builtinActions";
 import type { Game } from "./game";
@@ -37,13 +36,6 @@ export const bindInput = (g: Game): void => {
       if (code === "KeyM" || code === "Escape" || code === "KeyE") toggleMap(g, false);
       return;
     }
-    // equipped controls: Q uses, puts down and drags whatever is in the hand, so X and Z retire
-    if (
-      !EQUIP_ENABLED &&
-      (code === "KeyX" || code === "KeyZ") &&
-      host.get("carry").onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, choice.isOpen)
-    )
-      return;
     if (choice.isOpen) {
       if (/^(Enter|NumpadEnter|Arrow(Up|Down|Left|Right)|Space)$/.test(code)) e.preventDefault();
       choice.key(code);
@@ -57,12 +49,11 @@ export const bindInput = (g: Game): void => {
     const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
     const onLadder = ladderClimbing(state);
     if (code === "KeyE" || code === "KeyQ") {
-      if (code === "KeyQ" && shift && !EQUIP_ENABLED && !state.interior && !onLadder && buttSlide(state, commands)) return;
       if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke();
       return;
     }
-    // equipped controls: skis on C (hold: stash, Shift: butt-slide); in a car C stays the car's
-    if (EQUIP_ENABLED && code === "KeyC" && !state.interior && !onLadder) {
+    // skis on C (hold: stash, Shift: butt-slide); in a car C stays the car's
+    if (code === "KeyC" && !state.interior && !onLadder) {
       if (shift ? buttSlide(state, commands) : keys.press("C", state)) return;
     }
     if (code === "KeyR" && crime.guns.reloadKey()) return;
@@ -115,7 +106,7 @@ export const bindInput = (g: Game): void => {
     if (code === "KeyV") brawl.release("kick");
     if (code === "KeyR") host.get("snowball").release();
     if (code === "KeyQ" && !keys.release("Q", state)) promptFade.poke();
-    if (EQUIP_ENABLED && code === "KeyC") keys.release("C", state);
+    if (code === "KeyC") keys.release("C", state);
   };
 };
 

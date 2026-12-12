@@ -12,11 +12,10 @@ import { applyBumCommand } from "./bum";
 import { wx } from "../weather/state";
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
-import { EQUIP_ENABLED } from "../flags";
 import { SKIS_KEY } from "./keyNames";
 
-/** what hold Q does to a drink: with equipped controls it throws it (the Gear wheel's Hands free puts it down) */
-const HOLD_DRINK = EQUIP_ENABLED ? "throw it" : "put it down";
+/** what hold Q does to a drink: it throws it (the Gear wheel's Hands free puts it down) */
+const HOLD_DRINK = "throw it";
 
 export const SIPS: Partial<Record<ItemId, number>> = {
   beer: 5,
@@ -186,10 +185,7 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
     st.money -= price;
     c.cigs += CIGS_PER_PACK;
     noteHand(s, "take", "pack");
-    say(
-      s,
-      `${pick(s, def.lines)} (${c.cigs} in the pack. ${EQUIP_ENABLED ? "Light one from the Gear wheel (hold I)" : "Hold Q with empty hands to light one"} — outside, please.)`,
-    );
+    say(s, `${pick(s, def.lines)} (${c.cigs} in the pack. Light one from the Gear wheel (hold I) — outside, please.)`);
     return true;
   }
   const n = SIPS[id];

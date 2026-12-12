@@ -122,9 +122,9 @@ r = pick(["game/tests/e2e/tests/conga-music.mjs"]);
 ok(r.tests.has("music"), "a changed test script picks its job (conga-music.mjs is music)");
 r = pick(["game/tests/e2e/helpers/ride.mjs"], { scripts: { "ride-basic": 'import { x } from "../helpers/ride.mjs";', sanity: "" } });
 ok(r.tests.has("ride-basic") && !r.tests.has("pvp"), "a changed helper picks the tests that import it");
-r = pick(["game/src/flags.ts"], { flags: ["equip"] });
+r = pick(["game/src/flags.ts"], { flags: ["races"] });
 ok(
-  ["tabwheel", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
+  ["race", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
   `turning on a flag picks that feature's tests, not the full suite (${names(r)})`,
 );
 r = pick(["game/src/somewhere/new.ts"]);

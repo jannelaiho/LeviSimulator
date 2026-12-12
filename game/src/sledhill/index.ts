@@ -35,7 +35,6 @@ import { SledNpcs, hillLife, hillLit, type LooseSled, type Sledder } from "./npc
 import { sledFromWire, sledToWire } from "./wire";
 import { BUMP_MAX, bumpPush, SLED_QID } from "./proto";
 import { sledSim } from "./simHook";
-import { EQUIP_ENABLED } from "../flags";
 
 export interface SledOptions {
   scene: THREE.Scene;
@@ -387,7 +386,7 @@ export class SledHill {
     registerAction({
       id: "sled:q",
       key: "Q",
-      priority: EQUIP_ENABLED ? PRIORITY.drive : PRIORITY.skis + 20,
+      priority: PRIORITY.drive,
       label: (s) => {
         const r = this.ride;
         if (!r || s.player.mode !== "ski") return null;
@@ -395,7 +394,7 @@ export class SledHill {
         if (kid) return `Take ${kid.name || "the kid"} along`;
         if (this.raceLane(s) >= 0) return "Race a kid down";
         // equipped controls: getting off is E's (sled:off); Q stays with the hands
-        return EQUIP_ENABLED ? null : "";
+        return null;
       },
       run: (s) => {
         const r = this.ride;

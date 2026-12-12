@@ -1,5 +1,5 @@
 // Node unit checks for the Q resolver (src/player/useItem.ts): which use Q picks for what is in the hands, tap and
-// hold timing per item, a ride's own verb winning, and the empty-slot rule, with EQUIP_ENABLED on and off.
+// hold timing per item, a ride's own verb winning, and the empty-slot rule.
 import { build } from "esbuild";
 
 const out = await build({
@@ -81,16 +81,7 @@ const hold = (s) => {
 };
 const top = (s) => available("Q", s)[0]?.a.id ?? null;
 
-// flag off: the resolver registers nothing, the old Q actions stay in charge
-{
-  const off = useItemActions(ports, false);
-  ok(off.actions.length === 0, "with EQUIP_ENABLED off no Q use actions are made");
-  off.observe(fresh());
-  ok(available("Q", fresh()).length === 0, "with EQUIP_ENABLED off an empty-handed Q has nothing to run");
-}
-
-// flag on
-const use = useItemActions(ports, true);
+const use = useItemActions(ports);
 const offs = use.actions.map((a) => registerAction(a));
 try {
   const s = fresh();

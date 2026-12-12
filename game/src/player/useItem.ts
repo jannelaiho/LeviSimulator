@@ -1,7 +1,7 @@
 /**
  * Q uses whatever you hold: sip or drag, swing, fire or throw, and fists when your hands are empty. Hold Q charges
  * a throw of the item, or a haymaker with empty hands. These are ordinary Q actions, so the prompt, the key and the
- * touch button keep agreeing; useItem.feature.ts registers them while EQUIP_ENABLED is on.
+ * touch button keep agreeing; useItem.feature.ts registers them.
  *
  * How each item takes Q:
  *   gun        fires on the press, no hold
@@ -48,8 +48,7 @@ export interface UseItem {
   observe(s: SimState): void;
 }
 
-export function useItemActions(p: UsePorts, enabled: boolean): UseItem {
-  if (!enabled) return { actions: [], observe: () => {} };
+export function useItemActions(p: UsePorts): UseItem {
   const eq: Equipped = { kind: "empty", id: null };
   let wasEmpty = true;
   let emptiedAt = -Infinity;

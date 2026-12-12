@@ -42,7 +42,7 @@ function applyMatrix4AndMark<T extends Object3D>(this: T, m: Matrix4): void {
 const worldBefore: number[] = new Array(16).fill(0);
 const updateWorldMatrix = Object3D.prototype.updateWorldMatrix;
 
-function updateWorldMatrixMarkingChildren(this: Object3D, updateParents?: boolean, updateChildren?: boolean, force?: boolean): void {
+function updateWorldMatrixMarkingChildren(this: Object3D, updateParents = false, updateChildren = false, force = false): void {
   const e = this.matrixWorld.elements;
   for (let i = 0; i < 16; i++) worldBefore[i] = e[i];
   updateWorldMatrix.call(this, updateParents, updateChildren, force);

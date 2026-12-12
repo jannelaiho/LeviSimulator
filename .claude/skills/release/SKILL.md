@@ -11,11 +11,11 @@ improvise around it.
 
 ## Merging a pull request
 
-Merging is the `integrate` skill: it checks the PR-local gates, rebases only when needed and fast-forwards
-`main` immediately. Follow it.
+Merging is the `integrate` skill: it checks the PR-local gates, squash-merges
+the pull request into `main` immediately. Follow it.
 
-- The squash and merge buttons rewrite the commit's author and committer with the account's primary email. Do
-  not use them, and do not use `gh pr merge`. Branches land by fast-forward so the commits are exactly as written.
+- Every pull request lands as one squash commit titled `<pull request title> (#N)`, with no body or trailers. Merge
+  only through the label or `tools/merge-pr.sh`, never the merge or rebase button or `gh pr merge`.
 - Merging does not deploy. Only publishing a release does.
 
 ## Publishing a release

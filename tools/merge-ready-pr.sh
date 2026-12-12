@@ -3,7 +3,7 @@ set -eu
 
 usage() {
   cat <<'EOF2'
-Merge a pull request that its author has marked ready, by fast-forward, from a checkout of main.
+Merge a pull request that its author has marked ready, by squash, from a checkout of main.
 
 Usage:
   tools/merge-ready-pr.sh PR --repo OWNER/REPO --confirm

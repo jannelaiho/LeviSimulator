@@ -96,11 +96,12 @@ coordinates, ground height, controls, debug handles, how features register) and
    and `git config user.email <id>+<login>@users.noreply.github.com` yourself.
 5. **The pull request carries its issue and evidence** (see below). Open it as a draft while the work is in
    progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
-   merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead: add the
+   merge it by squash (see the `integrate` skill) without waiting for another go-ahead: add the
    `ready to merge` label, and the "Merge when ready" workflow checks the review and the ticked `npm run test:pr`
-   box and fast-forwards `main`. A pull request that changes `.github/workflows/` is merged by the owner instead, in a daily
+   box and squash-merges it into `main`: one commit per pull request, titled with the pull request title plus ` (#N)`, no body
+   and no trailers, so the pull request title must be a `type: summary` commit subject. A pull request that changes `.github/workflows/` is merged by the owner instead, in a daily
    batch (see [docs/agent-pull-requests.md](docs/agent-pull-requests.md)).
-   Never use the squash or merge button.
+   Never use the merge or rebase button, and merge only through the label or `tools/merge-pr.sh`, never `gh pr merge`.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
    review on the pull request: findings on the lines they concern, and a short verdict. An agent that authored

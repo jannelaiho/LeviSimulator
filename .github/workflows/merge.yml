@@ -1,14 +1,15 @@
 name: Merge when ready
 
-# Adding the "ready to merge" label to a pull request fast-forwards main to its head, after
+# Adding the "ready to merge" label to a pull request squash-merges it into main (one commit, titled
+# "<pull request title> (#N)"), after
 # tools/merge-ready-pr.sh has checked the review and the recorded local checks. Cloud agent sessions
 # can push only their own branch, so this is how their reviewed pull requests reach main.
 # A push made with the workflow token starts no other workflow, so the draft release is updated
 # by dispatching its workflow.
 # pull_request_target runs this file as it is on main, so a pull request cannot change the checks that merge
 # it. Only main is checked out; the pull request's code is never run.
-# No concurrency group: a pending run would be cancelled silently. Racing runs are safe, because merge-pr.sh
-# refuses a branch that is not a fast-forward of the current main.
+# No concurrency group: a pending run would be cancelled silently. Racing runs are safe, because GitHub
+# refuses a squash merge whose head moved or that conflicts with main.
 on:
   pull_request_target:
     types: [labeled]
@@ -28,14 +29,14 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Merge by fast-forward
+      - name: Squash merge
         id: merge
         run: sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-      # merge-pr.sh can fail after its push, while it waits for GitHub or deletes the branch: main has moved then.
+      # merge-pr.sh can fail after the merge, while it waits for GitHub or deletes the branch: main has moved then.
       - name: Check whether it merged
         id: state
         if: always()

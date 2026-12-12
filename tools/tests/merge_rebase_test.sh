@@ -34,7 +34,6 @@ case "$*" in
   *' fetch origin') exit 0 ;;
   *' ls-remote origin refs/heads/main') printf '%s\t%s\n' "$TEST_MAIN" ref; exit 0 ;;
   *' ls-remote origin refs/heads/feature') printf '%s\t%s\n' "$TEST_HEAD" ref; exit 0 ;;
-  *push*) exit 41 ;;
   *) exec "$REAL_GIT" "$@" ;;
 esac
 EOF
@@ -51,6 +50,7 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_REVIEWED" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
+  'api -X PUT repos/upstream/project/pulls/42/merge '*) exit 41 ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
@@ -66,11 +66,16 @@ run_merge() {
   printf '%s' "$status"
 }
 
+# The mock refuses the squash merge, so a gate that passes ends at GitHub's refusal.
+reached_merge() {
+  test "$status" = 2 && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
+}
+
 status=$(run_merge)
 test "$status" = 2
 grep -Fq 'reviewed SHA does not match the current PR head' "$tmp/output"
 status=$(run_merge --rebased-after-review)
-test "$status" = 41
+reached_merge
 
 echo changed >>"$tmp/worktree/feature.ts"
 git -C "$tmp/worktree" add feature.ts
@@ -108,7 +113,7 @@ main_commit 's/two/TWO/'
 TEST_HEAD=$(rebased '')
 export TEST_HEAD TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
 status=$(run_merge --rebased-after-review)
-test "$status" = 41 || { cat "$tmp/output" >&2; exit 1; }
+reached_merge
 git -C "$tmp/worktree" reset -q --hard "$TEST_HEAD"
 printf 'one\nTWO\nthree\nfive\nsix\nFOUR\nseven\n' >"$tmp/worktree/example.ts"
 git -C "$tmp/worktree" commit -q --amend -am "feature line moved by hand"

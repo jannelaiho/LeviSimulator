@@ -48,7 +48,7 @@ Most of "Making a change" below describes how the maintainer and their agents wo
 3. Run `npm run format`, `npm run check` and `npm run test:unit` from `game/`, and the end-to-end test closest to your change if you can.
 4. Open a pull request from your fork against `main` and fill in the template. Say which issue it addresses.
 
-The maintainer then runs `npm run test:pr`, has the change reviewed independently, and merges it by fast-forward. You
+The maintainer then runs `npm run test:pr`, has the change reviewed independently, and squash-merges it: `main` gets one commit per pull request, titled with the pull request title and its number. You
 do not need to run the full gate, add labels or touch the board. Please be patient: review and merging happen on the
 maintainer's schedule.
 
@@ -105,12 +105,11 @@ secret: a classic token with the `project` scope, and while the repository is pr
    from the pull request and merges it, or comments why not and removes the label. The workflow cannot merge a
    change to `.github/workflows/`; the owner merges those by hand. To merge by hand, use
    `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
-   `.claude/skills/` or `docs/` pull request, use `--docs-only` instead. It fast-forwards `main` and removes the
+   `.claude/skills/` or `docs/` pull request, use `--docs-only` instead. It squash-merges into `main` (the commit is the pull request title plus ` (#N)`) and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
    branch was rebased without a conflict resolved by hand (the patch is unchanged, or only lines next to it
-   changed on `main`), add `--rebased-after-review`. A branch that is only behind `main` is rebased
-   onto it and pushed by the merge itself when the rebase is clean and the patch unchanged; a conflict is
-   refused and needs a rebase by hand. Run it from the target repository checkout.
+   changed on `main`), add `--rebased-after-review`. A branch that is only behind `main` needs no rebase,
+   because GitHub builds the squash commit; a conflict is refused and needs a rebase by hand. Run it from the target repository checkout.
    If an independent agent posted under a contributor's account, verify its independence, ensure the review
    body includes `Independent agent review:` and pass `--same-account-agent-review`. The helpers use only
    GitHub's REST API, so they also work in sessions without GraphQL. Merge without waiting

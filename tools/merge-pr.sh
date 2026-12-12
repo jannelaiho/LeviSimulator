@@ -3,7 +3,7 @@ set -eu
 
 usage() {
   cat <<'EOF'
-Fast-forward merge a reviewed pull request and remove its branch and worktree.
+Squash-merge a reviewed pull request and remove its branch and worktree.
 
 Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm
@@ -21,11 +21,10 @@ review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
-A branch that is only behind main is rebased onto it here, as its own committer, and pushed back
-before the fast-forward, provided the rebase applies cleanly and leaves the patch unchanged; a base-only
-rebase keeps the review and the recorded checks. A conflict or a changed patch is refused.
+main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
+GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
-their branches are left for the fork owner to clean up, and one that is behind main is refused.
+their branches are left for the fork owner to clean up.
 EOF
 }
 
@@ -143,10 +142,6 @@ local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || fail "worktree HEAD does not match the PR head"
 git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
-behind=false
-git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" || behind=true
-[ "$behind" = false ] || [ "$head_repo" = "$repo" ] ||
-  fail "PR branch is behind origin/main and is on a fork; its owner must rebase it"
 if [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     fail "reviewed SHA does not match the current PR head; review the new head"
@@ -192,53 +187,28 @@ if [ "$docs_only" != true ]; then
   [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $reviewed_sha"
 fi
 
-current_main=$(git -C "$worktree" ls-remote origin refs/heads/main | cut -f1)
-[ "$current_main" = "$main_sha" ] || fail "origin/main moved during verification; fetch and rebase"
 current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   fail "PR head moved during verification; review and rerun checks"
 
-if [ "$behind" = true ]; then
-  # Without context lines, a change main made next to the branch's lines does not count as a different patch;
-  # the 3-way rebase already placed the lines, and the check is that they are the same lines.
-  head_patch=$(git -C "$worktree" diff --binary -U0 "$(git -C "$worktree" merge-base "$main_sha" "$head_sha")" "$head_sha" |
-    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  # The rebased commits keep their authors; the PR head's committer, already checked not to be an agent,
-  # commits them, so the merge runner's own identity never appears in main's history.
-  committer_name=$(git -C "$worktree" log -1 --format=%cn "$head_sha")
-  committer_email=$(git -C "$worktree" log -1 --format=%ce "$head_sha")
-  if ! GIT_COMMITTER_NAME=$committer_name GIT_COMMITTER_EMAIL=$committer_email \
-    git -C "$worktree" rebase -q "$main_sha" >/dev/null 2>&1; then
-    git -C "$worktree" rebase --abort >/dev/null 2>&1 || true
-    fail "PR branch is behind origin/main and does not rebase onto it cleanly; rebase it by hand and push"
-  fi
-  rebased_sha=$(git -C "$worktree" rev-parse HEAD)
-  rebased_patch=$(git -C "$worktree" diff --binary -U0 "$main_sha" "$rebased_sha" |
-    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  [ -n "$head_patch" ] && [ "$head_patch" = "$rebased_patch" ] ||
-    fail "rebasing onto origin/main changes the patch; rebase it by hand, and get the changed lines reviewed"
-  # The lease refuses the push if anyone pushed to the branch since it was verified.
-  git -C "$worktree" push --force-with-lease="refs/heads/$branch:$head_sha" origin "$rebased_sha:refs/heads/$branch" ||
-    fail "could not push the rebased branch; the branch may have moved, so check it and add the label again"
-  attempt=0
-  until [ "$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)" = "$rebased_sha" ]; do
-    attempt=$((attempt + 1))
-    [ "$attempt" -lt 30 ] ||
-      fail "pushed the rebased branch, but GitHub did not show it as the PR head within 30 checks; add the label again"
-    sleep 1
-  done
-  printf 'merge-pr: rebased %s onto origin/main with an unchanged patch\n' "$branch"
-fi
-
-git -C "$worktree" push origin "$branch:main"
+# One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
+# refuse if the head moved, and the empty message keeps the branch's commit messages and any trailers out of main.
+title=$(printf '%s\n' "$pr_json" | jq -r .title)
+case "$title" in
+  *"(#$pr)") ;;
+  *) title="$title (#$pr)" ;;
+esac
+gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
+  -f commit_title="$title" -f commit_message= >/dev/null ||
+  fail "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
 attempt=0
 while :; do
   merged_state=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end')
   [ "$merged_state" = merged ] && break
-  [ "$merged_state" = open ] || fail "the fast-forward push completed but the PR is $merged_state, not merged"
+  [ "$merged_state" = open ] || fail "the squash merge completed but the PR is $merged_state, not merged"
   attempt=$((attempt + 1))
-  [ "$attempt" -lt 30 ] || fail "the fast-forward push completed but GitHub did not mark the PR merged within 30 checks; verify the merge before cleaning up"
+  [ "$attempt" -lt 30 ] || fail "the squash merge completed but GitHub did not mark the PR merged within 30 checks; verify the merge before cleaning up"
   sleep 1
 done
 
@@ -271,4 +241,4 @@ else
 fi
 git -C "$root" worktree remove "$worktree"
 git -C "$root" branch -D "$branch"
-printf 'Merged PR #%s by fast-forward and cleaned up %s\n' "$pr" "$branch"
+printf 'Squash-merged PR #%s and cleaned up %s\n' "$pr" "$branch"

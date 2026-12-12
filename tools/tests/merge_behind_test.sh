@@ -43,7 +43,8 @@ feature_conflict() {
   as_person -C "$tmp/seed" commit -q -am feature
 }
 
-# GitHub's answers come from the bare origin: the PR head is the branch tip, merged once main contains it.
+# GitHub's answers come from the bare origin. The squash merge is made the way GitHub makes it: the branch's
+# changes merged into main as one new commit, refused on a conflict.
 cat >"$tmp/bin/gh" <<'EOF2'
 #!/bin/sh
 origin="git --git-dir=$TEST_ORIGIN"
@@ -51,7 +52,14 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     head=$($origin rev-parse --verify -q feature || echo "$TEST_REVIEWED")
     jq -n --arg sha "$head" \
-      '{state:"open",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"},body:""}' ;;
+      '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"},body:""}' ;;
+  'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=fix: add the feature (#42) -f commit_message=')
+    tree=$($origin merge-tree --write-tree main feature) || exit 1
+    commit=$(GIT_AUTHOR_NAME=Person GIT_AUTHOR_EMAIL=1+person@users.noreply.github.com \
+      GIT_COMMITTER_NAME=Web GIT_COMMITTER_EMAIL=noreply@github.com \
+      $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
+    $origin update-ref refs/heads/main "$commit"
+    : >"$TEST_MERGED" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"feature.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits') jq -n '[[{author:{login:"author"}}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -59,19 +67,16 @@ case "$*" in
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse feature ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
-    if $origin merge-base --is-ancestor "$($origin rev-parse --verify -q feature || echo "$TEST_REVIEWED")" main; then
-      echo merged
-    else
-      echo open
-    fi ;;
+    if [ -f "$TEST_MERGED" ]; then echo merged; else echo open; fi ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF2
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" TEST_ORIGIN="$tmp/origin.git"
+export PATH="$tmp/bin:$PATH" TEST_ORIGIN="$tmp/origin.git" TEST_MERGED="$tmp/merged"
 
 run_merge() {
   local status=0
+  rm -f "$TEST_MERGED"
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --repo upstream/project --worktree "$tmp/merge-pr-42" \
     --reviewed-sha "$TEST_REVIEWED" --checks-passed --confirm) >"$tmp/output" 2>&1 || status=$?
   printf '%s' "$status"
@@ -80,13 +85,10 @@ run_merge() {
 setup feature_file
 status=$(run_merge)
 [[ $status == 0 ]] || { cat "$tmp/output" >&2; echo 'FAIL a branch only behind main was not merged' >&2; exit 1; }
-grep -Fq 'rebased feature onto origin/main with an unchanged patch' "$tmp/output"
-git --git-dir="$tmp/origin.git" log -1 --format=%s main | grep -Fxq feature
-[[ $(git --git-dir="$tmp/origin.git" log -1 --format='%an %cn' main) == 'Person Person' ]] || {
-  echo 'FAIL the rebased commit is not authored and committed by the person' >&2
-  exit 1
-}
-[[ $(git --git-dir="$tmp/origin.git" log -1 --format=%s main~1) == main ]] || { echo 'FAIL main was not fast-forwarded' >&2; exit 1; }
+[[ $(git --git-dir="$tmp/origin.git" log -1 --format=%s main) == 'fix: add the feature (#42)' ]] || {
+  echo 'FAIL main did not get the pull request title with its number' >&2; exit 1; }
+[[ $(git --git-dir="$tmp/origin.git" rev-list --count main) == 3 ]] || { echo 'FAIL the merge was not one commit on main' >&2; exit 1; }
+[[ $(git --git-dir="$tmp/origin.git" log -1 --format=%b main) == '' ]] || { echo 'FAIL the squash commit has a body' >&2; exit 1; }
 ! git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
   echo 'FAIL the merged branch was not deleted' >&2
   exit 1
@@ -96,26 +98,13 @@ setup feature_conflict
 main_before=$(git --git-dir="$tmp/origin.git" rev-parse main)
 feature_before=$(git --git-dir="$tmp/origin.git" rev-parse feature)
 status=$(run_merge)
-[[ $status == 2 ]] && grep -Fq 'does not rebase onto it cleanly' "$tmp/output" || {
+[[ $status == 2 ]] && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || {
   cat "$tmp/output" >&2
   echo 'FAIL a conflicting branch was not refused' >&2
   exit 1
 }
 [[ $(git --git-dir="$tmp/origin.git" rev-parse main feature) == "$main_before"$'\n'"$feature_before" ]] || {
-  echo 'FAIL a refused rebase changed main or the branch' >&2
+  echo 'FAIL a refused merge changed main or the branch' >&2
   exit 1
 }
-[[ -z $(git -C "$tmp/merge-pr-42" status --porcelain) ]] || { echo 'FAIL a failed rebase was left in progress' >&2; exit 1; }
-
-# main changing a line next to the branch's own lines leaves the branch's patch the same.
-feature_nearby() {
-  printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$tmp/seed/shared.ts"
-  as_person -C "$tmp/seed" commit -q -am "longer base"
-  git -C "$tmp/seed" branch -f main HEAD
-  sed -i 's/^four$/FOUR/' "$tmp/seed/shared.ts"
-  as_person -C "$tmp/seed" commit -q -am feature
-}
-MAIN_EDIT='s/^six$/SIX/' setup feature_nearby
-status=$(run_merge)
-[[ $status == 0 ]] || { cat "$tmp/output" >&2; echo 'FAIL a change next to the branch lines was refused' >&2; exit 1; }
-printf '%s\n' 'PASS merge rebases a branch that is only behind main and refuses one that conflicts'
+printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

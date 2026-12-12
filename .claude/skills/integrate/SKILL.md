@@ -1,6 +1,6 @@
 ---
 name: integrate
-description: Fast-forward one reviewed pull request into main after its local checks, review and E2E gate pass.
+description: Squash-merge one reviewed pull request into main after its local checks, review and E2E gate pass.
 ---
 
 # Merging a reviewed pull request
@@ -9,10 +9,9 @@ Merge ready pull requests without waiting for a separate go-ahead. If anything b
 do not improvise around it.
 
 - A tool call that is denied is never retried, in another form or by another route. Report it and wait.
-- `main` moves only by fast-forward: through the `ready to merge` label and its workflow (step 5), or, where
-  the session may push `main`, by the main session itself.
-- The squash and merge buttons rewrite the author and committer, so never use them and never `gh pr merge`.
-  Never force-push `main`. Merging does not deploy; only a release does (the `release` skill).
+- `main` moves only by one squash commit per pull request (`<pull request title> (#N)`, no body, no trailers): through the
+  `ready to merge` label and its workflow (step 5), or `tools/merge-pr.sh`. Never use the merge or rebase button or
+  `gh pr merge`, and never push to `main` by hand. Never force-push `main`. Merging does not deploy; only a release does (the `release` skill).
 
 All commands run in a worktree of the branch, from `game/` where they name `npm` or `npx`.
 
@@ -84,9 +83,8 @@ gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
 ```
 
 The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box, a `Closes #N` (or `Related to #N`)
-line for the issue (Dependabot's pull requests excepted) and the commit trailers and agent authors against GitHub and fast-forwards `main` to the head. If the branch is
-behind `main`, it first rebases it, keeping each commit's author and the head's committer, checks that the
-patch is unchanged and pushes the rebased branch; a conflict or a changed patch is refused. It does not check that
+line for the issue (Dependabot's pull requests excepted) and the commit trailers and agent authors against GitHub and squash-merges the head into `main`. A branch that is
+behind `main` needs no rebase; a conflict is refused. It does not check that
 the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.
@@ -100,7 +98,7 @@ git push origin <full sha of the branch head>:main
 - The sha is the head on which the local checks passed. Never `gh pr merge`, never a squash or merge button.
 - Rejected: `main` moved. Do not force anything; fetch and rebase. Do not rerun E2E solely
   because the base moved.
-- The fast-forward marks the pull request merged.
+- The squash merge marks the pull request merged.
 
 ## 6. Clean up
 

@@ -28,7 +28,6 @@ case "$*" in
     printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
   *' push origin --delete '*) [ "${RACE:-false}" != false ] && { echo 'remote ref does not exist' >&2; exit 1; }; exit 0 ;;
   *' ls-remote origin '*) printf '%s\t%s\n' "$TEST_SHA" ref; exit 0 ;;
-  *' push '*) if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; exit 0; fi; echo 'unexpected push' >&2; exit 1 ;;
   *) exec "$REAL_GIT" "$@" ;;
 esac
 EOF
@@ -39,6 +38,8 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     jq -n --arg sha "$TEST_SHA" \
       '{state:"open",body:"Closes: #7\nRelated to #8, fixes #9, still unresolved #10",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
+  'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=null (#42) -f commit_message=')
+    if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; else echo 'unexpected merge' >&2; exit 1; fi ;;
   'api repos/upstream/project/issues/7 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
   'api repos/upstream/project/issues/10 --jq if .pull_request then "pr" else .state end') echo open ;;
@@ -64,13 +65,20 @@ chmod +x "$tmp/bin/sleep"
 export CLOSED="$tmp/closed" ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
 
 check_gate() {
-  local expected=$1
+  # 1 means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
+  local expected=$1 reached=false
+  [[ $expected -eq 1 ]] && { expected=2; reached=true; }
   shift
   local status=0
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]]; then
     cat "$tmp/output" >&2
     printf 'FAIL merge review gate: expected %s, got %s\n' "$expected" "$status" >&2
+    exit 1
+  fi
+  if [[ $reached == true ]] && ! grep -Fq 'GitHub refused the squash merge' "$tmp/output"; then
+    cat "$tmp/output" >&2
+    echo 'FAIL merge gate did not reach the squash merge' >&2
     exit 1
   fi
 }

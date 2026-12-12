@@ -11,7 +11,7 @@
  *     bases, a bus stop), solid, lit faces at night, on the choice wheel (src/ui/choiceWheel.ts).
  *
  * Everything registers through the public action API (src/player/actions.ts registerAction). Multiplayer:
- * placements are deterministic; fed fires / lit grills / jams / the ATM account are local to each player.
+ * placements are deterministic; fed fires and lit grills are shared in the room (things/net.ts); jams / the ATM account are local to each player.
  */
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -35,6 +35,8 @@ import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
 import { FedFlame } from "./fedFlame";
+import { FiresNet } from "./net";
+import type { Net } from "../net";
 import * as T from "./sim";
 import { BOARD_REACH, FIRE_REACH } from "../player/reach";
 
@@ -49,6 +51,7 @@ export interface ThingsOptions {
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
   choice: ChoiceWheel;
   openMap: () => void;
+  net?: Net;
   happenings?: (now: number) => { title: string; place: string; start: number; end: number; surprise?: boolean }[];
 }
 
@@ -76,6 +79,7 @@ export class ThingsGlue {
   private view: MachineView;
   private overlay: BoardOverlay;
   private fedFlame: FedFlame;
+  private fires: FiresNet | null;
   private menuAt: MachineSpot | null = null;
   private poiT = 0;
   private tag = 0;
@@ -97,6 +101,7 @@ export class ThingsGlue {
     this.overlay = new BoardOverlay(o.hudRoot);
     this.fedFlame = new FedFlame((x, z) => o.world.heightAt(x, z));
     o.scene.add(this.fedFlame.mesh);
+    this.fires = o.net ? new FiresNet(o.net, o.getState) : null;
     this.registerActions();
     const plate = o.hudRoot.querySelector(".hud-tr");
     if (plate) {
@@ -675,6 +680,7 @@ export class ThingsGlue {
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.view.setNight(dark);
     this.fedFlame.update(dt, s);
+    this.fires?.update(dt);
     if ((this.poiT -= dt) <= 0) {
       this.poiT = 2;
       for (const q of FOREST_POIS)

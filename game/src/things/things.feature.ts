@@ -12,7 +12,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("things", {
-  after: ["events", "footKnock"],
+  after: ["events", "footKnock", "net"],
   mount(ctx) {
     const events = ctx.get("events");
     const things = new ThingsGlue({
@@ -23,6 +23,7 @@ export default defineFeature("things", {
       getState: ctx.state,
       toast: ctx.toast,
       choice: ctx.ui.choice,
+      net: ctx.get("net"),
       openMap: () => ctx.ui.toggleMap(true),
       happenings: (now) => events.rules.around(now),
     });

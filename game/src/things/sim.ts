@@ -5,7 +5,7 @@
  *    thaws the cold that the game still has: the jacketless chill (sim/coat.ts), the sweaty XC chill (sim/xc.ts)
  *    and wet clothes after the lake (sim/ice.ts). stats.warmth itself is pinned at 100 by sim/index.ts.
  *    Too close to an open flame for too long: a smoking-mitten line (cosmetic).
- *  - Local fire state: a log you fed (bigger, warmer for a while), a grill you lit. Local only (not shared online).
+ *  - Local fire state: a log you fed (bigger, warmer for a while), a grill you lit. Shared with the room by things/net.ts.
  *  - Rahaa ATM: a holiday account, a daily withdrawal, the parents' transfer, an emergency overdraft, receipts,
  *    the card-eating machine (drunk).
  *  - Vending machine jams, hand warmers, mailbox / outhouse / woodpile bits.

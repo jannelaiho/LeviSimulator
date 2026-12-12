@@ -17,6 +17,8 @@ await build({
       `export * from "./src/legend/arcs.ts";`,
       `export { staffPriceIn, STAFF_PRICE } from "./src/legend/staff.ts";`,
       `export { FINALES } from "./src/legend/finales.ts";`,
+      `export { FINALES_MORE } from "./src/legend/finales-more.ts";`,
+      `export { STEP_QUESTS } from "./src/legend/steps.ts";`,
       `export { localsHtml } from "./src/legend/locals.ts";`,
       `export { GIVERS, QUEST_BY_ID, QUESTS, addQuests } from "./src/quests/defs.ts";`,
       `export { REWARD_LOOKS } from "./src/profiles/look.ts";`,
@@ -86,7 +88,7 @@ a = L.advance(s, "relay");
 ok(a && a.arc.giver === "instructor" && a.step === 2, "the Baton relay counts as Pirjo's step 2");
 
 // wheel tags
-const def = (id) => L.QUEST_BY_ID.get(id) ?? L.FINALES.find((f) => f.id === id);
+const def = (id) => L.QUEST_BY_ID.get(id) ?? [...L.FINALES, ...L.FINALES_MORE, ...L.STEP_QUESTS].find((f) => f.id === id);
 ok(L.stepTag(s, def("demo_day")) === "★ Pirjo's story 3/3", "Demo day is tagged as Pirjo's step 3");
 ok(L.stepTag(s, def("butt_slide")) === null, "a done step's quest has no tag");
 
@@ -143,14 +145,21 @@ for (const arc of L.ARCS) {
     }
   if (arc.favour.kind === "wardrobe") ok(!!L.REWARD_LOOKS[arc.favour.id], `${arc.giver}: the wardrobe favour has a look`);
 }
+const ADDED = [...L.FINALES, ...L.FINALES_MORE, ...L.STEP_QUESTS];
 ok(
-  L.FINALES.every((f) => !L.QUEST_BY_ID.has(f.id)),
-  "finale quests are not in the quest list until the feature adds them",
+  ADDED.every((f) => !L.QUEST_BY_ID.has(f.id)),
+  "finale and step quests are not in the quest list until the feature adds them",
 );
 const n = L.QUESTS.length;
-L.addQuests(L.FINALES);
-L.addQuests(L.FINALES);
-ok(L.QUESTS.length === n + L.FINALES.length && L.QUEST_BY_ID.get("demo_day") === def("demo_day"), "adding the finales twice adds them once");
+L.addQuests(ADDED);
+L.addQuests(ADDED);
+ok(L.QUESTS.length === n + ADDED.length && L.QUEST_BY_ID.get("demo_day") === def("demo_day"), "adding the finales twice adds them once");
+ok(new Set(ADDED.map((q) => q.id)).size === ADDED.length, "quest ids are unique");
+ok(L.ARCS.length === 8 && L.ARCS.every((a) => a.favour.kind === "wardrobe" || a.giver === "bartender"), "all eight givers have an arc, with a favour each");
+ok(
+  ADDED.every((q) => !q.coop),
+  "the new story and step quests need no friends",
+);
 
 // the Locals list
 s = fresh({ happy_hour: 1 });
@@ -169,6 +178,22 @@ ok(!L.finaleOpen(s, "sauna_night"), "Sauna night stays closed until step two is 
 s = fresh({ lonkero: 1, carpool: 1 });
 ok(L.advance(s, "sauna_night") === null, "Sauna night does not count before the player is a Regular");
 for (const g of ["teemu", "reception"]) ok(L.ARC_BY_GIVER.get(g).favour.kind === "wardrobe", `${g}'s favour is a wardrobe item`);
+
+// the last four arcs
+s = fresh({ lost_tourist: 1, summit_postcard: 1, carrot: 1, still_life: 1, reindeer: 1, fence_check: 1, safari: 1, test_ride: 1 });
+for (const g of ["tourist", "sculptor", "herder", "guide"]) ok(L.stepOf(s, g) === 2, `${g}'s solo steps are credited in order`);
+ok(
+  L.finaleOpen(s, "farewell_night") && L.finaleOpen(s, "gallery_opening") && L.finaleOpen(s, "poro_parade") && L.finaleOpen(s, "campfire_safari"),
+  "all four new finales open for a Regular",
+);
+for (const id of ["farewell_night", "gallery_opening", "poro_parade", "campfire_safari"]) {
+  const a2 = L.advance(s, id);
+  ok(a2 && a2.step === 3, `${id} finishes its arc`);
+}
+ok(L.arcsDoneOf(s) === 4 && L.titleOf(s).id === "local", "four arcs and twelve standing is Local");
+s = fresh();
+for (const arc of L.ARCS) s.legend = { v: 1, steps: { ...(s.legend?.steps ?? {}), [arc.giver]: 3 } };
+ok(L.titleOf(s).name === "Legend of Levi", "every arc done is Legend of Levi");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

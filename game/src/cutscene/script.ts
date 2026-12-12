@@ -51,8 +51,11 @@ export interface Scene {
   /** saved in the character's seen list: never rename one */
   id: string;
   giver: GiverId;
-  /** a first meeting plays the first time you talk to the giver, a finale the first time after the arc is done */
-  kind: "meet" | "finale";
+  /**
+   * a first meeting plays the first time you talk to the giver, a finale the first time after the arc is done, and
+   * the promotion once when every arc is done, at whichever giver the player talks to next
+   */
+  kind: "meet" | "finale" | "promotion";
   cast?: readonly CastSpot[];
   shots: readonly Shot[];
 }

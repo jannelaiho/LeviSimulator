@@ -18,6 +18,7 @@ await build({
       `export { ARC_BY_GIVER } from "./src/legend/arcs.ts";`,
       `export { legendOf } from "./src/legend/state.ts";`,
       `export { localsHtml } from "./src/legend/locals.ts";`,
+      `export { PROMOTION } from "./src/cutscene/scenes.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -41,7 +42,7 @@ const ok = (c, m) => {
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 // the scenes
-ok(C.SCENES.length === 8, "eight scenes ship");
+ok(C.SCENES.length === 16, "sixteen scenes ship");
 ok(new Set(C.SCENES.map((s) => s.id)).size === C.SCENES.length, "scene ids are unique");
 for (const sc of C.SCENES) {
   const p = C.problems(sc);
@@ -56,8 +57,17 @@ for (const sc of C.SCENES) {
   );
   ok(new Set((sc.cast ?? []).map((c) => c.key)).size === (sc.cast ?? []).length, `${sc.id} cast keys are unique`);
 }
-for (const g of ["bartender", "instructor", "teemu", "reception"])
+for (const g of ["bartender", "instructor", "teemu", "reception", "tourist", "sculptor", "herder", "guide"])
   for (const k of ["meet", "finale"]) ok(C.SCENE_BY_ID.has(`${g}_${k}`), `${g} has a ${k} scene`);
+
+// the promotion
+ok(C.PROMOTION.kind === "promotion" && C.SCENE_BY_ID.get("legend_promotion") === C.PROMOTION, "the promotion is a scene of its own");
+ok(!C.SCENES.includes(C.PROMOTION), "the promotion is not one of a giver's scenes");
+ok(C.problems(C.PROMOTION).length === 0, "the promotion passes the script checks");
+ok(
+  C.PROMOTION.shots.every((sh) => !sh.say || (sh.say.text.length <= 90 && sh.say.who !== "giver")),
+  "the promotion's lines are short and name their speakers",
+);
 
 // the timeline
 const sc = { id: "t", giver: "bartender", kind: "meet", shots: [{ s: 2 }, { s: 3 }] };

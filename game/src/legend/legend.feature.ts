@@ -10,6 +10,8 @@ import type { SimState } from "../sim";
 import { progOf } from "../sim/progress";
 import { ARC_STEPS, ARCS, type Arc } from "./arcs";
 import { FINALES } from "./finales";
+import { FINALES_MORE } from "./finales-more";
+import { STEP_QUESTS } from "./steps";
 import { localsHtml } from "./locals";
 import { advance, finaleOpen, giverLine, legendOf, standingOf, stepTag, titleOf } from "./state";
 
@@ -20,7 +22,9 @@ export default defineFeature(
     mount(ctx) {
       const quests = ctx.get("quests");
       const profiles = ctx.get("profiles");
+      addQuests(STEP_QUESTS);
       addQuests(FINALES);
+      addQuests(FINALES_MORE);
 
       /** the bar nearest Jonna, where her staff prices apply */
       const jonnaBar = (): string | undefined => {

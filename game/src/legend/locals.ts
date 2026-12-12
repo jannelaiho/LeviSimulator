@@ -3,6 +3,7 @@
  * it is about or the favour it earned. Builds escaped HTML only; the Profile sheet places it.
  */
 import type { SimState } from "../sim";
+import { PROMOTION } from "../cutscene/scenes-more";
 import { GIVERS } from "../quests/defs";
 import { ARC_BY_GIVER, ARC_STEPS, LOCALS } from "./arcs";
 import { LOCAL_STANDING, legendOf, REGULAR_STANDING, standingOf, stepOf, titleOf } from "./state";
@@ -36,6 +37,7 @@ export function localsHtml(s: SimState): string {
     const btn = replay ? `<button data-replay="${replay}" title="Replay the scene">▶</button>` : "";
     return `<div class="rw" data-local="${g}"><span class="n">${name}<br><small>${esc(note)}</small></span><span>${pips(n)}</span>${btn}</div>`;
   }).join("");
+  const promo = seen?.includes(PROMOTION.id) ? ` <button data-replay="${PROMOTION.id}" title="Replay the scene">▶</button>` : "";
   return `<div class="ph-sec" style="margin-top:8px">Locals</div>
-    <div class="st" data-legend-title>${esc(titleOf(s).name)} · standing ${standing}${nextTitle(standing)}</div>${rows}`;
+    <div class="st" data-legend-title>${esc(titleOf(s).name)} · standing ${standing}${nextTitle(standing)}${promo}</div>${rows}`;
 }

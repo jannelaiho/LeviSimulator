@@ -111,12 +111,15 @@ fi
 
 printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
   fail "tick the \`npm run test:pr\` box in the pull request once it has passed on the head"
-# The latest verdict counts: a later "blocking findings" review overrides an earlier clean one.
+# The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
+# ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
-  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:"))
+  '[.[][] | select(.state == "COMMENTED" and ((.body // "") | gsub("[*_]"; "") | contains("Verdict:"))
     and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')
-printf '%s\n' "$latest" | jq -e '(.body // "") | contains("Verdict: no blocking findings")' >/dev/null ||
-  fail "the latest review verdict is not \"no blocking findings\""
+[ "$latest" != '{}' ] ||
+  fail "no review has a \"Verdict: no blocking findings\" line; post one with the review skill (tools/review-pr.sh post)"
+printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")' >/dev/null ||
+  fail "the latest review's verdict is blocking findings; fix them, then post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)"
 reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)
 rebased=
 if [ "$reviewed_sha" != "$head_sha" ]; then

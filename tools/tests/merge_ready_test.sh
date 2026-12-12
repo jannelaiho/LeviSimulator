@@ -26,9 +26,9 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
-    jq -n --arg verdict "$VERDICT" --arg sha "$REVIEWED" \
+    jq -n --arg verdict "$VERDICT" --arg sha "$REVIEWED" --arg prefix "${PREFIX-Verdict: }" \
       '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings",author_association:"OWNER"},
-         {state:"COMMENTED",commit_id:$sha,body:("Verdict: " + $verdict),author_association:"OWNER"},
+         {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict),author_association:"OWNER"},
          {state:"COMMENTED",commit_id:"head",body:"Verdict: no blocking findings",author_association:"NONE"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
     jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
@@ -64,7 +64,10 @@ BODY='- [x] `npm run test:pr` passed, see #7' expect 2 'links no issue'
 FILE=README.md BODY='' expect 2 'links no issue'
 BODY=$'Related to #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
 LOGIN='dependabot[bot]' BODY='- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
-VERDICT='blocking findings' expect 2 'latest review verdict'
+VERDICT='blocking findings' expect 2 "latest review's verdict is blocking findings; fix them, then post a delta review"
+PREFIX='**Verdict:** ' expect 0 '--reviewed-sha head --checks-passed'
+PREFIX='**Verdict:** ' VERDICT='blocking findings' expect 2 "verdict is blocking findings"
+PREFIX='Looks fine: ' REVIEWED=newest expect 0 '--reviewed-sha older --rebased-after-review'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
 EMAIL=noreply@anthropic.com expect 2 'authored or committed by an agent'
 COMMITTER=noreply@anthropic.com expect 2 'authored or committed by an agent'
@@ -73,4 +76,4 @@ FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.inva
 FILE=.claude/settings.json BODY='Closes #7' expect 2 'tick the'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
 FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
-printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, unticked checks, outsiders and blocking verdicts'
+printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, unticked checks, outsiders and blocking verdicts, with or without bold'

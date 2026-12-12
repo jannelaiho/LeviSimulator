@@ -7,7 +7,6 @@ import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
 import { stepXc } from "./xc";
 import { BOARD_POWDER_MU, BOARD_PUSH, BOARD_SKID_MU, onBoard } from "./board";
-import { SNOWBOARD_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
@@ -320,7 +319,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   dz /= dl;
 
   p.plough = inp.forward < -0.1 && !skidIn;
-  const board = SNOWBOARD_ENABLED && !p.butt && onBoard(s);
+  const board = !p.butt && onBoard(s);
   const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
   p.tuck = (inp.forward > 0.1 || (inp.run && inp.forward > -0.1)) && !poling && !p.butt && v > 8;
 

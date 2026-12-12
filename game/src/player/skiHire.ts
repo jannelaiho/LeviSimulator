@@ -24,7 +24,6 @@ import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import { deliveryQuote, ownKind, REISSUE_FEE, SKI_LABEL, skiHireMenu, type SkiKind } from "../sim/skiHire";
-import { SNOWBOARD_ENABLED } from "../flags";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import type { Pt } from "../types";
 import type { loadWorld } from "../world";
@@ -1226,10 +1225,8 @@ export class SkiHire {
       const own = ownKind(s);
       if (!st.hasLiftPass && own === "downhill") opts[0].label = "Lift pass";
       if (!st.hasLiftPass) opts.push({ kind: "downhill", pass: false, label: "Downhill skis only" });
-      if (SNOWBOARD_ENABLED) {
-        opts.push({ kind: "board", pass: !st.hasLiftPass, label: st.hasLiftPass ? "Snowboard" : own === "board" ? "Lift pass" : "Snowboard + lift pass" });
-        if (!st.hasLiftPass) opts.push({ kind: "board", pass: false, label: "Snowboard only" });
-      }
+      opts.push({ kind: "board", pass: !st.hasLiftPass, label: st.hasLiftPass ? "Snowboard" : own === "board" ? "Lift pass" : "Snowboard + lift pass" });
+      if (!st.hasLiftPass) opts.push({ kind: "board", pass: false, label: "Snowboard only" });
       opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
       html += `<div class="ph-sec">Deliver to me · €${fee} delivery</div>`;
       opts.forEach((o, i) => {

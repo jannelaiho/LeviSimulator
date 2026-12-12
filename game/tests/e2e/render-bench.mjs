@@ -1,5 +1,5 @@
 // Renderer comparison: load time, memory, frame time, draw calls and a screenshot per stop, for one build and one
-// setup per run. Compare a build with RENDER_NEXT_ENABLED off against one with it on.
+// setup per run. Compare builds of different commits with it.
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
 //
 //   node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone]

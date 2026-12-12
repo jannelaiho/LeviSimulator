@@ -29,3 +29,7 @@ molkky #698 software ^watchdog: test still running after 300 s
 # Seen on main ffb777a in a 4-core Linux cloud container (software WebGL), 2026-12-12.
 walkers #702 software ^and is on the pavement again \(
 walkers #702 software ^and is with them again \(
+tuikku #816 ^A: E by a table sits down on a chair \(undefined seat
+tuikku #816 ^A: E at the door goes back outside, by the door
+tuikku #816 ^B: A has left the room
+tuikku #816 ^B: A is out on the snow again

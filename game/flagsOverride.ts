@@ -8,7 +8,7 @@
  *                                                            so the override build is tree-shaken like any other
  *   VITE_FLAGS=equip npm run dev                              the same, as the dev server's starting values
  *   http://localhost:5173/?flags=equip,-mega_jumps              dev server only, read at page load
- *   https://<site>/?flags=local_legend                          the deployed build, for the few flags in PREVIEW_FLAGS
+ *   https://<site>/?flags=<name>                                the deployed build, only for a flag in PREVIEW_FLAGS
  *
  * A name is the constant without `_ENABLED`, in lower case; `-name` turns a flag off, `name` or `+name` on.
  * Overrides reach the client only: the Worker bundles src/flags.ts itself and always runs the defaults.
@@ -21,7 +21,7 @@ import type { Plugin } from "vite";
  * live site. Their code stays in the bundle, so list a flag here only while it is being tried, and remove it again
  * once the flag ships on. Every other flag stays a literal, so its code is still dropped when it is off.
  */
-export const PREVIEW_FLAGS: readonly string[] = ["local_legend"];
+export const PREVIEW_FLAGS: readonly string[] = [];
 
 const FLAG_LINE = /^export const ([A-Z][A-Z0-9_]*)_ENABLED: boolean = (true|false);/gm;
 
@@ -59,7 +59,13 @@ export function readFlags(code: string): Map<string, boolean> {
  * What the plugin makes of src/flags.ts: null = leave the file as written. The form check runs on every call,
  * plain production builds included, so a malformed flag fails the build and not only an override build.
  */
-export function transformFlags(code: string, serve: boolean, envList: string, log: (msg: string) => void = () => {}): string | null {
+export function transformFlags(
+  code: string,
+  serve: boolean,
+  envList: string,
+  log: (msg: string) => void = () => {},
+  preview: readonly string[] = PREVIEW_FLAGS,
+): string | null {
   const flags = readFlags(code);
   const known = [...flags.keys()];
   const fromEnv = parseFlagList(envList, known);
@@ -73,14 +79,12 @@ export function transformFlags(code: string, serve: boolean, envList: string, lo
         .join(", ")}`,
     );
   if (!serve && !envList) {
-    if (!known.some((k) => PREVIEW_FLAGS.includes(k))) return null;
+    if (!known.some((k) => preview.includes(k))) return null;
     // A plain build: only the preview flags read ?flags= at run time; everything else stays as written.
     const out = code.replace(FLAG_LINE, (line, name: string, def: string) =>
-      PREVIEW_FLAGS.includes(name.toLowerCase())
-        ? `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${def});`
-        : line,
+      preview.includes(name.toLowerCase()) ? `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${def});` : line,
     );
-    return out + overrideHelper(known);
+    return out + overrideHelper(known, preview);
   }
   const value = (name: string, def: string) => String(fromEnv.set[name.toLowerCase()] ?? def === "true");
   if (!serve) {
@@ -94,16 +98,16 @@ export function transformFlags(code: string, serve: boolean, envList: string, lo
     FLAG_LINE,
     (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${value(name, def)});`,
   );
-  return out + overrideHelper(known);
+  return out + overrideHelper(known, preview);
 }
 
 /** The runtime half of ?flags=; on the dev server any flag, in a plain build only PREVIEW_FLAGS (and only to turn them on). */
-function overrideHelper(known: string[]): string {
+function overrideHelper(known: string[], preview: readonly string[]): string {
   return `
 var __flagUrl;
 function __flagOverride(name, def) {
   if (typeof location === "undefined") return def;
-  const preview = ${JSON.stringify(PREVIEW_FLAGS)}.includes(name);
+  const preview = ${JSON.stringify(preview)}.includes(name);
   if (!import.meta.env.DEV && !preview) return def;
   if (!__flagUrl) {
     __flagUrl = __parseFlagList(new URLSearchParams(location.search).get("flags") ?? "", ${JSON.stringify(known)});

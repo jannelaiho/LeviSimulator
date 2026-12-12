@@ -3,7 +3,7 @@
 //  - the tile's picture is the other player drawn from their selfie camera, and it changes as they move
 //  - A walks while on the call; P brings the full call screen with the bigger picture; Backspace hangs up
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, shot, skipFlagOff } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=vcall-${Date.now() % 1e6}`;
@@ -42,7 +42,6 @@ try {
   check(seen[0] && seen[1], "A and B see each other in the room");
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice?.settings.on, null, 10000)));
   check(loaded[0] && loaded[1], "voice is on for both (listening by default)");
-  if (!(await A.evaluate(() => window.__leviVoice.calls.hasVideo))) await skipFlagOff(browser, "video_calls");
   const ids = { a: await A.evaluate(() => window.__leviNet.selfId), b: await B.evaluate(() => window.__leviNet.selfId) };
   const sp = await A.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
   // far beyond drawing range (2500 m), so A's game poses B only because of the call

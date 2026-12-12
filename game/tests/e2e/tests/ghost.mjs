@@ -1,12 +1,11 @@
 // Ghost races (src/ghost): skiing a long downhill piste top to bottom saves the run, the next run is raced against a
 // ghost of it with the gap shown, and only a faster run replaces it.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page);
-if (!(await page.evaluate(() => !!window.__levi.ghost))) await skipFlagOff(browser, "ghost_races");
 
 const course = await page.evaluate(() => {
   const cs = window.__levi.ghost.courses;

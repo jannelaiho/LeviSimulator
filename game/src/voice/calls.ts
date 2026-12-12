@@ -169,7 +169,7 @@ export class CallManager {
     return this.video?.frames ?? 0;
   }
 
-  /** calls show the other player's picture (VIDEO_CALLS_ENABLED) */
+  /** calls show the other player's picture (voice/video.ts) */
   get hasVideo(): boolean {
     return !!this.video;
   }

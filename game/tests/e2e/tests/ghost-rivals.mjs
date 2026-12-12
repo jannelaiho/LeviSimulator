@@ -2,13 +2,12 @@
 // sees it in the Kunniataulu "Piste ghosts" page, picks it, and the next run from the top races it with its owner's name.
 // The server refuses runs that are not plausible.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const fresh = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   const A = await boot(await fresh(), { query: "scoretest", online: true });
-  if (!(await A.evaluate(() => !!window.__levi.ghost && !!window.__leviScores))) await skipFlagOff(browser, "ghost_races");
   const B = await boot(await fresh(), { query: "scoretest", online: true });
 
   const course = await A.evaluate(() => {

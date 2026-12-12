@@ -1,7 +1,7 @@
 // Frostagram comments, two players: A posts a snap; B opens its comments and writes one (typing moves nothing);
 // A gets a banner, sees B's comment under the post and, as the post's author, deletes it.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, shot, watchErrors, realErrors, boot, skipFlagOff } from "../lib.mjs";
+import { GPU_ARGS, check, finish, until, shot, watchErrors, realErrors, boot } from "../lib.mjs";
 const COMMENT = "Hyvä kuva! <b>kaamos</b> cool";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const player = async () => {
@@ -11,7 +11,6 @@ const player = async () => {
   return page;
 };
 const [A, B] = await Promise.all([player(), player()]);
-if (!(await A.evaluate(() => window.__levi.phone.feed.comments))) await skipFlagOff(browser, "feed_comments");
 
 const appOf = (P) => P.evaluate(() => window.__levi.phone.app);
 const openFeed = async (P) => {

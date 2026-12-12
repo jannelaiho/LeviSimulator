@@ -1,7 +1,6 @@
 // Atmosphere: replaces three's linear fog chunks (globally, before anything compiles) with
 // write per frame reaches all materials (UniformsUtils.clone keeps typed arrays by reference).
 import * as THREE from "three";
-import { RENDER_NEXT_ENABLED } from "../flags";
 import { patchSunHaze } from "./next/sunHaze";
 import { patchTerrainShade } from "./next/terrainShade";
 
@@ -73,7 +72,5 @@ for (const lib of Object.values(THREE.ShaderLib)) {
   if (lib.uniforms && "fogColor" in lib.uniforms) Object.assign(lib.uniforms, { fogA: { value: FOG_A }, fogB: { value: FOG_B } });
 }
 
-if (RENDER_NEXT_ENABLED) {
-  patchSunHaze();
-  patchTerrainShade();
-}
+patchSunHaze();
+patchTerrainShade();

@@ -1,6 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim";
-import { ENCOUNTERS_ENABLED, EQUIP_ENABLED, SNOWBOARD_ENABLED } from "../flags";
+import { EQUIP_ENABLED } from "../flags";
 import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
@@ -265,7 +265,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
 
     case "encounter":
-      if (ENCOUNTERS_ENABLED) applyEncounterCommand(s, cmd.cmd);
+      applyEncounterCommand(s, cmd.cmd);
       break;
 
     case "teleport":
@@ -297,7 +297,6 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const def = ITEMS[id];
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
-  if (id === "boardrental" && !SNOWBOARD_ENABLED) return;
   if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
   if (id === "boardrental" && s.drive?.skis)
     return say(s, `"Whose are those?" The teenager won't swap a board for the ${s.drive.skis.label}. Lose them first.`, "bad");

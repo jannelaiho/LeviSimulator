@@ -9,7 +9,6 @@ import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
 import { ShadowCadence } from "./shadowCadence";
-import { RENDER_NEXT_ENABLED } from "../flags";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
 
@@ -322,11 +321,9 @@ export class Graphics {
     if (!outdoor) {
       saved = FOG_A.slice();
       FOG_A.fill(0);
-      if (RENDER_NEXT_ENABLED) {
-        terrShade = TERRAIN_SHADE_P[2];
-        sunHaze = SUN_HAZE_DIR[3];
-        TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
-      }
+      terrShade = TERRAIN_SHADE_P[2];
+      sunHaze = SUN_HAZE_DIR[3];
+      TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
     const lit = this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
@@ -373,10 +370,8 @@ export class Graphics {
     } else this.renderer.render(scene, camera);
     if (saved) {
       FOG_A.set(saved);
-      if (RENDER_NEXT_ENABLED) {
-        TERRAIN_SHADE_P[2] = terrShade;
-        SUN_HAZE_DIR[3] = sunHaze;
-      }
+      TERRAIN_SHADE_P[2] = terrShade;
+      SUN_HAZE_DIR[3] = sunHaze;
     }
   }
 }

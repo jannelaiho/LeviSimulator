@@ -2,13 +2,12 @@
 // pass in their own group, a piece bought there costs its price, is worn at once (the skis turn carbon black) and
 // leaves the shelf; the season pass gives today's lift pass; a reload keeps both.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, skipFlagOff, waitTitle, hudLive } from "../lib.mjs";
+import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, waitTitle, hudLive } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page, { query: "&lowgfx=1" });
-if (!(await page.evaluate(() => !!window.__levi.shop))) await skipFlagOff(browser, "shop");
 
 await page.evaluate(() => {
   const L = window.__levi;

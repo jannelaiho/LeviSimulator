@@ -14,7 +14,6 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 # Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-bus-line #401 software ^E: get off at the next stop
 bus-line #575 software ^coach stands at .* on both clients within a second
 bus-line #575 software ^same place on both \(
 snowball #416 software ^the ball is at the same place on both screens

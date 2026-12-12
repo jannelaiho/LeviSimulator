@@ -4,6 +4,28 @@ The full rules for tests, moved out of [CLAUDE.md](../CLAUDE.md) so they load on
 keeps the short version; this file is the detail. The `e2e` skill has the failure procedure and
 [game/tests/e2e/README.md](../game/tests/e2e/README.md) every setting and the list of tests.
 
+## E2E tests cover only critical flows
+
+The owner decided (2026-12-12) that the E2E suite tests only the flows whose failure stops people playing or loses
+their data. Everything else is checked by unit tests, or not at all. The critical flows and their tests:
+
+| Flow | Tests |
+|---|---|
+| Boot, character creation and spawn (desktop full graphics, iPhone WebKit) | `flow`, `sanity`, `ios` |
+| Core movement and controls: keyboard on foot, on skis and driving; the charged jump; the phone touch layout | `sanity`, `jump`, `touch` |
+| Boarding a lift and finishing a piste run | `spots`, `ghost` |
+| The game menu (Esc) and its entries | `game-menu` |
+| Saving: a purchase survives a reload; cloud backup and restore | `shop`, `cloudsave` |
+| Money and purchases | `shop` |
+| Multiplayer: two players see and deal with each other; a dropped connection resumes | `social`, `reconnect` |
+| Live races between players | `race` |
+
+- **A new feature adds no E2E test** unless it adds or changes one of these flows, or the owner names a new flow as
+  critical. Test its logic with a unit test (`game/tests/*-unit.mjs`), and extend an existing E2E test rather than
+  adding a script when a critical flow changes.
+- **A test that covers no critical flow is deleted**, not fixed, when it fails or flakes. Do not add it back.
+- Unit tests stay unless they are slow or flaky.
+
 Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
@@ -25,9 +47,9 @@ Testing comes in four tiers. Each stage runs its tier once:
   workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
   changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
   first, so a `FULL` answer without `--full-selection` stops before T0.
-- **The smoke set** is `sanity|ios|touch`. `feed` and `social` (two browsers, about 4 of the ~7 minutes) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
+- **The smoke set** is `sanity|ios|touch`. `social` and `reconnect` (two players each) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
-  fixed tests: `flow` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
+  fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`, and `race` for the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **A pull request has one E2E gate, and it comes after the review.** While iterating, run only the affected
   test(s) with `tools/run-e2e.sh --tests '<regex>'`. Open a draft, get the independent review, fix what it finds

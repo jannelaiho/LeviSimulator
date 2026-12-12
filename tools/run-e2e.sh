@@ -141,8 +141,8 @@ if [ "$mode" = affected ]; then
     FULL)
       [ -n "$full_selection" ] || fail "test:affected returned FULL; pass --full-selection for changed files"
       if [ "$smoke" = true ]; then
-        # FULL (harness, sim step, world pipeline) is wide enough to warrant feed and social too
-        selection="$full_selection|sanity|ios|touch|feed|social"
+        # FULL (harness, sim step, world pipeline) is wide enough to warrant the two-player tests too
+        selection="$full_selection|sanity|ios|touch|social|reconnect"
       else
         selection=$full_selection
       fi

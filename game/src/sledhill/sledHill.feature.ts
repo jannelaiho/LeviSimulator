@@ -31,7 +31,7 @@ export default defineFeature("sledHill", {
       busy: () => !!ride?.riding || !!tours?.riding || conga.active || !!ctx.state().shotski?.run || !!minigames.current,
     });
     ctx.onTick("afterStep", (t) => sledHill.tick(t.state, t.dt));
-    ctx.onFrame("beforeAvatar", (f) => sledHill.frame(ctx.avatar.root, f.pos, f.paused ? 0 : f.dt));
+    ctx.onFrame("beforeAvatar", (f) => sledHill.frame(ctx.avatar.root, f.pos, f.paused ? 0 : f.dt), { after: ["ride"] });
     ctx.debug("sled", sledHill);
     return sledHill;
   },

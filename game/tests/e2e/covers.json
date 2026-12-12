@@ -368,10 +368,6 @@
         "game/src/world/roadDeck.ts"
       ]
     },
-    "title-intro": {
-      "script": "title-intro.mjs",
-      "covers": ["game/src/intro/", "game/src/profiles/"]
-    },
     "title-intro-phone": {
       "script": "title-intro-phone.mjs",
       "covers": ["game/src/intro/", "game/src/profiles/"]

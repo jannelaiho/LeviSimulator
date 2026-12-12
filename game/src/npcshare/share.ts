@@ -86,8 +86,14 @@ const TAKEN_S = 3;
  */
 const FRESH_S = 2;
 const HAND_S = 0.8;
-/** metres: walking up to a copy of a keeper's walker, facing it, makes it mine (to talk to, invite, bump into) */
-const MEET_R = 2.2;
+/**
+ * metres: walking up to a copy of another player's walker, facing it, makes it mine (to talk to, invite, bump into).
+ * It covers the talk reach (src/npc nearestTalkable: 2.6 m plus the body, facing 0.2), so a talk never lands on a copy.
+ */
+const MEET_R = 3.4;
+const MEET_FACING = 0.1;
+/** seconds a walker I handed over, or took, cannot be walked up to and taken (two players beside it would trade it) */
+const MEET_COOL_S = 15;
 /** metres: a take entry names a walker at most this far from where its owner has it */
 const TAKE_R = 6;
 /** metres from the camera beyond which a new walker copy may appear in view */
@@ -185,6 +191,8 @@ export class NpcShare {
   private takes: number[][] = [];
   /** walkers I hand over shortly, and when */
   private handing = new Map<Body, number>();
+  /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
+  private cool = new Map<number, number>();
   private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
@@ -192,6 +200,8 @@ export class NpcShare {
   private time = 0;
   /** I am inside: copies are not drawn, and none stands in the crowd */
   private hidden = false;
+  /** the player whose message is being read */
+  private lastFrom = 0;
   /** what was sent and drawn, for tests */
   readonly stats = { sent: 0, entries: 0, heard: 0, copies: 0, moose: 0, walkers: 0, vans: 0, took: 0, given: 0, adopted: 0 };
 
@@ -252,6 +262,7 @@ export class NpcShare {
     this.taken.clear();
     this.takes.length = 0;
     this.handing.clear();
+    this.cool.clear();
     this.keepers.length = 0;
     this.takers.length = 0;
     this.clear();
@@ -280,6 +291,8 @@ export class NpcShare {
     if (this.keepT >= SEND_S) {
       this.keepT = 0;
       this.findKeepers();
+      for (const [k, t] of this.cool) if (this.time - t > MEET_COOL_S) this.cool.delete(k);
+      for (const [k, t] of this.taken) if (this.time - t > TAKEN_S) this.taken.delete(k);
     }
     this.sendT += dt;
     this.beatT += dt;
@@ -366,17 +379,20 @@ export class NpcShare {
         if (d < POLICE_R) this.pick(b, o.look, o.kind, d + 2000, true);
       }
     }
-    const cap = (crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES) - this.takes.length;
+    const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
+    // takes go first; more than fit wait for the next message
+    const took = Math.min(max, this.takes.length);
+    const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
-    const n = Math.max(0, Math.min(cap, this.picks.length));
+    const n = Math.min(cap, this.picks.length);
     for (const [b, o] of this.owned) {
       o.seen = false;
       if (o.t > GONE_S) this.owned.delete(b);
     }
     const msg: unknown[] = ["l"];
-    for (const e of this.takes) msg.push(e);
-    const took = this.takes.length;
-    this.takes.length = 0;
+    for (let i = 0; i < took; i++) msg.push(this.takes[i]);
+    this.takes.splice(0, took);
+    if (this.takes.length) this.sendT = SEND_S;
     let looks = 0;
     const maxLooks = crowd ? LOOKS_PER_CROWD_MSG : LOOKS_PER_MSG;
     for (let i = 0; i < n; i++) {
@@ -493,6 +509,7 @@ export class NpcShare {
         continue;
       }
       if (kind === NPC_KIND.take) {
+        this.lastFrom = id;
         this.onTake(e);
         continue;
       }
@@ -538,6 +555,7 @@ export class NpcShare {
         if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
         this.owned.delete(b);
         this.handing.set(b, this.time);
+        this.cool.set(this.lastFrom * 256 + (e[6] & 255), this.time);
         this.stats.given++;
         return;
       }
@@ -611,14 +629,26 @@ export class NpcShare {
     for (const [key, c] of this.copies) {
       c.age += dt;
       const s = c.r.cur;
-      if ((c.kind === NPC_KIND.walker || c.kind === NPC_KIND.person) && c.age > STALE_S && this.crowdOn) {
-        // its owner stopped sending it: out of sight it goes, in sight it walks on as mine
-        if (s && !hidden && !unseen(this.sight, s.x, s.y, s.z) && this.takeOver(c)) this.stats.adopted++;
-        else this.dropCopy(key, c);
-        continue;
+      if (
+        c.kind === NPC_KIND.walker &&
+        c.age > STALE_S &&
+        this.crowdOn &&
+        s &&
+        !hidden &&
+        !unseen(this.sight, s.x, s.y, s.z) &&
+        this.near(s.x, s.z, POLICE_R)
+      ) {
+        // its owner stopped sending it, here in my view: it walks on as mine
+        if (this.takeOver(c)) {
+          this.stats.adopted++;
+          continue;
+        }
       }
-      // walking up to a keeper's walker, facing it, makes it mine: talking, inviting and bumping then work on it
-      if (c.kind === NPC_KIND.walker && s && c.owner < this.self && !hidden && this.meets(s.x, s.z) && this.takeOver(c)) continue;
+      // walking up to another player's walker, facing it, makes it mine: talking, inviting and bumping then work on it
+      if (c.kind === NPC_KIND.walker && s && !hidden && this.meets(s.x, s.z)) {
+        const t = this.cool.get(key);
+        if ((t === undefined || this.time - t > MEET_COOL_S) && this.takeOver(c)) continue;
+      }
       if (
         c.age > VIEW_S ||
         (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
@@ -642,7 +672,12 @@ export class NpcShare {
     const dx = x - p.x,
       dz = z - p.z;
     const d = Math.hypot(dx, dz);
-    return d < MEET_R && (d < 0.8 || (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > 0.5);
+    return d < MEET_R && (d < 0.8 || (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > MEET_FACING);
+  }
+
+  private near(x: number, z: number, r: number): boolean {
+    const p = this.d.getState().player;
+    return Math.hypot(x - p.x, z - p.z) < r;
   }
 
   private dropCopy(key: number, c: Copy): void {

@@ -148,9 +148,10 @@ try {
       const t = mine ?? c.r.cur;
       const p = L.state.player;
       const yaw = t.yaw;
-      // stand just in front of it, facing it
-      p.x = t.x - Math.sin(yaw) * 0.85;
-      p.z = t.z - Math.cos(yaw) * 0.85;
+      // stand in front of it, facing it: at the edge of the talk reach until it is mine, then within punching reach
+      const gap = mine ? 0.85 : 2.8;
+      p.x = t.x - Math.sin(yaw) * gap;
+      p.z = t.z - Math.cos(yaw) * gap;
       p.y = L.world.heightAt(p.x, p.z);
       p.vx = p.vy = p.vz = 0;
       p.speed = 0;
@@ -163,6 +164,15 @@ try {
   });
   check(await until(O, () => window.__levi.npcShare.stats.took > 0, null, 5000), "walking up to a copy takes the walker over");
   check(await until(K, (g) => window.__levi.npcShare.stats.given > g, given0, 8000), "the keeper hands that walker over");
+  check(
+    await O.evaluate(() => {
+      const L = window.__levi,
+        p = L.state.player;
+      const t = L.npcs.talkTarget(p.x, p.z, p.yaw);
+      return !t || L.npcs.walkers.socialIsPed(t.body);
+    }),
+    "what the other player would talk to there is a real villager, not a copy",
+  );
   let landed = false;
   for (let i = 0; i < 6 && !landed; i++) {
     await sleep(600);

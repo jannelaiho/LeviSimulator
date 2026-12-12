@@ -34,6 +34,8 @@ if [ "$only" != tests ]; then
     failed=false
     for pid in $pids; do wait "$pid" || failed=true; done
     [ "$failed" = false ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
+    # report only: lists new unused code, never fails the run
+    npm run --silent unused || true
   else
     npm run check
   fi

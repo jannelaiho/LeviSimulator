@@ -46,6 +46,7 @@ Most of "Making a change" below describes how the maintainer and their agents wo
 1. Open an issue that says what you want to change, or comment on an existing one, so we can agree before you build.
 2. Fork the repository, create a branch, and make the change (see the [README](README.md#running-locally)).
 3. Run `npm run format`, `npm run check` and `npm run test:unit` from `game/`, and the end-to-end test closest to your change if you can.
+   `test:pr` also prints new unused code from `npm run unused` (knip, report only; baseline in `game/tests/unused-baseline.txt`). Drop a needless `export` rather than adding to the baseline.
 4. Open a pull request from your fork against `main` and fill in the template. Say which issue it addresses.
 
 The maintainer then runs `npm run test:pr`, has the change reviewed independently, and squash-merges it: `main` gets one commit per pull request, titled with the pull request title and its number. You

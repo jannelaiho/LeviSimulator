@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.ts",
+    "src/**/*.feature.ts",
+    "src/audio/offline.ts",
+    "src/radio/offline.ts",
+    "worker/index.ts",
+    "tests/**/*.mjs",
+    "tools/*.mjs",
+    "*.html",
+    "vite.config.ts"
+  ],
+  "project": ["src/**/*.ts", "worker/**/*.ts", "tools/**/*.mjs"],
+  "ignore": ["src/net/protocol.ts", "worker/protocol*.ts"],
+  "ignoreDependencies": ["wrangler"]
+}

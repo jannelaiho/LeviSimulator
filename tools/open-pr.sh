@@ -118,6 +118,7 @@ fi
 base_url=$(gh api "repos/$repo" --jq .clone_url)
 git -C "$root" fetch -q "$base_url" "$base"
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
+start_head=$(git -C "$root" rev-parse HEAD)
 if [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2
   if ! git -C "$root" rebase -q "$base_sha" >/dev/null 2>&1; then
@@ -193,10 +194,13 @@ fi
 if [ "$remote_sha" = "$(git -C "$root" rev-parse HEAD)" ]; then
   :
 elif [ -n "$remote_sha" ] && ! git -C "$root" merge-base --is-ancestor "$remote_sha" HEAD 2>/dev/null; then
-  # Rewritten since the last push: replace the remote branch only when this checkout has its head and every one
-  # of its commits is in HEAD by patch, so a commit pushed from elsewhere (a suggestion applied on GitHub) is never lost.
-  git -C "$root" cat-file -e "$remote_sha^{commit}" 2>/dev/null &&
-    [ -z "$(git -C "$root" cherry HEAD "$remote_sha" | grep '^+' || true)" ] ||
+  # Rewritten since the last push: replace the remote branch only when its head was this checkout's own (it is in
+  # the branch before this run's rebase, or in the reflog, as after an amend), or every one of its commits is in HEAD
+  # by patch. A commit pushed from elsewhere (a suggestion applied on GitHub) is never lost.
+  { git -C "$root" cat-file -e "$remote_sha^{commit}" 2>/dev/null &&
+    { git -C "$root" merge-base --is-ancestor "$remote_sha" "$start_head" ||
+      git -C "$root" reflog --format=%H HEAD "refs/heads/$branch" -- 2>/dev/null | grep -qx "$remote_sha" ||
+      [ -z "$(git -C "$root" cherry HEAD "$remote_sha" | grep '^+' || true)" ]; }; } ||
     fail "the remote branch has commits that are not in HEAD ($remote_sha); fetch them (git fetch $remote $branch) and merge or rebase them in, or push by hand if dropping them is intended"
   git -C "$root" push -q --force-with-lease="refs/heads/$branch:$remote_sha" --set-upstream "$remote" "HEAD:refs/heads/$branch"
 else

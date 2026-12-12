@@ -18,7 +18,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api user --jq .login') echo me ;;
-  'api repos/o/r/pulls?state=open&head=me:feature&base=main --jq .[0] // empty') [ -z "${EXISTING:-}" ] || printf '%s\n' "$EXISTING" ;;
+  'api repos/o/r/pulls?state=open&head=me:feature&base=main --jq .[0] // empty') [ -z "${EXISTING:-}" ] || printf '%s\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
   'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
@@ -27,7 +27,7 @@ case "$*" in
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" POSTED="$tmp/posted"
+export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=test@example.invalid PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" POSTED="$tmp/posted"
 
 run() {
   local expected=$1 status=0
@@ -77,12 +77,20 @@ run 0 --no-rebase --title t
 # A commit pushed from elsewhere (a suggestion applied on GitHub) is never dropped by a rewritten local branch.
 (cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B feature FETCH_HEAD && printf 's\n' >s.txt && g add s.txt && g commit -qm 'fix: suggestion' && g push -q origin feature)
 suggested=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
-export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$suggested\"},\"body\":\"Closes #7\"}"
+export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
 g commit -q --amend -m 'feat: rewritten again'
 run 2 --no-rebase
 grep -Fq 'commits that are not in HEAD' "$tmp/out"
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$suggested" ]] || { echo 'FAIL the suggestion commit was overwritten' >&2; exit 1; }
+# A clean rebase that changes the patch's context (main edited a line next to the branch's) is still pushed.
 g fetch -q origin feature && g rebase -q FETCH_HEAD
+run 0 --no-rebase
+printf 'l1\nl2\nl3\nl4\nl5\n' >ctx.txt && g add ctx.txt && g commit -qm 'feat: ctx' && run 0 --no-rebase
+sed -i 's/l4/branch/' ctx.txt && g commit -qam 'feat: change l4' && run 0 --no-rebase
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B m FETCH_HEAD~1 && sed -i 's/l2/main/' ctx.txt && g commit -qam 'fix: l2' && g push -q -f origin m:main)
+run 0
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && $(sed -n 2p ctx.txt) = main ]] ||
+  { cat "$tmp/out" >&2; echo 'FAIL a clean rebase with new context was not pushed' >&2; exit 1; }
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
 

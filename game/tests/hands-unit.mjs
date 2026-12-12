@@ -1,6 +1,5 @@
 // Node unit checks for hand actions (src/hands): which vessel each item is, how long each action takes, the
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
 
 const out = await build({
   stdin: {
@@ -149,10 +148,42 @@ ok(
   inRoom("") && inRoom("loyly") && !inRoom("dance") && !inRoom("sleep") && !inRoom("plunge"),
   "indoors: free or throwing löyly plays a sip; dancing, sleeping, a plunge do not",
 );
-const lugeSrc = readFileSync(new URL("../src/interiors/clubFx.ts", import.meta.url), "utf8");
-const luge = lugeSrc.slice(lugeSrc.indexOf('case "luge"'), lugeSrc.indexOf("return true", lugeSrc.indexOf('case "luge"')));
+const clubOut = await build({
+  stdin: {
+    contents: `export { ClubFx } from "./src/interiors/clubFx.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+  plugins: [
+    {
+      name: "stub-heavy",
+      setup(b) {
+        b.onResolve({ filter: /^three$|\/audio$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
+          contents: a.path === "three" ? "export class Color {} export class HemisphereLight {}" : "export const audio = { play() {} };",
+          loader: "js",
+        }));
+      },
+    },
+  ],
+});
+globalThis.document = { createElement: () => ({ style: {} }) };
+globalThis.window = { setTimeout: () => 0 };
+const { ClubFx } = await import("data:text/javascript;base64," + Buffer.from(clubOut.outputFiles[0].text).toString("base64"));
+const lugePushed = [];
+let lugeAnim = 0;
+new ClubFx({ push: (c) => lugePushed.push(c), toast() {}, startAnim: () => lugeAnim++, sfx() {}, parent: { append() {} } }).interact(
+  { kind: "luge" },
+  null,
+  null,
+);
 ok(
-  consumeKind("jaalasi") === "drink" && luge.includes('item: "jaalasi"') && !/startAnim\(/.test(luge),
+  consumeKind("jaalasi") === "drink" && lugePushed.length === 1 && lugePushed[0].type === "buy" && lugePushed[0].item === "jaalasi" && lugeAnim === 0,
   "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation",
 );
 const tiltOut = { tilt: 0, head: 0 };

@@ -1,6 +1,6 @@
 // Node unit checks for dropping things for anyone to pick up (src/drops): the wire codes agree with the game's
 // grabber only, caps and lifetime, capability bits old and new both ways, and the pick-up never takes Hold E from a
-import { readFileSync } from "node:fs";
+import { flatSource } from "./flat-source.mjs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -249,13 +249,10 @@ const out1 = (s, what) => {
   const oldServer = { fx: M.FX_LOOT },
     olderServer = {};
   ok(!((oldServer.fx ?? 0) & M.FX_DROPS) && !((olderServer.fx ?? 0) & M.FX_DROPS), "a new client with an old server sends nothing (drops stay local)");
-  const glue = readFileSync(new URL("../src/drops/glue.ts", import.meta.url), "utf8");
-  ok(/serverFx & FX_DROPS/.test(glue) && /const fx = \(w\.fx \?\? 0\) & FX_DROPS;\s*if \(fx\)/.test(glue), "the glue checks the server's bit before it sends");
-  const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
-  ok(
-    /if \(!\(c\.a\.fx! & FX_DROPS\)\) return this\.strike/.test(room) && /o\.a\.fx! & FX_DROPS/.test(room),
-    "the room only takes and sends drops with the bit",
-  );
+  const glue = flatSource(new URL("../src/drops/glue.ts", import.meta.url));
+  ok(/serverFx&FX_DROPS/.test(glue) && /=\(\w+\.fx\?\?0\)&FX_DROPS;if\(/.test(glue), "the glue checks the server's bit before it sends");
+  const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+  ok(/if\(!\(\w+\.a\.fx&FX_DROPS\)\)returnthis\.strike/.test(room) && /\w+\.a\.fx&FX_DROPS/.test(room), "the room only takes and sends drops with the bit");
 }
 
 {
@@ -339,15 +336,15 @@ const out1 = (s, what) => {
   const W4 = new M.DropTable();
   ok(W4.wake([{ id: 0, dp: stale }, null]) === -1 && W4.items.length === 0, "only dead copies: an empty table");
   ok(JSON.stringify(W.vouch("tokA")) === "[1,1,1]" && W.vouch("tokB") === null, "what the room vouches for about a page token survives the wake-up");
-  const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
+  const room = flatSource(new URL("../worker/room.ts", import.meta.url));
   ok(
-    (room.match(/serializeAttachment\(\{ \.\.\.o\.a, id: 0, dp: undefined \}\)/g) ?? []).length === 2,
+    (room.match(/serializeAttachment\(\{\.\.\.\w+\.a,id:0,dp:undefined\}\)/g) ?? []).length === 2,
     "the ghost and the reaped socket are saved without the table",
   );
-  ok(/\["M", OP_NOGRAB, id\]/.test(room), "a grab from too far away (or not on foot) gets an answer");
-  ok(/if \(!\(c\.a\.id > 0\)\) return;/.test(room), "a late message on a replaced socket is not handled (the room vouches for what it handled)");
-  ok(/!this\.drops\.empty\) c\.a\.dp = this\.drops\.snapshot\(\)/.test(room), "the drop records are stashed even with nothing on the ground");
-  ok(/this\.drops\.wake\(atts\)/.test(room) && !/a\?\.dp && !this\.dpHolder/.test(room), "the room restores through wake()");
+  ok(/\["M",OP_NOGRAB,\w+\]/.test(room), "a grab from too far away (or not on foot) gets an answer");
+  ok(/if\(!\(\w+\.a\.id>0\)\)\{?return/.test(room), "a late message on a replaced socket is not handled (the room vouches for what it handled)");
+  ok(/!this\.drops\.empty\)\{?\w+\.a\.dp=this\.drops\.snapshot\(\)/.test(room), "the drop records are stashed even with nothing on the ground");
+  ok(/this\.drops\.wake\(\w+\)/.test(room) && !/\w+\?\.dp&&!this\.dpHolder/.test(room), "the room restores through wake()");
 }
 
 {
@@ -638,11 +635,8 @@ const out1 = (s, what) => {
 }
 
 {
-  const glue = readFileSync(new URL("../src/drops/glue.ts", import.meta.url), "utf8");
-  ok(
-    /PICK_PRIORITY = PRIORITY\.pickUp - 25/.test(glue) && /minor: true/.test(glue) && !/ambient: true/.test(glue),
-    "the game's pick-up is minor (and not ambient)",
-  );
+  const glue = flatSource(new URL("../src/drops/glue.ts", import.meta.url));
+  ok(/PICK_PRIORITY=PRIORITY\.pickUp-25/.test(glue) && /minor:true/.test(glue) && !/ambient:true/.test(glue), "the game's pick-up is minor (and not ambient)");
   const s = { player: { x: 0, z: 0, yaw: 0, mode: "walk" }, interior: null, blackout: false };
   let t = 100;
   const prompt = () => {

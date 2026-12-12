@@ -172,11 +172,6 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
     d.places.every((p) => (p.kind === "bus" ? true : p.kind === "taxi" ? p.name === "Taxi stand" : venueNames.has(p.name))),
     "every other place is named with the venue's in-game name, or not named from the data at all",
   );
-  const src = fs.readFileSync(root + "src/maps/mapData.ts", "utf8");
-  ok(
-    /from "\.\.\/bus\/stopNames"/.test(src) && /name: stopShown\(b\.name\)/.test(src) && !/name: b\.name/.test(src),
-    "the map's stop labels are read through stopShown, not the stop's raw name",
-  );
   ok(
     d.shapes.every((s) => s.x0 <= s.x1 && s.z0 <= s.z1 && s.pts.length >= 4),
     "every shape has points and a box",

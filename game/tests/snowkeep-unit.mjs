@@ -1,6 +1,6 @@
 // Node unit checks for the room's memory of built snowmen (src/snowman/keep.ts): what it stores from the knock
 // relay, the caps, a builder leaving or coming back, knocks, the weather melt, saving, and the room's wiring.
-import { readFileSync } from "node:fs";
+import { flatSource } from "./flat-source.mjs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -154,9 +154,9 @@ for (const ms of [Date.UTC(2026, 11, 12, 9), Date.UTC(2027, 3, 20, 15), Date.UTC
     `the room's temperature is the game's (${new Date(ms).toISOString()})`,
   );
 
-const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
-ok(/q\.qid === KNOCK_QID[\s\S]{0,200}this\.snow\.message\(/.test(room), "the room reads knock relay messages into the keep");
-ok(/if \(!r\.relay\) return;/.test(room), "and drops the ones it refuses");
+const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+ok(/\w+\.qid===KNOCK_QID.{0,200}this\.snow\.message\(/.test(room), "the room reads knock relay messages into the keep");
+ok(/if\(!\w+\.relay\)\{?return/.test(room), "and drops the ones it refuses");
 ok((room.match(/this\.snow\.leave\(/g) ?? []).length === 2, "a builder leaving or their held slot running out hands their snowmen over");
 ok(/storage\.get<SnowKeepSave>\("snowmen"\)/.test(room) && /storage\.put\("snowmen"/.test(room), "the room loads and saves them");
 ok(/this\.snow\.joinMessages\(\)/.test(room), "a joiner hears them");

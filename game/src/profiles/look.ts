@@ -210,7 +210,7 @@ export function toRigLook(l: CharLook): Look {
     bulk: l.build,
     accent: c(l.accent),
     hair: c(l.hair),
-    feat: featOf(l) | (l.pants === FIRE_PANTS ? FEAT.FLAMES : 0),
+    feat: featOf(l) | (l.pants === FIRE_PANTS ? FEAT.FLAMES : 0) | (l.gear === FOUNDER_GEAR ? FEAT.GEAR_FLAMES : 0),
     mouth: FEAT.SMILE,
     stoop: 0,
     limb: 0.9 + (l.build - 0.95) * 0.9,
@@ -236,7 +236,7 @@ export function wireExtras(look: Look, w: WireLook): Look {
   if (w[5] >= 0 && w[5] < SKIN_TONES.length) look.skin = new THREE.Color(SKIN_TONES[w[5]]);
   if (w.length < 12) return look;
   look.hair = new THREE.Color(w[7]!);
-  look.feat = w[8]! | (w[1] === FIRE_PANTS ? FEAT.FLAMES : 0);
+  look.feat = w[8]! | (w[1] === FIRE_PANTS ? FEAT.FLAMES : 0) | (w[4] === FOUNDER_GEAR ? FEAT.GEAR_FLAMES : 0);
   look.scale = uq(w[9]!, 0.9, 1.1);
   look.bulk = uq(w[10]!, 0.95, 1.18);
   look.limb = 0.9 + (look.bulk - 0.95) * 0.9;

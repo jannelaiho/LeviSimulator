@@ -1,23 +1,34 @@
 #!/bin/sh
 set -eu
+# The whole script is one block, so sh reads all of it before running any: editing it during a run cannot make the
+# running copy continue from the wrong byte.
+{
 
 usage() {
   cat <<'EOF'
-Push the current clean branch and open a pull request using a prepared body.
+Push the current branch and open its pull request, or update the one already open for it.
 
 Usage:
-  tools/open-pr.sh --confirm --repo OWNER/REPO --issue NUMBER
-    [--head-owner OWNER] [--relation closes|related] --title TITLE
-    --body-file PATH [--base main] [--branch NAME] [--draft]
+  tools/open-pr.sh --confirm --repo OWNER/REPO --title TITLE --body-file PATH
+    [--issue NUMBER]... [--relation closes|related] [--draft] [--no-rebase]
+    [--base main] [--branch NAME] [--head-owner OWNER]
 
-The selected issue reference is added to the pull request body, below any leading attribution lines
-(an HTML comment or "_Requested by" line), which must stay first. If the branch is behind the base it is
-rebased onto it first (stopping with the conflict if that fails). --branch names the branch when HEAD is
-detached (a worktree checked out at a commit). It pushes to the remote holding your fork of --repo, else the one
-holding --repo, whatever it is called (origin, github, upstream). Keep the prepared body
-file outside the repository so the worktree remains clean. For a fork, --repo is the
-upstream repository and --head-owner is the fork owner (defaults to your GitHub login).
---draft opens it as a draft. Only REST calls are used, so it also works where GraphQL is unavailable.
+Opening: --title and --body-file are required, and so is the issue: --issue, or a "Closes #N" line in the
+  body file.
+Updating (the branch already has an open pull request): every option but --confirm and --repo may be left out.
+  The branch is pushed; --title and --body-file replace the title and the description. A new description keeps
+  the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
+The issue lines go below the leading attribution lines (an HTML comment or "_Requested by" line), which stay first.
+--issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
+If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
+  left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
+A branch rewritten since its last push (a rebase) is pushed with --force-with-lease against the pull request's
+  head, so it never overwrites commits it has not seen.
+It warns when a code change's description has no `npm run test:pr` box, which the merge needs.
+--branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
+one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
+your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
+used, so it works where GraphQL is unavailable.
 EOF
 }
 
@@ -26,121 +37,140 @@ fail() {
   exit 2
 }
 
+warn() {
+  printf 'open-pr: warning: %s\n' "$*" >&2
+}
+
+# The lines that link an issue, exactly as the merge gate reads them.
+REF='^[[:space:]]*(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[[:space:]]+#[0-9]+[[:space:]]*$'
+
 confirm=false
 title=
 body_file=
 base=main
 repo=
 head_owner=
-issue=
+issues=
 relation=closes
 draft=false
+rebase=true
 branch_arg=
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --confirm)
-      confirm=true
-      shift
-      ;;
-    --draft)
-      draft=true
-      shift
-      ;;
+    --confirm) confirm=true; shift ;;
+    --draft) draft=true; shift ;;
+    --no-rebase) rebase=false; shift ;;
     --title)
       [ "$#" -ge 2 ] || fail "--title requires a value"
-      title=$2
-      shift 2
-      ;;
+      title=$2; shift 2 ;;
     --body-file)
       [ "$#" -ge 2 ] || fail "--body-file requires a path"
-      body_file=$2
-      shift 2
-      ;;
+      body_file=$2; shift 2 ;;
     --base)
       [ "$#" -ge 2 ] || fail "--base requires a branch"
-      base=$2
-      shift 2
-      ;;
+      base=$2; shift 2 ;;
     --repo)
       [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
-      repo=$2
-      shift 2
-      ;;
+      repo=$2; shift 2 ;;
     --head-owner)
       [ "$#" -ge 2 ] || fail "--head-owner requires an owner"
-      head_owner=$2
-      shift 2
-      ;;
+      head_owner=$2; shift 2 ;;
     --branch)
       [ "$#" -ge 2 ] || fail "--branch requires a name"
-      branch_arg=$2
-      shift 2
-      ;;
+      branch_arg=$2; shift 2 ;;
     --issue)
       [ "$#" -ge 2 ] || fail "--issue requires a number"
-      issue=$2
-      shift 2
-      ;;
+      case "$2" in ''|*[!0-9]*|0) fail "--issue must be a positive issue number" ;; esac
+      issues="$issues $2"; shift 2 ;;
     --relation)
       [ "$#" -ge 2 ] || fail "--relation requires closes or related"
-      relation=$2
-      shift 2
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      fail "unknown option: $1"
-      ;;
+      relation=$2; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) fail "unknown option: $1 (tools/update-pr.sh is now part of this script; see --help)" ;;
   esac
 done
 
 [ "$confirm" = true ] || fail "pushing and opening a pull request requires --confirm"
-[ -n "$title" ] || fail "--title is required"
-[ -n "$body_file" ] || fail "--body-file is required"
 [ -n "$repo" ] || fail "--repo is required; specify the canonical target repository"
-[ -n "$issue" ] || fail "--issue is required; every pull request must reference an issue"
-case "$repo" in
-  */*) ;;
-  *) fail "--repo must be OWNER/REPO" ;;
-esac
-case "$issue" in
-  ''|*[!0-9]*) fail "--issue must be a positive issue number" ;;
-esac
-[ "$issue" -gt 0 ] || fail "--issue must be a positive issue number"
-case "$relation" in
-  closes|related) ;;
-  *) fail "--relation must be closes or related" ;;
-esac
-if [ "${body_file#/}" = "$body_file" ]; then
-  body_file="$PWD/$body_file"
-fi
-[ -f "$body_file" ] || fail "body file not found: $body_file"
-if grep -Eiq '(closes|fixes|resolves|related to|refs)[[:space:]]+#[0-9]+' "$body_file"; then
-  fail "remove the issue reference from the body; use --issue and --relation"
+case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+case "$relation" in closes|related) ;; *) fail "--relation must be closes or related" ;; esac
+if [ -n "$body_file" ]; then
+  [ "${body_file#/}" != "$body_file" ] || body_file="$PWD/$body_file"
+  [ -f "$body_file" ] || fail "body file not found: $body_file"
 fi
 
 root=$(git rev-parse --show-toplevel)
 branch=${branch_arg:-$(git -C "$root" branch --show-current)}
 [ -n "$branch" ] || fail "detached HEAD: pass --branch NAME to publish HEAD as that branch"
 [ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
-[ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean"
+[ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean; commit or stash first"
+[ ! -d "$(git -C "$root" rev-parse --git-path rebase-merge)" ] && [ ! -d "$(git -C "$root" rev-parse --git-path rebase-apply)" ] ||
+  fail "a rebase is in progress; finish it (git rebase --continue) or abort it (git rebase --abort) first"
 login=$(gh api user --jq .login)
-if [ -z "$head_owner" ]; then
-  head_owner=$login
+[ -n "$head_owner" ] || head_owner=$login
+
+existing=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch&base=$base" --jq '.[0] // empty')
+if [ -z "$existing" ]; then
+  [ -n "$title" ] || fail "--title is required to open a pull request"
+  [ -n "$body_file" ] || fail "--body-file is required to open a pull request"
 fi
+
 base_url=$(gh api "repos/$repo" --jq .clone_url)
-git -C "$root" fetch "$base_url" "$base"
-rebased=false
-if ! git -C "$root" merge-base --is-ancestor FETCH_HEAD HEAD; then
+git -C "$root" fetch -q "$base_url" "$base"
+base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
+if [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2
-  git -C "$root" rebase FETCH_HEAD || {
-    git -C "$root" rebase --abort || true
-    fail "rebase onto $repo/$base failed; resolve it by hand: git fetch $base_url $base && git rebase FETCH_HEAD"
-  }
-  rebased=true
+  if ! git -C "$root" rebase -q "$base_sha" >/dev/null 2>&1; then
+    conflicts=$(git -C "$root" diff --name-only --diff-filter=U | sed 's/^/  /')
+    [ -n "$conflicts" ] || conflicts='  (no file listed: run the rebase by hand to see why it stopped)'
+    git -C "$root" rebase --abort >/dev/null 2>&1 || true
+    printf 'open-pr: the rebase onto %s/%s conflicts in:\n%s\n' "$repo" "$base" "$conflicts" >&2
+    fail "nothing was pushed and the branch is as it was. Resolve it by hand (git fetch $base_url $base && git rebase FETCH_HEAD), then run this again"
+  fi
 fi
+
+# An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
+# until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
+agent_commits=$(git -C "$root" log --format='%h %ae %ce' "$base_sha..HEAD" | grep -E ' noreply@anthropic\.com( |$)' || true)
+if [ -n "$agent_commits" ]; then
+  printf '%s\n' "$agent_commits" >&2
+  fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase --exec 'git commit --amend --no-edit --reset-author' $base_sha)"
+fi
+
+body_with_issue=
+if [ -n "$body_file" ]; then
+  body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
+  trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
+  # The issue lines: --issue first, else the ones the body brings, else the open pull request's.
+  if [ -n "$issues" ]; then
+    word="Closes"
+    [ "$relation" = closes ] || word="Related to"
+    refs=$(for n in $issues; do printf '%s #%s\n' "$word" "$n"; done)
+  else
+    refs=$(grep -Ei "$REF" "$body_file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    [ -n "$refs" ] || [ -z "$existing" ] ||
+      refs=$(printf '%s\n' "$existing" | jq -r '.body // ""' | tr -d '\r' | grep -Ei "$REF" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  fi
+  [ -n "$refs" ] || fail "name the issue with --issue NUMBER (or a \"Closes #N\" line in the body); every pull request links one"
+  for n in $(printf '%s\n' "$refs" | grep -Eo '[0-9]+$'); do
+    gh api "repos/$repo/issues/$n" --jq .number >/dev/null || fail "issue #$n does not exist in $repo"
+  done
+  # Leading attribution lines (and blanks between them) stay first; the issue lines follow them, once.
+  grep -Eiv "$REF" "$body_file" | awk -v refs="$refs" '
+    !done && ($0 ~ /^<!--.*attribution/ || $0 ~ /^_Requested by/ || $0 ~ /^[[:space:]]*$/) { head = head $0 "\n"; next }
+    function lead() { sub(/\n+$/, "", head); return head == "" ? "" : head "\n\n" }
+    !done { done = 1; printf "%s%s\n\n", lead(), refs }
+    { print }
+    END { if (!done) printf "%s%s\n", lead(), refs }
+  ' >"$body_with_issue"
+  docs_only=true
+  for file in $(git -C "$root" diff --name-only "$base_sha...HEAD"); do
+    case "$file" in *.md|.claude/skills/*|docs/*) ;; *) docs_only=false ;; esac
+  done
+  [ "$docs_only" = true ] || grep -Eq '^[[:space:]]*- \[[ xX]\] .*npm run test:pr' "$body_with_issue" ||
+    warn "the description has no \`npm run test:pr\` box; the merge needs it ticked for a code change (see .github/pull_request_template.md)"
+fi
+
 # The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own
 # remote when contributing from a fork), else the one that holds the target repository, whatever it is named.
 remote=
@@ -154,35 +184,36 @@ for want in "$head_owner/${repo#*/}" "$repo"; do
 done
 [ -n "$remote" ] || remote=$(git -C "$root" remote | head -n 1)
 [ -n "$remote" ] || fail "no git remote to push to"
-gh api "repos/$repo/issues/$issue" --jq .number >/dev/null
-# An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
-# until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
-agent_commits=$(git -C "$root" log --format='%h %ae %ce' FETCH_HEAD..HEAD | grep -E ' noreply@anthropic\.com( |$)' || true)
-if [ -n "$agent_commits" ]; then
-  printf '%s\n' "$agent_commits" >&2
-  fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase --exec 'git commit --amend --no-edit --reset-author' FETCH_HEAD)"
+
+remote_sha=$(git -C "$root" ls-remote "$remote" "refs/heads/$branch" | cut -f1)
+if [ -n "$existing" ]; then
+  pr_head=$(printf '%s\n' "$existing" | jq -r .head.sha)
+  [ -z "$remote_sha" ] || [ "$remote_sha" = "$pr_head" ] || fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
+fi
+if [ "$remote_sha" = "$(git -C "$root" rev-parse HEAD)" ]; then
+  :
+elif [ -n "$remote_sha" ] && ! git -C "$root" merge-base --is-ancestor "$remote_sha" HEAD 2>/dev/null; then
+  git -C "$root" push -q --force-with-lease="refs/heads/$branch:$remote_sha" --set-upstream "$remote" "HEAD:refs/heads/$branch"
+else
+  git -C "$root" push -q --set-upstream "$remote" "HEAD:refs/heads/$branch"
 fi
 
-body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
-trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
-if [ "$relation" = closes ]; then
-  ref="Closes #$issue"
-else
-  ref="Related to #$issue"
-fi
-# Leading attribution lines (and blanks between them) stay first; the issue reference follows them.
-awk -v ref="$ref" '
-  !done && ($0 ~ /^<!--.*attribution/ || $0 ~ /^_Requested by/ || $0 ~ /^[[:space:]]*$/) { head = head $0 "\n"; next }
-  !done { done = 1; printf "%s%s\n\n", head, ref }
-  { print }
-  END { if (!done) printf "%s%s\n", head, ref }
-' "$body_file" >"$body_with_issue"
-
-if [ "$rebased" = true ]; then
-  git -C "$root" push --force-with-lease --set-upstream "$remote" "HEAD:refs/heads/$branch"
-else
-  git -C "$root" push --set-upstream "$remote" "HEAD:refs/heads/$branch"
-fi
 cd "$root"
-gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
-  -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url
+if [ -z "$existing" ]; then
+  gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
+    -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url
+else
+  number=$(printf '%s\n' "$existing" | jq -r .number)
+  [ "$draft" = false ] || warn "--draft is ignored for an open pull request"
+  if [ -n "$title" ] && [ -n "$body_file" ]; then
+    gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
+  elif [ -n "$title" ]; then
+    gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" --jq .html_url
+  elif [ -n "$body_file" ]; then
+    gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$body_with_issue" --jq .html_url
+  else
+    printf '%s\n' "$existing" | jq -r .html_url
+  fi
+fi
+exit 0
+}

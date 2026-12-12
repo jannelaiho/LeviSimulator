@@ -120,8 +120,8 @@ r = pick(["README.md", "game/tests/e2e/README.md", ".claude/skills/e2e/SKILL.md"
 ok(r.full.length === 0 && r.tests.size === 0 && r.unmapped.length === 0, "documents, rules and unit tests need no e2e test");
 r = pick(["game/tests/e2e/tests/conga-music.mjs"]);
 ok(r.tests.has("music"), "a changed test script picks its job (conga-music.mjs is music)");
-r = pick(["game/tests/e2e/helpers/ride.mjs"], { scripts: { "ride-basic": 'import { x } from "../helpers/ride.mjs";', sanity: "" } });
-ok(r.tests.has("ride-basic") && !r.tests.has("pvp"), "a changed helper picks the tests that import it");
+r = pick(["game/tests/e2e/helpers/ride.mjs"], { scripts: { "ride-smart": 'import { x } from "../helpers/ride.mjs";', sanity: "" } });
+ok(r.tests.has("ride-smart") && !r.tests.has("pvp"), "a changed helper picks the tests that import it");
 r = pick(["game/src/flags.ts"], { flags: ["races"] });
 ok(
   ["race", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,

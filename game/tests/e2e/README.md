@@ -77,7 +77,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` |
 | Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; an idle 12-core M2 Pro takes 5-6, a busy or smaller machine fewer) |
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
-| Subset of tests | | `ONLY` | all, e.g. `ONLY="feed\|pvp"`; `ONLY=ride` runs every `ride-*` part, `ONLY=ride-basic` one part |
+| Subset of tests | | `ONLY` | all, e.g. `ONLY="feed\|pvp"`; `ONLY=ride` runs every `ride-*` part, `ONLY=ride-smart` one part |
 | Poll timeout multiplier | | `E2E_SLACK` | `4` |
 | Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `300` |
 
@@ -155,7 +155,6 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | Test | Script | What it checks |
 | --- | --- | --- |
 | `hunt` | `hunt.mjs` | Hunting offline: licence or not, game, protected animals, reindeer, the hunting party, moose, bear |
-| `ride-basic` | `ride-basic.mjs` | (ride) Riding a reindeer offline: mount (the dice forced), trot / gallop speeds, wire code, the "get off" prompt, bucked off and back in the herd |
 | `ride-smart` | `ride-smart.mjs` | (ride) The smart animal: galloping into a wall throws (forced), no throw at a trot, village gallop throws per minute before / after (scripted, seeded) |
 | `ride-herds` | `ride-herds.mjs` | (ride) The paddock herd (Antti's fee, homesick, walks home, fence jump), the forest herder's herd |
 | `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
@@ -189,7 +188,6 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `feedtags` | `feedtags.mjs` | Frostagram tags and post banners, three players: a muted author rings nothing, your own post nothing, a line waits while the phone is open; tagging a room-mate (Tab from the caption, then a number key), the tagged player's line names the author and goes before (and drops) the plain line, the others get the plain line, O opens the post with its tag; a second post at once is quiet; a row inserted without naming the tag column (the debug fill) loads. The migration of a database from before tags: `node tests/feedtags-unit.mjs`. Needs the worker started with `--var FEED_DEBUG:1` (three players posting from one address), else SKIP. Unit checks: `node tests/feedtags-unit.mjs` |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
-| `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
 | `pvp` | `pvp.mjs` | Player hits player: hit lands, the swing seen by the other client |
 | `reconnect` | `reconnect.mjs` | Two players: a dropped connection resumes the same player with no leave or arrival seen, chat missed meanwhile arrives once, a player who never returns leaves after the 30 s grace, a closed page leaves at once |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |

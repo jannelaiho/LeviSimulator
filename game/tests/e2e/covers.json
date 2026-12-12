@@ -79,6 +79,10 @@
       "script": "loading.mjs",
       "covers": ["game/src/ui/style.css"]
     },
+    "fight-guide": {
+      "script": "fight-guide.mjs",
+      "covers": ["game/src/controlHints/", "game/src/player/brawl.ts"]
+    },
     "control-hints": {
       "script": "control-hints.mjs",
       "covers": [
@@ -211,6 +215,10 @@
     "arrival": {
       "script": "arrival.mjs",
       "covers": ["game/src/arrival/", "game/src/today/", "game/src/guide/catalogue.ts"]
+    },
+    "recap": {
+      "script": "recap.mjs",
+      "covers": ["game/src/recap/", "game/src/ui/audioSettings.ts"]
     },
     "bus-line": {
       "script": "bus-line.mjs",

@@ -1,0 +1,64 @@
+// Node unit checks for the phone distance cull (src/render/budget.ts): an instanced mesh is judged by where its
+// instances stand, not by the one geometry it repeats round the world origin.
+import { build } from "esbuild";
+
+const noop = () => {};
+globalThis.window = globalThis;
+globalThis.document = { createElement: () => ({ style: {}, getContext: () => null }), addEventListener: noop, documentElement: { classList: { add: noop } } };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.location = { search: "?lowgfx=1", href: "http://localhost/?lowgfx=1" };
+globalThis.addEventListener = noop;
+globalThis.matchMedia = () => ({ matches: false });
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.screen = { width: 1920, height: 1080 };
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/render/budget.ts"; export * as THREE from "three";`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { THREE } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const scene = new THREE.Scene();
+const world = new THREE.Group();
+world.name = "world";
+scene.add(world);
+const mat = new THREE.MeshBasicMaterial();
+const stand = (name, x, z) => {
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 2);
+  im.setMatrixAt(0, new THREE.Matrix4().makeTranslation(x, 0, z));
+  im.setMatrixAt(1, new THREE.Matrix4().makeTranslation(x + 5, 0, z));
+  im.name = name;
+  world.add(im);
+  return im;
+};
+const near = stand("near-props", 1000, 1000);
+const far = stand("far-props", -1000, -1000);
+const treeNear = stand("trees-hi", 1000 + 150, 1000);
+const camera = new THREE.PerspectiveCamera();
+camera.position.set(1000, 5, 1000);
+
+ok(M.BUDGET.on, "the budget is on for a low-end device");
+M.distanceCull(scene, camera, 5000);
+ok(near.visible, "an instanced mesh round the camera stays drawn, far from the world origin");
+ok(!far.visible, "an instanced mesh far from the camera is skipped");
+ok(!treeNear.visible, "trees have a shorter reach than other chunks");
+M.restoreCull();
+ok(near.visible && far.visible && treeNear.visible, "restoreCull puts every mesh back");
+
+process.exit(bad ? 1 : 0);

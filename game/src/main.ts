@@ -90,7 +90,6 @@ import { SledHill } from "./sledhill";
 import { mountJoin } from "./events/join";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { EQUIP_ENABLED } from "./flags";
-import { LootGlue } from "./loot";
 import { FeatureHost } from "./features/host";
 import { FEATURES } from "./features/registry";
 import type { FrameInfo, TickInfo } from "./features/context";
@@ -841,20 +840,6 @@ async function main(): Promise<void> {
     charIds: () => profiles.store.list.map((c) => c.id),
   });
   phone.scoresApp = scores.phoneApp();
-  const loot = new LootGlue({
-    scene,
-    world,
-    npcs,
-    avatar,
-    crime,
-    rig,
-    net,
-    wheels,
-    commands,
-    getState: () => state,
-    toast: (text) => hud.toast({ text, kind: "info" }),
-    dayShift: () => worldClock.dayShift,
-  });
   const snowball = new SnowballGlue({
     scene,
     world,
@@ -1400,7 +1385,6 @@ async function main(): Promise<void> {
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
-    loot.update(dt, paused);
     host.frame("player", frameInfo);
     hunt.update();
     throws.update(dt, paused);
@@ -1539,7 +1523,6 @@ async function main(): Promise<void> {
           tours,
           ride,
           sled: sledHill,
-          loot,
           skiHire,
           choice,
           timeScale(k: number) {

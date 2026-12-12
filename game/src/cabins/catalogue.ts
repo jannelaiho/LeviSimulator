@@ -70,8 +70,16 @@ const isDecor = (id: unknown): id is DecorId => typeof id === "string" && DECOR.
 /** The player's cabin state, made on first use. Cheap: label code calls it every frame. */
 export function cabinOf(s: SimState): CabinState {
   const x = s as WithCabins;
-  if (!x.cabins || typeof x.cabins !== "object" || x.cabins.v !== 1) x.cabins = { v: 1, owned: [], decor: [], away: [] };
-  return x.cabins;
+  const c = x.cabins;
+  if (!c || typeof c !== "object" || c.v !== 1) {
+    x.cabins = { v: 1, owned: [], decor: [], away: [] };
+    return x.cabins;
+  }
+  // a room can be laid out from a loaded save before cleanCabins runs: mend a broken list, keep the others
+  if (!Array.isArray(c.owned)) c.owned = [];
+  if (!Array.isArray(c.decor)) c.decor = [];
+  if (!Array.isArray(c.away)) c.away = [];
+  return c;
 }
 
 /**

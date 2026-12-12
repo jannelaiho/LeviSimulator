@@ -103,6 +103,47 @@ class CabinSign {
   }
 }
 
+/** metres a drawn door may sit from the building's outline and still be that building's */
+const DOOR_ON_WALL_M = 1.2;
+
+/**
+ * The E spot in front of the door the town drew on this building (src/world/town.ts picks the wall facing the road),
+ * so the player goes in where the porch is. Null when no drawn door is on its outline.
+ */
+function drawnDoor(
+  pts: [number, number][],
+  doors: readonly { x: number; z: number; nx: number; nz: number }[],
+  collide: (p: THREE.Vector3, r: number) => boolean,
+): { door: [number, number]; yaw: number } | null {
+  let best: (typeof doors)[number] | null = null;
+  let bd = DOOR_ON_WALL_M;
+  for (const d of doors) {
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, az] = pts[i],
+        [bx, bz] = pts[(i + 1) % pts.length];
+      const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.z - az) * (bz - az)) / len2));
+      const dist = Math.hypot(ax + (bx - ax) * t - d.x, az + (bz - az) * t - d.z);
+      if (dist < bd) {
+        bd = dist;
+        best = d;
+      }
+    }
+  }
+  if (!best) return null;
+  // step out from the door until a player standing there is clear of the porch and the wall
+  const p = new THREE.Vector3();
+  let x = best.x + best.nx * 0.8,
+    z = best.z + best.nz * 0.8;
+  for (let k = 0.8; k < 4; k += 0.3) {
+    x = best.x + best.nx * k;
+    z = best.z + best.nz * k;
+    p.set(x, 0, z);
+    if (!collide(p, 0.5)) break;
+  }
+  return { door: [x, z], yaw: Math.atan2(-best.nx, -best.nz) };
+}
+
 const idAfter = (e: MenuEntry, verb: string): string | null => (e.id.startsWith(`${PREFIX}${verb}:`) ? e.id.slice(PREFIX.length + verb.length + 1) : null);
 
 export default defineFeature(
@@ -122,7 +163,8 @@ export default defineFeature(
       for (const def of CABINS) {
         const b = f.buildings.find((q) => q.id === def.building);
         if (!b || !sp) continue;
-        const { door, yaw } = doorOnWall(b.points, [sp.x, sp.z], (p, r) => ctx.world.collide(p, r));
+        const { door, yaw } =
+          drawnDoor(b.points, ctx.world.doors, (p, r) => ctx.world.collide(p, r)) ?? doorOnWall(b.points, [sp.x, sp.z], (p, r) => ctx.world.collide(p, r));
         const sign = new CabinSign(def.name, post, postMat, board);
         // beside the door, facing out, so it reads from the path without blocking the way in
         const sx = door[0] + Math.cos(yaw) * 1.6 - Math.sin(yaw) * 0.6,
@@ -161,12 +203,15 @@ export default defineFeature(
       const doorRows = (id: string): MenuEntry[] => {
         const s = ctx.state();
         const out: MenuEntry[] = [];
+        const r = cabinOf(s).rent;
+        // a new rent hands the running one back, so the row says so rather than dropping paid nights quietly
+        const other = r && r.id !== id && s.time < r.until ? cabinDef(r.id)?.name : undefined;
         if (hasKey(s, id)) out.push({ kind: "action", id: `${PREFIX}enter:${id}`, label: "Go in", short: "Go in", group: "cabin" });
         else
           out.push({
             kind: "action",
             id: `${PREFIX}rent:${id}`,
-            label: `Rent it for ${RENT_NIGHTS} nights (check-out at noon)`,
+            label: other ? `Rent it instead of ${other} (that key goes back)` : `Rent it for ${RENT_NIGHTS} nights (check-out at noon)`,
             short: `Rent ${RENT_NIGHTS} nights`,
             price: RENT_PRICE,
             group: "cabin",

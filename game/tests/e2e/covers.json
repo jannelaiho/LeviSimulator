@@ -617,7 +617,7 @@
     },
     "cabins": {
       "script": "cabins.mjs",
-      "covers": ["game/src/cabins/"]
+      "covers": ["game/src/cabins/", "game/src/recap/"]
     },
     "shop": {
       "script": "shop.mjs",

@@ -104,6 +104,8 @@ const fresh = (money = 5000) => {
   s.cabins = { v: 1, owned: ["cabin1", "x", 3], decor: ["rug", "sofa"], away: "rug", rent: { id: "cabin9", until: 5 } };
   const c = g.cleanCabins(s);
   ok(c.owned.join() === "cabin1" && c.decor.join() === "rug" && c.away.length === 0 && !c.rent, "a bad save is cleaned to what it can mean");
+  s.cabins = { v: 1, owned: [], decor: "rug", away: [] };
+  ok(Array.isArray(g.cabinOf(s).decor) && g.shownDecor(s).length === 0, "a save whose decorations are not a list lays out a bare room");
   s.cabins = "junk";
   ok(g.cabinOf(s).owned.length === 0, "a save with no usable cabin state starts empty");
 }

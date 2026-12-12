@@ -104,6 +104,12 @@ export const ICONS: Record<string, PhoneIcon> = {
       `<path class="k" stroke-width="1" d="M8.6 3.6V18.6M15.4 5.4V20.4"/>` +
       `<circle class="c" cx="12" cy="8.2" r="1.3"/><rect class="c" x="10.9" y="10.4" width="2.2" height="6.2" rx=".6"/>`,
   },
+  cabins: {
+    bg: "#7a5230",
+    svg:
+      `<path d="M12 2.8 1.8 11.6h2.6V20.8h15.2V11.6h2.6z"/><rect class="c" x="9.6" y="13.2" width="4.8" height="7.6" rx=".4"/>` +
+      `<path class="k" stroke-width=".9" fill="none" d="M4.4 14.6h3.4M16.2 14.6h3.4M4.4 17.6h3.4M16.2 17.6h3.4"/>`,
+  },
   today: {
     bg: "#232a33",
     svg:

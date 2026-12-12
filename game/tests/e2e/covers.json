@@ -66,6 +66,7 @@
     "local_legend": ["legend", "legend-arcs", "legend-scenes"],
     "shop": ["shop"],
     "cabins": ["cabins"],
+    "cabinsphone": ["cabinsphone"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -618,6 +619,10 @@
     "cabins": {
       "script": "cabins.mjs",
       "covers": ["game/src/cabins/", "game/src/recap/"]
+    },
+    "cabinsphone": {
+      "script": "cabinsphone.mjs",
+      "covers": ["game/src/cabins/phone", "game/src/player/phone.ts"]
     },
     "shop": {
       "script": "shop.mjs",

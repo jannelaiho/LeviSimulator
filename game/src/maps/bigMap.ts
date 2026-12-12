@@ -116,6 +116,8 @@ export class BigMap {
   waypoint: () => { x: number; z: number } | null = () => null;
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => [];
+  /** faded circles for rumours: a rough area, never an exact spot (alpha 0..1) */
+  zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   hotspots: () => readonly Hotspot[] = () => [];
   hopWhy: () => string | null = () => null;
   hopBusy: () => string | null = () => null;
@@ -590,6 +592,30 @@ export class BigMap {
     const tg = this.target();
     this.dynBoxes.copyFrom(this.boxes);
 
+    for (const zn of this.zones()) {
+      const zx = screenX(v, zn.x) * pr,
+        zy = screenY(v, zn.z) * pr,
+        zr = (zn.r / v.mpp) * pr;
+      if (zx + zr < 0 || zy + zr < 0 || zx - zr > this.dyn.width || zy - zr > this.dyn.height) continue;
+      c.globalAlpha = 0.28 * zn.a;
+      c.fillStyle = "#b9a7ff";
+      c.beginPath();
+      c.arc(zx, zy, zr, 0, TAU);
+      c.fill();
+      c.globalAlpha = 0.7 * zn.a;
+      c.strokeStyle = "#e4dcff";
+      c.lineWidth = 1.5 * pr;
+      c.setLineDash([6 * pr, 6 * pr]);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 0.9 * zn.a;
+      c.fillStyle = "#fff";
+      c.font = `${Math.round(16 * pr)}px sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("?", zx, zy);
+      c.globalAlpha = 1;
+    }
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.font = this.fontEvent;

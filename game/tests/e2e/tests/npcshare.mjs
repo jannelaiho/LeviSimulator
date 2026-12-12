@@ -1,7 +1,7 @@
 // Shared village NPCs (src/npcshare): two players stand together; a villager knocked down next to one of them and a
 // moose near the area's keeper (the lower player id) show up on the other's screen, and the other player cedes the
-// area's moose and walkers to the keeper. The other player punches one of the keeper's walkers with F: it becomes
-// theirs and the keeper's goes. The keeper's police van and officers show on the other screen.
+// area's moose and walkers to the keeper. The other player walks up to one of the keeper's walkers (it becomes
+// theirs and the keeper's goes) and punches it with F: the keeper sees the fight. The keeper's police van and officers show on the other screen.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, sleep, until, watchErrors, worldTo } from "../lib.mjs";
 
@@ -127,8 +127,9 @@ try {
   const matched = offs.filter((d) => d < 3).length;
   check(matched >= Math.ceil(offs.length / 2), `the copies walk where the keeper's walkers are (${matched}/${offs.length} within 3 m)`);
 
-  // the other player walks up to a copy and punches it with F: it becomes theirs, and the keeper's goes
+  // the other player walks up to a copy (it becomes theirs, and the keeper's goes) and punches it with F
   const given0 = await K.evaluate(() => window.__levi.npcShare.stats.given);
+  const hits0 = await O.evaluate(() => window.__levi.npcs.brawl.stats.hits);
   await O.evaluate(() => {
     window.__pin = false;
     const L = window.__levi;
@@ -141,35 +142,48 @@ try {
     window.__target = near;
     const step = () => {
       const c = window.__target;
-      if (!c || !c.r.cur || !L.npcShare.copies.size || L.npcShare.stats.took > 0) return;
+      if (!c || !c.r.cur) return;
+      // once it is mine, keep facing my walker where it stands
+      const mine = L.npcShare.stats.took > 0 ? L.npcs.walkers.nearestWalker(c.r.cur.x, c.r.cur.z) : null;
+      const t = mine ?? c.r.cur;
       const p = L.state.player;
-      const yaw = c.r.cur.yaw;
+      const yaw = t.yaw;
       // stand just in front of it, facing it
-      p.x = c.r.cur.x - Math.sin(yaw) * 0.85;
-      p.z = c.r.cur.z - Math.cos(yaw) * 0.85;
+      p.x = t.x - Math.sin(yaw) * 0.85;
+      p.z = t.z - Math.cos(yaw) * 0.85;
       p.y = L.world.heightAt(p.x, p.z);
       p.vx = p.vy = p.vz = 0;
       p.speed = 0;
-      p.yaw = Math.atan2(-(c.r.cur.x - p.x), -(c.r.cur.z - p.z));
+      p.yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z));
       p.mode = "walk";
       p.grounded = true;
-      requestAnimationFrame(step);
+      if (!window.__stopFollow) requestAnimationFrame(step);
     };
     step();
   });
-  let took = false;
-  for (let i = 0; i < 6 && !took; i++) {
+  check(await until(O, () => window.__levi.npcShare.stats.took > 0, null, 5000), "walking up to a copy takes the walker over");
+  check(await until(K, (g) => window.__levi.npcShare.stats.given > g, given0, 8000), "the keeper hands that walker over");
+  let landed = false;
+  for (let i = 0; i < 6 && !landed; i++) {
     await sleep(600);
     await O.evaluate(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", key: "f" }));
       window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyF", key: "f" }));
     });
-    took = await until(O, () => window.__levi.npcShare.stats.took > 0, null, 1500);
+    landed = await until(O, (h) => window.__levi.npcs.brawl.stats.hits > h, hits0, 1500);
   }
-  check(took, "a punch on a copy takes the walker over");
-  check(await until(K, (g) => window.__levi.npcShare.stats.given > g, given0, 8000), "the keeper hands that walker over");
+  await O.evaluate(() => (window.__stopFollow = true));
+  check(landed, "the other player's F punch lands on the walker");
   check(
-    await until(K, () => [...window.__levi.npcShare.copies.values()].some((c) => c.kind === 0 && c.r.cur), null, 8000),
+    await until(
+      K,
+      (o) =>
+        [...window.__levi.npcShare.copies.values()].some(
+          (c) => c.kind === 0 && c.r.cur && c.r.cur.flags & ~1 && Math.hypot(c.r.cur.x - o.x, c.r.cur.z - o.z) < 4,
+        ),
+      await O.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })),
+      8000,
+    ),
     "the keeper sees the other player's villager in its fight",
   );
 

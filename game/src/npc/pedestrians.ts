@@ -1469,7 +1469,7 @@ export class Pedestrians {
     p.active = true;
     return p;
   }
-  /** src/npcshare: each walker another player could be shown (not seated, not in a fight, not following the player) */
+  /** src/npcshare: each walker another player could be shown (not seated, not in a fight, not in the player's conga or tour) */
   shareable(fn: (p: Ped) => void): void {
     for (const p of this.peds) if (p.active && !p.st && !p.stUp && !p.fight && !p.conga && !p.guide && !p.trail) fn(p);
   }
@@ -1496,8 +1496,9 @@ export class Pedestrians {
     p.z = z;
     p.y = this.world.heightAt(x, z);
     p.yaw = yaw;
-    const cur = this.net.nearest(x, z, 40);
-    if (cur) {
+    const cur = this.net.nearest(x, z, 40) ?? this.net.nearest(x, z, 300);
+    if (!cur) return null;
+    {
       this.net.sample(cur, tmp);
       // walk on the way it was facing
       if (tmp[2] * -Math.sin(yaw) + tmp[3] * -Math.cos(yaw) < 0) {
@@ -1508,10 +1509,6 @@ export class Pedestrians {
       }
       p.cur = cur;
       p.mode = 0;
-    } else {
-      p.mode = 1;
-      p.tx = x;
-      p.tz = z;
     }
     p.moving = 0;
     p.active = true;
@@ -1523,15 +1520,11 @@ export class Pedestrians {
     for (const q of this.peds)
       if (q.active && q.leader === p) {
         q.leader = null;
-        const cur = this.net.nearest(q.x, q.z, 40);
+        const cur = this.net.nearest(q.x, q.z, 40) ?? this.net.nearest(q.x, q.z, 300);
         if (cur) {
           q.cur = cur;
           q.mode = 0;
-        } else {
-          q.mode = 1;
-          q.tx = q.x;
-          q.tz = q.z;
-        }
+        } else q.active = false;
       }
     if (p.friends) {
       const i = p.friends.indexOf(p);

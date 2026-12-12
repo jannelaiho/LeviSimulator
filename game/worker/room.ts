@@ -93,7 +93,9 @@ import {
   PARK_RANGE_CM,
   PARK_RATE,
   PK,
+  FX_CROWD,
   FX_NPCS,
+  NPC_KIND,
   NPC_MSG_MAX,
   NPC_RANGE_CM,
   NPC_RELAY_CM,
@@ -700,10 +702,18 @@ export class Room extends DurableObject<Env> {
         if (!list) return this.strike(ws, c, 2);
         if (!list.length && m.length > 1) return;
         const out = ["L", c.a.id, now, ...list];
+        // a client without FX_CROWD knows only people, officers and moose
+        let old: unknown[] | null = null;
         // only players who could see these NPCs; a player with no state yet hears the next one
         for (const [w2, o] of this.conns) {
           const b = o.a.s;
-          if (o !== c && o.a.id && !o.a.w && (o.a.fx ?? 0) & FX_NPCS && b && a && Math.hypot(a[0] - b[0], a[2] - b[2]) <= NPC_RELAY_CM) this.send(w2, out);
+          const fx = o.a.fx ?? 0;
+          if (o === c || !o.a.id || o.a.w || !(fx & FX_NPCS) || !b || !a || Math.hypot(a[0] - b[0], a[2] - b[2]) > NPC_RELAY_CM) continue;
+          if (fx & FX_CROWD) this.send(w2, out);
+          else {
+            old ??= ["L", c.a.id, now, ...list.filter((e) => e[1] < NPC_KIND.van)];
+            if (old.length > 3 || list.length === 0) this.send(w2, old);
+          }
         }
         return;
       }

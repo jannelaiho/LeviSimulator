@@ -77,9 +77,19 @@ const LOOKS_PER_CROWD_MSG = 6;
 const STALE_S = 1.5;
 const VIEW_S = 5;
 const GONE_S = 30;
-/** seconds a parked van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
-const VAN_VIEW_S = 60;
+/** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
+const VAN_VIEW_S = 300;
 const TAKEN_S = 3;
+/**
+ * seconds a walker I took over is sent as a person (its copy may appear in view, where the owner's just went), and
+ * how long the owner keeps theirs after handing it over, until my copy of it is on their screen
+ */
+const FRESH_S = 2;
+const HAND_S = 0.8;
+/** metres: walking up to a copy of a keeper's walker, facing it, makes it mine (to talk to, invite, bump into) */
+const MEET_R = 2.2;
+/** metres: a take entry names a walker at most this far from where its owner has it */
+const TAKE_R = 6;
 /** metres from the camera beyond which a new walker copy may appear in view */
 const POP_R = 60;
 /** copies of people drawn at once */
@@ -103,6 +113,8 @@ interface Owned {
   idle: number;
   kind: number;
   look: Look | null;
+  /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
+  held: number;
 }
 
 interface Pick {
@@ -171,6 +183,8 @@ export class NpcShare {
   private taken = new Map<number, number>();
   /** take entries for the next message */
   private takes: number[][] = [];
+  /** walkers I hand over shortly, and when */
+  private handing = new Map<Body, number>();
   private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
@@ -237,6 +251,7 @@ export class NpcShare {
     this.owned.clear();
     this.taken.clear();
     this.takes.length = 0;
+    this.handing.clear();
     this.keepers.length = 0;
     this.takers.length = 0;
     this.clear();
@@ -272,6 +287,12 @@ export class NpcShare {
       o.t += dt;
       o.lookT += dt;
       o.idle += dt;
+      if (o.held >= 0) o.held += dt;
+    }
+    for (const [b, t] of this.handing) {
+      if (this.time - t < HAND_S) continue;
+      this.handing.delete(b);
+      if ((b as Ped).active && !b.fight && !(b as Ped).soc) this.d.npcs.walkers.handOff(b as Ped);
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
@@ -283,6 +304,7 @@ export class NpcShare {
   }
 
   private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0): void {
+    if (this.handing.has(b)) return;
     for (const p of this.picks) if (p.b === b) return;
     this.picks.push({ b, look, kind, d, code });
     const o = this.owned.get(b);
@@ -323,6 +345,13 @@ export class NpcShare {
         // a moose busy with me jumps the queue; an idle one only when I keep its area
         if (d < MOOSE_R && (mooseEngaged(m) || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
       }
+      // walkers I took over stay mine while near me: a person at first (its copy replaces the owner's in view)
+      for (const [b, o] of this.owned) {
+        if (o.held < 0 || b.fight) continue;
+        const d = Math.hypot(b.x - px, b.z - pz);
+        if ((b as Ped).active && d < POLICE_R) this.pick(b, o.look, o.held < FRESH_S ? NPC_KIND.person : NPC_KIND.walker, 1500 + d, true);
+        else o.held = -1;
+      }
       if (crowd && this.takers.length && keeps(s.player.mode)) this.pickWalkers(px, pz);
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
@@ -354,7 +383,7 @@ export class NpcShare {
       const p = this.picks[i];
       let o = this.owned.get(p.b);
       if (!o) {
-        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look };
+        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, held: -1 };
         this.owned.set(p.b, o);
       }
       o.kind = p.kind;
@@ -386,7 +415,7 @@ export class NpcShare {
   private pickWalkers(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.walkers.shareable((p) => {
-      if (Math.hypot(p.x - px, p.z - pz) > CROWD_R || this.ceded(p.x, p.z)) return;
+      if (Math.hypot(p.x - px, p.z - pz) > CROWD_R || this.crowdCeded(p.x, p.z)) return;
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - p.x, t[i + 1] - p.z));
       if (d > CROWD_SEE) return;
@@ -395,7 +424,8 @@ export class NpcShare {
         o.idle = 0;
         return;
       }
-      this.pick(p, p.look, NPC_KIND.walker, 3000 + d);
+      // one following the player is theirs: shown, never taken over
+      this.pick(p, p.look, p.soc ? NPC_KIND.person : NPC_KIND.walker, 3000 + d);
     });
   }
 
@@ -463,7 +493,7 @@ export class NpcShare {
         continue;
       }
       if (kind === NPC_KIND.take) {
-        this.onTake(e[7], e[0] & 255);
+        this.onTake(e);
         continue;
       }
       const tk = this.taken.get(key);
@@ -496,17 +526,19 @@ export class NpcShare {
     }
   }
 
-  /** a take entry: a player took over the walker `owner` sent in `slot` */
-  private onTake(owner: number, slot: number): void {
+  /** a take entry [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]: a player took over that walker */
+  private onTake(e: number[]): void {
+    const owner = e[7],
+      slot = e[0] & 255;
     if (owner === this.d.net.selfId) {
       for (const [b, o] of this.owned) {
-        if (o.slot !== slot || o.kind !== NPC_KIND.walker) continue;
-        // mine is already in a fight with me: that one stays mine (the taker's copy is a rare double)
-        if (!b.fight) {
-          this.d.npcs.walkers.handOff(b as Ped);
-          this.owned.delete(b);
-          this.stats.given++;
-        }
+        if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
+        // mine is in a fight with me or following me: that one stays mine (the taker's copy is a rare double);
+        // and only the walker where the taker has it, so nobody can make my crowd vanish by naming slots
+        if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
+        this.owned.delete(b);
+        this.handing.set(b, this.time);
+        this.stats.given++;
         return;
       }
       return;
@@ -524,6 +556,8 @@ export class NpcShare {
       z = e[4] / 100,
       yaw = wireToYaw(e[5]);
     if (!v) {
+      // like any vehicle, it turns up out of sight or far off
+      if (!unseen(this.sight, x, e[3] / 100, z) && Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) < POP_R) return;
       v = { x, y: e[3] / 100, z, yaw, sx: x, sz: z, syaw: yaw, sv: 0, st: ms, age: 0, fresh: true };
       this.vans.set(key, v);
     }
@@ -577,12 +611,14 @@ export class NpcShare {
     for (const [key, c] of this.copies) {
       c.age += dt;
       const s = c.r.cur;
-      if (c.kind === NPC_KIND.walker && c.age > STALE_S) {
-        // the keeper stopped sending it: out of sight it goes, in sight it walks on as mine
-        if (s && !hidden && !unseen(this.sight, s.x, s.y, s.z) && this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look)) this.stats.adopted++;
-        this.dropCopy(key, c);
+      if ((c.kind === NPC_KIND.walker || c.kind === NPC_KIND.person) && c.age > STALE_S && this.crowdOn) {
+        // its owner stopped sending it: out of sight it goes, in sight it walks on as mine
+        if (s && !hidden && !unseen(this.sight, s.x, s.y, s.z) && this.takeOver(c)) this.stats.adopted++;
+        else this.dropCopy(key, c);
         continue;
       }
+      // walking up to a keeper's walker, facing it, makes it mine: talking, inviting and bumping then work on it
+      if (c.kind === NPC_KIND.walker && s && c.owner < this.self && !hidden && this.meets(s.x, s.z) && this.takeOver(c)) continue;
       if (
         c.age > VIEW_S ||
         (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
@@ -598,6 +634,15 @@ export class NpcShare {
     this.d.npcs.moose.eachMirror(this.ageMoose);
     this.stats.copies = this.copies.size;
     this.stats.moose = this.mooseN;
+  }
+
+  private meets(x: number, z: number): boolean {
+    const p = this.d.getState().player;
+    if (p.mode !== "walk") return false;
+    const dx = x - p.x,
+      dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    return d < MEET_R && (d < 0.8 || (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > 0.5);
   }
 
   private dropCopy(key: number, c: Copy): void {
@@ -637,7 +682,9 @@ export class NpcShare {
       react: {
         strike: (dmg, fx, fz, weapon) => {
           const p = this.takeOver(c);
-          if (p) this.d.npcs.hitBody(p, fx, fz, { range: 1, dmg, push: weapon ? 1.6 : 1 + dmg * 0.4, burst: "" });
+          // a snowball (a tiny blow) only makes them stagger, as it would one of mine
+          if (p && dmg < 0.2) this.d.npcs.bump(p, fx * 0.9, fz * 0.9);
+          else if (p) this.d.npcs.hitBody(p, fx, fz, { range: 1, dmg, push: weapon ? 1.6 : 1 + dmg * 0.4, burst: "" });
         },
         launch: (vx, vy, vz) => {
           const p = this.takeOver(c);
@@ -647,7 +694,7 @@ export class NpcShare {
     };
   }
 
-  /** I hit or ran over a copy of another player's walker: it becomes my walker and I tell them */
+  /** I hit, ran over or walked up to a copy of another player's walker (or its stream stopped in my view): it becomes my walker and I tell them */
   private takeOver(c: Copy): Body | null {
     const key = c.owner * 256 + c.slot;
     const s = c.r.cur;
@@ -655,7 +702,7 @@ export class NpcShare {
     const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
     if (!p) return null;
     const slot = this.freeSlot();
-    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look });
+    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, held: 0 });
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);

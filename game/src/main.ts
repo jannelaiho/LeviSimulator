@@ -33,6 +33,7 @@ import { Hud, escapeHtml } from "./ui/hud";
 import { stripEmoji } from "./ui/theme";
 import { ChoiceWheel } from "./ui/choiceWheel";
 import { COUNTER_GROUPS, COUNTER_REST, counterChoices, leavesCounter, type CounterChoice } from "./ui/counterChoices";
+import { pickCounterExtra, withCounterExtras } from "./ui/counterExtras";
 import { priceOf } from "./sim/party";
 import { BigMap } from "./maps/bigMap";
 import { MiniMap } from "./maps/miniMap";
@@ -525,6 +526,7 @@ async function main(): Promise<void> {
   });
 
   const pickEntry = (e: MenuEntry) => {
+    if (pickCounterExtra(e)) return;
     if (crime.onPick(e)) return;
     if (hunt.onPick(e)) return;
     if (shotski.onPick(e)) return;
@@ -557,7 +559,7 @@ async function main(): Promise<void> {
       onLeave: o.onLeave,
     });
   };
-  const counterRows = (sub: string, rows: MenuEntry[]) => shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows)));
+  const counterRows = (sub: string, rows: MenuEntry[]) => withCounterExtras(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows))));
   const openBooth = (liftName: string) => {
     const at = { x: state.player.x, z: state.player.z };
     openCounter(

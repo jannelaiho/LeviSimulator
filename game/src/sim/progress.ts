@@ -18,7 +18,8 @@
  */
 import { styleOf } from "./tricks";
 import { toast } from "./state";
-import { LOCAL_LEGEND_ENABLED } from "../flags";
+import { LOCAL_LEGEND_ENABLED, SHOP_ENABLED } from "../flags";
+import { SHOP_LOOKS } from "../shop/looks";
 import type { Command, SimState } from "./types";
 
 export type SkillId = "ski" | "party" | "brawl" | "fish" | "darts" | "molkky" | "rep";
@@ -62,6 +63,8 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
   { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false },
   // granted by finishing Pirjo's Local Legend arc (src/legend), never by this loop
   ...(LOCAL_LEGEND_ENABLED ? [{ id: "legend_ski_school", name: "Ski school jacket", need: "Pirjo's story, Demo day", ok: () => false }] : []),
+  // bought at a ski rental counter (src/shop), never by this loop
+  ...(SHOP_ENABLED ? SHOP_LOOKS.map((l) => ({ id: l.id, name: l.name, need: `Ski rental counter, €${l.price}`, ok: () => false })) : []),
 ];
 
 export interface ProgState {

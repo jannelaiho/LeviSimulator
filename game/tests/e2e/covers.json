@@ -549,7 +549,7 @@
     },
     "legend": {
       "script": "legend.mjs",
-      "covers": ["game/src/legend/"]
+      "covers": ["game/src/legend/", "game/src/cutscene/"]
     },
     "drops": {
       "script": "drops.mjs",

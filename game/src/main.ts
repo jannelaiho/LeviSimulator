@@ -68,6 +68,7 @@ import { SpawnNear } from "./social/spawnNear";
 import { installSocialExtras } from "./social/extras";
 import { coatLook } from "./player/coatCheck";
 import { Graphics, mountQualitySetting } from "./render";
+import { frameCap } from "./render/frameCap";
 import { weatherFrame } from "./render/weather";
 import { flagSimGroup, updateFlagSims } from "./render/flagSim";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
@@ -1227,6 +1228,7 @@ async function main(): Promise<void> {
       frameStart = now / 1000;
       requestAnimationFrame(frame);
       if (document.hidden) return;
+      if (!frameCap.due(now, frameCap.limit(jumpBlocked() || !document.hasFocus()))) return;
       if (timeScale > 1 && !introPlaying) {
         const d = now + virtMs - last;
         for (let i = 1; i < timeScale; i++) frame(last + d, true, true);
@@ -1461,7 +1463,7 @@ async function main(): Promise<void> {
     shotski.late(dt, camera);
     conga.late(dt, camera);
     gfx.setHour(skyHour);
-    if (!bg) gfx.update(dt, pos); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
     if (!bg) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
@@ -1500,6 +1502,7 @@ async function main(): Promise<void> {
           world,
           npcs,
           renderer,
+          frameCap,
           avatar,
           rig,
           camera,

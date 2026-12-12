@@ -207,7 +207,7 @@ export class GunGlue {
     this.flash.visible = false;
     this.group.add(this.flash);
     const st = document.createElement("style");
-    st.textContent = `.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);pointer-events:none;z-index:30;display:none}`;
+    st.textContent = `.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:700 15px/1 var(--f-display);color:var(--paper);pointer-events:none;z-index:30;display:none}`;
     document.head.append(st);
     this.ret = new Reticle(o.hudRoot);
     this.ammoEl = document.createElement("div");

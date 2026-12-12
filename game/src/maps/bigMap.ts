@@ -42,7 +42,7 @@ const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
 const LEGEND_STORE = "levisim.mapLegend.v1";
 
 const CSS = `
-.overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(8,11,15,.6)}
+.overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(14,26,61,.6)}
 .map2-stage{position:relative;flex:1;min-width:0;background:${PAL.snow};border-top:6px solid var(--sign);overflow:hidden;user-select:none;-webkit-user-select:none}
 .map2-stage>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab;will-change:transform}
 .map2-stage>canvas.drag{cursor:grabbing}
@@ -51,20 +51,20 @@ const CSS = `
 .map2 .map2-ctl button,.map2-keybtn{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:700 22px/1 var(--f-display);cursor:pointer;display:grid;place-items:center}
 .map2 .map2-ctl button:hover,.map2-keybtn:hover{background:var(--sign);color:var(--ink)}
 .map2 .map2-ctl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2}
-.map2 .map2-ctl .wide{font-size:14px;letter-spacing:.06em}
+.map2 .map2-ctl .wide{font-size:14px;}
 html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:48px}
 .map2-bl{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 .map2-bl>*{pointer-events:auto}
-.map2-keybtn{font-size:14px;letter-spacing:.08em;text-transform:uppercase}
-.map2-scale{background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;padding:4px 8px 3px;display:flex;flex-direction:column;gap:3px}
+.map2-keybtn{font-size:14px;}
+.map2-scale{background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:4px 8px 3px;display:flex;flex-direction:column;gap:3px}
 .map2-scale i{display:block;height:4px;border:2px solid var(--paper);border-top:0}
-.map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;font:600 12px/1.2 var(--f-display);letter-spacing:.04em;text-transform:uppercase;max-width:330px}
+.map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;font:600 12px/1.2 var(--f-display);max-width:330px}
 .map2-legend.show{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
 .map2-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(244,241,232,.55)}
+.map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .map2-legend canvas{width:18px;height:18px;flex:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
-.map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px 3px;pointer-events:none}
+.map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:5px 8px 3px;pointer-events:none}
 .map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:700 12px/1 var(--f-display);text-align:center;border-radius:2px}
 html.touch .map2-hint{display:none}
 .map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}

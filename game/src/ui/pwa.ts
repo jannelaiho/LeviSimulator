@@ -79,7 +79,7 @@ export function touchFullscreenEntry(parent: HTMLElement, done: () => void): voi
 
 const CSS = `
 .snd-panel .pwa-row{display:flex;gap:6px;margin:8px 0 2px}
-.snd-panel .pwa-row button{flex:1;padding:6px 8px 4px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.snd-panel .pwa-row button{flex:1;padding:6px 8px 4px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:600 13px/1 var(--f-display);cursor:pointer}
 .snd-panel .pwa-row button:hover{background:var(--sign);color:var(--ink)}
 .title .a2hs{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:6px 6px 4px 10px;background:var(--plate);color:var(--paper);font:400 14px/1.3 var(--f-body);pointer-events:auto}
 .title .a2hs button{border:0;background:none;color:var(--muted);font:700 18px/1 var(--f-display);padding:2px 6px;cursor:pointer}

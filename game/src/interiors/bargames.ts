@@ -39,9 +39,9 @@ import { stripEmoji } from "../ui/theme";
 const CSS = `
 .bg-hud{position:absolute;left:50%;top:16px;transform:translateX(-50%);min-width:300px;max-width:560px;padding:9px 16px 10px;text-align:center;display:none;z-index:6;pointer-events:none;font:400 14px/1.35 var(--f-body)}
 .bg-hud.show{display:block}
-.bg-hud .t{font:700 22px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--sign);padding-top:3px}
+.bg-hud .t{font:700 22px/1 var(--f-display);color:var(--sign);padding-top:3px}
 .bg-hud .m{margin-top:4px;color:var(--paper)}
-.bg-hud .h{margin-top:5px;font:600 12px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bg-hud .h{margin-top:5px;font:600 12px/1.2 var(--f-display);color:var(--muted)}
 .bg-hud .h b{color:var(--paper)}
 .bg-hud .opt{display:block;margin:3px 0;color:var(--paper)}
 .bg-hud .opt b{display:inline-block;min-width:18px;margin-right:6px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 14px/16px var(--f-display)}
@@ -54,7 +54,7 @@ const CSS = `
 .bg-meter .bar{position:relative;height:14px;background:linear-gradient(90deg,var(--bad) 0 33%,var(--ink) 33% 67%,var(--good) 67%);box-shadow:0 0 0 2px var(--ink)}
 .bg-meter .knob{position:absolute;top:-6px;width:6px;height:26px;margin-left:-3px;background:var(--paper);box-shadow:0 0 0 1px var(--ink)}
 .bg-meter .pulse{margin:12px auto 0;width:56px;height:56px;border-radius:50%;border:3px solid var(--sign);box-sizing:border-box}
-.bg-meter .lab{display:flex;justify-content:space-between;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline);margin-top:6px}
+.bg-meter .lab{display:flex;justify-content:space-between;font:600 13px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline);margin-top:6px}
 `;
 
 /** Shared HUD bits: top panel, darts reticle, arm-wrestling meter. */

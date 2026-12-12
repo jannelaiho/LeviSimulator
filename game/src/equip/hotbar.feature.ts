@@ -17,7 +17,9 @@ import { ICON } from "../ui/touch";
 import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `
-.hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:260px;box-sizing:border-box;padding:8px 12px 8px 10px;border-left:3px solid var(--sign);color:var(--paper)}
+.hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:260px;box-sizing:border-box;padding:8px 12px 8px 10px;box-shadow:var(--mis);color:var(--paper)}
+/* the centred prompt stops short of the slot on both sides, wrapping to two lines instead of running under it; below ~1100px wide it keeps a readable minimum and may reach the slot */
+html:not(.touch) .ui:has(.hud-equip) .hud-prompt{max-width:min(880px,max(320px,calc(100vw - 780px)))}
 .hud-equip .ic{display:grid;place-items:center;flex:none;width:34px;height:34px}
 .hud-equip .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hud-equip .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -27,7 +29,7 @@ const CSS = `
 .hud-equip .nm{font:500 12px/1.1 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-equip .hk{display:flex;gap:10px;margin-top:3px;font:500 11px/16px var(--f-body);color:var(--muted);white-space:nowrap}
 .hud-equip .hk span{display:inline-flex;align-items:center;gap:5px}
-.hud-equip .hk kbd{min-width:20px;padding:0 4px;box-sizing:border-box;text-align:center;background:rgba(244,241,232,.12);box-shadow:none;border-radius:3px;color:var(--paper);font:600 10px/15px var(--f-display);vertical-align:0}
+.hud-equip .hk kbd{min-width:20px;padding:0 4px;box-sizing:border-box;text-align:center;background:var(--frost);box-shadow:none;color:var(--paper);font:600 10px/15px var(--f-display);vertical-align:0}
 .hud-equip .hk .c[hidden]{display:none}
 .ui.pregame .hud-equip{display:none}
 `;

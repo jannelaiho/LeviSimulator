@@ -34,7 +34,7 @@ const RING_S = 20;
 
 const CSS = `
 .vc-call{position:absolute;left:12px;right:12px;top:34px;bottom:12px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-  background:#c6cfb0;box-shadow:inset 0 0 0 3px #0d1014;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px}
+  background:#dfe9ef;box-shadow:inset 0 0 0 3px #16244f;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px}
 .vc-call.show{display:flex}
 .vc-call .who{font-size:22px}
 .vc-call .st{font-weight:400;font-size:14px}
@@ -45,26 +45,26 @@ const CSS = `
 .vc-call button.stop{background:#b3261e;color:#fff}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
 /* video: the picture fills the screen, the name and clock sit on a strip above it, the buttons on one below */
-.vc-call.vid{padding:0;gap:0;justify-content:flex-start;background:#0d1014}
+.vc-call.vid{padding:0;gap:0;justify-content:flex-start;background:#16244f}
 .vc-call .vc-vid{display:none}
-.vc-call.vid .vc-vid{display:block;flex:1;min-height:0;width:100%;object-fit:cover;background:#1c2418}
+.vc-call.vid .vc-vid{display:block;flex:1;min-height:0;width:100%;object-fit:cover;background:#1b2f6b}
 .vc-call.vid .vc-info{display:contents}
-.vc-call.vid .who,.vc-call.vid .st{position:absolute;top:0;padding:7px 10px 5px;color:#c6cfb0;font:700 15px/1 var(--f-display,sans-serif);letter-spacing:.04em}
-.vc-call.vid .who{left:0;right:64px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#1c2418d9}
-.vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#1c2418d9}
-.vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#c6cfb0;color:#7a1d10}
-.vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#1c2418;width:100%;box-sizing:border-box;flex-wrap:nowrap}
-.vc-call.vid .keys{padding:0 6px 7px;background:#1c2418;color:#c6cfb0;width:100%;box-sizing:border-box}
+.vc-call.vid .who,.vc-call.vid .st{position:absolute;top:0;padding:7px 10px 5px;color:#dfe9ef;font:700 15px/1 var(--f-display,sans-serif);}
+.vc-call.vid .who{left:0;right:64px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#1b2f6bd9}
+.vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#1b2f6bd9}
+.vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#dfe9ef;color:#7a1d10}
+.vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#1b2f6b;width:100%;box-sizing:border-box;flex-wrap:nowrap}
+.vc-call.vid .keys{padding:0 6px 7px;background:#1b2f6b;color:#dfe9ef;width:100%;box-sizing:border-box}
 /* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
 .vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
-  border-radius:12px 12px 14px 14px;background:#1b2027;border:2px solid #2c333d;pointer-events:auto;cursor:pointer;color:#c6cfb0;font:700 12px/1.15 var(--f-display,sans-serif)}
+  border-radius:12px 12px 14px 14px;background:#16244f;border:2px solid #24408f;pointer-events:auto;cursor:pointer;color:#dfe9ef;font:700 12px/1.15 var(--f-display,sans-serif)}
 .vc-pip.show{display:flex}
-.vc-pip canvas{display:block;width:100%;aspect-ratio:3/4;background:#1c2418;box-shadow:inset 0 0 0 2px #0d1014}
+.vc-pip canvas{display:block;width:100%;aspect-ratio:3/4;background:#1b2f6b;box-shadow:inset 0 0 0 2px #16244f}
 .vc-pip .ln{display:flex;align-items:center;gap:4px;padding:4px 1px 0}
 .vc-pip .ln b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .vc-pip .ln span{font-variant-numeric:tabular-nums;opacity:.8}
 .vc-pip .ln button{all:unset;width:22px;height:18px;display:grid;place-items:center;background:#b3261e;color:#fff;font:700 12px/1 var(--f-body,sans-serif);cursor:pointer}
-.vc-pip .ln button:focus-visible{outline:2px solid #c6cfb0}
+.vc-pip .ln button:focus-visible{outline:2px solid #dfe9ef}
 .vc-pip .hint{padding-top:3px;font:500 10.5px/1.1 var(--f-body,sans-serif);opacity:.65}
 html.touch .vc-pip .hint{display:none}
 html.phone .vc-pip{top:calc(70px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:92px}

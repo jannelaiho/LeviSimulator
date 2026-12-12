@@ -36,10 +36,10 @@ import { stripEmoji } from "../ui/theme";
 const CSS = `
 .mg{position:absolute;left:16px;top:112px;padding:9px 14px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px;font:400 13px/1.35 var(--f-body)}
 .mg.show{display:block}
-.mg h3{margin:0 0 5px;padding-top:2px;font:700 20px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--sign)}
+.mg h3{margin:0 0 5px;padding-top:2px;font:700 20px/1 var(--f-display);color:var(--sign)}
 .mg canvas{display:block;margin:2px auto 4px}
 .mg .msg{font-size:13px;min-height:18px;color:var(--paper)}
-.mg .help{font:600 12px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.mg .help{font:600 12px/1.2 var(--f-display);color:var(--muted);margin-top:4px}
 .mg table{margin:2px auto 4px;font-size:13px;border-collapse:collapse}
 .mg td{padding:2px 7px;text-align:left;border-bottom:1px solid var(--rule)}
 .mg tr.turn td{color:var(--sign);font-weight:700}

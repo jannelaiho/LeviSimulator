@@ -53,31 +53,31 @@ type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
-  border-radius:22px 22px 30px 30px;padding:12px 12px 22px;background:#1b2027;border:2px solid #2c333d;
-  font:500 13px/1.35 var(--f-body);color:#1c2418;pointer-events:auto;z-index:30}
+  border-radius:22px 22px 30px 30px;padding:12px 12px 22px;background:#16244f;border:2px solid #24408f;box-shadow:5px 5px 0 var(--red);
+  font:500 13px/1.35 var(--f-body);color:#1b2f6b;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
 /* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
-.ph.short .ph-home.many{grid-template-columns:repeat(4,1fr)}
-.ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);letter-spacing:.06em;color:var(--muted)}
-.ph-top .brand{letter-spacing:.3em;color:var(--paper)}
-.ph-scr{flex:1;min-height:0;background:#c6cfb0;box-shadow:inset 0 0 0 3px #0d1014;overflow:hidden;display:flex;flex-direction:column}
-.ph-head{display:flex;align-items:center;gap:8px;padding:9px 12px 6px;background:#1c2418;color:#c6cfb0;font:700 19px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
-.ph-head button{all:unset;cursor:pointer;padding:3px 7px 1px;background:#c6cfb0;color:#1c2418;font:700 16px/1 var(--f-display)}
+.ph.short .ph-home.many{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
+.ph-top .brand{color:var(--paper)}
+.ph-scr{flex:1;min-height:0;background:#dfe9ef;box-shadow:inset 0 0 0 3px #16244f;overflow:hidden;display:flex;flex-direction:column}
+.ph-head{display:flex;align-items:center;gap:8px;padding:9px 12px 6px;background:#1b2f6b;color:#dfe9ef;font:700 19px/1 var(--f-display);}
+.ph-head button{all:unset;cursor:pointer;padding:3px 7px 1px;background:#dfe9ef;color:#1b2f6b;font:700 16px/1 var(--f-display)}
 .ph-head button:focus-visible{outline:2px solid var(--sign)}
 .ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
-.ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:#4c5640;text-align:center}
+.ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);color:#4f6590;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
-.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
+.ph-home.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
 .ph-home.many .ph-app{padding:6px 2px;gap:4px}
 html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a finger; the grid gets the room */
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
-.ph-home.many .ph-app b{font-size:13px;letter-spacing:.01em}
+.ph-home.many .ph-app b{font-size:13px}
 .ph-home.many .ph-app small{font-size:10px}
 /* short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
    lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
-.ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
+.ph-app:hover,.ph-app:focus-visible{background:#1b2f6b;color:#dfe9ef}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
 /* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
@@ -87,39 +87,39 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
-.ph-app b{font:700 16px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ph-app b{font:700 16px/1 var(--f-display)}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
-.ph-card{padding:8px 10px;border:1px solid rgba(28,36,24,.35);line-height:1.35}
-.ph-card.hi{background:#1c2418;color:#c6cfb0;border-color:#1c2418}
-.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid rgba(28,36,24,.25)}
-.ph-row:hover,.ph-row:focus-visible{background:#1c2418;color:#c6cfb0}
+.ph-card{padding:8px 10px;border:1px solid rgba(27,47,107,.35);line-height:1.35}
+.ph-card.hi{background:#1b2f6b;color:#dfe9ef;border-color:#1b2f6b}
+.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid rgba(27,47,107,.25)}
+.ph-row:hover,.ph-row:focus-visible{background:#1b2f6b;color:#dfe9ef}
 .ph-row[disabled]{opacity:.4;cursor:default}
 .ph-row>span:first-child:empty{display:none}
 .ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-row .m{opacity:.75;font-size:11.5px;white-space:nowrap}
 .ph-row .ar{display:inline-block;width:16px;text-align:center;font-weight:800}
-.ph-sec{font:700 12px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;opacity:.6;margin-top:6px}
+.ph-sec{font:700 12px/1 var(--f-display);opacity:.6;margin-top:6px}
 .ph-in{display:flex;gap:6px}
-.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:0;border:2px solid #1c2418;background:#d8dfc4;color:#1c2418;outline:none}
-.ph-in input::placeholder{color:#5d6851}
-.ph-btn{all:unset;cursor:pointer;padding:8px 11px 6px;background:#1c2418;color:#c6cfb0;font:700 15px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;text-align:center}
+.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:0;border:2px solid #1b2f6b;background:#eef3f6;color:#1b2f6b;outline:none}
+.ph-in input::placeholder{color:#5a6f95}
+.ph-btn{all:unset;cursor:pointer;padding:8px 11px 6px;background:#1b2f6b;color:#dfe9ef;font:700 15px/1 var(--f-display);text-align:center}
 .ph-btn:focus-visible,.ph-btn:hover{background:var(--sign);color:var(--ink)}
-.ph-btn.alt{background:none;color:#1c2418;box-shadow:inset 0 0 0 2px #1c2418}
+.ph-btn.alt{background:none;color:#1b2f6b;box-shadow:inset 0 0 0 2px #1b2f6b}
 .ph-log{display:flex;flex-direction:column;gap:3px;font-size:12px}
-.ph-log div{padding:4px 8px;background:rgba(28,36,24,.1);word-wrap:break-word}
+.ph-log div{padding:4px 8px;background:rgba(27,47,107,.1);word-wrap:break-word}
 .ph-log div.sys{background:none;opacity:.65;font-style:italic;padding:1px 4px}
 .ph-sf{position:absolute;inset:0;display:none;pointer-events:none;z-index:29}
 .ph-sf.show{display:block}
-.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid rgba(244,241,232,.8);box-shadow:0 0 0 9999px #0005}
-.ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:700 15px/1 var(--f-display);letter-spacing:.12em;color:#fff}
+.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 9999px #0005}
+.ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:700 15px/1 var(--f-display);color:#fff}
 .ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
-.ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(244,241,232,.08);font:600 12px var(--f-body)}
-.ph-sf .bar button:hover,.ph-sf .bar button:focus-visible{background:rgba(244,241,232,.22)}
-.ph-sf .bar button.snap{background:var(--sign);color:var(--ink);font:700 17px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:0 14px}
+.ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(255,255,255,.08);font:600 12px var(--f-body)}
+.ph-sf .bar button:hover,.ph-sf .bar button:focus-visible{background:rgba(255,255,255,.22)}
+.ph-sf .bar button.snap{background:var(--sign);color:var(--ink);font:700 17px/1 var(--f-display);padding:0 14px}
 .ph-sf .bar .sep{width:1px;height:24px;background:var(--rule);margin:0 3px}
 .ph-sf .bar img{height:34px;border:1px solid var(--paper);display:none}
 .ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
-.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
+.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
 `;
 
 const TAXI_CANCEL = `<button class="ph-btn alt ph-taxi-x" style="margin-top:5px">Cancel the taxi</button>`;
@@ -507,7 +507,7 @@ export class Phone {
       ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"],
       ["friends", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
       ["selfie", "Frostagram", "feed · camera", "#d6336c"],
-      ["maps", "Moogle Maps", "map · events", "#1f5fae"],
+      ["maps", "Moogle Maps", "map · events", "#3b72c4"],
     ];
     if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]);
     if (this.skiApp) apps.push(["ski", this.skiApp.name, this.skiApp.sub, this.skiApp.color]);

@@ -66,18 +66,18 @@ const MAX_TIPS = 3;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
-.gd-hero{padding:8px 10px;background:#1c2418;color:#c6cfb0;display:flex;flex-direction:column;gap:2px}
-.gd-hero b{font:700 18px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase}
+.gd-hero{padding:8px 10px;background:#1b2f6b;color:#dfe9ef;display:flex;flex-direction:column;gap:2px}
+.gd-hero b{font:700 18px/1 var(--f-display)}
 .gd-hero small{font-size:11px;opacity:.8}
 .gd-tk{flex:none;width:12px;height:12px;box-sizing:border-box;border:2px solid currentColor;opacity:.55;position:relative}
 .gd-tk.on{opacity:1;background:currentColor}
-.gd-tk.on::after{content:"";position:absolute;left:2px;top:-1px;width:3px;height:6px;border:solid #c6cfb0;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.ph-row:hover .gd-tk.on::after,.ph-row:focus-visible .gd-tk.on::after{border-color:#1c2418}
+.gd-tk.on::after{content:"";position:absolute;left:2px;top:-1px;width:3px;height:6px;border:solid #dfe9ef;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ph-row:hover .gd-tk.on::after,.ph-row:focus-visible .gd-tk.on::after{border-color:#1b2f6b}
 .gd-tk.na{border-style:dotted}
-.gd-open{font:700 10px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:2px 4px 1px;border:1.5px solid currentColor;white-space:nowrap}
+.gd-open{font:700 10px/1 var(--f-display);padding:2px 4px 1px;border:1.5px solid currentColor;white-space:nowrap}
 .gd-open.no{opacity:.5}
 .gd-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px}
-.gd-dl dt{font:700 11px/1.5 var(--f-display);letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.gd-dl dt{font:700 11px/1.5 var(--f-display);opacity:.65}
 .gd-dl dd{margin:0}
 .gd-acts{display:flex;flex-direction:column;gap:5px;margin-top:4px}
 `;

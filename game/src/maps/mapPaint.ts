@@ -36,7 +36,7 @@ const DAY = {
   lakeText: "#3d6a8c",
   area: "#2a3340",
   me: "#ff5a1f",
-  frame: "#11161c",
+  frame: "#1b2f6b",
 };
 
 const NIGHT: typeof DAY = {
@@ -70,7 +70,7 @@ const NIGHT: typeof DAY = {
   lakeText: "#9cc4e6",
   area: "#c9d1db",
   me: "#ff5a1f",
-  frame: "#11161c",
+  frame: "#1b2f6b",
 };
 
 export const PAL = { ...DAY, night: false };
@@ -84,7 +84,7 @@ export const FONT = '"DIN Condensed", "DIN Alternate", "Bahnschrift Condensed", 
 
 /** Icon colour by kind; the glyph is white unless noted in drawPlaceIcon. */
 export const PLACE_COLOR: Record<PlaceKind, string> = {
-  home: "#ffc400",
+  home: "#ff8a78",
   bar: "#8e3fbf",
   food: "#d9661f",
   shop: "#2e8b57",
@@ -113,7 +113,7 @@ export const PLACE_NAME: Record<PlaceKind, string> = {
   hop: "Teleport spot",
 };
 
-export const TARGET_COLOR: Record<string, string> = { quest: "#3fbf62", event: "#ffc400", ping: "#22c6f0", hotspot: "#ff5ad8" };
+export const TARGET_COLOR: Record<string, string> = { quest: "#3fbf62", event: "#ff8a78", ping: "#22c6f0", hotspot: "#ff5ad8" };
 
 const TAU = Math.PI * 2;
 let atmFontPx = -1;

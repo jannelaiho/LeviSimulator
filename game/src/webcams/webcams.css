@@ -84,7 +84,6 @@
 .wc-bar button,
 .wc-list button {
   font: 600 15px var(--f-display);
-  letter-spacing: 0.02em;
   padding: 0 14px;
   min-height: 48px;
   cursor: pointer;

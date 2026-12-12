@@ -1,4 +1,4 @@
-/* (profiles) character select / creator / recovery code. Tunturi signage: flat plates, DIN caps, one yellow. */
+/* (profiles) character select / creator / recovery code, in the Kaamos theme (src/ui/style.css). */
 
 /* the net panel's nickname + outfit shuffle are replaced by the character (Play online stays) */
 .title.pf-on .net-title > span:not(.sw),
@@ -14,11 +14,8 @@
 .title.pf-on h1 {
   font-size: clamp(52px, 7.4vw, 96px);
 }
-.title.pf-on > p:not([style]) {
+.title.pf-on .poster-text > p {
   margin: 14px 0 14px;
-}
-.title.pf-on > p[style] {
-  margin: 14px 0 0 !important;
 }
 .pf-chars {
   display: flex;
@@ -46,6 +43,8 @@
   flex-direction: column;
   background: var(--plate);
   border: 2px solid transparent;
+  border-radius: var(--r);
+  overflow: hidden;
 }
 .pf-card:not(.on) img {
   filter: saturate(0.55) brightness(0.72);
@@ -54,7 +53,7 @@
   filter: none;
 }
 .pf-card:not(.on) .nm {
-  color: rgba(244, 241, 232, 0.8);
+  color: var(--muted);
 }
 .pf-card:hover {
   border-color: var(--rule);
@@ -70,13 +69,11 @@
   height: 136px;
   object-fit: cover;
   display: block;
-  background: linear-gradient(#26303b, #161b21);
+  background: linear-gradient(#2f4a8f, #1b2f6b);
 }
 .pf-card .nm {
   padding: 7px 8px 0;
   font: 700 18px / 1 var(--f-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--paper);
   white-space: nowrap;
   overflow: hidden;
@@ -84,9 +81,7 @@
 }
 .pf-card .sub {
   padding: 3px 8px 8px;
-  font: 600 11px / 1.3 var(--f-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 400 12px / 1.3 var(--f-body);
   color: var(--muted);
 }
 .pf-more {
@@ -97,12 +92,13 @@
   top: 6px;
   right: 6px;
   width: 30px;
-  height: 26px;
+  height: 28px;
+  border-radius: var(--r-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(17, 22, 28, 0.86);
-  color: var(--paper);
+  background: var(--blue);
+  color: #e9f0f4;
   font: 700 20px / 1 var(--f-body);
   letter-spacing: 0;
 }
@@ -117,11 +113,12 @@
   width: 138px;
   min-height: 178px;
   border: 2px dashed var(--rule);
-  background: rgba(17, 22, 28, 0.55);
+  border-radius: var(--r);
+  background: var(--frost);
   box-sizing: border-box;
 }
 .pf-add:hover {
-  border-color: rgba(244, 241, 232, 0.45);
+  border-color: var(--muted);
 }
 .pf-card.add {
   flex: 1;
@@ -131,8 +128,6 @@
   align-items: center;
   justify-content: center;
   font: 700 17px / 1.1 var(--f-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--paper);
   text-align: center;
   padding: 10px 8px 4px;
@@ -153,9 +148,7 @@
 .pf-link {
   all: unset;
   cursor: pointer;
-  font: 600 11px / 1.2 var(--f-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 500 15px / 1.3 var(--f-body);
   color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -180,12 +173,18 @@
   flex-direction: column;
   background: var(--plate-solid);
   border-top: 4px solid var(--sign);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 4px 4px 0 var(--blue);
+  border-radius: var(--r);
+  overflow: hidden;
 }
 .pf-menu.flip {
   left: auto;
   right: 6px;
   top: 36px;
+}
+.pf-menu.below {
+  left: 0;
+  top: calc(100% + 6px);
 }
 .pf-mi {
   all: unset;
@@ -195,8 +194,6 @@
   padding: 10px 12px 7px;
   border-bottom: 1px solid var(--rule);
   font: 700 16px / 1 var(--f-display);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--paper);
 }
 .pf-mi:last-child {
@@ -206,7 +203,6 @@
   display: block;
   margin-top: 3px;
   font: 600 10px / 1.1 var(--f-display);
-  letter-spacing: 0.08em;
   color: var(--muted);
 }
 .pf-mi:hover,
@@ -266,11 +262,15 @@
   color: var(--ink);
 }
 /* one big action + the quiet online switch beside it */
+/* the play button (and "or import a code") on the first row, the online options on their own row, then the links */
 .pf-acts {
   display: flex;
-  gap: 10px 20px;
+  gap: 14px 22px;
   align-items: center;
   flex-wrap: wrap;
+}
+.pf-acts .pf-online:not(:empty) {
+  flex-basis: 100%;
 }
 .pf-acts .btn.pf-play {
   display: inline-flex;
@@ -331,11 +331,6 @@
   outline: 2px solid var(--paper);
   outline-offset: 2px;
 }
-/* the key hint under it all: quieter */
-.title.pf-on > p[style] {
-  opacity: 0.55;
-  font-size: 11px;
-}
 .pf-note {
   font: 400 13px / 1.35 var(--f-body);
   color: var(--muted);
@@ -343,7 +338,6 @@
 }
 .pf-rename {
   font: 700 18px / 1 var(--f-display);
-  text-transform: uppercase;
   width: 118px;
   margin: 6px 8px 0;
   padding: 3px 4px 1px;
@@ -356,7 +350,7 @@
 /* ---- creator */
 .pf-creator {
   z-index: 40;
-  background: rgba(8, 11, 15, 0.78);
+  background: rgba(14, 26, 61, 0.78);
   align-items: stretch;
   justify-content: center;
   padding: 4vh 4vw;
@@ -375,8 +369,6 @@
   margin: 0;
   padding: 16px 20px 10px;
   font: 700 30px / 1 var(--f-display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   border-bottom: 1px solid var(--rule);
 }
 .pf-form {
@@ -388,8 +380,6 @@
 .pf-sec {
   margin-top: 12px;
   font: 700 13px / 1 var(--f-display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--sign);
 }
 .pf-f {
@@ -401,13 +391,10 @@
 }
 .pf-f > label {
   font: 600 13px / 1.1 var(--f-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .pf-f input[type="text"] {
   font: 700 20px / 1 var(--f-display);
-  letter-spacing: 0.03em;
   padding: 6px 8px 3px;
   background: var(--paper);
   color: var(--ink);
@@ -447,8 +434,6 @@
   padding: 4px 8px 2px;
   border: 1px solid var(--rule);
   font: 600 13px / 1.1 var(--f-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--paper);
 }
 .pf-seg {
@@ -463,12 +448,10 @@
   border: 1px solid var(--rule);
   margin: 0 -1px -1px 0;
   font: 600 13px / 1.1 var(--f-display);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--paper);
 }
 .pf-seg button:hover {
-  background: rgba(244, 241, 232, 0.08);
+  background: rgba(255, 255, 255, 0.08);
 }
 .pf-seg button.on {
   background: var(--paper);
@@ -523,8 +506,6 @@
   bottom: 12px;
   text-align: center;
   font: 600 11px / 1 var(--f-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--muted);
   pointer-events: none;
 }
@@ -542,7 +523,6 @@
 .pf-code h2 {
   margin: 0 0 8px;
   font: 700 26px / 1 var(--f-display);
-  text-transform: uppercase;
 }
 .pf-code p {
   margin: 6px 0 10px;
@@ -554,7 +534,7 @@
   height: 130px;
   box-sizing: border-box;
   resize: vertical;
-  background: #0b0f13;
+  background: var(--plate);
   color: var(--paper);
   border: 1px solid var(--rule);
   font:
@@ -587,7 +567,7 @@
   grid-template-columns: 1fr auto;
   gap: 1px 6px;
   padding: 5px 2px 6px;
-  border-bottom: 1px solid rgba(28, 36, 24, 0.25);
+  border-bottom: 1px solid rgba(27, 47, 107, 0.25);
 }
 .pf-sheet .sk b {
   font: 700 15px / 1 var(--f-display);
@@ -601,12 +581,12 @@
 .pf-sheet .sk .bar {
   grid-column: 1 / 3;
   height: 4px;
-  background: rgba(28, 36, 24, 0.2);
+  background: rgba(27, 47, 107, 0.2);
 }
 .pf-sheet .sk .bar i {
   display: block;
   height: 100%;
-  background: #1c2418;
+  background: #1b2f6b;
 }
 .pf-sheet .sk small {
   grid-column: 1 / 3;
@@ -618,7 +598,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 2px;
-  border-bottom: 1px solid rgba(28, 36, 24, 0.25);
+  border-bottom: 1px solid rgba(27, 47, 107, 0.25);
   font-size: 12px;
 }
 .pf-sheet .rw .n {
@@ -631,16 +611,14 @@
   all: unset;
   cursor: pointer;
   padding: 3px 7px 1px;
-  background: #1c2418;
-  color: #c6cfb0;
+  background: #1b2f6b;
+  color: #dfe9ef;
   font: 700 12px / 1 var(--f-display);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .pf-sheet .rw button.off {
   background: transparent;
-  color: #1c2418;
-  box-shadow: inset 0 0 0 1px #1c2418;
+  color: #1b2f6b;
+  box-shadow: inset 0 0 0 1px #1b2f6b;
 }
 .pf-sheet .st {
   font-size: 12px;

@@ -1,5 +1,6 @@
 /** Loading screen, title screen and help overlay. */
 import { EQUIP_ENABLED, ONEWHEEL_ENABLED } from "../flags";
+import { posterArt } from "./poster";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -10,7 +11,7 @@ function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement
 }
 
 function keycaps(k: string): string {
-  return k.replace(/\b([A-Z]|Space|Shift|Esc|Backspace)\b/g, "<kbd>$1</kbd>");
+  return k.replace(/\b([A-Z]|[1-8]–[1-8]|Space|Shift|Esc|Backspace|Tab|Enter)\b/g, "<kbd>$1</kbd>");
 }
 
 export class LoadingScreen {
@@ -45,13 +46,18 @@ export class TitleScreen {
     this.o = overlay(
       parent,
       "title show",
-      `<h1>Levi <span>Simulator</span></h1>
+      `<div class="poster sheet">
+       ${posterArt("poster-art")}
+       <div class="poster-text">
+       <h1>Levi <span>Simulator</span></h1>
        <p>Ski by day. Après-ski by afternoon. Regret by morning.</p>
        <div class="buttons">
          ${hasSave ? `<button class="btn primary" data-a="continue">Continue trip</button><button class="btn" data-a="new">New trip</button>` : `<button class="btn primary" data-a="new">Click to start</button>`}
        </div>
-       <p style="margin-top:22px">H controls · M map · P phone</p>
        <div class="title-slot"></div>
+       </div>
+       <div class="poster-foot"><span>Sirkka, Kittilä</span><span>Lapland</span></div>
+       </div>
        <div class="fine">${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.</div>`,
     );
     this.o.addEventListener("click", (e) => {
@@ -76,43 +82,38 @@ export class HelpScreen {
   private o: HTMLDivElement;
   isOpen = false;
   constructor(parent: HTMLElement) {
-    // technique…) is NOT listed here: the on-screen prompt explains it when it applies. Don't add contextual rows.
+    // Only the keys you need before the prompt can help: everything contextual (riding, technique, minigames)
+    // is explained by the prompt when it applies. Don't add contextual rows.
+    const rules: [string, string, string][] = EQUIP_ENABLED
+      ? [
+          ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
+          ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
+          ["C", "Your skis", "On and off. Hold to stash them. Shift+C to butt-slide."],
+        ]
+      : [
+          ["E", "The world", "Talk, sit, open, ride. Hold to grab, dig or pick up."],
+          ["Q", "Drink and skis", "Drink, smoke, skis on and off. Hold to put things down."],
+          ["R", "Throw", "Hold to throw what you carry. With a gun: reload."],
+        ];
     const rows: [string, string][] = [
-      ["W A S D · Shift", "Move · run"],
-      ["Space", "Jump (hold: higher) · handbrake"],
-      ...(EQUIP_ENABLED
-        ? ([
-            ["E / hold E", "The world: talk, sit, open, ride, get off · hold: grab, dig, pick up"],
-            ["Q / hold Q", "What you hold (bottom right): drink, swing, fire, smoke · empty hands punch · hold: throw it, a haymaker, or stub out a smoke"],
-            ["C / hold C", "Skis on / off · hold: stash them · Shift+C: butt-slide"],
-            ["F / G / V", "Punch · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
-            ["R (hold)", "Throw what you carry, like hold Q · with a gun: reload"],
-          ] as [string, string][])
-        : ([
-            ["E / hold E", "Interact · hold: grab, brush, dig, pick up"],
-            ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"],
-            ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"],
-            ["R (hold)", "Throw what you carry · with a gun: reload"],
-          ] as [string, string][])),
-      [
-        ONEWHEEL_ENABLED ? "Tab / I / Y · 1–8" : "Y / I · 1–8",
-        ONEWHEEL_ENABLED
-          ? "Hold: the inventory wheel (Tab: the tab used last, I: Gear, Y: Emotes; Q / right click: other tab) · 1–8: use a slot"
-          : "Hold: emotes · equipment · 1–8: use a slot",
-      ],
-      ["P / M", "Phone (O works too) · map"],
+      ["W A S D", "Move, Shift to run"],
+      ["Space", "Jump, hold for higher"],
+      [ONEWHEEL_ENABLED ? "Tab" : "Y / I", ONEWHEEL_ENABLED ? "Hold for your stuff and emotes" : "Hold for emotes and gear"],
+      ["1–8", "Use a slot"],
+      ["F / G / V", "Punch, shove, kick"],
+      ["P / M", "Phone and map"],
       ["Enter", "Chat"],
-      ["T", "Hold to talk (voice chat)"],
-      ["U / K", "Online: join / skip other players · accept / decline an invite"],
+      ["T", "Hold to talk"],
+      ["U / K", "Join or skip other players"],
       ["Backspace ×2", "Quit the tracked quest"],
-      ["H / Esc", "Help · close menus"],
     ];
     this.o = overlay(
       parent,
       "help",
       `<div class="card"><h2>How to Lapland</h2>
-       <table>${rows.map(([k, v]) => `<tr><td>${keycaps(k)}</td><td>${v}</td></tr>`).join("")}</table>
-       <div class="menu-foot"><span>${EQUIP_ENABLED ? "Three rules: E is the world, Q is what you hold, C is your skis. The prompt and the slot at the bottom say what they do right now." : "Everything else: the prompt at the bottom of the screen tells you what E and Q do right now."}</span><span>H / Esc to close</span></div></div>`,
+       <div class="help-rules">${rules.map(([k, t, d]) => `<div class="help-rule"><kbd>${k}</kbd><b>${t}</b><span>${d}</span></div>`).join("")}</div>
+       <ul class="help-keys">${rows.map(([k, v]) => `<li><span class="k">${keycaps(k)}</span><span>${v}</span></li>`).join("")}</ul>
+       <div class="menu-foot"><span>The prompt at the bottom always says what E and Q do right now.</span><span>H or Esc closes</span></div></div>`,
     );
     this.o.addEventListener("click", () => this.toggle(false));
   }

@@ -1198,7 +1198,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     seed,
     {
       hemi: { sky: "#c4d0e6", ground: "#3a3630", i: 0.8 },
-      background: "#0a1428",
+      background: "#16244f",
       spawn: { x: 1.8, z: D / 2 - 1.2, yaw: 0 },
       music: "sauna",
     },

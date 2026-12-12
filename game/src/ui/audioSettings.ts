@@ -11,12 +11,12 @@ const CSS = `
 .snd-btn{opacity:.65;transition:opacity .2s}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
-.snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;border-radius:0;background:var(--plate-solid);border-top:4px solid var(--sign);
+.snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;background:var(--plate-solid);box-shadow:var(--mis);
   color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
 .snd-panel.show{display:block}
 /* rows other modules add (voice text the longest) outgrow a laptop window: scroll instead of running off the top */
 html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:calc(100vh - 222px);overflow-y:auto}
-.snd-panel h4{margin:0 0 8px;font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.snd-panel h4{margin:0 0 8px;font:700 18px/1 var(--f-display);}
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}
@@ -25,7 +25,7 @@ html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:cal
 .snd-panel option{background:var(--ink);color:var(--paper)}
 .snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}
 .snd-version{margin:-4px 0 8px;color:var(--muted);font-size:11px}
-.snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--plate);
+.snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);background:var(--plate);
   padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}
 .snd-flash.show{opacity:1}
 `;

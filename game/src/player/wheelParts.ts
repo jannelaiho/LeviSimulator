@@ -115,7 +115,7 @@ html.wheel-open .ui .hud-prompt,html.wheel-open .ui .toasts{visibility:hidden}
 .rwheel.one .slot .ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .rwheel.one .slot.held .ic{background:var(--sign);color:var(--ink)}
 .rwheel.one .slot.sel.held .ic{background:var(--ink);color:var(--sign)}
-.rwheel.one .slot .lb{font:700 13px/1.05 var(--f-display);letter-spacing:.03em;padding-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.one .slot .lb{font:700 13px/1.05 var(--f-display);padding-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.one .slot .sb{display:none}
 .rwheel.one .slot .n{margin-bottom:2px}
 .rwheel.one .slot.off{opacity:.34}

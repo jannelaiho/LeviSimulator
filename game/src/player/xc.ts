@@ -29,13 +29,13 @@ export interface XcGlueOpts {
 
 const CSS = `
 .xc-hud{position:absolute;left:50%;bottom:134px;transform:translateX(-50%);display:none;gap:10px;align-items:center;
- background:rgba(17,22,28,.72);color:#eef3f8;padding:6px 12px;border-radius:3px;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+ background:rgba(27,47,107,.72);color:#eef3f8;padding:6px 12px;border-radius:3px;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
 .xc-hud.on{display:flex}
-.xc-hud .t{min-width:96px;color:#ffc400}
+.xc-hud .t{min-width:96px;color:#ff8a78}
 .xc-hud .bar{position:relative;width:90px;height:8px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
 .xc-hud .bar i{position:absolute;left:0;top:0;bottom:0;background:#7cc4ff;border-radius:4px}
 .xc-hud .rh i{background:#9aa6bd}
-.xc-hud .rh b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#ffc400}
+.xc-hud .rh b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#ff8a78}
 .xc-hud .rh.good i{background:#38d27a}.xc-hud .rh.bad i{background:#ff5a4a}
 .xc-hud .st i{background:#38d27a}.xc-hud .st.low i{background:#ff9a2a}
 .xc-hud .tm{color:#fff;min-width:60px;text-align:right}

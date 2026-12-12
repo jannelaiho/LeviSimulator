@@ -20,12 +20,12 @@ export interface Sub {
 }
 
 const MAX = 3;
-const NAME_COLORS = ["#ffc400", "#7fd3ff", "#ff9ec7", "#9be38a", "#ffb070", "#c79bff"];
+const NAME_COLORS = ["#ff8a78", "#7fd3ff", "#ff9ec7", "#9be38a", "#ffb070", "#c79bff"];
 const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw);display:flex;flex-direction:column;align-items:center;
  gap:3px;pointer-events:none;z-index:5;text-align:center}
 .subs.off{display:none}
-.sub-line{max-width:100%;box-sizing:border-box;padding:3px 10px 4px;background:rgba(17,22,28,.68);color:var(--paper,#f4f1e8);
+.sub-line{max-width:100%;box-sizing:border-box;padding:3px 10px 4px;background:rgba(27,47,107,.68);color:var(--paper,#ffffff);
  font:500 17px/1.3 var(--f-body,sans-serif);text-shadow:0 1px 2px rgba(0,0,0,.85);transition:opacity .25s;-webkit-font-smoothing:antialiased}
 .sub-line b{font-weight:700}
 .sub-line.old{opacity:.8}
@@ -34,13 +34,13 @@ html.touch .subs{transform:none}
 html.touch .sub-line{font-size:15px;padding:1px 8px 2px}
 html.phone .sub-line{font-size:14px}
 html.touch .subs .sub-line:nth-last-child(n+3){display:none}
-.sub-cue{position:absolute;left:0;top:0;transform-origin:50% 100%;padding:0 5px 3px;background:var(--plate,rgba(17,22,28,.9));border-radius:2px;
- font:700 14px/10px var(--f-body,sans-serif);letter-spacing:1px;transition:opacity .25s}
+.sub-cue{position:absolute;left:0;top:0;transform-origin:50% 100%;padding:0 5px 3px;background:var(--plate,rgba(27,47,107,.9));border-radius:2px;
+ font:700 14px/10px var(--f-body,sans-serif);transition:opacity .25s}
 .chat-bubble{position:absolute;left:0;top:0;max-width:min(260px,42vw);box-sizing:border-box;transform-origin:50% 100%;padding:7px 10px 8px;
- background:var(--plate-solid,#171c21);border:1px solid var(--rule,rgba(244,241,232,.35));border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.35);
- color:var(--paper,#f4f1e8);font:500 14px/1.3 var(--f-body,sans-serif);overflow-wrap:anywhere;text-align:left;transition:opacity .25s}
+ background:var(--plate-solid,#171c21);border:1px solid var(--rule,rgba(255,255,255,.35));border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.35);
+ color:var(--paper,#ffffff);font:500 14px/1.3 var(--f-body,sans-serif);overflow-wrap:anywhere;text-align:left;transition:opacity .25s}
 .chat-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:var(--plate-solid,#171c21);
- border-right:1px solid var(--rule,rgba(244,241,232,.35));border-bottom:1px solid var(--rule,rgba(244,241,232,.35));transform:translateX(-50%) rotate(45deg)}
+ border-right:1px solid var(--rule,rgba(255,255,255,.35));border-bottom:1px solid var(--rule,rgba(255,255,255,.35));transform:translateX(-50%) rotate(45deg)}
 .chat-bubble b{font-weight:700;margin-right:4px}`;
 
 /**
@@ -115,7 +115,7 @@ class Strip {
     const root = this.mount();
     const el = document.createElement("div");
     el.className = "sub-line";
-    const color = who ? this.colorFor(who) : "#f4f1e8";
+    const color = who ? this.colorFor(who) : "#ffffff";
     if (who) {
       const b = document.createElement("b");
       b.style.color = color;

@@ -16,11 +16,11 @@ function iconTex(icon: string): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  g.fillStyle = "rgba(17,22,28,0.55)";
+  g.fillStyle = "rgba(27,47,107,0.55)";
   g.beginPath();
   g.arc(64, 64, 50, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = "rgba(244,241,232,0.7)";
+  g.strokeStyle = "rgba(255,255,255,0.7)";
   g.lineWidth = 3;
   g.stroke();
   g.font = "60px system-ui, 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";

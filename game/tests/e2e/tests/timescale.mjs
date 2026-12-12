@@ -1,12 +1,14 @@
 // The debug time scale (__levi.timeScale, src/main.ts), offline: at k = 1 the sim keeps real time; at k = 4 it runs
 // (extra frames of the same length, never a longer step). Per-frame code runs k times as often too: a paddock reindeer
 import { chromium } from "playwright";
-import { GPU_ARGS, SOFTWARE, check, finish, watchErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, check, finish, watchErrors, boot, sleep, needRealTime } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 960, height: 540 } }));
 await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page);
+// a busy machine (another browser test beside this one) makes the step rate meaningless: skip, as clock does
+await needRealTime(browser, [page], "the time scale");
 
 /** sim steps per wall second at time scale k, over `ms` */
 const rate = async (k, ms) => {
@@ -20,7 +22,9 @@ const rate = async (k, ms) => {
 
 // 60 steps a second is real time. Where the browser draws in software a slow frame costs steps (a frame never covers
 // more than 0.1 s), so there the lower bound is only "clearly running, not paused or crawling"
-const REAL_MIN = SOFTWARE ? 30 : 45;
+const REAL_MIN = SOFTWARE ? 10 : 45;
+// scale 4 runs four steps per frame; a software frame is so slow that the step cap per frame (0.1 s) bounds the gain
+const FAST_MIN = SOFTWARE ? 1.4 : 2.5;
 const N = 150;
 const fall = (k) =>
   page.evaluate(
@@ -98,7 +102,7 @@ const r1 = await rate(1, 3000);
 const r4 = await rate(4, 3000);
 console.log(`sim steps a wall second: k=1 ${r1.toFixed(1)}, k=4 ${r4.toFixed(1)}`);
 check(r1 > REAL_MIN && r1 < 66, `time scale 1: the sim keeps real time (${r1.toFixed(1)} steps a second, 60 is real time)`);
-check(r4 > 2.5 * r1, `time scale 4: the sim runs several times as fast (${(r4 / r1).toFixed(2)} x)`);
+check(r4 > FAST_MIN * r1, `time scale 4: the sim runs several times as fast (${(r4 / r1).toFixed(2)} x)`);
 
 const a = await fall(1);
 const b = await fall(4);

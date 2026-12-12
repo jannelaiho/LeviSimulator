@@ -91,18 +91,29 @@ else
   printf 'test:pr: no file under game/ changed; skipping the game type-checks, build and unit tests\n'
   sh "$root/tools/check.sh" --no-game
 fi
-if [ "$fix" = true ]; then
-  if [ -n "$full_selection" ]; then
-    sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke \
-      --full-selection "$full_selection"
-  else
-    sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke
-  fi
-else
-  if [ -n "$full_selection" ]; then
+# The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
+e2e_log=$(mktemp)
+e2e_rc=$(mktemp)
+trap 'rm -f "$e2e_log" "$e2e_rc"' EXIT
+{
+  if [ "$fix" = true ]; then
+    if [ -n "$full_selection" ]; then
+      sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke --full-selection "$full_selection"
+    else
+      sh "$root/tools/run-e2e.sh" --affected --base "$reviewed_sha" --no-smoke
+    fi
+  elif [ -n "$full_selection" ]; then
     sh "$root/tools/run-e2e.sh" --affected --full-selection "$full_selection"
   else
     sh "$root/tools/run-e2e.sh" --affected
   fi
+  echo $? > "$e2e_rc"
+} 2>&1 | tee "$e2e_log"
+[ "$(cat "$e2e_rc")" = 0 ] || exit 1
+retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
+if [ -n "$retried" ]; then
+  # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).
+  printf 'test:pr: PASSED ON RETRY: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
+  printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"\n' "$retried"
 fi
 printf 'test:pr: PASSED (%s, E2E: %s)\n' "$([ "$game_changed" = true ] && echo 'T0 full' || echo 'T0 no-game')" "${selection:-none}"

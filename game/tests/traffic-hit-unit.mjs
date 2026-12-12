@@ -25,12 +25,14 @@ ok(!M.playerDown("walk", 0) && !M.playerDown("ski", 0), "a walker or skier on th
 ok(M.mayHitAgain(undefined, 5), "a vehicle that never hit may hit");
 ok(!M.mayHitAgain(10, 10 + M.HIT_AGAIN_S - 0.1), "the same vehicle cannot hit again straight after getting up");
 ok(M.mayHitAgain(10, 10 + M.HIT_AGAIN_S), `it may again after ${M.HIT_AGAIN_S} s`);
-ok(M.HIT_AGAIN_S > 3.5 + M.GETUP_GRACE_S, "the repeat guard outlasts a knockdown plus the get-up grace");
+ok(M.HIT_AGAIN_S > 4.5 + M.GETUP_GRACE_S, "the repeat guard outlasts a ski-crash knockdown (4.5 s) plus the get-up grace");
 
 ok(M.levelWithVehicle(100.2, 100, 2), "feet at the bus's road level: struck");
 ok(!M.levelWithVehicle(104, 100, 2), "4 m above a bus (a bank or a roof over its road): not struck");
 ok(!M.levelWithVehicle(97, 100, 2), "3 m below a bus: not struck");
 ok(M.levelWithVehicle(102, 100, 2) && !M.levelWithVehicle(102, 100, 0), "2 m up clears a car but not a bus");
+ok(M.levelWithVehicle(98.5, 100, 5, -4) && M.levelWithVehicle(97.5, 100, 2, 6.5), "downhill of a groomer or at a bus's front bumper on a steep slope: struck");
+ok(!M.levelWithVehicle(94, 100, 2, 6.5), "far below even allowing for the slope: not struck");
 ok(M.levelWithVehicle(Number.NaN, 100, 2), "an unknown height falls back to the flat footprint test");
 
 process.exit(bad ? 1 : 0);

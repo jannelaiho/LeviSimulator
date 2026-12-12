@@ -13,11 +13,14 @@ const TALL = [1.7, 1.7, 3.4, 1.4, 3.4, 3.2, 2.4];
 
 /**
  * The player's feet are at the vehicle's level: the footprint test is flat, and without this a vehicle on a road
- * below a bank, or the player on a roof or in the air above one, is hit by something nowhere near them.
+ * below a bank, or the player on a roof or in the air above one, is hit by something nowhere near them. `along`
+ * is how far ahead of (or behind) the vehicle's ground point the player stands: on a slope the ground there is
+ * lower or higher, so the band widens with it (half a metre per metre, a 50 % grade).
  */
-export function levelWithVehicle(py: number, cy: number, type: number): boolean {
+export function levelWithVehicle(py: number, cy: number, type: number, along = 0): boolean {
   if (!Number.isFinite(py) || !Number.isFinite(cy)) return true;
-  return py > cy - 1 && py < cy + (TALL[type] ?? 2);
+  const slope = 0.5 * Math.abs(along);
+  return py > cy - 1 - slope && py < cy + (TALL[type] ?? 2) + slope;
 }
 
 /** Already lying in the snow (a ski crash or a knockdown): traffic does not hit a body that is down. */

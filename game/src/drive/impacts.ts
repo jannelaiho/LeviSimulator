@@ -966,13 +966,14 @@ export class Impacts {
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
-      if (!levelWithVehicle(p.y, c.y, c.type) || !mayHitAgain(this.trafficHitT.get(c), this.time)) continue;
+      if (!mayHitAgain(this.trafficHitT.get(c), this.time)) continue;
       const cfx = -Math.sin(c.yaw),
         cfz = -Math.cos(c.yaw);
       const dx = p.x - c.x,
         dz = p.z - c.z;
       const along = dx * cfx + dz * cfz,
         side = dx * -cfz + dz * cfx;
+      if (!levelWithVehicle(p.y, c.y, c.type, along)) continue;
       if (c.type === 3) {
         if (Math.abs(c.v) < 2.5 || along < -1.6 || along > 1.5 + 0.55 || Math.abs(side) > 0.55 + 0.3) continue;
         this.flattenedByTraffic(s, c, cfx, cfz, side);

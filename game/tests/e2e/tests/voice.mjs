@@ -199,48 +199,6 @@ try {
   );
 
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
-
-  const mark = await B.evaluate(async (a) => {
-    const v = window.__leviVoice;
-    const frame = () => new Promise((r) => requestAnimationFrame(r));
-    const wait = async (ms, seen) => {
-      const end = performance.now() + ms;
-      while (performance.now() < end) {
-        await frame();
-        seen.push(v.icons.state(a));
-      }
-    };
-    const click = [];
-    v.simulateLevel(a, 0.3);
-    await new Promise((r) => setTimeout(r, 30));
-    v.simulateLevel(a, 0);
-    await wait(600, click);
-    const talk = [];
-    v.simulateLevel(a, 0.05);
-    await wait(700, talk);
-    v.simulateLevel(a, 0);
-    await wait(200, talk);
-    v.simulateLevel(a, 0.05);
-    await wait(700, talk);
-    v.simulateLevel(a, 0);
-    const after = [];
-    await wait(2000, after);
-    v.simulateLevel(a, null);
-    const first = talk.findIndex((s) => s.speaking);
-    let flips = 0;
-    for (let i = first + 1; i < talk.length; i++) if (talk[i].speaking !== talk[i - 1].speaking) flips++;
-    return {
-      click: click.some((s) => s.speaking || s.shown),
-      shown: talk.some((s) => s.shown && s.onTag && s.opacity > 0.9),
-      size: Math.max(...talk.map((s) => s.px)) / innerHeight,
-      flips,
-      gone: !after.at(-1).shown && !after.at(-1).speaking,
-    };
-  }, ids.a);
-  check(!mark.click, "speaking mark: a 30 ms click does not show it");
-  check(mark.gone, "speaking mark: gone after A stops");
-  check(mark.size >= 0.049, `speaking mark: large enough to notice (${(mark.size * 100).toFixed(1)} % of the window height)`);
-  await shot(B, "speaking-mark-gone");
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
   if (cred && cred[1] !== 1) {

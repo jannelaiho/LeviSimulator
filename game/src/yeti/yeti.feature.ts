@@ -64,6 +64,8 @@ export class YetiGlue {
   /** at most one faded map circle; the array is reused so nothing is allocated per frame */
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private rumourLeft = 0;
+  /** one rumour per wait, so a faded one lets the sighting go ahead */
+  private rumoured = false;
   private phase = 0;
   private wave = 0;
   private life = 0;
@@ -118,6 +120,7 @@ export class YetiGlue {
 
   /** A vague hint: a circle somewhere near where the next one may be seen, not the spot itself. */
   private startRumour(px: number, pz: number): void {
+    this.rumoured = true;
     for (let k = 0; k < 12; k++) {
       const a = Math.random() * Math.PI * 2;
       const d = rand([180, 320]);
@@ -139,7 +142,7 @@ export class YetiGlue {
 
   private tickRumour(px: number, pz: number, dt: number): void {
     if (!this.zones.length) {
-      if (this.wait < RUMOUR_LEAD && this.wait > 0) this.startRumour(px, pz);
+      if (!this.rumoured && this.wait < RUMOUR_LEAD && this.wait > 0) this.startRumour(px, pz);
       return;
     }
     this.rumourLeft -= dt;
@@ -187,6 +190,7 @@ export class YetiGlue {
     this.active = false;
     this.rig.root.visible = false;
     this.wait = rand(GAP);
+    this.rumoured = false;
   }
 
   /** Clear the ground in front of it: step round a trunk, a road or a piste instead of through it. */

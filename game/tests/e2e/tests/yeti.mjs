@@ -89,6 +89,23 @@ check(
   rum.notes.some((t) => /mystical/.test(t)) && !rum.notes.some((t) => /yeti/i.test(t.replace(/Photographic evidence/, ""))),
   `the notice is vague (${rum.notes.at(-1)})`,
 );
+// a faded rumour must not hold the sighting back: the player is far from the circle, yet the next one comes
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.rumourLeft = 0.2;
+  y.wait = 0.2;
+});
+check(
+  !!(await until(A, () => window.__levi.yeti.active && window.__levi.yeti.zones.length === 0, null, 30000)),
+  "once the rumour has faded the next sighting still comes",
+);
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.active = false;
+  y.rig.root.visible = false;
+  y.rumourLeft = 600;
+  y.zones.push({ x: window.__levi.state.player.x + 250, z: window.__levi.state.player.z, r: 150, a: 1 });
+});
 await A.keyboard.press("KeyM");
 await A.waitForTimeout(1500);
 await shot(A, "yeti_rumour_map");

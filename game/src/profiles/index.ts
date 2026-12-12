@@ -9,6 +9,7 @@
  * The phone gets a "Profile" app (character sheet + wardrobe): phone.extraApp = profiles.phoneApp(getState).
  */
 import { day, deserialize, type SimState } from "../sim";
+import { toast } from "../sim/state";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
 import { peeRecord } from "../sim/pee";
 
@@ -28,6 +29,7 @@ import { effectiveLook, toRigLook, toWire, type CharLook } from "./look";
 import { CharStore, MAX_CHARS, type CharMeta } from "./store";
 import { LookPreview } from "./preview";
 import { CodeDialog, Creator, guard, toggleWear } from "./ui";
+import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 
 export interface ProfilesOptions {
   titleSlot: HTMLElement;
@@ -110,6 +112,7 @@ export class Profiles {
       p.xp.rep = ((state as SimState & { quests?: { total?: number } }).quests?.total ?? 0) * 70;
     }
     progOf(state);
+    if (giftEligible(c.name, progOf(state).unlocked)) toast(state, "A Founding Tester gift is waiting for you: Phone (P) → Profile → Claim gift.", "good");
     this.dress(state);
     this.store.update(c.id, { played: Date.now() });
     this.save(state);
@@ -572,10 +575,35 @@ export class Profiles {
     const st = styleOf(s);
     body.innerHTML = `<div class="pf-sheet">${skills}
       <div class="ph-sec" style="margin-top:8px">Wardrobe</div>${rewards}
+      ${c && giftEligible(c.name, p.unlocked) ? `<div class="rw"><span class="n">A Founding Tester gift is waiting for you.</span><button data-claim>Claim gift</button></div>` : ""}
+      <div class="rw"><input data-gift type="text" maxlength="24" placeholder="Gift code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-redeem>Redeem</button></div>
       <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
       <div class="rw"><span class="n">Saved. Play someone else?</span><button data-quit>Switch character</button></div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
+    const grant = (): void => {
+      if (!c) return;
+      const look: CharLook = { ...c.look, wear: [...c.look.wear] };
+      for (const id of GIFT_IDS) {
+        if (!p.unlocked.includes(id)) p.unlocked.push(id);
+        if (!look.wear.includes(id)) toggleWear(look, id);
+      }
+      this.store.update(c.id, { look });
+      this.dress(s);
+      this.save(s);
+      toast(s, "Founding Tester set unlocked and equipped. Change it in Phone (P) → Profile → Wardrobe.", "good");
+      this.renderSheet(body, s);
+    };
+    const claim = body.querySelector<HTMLButtonElement>("[data-claim]");
+    if (claim) claim.onclick = grant;
+    const redeem = body.querySelector<HTMLButtonElement>("[data-redeem]");
+    const giftIn = body.querySelector<HTMLInputElement>("[data-gift]");
+    if (redeem && giftIn)
+      redeem.onclick = async () => {
+        if (!c) return void toast(s, "Pick a character first.", "bad");
+        if (!(await codeValid(giftIn.value))) return void toast(s, "That code does not work.", "bad");
+        grant();
+      };
     const quit = body.querySelector<HTMLButtonElement>("[data-quit]");
     if (quit) quit.onclick = () => this.onQuit?.();
     body.querySelectorAll<HTMLButtonElement>("[data-wear]").forEach((b) => {

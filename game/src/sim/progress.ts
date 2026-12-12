@@ -55,6 +55,9 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
   { id: "achv_sauna_hat", name: "Sauna hat, outdoor edition", need: "Achievement: Ice-hole Habit, silver", ok: () => false },
   { id: "achv_poro_parka", name: "Poro-brown parka", need: "Achievement: Lift Spotter, gold", ok: () => false },
   { id: "achv_hivis", name: "Hi-vis of shame", need: "Achievement: Known to the Poliisi, silver", ok: () => false },
+  { id: "gift_fire_skis", name: "Founding Tester fire skis", need: "A gift code", ok: () => false },
+  { id: "gift_fire_overalls", name: "Founding Tester fire overalls", need: "A gift code", ok: () => false },
+  { id: "gift_fire_beanie", name: "Founding Tester fire beanie", need: "A gift code", ok: () => false },
   { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false },
 ];
 

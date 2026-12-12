@@ -72,7 +72,7 @@ export interface WheelDrop {
 const FIXED_GROUPS = ["food", "food", "weapon", "hands", "hands", "skis", "skis", "skis", "skis"];
 
 export interface WheelsInfo {
-  open: "emote" | "equip" | "tabs" | null;
+  open: "tabs" | null;
   group: string | null;
   labels: string[];
   off: boolean[];
@@ -99,7 +99,7 @@ export class Wheels {
       fixedCount: FIXED_GROUPS.length,
       emotes: (s) => this.emoteEntries(s),
       canEmote: (s) => this.canEmote(s),
-      canGear: (s) => this.allowed("equip", s),
+      canGear: (s) => this.canGear(s),
       playing: () => this.cur?.id ?? 0,
       setInput: (on) => {
         o.controls.enabled = on;
@@ -149,7 +149,7 @@ export class Wheels {
   }
 
   get info(): WheelsInfo {
-    return this.one.info;
+    return this.one.isOpen ? this.one.info : { open: null, group: null, labels: [], off: [], sel: -1 };
   }
 
   get emote(): number {
@@ -190,12 +190,12 @@ export class Wheels {
     return m;
   }
 
-  private allowed(which: "emote" | "equip", s: SimState): boolean {
+  private canGear(s: SimState): boolean {
     if (s.blackout) return false;
-    if (which === "emote") return this.canEmote(s);
     const m = s.player.mode;
     return !!s.interior || m === "walk" || m === "ski" || m === "lift";
   }
+
   private emoteEntries(s: SimState): EquipSlot[] {
     const out: EquipSlot[] = EMOTES.map((d) => ({
       icon: d.icon,

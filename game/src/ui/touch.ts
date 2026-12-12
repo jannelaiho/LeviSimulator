@@ -284,6 +284,8 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
+      /** true while Q has no action at all (asked only on a tap, not every frame) */
+      qIdle?: () => boolean;
     },
   ) {
     const st = document.createElement("style");
@@ -699,10 +701,9 @@ export class TouchControls {
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
-        // with nothing in hand and no fight on, Q has nothing to use, so a tap opens the gear wheel; a hold still
-        // throws a haymaker
-        const q = parsePrompt(this.c.q).label;
-        if (page === "equip" && (q || this.c.fighting)) tapKey("KeyQ");
+        // where Q has no action at all (no jab allowed here, nothing in hand), a tap opens the gear wheel instead of
+        // doing nothing
+        if (page === "equip" && !this.o.qIdle?.()) tapKey("KeyQ");
         else this.openOne(page, b, -1, true);
         return;
       }
@@ -1113,7 +1114,7 @@ const E_ICONS: [RegExp, IconName][] = [
   [/\b(snowball|snowman|snow angel|pack)\b/, "ball"],
   [/\b(lie down|lie|nap|sleep|rest|watch the sky)\b/, "rest"],
   [/\b(look|read|watch|check|admire|peek|inspect|view)\b/, "eye"],
-  [/\b(call|phone|mute|unmute|speak)\b/, "mic"],
+  [/\b(phone|mute|unmute|speak)\b/, "mic"],
 ];
 function iconFor(label: string): IconName {
   const l = label.toLowerCase();

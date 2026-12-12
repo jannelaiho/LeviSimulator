@@ -1,5 +1,5 @@
 import { radioAvailable } from "../radio/api";
-import { preferE, promptFor, touchTagsE } from "../player/actions";
+import { current, preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
 import type { Game } from "./game";
@@ -13,6 +13,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
     controls,
     canvas: g.renderer.domElement,
     wheels,
+    qIdle: () => !current("Q", g.run.state),
     ctx: () => ({
       playing: run.playing && !run.introPlaying,
       overlay: overlayOpen(g),

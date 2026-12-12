@@ -235,6 +235,29 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   }
 }
 
+/**
+ * Road traffic's weather at game time `now` (minutes), from the same event schedule wxFrame overlays, so every
+ * client gets the same answer for a moment that is not now (the shared traffic fleet times its trips by it).
+ */
+export function trafficSpeedAt(now: number): number {
+  const live = !calm ? eventAt(now, wx.season.id, forced) : null;
+  const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
+  const k = live?.k ?? 0;
+  return kind === "blizzard" ? lerp(1, 0.55, k) : kind === "powder" ? 0.8 : kind === "cold" ? 0.92 : 1;
+}
+
+/** wxCrowd("traffic") at game time `now` (minutes); see trafficSpeedAt. */
+export function trafficCrowdAt(now: number): number {
+  const live = !calm ? eventAt(now, wx.season.id, forced) : null;
+  const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
+  const k = kind && kind !== "powder" ? (live?.k ?? 0) : 0;
+  let m = wx.season.crowd;
+  if (kind === "blizzard") m *= 1 - 0.4 * k;
+  else if (kind === "cold") m *= 1 - 0.45 * k;
+  else if (kind === "bluebird") m *= 1 + 0.25 * k;
+  return m;
+}
+
 export function wxCrowd(what: "ped" | "ski" | "traffic"): number {
   const k = wx.kind && wx.kind !== "powder" ? wx.k : 0;
   let m = wx.season.crowd;

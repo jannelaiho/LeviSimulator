@@ -4,6 +4,10 @@ export class Rng {
   constructor(private s: number) {
     this.s = s >>> 0 || 1;
   }
+  /** Restart the sequence from seed s, without a new object. */
+  reset(s: number): void {
+    this.s = s >>> 0 || 1;
+  }
   next(): number {
     let t = (this.s = (this.s + 0x6d2b79f5) | 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);

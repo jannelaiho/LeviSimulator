@@ -77,6 +77,7 @@ ghost          low  ghost.mjs
 ghost-rivals   low  ghost-rivals.mjs
 race           low  race.mjs
 npcshare       low  npcshare.mjs
+trafficshare   low  trafficshare.mjs
 recap          low  recap.mjs
 social         low  social.mjs
 meetup         low  meetup.mjs

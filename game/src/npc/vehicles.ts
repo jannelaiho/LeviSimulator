@@ -27,14 +27,18 @@ import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
-import { angDiff, clamp, Rng } from "./rng";
-import { wxCrowd } from "../weather/runtime";
+import { angDiff, clamp, hash01, Rng } from "./rng";
+import { Fleet, hourTraffic, junctionWeight, type FleetEnv, type Slot } from "./trafficFleet";
+import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
+import { TIME_SCALE } from "../sim/state";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
 const MAX_GROOMERS = 5;
+/** seed of the shared traffic fleet: the same on every client */
+const FLEET_SEED = 0x7eaf1c;
 const SPAWN_R = 500;
 const DESPAWN_R = 640;
 const LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
@@ -299,6 +303,10 @@ interface Vehicle extends Body, NpcTrafficCar {
   run: number;
   s: number;
   wreck?: NpcWreck | null;
+  /** the shared fleet slot this car draws (its cursor is the slot's), or -1 (unset: never part of the fleet) */
+  slot?: number;
+  /** the car's own cursor, used when it draws no slot */
+  own?: Cursor;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
   return "cur" in car;
@@ -394,6 +402,27 @@ export class Vehicles {
   private sirenT = 0;
   onArrest: (() => void) | null = null;
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
+  /**
+   * The shared clock (seconds) when traffic is the room's shared fleet (src/npc/trafficFleet.ts); null = each
+   * client spawns its own traffic around the player.
+   */
+  clock: (() => number) | null = null;
+  /** x, z pairs of other players on or near the road: traffic brakes for them as for the local player */
+  readonly others: number[] = [];
+  private fleet: Fleet | null = null;
+  private fleetT = 0;
+  private readonly lookRng = new Rng(1);
+  private readonly typeCount = [0, 0, 0, 0, 0, 0, 0];
+  private readonly fleetEnv: FleetEnv = {
+    level: (t0) => {
+      const g = wx.now - (this.fleetT - t0) * TIME_SCALE;
+      return hourTraffic(g / 60) * trafficCrowdAt(g);
+    },
+    speed: (t0) => trafficSpeedAt(wx.now - (this.fleetT - t0) * TIME_SCALE),
+  };
+  private readonly endTrip = (sl: Slot) => {
+    for (const v of this.list) if (v.active && v.slot === sl.k) this.detach(v);
+  };
 
   constructor(
     private world: World,
@@ -446,6 +475,7 @@ export class Vehicles {
   }
 
   private blankV(): Vehicle {
+    const own: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
     return {
       active: false,
       x: 0,
@@ -455,7 +485,7 @@ export class Vehicles {
       h: 1.8,
       role: "driver",
       type: 0,
-      cur: { r: 0, i: 0, dir: 1, t: 0 },
+      cur: own,
       v: 0,
       vmax: 10,
       yaw: 0,
@@ -466,6 +496,8 @@ export class Vehicles {
       stopT: 0,
       run: 0,
       s: 0,
+      slot: -1,
+      own,
     };
   }
 
@@ -488,6 +520,11 @@ export class Vehicles {
    * with hazards for `hold` seconds, then drives on — or, if `towed`, stays until nobody is looking and vanishes.
    */
   crashCar(v: Vehicle, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): void {
+    if (v.slot! >= 0 && this.fleet) {
+      const sl = this.fleet.slots[v.slot!];
+      sl.wrecked = sl.trip;
+      this.detach(v);
+    }
     const w = v.wreck;
     if (w) {
       w.vx += vx;
@@ -793,7 +830,7 @@ export class Vehicles {
   private gapAhead(v: Vehicle): number {
     const F = footOf(v);
     let free = 40;
-    const ix = this.list.indexOf(v);
+    const kv = this.keyOf(v);
     for (const o of this.list) {
       if (o === v || !o.active || Math.abs(o.x - v.x) > 50 || Math.abs(o.z - v.z) > 50) continue;
       const moving = !o.wreck && o.v > 0.3;
@@ -804,7 +841,7 @@ export class Vehicles {
         const g2 = sweep(o.x, o.z, o.yaw, footOf(o), v.x, v.z, v.yaw, F, 0.3);
         if (g2 < 40) {
           const ahead = (v.x - o.x) * -Math.sin(o.yaw) + (v.z - o.z) * -Math.cos(o.yaw) > (o.x - v.x) * -Math.sin(v.yaw) + (o.z - v.z) * -Math.cos(v.yaw);
-          if (g < g2 - 0.5 || (Math.abs(g - g2) <= 0.5 && (g + g2 < 0.5 ? ahead : this.list.indexOf(o) > ix))) continue;
+          if (g < g2 - 0.5 || (Math.abs(g - g2) <= 0.5 && (g + g2 < 0.5 ? ahead : this.keyOf(o) > kv))) continue;
         }
       }
       free = g;
@@ -875,19 +912,7 @@ export class Vehicles {
       if (type === 2) v.vmax *= 0.8;
       if (type === 4) v.vmax = 7;
       v.v = v.vmax * 0.8;
-      v.color =
-        type === 1
-          ? PAINTS[r.chance(0.5) ? 1 : 0]
-          : type === 2
-            ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7")
-            : type === 4
-              ? new THREE.Color("#ff7a00")
-              : type === 3
-                ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"]))
-                : r.pick(PAINTS);
-      if (type === 0 && style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[style!]][1]));
-      v.look = type === 3 ? makeLook(r, "local") : null;
-      if (v.look) v.look.hatType = 1;
+      this.dress(v, r);
       v.x = tmp[0] - tmp[3] * 2;
       v.z = tmp[1] + tmp[2] * 2;
       v.y = this.world.heightAt(v.x, v.z);
@@ -914,6 +939,10 @@ export class Vehicles {
     const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic")));
     this.updateGroomers(c);
     this.updatePolice(c);
+    if (this.clock) {
+      this.updateShared(c, this.clock());
+      return;
+    }
     let active = this.activeCount;
     const initial = !!c.fill && active < target;
     for (let k = 0; k < (initial ? MAX_VEHICLES : 1) && active < target; k++) {
@@ -921,8 +950,6 @@ export class Vehicles {
       if (!v) break;
       if (this.spawn(v, c, initial)) active++;
     }
-    const dt = c.dt;
-    const obs = c.obstacles;
     for (const v of this.list) {
       if (!v.active) continue;
       const d = Math.hypot(v.x - c.px, v.z - c.pz);
@@ -932,72 +959,224 @@ export class Vehicles {
         continue;
       }
       if (v.wreck) {
-        if (this.stepWreck(v, c, dt)) active--;
+        if (this.stepWreck(v, c, c.dt)) active--;
         continue;
       }
-      const net = v.type === 3 ? this.snowNet : this.net;
-      const fx = -Math.sin(v.yaw),
-        fz = -Math.cos(v.yaw);
-      const half = LEN[v.type] / 2;
-      let free = 40;
-      const check = (ox: number, oz: number, w: number) => {
-        const rx = ox - v.x,
-          rz = oz - v.z;
-        const along = rx * fx + rz * fz;
-        if (along < 0 || along > 40) return;
-        const side = Math.abs(rx * -fz + rz * fx);
-        if (side < w) free = Math.min(free, along - half);
-      };
-      for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
-      check(c.px, c.pz, 1.8);
-      free = Math.min(free, this.gapAhead(v));
-      if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
-      let want = Math.min(v.vmax * wx.traffic, Math.max(0, (free - 2.2) * 0.9));
-      if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
-      const acc = want < v.v ? 6 : 2;
-      v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
-      v.v += clamp(want - v.v, -acc * dt, acc * dt);
-      if (v.v < 0.3 && free < 10) {
-        v.stopT += dt;
-        if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
-          v.honkT = 12;
-          this.onHonk(
-            v.x,
-            v.y + 2,
-            v.z,
-            v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
-          );
-        }
-      } else v.stopT = 0;
-      v.honkT -= dt;
-      net.advance(v.cur, v.v * dt, this.rng, (k: RoadKind) => (k === "main" ? 2 : k === "street" ? 0.8 : 1));
-      net.sample(v.cur, tmp);
-      const lane = this.lane(v);
-      const tx = tmp[0] - tmp[3] * lane,
-        tz = tmp[1] + tmp[2] * lane;
-      const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt);
-      let mx = (tx - v.x) * k,
-        mz = (tz - v.z) * k;
-      if (v.type === 3) {
-        const ml = Math.hypot(mx, mz),
-          mmax = Math.max(1, v.v) * 1.1 * dt;
-        if (ml > mmax) {
-          mx *= mmax / ml;
-          mz *= mmax / ml;
-        }
-      }
-      v.x += mx;
-      v.z += mz;
-      if (Math.hypot(mx, mz) > 0.001) {
-        const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
-        v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy;
-      }
-      const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
-      const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
-      v.y = (fy + by) / 2;
-      v.pitch = Math.atan2(fy - by, half * 2);
-      c.bodies.push(v);
+      this.drive(v, c, d, v.vmax * wx.traffic);
     }
+  }
+
+  /** One frame of a traffic car on the road: brake for what is ahead (cap = top speed now), follow the lane. */
+  private drive(v: Vehicle, c: Ctx, d: number, cap: number): void {
+    const dt = c.dt;
+    const obs = c.obstacles;
+    const net = v.type === 3 ? this.snowNet : this.net;
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const half = LEN[v.type] / 2;
+    let free = 40;
+    const check = (ox: number, oz: number, w: number) => {
+      const rx = ox - v.x,
+        rz = oz - v.z;
+      const along = rx * fx + rz * fz;
+      if (along < 0 || along > 40) return;
+      const side = Math.abs(rx * -fz + rz * fx);
+      if (side < w) free = Math.min(free, along - half);
+    };
+    for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
+    for (let i = 0; i < this.others.length; i += 2) check(this.others[i], this.others[i + 1], 1.8);
+    check(c.px, c.pz, 1.8);
+    free = Math.min(free, this.gapAhead(v));
+    if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
+    let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
+    if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
+    const acc = want < v.v ? 6 : 2;
+    v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
+    v.v += clamp(want - v.v, -acc * dt, acc * dt);
+    if (v.v < 0.3 && free < 10) {
+      v.stopT += dt;
+      if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
+        v.honkT = 12;
+        this.onHonk(
+          v.x,
+          v.y + 2,
+          v.z,
+          v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
+        );
+      }
+    } else v.stopT = 0;
+    v.honkT -= dt;
+    if (v.slot! >= 0 && this.fleet) this.fleet.move(this.fleet.slots[v.slot!], v.v * dt);
+    else net.advance(v.cur, v.v * dt, this.rng, junctionWeight);
+    net.sample(v.cur, tmp);
+    const lane = this.lane(v);
+    const tx = tmp[0] - tmp[3] * lane,
+      tz = tmp[1] + tmp[2] * lane;
+    const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt);
+    let mx = (tx - v.x) * k,
+      mz = (tz - v.z) * k;
+    if (v.type === 3) {
+      const ml = Math.hypot(mx, mz),
+        mmax = Math.max(1, v.v) * 1.1 * dt;
+      if (ml > mmax) {
+        mx *= mmax / ml;
+        mz *= mmax / ml;
+      }
+    }
+    v.x += mx;
+    v.z += mz;
+    if (Math.hypot(mx, mz) > 0.001) {
+      const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
+      v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy;
+    }
+    const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
+    const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
+    v.y = (fy + by) / 2;
+    v.pitch = Math.atan2(fy - by, half * 2);
+    c.bodies.push(v);
+  }
+
+  /**
+   * Traffic as the room's shared fleet: tick the fleet to the clock, drive the slots drawn here (a car held up
+   * makes up its timetable, at most 50 % faster, or jumps to it once out of sight), and draw slots that come
+   * near while out of sight. A car whose trip ends while drawn drives on, unshared, until nobody here sees it.
+   */
+  private updateShared(c: Ctx, t: number): void {
+    const f = (this.fleet ??= new Fleet(this.net, this.snowNet, FLEET_SEED));
+    this.fleetT = t;
+    f.tick(t, this.fleetEnv, this.endTrip);
+    const tc = this.typeCount;
+    tc.fill(0);
+    let free: Vehicle | null = null;
+    for (const v of this.list) {
+      if (!v.active) {
+        free ??= v;
+        continue;
+      }
+      const d = Math.hypot(v.x - c.px, v.z - c.pz);
+      if (v.slot! >= 0) {
+        if (d > DESPAWN_R) {
+          f.slots[v.slot!].held = false;
+          this.detach(v);
+          v.active = false;
+          free ??= v;
+          continue;
+        }
+      } else if (d > DESPAWN_R || (d > 80 && unseen(c, v.x, v.y, v.z, 600))) {
+        v.active = false;
+        v.wreck = null;
+        free ??= v;
+        continue;
+      }
+      tc[v.type]++;
+      if (v.wreck) {
+        if (this.stepWreck(v, c, c.dt)) free ??= v;
+        continue;
+      }
+      let cap = v.vmax * wx.traffic;
+      if (v.slot! >= 0) {
+        const sl = f.slots[v.slot!];
+        if (f.due(sl, t) - sl.s > 12 && unseen(c, v.x, v.y, v.z, 600)) {
+          f.move(sl, f.due(sl, t) - sl.s);
+          this.putOn(v, sl);
+        }
+        cap = clamp(sl.vs + (f.due(sl, t) - sl.s) * 0.8, 0, sl.vs * 1.5);
+      }
+      this.drive(v, c, d, cap);
+    }
+    let adopt = c.fill ? MAX_VEHICLES : 2;
+    for (const sl of f.slots) {
+      if (!free || adopt <= 0) break;
+      if (!sl.on || sl.held || sl.wrecked === sl.trip || tc[sl.type] >= CAP[sl.type]) continue;
+      if (Math.abs(sl.x - c.px) > SPAWN_R || Math.abs(sl.z - c.pz) > SPAWN_R) continue;
+      const d = Math.hypot(sl.x - c.px, sl.z - c.pz);
+      if (d > SPAWN_R || hash01(FLEET_SEED, sl.k, 2) > c.budget) continue;
+      if (!c.fill && (d < 150 || !spawnHidden(c, sl.x, this.world.heightAt(sl.x, sl.z), sl.z, 600, 150))) continue;
+      this.adopt(free, sl);
+      tc[sl.type]++;
+      adopt--;
+      free = null;
+      for (const q of this.list)
+        if (!q.active) {
+          free = q;
+          break;
+        }
+    }
+  }
+
+  /** Start drawing fleet slot sl with car v: its type, look and place all come from the slot's trip. */
+  private adopt(v: Vehicle, sl: Slot): void {
+    v.type = sl.type as VType;
+    v.style = v.type === 0 ? STYLE_SPAWN.findIndex((q) => sl.look < q) : undefined;
+    v.vmax = sl.vmax;
+    v.v = sl.vs;
+    v.slot = sl.k;
+    v.cur = sl.cur;
+    sl.held = true;
+    this.lookRng.reset(Math.floor(sl.look2 * 4294967296));
+    this.dress(v, this.lookRng);
+    v.r = v.type === 2 || v.type === 4 ? 2.5 : v.type === 3 ? 1.0 : 1.6;
+    v.honkT = 0;
+    v.stopT = 0;
+    v.wreck = null;
+    v.active = true;
+    this.putOn(v, sl);
+  }
+
+  /** Put v at its slot's cursor, in its lane, facing along the road. */
+  private putOn(v: Vehicle, sl: Slot): void {
+    this.fleet!.place(sl);
+    const lane = this.lane(v);
+    v.x = sl.x - sl.dz * lane;
+    v.z = sl.z + sl.dx * lane;
+    v.y = this.world.heightAt(v.x, v.z);
+    v.yaw = Math.atan2(-sl.dx, -sl.dz);
+  }
+
+  /** Stop v drawing its fleet slot; it keeps driving on its own copy of the cursor. */
+  private detach(v: Vehicle): void {
+    if (!(v.slot! >= 0) || !v.own) return;
+    const c = v.cur;
+    v.own.r = c.r;
+    v.own.i = c.i;
+    v.own.dir = c.dir;
+    v.own.t = c.t;
+    v.cur = v.own;
+    v.slot = -1;
+  }
+
+  /** debug / tests: the fleet cars drawn here (slot, trip, type, paint, place) */
+  sharedCars(): { slot: number; trip: number; type: number; color: string; x: number; z: number; v: number; lag: number }[] {
+    const f = this.fleet;
+    if (!f) return [];
+    return this.list
+      .filter((v) => v.active && v.slot! >= 0)
+      .map((v) => {
+        const sl = f.slots[v.slot!];
+        return { slot: sl.k, trip: sl.trip, type: v.type, color: v.color.getHexString(), x: v.x, z: v.z, v: v.v, lag: f.due(sl, this.fleetT) - sl.s };
+      });
+  }
+
+  /** Who goes first when two cars would meet: the fleet slot (the same on every client), else the pool index. */
+  private keyOf(v: Vehicle): number {
+    return v.slot! >= 0 ? v.slot! : 1e6 + this.list.indexOf(v);
+  }
+
+  /** Paint and driver for a new car, drawn from r in a fixed order. */
+  private dress(v: Vehicle, r: Rng): void {
+    v.color =
+      v.type === 1
+        ? PAINTS[r.chance(0.5) ? 1 : 0]
+        : v.type === 2
+          ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7")
+          : v.type === 4
+            ? new THREE.Color("#ff7a00")
+            : v.type === 3
+              ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"]))
+              : r.pick(PAINTS);
+    if (v.type === 0 && v.style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[v.style!]][1]));
+    v.look = v.type === 3 ? makeLook(r, "local") : null;
+    if (v.look) v.look.hatType = 1;
   }
 
   render(c: Ctx): void {

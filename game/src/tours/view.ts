@@ -31,7 +31,7 @@ import { benchPose, mushPose, reinsPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from
 import { LAMP_H } from "./lights";
 import * as MD from "./models";
 import type { ToursGlue, SleighAct, AuroraAct } from "./index";
-import { PADDOCK_R } from "./index";
+import { PADDOCK_R } from "./paddock";
 import { addThinPole } from "../world/thinSolids";
 import { addSeat } from "../world/seats";
 

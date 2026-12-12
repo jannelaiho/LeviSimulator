@@ -4,7 +4,7 @@
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { skiCrestPop } from "../sim/slopeLaunch";
-import { at, distToPolyline, nearestDir } from "./slopeJumps";
+import { at, distToPolyline, nearestDir } from "./polyline";
 import { polylineLength } from "./util";
 
 export interface MegaShape {

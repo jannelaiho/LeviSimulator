@@ -11,7 +11,8 @@ import { audio } from "../audio";
 import type { CameraRig } from "../player/cameraRig";
 import type { Prop } from "./layout";
 import { aimPoint, scoreAt, type Hit } from "./dartboard";
-import { gauss, h01, type BarCtx, type BarGame, type BarUi } from "./bargames";
+import { gauss, h01 } from "./barmath";
+import type { BarCtx, BarGame, BarUi } from "./bargames";
 import { aimMul } from "../sim/progress";
 
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];

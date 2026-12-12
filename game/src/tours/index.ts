@@ -71,6 +71,7 @@ import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from 
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./models";
 import { ToursView } from "./view";
+import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 
@@ -95,9 +96,9 @@ export interface ToursOptions {
   choice: ChoiceWheel;
 }
 
+export { PADDOCK_R };
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
-export const PADDOCK_R = 12.5;
 
 export interface Deer {
   x: number;

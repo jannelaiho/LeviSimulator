@@ -57,7 +57,6 @@ import { Phone } from "./player/phone";
 import { skiHireMenu } from "./sim/skiHire";
 import { skisAway } from "./sim/skiStash";
 import { SocialSystem } from "./social";
-import { Meetup } from "./social/meetup";
 import { MEET_ID } from "./interiors/meetroom";
 import { SpawnNear } from "./social/spawnNear";
 import { installSocialExtras } from "./social/extras";
@@ -75,7 +74,6 @@ import { TouchControls } from "./ui/touch";
 import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
-import { Guide } from "./guide";
 import { mountJoin } from "./events/join";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { EQUIP_ENABLED } from "./flags";
@@ -738,102 +736,13 @@ async function main(): Promise<void> {
     seasonStars: () => host.get("season").stats.stars,
   });
   host.provide("join", join);
-  const meetup = new Meetup({
-    world,
-    net,
-    interiors,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () =>
-      host.get("minigames").current || state.shotski?.run || host.get("conga").active || host.get("snowball").fight.joined
-        ? "finish the game first"
-        : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
-          ? "hop off first"
-          : null,
-  });
-  social.meetup = meetup;
-  phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   map.hopBusy = () =>
     host.get("minigames").current || host.get("conga").active || host.get("snowball").fight.joined
       ? "finish the game first"
       : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
         ? "hop off first"
         : null;
-  let achv: import("./achievements").Achievements | null = null;
-  void import("./achievements")
-    .then((m) => {
-      achv = new m.Achievements({
-        world,
-        net,
-        commands,
-        hud,
-        getState: () => state,
-        char: () => profiles.playing,
-        charIds: () => profiles.store.list.map((c) => c.id),
-        pbs: (id) => host.get("scores").store.of(id).pb ?? {},
-        save,
-      });
-      phone.achvApp = achv.phoneApp();
-      const a = achv;
-      void import("./daily")
-        .then((d) => {
-          daily = new d.Daily({
-            world,
-            net,
-            commands,
-            hud,
-            getState: () => state,
-            char: () => profiles.playing,
-            save,
-            achv: a,
-            tile: phone.achvApp,
-          });
-          host.provide("daily", daily);
-        })
-        .catch((e) => console.warn("[daily] failed to load", e));
-    })
-    .catch((e) => console.warn("[achv] failed to load", e));
-  let daily: import("./daily").Daily | null = null;
-  const guide = new Guide({
-    scene,
-    world,
-    commands,
-    getState: () => state,
-    places: events.places,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    target: (t) => (events.guideTarget = t),
-    openGuide: (id) => phone.openAt("guide", id),
-    closePhone: () => phone.close(),
-    openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
-    online: () => net.client.isOnline,
-    tourStart: (id) => host.get("tours").startOf(id),
-    tourDesk: () => host.get("tours").desk ?? null,
-    ice: () => host.get("minigames").ice.hut,
-    molkky: () => host.get("minigames").molkky.site,
-    fightSpot: () => host.get("snowball").fight.spots[0] ?? null,
-    fireworks: () => {
-      const sp = host.get("season").standPos;
-      return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
-    },
-    meet: () => {
-      const d = interiors.interiorWorld(MEET_ID)?.door;
-      return d ? { x: d.x, z: d.z } : null;
-    },
-    ach: (id) => {
-      const ch = profiles.playing;
-      return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
-    },
-    pb: (b) => {
-      const ch = profiles.playing;
-      return !!(ch && host.get("scores").store.of(ch.id).pb[b]);
-    },
-    live: (k) => !!events.rules.active(state.time, k as never),
-  });
-  host.provide("guide", guide);
-  phone.guideApp = guide.phoneApp();
-  map.guidePois = () => guide.mapPois();
-  guideFirst = () => guide.firstHint(TOUCH);
+  guideFirst = () => host.get("guide").firstHint(TOUCH);
   profiles.onQuit = () => {
     if (!playing) return;
     save();
@@ -1202,8 +1111,6 @@ async function main(): Promise<void> {
     host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
-    achv?.update(paused ? 0 : dt, state, playing && !introPlaying);
-    daily?.update(paused ? 0 : dt, state, playing && !introPlaying);
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);
     socialX?.update(dt, state, paused || !playing);
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked))
@@ -1260,7 +1167,6 @@ async function main(): Promise<void> {
     markerCtx.hide =
       markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
     host.get("tours").update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
-    guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join.update(paused || !playing ? 0 : dt, state);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);

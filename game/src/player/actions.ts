@@ -166,20 +166,22 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 }
 // The prompt line, the key tick, the hotbar and the touch buttons each ask for the same list every frame, and every
 // label() searches around the player. document.timeline's time stays the same through one frame's work, so a list
-// is reused within the frame it was made in. A key press always makes a fresh list (available() itself).
-type Listed = { t: number; s: SimState | null; list: { a: ContextAction; label: string }[] };
+// is reused within the frame it was made in, unless the sim stepped meanwhile (the debug time scale runs several
+// frames inside one). A key press always makes a fresh list (available() itself).
+type Listed = { t: number; sim: number; s: SimState | null; list: { a: ContextAction; label: string }[] };
 const listed: Record<ActionKey, Listed> = {
-  E: { t: Number.NaN, s: null, list: [] },
-  Q: { t: Number.NaN, s: null, list: [] },
-  C: { t: Number.NaN, s: null, list: [] },
+  E: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
+  Q: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
+  C: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
 };
 function availableThisFrame(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
   const t = typeof document === "undefined" ? null : document.timeline?.currentTime;
   if (typeof t !== "number") return available(key, s);
   const c = listed[key];
-  if (c.t === t && c.s === s) return c.list;
+  if (c.t === t && c.sim === s.time && c.s === s) return c.list;
   c.list = available(key, s);
   c.t = t;
+  c.sim = s.time;
   c.s = s;
   return c.list;
 }

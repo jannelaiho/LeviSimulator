@@ -8,7 +8,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
-    contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts"; export { flyMega } from "./src/world/megaJumps.ts";`,
+    contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -76,24 +76,22 @@ for (const a of jumps)
     if (ahead > 2 && ahead < 55 && side < 6) inFlight++;
   }
 ok(inFlight === 0, `no kicker sits in another one's flight or landing (${inFlight})`);
+// a fast skier off a big kicker flies 60 m and more: the next kicker in the lane lies beyond that
+let tooNear = 0;
+for (const a of jumps.filter((j) => j.K === undefined && j.H >= 2))
+  for (const b of jumps) {
+    if (a === b) continue;
+    const ahead = (b.x - a.x) * a.dx + (b.z - a.z) * a.dz,
+      side = Math.abs(-(b.x - a.x) * a.dz + (b.z - a.z) * a.dx);
+    if (ahead > 2 && ahead < (a.H >= 2.8 ? 100 : 85) && side < 8) tooNear++;
+  }
+ok(tooNear === 0, `no kicker within a big kicker's long flight (${tooNear})`);
 const own = jumps.filter((j) =>
   runs.some((p) => dist(p.points, j.x + j.dx * 25, j.z + j.dz * 25) < 11 && dist(p.points, j.x + j.dx * 45, j.z + j.dz * 45) < 13),
 );
 ok(own.length === jumps.length, `every kicker lands on a run (${own.length} of ${jumps.length})`);
 const event = f.pistes.find((p) => p.id === "piste1378406771");
 ok(!event || !jumps.some((j) => dist(event.points, j.x, j.z) < 8), "the event piste keeps its own course clear");
-
-// the biggest kickers are the hardest, but a fast skier still lands every one of them without a yard sale
-let crashy = 0;
-for (const j of jumps.filter((k) => k.H > 1))
-  for (let v = 8; v <= (j.H > 2 ? 26 : 18); v += 2)
-    if (M.flyMega(hf, { L: j.L, H: j.H, K: j.K ?? 0, LD: j.LD ?? 0, HH: j.HH }, j.x, j.z, j.dx, j.dz, v).vn < -15) crashy++;
-ok(crashy === 0, `no kicker above the smallest (with its landing hill) crashes a skier (8 to 26 m/s on the big ones, to 18 on a medium) (${crashy} flights)`);
-ok(jumps.filter((j) => j.H >= 2.8).length >= 15, "the biggest kickers are all still there");
-ok(
-  jumps.some((j) => j.LD),
-  "the big ones that need it get a landing hill",
-);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

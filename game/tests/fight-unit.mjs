@@ -37,6 +37,7 @@ const check = (ok, name, extra = "") => {
   for (const [name, code] of Object.entries(m.STANCE))
     check(!m.bathingOnWire("walk", m.F.grounded | m.moveBits(code, false)), `stance ${name} keeps the clothes on`);
   check(m.bathingOnWire("walk", m.F.grounded | m.F.seated | m.F.bathing), "a hot tub seat still undresses");
+  check(m.bathingOnWire("walk", m.F.seated | m.F.bathing | m.F.swingA | m.moveBits(4, false)), "a bather swinging from the tub stays undressed");
   check(!m.bathingOnWire("ski", m.F.seated | m.F.bathing), "only walkers bathe");
 }
 

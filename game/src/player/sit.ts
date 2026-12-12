@@ -25,6 +25,8 @@ import { seatedPose } from "../npc/anim";
 const REACH = 1.5;
 const CLOSE = 1.1;
 const TAKEN_R = 0.35;
+/** A hot tub wins over a bench this much closer to the player: the tub is the point of walking up to it. */
+const TUB_PREFERENCE = 0.6;
 
 interface RemoteLike {
   visible: boolean;
@@ -131,8 +133,9 @@ function find(s: SimState, force = false): Cand | null {
     const n = slotsOf(st);
     for (let i = 0; i < n; i++) {
       const q = slotAt(st, i);
-      const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue;
+      const real = Math.hypot(q.x - p.x, q.z - p.z);
+      const d = real - (isHotTubSeat(st.key) ? TUB_PREFERENCE : 0);
+      if (real >= REACH || d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue;
       const g = opts.world.heightAt(q.x, q.z);
       if (Math.abs(g - p.y) > 0.8) continue;
       const h = slotHeight(st, g);

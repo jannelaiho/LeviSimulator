@@ -1,0 +1,126 @@
+// Node unit checks for the minigames other players watch and join (src/minigames/molkkyWire.ts) and the room's check of
+// their messages (validMinigame in src/net/protocol.ts): packing pins and scores, which game a player follows, who may
+// send a throw or a result, seats for friends, a game that goes quiet, and refused shapes and far-off throws.
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/minigames/molkkyWire.ts"; export { validMinigame, MINIGAME_NEAR_CM } from "./src/net/protocol.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+// ---- pins and scores on the wire ----
+const pins = [];
+for (let n = 1; n <= 12; n++) pins.push({ n, across: ((n % 5) - 2) * 0.37 + 0.004 * n, along: 3.5 + n * 0.21 });
+pins.push({ n: 3, across: -2.81, along: 8.6 }); // a later entry for the same pin wins (pins are listed once in the game)
+const [a, b] = m.packPins(pins);
+check(a.length === 24 && b.length === 24 && /^[0-9a-z]+$/.test(a + b), "pins pack into two 24-character base-36 strings");
+const back = m.unpackPins(a, b);
+check(back && back.length === 12, "they unpack into twelve pins");
+check(
+  back.every((p) => {
+    const want = [...pins].reverse().find((q) => q.n === p.n);
+    return Math.abs(p.across - want.across) <= 0.005 && Math.abs(p.along - want.along) <= 0.005;
+  }),
+  "each pin comes back within half a centimetre",
+);
+const edge = m.unpackPins(...m.packPins([{ n: 1, across: -9, along: 20 }]));
+check(edge[0].across === -4 && edge[0].along === 8.95, "offsets past the field are clamped, not wrapped");
+check(m.unpackPins(a, b.slice(1)) === null && m.unpackPins(a, "!".repeat(24)) === null && m.unpackPins(1, b) === null, "malformed pins are refused");
+
+const seats = [
+  { score: 50, misses: 0, out: false },
+  { score: 12, misses: 2, out: false },
+  { score: 0, misses: 3, out: true },
+  { score: 37, misses: 1, out: false },
+];
+const ss = m.packSeats(seats);
+check(ss.length === 8, "four seats pack into eight characters");
+check(JSON.stringify(m.unpackSeats(ss)) === JSON.stringify(seats), "scores, misses and who is out come back");
+check(m.unpackSeats("00") === null && m.unpackSeats("zz0000") === null && m.unpackSeats("0".repeat(12)) === null, "too few, too many or impossible seats are refused");
+for (const [next, winner] of [
+  [0, -1],
+  [4, -2],
+  [2, 3],
+])
+  check(JSON.stringify(m.readCode(m.resultCode(next, winner))) === JSON.stringify({ next, winner }), `next ${next} and winner ${winner} survive the result code`);
+
+// ---- friends' seats ----
+check(m.seatFor([0, 0], 7, false) === 3 && m.seatFor([7, 0], 9, false) === 4, "friends take seats 3 then 4");
+check(m.seatFor([7, 9], 11, false) === -1, "nobody gets in when both friend seats were taken");
+check(m.seatFor([7, 0], 7, false) === 3, "a friend who asks again keeps their seat");
+check(m.seatFor([0, 0], 7, true) === -1 && m.seatFor([0, 0], 0, false) === -1, "no seat once the game is over, or for nobody");
+
+// ---- following a hosted game ----
+const me = 5;
+const f = new m.MolkkyFollow(() => me);
+const open = (host, run, extra = {}) => [host, run, extra.bet ?? 10, extra.turn ?? 0, extra.seats ?? m.packSeats(seats.slice(0, 3)), extra.f1 ?? 0, extra.f2 ?? 0];
+let r = f.onMsg(2, "open", open(2, 77), 0);
+check(r?.op === "open" && f.game?.host === 2 && f.game.bet === 10, "the first game heard is followed");
+check(f.onMsg(3, "open", open(3, 5), 1) === null && f.game.host === 2, "a second host's game is ignored while the first is alive");
+check(f.onMsg(3, "open", open(2, 78), 1) === null, "only the host announces its game");
+check(f.onMsg(me, "open", open(me, 9), 1) === null, "our own game is not followed");
+check(f.onMsg(2, "open", open(2, 77, { bet: 500 }), 1)?.game.bet === 20, "a stake is capped at the largest one the game offers");
+check(f.onMsg(2, "mark", [2, 77, 1, 120, 500, 100, 200], 2)?.op === "mark", "the host throws for a local");
+const mk = f.onMsg(2, "mark", [2, 77, 0, -314, 640, 12345, -678], 2);
+check(mk && mk.yaw === -0.314 && mk.power === 0.64 && mk.x === 123.45 && mk.z === -6.78, "a throw comes back in radians, a 0..1 power and metres");
+check(f.onMsg(9, "mark", [2, 77, 0, 0, 500, 0, 0], 2) === null, "a stranger cannot throw for the host");
+check(f.onMsg(2, "mark", [2, 77, 3, 0, 500, 0, 0], 2) === null, "the host does not throw for a friend's empty seat");
+check(f.onMsg(2, "mark", [2, 76, 1, 0, 500, 0, 0], 2) === null, "a throw from an older game is dropped");
+check(f.mySeat() === -1, "we have no seat before the host gives one");
+r = f.onMsg(2, "open", open(2, 77, { seats: m.packSeats(seats), f1: me }), 3);
+check(f.mySeat() === 3, "the host's roster gives us seat 3");
+check(f.onMsg(me, "mark", [2, 77, 3, 0, 500, 0, 0], 3)?.seat === 3, "a friend throws from their own seat");
+check(f.onMsg(me, "mark", [2, 77, 0, 0, 500, 0, 0], 3) === null, "but not from the host's");
+const done = [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(3, -1), 7];
+r = f.onMsg(2, "done", done, 4);
+check(r?.op === "done" && r.next === 3 && r.winner === -1 && r.pts === 7 && r.pins.length === 12, "the host's result carries the pins, the scores and the next turn");
+check(f.game.turn === 3 && f.game.heard === 4, "a result keeps the game alive and moves its turn");
+check(f.onMsg(me, "done", done, 4) === null, "only the host scores a throw");
+check(f.onMsg(2, "done", [2, 77, 1, a, "x", m.packSeats(seats), 0, 0], 4) === null, "a result with broken pins is dropped");
+check(f.onMsg(2, "done", [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(6, -1), 0], 4) === null, "a result naming a seat that is not there is dropped");
+check(f.onMsg(me, "leave", [2, 77], 5)?.who === me && f.game, "a friend leaving does not end the game");
+check(!f.expire(4 + m.GAME_LOST_S - 1) && f.expire(4 + m.GAME_LOST_S), "a game that goes quiet is forgotten");
+f.onMsg(2, "open", open(2, 80), 20);
+check(f.onMsg(3, "open", open(3, 5), 20 + m.GAME_LOST_S) !== null && f.game.host === 3, "another host's game is followed once the first has gone quiet");
+check(f.onMsg(3, "leave", [3, 5], 21 + m.GAME_LOST_S)?.op === "leave" && f.game === null, "the host's leave ends it");
+
+// ---- the room's checks ----
+const V = m.validMinigame;
+const at = (x, z, interior = "") => [x, 0, z, 0, 1, 0, 0, 0, 0, 0, 0, interior];
+const s = at(10_000, -5_000);
+check(V("molkky", "open", open(4, 9), 4, s), "the host's open passes");
+check(!V("molkky", "open", open(4, 9), 6, s), "another player's open for the host is refused");
+check(!V("molkky", "open", open(4, 9, { bet: 21 }), 4, s) && !V("molkky", "open", open(4, 9, { turn: 5 }), 4, s), "a stake or turn out of range is refused");
+check(V("molkky", "join", [4, 9], 6, s) && !V("molkky", "join", [4, 9], 4, s), "players join someone else's game, not their own");
+check(V("molkky", "mark", [4, 9, 3, 100, 500, 10_500, -5_000], 6, s), "a throw next to the thrower passes");
+check(!V("molkky", "mark", [4, 9, 3, 100, 500, 10_000 + m.MINIGAME_NEAR_CM + 1, -5_000], 6, s), "a throw from far away is refused");
+check(!V("molkky", "mark", [4, 9, 3, 100, 500, 10_000, -5_000], 6, at(10_000, -5_000, "bar")), "a throw from indoors is refused");
+check(!V("molkky", "mark", [4, 9, 3, 100, 1001, 10_000, -5_000], 6, s), "a power over 1000 is refused");
+check(V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 4, s) && !V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 6, s), "only the host sends a result");
+check(V("molkky", "leave", [4, 9], 6, s) && !V("molkky", "leave", [4, 9, 1], 6, s), "leave is two numbers");
+check(!V("molkky", "roster", [4, 9], 4, s) && !V("molkky", "join", [0, 9], 6, s), "unknown ops and a missing host are refused");
+check(V("icefish", "mark", [10_200, -4_900], 6, s) && !V("icefish", "mark", [90_000, -4_900], 6, s), "a hole must be next to the fisher");
+check(V("icefish", "done", [10_200, -4_900, 6, 1250], 6, s), "a landed fish passes");
+check(!V("icefish", "done", [10_200, -4_900, 16, 1250], 6, s) && !V("icefish", "done", [10_200, -4_900, 1, 0], 6, s), "an unknown fish or one weighing nothing is refused");
+check(!V("icefish", "mark", [10_200, -4_900], 6, null), "nothing passes before the sender has a position");
+check(m.FISH_ORDER.length === 7 && new Set(m.FISH_ORDER).size === 7, "every fish species has one wire number");
+
+if (failures) {
+  console.log(`\n${failures} check(s) failed`);
+  process.exit(1);
+}
+console.log("\nall minigame share checks passed");

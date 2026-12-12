@@ -718,6 +718,43 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
 }
 
 /**
+ * The village minigames watched and joined by other players (src/minigames/molkkyWire.ts has the messages):
+ * questId "molkky" for a mölkky game, which its host runs, and "icefish" for a seat at a hole and a landed fish.
+ * The room checks the shape, who may send what, and that a throw or a fish is next to its sender.
+ */
+export const MOLKKY_QID = "molkky";
+export const ICEFISH_QID = "icefish";
+/** a throw or a fish more than this from its sender's last state is refused */
+export const MINIGAME_NEAR_CM = 3000;
+export function validMinigame(qid: string, op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const near = (i: number) =>
+    !!s && !s[11] && n(i, -1e7, 1e7) && n(i + 1, -1e7, 1e7) && Math.hypot((data[i] as number) - s[0], (data[i + 1] as number) - s[2]) <= MINIGAME_NEAR_CM;
+  const str = (i: number) => typeof data[i] === "string" && (data[i] as string).length > 0;
+  if (qid === ICEFISH_QID) {
+    if (op === "mark") return data.length === 2 && near(0);
+    if (op === "done") return data.length === 4 && near(0) && n(2, 0, 15) && n(3, 1, 50_000);
+    return false;
+  }
+  if (!n(0, 1, 1e7) || !n(1, 1, 1e7)) return false;
+  const host = data[0] === sender;
+  switch (op) {
+    case "open":
+      return host && data.length === 7 && n(2, 0, 20) && n(3, 0, 4) && str(4) && n(5, 0, 1e7) && n(6, 0, 1e7);
+    case "join":
+      return !host && data.length === 2;
+    case "mark":
+      return data.length === 7 && n(2, 0, 4) && n(3, -10_000, 10_000) && n(4, 0, 1000) && near(5);
+    case "done":
+      return host && data.length === 8 && n(2, 0, 4) && str(3) && str(4) && str(5) && n(6, 0, 63) && n(7, -50, 50);
+    case "leave":
+      return data.length === 2;
+  }
+  return false;
+}
+
+/**
  * Village NPCs shared between players (src/npcshare). Each client runs its own crowd; the player an NPC is
  * involved with (a fight, an arrest, a moose near them) owns it and sends its pose, and other players draw a copy.
  * Client -> server ["l", entry, …], at most NPC_ENTRIES entries (NPC_ENTRIES_MAX with FX_CROWD), NPC_RATE messages a second; with no entries it

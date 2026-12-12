@@ -159,5 +159,16 @@ ok(html.includes("Day-tripper · standing 1 · Regular at 3"), "the list shows t
 ok((html.match(/class="rw/g) ?? []).length === 8, "the list has a row per giver");
 ok(html.includes("●○○") && html.includes("○○○"), "pips show each arc's steps");
 
+// the second pair of arcs
+s = fresh({ lonkero: 1, avanto: 1, ski_pole: 1, lost_boot: 1 });
+ok(L.stepOf(s, "teemu") === 2 && L.stepOf(s, "reception") === 2, "Teemu's and Sanna's earlier quests are credited in order");
+ok(L.standingOf(s) >= L.REGULAR_STANDING, "four steps make a Regular");
+ok(L.finaleOpen(s, "sauna_night") && L.finaleOpen(s, "hotel_inspection"), "both new finales open for a Regular with two steps done");
+s = fresh({ lonkero: 1 });
+ok(!L.finaleOpen(s, "sauna_night"), "Sauna night stays closed until step two is done");
+s = fresh({ lonkero: 1, carpool: 1 });
+ok(L.advance(s, "sauna_night") === null, "Sauna night does not count before the player is a Regular");
+for (const g of ["teemu", "reception"]) ok(L.ARC_BY_GIVER.get(g).favour.kind === "wardrobe", `${g}'s favour is a wardrobe item`);
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

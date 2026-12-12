@@ -18,6 +18,18 @@ const PUPILS: readonly CastSpot[] = [
   { key: "pupil-d", outfit: "ski", role: "tourist", at: "giver", off: [2.7, -1.5], face: "player" },
 ];
 
+const SAUNA_GUESTS: readonly CastSpot[] = [
+  { key: "guest-a", outfit: "local", role: "local", at: "giver", off: [-1.7, 0.6], face: "giver" },
+  { key: "guest-b", outfit: "local", role: "local", at: "giver", off: [1.8, 0.4], face: "giver" },
+  { key: "guest-c", outfit: "local", role: "local", at: "giver", off: [-0.9, -1.5], face: "player" },
+];
+
+const INSPECTORS: readonly CastSpot[] = [
+  { key: "insp-a", outfit: "street", role: "local", at: "giver", off: [-1.7, 0.4], face: "giver" },
+  { key: "insp-b", outfit: "street", role: "tourist", at: "giver", off: [1.8, 0.2], face: "giver" },
+  { key: "insp-c", outfit: "street", role: "local", at: "giver", off: [-0.9, -1.5], face: "player" },
+];
+
 export const SCENES: readonly Scene[] = [
   {
     id: "bartender_meet",
@@ -165,6 +177,154 @@ export const SCENES: readonly Scene[] = [
         say: { who: "giver", text: "Right, everyone. Skis on. We start with falling over." },
         act: "wave",
         castAct: "cheer",
+      },
+    ],
+  },
+  {
+    id: "teemu_meet",
+    giver: "teemu",
+    kind: "meet",
+    shots: [
+      {
+        s: 3.2,
+        from: { at: "giver", eye: [3.6, 1.6, 1.6], look: [0, 1.45, 1.1] },
+        to: { at: "giver", eye: [3.0, 1.6, 1.3], look: [0, 1.45, 1.0] },
+        say: { who: "giver", text: "Tervetuloa! Come in, come in. The sauna is almost warm." },
+        act: "wave",
+      },
+      {
+        s: 3.2,
+        from: { at: "player", eye: [0.85, 1.9, 1.7], look: [0, 1.55, -2.2], fov: 45 },
+        to: { at: "player", eye: [0.8, 1.88, 1.4], look: [0, 1.55, -2.2], fov: 42 },
+        say: { who: "giver", text: "I'm Teemu. This is my mökki. Everyone is welcome, nobody leaves hungry." },
+        act: "idle",
+      },
+      {
+        s: 2.4,
+        from: { at: "giver", eye: [-2.4, 2.0, 4.2], look: [0, 1.3, 0.8] },
+        to: { at: "giver", eye: [-2.9, 2.3, 4.9], look: [0, 1.3, 0.8] },
+        say: { who: "giver", text: "It has been almost warm since lunch. Don't ask." },
+        act: "point",
+      },
+    ],
+  },
+  {
+    id: "reception_meet",
+    giver: "reception",
+    kind: "meet",
+    shots: [
+      {
+        s: 3.2,
+        from: { at: "giver", eye: [3.6, 1.6, 1.6], look: [0, 1.45, 1.1] },
+        to: { at: "giver", eye: [3.0, 1.6, 1.3], look: [0, 1.45, 1.0] },
+        say: { who: "giver", text: "Good evening! It is always evening. Welcome to the hotel." },
+        act: "wave",
+      },
+      {
+        s: 3.2,
+        from: { at: "player", eye: [0.85, 1.9, 1.7], look: [0, 1.55, -2.2], fov: 45 },
+        to: { at: "player", eye: [0.8, 1.88, 1.4], look: [0, 1.55, -2.2], fov: 42 },
+        say: { who: "giver", text: "Sanna. I run the desk, the keys and, unofficially, the village." },
+        act: "idle",
+      },
+      {
+        s: 2.4,
+        from: { at: "giver", eye: [-2.4, 2.0, 4.2], look: [0, 1.3, 0.8] },
+        to: { at: "giver", eye: [-2.9, 2.3, 4.9], look: [0, 1.3, 0.8] },
+        say: { who: "giver", text: "Anything you need, ask. Anything I need, I'll ask you." },
+        act: "point",
+      },
+    ],
+  },
+  {
+    id: "teemu_finale",
+    giver: "teemu",
+    kind: "finale",
+    cast: SAUNA_GUESTS,
+    shots: [
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [5.5, 3.6, 5.0], look: [0, 1.2, 0.6] },
+        to: { at: "giver", eye: [4.6, 3.0, 4.4], look: [0, 1.2, 0.6] },
+        say: { who: "Guest", text: "The sauna is hot! Who did this?" },
+        act: "idle",
+        castAct: "cheer",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4], fov: 45 },
+        to: { at: "giver", eye: [0.4, 1.6, 1.4], look: [-1.7, 1.55, 0.4], fov: 42 },
+        say: { who: "giver", text: "It was me! Mostly this person. Mostly." },
+        act: "cheer",
+        castAct: "cheer",
+      },
+      {
+        s: 3.4,
+        from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
+        say: { who: "Guest", text: "We have a speech. It is about löyly. It is nine minutes." },
+        castAct: "point",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [-4.5, 2.2, 3.0], look: [0, 1.3, 0.2] },
+        to: { at: "giver", eye: [-3.2, 2.0, 4.6], look: [0, 1.3, 0.2] },
+        say: { who: "Guest", text: "We will do it in the sauna. Where it is hot." },
+        castAct: "wave",
+      },
+      {
+        s: 3.4,
+        from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
+        to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        say: { who: "giver", text: "Wear the hat. Hosts wear hats. It is the law." },
+        act: "point",
+        castAct: "idle",
+      },
+    ],
+  },
+  {
+    id: "reception_finale",
+    giver: "reception",
+    kind: "finale",
+    cast: INSPECTORS,
+    shots: [
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [5.5, 3.6, 5.0], look: [0, 1.2, 0.6] },
+        to: { at: "giver", eye: [4.6, 3.0, 4.4], look: [0, 1.2, 0.6] },
+        say: { who: "Inspector", text: "We have finished our notes on the village." },
+        act: "idle",
+        castAct: "idle",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4], fov: 45 },
+        to: { at: "giver", eye: [0.4, 1.6, 1.4], look: [-1.7, 1.55, 0.4], fov: 42 },
+        say: { who: "Inspector", text: "Four stars for the hotel. Five for the guide." },
+        castAct: "point",
+      },
+      {
+        s: 3.4,
+        from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
+        say: { who: "giver", text: "Five! Somebody write that on the wall." },
+        act: "cheer",
+        castAct: "cheer",
+      },
+      {
+        s: 3.6,
+        from: { at: "giver", eye: [-4.5, 2.2, 3.0], look: [0, 1.3, 0.2] },
+        to: { at: "giver", eye: [-3.2, 2.0, 4.6], look: [0, 1.3, 0.2] },
+        say: { who: "Inspector", text: "One request. Please keep the goat out of the lobby." },
+        castAct: "wave",
+      },
+      {
+        s: 3.4,
+        from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
+        to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        say: { who: "giver", text: "Take the scarf. Front desk staff wear scarves. Today that is you." },
+        act: "point",
+        castAct: "idle",
       },
     ],
   },

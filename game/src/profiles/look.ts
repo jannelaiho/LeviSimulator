@@ -164,6 +164,8 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   shop_race_skis: { slot: "gear", apply: (l) => (l.gear = 0x23262b) },
   shop_retro_suit: { slot: "suit", apply: (l) => ((l.jacket = 0x36cbbd), (l.pants = 0x36cbbd), (l.accent = 0xf24ea0), (l.jacketStyle = 1)) },
   shop_chrome_skis: { slot: "gear", apply: (l) => (l.gear = 0xdfe4ea) },
+  legend_mokki_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0x6e8b5a)) },
+  legend_concierge_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0x7a1f2b) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 

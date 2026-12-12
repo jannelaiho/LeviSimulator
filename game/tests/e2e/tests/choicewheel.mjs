@@ -32,6 +32,8 @@ const toBar = async (P) => {
     const pt = L.interiors.layout(it.id).points.find((p) => p.kind === "bar");
     it.x = pt.x;
     it.z = pt.z;
+    // a new character's arrival day pays €15 for the first drink, which would land between the money checks
+    L.state.arrival = { v: 1, done: [], off: true, d0: 0, k0: 0 };
     L.state.stats.money = 100;
     L.state.time = Math.floor(L.state.time / 1440) * 1440 + 13 * 60;
   });

@@ -650,3 +650,47 @@ export function validConga(op: string, data: QuestData, sender: number, s: WireS
   }
   return false;
 }
+
+/**
+ * Live races between players (src/race) ride on the quest relay ("q" / "Q") with questId "race"; old clients ignore it
+ * and old servers relay it after validQuest, so PROTO stays 1. data[0] is the host, data[1] the race's token:
+ *   open   [host, run, course, xCm, zCm]   host: a race gathers at this start on that course (resent while gathering)
+ *   join   [host, run]                     a player at the start asks in
+ *   roster [host, run, r1..r5]             host: the racers besides the host (sent on every change and with each open)
+ *   prog   [host, run]                     host: the 3-2-1 starts now
+ *   mark   [host, run, metres]             a racer's progress along the course, about once a second
+ *   done   [host, run, ms]                 a racer's finish time, repeated for a while (a reconnecting racer catches up)
+ *   leave  [host, run]                     the host called it off / a racer left or dropped out
+ * Times are each racer's own, from their own GO; the room only checks the shape and who may send what.
+ */
+export const RACE_QID = "race";
+/** racers in one race, the host included */
+export const RACE_MAX = 6;
+export const RACE_OPEN_RANGE_CM = 6000;
+export const RACE_MAX_MS = 900_000;
+export function validRace(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!n(0, 1, 1e7) || !n(1, 1, 1e7)) return false;
+  const host = data[0] === sender;
+  switch (op) {
+    case "open":
+      if (!host || !s || s[11] || data.length !== 5 || typeof data[2] !== "string" || !data[2] || !n(3, -1e7, 1e7) || !n(4, -1e7, 1e7)) return false;
+      return Math.hypot((data[3] as number) - s[0], (data[4] as number) - s[2]) <= RACE_OPEN_RANGE_CM;
+    case "join":
+      return !host && data.length === 2;
+    case "roster":
+      if (!host || data.length > 1 + RACE_MAX) return false;
+      for (let i = 2; i < data.length; i++) if (!n(i, 1, 1e7) || data[i] === sender || data.indexOf(data[i]) !== i) return false;
+      return true;
+    case "prog":
+      return host && data.length === 2;
+    case "mark":
+      return data.length === 3 && n(2, 0, 100_000);
+    case "done":
+      return data.length === 3 && n(2, 1000, RACE_MAX_MS);
+    case "leave":
+      return data.length === 2;
+  }
+  return false;
+}

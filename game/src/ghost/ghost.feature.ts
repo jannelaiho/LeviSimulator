@@ -310,6 +310,12 @@ export default defineFeature(
           stop();
           resultT = 0;
         }
+        // a live race against other players has its own readout (src/race): no ghost alongside it
+        if (ctx.maybe("race")?.busy()) {
+          if (course || resultT > 0) stop();
+          resultT = 0;
+          return;
+        }
         const p = f.state.player;
         if (resultT > 0 && (resultT -= dt) <= 0 && !course) hide();
         plate.classList.toggle("off", f.paused);

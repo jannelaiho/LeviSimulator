@@ -83,7 +83,6 @@ import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
 import { SnowballGlue } from "./snowball";
-import { Scores } from "./scores";
 import { ToursGlue } from "./tours";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
@@ -822,13 +821,6 @@ async function main(): Promise<void> {
   });
   phone.skiApp = skiHire.phoneApp();
   host.provide("skiHire", skiHire);
-  const scores = new Scores({
-    net,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    char: () => profiles.playing,
-    charIds: () => profiles.store.list.map((c) => c.id),
-  });
-  phone.scoresApp = scores.phoneApp();
   const snowball = new SnowballGlue({
     scene,
     world,
@@ -930,7 +922,7 @@ async function main(): Promise<void> {
         getState: () => state,
         char: () => profiles.playing,
         charIds: () => profiles.store.list.map((c) => c.id),
-        pbs: (id) => scores.store.of(id).pb ?? {},
+        pbs: (id) => host.get("scores").store.of(id).pb ?? {},
         save,
       });
       phone.achvApp = achv.phoneApp();
@@ -985,7 +977,7 @@ async function main(): Promise<void> {
     },
     pb: (b) => {
       const ch = profiles.playing;
-      return !!(ch && scores.store.of(ch.id).pb[b]);
+      return !!(ch && host.get("scores").store.of(ch.id).pb[b]);
     },
     live: (k) => !!events.rules.active(state.time, k as never),
   });
@@ -1369,7 +1361,6 @@ async function main(): Promise<void> {
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
     notifier.update(dt, state, playing && !introPlaying);
-    scores.update(paused ? 0 : dt, state, playing && !introPlaying);
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying);
     daily?.update(paused ? 0 : dt, state, playing && !introPlaying);
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);

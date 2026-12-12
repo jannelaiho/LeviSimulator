@@ -174,12 +174,33 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(b.share.role === "owner" && a.share.role === "owner", "a handover is under way");
   b.share.onMsg(3, "done", [ev], T);
   ok(b.share.role === "idle" && !b.host.ev, "the heir obeys the done of the player who passed it");
+  b.log.length = 0;
+  b.share.tick(T, 50, null);
+  ok(b.log.includes("done"), "and tells the room itself: " + b.log);
   // put the room back as it was: A owns it, B copies
   b.host.ev = null;
   a.share.role = "idle";
   a.share.ev = 0;
   tickAll(2);
   ok(a.share.role === "owner" && b.share.role === "mirror", "a fresh event settles again: " + a.share.role + " " + b.share.role);
+}
+
+// three players: the passer's "done" reaches a third player before the heir's first word, which then comes late
+{
+  const ev = a.share.ev;
+  const c = { id: 9, online: true, share: null, host: host(), log: [] };
+  c.share = new S.YetiShare({ self: () => 9, send: () => false, present: (o) => room.has(o), alone: () => false }, c.host, () => 0.5);
+  c.share.onMsg(3, "open", S.encodeOpen(ev, lair()), T);
+  ok(c.share.role === "mirror", "the third player copies the event");
+  c.share.onMsg(3, "done", [ev], T);
+  c.share.onMsg(7, "open", S.encodeOpen(ev, lair()), T);
+  c.share.onMsg(7, "prog", S.encodePose(ev, { x: 0, z: 0, yaw: 0, state: "wave", v: 0 }), T);
+  ok(c.share.role === "idle" && !c.host.ev, "a word that crossed the done does not start it again: " + c.share.role);
+  const d = { id: 11, host: host() };
+  d.share = new S.YetiShare({ self: () => 11, send: () => false, present: () => true, alone: () => false }, d.host, () => 0.5);
+  d.share.onMsg(3, "done", [ev], T);
+  d.share.onMsg(7, "open", S.encodeOpen(ev, lair()), T);
+  ok(d.share.role === "idle", "nor for a player who heard only the done first");
 }
 
 // a silent owner is replaced

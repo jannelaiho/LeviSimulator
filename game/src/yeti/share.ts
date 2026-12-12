@@ -144,6 +144,9 @@ export class YetiShare {
   private passedBy = 0;
   private readonly refused = new Map<number, number>();
   private doneEv = 0;
+  /** the last few events that ended, so a message that crossed their "done" does not bring them back */
+  private readonly over = [0, 0, 0, 0];
+  private overAt = 0;
   private doneUntil = 0;
 
   constructor(
@@ -172,10 +175,7 @@ export class YetiShare {
     }
     const l = this.host.lair();
     if (!l) {
-      if (this.role === "owner" && this.ev && self) {
-        this.doneEv = this.ev;
-        this.doneUntil = now + DONE_TRY_S;
-      }
+      if (this.role === "owner" && this.ev) this.ended(this.ev, now, !!self);
       this.role = "idle";
       this.ev = 0;
       return;
@@ -238,7 +238,11 @@ export class YetiShare {
     if (op === "done") {
       const v = ints(data, 1);
       // the player who just handed it to us may have ended it before our first word reached them (they went indoors)
-      if (v && v[0] === this.ev && (this.role === "mirror" || (this.role === "owner" && from === this.passedBy))) this.end();
+      if (v && v[0] === this.ev && (this.role === "mirror" || (this.role === "owner" && from === this.passedBy))) {
+        // an heir tells the room too: a player who heard its first word before the passer's "done" would keep the event
+        if (this.role === "owner") this.ended(this.ev, now, true);
+        this.end();
+      } else if (v && v[0] !== this.ev) this.forget(v[0]);
       return;
     }
     if (op === "pass") {
@@ -261,6 +265,8 @@ export class YetiShare {
     const prog = op === "prog" ? decodePose(data) : null;
     const ev = open?.ev ?? prog?.ev;
     if (!ev) return;
+    // a late word about an event that is over (it crossed the "done") must not start it again
+    if (this.isOver(ev)) return;
     if (ev !== this.ev) {
       // another event in the room: the lower player id keeps theirs, so every screen settles on one creature
       if (this.role === "owner") {
@@ -308,7 +314,26 @@ export class YetiShare {
     this.resend();
   }
 
+  /** The event is over: remember it, and (when `tell`) send "done" until the relay takes it. */
+  private ended(ev: number, now: number, tell: boolean): void {
+    this.forget(ev);
+    if (!tell) return;
+    this.doneEv = ev;
+    this.doneUntil = now + DONE_TRY_S;
+  }
+
+  private forget(ev: number): void {
+    this.over[this.overAt] = ev;
+    this.overAt = (this.overAt + 1) % this.over.length;
+  }
+
+  private isOver(ev: number): boolean {
+    for (let i = 0; i < this.over.length; i++) if (this.over[i] === ev) return true;
+    return false;
+  }
+
   private end(): void {
+    this.forget(this.ev);
     this.role = "idle";
     this.ev = 0;
     this.owner = 0;

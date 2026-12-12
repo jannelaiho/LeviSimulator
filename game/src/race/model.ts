@@ -180,9 +180,10 @@ export class RaceBook {
   finish(time: number, now: number): void {
     const r = this.race;
     if (!r || r.phase !== "run" || r.me.out || r.me.time !== null) return;
-    r.me.time = time;
-    r.me.heard = now;
+    // to the millisecond, as the others hear it, so every screen shows the same standings
     const ms = Math.round(time * 1000);
+    r.me.time = ms / 1000;
+    r.me.heard = now;
     this.done = { host: r.host, run: r.run, ms, t: now, until: now + DONE_KEEP_S };
     this.send("done", [r.host, r.run, ms]);
     this.settle(r, now);

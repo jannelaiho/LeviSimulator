@@ -14,6 +14,13 @@ export default defineConfig({
     // the tab title comes from the place config, so a new place needs no edit to index.html
     { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
   ],
+  // `npm run dev` alone has no server behind /api; start-local-env.sh starts the Worker and sets this port.
+  server: {
+    watch: { ignored: ["**/.wrangler/**"] },
+    proxy: Object.fromEntries(
+      ["/api", "/stats", "/cam"].map((path) => [path, { target: `http://127.0.0.1:${process.env.LEVI_WORKER_PORT ?? 8787}`, ws: true }]),
+    ),
+  },
   build: {
     // three.js core is a single ~600 kB module that cannot be split further.
     chunkSizeWarningLimit: 650,

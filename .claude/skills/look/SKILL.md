@@ -15,6 +15,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
   `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
   in the worktree whose `dist` you built (the e2e skill). Stop it by its process id afterwards.
+  To look at the game by hand rather than scripted, `./start-local-env.sh` boots the worker and client together.
 - It closes its browser itself. Check that none of yours is left.
 
 ## Use

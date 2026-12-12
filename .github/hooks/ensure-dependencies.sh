@@ -2,7 +2,8 @@
 # Restore lockfile-pinned game dependencies in a fresh or changed worktree.
 set -eu
 
-root=$(git rev-parse --show-toplevel)
+# From the script's own path, not the working directory: a session may start outside the repository.
+root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$root"
 
 lock_hash=$(

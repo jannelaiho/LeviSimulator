@@ -137,8 +137,6 @@ export function pickBand(bands: readonly number[], devMpp: number): number {
   return best;
 }
 
-/** Tile index range covering [a, b) metres with tiles of `span` metres starting at `origin`. */
-
 /**
  * Whether the maps wear the night palette at this game hour: when the sky is dark, as src/world/sky.ts draws it.
  * In midwinter that is outside about 8:45–15:15; sunHalf (half the real daylight, hours, src/render/weather.ts) widens

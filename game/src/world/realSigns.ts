@@ -72,6 +72,10 @@ export function servedPistes(lift: LiftData, pistes: PisteData[], n = 3): { p: P
 }
 
 export const pisteRef = (p: PisteData): string => (p.ref ?? "").split(";")[0];
+/** The text the big map prints on a piste ("13", "7B"); the ghost list uses it too so both name a run alike. */
+export const pisteMapLabel = (p: PisteData): string => pisteRef(p).trim();
+/** Map label if the piste has a ref, else its OSM name, else "Piste". */
+export const pisteTitle = (p: PisteData): string => pisteMapLabel(p) || p.name || "Piste";
 export const pisteColor = (p: PisteData): string => DIFFICULTY_COLOR[p.difficulty];
 export const liftText = (l: LiftData): string | null => (l.ref ? `${l.ref} · ${l.label ?? l.name}` : null);
 

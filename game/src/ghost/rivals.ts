@@ -86,7 +86,7 @@ export class RivalsView {
       for (const { c, g, mine } of rows) {
         const b = el("button", "sc-b") as HTMLButtonElement;
         const n = el("span", "n");
-        n.append(el("b", "", c.name || "Piste"), el("small", "", g ? `${g[0]} · ${fmtTime(g[1])}` : `Your best ${fmtTime(mine!.time)}`));
+        n.append(el("b", "", c.name), el("small", "", g ? `${g[0]} · ${fmtTime(g[1])}` : `Your best ${fmtTime(mine!.time)}`));
         b.append(n);
         const pick = this.h.chosen(c.id);
         if (pick) b.append(el("span", "v", `vs ${pick.nick}`));
@@ -112,9 +112,7 @@ export class RivalsView {
   private async drawPiste(body: HTMLElement, gen: number, c: Course): Promise<void> {
     const mine = this.h.myBest(c.id);
     const pick = this.h.chosen(c.id);
-    body.replaceChildren(
-      this.head(c.name || "Piste", pick ? `Racing ${pick.nick}'s run (${fmtTime(pick.time)}).` : "Pick the run you race on the next descent."),
-    );
+    body.replaceChildren(this.head(c.name, pick ? `Racing ${pick.nick}'s run (${fmtTime(pick.time)}).` : "Pick the run you race on the next descent."));
     const rows = el("div", "sc-rows");
     body.append(rows);
     const add = (label: string, time: number, on: boolean, tag: string, go: () => void): HTMLElement => {

@@ -557,11 +557,11 @@ export class VoiceSystem {
     }
     this.talkingNow = talk;
     // per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
-    const cp = this.calls.livePeer;
+    const cps = this.calls.livePeers;
     this.callOpen = callHearsMic(!!this.mic, this.settings.mode, this.calls.muted, inMeet, this.meetMuted, this.openMuted);
-    const callSend = !!cp && this.callOpen;
+    const callSend = cps.size > 0 && this.callOpen;
     for (const p of this.peers.values()) {
-      const want = this.sendsTo(p.id === cp);
+      const want = this.sendsTo(cps.has(p.id));
       if (want === p.sending || !p.tx || p.closed) continue;
       p.sending = want;
       void p.tx.sender.replaceTrack(want ? this.micTrack() : null).catch(() => undefined);
@@ -617,9 +617,16 @@ export class VoiceSystem {
       if (this.isMuted(id) || !needsLink(!!talker, this.talkers.has(id))) continue;
       cands.push({ id, d: this.dist(st, id).d });
     }
-    const want = pickPeers(cands, new Set(this.peers.keys()), voicePeerLimit(st.interior?.id));
-    const cp = this.calls.livePeer;
-    if (cp && this.voiceOn.has(cp) && !this.isMuted(cp)) want.add(cp);
+    // a group call's extra players come out of the proximity allowance, so a client never holds more than the
+    // relay budget reserved per credential (the limit plus one call partner)
+    const cps = this.calls.livePeers;
+    const near = pickPeers(
+      cands.filter((c) => !cps.has(c.id)),
+      new Set([...this.peers.keys()].filter((id) => !cps.has(id))),
+      Math.max(1, voicePeerLimit(st.interior?.id) - Math.max(0, cps.size - 1)),
+    );
+    const want = near;
+    for (const cp of cps) if (this.voiceOn.has(cp) && !this.isMuted(cp)) want.add(cp);
     if ((want.size || this.peers.size) && (!this.ice || now > this.iceExp - 180_000) && now - this.iceAsked > 20_500 && now > this.restT) {
       this.iceAsked = now;
       this.iceWait = now;
@@ -668,7 +675,7 @@ export class VoiceSystem {
     const t = ctx?.currentTime ?? 0;
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
-      const call = id === this.calls.livePeer; // the call partner: phone audio only, never doubled by the positional path
+      const call = this.calls.livePeers.has(id); // the call partner: phone audio only, never doubled by the positional path
       const meet = g.same && st.interior?.id === VOICE_MEET_ROOM;
       const k = call ? 0 : meet ? 1 : voiceGain(g.d, g.muffled);
       p.phGain?.gain.setTargetAtTime(call ? 1.4 : 0, t, 0.05);
@@ -790,7 +797,7 @@ export class VoiceSystem {
     this.peers.delete(id);
     p.close();
     if (bye) this.o.net.client.send(["d", id, "b"]);
-    if (backoffMs && id === this.calls.livePeer) backoffMs = Math.min(backoffMs, 3000);
+    if (backoffMs && this.calls.livePeers.has(id)) backoffMs = Math.min(backoffMs, 3000);
     if (backoffMs) this.backoff.set(id, performance.now() + backoffMs);
     this.ui.refresh();
   }
@@ -838,7 +845,7 @@ export class VoiceSystem {
 
   /** signalling to the live call partner says so: the server then skips the range check for this pair */
   private viaCall(id: number): string[] {
-    return id && id === this.calls.livePeer ? ["c"] : [];
+    return id && this.calls.livePeers.has(id) ? ["c"] : [];
   }
 
   private onMessage(m: unknown[]): void {
@@ -929,7 +936,7 @@ export class VoiceSystem {
     }
     // an offer: only from a voice-on player we want right now (near, not muted, under the cap)
     if (this.isMuted(from) || !this.ice) return void this.o.net.client.send(["d", from, "b"]);
-    if (!this.peers.has(from) && from !== this.calls.livePeer) {
+    if (!this.peers.has(from) && !this.calls.livePeers.has(from)) {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from]))

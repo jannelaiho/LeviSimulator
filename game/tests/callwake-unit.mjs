@@ -63,5 +63,58 @@ ok(
   "A can call B again",
 );
 
+// a group call across the room: three players, signalling at any distance between members only, and a hibernation
+{
+  const wc = { name: "c" },
+    wd = { name: "d" };
+  const far = (x) => [x * 1e6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const g = new Map([
+    [wa, { a: { id: 1, s: far(0), v: 1, nick: "A" } }],
+    [wb, { a: { id: 2, s: far(1), v: 1, nick: "B" } }],
+    [wc, { a: { id: 3, s: far(2), v: 1, nick: "C" } }],
+    [wd, { a: { id: 4, s: far(3), v: 1, nick: "D" } }],
+  ]);
+  R = room(g);
+  const sdp = "v=0\r\na=candidate:1 1 udp 2 1.2.3.4 5 typ relay\r\n";
+  let T = Date.now() + 10_000_000;
+  const say = (ws, m) => voiceMessage(R, ws, g.get(ws), m, (T += 3000));
+  say(wa, ["z", "ring", 2]);
+  say(wb, ["z", "accept", 1]);
+  sent.length = 0;
+  say(wa, ["z", "invite", 3]);
+  ok(
+    sent.some(([w, m]) => w === "c" && m[1] === "ring" && m[2] === 1 && m[3] === "A" && m[4] === "g"),
+    "the invitation rings C with the inviter's name",
+  );
+  // the room sleeps while C's phone rings
+  const woke = new Map([...g].map(([w, c]) => [w, { a: structuredClone(saved.get(w.name) ?? c.a) }]));
+  ok(woke.get(wc).a.cl?.[4] === 1, "the invitation survives hibernation");
+  R = room(woke);
+  sent.length = 0;
+  voiceMessage(R, wc, woke.get(wc), ["z", "accept", 1], (T += 1000));
+  const joins = sent
+    .filter(([, m]) => m[1] === "join")
+    .map(([w, m]) => `${w}:${m[2]}`)
+    .sort();
+  ok(JSON.stringify(joins) === JSON.stringify(["a:3", "b:3", "c:2"]), `joining tells the whole call (${joins})`);
+  ok(woke.get(wb).a.cl?.[3]?.includes(3) && woke.get(wc).a.cl?.[3]?.includes(2), "every attachment lists the other members");
+  sent.length = 0;
+  voiceMessage(R, wb, woke.get(wb), ["d", 3, "o", sdp, "c"], (T += 1000));
+  ok(
+    sent.some(([w, m]) => w === "c" && m[0] === "D" && m[1] === 2),
+    "two members far apart exchange signalling",
+  );
+  sent.length = 0;
+  voiceMessage(R, wb, woke.get(wb), ["d", 4, "o", sdp, "c"], (T += 1000));
+  ok(!sent.some(([w]) => w === "d"), "a non-member far away gets nothing, even claiming a call");
+  // C closes the app: voice off for the whole room's view
+  sent.length = 0;
+  voiceMessage(R, wc, woke.get(wc), ["z", "hangup", 1], (T += 1000));
+  ok(
+    sent.filter(([, m]) => m[1] === "hangup" && m[2] === 3).length === 2 && !saved.get("c")?.cl && saved.get("a")?.cl?.[0] === 2,
+    "a member hangs up: both others hear it and the call goes on",
+  );
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

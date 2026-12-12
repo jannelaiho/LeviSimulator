@@ -34,6 +34,8 @@ import {
   activeCall,
   callLinked,
   callOp,
+  dropCall,
+  CALL_MAX,
   CALL_RING_MS,
   CALL_RING_MIN_MS,
   CALL_REDIAL_MS,
@@ -255,6 +257,84 @@ ok(
     callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable",
     "not in the room / self: unavailable",
   );
+}
+// group calls
+{
+  const side = (id, voice = true) => ({ id, voice, s: {} });
+  const all = {};
+  for (let i = 1; i <= 8; i++) all[i] = side(i);
+  const find = (id) => all[id] ?? null;
+  let T = 5_000_000;
+  const live = () => {
+    for (const k of Object.keys(all)) all[k].s = {};
+    callOp("ring", all[1], all[2], T);
+    callOp("accept", all[2], all[1], T + 1000);
+  };
+  live();
+  ok(callOp("invite", all[3], all[4], T + 2000, "", find).toA?.[3] === "unavailable", "invite from outside a call: refused");
+  let r = callOp("invite", all[1], all[3], (T += 3000), "", find);
+  ok(r.toA?.[1] === "ringing" && r.toB?.[1] === "ring" && r.toB?.[3] === "g" && all[3].s.call?.g === 1, "invite: the friend rings as a group invitation");
+  ok(!callLinked(all[1], all[3], T) && !callLinked(all[3], all[2], T), "a ringing invitation links nobody");
+  ok(callOp("invite", all[1], all[4], T + 500, "", find).toA?.[3] === "rate", "invites are spaced out");
+  ok(callOp("invite", all[2], all[3], T + 3000, "", find).toA?.[3] === "busy", "inviting someone already ringing: busy");
+  ok(callOp("accept", all[3], all[2], T + 1, "", find).toA?.[1] === "hangup", "accept from somebody who did not invite you: refused");
+  all[3].s.call = { peer: 1, st: "in", t: T, g: 1 };
+  r = callOp("accept", all[3], all[1], T + 4000, "", find);
+  ok(r.toA?.[1] === "live", "joining: the newcomer hears live");
+  const joins = (r.also ?? []).map(([id, m]) => `${id}:${m[1]}:${m[2]}`).sort();
+  ok(
+    JSON.stringify(joins) === JSON.stringify(["1:join:3", "2:join:3", "3:join:2"]),
+    `everyone is told about the newcomer, and the newcomer about the others (${joins})`,
+  );
+  const pairs = [
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ];
+  ok(
+    pairs.every(([x, y]) => callLinked(all[x], all[y], T + 5000) && callLinked(all[y], all[x], T + 5000)),
+    "all three are linked pairwise",
+  );
+  ok(!callLinked(all[1], all[4], T + 5000), "a stranger stays unlinked");
+  ok(callOp("ring", all[4], all[3], T + 6000).toA?.[3] === "busy", "a member cannot be rung");
+  r = callOp("invite", all[3], all[4], T + 7000, "", find);
+  ok(r.toB?.[2] === 3, "any member can invite");
+  r = callOp("decline", all[4], all[3], T + 8000, "", find);
+  ok(r.toB?.[1] === "decline" && !all[4].s.call && callLinked(all[1], all[3], T + 9000), "a declined invitation leaves the call alone");
+  // fill up to the cap
+  T += 20_000;
+  for (let id = 4; id <= CALL_MAX; id++) {
+    T += 3000;
+    callOp("invite", all[1], all[id], T, "", find);
+    ok(callOp("accept", all[id], all[1], T + 1, "", find).toA?.[1] === "live", `player ${id} joins`);
+  }
+  ok(callOthersCount(all[6]) === CALL_MAX - 1 && callOthersCount(all[1]) === CALL_MAX - 1, `a full call has ${CALL_MAX} players, all linked`);
+  ok(callLinked(all[6], all[2], T + 10), "newest and oldest member are linked");
+  r = callOp("invite", all[1], all[7], (T += 3000), "", find);
+  ok(r.toA?.[3] === "full", "a full call takes nobody else");
+  // a member leaves; the rest carry on
+  r = callOp("hangup", all[2], all[1], (T += 3000), "", find);
+  const told = [r.toB, ...(r.also ?? []).map(([, m]) => m)].every((m) => m?.[1] === "hangup" && m?.[2] === 2);
+  ok(
+    told && !all[2].s.call && !callLinked(all[2], all[1], T) && callLinked(all[1], all[3], T) && callLinked(all[5], all[6], T),
+    "one member leaves: the others stay linked",
+  );
+  ok(!all[1].s.call.grp?.includes(2) && all[1].s.call.peer !== 2, "the leaver is gone from everyone's list");
+  callOp("invite", all[1], all[7], (T += 3000), "", find);
+  ok(callOp("accept", all[7], all[1], T + 1, "", find).toA?.[1] === "live", "a freed place can be taken");
+  // leaving by dropping (room left / voice off) tells everyone
+  r = dropCall(all[1], find, (T += 3000));
+  ok((r.also ?? []).length === 5 && !all[1].s.call && callLinked(all[3], all[7], T), "the first caller drops: the rest keep talking");
+  // down to one: the call ends
+  live();
+  callOp("invite", all[1], all[3], (T += 100_000), "", find);
+  callOp("accept", all[3], all[1], T + 1, "", find);
+  callOp("hangup", all[3], all[1], (T += 5000), "", find);
+  r = callOp("hangup", all[1], all[2], (T += 1000), "", find);
+  ok(!all[1].s.call && !all[2].s.call, "when the last two part, the call is over");
+}
+function callOthersCount(side) {
+  return side.s.call ? 1 + (side.s.call.grp?.length ?? 0) : 0;
 }
 
 {

@@ -397,6 +397,15 @@ export class ReindeerRide {
         this.dismount(s);
       },
     });
+    // C in the saddle would offer a butt-slide the rider cannot do (and phones have no C button off skis)
+    registerAction({
+      id: "ride:no-skis",
+      key: "C",
+      priority: PRIORITY.drive,
+      blocks: true,
+      label: (s) => (this.ride && s.player.mode === "walk" ? "" : null),
+      run: () => false,
+    });
     // Q while riding: pat it (and never "skis on" in the saddle)
     registerAction({
       id: "ride:pat",

@@ -35,7 +35,7 @@ export interface PhoneExtra {
 }
 
 export interface AppHost {
-  extra?: () => PhoneExtra | null;
+  extras?: () => readonly PhoneExtra[];
   online: () => boolean;
   uploads: boolean;
   char: () => { id: string; name: string } | null;
@@ -114,6 +114,8 @@ export class ScoresApp {
   private gen = 0;
   private scroll: Record<"home" | "all", number> = { home: 0, all: 0 };
   private focusBoard = "";
+  /** which of the host's extra pages is open */
+  private extraAt = 0;
   private sum: SummaryReply | null = null;
 
   constructor(private h: AppHost) {}
@@ -141,7 +143,7 @@ export class ScoresApp {
       back: () => {
         if (this.view === "home" || !this.body?.isConnected) return false;
         if (this.view === "extra") {
-          if (this.h.extra?.()?.back()) return true;
+          if (this.h.extras?.()[this.extraAt]?.back()) return true;
           this.view = "home";
         } else if (typeof this.view === "object") {
           this.focusBoard = this.view.board;
@@ -182,7 +184,7 @@ export class ScoresApp {
     const gen = ++this.gen;
     const v = this.view;
     if (typeof v === "object") void this.drawBoard(body, gen, boardOf(v.board)!);
-    else if (v === "extra") this.h.extra?.()?.render(body);
+    else if (v === "extra") this.h.extras?.()[this.extraAt]?.render(body);
     else void this.drawList(body, gen, v);
   }
 
@@ -191,13 +193,14 @@ export class ScoresApp {
     const fill = (s: SummaryReply | null, news: string[], down: boolean) => {
       body.innerHTML = view === "home" ? this.homeHtml(s, news, online, down) : this.allHtml(s, online);
       body.querySelectorAll<HTMLButtonElement>(".sc-b[data-b]").forEach((b) => (b.onclick = () => this.open(b.dataset.b!)));
-      const ex = body.querySelector<HTMLButtonElement>(".sc-b.more[data-extra]");
-      if (ex)
+      body.querySelectorAll<HTMLButtonElement>(".sc-b.more[data-extra]").forEach((ex) => {
         ex.onclick = () => {
           this.scroll.home = body.scrollTop;
+          this.extraAt = Number(ex.dataset.extra);
           this.view = "extra";
           this.draw();
         };
+      });
       const more = body.querySelector<HTMLButtonElement>(".sc-b.more:not([data-extra])");
       if (more)
         more.onclick = () => {
@@ -265,8 +268,9 @@ export class ScoresApp {
           html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(def.how ?? "")}</small></span></button>`;
       }
     }
-    const extra = this.h.extra?.();
-    if (extra) html += `<button class="sc-b more" data-extra="1"><span>${esc(extra.label)}</span><span>›</span></button>`;
+    this.h.extras?.().forEach((extra, i) => {
+      html += `<button class="sc-b more" data-extra="${i}"><span>${esc(extra.label)}</span><span>›</span></button>`;
+    });
     html += `<button class="sc-b more"><span>All ${BOARDS.length} boards</span><span>›</span></button>`;
     return html;
   }

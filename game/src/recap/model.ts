@@ -2,6 +2,7 @@
  * The end-of-day recap's content, worked out from plain inputs so it can be tested without a browser.
  * recap.feature.ts takes a mark when each in-game day starts and compares it with the counters when the day ends.
  */
+import { raceRow, type RaceResult } from "../race/results";
 
 /** The counters read at one moment: the start of an in-game day, or now. */
 export interface DayMark {
@@ -22,6 +23,8 @@ export interface Recap {
   money: number;
   /** where the night that ended the day was slept, when it was somewhere of the player's own */
   home?: string;
+  /** live races the player finished that day */
+  races?: RaceResult[];
 }
 
 /** Below these a day has nothing worth a card. */
@@ -49,7 +52,8 @@ export function recapOf(from: DayMark, to: DayMark): Recap | null {
 }
 
 /** Whether a finished day is worth showing: a quiet day (a morning in bed) gets no card. */
-export const worthShowing = (r: Recap): boolean => r.skiedM >= MIN_SKIED_M || r.drinks > 0 || r.crashes > 0 || Math.abs(r.money) >= MIN_MONEY || !!r.home;
+export const worthShowing = (r: Recap): boolean =>
+  r.skiedM >= MIN_SKIED_M || r.drinks > 0 || r.crashes > 0 || Math.abs(r.money) >= MIN_MONEY || !!r.home || !!r.races?.length;
 
 const dist = (m: number): string => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 const eur = (n: number): string => `${n < 0 ? "−" : "+"}€${Math.abs(n)}`;
@@ -77,6 +81,8 @@ export function rows(r: Recap): Row[] {
   if (r.drinks > 0) out.push({ value: String(r.drinks), label: r.drinks === 1 ? "drink" : "drinks" });
   if (r.crashes > 0) out.push({ value: String(r.crashes), label: r.crashes === 1 ? "crash" : "crashes" });
   if (Math.abs(r.money) >= MIN_MONEY) out.push({ value: eur(r.money), label: r.money < 0 ? "spent" : "earned" });
+  const race = raceRow(r.races ?? []);
+  if (race) out.push(race);
   if (r.home) out.push({ value: r.home, label: "slept at" });
   return out;
 }

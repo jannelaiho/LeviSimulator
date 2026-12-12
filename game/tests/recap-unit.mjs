@@ -52,4 +52,12 @@ check(
 check(closer(slept) !== "", "a night in the cabin gets a closing line");
 check(!rows({ day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }).some((x) => x.label === "slept at"), "no cabin row without a cabin night");
 
+const raced = { day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0, races: [{ day: 1, course: "p", name: "Rukka", place: 1, of: 2, time: 70 }] };
+check(worthShowing(raced), "a day with only a race is worth a card");
+check(
+  rows(raced).some((x) => x.value === "1st of 2" && /race/.test(x.label)),
+  "the card has a race row",
+);
+check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race row without races");
+
 if (failures) process.exit(1);

@@ -123,6 +123,35 @@ try {
   // the vehicle race: leave the standings, sit on snowmobiles at the start of the shortest snowmobile route
   for (const P of [A, B])
     check(await P.evaluate(() => /^Leave the race/.test(window.__levi.race.label() ?? "") && window.__levi.race.act()), "leaving the finished race");
+  // the result is kept: the settings panel's day card counts the race, and Kunniataulu lists it
+  await A.click(".snd-btn");
+  await A.click(".recap-open");
+  check(
+    await until(
+      A,
+      () => /race/i.test(document.querySelector(".recap.show")?.innerText ?? "") && /1st of 2/.test(document.querySelector(".recap.show")?.innerText ?? ""),
+      null,
+      5000,
+    ),
+    "the day card has the race: 1st of 2 for the winner",
+  );
+  await shot(A, "recap-race");
+  await A.keyboard.press("Escape");
+  if (await A.evaluate(() => document.querySelector(".snd-panel")?.classList.contains("show"))) await A.click(".snd-btn");
+  await B.evaluate(() => window.__levi.phone.open("scores"));
+  await B.click('button[data-extra]:has-text("Race results")', { timeout: 10000 });
+  check(
+    await until(
+      B,
+      (n) => /2nd of 2/.test(document.querySelector(".sc-b")?.innerText ?? "") && (document.querySelector(".sc-b")?.innerText ?? "").includes(n),
+      course.name,
+      5000,
+    ),
+    "Kunniataulu's race results page shows B's 2nd place on the course",
+  );
+  await shot(B, "race-results");
+  await B.evaluate(() => window.__levi.phone.close?.());
+
   const route = await A.evaluate(() => {
     const c = window.__levi.race.courses.filter((k) => k.kind === "snowmobile").sort((a, b) => a.len - b.len)[0];
     return { id: c.id, len: c.len, x: c.pts[0][0], z: c.pts[0][1] };

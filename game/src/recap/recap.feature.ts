@@ -8,6 +8,7 @@ import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
 import { closeAudioSettings } from "../ui/audioSettings";
+import { loadResults } from "../race/results";
 import { cleanMark, recapOf, renderRecap, worthShowing, type DayMark, type Recap } from "./model";
 
 declare module "../features/context" {
@@ -86,6 +87,12 @@ export default defineFeature("recap", {
       } catch {}
     };
 
+    /** adds the races the character finished on the recap's day */
+    const withRaces = (r: Recap): void => {
+      const list = who ? loadResults(who).filter((x) => x.day === r.day) : [];
+      if (list.length) r.races = list;
+    };
+
     function hide(): void {
       open = false;
       clearTimeout(fadeT);
@@ -131,8 +138,9 @@ export default defineFeature("recap", {
       b.textContent = "Day so far: skied, drinks, money";
       b.addEventListener("click", () => {
         const s = ctx.state();
-        const r = mark ? recapOf(mark, markOf(s)) : null;
-        show(r ?? { day: dayOf(s), skiedM: 0, drinks: 0, crashes: 0, money: 0 }, `Day ${dayOf(s)} so far`, false);
+        const r = (mark ? recapOf(mark, markOf(s)) : null) ?? { day: dayOf(s), skiedM: 0, drinks: 0, crashes: 0, money: 0 };
+        withRaces(r);
+        show(r, `Day ${dayOf(s)} so far`, false);
       });
       panel.prepend(b);
     }
@@ -161,6 +169,7 @@ export default defineFeature("recap", {
         const r = recapOf(mark, markOf(s));
         const home = r ? handle.sleptAt?.(s) : null;
         if (r && home) r.home = home;
+        if (r) withRaces(r);
         if (r && worthShowing(r) && (!ctx.debugOn || recapTest)) pending = r;
         keep(markOf(s));
       }

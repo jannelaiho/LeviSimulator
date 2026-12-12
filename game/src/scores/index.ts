@@ -95,8 +95,8 @@ export class Scores {
   private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
-  /** one more page on the phone app's home screen, set by a feature (the ghost picker) */
-  extra: PhoneExtra | null = null;
+  /** more pages on the phone app's home screen, added and removed by features (the ghost picker, race results) */
+  readonly extras: PhoneExtra[] = [];
   /** what the ghost races (src/ghost) need: signed requests to this server and who is playing */
   readonly link = {
     call: <T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}) => this.api<T>(method, path, body, q),
@@ -122,7 +122,7 @@ export class Scores {
       summary: (force) => this.summary(force),
       board: (id, p) => this.board(id, p),
       news: (s) => this.news(s),
-      extra: () => this.extra,
+      extras: () => this.extras,
     });
     if (location.search.includes("debug")) Object.assign(window, { __leviScores: this });
   }

@@ -29,7 +29,7 @@ export const BLACKOUT_DREAM_ENABLED: boolean = true;
 export const CABINS_ENABLED: boolean = true;
 
 /** Invite other players into your cabin: each key holder has a room of their own, laid out with their decorations (src/cabins). */
-export const CABIN_GUESTS_ENABLED: boolean = false;
+export const CABIN_GUESTS_ENABLED: boolean = true;
 
 /** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
 export const CLOUD_SAVE_ENABLED: boolean = true;

@@ -209,7 +209,8 @@ export default defineFeature(
           // the venue's own door would win E on its doorstep (a faced door gets a bonus); the hand-over comes first
           blocks: true,
           label: (s) => (atDoor(s) && from ? from.handLabel : null),
-          at: (s) => (atDoor(s) && run ? { x: run.x, z: run.z } : null),
+          // the whole doorstep is the target, so a passer-by at the door (talk, pickpocket) does not take E from it
+          at: (s) => (atDoor(s) && run ? { x: run.x, z: run.z, r: DOOR_REACH - 1 } : null),
           run: (s) => (atDoor(s) ? deliver(s) : false),
         }),
       );

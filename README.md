@@ -31,26 +31,17 @@ Open the game menu in the game to see the controls (**H** on desktop).
 
 ## Run locally
 
-You need Node.js 26 LTS, as declared in [`.nvmrc`](.nvmrc).
+You need Node.js 26 LTS, as declared in [`.nvmrc`](.nvmrc). One script does the rest:
 
 ```sh
-cd game
-npm ci
-npm run dev
+./start-local-env.sh
 ```
 
-Open `http://localhost:5173`. This Vite server supports single-player development and hot reload. It does not
-start the Cloudflare Worker, so multiplayer and the feed will not connect.
-
-For the complete local stack, build the game and run Wrangler:
-
-```sh
-cd game
-npm run build
-npx wrangler dev --port 8787 --ip 127.0.0.1
-```
-
-Open `http://localhost:8787` for multiplayer, rooms, scores and Frostagram.
+It checks Node, runs `npm ci` when dependencies are missing or stale, starts the Worker (`wrangler dev`, no
+credentials needed) and the hot-reloading Vite client with an `/api` proxy, and prints the URL
+(`http://localhost:5173`; multiplayer, rooms, scores and Frostagram work). Ctrl-C stops both.
+`./start-local-env.sh --built` serves one frozen production build from the Worker alone on
+`http://localhost:8787`; `--client-port`, `--worker-port` and `--no-install` are the other options.
 
 ## Development
 

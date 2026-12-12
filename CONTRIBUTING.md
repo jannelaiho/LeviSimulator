@@ -122,7 +122,7 @@ secret: a classic token with the `project` scope, and while the repository is pr
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.
 12. After adding or moving a slope webcam (`game/src/webcams/cams.ts`), render the link-preview stills in
-    `game/public/webcams/` again: serve a fresh build with `npx wrangler dev --port 8787` and run
+    `game/public/webcams/` again: serve a fresh build with `./start-local-env.sh --built` and run
     `npm run webcam-stills -- http://127.0.0.1:8787` from `game/`.
 
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run

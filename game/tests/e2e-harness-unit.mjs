@@ -26,6 +26,17 @@ const has = (r, re) => r.lines.some((l) => re.test(l));
 const pass = fake("pass", `check(true, "fine");\nawait finish();`);
 ok(pass.rc === 0 && has(pass, /^ALL OK$/), `a test whose checks hold exits 0 with ALL OK (rc ${pass.rc})`);
 
+const q = fake(
+  "query",
+  `import { debugQuery, neutralQuery } from ${JSON.stringify(lib)};
+for (const x of ["date=2027-02-20T12:00", "&date=2027-02-20T12:00", "?date=2027-02-20T12:00"]) console.log("Q", debugQuery(x), "|", neutralQuery(debugQuery(x)));
+console.log("Q", debugQuery(""), "|", neutralQuery(""));`,
+);
+ok(
+  has(q, /^Q &date=2027-02-20T12:00 \| &wx=calm$/) && !has(q, /date.*season=off/) && has(q, /^Q  \| &season=off&wx=calm$/),
+  "a date= in a boot query, with or without its leading & or ?, keeps the season on",
+);
+
 const assert = fake("assert", `check(false, "wrong");\nawait finish();`);
 ok(assert.rc === 1 && has(assert, /^FAIL wrong$/) && has(assert, /^SOME FAILED$/), `a failed check exits 1 (rc ${assert.rc})`);
 

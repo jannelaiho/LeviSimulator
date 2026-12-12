@@ -16,6 +16,11 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
   or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
+  Keep one path per line in its lists (`ignore` included), so branches that each add a file add separate lines
+  and rebase without a conflict; never extend another entry's regular expression.
+- **A new job in `run.sh`** goes where its measured time puts it in the longest-first list (the seconds in its
+  `times.txt` line), never just at the end: lines appended after the same last job make parallel branches conflict.
+  A change to `run.sh` that only adds job lines runs just those jobs; any other edit to it runs the full suite.
 - **A change with no game code runs no browser test.** `test:affected` answers `NONE` for documents, rules,
   workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
   changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
@@ -67,7 +72,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
   never another checkout's `dist`.
 - Prove logic with a unit test where that shows the same thing.
 
-**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Start `test:pr` in the background, wait on its log marker with a time limit, and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
+**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Run `test:pr` in the foreground with the longest shell timeout (600000 ms in a cloud session), its output in a log, and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. If the shell call times out before the run ends, block on the log in the foreground again, for example `timeout 590 sh -c 'until grep -q "^test:pr: \(PASSED\|.*FAILED\)" /tmp/test-pr.log; do sleep 15; done'`, as often as it takes. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
 
 **Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
 with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and

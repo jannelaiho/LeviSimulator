@@ -86,7 +86,7 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || fail "--relation requires closes or related"
       relation=$2; shift 2 ;;
     -h|--help) usage; exit 0 ;;
-    *) fail "unknown option: $1 (tools/update-pr.sh is now part of this script; see --help)" ;;
+    *) fail "unknown option: $1" ;;
   esac
 done
 

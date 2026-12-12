@@ -304,7 +304,7 @@ the matching and that every entry names a test in `run.sh`.
   per 30 s per player (feed key) and, in production, one per 10 s per IP address. Every local test player has the same
   address, so the worker for the suite is started with `--var FEED_DEBUG:1`, which lifts the per-network limits
   (`worker/feedLimits.ts`); the per-player ones stay.
-- End with `await finish(browser)`, add the test to the job list in `run.sh` and give it an entry in `covers.json`.
+- End with `await finish(browser)`, add the test to the job list in `run.sh` where its measured time puts it (longest first, never just appended at the end, which makes parallel branches conflict) and give it an entry in `covers.json`.
 - Let exceptions through. `lib.mjs` turns an uncaught throw or an unhandled rejection into a `FAIL exception:` line
   with the stack, screenshots the pages still open, closes the browser and exits 1. A test that wraps its body in a
   top-level `try` hands the exception over with `catch (e) { await exception(e); }`; a bare `try { … } finally {

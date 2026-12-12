@@ -142,7 +142,7 @@ coordinates, ground height, controls, debug handles, how features register) and
 
 Run `npm run test:pr` from `game/` before opening a pull request. It takes about 10 minutes, longer than a
 foreground shell allows: run it in the background (redirect to a log) and wait for the completion notice; it ends with
-a `test:pr: PASSED` line or a failure. Format only with `npm run format` (Biome), never Prettier. It runs T0 (`npm run format`, `npm run check`,
+a `test:pr: PASSED` line or a failure. A test run is never left running when your turn ends (the session may stop it) and runs never overlap: wait for the whole run before replying or starting another. Format only with `npm run format` (Biome), never Prettier. It runs T0 (`npm run format`, `npm run check`,
 `npx tsc --noEmit -p .`, `npx tsc -p worker --noEmit`, `npm run build`, `npm run test:unit` in `game/`), then the
 affected E2E tests plus smoke (`tools/run-e2e.sh --affected`; `npm run test:affected` prints the pick). A change
 with no game code (docs, rules, contributor scripts) runs no E2E test, and when it also leaves `game/` and the scripts

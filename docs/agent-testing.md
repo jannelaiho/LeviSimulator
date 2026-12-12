@@ -67,6 +67,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
   never another checkout's `dist`.
 - Prove logic with a unit test where that shows the same thing.
 
+**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Start `test:pr` in the background, wait on its log marker with a time limit, and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
+
 **Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
 with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and
 it waits forever.

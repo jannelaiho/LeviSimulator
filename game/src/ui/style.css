@@ -49,7 +49,7 @@
   --plate: #cbdae4;
   --plate-solid: #dfe9ef;
   --paper: #1b2f6b;
-  --muted: #4f6590;
+  --muted: #425786;
   --rule: rgba(27, 47, 107, 0.2);
   --frost: rgba(27, 47, 107, 0.08);
   --sign: #d7263d;
@@ -193,7 +193,7 @@ kbd,
   right: 16px;
   padding: 7px 14px 5px;
   text-align: right;
-  background: var(--red);
+  background: #b81d33;
   color: #e9f0f4;
   box-shadow: 3px 3px 0 var(--blue);
   transition: opacity 0.4s;
@@ -225,7 +225,6 @@ kbd,
 .hud-fun {
   font: 600 12px / 1 var(--f-display);
   margin-top: 4px;
-  opacity: 0.75;
 }
 .hud-items {
   font-size: 12px;
@@ -517,13 +516,12 @@ html.touch .ui .toast {
   width: 100%;
   height: clamp(110px, 26vh, 220px);
 }
+/* the sun is drawn first so it rises from behind the ridge; overprinting red on blue read as a black disc */
 .poster-art .sun {
   fill: var(--red);
-  mix-blend-mode: multiply;
 }
 .poster-art .fell {
   fill: var(--blue);
-  mix-blend-mode: multiply;
 }
 .poster-art .trees {
   fill: var(--spruce);
@@ -577,11 +575,16 @@ html.touch .ui .toast {
   position: absolute;
   right: 24px;
   bottom: 16px;
+  /* starts right of the poster so it never covers it, and sits on its own plate to stay readable over snow */
+  left: calc(max(72px, 6vw) + min(540px, 46vw) + 24px);
+  margin-left: auto;
+  width: fit-content;
   max-width: 420px;
+  padding: 6px 10px;
   font: 400 11px / 1.45 var(--f-body);
-  color: rgba(233, 240, 244, 0.85);
+  color: #e9f0f4;
+  background: rgba(14, 26, 61, 0.72);
   text-align: right;
-  text-shadow: 0 1px 2px rgba(14, 26, 61, 0.9);
 }
 .loading {
   flex-direction: column;
@@ -782,6 +785,6 @@ html.touch .ui .toast {
     font-size: clamp(40px, 13vh, 72px);
   }
   .title .fine {
-    display: none;
+    bottom: 8px;
   }
 }

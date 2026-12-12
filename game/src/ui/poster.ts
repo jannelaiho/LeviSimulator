@@ -9,6 +9,6 @@ export const SKYLINE =
 /** The picture as inline SVG, 520 x 300, cropped to its box from the bottom. */
 export const posterArt = (cls: string): string =>
   `<svg class="${cls}" aria-hidden="true" viewBox="0 50 520 250" preserveAspectRatio="xMidYMax slice">` +
-  `<circle class="sun" cx="384" cy="192" r="48"/>` +
+  `<circle class="sun" cx="470" cy="168" r="44"/>` +
   `<polygon class="fell" transform="translate(0 92) scale(.52 1.3)" points="${SKYLINE} 1000,160 0,160"/>` +
   `<g class="trees"><polygon points="24,300 42,232 60,300"/><polygon points="62,300 80,232 98,300"/><polygon points="108,300 126,232 144,300"/><polygon points="408,300 426,232 444,300"/><polygon points="452,300 470,232 488,300"/><polygon points="490,300 508,232 526,300"/></g></svg>`;

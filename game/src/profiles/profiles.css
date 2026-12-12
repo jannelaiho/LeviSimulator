@@ -530,7 +530,7 @@
   height: 130px;
   box-sizing: border-box;
   resize: vertical;
-  background: #0b0f13;
+  background: var(--plate);
   color: var(--paper);
   border: 1px solid var(--rule);
   font:

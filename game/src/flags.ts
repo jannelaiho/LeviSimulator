@@ -38,4 +38,4 @@ export const ODD_JOBS_ENABLED: boolean = true;
 export const RACES_ENABLED: boolean = true;
 
 /** Show the same road traffic (cars, taxis, buses, plows, snowmobiles) to every player in a room (src/trafficshare). */
-export const TRAFFIC_SHARE_ENABLED: boolean = false;
+export const TRAFFIC_SHARE_ENABLED: boolean = true;

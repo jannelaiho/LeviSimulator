@@ -9,6 +9,8 @@ import { defineFeature } from "../features/context";
 import { LOCAL_LEGEND_ENABLED } from "../flags";
 import { ARC_STEPS } from "../legend/arcs";
 import { legendOf, stepOf } from "../legend/state";
+import { addSettingToggle } from "../ui/audioSettings";
+import { prefs, setPrefs } from "../ui/prefs";
 import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
 import { CutscenePlayer } from "./player";
@@ -91,6 +93,8 @@ export default defineFeature(
       const storyDone = story?.done;
       if (story) {
         story.greet = (s, giver, open) => {
+          // Off skips the scene without marking it seen, so switching it back on plays it at the next talk.
+          if (!prefs.cutscenes) return false;
           const sc = due(s, giver);
           return !!sc && start(s, sc, false, open);
         };
@@ -99,9 +103,15 @@ export default defineFeature(
         story.done = (s, def) => {
           const words = done(s, def);
           const finale = sceneFor(def.giver, "finale");
-          return words && finale && due(s, def.giver) === finale ? `${words} ${GIVERS[def.giver].name} wants a word.` : words;
+          return words && finale && prefs.cutscenes && due(s, def.giver) === finale ? `${words} ${GIVERS[def.giver].name} wants a word.` : words;
         };
       }
+
+      addSettingToggle(
+        "Story cutscenes",
+        () => prefs.cutscenes,
+        (on) => setPrefs({ cutscenes: on }),
+      );
 
       // The player stands still while a scene runs, whatever keys were already held.
       ctx.onTick("beforeStep", (t) => {
@@ -146,6 +156,8 @@ export default defineFeature(
           return !!sc && start(ctx.state(), sc, true);
         },
         skip: () => player.stop("skip"),
+        /** the settings switch, for tests */
+        setEnabled: (on: boolean) => setPrefs({ cutscenes: on }),
         playing: () => player.playing?.id ?? null,
         time: () => player.time,
         due: (giver: GiverId) => due(ctx.state(), giver)?.id ?? null,

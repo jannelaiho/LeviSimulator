@@ -208,6 +208,49 @@ try {
   check(!!(await skipScene()), "the replay skips like any scene");
   await P.evaluate(() => document.getElementById("replay-test")?.remove());
 
+  // Teemu's and Sanna's arcs: finales open for a Regular, the new finale quests can be taken, and the settings switch
+  // keeps a first meeting from playing until it is switched back on
+  await P.evaluate(() => {
+    for (const id of ["lonkero", "carpool", "ski_pole", "selfie"]) window.__levi.legend.finish(id);
+  });
+  for (const [giver, finale, quest] of [
+    ["teemu", "ask:sauna_night", "sauna_night"],
+    ["reception", "ask:hotel_inspection", "hotel_inspection"],
+  ]) {
+    const stand = async () => {
+      const g = await P.evaluate((id) => window.__leviQuests.giverAt(id), giver);
+      await P.evaluate((g) => {
+        const L = window.__levi,
+          yaw = Math.atan2(2, 0.5);
+        L.commands.push({ type: "teleport", x: g.x + 2, z: g.z + 0.5, yaw });
+        L.rig.yaw = yaw;
+      }, g);
+      await until(P, (g) => Math.hypot(window.__levi.state.player.x - g.x - 2, window.__levi.state.player.z - g.z - 0.5) < 0.5, g, 10000);
+      await sleep(800);
+    };
+    check((await P.evaluate((g) => window.__levi.cutscene.due(g), giver)) === `${giver}_meet`, `${giver}'s first meeting is due`);
+    await P.evaluate(() => window.__levi.cutscene.setEnabled(false));
+    await stand();
+    await P.keyboard.press("KeyE");
+    const wheel = await until(P, (f) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(f) && window.__levi.choice.info, finale, 5000);
+    check(!!wheel && (await playing()) === null, `with cutscenes off ${giver}'s wheel opens at once: ${JSON.stringify(wheel?.ids)}`);
+    check(!(await P.evaluate((g) => (window.__levi.state.legend.seen ?? []).includes(`${g}_meet`), giver)), "a skipped meeting is not marked seen");
+    await closeWheel();
+    await P.evaluate(() => window.__levi.cutscene.setEnabled(true));
+    await P.keyboard.press("KeyE");
+    check(await until(P, (g) => window.__levi.cutscene.playing() === `${g}_meet`, giver, 3000), `switched back on, ${giver}'s first meeting plays`);
+    check(!!(await skipScene()), "and skips with a key");
+    const offered = await until(P, (f) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(f), finale, 5000);
+    check(!!offered, `${giver} offers ${quest}`);
+    await closeWheel();
+    await P.evaluate((q) => window.__levi.legend.finish(q), quest);
+    check((await P.evaluate((g) => window.__levi.legend.state().steps[g], giver)) === 3, `${quest} finishes ${giver}'s arc`);
+  }
+  check(
+    await P.evaluate(() => ["legend_mokki_hat", "legend_concierge_scarf"].every((id) => window.__levi.state.prog?.unlocked?.includes(id))),
+    "both new favours are in the wardrobe",
+  );
+
   checkNoErrors("legend", P);
 } catch (e) {
   await exception(e);

@@ -14,6 +14,8 @@ export interface Prefs {
   holdToggle: boolean;
   spawnNear: boolean;
   spawnWho: string;
+  /** story cutscenes play when talking to a quest giver; off skips them (Locals replay still works) */
+  cutscenes: boolean;
 }
 
 const KEY = "levi.prefs";
@@ -29,6 +31,7 @@ const DEFAULTS: Prefs = {
   holdToggle: false,
   spawnNear: false,
   spawnWho: "",
+  cutscenes: true,
 };
 const subs: ((p: Prefs) => void)[] = [];
 

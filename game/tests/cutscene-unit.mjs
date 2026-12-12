@@ -41,7 +41,7 @@ const ok = (c, m) => {
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 // the scenes
-ok(C.SCENES.length === 4, "four scenes ship");
+ok(C.SCENES.length === 8, "eight scenes ship");
 ok(new Set(C.SCENES.map((s) => s.id)).size === C.SCENES.length, "scene ids are unique");
 for (const sc of C.SCENES) {
   const p = C.problems(sc);
@@ -56,7 +56,8 @@ for (const sc of C.SCENES) {
   );
   ok(new Set((sc.cast ?? []).map((c) => c.key)).size === (sc.cast ?? []).length, `${sc.id} cast keys are unique`);
 }
-for (const g of ["bartender", "instructor"]) for (const k of ["meet", "finale"]) ok(C.SCENE_BY_ID.has(`${g}_${k}`), `${g} has a ${k} scene`);
+for (const g of ["bartender", "instructor", "teemu", "reception"])
+  for (const k of ["meet", "finale"]) ok(C.SCENE_BY_ID.has(`${g}_${k}`), `${g} has a ${k} scene`);
 
 // the timeline
 const sc = { id: "t", giver: "bartender", kind: "meet", shots: [{ s: 2 }, { s: 3 }] };

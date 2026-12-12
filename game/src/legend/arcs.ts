@@ -75,6 +75,46 @@ export const ARCS: readonly Arc[] = [
     favour: { kind: "wardrobe", id: "legend_ski_school", label: "Ski school jacket" },
     after: '"Twelve new pupils this week. The DJ school is doing yoga now. Wear the jacket. You earned it, mostly."',
   },
+  {
+    giver: "teemu",
+    problem: "Has promised his friends a sauna night and the sauna has not been warm once.",
+    steps: [
+      {
+        quests: ["lonkero"],
+        line: '"The sauna is almost warm. For a sauna night I need the basics first. A lonkero, cold, to go."',
+      },
+      {
+        quests: ["avanto", "carpool"],
+        line: '"A real sauna night has an avanto in it. Dip in the ice hole, or bring friends and arrive in one car."',
+      },
+      {
+        quests: ["sauna_night"],
+        line: '"Sauna night is tonight. Eleven guests and one sauna. I need someone who stays calm. You are the calmest person I know."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_mokki_hat", label: "Mökki host sauna hat" },
+    after: '"The sauna was warm for four whole minutes. A record. Take the hat, it is the host\'s. It smells of smoke. Good smoke."',
+  },
+  {
+    giver: "reception",
+    problem: "A hotel inspector is coming and the village is the hotel's only selling point.",
+    steps: [
+      {
+        quests: ["ski_pole"],
+        line: '"A guest review website is sending an inspector. Everything has to work, starting with the lost property shelf."',
+      },
+      {
+        quests: ["selfie", "lost_boot"],
+        line: '"Show me you can handle guests. Fetch a celebrity selfie for the wall, or return the one-booted man his boot."',
+      },
+      {
+        quests: ["hotel_inspection"],
+        line: '"The inspector is here and wants to see the village, not the hotel. Show them the good parts. Skip the one with the goat."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_concierge_scarf", label: "Concierge scarf" },
+    after: '"Five stars. They wrote that the village has a guide who tips the hat. Wear the scarf. You are the front desk now."',
+  },
 ];
 
 export const ARC_BY_GIVER: ReadonlyMap<GiverId, Arc> = new Map(ARCS.map((a) => [a.giver, a]));

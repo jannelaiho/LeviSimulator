@@ -462,7 +462,8 @@ export class ActionKeys {
   }
 
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
-    if (this.latched && this.held?.key === key) {
+    // a hold that ended by itself (a stage finished, the item changed) no longer needs this press to end it
+    if (this.latched && this.held?.key === key && this.held.a.latches?.(s)) {
       this.cancel(s);
       return true;
     }

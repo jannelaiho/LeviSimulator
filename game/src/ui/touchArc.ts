@@ -39,10 +39,11 @@ ${ON} .tc-c{right:calc(${C1} + 12px*var(--u));bottom:${R2};width:calc(54px*var(-
   border-radius:50%;font-size:11px!important;line-height:1.05;white-space:normal;text-align:center}
 ${ON} :is(.tc-f,.tc-g){right:${C3};bottom:calc(${R1} + 8px*var(--u));width:calc(56px*var(--u));height:calc(56px*var(--u))!important;border-radius:50%}
 ${ON} .tc-emo{display:none!important}
-/* a fight: KICK takes the context spot, GUARD the free top-left spot, HIT stays bottom-left */
+/* a fight, on foot or on skis: KICK takes the context spot, GUARD the free top-left spot, HIT stays bottom-left */
 ${ON}.tc-combat .b.x3.kick{right:calc(${C1} + 12px*var(--u));bottom:${R2};width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%}
 ${ON}.tc-combat .b.x3.grd{right:${C3};bottom:${R2};width:calc(56px*var(--u));height:calc(56px*var(--u))!important;border-radius:50%}
-${ON}.tc-combat .tc-c{display:none!important}
+/* the skis button moves one column out so a fight does not take away the way to put them on or off */
+${ON}.tc-combat .tc-c{right:calc(16px + 244px*var(--u));bottom:${R2};width:calc(54px*var(--u));height:calc(54px*var(--u))!important}
 /* Menu: round, top-right beside the phone button (placePhone sets its right); the items drop down as a list */
 .tc.arc .tc-top{left:auto;right:128px;top:6px;transform:none;flex-direction:column;align-items:flex-end;gap:6px}
 .tc.arc .tc-top .b.tc-menu{width:48px;height:48px;min-width:0;padding:0;border-radius:50%;font-size:22px}

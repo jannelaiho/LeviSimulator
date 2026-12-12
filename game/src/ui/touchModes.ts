@@ -140,7 +140,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
-.tc[data-m=foot].tc-combat .x3.ft{display:flex}
+.tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
 .tc[data-m=foot].tc-combat .b.x3.kick{right:16px;bottom:calc(92px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:16px}
 .tc[data-m=foot].tc-combat .b.x3.grd{right:calc(90px*var(--u));bottom:calc(96px*var(--u));width:calc(66px*var(--u));height:calc(58px*var(--u))!important;border-radius:16px;font-size:11px}
 .tc[data-m=foot].tc-combat .tc-f{right:calc(168px*var(--u));bottom:calc(96px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:16px}
@@ -436,7 +436,7 @@ export class TouchModes {
       this.h.restick();
     }
     this.el.dataset.m = m;
-    const fighting = m === "foot" && !!c.fighting;
+    const fighting = (m === "foot" || m === "ski") && !!c.fighting;
     this.el.classList.toggle("tc-combat", fighting);
     // The E action changes as the player drives. Only an exit/bail-out prompt is visually demoted;
     // any other current vehicle action stays easy to discover without competing with the pedals.

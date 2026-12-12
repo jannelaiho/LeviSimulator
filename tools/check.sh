@@ -23,11 +23,19 @@ cd "$root/game"
 
 if [ "$only" != tests ]; then
   npm run format
-  npm run check
   if [ "$game" = true ]; then
-    npx tsc --noEmit -p .
-    npx tsc -p worker --noEmit
-    npm run build
+    # The checks only read the files, so they run side by side. The build is `vite build` alone: the client type-check
+    # is its own job here, and `npm run build` would run it a second time.
+    pids=
+    npm run check & pids="$pids $!"
+    npx tsc --noEmit -p . & pids="$pids $!"
+    npx tsc -p worker --noEmit & pids="$pids $!"
+    npx vite build & pids="$pids $!"
+    failed=false
+    for pid in $pids; do wait "$pid" || failed=true; done
+    [ "$failed" = false ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
+  else
+    npm run check
   fi
 fi
 [ "$only" != build ] || exit 0

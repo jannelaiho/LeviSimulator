@@ -5,6 +5,7 @@ Outputs: game/public/world/{meta.json, height.bin, terrain.jpg, forest.png, feat
 Format : see game/src/types.ts
 """
 import json
+import subprocess
 import math
 import pathlib
 import random
@@ -507,6 +508,8 @@ def main():
     from augment_features import augment  # (audit) piste ref/lit, street names, lift refs, bus stops (keyed by id)
     feats = augment(feats)
     (OUT / "features.json").write_text(json.dumps(feats, ensure_ascii=False, separators=(",", ":")))
+    # the worker ships only this short piste id list, cut from the file above
+    subprocess.run(["node", str(OUT.parent.parent / "tools" / "ghost-pistes.mjs")], check=True)
     meta = {"size": SIZE, "heightGrid": GRID, "heightMin": round(hmin, 2), "heightMax": round(hmax, 2),
             "heightFile": "height.bin", "terrainTexture": "terrain.jpg", "forestMask": "forest.png",
             "attribution": ["Elevation model and orthophoto © National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0",

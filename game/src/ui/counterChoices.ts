@@ -23,6 +23,7 @@ export const COUNTER_GROUPS: readonly ChoiceGroup[] = [
   { id: "shop", label: "Smokes & odds" },
   { id: "skis", label: "Skis & passes" },
   { id: "keep", label: "Gear to keep" },
+  { id: "cabin", label: "Cabin" },
   { id: "party", label: "Party" },
   { id: "work", label: "Work & deals" },
   { id: "hunt", label: "Hunting" },

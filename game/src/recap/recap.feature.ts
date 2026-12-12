@@ -4,7 +4,7 @@
  * and is also one tap away in the settings panel for the day so far. Nothing leaves the browser: the day's starting
  * counters are kept in localStorage and compared with the live ones.
  */
-import { defineFeature } from "../features/context";
+import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
 import { closeAudioSettings } from "../ui/audioSettings";
@@ -12,7 +12,11 @@ import { cleanMark, recapOf, renderRecap, worthShowing, type DayMark, type Recap
 
 declare module "../features/context" {
   interface Handles {
-    recap: { show: (r?: Recap) => void };
+    recap: {
+      show: (r?: Recap) => void;
+      /** set by a feature that has places to sleep of the player's own: names the one the player is in bed at */
+      sleptAt: ((s: SimState) => string | null) | null;
+    };
   }
 }
 
@@ -133,6 +137,10 @@ export default defineFeature("recap", {
       panel.prepend(b);
     }
 
+    const handle: Handles["recap"] = {
+      show: (r?: Recap) => show(r ?? { day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }, "Day recap", false),
+      sleptAt: null,
+    };
     // test and debug sessions jump the clock across days all the time: only a test that asks (?recaptest) gets the card
     const recapTest = /[?&]recaptest\b/.test(location.search);
     let pending: Recap | null = null;
@@ -151,6 +159,8 @@ export default defineFeature("recap", {
       else if (d > mark.day) {
         // a gap of more than one day (the save was away) is not one day's recap
         const r = recapOf(mark, markOf(s));
+        const home = r ? handle.sleptAt?.(s) : null;
+        if (r && home) r.home = home;
         if (r && worthShowing(r) && (!ctx.debugOn || recapTest)) pending = r;
         keep(markOf(s));
       }
@@ -161,6 +171,6 @@ export default defineFeature("recap", {
     });
     ctx.debug("recap", { show: (r?: Recap) => show(r ?? { day: 1, skiedM: 4200, drinks: 3, crashes: 1, money: 45 }, "Day 1", false), hide });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));
-    return { show: (r?: Recap) => show(r ?? { day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }, "Day recap", false) };
+    return handle;
   },
 });

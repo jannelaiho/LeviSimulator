@@ -43,4 +43,13 @@ check(closer({ day: 1, skiedM: 0, drinks: 4, crashes: 0, money: 0 }) !== "", "a 
 check(renderRecap({ day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }, "Day 1").includes("Nothing to report"), "an empty day says so");
 check(renderRecap({ day: 1, skiedM: 3000, drinks: 0, crashes: 0, money: 0 }, "Day 1").includes('data-a="close"'), "the card has a close button");
 
+const slept = { day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0, home: "Kelo cabin" };
+check(worthShowing(slept), "a night in your own cabin is worth a card even on a quiet day");
+check(
+  rows(slept).some((x) => x.value === "Kelo cabin" && x.label === "slept at"),
+  "the card says which cabin the night was spent in",
+);
+check(closer(slept) !== "", "a night in the cabin gets a closing line");
+check(!rows({ day: 1, skiedM: 0, drinks: 0, crashes: 0, money: 0 }).some((x) => x.label === "slept at"), "no cabin row without a cabin night");
+
 if (failures) process.exit(1);

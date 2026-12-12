@@ -116,6 +116,7 @@ sledhill-mp    low  sledhill-mp.mjs
 reconnect      low  reconnect.mjs
 shotski        low  shotski.mjs
 shop           low  shop.mjs
+cabins         low  cabins.mjs
 flow           full flow.mjs
 loading        full loading.mjs
 wxseason       low  weather-season.mjs

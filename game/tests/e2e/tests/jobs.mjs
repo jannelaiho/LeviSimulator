@@ -2,13 +2,12 @@
 // venue with the waypoint arrow on it, E at that venue's door hands it over and pays with a tip, and the venue's own
 // door takes E again afterwards.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, skipFlagOff, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, worldTo } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page, { query: "&lowgfx=1" });
-if (!(await page.evaluate(() => !!window.__levi.jobs))) await skipFlagOff(browser, "odd_jobs");
 await worldTo(page, 13 * 60);
 
 // one E tap as a single key event pair: a slow software frame can turn a held press into Hold E

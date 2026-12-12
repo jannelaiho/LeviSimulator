@@ -116,7 +116,7 @@ r = pick(["game/tests/e2e/tests/shop.mjs"]);
 ok(r.tests.has("shop"), "a changed test script picks its job");
 r = pick(["game/tests/e2e/helpers/skis.mjs"], { scripts: { race: 'import { x } from "../helpers/skis.mjs";', sanity: "" } });
 ok(r.tests.has("race") && !r.tests.has("shop"), "a changed helper picks the tests that import it");
-r = pick(["game/src/flags.ts"], { flags: ["races"] });
+r = affected(["game/src/flags.ts"], { ...map, flags: { sample_flag: ["race"] } }, { flags: ["sample_flag"] });
 ok(
   ["race", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
   `turning on a flag picks that feature's tests, not the full suite (${names(r)})`,

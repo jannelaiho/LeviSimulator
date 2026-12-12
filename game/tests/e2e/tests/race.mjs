@@ -2,13 +2,12 @@
 // the 3-2-1, both ski down, and both see the same standings. The ghost readout stays away during the race. Then the same
 // two race snowmobiles along a snowmobile track, led by the checkpoint arrow.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const fresh = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   const [A, B] = await Promise.all([boot(await fresh(), { online: true }), boot(await fresh(), { online: true })]);
-  if (!(await A.evaluate(() => !!window.__levi.race))) await skipFlagOff(browser, "races");
   check(await until(A, () => window.__leviNet.remotes.map.size > 0, null, 30000), "the two players see each other online");
   check(await until(B, () => window.__leviNet.remotes.map.size > 0, null, 30000), "both ways");
 

@@ -228,7 +228,7 @@
     },
     "today": {
       "script": "today.mjs",
-      "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
+      "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/guide/guide.feature.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
     },
     "game-menu": {
       "script": "game-menu.mjs",
@@ -269,7 +269,14 @@
     },
     "meetup": {
       "script": "meetup.mjs",
-      "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts", "game/src/player/phoneTaxi.ts"]
+      "covers": [
+        "game/src/social/meetup.ts",
+        "game/src/social/meetup.feature.ts",
+        "game/src/sim/vehicle.ts",
+        "game/src/player/phone.ts",
+        "game/src/voice/mutes.ts",
+        "game/src/player/phoneTaxi.ts"
+      ]
     },
     "reconnect": {
       "script": "reconnect.mjs",
@@ -566,6 +573,7 @@
         "game/src/sim/commands.ts",
         "game/src/player/builtinActions.ts",
         "game/src/guide/index.ts",
+        "game/src/guide/guide.feature.ts",
         "game/src/tours/index.ts",
         "game/src/tours/tours.feature.ts",
         "game/src/season/mount.ts",

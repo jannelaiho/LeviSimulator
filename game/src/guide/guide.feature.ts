@@ -1,0 +1,63 @@
+/**
+ * The side guide and the "what next" hints (src/guide): the phone's guide app, the map's points of interest and the
+ * hint line for a new player. Published as "guide" for the title screen and the prompt line.
+ */
+import { defineFeature } from "../features/context";
+import { MEET_ID } from "../interiors/meetroom";
+import { Guide } from "./index";
+
+export default defineFeature("guide", {
+  after: ["events", "phone", "net", "interiors", "scores", "profiles", "tours", "minigames", "snowball", "season", "maps"],
+  mount(ctx) {
+    const events = ctx.get("events");
+    const phone = ctx.get("phone");
+    const net = ctx.get("net");
+    const interiors = ctx.get("interiors");
+    const tours = ctx.get("tours");
+    const minigames = ctx.get("minigames");
+    const snowball = ctx.get("snowball");
+    const season = ctx.get("season");
+    const scores = ctx.get("scores");
+    const profiles = ctx.get("profiles");
+    const guide = new Guide({
+      scene: ctx.scene,
+      world: ctx.world,
+      commands: ctx.commands,
+      getState: ctx.state,
+      places: events.places,
+      toast: (text, kind = "info") => ctx.toast(text, kind),
+      target: (t) => (events.guideTarget = t),
+      openGuide: (id) => phone.openAt("guide", id),
+      closePhone: () => phone.close(),
+      openApp: (a) => (a === "map" ? (phone.close(), ctx.ui.toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
+      online: () => net.client.isOnline,
+      tourStart: (id) => tours.startOf(id),
+      tourDesk: () => tours.desk ?? null,
+      ice: () => minigames.ice.hut,
+      molkky: () => minigames.molkky.site,
+      fightSpot: () => snowball.fight.spots[0] ?? null,
+      fireworks: () => {
+        const sp = season.standPos;
+        return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
+      },
+      meet: () => {
+        const d = interiors.interiorWorld(MEET_ID)?.door;
+        return d ? { x: d.x, z: d.z } : null;
+      },
+      ach: (id) => {
+        const ch = profiles.playing;
+        const achv = ctx.maybe("achievements");
+        return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
+      },
+      pb: (b) => {
+        const ch = profiles.playing;
+        return !!(ch && scores.store.of(ch.id).pb[b]);
+      },
+      live: (k) => !!events.rules.active(ctx.state().time, k as never),
+    });
+    phone.guideApp = guide.phoneApp();
+    ctx.get("maps").big.guidePois = () => guide.mapPois();
+    ctx.onFrame("afterVehicles", (f) => guide.update(f.dt, ctx.playing(), f.paused || ctx.ui.choice.isOpen || phone.isOpen));
+    return guide;
+  },
+});

@@ -92,13 +92,13 @@ const dreamer = (seed, venues) => {
   ok(M.chaseSpeed(0) === 3 && M.chaseSpeed(40) === 7 && M.chaseSpeed(400) === 7, "the thing speeds up from 3 to 7 m/s over 40 s, under a road sprint");
   const s = dreamer(3);
   const d = s.blackout.dream;
-  s.player.yaw = -Math.PI / 2; // facing +x, back to the thing
-  ok(!M.watched(s, d), "with the thing behind, it is not watched");
+  d.look = -Math.PI / 2; // camera facing +x, the thing behind
+  ok(!M.watched(s, d), "with the thing behind the camera, it is not watched");
   const r0 = d.rx;
   M.stepDream(s, 1);
   ok(Math.abs(d.rx - r0 - M.chaseSpeed(1)) < 1e-6, "unwatched it closes in at its speed");
-  s.player.yaw = Math.PI / 2; // facing -x, at the thing
-  ok(M.watched(s, d), "turned round, the player watches it");
+  d.look = Math.PI / 2; // camera turned to -x, at the thing
+  ok(M.watched(s, d), "with the camera turned round, the player watches it");
   const r1 = d.rx;
   M.stepDream(s, 1);
   ok(d.rx === r1, "watched, it holds still");
@@ -128,7 +128,7 @@ const runOut = (s, pre) => {
 {
   const s = dreamer(5);
   const end = runOut(s, (s) => {
-    s.player.yaw = -Math.PI / 2;
+    s.blackout.dream.look = -Math.PI / 2;
   });
   ok(end === "caught", "standing still with the back turned, the thing catches the player");
   ok(s.blackout.applied && s.events.some((e) => /antlers/.test(e.text)), "caught: the wake line says so");
@@ -137,7 +137,7 @@ const runOut = (s, pre) => {
 {
   const s = dreamer(5);
   const end = runOut(s, (s) => {
-    s.player.yaw = Math.PI / 2; // watching it the whole time
+    s.blackout.dream.look = Math.PI / 2; // watching it the whole time
   });
   ok(end === "time", `watching it, the dream runs out after ${M.DREAM_LEN} s`);
   ok(
@@ -156,8 +156,34 @@ const runOut = (s, pre) => {
   for (let i = 0; i < 30; i++) M.tickDream(s, input, world(), 1 / 30);
   ok(s.player.x !== x0 || s.player.z !== 0, "tickDream walks the player");
   ok(s.blackout.dream.t > 0.9, "tickDream advances the dream");
+  ok(s.blackout.dream.look === 0, "tickDream takes the camera's yaw as where the player looks");
+  s.player.mode = "crashed";
+  M.tickDream(s, input, world(), 1 / 30);
+  ok(s.blackout.dream.end === "caught", "a fall out of walking ends the dream instead of freezing it");
+  M.stepBlackout(s, world(), 0.05);
+  ok(s.blackout.applied && s.player.mode === "walk", "and the wake-up stands the player up again");
   const back = M.deserialize(M.serialize(s));
   ok(back && back.blackout === null, "a save never brings back a dream");
+}
+
+// the real entry: a drink blackout rolls the dream once, about half the time while walking, never while skiing
+{
+  let dreams = 0;
+  let skiDreams = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const s = fresh(seed);
+    s.blackout = { t: 0, applied: false };
+    M.stepBlackout(s, world(), M.BLACKOUT_FADE);
+    if (s.blackout.dream) dreams++;
+    else ok(s.blackout.dream === null && s.blackout.applied, `seed ${seed}: no dream, so the plain wake-up runs`);
+    const k = fresh(seed);
+    k.player.mode = "ski";
+    k.blackout = { t: 0, applied: false };
+    M.stepBlackout(k, world(), M.BLACKOUT_FADE);
+    if (k.blackout.dream) skiDreams++;
+  }
+  ok(dreams > 70 && dreams < 130, `about half the walking blackouts dream (${dreams} of 200)`);
+  ok(skiDreams === 0, "a blackout on skis never dreams");
 }
 
 if (bad) {

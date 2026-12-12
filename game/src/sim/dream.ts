@@ -25,6 +25,8 @@ export interface Dream {
   /** the thing in the fog */
   rx: number;
   rz: number;
+  /** the camera's yaw at the last step: the thing holds still while the player looks its way */
+  look: number;
   end: DreamEnd | null;
 }
 
@@ -45,10 +47,10 @@ const DOOR_OUT = 3;
 /** m/s the thing moves at while the player's back is turned: a walk at first, never quite a sprint on a road (7.8) */
 export const chaseSpeed = (t: number): number => 3 + 4 * Math.min(1, t / 40);
 
-/** The player faces the thing (within 90° either side): it holds still while watched. */
+/** The camera looks towards the thing (within 90° either side): it holds still while watched. */
 export function watched(s: SimState, d: Dream): boolean {
   const p = s.player;
-  return -Math.sin(p.yaw) * (d.rx - p.x) - Math.cos(p.yaw) * (d.rz - p.z) > 0;
+  return -Math.sin(d.look) * (d.rx - p.x) - Math.cos(d.look) * (d.rz - p.z) > 0;
 }
 
 export const dreaming = (s: SimState): boolean => !!s.blackout?.dream && !s.blackout.dream.end;
@@ -97,14 +99,18 @@ export function startDream(s: SimState, w: SimWorld): Dream {
   p.speed = 0;
   // a little clarity, so the dream walks rather than staggers
   s.stats.intox = Math.min(s.stats.intox, 60);
-  return { t: 0, lx, lz, home, rx: p.x - (dx / len) * BEHIND, rz: p.z - (dz / len) * BEHIND, end: null };
+  return { t: 0, lx, lz, home, rx: p.x - (dx / len) * BEHIND, rz: p.z - (dz / len) * BEHIND, look: p.yaw, end: null };
 }
 
 /** One fixed step of a running dream: the player walks, then the thing follows. */
 export function tickDream(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
-  if (!dreaming(s) || s.player.mode !== "walk") return;
-  stepWalk(s, inp, w, dt);
-  stepDream(s, dt);
+  const d = s.blackout?.dream;
+  if (!d || d.end) return;
+  d.look = inp.camYaw;
+  if (s.player.mode === "walk") stepWalk(s, inp, w, dt);
+  // a fall (a plough bank, a trip) leaves walk mode, and nothing steps a crash during a blackout: wake with a jolt
+  if (s.player.mode !== "walk") d.end = "caught";
+  else stepDream(s, dt);
 }
 
 /** The thing's move and the dream's end, after the player has walked. */

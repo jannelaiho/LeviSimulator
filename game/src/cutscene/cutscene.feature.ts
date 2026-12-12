@@ -103,7 +103,7 @@ export default defineFeature(
         story.done = (s, def) => {
           const words = done(s, def);
           const finale = sceneFor(def.giver, "finale");
-          return words && finale && due(s, def.giver) === finale ? `${words} ${GIVERS[def.giver].name} wants a word.` : words;
+          return words && finale && prefs.cutscenes && due(s, def.giver) === finale ? `${words} ${GIVERS[def.giver].name} wants a word.` : words;
         };
       }
 

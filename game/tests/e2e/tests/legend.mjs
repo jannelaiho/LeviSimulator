@@ -240,8 +240,8 @@ try {
     await P.keyboard.press("KeyE");
     check(await until(P, (g) => window.__levi.cutscene.playing() === `${g}_meet`, giver, 3000), `switched back on, ${giver}'s first meeting plays`);
     check(!!(await skipScene()), "and skips with a key");
-    await until(P, (f) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(f), finale, 5000);
-    check(true, `${giver} offers ${quest}`);
+    const offered = await until(P, (f) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(f), finale, 5000);
+    check(!!offered, `${giver} offers ${quest}`);
     await closeWheel();
     await P.evaluate((q) => window.__levi.legend.finish(q), quest);
     check((await P.evaluate((g) => window.__levi.legend.state().steps[g], giver)) === 3, `${quest} finishes ${giver}'s arc`);

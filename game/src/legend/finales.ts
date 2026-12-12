@@ -230,7 +230,7 @@ const saunaNight: QuestDef = {
         : { ...c.giver("teemu"), label: "Teemu's mökki", icon: "🧖" },
   onTurnIn(r, c) {
     if (c.s.carry) c.s.carry.hand = null;
-    return '"Cold, whole and unsipped. A host\'s lonkero!" Teemu opens the sauna door. The guests cheer. The sauna is, for once, hot.';
+    return '"A host\'s lonkero!" Teemu opens the sauna door. The guests cheer. The sauna is, for once, hot.';
   },
   done: "Sauna night is a success. Eleven guests, one sauna, nobody stuck to the benches.",
 };
@@ -238,6 +238,23 @@ const saunaNight: QuestDef = {
 /** What the inspector is shown: the summit café, the public sauna and a bar, one bit each in the run's k. */
 const SIGHTS = 3;
 const SIGHT_R = 14;
+
+/** In the venue, or outdoors within sight of it; a world without the place counts as seen. */
+function atPlace(c: QCtx, t: { x: number; z: number; id: string } | null): boolean {
+  if (!t) return true;
+  const p = c.s.player;
+  return inVenue(c.s, t.id) || (!c.s.interior && d2(p.x, p.z, t.x, t.z) < SIGHT_R);
+}
+
+function markSight(r: QuestRun, c: QCtx, i: number, seen: boolean): void {
+  if (!seen || r.k & (1 << i)) return;
+  r.k |= 1 << i;
+  r.n++;
+  c.toast(
+    r.n >= SIGHTS ? "The inspector has seen enough. Go and tell Sanna." : `The inspector writes something down (${r.n}/${SIGHTS}).`,
+    r.n >= SIGHTS ? "good" : "info",
+  );
+}
 
 const hotelInspection: QuestDef = {
   id: "hotel_inspection",
@@ -252,18 +269,11 @@ const hotelInspection: QuestDef = {
   blocked: (c) => (c.places.bars.length < 1 ? '"The village has no bars? The inspector will leave a review about that."' : null),
   tick(r, c) {
     if (r.step !== 0) return;
-    const p = c.s.player;
-    const at = (t: { x: number; z: number; id: string } | null) => !t || inVenue(c.s, t.id) || (!c.s.interior && d2(p.x, p.z, t.x, t.z) < SIGHT_R);
-    const sights = [c.places.summitCafe, c.places.sauna, c.places.bars[0] ?? null];
-    for (let i = 0; i < SIGHTS; i++) {
-      if (r.k & (1 << i) || !at(sights[i])) continue;
-      r.k |= 1 << i;
-      r.n++;
-      c.toast(
-        r.n >= SIGHTS ? "The inspector has seen enough. Go and tell Sanna." : `The inspector writes something down (${r.n}/${SIGHTS}).`,
-        r.n >= SIGHTS ? "good" : "info",
-      );
-    }
+    markSight(r, c, 0, atPlace(c, c.places.summitCafe));
+    markSight(r, c, 1, atPlace(c, c.places.sauna));
+    let bar = c.places.bars.length === 0;
+    for (const b of c.places.bars) bar ||= atPlace(c, b);
+    markSight(r, c, 2, bar);
     if (r.n >= SIGHTS) r.step = 1;
   },
   target: (r, c) => {

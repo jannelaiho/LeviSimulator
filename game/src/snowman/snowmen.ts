@@ -12,6 +12,8 @@
  *
  * Multiplayer (src/props/knockNet.ts): each finished ball is announced ([2, …]), so others see it grow; a knock is
  * [3, …], a melt [4, …]. Late joiners: every builder re-announces their standing snowmen when a new player appears.
+ * The room keeps them too (src/snowman/keep.ts): a joiner hears the stored ones, and when a builder leaves their
+ * finished snowmen stay as the room's (SNOW_ROOM_ID) until the weather melts them or someone knocks them flat.
  * The sim state here is plain data (Snowman), stepped at the fixed TICK from main.ts.
  */
 import * as THREE from "three";
@@ -25,9 +27,11 @@ import { toast } from "../sim/state";
 import { reportScore } from "../scores/report";
 import { audio } from "../audio";
 import { angOf, type KnockNet } from "../props/knockNet";
+import { SNOW_ROOM_ID } from "./keep";
 
 export interface Snowman {
   key: string;
+  /** 0 mine, SNOW_ROOM_ID the room's (its builder left, src/snowman/keep.ts), else the builder's player id */
   owner: number;
   sid: number;
   x: number;
@@ -88,7 +92,8 @@ export class Snowmen {
   private views = new Map<string, View>();
   private cur: Snowman | null = null;
   rolling = false;
-  private nextSid = 1;
+  /** random start: a builder back after a reload must not reuse an id the room still keeps for them */
+  private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
   private solidSig = "";
@@ -341,6 +346,15 @@ export class Snowmen {
     } else if (d[0] === 4 && d.length >= 2) {
       const c = this.list.find((m) => m.key === `${id}:${d[1]}`);
       if (c) this.drop(c, false);
+    } else if (d[0] === 6 && d.length >= 4 && id === SNOW_ROOM_ID) {
+      const key = d[1] === this.o.net?.selfId ? `me:${d[2]}` : `${d[1]}:${d[2]}`;
+      const c = this.list.find((m) => m.key === key);
+      if (!c) return;
+      if (d[3] <= 0) return this.drop(c, false);
+      this.killView(c.key);
+      c.key = `${SNOW_ROOM_ID}:${d[3]}`;
+      c.owner = SNOW_ROOM_ID;
+      c.sid = d[3];
     }
   }
 

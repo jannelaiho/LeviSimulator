@@ -16,6 +16,7 @@ import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
+import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
 import {
@@ -239,6 +240,10 @@ export class Room extends DurableObject<Env> {
   /** latest pose per knocked parked car (prop id -> [ms, ...WireParked]); resting ones persist */
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** built snowmen that outlive their builders (src/snowman/keep.ts) */
+  private snow = new SnowKeep();
+  private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private snowSweepT = 0;
   /** anonymous counters for the owner dashboard (worker/stats.ts); a no-op unless STATS_KEY is set */
   private st: StatsPend;
   private roomName = "";
@@ -286,6 +291,8 @@ export class Room extends DurableObject<Env> {
         this.parked.set(pose[0], entry);
       }
       if (changed) void ctx.storage.put("parked", [...this.parked.values()]);
+      this.snow.load(await ctx.storage.get<SnowKeepSave>("snowmen"));
+      this.snowSweep(Date.now());
     });
   }
 
@@ -551,10 +558,18 @@ export class Room extends DurableObject<Env> {
           c.sledT = now;
         }
         if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
+        let snowOut: SnowOut[] = [];
+        if (q.qid === KNOCK_QID) {
+          const s = c.a.s;
+          const r = this.snow.message(c.a.id, c.a.tok, q.data, s ? s[0] : null, s ? s[2] : null, now);
+          if (!r.relay) return;
+          snowOut = r.out;
+        }
         c.questTok -= 1;
         this.st.f(`q:${q.qid}`);
         if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
+        if (q.qid === KNOCK_QID) this.snowSent(snowOut, now);
         return;
       }
       case "k": {
@@ -785,6 +800,14 @@ export class Room extends DurableObject<Env> {
     }
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked);
     this.send(ws, ["w", welcome]);
+    if (!watch) {
+      this.snowSweep(Date.now());
+      for (const [by, d] of this.snow.joinMessages()) {
+        let nick = "";
+        for (const o of this.conns.values()) if (by > 0 && o.a.id === by) nick = o.a.nick;
+        this.send(ws, ["Q", by, nick, "mark", KNOCK_QID, d]);
+      }
+    }
     if (!this.dpHolder && !this.drops.empty) this.dropsStash();
     if (!watch) this.broadcast(["j", id, c.a.nick, look], ws);
     else this.send(ws, ["W", this.viewers()]);
@@ -893,6 +916,7 @@ export class Room extends DurableObject<Env> {
     if (c && c.a.id > 0 && !keep && !c.a.w) this.broadcast(["l", c.a.id]);
     if (c?.a.w && c.a.cam) this.viewersSoon();
     if (c && c.a.id > 0 && !keep && !c.a.w) this.st.leave(c.a.jt, c.a.tok);
+    if (c && c.a.id > 0 && !keep && !c.a.w) this.snowSent(this.snow.leave(c.a.id, Date.now()), Date.now());
     if (ws === this.dpHolder) {
       this.dpHolder = null;
       this.dropsStash();
@@ -935,6 +959,7 @@ export class Room extends DurableObject<Env> {
       this.broadcast(["l", h.id]);
       this.st.leave(h.jt, h.tok);
       this.releaseCars(h.pk ?? [], h.id);
+      this.snowSent(this.snow.leave(h.id, Date.now()), Date.now());
     }
     if (gone.length) this.statsTick(true);
     this.armHeld();
@@ -1084,6 +1109,32 @@ export class Room extends DurableObject<Env> {
     this.parkedSaveTimer = setTimeout(() => {
       this.parkedSaveTimer = null;
       void this.ctx.storage.put("parked", [...this.parked.values()]);
+    }, 2000);
+  }
+
+  /** send what the snowman keep says as the room, save it soon if it changed, and melt the room's now and then */
+  private snowSent(out: SnowOut[], now: number): void {
+    for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
+    if (now - this.snowSweepT > 60_000) this.snowSweep(now);
+    else this.saveSnow();
+  }
+
+  /** melt the room's snowmen by the weather; builders no longer here (gone while it slept) hand theirs over */
+  private snowSweep(now: number): void {
+    this.snowSweepT = now;
+    const live = new Set<number>();
+    for (const c of this.conns.values()) if (c.a.id > 0) live.add(c.a.id);
+    for (const h of this.held.map.values()) live.add(h.id);
+    const out = this.snow.sweep(live, now);
+    for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
+    this.saveSnow();
+  }
+
+  private saveSnow(): void {
+    if (!this.snow.dirty || this.snowSaveTimer) return;
+    this.snowSaveTimer = setTimeout(() => {
+      this.snowSaveTimer = null;
+      void this.ctx.storage.put("snowmen", this.snow.save());
     }, 2000);
   }
 

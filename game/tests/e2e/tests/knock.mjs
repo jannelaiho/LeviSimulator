@@ -234,6 +234,62 @@ try {
   console.log("stats A", JSON.stringify(st));
   checkNoErrors("A", A);
   checkNoErrors("B", B);
+
+  // a snowman outlives its builder: the room keeps it, a newcomer sees it, and anyone can still knock it flat
+  if (spot) {
+    await A.evaluate((s) => {
+      window.__levi.commands.push({ type: "teleport", x: s.x, z: s.z, yaw: 0 });
+      window.__levi.rig.yaw = 0;
+    }, spot);
+    await A.waitForTimeout(1200);
+    for (let i = 0; i < 3; i++) {
+      await A.keyboard.down("KeyE");
+      await until(A, (n) => (window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("me:"))?.stage ?? 0) > n || null, i, 6000);
+      await A.keyboard.up("KeyE");
+      await A.waitForTimeout(300);
+    }
+    const kept = await A.evaluate(() => window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("me:") && m.stage === 3) ?? null);
+    check(!!kept, "A builds another snowman");
+    const onB = await untilNode(
+      () => B.evaluate((id) => window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith(id + ":") && m.stage === 3), idA),
+      15000,
+      300,
+    );
+    check(!!onB, "B sees it");
+    await A.close();
+    const room0 = await untilNode(
+      () =>
+        B.evaluate(
+          (id) =>
+            !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith(id + ":")) &&
+            window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("-1:")),
+          idA,
+        ),
+      15000,
+      300,
+    );
+    check(!!room0, `after A leaves, B still sees the snowman, now the room's (${JSON.stringify(room0)})`);
+    const C = await player();
+    await boot(C, { query: "&lowgfx=1&room=" + room, online: true });
+    await C.evaluate(() => {
+      window.__leviNet.arrivePending = 0;
+    });
+    const onC = await until(C, () => window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("-1:") && m.stage === 3) ?? null, null, 20000);
+    check(!!onC && Math.hypot(onC.x - kept.x, onC.z - kept.z) < 0.1, `a newcomer sees it where it was built (${JSON.stringify(onC)})`);
+    if (onC) {
+      await C.evaluate((s) => {
+        window.__levi.commands.push({ type: "teleport", x: s.x, z: s.z + 1.05, yaw: 0 });
+        window.__levi.rig.yaw = 0;
+      }, onC);
+      await C.waitForTimeout(900);
+      await tap(C, "KeyV");
+      const goneC = await until(C, () => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("-1:")) || null, null, 4000);
+      check(!!goneC, "the newcomer kicks it flat");
+      const goneB = await untilNode(() => B.evaluate(() => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("-1:"))), 12000, 300);
+      check(!!goneB, "B sees it flattened");
+    }
+    checkNoErrors("C", C);
+  }
 } catch (e) {
   await exception(e);
 }

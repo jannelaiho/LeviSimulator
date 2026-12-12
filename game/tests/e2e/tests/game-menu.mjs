@@ -31,6 +31,35 @@ await page.keyboard.press("KeyH");
 await page.keyboard.press("Escape");
 check(!(await up()), "Esc with the controls card open closes the card, not the menu");
 
+// the browser drops the mouse capture when the window loses focus or on Esc: only a plain Esc may open the menu
+const relock = async () => {
+  await page.mouse.click(640, 360);
+  return until(page, () => !!document.pointerLockElement, null, 3000);
+};
+const dropLock = async () => {
+  await page.evaluate(() => document.exitPointerLock());
+  await until(page, () => !document.pointerLockElement, null, 3000);
+  await page.waitForTimeout(400);
+};
+if (await relock()) {
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await dropLock();
+  check(!(await up()), "losing the window focus does not open the menu");
+  await page.waitForTimeout(1200);
+  await relock();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("KeyH");
+  await page.keyboard.press("Escape");
+  await dropLock();
+  check(!(await up()), "Esc that closes an overlay does not open the menu");
+  await page.waitForTimeout(1200);
+  await relock();
+  await page.waitForTimeout(1200);
+  await dropLock();
+  check(await up(), "a plain lock loss with nothing else open still opens the menu");
+} else check(true, "pointer lock is not available here, lock checks skipped");
+
 checkNoErrors("game-menu", page);
 await browser.close();
 finish();

@@ -125,12 +125,28 @@ export default defineFeature("gameMenu", {
       true,
     );
 
-    // the mouse capture ended on its own (Esc, alt-tab) while playing with nothing else open: show the menu
+    // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
+    let blurAt = -Infinity;
+    addEventListener("blur", () => (blurAt = performance.now()));
+    // Esc that closes the map, phone or another overlay frees the capture as well: remember it
+    let overlayEscAt = -Infinity;
+    addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && ctx.ui.overlayOpen()) overlayEscAt = performance.now();
+      },
+      true,
+    );
+
+    // the mouse capture ended on its own (Esc) while playing with nothing else open: show the menu
     document.addEventListener("pointerlockchange", () => {
       const locked = document.pointerLockElement === ctx.renderer.domElement;
       const lost = wasLocked && !locked;
       wasLocked = locked;
-      if (lost && performance.now() - ctx.controls.unlockAskedAt > 1000 && ctx.active() && !ctx.ui.overlayOpen()) show();
+      if (!lost) return;
+      const now = performance.now();
+      const leftWindow = document.hidden || !document.hasFocus() || now - blurAt < 1000;
+      if (now - ctx.controls.unlockAskedAt > 1000 && now - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) show();
     });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });
     ctx.onDispose(() => (close(), root.remove(), style.remove()));

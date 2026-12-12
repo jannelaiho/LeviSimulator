@@ -103,7 +103,6 @@ export default defineFeature(
       const hide = (): void => plate.classList.remove("on");
 
       const nameOf = (id: number, nick: string): string => (id === book.race?.me.id ? "you" : escapeHtml(nick || net.remotes.map.get(id)?.nick || "a racer"));
-      const courseName = (id: string): string => byId.get(id)?.name || "the piste";
       const along = (c: RaceCourse | undefined): string =>
         !c || c.kind === "ski" ? `down ${escapeHtml(c?.name || "the piste")}` : `along ${escapeHtml(c.name)}`;
       const RIDE: Record<RaceKind, string> = { ski: "", snowmobile: "snowmobile ", kicksled: "kick-sled ", car: "car " };
@@ -198,14 +197,11 @@ export default defineFeature(
         return false;
       };
       const leaving = (): boolean => act === "leave" || act === "cancel" || act === "done";
-      // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it. At the wheel the
-      // seat action ("Get out") holds E, so a driver's race controls rank above it
+      // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it
       const offs: (() => void)[] = [];
-      for (const [id, priority, driving, leaves] of [
-        ["race", PRIORITY.talk - 10, false, false],
-        ["race:leave", PRIORITY.talk - 11, false, true],
-        ["race.drive", PRIORITY.seat + 6, true, false],
-        ["race:leave.drive", PRIORITY.seat + 5, true, true],
+      for (const [id, priority, leaves] of [
+        ["race", PRIORITY.talk - 10, false],
+        ["race:leave", PRIORITY.talk - 11, true],
       ] as const)
         offs.push(
           registerAction({
@@ -213,13 +209,26 @@ export default defineFeature(
             key: "E",
             priority,
             label: (s) => {
-              if ((s.player.mode === "drive") !== driving) return null;
+              if (s.player.mode === "drive") return null;
               const l = pick(s);
               return leaving() === leaves ? l : null;
             },
             run: (s) => doAct(s),
           }),
         );
+      // At the wheel a tap of E stays "Get out" (the seat action, which also drops the driver from a gathering race), so
+      // hosting, joining and starting are on Hold E there: this ranks above the seat, and a tap falls through to it.
+      offs.push(
+        registerAction({
+          id: "race.drive",
+          key: "E",
+          priority: PRIORITY.seat + 5,
+          label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? "" : null),
+          holdLabel: (s) => (s.player.mode === "drive" && !leaving() ? pick(s) : null),
+          run: () => false,
+          hold: (s) => void doAct(s),
+        }),
+      );
 
       const hit: Hit = { s: 0, d: 0 };
       let state: unknown = null;

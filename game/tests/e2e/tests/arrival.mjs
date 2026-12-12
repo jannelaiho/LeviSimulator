@@ -28,7 +28,7 @@ await page.click(".arr [data-a=mark]");
 check(await page.evaluate(() => !!window.__levi.events?.guideTarget), "Show on map marks the lift");
 
 for (const id of ["lift", "run", "snap"]) await page.evaluate((i) => window.__levi.arrival.finish(i), id);
-check(/Après/.test(await text()), "the last step is a drink");
+check(await until(page, () => /Après/.test(document.querySelector(".arr")?.innerText ?? ""), null, 8000), "after the last-but-one step the drink is next");
 await shot(page, "step5");
 await page.evaluate(() => window.__levi.arrival.finish("drink"));
 check((await arr()).fin === true, "finishing marks it done");

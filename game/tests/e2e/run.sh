@@ -102,6 +102,7 @@ molkky         full molkky.mjs
 snowball       full snowball.mjs
 ride-basic     low  ride-basic.mjs
 feed           low  feed.mjs
+yeti           low  yeti.mjs
 daily          low  daily.mjs
 sanity         low  sanity.mjs
 settings       low  settings.mjs

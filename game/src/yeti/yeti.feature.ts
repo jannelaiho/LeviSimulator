@@ -1,7 +1,7 @@
 /**
  * A rare Yeti wandering the forests and the high fell, off the pistes and roads. It is shy and curious: it comes
  * closer when you stand still, waves, then ambles away; walk at it or run and it bolts. Press E to take a photo while
- * it is in view. Local only: nobody else sees it. The behaviour is in rules.ts, the look in model.ts.
+ * it is in view, on foot, skis or at the wheel; the shot is posted to Frostagram. Local only: nobody else sees it. The behaviour is in rules.ts, the look in model.ts.
  */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -34,6 +34,14 @@ const LINES: Partial<Record<YetiEvent, string>> = {
 };
 export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
 
+/** Frostagram captions for the photo; the phone posts the frame the player just saw. */
+const CAPTIONS = [
+  "Yeti. Real. Look at the blur.",
+  "Told you. Nobody believed me at the bar.",
+  "Big, white and shy. Not the Sunday skier I expected.",
+  "Levi fell has a resident. Zoom did not help.",
+];
+
 const rand = (r: [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
 const V = new THREE.Vector3();
 const D = new THREE.Vector3();
@@ -53,6 +61,7 @@ export class YetiGlue {
   private lastPx = NaN;
   private lastPz = NaN;
   private pspeed = 0;
+  private vehicle = false;
   private trunkHit = false;
   private readonly onTrunk = (): void => {
     this.trunkHit = true;
@@ -136,7 +145,7 @@ export class YetiGlue {
     const b = this.brain;
     const ox = b.x,
       oz = b.z;
-    const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick);
+    const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick, this.vehicle);
     if (ev && LINES[ev]) this.o.toast(LINES[ev] as string, ev === "bolt" ? "bad" : "info");
     V.set(b.x, this.o.world.heightAt(b.x, b.z), b.z);
     const w = this.o.world;
@@ -151,7 +160,8 @@ export class YetiGlue {
     }
   }
 
-  update(playing: boolean, outdoors: boolean, inside: boolean, px: number, pz: number, dt: number, clock: number): void {
+  update(playing: boolean, outdoors: boolean, inside: boolean, px: number, pz: number, dt: number, clock: number, vehicle = false): void {
+    this.vehicle = vehicle;
     if (Number.isFinite(this.lastPx) && dt > 0) this.pspeed = Math.min(30, Math.hypot(px - this.lastPx, pz - this.lastPz) / dt);
     this.lastPx = px;
     this.lastPz = pz;
@@ -216,9 +226,10 @@ export default defineFeature("yeti", {
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;
       const inside = !!f.state.interior || p.mode === "inside";
-      // paused on a lift or in a vehicle; only a walker or skier is out among the trees
-      const outdoors = !inside && (p.mode === "walk" || p.mode === "ski");
-      yeti.update(f.playing && !f.paused, outdoors, inside, p.x, p.z, f.paused ? 0 : f.dt, f.clock);
+      // paused on a lift; a walker, skier or driver (car, snowmobile) is out among the trees
+      const driving = p.mode === "drive";
+      const outdoors = !inside && (p.mode === "walk" || p.mode === "ski" || driving);
+      yeti.update(f.playing && !f.paused, outdoors, inside, p.x, p.z, f.paused ? 0 : f.dt, f.clock, driving);
     });
     registerAction({
       id: "yeti.photo",
@@ -228,6 +239,7 @@ export default defineFeature("yeti", {
       run: () => {
         if (!yeti.canPhoto()) return false;
         yeti.photo();
+        ctx.get("phone").sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
       },
       at: () => (yeti.active ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
     });

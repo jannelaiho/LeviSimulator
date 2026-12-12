@@ -321,6 +321,35 @@ export class FrostaFeed {
     if (kept) this.o.toast("Kept private. Your secret is safe with the reindeer.", "info");
   }
 
+  private recordPost(id: number, subject: string | null): void {
+    this.st.mine.push(id);
+    if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
+    this.st.noted = true;
+    // counts for achievements / daily challenges unless it follows the last counted post too closely
+    const now = Date.now();
+    const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
+    if (counts) this.st.counted = now;
+    this.save();
+    if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject });
+    this.newest = Math.max(this.newest, id);
+  }
+
+  /** Post a shot straight away with a caption (the Yeti photo): the same switch in Settings turns it off. */
+  async autoPost(jpeg: string, meta: PostMeta, cap: string): Promise<void> {
+    if (!this.st.prompt || !this.o.net.client.isOnline || this.posting) return;
+    this.posting = true;
+    const r = await this.api<{ post?: FeedPost; error?: string }>("POST", "", {
+      img: jpeg.slice(jpeg.indexOf(",") + 1),
+      cap,
+      ...meta,
+    });
+    this.posting = false;
+    if (!r?.post) return void this.o.toast("The Yeti shot stayed on your phone: Frostagram would not take it.", "info");
+    this.recordPost(r.post.id, null);
+    this.o.toast("Posted to Frostagram.", "good");
+    this.o.onPosted?.();
+  }
+
   private async submit(): Promise<void> {
     const p = this.pending;
     if (!p || this.posting) return;
@@ -337,16 +366,7 @@ export class FrostaFeed {
     this.posting = false;
     if (this.pending !== p) return;
     if (r?.post) {
-      this.st.mine.push(r.post.id);
-      if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
-      this.st.noted = true;
-      // counts for achievements / daily challenges unless it follows the last counted post too closely
-      const now = Date.now();
-      const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
-      if (counts) this.st.counted = now;
-      this.save();
-      if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject: p.subject });
-      this.newest = Math.max(this.newest, r.post.id);
+      this.recordPost(r.post.id, p.subject);
       this.closeSheet(false);
       this.o.toast("Posted to Frostagram. Fame is one reindeer away.", "good");
       this.o.onPosted?.();

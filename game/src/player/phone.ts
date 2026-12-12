@@ -171,6 +171,7 @@ export class Phone {
   private angle = 0;
   private filter = 0;
   private wantShot = false;
+  private sceneCap: string | null = null;
   lastShot: string | null = null;
   download = true;
   together?: (el: HTMLElement) => void;
@@ -818,7 +819,25 @@ export class Phone {
     this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
+  /** Post what the game camera shows right now to Frostagram with this caption (taken after the next render). */
+  sceneShot(cap: string): void {
+    this.sceneCap = cap;
+  }
+
   afterRender(gl: HTMLCanvasElement): void {
+    if (this.sceneCap !== null) {
+      const cap = this.sceneCap;
+      this.sceneCap = null;
+      if (this.feed.prompts && this.o.net.client.isOnline) {
+        const F = FILTERS[0];
+        const s = this.o.getState();
+        void this.feed.autoPost(
+          feedJpeg(gl, F.css, F.tint),
+          { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` },
+          cap,
+        );
+      }
+    }
     if (!this.wantShot || this.app !== "selfie") return;
     this.wantShot = false;
     const url = this.postcard(gl);

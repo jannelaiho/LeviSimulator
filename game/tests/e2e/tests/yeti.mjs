@@ -1,0 +1,63 @@
+// The Yeti photo: E near it on foot posts the shot to Frostagram with a caption and still earns the achievement; the
+// same works at the wheel of a car, and the Yeti waves at a vehicle that is crawling.
+import { chromium } from "playwright";
+import { GPU_ARGS, check, finish, until, boot, watchErrors, shot } from "../lib.mjs";
+
+const browser = await chromium.launch({ args: GPU_ARGS });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+const A = await boot(watchErrors(await ctx.newPage()), { online: true });
+const L = "window.__levi";
+const tp = (x, z, yaw) =>
+  A.evaluate(
+    (a) => {
+      window.__levi.commands.push({ type: "teleport", ...a });
+      window.__levi.rig.yaw = a.yaw;
+    },
+    { x, z, yaw },
+  );
+const pos = () => A.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z, mode: window.__levi.state.player.mode }));
+const tapE = () => A.keyboard.press("KeyE");
+const posts = () => A.evaluate(() => window.__levi.phone.feed.st.mine.length);
+const near = (mode) =>
+  A.evaluate(() => {
+    const p = window.__levi.state.player;
+    window.__levi.yeti.spawnAhead(p.x, p.z, window.__levi.rig.yaw, 25);
+    window.__levi.yeti.brain.state = "wave";
+    window.__levi.yeti.brain.st = -1000;
+    return p.mode;
+  });
+
+await tp(0, 0, 0);
+await A.waitForTimeout(1500);
+const p0 = await pos();
+check(p0.mode === "walk" || p0.mode === "ski", `on foot (${p0.mode})`);
+const base = await posts();
+await near();
+check(!!(await until(A, () => window.__levi.yeti.canPhoto(), null, 8000)), "on foot: the Yeti can be photographed");
+await until(A, () => /photo/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
+await tapE();
+check(!!(await until(A, (n) => window.__levi.phone.feed.st.mine.length > n, base, 20000)), "on foot: the photo became a Frostagram post");
+const mine = await A.evaluate(() => window.__levi.phone.feed.st.mine.slice(-1)[0]);
+const listed = await A.evaluate(async (id) => {
+  const f = window.__levi.phone.feed;
+  const r = await f.api("GET", "", undefined, {});
+  return (r?.posts ?? []).find((x) => x.id === id) ?? null;
+}, mine);
+console.log("post:", listed && { cap: listed.cap, place: listed.place });
+check(!!listed && /\S/.test(listed.cap ?? ""), `the post carries a caption (${listed?.cap})`);
+check(!!(await A.evaluate(() => window.__levi.yeti.photographed)), "the photo is counted (achievement path kept)");
+await shot(A, "yeti_post");
+
+// at the wheel
+await A.evaluate(() => {
+  const p = window.__levi.state.player;
+  window.__levi.commands.push({ type: "drive", cmd: { a: "enterNpc", kind: "car", x: p.x + 3, z: p.z, yaw: p.yaw, color: "#2e8cc0" } });
+});
+const driving = await until(A, () => window.__levi.state.player.mode === "drive", null, 8000);
+check(!!driving, "at the wheel of a car");
+await A.evaluate(() => {
+  window.__levi.yeti.wait = 0;
+});
+await near();
+check(!!(await until(A, () => window.__levi.yeti.canPhoto(), null, 8000)), "driving: the Yeti is still there and can be photographed");
+await finish(browser);

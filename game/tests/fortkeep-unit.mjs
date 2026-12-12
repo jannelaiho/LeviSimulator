@@ -82,12 +82,21 @@ const cold = () => -12;
 
   k.message(5, "tok5", fort(1, 6), 0, 0, 30);
   k.leave(5, 31);
-  const back = k.message(6, "tok5", fort(1, 6), 0, 0, 32);
-  ok(back.relay && k.forts.list.length === 1 && k.forts.list[0].owner === 6, "a builder back on a new socket takes theirs back");
+  const rid = k.forts.list[0].fid;
+  k.message(7, "tok7", [8, -1, rid, 0b100000], 0, 0, 31);
+  const back = k.message(6, "tok5", fort(1, 6), 9000, 0, 32);
+  ok(back.relay && k.forts.list.length === 1 && k.forts.list[0].owner === 6, "a builder back on a new socket takes theirs back, from wherever they are");
   ok(
     back.out.some(([by, d]) => by === -1 && d[0] === 9),
     "and the room's copy goes",
   );
+  ok(
+    k.forts.list[0].mask === 0b100000 && back.out.some(([by, d]) => by === -1 && d[0] === 8 && d[1] === 6 && d[3] === 0b100000),
+    "blocks knocked off meanwhile stay off, and everyone hears which",
+  );
+  k.leave(6, 33);
+  const moved = k.message(8, "tok5", fort(1, 6, 0, 5000, 0), 20000, 0, 34);
+  ok(!moved.relay && k.forts.list[0].owner === -1, "a claim with the token but somewhere else is not a takeback");
 }
 
 // caps

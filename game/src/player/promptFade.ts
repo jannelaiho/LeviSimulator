@@ -40,7 +40,7 @@ const STANDING_E = new Set([
 const STANDING_RE =
   /^(<b>[^<]*<\/b>:?\s*)*(Get out|Bail out|Jump out|Crawl out|Abandon the|Step (out|off|back)|Get off|Jump off|Get up|Stand up|Leave the|Stop the conga|Stop busking|Let go|Zip up|Give up)/i;
 
-const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll"]);
+const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll", "snowfort:pack"]);
 export const isAmbientE = (id: string): boolean => AMBIENT_E.has(id);
 const AMBIENT_FIRST = 2;
 const STILL_S = 1.5;

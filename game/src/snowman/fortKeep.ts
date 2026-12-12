@@ -187,12 +187,22 @@ export class FortKeep {
         return { relay: true, out };
       }
       if (standingCount(n, mask) === 0) return { relay: true, out };
-      const back = tok ? this.list.find((o) => o.owner === FORT_ROOM_ID && o.tok === tok && o.ofid === fid) : undefined;
+      const back = tok
+        ? this.list.find((o) => o.owner === FORT_ROOM_ID && o.tok === tok && o.ofid === fid && Math.hypot(x - o.x, z - o.z) <= FORT_MOVE_CM)
+        : undefined;
       if (back) {
-        // the builder is back on a new socket and still has it: theirs again, and the room's copy goes
+        // the builder is back on a new socket and still has it: theirs again, as the room knew it (blocks knocked
+        // off meanwhile stay off, and the builder hears which), and the room's copy goes
         out.push([FORT_ROOM_ID, [9, back.fid]]);
         this.remove(back);
-      } else if (far(x, z, FORT_BUILD_RANGE_CM)) return { relay: false, out };
+        const n2 = Math.max(n, back.n);
+        const mask2 = (mask | back.mask) & placedMask(n2);
+        if (mask2 & ~mask) out.push([FORT_ROOM_ID, [8, id, fid, mask2 & ~mask]]);
+        this.list.push({ ...back, owner: id, fid, n: n2, mask: mask2, at: now });
+        this.dirty = true;
+        return { relay: true, out };
+      }
+      if (far(x, z, FORT_BUILD_RANGE_CM)) return { relay: false, out };
       const mine = this.list.filter((o) => o.owner === id || (!!tok && o.owner === FORT_ROOM_ID && o.tok === tok));
       if (mine.length >= FORT_OWNER_CAP) {
         const old = mine.find((o) => o.owner === FORT_ROOM_ID) ?? mine[0];

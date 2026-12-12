@@ -4,13 +4,14 @@
  * wall) goes on it, middle column first, three rows high at most (src/snowman/fortKeep.ts has the layout).
  *
  * A fort is cover: snowballs hit its blocks (src/snowball/index.ts asks us through `hit`), a block takes two hits
- * (one big ball), a car or a tackle takes blocks straight off, and whatever stood on a broken block tumbles off too.
+ * (one big ball), a car, a sprint, fast skis or a slide take blocks straight off, and whatever stood on a broken
+ * block tumbles off too.
  * The bottom row is solid for walkers (src/world/thinSolids.ts).
  *
  * Multiplayer rides the knock relay like the snowmen (src/props/knockNet.ts types 7–10): the builder announces the
  * fort as it grows, anyone relays the blocks they knock off, and the room keeps it (src/snowman/keep.ts
- * SnowKeep.forts) after its builder leaves, until the weather melts it or it is knocked flat. Two forts each, the
- * oldest melts once you are away from it.
+ * SnowKeep.forts) after its builder leaves, until the weather melts it or it is knocked flat. Two forts each: a third
+ * takes the oldest down at once, as the room's cap does.
  */
 import * as THREE from "three";
 import type { SimState, Command } from "../sim";
@@ -40,7 +41,6 @@ export interface BuiltFort {
   /** world pose per slot: x, y, z, yaw */
   pose: Float32Array;
   born: number;
-  melt: boolean;
 }
 
 interface Chunk {
@@ -106,7 +106,8 @@ export class BuiltForts {
     o.scene.add(this.batch.mesh, this.lumps.mesh);
     registerAction({
       id: "snowfort:pack",
-      priority: 126,
+      // below peeing (110): E with a snowball in hand still pees where that is offered
+      priority: 108,
       ground: true,
       label: (s) => (this.canPack(s) ? (this.wallFor(s) ? "Add the snowball to your fort" : "Pack the snowball into a fort wall") : null),
       run: (s) => this.pack(s),
@@ -114,7 +115,7 @@ export class BuiltForts {
   }
 
   private mine(): BuiltFort[] {
-    return this.list.filter((f) => f.owner === 0 && !f.melt);
+    return this.list.filter((f) => f.owner === 0);
   }
 
   canPack(s: SimState): boolean {
@@ -132,7 +133,7 @@ export class BuiltForts {
   private wallFor(s: SimState): BuiltFort | null {
     const p = s.player;
     for (const f of this.list) {
-      if (f.owner !== 0 || f.melt || f.n >= FORT_SLOTS) continue;
+      if (f.owner !== 0 || f.n >= FORT_SLOTS) continue;
       slotPose(f.x, f.z, f.yaw, f.n, _pose);
       if (Math.hypot(_pose[0] - p.x, _pose[1] - p.z) < ADD_REACH) return f;
     }
@@ -165,8 +166,10 @@ export class BuiltForts {
     const p = s.player;
     if (!f) {
       const old = this.mine();
-      for (let i = 0; i <= old.length - MAX_MINE; i++) old[i].melt = true;
-      f = this.add(0, this.nextFid++, p.x - Math.sin(p.yaw) * FIRST_AHEAD, p.z - Math.cos(p.yaw) * FIRST_AHEAD, Math.round(p.yaw * 1000) / 1000, 0, 0);
+      for (let i = 0; i <= old.length - MAX_MINE; i++) this.drop(old[i], true);
+      // the sim never wraps yaw, and the wire takes -π..π
+      const yaw = Math.round(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) * 1000) / 1000;
+      f = this.add(0, this.nextFid++, p.x - Math.sin(yaw) * FIRST_AHEAD, p.z - Math.cos(yaw) * FIRST_AHEAD, yaw, 0, 0);
     }
     f.n++;
     this.stats.placed++;
@@ -191,7 +194,6 @@ export class BuiltForts {
       hits: new Uint8Array(FORT_SLOTS),
       pose: new Float32Array(FORT_SLOTS * 4),
       born: performance.now(),
-      melt: false,
     };
     const w = this.o.world;
     for (let i = 0; i < FORT_SLOTS; i++) {
@@ -350,15 +352,21 @@ export class BuiltForts {
 
   /** near a fort: snowballs test its blocks before the walls (its solids would stop them first) */
   inFort(x: number, z: number): boolean {
-    for (const f of this.list) if (Math.abs(f.x - x) < 5 && Math.abs(f.z - z) < 5) return true;
+    for (const f of this.list) {
+      if (Math.abs(f.x - x) > 5 || Math.abs(f.z - z) > 5) continue;
+      for (let i = 0; i < Math.min(f.n, FORT_COLS); i++) if (this.standing(f, i) && Math.hypot(f.pose[i * 4] - x, f.pose[i * 4 + 2] - z) < FORT_BW) return true;
+    }
     return false;
   }
 
-  /** a snowball hit block `idx` (from hit()); true when it broke. Only the thrower relays the break. */
+  /**
+   * a snowball hit block `idx` (from hit()); true when it broke. Only the thrower counts hits and relays the break:
+   * another screen's copy of the arc may miss where theirs hit, so others wait for the thrower's type 8.
+   */
   damage(idx: number, dmg: number, fx: number, fz: number, mine: boolean): boolean {
     const f = this.list[Math.floor(idx / FORT_SLOTS)];
     const i = idx % FORT_SLOTS;
-    if (!f || !this.standing(f, i)) return false;
+    if (!mine || !f || !this.standing(f, i)) return false;
     f.hits[i] = Math.min(255, f.hits[i] + dmg);
     if (f.hits[i] < BLOCK_HP) return false;
     this.breakSlot(f, i, fx, fz, mine);
@@ -411,11 +419,6 @@ export class BuiltForts {
     if ((this.reT -= dt) <= 0) {
       this.reT = REANNOUNCE_S;
       for (const f of this.list) this.announce(f);
-    }
-    const p = this.o.getState().player;
-    for (let i = this.list.length - 1; i >= 0; i--) {
-      const f = this.list[i];
-      if (f.melt && Math.hypot(f.x - p.x, f.z - p.z) > 35) this.drop(f, true);
     }
     const moving = this.chunks.length > 0;
     if (!this.dirty && !moving) return;

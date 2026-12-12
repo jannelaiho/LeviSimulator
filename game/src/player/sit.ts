@@ -133,8 +133,9 @@ function find(s: SimState, force = false): Cand | null {
     const n = slotsOf(st);
     for (let i = 0; i < n; i++) {
       const q = slotAt(st, i);
-      const d = Math.hypot(q.x - p.x, q.z - p.z) - (isHotTubSeat(st.key) ? TUB_PREFERENCE : 0);
-      if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue;
+      const real = Math.hypot(q.x - p.x, q.z - p.z);
+      const d = real - (isHotTubSeat(st.key) ? TUB_PREFERENCE : 0);
+      if (real >= REACH || d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue;
       const g = opts.world.heightAt(q.x, q.z);
       if (Math.abs(g - p.y) > 0.8) continue;
       const h = slotHeight(st, g);

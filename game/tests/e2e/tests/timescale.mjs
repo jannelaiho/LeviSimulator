@@ -1,12 +1,14 @@
 // The debug time scale (__levi.timeScale, src/main.ts), offline: at k = 1 the sim keeps real time; at k = 4 it runs
 // (extra frames of the same length, never a longer step). Per-frame code runs k times as often too: a paddock reindeer
 import { chromium } from "playwright";
-import { GPU_ARGS, SOFTWARE, check, finish, watchErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, check, finish, watchErrors, boot, sleep, needRealTime } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 960, height: 540 } }));
 await page.routeWebSocket(/.*/, (ws) => ws.close());
 await boot(page);
+// a busy machine (another browser test beside this one) makes the step rate meaningless: skip, as clock does
+await needRealTime(browser, [page], "the time scale");
 
 /** sim steps per wall second at time scale k, over `ms` */
 const rate = async (k, ms) => {

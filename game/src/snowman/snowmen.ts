@@ -12,6 +12,8 @@
  *
  * Multiplayer (src/props/knockNet.ts): each finished ball is announced ([2, …]), so others see it grow; a knock is
  * [3, …], a melt [4, …]. Late joiners: every builder re-announces their standing snowmen when a new player appears.
+ * The room keeps them too (src/snowman/keep.ts): a joiner hears the stored ones, and when a builder leaves their
+ * finished snowmen stay as the room's (player 0) until the weather melts them or someone knocks them flat.
  * The sim state here is plain data (Snowman), stepped at the fixed TICK from main.ts.
  */
 import * as THREE from "three";
@@ -28,6 +30,7 @@ import { angOf, type KnockNet } from "../props/knockNet";
 
 export interface Snowman {
   key: string;
+  /** 0 mine, -1 the room's (its builder left), else the builder's player id */
   owner: number;
   sid: number;
   x: number;
@@ -88,7 +91,8 @@ export class Snowmen {
   private views = new Map<string, View>();
   private cur: Snowman | null = null;
   rolling = false;
-  private nextSid = 1;
+  /** random start: a builder back after a reload must not reuse an id the room still keeps for them */
+  private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
   private solidSig = "";
@@ -308,7 +312,8 @@ export class Snowmen {
         if (this.list.length >= MAX_ALL) this.dropOldestRemote();
         c = {
           key,
-          owner: id,
+          // player 0 is the room: a snowman whose builder has left (src/snowman/keep.ts)
+          owner: id === 0 ? -1 : id,
           sid: d[1],
           x,
           z,
@@ -341,6 +346,15 @@ export class Snowmen {
     } else if (d[0] === 4 && d.length >= 2) {
       const c = this.list.find((m) => m.key === `${id}:${d[1]}`);
       if (c) this.drop(c, false);
+    } else if (d[0] === 6 && d.length >= 4 && id === 0) {
+      const key = d[1] === this.o.net?.selfId ? `me:${d[2]}` : `${d[1]}:${d[2]}`;
+      const c = this.list.find((m) => m.key === key);
+      if (!c) return;
+      if (d[3] <= 0) return this.drop(c, false);
+      this.killView(c.key);
+      c.key = `0:${d[3]}`;
+      c.owner = -1;
+      c.sid = d[3];
     }
   }
 
@@ -390,7 +404,7 @@ export class Snowmen {
       }
     }
     if (relay && this.o.net) {
-      const owner = c.owner === 0 ? this.o.net.selfId : c.owner;
+      const owner = c.owner === 0 ? this.o.net.selfId : Math.max(0, c.owner);
       this.o.net.send([3, owner, c.sid, angOf(dx, dz), Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0)]);
     }
     this.stats.knocked++;

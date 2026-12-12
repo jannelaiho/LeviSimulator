@@ -767,3 +767,38 @@
   color: #1c2418;
   resize: vertical;
 }
+
+/* short windows (landscape phones, small laptops): smaller portraits and a tighter column so Play stays on screen */
+@media (max-height: 660px) {
+  .pf-chars {
+    gap: 8px;
+  }
+  .pf-card img {
+    height: clamp(44px, 16vh, 96px);
+    object-position: 50% 12%;
+  }
+  .pf-card .nm {
+    padding-top: 4px;
+    font-size: 15px;
+  }
+  .pf-card .sub {
+    padding-bottom: 4px;
+    font-size: 11px;
+  }
+  .pf-add {
+    min-height: 0;
+  }
+  .pf-card.add small {
+    display: none;
+  }
+  .pf-intro,
+  .pf-hotel,
+  .pf-x {
+    padding-block: 3px;
+  }
+}
+@media (max-height: 440px) {
+  .title .title-menu > p {
+    display: none;
+  }
+}

@@ -220,7 +220,9 @@ export class YetiGlue {
 }
 
 export default defineFeature("yeti", {
+  after: ["phone"],
   mount(ctx) {
+    const phone = ctx.get("phone");
     const yeti = new YetiGlue({ world: ctx.world, camera: ctx.camera, toast: ctx.toast });
     ctx.scene.add(yeti.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
@@ -239,7 +241,7 @@ export default defineFeature("yeti", {
       run: () => {
         if (!yeti.canPhoto()) return false;
         yeti.photo();
-        ctx.get("phone").sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+        phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
       },
       at: () => (yeti.active ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
     });

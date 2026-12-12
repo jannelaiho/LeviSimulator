@@ -14,7 +14,7 @@ declare module "../features/context" {
 }
 
 const CSS = `
-.gm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;width:min(260px,calc(100vw - 24px));box-sizing:border-box;
+.gm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;pointer-events:auto;width:min(260px,calc(100vw - 24px));box-sizing:border-box;
   padding:8px;background:var(--plate-solid);color:var(--paper);font:400 15px/1.2 var(--f-body);display:none}
 .gm.show{display:block}
 .gm h2{margin:4px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
@@ -95,6 +95,8 @@ export default defineFeature("gameMenu", {
       mark();
       root.classList.add("show");
       ctx.controls.enabled = false;
+      // a menu opened by key can arrive while the mouse is still captured, and clicks would go nowhere
+      ctx.controls.unlock();
       return true;
     }
 

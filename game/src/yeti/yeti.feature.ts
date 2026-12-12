@@ -33,11 +33,15 @@ const RUMOUR_FADE_S = 90;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
-const LINES: Partial<Record<YetiEvent, string>> = {
-  notice: "Something big and white is looking at you from between the trees.",
-  wave: "The Yeti waves. It seems to want a photo as much as you do.",
-  bolt: "The Yeti startles and bolts into the forest. Sorry, mate.",
+/** What it is called stays a mystery until the player has had it properly in view once. */
+const LINES: Partial<Record<YetiEvent, (named: boolean) => string>> = {
+  notice: () => "Something big and white is looking at you from between the trees.",
+  wave: (n) => `${n ? "The Yeti" : "The creature"} waves. It seems to want a photo as much as you do.`,
+  bolt: (n) => `${n ? "The Yeti" : "The creature"} startles and bolts into the forest. Sorry, mate.`,
 };
+const SEEN_KEY = "levi.yeti.seen";
+const SEEN_VIEW = 0.6;
+const SEEN_DIST = 70;
 export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
 
 /** Frostagram captions for the photo; the phone posts the frame the player just saw. */
@@ -66,6 +70,14 @@ export class YetiGlue {
   private rumourLeft = 0;
   /** one rumour per wait, so a faded one lets the sighting go ahead */
   private rumoured = false;
+  /** true once it has been properly in view, ever: from then on it may be called by name */
+  seen = ((): boolean => {
+    try {
+      return localStorage.getItem(SEEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
   private phase = 0;
   private wave = 0;
   private life = 0;
@@ -116,6 +128,13 @@ export class YetiGlue {
       dz = z - this.o.camera.position.z;
     const l = Math.hypot(dx, dy, dz) || 1;
     return (D.x * dx + D.y * dy + D.z * dz) / l;
+  }
+
+  private markSeen(): void {
+    this.seen = true;
+    try {
+      localStorage.setItem(SEEN_KEY, "1");
+    } catch {}
   }
 
   /** A vague hint: a circle somewhere near where the next one may be seen, not the spot itself. */
@@ -199,7 +218,8 @@ export class YetiGlue {
     const ox = b.x,
       oz = b.z;
     const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick, this.vehicle);
-    if (ev && LINES[ev]) this.o.toast(LINES[ev] as string, ev === "bolt" ? "bad" : "info");
+    const line = ev && LINES[ev];
+    if (line) this.o.toast(line(this.seen), ev === "bolt" ? "bad" : "info");
     V.set(b.x, this.o.world.heightAt(b.x, b.z), b.z);
     const w = this.o.world;
     if (w.isOnRoad(b.x, b.z) || w.pisteAt(b.x, b.z) || w.collide(V, 1) || this.nearTrunk(b.x, b.z, 1.1)) {
@@ -231,6 +251,7 @@ export class YetiGlue {
     const b = this.brain;
     const y = this.o.world.heightAt(b.x, b.z);
     const d = Math.hypot(px - b.x, pz - b.z);
+    if (!this.seen && d < SEEN_DIST && this.inView(b.x, y + 1.2, b.z) > SEEN_VIEW) this.markSeen();
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);
@@ -269,6 +290,7 @@ export class YetiGlue {
   photo(): void {
     this.photographed = true;
     this.photos++;
+    this.markSeen();
     this.o.toast(PHOTO_LINE, "good");
   }
 }

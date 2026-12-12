@@ -58,6 +58,8 @@ export const CUFF_EMOTE = 10;
 /** wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
 export const CONGA_EMOTE = 11;
 export const CONGA_HEAD_EMOTE = 12;
+/** wire-only emote id: busy with an outdoor minigame (mölkky, ice fishing) so others see a player at play, not idle */
+export const GAME_EMOTE = 15;
 export const CONGA_BPS = 2.2;
 export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
 export const congaClock = { now: (): number => Date.now() };
@@ -181,12 +183,26 @@ export const emoteFromBits = (flags: number): number => (flags & EMOTE_MASK) >>>
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+/** Leaning over the game, knees soft, the throwing / jigging arm working slowly. */
+export function gamePose(p: Pose, at: number): number {
+  p.crouch = 0.16;
+  p.kneeL = p.kneeR = 0.3;
+  p.torsoPitch = 0.22;
+  p.headPitch = 0.3;
+  p.shR = 0.5 + 0.35 * Math.sin(at * 1.6);
+  p.elbowR = 0.5;
+  p.shL = 0.25;
+  p.elbowL = 0.8;
+  return 8;
+}
+
 /**
  * Layer emote `id` onto pose p (already filled with an idle / standing pose).
  * at = seconds since the emote started, cup = holding a drink, aimPitch = camera pitch for pointing (+ = down).
  * Returns the pose smoothing rate to use.
  */
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
+  if (id === GAME_EMOTE) return gamePose(p, at);
   if (id === PEE_EMOTE) return peePose(p, at);
   if (id === CUFF_EMOTE) return cuffPose(p, at);
   if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
@@ -374,6 +390,7 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CUFF_EMOTE &&
       id !== CONGA_EMOTE &&
       id !== CONGA_HEAD_EMOTE &&
+      id !== GAME_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (e) e.id = 0;

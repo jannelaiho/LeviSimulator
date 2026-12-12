@@ -8,6 +8,8 @@
 import { lookDelta } from "../ui/prefs";
 import * as THREE from "three";
 import type { Avatar } from "../player/avatar";
+import { emoteToBits, GAME_EMOTE } from "../player/emotes";
+import type { Net } from "../net";
 import type { SimState } from "../sim";
 import type { MgCtx, Minigame } from "./common";
 import { IceFishing } from "./iceFishing";
@@ -20,7 +22,7 @@ export class Minigames {
   private froze = false;
   private cam = new THREE.Vector3();
 
-  constructor(private c: MgCtx & { avatar: Avatar }) {
+  constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {
     this.ice = new IceFishing(c);
     this.molkky = new Molkky(c);
     this.list = [this.ice, this.molkky];
@@ -33,6 +35,11 @@ export class Minigames {
       }
       return prev ? prev(t, mode, time) : null;
     };
+    const net = c.net;
+    if (net) {
+      const prevBits = net.emoteBits;
+      net.emoteBits = () => (this.current ? emoteToBits(GAME_EMOTE) : (prevBits?.() ?? 0));
+    }
     c.npcs.extras.push((x) => {
       this.cam.set(x.px, x.py, x.pz);
       for (const g of this.list) g.figures(x.batch, x.time, this.cam);

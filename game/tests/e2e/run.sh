@@ -73,6 +73,7 @@ choicewheel    low  choicewheel.mjs
 today          low  today.mjs
 game-menu      low  game-menu.mjs
 arrival        low  arrival.mjs
+ghost          low  ghost.mjs
 recap          low  recap.mjs
 tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs

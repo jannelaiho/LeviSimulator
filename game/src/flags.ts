@@ -34,6 +34,9 @@ export const EQUIP_ENABLED: boolean = true;
 /** Comments under Frostagram posts: the speech bubble, the thread and its banners (src/player/frostafeed.ts). */
 export const FEED_COMMENTS_ENABLED: boolean = true;
 
+/** Ghost races: the best run down a piste is kept and raced as a translucent ghost on the next one (src/ghost). */
+export const GHOST_RACES_ENABLED: boolean = true;
+
 /** Local Legend: three-step story arcs per quest giver that earn standing and a holiday title (src/legend). */
 export const LOCAL_LEGEND_ENABLED: boolean = true;
 

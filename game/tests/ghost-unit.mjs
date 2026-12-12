@@ -1,0 +1,84 @@
+// Node unit checks for ghost races (src/ghost/model.ts): which pistes are courses, where a run is on one, the gap to a ghost, what is saved.
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: { contents: `export * from "./src/ghost/model.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+// a 1000 m piste along +x that falls 100 m; the file lists it bottom first to check it is turned round
+const h = (x) => 100 - x / 10;
+const piste = (o = {}) => ({
+  id: "p1",
+  name: "Test",
+  type: "downhill",
+  difficulty: "easy",
+  area: false,
+  points: [
+    [1000, 0],
+    [500, 0],
+    [0, 0],
+  ],
+  ...o,
+});
+const c = m.buildCourse(piste(), h);
+check(c && c.pts[0][0] === 0 && c.len === 1000, "a piste listed bottom first is read top to bottom");
+check(m.buildCourse(piste({ type: "nordic" }), h) === null, "a nordic trail is not a course");
+check(m.buildCourse(piste({ area: true }), h) === null, "a piste area is not a course");
+check(
+  m.buildCourse(
+    piste({
+      points: [
+        [0, 0],
+        [100, 0],
+      ],
+    }),
+    h,
+  ) === null,
+  "a short run is not a course",
+);
+check(m.buildCourse(piste(), () => 0) === null, "a flat one is not a course");
+
+const hit = { s: 0, d: 0 };
+m.project(c, 250, 30, hit);
+check(Math.abs(hit.s - 250) < 1e-6 && Math.abs(hit.d - 30) < 1e-6, "a point beside the line projects onto it");
+m.project(c, -50, 0, hit);
+check(hit.s === 0, "a point above the top clamps to the top");
+check(m.nearTop(c, 5, 5) && !m.nearTop(c, 40, 0), "the start is the top end");
+
+// a run at 20 m/s, 50 s long, sampled on the grid
+const mk = (speed) => {
+  const r = new m.Recorder();
+  r.start();
+  const T = 1000 / speed;
+  for (let t = 0; t < T; t += 0.05) r.push(t, t * speed, 0, 0, t * speed, 0, 0);
+  return r.finish(T, 1000, 0, 0, 1000, 0, 0);
+};
+const best = mk(20);
+check(Math.abs(best.time - 50) < 1e-9 && best.d.length / m.STRIDE >= 200, "a run is sampled four times a second");
+check(Math.abs(m.ghostTimeAt(best, 500) - 25) < 0.3, "the ghost passed the middle at about half the time");
+check(Math.abs(m.gap(best, 26, 500) - 1) < 0.3, "a second late at the middle is about +1");
+check(m.gap(best, 20, 500) < -4, "early is negative");
+const g = [0, 0, 0, 0, 0, 0];
+check(m.ghostAt(best, 10, g) && Math.abs(g[0] - 200) < 8, "the ghost is where it was 10 s in");
+check(!m.ghostAt(best, 60, g), "the ghost is over after its time");
+check((m.fmtTime(102.34) === "1:42.3" && m.fmtTime(7.05) === "0:07.1") || m.fmtTime(7.05) === "0:07.0", "times read m:ss.t");
+check(m.fmtGap(1.24) === "+1.2" && m.fmtGap(-0.86) === "−0.9" && m.fmtGap(0.01) === "0.0", "gaps read with a sign");
+
+const back = m.parseBook(m.stringifyBook({ p1: best }));
+check(back.p1 && back.p1.time === 50 && back.p1.d.length === best.d.length, "a saved run reads back");
+check(Object.keys(m.parseBook("not json")).length === 0 && Object.keys(m.parseBook(null)).length === 0, "bad or missing saves give nothing");
+check(Object.keys(m.parseBook(JSON.stringify({ a: { t: 5, d: [1, 2, 3] }, b: { t: "x", d: [] } }))).length === 0, "a malformed run is skipped");
+
+console.log(failures ? "SOME FAILED" : "ALL OK");
+process.exit(failures ? 1 : 0);

@@ -12,8 +12,17 @@ export class PisteExtras {
   markerCount = 0;
   floodCount = 0;
 
-  /** `ground`: the snow surface the poles stand on, including the shaped snow of the runs */
-  constructor(ground: (x: number, z: number) => number, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
+  /**
+   * `ground`: the snow surface the poles stand on, including the shaped snow of the runs. `keepOff`: ground where
+   * no pole may stand, such as a lift station's deck.
+   */
+  constructor(
+    ground: (x: number, z: number) => number,
+    f: WorldFeatures,
+    glow: GlowMap,
+    lights: LightSource[],
+    keepOff: (x: number, z: number, r: number) => boolean = () => false,
+  ) {
     this.group.name = "piste-extras";
     const markers: { x: number; y: number; z: number; c: string }[] = [];
     const floods: { x: number; y: number; z: number; yaw: number }[] = [];
@@ -26,7 +35,7 @@ export class PisteExtras {
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
-        markers.push({ x: mx, y: ground(mx, mz), z: mz, c: color });
+        if (!keepOff(mx, mz, 1)) markers.push({ x: mx, y: ground(mx, mz), z: mz, c: color });
       });
       if (p.lit === false) continue;
       if (p.lit === undefined && (len < 200 || p.difficulty === "advanced" || p.difficulty === "expert" || p.difficulty === "freeride")) continue;
@@ -36,6 +45,7 @@ export class PisteExtras {
         const side = i % 2 ? 19 : -19;
         const fx = x - dz * side,
           fz = z + dx * side;
+        if (keepOff(fx, fz, 1.5)) return;
         const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
         glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 38, 0.5);

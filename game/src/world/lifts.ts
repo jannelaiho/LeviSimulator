@@ -160,7 +160,7 @@ function cableHeights(
   spec: LiftSpec,
   towerCount = 0,
   station?: StationShape,
-  deck?: ArrayLike<number>,
+  decks?: readonly [number, number],
 ): { y: Float32Array; towers: number[] } {
   const n = track.length / 3;
   const g = (i: number) => track[i * 3 + 2];
@@ -222,28 +222,47 @@ function cableHeights(
       y[i] = Math.max(ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6, g(i) + 2);
     }
   }
-  if (station) lowerAtStations(y, g, towers, station, deck ? (i) => deck[i] : g);
+  if (station && decks) lowerAtStations(y, g, towers, station, decks);
   return { y, towers };
 }
 
-/** The deck's height: the highest ground under the station's length, so no slope comes up through it. */
-function stationDeck(g: (i: number) => number, n: number, end: number, hs: number): number {
+/**
+ * How far the deck's base stands above the highest ground under it. The drawn terrain is a coarser mesh than the
+ * heightfield (8 m cells on the lowest tier) and its close-up detail layer is pulled towards the camera, so a deck
+ * that only just clears the heightfield shows snow coming up through it.
+ */
+const DECK_CLEAR = 0.2;
+/** The deck's top above its base, as stationGeo builds it. */
+const DECK_TOP = 0.15;
+/** metres past a deck's edge over which its walking surface slopes down to the snow */
+const DECK_SKIRT = 0.5;
+/** side of the squares deckAt files the decks in, so a lookup far from every lift costs one map miss */
+const DECK_CELL = 32;
+const deckCell = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
+
+/**
+ * A station deck's base height: the highest ground anywhere under its footprint, both the half on the line's side
+ * and the half past the line's end, so no slope comes up through it.
+ */
+function stationGround(hf: Heightfield, x: number, z: number, dx: number, dz: number, st: StationShape): number {
   let top = -Infinity;
-  for (let k = 0; k <= hs; k++) top = Math.max(top, g(end === 0 ? Math.min(n - 1, k) : Math.max(0, end - k)));
-  return top;
+  const hw = st.width / 2;
+  for (let a = -st.half; a <= st.half + 0.01; a += 1)
+    for (let b = -hw; b <= hw + 0.01; b += 1) top = Math.max(top, hf.heightAt(x + dx * a + dz * b, z + dz * a - dx * b));
+  return top + DECK_CLEAR;
 }
 
 /**
  * Inside a station the rope runs level at boarding height, so chairs and cabins come down to the deck and swing
  * round the bull wheel where people can see them; past the roof it climbs to the first tower.
  */
-function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape, deckG: (i: number) => number): void {
+function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape, decks: readonly [number, number]): void {
   const n = y.length;
   const hs = Math.round(st.half / STEP);
   if (n < 2 * hs + 4) return;
   for (const end of [0, n - 1]) {
     const dir = end === 0 ? 1 : -1;
-    const level = stationDeck(deckG, n, end, hs) + st.low;
+    const level = decks[end === 0 ? 0 : 1] + st.low;
     const inner = towers.length > 2 ? (end === 0 ? towers[1] : towers[towers.length - 2]) : (n - 1) >> 1;
     const reach = Math.abs(inner - end);
     for (let k = 0; k <= Math.min(hs, reach); k++) y[end + dir * k] = level;
@@ -413,10 +432,13 @@ function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]):
   return c;
 }
 
+/** Metres round a station's deck that a map building may not reach into: the roof overhangs it and the flags stand beside it. */
+const STATION_MARGIN = 2.5;
+
 /**
- * The map's own buildings that a chairlift or gondola line runs into at one of its stations. The open station
- * stands in their place, so they are left out of the world: otherwise people would queue into their walls. A
- * venue's building is always kept.
+ * The map's own buildings that a chairlift or gondola station runs into or crowds, within STATION_MARGIN of its
+ * deck. The open station stands in their place, so they are left out of the world: otherwise people would queue
+ * into their walls and the roof would cut through theirs. A venue's building is always kept.
  */
 export function stationBuildingIds(f: WorldFeatures): Set<string> {
   const out = new Set<string>();
@@ -433,12 +455,16 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
         uz = (b[1] - a[1]) / len;
       for (const bd of f.buildings) {
         if (bd.venueId || out.has(bd.id)) continue;
-        let hit = false;
-        for (const t of [-1, -0.5, 0, 0.5, 1])
-          for (const w of [-1, 0, 1]) {
-            const side = (w * shape.width) / 2;
-            hit ||= insidePoly(a[0] + ux * t * shape.half - uz * side, a[1] + uz * t * shape.half + ux * side, bd.points);
-          }
+        // a building corner inside the station's footprint or its margin, or the footprint's own points inside the building
+        const hl = shape.half + STATION_MARGIN,
+          hw = shape.width / 2 + STATION_MARGIN;
+        let hit = bd.points.some(([x, z]) => {
+          const rx = x - a[0],
+            rz = z - a[1];
+          return Math.abs(rx * ux + rz * uz) <= hl && Math.abs(rz * ux - rx * uz) <= hw;
+        });
+        for (let t = -1; t <= 1.001 && !hit; t += 0.25)
+          for (let w = -1; w <= 1.001 && !hit; w += 0.25) hit = insidePoly(a[0] + ux * t * hl - uz * w * hw, a[1] + uz * t * hl + ux * w * hw, bd.points);
         if (hit) out.add(bd.id);
       }
     }
@@ -460,6 +486,10 @@ export class Lifts {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private one = new THREE.Vector3(1, 1, 1);
+  /** each station deck as [x, z, dir x, dir z, half length, half width, top y], for deckAt */
+  private decks: number[] = [];
+  /** the decks (offsets into decks) reaching into each DECK_CELL square: heightAt asks deckAt everywhere on the map */
+  private deckCells = new Map<number, number[]>();
 
   constructor(hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
     this.group.name = "lifts";
@@ -482,17 +512,28 @@ export class Lifts {
       const downTrack = groundTrack(data.points, hf, -spec.gap);
       const centre = groundTrack(data.points, hf, 0);
       const shape = stationShape(data.type, spec);
-      // the deck has to clear the ground across its whole width, not only along the line's centre
-      let wide: Float32Array | undefined;
+      const last = centre.length / 3 - 1;
+      let decks: [number, number] | undefined;
       if (shape) {
-        const sides = [upTrack, downTrack, groundTrack(data.points, hf, shape.width / 2), groundTrack(data.points, hf, -shape.width / 2)];
-        wide = new Float32Array(centre.length / 3);
-        for (let i = 0; i < wide.length; i++) {
-          wide[i] = centre[i * 3 + 2];
-          for (const t of sides) if (i * 3 + 2 < t.length) wide[i] = Math.max(wide[i], t[i * 3 + 2]);
+        decks = [0, 0];
+        for (const [k, end] of [0, last].entries()) {
+          const d = this.dirAt(centre, end);
+          const x = centre[end * 3],
+            z = centre[end * 3 + 1];
+          decks[k] = stationGround(hf, x, z, d.x, d.z, shape);
+          this.decks.push(x, z, d.x, d.z, shape.half, shape.width / 2, decks[k] + DECK_TOP);
+          const reach = Math.hypot(shape.half, shape.width / 2) + DECK_SKIRT;
+          const at = this.decks.length - 7;
+          for (let cz = Math.floor((z - reach) / DECK_CELL); cz <= Math.floor((z + reach) / DECK_CELL); cz++)
+            for (let cx = Math.floor((x - reach) / DECK_CELL); cx <= Math.floor((x + reach) / DECK_CELL); cx++) {
+              const key = deckCell(cx, cz);
+              const list = this.deckCells.get(key);
+              if (list) list.push(at);
+              else this.deckCells.set(key, [at]);
+            }
         }
       }
-      const cu = cableHeights(centre, spec, look?.towers ?? 0, shape, wide);
+      const cu = cableHeights(centre, spec, look?.towers ?? 0, shape, decks);
       const n = Math.min(upTrack.length, downTrack.length, centre.length) / 3;
       const yUp = cu.y.slice(0, n),
         yDown = cu.y.slice(0, n);
@@ -579,7 +620,7 @@ export class Lifts {
         const dir = this.dirAt(centre, end);
         const x = centre[end * 3],
           z = centre[end * 3 + 1],
-          g = shape && wide ? stationDeck((i) => wide[i], n, end, Math.round(shape.half / STEP)) : centre[end * 3 + 2];
+          g = decks ? decks[end === 0 ? 0 : 1] : centre[end * 3 + 2];
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         if (!shape) {
           huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));
@@ -734,6 +775,39 @@ export class Lifts {
 
   private loopLength(rt: LiftRuntime): number {
     return rt.up.length * 2 + (rt.topTurn?.length ?? 0) + (rt.bottomTurn?.length ?? 0);
+  }
+
+  /**
+   * The top of the station deck at (x, z), so people walk, queue and get off on it rather than on the snow under
+   * it; just past its edge the surface slopes down to the snow in half a metre. -Infinity away from every deck.
+   */
+  deckAt(x: number, z: number): number {
+    const d = this.decks;
+    let top = -Infinity;
+    const near = this.deckCells.get(deckCell(Math.floor(x / DECK_CELL), Math.floor(z / DECK_CELL)));
+    if (!near) return top;
+    for (const i of near) {
+      const out = this.pastDeck(i, x, z, DECK_SKIRT);
+      if (out <= DECK_SKIRT) top = Math.max(top, d[i + 6] - out * 2);
+    }
+    return top;
+  }
+
+  /** Whether (x, z) is on a station deck or within r metres of one, for whatever must not stand there. */
+  nearDeck(x: number, z: number, r: number): boolean {
+    for (let i = 0; i < this.decks.length; i += 7) if (this.pastDeck(i, x, z, r) <= r) return true;
+    return false;
+  }
+
+  /** How far (x, z) is outside deck i (0 on it), or Infinity once it is clearly more than r away. */
+  private pastDeck(i: number, x: number, z: number, r: number): number {
+    const d = this.decks;
+    const rx = x - d[i],
+      rz = z - d[i + 1];
+    const a = Math.abs(rx * d[i + 2] + rz * d[i + 3]) - d[i + 4],
+      b = Math.abs(rx * d[i + 3] - rz * d[i + 2]) - d[i + 5];
+    if (a > r || b > r) return Infinity;
+    return Math.hypot(Math.max(0, a), Math.max(0, b));
   }
 
   path(lift: LiftData): THREE.Vector3[] {

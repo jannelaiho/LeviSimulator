@@ -243,8 +243,8 @@ const UTIL: [string, string][] = [
 ];
 
 export interface TouchWheels {
-  touchSlots(which: "equip" | "emote"): WheelSlot[] | null;
-  touchRun(which: "equip" | "emote", i: number): boolean | void;
+  touchSlots?(which: "equip" | "emote"): WheelSlot[] | null;
+  touchRun?(which: "equip" | "emote", i: number): boolean | void;
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
   touchOne?(page: FanPage): boolean;
@@ -774,7 +774,7 @@ export class TouchControls {
       this.oneId = tap ? -1 : id;
       return;
     }
-    const slots = this.o.wheels?.touchSlots(page) ?? null;
+    const slots = this.o.wheels?.touchSlots?.(page) ?? null;
     if (!slots) {
       from.classList.remove("dn");
       return;
@@ -784,7 +784,7 @@ export class TouchControls {
     const ax = r.left + r.width / 2 - root.left,
       ay = r.top + r.height / 2 - root.top;
     const other: FanPage = page === "equip" ? "emote" : "equip";
-    const tab = !!this.o.wheels?.touchSlots(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
+    const tab = !!this.o.wheels?.touchSlots?.(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
     const pos = fanLayout(slots.length, ax, ay, tab, root.width);
     if (tab) pos[pos.length - 1].tab = other;
     this.fan = { page, ax, ay, slots, pos, sel: -1, tap, id, from };
@@ -860,7 +860,7 @@ export class TouchControls {
       return;
     }
     this.closeFan();
-    if (this.o.wheels?.touchRun(f.page, i)) this.openFan(f.page, f.from, -1, true);
+    if (this.o.wheels?.touchRun?.(f.page, i)) this.openFan(f.page, f.from, -1, true);
   }
 
   private closeFan(): void {

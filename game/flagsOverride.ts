@@ -4,10 +4,10 @@
  * players cannot switch anything on and a flag that is off still removes its code from the bundle. Every build
  * still checks that each flag is in the literal form, so a malformed one fails the build. Tests: tests/flags-unit.mjs.
  *
- *   VITE_FLAGS=equip,-onewheel npx vite build --outDir <dir>  build time: the literals in src/flags.ts are replaced,
+ *   VITE_FLAGS=equip,-mega_jumps npx vite build --outDir <dir>  build time: the literals in src/flags.ts are replaced,
  *                                                            so the override build is tree-shaken like any other
  *   VITE_FLAGS=equip npm run dev                              the same, as the dev server's starting values
- *   http://localhost:5173/?flags=equip,-onewheel              dev server only, read at page load
+ *   http://localhost:5173/?flags=equip,-mega_jumps              dev server only, read at page load
  *
  * A name is the constant without `_ENABLED`, in lower case; `-name` turns a flag off, `name` or `+name` on.
  * Overrides reach the client only: the Worker bundles src/flags.ts itself and always runs the defaults.

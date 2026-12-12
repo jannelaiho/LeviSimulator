@@ -1,4 +1,4 @@
-// The tabbed wheel (ONEWHEEL_ENABLED): Gear and Emotes as two tabs of one wheel, similar gear stacked in one slot.
+// The tabbed wheel: Gear and Emotes as two tabs of one wheel, similar gear stacked in one slot.
 import { chromium, devices } from "playwright";
 import {
   BASE,
@@ -10,7 +10,6 @@ import {
   watchErrors,
   checkNoErrors,
   boot,
-  skipFlagOff,
   simWait,
   sleep,
   startNew,
@@ -28,7 +27,6 @@ try {
   // a locked pointer sends every click to the canvas; these checks click the wheel itself
   await P.evaluate(() => document.exitPointerLock());
   await until(P, () => !document.pointerLockElement);
-  if ((await P.evaluate(() => window.__levi.wheels.variant)) !== "tabs") await skipFlagOff(browser, "onewheel");
   await P.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
   check(!!(await until(P, () => !!window.__levi.state.carry)), "hands state ready");
 

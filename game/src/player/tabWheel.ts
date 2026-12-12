@@ -1,6 +1,5 @@
 /**
- * The wheel: one wheel with two tabs, Gear and Emotes, and similar gear stacked in one slot (ONEWHEEL_ENABLED; with it
- * off, src/player/wheels.ts keeps the two old wheels for one more release). It only shows and chooses; what a slot does
+ * The wheel: one wheel with two tabs, Gear and Emotes, and similar gear stacked in one slot. It only shows and chooses; what a slot does
  * is the slot's own run(), built by wheels.ts; dropping a thing goes back to wheels.ts too (host.drop).
  *
  *   hold I / Y / Shift+Tab / Tab  open on Gear / Emotes / Gear / the tab used last

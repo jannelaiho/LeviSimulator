@@ -75,14 +75,13 @@ try {
 
   await page.keyboard.press("KeyI");
   const wheelUp = await until(page, () => window.__levi.wheels.isOpen, null, 3000);
-  const variant = await page.evaluate(() => window.__levi.wheels.variant);
   const hidden = await until(
     page,
     () => window.__levi.marks.list().length === 0 && window.__levi.marks.hiddenBy === "menu" && window.__levi.marks.view.count === 0,
     null,
     3000,
   );
-  check(!!wheelUp && !!hidden, `every mark vanishes while the ${variant === "tabs" ? "tabbed" : "gear"} wheel is open`);
+  check(!!wheelUp && !!hidden, `every mark vanishes while the wheel is open`);
   if (await page.evaluate(() => window.__levi.wheels.isOpen)) await page.keyboard.press("Escape");
   await until(page, () => !window.__levi.wheels.isOpen, null, 3000);
   check(!!(await until(page, (id) => window.__levi.marks.list().some((q) => q.id === id), desk.id, 3000)), "the kiosk's mark is back once the wheel is closed");

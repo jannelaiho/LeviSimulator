@@ -72,7 +72,8 @@ coordinates, ground height, controls, debug handles, how features register) and
 4. **Commits** are `type: summary` (`feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `build`, `ci`), no
    scope, lower-case imperative, no body. **No AI attribution** (no `Co-Authored-By`, no "generated with"), and **no
    agent is ever author or committer**: commit as the person you work for with their noreply address, which the
-   SessionStart hook sets with `tools/set-git-identity.sh`; check `git config user.email` before a rebase. Details:
+   SessionStart hook sets with `tools/set-git-identity.sh` (that hook only runs when the session starts inside the
+   repository: if `git config user.email` is not the person's noreply address, run the script yourself first). Details:
    [docs/agent-workflow.md](docs/agent-workflow.md).
 5. **The pull request carries its issue and evidence.** Open it as a draft, and push to it or change its title or body
    only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs. Mark it ready once the review has

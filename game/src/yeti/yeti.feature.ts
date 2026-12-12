@@ -31,6 +31,7 @@ const RUMOUR_S = 20 * 60;
 const RUMOUR_FADE_S = 90;
 /** a lurking creature wakes (becomes a normal sighting) once the player gets this close */
 const WAKE_DIST = 110;
+const WAKE_NEAR = 60;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
@@ -71,6 +72,8 @@ export class YetiGlue {
   private rumourLeft = 0;
   /** the creature is out there inside the circle, waiting for someone to come looking; it is hidden and still */
   lurking = false;
+  /** seconds before a creature sent back to its lair may wake again, so it never jumps back in front of the player */
+  private rest = 0;
   private lairX = 0;
   private lairZ = 0;
   /** true once it has been properly in view, ever: from then on it may be called by name */
@@ -190,8 +193,9 @@ export class YetiGlue {
 
   /** It is done for now: gone for good, or, while nobody has found it yet, back to waiting in its circle. */
   private retire(): void {
-    if (this.zones.length) this.hide();
-    else this.remove();
+    if (!this.zones.length) return this.remove();
+    this.hide();
+    this.rest = 25;
   }
 
   private endRumour(): void {
@@ -251,7 +255,11 @@ export class YetiGlue {
       return;
     }
     if (this.lurking) {
-      if (!outdoors || Math.hypot(px - this.brain.x, pz - this.brain.z) > WAKE_DIST) return;
+      this.rest -= dt;
+      const d = Math.hypot(px - this.brain.x, pz - this.brain.z);
+      if (!outdoors || d > WAKE_DIST || this.rest > 0) return;
+      // it waits until its spot is off screen, unless the player is right on top of it
+      if (d > WAKE_NEAR && this.onScreen(this.brain.x, this.o.world.heightAt(this.brain.x, this.brain.z) + 1.2, this.brain.z)) return;
       this.lurking = false;
       this.sightings++;
       this.rig.root.visible = true;
@@ -301,6 +309,7 @@ export class YetiGlue {
     b.yaw = yaw + Math.PI;
     this.active = true;
     this.lurking = false;
+    this.endRumour();
     this.photographed = false;
     this.life = 0;
     this.rig.root.visible = true;
@@ -322,6 +331,7 @@ export class YetiGlue {
 
   photo(): void {
     this.photographed = true;
+    this.endRumour();
     this.photos++;
     this.markSeen();
     this.o.toast(PHOTO_LINE, "good");

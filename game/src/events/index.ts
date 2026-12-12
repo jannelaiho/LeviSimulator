@@ -117,6 +117,7 @@ const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
+const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
 const o2 = [0, 0, 0, 0];
 const o2b = [0, 0, 0, 0];
 const starLook = (l: Look) => {
@@ -1272,7 +1273,7 @@ export class EventSystem {
     const lead = herdAt(this.P, h, now, 0, o2b);
     const x = lead[0],
       z = lead[1];
-    this.chant(h.id, ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"], x, this.y(x, z) + 2.6, z, 5);
+    this.chant(h.id, HERD_CHANT, x, this.y(x, z) + 2.6, z, 5);
   }
 
   private polttarit(h: Happening, now: number, pos: number[]): void {

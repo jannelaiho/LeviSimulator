@@ -57,8 +57,10 @@ export const COOLDOWN: Record<string, number> = {
 
 const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", calls: "friends" };
 APP_ICON.guide = "guide";
+APP_ICON.maps = "maps";
 const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, calls: /WhatsSnow/i };
 APP_TILE.guide = /Visit Sirkka/i;
+APP_TILE.maps = /Moogle Maps/i;
 const MODE_KEY = "levi.notif.mode";
 
 const CSS = `
@@ -249,7 +251,7 @@ export class Notifier {
 
   private show(it: Item, now: number): void {
     const touch = document.documentElement.classList.contains("touch");
-    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : "Phone <kbd>P</kbd> to see it"}</small></span>`;
+    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "open the map" : "see it"}`}</small></span>`;
     this.ban.querySelector("b")!.textContent = it.text;
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");

@@ -22,14 +22,15 @@ declare module "../features/context" {
 /** Seconds of outdoor play between sightings: the first one comes a little sooner so it is a real find, not a myth. */
 const FIRST_GAP: [number, number] = [12 * 60, 22 * 60];
 const GAP: [number, number] = [25 * 60, 45 * 60];
-const SPAWN_DIST: [number, number] = [70, 115];
 const PHOTO_RANGE = 55;
 const PHOTO_VIEW = 0.9;
-/** The map circle for a rumour: it is only ever a rough area, and it fades out. */
-const RUMOUR_LEAD = 150;
+/** The map circle for a rumour: only ever a rough area with the creature somewhere inside it, and it fades out. */
 const RUMOUR_R = 150;
-const RUMOUR_S = 600;
+const LAIR_DIST: [number, number] = [220, 480];
+const RUMOUR_S = 20 * 60;
 const RUMOUR_FADE_S = 90;
+/** a lurking creature wakes (becomes a normal sighting) once the player gets this close */
+const WAKE_DIST = 110;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
@@ -68,8 +69,8 @@ export class YetiGlue {
   /** at most one faded map circle; the array is reused so nothing is allocated per frame */
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private rumourLeft = 0;
-  /** one rumour per wait, so a faded one lets the sighting go ahead */
-  private rumoured = false;
+  /** the creature is out there inside the circle, waiting for someone to come looking; it is hidden and still */
+  lurking = false;
   /** true once it has been properly in view, ever: from then on it may be called by name */
   seen = ((): boolean => {
     try {
@@ -143,21 +144,36 @@ export class YetiGlue {
     } catch {}
   }
 
-  /** A vague hint: a circle somewhere near where the next one may be seen, not the spot itself. */
-  private startRumour(px: number, pz: number): void {
-    this.rumoured = true;
-    for (let k = 0; k < 12; k++) {
+  /** The rumour reaches the player anywhere. The creature is put out in the forest or on the fell, off the pistes and roads
+   * and out of the village, and the map circle is drawn around it but off-centre, so the player has to go and look. */
+  private startRumour(px: number, pz: number): boolean {
+    for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2;
-      const d = rand([180, 320]);
+      const d = rand(LAIR_DIST);
       const x = px + Math.cos(a) * d,
         z = pz + Math.sin(a) * d;
       if (!this.okSpot(x, z)) continue;
+      const off = Math.random() * Math.PI * 2;
+      const r = RUMOUR_R * (0.2 + Math.random() * 0.5);
       this.zones.length = 0;
-      this.zones.push({ x, z, r: RUMOUR_R, a: 1 });
+      this.zones.push({ x: x + Math.cos(off) * r, z: z + Math.sin(off) * r, r: RUMOUR_R, a: 1 });
       this.rumourLeft = RUMOUR_S;
-      this.o.onRumour?.(x, z);
-      return;
+      const b = this.brain;
+      b.state = "wander";
+      b.st = b.v = b.calm = 0;
+      b.x = b.tx = x;
+      b.z = b.tz = z;
+      b.yaw = Math.random() * Math.PI * 2;
+      this.active = true;
+      this.lurking = true;
+      this.rig.root.visible = false;
+      this.photographed = false;
+      this.life = 0;
+      this.wave = 0;
+      this.o.onRumour?.(this.zones[0].x, this.zones[0].z);
+      return true;
     }
+    return false;
   }
 
   private endRumour(): void {
@@ -165,57 +181,22 @@ export class YetiGlue {
     this.rumourLeft = 0;
   }
 
-  private tickRumour(px: number, pz: number, dt: number): void {
-    if (!this.zones.length) {
-      if (!this.rumoured && this.wait < RUMOUR_LEAD && this.wait > 0) this.startRumour(px, pz);
-      return;
-    }
+  private tickRumour(dt: number): void {
+    if (!this.zones.length) return;
     this.rumourLeft -= dt;
-    const z = this.zones[0];
-    z.a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
-    if (this.rumourLeft <= 0) this.endRumour();
-  }
-
-  /** While a rumour is out the next sighting waits for the player to be in that area, or for the rumour to fade. */
-  private inRumour(px: number, pz: number): boolean {
-    const z = this.zones[0];
-    return !z || Math.hypot(px - z.x, pz - z.z) < z.r + 60;
-  }
-
-  private trySpawn(px: number, pz: number): boolean {
-    for (let k = 0; k < 16; k++) {
-      const a = Math.random() * Math.PI * 2;
-      const d = rand(SPAWN_DIST);
-      const x = px + Math.cos(a) * d,
-        z = pz + Math.sin(a) * d;
-      if (!this.okSpot(x, z)) continue;
-      const y = this.o.world.heightAt(x, z);
-      if (this.inView(x, y + 1.2, z) > -0.1) continue;
-      const b = this.brain;
-      b.state = "wander";
-      b.st = b.v = b.calm = 0;
-      b.x = x;
-      b.z = z;
-      b.tx = px + (Math.random() - 0.5) * 50;
-      b.tz = pz + (Math.random() - 0.5) * 50;
-      b.yaw = Math.atan2(-(b.tx - x), -(b.tz - z));
-      this.active = true;
-      this.endRumour();
-      this.photographed = false;
-      this.life = 0;
-      this.wave = 0;
-      this.sightings++;
-      this.rig.root.visible = true;
-      return true;
+    this.zones[0].a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
+    if (this.rumourLeft <= 0) {
+      if (this.active && this.lurking) this.remove();
+      else this.endRumour();
     }
-    return false;
   }
 
   private remove(): void {
     this.active = false;
+    this.lurking = false;
     this.rig.root.visible = false;
+    this.endRumour();
     this.wait = rand(GAP);
-    this.rumoured = false;
   }
 
   /** Clear the ground in front of it: step round a trunk, a road or a piste instead of through it. */
@@ -244,20 +225,30 @@ export class YetiGlue {
     if (Number.isFinite(this.lastPx) && dt > 0) this.pspeed = Math.min(30, Math.hypot(px - this.lastPx, pz - this.lastPz) / dt);
     this.lastPx = px;
     this.lastPz = pz;
-    if (this.active && inside) this.remove();
-    if (!playing || !outdoors) return;
+    if (!playing) return;
+    this.tickRumour(dt);
     if (!this.active) {
       this.wait -= dt;
-      this.tickRumour(px, pz, dt);
-      if (this.wait <= 0 && (!this.inRumour(px, pz) || !this.trySpawn(px, pz))) this.wait = 5;
+      if (this.wait <= 0 && !this.startRumour(px, pz)) this.wait = 5;
       return;
     }
+    if (this.lurking) {
+      if (!outdoors || Math.hypot(px - this.brain.x, pz - this.brain.z) > WAKE_DIST) return;
+      this.lurking = false;
+      this.sightings++;
+      this.rig.root.visible = true;
+      this.life = 0;
+      return;
+    }
+    if (inside) return this.remove();
+    if (!outdoors) return;
     this.life += dt;
     this.move(px, pz, dt);
     const b = this.brain;
     const y = this.o.world.heightAt(b.x, b.z);
     const d = Math.hypot(px - b.x, pz - b.z);
     if (!this.seen && d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) this.markSeen();
+    if (d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) this.endRumour();
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);
@@ -288,9 +279,24 @@ export class YetiGlue {
     b.tz = b.z;
     b.yaw = yaw + Math.PI;
     this.active = true;
+    this.lurking = false;
     this.photographed = false;
     this.life = 0;
     this.rig.root.visible = true;
+  }
+
+  /** Debug, `__levi.yeti.rumour()`: the rumour now, wherever you are: phone notice, map circle, and the creature waiting in it. */
+  rumour(): boolean {
+    this.remove();
+    const ok = this.startRumour(this.lastPx, this.lastPz);
+    if (!ok) console.warn("yeti.rumour: no suitable spot for it near you; try elsewhere");
+    return ok;
+  }
+
+  /** Debug, `__levi.yeti.spawnHere()`: put it 30 m in front of the camera wherever you are, village included. */
+  spawnHere(): void {
+    this.o.camera.getWorldDirection(D);
+    this.spawnAhead(this.lastPx, this.lastPz, Math.atan2(-D.x, -D.z), 30);
   }
 
   photo(): void {
@@ -312,11 +318,11 @@ export default defineFeature("yeti", {
       onRumour: (x, z) => {
         const at = ctx.world.venueNear(x, z, 500)?.name;
         notify({
-          app: "feed",
+          app: "maps",
           key: "yeti.rumour",
           text: at
-            ? `Locals say something mystical is going on near ${at}. Check the map.`
-            : "Locals say something mystical is going on up on the fell. Check the map.",
+            ? `Locals say something mystical is going on near ${at}. The area is marked on the map.`
+            : "Locals say something mystical is going on up on the fell. The area is marked on the map.",
         });
       },
     });

@@ -54,6 +54,7 @@ export default defineFeature("mapWiring", {
     };
     big.extraPlaces = extra;
     big.zones = () => ctx.maybe("yeti")?.zones ?? [];
+    mini.zones = big.zones;
     mini.extraPlaces = extra;
 
     let wp: { x: number; z: number; label: string; icon: string } | null = null;

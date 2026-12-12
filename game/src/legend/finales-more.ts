@@ -87,6 +87,7 @@ const galleryOpening: QuestDef = {
   steps: [`Find the ${CRITICS} critics among Veikko's sculptures`, "Back to Veikko for the unveiling", `Stand beside Veikko for the unveiling, ${UNVEIL_S} s`],
   reward: { money: 80, fun: 40 },
   story: true,
+  /** r.t is counted down by the quest system, so the unveiling time lives in r.x */
   start(r, c) {
     r.a = ((c.s.time * 7.13) % 1) * Math.PI * 2;
     r.b = (c.s.time * 3.77) % 1;
@@ -113,19 +114,19 @@ const galleryOpening: QuestDef = {
     if (r.step === 1) {
       if (!near) return;
       r.step = 2;
-      r.t = 0;
+      r.x = 0;
       c.toast("The unveiling begins. Stand still beside Veikko.", "info");
       return;
     }
     if (!near) {
       r.step = 1;
-      r.t = 0;
+      r.x = 0;
       c.toast("You walked out of the unveiling. The critics frown. Come back to Veikko.", "bad");
       return;
     }
-    if (c.moved > 0.03 * Math.max(1, c.dt * 60)) r.t = 0;
-    else r.t += c.dt;
-    if (r.t >= UNVEIL_S) return "done";
+    if (c.moved > 0.03 * Math.max(1, c.dt * 60)) r.x = 0;
+    else r.x += c.dt;
+    if (r.x >= UNVEIL_S) return "done";
   },
   extras: (r, c) => {
     const out: QuestExtra[] = [];
@@ -158,7 +159,7 @@ const galleryOpening: QuestDef = {
     }
     return best;
   },
-  progress: (r) => (r.step === 0 ? `${r.n} / ${CRITICS} critics found` : r.step === 1 ? "go to Veikko" : `unveiling… ${r.t.toFixed(0)} / ${UNVEIL_S} s`),
+  progress: (r) => (r.step === 0 ? `${r.n} / ${CRITICS} critics found` : r.step === 1 ? "go to Veikko" : `unveiling… ${r.x.toFixed(0)} / ${UNVEIL_S} s`),
   done: "The sheet comes off. It is a snowman with a nose. The critics applaud for a long time, mostly to keep warm.",
 };
 

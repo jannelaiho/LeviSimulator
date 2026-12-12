@@ -36,7 +36,8 @@ try {
     await P.evaluate((id) => window.__leviQuests.pick(`take:${id}`), id);
     return until(P, (id) => (window.__levi.state.quests?.active ?? []).some((r) => r.id === id), id, 3000);
   };
-  const target = () => P.evaluate(() => window.__levi.events.questTarget);
+  /** The waypoint of the quest in focus, once the next frame has set it. */
+  const target = () => until(P, () => window.__levi.events.questTarget, null, 4000);
   const hand = async (g) => {
     await toGiver(g);
     await P.evaluate(() => window.__leviQuests.interact(window.__levi.state));
@@ -137,7 +138,11 @@ try {
   }
   check((await active("gallery_opening"))?.step === 1, "three critics found, back to Veikko");
   await toGiver("sculptor");
-  check(!!(await until(P, () => window.__levi.state.quests.done.gallery_opening !== undefined, null, 25000)), "standing beside Veikko finishes the unveiling");
+  const unveiled = await until(P, () => window.__levi.state.quests.done.gallery_opening !== undefined, null, 25000);
+  check(
+    !!unveiled,
+    `standing beside Veikko finishes the unveiling: ${JSON.stringify(await P.evaluate(() => ({ run: window.__levi.state.quests.active.find((r) => r.id === "gallery_opening"), p: window.__levi.state.player.mode, giver: window.__leviQuests.giverAt("sculptor"), at: [window.__levi.state.player.x, window.__levi.state.player.z] })))}`,
+  );
   check((await step("sculptor")) === 3, "Veikko's arc is done");
 
   // Jouni: Rudolf-Pekka to the village and home

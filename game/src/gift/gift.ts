@@ -10,6 +10,8 @@ export const GIFT_OVERALLS = "gift_fire_overalls";
 export const GIFT_BEANIE = "gift_fire_beanie";
 export const GIFT_IDS: readonly string[] = [GIFT_SKIS, GIFT_OVERALLS, GIFT_BEANIE];
 export const FOUNDER_GEAR = 0xff4a12;
+/** The overalls' trouser colour: outside every picker palette, so it also marks them for the flame decals */
+export const FIRE_PANTS = 0x1a1413;
 export const FOUNDER_TITLE = "★ Founding Tester";
 
 /** Two codes: one for the player it was made for, one for the owner. */

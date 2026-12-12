@@ -29,6 +29,7 @@ import { effectiveLook, toRigLook, toWire, type CharLook } from "./look";
 import { CharStore, MAX_CHARS, type CharMeta } from "./store";
 import { LookPreview } from "./preview";
 import { CodeDialog, Creator, guard, toggleWear } from "./ui";
+import { showGiftScreen } from "../gift/screen";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 
 export interface ProfilesOptions {
@@ -112,10 +113,27 @@ export class Profiles {
       p.xp.rep = ((state as SimState & { quests?: { total?: number } }).quests?.total ?? 0) * 70;
     }
     progOf(state);
-    if (giftEligible(c.name, progOf(state).unlocked)) toast(state, "A Founding Tester gift is waiting for you: Phone (P) → Profile → Claim gift.", "good");
+    if (giftEligible(c.name, progOf(state).unlocked)) showGiftScreen(document.body, { claim: () => this.claimGift(state), equip: () => this.equipGift(state) });
     this.dress(state);
     this.store.update(c.id, { played: Date.now() });
     this.save(state);
+  }
+
+  /** unlock the gift items on the playing character; wearing them is a separate step */
+  private claimGift(s: SimState): void {
+    const p = progOf(s);
+    for (const id of GIFT_IDS) if (!p.unlocked.includes(id)) p.unlocked.push(id);
+    this.save(s);
+  }
+
+  private equipGift(s: SimState): void {
+    const c = this.playing;
+    if (!c) return;
+    const look: CharLook = { ...c.look, wear: [...c.look.wear] };
+    for (const id of GIFT_IDS) if (!look.wear.includes(id)) toggleWear(look, id);
+    this.store.update(c.id, { look });
+    this.dress(s);
+    this.save(s);
   }
 
   dress(state: SimState | null): void {
@@ -582,15 +600,8 @@ export class Profiles {
       <div class="rw"><span class="n">Saved. Play someone else?</span><button data-quit>Switch character</button></div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const grant = (): void => {
-      if (!c) return;
-      const look: CharLook = { ...c.look, wear: [...c.look.wear] };
-      for (const id of GIFT_IDS) {
-        if (!p.unlocked.includes(id)) p.unlocked.push(id);
-        if (!look.wear.includes(id)) toggleWear(look, id);
-      }
-      this.store.update(c.id, { look });
-      this.dress(s);
-      this.save(s);
+      this.claimGift(s);
+      this.equipGift(s);
       toast(s, "Founding Tester set unlocked and equipped. Change it in Phone (P) → Profile → Wardrobe.", "good");
       this.renderSheet(body, s);
     };

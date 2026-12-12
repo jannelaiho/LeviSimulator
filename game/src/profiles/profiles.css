@@ -694,3 +694,70 @@
   border: 1px solid #1c2418;
   color: #1c2418;
 }
+/* the gift prompt (src/gift/screen.ts): a big card over the game, hard to miss */
+.gift-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 6, 0.62);
+  animation: gift-in 0.25s ease-out;
+}
+.gift-card {
+  box-sizing: border-box;
+  width: min(420px, 90vw);
+  padding: 22px 22px 20px;
+  text-align: center;
+  color: #ffe9b0;
+  background: #1a1412;
+  border: 3px solid #ffb43a;
+  box-shadow: 0 0 40px rgba(255, 90, 20, 0.55);
+}
+.gift-flames {
+  font-size: 40px;
+  line-height: 1;
+}
+.gift-card h2 {
+  margin: 8px 0 6px;
+  font: 800 28px / 1 var(--f-display, system-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ff5a1f;
+}
+.gift-body {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.gift-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.gift-row button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-width: 120px;
+  padding: 14px 18px 12px;
+  font: 800 22px / 1 var(--f-display, system-ui);
+  letter-spacing: 0.08em;
+  background: #ffb43a;
+  color: #1a1412;
+}
+.gift-row button.gift-later {
+  background: transparent;
+  color: #ffe9b0;
+  box-shadow: inset 0 0 0 2px #ffe9b0;
+}
+.gift-row button:focus-visible {
+  outline: 3px solid #fff;
+}
+@keyframes gift-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}

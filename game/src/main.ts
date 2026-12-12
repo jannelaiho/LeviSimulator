@@ -86,7 +86,6 @@ import { Scores } from "./scores";
 import { ToursGlue } from "./tours";
 import { Guide } from "./guide";
 import { ReindeerRide } from "./player/reindeerRide";
-import { SledHill } from "./sledhill";
 import { mountJoin } from "./events/join";
 import { climbBusy, ladderClimbing } from "./sim/climb";
 import { EQUIP_ENABLED } from "./flags";
@@ -893,19 +892,6 @@ async function main(): Promise<void> {
   brawl.busy = () => !!ride.riding || ladderClimbing(state);
   impacts.ride = ride;
   host.provide("ride", ride);
-  const sledHill = new SledHill({
-    scene,
-    world,
-    simWorld,
-    npcs,
-    net,
-    avatar,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () => !!ride.riding || !!tours.riding || conga.active || !!state.shotski?.run || !!minigames.current,
-  });
-  host.provide("sledHill", sledHill);
   const join = mountJoin({
     scene,
     world,
@@ -931,7 +917,7 @@ async function main(): Promise<void> {
     busy: () =>
       minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
         ? "finish the game first"
-        : ride.riding || tours.riding || sledHill.riding || join.bus.riding
+        : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
           ? "hop off first"
           : null,
   });
@@ -940,7 +926,7 @@ async function main(): Promise<void> {
   map.hopBusy = () =>
     minigames.current || conga.active || snowball.fight.joined
       ? "finish the game first"
-      : ride.riding || tours.riding || sledHill.riding || join.bus.riding
+      : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
         ? "hop off first"
         : null;
   let achv: import("./achievements").Achievements | null = null;
@@ -1279,7 +1265,6 @@ async function main(): Promise<void> {
         tours.tick(state, TICK);
         events.step(state, TICK);
         ride.tick(state, TICK);
-        sledHill.tick(state, TICK);
         join.tick(state, TICK);
         host.tick("afterStep", tickInfo);
         acc -= TICK;
@@ -1376,7 +1361,6 @@ async function main(): Promise<void> {
     host.frame("pose", frameInfo);
     tours.pose(avatar.root, pos);
     ride.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock);
-    sledHill.frame(avatar.root, pos, paused ? 0 : dt);
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state);
     avatar.board = onBoard(state);
@@ -1519,7 +1503,6 @@ async function main(): Promise<void> {
           conga,
           tours,
           ride,
-          sled: sledHill,
           skiHire,
           choice,
           timeScale(k: number) {

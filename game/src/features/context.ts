@@ -36,7 +36,6 @@ import type { SnowballGlue } from "../snowball";
 import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
 import type { ReindeerRide } from "../player/reindeerRide";
-import type { SledHill } from "../sledhill";
 import type { CongaGlue } from "../player/conga";
 import type { mountJoin } from "../events/join";
 import type { TitleScreen } from "../ui/screens";
@@ -67,7 +66,6 @@ export interface Handles {
   minigames: Minigames;
   tours: ToursGlue | null;
   ride: ReindeerRide | null;
-  sledHill: SledHill | null;
   conga: CongaGlue;
   join: ReturnType<typeof mountJoin> | null;
   guide: Guide;

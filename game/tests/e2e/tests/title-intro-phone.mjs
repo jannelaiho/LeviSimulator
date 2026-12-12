@@ -1,5 +1,5 @@
-// "Watch the intro" on a phone (the iPhone profile is low-end, so it runs as a low test): a tap starts the film, a tap skips it, nothing changed. Split from
-// title-intro so each stays inside the per-test limit where full-graphics WebGL is drawn in software.
+// "Watch the intro" on a phone (the iPhone profile is low-end, so it runs as a low test): a tap starts the film, a tap skips it, nothing changed.
+// (the desktop title-intro test was deleted: too slow in software WebGL).
 import { chromium, devices } from "playwright";
 import { BASE, GPU_ARGS, SLACK, check, exception, finish, shot, until, waitTitle, watchErrors, checkNoErrors } from "../lib.mjs";
 

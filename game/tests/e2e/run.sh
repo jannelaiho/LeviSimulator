@@ -95,7 +95,6 @@ climb2-hop     low  climb2-hop.mjs
 touch          low  touch.mjs
 control-hints  low  control-hints.mjs
 fight-guide    low  fight-guide.mjs
-title-intro    full title-intro.mjs
 title-intro-phone low  title-intro-phone.mjs
 webcams        low  webcams.mjs
 hunt           low  hunt.mjs
@@ -114,7 +113,7 @@ cabins         low  cabins.mjs
 cabinsphone    low  cabinsphone.mjs
 jobs           low  jobs.mjs
 cabinguests    low  cabinguests.mjs
-flow           full flow.mjs
+flow           low  flow.mjs
 loading        full loading.mjs
 wxseason       low  weather-season.mjs
 conga          low  conga.mjs

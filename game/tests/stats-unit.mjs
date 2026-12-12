@@ -1,4 +1,6 @@
 // Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
+import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFrame } from "../src/telemetry/errors.ts";
+import { addErr } from "../worker/statsAgg.ts";
 import { cohortOf, visitEvent, cleanData, parseEvents, newSteps } from "../src/telemetry/engage.ts";
 import { lenBucket, emptyAgg, mergeAgg, applyReport, onlineTotal, hourKey, hourStart, dayKey, MAP_CAP, ROOM_STALE_MS, LEN_LABELS } from "../worker/statsAgg.ts";
 
@@ -82,6 +84,37 @@ const ed = { first: "2026-12-11", last: "", steps: [] };
 const pr = { skied: 10, lift: true, inside: false, drinks: 0, drive: false, crashed: false, played: 301 };
 ok(newSteps(ed, pr).join() === "lift,min5", "new steps reported");
 ok(newSteps(ed, pr).length === 0, "a step is reported once");
+
+// client error reports
+ok(
+  cleanMsg("fail https://levi.example/play?room=secret&x=1 at 1234567 id deadbeefcafe") === "fail <url> at <n> id <id>",
+  "urls, numbers and long ids are removed from messages",
+);
+ok(cleanMsg("x".repeat(500)).length === 100 && cleanMsg(undefined) === "" && cleanMsg("a\nb") === "a b", "messages are capped and cleaned");
+ok(hash32("a") === hash32("a") && hash32("a") !== hash32("b") && /^[0-9a-f]{8}$/.test(hash32("")), "hash is stable, 8 hex");
+ok(topFrame("Error\n at f (https://x/assets/main-abc.js?v=1:10:20)") === "main-abc.js:10:20" && topFrame(5) === "", "top stack frame is file:line:col only");
+const rep = makeReport("error", "boom 12345", "at a.js:1:2", "abc123", "phone");
+ok(rep.h === makeReport("error", "boom 99999", "at a.js:1:2", "abc123", "phone").h, "numbers don't split one error into many");
+ok(parseErrors({ x: [rep, { ...rep, k: "evil" }, { ...rep, h: "zz" }, null, rep] }).length === 1, "bad kinds, hashes and entries are dropped");
+ok(parseErrors({ x: [rep, rep, rep, rep, rep] }).length === 3, "at most 3 reports are read per request");
+ok(
+  parseErrors({ x: [{ ...rep, m: "http://a.b/c", b: "bad build!", d: "tv" }] })[0].b === "unknown" &&
+    parseErrors({ x: [{ ...rep, d: "tv" }] })[0].d === "unknown",
+  "build and device class are re-validated",
+);
+ok(parseErrors("x").length === 0 && parseErrors({ x: 3 }).length === 0, "bad bodies give nothing");
+let ll = loadLoop([], 1000);
+ll = loadLoop(ll.times, 2000);
+ok(!ll.loop, "two loads are no loop");
+ll = loadLoop(ll.times, 3000);
+ok(ll.loop && ll.times.length === 0, "third load within a minute is a loop and resets");
+ok(!loadLoop([0, 1000], 120_000).loop, "old loads don't count");
+const rows = {};
+addErr(rows, rep, 2);
+addErr(rows, rep, 1);
+ok(rows[rep.h].n === 3 && rows[rep.h].d.phone === 3, "error rows add up");
+for (let i = 0; i < 150; i++) addErr(rows, { ...rep, h: i.toString(16).padStart(8, "0") }, 1);
+ok(Object.keys(rows).length === 100, "a day keeps at most 100 error rows");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -78,6 +78,7 @@
     <section class="card"><h2>Voice usage vs caps</h2><div id="voice"></div></section>
     <section class="card"><h2>Stats cost (free plan)</h2><div id="cost"></div></section>
     <section class="card wide"><h2>New players and returns</h2><div class="scroll" id="eng"></div></section>
+    <section class="card wide"><h2>Client errors, last 7 days</h2><div class="sub">Script errors, rejected promises, WebGL context loss and reload loops, grouped by hash of message and first stack frame</div><div class="scroll" id="errs"></div></section>
     <section class="card wide"><h2>Feature use and errors</h2><div class="sub">Server-seen events (relayed messages), counts</div><div class="scroll" id="feat"></div></section>
   </main>
 </div>
@@ -282,6 +283,11 @@ function render(j) {
     var rows = ["ski", "lift", "inside", "drink", "drive", "crash", "min5", "min15"].map(function (s) { return "<tr><td>" + esc(label("s:" + s)) + "</td><td>" + fmt(m["s:" + s] || 0) + "</td><td>" + pc(m["s:" + s] || 0, nw) + "</td></tr>"; }).join("");
     return '<p class="sub">New browsers: <b style="color:var(--text)">' + fmt(nw) + "</b> · day-1 visits: " + fmt(m["v:d1"] || 0) + " (" + pc(m["v:d1"] || 0, nw) + " of new) · visits from returning browsers: " + pc(ret, all) + "</p><table><tr><th>First step (first day only)</th><th>Browsers</th><th>Of new</th></tr>" + rows + "</table>";
   };
+  var KIND = { error: "Error", reject: "Rejected promise", gl: "WebGL lost", loop: "Reload loop" };
+  var top = function (m) { return Object.keys(m || {}).sort(function (a, b) { return m[b] - m[a]; }).map(function (k) { return esc(k) + " " + fmt(m[k]); }).join(", "); };
+  $("errs").innerHTML = (j.errors && j.errors.length)
+    ? "<table><tr><th>Kind</th><th>Message</th><th>Today</th><th>7 days</th><th>Builds</th><th>Devices</th><th>Hash</th></tr>" + j.errors.map(function (e) { return "<tr><td>" + esc(KIND[e.k] || e.k) + "</td><td>" + esc(e.m || "") + "</td><td>" + fmt(e.today || 0) + "</td><td>" + fmt(e.n || 0) + "</td><td>" + top(e.b) + "</td><td>" + top(e.d) + "</td><td>" + esc(e.h) + "</td></tr>"; }).join("") + "</table>"
+    : '<p class="sub">No errors reported.</p>';
   $("eng").innerHTML = eng(f7) + '<p class="sub">Last 7 days. Counted per browser, not per person; browsers that already played before this launch count as new once.</p>';
   $("feat").innerHTML = names.length ? "<table><tr><th>Event</th><th>Today</th><th>7 days</th><th>90 days</th></tr>" + names.map(function (k) { return "<tr><td>" + esc(label(k)) + "</td><td>" + fmt(f1[k] || 0) + "</td><td>" + fmt(f7[k] || 0) + "</td><td>" + fmt(f90[k] || 0) + "</td></tr>"; }).join("") + "</table>" : '<p class="sub">No events yet.</p>';
 }

@@ -19,7 +19,7 @@ import { statsRoute, statsEvent, type StatsEnv } from "./stats";
 import { camLink } from "./camLink";
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/api/ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
@@ -78,7 +78,7 @@ export default {
     if (url.pathname === "/api/ev") {
       const origin = req.headers.get("origin");
       if (origin && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response(null, { status: 204 });
-      return statsEvent(req, env as StatsEnv);
+      return statsEvent(req, env as StatsEnv, ctx);
     }
     if (url.pathname === "/stats" || url.pathname === "/api/stats") {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);

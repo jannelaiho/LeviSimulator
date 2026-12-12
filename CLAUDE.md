@@ -161,8 +161,9 @@ The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md
   list each such test with its first run's failing check and an open issue for it (search first, else file a Bug,
   Priority medium); say so in the review. A test that fails alone too is a failure: no box. Never run it again to
   get a clean pass.
-- A test failing for a reason unrelated to your change: say so with the output; never delete, weaken or retry it until
-  it passes. Known failures on `main` are in `game/tests/e2e/known-failures.txt`; do not rerun `main` to check them.
+- A test failing for a reason unrelated to your change: say so with the output; never delete or weaken it in an unrelated
+  pull request (a flaky test or check is deleted in its own pull request, see `docs/agent-testing.md`) and never retry it
+  until it passes. Known failures on `main` are in `game/tests/e2e/known-failures.txt`; do not rerun `main` to check them.
 - Start every script that opens a browser through the gate: `sh tests/e2e/gate.sh node my-look.mjs`. Test a frozen
   build, use `&lowgfx=1` unless judging looks, close every browser you open.
 - Wait on a process id or a log marker with a time limit; never loop on `pgrep -f`.

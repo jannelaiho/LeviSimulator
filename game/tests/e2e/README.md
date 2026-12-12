@@ -40,8 +40,8 @@ know is listed with the smoke set: add it to the test that covers it. For a pull
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 
 One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").
-Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and fix
-it; do not run it again to prove it. Run a test three times only when it failed alone.
+Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and delete
+the test or its flaky check in its own pull request (see `docs/agent-testing.md`); do not run it again to prove it. Run a test three times only when it failed alone.
 
 Failures main already has are listed in `tests/e2e/known-failures.txt` (see "Known failures on main"): the runner
 marks them and they do not fail the run, so do not run main again to check them.
@@ -155,16 +155,16 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | Test | Script | What it checks |
 | --- | --- | --- |
 | `hunt` | `hunt.mjs` | Hunting offline: licence or not, game, protected animals, reindeer, the hunting party, moose, bear |
-| `ride-basic` | `ride-basic.mjs` | (ride) Riding a reindeer offline: mount (the dice forced), trot / gallop speeds, slow turns, wire code, the "get off" prompt, bucked off and back in the herd |
+| `ride-basic` | `ride-basic.mjs` | (ride) Riding a reindeer offline: mount (the dice forced), trot / gallop speeds, wire code, the "get off" prompt, bucked off and back in the herd |
 | `ride-smart` | `ride-smart.mjs` | (ride) The smart animal: galloping into a wall throws (forced), no throw at a trot, village gallop throws per minute before / after (scripted, seeded) |
 | `ride-herds` | `ride-herds.mjs` | (ride) The paddock herd (Antti's fee, homesick, walks home, fence jump), the forest herder's herd |
 | `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
 | `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
 | `settings` | `settings.mjs` | Sound & settings and Help at 1280×720: the panel fits in the window, Esc (also with a select focused), the speaker button and a click outside close it, the keys work again afterwards (Space does not reopen it, H opens Help), Help closes by Esc and by click, every text in both at WCAG AA contrast |
-| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking |
+| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, conga kick and combo, indoor ducking |
 | `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
-| `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube spins (on the wire), a fence spill (the empty sled slides on), a pile-up with a sitter in the lane, sledding on a ski piste: warned, then fined |
+| `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube on the wire with its spin, a fence spill (the empty sled slides on), sledding on a ski piste: warned, then fined |
 | `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back, a race against a kid; around the hill NPC skiers, traffic and lift riders still run |
 | `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 sim s (= 90 game minutes, 11:00-12:30), played at time scale 4: at least 5 through the speed trap, no jam in the run-out, loose sleds picked up |
 | `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
@@ -178,7 +178,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `jump` | `jump.mjs` | The charged jump through the real keyboard, on foot and on skis: holding Space never jumps (2 s, key repeat), letting go jumps once at the cap; a blur or Help opened while held drops it. Unit checks for the rest (tap level, hold lengths, the cap, mode changes): `node tests/jump-unit.mjs` |
 | `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
 | `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
-| `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride, thrown off when it swings round), a bonnet slide, a snowy pitched roof drunk |
+| `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride), a bonnet slide, a snowy pitched roof drunk |
 | `roofstairs` | `roofstairs.mjs` | (roofstairs) Up a stair tower with W onto its roof (another player sees you up there), up the hotel's wall ladder with Space (the other player sees you climb it), up a cabin's ladder onto its roof walkway and back down it. |
 | `bus-torch` | `bus-torch.mjs` | (join) Torchlight descent: A takes a torch at the top, B sees it lit, a fall puts it out. |
 | `social` | `social.mjs` | (social) NPC invite forced yes / no, the companion follows and leaves, Hold E opens the NPC choice wheel (Esc closes it), a drink given to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored €10 offer lapses with nothing moved; bribing the poliisi: refused (fine numbers) and serious offence (arrest) |
@@ -190,13 +190,13 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
 | `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
-| `pvp` | `pvp.mjs` | Player hits player: hit lands, knock-down seen by the other client |
+| `pvp` | `pvp.mjs` | Player hits player: hit lands, the swing seen by the other client |
 | `reconnect` | `reconnect.mjs` | Two players: a dropped connection resumes the same player with no leave or arrival seen, chat missed meanwhile arrives once, a player who never returns leaves after the 30 s grace, a closed page leaves at once |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
 | `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
 | `drops` | `drops.mjs` | Two players: A drops a rifle and a beer from the equipment wheel (hold I, arrows, G), B picks both up with E (the rifle keeps its rounds, the beer its sips) and A sees them gone; both press E on a dropped shovel at once and the room gives it to exactly one |
 | `knock` | `knock.mjs` | (knock) Knocking props over on foot and building snowmen, two players: G (shove) tips a bin and the other player sees it go over, F (jab) beheads a village snowman and V (kick) flattens it, a standing shove doesn't move a bench but one with a run-up does, three Hold E on open snow build a snowman the other player sees, it is solid, a kick flattens it on both screens |
-| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, a pack + money per challenge, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
+| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
 | `radio` | `radio.mjs` | (radio) Radio Poronkusema for two clients: the same item / song / bar in one car and in a radio venue, K toggles, a crash cuts it, walking away stops it |
 | `wxseason` | `weather-season.mjs` | (wx) (season) Two clients agree on the weather event and the season period: live, fast-forwarded into the next blizzard, and a ?date= override |
 | `maps` | `maps.mjs` | The reworked minimap and big map, offline: M opens the big map centred on you, a mouse drag pans, the wheel zooms about the cursor, − / = and the − button zoom, arrow keys pan, the centre button and C come back to you, a click on a place opens its card and Set waypoint makes it the target; after M closes it, the minimap points at the target from its rim in the right direction with the distance, and steps aside while the phone is open. A hotspot's card offers Teleport, which puts you there; straight after it says it is recharging, and on a lift it says why not. At 22:00 both maps go dark (never under the open big map) and pale again by day. Then on a phone (iPhone 13 landscape): Menu → Map, a one-finger drag pans, a pinch zooms, the − and centre buttons, × closes; a small minimap beside the clock, clear of the touch buttons and the money plate, opens the big map when tapped and steps aside for the phone and a wheel. Unit checks: `node tests/maps-unit.mjs` |
@@ -233,7 +233,7 @@ turns this off). If the second run passes, the test is listed as `flaky: <names>
 summary shows the checks that failed the first time (its first log is kept as `<test>.try1.log`). A flaky test counts
 as passed and does not fail the run; a test that fails alone too is a real failure, and so is one that failed in the
 pool and skipped when run alone. A test that shows up as flaky more
-than once is a bug in the test or the game: fix it, do not raise the retry count.
+than once is deleted (the test, or only its flaky check) in its own pull request; do not raise the retry count.
 
 ### Known failures on main
 

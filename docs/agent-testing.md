@@ -43,10 +43,14 @@ Testing comes in four tiers. Each stage runs its tier once:
   pull request that the full suite was not run.
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
-  as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. `test:pr` then
+  as flaky with its first run's output (`<test>.try1.log`); it is not proven again. `test:pr` then
   ends with `PASSED ON RETRY` and the box may be ticked, with a "Passed on retry: <test> (<check>; issue #N)"
   line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). Run a test
   three times only when it failed alone.
+- **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
+  checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its
+  `run.sh`, `covers.json` and README entries in a pull request, and close its flake issue with a note. Do not add it
+  to `known-failures.txt` and do not stretch timeouts to keep it. Coverage lost this way is named under Not verified.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner
   marks a test that failed only in listed checks as `known:`, and it does not fail the run. Do not rerun `main` to
@@ -56,8 +60,8 @@ Testing comes in four tiers. Each stage runs its tier once:
   E2E solely because the base moved. A conflict resolution that changes code invalidates T1.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
-a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
-until it passes. A test that also fails on `main` and has an open issue does not block the pull request: link the
+a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or
+weaken it in a pull request about something else (a flaky test goes in its own deleting pull request, see above). A test that also fails on `main` and has an open issue does not block the pull request: link the
 issue next to the output and tick the `npm run test:pr` box. Such a failure belongs in `known-failures.txt`.
 
 Headless browsers are heavy on this game, and several agents may share one machine:

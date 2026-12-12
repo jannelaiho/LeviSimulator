@@ -173,6 +173,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
 | `loading` | `loading.mjs` | Loading: visible real stages, desktop and phone layout, animation and reduced-motion mode |
 | `title-intro` | `title-intro.mjs` | Watch the intro from the title, full graphics: I starts it, Space skips it, back on the title with storage, sim state, clock and connection unchanged; a click replays it, a stretch plays unskipped and it ends by itself; then the same by tap on a phone in landscape |
+| `title-intro-phone` | `title-intro-phone.mjs` | The same on a phone: a tap on the entry starts the film, a tap skips it, nothing changed |
 | `title-hotel` | `title-hotel.mjs` | Start at the hotel from the title, full graphics: a trip saved far away resumes at the hotel's door with K (money, quests, items as saved), the other player in the room only sees the arrival there; refused with its reason while wanted and from a vehicle; then by tap on a phone in landscape |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
 | `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |

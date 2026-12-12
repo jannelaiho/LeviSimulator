@@ -31,7 +31,7 @@ const RUMOUR_S = 20 * 60;
 const RUMOUR_FADE_S = 90;
 /** a lurking creature wakes (becomes a normal sighting) once the player gets this close */
 const WAKE_DIST = 110;
-const WAKE_NEAR = 60;
+const WAKE_NEAR = 20;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
@@ -74,6 +74,8 @@ export class YetiGlue {
   lurking = false;
   /** seconds before a creature sent back to its lair may wake again, so it never jumps back in front of the player */
   private rest = 0;
+  /** it was sent back to its lair after a sighting nobody finished; the first time it simply stands where it always was */
+  private returned = false;
   private lairX = 0;
   private lairZ = 0;
   /** true once it has been properly in view, ever: from then on it may be called by name */
@@ -166,6 +168,8 @@ export class YetiGlue {
       const b = this.brain;
       b.state = "wander";
       b.st = b.v = b.calm = 0;
+      this.rest = 0;
+      this.returned = false;
       this.lairX = x;
       this.lairZ = z;
       b.yaw = Math.random() * Math.PI * 2;
@@ -196,6 +200,7 @@ export class YetiGlue {
     if (!this.zones.length) return this.remove();
     this.hide();
     this.rest = 25;
+    this.returned = true;
   }
 
   private endRumour(): void {
@@ -258,8 +263,8 @@ export class YetiGlue {
       this.rest -= dt;
       const d = Math.hypot(px - this.brain.x, pz - this.brain.z);
       if (!outdoors || d > WAKE_DIST || this.rest > 0) return;
-      // it waits until its spot is off screen, unless the player is right on top of it
-      if (d > WAKE_NEAR && this.onScreen(this.brain.x, this.o.world.heightAt(this.brain.x, this.brain.z) + 1.2, this.brain.z)) return;
+      // a creature that went back to its lair waits until the spot is off screen, unless the player is right on top of it
+      if (this.returned && d > WAKE_NEAR && this.onScreen(this.brain.x, this.o.world.heightAt(this.brain.x, this.brain.z) + 1.2, this.brain.z)) return;
       this.lurking = false;
       this.sightings++;
       this.rig.root.visible = true;

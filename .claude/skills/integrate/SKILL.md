@@ -89,15 +89,12 @@ the author is the contributor: run the authorship check in step 1 yourself befor
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.
 
-A session that may push `main` can instead run `tools/merge-pr.sh` (CONTRIBUTING.md), which ends in
+A session that may merge can instead run `tools/merge-pr.sh` (CONTRIBUTING.md), which ends in a squash merge
+pinned to the sha of the branch head, the head on which the local checks passed. Never `gh pr merge`, never the
+merge or rebase button.
 
-```sh
-git push origin <full sha of the branch head>:main
-```
-
-- The sha is the head on which the local checks passed. Never `gh pr merge`, never a squash or merge button.
-- Rejected: `main` moved. Do not force anything; fetch and rebase. Do not rerun E2E solely
-  because the base moved.
+- Rejected: GitHub refused the squash (conflict or head moved). Do not force anything; fetch and rebase. Do not
+  rerun E2E solely because the base moved.
 - The squash merge marks the pull request merged.
 
 ## 6. Clean up

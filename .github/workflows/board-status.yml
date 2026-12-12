@@ -2,7 +2,7 @@ name: Sync board status
 
 # Moves issues on the project board without a manual step: assigned -> In Progress, a pull request that closes the
 # issue -> In Review, closed -> Done. The daily sweep repairs anything an event missed (for example an issue closed by
-# a fast-forward push of main, or one that was never added to the board).
+# a squash merge made with the workflow token, or one that was never added to the board).
 on:
   issues:
     types: [opened, reopened, assigned, unassigned, closed]

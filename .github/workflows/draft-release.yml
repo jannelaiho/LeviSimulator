@@ -3,7 +3,7 @@ name: Update draft release
 on:
   push:
     branches: [main]
-  # The merge workflow dispatches this after it fast-forwards main: its push starts no workflow.
+  # The merge workflow dispatches this after it squash-merges into main: a merge made with the workflow token starts no workflow.
   workflow_dispatch:
 
 permissions:

@@ -212,7 +212,7 @@ while :; do
   sleep 1
 done
 
-# GitHub closes the issues a pull request names only when a person's push merges it, not the Actions token's.
+# GitHub closes the issues a pull request names only when a person merges it, not the Actions token.
 for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
   grep -Eio '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' | grep -Eo '[0-9]+$' | sort -u); do
   issue_state=$(gh api "repos/$repo/issues/$issue" --jq 'if .pull_request then "pr" else .state end') || issue_state=

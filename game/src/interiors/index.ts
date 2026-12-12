@@ -59,6 +59,8 @@ import { toLook } from "../net/identity";
 import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
+/** sub-room ids whose plain building id is remembered for interiorWorld */
+const BASE_KEEP = 64;
 
 export interface InteriorHooks {
   push(cmd: Command): void;
@@ -238,6 +240,7 @@ export class InteriorSystem {
   private music = new InteriorAudio();
   private extra: ExtraDoor[] = [];
   private rooms = new Map<string, PrivateRoom>();
+  private baseOf = new Map<string, string>();
   private cur: string | null = null;
   private fadeEl: HTMLDivElement;
   private busy = false;
@@ -359,7 +362,7 @@ export class InteriorSystem {
       const b = f.buildings.find((q) => q.venueId === v.id);
       lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
       door = { x: v.door[0], z: v.door[1], yaw: Math.atan2(-(v.door[0] - v.x), -(v.door[1] - v.z)) };
-    } else if (this.rooms.has(id)) {
+    } else if (this.rooms.has(id) || this.resolveRoom(id)) {
       const pr = this.rooms.get(id)!;
       lay = pr.layout();
       door = { x: pr.door[0], z: pr.door[1], yaw: pr.yaw };
@@ -391,8 +394,22 @@ export class InteriorSystem {
     return this.remotePoses.get(id)?.tag ?? null;
   }
 
+  /**
+   * A room this player cannot build (another player's own room in a cabin, "cabin1:k3x9q2") still has its
+   * building's door, so callers that only want the door use the plain id's room.
+   */
   interiorWorld(id: string): InteriorWorld | null {
-    return this.entry(id)?.iw ?? null;
+    const iw = this.entry(id)?.iw;
+    if (iw) return iw;
+    let base = this.baseOf.get(id);
+    if (base === undefined) {
+      const i = id.indexOf(":");
+      base = i > 0 ? id.slice(0, i) : "";
+      // remote players report these every frame; bounded, since a client may make up any number of ids
+      if (this.baseOf.size >= BASE_KEEP) this.baseOf.clear();
+      this.baseOf.set(id, base);
+    }
+    return base ? (this.entry(base)?.iw ?? null) : null;
   }
 
   layout(id: string): InteriorLayout | null {
@@ -415,6 +432,31 @@ export class InteriorSystem {
 
   addRoom(r: PrivateRoom): void {
     this.rooms.set(r.id, r);
+  }
+
+  /**
+   * Makes private rooms whose ids are not known ahead, such as each key holder's own room in a cabin. Asked for an
+   * unknown id each time it is needed, so it must be cheap to refuse; a room it returns is kept like one from addRoom.
+   */
+  roomResolver: ((id: string) => PrivateRoom | null) | null = null;
+
+  /** Forgets a private room nobody here can go into any more; kept while the player is in it. */
+  removeRoom(id: string): void {
+    if (this.cur === id || !this.rooms.delete(id)) return;
+    this.entries.delete(id);
+    const b = this.built.get(id);
+    if (b) {
+      b.root.removeFromParent();
+      b.dispose();
+      this.built.delete(id);
+    }
+  }
+
+  private resolveRoom(id: string): boolean {
+    const r = this.roomResolver?.(id);
+    if (!r || r.id !== id) return false;
+    this.rooms.set(id, r);
+    return true;
   }
 
   /** Lays a private room out again from its feature, now if the player is in it, else on the next visit. */

@@ -2,16 +2,18 @@
  * Player cabins: a few log cabins near the village have a for-rent sign by the door. E there rents one for a few
  * nights or buys it, and with a key E goes in. Inside are a bed, a sauna, and a catalogue on the coffee table that
  * sells decorations, which appear in the room at once. The rules and prices are in catalogue.ts, the room in
- * layout.ts. Other players cannot come in yet; inviting them is a later step.
+ * layout.ts. With guests on, each key holder has a room of their own in the cabin, and the players they invite (an
+ * ordinary social invitation, act "cabin") may go in and see the host's decorations; see guests.ts.
  */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
-import { CABINS_ENABLED, ODD_JOBS_ENABLED } from "../flags";
+import { CABIN_GUESTS_ENABLED, CABINS_ENABLED, ODD_JOBS_ENABLED } from "../flags";
 import { doorOnWall } from "../interiors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { DOOR_REACH } from "../player/reach";
 import type { MenuEntry } from "../sim/items";
+import type { SocialPlace } from "../social";
 import type { SimState } from "../sim/types";
 import { addCounterExtra } from "../ui/counterExtras";
 import {
@@ -25,17 +27,18 @@ import {
   cleanCabins,
   DECOR,
   hasKey,
-  isCabinId,
   owns,
   RENT_NIGHTS,
   RENT_PRICE,
   rentCabin,
   rentLeftText,
   rents,
+  roomToken,
   shownDecor,
   toggleDecor,
   type CabinDef,
 } from "./catalogue";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 interface Placed {
@@ -43,11 +46,17 @@ interface Placed {
   door: [number, number];
   yaw: number;
   sign: CabinSign;
+  /** what a host inside invites others to; made once, since the social line asks every frame */
+  invite: SocialPlace;
+  /** what a guest inside can invite others to: the door, as they cannot let anyone in */
+  meet: SocialPlace;
 }
 
 const PREFIX = "cabin:";
 /** seconds between sign repaints; a key changes hands only at a door or at check-out */
 const SIGN_CHECK_S = 1;
+/** a host answers guests' requests for its decorations at most this often, milliseconds */
+const DECOR_SEND_MS = 1000;
 
 /** A post with a small painted board by the door: "for rent" until the player holds the key. */
 class CabinSign {
@@ -149,10 +158,13 @@ const idAfter = (e: MenuEntry, verb: string): string | null => (e.id.startsWith(
 export default defineFeature(
   "cabins",
   CABINS_ENABLED && {
-    after: ["profiles", "recap", "interiors"],
+    after: ["profiles", "recap", "interiors", "net", "quests", "social"],
     mount(ctx) {
       const profiles = ctx.get("profiles");
       const interiors = ctx.get("interiors");
+      const net = ctx.get("net");
+      const guests = CABIN_GUESTS_ENABLED ? new Guests() : null;
+      const online = (id: number) => net.remotes.map.has(id);
       const f = ctx.world.features;
       const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
 
@@ -172,13 +184,105 @@ export default defineFeature(
         sign.group.position.set(sx, ctx.world.heightAt(sx, sz), sz);
         sign.group.rotation.y = yaw + Math.PI;
         ctx.scene.add(sign.group);
-        placed.push({ def, door, yaw, sign });
+        const at = { x: door[0], z: door[1], need: 0 };
+        placed.push({
+          def,
+          door,
+          yaw,
+          sign,
+          invite: { act: CABIN_ACT, ...at, interior: "", label: `Sauna at ${def.name}` },
+          meet: { act: "meet", ...at, interior: "", label: `Meet at ${def.name}` },
+        });
+        // the plain id is every key holder's shared room, and with guests on only a save made inside one still uses it
         interiors.addRoom({ id: def.id, door, yaw, layout: () => cabinLayout(def.id, def.name, shownDecor(ctx.state())) });
       }
 
-      const refreshRooms = () => {
-        for (const p of placed) interiors.refreshRoom(p.def.id);
+      /** The room a key holder goes into: their own one when guests are on. */
+      const myRoom = (s: SimState, cabin: string) => (guests ? roomId(cabin, roomToken(s)) : cabin);
+      /** True in a room of a cabin this character holds a key to. Allocation-free: the prompt asks every frame. */
+      const inOwnRoom = (s: SimState, id: string): boolean => {
+        const cabin = cabinOfRoom(id);
+        if (!cabin || !hasKey(s, cabin)) return false;
+        if (id === cabin) return true;
+        const tok = cabinOf(s).room;
+        return tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
       };
+
+      if (guests)
+        interiors.roomResolver = (id) => {
+          const cabin = cabinOfRoom(id);
+          if (!cabin) return null;
+          // only rooms this player can be in: other players' rooms seen on the wire stay unbuilt, however many ids
+          // a client makes up
+          const s = ctx.state();
+          const tok = cabinOf(s).room;
+          const mine = tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
+          if (!mine && s.interior?.id !== id && !guests.hasPass(id)) return null;
+          const r = parseRoom(id);
+          const p = r && placed.find((q) => q.def.id === r.cabin);
+          if (!r || !p) return null;
+          return {
+            id,
+            door: p.door,
+            yaw: p.yaw,
+            layout: () => {
+              const s = ctx.state();
+              return cabinLayout(p.def.id, p.def.name, cabinOf(s).room === r.token ? shownDecor(s) : guests.decorOf(id));
+            },
+          };
+        };
+
+      const refreshRooms = () => {
+        const tok = cabinOf(ctx.state()).room;
+        for (const p of placed) {
+          interiors.refreshRoom(p.def.id);
+          if (guests && tok) interiors.refreshRoom(roomId(p.def.id, tok));
+        }
+      };
+
+      // decorations a host owes guests who asked; sent at once unless one went out a moment ago
+      const owed = new Set<string>();
+      let decorSentAt = -1e9;
+      const sendDecor = () => {
+        if (!owed.size || performance.now() - decorSentAt < DECOR_SEND_MS) return;
+        const mask = decorMask(shownDecor(ctx.state()));
+        // a reply the client's shared quest budget refused stays owed for the next try
+        for (const room of owed) if (net.sendQuest("prog", CABIN_QID, [room, mask])) owed.delete(room);
+        decorSentAt = performance.now();
+      };
+      const oweDecor = (room: string) => {
+        owed.add(room);
+        sendDecor();
+      };
+
+      if (guests) {
+        const social = ctx.get("social");
+        guests.onDrop = (room) => interiors.removeRoom(room);
+        const prevInvite = net.onInvite;
+        net.onInvite = (id, nick, inv) => {
+          prevInvite?.(id, nick, inv);
+          if (inv.act !== CABIN_ACT || social.isMuted(id)) return;
+          // ask for the host's decorations now, so the room is furnished by the time the guest reaches the door
+          if (guests.invited(id, nick, inv.interior)) net.sendQuest("join", CABIN_QID, [inv.interior]);
+        };
+        const prevWithdrawn = net.onInviteWithdrawn;
+        net.onInviteWithdrawn = (id, act) => {
+          prevWithdrawn?.(id, act);
+          if (act === CABIN_ACT) guests.withdrawn(id);
+        };
+        const prevQuest = net.onQuest;
+        net.onQuest = (id, nick, op, qid, data) => {
+          if (qid !== CABIN_QID) return prevQuest?.(id, nick, op, qid, data);
+          if (id === net.selfId || !Array.isArray(data)) return;
+          const room = data[0];
+          if (op === "join") {
+            if (typeof room === "string" && inOwnRoom(ctx.state(), room) && room !== cabinOfRoom(room)) oweDecor(room);
+          } else if (op === "prog") {
+            const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
+            if (guests.decorFrom(id, room, data[1], inRoom)) interiors.refreshRoom(room as string);
+          }
+        };
+      }
 
       /** the cabin door the player stands at, or null; no allocation, it runs for the prompt every frame */
       const doorAt = (s: SimState): Placed | null => {
@@ -195,10 +299,15 @@ export default defineFeature(
         return best;
       };
 
-      const goIn = (s: SimState, id: string) => {
+      const goIn = (s: SimState, room: string) => {
         if (s.player.mode === "ski") ctx.push({ type: "toggleSkis" });
-        interiors.requestEnter(id);
+        interiors.requestEnter(room);
       };
+      const visit = (s: SimState, pass: Pass) => {
+        if (net.sendQuest("join", CABIN_QID, [pass.room])) askedRoom = pass.room;
+        goIn(s, pass.room);
+      };
+      const passAt = (cabin: string): Pass | null => guests?.passFor(cabin, online) ?? null;
 
       const doorRows = (id: string): MenuEntry[] => {
         const s = ctx.state();
@@ -206,6 +315,8 @@ export default defineFeature(
         const r = cabinOf(s).rent;
         // a new rent hands the running one back, so the row says so rather than dropping paid nights quietly
         const other = r && r.id !== id && s.time < r.until ? cabinDef(r.id)?.name : undefined;
+        const pass = passAt(id);
+        if (pass) out.push({ kind: "action", id: `${PREFIX}visit:${id}`, label: `Go into ${pass.nick}'s cabin`, short: "Visit", group: "cabin" });
         if (hasKey(s, id)) out.push({ kind: "action", id: `${PREFIX}enter:${id}`, label: "Go in", short: "Go in", group: "cabin" });
         else
           out.push({
@@ -262,7 +373,14 @@ export default defineFeature(
         const enter = idAfter(e, "enter");
         if (enter && hasKey(s, enter)) {
           ctx.ui.choice.close();
-          goIn(s, enter);
+          goIn(s, myRoom(s, enter));
+          return true;
+        }
+        const guest = idAfter(e, "visit");
+        const pass = guest ? passAt(guest) : null;
+        if (pass) {
+          ctx.ui.choice.close();
+          visit(s, pass);
           return true;
         }
         const rent = idAfter(e, "rent");
@@ -295,6 +413,7 @@ export default defineFeature(
           audio.play("cash", null, { gain: 0.6 });
           profiles.save(s);
           refreshRooms();
+          if (guests && s.interior && inOwnRoom(s, s.interior.id)) oweDecor(s.interior.id);
           ctx.toast(`${DECOR.find((d) => d.id === buyD)?.name ?? "It"} delivered. It looks like it was always there.`, "good");
           return true;
         }
@@ -302,6 +421,7 @@ export default defineFeature(
         if (moved && toggleDecor(s, moved)) {
           profiles.save(s);
           refreshRooms();
+          if (guests && s.interior && inOwnRoom(s, s.interior.id)) oweDecor(s.interior.id);
         }
         return true;
       };
@@ -316,7 +436,10 @@ export default defineFeature(
           label: (s) => {
             const p = doorAt(s);
             if (!p) return null;
-            return hasKey(s, p.def.id) ? `Go into ${p.def.name}` : `${p.def.name}: rent or buy`;
+            const key = hasKey(s, p.def.id);
+            const pass = passAt(p.def.id);
+            if (pass) return key ? `${p.def.name}: yours or ${pass.nick}'s` : `Go into ${pass.nick}'s ${p.def.name}`;
+            return key ? `Go into ${p.def.name}` : `${p.def.name}: rent or buy`;
           },
           at: (s) => {
             const p = doorAt(s);
@@ -325,7 +448,10 @@ export default defineFeature(
           run: (s) => {
             const p = doorAt(s);
             if (!p) return false;
-            if (hasKey(s, p.def.id)) return goIn(s, p.def.id);
+            const key = hasKey(s, p.def.id);
+            const pass = passAt(p.def.id);
+            if (key && !pass) return goIn(s, myRoom(s, p.def.id));
+            if (pass && !key) return visit(s, pass);
             const at = { x: s.player.x, z: s.player.z };
             ctx.ui.openCounter(
               p.def.name,
@@ -345,13 +471,14 @@ export default defineFeature(
           where: "indoors",
           label: (s) => {
             const it = s.interior;
-            if (!it || !isCabinId(it.id) || Math.hypot(it.x - CATALOGUE_AT.x, it.z - CATALOGUE_AT.z) > CATALOGUE_AT.r) return null;
+            // a guest browses but buys nothing for the host: the catalogue is the key holder's
+            if (!it || !inOwnRoom(s, it.id) || Math.hypot(it.x - CATALOGUE_AT.x, it.z - CATALOGUE_AT.z) > CATALOGUE_AT.r) return null;
             return "Browse the decoration catalogue";
           },
           run: (s) => {
             const it = s.interior;
-            if (!it || !isCabinId(it.id)) return false;
-            const id = it.id;
+            if (!it || !inOwnRoom(s, it.id)) return false;
+            const id = cabinOfRoom(it.id)!;
             const left = rents(s, id) && !owns(s, id) ? rentLeftText(s) : null;
             ctx.ui.openCounter(
               cabinDef(id)?.name ?? "Cabin",
@@ -365,12 +492,14 @@ export default defineFeature(
 
       ctx.get("recap").sleptAt = (s) => {
         const it = s.interior;
-        if (!it || !isCabinId(it.id)) return null;
+        const cabin = it ? cabinOfRoom(it.id) : null;
+        if (!it || !cabin) return null;
         const seat = interiors.layout(it.id)?.seats[it.seat];
-        return seat?.type === "bed" ? (cabinDef(it.id)?.name ?? null) : null;
+        return seat?.type === "bed" ? (cabinDef(cabin)?.name ?? null) : null;
       };
 
       let lastState: SimState | null = null;
+      let askedRoom = "";
       let signT = 0;
       ctx.onFrame("late", (fr) => {
         const s = fr.state;
@@ -385,12 +514,36 @@ export default defineFeature(
         if (signT > 0) return;
         signT = SIGN_CHECK_S;
         for (const p of placed) p.sign.show(hasKey(s, p.def.id));
+        if (guests) {
+          guests.prune(online);
+          sendDecor();
+          // a guest who reloaded inside someone's room has no decorations for it until they ask
+          const it = s.interior;
+          if (it && it.id !== askedRoom && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendQuest("join", CABIN_QID, [it.id])) askedRoom = it.id;
+        }
       });
       ctx.onTick("afterStep", (t) => {
         if (checkOut(t.state)) profiles.save(t.state);
       });
 
+      if (guests)
+        ctx.get("social").addPlace((s, any) => {
+          const it = s.interior;
+          const cabin = it ? cabinOfRoom(it.id) : null;
+          let p: Placed | null = null;
+          for (const q of placed) if (q.def.id === cabin) p = q;
+          if (!it || !cabin || !p) return null;
+          // a host's own room only: a plain cabin id is the shared room from before guests, which a guest could not find
+          if (it.id !== cabin && inOwnRoom(s, it.id)) {
+            p.invite.interior = it.id;
+            return p.invite;
+          }
+          return any ? p.meet : null;
+        });
+
       ctx.debug("cabins", {
+        room: (id: string) => myRoom(ctx.state(), id),
+        passes: () => guests?.passes ?? [],
         doors: () => placed.map((p) => ({ id: p.def.id, name: p.def.name, door: p.door, yaw: p.yaw })),
         doorRows,
         decorRows,

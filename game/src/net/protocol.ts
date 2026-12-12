@@ -153,7 +153,9 @@ export const FX_WATCH_CHAT = 8;
 export const FX_NPCS = 16;
 /** the server takes the larger "l" (NPC_ENTRIES_MAX entries in up to NPC_MSG_MAX bytes) and the van kind; an older one strikes them */
 export const FX_CROWD = 32;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD;
+/** the client understands group phone calls ("invite" / "join"); the server announces it too, and only invites players who have it */
+export const FX_GROUPCALL = 64;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);

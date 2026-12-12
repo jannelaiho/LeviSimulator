@@ -297,7 +297,7 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
  * An accepted call lets its players exchange signalling ("d" with a 5th element "c") at any distance in the room.
  * Group call: a player in a live call sends "invite" for another player in the room, who rings like for a normal call
  * and joins on "accept". The server then tells everyone with "join". Up to CALL_MAX players, every pair connected
- * (a mesh, like proximity voice). An older client treats an invitation as a plain call from the inviter.
+ * (a mesh, like proximity voice). Only clients with FX_GROUPCALL are invited, and only into a call whose players all have it.
  */
 export const CALL_RING_MS = 25_000;
 export const CALL_RING_MIN_MS = 10_000;
@@ -325,6 +325,8 @@ export interface CallSlot {
 export interface CallSide {
   id: number;
   voice: boolean;
+  /** the client understands group calls (FX_GROUPCALL); an older one would end up stuck in one */
+  group?: boolean;
   s: CallSlot;
 }
 
@@ -416,7 +418,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id] };
     case "invite": {
       if (ca?.st !== "live" || !a.voice) return { toA: ["Z", "fail", bid, "unavailable"] };
-      if (!b || b.id === a.id || callOthers(ca).includes(b.id)) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (!b || b.id === a.id || callOthers(ca).includes(b.id) || !a.group || !b.group) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (callOthers(ca).some((id) => !lookup(id)?.group)) return { toA: ["Z", "fail", bid, "unavailable"] };
       if (callOthers(ca).length + 1 >= CALL_MAX) return { toA: ["Z", "fail", bid, "full"] };
       if (now - (a.s.invT ?? -Infinity) < CALL_INVITE_MIN_MS) return { toA: ["Z", "fail", bid, "rate"] };
       if (cb) return { toA: ["Z", "fail", bid, "busy"] };
@@ -461,7 +464,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
       return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
     case "hangup": {
-      if (!ca || !callOthers(ca).includes(bid) || (ca.st !== "live" && !b)) return {};
+      // a live call is left whoever the client named: its tile player may have just left
+      if (!ca || (ca.st !== "live" && (!b || ca.peer !== bid))) return {};
       const r = leaveCall(a, ca, lookup, now);
       const mine = r.also!.find(([id]) => id === bid);
       return { toB: mine?.[1], also: r.also!.filter((x) => x !== mine), touched: r.touched!.filter((id) => id !== bid) };

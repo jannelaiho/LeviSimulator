@@ -260,7 +260,7 @@ ok(
 }
 // group calls
 {
-  const side = (id, voice = true) => ({ id, voice, s: {} });
+  const side = (id, voice = true) => ({ id, voice, group: true, s: {} });
   const all = {};
   for (let i = 1; i <= 8; i++) all[i] = side(i);
   const find = (id) => all[id] ?? null;
@@ -272,6 +272,9 @@ ok(
   };
   live();
   ok(callOp("invite", all[3], all[4], T + 2000, "", find).toA?.[3] === "unavailable", "invite from outside a call: refused");
+  all[8].group = false;
+  ok(callOp("invite", all[1], all[8], T + 2500, "", find).toA?.[3] === "unavailable" && !all[8].s.call, "a client without group calls is never invited");
+  all[8].group = true;
   let r = callOp("invite", all[1], all[3], (T += 3000), "", find);
   ok(r.toA?.[1] === "ringing" && r.toB?.[1] === "ring" && r.toB?.[3] === "g" && all[3].s.call?.g === 1, "invite: the friend rings as a group invitation");
   ok(!callLinked(all[1], all[3], T) && !callLinked(all[3], all[2], T), "a ringing invitation links nobody");
@@ -301,6 +304,14 @@ ok(
   ok(r.toB?.[2] === 3, "any member can invite");
   r = callOp("decline", all[4], all[3], T + 8000, "", find);
   ok(r.toB?.[1] === "decline" && !all[4].s.call && callLinked(all[1], all[3], T + 9000), "a declined invitation leaves the call alone");
+  // the player on the call tile left just before this hang-up: it still gets the player out
+  {
+    const keep = JSON.stringify(all[3].s.call);
+    r = callOp("hangup", all[3], all[8], T + 8500, "", find);
+    ok(!all[3].s.call && (r.also ?? []).length >= 1, "hanging up while naming somebody who just left still leaves the call");
+    all[3].s.call = JSON.parse(keep);
+    for (const id of [1, 2]) all[id].s.call.grp = [...new Set([...(all[id].s.call.grp ?? []), 3])];
+  }
   // fill up to the cap
   T += 20_000;
   for (let id = 4; id <= CALL_MAX; id++) {

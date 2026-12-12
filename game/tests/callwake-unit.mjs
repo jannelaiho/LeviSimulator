@@ -11,7 +11,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { voiceMessage } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { voiceMessage, voiceOff } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -69,9 +69,9 @@ ok(
     wd = { name: "d" };
   const far = (x) => [x * 1e6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
   const g = new Map([
-    [wa, { a: { id: 1, s: far(0), v: 1, nick: "A" } }],
-    [wb, { a: { id: 2, s: far(1), v: 1, nick: "B" } }],
-    [wc, { a: { id: 3, s: far(2), v: 1, nick: "C" } }],
+    [wa, { a: { id: 1, s: far(0), v: 1, nick: "A", fx: 64 } }],
+    [wb, { a: { id: 2, s: far(1), v: 1, nick: "B", fx: 64 } }],
+    [wc, { a: { id: 3, s: far(2), v: 1, nick: "C", fx: 64 } }],
     [wd, { a: { id: 4, s: far(3), v: 1, nick: "D" } }],
   ]);
   R = room(g);
@@ -80,6 +80,9 @@ ok(
   const say = (ws, m) => voiceMessage(R, ws, g.get(ws), m, (T += 3000));
   say(wa, ["z", "ring", 2]);
   say(wb, ["z", "accept", 1]);
+  sent.length = 0;
+  say(wa, ["z", "invite", 4]);
+  ok(sent.some(([w, m]) => w === "a" && m[1] === "fail" && m[3] === "unavailable") && !sent.some(([w]) => w === "d"), "an older client is not invited");
   sent.length = 0;
   say(wa, ["z", "invite", 3]);
   ok(
@@ -107,7 +110,16 @@ ok(
   sent.length = 0;
   voiceMessage(R, wb, woke.get(wb), ["d", 4, "o", sdp, "c"], (T += 1000));
   ok(!sent.some(([w]) => w === "d"), "a non-member far away gets nothing, even claiming a call");
-  // C closes the app: voice off for the whole room's view
+  // C closes the app right after a wake: nothing but its attachment is left of its voice state
+  sent.length = 0;
+  const w2 = new Map([...woke].map(([w, c]) => [w, { a: structuredClone(saved.get(w.name) ?? c.a) }]));
+  R = room(w2);
+  voiceOff(R, wc, w2.get(wc), true);
+  ok(
+    sent.filter(([, m]) => m[1] === "hangup" && m[2] === 3).length === 2 && !saved.get("c")?.cl && saved.get("a")?.cl?.[0] === 2,
+    "a member that closes after a wake still leaves: the others hear it and the call goes on",
+  );
+  R = room(woke);
   sent.length = 0;
   voiceMessage(R, wc, woke.get(wc), ["z", "hangup", 1], (T += 1000));
   ok(

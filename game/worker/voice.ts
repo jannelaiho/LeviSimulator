@@ -37,7 +37,7 @@ import {
   VOICE_TTL_S,
   type BudgetState,
 } from "../src/voice/proto";
-import type { WireState } from "../src/net/protocol";
+import { FX_GROUPCALL, type WireState } from "../src/net/protocol";
 export interface VoiceEnv {
   ROOMS: DurableObjectNamespace;
   TURN_KEY_ID?: string;
@@ -61,7 +61,7 @@ export interface VoiceConn extends CallSlot {
 
 export interface VConn {
   /** cl: the phone call, kept in the attachment so a room waking from hibernation still knows it (keepCall) */
-  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall };
+  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall; fx?: number };
   voice?: VoiceConn;
 }
 
@@ -125,7 +125,7 @@ function keepCall(R: VoiceRoom, ws: WebSocket, c: VConn): void {
   R.save(ws, c);
 }
 
-const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) });
+const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, group: !!((c.a.fx ?? 0) & FX_GROUPCALL), s: vc(c) });
 
 function connOf(R: VoiceRoom, id: number): [WebSocket, VConn] | null {
   for (const [w, o] of R.conns) if (o.a.id === id && id) return [w, o];
@@ -274,7 +274,8 @@ export function nearEnough(a: WireState | null, b: WireState | null): boolean | 
 }
 
 export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce: boolean): void {
-  const v = c.voice;
+  // a room that woke from hibernation has no voice state until a voice message, but its call is in the attachment
+  const v = c.voice ?? (c.a.cl ? vc(c) : undefined);
   const was = !!c.a.v;
   if (was) {
     delete c.a.v;

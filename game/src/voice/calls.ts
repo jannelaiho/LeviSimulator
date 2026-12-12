@@ -14,7 +14,7 @@
  *  - With video (voice/video.ts): the call screen shows the other player through their selfie camera, drawn
  *    from their synced pose. Once a call connects the phone goes away so both can keep moving, and a small call
  *    tile shows the picture instead; P or a tap on the tile brings the call screen back.
- *  - Group call: during a live call the Add button invites friends from the room, who ring and join like for a normal
+ *  - Group call: during a live call the Add button invites players from the room, who ring and join like for a normal
  *    call. Up to CALL_MAX players, every pair connected, and anyone can leave without ending it for the rest. The
  *    screen names everyone in it; the call tile shows the player who was first on the call.
  * Wire: proto.ts ("z" / "Z", callOp).
@@ -22,6 +22,7 @@
 import { notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
+import { FX_GROUPCALL } from "../net/protocol";
 import { CALL_MAX } from "./proto";
 import type { CallVideo } from "./video";
 import { VIDEO_H, VIDEO_W } from "./selfie";
@@ -49,7 +50,8 @@ const CSS = `
 .vc-call button.stop{background:#b3261e;color:#fff}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
 .vc-call .note{font-weight:400;font-size:13px}
-.vc-call .pick{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow:auto;width:100%}
+.vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;box-shadow:0 0 0 3px #171c23}
+.vc-call .pick.show{display:flex}
 .vc-call .pick button{width:100%}
 /* video: the picture fills the screen, the name and clock sit on a strip above it, the buttons on one below */
 .vc-call.vid{padding:0;gap:0;justify-content:flex-start;background:#171c23}
@@ -96,6 +98,10 @@ export class CallManager {
   /** live: everyone else in the call (peer is one of them) */
   private members = new Set<number>();
   private adding = false;
+  private nicks = new Map<number, string>();
+  /** the Add picker lives apart from the call text so the clock's redraw cannot reset its scroll or eat a tap */
+  private pickEl: HTMLDivElement;
+  private pickHtml = "";
   private note = "";
   private noteT = 0;
   muted = false;
@@ -146,7 +152,9 @@ export class CallManager {
         this.render();
       });
     }
-    this.el.append(this.info);
+    this.pickEl = document.createElement("div");
+    this.pickEl.className = "pick";
+    this.el.append(this.info, this.pickEl);
     for (const t of ["click", "mousedown", "keydown"]) this.el.addEventListener(t, (e) => e.stopPropagation());
     this.el.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
@@ -205,6 +213,7 @@ export class CallManager {
     if (this.st !== "live" || this.members.has(id) || this.members.size + 1 >= CALL_MAX || this.v.isMuted(id)) return this.render();
     const r = this.v.net.remotes.map.get(id);
     if (!r) return this.render();
+    if (!(this.v.net.serverFx & FX_GROUPCALL)) return this.say("This server cannot do group calls yet.");
     this.v.net.client.send(["z", "invite", id]);
     this.say(`Calling ${r.nick}…`);
   }
@@ -309,6 +318,7 @@ export class CallManager {
           this.muted = false;
           this.line = "";
           this.members = new Set([id]);
+          this.nicks.set(id, this.nick);
           this.adding = false;
           this.note = "";
           this.startVideo();
@@ -318,7 +328,8 @@ export class CallManager {
       case "join":
         if (this.st === "live" && !this.members.has(id) && this.members.size + 1 < CALL_MAX) {
           this.members.add(id);
-          this.say(`${this.v.net.remotes.map.get(id)?.nick ?? "Someone"} joined`);
+          this.nicks.set(id, this.v.net.remotes.map.get(id)?.nick ?? "Someone");
+          this.say(`${this.nicks.get(id)} joined`);
         }
         return;
       case "decline":
@@ -338,7 +349,7 @@ export class CallManager {
   /** a player left the live call (hung up, left the room, turned voice off): the call goes on while anyone is left */
   private leave(id: number): void {
     if (!this.members.delete(id)) return;
-    const nick = this.v.net.remotes.map.get(id)?.nick ?? "Someone";
+    const nick = this.nicks.get(id) ?? "Someone";
     if (!this.members.size) return this.end("Call ended");
     if (id === this.peer) this.repoint();
     this.say(`${nick} left`);
@@ -462,6 +473,7 @@ export class CallManager {
     this.el.classList.toggle("show", show);
     this.el.classList.toggle("vid", !!this.vid && this.st === "live");
     this.renderPip();
+    this.renderPick();
     if (!show) return;
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
@@ -484,9 +496,17 @@ export class CallManager {
         : "";
     const group = this.st === "live" && this.members.size > 1;
     const note = this.st === "live" && this.note ? `<div class="note">${esc(this.note)}</div>` : "";
-    const pick = this.st === "live" && this.adding ? this.pickList() : "";
-    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st">${esc(st)}</div>${warn}${note}${pick}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
+    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st">${esc(st)}</div>${warn}${note}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
     if (this.info.innerHTML !== html) this.info.innerHTML = html;
+  }
+
+  private renderPick(): void {
+    const on = this.st === "live" && this.adding && this.members.size + 1 < CALL_MAX;
+    this.pickEl.classList.toggle("show", on);
+    const html = on ? this.pickList() : "";
+    if (html === this.pickHtml) return;
+    this.pickHtml = html;
+    this.pickEl.innerHTML = html;
   }
 
   /** the Add picker: players in the room who are not on the call */
@@ -496,7 +516,7 @@ export class CallManager {
       .sort((a, b) => a.nick.localeCompare(b.nick))
       .map((r) => `<button data-c="invite" data-id="${r.id}">${esc(r.nick)}</button>`)
       .join("");
-    return `<div class="pick">${rows || `<div class="note">Nobody else in this room.</div>`}</div>`;
+    return rows || `<div class="note">Nobody else in this room.</div>`;
   }
 
   /** WhatsSnow → Calls: everyone in the room, tap to call; Do not disturb */

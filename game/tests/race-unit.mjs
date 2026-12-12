@@ -65,12 +65,12 @@ const advance = (s, ...ps) => {
   const B = r.add(2, "Pekka");
   const race = A.book.host("piste1", 10, 20, 777, clock.t);
   check(!!race && race.phase === "gather" && race.racers.length === 1, "hosting starts a race that gathers, the host its only racer");
-  const offer = B.book.offers.get(777);
+  const offer = B.book.offers.get(m.offerKey(1, 777));
   check(
     !!offer && offer.nick === "Anna" && offer.x === 10 && offer.z === 20 && offer.course === "piste1",
     "the open reaches the other player as an offer with the start in metres",
   );
-  check(!A.book.offers.has(777), "the host does not offer their own race to themself");
+  check(!A.book.offers.has(m.offerKey(1, 777)), "the host does not offer their own race to themself");
   check(!A.book.start(clock.t), "the host cannot start alone");
   B.book.join(offer, clock.t);
   check(A.book.race.racers.length === 2 && A.book.race.racers[1].id === 2, "a join puts the player in the host's roster");
@@ -105,7 +105,7 @@ const advance = (s, ...ps) => {
   const A = r.add(1, "Anna");
   const B = r.add(2, "Pekka");
   A.book.host("piste1", 0, 0, 55, clock.t);
-  B.book.join(B.book.offers.get(55), clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 55)), clock.t);
   A.book.start(clock.t);
   advance(3.5, A, B);
   B.online = false;
@@ -128,7 +128,7 @@ const advance = (s, ...ps) => {
   const A = r.add(1, "Anna");
   const B = r.add(2, "Pekka");
   A.book.host("piste1", 0, 0, 56, clock.t);
-  B.book.join(B.book.offers.get(56), clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 56)), clock.t);
   A.book.start(clock.t);
   advance(3.5, A, B);
   B.book.progress(50, clock.t);
@@ -150,24 +150,24 @@ const advance = (s, ...ps) => {
   const C = r.add(3, "Late");
   A.book.host("piste1", 0, 0, 57, clock.t);
   near = false;
-  C.book.join(C.book.offers.get(57), clock.t);
+  C.book.join(C.book.offers.get(m.offerKey(1, 57)), clock.t);
   check(A.book.race.racers.length === 1, "the host does not take a joiner far from the start");
   advance(m.OPEN_S + 0.5, A, B, C);
   check(!C.book.race, "the left-out joiner drops the race once the host's roster leaves them out");
   near = true;
-  B.book.join(B.book.offers.get(57), clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 57)), clock.t);
   B.book.leave(clock.t);
   check(!B.book.race && A.book.race.racers.length === 1, "leaving before the start takes the racer off the roster");
-  B.book.join(B.book.offers.get(57), clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 57)), clock.t);
   A.book.leave(clock.t);
-  check(!A.book.race && !B.book.race && !B.book.offers.has(57), "a host calling it off ends it for the joiners and the offer goes");
+  check(!A.book.race && !B.book.race && !B.book.offers.has(m.offerKey(1, 57)), "a host calling it off ends it for the joiners and the offer goes");
 
   A.book.host("piste1", 0, 0, 58, clock.t);
   advance(m.OPEN_TTL_S - 1, A, B);
-  check(B.book.offers.has(58), "an offer stays while the host repeats it");
+  check(B.book.offers.has(m.offerKey(1, 58)), "an offer stays while the host repeats it");
   A.online = false;
   advance(m.OPEN_TTL_S + 1, B);
-  check(!B.book.offers.has(58), "an offer the host stopped repeating expires");
+  check(!B.book.offers.has(m.offerKey(1, 58)), "an offer the host stopped repeating expires");
 }
 
 // --- the room's check of race messages
@@ -197,6 +197,68 @@ const advance = (s, ...ps) => {
     m.ordinal(1) === "1st" && m.ordinal(2) === "2nd" && m.ordinal(3) === "3rd" && m.ordinal(4) === "4th" && m.ordinal(11) === "11th",
     "places read as 1st, 2nd, 3rd",
   );
+}
+
+// --- review follow-ups: stalls, a missed start, offers only their host can change
+{
+  clock.t = 4000;
+  const r = room();
+  const A = r.add(1, "Anna");
+  const B = r.add(2, "Pekka");
+  const C = r.add(3, "Troll");
+  A.book.host("piste1", 0, 0, 60, clock.t);
+  C.book.onMsg(3, "Troll", "leave", [3, 60], clock.t);
+  B.book.onMsg(3, "Troll", "leave", [3, 60], clock.t);
+  check(B.book.offers.has(m.offerKey(1, 60)), "another player's leave with the same token does not remove the offer");
+  B.book.onMsg(3, "Troll", "open", [3, 60, "piste9", 0, 0], clock.t);
+  check(B.book.offers.get(m.offerKey(1, 60)).course === "piste1", "nor does their open overwrite it");
+  B.book.offers.delete(m.offerKey(3, 60));
+  B.book.join(B.book.offers.get(m.offerKey(1, 60)), clock.t);
+  C.online = false;
+  B.online = false;
+  A.book.start(clock.t);
+  advance(1.1, A);
+  B.online = true;
+  advance(0.5, A, B);
+  advance(1, A, B);
+  check(B.book.race?.phase === "count", "a joiner who missed the start hears a repeat during the countdown");
+  check(Math.abs(B.book.race.goAt - A.book.race.goAt) < 0.6, "and goes at about the same moment as the host");
+  C.online = true;
+  advance(1, A, B, C);
+  check(!B.book.offers.has(m.offerKey(1, 60)), "a started race is no longer offered");
+  check(A.book.race.phase === "run" && B.book.race.phase === "run", "both race");
+  A.book.progress(100, clock.t);
+  B.book.progress(120, clock.t);
+  B.book.finish(30, clock.t);
+  for (let i = 0; i < (m.STALL_S + 2) * 4; i++) {
+    clock.t += 0.25;
+    A.book.progress(100, clock.t);
+    tickAll(A, B);
+  }
+  check(A.book.race.phase === "over" && A.book.race.me.out, "a racer who stopped moving down the course is out, so the race ends");
+  check(B.book.race?.phase === "over", "for the others too");
+}
+
+// --- judging one run
+{
+  const J = new m.Judge();
+  J.reset(0, 0);
+  check(J.step(500, 2, 1, 0, 0, true, 0.1, 0.25) === "on" && J.penalty === 0, "standing at the start line at GO costs nothing");
+  J.reset(0, 30);
+  J.step(500, 30, 1, 0, 30, true, 0.1, 0.25);
+  check(J.penalty === m.FALSE_PENALTY_S, "already well down the course at GO is a jumped start");
+  J.reset(0, 0);
+  let v = "on";
+  for (let i = 0; i < 40 && v === "on"; i++) v = J.step(500, 10 + i, 60, 0, 0, true, i * 0.25, 0.25);
+  check(v === "out", "off the piste for too long is out");
+  J.reset(0, 0);
+  check(J.step(500, 5, 1, 0, 0, false, 1, 0.25) === "out", "off the skis is out");
+  J.reset(0, 0);
+  check(J.step(500, 5, 1, 200, 0, true, 1, 0.25) === "out", "a teleport is out");
+  J.reset(0, 0);
+  J.step(500, 300, 1, 0, 0, true, 1, 0.25);
+  check(J.step(500, 200, 1, 0, 0, true, 1.25, 0.25) === "on" && J.s === 300, "the furthest point counts, not a step back");
+  check(J.step(500, 490, 2, 0, 0, true, 2, 0.25) === "finish", "near the bottom on the line is the finish");
 }
 
 if (failures) {

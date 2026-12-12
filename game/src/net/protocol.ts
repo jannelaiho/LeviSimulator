@@ -657,7 +657,7 @@ export function validConga(op: string, data: QuestData, sender: number, s: WireS
  *   open   [host, run, course, xCm, zCm]   host: a race gathers at this start on that course (resent while gathering)
  *   join   [host, run]                     a player at the start asks in
  *   roster [host, run, r1..r5]             host: the racers besides the host (sent on every change and with each open)
- *   prog   [host, run]                     host: the 3-2-1 starts now
+ *   prog   [host, run, msLeft]             host: the 3-2-1 is on, msLeft to GO (repeated through the countdown)
  *   mark   [host, run, metres]             a racer's progress along the course, about once a second
  *   done   [host, run, ms]                 a racer's finish time, repeated for a while (a reconnecting racer catches up)
  *   leave  [host, run]                     the host called it off / a racer left or dropped out
@@ -684,7 +684,7 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
       for (let i = 2; i < data.length; i++) if (!n(i, 1, 1e7) || data[i] === sender || data.indexOf(data[i]) !== i) return false;
       return true;
     case "prog":
-      return host && data.length === 2;
+      return host && (data.length === 2 || (data.length === 3 && n(2, 0, 10_000)));
     case "mark":
       return data.length === 3 && n(2, 0, 100_000);
     case "done":

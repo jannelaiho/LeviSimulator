@@ -5,6 +5,7 @@
  * room's resume grace (same id) still gets everyone's result. race.feature.ts reads the course and the player; this file
  * only keeps the race, talks the wire (src/net/protocol.ts, RACE_QID) and ranks the racers, so it runs without a browser.
  */
+import { FINISH_R, JUMP_M, MAX_S, OFF_M, OFF_S } from "../ghost/model";
 import { RACE_MAX, type QuestData } from "../net/protocol";
 
 /** seconds between the host's repeats of open + roster while gathering, and after which an unrepeated race is gone */
@@ -23,7 +24,9 @@ export const DONE_KEEP_S = 60;
 export const STALE_S = 40;
 /** the standings stay up this long once every racer has a result */
 export const RESULT_S = 12;
-/** metres past where a racer stood at the countdown before GO that count as a jumped start, and what it costs */
+/** a racer whose distance down the course has not grown for this long has stopped racing: out, so the race can end */
+export const STALL_S = 60;
+/** metres down the course from its top line at GO that count as a jumped start, and what it costs */
 export const FALSE_M = 8;
 export const FALSE_PENALTY_S = 3;
 
@@ -39,6 +42,8 @@ export interface Racer {
   out: boolean;
   /** local clock of the last message from them */
   heard: number;
+  /** local clock of the last time `s` grew */
+  moved: number;
 }
 
 export interface Race {
@@ -97,11 +102,15 @@ export function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
+/** offers are told apart by host and token together, so nobody can call off or overwrite another player's race */
+export const offerKey = (host: number, run: number): number => host * 1e7 + run;
+
 export class RaceBook {
-  /** races being gathered by other players, by token */
+  /** races being gathered by other players, by offerKey(host, run) */
   readonly offers = new Map<number, Offer>();
   race: Race | null = null;
   private openT = 0;
+  private progT = 0;
   private markT = 0;
   /** this player's finish, repeated after the race is off the screen too */
   private done: { host: number; run: number; ms: number; t: number; until: number } | null = null;
@@ -145,8 +154,9 @@ export class RaceBook {
   start(now: number): boolean {
     const r = this.race;
     if (!r || r.phase !== "gather" || r.host !== r.me.id || r.racers.length < 2) return false;
-    if (!this.send("prog", [r.host, r.run])) return false;
-    this.go(r, now);
+    if (!this.send("prog", [r.host, r.run, COUNT_S * 1000])) return false;
+    this.go(r, now, COUNT_S);
+    this.progT = now;
     return true;
   }
 
@@ -169,6 +179,7 @@ export class RaceBook {
   progress(s: number, now: number): void {
     const r = this.race;
     if (!r || r.phase !== "run" || r.me.out || r.me.time !== null) return;
+    if (s > r.me.s) r.me.moved = now;
     r.me.s = s;
     r.me.heard = now;
     if (now - this.markT >= MARK_S) {
@@ -212,10 +223,11 @@ export class RaceBook {
     if (op === "open") {
       const [, , course, x, z] = data;
       if (from !== host || from === me || typeof course !== "string" || !num(x, -1e7, 1e7) || !num(z, -1e7, 1e7)) return;
-      this.offers.set(run, { host, nick, run, course, x: x / 100, z: z / 100, t: now });
+      this.offers.set(offerKey(host, run), { host, nick, run, course, x: x / 100, z: z / 100, t: now });
       return;
     }
-    if (op === "leave" && from === host) this.offers.delete(run);
+    // called off or started: nobody new can join
+    if ((op === "leave" || op === "prog") && from === host) this.offers.delete(offerKey(host, run));
     const r = this.race;
     if (!r || r.run !== run || r.host !== host || from === me) return;
     const who = r.racers.find((q) => q.id === from);
@@ -250,10 +262,14 @@ export class RaceBook {
           this.race = null;
           return;
         }
-        this.go(r, now);
+        // a repeat heard late carries what is left of the countdown; an old host sends none
+        this.go(r, now, num(data[2], 0, COUNT_S * 1000) ? data[2] / 1000 : COUNT_S);
         return;
       case "mark":
-        if (who && r.phase !== "gather" && num(data[2], 0, 1e5) && who.time === null) who.s = data[2];
+        if (who && r.phase !== "gather" && num(data[2], 0, 1e5) && who.time === null) {
+          if (data[2] > who.s) who.moved = now;
+          who.s = data[2];
+        }
         return;
       case "done":
         if (who && r.phase !== "gather" && num(data[2], 1, 9e5)) {
@@ -295,15 +311,27 @@ export class RaceBook {
         this.sendOpen(r);
         this.sendRoster(r);
       }
-      if (!hosting && !this.offers.has(r.run) && now - r.me.heard > OPEN_TTL_S) this.race = null;
+      if (!hosting && !this.offers.has(offerKey(r.host, r.run)) && now - r.me.heard > OPEN_TTL_S) this.race = null;
       return this.race;
+    }
+    if (r.phase === "count" && hosting && now - this.progT >= 1 && now < r.goAt) {
+      // repeated through the countdown, so a joiner whose connection blinked still starts
+      this.progT = now;
+      this.send("prog", [r.host, r.run, Math.round((r.goAt - now) * 1000)]);
     }
     if (r.phase === "count" && now >= r.goAt) {
       r.phase = "run";
       this.markT = now - MARK_S;
     }
     if (r.phase === "run") {
-      for (const q of r.racers) if (q !== r.me && q.time === null && !q.out && now - q.heard > STALE_S) q.out = true;
+      for (const q of r.racers) {
+        if (q.time !== null || q.out) continue;
+        if (q !== r.me && now - q.heard > STALE_S) q.out = true;
+        else if (now - q.moved > STALL_S) {
+          q.out = true;
+          if (q === r.me) this.send("leave", [r.host, r.run]);
+        }
+      }
       this.settle(r, now);
     }
     if (r.phase === "over" && now - r.overAt > RESULT_S) this.race = null;
@@ -318,10 +346,10 @@ export class RaceBook {
     }
   }
 
-  private go(r: Race, now: number): void {
+  private go(r: Race, now: number, left: number): void {
     r.phase = "count";
-    r.goAt = now + COUNT_S;
-    for (const q of r.racers) q.heard = now;
+    r.goAt = now + left;
+    for (const q of r.racers) q.heard = q.moved = now;
   }
 
   private newRace(host: number, hostNick: string, run: number, course: string, x: number, z: number, now: number): Race {
@@ -344,7 +372,7 @@ export class RaceBook {
   }
 
   private racer(id: number, nick: string, now: number): Racer {
-    return { id, nick, s: 0, time: null, out: false, heard: now };
+    return { id, nick, s: 0, time: null, out: false, heard: now, moved: now };
   }
 
   private sendOpen(r: Race): void {
@@ -355,5 +383,49 @@ export class RaceBook {
     const d: QuestData = [r.host, r.run];
     for (let i = 1; i < r.racers.length; i++) d.push(r.racers[i].id);
     this.send("roster", d);
+  }
+}
+
+export type Verdict = "on" | "out" | "finish";
+
+/**
+ * One racer's run down the course, judged a few times a second from where they are: the furthest point reached, the
+ * jumped-start penalty, and the ghost races' rules for going off the piste, a teleport, the time limit and the finish.
+ */
+export class Judge {
+  /** metres down the course reached */
+  s = 0;
+  penalty = 0;
+  private started = false;
+  private off = 0;
+  private lastX = 0;
+  private lastZ = 0;
+
+  reset(x: number, z: number): void {
+    this.s = 0;
+    this.penalty = 0;
+    this.started = false;
+    this.off = 0;
+    this.lastX = x;
+    this.lastZ = z;
+  }
+
+  /**
+   * `hitS`/`hitD` = where the racer projects onto the course line, `skiing` = still on skis or a board (or lying after a
+   * crash), `el` = seconds since GO, `dt` = seconds since the last call. Already well down the course at the first call
+   * after GO is a jumped start.
+   */
+  step(len: number, hitS: number, hitD: number, x: number, z: number, skiing: boolean, el: number, dt: number): Verdict {
+    if (!this.started) {
+      this.started = true;
+      if (hitS > FALSE_M) this.penalty = FALSE_PENALTY_S;
+    }
+    if (!skiing || Math.hypot(x - this.lastX, z - this.lastZ) > JUMP_M || el > MAX_S) return "out";
+    this.lastX = x;
+    this.lastZ = z;
+    this.off = hitD > OFF_M ? this.off + dt : 0;
+    if (this.off > OFF_S) return "out";
+    if (hitS > this.s) this.s = hitS;
+    return this.s >= len - FINISH_R && hitD < OFF_M ? "finish" : "on";
   }
 }

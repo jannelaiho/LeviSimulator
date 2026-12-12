@@ -8,12 +8,12 @@
  */
 import { defineFeature } from "../features/context";
 import { RACES_ENABLED } from "../flags";
-import { FINISH_R, JUMP_M, MAX_S, OFF_M, OFF_S, buildCourse, fmtTime, project, type Course, type Hit } from "../ghost/model";
+import { buildCourse, fmtTime, project, type Course, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { SimState } from "../sim";
 import { escapeHtml } from "../ui/hud";
-import { FALSE_M, FALSE_PENALTY_S, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { FALSE_M, FALSE_PENALTY_S, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
 
 declare module "../features/context" {
   interface Handles {
@@ -95,7 +95,7 @@ export default defineFeature(
       const courseName = (id: string): string => byId.get(id)?.name || "the piste";
 
       // what E does now: computed by the label and done by run, so the two never disagree
-      type Act = "host" | "join" | "start" | "cancel" | "leave" | null;
+      type Act = "host" | "join" | "start" | "cancel" | "leave" | "done" | null;
       let act: Act = null;
       let actCourse: Course | null = null;
       let actOffer: Offer | null = null;
@@ -106,6 +106,8 @@ export default defineFeature(
         const p = s.player;
         const r = book.race;
         if (r) {
+          // finished or out: free to go before the slowest racer is down
+          if (r.phase === "over" || ((r.phase === "run" || r.phase === "count") && (r.me.out || r.me.time !== null))) return ((act = "done"), "Leave the race");
           if (r.phase !== "gather") return null;
           if (r.me.id !== r.host) return ((act = "leave"), `Leave ${escapeHtml(r.hostNick)}'s race`);
           if (r.racers.length > 1) return ((act = "start"), `Start the race (${r.racers.length} racers)`);
@@ -142,17 +144,34 @@ export default defineFeature(
             return true;
           case "cancel":
           case "leave":
+          case "done":
             book.leave(t);
+            if (act === "done") book.race = null;
             social.withdraw("race");
             return true;
         }
         return false;
       };
+      const leaving = (): boolean => act === "leave" || act === "cancel" || act === "done";
       const off = registerAction({
         id: "race",
         key: "E",
         priority: PRIORITY.talk - 10,
-        label: (s) => pick(s),
+        label: (s) => {
+          const l = pick(s);
+          return leaving() ? null : l;
+        },
+        run: (s) => doAct(s),
+      });
+      // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it
+      const offLeave = registerAction({
+        id: "race:leave",
+        key: "E",
+        priority: PRIORITY.talk - 11,
+        label: (s) => {
+          const l = pick(s);
+          return leaving() ? l : null;
+        },
         run: (s) => doAct(s),
       });
 
@@ -160,15 +179,9 @@ export default defineFeature(
       let state: unknown = null;
       let sample = 0;
       let wasOnline = false;
-      // this racer's run: where they stood at the countdown, the furthest point reached, the off-course clock
-      let startS = 0;
-      let lastS = 0;
-      let offT = 0;
-      let penalty = 0;
-      let started = false;
-      let lastX = 0;
-      let lastZ = 0;
+      const judge = new Judge();
       let tracking: Race | null = null;
+      let lastT = 0;
 
       const out = (): void => {
         book.leave(now());
@@ -186,14 +199,16 @@ export default defineFeature(
           return;
         }
         if (r.phase === "count") {
-          set(`<b>${Math.max(1, Math.ceil(r.goAt - t))}</b><i>${escapeHtml(c?.name || "the piste")}</i>`);
+          // the time counts from GO wherever the racer stands, so one further down than the start line is told to step up
+          const ahead = hit.s > FALSE_M ? ` · back up to the start or +${FALSE_PENALTY_S} s` : "";
+          set(`<b>${Math.max(1, Math.ceil(r.goAt - t))}</b><i>${escapeHtml(c?.name || "the piste")}${ahead}</i>`);
           return;
         }
         const rank = book.ranking();
         if (r.phase === "run") {
           const place = rank.indexOf(r.me) + 1;
-          const mine = r.me.time ?? (r.me.out ? null : t - r.goAt + penalty);
-          const pen = penalty && r.me.time === null ? ` · jumped the start +${FALSE_PENALTY_S} s` : "";
+          const mine = r.me.time ?? (r.me.out ? null : t - r.goAt + judge.penalty);
+          const pen = judge.penalty && r.me.time === null ? ` · jumped the start +${FALSE_PENALTY_S} s` : "";
           if (t - r.goAt < 1) return set(`<b>GO</b><i>${escapeHtml(c?.name || "the piste")}${pen}</i>`);
           if (r.me.out) return set(`<b>out</b><i>waiting for the others</i>`);
           return set(`<b>${ordinal(place)}</b><i>${r.me.time !== null ? "finished " : ""}${fmtTime(mine ?? 0)}${pen}</i>`);
@@ -220,7 +235,7 @@ export default defineFeature(
         if (online && !wasOnline) book.reconnected(t);
         wasOnline = online;
         sample -= f.dt;
-        if (sample > 0 && book.race?.phase !== "count") return;
+        if (sample > 0) return;
         sample = SAMPLE_S;
 
         const r = book.tick(t);
@@ -234,34 +249,21 @@ export default defineFeature(
         if (r.phase === "gather") {
           if (Math.hypot(p.x - r.x, p.z - r.z) > LEAVE_R || !onSkis(f.state)) return void out();
         } else if (r.phase === "count") {
-          if (tracking !== r) {
-            tracking = r;
-            startS = project(c, p.x, p.z, hit).s;
-            lastS = startS;
-            offT = 0;
-            penalty = 0;
-            started = false;
-            lastX = p.x;
-            lastZ = p.z;
-          }
-        } else if (r.phase === "run" && !r.me.out && r.me.time === null) {
-          if (tracking !== r) return void out();
           project(c, p.x, p.z, hit);
-          if (!started) {
-            // already well down the course at GO: they set off during the countdown
-            started = true;
-            if (hit.s - startS > FALSE_M) penalty = FALSE_PENALTY_S;
+        } else if (r.phase === "run" && !r.me.out && r.me.time === null) {
+          if (tracking !== r) {
+            // the first look since GO (a tab in the background sees none during the countdown)
+            tracking = r;
+            judge.reset(p.x, p.z);
+            lastT = t;
           }
+          project(c, p.x, p.z, hit);
           const el = t - r.goAt;
-          if (p.mode !== "ski" && p.mode !== "crashed") return void out();
-          if (Math.hypot(p.x - lastX, p.z - lastZ) > JUMP_M || el > MAX_S) return void out();
-          lastX = p.x;
-          lastZ = p.z;
-          offT = hit.d > OFF_M ? offT + SAMPLE_S : 0;
-          if (offT > OFF_S) return void out();
-          if (hit.s > lastS) lastS = hit.s;
-          if (lastS >= c.len - FINISH_R && hit.d < OFF_M) book.finish(el + penalty, t);
-          else book.progress(lastS, t);
+          const v = judge.step(c.len, hit.s, hit.d, p.x, p.z, p.mode === "ski" || p.mode === "crashed", el, t - lastT);
+          lastT = t;
+          if (v === "out") return void out();
+          if (v === "finish") book.finish(el + judge.penalty, t);
+          else book.progress(judge.s, t);
         }
         if (book.race) show(book.race, t);
         else hide();
@@ -277,6 +279,7 @@ export default defineFeature(
       ctx.debug("race", handle);
       ctx.onDispose(() => {
         off();
+        offLeave();
         net.onQuest = prevQ;
         style.remove();
         plate.remove();

@@ -38,6 +38,7 @@ import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fire
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
+import type { Net } from "../net";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 
 export interface SeasonDeps {
@@ -49,6 +50,7 @@ export interface SeasonDeps {
   replan?: () => void;
   wheels: Wheels;
   hands: LocalHands;
+  net?: Net;
 }
 
 const C = (h: string) => new THREE.Color(h);
@@ -73,6 +75,8 @@ const STALL_R = 1.7;
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
+/** a rocket lit by another player is shown only this close */
+const ROCKET_SEE_M = 600;
 const STAND_SERVE_HALF = 1.3;
 
 const _free = new THREE.Vector3();
@@ -184,6 +188,7 @@ export class SeasonWx {
   constructor(private o: SeasonDeps) {
     const W = o.world,
       P = o.places;
+    if (o.net) this.relayRockets(o.net);
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
     o.scene.add(this.fw.group);
     o.extras.push(this.actors.draw as (c: unknown) => void);
@@ -517,6 +522,22 @@ export class SeasonWx {
     });
     audio.play("cash", null, { bus: "ui" });
   }
+  /**
+   * A lit rocket rides the quest relay as ["q", "prog", "rocket", [xCm, zCm, kind, seed]] (ints within the room's
+   * ±1e7 limit), so players in view see the same shell burst; others far away skip it.
+   */
+  private relayRockets(net: Net): void {
+    const prev = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid !== "rocket") return prev?.(id, nick, op, qid, data);
+      if (id === net.selfId || op !== "prog" || data.length < 4 || !data.every((v) => Number.isInteger(v))) return;
+      const [xc, zc, k, seed] = data as number[];
+      const x = xc / 100,
+        z = zc / 100;
+      if (Math.hypot(x - this.camPos.x, z - this.camPos.z) > ROCKET_SEE_M) return;
+      this.fw.launch({ t: this.prevNow, x, z, kind: k ? "peony" : "small", size: 0, seed: Math.abs(seed), rocket: true }, 0, this.camPos);
+    };
+  }
   private lightRocket(s: SimState): void {
     const n = rocketCount(s);
     if (!n || !rocketActionLabel(s, this.o.hands.canCue())) return;
@@ -528,19 +549,10 @@ export class SeasonWx {
     const x = p.x + fx * 2.5,
       z = p.z + fz * 2.5;
     const cam = this.camPos;
-    this.fw.launch(
-      {
-        t: this.prevNow,
-        x,
-        z,
-        kind: hash01(Math.floor(this.time * 1000), 1) < 0.5 ? "small" : "peony",
-        size: 0,
-        seed: Math.floor(Math.random() * 1e9),
-        rocket: true,
-      },
-      0,
-      cam,
-    );
+    const big = hash01(Math.floor(this.time * 1000), 1) < 0.5 ? 0 : 1;
+    const seed = Math.floor(Math.random() * 9_000_000);
+    this.fw.launch({ t: this.prevNow, x, z, kind: big ? "peony" : "small", size: 0, seed, rocket: true }, 0, cam);
+    this.o.net?.sendQuest("prog", "rocket", [Math.round(x * 100), Math.round(z * 100), big, seed]);
     const W = this.o.world,
       v = new THREE.Vector3(x, 0, z);
     const nearHouse = W.collide(v, 8);

@@ -13,7 +13,7 @@ declare module "../features/context" {
 
 // "police" is listed for registration order: the games' context actions have always registered after the police's.
 export default defineFeature("minigames", {
-  after: ["wheels", "police"],
+  after: ["wheels", "police", "net"],
   mount(ctx) {
     const minigames = new Minigames({
       scene: ctx.scene,
@@ -26,6 +26,7 @@ export default defineFeature("minigames", {
       hudRoot: ctx.hud.root,
       toast: (text, kind = "info") => ctx.toast(text, kind),
       avatar: ctx.avatar,
+      net: ctx.get("net"),
     });
     ctx.onFrame("afterVehicles", (f) => minigames.update(f.paused ? 0 : f.dt, f.state, ctx.camera.position));
     ctx.debug("minigames", minigames);

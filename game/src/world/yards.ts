@@ -12,6 +12,7 @@ import { addSeat } from "./seats";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
 import { placedYard } from "./placed";
+import { ParkingGroup } from "../render/parking";
 
 export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): number }): { low: number; high: number } {
   let low = Infinity,
@@ -991,7 +992,7 @@ interface Chunk {
 }
 
 export class Yards {
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   readonly counts: Record<string, number> = {};
   private mat: THREE.MeshLambertMaterial;
   private chunks: Chunk[] = [];

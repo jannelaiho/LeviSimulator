@@ -9,6 +9,7 @@ import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
 import { addThinPole } from "./thinSolids";
+import { ParkingGroup } from "../render/parking";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -154,7 +155,7 @@ interface NChunk {
 }
 
 export class Nature {
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   readonly counts: Record<string, number> = {};
   readonly material: THREE.MeshLambertMaterial;
   private chunks: NChunk[] = [];

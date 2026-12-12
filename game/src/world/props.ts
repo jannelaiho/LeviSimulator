@@ -54,6 +54,7 @@ import { xcNet } from "../sim/xcTrack";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
+import { ParkingGroup } from "../render/parking";
 const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
 
@@ -710,7 +711,7 @@ interface KnockRec extends Knockable {
 export const propsRegistry: { current: Props | null } = { current: null };
 
 export class Props {
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   readonly counts: PropStats = {};
   /** Circles the forest must keep clear of (x, z, r triples). */
   readonly avoid: number[] = [];

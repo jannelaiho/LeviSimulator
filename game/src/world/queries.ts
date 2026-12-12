@@ -5,17 +5,26 @@ import { distSqToSegment, pointInPolygon } from "./util";
 import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
+/** obstacles are also filed in these smaller cells, for the walking collision every character runs every frame */
+const FINE = 12.5;
+/** metres added around each obstacle when it is filed: a point lookup finds every obstacle within this of it */
+const MARGIN = 2;
+/** probes up to this radius use the small cells */
+const FINE_BODY = 0.6;
 const CLIMB_STEP = 0.45;
 
 class Grid {
   readonly cells: (number[] | undefined)[];
   readonly dim: number;
-  constructor(private half: number) {
-    this.dim = Math.ceil((half * 2) / CELL);
+  constructor(
+    private half: number,
+    private cell = CELL,
+  ) {
+    this.dim = Math.ceil((half * 2) / cell);
     this.cells = new Array(this.dim * this.dim);
   }
   private ci(v: number): number {
-    const c = Math.floor((v + this.half) / CELL);
+    const c = Math.floor((v + this.half) / this.cell);
     return c < 0 ? 0 : c >= this.dim ? this.dim - 1 : c;
   }
   insertBox(id: number, x0: number, z0: number, x1: number, z1: number): void {
@@ -96,11 +105,13 @@ export class WorldQueries {
   private edge: number;
   private obstacles: Obstacle[] = [];
   private obstacleGrid: Grid;
+  private obstacleFine: Grid;
   private nearRoadGrid: Grid;
   private roads: RoadData[];
 
   constructor(f: WorldFeatures, half: number) {
     this.obstacleGrid = new Grid(half);
+    this.obstacleFine = new Grid(half, FINE);
     this.nearRoadGrid = new Grid(half);
     this.roads = f.roads;
     this.edge = half - 25;
@@ -244,14 +255,16 @@ export class WorldQueries {
   addCircle(x: number, z: number, r: number, h?: number, ck = 0): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
-    this.obstacleGrid.insertBox(id, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
+    this.obstacleGrid.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
+    this.obstacleFine.insertBox(id, x - r - MARGIN, z - r - MARGIN, x + r + MARGIN, z + r + MARGIN);
   }
 
   addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0, grid?: TopGrid): void {
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck, grid });
-    const r = Math.hypot(hw, hd) + 2;
+    const r = Math.hypot(hw, hd) + MARGIN;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
+    this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
   obstacleNear(x: number, z: number, r: number): boolean {
@@ -382,12 +395,21 @@ export class WorldQueries {
   }
 
   private collideObstacles(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
-    const list = this.obstacleGrid.at(pos.x, pos.z);
+    // a small cell holds every obstacle within MARGIN of the point, in the same order as the big one, so a body
+    // (people walk with 0.3 to 0.5) gets the same answer from far fewer candidates. A wider probe can be pushed out
+    // of one obstacle into another filed beyond its small cell, so it keeps the big cells it always used.
+    const list = (radius <= FINE_BODY ? this.obstacleFine : this.obstacleGrid).at(pos.x, pos.z);
     if (!list) return false;
     let hit = false;
     for (const id of list) {
       const o = this.obstacles[id];
       if (o.hw < 0) continue;
+      const rx = pos.x - o.x,
+        rz = pos.z - o.z;
+      // a 50 m cell holds hundreds of props at the village square: drop the far ones before any height work
+      // (a box's push-out area is (hw + r) by (hd + r), turned: never wider than their sum along x or z)
+      const reach = o.circle ? o.hw + radius : o.hw + o.hd + 2 * radius;
+      if (rx >= reach || rx <= -reach || rz >= reach || rz <= -reach) continue;
       if (
         feetY !== undefined &&
         o.h !== undefined &&
@@ -398,8 +420,6 @@ export class WorldQueries {
             CLIMB_STEP
       )
         continue;
-      const rx = pos.x - o.x,
-        rz = pos.z - o.z;
       if (o.circle) {
         const min = o.hw + radius;
         const d2 = rx * rx + rz * rz;

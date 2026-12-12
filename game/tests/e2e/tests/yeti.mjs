@@ -98,6 +98,7 @@ const rum = await A.evaluate(() => {
 });
 console.log("rumour:", rum);
 check(rum.d < rum.r && rum.d > 5, `the creature is inside the circle but not at its centre (${Math.round(rum.d)} m of ${rum.r})`);
+check(rum.r <= 100, `the circle starts small (${Math.round(rum.r)} m)`);
 check(rum.dp > 150, `and well away from the player (${Math.round(rum.dp)} m)`);
 check(rum.notes.some((n) => /mystical/.test(n.t) && n.app === "maps") && !rum.notes.some((n) => /yeti/i.test(n.t)), "the notice is vague and opens the map");
 // it stays put until the player comes looking, then the circle clears once it has been in view
@@ -107,6 +108,7 @@ await A.evaluate(() => {
   window.__levi.rig.yaw = 0;
 });
 check(!!(await until(A, () => !window.__levi.yeti.lurking && window.__levi.yeti.active, null, 15000)), "walking into the area wakes the sighting");
+check((await A.evaluate(() => window.__levi.yeti.zones[0]?.r)) <= 60, "the circle has shrunk as the player got close");
 check((await A.evaluate(() => window.__levi.yeti.zones.length)) === 1, "the circle stays while the creature is not yet found");
 await A.evaluate(() => {
   const y = window.__levi.yeti;

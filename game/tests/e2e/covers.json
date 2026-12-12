@@ -494,6 +494,7 @@
         "game/src/player/frostafeed.ts",
         "game/src/net/feedProto.ts",
         "game/src/ui/notif.ts",
+        "game/src/ui/notifier.feature.ts",
         "game/worker/feed.ts",
         "game/worker/feedDb.ts",
         "game/worker/feedLimits.ts"
@@ -505,6 +506,7 @@
         "game/src/feedtags/",
         "game/src/player/frostafeed.ts",
         "game/src/ui/notif.ts",
+        "game/src/ui/notifier.feature.ts",
         "game/src/ui/notifQueue.ts",
         "game/worker/feed.ts",
         "game/worker/feedDb.ts",

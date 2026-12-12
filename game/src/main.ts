@@ -55,7 +55,6 @@ import { Wheels } from "./player/wheels";
 import { CongaGlue } from "./player/conga";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { Phone } from "./player/phone";
-import { Notifier } from "./ui/notif";
 import { SkiHire } from "./player/skiHire";
 import { skiHireMenu } from "./sim/skiHire";
 import { skisAway } from "./sim/skiStash";
@@ -711,17 +710,6 @@ async function main(): Promise<void> {
     },
   });
   phone.together = (el) => social.fillPhone(el);
-  const notifier = new Notifier({
-    hudRoot: hud.root,
-    open: (app, item) => phone.openAt(app, item),
-    phoneOpen: () => phone.isOpen,
-    covered: () => overlayOpen() || wheels.isOpen,
-  });
-  phone.homeExtra = (scr) => notifier.fillHome(scr);
-  phone.notifKey = () => notifier.openKey();
-  phone.onShow = (app) => notifier.seen(app);
-  if (location.search.includes("debug")) Object.assign(window, { __leviNotif: notifier });
-  host.provide("notifier", notifier);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
   const socialX = installSocialExtras({
     world,
@@ -1338,7 +1326,6 @@ async function main(): Promise<void> {
     host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
-    notifier.update(dt, state, playing && !introPlaying);
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying);
     daily?.update(paused ? 0 : dt, state, playing && !introPlaying);
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);

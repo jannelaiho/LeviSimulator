@@ -72,11 +72,11 @@ try {
     check(!!(await skipScene()), "a key skips it");
     check(await P.evaluate(() => !document.documentElement.classList.contains("cutscene")), "the HUD is back");
   };
-  // Talks to Jonna through the quest system: beside her bar door E can also mean the door or a passer-by.
+  // E beside Jonna's bar door must talk to Jonna, not the outdoor bar counter or a passer-by.
   const openJonna = async (want, scene) => {
     await toJonna();
     const before = await camera();
-    await P.evaluate(() => window.__leviQuests.interact(window.__levi.state));
+    await P.keyboard.press("KeyE");
     if (scene) await sceneThenSkip(scene, before);
     return until(P, (want) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(want) && window.__levi.choice.info, want, 5000);
   };

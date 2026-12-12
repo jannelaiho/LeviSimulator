@@ -237,7 +237,8 @@ export class ShotSkiGlue {
 
     registerAction({
       id: "shotski:bar",
-      priority: PRIORITY.pickUp - 5,
+      // just under a quest giver, who often stands at the same bar door and must win E
+      priority: PRIORITY.quest - 1,
       label: (s) => (!s.shotski?.run && this.counterNear(s) ? "Order at the bar" : null),
       at: (s) => {
         const b = this.counterNear(s) as (Body & { hx?: number; hz?: number }) | null;

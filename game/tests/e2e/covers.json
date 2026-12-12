@@ -1,7 +1,11 @@
 {
-  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a job added to run.sh, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many). A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
+  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. `netSmoke.tests` (feed and social, two browsers, ~4 of the ~7 minutes of the smoke set) run only when a changed file is under `netSmoke.covers`; the rest of the smoke set runs for any code change. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a job added to run.sh, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many). A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
   "cap": 6,
-  "smoke": ["sanity", "ios", "touch", "feed", "social"],
+    "smoke": ["sanity", "ios", "touch"],
+  "netSmoke": {
+    "tests": ["feed", "social"],
+    "covers": ["game/src/net/", "game/src/social/", "game/worker/", "game/src/player/frostafeed.ts", "game/src/npc/talk.ts"]
+  },
   "full": [
     "game/tests/e2e/gate.sh",
     "game/tests/e2e/lib.mjs",

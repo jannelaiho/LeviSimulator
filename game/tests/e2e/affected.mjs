@@ -50,6 +50,8 @@ export function affected(files, map, { flags = [], scripts = {}, runSh = null, s
       full.push(f);
       continue;
     }
+    // the two-browser feed and social tests are smoke only for network, feed and server code
+    if (smoke && map.netSmoke.covers.some((e) => matches(e, f))) for (const n of map.netSmoke.tests) add(n, `${f} (net smoke)`);
     if (f === RUN_SH) {
       if (!runSh || runSh.other) full.push(f);
       else for (const name of runSh.added) add(name, `${f} (job added)`);
@@ -85,7 +87,7 @@ export function affected(files, map, { flags = [], scripts = {}, runSh = null, s
   if (cap != null && !full.length) {
     // the smoke set and every named test always run; the file-matched ones fill what is left of the cap, best first
     const ranked = [...tests.keys()].filter((n) => !named.has(n)).sort((a, b) => score.get(b) - score.get(a) || (a < b ? -1 : 1));
-    const room = Math.max(0, cap - [...named].filter((n) => !map.smoke.includes(n)).length);
+    const room = Math.max(0, cap - [...named].filter((n) => !map.smoke.includes(n) && !map.netSmoke.tests.includes(n)).length);
     for (const name of ranked.slice(room)) {
       tests.delete(name);
       dropped.push(name);

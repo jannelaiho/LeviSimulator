@@ -15,7 +15,7 @@ Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../..
   independent review is running. Merge immediately once the local checks and review pass.
 - **A blocking review fix:** run `npm run test:fix -- <reviewed-commit>`. T0 runs again and only tests mapped
   to the fix delta run, without smoke.
-- **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
+- **A release:** the affected tests since the last release tag plus the smoke set (`feed` and `social` only for net, social or worker changes), then the live sanity check.
 - **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
   release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the
   sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world pipeline (`tools/`, `public/world/`, the world

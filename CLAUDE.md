@@ -152,7 +152,7 @@ The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md
 
 - Each stage runs its tier once; a pull request has one E2E gate (T1), run in parallel with independent review.
   A code change after that run invalidates T1; a base-only rebase keeps it. Rebase onto latest `main` before running it.
-- The smoke set is `sanity|ios|touch|feed|social`. The full suite (T3) runs only when the owner asks.
+- The smoke set is `sanity|ios|touch`; `feed|social` (two browsers, ~4 minutes) join it only when a changed file is under `game/src/net/`, `game/src/social/` or `game/worker/` (or the harness changed, which means FULL). The full suite (T3) runs only when the owner asks.
 - **Passed on retry:** the runner reruns each test that failed in the pool once more, alone. If it passes alone, the
   box may be ticked: `test:pr` ends with `PASSED ON RETRY` and a line to paste under Checks. The pull request must
   list each such test with its first run's failing check and an open issue for it (search first, else file a Bug,

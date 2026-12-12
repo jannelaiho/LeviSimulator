@@ -39,10 +39,10 @@ ok(wrongJob.length === 0, `every entry is a run.sh job with the same script (wro
 const noMap = [...jobs.keys()].filter((n) => !map.tests[n]);
 ok(noMap.length === 0, `every run.sh job has an entry (missing: ${noMap.join(" ") || "none"})`);
 
-const paths = [...map.full, ...Object.keys(map.shared), ...entries.flatMap(([, t]) => t.covers)];
+const paths = [...map.full, ...Object.keys(map.shared), ...map.netSmoke.covers, ...entries.flatMap(([, t]) => t.covers)];
 const gone = [...new Set(paths)].filter((p) => !fs.existsSync(path.join(repo, p)) || (p.endsWith("/") && !fs.statSync(path.join(repo, p)).isDirectory()));
 ok(gone.length === 0, `every mapped path exists (gone: ${gone.join(" ") || "none"})`);
-const named = [...map.smoke, ...Object.values(map.flags).flat(), ...Object.values(map.shared).flat()];
+const named = [...map.smoke, ...map.netSmoke.tests, ...Object.values(map.flags).flat(), ...Object.values(map.shared).flat()];
 const unknown = named.filter((n) => !map.tests[n]);
 ok(unknown.length === 0, `the smoke set, the flag lists and the shared files' additions name known tests (unknown: ${unknown.join(" ") || "none"})`);
 const flagsTs = fs.readFileSync(path.join(game, "src/flags.ts"), "utf8");
@@ -68,13 +68,19 @@ ok(
   r.full.length === 0 && names(r) === [...map.smoke, "loading"].sort().join(" "),
   `the loading screen picks its dedicated test and the smoke set (${names(r)})`,
 );
+r = pick(["game/src/sledhill/physics.ts"]);
+ok(!r.tests.has("feed") && !r.tests.has("social"), "game code outside net, social and worker leaves feed and social out of smoke");
+r = pick(["game/worker/room.ts"]);
+ok(["feed", "social", ...map.smoke].every((n) => r.tests.has(n)), "worker code adds feed and social to the smoke set");
+r = pick(["game/src/net/protocol.ts"], { smoke: false });
+ok(!r.tests.has("feed") && !r.tests.has("social"), "a review fix does not rerun feed and social smoke");
 r = pick(["game/src/main.ts"]);
 ok(r.full.length === 0 && names(r) === [...map.smoke, "flow", "timescale"].sort().join(" "), `main.ts picks the smoke set, flow and timescale (${names(r)})`);
 r = pick(["game/src/main.ts"], { smoke: false });
 ok(r.full.length === 0 && names(r) === "flow timescale", "a review fix keeps mapped tests but omits smoke");
 r = pick(["game/worker/room.ts"]);
 ok(
-  r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + 3,
+  r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + map.netSmoke.tests.length + 3,
   `the room relay picks the smoke set and a few multiplayer tests (${names(r)})`,
 );
 r = pick(["game/src/net/protocol.ts"]);

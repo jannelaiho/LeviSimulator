@@ -16,7 +16,7 @@ declare module "../features/context" {
   }
 }
 
-const KEY = "levi.recap.mark";
+const KEY = "levi.recap.mark.";
 const SHOW_S = 12;
 
 const CSS = `
@@ -47,7 +47,9 @@ const markOf = (s: SimState): DayMark => ({
 });
 
 export default defineFeature("recap", {
+  after: ["profiles"],
   mount(ctx) {
+    const profiles = ctx.get("profiles");
     const style = document.createElement("style");
     style.textContent = CSS;
     document.head.append(style);
@@ -63,14 +65,20 @@ export default defineFeature("recap", {
     card.addEventListener("pointerenter", () => (hover = true));
     card.addEventListener("pointerleave", () => (hover = false));
 
+    // one mark per character: each keeps its own counters, and the title screen's placeholder state never takes one
+    let who = "";
     let mark: DayMark | null = null;
-    try {
-      mark = cleanMark(JSON.parse(localStorage.getItem(KEY) ?? "null"));
-    } catch {}
+    const load = (id: string): DayMark | null => {
+      try {
+        return cleanMark(JSON.parse(localStorage.getItem(KEY + id) ?? "null"));
+      } catch {
+        return null;
+      }
+    };
     const keep = (m: DayMark): void => {
       mark = m;
       try {
-        localStorage.setItem(KEY, JSON.stringify(m));
+        localStorage.setItem(KEY + who, JSON.stringify(m));
       } catch {}
     };
 
@@ -129,7 +137,15 @@ export default defineFeature("recap", {
     const recapTest = /[?&]recaptest\b/.test(location.search);
     let pending: Recap | null = null;
     ctx.onFrame("afterNpcs", (f) => {
+      if (!f.playing) return;
       const s = f.state;
+      const id = profiles.playing?.id ?? "";
+      if (id !== who) {
+        who = id;
+        mark = load(id);
+        pending = null;
+        hide();
+      }
       const d = dayOf(s);
       if (!mark || d < mark.day || d > mark.day + 1) keep(markOf(s));
       else if (d > mark.day) {

@@ -26,10 +26,14 @@ export const spawnYaw = (g: Game): number => {
 
 type IntroModule = Promise<typeof import("../intro") | null>;
 
-/** Starts loading the intro chunk; failing to load it only skips the intro. */
-export const loadIntro = (): IntroModule => import("../intro").catch((e) => (console.warn("[intro] failed to load", e), null));
+let introLoad: IntroModule | null = null;
+/**
+ * Loads the intro chunk once, on first use or when the title is up for a player with no saved trip, so it is not
+ * part of the first download. Failing to load it only skips the intro.
+ */
+export const loadIntro = (): IntroModule => (introLoad ??= import("../intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
-export const startTrip = async (g: Game, introMod: IntroModule, fresh: boolean, atHotel = false): Promise<void> => {
+export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promise<void> => {
   const { run, hud, world, title, profiles, commands, rig, controls, net, renderer, scene, camera, spawn, avatar, npcs, gfx } = g;
   if (run.playing || run.introPlaying || !profiles.ensure()) return;
   const saved = profiles.activeSave();
@@ -38,7 +42,7 @@ export const startTrip = async (g: Game, introMod: IntroModule, fresh: boolean, 
     title.hide();
     hud.root.style.display = "none";
     run.introPlaying = true;
-    const intro = await introMod;
+    const intro = await loadIntro();
     if (intro) await intro.playIntro({ renderer, scene, world, container: document.body, gfx, hide: [avatar.root, npcs.root] });
     run.introPlaying = false;
     hud.root.style.display = "";
@@ -85,11 +89,11 @@ export const startTrip = async (g: Game, introMod: IntroModule, fresh: boolean, 
   if (gh) hud.toast({ text: gh, kind: "info", after: true });
 };
 
-export const replayIntro = async (g: Game, introMod: IntroModule): Promise<void> => {
+export const replayIntro = async (g: Game): Promise<void> => {
   const { run, hud, title } = g;
   if (run.playing || run.introPlaying) return;
   run.introPlaying = true;
-  const intro = await introMod;
+  const intro = await loadIntro();
   if (intro) {
     title.hide();
     hud.root.style.display = "none";

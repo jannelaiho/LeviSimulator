@@ -20,7 +20,7 @@
  */
 
 /** Arrival day: five guided first steps for a new character, as a small panel (src/arrival). */
-export const ARRIVAL_ENABLED: boolean = false;
+export const ARRIVAL_ENABLED: boolean = true;
 
 /** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
 export const ENCOUNTERS_ENABLED: boolean = true;

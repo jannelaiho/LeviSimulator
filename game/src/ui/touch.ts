@@ -19,7 +19,6 @@ import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
-import type { WheelSlot } from "./radialWheel";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -157,20 +156,6 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b.tc-items{right:184px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
 .tc-items .ic{width:24px;height:24px}
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
-/* the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
-.tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
-.tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,16,.25)}
-.tc-fan .fs{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:50%;
-  background:var(--plate-solid);color:var(--paper);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);transform:translate(-50%,-50%);transition:transform .06s}
-.tc-fan .fs .ic{width:22px;height:22px}
-.tc-fan .fs b{font:700 10px/1.05 var(--f-body);max-width:92%;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.tc-fan .fs.off{opacity:.38}
-.tc-fan .fs.sel{background:var(--sign);color:var(--ink);transform:translate(-50%,-50%) scale(1.12)}
-.tc-fan .fs.tab{border-radius:22px;background:var(--paper);color:var(--ink)}
-.tc-fan .fs.tab.sel{background:var(--sign)}
-.tc-fan .cap{position:absolute;left:50%;top:10px;transform:translateX(-62%);min-width:220px;max-width:46vw;padding:8px 14px 7px;box-sizing:border-box;background:var(--plate-solid);text-align:center}
-.tc-fan .cap b{display:block;font:600 19px/1.1 var(--f-display);color:var(--sign)}
-.tc-fan .cap span{display:block;font:500 12px/1.25 var(--f-body);color:var(--paper);margin-top:3px}
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
@@ -243,16 +228,13 @@ const UTIL: [string, string][] = [
 ];
 
 export interface TouchWheels {
-  touchSlots?(which: "equip" | "emote"): WheelSlot[] | null;
-  touchRun?(which: "equip" | "emote", i: number): boolean | void;
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
-  touchOne?(page: FanPage): boolean;
+  touchOne?(page: WheelPage): boolean;
   touchSlide?(x: number, y: number): void;
   touchLift?(x: number, y: number): boolean;
-  touchDrop?(which: "equip" | "emote", i: number): boolean;
 }
-type FanPage = "equip" | "emote";
+type WheelPage = "equip" | "emote";
 
 export class TouchControls {
   private el: HTMLDivElement;
@@ -267,19 +249,7 @@ export class TouchControls {
   private emoBtn: HTMLDivElement;
   private phBtn: HTMLDivElement;
   private itemsBtn: HTMLDivElement;
-  private fanEl: HTMLDivElement;
-  private fan: {
-    page: FanPage;
-    ax: number;
-    ay: number;
-    slots: WheelSlot[];
-    pos: { x: number; y: number; r: number; tab?: FanPage }[];
-    sel: number;
-    tap: boolean;
-    id: number;
-    from: HTMLElement;
-  } | null = null;
-  private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
+  private press: { id: number; x0: number; y0: number; timer: number; page: WheelPage; el: HTMLElement } | null = null;
   private oneId = -1;
   /** equipped controls: the touch holding Q down on HANDS (a charge has started), or -1 */
   private qHeld = -1;
@@ -357,8 +327,7 @@ export class TouchControls {
     this.itemsBtn = div("b tc-items round", this.act);
     this.itemsBtn.setAttribute("aria-label", "Items");
     this.itemsBtn.innerHTML = `<span class="ic">${ICON.bag}</span>`;
-    this.fanEl = div("tc-fan hide", this.el);
-    this.fanButton(this.hBtn, "equip");
+    this.wheelButton(this.hBtn, "equip");
     // the items wheel (Tab on a keyboard) has to be reachable without the HANDS slide gesture
     this.itemsBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.itemsBtn.classList.add("dn")), { passive: false });
     this.itemsBtn.addEventListener(
@@ -368,12 +337,12 @@ export class TouchControls {
         e.stopPropagation();
         if (!this.itemsBtn.classList.contains("dn")) return;
         this.itemsBtn.classList.remove("dn");
-        if (!this.fan && this.hBtn.offsetParent) this.openFan("equip", this.hBtn, -1, true);
+        if (this.hBtn.offsetParent) this.openOne("equip", this.hBtn, -1, true);
       },
       { passive: false },
     );
     this.itemsBtn.addEventListener("touchcancel", () => this.itemsBtn.classList.remove("dn"));
-    this.fanButton(this.emoBtn, "emote");
+    this.wheelButton(this.emoBtn, "emote");
     this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
     this.phBtn.addEventListener(
       "touchend",
@@ -387,8 +356,6 @@ export class TouchControls {
       { passive: false },
     );
     this.phBtn.addEventListener("touchcancel", () => this.phBtn.classList.remove("dn"));
-    this.fanEl.addEventListener("touchstart", this.onFanTap, { passive: false });
-    this.fanEl.addEventListener("touchend", this.onFanTapEnd, { passive: false });
     this.pad = div("tc-pad", this.el);
     this.m3 = new TouchModes({
       root: this.el,
@@ -437,7 +404,6 @@ export class TouchControls {
       this.cancelConfirm();
       if (this.press) clearTimeout(this.press.timer), (this.press = null);
       this.qHeld = -1;
-      if (this.fan) this.closeFan();
       for (const b of this.el.querySelectorAll(".dn")) b.classList.remove("dn");
       releaseAll();
     };
@@ -484,7 +450,6 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
-    if (this.fan && (covered || game)) this.closeFan();
     if (!covered && !game) {
       this.setE(c.e);
       this.setHands(c);
@@ -679,18 +644,18 @@ export class TouchControls {
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
   }
 
-  private fanButton(b: HTMLDivElement, page: FanPage): void {
+  private wheelButton(b: HTMLDivElement, page: WheelPage): void {
     b.addEventListener(
       "touchstart",
       (e) => {
         e.preventDefault();
         e.stopPropagation();
         const t = e.changedTouches[0];
-        if (this.press || this.fan || this.qHeld >= 0) return;
+        if (this.press || this.qHeld >= 0) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
-        // equipped controls: HANDS is Q. A drag in the first moments opens the fan; after that Q goes down, so
-        // holding charges a throw (a haymaker with empty hands) and a drag no longer opens the fan
+        // equipped controls: HANDS is Q. A drag in the first moments opens the wheel; after that Q goes down, so
+        // holding charges a throw (a haymaker with empty hands) and a drag no longer opens the wheel
         const equipQ = EQUIP_ENABLED && page === "equip";
         this.press = {
           id: t.identifier,
@@ -704,7 +669,7 @@ export class TouchControls {
                 this.qHeld = t.identifier;
                 sendKey("KeyQ", true);
               }, Q_DRAG_MS)
-            : window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS),
+            : window.setTimeout(() => this.openOne(page, b, t.identifier, false), HOLD_MS),
         };
       },
       { passive: false },
@@ -715,8 +680,7 @@ export class TouchControls {
         e.preventDefault();
         for (const t of e.changedTouches) {
           const p = this.press;
-          if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openFan(p.page, b, p.id, false);
-          if (this.fan && !this.fan.tap && t.identifier === this.fan.id) this.selectAt(t.clientX, t.clientY);
+          if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openOne(p.page, b, p.id, false);
           if (t.identifier === this.oneId) this.o.wheels?.touchSlide?.(t.clientX, t.clientY);
         }
       },
@@ -740,7 +704,7 @@ export class TouchControls {
         this.press = null;
         if (e.type === "touchcancel") return;
         if (page === "equip" && (EQUIP_ENABLED || parsePrompt(this.c.q).label)) tapKey("KeyQ");
-        else this.openFan(page, b, -1, true);
+        else this.openOne(page, b, -1, true);
         return;
       }
       const one = this.oneId >= 0 ? [...e.changedTouches].find((t) => t.identifier === this.oneId) : undefined;
@@ -749,162 +713,19 @@ export class TouchControls {
         if (e.type !== "touchcancel") this.o.wheels?.touchLift?.(one.clientX, one.clientY);
         return;
       }
-      const f = this.fan;
-      if (!f || f.tap) return;
-      if (e.type === "touchcancel") return this.closeFan();
-      const t = e.changedTouches[0];
-      this.selectAt(t.clientX, t.clientY);
-      if (f.sel >= 0) this.choose(f.sel);
-      else if (Math.hypot(t.clientX - f.ax, t.clientY - f.ay) < 40) {
-        f.tap = true;
-        this.fanEl.classList.add("tapmode");
-      } else this.closeFan();
     };
     b.addEventListener("touchend", up, { passive: false });
     b.addEventListener("touchcancel", up, { passive: false });
   }
 
-  private openFan(page: FanPage, from: HTMLElement, id: number, tap: boolean): void {
+  private openOne(page: WheelPage, from: HTMLElement, id: number, tap: boolean): void {
     if (this.press) {
       clearTimeout(this.press.timer);
       this.press = null;
     }
-    if (this.o.wheels?.touchOne?.(page)) {
-      from.classList.remove("dn");
-      this.oneId = tap ? -1 : id;
-      return;
-    }
-    const slots = this.o.wheels?.touchSlots?.(page) ?? null;
-    if (!slots) {
-      from.classList.remove("dn");
-      return;
-    }
-    const r = from.getBoundingClientRect(),
-      root = this.el.getBoundingClientRect();
-    const ax = r.left + r.width / 2 - root.left,
-      ay = r.top + r.height / 2 - root.top;
-    const other: FanPage = page === "equip" ? "emote" : "equip";
-    const tab = !!this.o.wheels?.touchSlots?.(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
-    const pos = fanLayout(slots.length, ax, ay, tab, root.width);
-    if (tab) pos[pos.length - 1].tab = other;
-    this.fan = { page, ax, ay, slots, pos, sel: -1, tap, id, from };
-    this.fanEl.innerHTML = "";
-    pos.forEach((q, i) => {
-      const d = div(`fs${q.tab ? " tab" : ""}${!q.tab && slots[i]?.disabled ? " off" : ""}`, this.fanEl);
-      d.style.left = `${q.x}px`;
-      d.style.top = `${q.y}px`;
-      d.style.width = `${q.tab ? 84 : q.r * 2}px`;
-      d.style.height = `${q.tab ? 40 : q.r * 2}px`;
-      if (q.tab) d.innerHTML = `<b>${q.tab === "emote" ? "Emotes ›" : "‹ Items"}</b>`;
-      else (d.innerHTML = `<span class="ic">${ICON[slotIcon(slots[i].label)]}</span><b></b>`), (d.querySelector("b")!.textContent = stripEmoji(slots[i].label));
-    });
-    const cap = div("cap", this.fanEl);
-    cap.innerHTML = `<b></b><span></span>`;
-    this.fanEl.classList.remove("hide");
-    this.fanEl.classList.toggle("tapmode", tap);
-    this.paintFan();
+    from.classList.remove("dn");
+    if (this.o.wheels?.touchOne?.(page)) this.oneId = tap ? -1 : id;
   }
-
-  private selectAt(x: number, y: number): void {
-    const f = this.fan;
-    if (!f) return;
-    const root = this.el.getBoundingClientRect();
-    x -= root.left;
-    y -= root.top;
-    let best = -1,
-      bd = 1e9;
-    f.pos.forEach((q, i) => {
-      // Page tabs are wide pills, not circular slots. Hit-test their full visible bounds so a
-      // normal tap anywhere on “Emotes” / “Items” switches pages instead of closing the fan.
-      const dx = q.x - x,
-        dy = q.y - y;
-      const hit = q.tab ? Math.abs(dx) <= 50 && Math.abs(dy) <= 28 : Math.hypot(dx, dy) < q.r + 16;
-      const d = Math.hypot(dx, dy);
-      if (hit && d < bd) (best = i), (bd = d);
-    });
-    if (best !== f.sel) {
-      f.sel = best;
-      this.paintFan();
-    }
-  }
-
-  private paintFan(): void {
-    const f = this.fan;
-    if (!f) return;
-    const els = this.fanEl.querySelectorAll<HTMLElement>(".fs");
-    els.forEach((e, i) => e.classList.toggle("sel", i === f.sel));
-    const q = f.sel >= 0 ? f.pos[f.sel] : null;
-    const sl = q && !q.tab ? f.slots[f.sel] : null;
-    const cap = this.fanEl.querySelector(".cap")!;
-    const title = q?.tab ? (q.tab === "emote" ? "Emotes" : "Items") : sl ? stripEmoji(sl.label) : f.page === "emote" ? "Emotes" : "Hands";
-    const sub = q?.tab
-      ? "lift to switch"
-      : sl
-        ? sl.disabled
-          ? fix(sl.sub || "not now")
-          : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}${sl.alt && f.tap ? ` · hold: ${sl.alt.text}` : ""}`
-        : f.tap
-          ? "tap one · tap outside to close"
-          : "slide onto one · lift here to keep it open";
-    cap.querySelector("b")!.textContent = title;
-    cap.querySelector("span")!.textContent = sub;
-  }
-
-  private choose(i: number): void {
-    const f = this.fan;
-    if (!f) return;
-    const q = f.pos[i];
-    if (q.tab) return this.openFan(q.tab, f.from, -1, true);
-    if (f.slots[i]?.disabled) {
-      if (!f.tap) this.closeFan();
-      return;
-    }
-    this.closeFan();
-    if (this.o.wheels?.touchRun?.(f.page, i)) this.openFan(f.page, f.from, -1, true);
-  }
-
-  private closeFan(): void {
-    this.fan = null;
-    this.fanEl.classList.add("hide");
-    this.fanEl.classList.remove("tapmode");
-    this.fanEl.innerHTML = "";
-    this.hBtn.classList.remove("dn");
-    this.emoBtn.classList.remove("dn");
-  }
-
-  private fanTouch = -1;
-  private altTimer = 0;
-  private onFanTap = (e: TouchEvent): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    const f = this.fan;
-    if (!f || !f.tap) return;
-    const t = e.changedTouches[0];
-    this.selectAt(t.clientX, t.clientY);
-    if (f.sel < 0) return this.closeFan();
-    this.fanTouch = f.sel;
-    clearTimeout(this.altTimer);
-    const i = f.sel;
-    if (f.slots[i]?.alt && !f.pos[i]?.tab)
-      this.altTimer = window.setTimeout(() => {
-        if (this.fan !== f || this.fanTouch !== i || f.sel !== i) return;
-        this.fanTouch = -1;
-        this.closeFan();
-        this.o.wheels?.touchDrop?.(f.page, i);
-      }, ALT_HOLD_MS);
-  };
-  private onFanTapEnd = (e: TouchEvent): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    const f = this.fan;
-    clearTimeout(this.altTimer);
-    if (!f || !f.tap || this.fanTouch < 0) return;
-    const t = e.changedTouches[0];
-    this.selectAt(t.clientX, t.clientY);
-    const i = f.sel;
-    this.fanTouch = -1;
-    if (i >= 0) this.choose(i);
-  };
 
   private placePhone(): void {
     const tr = document.querySelector<HTMLElement>(".hud-tr");
@@ -1200,9 +1021,8 @@ function show(el: HTMLElement, on: boolean): void {
 }
 
 const HOLD_MS = 260;
-/** equipped controls: how long HANDS waits for a drag (the fan) before Q goes down */
+/** equipped controls: how long HANDS waits for a drag (the wheel) before Q goes down */
 const Q_DRAG_MS = 150;
-const ALT_HOLD_MS = 600;
 
 function parsePrompt(html: string): { label: string; hold: string } {
   let label = "",
@@ -1290,27 +1110,6 @@ export function slotIcon(label: string): IconName {
   if (/rifle|shotgun|pistol|flare|gun/.test(l)) return "gun";
   if (/weapon|throw|put the/.test(l)) return "weapon";
   return "smile";
-}
-
-function fanLayout(n: number, ax: number, ay: number, tab: boolean, w: number): { x: number; y: number; r: number; tab?: FanPage }[] {
-  const out: { x: number; y: number; r: number; tab?: FanPage }[] = [];
-  const inner = n <= 4 ? n : Math.ceil(n / 2),
-    outer = n - inner;
-  const a0 = Math.PI * 0.86,
-    a1 = Math.PI * 1.4;
-  const ring = (k: number, R: number, r: number) => {
-    for (let i = 0; i < k; i++) {
-      const a = k === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (k - 1);
-      out.push({ x: ax + Math.cos(a) * R, y: Math.max(r + 58, ay + Math.sin(a) * R), r });
-    }
-  };
-  const Ri = inner > 4 ? 124 : 108;
-  ring(inner, Ri, inner > 4 ? 25 : 27);
-  if (outer) ring(outer, Ri + 78, 30);
-  if (tab) {
-    out.push({ x: Math.min(w - 48, ax + 40), y: Math.max(84, ay - Ri - 10), r: 24 });
-  }
-  return out;
 }
 
 const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;

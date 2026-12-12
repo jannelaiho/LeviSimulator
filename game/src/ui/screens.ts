@@ -1,5 +1,5 @@
 /** Loading screen, title screen and help overlay. */
-import { EQUIP_ENABLED, ONEWHEEL_ENABLED } from "../flags";
+import { EQUIP_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -93,7 +93,7 @@ export class HelpScreen {
     const rows: [string, string][] = [
       ["W A S D", "Move, Shift to run"],
       ["Space", "Jump, hold for higher"],
-      [ONEWHEEL_ENABLED ? "Tab" : "Y / I", ONEWHEEL_ENABLED ? "Hold for your stuff and emotes" : "Hold for emotes and gear"],
+      ["Tab", "Hold for your stuff and emotes"],
       ["1–8", "Use a slot"],
       ["F / G / V", "Punch, shove, kick"],
       ["P / M", "Phone and map"],

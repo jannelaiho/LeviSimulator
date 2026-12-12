@@ -55,7 +55,6 @@
     "^\\.gitignore$"
   ],
   "flags": {
-    "onewheel": ["tabwheel"],
     "feed_comments": ["feedcomments", "feed"],
     "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],

@@ -37,9 +37,6 @@ export const LOCAL_LEGEND_ENABLED: boolean = false;
 /** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
 export const MEGA_JUMPS_ENABLED: boolean = true;
 
-/** One tabbed wheel for gear and emotes (src/player/tabWheel.ts) in place of the two older wheels. */
-export const ONEWHEEL_ENABLED: boolean = true;
-
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
 export const RENDER_NEXT_ENABLED: boolean = true;
 

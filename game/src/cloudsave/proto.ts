@@ -85,6 +85,18 @@ export interface PutBody {
   sum: string;
 }
 
+/** unanswered writes a device remembers: more than a phone fails in a row between two answered ones */
+export const SENT_KEEP = 16;
+
+/**
+ * The unanswered writes to remember after sending `sum`. They all name the same base revision, so only the first to
+ * reach the server can land: a long outage keeps the oldest and replaces only the newest when the list is full.
+ */
+export function keepSent(sent: readonly string[], sum: string): string[] {
+  if (sent.includes(sum)) return [...sent];
+  return sent.length < SENT_KEEP ? [...sent, sum] : [...sent.slice(0, SENT_KEEP - 1), sum];
+}
+
 export function cleanPutBody(x: unknown): PutBody | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;

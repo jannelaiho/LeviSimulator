@@ -11,6 +11,7 @@ const out = await build({
   logLevel: "silent",
 });
 const P = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const S = P;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -62,6 +63,14 @@ ok(P.cleanPutBody({ base: 1, data: "a+b/c=", sum }) === null, "data that is not 
 ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA + 1), sum }) === null, "oversized data is refused");
 ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA), sum }) !== null, "data at the cap is taken");
 ok(P.cleanPutBody(null) === null && P.cleanPutBody("x") === null, "a body that is not an object is refused");
+
+// unanswered writes: all on one base, so only the first to arrive can land; a long outage must keep the oldest
+let sent = [];
+for (let i = 0; i < S.SENT_KEEP + 5; i++) sent = S.keepSent(sent, `s${i}`);
+ok(sent.length === S.SENT_KEEP, `the list stays at ${S.SENT_KEEP}`);
+ok(sent[0] === "s0" && sent.includes(`s${S.SENT_KEEP - 2}`), "the oldest writes are kept through a long outage");
+ok(sent[sent.length - 1] === `s${S.SENT_KEEP + 4}`, "the newest write replaces the previous newest");
+ok(same(S.keepSent(["a", "b"], "a"), ["a", "b"]), "a write sent again is not listed twice");
 
 // the stored id
 const id = await P.cloudId(key);

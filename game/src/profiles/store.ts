@@ -15,7 +15,7 @@
 import { cleanNick } from "../net/protocol";
 import { cleanCharLook, fromWire, randomCharLook, type CharLook } from "./look";
 import type { WireLook } from "../net/protocol";
-import { CLOUD_KEY_RE } from "../cloudsave/proto";
+import { CLOUD_KEY_RE, SENT_KEEP } from "../cloudsave/proto";
 
 export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
@@ -269,7 +269,7 @@ function cleanLink(x: unknown): CloudLink | undefined {
     rev: n(o.rev),
     at: n(o.at),
     sum: str(o.sum),
-    sent: Array.isArray(o.sent) ? o.sent.filter((x): x is string => typeof x === "string").slice(-8) : [],
+    sent: Array.isArray(o.sent) ? o.sent.filter((x): x is string => typeof x === "string").slice(0, SENT_KEEP) : [],
     full: str(o.full),
   };
 }

@@ -8,7 +8,7 @@
  * backup catches up later. It never shows anything during play: a fork is explained on the title screen.
  */
 import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, type Packed } from "../profiles/store";
-import { cleanCloudKey, CLOUD_MAX_DATA, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
+import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
 
 /** how often a playing character is backed up at most (ms) */
 const PUSH_EVERY_MS = 4 * 60_000;
@@ -21,8 +21,6 @@ const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;
 const GET_TIMEOUT_MS = 10_000;
 const PUT_TIMEOUT_MS = 15_000;
-/** unanswered writes remembered: more than a phone fails in a row between two answered ones */
-const SENT_KEEP = 8;
 
 export interface SyncHost {
   readonly store: CharStore;
@@ -101,7 +99,8 @@ export class CloudSync {
 
   /** takes the stored revision as this device's own; anything newer here goes out with the next backup */
   private adoptHead(c: CharMeta, link: CloudLink, head: CloudHead): void {
-    this.host.store.update(c.id, { cloud: { ...link, rev: head.rev, at: head.at, sum: head.sum ?? "", full: "" } });
+    // writes on the older base can no longer land, and the next write is remembered again before it goes
+    this.host.store.update(c.id, { cloud: { ...link, rev: head.rev, at: head.at, sum: head.sum ?? "", sent: [], full: "" } });
   }
 
   private async call<T>(method: "GET" | "PUT", key: string, ms: number, query = "", body?: string, keepalive = false): Promise<Fetched<T>> {
@@ -148,8 +147,7 @@ export class CloudSync {
           return false;
         }
         // remembered before sending: if the reply never arrives, the server's checksum still says the write was ours
-        // every unanswered write is kept (a few), since a later one may fail outright after an earlier one landed
-        const sent = link.sent.includes(p.sum) ? link.sent : [...link.sent, p.sum].slice(-SENT_KEEP);
+        const sent = keepSent(link.sent, p.sum);
         this.host.store.update(c.id, { cloud: { ...link, sent } });
         this.last.set(c.id, Date.now());
         const r = await this.call<PutReply>(

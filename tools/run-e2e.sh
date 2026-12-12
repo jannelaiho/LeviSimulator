@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+# The whole script is one block, so sh reads all of it before running any: editing it during a run cannot make the
+# running copy continue from the wrong byte.
+{
 
 usage() {
   cat <<'EOF'
@@ -14,7 +17,7 @@ Usage:
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added. When no game code
   changed (NONE), it runs nothing.
---no-smoke omits the smoke set. Use it for a focused follow-up after review.
+--no-smoke omits the smoke set; it works only with --affected. Use it for a focused follow-up after review.
 --workers defaults to $E2E_WORKERS, or 2; 1 where Chromium draws WebGL in software (off macOS unless
   E2E_RENDER=gpu). E2E_SLOW is passed through to the tests.
 EOF
@@ -229,3 +232,5 @@ if [ -n "$output" ]; then
 else
   ONLY="$selection" sh tests/e2e/gate.sh npm run test:e2e -- "http://127.0.0.1:$port" "$workers"
 fi
+exit
+}

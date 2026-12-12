@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+# The whole script is one block, so sh reads all of it before running any: editing it during a run cannot make the
+# running copy continue from the wrong byte.
+{
 
 usage() {
   cat <<'EOF'
@@ -133,3 +136,5 @@ if [ -n "$retried" ]; then
   printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"\n' "$retried"
 fi
 printf 'test:pr: PASSED (%s, E2E: %s)\n' "$([ "$game_changed" = true ] && echo 'T0 full' || echo 'T0 no-game')" "${selection:-none}"
+exit
+}

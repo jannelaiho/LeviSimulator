@@ -339,16 +339,22 @@ export class CodeDialog {
     }
   }
 
-  /** the backup line under the short code: when it was last backed up (ms), 0 while checking, -1 when it failed */
+  get open(): boolean {
+    return this.o.classList.contains("show");
+  }
+
+  /** the backup line under the short code: when it was last backed up (ms), 0 while checking, -1 when it failed, -2 too large */
   status(at: number): void {
     const el = this.o.querySelector(".pf-sync");
     if (!el) return;
     el.textContent =
       at > 0
         ? `Backed up ${new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.`
-        : at < 0
-          ? "Not backed up yet: the server can't be reached. The game keeps trying while you play."
-          : "Backing up…";
+        : at === -2
+          ? "This character's save is too large to back up. Use the offline copy below."
+          : at < 0
+            ? "Not backed up yet: the server can't be reached. The game keeps trying while you play."
+            : "Backing up…";
   }
 
   ask(cloud: boolean, onCode: (code: string) => Promise<string | null>): void {

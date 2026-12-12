@@ -51,13 +51,16 @@ ok(!P.decidePut({ rev: 4, at: 9 }, 5).ok, "a write based on a rev the server nev
 ok(!P.decidePut({ rev: 4, at: 9 }, 0).ok, "a fresh device's first write cannot replace an existing backup");
 
 // write bodies
-ok(same(P.cleanPutBody({ base: 2, data: "abc_-09" }), { base: 2, data: "abc_-09" }), "a good body is taken");
-ok(P.cleanPutBody({ base: -1, data: "a" }) === null, "a negative base is refused");
-ok(P.cleanPutBody({ base: 1.5, data: "a" }) === null, "a fractional base is refused");
-ok(P.cleanPutBody({ base: 1, data: "" }) === null, "empty data is refused");
-ok(P.cleanPutBody({ base: 1, data: "a+b/c=" }) === null, "data that is not base64url is refused");
-ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA + 1) }) === null, "oversized data is refused");
-ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA) }) !== null, "data at the cap is taken");
+const sum = "0123456789abcdef0123456789abcdef";
+ok(same(P.cleanPutBody({ base: 2, data: "abc_-09", sum }), { base: 2, data: "abc_-09", sum }), "a good body is taken");
+ok(P.cleanPutBody({ base: 2, data: "abc" }) === null, "a body without the writer's checksum is refused");
+ok(P.cleanPutBody({ base: 2, data: "abc", sum: "XYZ" }) === null, "a malformed checksum is refused");
+ok(P.cleanPutBody({ base: -1, data: "a", sum }) === null, "a negative base is refused");
+ok(P.cleanPutBody({ base: 1.5, data: "a", sum }) === null, "a fractional base is refused");
+ok(P.cleanPutBody({ base: 1, data: "", sum }) === null, "empty data is refused");
+ok(P.cleanPutBody({ base: 1, data: "a+b/c=", sum }) === null, "data that is not base64url is refused");
+ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA + 1), sum }) === null, "oversized data is refused");
+ok(P.cleanPutBody({ base: 1, data: "a".repeat(P.CLOUD_MAX_DATA), sum }) !== null, "data at the cap is taken");
 ok(P.cleanPutBody(null) === null && P.cleanPutBody("x") === null, "a body that is not an object is refused");
 
 // the stored id

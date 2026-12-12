@@ -22,7 +22,7 @@ export const CLOUD_IP_WRITE_BURST = 30;
 export const CLOUD_IP_WRITE_REFILL_MS = 10_000;
 export const CLOUD_IP_READ_BURST = 60;
 export const CLOUD_IP_READ_REFILL_MS = 2_000;
-export const CLOUD_IP_NEW_PER_HOUR = 20;
+export const CLOUD_IP_NEW_PER_HOUR = 10;
 /** A backup nobody has written or read for this long is deleted (ms). */
 export const CLOUD_KEEP_MS = 400 * 24 * 3_600_000;
 /** New codes are refused once the table is this large (bytes), well inside the free plan's storage. */
@@ -57,6 +57,11 @@ export interface CloudHead {
   rev: number;
   /** when it was last written (ms) */
   at: number;
+  /**
+   * the writer's checksum of what it wrote (see PutBody.sum): a device whose reply to a write got lost (the page closed
+   * after a keepalive backup, a timeout) recognises its own write by it instead of taking it for another device's
+   */
+  sum?: string;
 }
 
 export type PutDecision = { ok: true; rev: number } | { ok: false; head: CloudHead };
@@ -76,6 +81,8 @@ export function decidePut(row: CloudHead | null, base: number): PutDecision {
 export interface PutBody {
   base: number;
   data: string;
+  /** the writer's checksum of the save, name and look in data (src/cloudsave/sync.ts), 32 hex characters */
+  sum: string;
 }
 
 export function cleanPutBody(x: unknown): PutBody | null {
@@ -83,9 +90,11 @@ export function cleanPutBody(x: unknown): PutBody | null {
   const o = x as Record<string, unknown>;
   const base = o.base;
   const data = o.data;
+  const sum = o.sum;
   if (typeof base !== "number" || !Number.isInteger(base) || base < 0 || base > 1e9) return null;
   if (typeof data !== "string" || !data.length || data.length > CLOUD_MAX_DATA || !/^[A-Za-z0-9_-]+$/.test(data)) return null;
-  return { base, data };
+  if (typeof sum !== "string" || !/^[0-9a-f]{32}$/.test(sum)) return null;
+  return { base, data, sum };
 }
 
 /**

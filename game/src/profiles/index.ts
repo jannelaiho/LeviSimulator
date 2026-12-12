@@ -227,6 +227,8 @@ export class Profiles {
     if (!this.cloud || !c) return run();
     if (this.starting) return;
     this.starting = true;
+    // a note from the last trip has been on the title screen; one from this check shows when the player is back
+    this.cloud.note = "";
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
       btn.disabled = true;
@@ -668,10 +670,13 @@ export class Profiles {
       if (!cloud?.works) return this.codes.show(c.name, long);
       const link = cloud.ensureLink(c);
       this.codes.show(c.name, long, { key: link.key, backedUp: link.rev > 0 ? link.at : 0 });
+      // an autosave's backup may still be out: wait for it rather than report it as a failure
+      for (let i = 0; i < 160 && cloud.isBusy(c); i++) await new Promise((r) => setTimeout(r, 100));
       const ok = await cloud.push(c);
-      if (c.cloud?.key !== link.key) return this.codes.show(c.name, long, { key: c.cloud!.key, backedUp: c.cloud!.rev > 0 ? c.cloud!.at : 0 });
-      // false while an autosave's backup is still out: the last finished one is what the player has
-      this.codes.status(ok || c.cloud?.rev ? (c.cloud?.at ?? Date.now()) : -1);
+      const now = c.cloud;
+      if (!now || !this.codes.open) return;
+      if (now.key !== link.key) return this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0 });
+      this.codes.status(cloud.tooLarge(c) ? -2 : ok || now.rev ? now.at || Date.now() : -1);
     } catch (e) {
       console.warn("[profiles] export failed", e);
     }

@@ -8,7 +8,7 @@
  * backup catches up later. It never shows anything during play: a fork is explained on the title screen.
  */
 import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, type Packed } from "../profiles/store";
-import { cleanCloudKey, CLOUD_MAX_DATA, newCloudKey, type GetReply, type PutReply } from "./proto";
+import { cleanCloudKey, CLOUD_MAX_DATA, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
 
 /** how often a playing character is backed up at most (ms) */
 const PUSH_EVERY_MS = 4 * 60_000;
@@ -64,19 +64,38 @@ export class CloudSync {
   /** the character's code, made on first use */
   ensureLink(c: CharMeta): CloudLink {
     if (c.cloud) return c.cloud;
-    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "" };
+    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: "", full: "" };
     this.host.store.update(c.id, { cloud: link });
     return link;
   }
 
+  isBusy(c: CharMeta): boolean {
+    return this.busy.has(c.id);
+  }
+  tooLarge(c: CharMeta): boolean {
+    return this.tooBig.has(c.id);
+  }
+
   /**
-   * The character as uploaded, and a checksum of its save, name and look only. Achievements and bests only move while
-   * the save does, and they load lazily: leaving them out keeps the checksum the same before and after they load.
+   * The character as uploaded; `sum`, a checksum of its save, name and look only, decides whether this device has
+   * progress of its own (achievements and bests only move with the save, and load lazily, so they stay out of it);
+   * `full` covers everything, so data that arrived late is still sent once.
    */
-  private async payload(id: string): Promise<{ json: string; sum: string } | null> {
+  private async payload(id: string): Promise<{ json: string; sum: string; full: string } | null> {
     const own = this.host.store.packJson(id, {});
     if (own === null) return null;
-    return { json: this.host.store.packJson(id, this.host.extra(id)) ?? own, sum: await digest(own) };
+    const json = this.host.store.packJson(id, this.host.extra(id)) ?? own;
+    return { json, sum: await digest(own), full: await digest(json) };
+  }
+
+  /** whether the stored backup is a write of this device's (its reply may have been lost) or this device's progress */
+  private mine(link: CloudLink, head: CloudHead, now: string): boolean {
+    return !!head.sum && (head.sum === link.sent || head.sum === link.sum || head.sum === now);
+  }
+
+  /** takes the stored revision as this device's own; anything newer here goes out with the next backup */
+  private adoptHead(c: CharMeta, link: CloudLink, head: CloudHead): void {
+    this.host.store.update(c.id, { cloud: { ...link, rev: head.rev, at: head.at, sum: head.sum ?? "", full: "" } });
   }
 
   private async call<T>(method: "GET" | "PUT", key: string, ms: number, query = "", body?: string, keepalive = false): Promise<Fetched<T>> {
@@ -111,24 +130,26 @@ export class CloudSync {
     if (!this.works || this.busy.has(c.id)) return false;
     this.busy.add(c.id);
     try {
-      for (let tries = 0; tries < 2; tries++) {
+      for (let tries = 0; tries < 3; tries++) {
         const link = this.ensureLink(c);
         const p = await this.payload(c.id);
         if (!p) return false;
-        if (link.rev > 0 && p.sum === link.sum) return true;
+        if (link.rev > 0 && p.sum === link.sum && p.full === link.full) return true;
         const data = await packBody(p.json);
         if (data.length > CLOUD_MAX_DATA) {
           this.tooBig.add(c.id);
           console.warn("[cloudsave] this character's save is too large to back up");
           return false;
         }
+        // remembered before sending: if the reply never arrives, the server's checksum still says the write was ours
+        this.host.store.update(c.id, { cloud: { ...link, sent: p.sum } });
         this.last.set(c.id, Date.now());
         const r = await this.call<PutReply>(
           "PUT",
           link.key,
           PUT_TIMEOUT_MS,
           "",
-          JSON.stringify({ base: link.rev, data }),
+          JSON.stringify({ base: link.rev, data, sum: p.sum }),
           keepalive && data.length < KEEPALIVE_MAX,
         );
         // the code may have been replaced while the request was out (a restore); that write is the newer one
@@ -138,12 +159,14 @@ export class CloudSync {
           return false;
         }
         if (!r.v.stale) {
-          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum } });
+          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: p.sum, full: p.full } });
           this.retryAt.delete(c.id);
           return true;
         }
+        // an earlier write of this device's landed though its reply was lost: write again on top of it
+        if (this.mine(link, r.v, p.sum)) this.adoptHead(c, c.cloud, r.v);
         // another device wrote under this code since this one last saw it: keep both, this one under a new code
-        this.fork(c);
+        else this.fork(c);
       }
       return false;
     } finally {
@@ -162,14 +185,15 @@ export class CloudSync {
     if (!this.works || !c.cloud || this.busy.has(c.id)) return;
     const link = c.cloud;
     const head = await this.call<GetReply>("GET", link.key, HEAD_TIMEOUT_MS, "?head=1");
-    if (!head.ok || head.v.rev === link.rev) return;
+    if (!head.ok || head.v.rev === link.rev || c.cloud?.key !== link.key) return;
     if (head.v.rev === 0) {
       // nothing stored any more (unused for over a year): the next save writes it again from scratch
-      this.host.store.update(c.id, { cloud: { ...link, rev: 0, sum: "" } });
+      this.host.store.update(c.id, { cloud: { ...link, rev: 0, sum: "", full: "" } });
       return;
     }
     const now = await this.payload(c.id);
     if (!now) return;
+    if (this.mine(link, head.v, now.sum)) return this.adoptHead(c, link, head.v);
     if (now.sum !== link.sum) return this.fork(c);
     const full = await this.call<GetReply>("GET", link.key, GET_TIMEOUT_MS);
     if (!full.ok || !full.v.data || c.cloud?.key !== link.key) return;
@@ -184,7 +208,8 @@ export class CloudSync {
     this.host.store.replace(c.id, d);
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
-    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum: p?.sum ?? "" } });
+    const sum = p?.sum ?? "";
+    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: sum, full: p?.full ?? "" } });
   }
 
   /**
@@ -207,11 +232,13 @@ export class CloudSync {
     const have = store.list.find((c) => c.cloud?.key === key);
     if (have && this.busy.has(have.id)) throw new Error(`${have.name} is still being backed up. Try again in a moment.`);
     if (have?.cloud) {
-      if (have.cloud.rev === r.v.rev) {
+      const now = await this.payload(have.id);
+      // the same revision, or one this device wrote itself: what is here is as new as the backup or newer
+      if (have.cloud.rev === r.v.rev || (now && this.mine(have.cloud, r.v, now.sum))) {
+        if (have.cloud.rev !== r.v.rev) this.adoptHead(have, have.cloud, r.v);
         store.setActive(have.id);
         return have;
       }
-      const now = await this.payload(have.id);
       if (now && now.sum === have.cloud.sum) {
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
@@ -223,7 +250,8 @@ export class CloudSync {
     const c = store.add(d);
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
-    store.update(c.id, { cloud: { key, rev: r.v.rev, at: r.v.at, sum: p?.sum ?? "" } });
+    const sum = p?.sum ?? "";
+    store.update(c.id, { cloud: { key, rev: r.v.rev, at: r.v.at, sum, sent: sum, full: p?.full ?? "" } });
     return c;
   }
 }

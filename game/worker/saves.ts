@@ -2,11 +2,13 @@
  * Character backups: ONE global SQLite-backed Durable Object ("Saves", name "global"), like the leaderboards
  * (worker/scores.ts). It keeps the latest compressed save per recovery code and never reads inside it.
  *
- * Storage: saves(id, rev, at, data)
+ * Storage: saves(id, rev, at, sum, data), meta(k, v)
  *   id    SHA-256 of the code (src/cloudsave/proto.ts cloudId): the table alone restores nothing
  *   rev   counts writes; a write names the rev it was based on and is refused if another device wrote since
  *   at    last write or read (ms); rows untouched for CLOUD_KEEP_MS are deleted
+ *   sum   the writer's checksum of what it wrote, answered with every head so a device knows its own write again
  *   data  base64url deflate-raw JSON, the same body as an offline LEVI1 code
+ *   meta  "pruned": when old rows were last deleted, kept across restarts so the full scan runs once a day
  *
  * Routes (worker/index.ts forwards /api/save*), the code in the x-save-key header so it stays out of URLs and logs:
  *   GET /api/save[?head=1]   -> GetReply (rev 0 when nothing is stored)
@@ -65,7 +67,10 @@ export class Saves extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS saves(id TEXT PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS saves(id TEXT PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER NOT NULL, sum TEXT NOT NULL, data TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL)`);
+    // the object sleeps between players: an in-memory time alone would scan every row after each wake
+    this.pruned = Number(this.sql.exec<Row>(`SELECT v FROM meta WHERE k = 'pruned'`).toArray()[0]?.v ?? 0);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -84,16 +89,18 @@ export class Saves extends DurableObject<Env> {
   }
 
   private head(id: string): CloudHead | null {
-    const r = this.sql.exec<Row>(`SELECT rev, at FROM saves WHERE id = ?`, id).toArray()[0];
-    return r ? { rev: Number(r.rev), at: Number(r.at) } : null;
+    const r = this.sql.exec<Row>(`SELECT rev, at, sum FROM saves WHERE id = ?`, id).toArray()[0];
+    return r ? { rev: Number(r.rev), at: Number(r.at), sum: String(r.sum) } : null;
   }
 
   private read(id: string, headOnly: boolean, now: number): Response {
-    const r = this.sql.exec<Row>(headOnly ? `SELECT rev, at FROM saves WHERE id = ?` : `SELECT rev, at, data FROM saves WHERE id = ?`, id).toArray()[0];
+    const r = this.sql
+      .exec<Row>(headOnly ? `SELECT rev, at, sum FROM saves WHERE id = ?` : `SELECT rev, at, sum, data FROM saves WHERE id = ?`, id)
+      .toArray()[0];
     if (!r) return json({ rev: 0, at: 0 } satisfies GetReply);
     // a full read (a restore) counts as use, so a code kept in a drawer and restored yearly is not pruned
     if (!headOnly && now - Number(r.at) > HOUR) this.sql.exec(`UPDATE saves SET at = ? WHERE id = ?`, now, id);
-    const out: GetReply = { rev: Number(r.rev), at: Number(r.at) };
+    const out: GetReply = { rev: Number(r.rev), at: Number(r.at), sum: String(r.sum) };
     if (!headOnly) out.data = String(r.data);
     return json(out);
   }
@@ -120,19 +127,21 @@ export class Saves extends DurableObject<Env> {
     const d = decidePut(row, body.base);
     if (!d.ok) return json({ ...d.head, stale: true } satisfies PutReply);
     this.sql.exec(
-      `INSERT INTO saves(id, rev, at, data) VALUES(?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET rev = excluded.rev, at = excluded.at, data = excluded.data`,
+      `INSERT INTO saves(id, rev, at, sum, data) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET rev = excluded.rev, at = excluded.at, sum = excluded.sum, data = excluded.data`,
       id,
       d.rev,
       now,
+      body.sum,
       body.data,
     );
     this.prune(now);
-    return json({ rev: d.rev, at: now } satisfies PutReply);
+    return json({ rev: d.rev, at: now, sum: body.sum } satisfies PutReply);
   }
 
   private prune(now: number): void {
     if (now - this.pruned < PRUNE_EVERY_MS) return;
     this.pruned = now;
+    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
     this.sql.exec(`DELETE FROM saves WHERE at < ?`, now - CLOUD_KEEP_MS);
   }
 

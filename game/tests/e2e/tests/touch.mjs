@@ -104,8 +104,8 @@ try {
     check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
     await takeoffs();
     await touch("touchStart", [{ ...jb, id: 6 }]);
-    await sleep(600);
-    const charged = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
+    // wait for the charge to start: a slow frame can run past a fixed 600 ms
+    const charged = !!(await until(page, () => !!window.__levi.state.player.jumpCharge, null, 15000));
     await touch("touchCancel", []);
     await sleep(1000);
     check(charged && (await count()) === 0, `a cancelled touch on JUMP drops the charge without jumping (charging ${charged})`);
@@ -248,7 +248,7 @@ try {
   if (!kv) console.log("no karaoke bar in this world");
   if (sing) {
     // the pad comes with the song's first frames, which a slow machine takes seconds to reach
-    await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 8000);
+    await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 30000);
     const lanes = await page.evaluate(() => [...document.querySelectorAll(".tc-gp .b")].map((b) => b.textContent));
     check((await layoutOk("karaoke")) === "game" && lanes.length === 5, `karaoke pad: ${lanes.join(" ")}`);
     await shot(page, "karaoke");
@@ -260,9 +260,10 @@ try {
     await sleep(300);
     const still = await page.evaluate(() => window.__levi.events.karaoke.active);
     await touch("touchStart", [{ ...q, id: 6 }]);
-    await sleep(800);
+    // keep holding until the stage is left: how long the hold takes depends on the frames drawn
+    const left = !!(await until(page, () => !window.__levi.events.karaoke.active, null, 10000));
     await touch("touchEnd", []);
-    check(still && (await until(page, () => !window.__levi.events.karaoke.active, null, 3000)), "Flee: a tap is ignored, a hold leaves the stage");
+    check(still && left, "Flee: a tap is ignored, a hold leaves the stage");
   }
 } catch (e) {
   await exception(e);

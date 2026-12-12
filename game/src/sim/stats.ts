@@ -83,7 +83,9 @@ function checkNewDay(s: SimState): void {
   s.lastDay = d;
   if (s.stats.hasLiftPass) {
     s.stats.hasLiftPass = false;
-    toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
+    // a season pass (src/shop) hands out today's pass on the next step and says so itself
+    if (!(s as { shop?: { season?: boolean } }).shop?.season)
+      toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
   }
 }
 

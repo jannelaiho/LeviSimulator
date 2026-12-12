@@ -82,7 +82,6 @@ import { initPwa } from "./ui/pwa";
 import { capFog, distanceCull, restoreCull } from "./render/budget";
 import { watchContextLoss } from "./render/contextLoss";
 import { SnowballGlue } from "./snowball";
-import { FootKnock } from "./props/footKnock";
 import { Scores } from "./scores";
 import { ToursGlue } from "./tours";
 import { Guide } from "./guide";
@@ -859,6 +858,7 @@ async function main(): Promise<void> {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     clockOffset: () => worldClock.debugOffsetMs,
   });
+  host.provide("snowball", snowball);
   const tours = new ToursGlue({
     scene,
     world,
@@ -943,9 +943,6 @@ async function main(): Promise<void> {
       : ride.riding || tours.riding || sledHill.riding || join.bus.riding
         ? "hop off first"
         : null;
-  const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
-  brawl.knock = footKnock;
-  host.provide("footKnock", footKnock);
   let achv: import("./achievements").Achievements | null = null;
   void import("./achievements")
     .then((m) => {
@@ -1282,9 +1279,9 @@ async function main(): Promise<void> {
         tours.tick(state, TICK);
         events.step(state, TICK);
         ride.tick(state, TICK);
-        footKnock?.tick(state, TICK);
         sledHill.tick(state, TICK);
         join.tick(state, TICK);
+        host.tick("afterStep", tickInfo);
         acc -= TICK;
         if (++n > 8) {
           acc = 0;
@@ -1394,7 +1391,6 @@ async function main(): Promise<void> {
     host.frame("beforeDrive", frameInfo);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
-    footKnock?.frame(dt, paused);
     host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
@@ -1493,7 +1489,6 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviThrow: throws });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSkis: skiHire });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSnow: snowball });
-  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviKnock: footKnock });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviClock: worldClock });
   const levi =
     import.meta.env.DEV || location.search.includes("debug")

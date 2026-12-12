@@ -32,6 +32,7 @@ import type { SkiHire } from "../player/skiHire";
 import type { Phone } from "../player/phone";
 import type { Notifier } from "../ui/notif";
 import type { FootKnock } from "../props/footKnock";
+import type { SnowballGlue } from "../snowball";
 import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
 import type { ReindeerRide } from "../player/reindeerRide";
@@ -61,7 +62,8 @@ export interface Handles {
   skiHire: SkiHire;
   phone: Phone;
   notifier: Notifier;
-  footKnock: FootKnock | null;
+  footKnock: FootKnock;
+  snowball: SnowballGlue;
   minigames: Minigames;
   tours: ToursGlue | null;
   ride: ReindeerRide | null;
@@ -97,7 +99,7 @@ export type FramePhase =
   /** after the remote players were posed */
   | "afterRemotes";
 
-export type TickPhase = "beforeStep";
+export type TickPhase = "beforeStep" | "afterStep";
 
 /** One object, updated in place every frame: hooks must not keep it or allocate from it. */
 export interface FrameInfo {

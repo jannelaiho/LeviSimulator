@@ -20,6 +20,8 @@ export interface Recap {
   crashes: number;
   /** money made (positive) or spent (negative) over the day */
   money: number;
+  /** where the night that ended the day was slept, when it was somewhere of the player's own */
+  home?: string;
 }
 
 /** Below these a day has nothing worth a card. */
@@ -47,7 +49,7 @@ export function recapOf(from: DayMark, to: DayMark): Recap | null {
 }
 
 /** Whether a finished day is worth showing: a quiet day (a morning in bed) gets no card. */
-export const worthShowing = (r: Recap): boolean => r.skiedM >= MIN_SKIED_M || r.drinks > 0 || r.crashes > 0 || Math.abs(r.money) >= MIN_MONEY;
+export const worthShowing = (r: Recap): boolean => r.skiedM >= MIN_SKIED_M || r.drinks > 0 || r.crashes > 0 || Math.abs(r.money) >= MIN_MONEY || !!r.home;
 
 const dist = (m: number): string => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 const eur = (n: number): string => `${n < 0 ? "−" : "+"}€${Math.abs(n)}`;
@@ -59,6 +61,7 @@ export function closer(r: Recap): string {
   if (r.crashes === 0 && r.skiedM >= 3000) return "Not a scratch.";
   if (r.money <= -50) return "Lapland is not cheap.";
   if (r.money >= 50) return "A good day for the wallet.";
+  if (r.home) return "The sauna was warm.";
   return "";
 }
 
@@ -74,6 +77,7 @@ export function rows(r: Recap): Row[] {
   if (r.drinks > 0) out.push({ value: String(r.drinks), label: r.drinks === 1 ? "drink" : "drinks" });
   if (r.crashes > 0) out.push({ value: String(r.crashes), label: r.crashes === 1 ? "crash" : "crashes" });
   if (Math.abs(r.money) >= MIN_MONEY) out.push({ value: eur(r.money), label: r.money < 0 ? "spent" : "earned" });
+  if (r.home) out.push({ value: r.home, label: "slept at" });
   return out;
 }
 

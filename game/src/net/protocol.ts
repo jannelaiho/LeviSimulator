@@ -607,7 +607,8 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  * ordinary "v" invite with act "cabin" and the host's room id ("cabin1:k3x9q2") as its interior:
  *   join  [room]          a guest asks the host of that room for its decorations
  *   prog  [room, mask]    the host's decorations, one bit each in catalogue order (sent on a join or a change)
- * The generic validQuest check is all the server does; clients take a room's decorations only from its host.
+ * The generic validQuest check is all the server does; a guest takes a room's decorations from the player who
+ * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */
 
 /** stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */

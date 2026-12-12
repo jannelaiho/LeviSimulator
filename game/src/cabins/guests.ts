@@ -60,15 +60,37 @@ export interface Pass {
 export class Guests {
   readonly passes: Pass[] = [];
   private readonly decor = new Map<string, number>();
+  /** told of each room no pass leads to any more, so its laid-out copy can go */
+  onDrop: ((room: string) => void) | null = null;
+
+  private drop(i: number): void {
+    const room = this.passes[i].room;
+    this.passes.splice(i, 1);
+    if (this.hasPass(room)) return;
+    this.decor.delete(room);
+    this.onDrop?.(room);
+  }
+
+  /** True when some pass leads into this room. Allocation-free: the room resolver asks for every unknown id. */
+  hasPass(room: string): boolean {
+    for (const p of this.passes) if (p.room === room) return true;
+    return false;
+  }
 
   /** An invitation into a host's room. False when the room id is not a host room. */
   invited(host: number, nick: string, room: string): boolean {
     const r = parseRoom(room);
     if (!r) return false;
     // a host has one room, and a newer invitation from them replaces the older one
+    for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host && this.passes[i].room !== room) this.drop(i);
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.passes.splice(i, 1);
     this.passes.push({ host, nick, room, cabin: r.cabin });
     return true;
+  }
+
+  /** The host took their invitation back. */
+  withdrawn(host: number): void {
+    for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.drop(i);
   }
 
   /** The newest pass into this cabin from a host who is still online, or null. Allocation-free. */
@@ -82,17 +104,18 @@ export class Guests {
 
   /** Drops the passes of hosts who left. */
   prune(online: (id: number) => boolean): void {
-    for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.passes.splice(i, 1);
+    for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.drop(i);
   }
 
   /**
-   * A host's decorations for their room. Taken from the host who invited us, or from a player standing in that
-   * room (a guest who reloaded inside has no pass). True when the room must be laid out again.
+   * A host's decorations for their room. Taken from the host who invited us; only for a room no pass leads to (a
+   * guest who reloaded inside), from a player standing in it. True when the room must be laid out again.
    */
   decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean): boolean {
     if (!parseRoom(room) || typeof mask !== "number" || !Number.isInteger(mask) || mask < 0 || mask >= 1 << DECOR.length) return false;
     const id = room as string;
-    if (!senderInRoom && !this.passes.some((p) => p.host === sender && p.room === id)) return false;
+    const fromHost = this.passes.some((p) => p.host === sender && p.room === id);
+    if (!fromHost && !(senderInRoom && !this.hasPass(id))) return false;
     if (this.decor.get(id) === mask) return false;
     this.decor.delete(id);
     this.decor.set(id, mask);

@@ -193,10 +193,16 @@ const fresh = (money = 5000) => {
     [-1, 1.5, 1 << g.DECOR.length, "3", null].every((m) => !G.decorFrom(7, room3, m, true)) && !G.decorFrom(7, "cabin3", 1, true),
     "a broken mask or a shared room is ignored",
   );
+  ok(!G.decorFrom(8, room3, 3, true), "a player in a room a pass leads to cannot furnish it over the host");
+  const dropped = [];
+  G.onDrop = (r) => dropped.push(r);
+  G.invited(8, "Pekka", room);
+  G.withdrawn(8);
+  ok(!G.passFor("cabin1", online) && dropped.join() === room, "a withdrawn invitation ends the pass and lets its room go");
   up.delete(7);
   ok(G.passFor("cabin3", online) === null, "a pass ends when its host leaves");
   G.prune(online);
-  ok(G.passes.length === 0, "and is dropped");
+  ok(G.passes.length === 0 && dropped.includes(room3), "and is dropped with its room");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

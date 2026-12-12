@@ -210,7 +210,14 @@ export default defineFeature(
 
       if (guests)
         interiors.roomResolver = (id) => {
-          if (!cabinOfRoom(id)) return null;
+          const cabin = cabinOfRoom(id);
+          if (!cabin) return null;
+          // only rooms this player can be in: other players' rooms seen on the wire stay unbuilt, however many ids
+          // a client makes up
+          const s = ctx.state();
+          const tok = cabinOf(s).room;
+          const mine = tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
+          if (!mine && s.interior?.id !== id && !guests.hasPass(id)) return null;
           const r = parseRoom(id);
           const p = r && placed.find((q) => q.def.id === r.cabin);
           if (!r || !p) return null;
@@ -239,8 +246,8 @@ export default defineFeature(
       const sendDecor = () => {
         if (!owed.size || performance.now() - decorSentAt < DECOR_SEND_MS) return;
         const mask = decorMask(shownDecor(ctx.state()));
-        for (const room of owed) net.sendQuest("prog", CABIN_QID, [room, mask]);
-        owed.clear();
+        // a reply the client's shared quest budget refused stays owed for the next try
+        for (const room of owed) if (net.sendQuest("prog", CABIN_QID, [room, mask])) owed.delete(room);
         decorSentAt = performance.now();
       };
       const oweDecor = (room: string) => {
@@ -249,11 +256,19 @@ export default defineFeature(
       };
 
       if (guests) {
+        const social = ctx.get("social");
+        guests.onDrop = (room) => interiors.removeRoom(room);
         const prevInvite = net.onInvite;
         net.onInvite = (id, nick, inv) => {
           prevInvite?.(id, nick, inv);
+          if (inv.act !== CABIN_ACT || social.isMuted(id)) return;
           // ask for the host's decorations now, so the room is furnished by the time the guest reaches the door
-          if (inv.act === CABIN_ACT && guests.invited(id, nick, inv.interior)) net.sendQuest("join", CABIN_QID, [inv.interior]);
+          if (guests.invited(id, nick, inv.interior)) net.sendQuest("join", CABIN_QID, [inv.interior]);
+        };
+        const prevWithdrawn = net.onInviteWithdrawn;
+        net.onInviteWithdrawn = (id, act) => {
+          prevWithdrawn?.(id, act);
+          if (act === CABIN_ACT) guests.withdrawn(id);
         };
         const prevQuest = net.onQuest;
         net.onQuest = (id, nick, op, qid, data) => {
@@ -289,7 +304,7 @@ export default defineFeature(
         interiors.requestEnter(room);
       };
       const visit = (s: SimState, pass: Pass) => {
-        net.sendQuest("join", CABIN_QID, [pass.room]);
+        if (net.sendQuest("join", CABIN_QID, [pass.room])) askedRoom = pass.room;
         goIn(s, pass.room);
       };
       const passAt = (cabin: string): Pass | null => guests?.passFor(cabin, online) ?? null;
@@ -484,6 +499,7 @@ export default defineFeature(
       };
 
       let lastState: SimState | null = null;
+      let askedRoom = "";
       let signT = 0;
       ctx.onFrame("late", (fr) => {
         const s = fr.state;
@@ -501,6 +517,9 @@ export default defineFeature(
         if (guests) {
           guests.prune(online);
           sendDecor();
+          // a guest who reloaded inside someone's room has no decorations for it until they ask
+          const it = s.interior;
+          if (it && it.id !== askedRoom && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendQuest("join", CABIN_QID, [it.id])) askedRoom = it.id;
         }
       });
       ctx.onTick("afterStep", (t) => {

@@ -418,10 +418,22 @@ export class InteriorSystem {
   }
 
   /**
-   * Makes private rooms whose ids are not known ahead, such as each key holder's own room in a cabin. Asked once
-   * for an unknown id; a room it returns is kept like one from addRoom.
+   * Makes private rooms whose ids are not known ahead, such as each key holder's own room in a cabin. Asked for an
+   * unknown id each time it is needed, so it must be cheap to refuse; a room it returns is kept like one from addRoom.
    */
   roomResolver: ((id: string) => PrivateRoom | null) | null = null;
+
+  /** Forgets a private room nobody here can go into any more; kept while the player is in it. */
+  removeRoom(id: string): void {
+    if (this.cur === id || !this.rooms.delete(id)) return;
+    this.entries.delete(id);
+    const b = this.built.get(id);
+    if (b) {
+      b.root.removeFromParent();
+      b.dispose();
+      this.built.delete(id);
+    }
+  }
 
   private resolveRoom(id: string): boolean {
     const r = this.roomResolver?.(id);

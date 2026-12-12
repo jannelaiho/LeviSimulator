@@ -250,6 +250,11 @@ export class SocialSystem {
     this.places.push(fn);
   }
 
+  /** True while the local player has muted invitations from this player. */
+  isMuted(id: number): boolean {
+    return (this.muted.get(id) ?? 0) > now();
+  }
+
   get others(): number {
     return this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
   }
@@ -311,7 +316,12 @@ export class SocialSystem {
       this.dropInvites(
         (q) =>
           (a !== null && a.act === q.act) ||
-          (q.interior ? !!myVenue && q.interior.split(":")[0] === myVenue : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12),
+          (q.interior
+            ? // a cabin room is one key holder's own: being in another room of the same cabin is not being there
+              q.act === "cabin"
+              ? s.interior?.id === q.interior
+              : !!myVenue && q.interior.split(":")[0] === myVenue
+            : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12),
       );
     }
     for (const [act, o] of this.outgoing) {
@@ -559,7 +569,8 @@ export class SocialSystem {
   private venueOf(interior: string): { id: string; name: string; kind: string; x: number; z: number } | null {
     const vid = interior.split(":")[0];
     const v = this.o.world.features.venues.find((q) => q.id === vid);
-    const iw = this.o.interiors.interiorWorld(interior);
+    // a room only some players may build (someone else's cabin) is still at its building's door
+    const iw = this.o.interiors.interiorWorld(interior) ?? this.o.interiors.interiorWorld(vid);
     if (!v && !iw) return null;
     return { id: vid, name: iw?.name || v?.name || "somewhere warm", kind: v?.kind ?? "", x: iw ? iw.door.x : v!.door[0], z: iw ? iw.door.z : v!.door[1] };
   }

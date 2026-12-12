@@ -1,6 +1,6 @@
-// Cabin guests, two players online (src/cabins/guests.ts): two key holders of one cabin each get a room of their own,
-// an uninvited player has no way into the other's, the host's invitation lets the guest in, the guest sees the host
-// there and the host's decorations, and a decoration the host buys while the guest is in appears for the guest too.
+// Cabin guests, two players online (src/cabins/guests.ts): each character gets a room of their own in a cabin, an
+// uninvited player has no way into the host's, the host's invitation lets the guest in with E at the door, the guest
+// sees the host there and the host's decorations, and a decoration the host buys while the guest is in appears too.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, untilNode, watchErrors, checkNoErrors, boot, shot, skipFlagOff, worldTo } from "../lib.mjs";
 
@@ -33,10 +33,10 @@ const rowIds = (P) => P.evaluate((id) => window.__levi.cabins.doorRows(id).map((
 const inside = (P) => P.evaluate(() => window.__levi.state.interior?.id ?? "");
 
 await Promise.all([toDoor(A), toDoor(B)]);
-for (const P of [A, B]) await pick(P, `cabin:rent:${cab.id}`);
+await pick(A, `cabin:rent:${cab.id}`);
 const roomA = await A.evaluate((id) => window.__levi.cabins.room(id), cab.id);
 const roomB = await B.evaluate((id) => window.__levi.cabins.room(id), cab.id);
-check(roomA.startsWith(`${cab.id}:`) && roomB.startsWith(`${cab.id}:`) && roomA !== roomB, `two key holders get rooms of their own (${roomA}, ${roomB})`);
+check(roomA.startsWith(`${cab.id}:`) && roomB.startsWith(`${cab.id}:`) && roomA !== roomB, `two characters get rooms of their own (${roomA}, ${roomB})`);
 
 await pick(A, "cabin:decor:bear");
 await pick(A, `cabin:enter:${cab.id}`);
@@ -46,7 +46,10 @@ check(
 );
 
 const before = await rowIds(B);
-check(!before.some((r) => r.startsWith("cabin:visit:")), `without an invitation the guest only gets their own door (${before.join(",")})`);
+check(
+  !before.some((r) => r.startsWith("cabin:visit:") || r.startsWith("cabin:enter:")),
+  `without an invitation the door only offers a rent or a sale (${before.join(",")})`,
+);
 
 const offer = await A.evaluate(() => {
   const L = window.__levi;
@@ -58,14 +61,17 @@ check(offer.m.act === "cabin" && offer.m.interior === roomA && offer.sent, `the 
 const pass = await until(B, (r) => window.__levi.cabins.passes().find((p) => p.room === r), roomA, 10000);
 check(!!pass, "the invitation reaches the guest as a pass");
 const rows = await rowIds(B);
-check(
-  rows.includes(`cabin:visit:${cab.id}`) && rows.includes(`cabin:enter:${cab.id}`),
-  `the guest's door offers the host's room beside their own (${rows.join(",")})`,
-);
+check(rows.includes(`cabin:visit:${cab.id}`), `the guest's door offers the host's room (${rows.join(",")})`);
 const furnished = await until(B, (r) => window.__levi.interiors.layout(r)?.props.some((p) => p.t === "bear"), roomA, 10000);
 check(!!furnished, "the guest's copy of the host's room has the host's bear before going in");
 
-await pick(B, `cabin:visit:${cab.id}`);
+// one E tap as a single key event pair: a slow software frame can turn a held press into Hold E
+for (let i = 0; i < 6 && (await inside(B)) !== roomA; i++) {
+  await B.evaluate(() => {
+    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", key: "e", bubbles: true }));
+  });
+  await until(B, (r) => window.__levi.state.interior?.id === r, roomA, 3000);
+}
 check(
   !!(await until(B, (r) => window.__levi.state.interior?.id === r && window.__levi.state.player.mode === "inside", roomA, 15000)),
   "the guest goes into the host's room",

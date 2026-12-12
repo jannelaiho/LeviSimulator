@@ -80,12 +80,6 @@ export const CLUB_COPY: Record<ClubConcept, { sub: string; line: string[]; board
   },
 };
 
-export const CLUB_CROWD: Record<ClubConcept, { name: string; vibe: string }> = {
-  disco: { name: "students in haalarit + 90s tracksuits", vibe: "arms up, pointing, sing-alongs" },
-  techno: { name: "all black, sunglasses at 2 a.m.", vibe: "stomp, nod, eyes closed, nobody talks" },
-  lodge: { name: "ski boots and puffers, sweaty helmets on the rack", vibe: "humppa hops, table dancing, conga" },
-};
-
 export const LAST_SONG_H = 3.0;
 export const LAST_SONG: Record<ClubConcept, string> = {
   disco: 'LAST SONG! The lights come up, everyone puts an arm round a stranger and sings "Porsas, Porsas, ikuisesti". Nobody knows the second verse.',

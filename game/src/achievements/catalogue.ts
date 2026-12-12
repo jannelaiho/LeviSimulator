@@ -78,17 +78,6 @@ const X: Reward = { money: 200 };
 const T3 = [5, 10, 25];
 const R3 = [E, M, X];
 
-export const ACH_LOOKS = [
-  "achv_gold_skis",
-  "achv_gold_beanie",
-  "achv_bib",
-  "achv_aurora_scarf",
-  "achv_sauna_hat",
-  "achv_poro_parka",
-  "achv_hivis",
-  "achv_midnight",
-];
-
 const DEFS: AchDef[] = [
   {
     id: "km_down",

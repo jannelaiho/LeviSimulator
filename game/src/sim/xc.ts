@@ -26,7 +26,6 @@ import { SKIS_KEY } from "./keyNames";
 export type XcStyle = "classic" | "skate";
 /** technique codes (render + wire; keep the order) */
 export const XT = { glide: 0, stride: 1, dpole: 2, skate: 3, herring: 4, tuck: 5, plough: 6, deep: 7 } as const;
-export const XT_MAX = 7;
 
 export interface XcRace {
   t: number;

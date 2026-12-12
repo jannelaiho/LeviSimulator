@@ -44,10 +44,6 @@ export function msToReset(ms: number): number {
   return Math.max(1000, DAY_MS - helsinki(ms).ofDay);
 }
 
-export function dayLabel(day: number): string {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-
 export function fmtLeft(ms: number): string {
   const m = Math.floor(ms / 60_000);
   if (m >= 60) return `${Math.floor(m / 60)} h ${m % 60} min`;

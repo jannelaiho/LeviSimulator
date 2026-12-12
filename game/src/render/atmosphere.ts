@@ -77,14 +77,3 @@ if (RENDER_NEXT_ENABLED) {
   patchSunHaze();
   patchTerrainShade();
 }
-
-let saved: Float32Array | null = null;
-export function setAtmosphereEnabled(on: boolean): void {
-  if (!on && !saved) {
-    saved = FOG_A.slice();
-    FOG_A.fill(0);
-  } else if (on && saved) {
-    FOG_A.set(saved);
-    saved = null;
-  }
-}

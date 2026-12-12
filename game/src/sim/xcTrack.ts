@@ -80,9 +80,6 @@ export function xcNet(f: WorldFeatures): XcNet {
   return n;
 }
 
-export function xcNetRaw(f: WorldFeatures): XcNet {
-  return build(f, false);
-}
 const OBS = new WeakMap<WorldFeatures, Obstacles>();
 export function xcObstacles(f: WorldFeatures): Obstacles {
   let o = OBS.get(f);
@@ -135,7 +132,7 @@ function chaikin(pts: Pt[], iters: number): Pt[] {
   return a;
 }
 
-function build(f: WorldFeatures, route = true): XcNet {
+function build(f: WorldFeatures): XcNet {
   const trails: XcTrail[] = [];
   let total = 0;
   const raw = f.pistes.filter((p) => p.type === "nordic" && !p.area && p.points.length >= 2);
@@ -153,13 +150,13 @@ function build(f: WorldFeatures, route = true): XcNet {
     }
     flush();
   }
-  const obs = route ? xcObstacles(f) : null;
+  const obs = xcObstacles(f);
   for (const p of runs) {
     const sm = chaikin(p.points, 3);
     const r0 = resampleTrail(sm);
     if (!r0 || r0.len < 30) continue;
     const wide0 = r0.len >= WIDE_MIN_LEN;
-    const pieces: Pt[][] = obs ? routeTrail(obs, r0.pts, wide0 ? HW_WIDE : HW_NARROW, STEP) : [r0.pts];
+    const pieces: Pt[][] = routeTrail(obs, r0.pts, wide0 ? HW_WIDE : HW_NARROW, STEP);
     pieces.forEach((pc, k) => {
       const r = resampleTrail(pc);
       if (!r || r.len < 30) return;

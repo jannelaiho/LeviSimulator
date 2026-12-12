@@ -2109,7 +2109,6 @@ export function vehicleLighting(dark: number): void {
   for (const m of paints) m.reflectivity = 0.06 * (1 - 0.9 * dark);
   VMAT.light.color.setScalar(0.8 + 2.8 * dark);
 }
-export const vehicleDark = (): number => Math.max(0, lastDark);
 
 const plateCache = new Map<string, THREE.MeshLambertMaterial>();
 export function fakePlate(seed: number): string {

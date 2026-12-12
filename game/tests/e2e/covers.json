@@ -61,6 +61,7 @@
   ],
   "flags": {
     "races": ["race"],
+    "npc_share": ["npcshare"],
     "cabins": ["cabins", "cabinsphone"],
     "odd_jobs": ["jobs"],
     "cabin_guests": ["cabinguests", "cabins"]
@@ -177,6 +178,10 @@
     "ghost-rivals": {
       "script": "ghost-rivals.mjs",
       "covers": ["game/src/ghost/", "game/src/scores/app.ts", "game/worker/scores.ts"]
+    },
+    "npcshare": {
+      "script": "npcshare.mjs",
+      "covers": ["game/src/npcshare/", "game/src/npc/moose.ts", "game/src/npc/police.ts"]
     },
     "race": {
       "script": "race.mjs",

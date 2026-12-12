@@ -36,6 +36,8 @@ const EDGE_RATE = 0.25;
 const TWILIGHT_RATE = 1.6;
 const NIGHT_RATE = 0.7;
 const MAX_MOOSE = 3;
+/** copies of other players' moose drawn at once (src/npcshare) */
+const MAX_MIRRORS = 4;
 export const MOOSE_THREAT = 15;
 const CALF_THREAT = 22;
 const NOTICE = 40;
@@ -43,7 +45,7 @@ const CHARGE_SPEED = 10.5;
 const BLUFF_SPEED = 8;
 export const MOOSE_BLIPS: { x: number; z: number }[] = [];
 const BLIP_POOL: { x: number; z: number }[] = [];
-for (let i = 0; i < MAX_MOOSE; i++) BLIP_POOL.push({ x: 0, z: 0 });
+for (let i = 0; i < MAX_MOOSE + MAX_MIRRORS; i++) BLIP_POOL.push({ x: 0, z: 0 });
 
 export interface MooseSense {
   vx: number;
@@ -55,6 +57,19 @@ export interface MooseSense {
 export type MooseEvent = "sight" | "road" | "agitated" | "charge" | "bluff" | "outran" | "kick" | "calmLeave" | "scared" | "hurt" | "carHit" | "killed";
 
 type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "kick" | "leave" | "flee" | "down" | "stumble" | "killed";
+/** state codes on the wire (src/npcshare): append only */
+export const MOOSE_STATES: readonly State[] = ["browse", "walk", "stand", "alert", "agitated", "charge", "kick", "leave", "flee", "down", "stumble", "killed"];
+/** states in which a moose is busy with the player it faces: never handed to another player's copy */
+export const mooseEngaged = (m: Moose): boolean => m.state === "agitated" || m.state === "charge" || m.state === "kick" || m.state === "alert";
+interface MirrorAim {
+  key: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** seconds since the last pose arrived */
+  age: number;
+}
 /** weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
 export const MOOSE_KILL = 9;
 
@@ -380,6 +395,11 @@ const KICK_LINES = [
 export class MooseHerd {
   readonly group = new THREE.Group();
   readonly list: Moose[] = [];
+  /** other players' moose (src/npcshare): drawn like the herd, never stepped, never in the bodies */
+  readonly mirrors: Moose[] = [];
+  private aims: MirrorAim[] = [];
+  /** true where another player keeps the moose (src/npcshare): no new ones here, and idle ones leave out of sight */
+  suppress: ((x: number, z: number) => boolean) | null = null;
   private rng: Rng;
   private net: RoadNet;
   private segs: number[] = [];
@@ -467,7 +487,97 @@ export class MooseHerd {
       };
       this.list.push(m);
     }
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      const meshes = makeMeshes();
+      this.group.add(meshes.root);
+      meshes.root.visible = false;
+      const m: Moose = { ...this.list[0], active: false, meshes, react: null, onTalk: undefined };
+      this.mirrors.push(m);
+      this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
+    }
     this.placeSigns();
+  }
+
+  /**
+   * Another player's moose `key` is at x/y/z (m), facing yaw, at v m/s, in a MOOSE_STATES code; scale 0.5..1.5,
+   * calf, antlers 0..2. False when every copy is taken.
+   */
+  mirror(key: number, x: number, y: number, z: number, yaw: number, v: number, code: number, scale: number, calf: boolean, antlers: number): boolean {
+    let i = this.aims.findIndex((a) => a.key === key);
+    if (i < 0) {
+      i = this.aims.findIndex((a) => a.key < 0);
+      if (i < 0) return false;
+      const m = this.mirrors[i];
+      m.active = true;
+      m.x = x;
+      m.y = y;
+      m.z = z;
+      m.yaw = yaw;
+      m.phase = 0;
+      m.rear = m.roll = m.earBack = m.hackle = m.headYaw = m.headPitch = 0;
+      m.kickT = -1;
+      m.sighted = false;
+      m.calf = calf;
+      m.scale = clamp(scale, 0.5, 1.5);
+      m.antlers = calf ? 0 : antlers;
+      for (const o of m.meshes.all) o.material = calf ? GEO!.calf : GEO!.adult;
+      m.meshes.root.scale.setScalar(m.scale);
+      this.showAntlers(m);
+    }
+    const a = this.aims[i];
+    const m = this.mirrors[i];
+    a.key = key;
+    a.x = x;
+    a.y = y;
+    a.z = z;
+    a.yaw = yaw;
+    a.age = 0;
+    m.v = v;
+    m.state = MOOSE_STATES[code] ?? "stand";
+    return true;
+  }
+
+  /** stop drawing another player's moose `key` */
+  unmirror(key: number): void {
+    const i = this.aims.findIndex((a) => a.key === key);
+    if (i < 0) return;
+    this.aims[i].key = -1;
+    this.mirrors[i].active = false;
+    this.mirrors[i].meshes.root.visible = false;
+  }
+
+  /** the copies' keys and positions, for the caller to drop the ones it stopped hearing about */
+  eachMirror(fn: (key: number, m: Moose, age: number) => void): void {
+    for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) fn(this.aims[i].key, this.mirrors[i], this.aims[i].age);
+  }
+
+  /** a copy runs toward its last pose (extrapolated along its heading) and takes the state's posture */
+  private stepMirror(m: Moose, a: MirrorAim, dt: number): void {
+    a.age += dt;
+    const lead = Math.min(a.age, 0.5) * m.v;
+    const gx = a.x - Math.sin(a.yaw) * lead,
+      gz = a.z - Math.cos(a.yaw) * lead;
+    const k = Math.min(1, dt * 6);
+    if (Math.hypot(gx - m.x, gz - m.z) > 12) {
+      m.x = gx;
+      m.z = gz;
+    } else {
+      m.x += (gx - m.x) * k;
+      m.z += (gz - m.z) * k;
+    }
+    m.y = this.world.heightAt(m.x, m.z);
+    m.yaw += angDiff(a.yaw, m.yaw) * k;
+    const s = m.state;
+    const j = Math.min(1, dt * 4);
+    const angry = s === "agitated" || s === "charge" || s === "kick";
+    m.rear += ((s === "kick" ? 0.8 : 0) - m.rear) * j;
+    m.roll += ((s === "down" || s === "killed" ? 1 : 0) - m.roll) * j;
+    m.headPitch += ((s === "browse" ? 0.85 : angry ? 0.25 : s === "alert" ? -0.3 : 0.1) - m.headPitch) * j;
+    m.earBack += ((angry ? 1 : s === "alert" ? -0.3 : 0) - m.earBack) * j;
+    m.hackle += ((angry ? 1 : 0) - m.hackle) * j;
+    m.kickT = s === "kick" ? (Math.max(0, m.kickT) + dt / 1.2) % 1 : -1;
+    if (s === "agitated") m.stampT += dt;
+    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (m.v > 2.6 ? 3.6 : 2.2)) % (Math.PI * 200);
   }
 
   get activeCount(): number {
@@ -834,7 +944,8 @@ export class MooseHerd {
     const twilight = (h >= 8.5 && h < 11) || (h >= 13 && h < 16.5);
     const outside = c.pmode === "walk" || c.pmode === "ski" || c.pmode === "drive" || c.pmode === "crashed";
     const dv = Math.hypot(c.px - MOOSE_VILLAGE.x, c.pz - MOOSE_VILLAGE.z);
-    if (dt > 0 && outside && dv > EDGE_R && this.activeCount < MAX_MOOSE) {
+    const ceded = this.suppress?.(c.px, c.pz) ?? false;
+    if (dt > 0 && outside && !ceded && dv > EDGE_R && this.activeCount < MAX_MOOSE) {
       let rate = dv > MOOSE_VILLAGE.r ? 1 : EDGE_RATE;
       rate *= twilight ? TWILIGHT_RATE : h >= 21 || h < 7 ? NIGHT_RATE : 1;
       let near = 0;
@@ -847,9 +958,11 @@ export class MooseHerd {
         } else this.wildT = this.nextT - 4;
       }
     }
+    for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) this.stepMirror(this.mirrors[i], this.aims[i], dt);
     for (const m of this.list) {
       if (!m.active) continue;
       if (dt > 0) this.step(c, m, sense);
+      if (m.active && this.suppress && !mooseEngaged(m) && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
       if (!m.active) continue;
       c.bodies.push(m);
       if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
@@ -1262,9 +1375,14 @@ export class MooseHerd {
     m.y = c.world.heightAt(x, z);
   }
 
+  private drawnList: Moose[] | null = null;
+  private get drawn(): Moose[] {
+    return (this.drawnList ??= [...this.list, ...this.mirrors]);
+  }
+
   render(c: Ctx): void {
     MOOSE_BLIPS.length = 0;
-    for (const m of this.list) {
+    for (const m of this.drawn) {
       const mm = m.meshes;
       if (!m.active || lodFor(c, m.x, m.y, m.z, 450) < 0) {
         mm.root.visible = false;

@@ -93,6 +93,10 @@ import {
   PARK_RANGE_CM,
   PARK_RATE,
   PK,
+  FX_NPCS,
+  NPC_RANGE_CM,
+  NPC_RATE,
+  validNpcEntries,
   INVITE_ALL_MS,
   INVITE_MIN_MS,
   INVITE_PAIR_MS,
@@ -167,6 +171,8 @@ interface Conn {
   robBy?: { id: number; t: number } | null;
   questTok?: number;
   questT?: number;
+  npcTok?: number;
+  npcT?: number;
   /** last sled bump relayed (ms) */
   sledT?: number;
   /** the last move between two states of this player long enough to tell which way they go (cm) */
@@ -682,6 +688,19 @@ export class Room extends DurableObject<Env> {
       }
       case "m":
         return this.dropMessage(ws, c, m, now);
+      case "l": {
+        c.npcTok = Math.min(NPC_RATE + 2, (c.npcTok ?? NPC_RATE + 2) + ((now - (c.npcT ?? now)) / 1000) * NPC_RATE);
+        c.npcT = now;
+        if (c.npcTok < 1) return this.strike(ws, c, 1);
+        c.npcTok -= 1;
+        const a = c.a.s;
+        const list = validNpcEntries(m, 1, (x, z) => !!a && !a[11] && Math.hypot(a[0] - x, a[2] - z) <= NPC_RANGE_CM);
+        if (!list) return this.strike(ws, c, 2);
+        if (!list.length && m.length > 1) return;
+        const out = ["L", c.a.id, now, ...list];
+        for (const [w2, o] of this.conns) if (o !== c && o.a.id && !o.a.w && (o.a.fx ?? 0) & FX_NPCS) this.send(w2, out);
+        return;
+      }
       case "a":
       case "i":
       case "d":

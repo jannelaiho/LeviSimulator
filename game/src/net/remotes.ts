@@ -412,6 +412,8 @@ const HAND_GATE: RemoteHandGate = {
 
 export class RemotePlayer {
   look: Look;
+  /** no nameplate (a villager drawn from another player's stream, src/npcshare) */
+  noTag = false;
   samples: Sample[] = [];
   cur: Sample | null = null;
   visible = false;
@@ -1069,7 +1071,7 @@ export class RemotePlayer {
     const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
     sp.material.opacity = op;
     this.title.sprite.material.opacity = op;
-    sp.visible = op > 0.02;
+    sp.visible = !this.noTag && op > 0.02;
   }
 }
 

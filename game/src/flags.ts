@@ -28,6 +28,9 @@ export const CABIN_GUESTS_ENABLED: boolean = true;
 /** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
 export const CLOUD_SAVE_ENABLED: boolean = true;
 
+/** Show the same fighting villagers, police officers and moose to every player nearby (src/npcshare). */
+export const NPC_SHARE_ENABLED: boolean = false;
+
 /** Delivery runs from "drivers wanted" boards beside a few venues, paid per run with a tip for speed (src/jobs). */
 export const ODD_JOBS_ENABLED: boolean = true;
 

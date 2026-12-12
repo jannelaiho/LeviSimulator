@@ -6,6 +6,8 @@ import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { HELLO_WATCH, validCamId } from "./protocol";
+import { FX_NPCS } from "./protocol";
+import { NPC_SHARE_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { CLOSE_RECONNECTING } from "./resume";
 
@@ -43,9 +45,11 @@ export interface NetHandlers {
 
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 
+/** (npcshare) other players' NPC poses ("L"), set by src/npcshare */
+export const npcHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
-const FX = FX_LOOT | FX_ROBBERY | FX_DROPS;
+const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | (NPC_SHARE_ENABLED ? FX_NPCS : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 /** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
@@ -377,6 +381,9 @@ export class NetClient {
         break;
       case "M":
         dropsHook.on?.(m);
+        break;
+      case "L":
+        npcHook.on?.(m);
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

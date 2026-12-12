@@ -32,6 +32,7 @@
  *   ["k", ...WireParked]                     (netsync) a parked car (world prop id) I knocked moved / stopped (validParked;
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
+ *   ["l", entry, …]                          (npcshare) village NPCs I own right now (validNpcEntries; only with FX_NPCS)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -58,6 +59,7 @@
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
  *   ["M", op, …]                             a dropped thing lies there / is gone / was refused (src/drops/proto.ts; FX_DROPS only)
+ *   ["L", id, serverMs, entry, …]            (npcshare) a player's NPCs (not echoed; only to clients that announced FX_NPCS)
  *   ["W", {camId: viewers, …}]               (to watchers only) how many watchers are on each camera; sent on a change, at most
  *                                            once a second, and with every watcher's welcome
  */
@@ -147,7 +149,9 @@ export const FX_DROPS = 2;
 export const FX_ROBBERY = 4;
 /** the server relays a webcam watcher's chat (an older one drops it) */
 export const FX_WATCH_CHAT = 8;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT;
+/** the server relays NPC poses ("l" / "L"): a client sends them only to a server that announced this, which relays them only to clients that did */
+export const FX_NPCS = 16;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
@@ -709,4 +713,52 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
       return data.length === 2;
   }
   return false;
+}
+
+/**
+ * Village NPCs shared between players (src/npcshare). Each client runs its own crowd; the player an NPC is
+ * involved with (a fight, an arrest, a moose near them) owns it and sends its pose, and other players draw a copy.
+ * Client -> server ["l", entry, …], at most NPC_ENTRIES entries, NPC_RATE messages a second; with no entries it
+ * says "I share NPCs" (sent every few seconds), which tells a player near me that I keep the area's animals. An entry is
+ *   [slot, kind, x, y, z, yaw, speed, flags, ...look]
+ * slot 0..255 is the owner's handle for that NPC while it is sent, kind an NPC_KIND, x/y/z cm (near the sender:
+ * NPC_RANGE_CM), yaw 0..4095, speed cm/s, flags as in WireState for people (down, swing and move bits) or the
+ * kind's own state code, and the look (0 or NPC_LOOK_LEN ints) when the receiver may not have it yet.
+ */
+export const NPC_KIND = { person: 0, officer: 1, moose: 2 } as const;
+export const NPC_KINDS = 3;
+export const NPC_ENTRIES = 4;
+export const NPC_LOOK_LEN = 18;
+export const NPC_RATE = 6;
+export const NPC_RANGE_CM = 15_000;
+const NPC_HEAD: [number, number][] = [
+  [0, 255],
+  [0, NPC_KINDS - 1],
+  [-1e7, 1e7],
+  [-1e5, 1e6],
+  [-1e7, 1e7],
+  [0, 4095],
+  [0, 3000],
+  [0, FLAGS_MAX],
+];
+export const NPC_HEAD_LEN = NPC_HEAD.length;
+
+/** Validate the entries of an "l" message (from index `from`). Null if any is malformed; entries where `near` is false are dropped. */
+export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number) => boolean): number[][] | null {
+  const n = a.length - from;
+  if (n < 0 || n > NPC_ENTRIES) return null;
+  const out: number[][] = [];
+  for (let i = from; i < a.length; i++) {
+    const e = a[i];
+    if (!Array.isArray(e) || (e.length !== NPC_HEAD_LEN && e.length !== NPC_HEAD_LEN + NPC_LOOK_LEN)) return null;
+    const v: number[] = [];
+    for (let k = 0; k < e.length; k++) {
+      const x = e[k];
+      if (typeof x !== "number" || !Number.isFinite(x)) return null;
+      const [lo, hi] = k < NPC_HEAD_LEN ? NPC_HEAD[k] : [-1, 0xffffff];
+      v.push(clampInt(x, lo, hi));
+    }
+    if (near(v[2], v[4])) out.push(v);
+  }
+  return out;
 }

@@ -28,9 +28,9 @@ const PHOTO_VIEW = 0.9;
 const RUMOUR_R = 100;
 /** hot/cold: the circle shrinks towards this as the player closes in, so it narrows the search instead of just marking a district */
 const RUMOUR_MIN_R = 45;
-const RUMOUR_SHRINK = 0.4;
-/** how far off the circle's centre the creature sits, as a share of the radius, so it is never at the middle */
-const RUMOUR_OFFSET = 0.45;
+const RUMOUR_SHRINK = 0.32;
+/** how far off the circle's centre the creature sits, fixed so the centre does not slide onto it as the circle shrinks */
+const RUMOUR_OFFSET_M = 20;
 const LAIR_DIST: [number, number] = [200, 380];
 const RUMOUR_S = 20 * 60;
 const RUMOUR_FADE_S = 90;
@@ -222,8 +222,8 @@ export class YetiGlue {
     const d = Math.hypot(px - this.lairX, pz - this.lairZ);
     const r = Math.max(RUMOUR_MIN_R, Math.min(RUMOUR_R, d * RUMOUR_SHRINK));
     zn.r = r;
-    zn.x = this.lairX + Math.cos(this.offDir) * r * RUMOUR_OFFSET;
-    zn.z = this.lairZ + Math.sin(this.offDir) * r * RUMOUR_OFFSET;
+    zn.x = this.lairX + Math.cos(this.offDir) * RUMOUR_OFFSET_M;
+    zn.z = this.lairZ + Math.sin(this.offDir) * RUMOUR_OFFSET_M;
   }
 
   private tickRumour(dt: number): void {

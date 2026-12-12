@@ -52,13 +52,15 @@ jobs:
       - name: Report what went wrong
         if: failure() && steps.merge.outcome == 'failure'
         run: |
-          reason=$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)
+          # merge-ready lists every unmet requirement at once, as a "- " line after its heading.
+          reason=$(sed -n '/^merge-ready: not merged; unmet requirements:/,$p' "$RUNNER_TEMP/merge.log")
+          [ -n "$reason" ] || reason=$(grep -E '^merge(-ready|-pr)?: ' "$RUNNER_TEMP/merge.log" | tail -1)
           log="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ "$MERGED" = true ]; then
             printf 'Merged, but the clean-up after it failed: %s\n\nCheck the branch and the [run log](%s).\n' \
               "$reason" "$log" >"$RUNNER_TEMP/comment.md"
           else
-            printf 'Not merged: %s\n\nFix it and add the label again. [Run log](%s)\n' \
+            printf 'Not merged: %s\n\nFix everything listed, then add the label again. The label has already been removed, so there is nothing to remove first (removing it gives a 404). [Run log](%s)\n' \
               "$reason" "$log" >"$RUNNER_TEMP/comment.md"
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" >/dev/null || true
           fi

@@ -32,7 +32,8 @@ export async function shot(page, label, timeout = 30000) {
     })
     .catch(() => {});
   // the sheet that drops shadows for speed (preload.mjs) is off while a picture is taken
-  const sheet = (off) => page.evaluate((off) => void (document.getElementById("e2e-no-shadows") && (document.getElementById("e2e-no-shadows").disabled = off)), off).catch(() => {});
+  const sheet = (off) =>
+    page.evaluate((off) => void (document.getElementById("e2e-no-shadows") && (document.getElementById("e2e-no-shadows").disabled = off)), off).catch(() => {});
   await sheet(true);
   return page
     .screenshot({ path: file, timeout: timeout * SLOW })
@@ -279,16 +280,14 @@ export const checkNoErrors = (name, page, allow) => {
   return check(errs.length === 0, `${name} console errors: ${JSON.stringify(errs.slice(0, 4))}`);
 };
 
+export const waitTitle = (page) => page.waitForSelector(".title.show", { timeout: 45000 * SLACK });
 /**
- * Waits for the title screen, then builds the chunk meshes the game would otherwise build in slices over the first
- * ~20 s of play, during which the sim runs at 6-18 of its 60 ticks a second on software WebGL and every wait in the
- * test stretches. Building them now costs about 1 s and the sim is at full speed from the first frame.
+ * Builds the chunk meshes the game would otherwise build in slices over the first ~20 s of play, during which the
+ * sim runs at 6-18 of its 60 ticks a second on software WebGL and every wait in the test stretches. Building them at
+ * the title costs about 1 s. Not for the measuring tools (look, render-bench, power-bench): they want the game's own
+ * memory and cost, which this build inflates.
  */
-export const waitTitle = async (page) => {
-  const title = await page.waitForSelector(".title.show", { timeout: 45000 * SLACK });
-  await page.evaluate(() => window.__levi?.world?.buildDeferred?.()).catch(() => {});
-  return title;
-};
+export const buildChunks = (page) => page.evaluate(() => window.__levi?.world?.buildDeferred?.()).catch(() => {});
 /**
  * Makes the page start with a saved character, as a returning player does, so the title offers "Play as" at once
  * instead of the character creator (about 3 s of every start). Only a browser with no saved characters is seeded; a
@@ -299,7 +298,10 @@ export async function seedCharacter(page, name = "Tester" + Math.floor(Math.rand
     try {
       if (localStorage.getItem("levisim.chars.v1")) return;
       const now = Date.now();
-      localStorage.setItem("levisim.chars.v1", JSON.stringify({ v: 1, active: "e2eseed", list: [{ id: "e2eseed", name, look: {}, created: now, played: now }] }));
+      localStorage.setItem(
+        "levisim.chars.v1",
+        JSON.stringify({ v: 1, active: "e2eseed", list: [{ id: "e2eseed", name, look: {}, created: now, played: now }] }),
+      );
       window.__e2eSeeded = true;
     } catch {}
   }, name);
@@ -361,6 +363,7 @@ export async function boot(page, { query = "", online = false, seed = false } = 
   if (seed) await seedCharacter(page);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
+  await buildChunks(page);
   if (!said) {
     said = true;
     console.log("webgl:", await webglRenderer(page));

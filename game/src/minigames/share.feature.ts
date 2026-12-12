@@ -87,7 +87,8 @@ export default defineFeature(
           lastOpen = now();
           send("open", MOLKKY_QID, [net.selfId, run, g.bet, g.turn, packSeats(g.seats), g.friends[0], g.friends[1]]);
           // someone who starts watching partway through sees the pins where they are, not freshly set up
-          if (opens++ % 3 === 1) send("prog", MOLKKY_QID, [net.selfId, run, ...packPins(molkky.pinsNow())]);
+          if (opens++ % 3 === 1 && molkky.phase !== "fly" && molkky.phase !== "settle")
+            send("prog", MOLKKY_QID, [net.selfId, run, ...packPins(molkky.pinsNow())]);
         };
 
         molkky.share = {

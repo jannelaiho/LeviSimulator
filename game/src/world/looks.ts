@@ -8,6 +8,7 @@ import { ATLAS, type Builder, CELL_M, type RoofInfo, SNOW, gableSection } from "
 import type { GlowMap, LightSource } from "./lights";
 import type { WorldQueries } from "./queries";
 import { rng } from "./util";
+import { hashStr } from "../seeded";
 
 const C = (h: string) => new THREE.Color(h);
 export const LOOK = {
@@ -26,11 +27,7 @@ export const LOOK = {
   glassLit: C("#e0a868"),
 };
 
-export function hashStr(s: string, salt = 0): number {
-  let h = (2166136261 ^ salt) >>> 0;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-  return h >>> 0;
-}
+export { hashStr };
 export const lookRng = (id: string, salt = 0): (() => number) => rng(hashStr(id, salt) ^ 0x5bd1e995);
 
 const CORE_NAMES = new Set(["Keskuskuja", "Torikuja", "Mariankuja", "Hiihtäjänkuja", "Levin tori", "Hissitie"]);

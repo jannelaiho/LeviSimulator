@@ -8,6 +8,7 @@
  * Which spots are stocked today and with what is decided per room + world day (stock()).
  */
 import * as THREE from "three";
+import { hashStr } from "../seeded";
 import type { World } from "../types";
 import { iceField } from "../sim/iceField";
 import { heatSources } from "../world/heat";
@@ -246,11 +247,7 @@ export function lootSpots(world: World): LootSpot[] {
   return out;
 }
 
-export function hashStr(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
+export { hashStr };
 const mix = (a: number, b: number, c: number): number => {
   let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
   h ^= h >>> 15;

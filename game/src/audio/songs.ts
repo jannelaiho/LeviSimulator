@@ -10,6 +10,7 @@
  * Per bar the pattern code allocates nothing but the Web Audio nodes themselves.
  */
 import type { Bank, DrumId, InstId, SampleId } from "./bank";
+import { hashStr, rng } from "../seeded";
 
 export type GenreId =
   | "schlager"
@@ -69,20 +70,7 @@ export interface Song {
   motifs: { verse: Motif; chorus: Motif };
 }
 
-export function rng(seed: number): () => number {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), s | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-export function hashStr(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
+export { hashStr, rng };
 const pick = <T>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
 const MAJ = [0, 2, 4, 5, 7, 9, 11];
 const MIN = [0, 2, 3, 5, 7, 8, 10];

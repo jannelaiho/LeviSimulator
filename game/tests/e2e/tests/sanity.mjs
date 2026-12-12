@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
-await boot(page);
+await boot(page, { seed: true });
 const drained = () => until(page, () => window.__levi.commands.length === 0, null, 5000);
 
 const clock = await page.evaluate(() => document.querySelector(".hud-clock").textContent);

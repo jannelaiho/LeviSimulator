@@ -25,8 +25,13 @@ try {
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
   // a locked pointer sends every click to the canvas; these checks click the wheel itself
-  await P.evaluate(() => document.exitPointerLock());
-  await until(P, () => !document.pointerLockElement);
+  // letting the lock go on its own opens the game menu, which takes the keyboard: close it again
+  const freeMouse = async () => {
+    await P.evaluate(() => document.exitPointerLock?.());
+    await until(P, () => !document.pointerLockElement, null, 3000);
+    await P.evaluate(() => window.__levi.gameMenu?.close());
+  };
+  await freeMouse();
   await P.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
   check(!!(await until(P, () => !!window.__levi.state.carry)), "hands state ready");
 
@@ -80,8 +85,7 @@ try {
   await P.mouse.click(hub.x, hub.y, { button: "right" });
   check(await focusIs("emotes"), "a right click on the middle switches too, and does not close");
   // clicks need a free cursor: while the pointer is locked the mouse only steers the wheel
-  await P.evaluate(() => document.exitPointerLock?.());
-  await until(P, () => !document.pointerLockElement, null, 3000);
+  await freeMouse();
   const gearTab = await centre(".rwheel.one.tabbed .tabbar b[data-tab=gear]");
   await P.mouse.click(gearTab.x, gearTab.y);
   check(await focusIs("gear"), "a click on the Gear tab shows Gear");

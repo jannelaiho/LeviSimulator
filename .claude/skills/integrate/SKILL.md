@@ -41,8 +41,8 @@ A branch that fails any of these goes back to its author with the reason.
 
 ## 2. The pull request
 
-Open or update each pull request from its prepared description with `tools/open-pr.sh` or
-`tools/update-pr.sh` (CONTRIBUTING.md), filling every heading of `.github/pull_request_template.md`. Both use
+Open or update each pull request from its prepared description with `tools/open-pr.sh` (CONTRIBUTING.md),
+filling every heading of `.github/pull_request_template.md`. It uses
 only GitHub's REST API; `gh pr` commands need GraphQL, which cloud sessions do not have.
 
 - Links to code use the full commit hash (`https://github.com/<owner>/<repo>/blob/<hash>/<path>#L10-L20`). After

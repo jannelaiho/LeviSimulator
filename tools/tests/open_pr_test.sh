@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/o"
+g() { git -c user.name=Tester -c user.email=test@example.invalid "$@"; }
+g init -q --bare -b main "$tmp/o/r.git"
+g init -q -b main "$tmp/work"
+cd "$tmp/work"
+printf 'a\n' >file.txt
+g add file.txt && g commit -qm initial && g remote add origin "$tmp/o/r.git" && g push -q origin main
+g checkout -qb feature
+printf 'feature\n' >file.txt && g commit -qam 'feat: a change'
+
+cat >"$tmp/bin/gh" <<'MOCK'
+#!/bin/sh
+case "$*" in
+  'api user --jq .login') echo me ;;
+  'api repos/o/r/pulls?state=open&head=me:feature&base=main --jq .[0] // empty') [ -z "${EXISTING:-}" ] || printf '%s\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" ;;
+  'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
+  'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
+  'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
+  'api -X PATCH repos/o/r/pulls/5 '*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo updated ;;
+  *) echo "unexpected gh command: $*" >&2; exit 1 ;;
+esac
+MOCK
+chmod +x "$tmp/bin/gh"
+export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=test@example.invalid PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" POSTED="$tmp/posted"
+
+run() {
+  local expected=$1 status=0
+  shift
+  "$root/tools/open-pr.sh" --confirm --repo o/r "$@" >"$tmp/out" 2>&1 || status=$?
+  [[ $status -eq $expected ]] || { cat "$tmp/out" >&2; echo "FAIL open-pr: expected exit $expected, got $status" >&2; exit 1; }
+}
+
+printf '%s\n' '<!-- claude-projects-attribution: {} -->' '_Requested by **Someone**_' '' '## What changed' 'A change.' >"$tmp/body.md"
+run 2 --title 'feat: a change' --body-file "$tmp/body.md"
+grep -Fq -- '--issue NUMBER' "$tmp/out"
+
+run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+[[ $(sed -n 4p "$POSTED") = 'Closes #7' && $(sed -n 1p "$POSTED") = '<!-- claude-projects-attribution: {} -->' ]] ||
+  { cat "$POSTED" >&2; echo 'FAIL the issue line is not right below the attribution' >&2; exit 1; }
+grep -Fq 'no `npm run test:pr` box' "$tmp/out"
+[[ $(git rev-parse origin/feature 2>/dev/null || git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+
+# Updating: a rewritten body without the issue line keeps the open pull request's.
+export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$(git rev-parse HEAD)\"},\"body\":\"x\\r\\nCloses #7\\r\\n\"}"
+printf '%s\n' '## What changed' 'Better words.' '- [ ] `npm run test:pr` passed' >"$tmp/body.md"
+run 0 --body-file "$tmp/body.md"
+[[ $(head -n 1 "$POSTED") = 'Closes #7' ]] || { cat "$POSTED" >&2; echo 'FAIL the rewritten body lost its issue line' >&2; exit 1; }
+! grep -Fq 'warning' "$tmp/out"
+
+# A body that brings its own issue lines keeps them, once, below the attribution.
+printf '%s\n' '_Requested by **Someone**_' '' 'Closes #8' 'Related to #9' '' 'Text.' >"$tmp/body.md"
+run 0 --body-file "$tmp/body.md"
+[[ $(grep -c '#[89]$' "$POSTED") = 2 && $(sed -n 3p "$POSTED") = "Closes #8" ]] || { cat "$POSTED" >&2; echo 'FAIL body issue lines' >&2; exit 1; }
+
+# A rebase that conflicts is aborted, the branch is left alone, and the file is named.
+g -C "$tmp" clone -q -b main "$REMOTE" other
+(cd "$tmp/other" && printf 'main\n' >file.txt && g commit -qam 'fix: main' && g push -q origin main)
+before=$(git rev-parse HEAD)
+run 2 --title t
+grep -Fq '  file.txt' "$tmp/out"
+grep -Fq 'nothing was pushed' "$tmp/out"
+[[ $(git rev-parse HEAD) = "$before" && ! -d .git/rebase-merge && ! -d .git/rebase-apply && -z $(git status --porcelain) ]] ||
+  { echo 'FAIL a conflicting rebase was left behind' >&2; exit 1; }
+
+# --no-rebase pushes the branch as it is; a branch rewritten by hand with the same patches is pushed with a lease.
+run 0 --no-rebase --title t
+g commit -q --amend -m 'feat: a change, reworded'
+run 0 --no-rebase --title t
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL rewritten branch not pushed' >&2; exit 1; }
+
+# A commit pushed from elsewhere (a suggestion applied on GitHub) is never dropped by a rewritten local branch.
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B feature FETCH_HEAD && printf 's\n' >s.txt && g add s.txt && g commit -qm 'fix: suggestion' && g push -q origin feature)
+suggested=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
+g commit -q --amend -m 'feat: rewritten again'
+run 2 --no-rebase
+g fetch -q origin feature && g checkout -q FETCH_HEAD && g checkout -q feature
+run 2 --no-rebase
+grep -Fq 'commits that are not in HEAD' "$tmp/out"
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$suggested" ]] || { echo 'FAIL the suggestion commit was overwritten' >&2; exit 1; }
+# A clean rebase that changes the patch's context (main edited a line next to the branch's) is still pushed.
+g fetch -q origin feature && g rebase -q FETCH_HEAD
+run 0 --no-rebase
+printf 'l1\nl2\nl3\nl4\nl5\n' >ctx.txt && g add ctx.txt && g commit -qm 'feat: ctx' && run 0 --no-rebase
+sed -i 's/l4/branch/' ctx.txt && g commit -qam 'feat: change l4' && run 0 --no-rebase
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B m FETCH_HEAD~1 && sed -i 's/l2/main/' ctx.txt && g commit -qam 'fix: l2' && g push -q -f origin m:main)
+run 0
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && $(sed -n 2p ctx.txt) = main ]] ||
+  { cat "$tmp/out" >&2; echo 'FAIL a clean rebase with new context was not pushed' >&2; exit 1; }
+run 0 --no-rebase --issue 9
+grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
+
+printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, warns on a missing test:pr box, aborts a conflicting rebase cleanly and never drops a remote commit'

@@ -84,7 +84,7 @@ TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 export TEST_HEAD
 status=$(run_merge --rebased-after-review)
 test "$status" = 2
-grep -Fq 'current PR patch differs from the reviewed patch' "$tmp/output"
+grep -Fq 'the head changed after the review; post a delta review on the new head' "$tmp/output"
 
 # Main changed a line next to the branch's change: a clean rebase keeps the review, a conflict resolved by
 # hand or a line moved by hand does not.
@@ -120,7 +120,7 @@ git -C "$tmp/worktree" commit -q --amend -am "feature line moved by hand"
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 status=$(run_merge --rebased-after-review)
 test "$status" = 2
-grep -Fq 'current PR patch differs from the reviewed patch' "$tmp/output"
+grep -Fq 'the head changed after the review; post a delta review on the new head' "$tmp/output"
 main_commit 's/three/THREE/'
 TEST_HEAD=$(rebased 'one\nTWO\nTHREE\nFOUR\nfive\nsix\nseven\n')
 TEST_MAIN=$main

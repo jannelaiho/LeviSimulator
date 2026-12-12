@@ -86,16 +86,20 @@ secret: a classic token with the `project` scope, and while the repository is pr
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use
    `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`
-   to push the clean branch and open it; add `--draft` while the work is in progress. The helper adds `Closes #NUMBER` to link the issue. Use
+   to push the clean branch and open it; add `--draft` while the work is in progress. The helper adds `Closes #NUMBER` below
+   the attribution lines to link the issue (repeat `--issue` for more than one). Use
    `--relation related` when the PR is related to, but does not complete, the issue. For a fork, keep `origin`
    pointed at the fork, set `--repo` to this upstream repository, and set `--head-owner` to the fork owner; it
-   defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
-   `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
+   defaults to your GitHub login. Never open a PR without an issue. A branch behind `main` is rebased first; on a
+   conflict the rebase is aborted and the conflicting files are listed. `--no-rebase` pushes the branch as it is
+   (a branch that is only behind `main` merges fine). Run the same command again to push later commits or to
+   change the title or body: for an open PR every option but `--confirm` and `--repo` is optional, and a new body
+   keeps the PR's `Closes #N` line. Never edit a PR body with a raw `gh api -X PATCH`, which drops that line.
 8. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
    the judgment. On a follow-up, the handoff automatically names the prior reviewed commit and scopes the
    review to that delta while rechecking unresolved blocking findings. A new head SHA alone does not need
    another reviewer: when commit metadata or ancestry changed but the reviewed patch did not, keep the existing
-   review. To post their completed COMMENT review JSON, they use
+   review. To post their review (a Markdown summary, or JSON with findings on lines; see the `review` skill), they use
    `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
 9. Once the local checks, independent review and the PR's T1 result are green for the same code, merge
    immediately; do not wait for a batch or repeat E2E at merge time. A base-only rebase keeps the review and

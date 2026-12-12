@@ -9,16 +9,39 @@
  *   A player who cedes an area spawns no moose there and lets its idle ones go out of sight; a moose that is
  *   agitated, charging or kicking is always sent by the player it is busy with.
  *
+ * With a server that takes the larger messages (FX_CROWD), also:
+ *
+ * - my police vans, and every officer out of them;
+ * - the village crowd: within CROWD_R of a keeper (the same keeper as the moose) only the keeper's walkers are
+ *   shown. The others spawn none there and let theirs go out of sight, and draw the keeper's as copies. A copy the
+ *   keeper stops sending (it walked off, the keeper went inside) becomes the receiver's own walker where it
+ *   stands. A copy I hit or run over becomes mine at once: I tell the keeper ("take"), who drops theirs, and I send
+ *   the fight like any other.
+ *
  * The relay keeps no history, and a copy whose stream stops is kept until it is out of sight.
  */
 import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
+import type { Ped } from "../npc/pedestrians";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, type Look } from "../npc/rig";
 import { unseen, type Sight } from "../npc/sight";
 import type { Net } from "../net";
-import { F, FX_NPCS, MODES, NPC_ENTRIES, NPC_HEAD_LEN, NPC_KIND, wireToYaw, yawToWire, type WireLook, type WireState } from "../net/protocol";
+import {
+  F,
+  FX_CROWD,
+  FX_NPCS,
+  MODES,
+  NPC_ENTRIES,
+  NPC_ENTRIES_MAX,
+  NPC_HEAD_LEN,
+  NPC_KIND,
+  wireToYaw,
+  yawToWire,
+  type WireLook,
+  type WireState,
+} from "../net/protocol";
 import { RemotePlayer, sampleFrom } from "../net/remotes";
 import type { SimState } from "../sim";
 import type { World } from "../types";
@@ -38,21 +61,50 @@ const FIGHT_R = 30;
 const POLICE_R = 60;
 const MOOSE_R = 140;
 const CEDE_R = 90;
+/** metres: vans I send; the keeper's crowd area; walkers are sent only this near a player who cedes to me */
+const VAN_R = 140;
+const CROWD_R = 70;
+const CROWD_SEE = 90;
+/** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
+const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
 const LINGER_S = 8;
-/** seconds between resending a look; looks per message (an "l" must stay under MAX_MSG_BYTES) */
+/** seconds between resending a look; looks per message (an "l" must stay under MAX_MSG_BYTES, or NPC_MSG_MAX) */
 const LOOK_EVERY_S = 3;
 const LOOKS_PER_MSG = 2;
+const LOOKS_PER_CROWD_MSG = 6;
 /** seconds without a pose before an unseen copy goes, before a copy in view goes, and before an owned slot is forgotten */
 const STALE_S = 1.5;
 const VIEW_S = 5;
 const GONE_S = 30;
+/** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
+const VAN_VIEW_S = 300;
+const TAKEN_S = 3;
+/**
+ * seconds a walker I took over is sent as a person (its copy may appear in view, where the owner's just went), and
+ * how long the owner keeps theirs after handing it over, until my copy of it is on their screen
+ */
+const FRESH_S = 2;
+const HAND_S = 0.8;
+/**
+ * metres: walking up to a copy of another player's walker, facing it, makes it mine (to talk to, invite, bump into).
+ * It covers the talk reach (src/npc nearestTalkable: 2.6 m plus the body, facing 0.2), so a talk never lands on a copy.
+ */
+const MEET_R = 3.4;
+const MEET_FACING = 0.1;
+/** seconds a walker I handed over, or took, cannot be walked up to and taken (two players beside it would trade it) */
+const MEET_COOL_S = 15;
+/** metres: a take entry names a walker at most this far from where its owner has it */
+const TAKE_R = 6;
+/** metres from the camera beyond which a new walker copy may appear in view */
+const POP_R = 60;
 /** copies of people drawn at once */
-const MIRROR_CAP = 48;
+const MIRROR_CAP = 64;
 /** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
 const WALK = MODES.indexOf("walk");
 const PLACEHOLDER: WireLook = [0x888888, 0x333333, 0x888888, 0x888888, 0x888888, 0, 0];
+const VAN_WHITE = new THREE.Color("#f4f6f8");
 
 interface Owned {
   slot: number;
@@ -67,6 +119,8 @@ interface Owned {
   idle: number;
   kind: number;
   look: Look | null;
+  /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
+  held: number;
 }
 
 interface Pick {
@@ -74,12 +128,34 @@ interface Pick {
   look: Look | null;
   kind: number;
   d: number;
+  /** van state, officer still riding: what the entry's flags need besides the body */
+  code: number;
 }
 
 interface Copy {
   r: RemotePlayer;
   /** seconds since its last pose */
   age: number;
+  kind: number;
+  owner: number;
+  slot: number;
+  /** a walker copy stands in the crowd as this body, so my punches, snowballs and car find it */
+  proxy: Body | null;
+}
+
+interface VanCopy {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** last pose: position, heading, speed (m/s) and server time (ms) */
+  sx: number;
+  sz: number;
+  syaw: number;
+  sv: number;
+  st: number;
+  age: number;
+  fresh: boolean;
 }
 
 export interface ShareDeps {
@@ -101,24 +177,41 @@ export class NpcShare {
   private heard = new Map<number, number>();
   /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
+  /** x, z of each higher-id sharer heard lately and outdoors near me: the players I show my crowd to */
+  private takers: number[] = [];
   private keepT = 0;
   private self = 0;
   private wasOn = false;
   private mooseN = 0;
   private copies = new Map<number, Copy>();
+  private vans = new Map<number, VanCopy>();
+  /** owner-slot keys of walkers I took over, and when: the owner's last poses of them are still on the way */
+  private taken = new Map<number, number>();
+  /** take entries for the next message */
+  private takes: number[][] = [];
+  /** walkers I hand over shortly, and when */
+  private handing = new Map<Body, number>();
+  /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
+  private cool = new Map<number, number>();
   private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private pm = new THREE.Matrix4();
   private time = 0;
+  /** I am inside: copies are not drawn, and none stands in the crowd */
+  private hidden = false;
+  /** the player whose message is being read */
+  private lastFrom = 0;
   /** what was sent and drawn, for tests */
-  readonly stats = { sent: 0, entries: 0, heard: 0, copies: 0, moose: 0 };
+  readonly stats = { sent: 0, entries: 0, heard: 0, copies: 0, moose: 0, walkers: 0, vans: 0, took: 0, given: 0, adopted: 0 };
 
   constructor(private d: ShareDeps) {
     this.root.name = "npc-copies";
     this.root.add(this.batch.group);
     d.scene.add(this.root);
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
+    d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
+    d.npcs.extras.push(this.pushProxies);
   }
 
   /** the server and this client both relay NPC poses */
@@ -127,23 +220,38 @@ export class NpcShare {
     return n.client.isOnline && !n.client.watch && (n.serverFx & FX_NPCS) !== 0;
   }
 
+  /** the server also takes the crowd, the vans and the bigger messages */
+  get crowdOn(): boolean {
+    return this.on && (this.d.net.serverFx & FX_CROWD) !== 0;
+  }
+
   /** a lower-id sharer is within CEDE_R of (x, z), so it keeps the animals there */
   ceded(x: number, z: number): boolean {
-    const k = this.keepers;
-    for (let i = 0; i < k.length; i += 2) if (Math.hypot(k[i] - x, k[i + 1] - z) < CEDE_R) return true;
-    return false;
+    return near(this.keepers, x, z, CEDE_R);
+  }
+
+  /** a lower-id sharer is within CROWD_R of (x, z), so the walkers there are theirs */
+  crowdCeded(x: number, z: number): boolean {
+    return this.crowdOn && near(this.keepers, x, z, CROWD_R);
   }
 
   private findKeepers(): void {
     this.keepers.length = 0;
+    this.takers.length = 0;
     if (!this.on) return;
     const self = this.d.net.selfId;
     const now = performance.now();
+    const me = this.d.getState().player;
     for (const [id, t] of this.heard) {
-      if (id >= self || now - t > HEARD_MS) continue;
+      if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
+      if (!s || s.interior) continue;
+      if (id > self) {
+        if (Math.hypot(s.x - me.x, s.z - me.z) < CROWD_R + CROWD_SEE) this.takers.push(s.x, s.z);
+        continue;
+      }
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
-      if (s && !s.interior && (s.mode === "walk" || s.mode === "ski" || s.mode === "drive" || s.mode === "crashed")) this.keepers.push(s.x, s.z);
+      if (id < self && keeps(s.mode)) this.keepers.push(s.x, s.z);
     }
   }
 
@@ -151,7 +259,12 @@ export class NpcShare {
   private reset(): void {
     this.heard.clear();
     this.owned.clear();
+    this.taken.clear();
+    this.takes.length = 0;
+    this.handing.clear();
+    this.cool.clear();
     this.keepers.length = 0;
+    this.takers.length = 0;
     this.clear();
   }
 
@@ -169,14 +282,17 @@ export class NpcShare {
       this.reset();
     }
     if (!this.on) {
-      if (this.copies.size || this.mooseN) this.clear();
+      if (this.copies.size || this.mooseN || this.vans.size) this.clear();
       this.keepers.length = 0;
+      this.takers.length = 0;
       return;
     }
     this.keepT += dt;
     if (this.keepT >= SEND_S) {
       this.keepT = 0;
       this.findKeepers();
+      for (const [k, t] of this.cool) if (this.time - t > MEET_COOL_S) this.cool.delete(k);
+      for (const [k, t] of this.taken) if (this.time - t > TAKEN_S) this.taken.delete(k);
     }
     this.sendT += dt;
     this.beatT += dt;
@@ -184,17 +300,26 @@ export class NpcShare {
       o.t += dt;
       o.lookT += dt;
       o.idle += dt;
+      if (o.held >= 0) o.held += dt;
+    }
+    for (const [b, t] of this.handing) {
+      if (this.time - t < HAND_S) continue;
+      this.handing.delete(b);
+      if ((b as Ped).active && !b.fight && !(b as Ped).soc) this.d.npcs.walkers.handOff(b as Ped);
     }
     if (playing && this.sendT >= SEND_S) {
       this.sendT = 0;
       this.sendOwned();
     }
+    this.hidden = hidden;
     this.drawCopies(dt, hidden);
+    this.drawVans(dt, hidden);
   }
 
-  private pick(b: Body, look: Look | null, kind: number, d: number, linger = false): void {
+  private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0): void {
+    if (this.handing.has(b)) return;
     for (const p of this.picks) if (p.b === b) return;
-    this.picks.push({ b, look, kind, d });
+    this.picks.push({ b, look, kind, d, code });
     const o = this.owned.get(b);
     if (o && !linger) {
       o.idle = 0;
@@ -206,6 +331,7 @@ export class NpcShare {
     const s = this.d.getState();
     const px = s.player.x,
       pz = s.player.z;
+    const crowd = this.crowdOn;
     this.picks.length = 0;
     if (!s.interior) {
       for (const b of this.d.npcs.collisionBodies) {
@@ -215,44 +341,70 @@ export class NpcShare {
         const d = Math.hypot(b.x - px, b.z - pz);
         if (d < FIGHT_R) this.pick(b, look, NPC_KIND.person, d);
       }
-      this.d.npcs.police.pursuers((b, look) => {
-        const d = Math.hypot(b.x - px, b.z - pz);
-        if (d < POLICE_R) this.pick(b, look, NPC_KIND.officer, d);
-      });
+      this.d.npcs.police.shared(
+        (v, state) => {
+          const d = Math.hypot(v.x - px, v.z - pz);
+          if (crowd && d < VAN_R) this.pick(v, null, NPC_KIND.van, 100 + d, false, state);
+        },
+        (b, look, busy) => {
+          const d = Math.hypot(b.x - px, b.z - pz);
+          // without the vans, an officer walking to or from one would only puzzle the others
+          if (d < POLICE_R && (busy || crowd)) this.pick(b, look, NPC_KIND.officer, busy ? d : 500 + d);
+        },
+      );
       for (const m of this.d.npcs.moose.list) {
         if (!m.active) continue;
         const d = Math.hypot(m.x - px, m.z - pz);
         // a moose busy with me jumps the queue; an idle one only when I keep its area
         if (d < MOOSE_R && (mooseEngaged(m) || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
       }
+      // walkers I took over stay mine while near me: a person at first (its copy replaces the owner's in view)
+      for (const [b, o] of this.owned) {
+        if (o.held < 0 || b.fight) continue;
+        const d = Math.hypot(b.x - px, b.z - pz);
+        if ((b as Ped).active && d < POLICE_R) this.pick(b, o.look, o.held < FRESH_S ? NPC_KIND.person : NPC_KIND.walker, 1500 + d, true);
+        else o.held = -1;
+      }
+      if (crowd && this.takers.length && keeps(s.player.mode)) this.pickWalkers(px, pz);
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
-        if (o.idle > LINGER_S || o.kind === NPC_KIND.moose || (b as { active?: boolean }).active === false) continue;
+        if (o.idle > LINGER_S || o.kind === NPC_KIND.moose || o.kind === NPC_KIND.van || (b as { active?: boolean }).active === false) continue;
+        // a walker that left my crowd area becomes the receiver's own when I stop sending it
+        if (o.kind === NPC_KIND.walker) continue;
         // an officer back in the van rides along with it: not a walker to draw
         const mode = (b as { mode?: unknown }).mode;
         if (o.kind === NPC_KIND.officer && (mode === "ride" || mode === "board")) continue;
         const d = Math.hypot(b.x - px, b.z - pz);
         if (d < POLICE_R) this.pick(b, o.look, o.kind, d + 2000, true);
       }
-      if (this.picks.length > NPC_ENTRIES) this.picks.sort((a, b) => a.d - b.d);
     }
-    const n = Math.min(NPC_ENTRIES, this.picks.length);
+    const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
+    // takes go first; more than fit wait for the next message
+    const took = Math.min(max, this.takes.length);
+    const cap = max - took;
+    if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
+    const n = Math.min(cap, this.picks.length);
     for (const [b, o] of this.owned) {
       o.seen = false;
       if (o.t > GONE_S) this.owned.delete(b);
     }
     const msg: unknown[] = ["l"];
+    for (let i = 0; i < took; i++) msg.push(this.takes[i]);
+    this.takes.splice(0, took);
+    if (this.takes.length) this.sendT = SEND_S;
     let looks = 0;
+    const maxLooks = crowd ? LOOKS_PER_CROWD_MSG : LOOKS_PER_MSG;
     for (let i = 0; i < n; i++) {
       const p = this.picks[i];
       let o = this.owned.get(p.b);
       if (!o) {
-        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look };
+        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, held: -1 };
         this.owned.set(p.b, o);
       }
+      o.kind = p.kind;
       const e = this.entry(p, o);
-      if (p.look && o.lookT >= LOOK_EVERY_S && looks < LOOKS_PER_MSG) {
+      if (p.look && o.lookT >= LOOK_EVERY_S && looks < maxLooks) {
         lookToWire(p.look, e);
         o.lookT = 0;
         looks++;
@@ -262,15 +414,35 @@ export class NpcShare {
       o.t = 0;
       o.seen = true;
       msg.push(e);
+      if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
     // one that drops out of the message may be new to a receiver when it comes back: send its look again then
-    for (const o of this.owned.values()) if (!o.seen) o.lookT = Infinity;
-    if (n === 0 && this.beatT < BEAT_S) return;
+    // (a walker sent every other message keeps its look: its copy lives through the gap)
+    for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
+    if (n + took === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;
-      this.stats.entries += n;
+      this.stats.entries += n + took;
     }
+  }
+
+  /** my walkers inside my crowd area, nearest a player who cedes it to me first, each at most every CROWD_S */
+  private pickWalkers(px: number, pz: number): void {
+    const t = this.takers;
+    this.d.npcs.walkers.shareable((p) => {
+      if (Math.hypot(p.x - px, p.z - pz) > CROWD_R || this.crowdCeded(p.x, p.z)) return;
+      let d = Infinity;
+      for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - p.x, t[i + 1] - p.z));
+      if (d > CROWD_SEE) return;
+      const o = this.owned.get(p);
+      if (o && o.t < CROWD_S - 0.05) {
+        o.idle = 0;
+        return;
+      }
+      // one following the player is theirs: shown, never taken over
+      this.pick(p, p.look, p.soc ? NPC_KIND.person : NPC_KIND.walker, 3000 + d);
+    });
   }
 
   private freeSlot(): number {
@@ -295,6 +467,10 @@ export class NpcShare {
       const flags = code | (m.calf ? 16 : 0) | ((m.antlers & 3) << 5) | (Math.round(Math.max(0.5, Math.min(1.5, m.scale)) * 100) << 8);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, cm(Math.max(0, m.v)), flags];
     }
+    if (p.kind === NPC_KIND.van) {
+      const v = (b as { v?: number }).v ?? 0;
+      return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, v))), p.code];
+    }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
     return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(sp)), fightFlags(b.fight) | F.grounded];
   }
@@ -311,7 +487,8 @@ export class NpcShare {
       const e = m[i];
       if (!Array.isArray(e) || e.length < NPC_HEAD_LEN || !e.every((v) => typeof v === "number" && Number.isFinite(v))) continue;
       const key = id * 256 + (e[0] & 255);
-      if (e[1] === NPC_KIND.moose) {
+      const kind = e[1];
+      if (kind === NPC_KIND.moose) {
         const f = e[7];
         this.d.npcs.moose.mirror(
           key,
@@ -327,21 +504,123 @@ export class NpcShare {
         );
         continue;
       }
+      if (kind === NPC_KIND.van) {
+        this.vanPose(key, e, ms);
+        continue;
+      }
+      if (kind === NPC_KIND.take) {
+        this.lastFrom = id;
+        this.onTake(e);
+        continue;
+      }
+      const tk = this.taken.get(key);
+      if (tk !== undefined) {
+        if (this.time - tk < TAKEN_S) continue;
+        this.taken.delete(key);
+      }
       let c = this.copies.get(key);
       const look = lookFromWire(e, NPC_HEAD_LEN);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
+        // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
+        if (
+          kind === NPC_KIND.walker &&
+          !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
+          Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
+        )
+          continue;
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0 };
+        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
       c.age = 0;
+      c.kind = kind;
       const ws: WireState = [e[2], e[3], e[4], e[5], WALK, e[6], 0, e[7], 0, 0, 0, ""];
       c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
+  }
+
+  /** a take entry [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]: a player took over that walker */
+  private onTake(e: number[]): void {
+    const owner = e[7],
+      slot = e[0] & 255;
+    if (owner === this.d.net.selfId) {
+      for (const [b, o] of this.owned) {
+        if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
+        // mine is in a fight with me or following me: that one stays mine (the taker's copy is a rare double);
+        // and only the walker where the taker has it, so nobody can make my crowd vanish by naming slots
+        if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
+        this.owned.delete(b);
+        this.handing.set(b, this.time);
+        this.cool.set(this.lastFrom * 256 + (e[6] & 255), this.time);
+        this.stats.given++;
+        return;
+      }
+      return;
+    }
+    // a third player: the taker's own pose of it arrives in the same message
+    const key = owner * 256 + slot;
+    const c = this.copies.get(key);
+    if (c) this.dropCopy(key, c);
+    this.taken.set(key, this.time);
+  }
+
+  private vanPose(key: number, e: number[], ms: number): void {
+    let v = this.vans.get(key);
+    const x = e[2] / 100,
+      z = e[4] / 100,
+      yaw = wireToYaw(e[5]);
+    if (!v) {
+      // like any vehicle, it turns up out of sight or far off
+      if (!unseen(this.sight, x, e[3] / 100, z) && Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) < POP_R) return;
+      v = { x, y: e[3] / 100, z, yaw, sx: x, sz: z, syaw: yaw, sv: 0, st: ms, age: 0, fresh: true };
+      this.vans.set(key, v);
+    }
+    v.sx = x;
+    v.sz = z;
+    v.syaw = yaw;
+    v.sv = e[6] / 100;
+    v.st = ms;
+    v.age = 0;
+  }
+
+  private drawVans(dt: number, hidden: boolean): void {
+    const now = this.d.net.remotes.serverNow();
+    const w = this.d.world;
+    let n = 0;
+    for (const [key, v] of this.vans) {
+      v.age += dt;
+      if (v.age > VAN_VIEW_S || (v.age > STALE_S && unseen(this.sight, v.x, v.y, v.z))) {
+        this.vans.delete(key);
+        continue;
+      }
+      // where the last pose says it is now (it drives on along its heading for a moment), eased into
+      const ahead = Math.max(0, Math.min(1.5, (now - v.st) / 1000)) * v.sv;
+      const tx = v.sx - Math.sin(v.syaw) * ahead,
+        tz = v.sz - Math.cos(v.syaw) * ahead;
+      const k = v.fresh ? 1 : Math.min(1, dt * 6);
+      v.fresh = false;
+      v.x += (tx - v.x) * k;
+      v.z += (tz - v.z) * k;
+      v.yaw += angDiff(v.yaw, v.syaw) * k;
+      const fx = -Math.sin(v.yaw) * 2.5,
+        fz = -Math.cos(v.yaw) * 2.5;
+      const fy = w.heightAt(v.x + fx, v.z + fz),
+        by = w.heightAt(v.x - fx, v.z - fz);
+      v.y = (fy + by) / 2;
+      n++;
+      if (!hidden && dt > 0) this.d.npcs.drawVan(v.x, v.y, v.z, v.yaw, Math.atan2(fy - by, 5), VAN_WHITE);
+    }
+    this.stats.vans = n;
+  }
+
+  /** an officer whose stream stopped beside a van got in */
+  private byVan(x: number, z: number): boolean {
+    for (const v of this.vans.values()) if (Math.hypot(v.x - x, v.z - z) < 4) return true;
+    return false;
   }
 
   private drawCopies(dt: number, hidden: boolean): void {
@@ -350,9 +629,32 @@ export class NpcShare {
     for (const [key, c] of this.copies) {
       c.age += dt;
       const s = c.r.cur;
-      if (c.age > VIEW_S || (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z)))) {
-        c.r.dispose();
-        this.copies.delete(key);
+      if (
+        c.kind === NPC_KIND.walker &&
+        c.age > STALE_S &&
+        this.crowdOn &&
+        s &&
+        !hidden &&
+        !unseen(this.sight, s.x, s.y, s.z) &&
+        this.near(s.x, s.z, POLICE_R)
+      ) {
+        // its owner stopped sending it, here in my view: it walks on as mine
+        if (this.takeOver(c)) {
+          this.stats.adopted++;
+          continue;
+        }
+      }
+      // walking up to another player's walker, facing it, makes it mine: talking, inviting and bumping then work on it
+      if (c.kind === NPC_KIND.walker && s && !hidden && this.meets(s.x, s.z)) {
+        const t = this.cool.get(key);
+        if ((t === undefined || this.time - t > MEET_COOL_S) && this.takeOver(c)) continue;
+      }
+      if (
+        c.age > VIEW_S ||
+        (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
+        (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z))
+      ) {
+        this.dropCopy(key, c);
         continue;
       }
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
@@ -364,6 +666,87 @@ export class NpcShare {
     this.stats.moose = this.mooseN;
   }
 
+  private meets(x: number, z: number): boolean {
+    const p = this.d.getState().player;
+    if (p.mode !== "walk") return false;
+    const dx = x - p.x,
+      dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    return d < MEET_R && (d < 0.8 || (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > MEET_FACING);
+  }
+
+  private near(x: number, z: number, r: number): boolean {
+    const p = this.d.getState().player;
+    return Math.hypot(x - p.x, z - p.z) < r;
+  }
+
+  private dropCopy(key: number, c: Copy): void {
+    c.r.dispose();
+    this.copies.delete(key);
+  }
+
+  /** each walker copy stands in the crowd as a body (src/npc pushes these into its list every frame) */
+  private readonly pushProxies = (ctx: { bodies: Body[] }): void => {
+    if (!this.copies.size || this.hidden) return;
+    for (const c of this.copies.values()) {
+      const s = c.r.cur;
+      if (c.kind !== NPC_KIND.walker || !s) continue;
+      const p = (c.proxy ??= this.makeProxy(c));
+      p.x = s.x;
+      p.y = s.y;
+      p.z = s.z;
+      p.yaw = s.yaw;
+      p.h = 1.95 * (c.r.look.scale ?? 1);
+      // nobody fights a copy here: a blow takes it over (react) instead
+      p.fight = null;
+      ctx.bodies.push(p);
+    }
+  };
+
+  private makeProxy(c: Copy): Body {
+    return {
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      r: 0.35,
+      h: 1.9,
+      role: "tourist",
+      kind: "person",
+      fight: null,
+      react: {
+        strike: (dmg, fx, fz, weapon) => {
+          const p = this.takeOver(c);
+          // a snowball (a tiny blow) only makes them stagger, as it would one of mine
+          if (p && dmg < 0.2) this.d.npcs.bump(p, fx * 0.9, fz * 0.9);
+          else if (p) this.d.npcs.hitBody(p, fx, fz, { range: 1, dmg, push: weapon ? 1.6 : 1 + dmg * 0.4, burst: "" });
+        },
+        launch: (vx, vy, vz) => {
+          const p = this.takeOver(c);
+          return !!p && this.d.npcs.launch(p, vx, vy, vz, 4);
+        },
+      },
+    };
+  }
+
+  /** I hit, ran over or walked up to a copy of another player's walker (or its stream stopped in my view): it becomes my walker and I tell them */
+  private takeOver(c: Copy): Body | null {
+    const key = c.owner * 256 + c.slot;
+    const s = c.r.cur;
+    if (this.copies.get(key) !== c || !s || !this.crowdOn) return null;
+    const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
+    if (!p) return null;
+    const slot = this.freeSlot();
+    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, held: 0 });
+    this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
+    this.dropCopy(key, c);
+    this.taken.set(key, this.time);
+    // the swap shows on the other screens with the next message: send it now
+    this.sendT = SEND_S;
+    this.stats.took++;
+    return p;
+  }
+
   private readonly ageMoose = (key: number, m: Moose, age: number): void => {
     if (age > VIEW_S || (age > STALE_S && unseen(this.sight, m.x, m.y, m.z))) this.d.npcs.moose.unmirror(key);
     else this.mooseN++;
@@ -372,11 +755,21 @@ export class NpcShare {
   private clear(): void {
     for (const c of this.copies.values()) c.r.dispose();
     this.copies.clear();
+    this.vans.clear();
     const keys: number[] = [];
     this.d.npcs.moose.eachMirror((key) => keys.push(key));
     for (const k of keys) this.d.npcs.moose.unmirror(k);
-    this.mooseN = this.stats.moose = this.stats.copies = 0;
+    this.mooseN = this.stats.moose = this.stats.copies = this.stats.vans = 0;
   }
 }
 
 const cm = (m: number): number => Math.round(m * 100);
+const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** modes in which a player spawns the crowd and the animals around them */
+const keeps = (mode: string): boolean => mode === "walk" || mode === "ski" || mode === "drive" || mode === "crashed";
+
+function near(pts: readonly number[], x: number, z: number, r: number): boolean {
+  for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - x, pts[i + 1] - z) < r) return true;
+  return false;
+}

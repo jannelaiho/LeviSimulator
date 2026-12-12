@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -30,14 +30,25 @@ const head = (slot = 1) => [slot, 0, 1000, 200, -3000, 100, 150, 0];
 // the room's check
 check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a heartbeat");
 check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
-check(m.validNpcEntries(["l", head(), head(2), head(3), head(4), head(5)], 1, near) === null, "more than NPC_ENTRIES entries are refused");
+check(
+  m.validNpcEntries(["l", ...Array.from({ length: m.NPC_ENTRIES_MAX }, (_, i) => head(i))], 1, near)?.length === m.NPC_ENTRIES_MAX,
+  "NPC_ENTRIES_MAX entries pass (a server with FX_CROWD)",
+);
+check(
+  m.validNpcEntries(["l", ...Array.from({ length: m.NPC_ENTRIES_MAX + 1 }, (_, i) => head(i))], 1, near) === null,
+  "more than NPC_ENTRIES_MAX entries are refused",
+);
+for (const k of ["van", "walker", "take"])
+  check(m.validNpcEntries(["l", [1, m.NPC_KIND[k], 0, 0, 0, 0, 0, 0]], 1, near)?.[0][1] === m.NPC_KIND[k], `a ${k} entry keeps its kind`);
+const take = m.validNpcEntries(["l", [7, m.NPC_KIND.take, 100, 0, 100, 10, 200, 123456]], 1, near)[0];
+check(take[6] === 200 && take[7] === 123456, "a take entry keeps the new slot and the owner id");
 check(m.validNpcEntries(["l", [1, 0, 1, 2, 3]], 1, near) === null, "a short entry is refused");
 check(m.validNpcEntries(["l", [...head(), 1, 2]], 1, near) === null, "a look of the wrong length is refused");
 check(m.validNpcEntries(["l", [...head().slice(0, 7), "x"]], 1, near) === null, "a string is refused");
 check(m.validNpcEntries(["l", [...head().slice(0, 7), Infinity]], 1, near) === null, "a non-finite number is refused");
 check(m.validNpcEntries(["l", "nope"], 1, near) === null, "a non-array entry is refused");
 const cl = m.validNpcEntries(["l", [999, 9, 1e9, 0, 0, 5000, 99999, -5]], 1, near)[0];
-check(cl[0] === 255 && cl[1] === 2 && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0, "head fields are clamped to their ranges");
+check(cl[0] === 255 && cl[1] === 5 && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0, "head fields are clamped to their ranges");
 const far = m.validNpcEntries(["l", head(1), [2, 0, 900000, 0, 0, 0, 0, 0]], 1, (x) => x < 100000);
 check(far.length === 1 && far[0][0] === 1, "entries away from the sender are dropped");
 
@@ -105,6 +116,13 @@ const worst = JSON.stringify([
   Array(m.NPC_HEAD_LEN).fill(-10000000),
 ]);
 check(worst.length <= m.MAX_MSG_BYTES, `a full message fits MAX_MSG_BYTES (${worst.length} <= ${m.MAX_MSG_BYTES}); real looks ~${longest} chars`);
+// with FX_CROWD: NPC_ENTRIES_MAX entries, six of them with looks (share.ts LOOKS_PER_CROWD_MSG), widest legal values
+const crowd = JSON.stringify([
+  "l",
+  ...Array.from({ length: 6 }, () => [...Array(m.NPC_HEAD_LEN).fill(-10000000), ...Array(m.NPC_LOOK_LEN).fill(16777215)]),
+  ...Array.from({ length: m.NPC_ENTRIES_MAX - 6 }, () => Array(m.NPC_HEAD_LEN).fill(-10000000)),
+]);
+check(crowd.length <= m.NPC_MSG_MAX, `a full crowd message fits NPC_MSG_MAX (${crowd.length} <= ${m.NPC_MSG_MAX})`);
 
 // fight flags
 check(m.fightFlags(null) === 0, "no fight, no flags");

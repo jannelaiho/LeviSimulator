@@ -85,6 +85,10 @@ export class NpcSystem {
   readonly puffs: SnowPuffs;
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
+  /** the village walkers (src/npcshare) */
+  get walkers(): Pedestrians {
+    return this.peds;
+  }
   get sitters(): Pedestrians["sit"] {
     return this.peds.sit;
   }
@@ -397,6 +401,11 @@ export class NpcSystem {
       if (miss) this.burst(r.burst, r.x, this.ctx.py + 1.4, r.z, false);
     }
     return r;
+  }
+
+  /** a police van drawn for the next frame only, with its beacons (src/npcshare) */
+  drawVan(x: number, y: number, z: number, yaw: number, pitch: number, color: THREE.Color): void {
+    this.vehicles.drawExtra(6, x, y, z, yaw, pitch, color);
   }
 
   hitBody(b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {

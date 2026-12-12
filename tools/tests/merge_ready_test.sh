@@ -28,7 +28,7 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg verdict "$VERDICT" --arg sha "$REVIEWED" --arg prefix "${PREFIX-Verdict: }" \
       '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings\nIndependent agent review: a separate agent",author_association:"OWNER"},
-         {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict + "\nIndependent agent review: a separate agent"),author_association:"OWNER"},
+         {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict + (if env.ATTEST == "0" then "" else "\nIndependent agent review: a separate agent" end)),author_association:"OWNER"},
          {state:"COMMENTED",commit_id:"head",body:"Verdict: no blocking findings",author_association:"NONE"}]]' ;;
   'api --paginate --slurp repos/upstream/project/issues/42/comments?per_page=100')
     jq -n --arg record "$RECORD" --arg who "${RECORD_BY:-OWNER}" --arg older "$OLDER" \
@@ -92,4 +92,6 @@ FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--review
 BODY='no link' FILE=game/a.ts OLDER= RECORD='' VERDICT='blocking findings' expect 2 'links no issue'
 grep -Fq 'no passing test:pr record' "$tmp/output"
 grep -Fq 'verdict is blocking findings' "$tmp/output"
+# A clean review without the independence attestation is refused with its own message.
+ATTEST=0 expect 2 'lacks the line "Independent agent review'
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'

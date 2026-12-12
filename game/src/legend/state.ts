@@ -96,7 +96,11 @@ export function openStepFor(s: SimState, questId: string): { arc: Arc; step: num
   return null;
 }
 
-const finaleArc = (questId: string): Arc | null => ARCS.find((a) => a.steps[ARC_STEPS - 1].quests.includes(questId)) ?? null;
+/** A plain loop: the quest system asks about finales every frame for the givers' markers. */
+function finaleArc(questId: string): Arc | null {
+  for (const arc of ARCS) if (arc.steps[ARC_STEPS - 1].quests.includes(questId)) return arc;
+  return null;
+}
 
 /** Whether a finale quest is offered: its arc's earlier steps are done and the player is a Regular. A finale stays open once played. */
 export function finaleOpen(s: SimState, questId: string): boolean {

@@ -69,8 +69,8 @@ export interface QuestStory {
   hello(s: SimState, giver: GiverId): string | null;
   /** a short tag for a quest's entry on the giver's wheel */
   tag(s: SimState, def: QuestDef): string | null;
-  /** called once a quest is finished and paid */
-  done(s: SimState, def: QuestDef): void;
+  /** called once a quest is finished, before it is paid; returns a few words for the quest-complete toast */
+  done(s: SimState, def: QuestDef): string;
 }
 
 interface GiverSpot {
@@ -577,7 +577,8 @@ export class QuestSystem {
     s.stats.fun += fun;
     q.total++;
     q.done[def.id] = day(s);
-    this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun`, "good");
+    const story = this.story?.done(s, def) ?? "";
+    this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun${story}`, "good");
     audio.play("jingle", null, { bus: "ui", gain: 0.7 });
     this.tracker.flash();
     const solo = QUESTS.filter((d) => !d.coop && !d.story);
@@ -590,7 +591,6 @@ export class QuestSystem {
       s.stats.fun += 50;
       this.o.toast(`★ Honorary Sirkka local: you've helped every single person in the village. +50 fun`, "good");
     }
-    this.story?.done(s, def);
   }
 
   private complete(s: SimState, r: QuestRun, def: QuestDef): void {
@@ -681,6 +681,7 @@ export class QuestSystem {
     for (const def of QUESTS) {
       if (def.giver !== id) continue;
       if (def.coop) {
+        if (def.story && !this.story?.open(s, def)) continue;
         if (mine?.qid === def.id)
           entries.push({ id: `leave:${def.id}`, label: "Leave the co-op", full: `Leave co-op: ${def.title}`, sub: shortLabel(def.title) });
         else if (!this.coop.joinable(id).some((g) => g.qid === def.id))
@@ -701,8 +702,8 @@ export class QuestSystem {
       }
     }
     entries.push({ id: "bye", label: "Bye!" });
-    const hello = this.story?.hello(s, id) ?? gv.hello[Math.floor(Math.random() * gv.hello.length)];
     const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
+    const hello = (offers && this.story?.hello(s, id)) || gv.hello[Math.floor(Math.random() * gv.hello.length)];
     this.o.choice.open({
       title: gv.label,
       key: `quests:${id}`,

@@ -89,9 +89,9 @@ const awardNight: QuestDef = {
       c.toast("The tasting begins. Stay on your feet and near the bar until the judges have voted.", "info");
       return;
     }
-    if (c.blackout) {
+    if (c.blackout || c.crashed) {
       r.t = TASTING_S;
-      c.toast("You blacked out mid-tasting. The judges pretend not to notice and start the round again.", "bad");
+      c.toast("You went down mid-tasting. The judges pretend not to notice and start the round again.", "bad");
       return;
     }
     if (!there) {

@@ -52,15 +52,17 @@ export default defineFeature(
         }
       };
 
-      const finished = (s: SimState, def: QuestDef): void => {
+      /** Advances the arc this quest belongs to; the words go on the quest-complete toast, so no new toast is added. */
+      const finished = (s: SimState, def: QuestDef): string => {
         const a = advance(s, def.id);
-        if (!a) return;
+        if (!a) return "";
         const name = GIVERS[a.arc.giver].name;
+        let words: string;
         if (a.step >= ARC_STEPS) {
           grantFavours(s);
-          ctx.toast(`★ ${name}'s story is done. Favour: ${favourText(a.arc)}`, "good");
-        } else ctx.toast(`★ ${name}'s story ${a.step}/${ARC_STEPS} · standing ${a.standing}`, "good");
-        if (a.after.id !== a.before.id) ctx.toast(`★ Your holiday title is now ${a.after.name}.`, "good");
+          words = ` ★ ${name}'s story is done. Favour: ${favourText(a.arc)}`;
+        } else words = ` ★ ${name}'s story ${a.step}/${ARC_STEPS}.`;
+        return a.after.id !== a.before.id ? `${words} You're now a ${a.after.name}.` : words;
       };
 
       quests.story = {
@@ -86,7 +88,7 @@ export default defineFeature(
         /** runs the arc bookkeeping as if this quest had just been finished */
         finish: (id: string) => {
           const def = QUEST_BY_ID.get(id);
-          if (def) finished(ctx.state(), def);
+          return def ? finished(ctx.state(), def) : "";
         },
       });
       ctx.onDispose(() => {

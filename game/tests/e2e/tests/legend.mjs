@@ -13,7 +13,6 @@ try {
   if (!(await P.evaluate(() => !!window.__levi.legend))) await skipFlagOff(browser, "local_legend");
 
   const prompt = () => P.evaluate(() => (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "));
-  const info = () => P.evaluate(() => window.__levi.choice.info);
   const toJonna = async () => {
     const g = await P.evaluate(() => window.__leviQuests.giverAt("bartender"));
     await P.evaluate((g) => {
@@ -44,11 +43,34 @@ try {
   check(hh >= 0 && first.subs[hh].startsWith("★ Jonna's story 1/3"), `its entry is tagged as step 1: "${first?.subs[hh]}"`);
   check(/Golden Lonkero/.test(await prompt()), `Jonna's greeting is her arc line: "${await prompt()}"`);
   check(!first?.ids.includes("ask:award_night"), "Award night is not offered to a Day-tripper");
-  await closeWheel();
+  if (hh >= 0) {
+    await P.keyboard.press(`Digit${hh + 1}`);
+    await until(P, () => window.__levi.choice.info.ids.includes("take:happy_hour"), null, 3000);
+    await P.keyboard.press("Digit1");
+    await until(P, () => (window.__levi.state.quests?.active ?? []).some((r) => r.id === "happy_hour"), null, 3000);
+    // finish it through the quest's own tick at happy hour, so the real pay-out path advances the arc
+    await P.evaluate(() => {
+      const s = window.__levi.state;
+      s.time = Math.floor(s.time / 1440) * 1440 + 16 * 60;
+      s.quests.active.find((r) => r.id === "happy_hour").n = 5;
+    });
+    const paid = await until(P, () => !(window.__levi.state.quests?.active ?? []).some((r) => r.id === "happy_hour"), null, 5000);
+    check(!!paid, "Happy hour survivor completes");
+    const toast = await until(
+      P,
+      () => [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent).find((t) => /Quest complete: Happy hour/.test(t)),
+      null,
+      3000,
+    );
+    check(/★ Jonna's story 1\/3\./.test(toast ?? ""), `the quest-complete toast carries the story step: "${toast}"`);
+    check((await P.evaluate(() => window.__levi.legend.standing())) === 1, "finishing the quest gives standing 1");
+  }
+  if (await P.evaluate(() => window.__levi.choice.isOpen)) await closeWheel();
 
   await P.evaluate(() => {
-    for (const id of ["happy_hour", "contest", "butt_slide"]) window.__levi.legend.finish(id);
+    for (const id of ["contest", "butt_slide"]) window.__levi.legend.finish(id);
   });
+
   check((await P.evaluate(() => window.__levi.legend.standing())) === 3, "three steps give standing 3");
   check((await P.evaluate(() => window.__levi.legend.title().name)) === "Regular", "standing 3 makes a Regular");
 

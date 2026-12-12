@@ -17,3 +17,6 @@
 # Seen on main df47933 in a 4-core Linux cloud container (software WebGL), 2026-12-12.
 voice #827 software ^open mic: T unmutes it$
 voice #827 software ^speaking mark: shows on A.s name tag and holds through a 200 ms pause
+
+# Seen on main 82f19db in a 4-core Linux cloud container (software WebGL), 2026-12-12: the shot at the square never fires.
+hunt #850 software ^square: a shot with walkers 20-45 m away still brings the police \(0 shots: did not fire

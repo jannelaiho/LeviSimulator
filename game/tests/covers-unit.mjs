@@ -182,6 +182,14 @@ ok(
     ok(gone.has("world.ts") && !gone.has("mine.ts"), "a file gained only by merging main is not the branch's change");
     const own = mergedFromMain(old, changed, new Set(["world.ts"]), tmp);
     ok(!own.has("world.ts"), "an uncommitted edit to a merged-in file still counts");
+    // a merge of some other branch (not an ancestor of main) must not hide the branch's own files
+    g("checkout", "-q", "-b", "other", "topic~1");
+    put("mine.ts", "x"), put("other.ts", "o");
+    g("add", "."), g("commit", "-qm", "other");
+    g("checkout", "-q", "topic");
+    g("merge", "-q", "--no-edit", "other");
+    const kept = mergedFromMain(old, ["mine.ts", "other.ts"], new Set(), tmp);
+    ok(kept.size === 0, "a merge of a branch that is not main hides nothing");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

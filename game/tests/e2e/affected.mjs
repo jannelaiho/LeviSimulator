@@ -103,9 +103,21 @@ const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 // file main gained since looks changed (FULL for any merge of main).
 export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
   const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  // only a merge of main counts: any other merged branch (a pull of the task branch itself) already holds this branch's own work
+  const mains = lines(git(["for-each-ref", "--format=%(refname)", "refs/remotes/*/main", "refs/heads/main"]));
+  const isMain = (c) =>
+    mains.some((m) => {
+      try {
+        git(["merge-base", "--is-ancestor", c, m]);
+        return true;
+      } catch {
+        return false;
+      }
+    });
   const parents = lines(git(["log", "--merges", "--first-parent", "--format=%P", `${from}..HEAD`]))
     .map((l) => l.split(" ")[1])
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((p) => isMain(p));
   const same = (f, ref) => {
     try {
       return git(["rev-parse", `HEAD:${f}`]) === git(["rev-parse", `${ref}:${f}`]);

@@ -46,6 +46,15 @@ const TOPS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480533", "suntop", "Sunny Express top", "The south slopes"],
 ];
 
+// Tops of the best runs that no lift ends beside: the advanced and the longest pistes, at their first point, facing
+// down the line. Ids are appended only.
+const PISTE_TOPS: readonly (readonly [string, string, string, string])[] = [
+  ["piste23490796", "southpark", "South Park top", "Advanced run 9.2, down to the park"],
+  ["piste33513170", "slope13", "Slope 13 top", "The advanced run on the west side"],
+  ["piste23490817", "slope7b", "Slope 7B top", "A long, easy cruise on the east side"],
+  ["piste854933534", "slope8", "Slope 8 top", "The longest easy run of the south slopes"],
+];
+
 // The top section of Levi Black, the World Cup slalom slope; its first point is the start.
 const WORLD_CUP = "piste1222956566";
 
@@ -72,6 +81,13 @@ export function hotspotsOf(
     const top = pts[pts.length - 1],
       bottom = pts[0];
     add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - bottom[0], top[1] - bottom[1]));
+  }
+  for (const [piste, id, name, what] of PISTE_TOPS) {
+    const pts = f.pistes.find((p) => p.id === piste && !p.area)?.points;
+    if (!pts || pts.length < 2) continue;
+    const top = pts[0],
+      next = pts[Math.min(3, pts.length - 1)];
+    add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - next[0], top[1] - next[1]));
   }
   const fell = f.venues.find((v) => v.name === TUIKKU_NAME);
   if (fell) add("tuikku", fell.name, "The fell restaurant and its sun terrace", { x: fell.door[0], z: fell.door[1] });

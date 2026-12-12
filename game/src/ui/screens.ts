@@ -1,6 +1,5 @@
 /** Loading screen, title screen and help overlay. */
 import { EQUIP_ENABLED, ONEWHEEL_ENABLED } from "../flags";
-import { posterArt } from "./poster";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -46,17 +45,13 @@ export class TitleScreen {
     this.o = overlay(
       parent,
       "title show",
-      `<div class="poster sheet">
-       ${posterArt("poster-art")}
-       <div class="poster-text">
+      `<div class="title-menu">
        <h1>Levi <span>Simulator</span></h1>
        <p>Ski by day. Après-ski by afternoon. Regret by morning.</p>
        <div class="buttons">
          ${hasSave ? `<button class="btn primary" data-a="continue">Continue trip</button><button class="btn" data-a="new">New trip</button>` : `<button class="btn primary" data-a="new">Click to start</button>`}
        </div>
        <div class="title-slot"></div>
-       </div>
-       <div class="poster-foot"><span>Sirkka, Kittilä</span><span>Lapland</span></div>
        </div>
        <div class="fine">${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.</div>`,
     );

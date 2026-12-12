@@ -150,7 +150,7 @@ const CSS = `
 .so-line .t{overflow:hidden;text-overflow:ellipsis}
 .so-line .t em{font-style:normal;color:var(--muted)}
 .so-line .k{flex:none;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.so-line .k b{display:inline-block;min-width:16px;margin-right:4px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 13px/14px var(--f-display);text-align:center}
+.so-line .k b{display:inline-block;min-width:16px;margin-right:4px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 13px/14px var(--f-display);text-align:center}
 html.touch .so-line{gap:12px;padding:6px 8px 6px 10px}
 html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:6px}
 .ph-tg{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid rgba(28,36,24,.25)}

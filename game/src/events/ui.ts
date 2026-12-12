@@ -7,7 +7,7 @@ import { mmToClock, weekdayName, type Happening } from "./schedule";
 const CSS = `
 .ev-panel{position:absolute;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
 .ev-panel.show{display:block}
-.ev-panel h3{margin:0 0 8px;padding-top:2px;font:700 18px/1 var(--f-display);color:var(--paper)}
+.ev-panel h3{margin:0 0 8px;padding-top:2px;font:600 18px/1 var(--f-display);color:var(--paper)}
 .ev-panel .row{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rule);color:var(--muted)}
 .ev-panel .row .t{width:74px;flex:none;font:600 14px/17px var(--f-display);font-variant-numeric:tabular-nums}
 .ev-panel .row small{color:var(--muted);font-size:11.5px}
@@ -18,9 +18,9 @@ const CSS = `
 .ev-panel .foot{margin-top:6px;color:var(--muted);font-size:11.5px}
 .ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
 .ev-race{border-top:4px solid var(--sign);line-height:1.4}
-.ev-race>div:first-child{font:700 26px/1 var(--f-display)!important;padding:3px 0 4px}
+.ev-race>div:first-child{font:600 20px/1.1 var(--f-display)!important;padding:3px 0 4px}
 .ev-race b{color:var(--sign)}
-.ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:700 15px/1 var(--f-display);color:var(--paper);white-space:nowrap;display:none;z-index:4}
+.ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:600 15px/1 var(--f-display);color:var(--paper);white-space:nowrap;display:none;z-index:4}
 .ev-arrow .tag{display:inline-block;padding:5px 8px 3px;background:var(--plate)}
 .ev-arrow .tag::before{content:"";display:inline-block;width:8px;height:8px;margin:0 7px 2px 0;background:var(--sign)}
 .ev-arrow.ping .tag::before{background:#3fd8ff}

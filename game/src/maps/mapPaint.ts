@@ -36,7 +36,7 @@ const DAY = {
   lakeText: "#3d6a8c",
   area: "#2a3340",
   me: "#ff5a1f",
-  frame: "#1b2f6b",
+  frame: "#232a33",
 };
 
 const NIGHT: typeof DAY = {
@@ -70,7 +70,7 @@ const NIGHT: typeof DAY = {
   lakeText: "#9cc4e6",
   area: "#c9d1db",
   me: "#ff5a1f",
-  frame: "#1b2f6b",
+  frame: "#232a33",
 };
 
 export const PAL = { ...DAY, night: false };

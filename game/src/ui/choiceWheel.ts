@@ -58,13 +58,13 @@ const CSS = `
 .rwheel.choice{touch-action:none}
 .rwheel.choice .ring,.rwheel.choice .hl{-webkit-mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%);mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%)}
 .rwheel.choice .slot{width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
-.rwheel.choice .slot .lb{font:700 15px/1.05 var(--f-display);padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
 .rwheel.choice .slot.off{opacity:.42}
 .rwheel.choice .stick{display:none}
 .rwheel.choice .mid .t{line-height:1.15}
-.rwheel.choice .mid .c{font:700 19px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;min-height:0}
+.rwheel.choice .mid .c{font:600 19px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;min-height:0}
 html.touch .rwheel.choice .slot .n{display:none}
 html.touch .rwheel.choice .slot .lb{font-size:14px}
 html.phone .rwheel.choice{transform:scale(.96)}

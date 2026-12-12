@@ -39,12 +39,12 @@ import { stripEmoji } from "../ui/theme";
 const CSS = `
 .bg-hud{position:absolute;left:50%;top:16px;transform:translateX(-50%);min-width:300px;max-width:560px;padding:9px 16px 10px;text-align:center;display:none;z-index:6;pointer-events:none;font:400 14px/1.35 var(--f-body)}
 .bg-hud.show{display:block}
-.bg-hud .t{font:700 22px/1 var(--f-display);color:var(--sign);padding-top:3px}
+.bg-hud .t{font:600 22px/1 var(--f-display);color:var(--sign);padding-top:3px}
 .bg-hud .m{margin-top:4px;color:var(--paper)}
 .bg-hud .h{margin-top:5px;font:600 12px/1.2 var(--f-display);color:var(--muted)}
 .bg-hud .h b{color:var(--paper)}
 .bg-hud .opt{display:block;margin:3px 0;color:var(--paper)}
-.bg-hud .opt b{display:inline-block;min-width:18px;margin-right:6px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 14px/16px var(--f-display)}
+.bg-hud .opt b{display:inline-block;min-width:18px;margin-right:6px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 14px/16px var(--f-display)}
 .bg-ret{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,255,255,.9);border-radius:50%;display:none;z-index:5;pointer-events:none;box-shadow:0 0 0 1px #000}
 .bg-ret:before,.bg-ret:after{content:"";position:absolute;background:var(--bad)}
 .bg-ret:before{left:13px;top:-6px;width:2px;height:38px}

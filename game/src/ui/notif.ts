@@ -69,20 +69,20 @@ const CSS = `
 .nt-ban .ic{width:28px;height:28px;flex:none}
 .nt-ban .tx{display:flex;flex-direction:column;min-width:0}
 .nt-ban .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nt-ban .tx small{font:700 11px/1 var(--f-display);color:var(--muted);margin-top:3px}
+.nt-ban .tx small{font:600 11px/1 var(--f-display);color:var(--muted);margin-top:3px}
 .nt-ban kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
 html.touch .nt-ban{position:fixed;top:8px;left:50%;margin:0;transform:translate(-50%,-12px);z-index:71}
 html.touch .nt-ban.show{transform:translate(-50%,0)}
-.nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:700 12px/1 var(--f-display);align-items:center;gap:5px;pointer-events:none}
+.nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:600 12px/1 var(--f-display);align-items:center;gap:5px;pointer-events:none}
 .nt-chip b{display:inline-block;min-width:14px;padding:2px 3px 1px;background:#e8452c;color:#fff;text-align:center}
 .nt-chip kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
 html.touch .nt-chip{display:none!important}
 .nt-badge{position:absolute;top:-5px;left:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e8452c;color:#fff;
-  font:700 12px/18px var(--f-display);text-align:center;pointer-events:none;box-shadow:0 0 0 2px #1b2027;z-index:2}
+  font:600 12px/18px var(--f-display);text-align:center;pointer-events:none;box-shadow:0 0 0 2px #1b2027;z-index:2}
 .ph .ph-home .ph-app>.nt-badge{left:calc(50% - 37px);top:1px}
 .ph .ph-home.many .ph-app>.nt-badge{left:calc(50% - 33px);top:-3px}
 .nt-list{display:flex;flex-direction:column;gap:2px;margin:6px 6px 0;max-height:34%;overflow:auto;flex:none}
-.nt-list h5{margin:0 0 2px;font:700 12px/1 var(--f-display);opacity:.7}
+.nt-list h5{margin:0 0 2px;font:600 12px/1 var(--f-display);opacity:.7}
 .nt-list button{all:unset;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:12.5px;line-height:1.2;padding:3px 4px;background:rgba(28,36,24,.07)}
 .nt-list button:hover,.nt-list button:focus-visible{background:rgba(28,36,24,.18)}
 .nt-list .ic{width:18px;height:18px}

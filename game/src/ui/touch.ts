@@ -127,10 +127,10 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
 .tc.on{display:block}
 .tc .b{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--plate);color:var(--paper);
-  font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;white-space:nowrap;touch-action:none}
+  font:600 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;min-width:44px;height:44px;padding:3px 10px 0;white-space:nowrap;touch-action:none}
 .tc .b.dn{background:var(--sign);color:var(--ink)}
 .tc .b.round{border-radius:50%;padding:3px 0 0}
-.tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 15px/17px var(--f-display);text-align:center}
+.tc .b .k{display:inline-block;min-width:20px;padding:2px 4px 0;margin-right:8px;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 15px/17px var(--f-display);text-align:center}
 .tc .b.dn .k{background:var(--ink);color:var(--sign)}
 .tc .b .t{overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-transform:none;letter-spacing:0;font:600 14px/1.1 var(--f-body)}
 .tc .hide{display:none!important}
@@ -161,7 +161,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
 /* the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
 .tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
-.tc-fan.tapmode{pointer-events:auto;background:rgba(14,26,61,.25)}
+.tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,16,.25)}
 .tc-fan .fs{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:50%;
   background:var(--plate-solid);color:var(--paper);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);transform:translate(-50%,-50%);transition:transform .06s}
 .tc-fan .fs .ic{width:22px;height:22px}
@@ -171,7 +171,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-fan .fs.tab{border-radius:22px;background:var(--paper);color:var(--ink)}
 .tc-fan .fs.tab.sel{background:var(--sign)}
 .tc-fan .cap{position:absolute;left:50%;top:10px;transform:translateX(-62%);min-width:220px;max-width:46vw;padding:8px 14px 7px;box-sizing:border-box;background:var(--plate-solid);text-align:center}
-.tc-fan .cap b{display:block;font:700 19px/1.1 var(--f-display);color:var(--sign)}
+.tc-fan .cap b{display:block;font:600 19px/1.1 var(--f-display);color:var(--sign)}
 .tc-fan .cap span{display:block;font:500 12px/1.25 var(--f-body);color:var(--paper);margin-top:3px}
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
@@ -194,12 +194,12 @@ html.phone .minimap{display:none!important}
 .tc-pad .b{position:static;height:56px;min-width:56px}
 .tc-pad .b.big{min-width:96px;height:64px;background:var(--sign);color:var(--ink)}
 .tc-pad .b.big.dn{background:var(--paper)}
-.tc-stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(27,47,107,.28);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);pointer-events:none;opacity:.55;transition:opacity .15s}
+.tc-stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(35,42,51,.28);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);pointer-events:none;opacity:.55;transition:opacity .15s}
 .tc-stick.act{opacity:1}
 .tc-stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--paper);opacity:.85}
 .tc-stick.run i{background:var(--sign)}
 .tc-rot{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--ink);color:var(--paper);text-align:center;padding:24px;box-sizing:border-box}
-.tc-rot b{font:700 34px/1 var(--f-display);color:var(--sign)}
+.tc-rot b{font:600 34px/1 var(--f-display);color:var(--sign)}
 .tc-rot span{font:400 15px/1.4 var(--f-body);color:var(--muted);max-width:280px}
 @media (orientation:portrait){html.phone .tc-rot{display:flex}}
 /* phones: smaller HUD plates (the 3D view needs the room) */
@@ -218,11 +218,10 @@ html.phone .rwheel.show{transform:scale(.78)}
 html.phone .rwheel{transform:scale(.7)}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
 html.phone .map.card{zoom:1}
-html.phone .poster{margin:8px 0 8px calc(12px + env(safe-area-inset-left));width:min(520px,62vw)}
-html.phone .poster-text{padding:10px 20px 6px}
+html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}
 html.phone .pf-chars{zoom:.72}
-html.phone .title h1{font-size:clamp(40px,13vh,72px)}
-html.phone .title p{margin:10px 0 12px;font-size:14px}
+html.phone .title h1{font-size:24px}
+html.phone .title p{margin:4px 0 10px;font-size:13px}
 html.phone .title .fine{display:none}
 html.phone .ph{top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));transform:none;height:auto;max-height:none;right:calc(12px + env(safe-area-inset-right))} /* full size, was zoom .75 */
 html.phone .ph .ph-top{padding-bottom:4px}

@@ -5,20 +5,20 @@ import { carTraits } from "../sim/snowCar";
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
-.drv-controls{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(27,47,107,.48);border:1px solid rgba(255,255,255,.16);border-radius:6px;opacity:.68;pointer-events:none;display:none;font:500 11px/1.6 var(--f-body)}
+.drv-controls{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(35,42,51,.48);border:1px solid rgba(255,255,255,.16);border-radius:6px;opacity:.68;pointer-events:none;display:none;font:500 11px/1.6 var(--f-body)}
 .drv-control-title{font:600 10px/1.2 var(--f-display);color:var(--muted);margin-bottom:5px}
 .drv-control-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
 .drv-control-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:3px;color:var(--paper);font:600 10px/1.5 var(--f-display)}
 html.touch .drv-controls{display:none!important}
-.drv-speed{font:700 48px/.9 var(--f-display);font-variant-numeric:tabular-nums;padding-top:4px}
+.drv-speed{font:300 36px/1 var(--f-display);font-variant-numeric:tabular-nums;padding-top:4px}
 .drv-speed small{font:600 14px var(--f-display);color:var(--muted);margin-left:4px}
 .drv-name{font:600 12px/1 var(--f-display);color:var(--muted);margin-top:6px}
-.drv-gear{display:inline-block;margin-right:10px;padding:5px 6px 0;min-width:26px;box-sizing:border-box;text-align:center;background:var(--sign);color:var(--ink);font:700 26px/1 var(--f-display);vertical-align:6px}
+.drv-gear{display:inline-block;margin-right:10px;padding:5px 6px 0;min-width:26px;box-sizing:border-box;text-align:center;background:var(--sign);color:var(--ink);font:600 26px/1 var(--f-display);vertical-align:6px}
 .drv-dmg{height:4px;background:var(--rule);margin-top:8px;overflow:hidden}
 .drv-dmg>div{height:100%;background:var(--bad)}
 .drv-tag{font:600 13px/1 var(--f-display);margin-top:6px;color:var(--sign)}
-.drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:700 15px/1 var(--f-display);color:var(--paper);display:none}
-.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:700 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2) infinite}
+.drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:600 15px/1 var(--f-display);color:var(--paper);display:none}
+.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:600 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2) infinite}
 @keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
 .drv-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:none}
 .drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 14px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
@@ -77,7 +77,7 @@ export class DriveHud {
     this.fade.className = "drv-fade";
     document.body.append(this.fade);
     this.ring = mk("drv-ring");
-    this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#1b2f6be6" stroke="#ffffff2e" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#ff8a78" stroke-width="6" stroke-linecap="butt" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
+    this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#232a33e6" stroke="#ffffff2e" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#ff8a78" stroke-width="6" stroke-linecap="butt" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
     this.ringArc = this.ring.querySelector(".arc")!;
     this.ringLabel = this.ring.querySelector("span")!;
     this.vig = document.createElement("div");

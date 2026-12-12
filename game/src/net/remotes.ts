@@ -6,7 +6,13 @@
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
+import {
+  CharacterBatch,
+  newPose,
+  type HandPose,
+  type Look,
+  type Pose,
+} from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -31,24 +37,51 @@ import {
   skiPose,
   skisOnShoulder,
 } from "../npc/anim";
-import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
+import {
+  F,
+  MODES,
+  rideDriver,
+  rideSeat,
+  ROOM_CAP,
+  VEHICLES,
+  wireToYaw,
+  type WireLook,
+  type WireState,
+} from "./protocol";
 import { xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { FOUNDER_TITLE, isFounderGear } from "../gift/gift";
+import { titleOfLook } from "../titles/ladder";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
-import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
+import {
+  THROW_TOTAL,
+  gunPose,
+  isGun,
+  throwPose,
+  weaponFromBits,
+  type WeaponId,
+} from "../combat/weapons";
 import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
 import { kickSledPose, sledRidePose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
+import {
+  SinkSmoother,
+  skiSinkAt,
+  snowSinkAt,
+  snowSoftness,
+} from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { seatHeightAt } from "../world/seats";
-import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
+import {
+  climbFromWire,
+  remoteClimbKind,
+  remoteClimbPose,
+} from "../player/climbPose";
 import { bareLook } from "../npc/look";
 import { SNOWBOARD_ENABLED } from "../flags";
 
@@ -62,7 +95,11 @@ export interface CarPose {
   seatZ?: readonly [number, number];
 }
 const SEAT = { x: 0, y: 0, z: 0 };
-export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z: number }): typeof out {
+export function carSeat(
+  c: CarPose,
+  seat: number,
+  out: { x: number; y: number; z: number },
+): typeof out {
   seatOffset(c.kind, seat, c.x, c.z, c.yaw, out);
   if (c.seatZ) {
     const tbl = RIDE_SEATS[c.kind] ?? RIDE_SEATS.car;
@@ -81,20 +118,41 @@ export interface RemoteCarView {
 }
 export const remoteCarModel: {
   fn:
-    | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
+    | ((
+        id: number,
+        kind: VehicleKind,
+        color: number,
+        x: number,
+        z: number,
+        yaw: number,
+        speed: number,
+        flags: number,
+        dt: number,
+      ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
 const CAR_DETAIL_M = 150;
-const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
+const seatLift = (kind: VehicleKind) =>
+  kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25;
 
 /** src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
-export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
+export const remoteCarLook: {
+  fn:
+    ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
+} = { fn: null };
 export const remoteSled: {
   pose:
     | ((
         id: number,
-        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        s: {
+          x: number;
+          z: number;
+          yaw: number;
+          speed: number;
+          steer: number;
+          vcol: number;
+        },
         mode: string,
         down: boolean,
         tp: Pose,
@@ -104,12 +162,26 @@ export const remoteSled: {
       ) => number | null)
     | null;
 } = { pose: null };
-export const remoteSeat: { at: ((id: number, s: { x: number; z: number; yaw: number; vcol: number }) => void) | null } = { at: null };
+export const remoteSeat: {
+  at:
+    | ((
+        id: number,
+        s: { x: number; z: number; yaw: number; vcol: number },
+      ) => void)
+    | null;
+} = { at: null };
 export const remoteMount: {
   pose:
     | ((
         id: number,
-        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        s: {
+          x: number;
+          z: number;
+          yaw: number;
+          speed: number;
+          steer: number;
+          vcol: number;
+        },
         on: boolean,
         tp: Pose,
         look: Look,
@@ -180,8 +252,26 @@ const NUM_KEYS = [
   "xcSkiL",
   "xcSkiR",
 ] as const;
-const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
-const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
+const ROOT_KEYS = [
+  "rootPitch",
+  "rootRoll",
+  "rootY",
+  "rootYaw",
+  "rootX",
+  "rootZ",
+] as const;
+const FIN: FallInput = {
+  vx: 0,
+  vz: 0,
+  air: 0,
+  lieYaw: 0,
+  back: null,
+  getUp: -1,
+  roll: true,
+  nx: 0,
+  ny: 1,
+  nz: 0,
+};
 
 export function sampleFrom(t: number, s: WireState): Sample {
   return {
@@ -211,10 +301,23 @@ function lerpAngle(a: number, b: number, k: number): number {
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const MAT_CHAIR = new THREE.MeshLambertMaterial({ color: "#c0392b" });
 const MAT_METAL = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
-const MAT_GLASS = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
+const MAT_GLASS = new THREE.MeshLambertMaterial({
+  color: "#9fc4e0",
+  transparent: true,
+  opacity: 0.25,
+  depthWrite: false,
+});
 const MAT_DARK = new THREE.MeshLambertMaterial({ color: "#1a1d22" });
 
-function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number): THREE.Mesh {
+function box(
+  mat: THREE.Material,
+  sx: number,
+  sy: number,
+  sz: number,
+  x: number,
+  y: number,
+  z: number,
+): THREE.Mesh {
   const m = new THREE.Mesh(BOX, mat);
   m.scale.set(sx, sy, sz);
   m.position.set(x, y, z);
@@ -241,7 +344,10 @@ function gondolaProp(): THREE.Group {
   );
   return g;
 }
-const VDIM: Record<(typeof VEHICLES)[number], [number, number, number, boolean]> = {
+const VDIM: Record<
+  (typeof VEHICLES)[number],
+  [number, number, number, boolean]
+> = {
   car: [4.3, 0.75, 1.8, true],
   van: [5, 1.4, 2, true],
   taxi: [4.6, 0.75, 1.8, true],
@@ -251,27 +357,62 @@ const VDIM: Record<(typeof VEHICLES)[number], [number, number, number, boolean]>
   kicksled: [1.6, 0.12, 0.5, false],
   snowcat: [6, 1.6, 3.6, true],
 };
-function vehicleProp(kind: (typeof VEHICLES)[number], color: number): THREE.Group {
+function vehicleProp(
+  kind: (typeof VEHICLES)[number],
+  color: number,
+): THREE.Group {
   const [L, H, W, cabin] = VDIM[kind];
   const g = new THREE.Group();
   const paint = new THREE.MeshLambertMaterial({ color });
   g.add(box(paint, W, H, L, 0, 0.3 + H / 2, 0));
-  if (cabin) g.add(box(MAT_GLASS, W * 0.92, 0.7, L * 0.45, 0, 0.3 + H + 0.35, 0.1), box(paint, W * 0.94, 0.06, L * 0.46, 0, 0.3 + H + 0.72, 0.1));
-  if (kind === "snowmobile") g.add(box(MAT_DARK, 1.4, 0.06, 0.25, 0, 0.03, -0.9), box(MAT_DARK, 0.5, 0.15, 1.6, 0, 0.1, 0.4));
-  if (kind === "snowmobile") g.add(box(MAT_DARK, 0.84, 0.05, 0.05, 0, 1.0, -0.28), box(MAT_DARK, 0.05, 0.16, 0.05, 0, 0.92, -0.3));
-  if (kind === "car" || kind === "taxi" || kind === "pickup" || kind === "police" || kind === "van")
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(MAT_DARK, 0.25, 0.6, 0.6, (sx * W) / 2, 0.3, (sz * L) / 3));
-  if (kind === "kicksled") g.add(box(MAT_METAL, 0.04, 1.0, 0.04, -0.2, 0.6, 0.6), box(MAT_METAL, 0.04, 1.0, 0.04, 0.2, 0.6, 0.6));
+  if (cabin)
+    g.add(
+      box(MAT_GLASS, W * 0.92, 0.7, L * 0.45, 0, 0.3 + H + 0.35, 0.1),
+      box(paint, W * 0.94, 0.06, L * 0.46, 0, 0.3 + H + 0.72, 0.1),
+    );
+  if (kind === "snowmobile")
+    g.add(
+      box(MAT_DARK, 1.4, 0.06, 0.25, 0, 0.03, -0.9),
+      box(MAT_DARK, 0.5, 0.15, 1.6, 0, 0.1, 0.4),
+    );
+  if (kind === "snowmobile")
+    g.add(
+      box(MAT_DARK, 0.84, 0.05, 0.05, 0, 1.0, -0.28),
+      box(MAT_DARK, 0.05, 0.16, 0.05, 0, 0.92, -0.3),
+    );
+  if (
+    kind === "car" ||
+    kind === "taxi" ||
+    kind === "pickup" ||
+    kind === "police" ||
+    kind === "van"
+  )
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        g.add(box(MAT_DARK, 0.25, 0.6, 0.6, (sx * W) / 2, 0.3, (sz * L) / 3));
+  if (kind === "kicksled")
+    g.add(
+      box(MAT_METAL, 0.04, 1.0, 0.04, -0.2, 0.6, 0.6),
+      box(MAT_METAL, 0.04, 1.0, 0.04, 0.2, 0.6, 0.6),
+    );
   return g;
 }
 
-function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; redraw: (n: string) => void } {
+function makeTag(
+  nick: string,
+  jacket: THREE.Color,
+): { sprite: THREE.Sprite; redraw: (n: string) => void } {
   const cv = document.createElement("canvas");
   cv.width = 256;
   cv.height = 64;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
   const sprite = new THREE.Sprite(mat);
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
@@ -298,39 +439,56 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   return { sprite, redraw };
 }
 
-/** A small line above a nameplate (the Founding Tester title). A child of the tag, so the tag itself keeps its shape. */
-function makeTitle(parent: THREE.Sprite): { sprite: THREE.Sprite; set: (t: string) => void } {
+/** Up to two small lines above a nameplate: the holiday title, with the Founding Tester line above it. A child of the tag, so the tag itself keeps its shape. */
+function makeTitle(parent: THREE.Sprite): {
+  sprite: THREE.Sprite;
+  set: (founder: string, ladder: string) => void;
+} {
   const cv = document.createElement("canvas");
   cv.width = 256;
-  cv.height = 20;
+  cv.height = 40;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
   sprite.position.set(0, 1, 0); // local to the tag: one tag-height up
-  sprite.scale.set(1, 0.3125, 1);
   sprite.visible = false;
   parent.add(sprite);
-  const set = (t: string) => {
-    sprite.visible = !!t;
-    if (!t) return;
+  sprite.scale.set(1, 0.625, 1);
+  const set = (founder: string, ladder: string) => {
+    sprite.visible = !!founder || !!ladder;
+    if (!sprite.visible) return;
     const g = cv.getContext("2d")!;
-    g.clearRect(0, 0, 256, 20);
+    g.clearRect(0, 0, 256, 40);
     g.font = "bold 17px system-ui, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineWidth = 3;
     g.strokeStyle = "rgba(10,14,24,0.8)";
-    g.strokeText(t, 128, 11, 250);
-    g.fillStyle = "#ffb43a";
-    g.fillText(t, 128, 11, 250);
+    // the bottom row sits next to the tag; the Founding Tester line takes the row above only when both show
+    const draw = (t: string, y: number, fill: string) => {
+      g.strokeText(t, 128, y, 250);
+      g.fillStyle = fill;
+      g.fillText(t, 128, y, 250);
+    };
+    if (ladder) draw(ladder, 31, "#f4f1e8");
+    if (founder) draw(founder, ladder ? 11 : 31, "#ffb43a");
     tex.needsUpdate = true;
   };
   return { sprite, set };
 }
 
-export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
+export const remoteToss: {
+  pose: ((id: number, p: Pose) => number | null) | null;
+} = { pose: null };
 /** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
 export interface RemoteHandGate extends GateIn {
   yaw: number;
@@ -338,7 +496,9 @@ export interface RemoteHandGate extends GateIn {
   armed: boolean;
   cup: boolean;
 }
-export const remoteHands: { pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null } = { pose: null };
+export const remoteHands: {
+  pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
+} = { pose: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -362,7 +522,10 @@ export class RemotePlayer {
   private outsideScene = true;
   readonly group = new THREE.Group();
   private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
-  private title: { sprite: THREE.Sprite; set: (t: string) => void };
+  private title: {
+    sprite: THREE.Sprite;
+    set: (founder: string, ladder: string) => void;
+  };
   private target: Pose = newPose();
   private pose: Pose = newPose();
   private lean = 0;
@@ -403,7 +566,16 @@ export class RemotePlayer {
   private polePhase = 0;
   private xcAnim: XcAnim | null = null;
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
-  readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0, aimYaw: 0 };
+  readonly held = {
+    id: null as WeaponId | null,
+    at: -1,
+    far: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    aimYaw: 0,
+  };
   get climbKind(): number {
     return remoteClimbKind(this.id);
   }
@@ -421,7 +593,9 @@ export class RemotePlayer {
 
   get renderedLook(): Look {
     const s = this.cur;
-    return s?.mode === "walk" && (s.flags & F.bathing) !== 0 ? bareLook(this.look) : this.look;
+    return s?.mode === "walk" && (s.flags & F.bathing) !== 0
+      ? bareLook(this.look)
+      : this.look;
   }
 
   constructor(
@@ -437,9 +611,12 @@ export class RemotePlayer {
     this.group.name = `remote-${id}`;
   }
 
-  /** a new look arrived: the nameplate title follows the skis */
+  /** a new look arrived: the nameplate titles follow the skis and the hair-carried rung */
   retitle(look: WireLook): void {
-    this.title.set(isFounderGear(look[4]) ? FOUNDER_TITLE : "");
+    this.title.set(
+      isFounderGear(look[4]) ? FOUNDER_TITLE : "",
+      titleOfLook(look) ?? "",
+    );
   }
 
   rename(n: string): void {
@@ -469,19 +646,24 @@ export class RemotePlayer {
       // de-jitter the timestamp: t is when the server got the state, so uplink jitter skews it (a 40 ms
       // wobble on a 100 ms step reads as a 40 % speed change). Senders send on a steady cadence: predict the
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
-      this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
+      this.gapM +=
+        (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
     }
     if (last && now !== undefined) {
-      const need = Math.min(DELAY_MAX, Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t));
+      const need = Math.min(
+        DELAY_MAX,
+        Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t),
+      );
       if (this.needM < 0) this.needM = need;
       this.needD += (Math.abs(need - this.needM) - this.needD) * 0.06;
       this.needM += (need - this.needM) * 0.06;
     }
     this.lastRaw = raw;
     this.samples.push(s);
-    if (this.samples.length > 40) this.samples.splice(0, this.samples.length - 40);
+    if (this.samples.length > 40)
+      this.samples.splice(0, this.samples.length - 40);
   }
 
   dispose(): void {
@@ -492,7 +674,13 @@ export class RemotePlayer {
     (this.title.sprite.material as THREE.SpriteMaterial).map?.dispose();
     this.title.sprite.material.dispose();
     this.vehicle?.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.material !== MAT_GLASS && o.material !== MAT_DARK && o.material !== MAT_METAL) (o.material as THREE.Material).dispose();
+      if (
+        o instanceof THREE.Mesh &&
+        o.material !== MAT_GLASS &&
+        o.material !== MAT_DARK &&
+        o.material !== MAT_METAL
+      )
+        (o.material as THREE.Material).dispose();
     });
   }
 
@@ -507,18 +695,27 @@ export class RemotePlayer {
     const out = { ...a };
     if (b) {
       const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
-      if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > 40) return k < 0.5 ? out : { ...b };
+      if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > 40)
+        return k < 0.5 ? out : { ...b };
       out.x = a.x + (b.x - a.x) * k;
       out.y = a.y + (b.y - a.y) * k;
       out.z = a.z + (b.z - a.z) * k;
       out.yaw = lerpAngle(a.yaw, b.yaw, k);
       out.speed = a.speed + (b.speed - a.speed) * k;
       out.steer = a.steer + (b.steer - a.steer) * k;
-    } else if (i > 0 && t > a.t && (a.mode === "ski" || a.mode === "drive" || a.mode === "lift")) {
+    } else if (
+      i > 0 &&
+      t > a.t &&
+      (a.mode === "ski" || a.mode === "drive" || a.mode === "lift")
+    ) {
       const p = S[i - 1];
       const dt = Math.max(1, a.t - p.t);
       const e = Math.min(t - a.t, MAX_EXTRAP_MS) / dt;
-      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40 && a.speed > 0.2 && a.mode === p.mode) {
+      if (
+        Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40 &&
+        a.speed > 0.2 &&
+        a.mode === p.mode
+      ) {
         out.x += (a.x - p.x) * e;
         out.y += (a.y - p.y) * e;
         out.z += (a.z - p.z) * e;
@@ -528,10 +725,22 @@ export class RemotePlayer {
   }
 
   renderTime(now: number, dt: number): number {
-    const want = this.needM < 0 ? INTERP_MS : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
+    const want =
+      this.needM < 0
+        ? INTERP_MS
+        : Math.max(
+            DELAY_MIN,
+            Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10),
+          );
     const S = this.samples,
       n = S.length;
-    if (n > 1 && S[n - 1].x === S[n - 2].x && S[n - 1].z === S[n - 2].z && S[n - 1].y === S[n - 2].y && now - Math.max(this.delay, want) >= S[n - 2].t) {
+    if (
+      n > 1 &&
+      S[n - 1].x === S[n - 2].x &&
+      S[n - 1].z === S[n - 2].z &&
+      S[n - 1].y === S[n - 2].y &&
+      now - Math.max(this.delay, want) >= S[n - 2].t
+    ) {
       this.delay = want;
       return now - this.delay;
     }
@@ -566,7 +775,8 @@ export class RemotePlayer {
         rideKind = c.kind;
       }
     }
-    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
+    if (s && s.mode === "walk" && s.veh === 0 && !s.interior)
+      remoteSeat.at?.(this.id, s);
     this.cur = s;
     const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
     const outsideScene = !hidden;
@@ -576,19 +786,29 @@ export class RemotePlayer {
     }
     this.visible = !hidden;
     this.group.visible = !hidden;
-    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) return;
+    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed))
+      return;
 
     const flags = s.flags;
     const grounded = (flags & F.grounded) !== 0;
     let y = s.y;
-    if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
+    if (
+      (s.mode === "walk" ||
+        s.mode === "crashed" ||
+        (s.mode === "ski" && grounded)) &&
+      s.veh === 0
+    ) {
       const g = world.heightAt(s.x, s.z);
       const bk = world.snowBankAt?.(s.x, s.z) ?? 0;
-      const gb = bk > 0.01 ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk)) : g;
+      const gb =
+        bk > 0.01
+          ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk))
+          : g;
       y = s.y < g - 0.6 ? s.y : gb;
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
-      if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
+      if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol))
+        y = s.y;
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     const far = hidden || dist > 2500;
@@ -601,9 +821,17 @@ export class RemotePlayer {
     const mode = s.mode;
     const drunk = s.intox / 100;
     const k = 1 - Math.exp(-8 * dt);
-    this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
+    this.lean +=
+      ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) -
+        this.lean) *
+      k;
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
-    const skidding = SNOWBOARD_ENABLED && mode === "ski" && flags & F.board && flags & F.plough && s.speed > 1;
+    const skidding =
+      SNOWBOARD_ENABLED &&
+      mode === "ski" &&
+      flags & F.board &&
+      flags & F.plough &&
+      s.speed > 1;
     this.skid += ((skidding ? 1 : 0) - this.skid) * k;
     if (dt > 0) {
       const jx = s.x - this.lastX,
@@ -621,7 +849,10 @@ export class RemotePlayer {
     const hasSkis = (flags & F.hasSkis) !== 0;
     const previousMode = this.prevMode;
     const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
-    const equipmentChange = hasSkis && ((mode === "ski" && !butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
+    const equipmentChange =
+      hasSkis &&
+      ((mode === "ski" && !butt && previousMode === "walk") ||
+        (mode === "walk" && previousMode === "ski" && !this.prevButt));
     if (equipmentChange) {
       this.equipmentT = 0;
       this.equipmentOn = mode === "ski";
@@ -640,10 +871,24 @@ export class RemotePlayer {
     if (mode === "walk") {
       // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
       const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
-      gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
+      gaitTrack(
+        this.gt,
+        s.x,
+        s.z,
+        s.yaw,
+        dt,
+        soft,
+        Number.isFinite(s.speed) ? s.speed + 1 : 12,
+      );
       locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
-      if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
-      gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
+      if (dt > 0 && Number.isFinite(this.gY))
+        this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
+      gaitAir(
+        this.gt,
+        grounded,
+        grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)),
+        dt,
+      );
       jumpPose(tp, this.gt);
       this.gY = y;
       if (hasSkis) {
@@ -661,7 +906,10 @@ export class RemotePlayer {
       const an = (this.xcAnim ??= newXcAnim());
       const fx = -Math.sin(s.yaw),
         fz = -Math.cos(s.yaw);
-      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+      const pitch = Math.atan2(
+        world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz),
+        2,
+      );
       const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
       xcPose(
         tp,
@@ -684,9 +932,28 @@ export class RemotePlayer {
     } else if (mode === "ski") {
       const fx = -Math.sin(s.yaw),
         fz = -Math.cos(s.yaw);
-      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-      if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed);
-      else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+      const pitch = Math.atan2(
+        world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz),
+        2,
+      );
+      if (flags & F.board)
+        boardPose(
+          tp,
+          this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid,
+          pitch,
+          time,
+          this.seed,
+        );
+      else
+        skiPose(
+          tp,
+          this.lean,
+          this.tuck,
+          flags & F.plough ? 1 : 0,
+          pitch,
+          time,
+          this.seed,
+        );
       if (!(flags & F.board) && flags & F.pole && grounded) {
         // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
         this.polePhase = (this.polePhase + dt * 1.45) % 1;
@@ -699,7 +966,12 @@ export class RemotePlayer {
       crashPose(tp, 0, time, 0.15);
     } else if (mode === "lift") {
       if (seated) {
-        seatedPose(tp, time, this.seed, hasSkis && !gondola && !(flags & F.board));
+        seatedPose(
+          tp,
+          time,
+          this.seed,
+          hasSkis && !gondola && !(flags & F.board),
+        );
         if (hasSkis && flags & F.board && !gondola) tp.board = true;
         tp.crouch = gondola ? 1.15 : 0.85;
       } else {
@@ -716,15 +988,39 @@ export class RemotePlayer {
         tp.elbowR = 0.5;
       }
       rate = 10;
-    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+    } else if (
+      mode === "drive" &&
+      s.veh > 0 &&
+      VEHICLES[s.veh - 1] === "snowmobile"
+    ) {
+      sledRidePose(tp, {
+        role: 0,
+        scale: this.look.scale,
+        bulk: this.look.bulk,
+        speed: s.speed,
+        steer: 0,
+        time,
+        seed: this.seed,
+      });
       rate = 14;
-    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
+    } else if (
+      mode === "drive" &&
+      s.veh > 0 &&
+      VEHICLES[s.veh - 1] === "kicksled"
+    ) {
       kickSledPose(tp, s.speed, time);
       tp.rootY = -0.3;
       rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, {
+        role: 1,
+        scale: this.look.scale,
+        bulk: this.look.bulk,
+        speed: s.speed,
+        steer: 0,
+        time,
+        seed: this.seed,
+      });
       rate = 14;
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
@@ -741,10 +1037,19 @@ export class RemotePlayer {
       }
     } else idlePose(tp, time, 5, this.seed);
     if (mode === "walk" && flags & F.seated) {
-      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z, y), this.look.scale);
+      benchPose(
+        tp,
+        time,
+        this.seed,
+        seatHeightAt(s.x, s.z, y),
+        this.look.scale,
+      );
       rate = 9;
     }
-    if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
+    if (
+      flags & F.cup &&
+      (mode === "walk" || mode === "ski" || mode === "lift")
+    ) {
       tp.cup = true;
       tp.shR = 0.35;
       tp.elbowR = 1.5;
@@ -752,7 +1057,8 @@ export class RemotePlayer {
     }
 
     const wb = weaponFromBits(flags);
-    const armed = !!wb.id && (mode === "walk" || mode === "ski") && !(flags & F.down);
+    const armed =
+      !!wb.id && (mode === "walk" || mode === "ski") && !(flags & F.down);
     if (armed && !wb.throwing && !(flags & F.cup)) {
       tp.shR = 0.45;
       tp.elbowR = 1.15;
@@ -761,7 +1067,9 @@ export class RemotePlayer {
         const aiming = performance.now() / 1000 < this.aimUntil;
         gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
         if (aiming) {
-          const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
+          const bodyYaw =
+            s.yaw +
+            (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
           tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
         }
       }
@@ -770,7 +1078,12 @@ export class RemotePlayer {
     if (armed && wb.throwing && !this.throwSeen) this.throwT0 = now;
     this.throwSeen = armed && wb.throwing;
     const ta = this.throwT0 >= 0 ? now - this.throwT0 : -1;
-    if (ta >= 0 && ta < THROW_TOTAL && (mode === "walk" || mode === "ski") && !(flags & F.down)) {
+    if (
+      ta >= 0 &&
+      ta < THROW_TOTAL &&
+      (mode === "walk" || mode === "ski") &&
+      !(flags & F.down)
+    ) {
       this.held.id = this.held.id ?? wb.id;
       this.held.at = ta;
     } else {
@@ -779,16 +1092,53 @@ export class RemotePlayer {
       this.held.at = -1;
     }
 
-    if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14;
-    const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
+    if (mode === "walk")
+      rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
+    if (
+      (mode === "walk" || mode === "ski") &&
+      !(flags & F.down) &&
+      remoteSkiPose(this.id, tp, time)
+    )
+      rate = 14;
+    const mounted =
+      remoteMount.pose?.(
+        this.id,
+        s,
+        mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down),
+        tp,
+        this.look,
+        y,
+        time,
+        dt,
+      ) ?? null;
     if (mounted != null) rate = mounted;
     if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) {
-      const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk, world, s.x, y, s.z);
+      const cr = remoteClimbPose(
+        this.id,
+        s.vcol,
+        tp,
+        time,
+        dt,
+        drunk,
+        world,
+        s.x,
+        y,
+        s.z,
+      );
       if (cr != null) rate = cr;
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
-      const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
+      const sr =
+        remoteSled.pose?.(
+          this.id,
+          s,
+          mode,
+          (flags & F.down) !== 0,
+          tp,
+          y,
+          time,
+          dt,
+        ) ?? null;
       if (sr != null) rate = sr;
     }
 
@@ -796,25 +1146,44 @@ export class RemotePlayer {
     const fallen = mode === "crashed" || down;
     if (fallen) {
       const key = mode === "crashed" ? "c" : "d";
-      if (!this.fall) this.fall = new FallAnim(this.lastYaw, this.seed * 0.137, null);
-      if (key !== this.fallKey) this.fall.kick(Math.min(4, Math.hypot(this.velX, this.velZ) * 0.6 + 0.8));
+      if (!this.fall)
+        this.fall = new FallAnim(this.lastYaw, this.seed * 0.137, null);
+      if (key !== this.fallKey)
+        this.fall.kick(
+          Math.min(4, Math.hypot(this.velX, this.velZ) * 0.6 + 0.8),
+        );
       this.fallKey = key;
       this.upT = flags & F.gettingUp ? this.upT + dt : 0;
       FIN.vx = this.velX;
       FIN.vz = this.velZ;
-      FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0;
+      FIN.air =
+        mode === "crashed" && !grounded
+          ? Math.max(0, y - world.heightAt(s.x, s.z))
+          : 0;
       FIN.lieYaw = s.yaw;
       FIN.back = !(flags & F.tuck);
       FIN.hands = down && (flags & F.plough) !== 0;
       FIN.roll = mode === "crashed";
-      FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
+      FIN.getUp =
+        flags & F.gettingUp
+          ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9))
+          : -1;
       if (mode === "crashed" && climbFromWire(s.vcol)?.on) {
         FIN.nx = FIN.nz = 0;
         FIN.ny = 1;
-      } else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
+      } else
+        groundNormal(
+          (x, z) => world.heightAt(x, z),
+          s.x,
+          s.z,
+          FIN as { nx: number; ny: number; nz: number },
+        );
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
-      tp.skis = hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski") ? 3 : 0;
+      tp.skis =
+        hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski")
+          ? 3
+          : 0;
       tp.board = false;
       tp.boardCarry = false;
       tp.poles = false;
@@ -881,8 +1250,19 @@ export class RemotePlayer {
       if (hr != null) rate = Math.max(rate, hr);
     }
     const equipmentActive = this.equipmentT < 1;
-    if (equipmentActive && !fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
-      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT);
+    if (
+      equipmentActive &&
+      !fallen &&
+      !butt &&
+      hasSkis &&
+      (mode === "walk" || mode === "ski")
+    ) {
+      equipmentPose(
+        tp,
+        (flags & F.board) !== 0,
+        this.equipmentOn,
+        this.equipmentT,
+      );
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 
@@ -903,13 +1283,30 @@ export class RemotePlayer {
     ph.heldL = tph.heldL;
     ph.heldTilt = tph.heldTilt;
 
-    if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
-    if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
+    if (seated && !gondola && !this.chair)
+      this.group.add((this.chair = chairProp()));
+    if (gondola && !this.gondola)
+      this.group.add((this.gondola = gondolaProp()));
     if (this.chair) this.chair.visible = seated && !gondola;
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
-    if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
-      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
+    if (
+      mode === "drive" &&
+      s.veh > 0 &&
+      remoteCarModel.fn &&
+      dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M)
+    )
+      det = remoteCarModel.fn(
+        this.id,
+        VEHICLES[s.veh - 1] ?? "car",
+        s.vcol,
+        s.x,
+        s.z,
+        s.yaw,
+        s.speed,
+        s.flags,
+        dt,
+      );
     if (!det && this.detailed) remoteCarModel.drop?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
@@ -919,21 +1316,40 @@ export class RemotePlayer {
         this.vehicle = null;
       }
       this.vehKey = vk;
-      if (vk) this.group.add((this.vehicle = vehicleProp(VEHICLES[s.veh - 1] ?? "car", s.vcol)));
+      if (vk)
+        this.group.add(
+          (this.vehicle = vehicleProp(VEHICLES[s.veh - 1] ?? "car", s.vcol)),
+        );
     }
     for (const prop of [this.chair, this.gondola, this.vehicle]) {
       if (!prop) continue;
       prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
       prop.rotation.set(0, s.yaw, 0);
     }
-    if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt);
+    if (this.vehicle)
+      remoteCarLook.fn?.(
+        this.id,
+        this.vehicle,
+        mode === "drive" ? s.flags : 0,
+        dt,
+      );
     let cy = y;
     let bx = s.x,
       bz = s.z;
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
-      const cyy = det ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0) : y;
-      this.car = { x: s.x, y: cyy, z: s.z, yaw: s.yaw, speed: s.speed, kind, seatZ: det?.seatZ };
+      const cyy = det
+        ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0)
+        : y;
+      this.car = {
+        x: s.x,
+        y: cyy,
+        z: s.z,
+        yaw: s.yaw,
+        speed: s.speed,
+        kind,
+        seatZ: det?.seatZ,
+      };
       carSeat(this.car, 0, SEAT);
       bx = SEAT.x;
       bz = SEAT.z;
@@ -950,16 +1366,32 @@ export class RemotePlayer {
       y > world.heightAt(s.x, s.z) - 0.3;
     const onSkis = mode === "ski" && !(flags & F.seated); // skis float a few cm deep, on the visible snow relief
     cy -= this.sink.update(
-      onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
+      onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05
+        ? onSkis
+          ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol))
+          : snowSinkAt(bx, bz)
+        : 0,
       dt,
     );
     let poseYaw = s.yaw;
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);
-      if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
-      else if (boardRiding) poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
+      if (equipmentActive)
+        poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
+      else if (boardRiding)
+        poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
-    if (!far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+    if (!far && !(mode === "drive" && s.flags & F.carFlip))
+      batch.add(
+        bx,
+        cy,
+        bz,
+        poseYaw,
+        this.pose,
+        this.renderedLook,
+        lod,
+        this.head,
+      );
     else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;
     this.held.x = bx;
@@ -988,7 +1420,10 @@ export class RemotePlayers {
   private selfId = 0;
   onDrawn?: (dt: number) => void;
   localCar: (() => CarPose | null) | null = null;
-  private carOf = (id: number): CarPose | null => (id === this.selfId ? (this.localCar?.() ?? null) : (this.map.get(id)?.car ?? null));
+  private carOf = (id: number): CarPose | null =>
+    id === this.selfId
+      ? (this.localCar?.() ?? null)
+      : (this.map.get(id)?.car ?? null);
 
   constructor(
     scene: THREE.Scene,
@@ -1037,11 +1472,20 @@ export class RemotePlayers {
       if (id === selfId) continue;
       const r = this.map.get(id);
       if (!r) continue;
-      r.push(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState), this.serverNow());
+      r.push(
+        sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState),
+        this.serverNow(),
+      );
     }
   }
 
-  update(dt: number, time: number, camera: THREE.Camera, hour: number, hideAll: boolean): void {
+  update(
+    dt: number,
+    time: number,
+    camera: THREE.Camera,
+    hour: number,
+    hideAll: boolean,
+  ): void {
     camera.getWorldPosition(this.camPos);
     const h = ((hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
@@ -1051,9 +1495,28 @@ export class RemotePlayers {
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
       if (r.samples[r.samples.length - 1]?.mode === "ride") riders.push(r);
-      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll);
+      else
+        r.update(
+          r.renderTime(now, dt),
+          dt,
+          time,
+          this.world,
+          this.camPos,
+          this.batch,
+          hideAll,
+        );
     }
-    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
+    for (const r of riders)
+      r.update(
+        r.renderTime(now, dt),
+        dt,
+        time,
+        this.world,
+        this.camPos,
+        this.batch,
+        hideAll,
+        this.carOf,
+      );
     this.batch.end();
     this.onDrawn?.(dt);
   }

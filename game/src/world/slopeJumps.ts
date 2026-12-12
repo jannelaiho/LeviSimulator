@@ -67,7 +67,8 @@ function withHill(hf: Heightfield, run: Pt[], x: number, z: number, dx: number, 
   if (size === "s" || landsSafe(hf, run, x, z, dx, dz, { L, H, K: 0, LD: 0 })) return plain;
   for (const h of HILLS) {
     const HH = H * h.up;
-    if (landsSafe(hf, run, x, z, dx, dz, { L, H, K: h.K, LD: h.LD, HH })) return { ...plain, W: HILL_W, K: h.K, LD: h.LD, HH, F: h.K + h.LD + 10 };
+    if (landsSafe(hf, run, x, z, dx, dz, { L, H, K: h.K, LD: h.LD, HH }))
+      return { ...plain, W: HILL_W, K: h.K, LD: h.LD, HH, F: Math.max(50, h.K + h.LD + 10) };
   }
   return plain;
 }

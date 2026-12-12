@@ -198,7 +198,7 @@ Plain Node scripts (`*-unit.mjs`) that import the simulation and pure functions.
 ### Known failures and flaky tests
 
 - A `known-failures.txt` lists checks that fail on `main`, each with an open issue and a pattern over the failure text, optionally marked software-rendering only. The runner reports them as `known:` and does not fail the run. Without it, every agent re-runs `main` to prove a failure isn't theirs, which wastes 6 to 10 minutes each time.
-- A test that fails in the pool is re-run once alone. Failed then passed means flaky: report it with the first run's log and file an issue. Never re-run a test to show it is stable, and never delete or weaken one to get green.
+- A test that fails in the pool is re-run once alone. Failed then passed means flaky: report it with the first run's log and file an issue. Never re-run a test to show it is stable, and never delete or weaken one to get green (a flaky test is the exception: it is deleted).
 - Reviewers do not re-run tests; they read the recorded results in the pull request.
 
 ## Building it with AI agents

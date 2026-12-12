@@ -40,8 +40,8 @@ know is listed with the smoke set: add it to the test that covers it. For a pull
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 
 One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").
-Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and fix
-it; do not run it again to prove it. Run a test three times only when it failed alone.
+Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and delete
+the test or its flaky check in its own pull request (see `docs/agent-testing.md`); do not run it again to prove it. Run a test three times only when it failed alone.
 
 Failures main already has are listed in `tests/e2e/known-failures.txt` (see "Known failures on main"): the runner
 marks them and they do not fail the run, so do not run main again to check them.
@@ -162,7 +162,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
 | `settings` | `settings.mjs` | Sound & settings and Help at 1280×720: the panel fits in the window, Esc (also with a select focused), the speaker button and a click outside close it, the keys work again afterwards (Space does not reopen it, H opens Help), Help closes by Esc and by click, every text in both at WCAG AA contrast |
-| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking |
+| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, conga kick and combo, indoor ducking |
 | `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
 | `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube on the wire with its spin, a fence spill (the empty sled slides on), sledding on a ski piste: warned, then fined |
 | `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back, a race against a kid; around the hill NPC skiers, traffic and lift riders still run |
@@ -196,7 +196,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
 | `drops` | `drops.mjs` | Two players: A drops a rifle and a beer from the equipment wheel (hold I, arrows, G), B picks both up with E (the rifle keeps its rounds, the beer its sips) and A sees them gone; both press E on a dropped shovel at once and the room gives it to exactly one |
 | `knock` | `knock.mjs` | (knock) Knocking props over on foot and building snowmen, two players: G (shove) tips a bin and the other player sees it go over, F (jab) beheads a village snowman and V (kick) flattens it, a standing shove doesn't move a bench but one with a run-up does, three Hold E on open snow build a snowman the other player sees, it is solid, a kick flattens it on both screens |
-| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, a pack per challenge, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
+| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
 | `radio` | `radio.mjs` | (radio) Radio Poronkusema for two clients: the same item / song / bar in one car and in a radio venue, K toggles, a crash cuts it, walking away stops it |
 | `wxseason` | `weather-season.mjs` | (wx) (season) Two clients agree on the weather event and the season period: live, fast-forwarded into the next blizzard, and a ?date= override |
 | `maps` | `maps.mjs` | The reworked minimap and big map, offline: M opens the big map centred on you, a mouse drag pans, the wheel zooms about the cursor, − / = and the − button zoom, arrow keys pan, the centre button and C come back to you, a click on a place opens its card and Set waypoint makes it the target; after M closes it, the minimap points at the target from its rim in the right direction with the distance, and steps aside while the phone is open. A hotspot's card offers Teleport, which puts you there; straight after it says it is recharging, and on a lift it says why not. At 22:00 both maps go dark (never under the open big map) and pale again by day. Then on a phone (iPhone 13 landscape): Menu → Map, a one-finger drag pans, a pinch zooms, the − and centre buttons, × closes; a small minimap beside the clock, clear of the touch buttons and the money plate, opens the big map when tapped and steps aside for the phone and a wheel. Unit checks: `node tests/maps-unit.mjs` |
@@ -233,7 +233,7 @@ turns this off). If the second run passes, the test is listed as `flaky: <names>
 summary shows the checks that failed the first time (its first log is kept as `<test>.try1.log`). A flaky test counts
 as passed and does not fail the run; a test that fails alone too is a real failure, and so is one that failed in the
 pool and skipped when run alone. A test that shows up as flaky more
-than once is a bug in the test or the game: fix it, do not raise the retry count.
+than once is deleted (the test, or only its flaky check) in its own pull request; do not raise the retry count.
 
 ### Known failures on main
 

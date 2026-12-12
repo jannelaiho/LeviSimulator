@@ -1,0 +1,285 @@
+/**
+ * One Yeti for the whole room: the same rumour, the same search circle and the same creature at the same time for
+ * everyone. Plain numbers, no three.js, so a Node test can run it.
+ *
+ * One player owns the event and runs the creature (rules.ts) on their own screen; everyone else draws a copy from what
+ * the owner sends. The owner is whoever heard the rumour first. It hands the creature to a player who is clearly
+ * nearer, so the player it is curious about is the one whose moves it reacts to. When the owner leaves or falls
+ * silent, the others take it over from their copy; two claims on one room settle on the lower player id.
+ *
+ * It rides the room's quest relay (["q", op, "yeti", ints], validQuest), so the worker needs no change and clients
+ * that do not know "yeti" ignore it and keep their own private Yeti:
+ *   open [ev, lairXcm, lairZcm, offMrad, leftS, bits]   the event: where it waits, the circle's offset, seconds the
+ *                                                        rumour still runs, bit 1 = waiting hidden at its lair
+ *   prog [ev, xCm, zCm, yawMrad, state, vCm]            where it is and what it is doing while it is out
+ *   pass [ev, newOwner]                                  the sender hands the event to that player
+ *   done [ev]                                            it is over for everyone
+ * `ev` is a random event number; it tells one sighting from the next.
+ */
+import type { YetiState } from "./rules";
+
+export const YETI_QID = "yeti";
+export const STATES: readonly YetiState[] = ["wander", "curious", "wave", "leave", "bolt"];
+
+/** What the room knows about the event: where the creature waits, the circle's offset and the rumour's time left. */
+export interface Lair {
+  x: number;
+  z: number;
+  off: number;
+  left: number;
+  lurking: boolean;
+}
+export interface Pose {
+  x: number;
+  z: number;
+  yaw: number;
+  state: YetiState;
+  v: number;
+}
+
+/** what the owner resends while the creature waits hidden, and while it is out */
+const BEAT_LURK_S = 4;
+const BEAT_OUT_S = 6;
+const POSE_S = 1;
+/** a copy whose owner has said nothing for this long takes the event over */
+export const SILENT_S = 12;
+/** another player takes the creature over once they are this much nearer to it than the owner, and within HEIR_R of it */
+export const HANDOFF_M = 15;
+export const HEIR_R = 200;
+/** how long an owner keeps trying to send "done" when the relay is busy */
+const DONE_TRY_S = 10;
+
+const TAU = Math.PI * 2;
+const wrap = (a: number): number => ((a % TAU) + TAU) % TAU;
+const cm = (m: number): number => Math.round(m * 100);
+const ints = (d: unknown, n: number): number[] | null =>
+  Array.isArray(d) && d.length >= n && d.slice(0, n).every((v) => typeof v === "number" && Number.isInteger(v)) ? (d.slice(0, n) as number[]) : null;
+
+export const encodeOpen = (ev: number, l: Lair): number[] => [
+  ev,
+  cm(l.x),
+  cm(l.z),
+  Math.round(wrap(l.off) * 1000),
+  Math.max(0, Math.round(l.left)),
+  l.lurking ? 1 : 0,
+];
+
+export function decodeOpen(d: unknown): { ev: number; lair: Lair } | null {
+  const v = ints(d, 6);
+  if (!v || v[0] <= 0) return null;
+  return { ev: v[0], lair: { x: v[1] / 100, z: v[2] / 100, off: v[3] / 1000, left: Math.max(0, v[4]), lurking: (v[5] & 1) === 1 } };
+}
+
+export const encodePose = (ev: number, p: Pose): number[] => [
+  ev,
+  cm(p.x),
+  cm(p.z),
+  Math.round(wrap(p.yaw) * 1000),
+  Math.max(0, STATES.indexOf(p.state)),
+  Math.max(0, cm(p.v)),
+];
+
+export function decodePose(d: unknown): { ev: number; pose: Pose } | null {
+  const v = ints(d, 6);
+  if (!v || v[0] <= 0 || v[4] < 0 || v[4] >= STATES.length) return null;
+  return { ev: v[0], pose: { x: v[1] / 100, z: v[2] / 100, yaw: v[3] / 1000, state: STATES[v[4]], v: Math.min(20, Math.max(0, v[5] / 100)) } };
+}
+
+/** The room as the share sees it. */
+export interface ShareIO {
+  /** my player id; 0 while offline */
+  self(): number;
+  /** false when the relay is busy or offline: the share tries again next frame */
+  send(op: string, data: number[]): boolean;
+  /** that player is still in the room */
+  present(id: number): boolean;
+  /** nobody else is in the room, so there is nobody to tell */
+  alone(): boolean;
+}
+
+/** The creature itself (YetiGlue). */
+export interface ShareHost {
+  /** the event going on here, or null */
+  lair(): Lair | null;
+  /** where it is while it is out, null while it waits hidden */
+  pose(): Pose | null;
+  /** draw the room's event; `fresh` the first time this event is heard of */
+  adopt(l: Lair, fresh: boolean): void;
+  show(p: Pose): void;
+  /** the room's event is over, or lost to another one */
+  drop(): void;
+  /** true: draw a copy of someone else's creature; false: run it here */
+  setMirror(on: boolean): void;
+  mirroring(): boolean;
+}
+
+export type Role = "idle" | "owner" | "mirror";
+
+export class YetiShare {
+  role: Role = "idle";
+  ev = 0;
+  owner = 0;
+  readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
+  private heard = 0;
+  private beatAt = 0;
+  private poseAt = 0;
+  private sentKey = "";
+  private doneEv = 0;
+  private doneUntil = 0;
+
+  constructor(
+    private io: ShareIO,
+    private host: ShareHost,
+    private rnd: () => number = Math.random,
+  ) {}
+
+  /**
+   * Once a frame, before the creature moves. `now` seconds. `mine` = my distance to it (Infinity when I cannot meet
+   * it, e.g. indoors); `heir` = the nearest other player outdoors and their distance to it.
+   */
+  tick(now: number, mine: number, heir: { id: number; d: number } | null): void {
+    const self = this.io.self();
+    if (this.doneEv) {
+      if (now > this.doneUntil || this.io.alone() || this.io.send("done", [this.doneEv])) this.doneEv = 0;
+    }
+    // the creature was started or cleared here on its own (a debug call): that is a local event again
+    if (this.role === "mirror" && !this.host.mirroring()) {
+      this.role = "idle";
+      this.ev = 0;
+    }
+    if (this.role === "mirror") {
+      if (!self || now - this.heard > SILENT_S || !this.io.present(this.owner)) this.claim();
+      else return;
+    }
+    const l = this.host.lair();
+    if (!l) {
+      if (this.role === "owner" && this.ev && self) {
+        this.doneEv = this.ev;
+        this.doneUntil = now + DONE_TRY_S;
+      }
+      this.role = "idle";
+      this.ev = 0;
+      return;
+    }
+    if (this.role === "idle") {
+      this.role = "owner";
+      this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
+      this.resend();
+    }
+    this.owner = self;
+    if (!self || this.io.alone()) return;
+    if (heir && heir.d < HEIR_R && heir.d + HANDOFF_M < mine && this.pass(now, l, heir.id)) return;
+    const p = this.host.pose();
+    const key = p ? p.state : "lurk";
+    if (key !== this.sentKey || now >= this.beatAt) {
+      if (!this.io.send("open", encodeOpen(this.ev, l))) return;
+      this.stats.sent++;
+      this.beatAt = now + (p ? BEAT_OUT_S : BEAT_LURK_S);
+      if (!p) this.sentKey = key;
+    }
+    if (p && (key !== this.sentKey || now >= this.poseAt)) {
+      if (!this.io.send("prog", encodePose(this.ev, p))) return;
+      this.stats.sent++;
+      this.poseAt = now + POSE_S;
+      this.sentKey = key;
+    }
+  }
+
+  /** A relayed "yeti" quest message (our own echo included). */
+  onMsg(from: number, op: string, data: unknown, now: number): void {
+    const self = this.io.self();
+    if (from <= 0 || from === self) return;
+    this.stats.recv++;
+    if (op === "done") {
+      const v = ints(data, 1);
+      if (v && v[0] === this.ev && this.role === "mirror") this.end();
+      return;
+    }
+    if (op === "pass") {
+      const v = ints(data, 2);
+      if (!v || v[0] !== this.ev || this.role !== "mirror") return;
+      if (v[1] === self) {
+        this.role = "owner";
+        this.owner = self;
+        this.host.setMirror(false);
+        this.resend();
+      } else {
+        this.owner = v[1];
+        this.heard = now;
+      }
+      return;
+    }
+    const open = op === "open" ? decodeOpen(data) : null;
+    const prog = op === "prog" ? decodePose(data) : null;
+    const ev = open?.ev ?? prog?.ev;
+    if (!ev) return;
+    if (ev !== this.ev) {
+      // another event in the room: the lower player id keeps theirs, so every screen settles on one creature
+      if (this.role === "owner") {
+        if (from > self) {
+          this.beatAt = 0;
+          return;
+        }
+        this.host.drop();
+      } else if (this.role === "mirror" && from > this.owner) return;
+      // its pose cannot be drawn before we know the event; the owner's next "open" comes within seconds
+      if (!open) return;
+      this.role = "mirror";
+      this.ev = ev;
+      this.owner = from;
+      this.heard = now;
+      this.host.setMirror(true);
+      this.host.adopt(open.lair, true);
+      return;
+    }
+    if (this.role === "owner") {
+      // two of us claimed the same event (the owner left and we both took over)
+      if (from > self) {
+        this.beatAt = 0;
+        return;
+      }
+      this.role = "mirror";
+      this.host.setMirror(true);
+    }
+    this.owner = from;
+    this.heard = now;
+    if (open) this.host.adopt(open.lair, false);
+    if (prog) this.host.show(prog.pose);
+  }
+
+  private pass(now: number, l: Lair, to: number): boolean {
+    const p = this.host.pose();
+    // the heir gets the latest state first, so it carries on from where the creature is now
+    if (!this.io.send("open", encodeOpen(this.ev, l))) return false;
+    if (p && !this.io.send("prog", encodePose(this.ev, p))) return false;
+    if (!this.io.send("pass", [this.ev, to])) return false;
+    this.stats.sent += p ? 3 : 2;
+    this.stats.passes++;
+    this.role = "mirror";
+    this.owner = to;
+    this.heard = now;
+    this.host.setMirror(true);
+    return true;
+  }
+
+  private claim(): void {
+    this.stats.claims++;
+    this.role = "owner";
+    this.owner = this.io.self();
+    this.host.setMirror(false);
+    this.resend();
+  }
+
+  private end(): void {
+    this.role = "idle";
+    this.ev = 0;
+    this.owner = 0;
+    this.host.drop();
+  }
+
+  private resend(): void {
+    this.beatAt = 0;
+    this.poseAt = 0;
+    this.sentKey = "";
+  }
+}

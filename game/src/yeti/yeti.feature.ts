@@ -1,7 +1,9 @@
 /**
  * A rare Yeti wandering the forests and the high fell, off the pistes and roads. It is shy and curious: it comes
  * closer when you stand still, waves, then ambles away; walk at it or run and it bolts. Press E to take a photo while
- * it is in view, on foot, skis or at the wheel; the shot is posted to Frostagram. Local only: nobody else sees it. The behaviour is in rules.ts, the look in model.ts.
+ * it is in view, on foot, skis or at the wheel; the shot is posted to Frostagram. With YETI_SHARE_ENABLED everyone in the
+ * room meets the same one (share.ts, yetishare.feature.ts); each player still takes their own photo. The behaviour is in
+ * rules.ts, the look in model.ts.
  */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -11,7 +13,8 @@ import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
 import { makeYeti, poseYeti } from "./model";
-import { stepYeti, type YetiBrain, type YetiEvent } from "./rules";
+import { NOTICE_M, stepYeti, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
+import type { Lair, Pose, ShareHost } from "./share";
 
 declare module "../features/context" {
   interface Handles {
@@ -59,11 +62,18 @@ const CAPTIONS = [
   "Levi fell keeps secrets. Here is one of them.",
 ];
 
+/** a copy keeps walking the owner's last pose this long before it stands and waits for the next one */
+const MIRROR_EXTRAP_S = 1.5;
+/** a copy further than this from where the owner says it is jumps there instead of catching up */
+const MIRROR_SNAP_M = 25;
+/** the story beat a copy shows when the owner's creature changes to this state */
+const BEAT_OF: Partial<Record<YetiState, YetiEvent>> = { curious: "notice", wave: "wave", bolt: "bolt" };
+
 const rand = (r: [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
 const V = new THREE.Vector3();
 const D = new THREE.Vector3();
 
-export class YetiGlue {
+export class YetiGlue implements ShareHost {
   readonly brain: YetiBrain = { state: "wander", st: 0, x: 0, z: 0, yaw: 0, tx: 0, tz: 0, v: 0, calm: 0 };
   readonly rig = makeYeti();
   active = false;
@@ -84,6 +94,16 @@ export class YetiGlue {
   private returned = false;
   private lairX = 0;
   private lairZ = 0;
+  /** seconds the room's rumour still runs; unlike the circle it does not end when this player finds the creature */
+  private roomLeft = 0;
+  /** someone else in the room runs the creature and this one only draws their copy */
+  mirror = false;
+  /** where the creature is drawn: the owner draws its brain, a copy eases towards the owner's last word */
+  private rx = 0;
+  private rz = 0;
+  private poseAge = 0;
+  /** this player's circle for the room's event has ended (they found it), so the owner's heartbeats do not bring it back */
+  private circleDone = false;
   /** true once it has been properly in view, ever: from then on it may be called by name */
   seen = ((): boolean => {
     try {
@@ -173,7 +193,8 @@ export class YetiGlue {
       this.lairX = x;
       this.lairZ = z;
       this.fitZone(px, pz);
-      this.rumourLeft = RUMOUR_S;
+      this.rumourLeft = this.roomLeft = RUMOUR_S;
+      this.circleDone = false;
       const b = this.brain;
       b.state = "wander";
       b.st = b.v = b.calm = 0;
@@ -194,8 +215,8 @@ export class YetiGlue {
     const b = this.brain;
     b.state = "wander";
     b.st = b.v = b.calm = 0;
-    b.x = b.tx = this.lairX;
-    b.z = b.tz = this.lairZ;
+    b.x = b.tx = this.rx = this.lairX;
+    b.z = b.tz = this.rz = this.lairZ;
     this.lurking = true;
     this.rig.root.visible = false;
     this.photographed = false;
@@ -211,6 +232,7 @@ export class YetiGlue {
   }
 
   private endRumour(): void {
+    if (this.zones.length && this.active) this.circleDone = true;
     this.zones.length = 0;
     this.rumourLeft = 0;
   }
@@ -232,7 +254,8 @@ export class YetiGlue {
     this.rumourLeft -= dt;
     this.zones[0].a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
     if (this.rumourLeft <= 0) {
-      if (this.active && this.lurking) this.remove();
+      // nobody came: the owner ends it for the room; a copy waits for the owner to say so
+      if (this.active && this.lurking && !this.mirror) this.remove();
       else this.endRumour();
     }
   }
@@ -240,6 +263,8 @@ export class YetiGlue {
   private remove(): void {
     this.active = false;
     this.lurking = false;
+    this.mirror = false;
+    this.roomLeft = 0;
     this.rig.root.visible = false;
     this.endRumour();
     this.wait = rand(GAP);
@@ -273,6 +298,8 @@ export class YetiGlue {
     this.lastPz = pz;
     if (!playing) return;
     this.tickRumour(dt);
+    if (this.active) this.roomLeft = Math.max(0, this.roomLeft - dt);
+    if (this.mirror) return this.mirrorFrame(px, pz, dt, clock);
     if (!this.active) {
       this.wait -= dt;
       if (this.wait <= 0 && !this.startRumour(px, pz)) this.wait = 5;
@@ -288,6 +315,8 @@ export class YetiGlue {
       this.sightings++;
       this.rig.root.visible = true;
       this.life = 0;
+      this.rx = this.brain.x;
+      this.rz = this.brain.z;
       return;
     }
     if (inside) return this.retire();
@@ -295,30 +324,135 @@ export class YetiGlue {
     this.life += dt;
     this.move(px, pz, dt);
     const b = this.brain;
-    const y = this.o.world.heightAt(b.x, b.z);
+    this.rx = b.x;
+    this.rz = b.z;
+    const y = this.draw(px, pz, dt, clock);
     const d = Math.hypot(px - b.x, pz - b.z);
-    if (d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) {
+    const gone = (b.state === "bolt" || b.state === "leave") && d > 90 && this.inView(b.x, y + 1.2, b.z) < 0;
+    if (gone || d > 300 || (this.life > MAX_LIFE && d > 60 && this.inView(b.x, y + 1.2, b.z) < 0)) this.retire();
+  }
+
+  /** Pose the rig where it is drawn, and end this player's search once they have had it properly in view. */
+  private draw(px: number, pz: number, dt: number, clock: number): number {
+    const b = this.brain;
+    const y = this.o.world.heightAt(this.rx, this.rz);
+    if (Math.hypot(px - this.rx, pz - this.rz) < SEEN_DIST && this.onScreen(this.rx, y + 1.2, this.rz)) {
       if (!this.seen) this.markSeen();
       this.endRumour();
     }
-
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);
-    this.rig.root.position.set(b.x, y, b.z);
+    this.rig.root.position.set(this.rx, y, this.rz);
     this.rig.root.rotation.y = b.yaw;
     poseYeti(this.rig, this.phase, b.v, this.wave, clock);
-    const gone = (b.state === "bolt" || b.state === "leave") && d > 90 && this.inView(b.x, y + 1.2, b.z) < 0;
-    if (gone || d > 300 || (this.life > MAX_LIFE && d > 60 && this.inView(b.x, y + 1.2, b.z) < 0)) this.retire();
+    return y;
+  }
+
+  /** A copy of the owner's creature: it walks on along the owner's last pose for a moment and eases onto each new one. */
+  private mirrorFrame(px: number, pz: number, dt: number, clock: number): void {
+    if (!this.active || this.lurking) return;
+    const b = this.brain;
+    this.poseAge += dt;
+    if (this.poseAge < MIRROR_EXTRAP_S) {
+      b.x += -Math.sin(b.yaw) * b.v * dt;
+      b.z += -Math.cos(b.yaw) * b.v * dt;
+    } else b.v = 0;
+    const k = Math.min(1, dt * 4);
+    this.rx += (b.x - this.rx) * k;
+    this.rz += (b.z - this.rz) * k;
+    this.draw(px, pz, dt, clock);
+  }
+
+  // The room's side (ShareHost): what the owner tells the others, and drawing what they are told.
+
+  lair(): Lair | null {
+    return this.active ? { x: this.lairX, z: this.lairZ, off: this.offDir, left: this.roomLeft, lurking: this.lurking } : null;
+  }
+
+  pose(): Pose | null {
+    const b = this.brain;
+    return this.active && !this.lurking ? { x: b.x, z: b.z, yaw: b.yaw, state: b.state, v: b.v } : null;
+  }
+
+  adopt(l: Lair, fresh: boolean): void {
+    if (fresh) {
+      this.photographed = false;
+      this.circleDone = false;
+      this.wave = 0;
+      this.zones.length = 0;
+      if (l.left > 0) this.o.onRumour?.(l.x + Math.cos(l.off) * RUMOUR_OFFSET_M, l.z + Math.sin(l.off) * RUMOUR_OFFSET_M);
+    }
+    this.active = true;
+    this.lairX = l.x;
+    this.lairZ = l.z;
+    this.offDir = l.off;
+    this.roomLeft = l.left;
+    if (l.left > 0 && !this.circleDone) {
+      if (!this.zones.length) this.zones.push({ x: l.x, z: l.z, r: RUMOUR_R, a: 1 });
+      this.rumourLeft = l.left;
+      this.fitZone(this.lastPx, this.lastPz);
+    }
+    if (l.lurking && !this.lurking) this.hide();
+  }
+
+  show(p: Pose): void {
+    const b = this.brain;
+    const was = this.lurking ? null : b.state;
+    if (this.lurking || !this.rig.root.visible) {
+      this.lurking = false;
+      this.rig.root.visible = true;
+      this.rx = p.x;
+      this.rz = p.z;
+      this.sightings++;
+    }
+    b.x = p.x;
+    b.z = p.z;
+    b.yaw = p.yaw;
+    b.state = p.state;
+    b.v = p.v;
+    this.poseAge = 0;
+    if (Math.hypot(this.rx - p.x, this.rz - p.z) > MIRROR_SNAP_M) {
+      this.rx = p.x;
+      this.rz = p.z;
+    }
+    const beat = was !== p.state ? BEAT_OF[p.state] : undefined;
+    const line = beat && LINES[beat];
+    // a beat is told to the players near enough to see it, as the owner is told it
+    if (line && Math.hypot(this.lastPx - p.x, this.lastPz - p.z) < NOTICE_M * 1.5) this.o.toast(line(this.seen), beat === "bolt" ? "bad" : "info");
+  }
+
+  mirroring(): boolean {
+    return this.mirror;
+  }
+
+  drop(): void {
+    if (this.active) this.remove();
+  }
+
+  setMirror(on: boolean): void {
+    if (this.mirror === on) return;
+    this.mirror = on;
+    // the owner's brain carries on from where the copy stood, so it does not jump
+    if (!on) {
+      const b = this.brain;
+      b.x = this.rx;
+      b.z = this.rz;
+      b.st = b.calm = 0;
+      b.tx = b.x;
+      b.tz = b.z;
+      this.life = 0;
+      this.rest = 0;
+      this.returned = false;
+    }
   }
 
   /** The photo is possible while it is near and roughly in front of the camera. */
   canPhoto(): boolean {
     if (!this.active || this.lurking || this.photographed) return false;
-    const b = this.brain;
-    const y = this.o.world.heightAt(b.x, b.z);
-    const d = Math.hypot(this.o.camera.position.x - b.x, this.o.camera.position.z - b.z);
-    return d < PHOTO_RANGE && this.inView(b.x, y + 1.5, b.z) > PHOTO_VIEW;
+    const y = this.o.world.heightAt(this.rx, this.rz);
+    const d = Math.hypot(this.o.camera.position.x - this.rx, this.o.camera.position.z - this.rz);
+    return d < PHOTO_RANGE && this.inView(this.rx, y + 1.5, this.rz) > PHOTO_VIEW;
   }
 
   /** Debug: put it `dist` m in front of the player, ignoring where it may normally appear. */
@@ -331,6 +465,11 @@ export class YetiGlue {
     b.tx = b.x;
     b.tz = b.z;
     b.yaw = yaw + Math.PI;
+    this.rx = b.x;
+    this.rz = b.z;
+    this.lairX = b.x;
+    this.lairZ = b.z;
+    this.mirror = false;
     this.active = true;
     this.lurking = false;
     this.endRumour();
@@ -403,7 +542,7 @@ export default defineFeature("yeti", {
           yeti.photo();
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
-        at: () => (yeti.active && !yeti.lurking ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
+        at: () => (yeti.active && !yeti.lurking ? { x: yeti.rig.root.position.x, z: yeti.rig.root.position.z, y: yeti.rig.root.position.y + 1.5 } : null),
       });
     ctx.debug("yeti", yeti);
     ctx.onDispose(() => ctx.scene.remove(yeti.rig.root));

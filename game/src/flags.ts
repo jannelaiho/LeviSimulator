@@ -24,3 +24,6 @@ export const NPC_SHARE_ENABLED: boolean = true;
 
 /** Show the same road traffic (cars, taxis, buses, plows, snowmobiles) to every player in a room (src/trafficshare). */
 export const TRAFFIC_SHARE_ENABLED: boolean = true;
+
+/** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
+export const YETI_SHARE_ENABLED: boolean = false;

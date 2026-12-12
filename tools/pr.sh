@@ -123,9 +123,9 @@ e2e_ok=true
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'
-  if [ "$(cat "$unit_rc")" = 0 ]; then tail -n 15 "$unit_log"; else tail -n 60 "$unit_log"; printf 'test:pr: unit tests FAILED\n'; exit 1; fi
+  if [ "$(cat "$unit_rc")" = 0 ]; then grep -E '^(unit:|tools tests)' "$unit_log" || tail -n 3 "$unit_log"; else cat "$unit_log"; printf 'test:pr: unit tests FAILED\n'; exit 1; fi
 fi
-[ "$e2e_ok" = true ] || exit 1
+[ "$e2e_ok" = true ] || { printf 'test:pr: E2E tests FAILED (see above)\n'; exit 1; }
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).

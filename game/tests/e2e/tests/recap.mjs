@@ -31,7 +31,12 @@ await page.evaluate(() => {
 await nextMidnight();
 check(await until(page, () => document.querySelector(".recap")?.classList.contains("show") ?? false, null, 10000), "the card opens when the day ends");
 const t = await text();
-check(/4\.2 km/.test(t) && /3\s*drinks/.test(t) && /1\s*crash/.test(t) && /\+€45/.test(t), `it lists the day's numbers: ${t.replace(/\s+/g, " ")}`);
+check(
+  /skied\s*4\.2 km/.test(t) && /drinks\s*3/.test(t) && /crash\s*1/.test(t) && /earned\s*\+€45/.test(t),
+  `it lists the day's numbers: ${t.replace(/\s+/g, " ")}`,
+);
+// the card fades by itself after a while and software frames are slow: reopen it so the picture has it
+await page.evaluate(() => window.__levi.recap.show({ day: 2, skiedM: 4200, drinks: 3, crashes: 1, money: 45 }));
 await shot(page, "recap");
 
 await page.keyboard.press("Escape");

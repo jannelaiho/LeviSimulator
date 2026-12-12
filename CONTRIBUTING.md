@@ -77,7 +77,11 @@ secret: a classic token with the `project` scope, and while the repository is pr
 4. Follow the [coding conventions](CONVENTIONS.md).
 5. After the independent review is clean, run `npm run test:pr` from `game/`. It runs T0, the affected end-to-end
    tests and the smoke set once for the pull request (a change outside the game runs only the checks it can
-   affect). Until then run only the tests your change affects (`tools/run-e2e.sh --tests REGEX`).
+   affect). Until then run only the tests your change affects (`tools/run-e2e.sh --tests REGEX`). On a clean,
+   committed head whose branch has an open pull request, a passing run comments a test:pr record there (the
+   commit, its patch id and the selection); the merge needs it. A later run on the same patch and selection, such
+   as after a rebase that left the patch alone, finds the record and skips (`--force` runs it anyway).
+   `--log FILE` keeps the full output in FILE and prints only the stages and a summary.
    The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
    in fresh worktrees; this requires network access.
 6. A code change after the passing run invalidates T1. For a blocking review fix, run
@@ -104,11 +108,13 @@ secret: a classic token with the `project` scope, and while the repository is pr
 9. Once the local checks, independent review and the PR's T1 result are green for the same code, merge
    immediately; do not wait for a batch or repeat E2E at merge time. A base-only rebase keeps the review and
    local evidence when the patch is unchanged.
-10. Tick the `npm run test:pr` box in the pull request, mark it ready for review and add the `ready to merge`
-   label. The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which works out the arguments below
+10. Run `tools/ship-pr.sh PR --confirm`: it marks the pull request ready for review, adds the `ready to merge`
+   label and waits for the answer, ending with the merge or the reason it was refused. The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which works out the arguments below
    from the pull request and merges it, or comments why not and removes the label. The workflow cannot merge a
    change to `.github/workflows/`; the owner merges those by hand. To merge by hand, use
-   `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`. For a Markdown-only,
+   `tools/merge-pr.sh PR --repo OWNER/REPO --worktree PATH --reviewed-sha SHA --checks-passed --confirm`
+   (the workflow passes the test:pr record's commit and patch id as `--tested-sha SHA --tested-patch ID` instead of
+   `--checks-passed`). For a Markdown-only,
    `.claude/skills/` or `docs/` pull request, use `--docs-only` instead. It squash-merges into `main` (the commit is the pull request title plus ` (#N)`) and removes the
    upstream branch, worktree and local branch. Fork branches are left for their owner to clean up. If a reviewed
    branch was rebased without a conflict resolved by hand (the patch is unchanged, or only lines next to it

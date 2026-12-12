@@ -1,0 +1,120 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Merge a reviewed pull request in one blocking command, through the "Merge when ready" workflow.
+
+Usage:
+  tools/ship-pr.sh PR --confirm [--repo OWNER/REPO] [--timeout SECONDS]
+
+It marks the pull request ready for review, adds the `ready to merge` label once (taking an old one off first,
+since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
+request's newest test:pr record. It exits 0 once the pull request is merged and 1 with the workflow's reason when
+it is refused or nothing happens within the timeout (default 900 s). The workflow does the checking:
+tools/merge-ready-pr.sh. A pull request that changes .github/workflows/ is merged by the owner instead.
+EOF
+}
+
+fail() {
+  printf 'ship-pr: %s\n' "$*" >&2
+  exit "${2:-2}"
+}
+
+pr=
+repo=
+confirm=false
+timeout=900
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --repo)
+      [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
+      repo=$2
+      shift 2
+      ;;
+    --timeout)
+      [ "$#" -ge 2 ] || fail "--timeout requires a number of seconds"
+      timeout=$2
+      shift 2
+      ;;
+    --confirm)
+      confirm=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      fail "unknown option: $1"
+      ;;
+    *)
+      [ -z "$pr" ] || fail "only one pull request at a time"
+      pr=$1
+      shift
+      ;;
+  esac
+done
+
+[ "$confirm" = true ] || fail "merging requires --confirm"
+case "$pr" in ''|*[!0-9]*) fail "a pull request number is required" ;; esac
+case "$timeout" in ''|*[!0-9]*) fail "--timeout must be a whole number of seconds" ;; esac
+[ -n "$repo" ] || repo=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
+poll=${SHIP_PR_POLL:-10}
+label='ready to merge'
+
+pr_json=$(gh api "repos/$repo/pulls/$pr")
+if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
+  printf 'ship-pr: pull request %s is already merged\n' "$pr"
+  exit 0
+fi
+[ "$(printf '%s\n' "$pr_json" | jq -r .state)" = open ] || fail "pull request $pr is closed"
+
+test_summary() {
+  gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
+    '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))][-1]
+      | if . == null then "ship-pr: no test:pr record on the pull request"
+        else "ship-pr: test:pr record \(.html_url)", ((.body | split("\n"))[] | select(startswith("- ")) | "  \(rtrimstr("\r"))") end' ||
+    true
+}
+
+if [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = true ]; then
+  # A cloud session reaches GitHub through a proxy that offers ready_for_review over REST; elsewhere gh pr ready
+  # does the same through GraphQL.
+  gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null 2>&1 ||
+    gh pr ready "$pr" --repo "$repo" >/dev/null ||
+    fail "could not mark pull request $pr ready for review"
+  printf 'ship-pr: marked pull request %s ready for review\n' "$pr"
+fi
+
+# The workflow answers with a comment; only comments newer than this one count.
+last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
+if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l)' >/dev/null; then
+  gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" >/dev/null
+fi
+gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null
+printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s s)\n' "$label" "$timeout"
+
+waited=0
+cleanup=
+while :; do
+  sleep "$poll"
+  waited=$((waited + poll))
+  if [ "$(gh api "repos/$repo/pulls/$pr" --jq .merged)" = true ]; then
+    test_summary
+    printf 'ship-pr: MERGED pull request %s\n' "$pr"
+    exit 0
+  fi
+  answer=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r --argjson after "$last_comment" \
+    '[.[][] | select(.id > $after and (.user.login // "") == "github-actions[bot]")
+      | select((.body // "") | startswith("Not merged:") or startswith("Merged, but"))][-1].body // ""')
+  if [ -n "$answer" ]; then
+    # "Merged, but the clean-up failed" comes once GitHub reports the merge, so the next check sees it merged.
+    case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer; continue ;; esac
+    test_summary
+    printf '%s\n' "$answer"
+    fail "NOT MERGED: pull request $pr was refused; fix the reason above and run ship-pr again" 1
+  fi
+  [ "$waited" -lt "$timeout" ] ||
+    fail "NOT MERGED: no answer from the merge workflow within $timeout s; see https://github.com/$repo/actions/workflows/merge.yml" 1
+done

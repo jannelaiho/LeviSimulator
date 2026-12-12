@@ -76,8 +76,9 @@ coordinates, ground height, controls, debug handles, how features register) and
    repository: if `git config user.email` is not the person's noreply address, run the script yourself first). Details:
    [docs/agent-workflow.md](docs/agent-workflow.md).
 5. **The pull request carries its issue and evidence.** Open it as a draft, and push to it or change its title or body
-   only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs. Mark it ready once the review has
-   no blocking findings and T1 has passed on the final head, then add the `ready to merge` label: the workflow
+   only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs. Once the review has no blocking
+   findings and T1 has passed on the final head (test:pr posts its record on the pull request), run
+   `tools/ship-pr.sh N --confirm`: it marks it ready, adds the `ready to merge` label and waits for the workflow, which
    squash-merges it as one commit titled with the pull request title plus ` (#N)`, so the title must be a
    `type: summary` subject. Merge only that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or
    rebase button, and without waiting for another go-ahead (see the `integrate` skill). A pull request that changes

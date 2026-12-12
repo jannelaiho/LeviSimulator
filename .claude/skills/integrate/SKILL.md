@@ -33,7 +33,7 @@ Merge only when all of these hold:
    git log --format=%B origin/main..HEAD | grep -ciE "co-authored|generated with"    # 0
    ```
 
-3. **Evidence:** the pull request has one passing `npm run test:pr` run for the code, started after the review was clean. After the full run, a blocking-review
+3. **Evidence:** the pull request has a test:pr record comment (posted by a passing `npm run test:pr`, started after the review was clean) for the head's patch. After the full run, a blocking-review
    fix uses `npm run test:fix -- <reviewed-commit>`, which reruns T0 and does not repeat smoke.
 4. **The tree is clean:** `git status --short` prints nothing, and the branch is pushed.
 
@@ -75,14 +75,14 @@ There is no hosted CI run. The PR carries the command results from `npm run test
 
 ## 5. Merge
 
-Tick the `npm run test:pr` box in the description, mark the pull request ready for review if it is a draft
-(`gh api -X POST repos/<owner>/<repo>/pulls/<n>/ccr/ready_for_review` in a cloud session), then add the label:
+Run one blocking command. It marks the pull request ready for review, adds the `ready to merge` label once and
+waits for the workflow, then prints the test:pr record and either `MERGED` (exit 0) or the refusal (exit 1):
 
 ```sh
-gh api repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ready to merge'
+sh tools/ship-pr.sh <n> --confirm
 ```
 
-The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the ticked box, a `Closes #N` (or `Related to #N`)
+The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the review, the test:pr record (its commit or its patch must be the head's), a `Closes #N` (or `Related to #N`)
 line for the issue (Dependabot's pull requests excepted) and the commit trailers and agent authors against GitHub and squash-merges the head into `main`. A branch that is
 behind `main` needs no rebase; a conflict is refused. It does not check that
 the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and

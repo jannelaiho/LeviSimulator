@@ -12,12 +12,15 @@ import { defineFeature } from "../features/context";
 import { buildCourse, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
+import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim";
 import { currentVehicle } from "../sim/vehicle";
 import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { addResult, loadResults, resultOf } from "./results";
+import { resultsPage } from "./resultsPage";
 import { AHEAD_M, BACK_M, OFF_ROUTE, buildRoutes, nextGate, pointAt, projectSpan, raceKindOf, type RaceCourse, type RaceKind } from "./routes";
 
 declare module "../features/context" {
@@ -57,12 +60,14 @@ const CSS = `
 `;
 
 export default defineFeature("race", {
-  after: ["net", "social", "quests", "events"],
+  after: ["net", "social", "quests", "events", "profiles", "scores"],
   mount(ctx) {
     const net = ctx.get("net");
     const social = ctx.get("social");
     const world = ctx.world;
     const events = ctx.get("events");
+    const profiles = ctx.get("profiles");
+    const scores = ctx.get("scores");
     const courses: RaceCourse[] = [];
     for (const p of world.features.pistes) {
       const c = buildCourse(p, (x, z) => world.heightAt(x, z));
@@ -71,6 +76,18 @@ export default defineFeature("race", {
     courses.push(...buildRoutes(world.features.roads));
     const byId = new Map<string, RaceCourse>();
     for (const c of courses) byId.set(c.id, c);
+
+    // a race leaves one result line per player, whether they wait for the standings or walk away after their own finish
+    const kept = new WeakSet<Race>();
+    const keep = (r: Race, s: SimState): void => {
+      const who = profiles.playing?.id;
+      if (kept.has(r) || !who) return;
+      kept.add(r);
+      const res = resultOf(r, dayOf(s), byId.get(r.course)?.name || "the course");
+      if (res) addResult(who, res);
+    };
+    const page = resultsPage(() => (profiles.playing ? loadResults(profiles.playing.id) : []));
+    scores.extras.push(page);
 
     const now = (): number => performance.now() / 1000;
     const book = new RaceBook(
@@ -187,6 +204,7 @@ export default defineFeature("race", {
         case "cancel":
         case "leave":
         case "done":
+          if (act === "done" && book.race) keep(book.race, s);
           book.leave(t);
           if (act === "done") book.race = null;
           social.withdraw("race");
@@ -321,6 +339,7 @@ export default defineFeature("race", {
       sample = SAMPLE_S;
 
       const r = book.tick(t);
+      if (r?.phase === "over") keep(r, f.state);
       if (!r) {
         tracking = null;
         aim(null, 0);
@@ -367,6 +386,8 @@ export default defineFeature("race", {
     ctx.onDispose(() => {
       for (const o of offs) o();
       net.onQuest = prevQ;
+      const at = scores.extras.indexOf(page);
+      if (at >= 0) scores.extras.splice(at, 1);
       aim(null, 0);
       style.remove();
       plate.remove();

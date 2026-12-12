@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export * from "./src/race/results.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -390,6 +390,28 @@ const advance = (s, ...ps) => {
   check(v === "out", "a kick sled 25 m off its path for long is out, where a skier would not be");
   J.reset(0, 0, 20, 6);
   check(J.step(500, 5, 1, 0, 0, false, 1, 0.25) === "out", "getting off the vehicle is out");
+}
+
+// what a finished race leaves behind for the recap and the phone app (src/race/results.ts)
+{
+  const racer = (id, time, out = false) => ({ id, nick: `r${id}`, s: 0, time, out, heard: 0, moved: 0 });
+  const me = racer(2, 61.5);
+  const race = { course: "p1", racers: [racer(1, 58), me, racer(3, null, true)], me };
+  const res = m.resultOf(race, 4, "Rukka");
+  check(
+    res && res.place === 2 && res.of === 3 && res.time === 61.5 && res.day === 4 && res.name === "Rukka",
+    "a finisher's result has place, field, time and day",
+  );
+  check(m.resultOf({ ...race, me: race.racers[2] }, 4, "x") === null, "a racer who was out leaves no result");
+  check(m.resultOf({ ...race, me: racer(2, null) }, 4, "x") === null, "a racer still on the course leaves no result");
+  check(m.resultOf({ course: "p1", racers: [me], me }, 4, "x") === null, "a race with nobody else leaves no result");
+  check(m.cleanResults([res, { ...res, place: 9 }, { ...res, time: "1" }, null, "x"]).length === 1, "stored results that do not make sense are dropped");
+  check(m.cleanResults(Array.from({ length: 50 }, () => res)).length === m.KEEP, "only the latest results are kept");
+  check(m.raceRow([]) === null, "no races, no recap row");
+  const one = m.raceRow([res]);
+  check(one.value === "2nd of 3" && /Rukka 1:01\.5/.test(one.label), `one race reads place and time (${one.value} / ${one.label})`);
+  const many = m.raceRow([res, { ...res, place: 1, time: 50 }, { ...res, place: 3 }]);
+  check(many.value === "3" && /best 1st of 3/.test(many.label), `several races read the count and the best (${many.value} / ${many.label})`);
 }
 
 if (failures) {

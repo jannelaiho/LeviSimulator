@@ -191,7 +191,7 @@ export default defineFeature("ghost", {
       writeJson(RIVAL_KEY, rivals);
       return true;
     };
-    scores.extra = new RivalsView({
+    const rivalsPage = new RivalsView({
       courses,
       online: scores.link.online,
       uploads: scores.link.uploads,
@@ -204,6 +204,7 @@ export default defineFeature("ghost", {
       },
       choose,
     }).extra;
+    scores.extras.push(rivalsPage);
 
     const style = document.createElement("style");
     style.textContent = CSS;
@@ -415,7 +416,8 @@ export default defineFeature("ghost", {
     };
     ctx.debug("ghost", handle);
     ctx.onDispose(() => {
-      scores.extra = null;
+      const at = scores.extras.indexOf(rivalsPage);
+      if (at >= 0) scores.extras.splice(at, 1);
       style.remove();
       plate.remove();
       root.removeFromParent();

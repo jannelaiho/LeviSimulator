@@ -47,5 +47,13 @@ b = mk(0, -200);
 ev = run(b, 0, 0, 0, 5);
 ok(b.state === "wander" && !ev.length, "ignores a player 200 m away");
 
+// following a leaving yeti to its goal sends it on instead of circling
+b = mk(0, -30);
+b.state = "leave";
+b.tx = 5;
+b.tz = -30;
+run(b, 0, -29, 1, 5);
+ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
+
 if (fail) process.exit(1);
 console.log("yeti-unit: ok");

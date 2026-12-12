@@ -53,6 +53,11 @@ export class YetiGlue {
   private lastPx = NaN;
   private lastPz = NaN;
   private pspeed = 0;
+  private trunkHit = false;
+  private readonly onTrunk = (): void => {
+    this.trunkHit = true;
+  };
+  private readonly pick = (): number => Math.random();
 
   constructor(
     private o: {
@@ -72,7 +77,14 @@ export class YetiGlue {
     if (w.collide(V, 1.5)) return false;
     const y = w.heightAt(x, z);
     if (!Number.isFinite(y)) return false;
-    return (forestRegistry.current?.densityAt(x, z) ?? 0) >= 0.3 || y > FELL;
+    if ((forestRegistry.current?.densityAt(x, z) ?? 0) < 0.3 && y <= FELL) return false;
+    return !this.nearTrunk(x, z, 2.5);
+  }
+
+  private nearTrunk(x: number, z: number, r: number): boolean {
+    this.trunkHit = false;
+    forestRegistry.current?.eachTrunk(x, z, r, this.onTrunk);
+    return this.trunkHit;
   }
 
   /** In front of the camera, and how directly: 1 = dead centre. */
@@ -124,32 +136,27 @@ export class YetiGlue {
     const b = this.brain;
     const ox = b.x,
       oz = b.z;
-    const ev = stepYeti(b, dt, px, pz, this.pspeed, Math.random);
+    const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick);
     if (ev && LINES[ev]) this.o.toast(LINES[ev] as string, ev === "bolt" ? "bad" : "info");
-    let hit = this.o.world.isOnRoad(b.x, b.z) || !!this.o.world.pisteAt(b.x, b.z);
-    if (!hit)
-      forestRegistry.current?.eachTrunk(b.x, b.z, 1.1, () => {
-        hit = true;
-      });
-    if (hit) {
+    V.set(b.x, this.o.world.heightAt(b.x, b.z), b.z);
+    const w = this.o.world;
+    if (w.isOnRoad(b.x, b.z) || w.pisteAt(b.x, b.z) || w.collide(V, 1) || this.nearTrunk(b.x, b.z, 1.1)) {
       b.x = ox;
       b.z = oz;
       b.yaw += (Math.random() < 0.5 ? -1 : 1) * 0.9;
-      if (b.state === "wander") {
-        b.tx = b.x + (Math.random() - 0.5) * 60;
-        b.tz = b.z + (Math.random() - 0.5) * 60;
-      }
+      // pick a fresh way round, so it never keeps pushing at the same obstacle
+      const a = Math.random() * Math.PI * 2;
+      b.tx = b.x + Math.cos(a) * 60;
+      b.tz = b.z + Math.sin(a) * 60;
     }
   }
 
-  update(playing: boolean, outdoors: boolean, px: number, pz: number, dt: number, clock: number): void {
+  update(playing: boolean, outdoors: boolean, inside: boolean, px: number, pz: number, dt: number, clock: number): void {
     if (Number.isFinite(this.lastPx) && dt > 0) this.pspeed = Math.min(30, Math.hypot(px - this.lastPx, pz - this.lastPz) / dt);
     this.lastPx = px;
     this.lastPz = pz;
-    if (!playing || !outdoors) {
-      if (this.active && !outdoors) this.remove();
-      return;
-    }
+    if (this.active && inside) this.remove();
+    if (!playing || !outdoors) return;
     if (!this.active) {
       this.wait -= dt;
       if (this.wait <= 0 && !this.trySpawn(px, pz)) this.wait = 5;
@@ -208,8 +215,10 @@ export default defineFeature("yeti", {
     ctx.scene.add(yeti.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;
-      const outdoors = !f.state.interior && p.mode !== "inside" && p.mode !== "lift";
-      yeti.update(f.playing && !f.paused, outdoors, p.x, p.z, f.paused ? 0 : f.dt, f.clock);
+      const inside = !!f.state.interior || p.mode === "inside";
+      // paused on a lift or in a vehicle; only a walker or skier is out among the trees
+      const outdoors = !inside && (p.mode === "walk" || p.mode === "ski");
+      yeti.update(f.playing && !f.paused, outdoors, inside, p.x, p.z, f.paused ? 0 : f.dt, f.clock);
     });
     registerAction({
       id: "yeti.photo",

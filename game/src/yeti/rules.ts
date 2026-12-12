@@ -48,28 +48,27 @@ function go(b: YetiBrain, tx: number, tz: number, speed: number, dt: number): vo
   b.z += -Math.cos(b.yaw) * speed * dt;
 }
 
+function awayFrom(b: YetiBrain, px: number, pz: number, pick: () => number): void {
+  const a = Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * 0.8;
+  b.tx = b.x + Math.cos(a) * 200;
+  b.tz = b.z + Math.sin(a) * 200;
+}
+
 /** Advance one step. `pick` returns a random 0..1. Returns the story beat that just began, if any. */
 export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspeed: number, pick: () => number): YetiEvent | null {
   const d = Math.hypot(px - b.x, pz - b.z);
   b.st += dt;
   b.v = 0;
-  const away = (): void => {
-    const a = Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * 0.8;
-    b.tx = b.x + Math.cos(a) * 200;
-    b.tz = b.z + Math.sin(a) * 200;
-  };
-  if (b.state === "bolt") {
-    go(b, b.tx, b.tz, BOLT, dt);
-    return null;
-  }
-  if (b.state === "leave") {
-    go(b, b.tx, b.tz, LEAVE, dt);
+  if (b.state === "bolt" || b.state === "leave") {
+    // a player who follows it to its goal just sends it on again, so it never circles
+    if (Math.hypot(b.tx - b.x, b.tz - b.z) < 15) awayFrom(b, px, pz, pick);
+    go(b, b.tx, b.tz, b.state === "bolt" ? BOLT : LEAVE, dt);
     return null;
   }
   if (b.state !== "wander" && (d < STARTLE_M || (pspeed > 6 && d < 20))) {
     b.state = "bolt";
     b.st = 0;
-    away();
+    awayFrom(b, px, pz, pick);
     return "bolt";
   }
   if (b.state === "wander") {
@@ -106,7 +105,7 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
   if (b.st >= WAVE_S) {
     b.state = "leave";
     b.st = 0;
-    away();
+    awayFrom(b, px, pz, pick);
     return "leave";
   }
   return null;

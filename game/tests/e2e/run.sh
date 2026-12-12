@@ -91,6 +91,7 @@ police         low  police.mjs
 climb2-hop     low  climb2-hop.mjs
 touch          full touch.mjs
 control-hints  low  control-hints.mjs
+fight-guide    low  fight-guide.mjs
 title-intro    full title-intro.mjs
 title-intro-phone full title-intro-phone.mjs
 title-hotel    full title-hotel.mjs

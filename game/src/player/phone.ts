@@ -262,6 +262,7 @@ export class Phone {
     if (app === "maps") {
       if (this.app) this.close();
       this.o.toggleMap(true);
+      this.onShow?.("maps");
       return;
     }
     if (app === "guide" && this.guideApp) {

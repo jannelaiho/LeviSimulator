@@ -89,6 +89,7 @@ export class MiniMap {
   private scaleM = [50, 100, 200];
   private fontSmall: string;
   private fontNick: string;
+  private fontZone = "";
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
   /** rumour areas (the Yeti): drawn as a tinted circle, with an arrow on the rim while the area is off the map */
@@ -464,7 +465,8 @@ export class MiniMap {
         c.fill();
         c.stroke();
         c.fillStyle = "#fff";
-        c.font = `bold ${Math.round(12 * pr)}px sans-serif`;
+        if (!this.fontZone) this.fontZone = `bold ${Math.round(12 * pr)}px sans-serif`;
+        c.font = this.fontZone;
         c.textAlign = "center";
         c.textBaseline = "middle";
         c.fillText("?", px, py + pr);

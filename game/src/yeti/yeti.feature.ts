@@ -19,7 +19,7 @@ declare module "../features/context" {
   }
 }
 
-/** Seconds of outdoor play between sightings: the first one comes a little sooner so it is a real find, not a myth. */
+/** Seconds of play between sightings: the first one comes a little sooner so it is a real find, not a myth. */
 const FIRST_GAP: [number, number] = [12 * 60, 22 * 60];
 const GAP: [number, number] = [25 * 60, 45 * 60];
 const PHOTO_RANGE = 55;
@@ -64,13 +64,15 @@ export class YetiGlue {
   photographed = false;
   photos = 0;
   sightings = 0;
-  /** seconds of outdoor play until the next try to spawn one */
+  /** seconds of play until the next try to spawn one */
   wait = rand(FIRST_GAP);
   /** at most one faded map circle; the array is reused so nothing is allocated per frame */
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private rumourLeft = 0;
   /** the creature is out there inside the circle, waiting for someone to come looking; it is hidden and still */
   lurking = false;
+  private lairX = 0;
+  private lairZ = 0;
   /** true once it has been properly in view, ever: from then on it may be called by name */
   seen = ((): boolean => {
     try {
@@ -161,19 +163,35 @@ export class YetiGlue {
       const b = this.brain;
       b.state = "wander";
       b.st = b.v = b.calm = 0;
-      b.x = b.tx = x;
-      b.z = b.tz = z;
+      this.lairX = x;
+      this.lairZ = z;
       b.yaw = Math.random() * Math.PI * 2;
       this.active = true;
-      this.lurking = true;
-      this.rig.root.visible = false;
-      this.photographed = false;
-      this.life = 0;
       this.wave = 0;
+      this.hide();
       this.o.onRumour?.(this.zones[0].x, this.zones[0].z);
       return true;
     }
     return false;
+  }
+
+  /** Back to waiting hidden at its spot in the circle. */
+  private hide(): void {
+    const b = this.brain;
+    b.state = "wander";
+    b.st = b.v = b.calm = 0;
+    b.x = b.tx = this.lairX;
+    b.z = b.tz = this.lairZ;
+    this.lurking = true;
+    this.rig.root.visible = false;
+    this.photographed = false;
+    this.life = 0;
+  }
+
+  /** It is done for now: gone for good, or, while nobody has found it yet, back to waiting in its circle. */
+  private retire(): void {
+    if (this.zones.length) this.hide();
+    else this.remove();
   }
 
   private endRumour(): void {
@@ -240,15 +258,18 @@ export class YetiGlue {
       this.life = 0;
       return;
     }
-    if (inside) return this.remove();
+    if (inside) return this.retire();
     if (!outdoors) return;
     this.life += dt;
     this.move(px, pz, dt);
     const b = this.brain;
     const y = this.o.world.heightAt(b.x, b.z);
     const d = Math.hypot(px - b.x, pz - b.z);
-    if (!this.seen && d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) this.markSeen();
-    if (d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) this.endRumour();
+    if (d < SEEN_DIST && this.onScreen(b.x, y + 1.2, b.z)) {
+      if (!this.seen) this.markSeen();
+      this.endRumour();
+    }
+
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
     this.wave += (wantWave - this.wave) * Math.min(1, dt * 5);
@@ -256,12 +277,12 @@ export class YetiGlue {
     this.rig.root.rotation.y = b.yaw;
     poseYeti(this.rig, this.phase, b.v, this.wave, clock);
     const gone = (b.state === "bolt" || b.state === "leave") && d > 90 && this.inView(b.x, y + 1.2, b.z) < 0;
-    if (gone || d > 300 || (this.life > MAX_LIFE && d > 60 && this.inView(b.x, y + 1.2, b.z) < 0)) this.remove();
+    if (gone || d > 300 || (this.life > MAX_LIFE && d > 60 && this.inView(b.x, y + 1.2, b.z) < 0)) this.retire();
   }
 
   /** The photo is possible while it is near and roughly in front of the camera. */
   canPhoto(): boolean {
-    if (!this.active || this.photographed) return false;
+    if (!this.active || this.lurking || this.photographed) return false;
     const b = this.brain;
     const y = this.o.world.heightAt(b.x, b.z);
     const d = Math.hypot(this.o.camera.position.x - b.x, this.o.camera.position.z - b.z);
@@ -350,7 +371,7 @@ export default defineFeature("yeti", {
           yeti.photo();
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
-        at: () => (yeti.active ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
+        at: () => (yeti.active && !yeti.lurking ? { x: yeti.brain.x, z: yeti.brain.z, y: yeti.rig.root.position.y + 1.5 } : null),
       });
     ctx.debug("yeti", yeti);
     ctx.onDispose(() => ctx.scene.remove(yeti.rig.root));

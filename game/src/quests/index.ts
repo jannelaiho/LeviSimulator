@@ -588,6 +588,22 @@ export class QuestSystem {
     if (q.focus >= q.active.length) q.focus = 0;
   }
 
+  /** The nearest giver with a quest to hand in, else with an offer. */
+  nearestGiver(s: SimState): { id: string; name: string; x: number; z: number; ready: boolean } | null {
+    const p = s.player;
+    let best: { g: GiverSpot; ready: boolean; d: number } | null = null;
+    for (const g of this.givers) {
+      const ready = !!this.turnInReady(s, g.id);
+      if (!ready && !QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d))) continue;
+      const at = this.giverNow(g.id, s);
+      const d = d2(at.x, at.z, p.x, p.z) - (ready ? 1e12 : 0);
+      if (!best || d < best.d) best = { g, ready, d };
+    }
+    if (!best) return null;
+    const at = this.giverNow(best.g.id, s);
+    return { id: `quest:${best.g.id}`, name: GIVERS[best.g.id].name, x: at.x, z: at.z, ready: best.ready };
+  }
+
   private nearGiver(s: SimState): GiverSpot | null {
     const p = s.player;
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;

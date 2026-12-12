@@ -199,6 +199,10 @@
         "game/src/sim/clubs.ts"
       ]
     },
+    "today": {
+      "script": "today.mjs",
+      "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
+    },
     "bus-line": {
       "script": "bus-line.mjs",
       "covers": ["game/src/bus/", "game/src/events/bus.ts", "game/src/events/busRoute.ts", "game/src/events/join.ts", "game/src/events/joinView.ts"]

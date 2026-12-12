@@ -39,6 +39,8 @@ import type { SledHill } from "../sledhill";
 import type { CongaGlue } from "../player/conga";
 import type { mountJoin } from "../events/join";
 import type { TitleScreen } from "../ui/screens";
+import type { Guide } from "../guide";
+import type { Daily } from "../daily";
 
 export interface Handles {
   title: TitleScreen;
@@ -66,6 +68,9 @@ export interface Handles {
   sledHill: SledHill | null;
   conga: CongaGlue;
   join: ReturnType<typeof mountJoin> | null;
+  guide: Guide;
+  /** published once the daily module has loaded */
+  daily: Daily;
 }
 
 /**

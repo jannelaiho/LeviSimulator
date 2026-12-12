@@ -1,0 +1,82 @@
+// Node unit checks for the Today card's content (src/today/model.ts): which happening it points at and what it prints.
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/today/model.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const { nextHappening, renderToday } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+const H = (id, start, end, over = {}) => ({
+  id,
+  kind: "torch",
+  icon: "x",
+  title: id,
+  place: "Somewhere",
+  blurb: "",
+  x: 1,
+  z: 2,
+  start,
+  end,
+  announce: start - 60,
+  ...over,
+});
+
+const now = 1000;
+check(nextHappening([], now) === null, "an empty plan points at nothing");
+check(nextHappening([H("past", 800, 900)], now) === null, "a happening that is over is skipped");
+let n = nextHappening([H("late", 1500, 1600), H("soon", 1030, 1100)], now);
+check(n?.id === "soon" && n.when === "in 30 min" && !n.live, "the soonest happening wins and says how long");
+n = nextHappening([H("soon", 1030, 1100), H("now", 950, 1200)], now);
+check(n?.id === "now" && n.live && n.when.startsWith("on now until"), "one running now beats one about to start");
+n = nextHappening([H("far", 1000 + 600, 1000 + 700, { announce: 0 })], now);
+check(n?.when === "at 02:40", "a far one gives its clock time");
+check(nextHappening([H("w", 900, 1500, { kind: "storm" }), H("a", 950, 1500, { kind: "aurora" })], now) === null, "a storm or the aurora is not pointed at");
+check(nextHappening([H("secret", 1030, 1100, { surprise: true, announce: -1 })], now) === null, "a surprise stays secret until it runs");
+check(nextHappening([H("secret", 950, 1100, { surprise: true, announce: -1 })], now)?.live === true, "a surprise that is running shows");
+check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) === null, "one not announced yet is not shown");
+
+const acts = {
+  fare: (p) => (p.x > 5 ? 12 : null),
+  dist: () => "300 m away",
+  marked: (id) => id === "m",
+};
+const model = {
+  goals: [
+    { name: "Easy one", desc: "Do <it>", n: 3, v: 1, done: false },
+    { name: "Done one", desc: "Did it", n: 1, v: 1, done: true },
+  ],
+  haveGoals: true,
+  left: "5 h",
+  streak: 2,
+  happening: {
+    id: "h",
+    title: "Torch walk",
+    place: "Summit",
+    icon: "x",
+    x: 9,
+    z: 0,
+    when: "in 5 min",
+    live: false,
+  },
+  quest: { id: "m", name: "Jonna", x: 0, z: 0, ready: true },
+};
+const html = renderToday(model, acts);
+check(html.includes("Easy one") && html.includes("1 / 3") && html.includes('class="done"'), "goals show progress and done");
+check(html.includes("Do &lt;it&gt;"), "text is escaped");
+check(html.includes("Taxi there · €12") && html.split("Taxi there").length === 2, "taxi shows only where a fare exists");
+check(html.includes("Clear marker") && html.includes("waiting for your report"), "a marked spot offers to clear; a ready quest says so");
+check(!renderToday({ ...model, haveGoals: false, happening: null, quest: null }, acts).includes("Next happening"), "no happening, no section");
+process.exit(failures ? 1 : 0);

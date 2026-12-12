@@ -1,0 +1,92 @@
+// Node unit checks for src/render/staticGroups.ts: an unmoving group no longer makes three.js recompute every
+// descendant's world matrix each frame, and world matrices stay right when a group moves or gains a child.
+import { build } from "esbuild";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: { contents: `export * from "./src/render/staticGroups.ts"; export * as THREE from "three";`, resolveDir: ROOT, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { THREE } = M;
+M.installStaticGroups();
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const scene = new THREE.Scene();
+const world = new THREE.Group();
+scene.add(world);
+const meshes = [];
+for (let i = 0; i < 100; i++) {
+  const m = new THREE.Mesh();
+  m.matrixAutoUpdate = false;
+  m.position.set(i, 0, 0);
+  m.updateMatrix();
+  world.add(m);
+  meshes.push(m);
+}
+const mover = new THREE.Mesh();
+world.add(mover);
+
+let mults = 0;
+const mul = THREE.Matrix4.prototype.multiplyMatrices;
+THREE.Matrix4.prototype.multiplyMatrices = function (a, b) {
+  mults++;
+  return mul.call(this, a, b);
+};
+const frame = () => {
+  mults = 0;
+  scene.updateMatrixWorld();
+  return mults;
+};
+
+frame();
+ok(meshes[42].matrixWorld.elements[12] === 42, "a static mesh gets its world position on the first frame");
+const n = frame();
+ok(n <= 2, `an unmoving scene recomputes only what updates itself (${n} multiplies for 101 objects)`);
+
+world.position.set(0, 10, 0);
+frame();
+ok(meshes[42].matrixWorld.elements[13] === 10, "moving the group moves its children");
+world.position.set(0, 0, 0);
+frame();
+ok(meshes[42].matrixWorld.elements[13] === 0, "and moving it back brings them back");
+
+const late = new THREE.Mesh();
+late.matrixAutoUpdate = false;
+late.matrix.makeTranslation(5, 6, 7);
+world.position.set(1, 0, 0);
+frame();
+world.add(late);
+frame();
+ok(late.matrixWorld.elements[12] === 6 && late.matrixWorld.elements[13] === 6, "a child added later with its own matrix gets a world matrix");
+
+const other = new THREE.Group();
+other.position.set(100, 0, 0);
+scene.add(other);
+frame();
+other.attach(meshes[0]);
+frame();
+ok(Math.abs(meshes[0].matrixWorld.elements[12] - 1) < 1e-9, "a child moved to another group keeps its world position");
+
+mover.position.set(3, 0, 0);
+frame();
+ok(mover.matrixWorld.elements[12] === 4, "a mesh that updates itself still moves under a static group");
+
+const flagged = new THREE.Group();
+scene.add(flagged);
+frame();
+flagged.matrixWorldNeedsUpdate = true;
+flagged.updateMatrix();
+ok(flagged.matrixWorldNeedsUpdate, "a group marked stale by other code stays marked");
+
+console.log(bad ? `${bad} FAILED` : "all passed");
+process.exit(bad ? 1 : 0);

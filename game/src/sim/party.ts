@@ -9,6 +9,8 @@ import { noteHand, SIPS } from "./carry";
 import { venueStyle } from "./venueStyle";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
+import { LOCAL_LEGEND_ENABLED } from "../flags";
+import { staffPriceIn } from "../legend/staff";
 
 export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots";
 
@@ -48,6 +50,7 @@ export function priceOf(s: SimState, id: ItemId, w: SimWorld): number {
   const n = v ? (s.party?.regular[v.id] ?? 0) : 0;
   if (n >= 12) k *= 0.8;
   else if (n >= 5) k *= 0.9;
+  if (LOCAL_LEGEND_ENABLED) k *= staffPriceIn(s, v?.id);
   return Math.max(1, Math.round(def.price * k));
 }
 

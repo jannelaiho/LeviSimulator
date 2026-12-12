@@ -130,6 +130,7 @@ drops          low  drops.mjs
 encounters     low  encounters.mjs
 walkers        low  walkers.mjs
 typing         low  typing.mjs
+legend         low  legend.mjs
 JOBS
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY:-.*}" >&2; exit 1; }
 cp "$JOBS" "$ALL"

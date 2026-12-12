@@ -61,6 +61,18 @@ export interface QuestOptions {
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
 }
 
+/** A story layered on the quests (src/legend): which hidden quests it opens, and what the givers say about it. */
+export interface QuestStory {
+  /** whether a `story` quest is offered to this player now */
+  open(s: SimState, def: QuestDef): boolean;
+  /** the giver's greeting while they have an offer, in place of their usual hello */
+  hello(s: SimState, giver: GiverId): string | null;
+  /** a short tag for a quest's entry on the giver's wheel */
+  tag(s: SimState, def: QuestDef): string | null;
+  /** called once a quest is finished, before it is paid; returns a few words for the quest-complete toast */
+  done(s: SimState, def: QuestDef): string;
+}
+
 interface GiverSpot {
   id: GiverId;
   x: number;
@@ -178,6 +190,8 @@ function makeBoot(): THREE.Group {
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
+  /** set by a story feature that layers arcs over the quests; null while none is on */
+  story: QuestStory | null = null;
   private givers: GiverSpot[] = [];
   private actors = new Actors();
   private tracker: QuestTracker;
@@ -563,10 +577,11 @@ export class QuestSystem {
     s.stats.fun += fun;
     q.total++;
     q.done[def.id] = day(s);
-    this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun`, "good");
+    const story = this.story?.done(s, def) ?? "";
+    this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun${story}`, "good");
     audio.play("jingle", null, { bus: "ui", gain: 0.7 });
     this.tracker.flash();
-    const solo = QUESTS.filter((d) => !d.coop);
+    const solo = QUESTS.filter((d) => !d.coop && !d.story);
     const soloDone = solo.filter((d) => q.done[d.id]).length;
     const coopDone = QUESTS.filter((d) => d.coop && q.done[d.id]).length;
     if (q.total === 1) this.o.toast("★ Odd-job hero: first quest done. Word gets around in a village this small.", "good");
@@ -630,6 +645,7 @@ export class QuestSystem {
 
   private available(s: SimState, def: QuestDef): boolean {
     const q = questsOf(s);
+    if (def.story && !this.story?.open(s, def)) return false;
     if (def.coop) return true;
     if (q.active.some((r) => r.id === def.id)) return false;
     return q.done[def.id] === undefined || q.done[def.id] < day(s);
@@ -681,10 +697,11 @@ export class QuestSystem {
     for (const def of QUESTS) {
       if (def.giver !== id) continue;
       if (def.coop) {
+        if (def.story && !this.story?.open(s, def)) continue;
         if (mine?.qid === def.id)
           entries.push({ id: `leave:${def.id}`, label: "Leave the co-op", full: `Leave co-op: ${def.title}`, sub: shortLabel(def.title) });
         else if (!this.coop.joinable(id).some((g) => g.qid === def.id))
-          entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: `co-op · ${def.coop.min}+ players` });
+          entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: this.tagged(s, def, `co-op · ${def.coop.min}+ players`) });
         continue;
       }
       if (q.active.some((r) => r.id === def.id))
@@ -692,12 +709,17 @@ export class QuestSystem {
       else if (this.available(s, def)) {
         const repeat = q.done[def.id] !== undefined;
         const money = Math.round(def.reward.money * (repeat ? 0.5 : 1));
-        entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: `reward €${money}${repeat ? " · again" : ""}` });
+        entries.push({
+          id: `ask:${def.id}`,
+          label: shortLabel(def.title),
+          full: def.title,
+          sub: this.tagged(s, def, `reward €${money}${repeat ? " · again" : ""}`),
+        });
       }
     }
     entries.push({ id: "bye", label: "Bye!" });
-    const hello = gv.hello[Math.floor(Math.random() * gv.hello.length)];
     const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
+    const hello = (offers && this.story?.hello(s, id)) || gv.hello[Math.floor(Math.random() * gv.hello.length)];
     this.o.choice.open({
       title: gv.label,
       key: `quests:${id}`,
@@ -707,6 +729,11 @@ export class QuestSystem {
       onPick: (e) => this.pick(e.id),
     });
     audio.play("jingle", null, { bus: "ui", gain: 0.3 });
+  }
+
+  private tagged(s: SimState, def: QuestDef, sub: string): string {
+    const tag = this.story?.tag(s, def);
+    return tag ? `${tag} · ${sub}` : sub;
   }
 
   private openOffer(s: SimState, def: QuestDef, say?: string): void {

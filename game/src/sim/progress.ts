@@ -18,6 +18,7 @@
  */
 import { styleOf } from "./tricks";
 import { toast } from "./state";
+import { LOCAL_LEGEND_ENABLED } from "../flags";
 import type { Command, SimState } from "./types";
 
 export type SkillId = "ski" | "party" | "brawl" | "fish" | "darts" | "molkky" | "rep";
@@ -59,6 +60,8 @@ export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState
   { id: "gift_fire_overalls", name: "Founding Tester fire overalls", need: "A gift code", ok: () => false },
   { id: "gift_fire_beanie", name: "Founding Tester fire beanie", need: "A gift code", ok: () => false },
   { id: "achv_midnight", name: "Midnight suit", need: "Achievement: Fell Top After Dark", ok: () => false },
+  // granted by finishing Pirjo's Local Legend arc (src/legend), never by this loop
+  ...(LOCAL_LEGEND_ENABLED ? [{ id: "legend_ski_school", name: "Ski school jacket", need: "Pirjo's story, Demo day", ok: () => false }] : []),
 ];
 
 export interface ProgState {

@@ -186,6 +186,8 @@ export interface QuestDef {
   progress?(r: QuestRun, c: QCtx): string;
   onTurnIn?(r: QuestRun, c: QCtx): string;
   blocked?(c: QCtx): string | null;
+  /** Offered only while a story (QuestSystem.story) opens it for this player, never on its own. */
+  story?: true;
   done: string;
 }
 
@@ -805,3 +807,12 @@ function isOn(s: SimState, kind: string): boolean {
 }
 
 export const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
+
+/** Adds quests that a feature owns, so a feature that is off ships none of its quest data. */
+export function addQuests(defs: readonly QuestDef[]): void {
+  for (const d of defs) {
+    if (QUEST_BY_ID.has(d.id)) continue;
+    QUESTS.push(d);
+    QUEST_BY_ID.set(d.id, d);
+  }
+}

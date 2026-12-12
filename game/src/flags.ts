@@ -35,7 +35,7 @@ export const EQUIP_ENABLED: boolean = true;
 export const FEED_COMMENTS_ENABLED: boolean = true;
 
 /** Local Legend: three-step story arcs per quest giver that earn standing and a holiday title (src/legend). */
-export const LOCAL_LEGEND_ENABLED: boolean = false;
+export const LOCAL_LEGEND_ENABLED: boolean = true;
 
 /** A few huge kickers with a table and a built landing hill on the steep runs (src/world/megaJumps.ts). */
 export const MEGA_JUMPS_ENABLED: boolean = true;

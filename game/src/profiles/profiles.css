@@ -738,4 +738,25 @@
     opacity: 0;
     transform: scale(0.94);
   }
+.pf-sheet .fb-stars {
+  display: flex;
+  gap: 4px;
+  padding: 4px 2px;
+}
+.pf-sheet .fb-stars button {
+  all: unset;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  color: #1c2418;
+}
+.pf-sheet .fb-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 5px;
+  font: 12px / 1.35 inherit;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid #1c2418;
+  color: #1c2418;
+  resize: vertical;
 }

@@ -14,7 +14,8 @@ import { audio } from "../audio";
 import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
 import type { Prop } from "./layout";
-import { h01, type BarCtx, type BarGame, type BarUi } from "./bargames";
+import { h01 } from "./barmath";
+import type { BarCtx, BarGame, BarUi } from "./bargames";
 
 const NAMES = ["Iso-Antti", "Raimo", "Teuvo", "Seppo", "Vesa", "Kalevi", "Jouko", "Arska"];
 /** seconds between pulses */

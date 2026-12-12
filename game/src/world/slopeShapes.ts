@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { at as pointAlong, distToPolyline, nearestDir, type SlopeJumps } from "./slopeJumps";
+import { at as pointAlong, distToPolyline, nearestDir } from "./polyline";
+import type { SlopeJumps } from "./slopeJumps";
 import { polylineLength } from "./util";
 
 export interface Rollers {

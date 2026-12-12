@@ -4,7 +4,7 @@
  * ghost.feature.ts feeds it the sim state and draws the result, so everything here can be tested without a browser.
  */
 import type { PisteData, Pt } from "../types";
-import { pisteTitle } from "../world/realSigns";
+import { pisteTitle } from "../world/pisteLabel";
 
 /** seconds between recorded samples */
 export const SAMPLE_DT = 0.25;

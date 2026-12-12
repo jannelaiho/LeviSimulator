@@ -8,7 +8,7 @@ import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../type
 import { xcNet } from "../sim/xcTrack";
 import { uprightAngle } from "./mapMath";
 import { stopShown } from "../bus/stopNames";
-import { pisteMapLabel } from "../world/realSigns";
+import { pisteMapLabel } from "../world/pisteLabel";
 
 export type ShapeKind = "lake" | "pisteArea" | "piste" | "latu" | "road" | "building" | "lift";
 

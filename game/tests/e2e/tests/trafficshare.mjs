@@ -14,6 +14,14 @@ try {
   check(await until(P, () => window.__leviNet.remotes.clockKnown(), null, 10000), "the first player has the server clock");
   check(await until(Q, () => window.__leviNet.remotes.clockKnown(), null, 10000), "the second player has the server clock");
 
+  // the same midday on both (traffic is thin at night): one world-clock jump for both, from the first player's clock
+  const jump = await P.evaluate(() => {
+    const now = window.__leviNet.remotes.serverNow() / 1000 + 11 * 60;
+    return Math.round(((((12 * 60 - now) % 1440) + 1440) % 1440) * 1000);
+  });
+  await Promise.all([P, Q].map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), jump)));
+  check(await until(P, () => Math.abs((window.__levi.state.time % 1440) - 720) < 30, null, 10000), "the world is at midday for the first player");
+
   const snap = (page) =>
     page.evaluate(() => {
       const h = window.__levi.trafficShare;
@@ -62,7 +70,10 @@ try {
   await P.keyboard.up("w");
   await compare("after walking");
 
-  check(await until(P, () => window.__levi.npcs.traffic.others.length >= 2, null, 10000), "the first player's traffic brakes for the second player too");
+  check(
+    await until(P, () => window.__levi.npcs.traffic.others.length >= 2, null, 10000),
+    "the first player's traffic counts the second player as someone on the road",
+  );
   await shot(P, "trafficshare-first");
   await shot(Q, "trafficshare-second");
   checkNoErrors("first player", P);

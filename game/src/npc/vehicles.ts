@@ -36,6 +36,8 @@ import { TIME_SCALE } from "../sim/state";
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
+/** shared fleet cars drawn at once by type: one traffic bus and one plow near the player, as the unshared traffic */
+const DRAWN_CAP = [34, 8, 1, 10, 1, 6, 2];
 const MAX_GROOMERS = 5;
 /** seed of the shared traffic fleet: the same on every client */
 const FLEET_SEED = 0x7eaf1c;
@@ -407,6 +409,8 @@ export class Vehicles {
    * client spawns its own traffic around the player.
    */
   clock: (() => number) | null = null;
+  /** game time (minutes) at fleet clock t0, the same on every client; null = from the local world time */
+  gameAt: ((t0: number) => number) | null = null;
   /** x, z pairs of other players on or near the road: traffic brakes for them as for the local player */
   readonly others: number[] = [];
   private fleet: Fleet | null = null;
@@ -415,11 +419,22 @@ export class Vehicles {
   private readonly typeCount = [0, 0, 0, 0, 0, 0, 0];
   private readonly fleetEnv: FleetEnv = {
     level: (t0) => {
-      const g = wx.now - (this.fleetT - t0) * TIME_SCALE;
+      const g = this.gameAt ? this.gameAt(t0) : wx.now - (this.fleetT - t0) * TIME_SCALE;
       return hourTraffic(g / 60) * trafficCrowdAt(g);
     },
-    speed: (t0) => trafficSpeedAt(wx.now - (this.fleetT - t0) * TIME_SCALE),
+    speed: (t0) => trafficSpeedAt(this.gameAt ? this.gameAt(t0) : wx.now - (this.fleetT - t0) * TIME_SCALE),
   };
+
+  /** Set every fleet trip up again from the clock now (it switched to the server's, or the world time jumped). */
+  restartFleet(): void {
+    this.fleet?.restart();
+  }
+
+  /** Stop drawing the shared fleet: its cars drive on unshared and the fleet is dropped. */
+  dropFleet(): void {
+    for (const v of this.list) this.detach(v);
+    this.fleet = null;
+  }
   private readonly endTrip = (sl: Slot) => {
     for (const v of this.list) if (v.active && v.slot === sl.k) this.detach(v);
   };
@@ -523,6 +538,7 @@ export class Vehicles {
     if (v.slot! >= 0 && this.fleet) {
       const sl = this.fleet.slots[v.slot!];
       sl.wrecked = sl.trip;
+      sl.held = false;
       this.detach(v);
     }
     const w = v.wreck;
@@ -1055,7 +1071,8 @@ export class Vehicles {
       }
       const d = Math.hypot(v.x - c.px, v.z - c.pz);
       if (v.slot! >= 0) {
-        if (d > DESPAWN_R) {
+        // far cars give their place in the pool to the ones coming near (the busiest roads have more slots in reach than cars to draw)
+        if (d > DESPAWN_R || (d > SPAWN_R && unseen(c, v.x, v.y, v.z, 600))) {
           f.slots[v.slot!].held = false;
           this.detach(v);
           v.active = false;
@@ -1084,17 +1101,24 @@ export class Vehicles {
       }
       this.drive(v, c, d, cap);
     }
-    let adopt = c.fill ? MAX_VEHICLES : 2;
-    for (const sl of f.slots) {
-      if (!free || adopt <= 0) break;
-      if (!sl.on || sl.held || sl.wrecked === sl.trip || tc[sl.type] >= CAP[sl.type]) continue;
-      if (Math.abs(sl.x - c.px) > SPAWN_R || Math.abs(sl.z - c.pz) > SPAWN_R) continue;
-      const d = Math.hypot(sl.x - c.px, sl.z - c.pz);
-      if (d > SPAWN_R || hash01(FLEET_SEED, sl.k, 2) > c.budget) continue;
-      if (!c.fill && (d < 150 || !spawnHidden(c, sl.x, this.world.heightAt(sl.x, sl.z), sl.z, 600, 150))) continue;
-      this.adopt(free, sl);
-      tc[sl.type]++;
-      adopt--;
+    // nearest first, so a full pool always draws the cars closest to the player
+    for (let adopt = c.fill ? MAX_VEHICLES : 2; free && adopt > 0; adopt--) {
+      let best: Slot | null = null,
+        bd = SPAWN_R;
+      for (const sl of f.slots) {
+        if (!sl.on || sl.held || sl.wrecked === sl.trip || tc[sl.type] >= DRAWN_CAP[sl.type]) continue;
+        if (Math.abs(sl.x - c.px) > bd || Math.abs(sl.z - c.pz) > bd) continue;
+        const d = Math.hypot(sl.x - c.px, sl.z - c.pz);
+        if (d >= bd || hash01(FLEET_SEED, sl.k, 2) > c.budget) continue;
+        if (!c.fill && (d < 150 || !spawnHidden(c, sl.x, this.world.heightAt(sl.x, sl.z), sl.z, 600, 150))) continue;
+        // never on top of another car (two trips can start at one spot, a car can be parked there)
+        if (!this.clearAt(sl.x, sl.z, 3)) continue;
+        best = sl;
+        bd = d;
+      }
+      if (!best) break;
+      this.adopt(free, best);
+      tc[best.type]++;
       free = null;
       for (const q of this.list)
         if (!q.active) {

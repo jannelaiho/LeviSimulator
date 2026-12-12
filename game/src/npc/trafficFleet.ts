@@ -23,8 +23,8 @@ export const TRIP = 200;
 /** fleet cars per km of main road and street at the busiest hour, and snowmobiles per km of track */
 const ROAD_PER_KM = 3.2;
 const SNOW_PER_KM = 0.45;
-/** the first slots are snow plows (main roads only), as today's one-plow-at-a-time */
-const PLOW_SLOTS = 3;
+/** the first slots are snow plows (main roads only); Vehicles draws one at a time, as the unshared traffic did */
+const PLOW_SLOTS = 2;
 
 export const junctionWeight = (k: RoadKind): number => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
 
@@ -135,6 +135,11 @@ export class Fleet {
         held: false,
         wrecked: Number.NaN,
       });
+  }
+
+  /** Forget every trip so the next tick sets each up again (the clock or the world time it is read from changed). */
+  restart(): void {
+    for (const sl of this.slots) sl.trip = Number.NaN;
   }
 
   netOf(sl: Slot): RoadNet {

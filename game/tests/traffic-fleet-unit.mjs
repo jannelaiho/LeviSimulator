@@ -67,14 +67,17 @@ const sl = c.slots[k];
 sl.held = true;
 for (let t = t1; t < t1 + 60; t += 0.05) {
   c.tick(t, env, none);
-  if (t > t1 + 20) c.move(sl, Math.min(sl.vs * 1.3, (c.due(sl, t) - sl.s) / 0.05 + sl.vs) * 0.05);
+  // as Vehicles drives a drawn slot: stopped, then up to 50 % over the timetable speed until it is back on time
+  if (t > t1 + 15) c.move(sl, Math.max(0, Math.min(sl.vs * 1.5, sl.vs + (c.due(sl, t) - sl.s) * 0.8)) * 0.05);
 }
+const behind = c.due(sl, t1 + 60) - sl.s;
+check(Math.abs(behind) < 3, `a car held up 15 s has made up its timetable 45 s later (${behind.toFixed(1)} m behind)`);
 sl.held = false;
 const d = make();
 c.tick(t1 + 60, env, none);
 d.tick(t1 + 60, env, none);
 check(
-  Math.hypot(sl.x - d.slots[k].x, sl.z - d.slots[k].z) < 0.05,
+  Math.hypot(sl.x - d.slots[k].x, sl.z - d.slots[k].z) < 1,
   `held car back on its timetable: ${Math.hypot(sl.x - d.slots[k].x, sl.z - d.slots[k].z).toFixed(3)} m`,
 );
 

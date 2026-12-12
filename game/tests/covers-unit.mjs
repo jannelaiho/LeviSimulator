@@ -1,9 +1,10 @@
 // Node unit checks for the e2e impact map (tests/e2e/covers.json) and the picker that reads it (tests/e2e/affected.mjs):
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { affected, loadMap, RUN_SH, runShChange } from "./e2e/affected.mjs";
+import { affected, loadMap, mergedFromMain, RUN_SH, runShChange } from "./e2e/affected.mjs";
 
 const game = fileURLToPath(new URL("..", import.meta.url));
 const repo = path.join(game, "..");
@@ -149,6 +150,43 @@ ok(
   ["flow", "timescale", ...map.smoke].every((n) => r.tests.has(n)),
   "a cap never drops the smoke set or a shared file's named tests",
 );
+r = pick(["game/src/world/index.ts"]);
+ok(
+  r.full.length === 0 && ["roofstairs", "lift-board", "tuikku", ...map.smoke].every((n) => r.tests.has(n)),
+  `a world/index.ts change picks the smoke set and a few world tests, not the full suite (${names(r)})`,
+);
+
+// A branch that merged main in must not count main's files as its own, even when its origin/main ref is stale.
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "covers-merge-"));
+  const g = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: tmp, encoding: "utf8" }).trim();
+  const put = (f, c) => {
+    fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true });
+    fs.writeFileSync(path.join(tmp, f), c);
+  };
+  try {
+    g("init", "-q", "-b", "main");
+    put("a.ts", "1");
+    g("add", "."), g("commit", "-qm", "base");
+    const old = g("rev-parse", "HEAD");
+    g("checkout", "-q", "-b", "topic");
+    put("mine.ts", "x");
+    g("add", "."), g("commit", "-qm", "mine");
+    g("checkout", "-q", "main");
+    put("world.ts", "w");
+    g("add", "."), g("commit", "-qm", "main moves");
+    g("checkout", "-q", "topic");
+    g("merge", "-q", "--no-edit", "main");
+    const changed = ["mine.ts", "world.ts"];
+    const gone = mergedFromMain(old, changed, new Set(), tmp);
+    ok(gone.has("world.ts") && !gone.has("mine.ts"), "a file gained only by merging main is not the branch's change");
+    const own = mergedFromMain(old, changed, new Set(["world.ts"]), tmp);
+    ok(!own.has("world.ts"), "an uncommitted edit to a merged-in file still counts");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 r = pick(["game/tests/e2e/tests/sit.mjs", ...wide], { cap: 0 });
 ok(r.tests.has("sit"), "a changed test script always runs");
 ok(Number.isInteger(map.cap) && map.cap > 0, "covers.json sets a cap");

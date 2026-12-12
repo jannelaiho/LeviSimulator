@@ -97,6 +97,24 @@ export function affected(files, map, { flags = [], scripts = {}, runSh = null, s
 }
 
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+
+// Files a branch only carries because it merged main in: their content at HEAD is the same as on the merged main
+// commit, so they are not this branch's change. Without this a stale origin/main makes the merge base old and every
+// file main gained since looks changed (FULL for any merge of main).
+export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const parents = lines(git(["log", "--merges", "--first-parent", "--format=%P", `${from}..HEAD`]))
+    .map((l) => l.split(" ")[1])
+    .filter(Boolean);
+  const same = (f, ref) => {
+    try {
+      return git(["rev-parse", `HEAD:${f}`]) === git(["rev-parse", `${ref}:${f}`]);
+    } catch {
+      return false;
+    }
+  };
+  return new Set(files.filter((f) => !dirty.has(f) && parents.some((p) => same(f, p))));
+}
 const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 
 function main() {
@@ -113,7 +131,10 @@ function main() {
     console.log("FULL");
     return;
   }
-  const files = [...new Set([...lines(git(["diff", "--name-only", "--no-renames", from])), ...lines(git(["ls-files", "--others", "--exclude-standard"]))])];
+  const dirty = new Set([...lines(git(["diff", "--name-only", "--no-renames", "HEAD"])), ...lines(git(["ls-files", "--others", "--exclude-standard"]))]);
+  const changed = [...new Set([...lines(git(["diff", "--name-only", "--no-renames", from])), ...dirty])];
+  const merged = mergedFromMain(from, changed, dirty);
+  const files = changed.filter((f) => !merged.has(f));
   const flagDiff = git(["diff", "-U0", "--no-renames", from, "--", "game/src/flags.ts"]);
   const flags = [...new Set([...flagDiff.matchAll(/^[+-]export const ([A-Z_]+)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
   const map = loadMap();

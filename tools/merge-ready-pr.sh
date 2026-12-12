@@ -11,7 +11,8 @@ Usage:
 Run by the "Merge when ready" workflow when the "ready to merge" label is added. It works out
 the arguments for tools/merge-pr.sh from the pull request itself:
 - an already merged pull request is left alone;
-- a draft pull request, or one that changes .github/workflows/, is refused;
+- a draft pull request is refused at once; every other unmet requirement below is listed together in one refusal;
+- a pull request that changes .github/workflows/ is refused;
 - a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
 - a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
@@ -22,6 +23,18 @@ EOF2
 
 fail() {
   printf 'merge-ready: %s\n' "$*" >&2
+  exit 2
+}
+
+# Requirements that are not met are collected, so one refusal names all of them instead of one per label.
+unmet=
+unmet() {
+  unmet="$unmet
+- $*"
+}
+finish_unmet() {
+  [ -z "$unmet" ] && return 0
+  printf 'merge-ready: not merged; unmet requirements:%s\n' "$unmet" >&2
   exit 2
 }
 
@@ -77,34 +90,35 @@ head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bot]' ]; then
   printf '%s\n' "$pr_json" | jq -r '.body // ""' |
     grep -Eiq '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[[:space:]]+#[0-9]+' ||
-    fail "the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue"
+    unmet "the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue"
 fi
 
 docs_only=true
 for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do
   case "$file" in
     *.md|.claude/skills/*|docs/*) ;;
-    .github/workflows/*) fail "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh" ;;
+    .github/workflows/*) unmet "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh"; docs_only=false ;;
     *) docs_only=false ;;
   esac
 done
 
 commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100")
 if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
-  fail "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
+  unmet "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
 fi
 # Agents' own identities: Claude Code's, and GitHub Copilot's coding agent.
 if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' |
   grep -Eiqx 'noreply@anthropic\.com|[0-9]+\+copilot(-swe-agent)?(\[bot\])?@users\.noreply\.github\.com'; then
-  fail "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
+  unmet "a commit is authored or committed by an agent; commit as the person the agent works for and push again"
 fi
 
 root=$(git rev-parse --show-toplevel)
 worktree="$root/../merge-pr-$pr"
-git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
-git -C "$root" worktree add -q "$worktree" "$branch"
 
 if [ "$docs_only" = true ]; then
+  finish_unmet
+  git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+  git -C "$root" worktree add -q "$worktree" "$branch"
   exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
     --reviewed-sha "$head_sha" --docs-only --confirm
 fi
@@ -118,18 +132,28 @@ record=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100
 tested_sha=$(printf '%s\n' "$record" | sed -n 's/^- Tested: `\([0-9a-f]\{40\}\)`.*/\1/p' | head -n 1)
 tested_patch=$(printf '%s\n' "$record" | sed -n 's/^- Patch: `\([0-9a-f]\{40,64\}\)`.*/\1/p' | head -n 1)
 [ -n "$tested_sha" ] ||
-  fail "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
-git -C "$root" fetch -q origin "$tested_sha" 2>/dev/null || true
+  unmet "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
 # ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
   '[.[][] | select(.state == "COMMENTED" and ((.body // "") | gsub("[*_]"; "") | contains("Verdict:"))
     and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))][-1] // {}')
-[ "$latest" != '{}' ] ||
-  fail "no review has a \"Verdict: no blocking findings\" line; post one with the review skill (tools/review-pr.sh post)"
-printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")' >/dev/null ||
-  fail "the latest review's verdict is blocking findings; fix them, then post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)"
-reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)
+reviewed_sha=
+if [ "$latest" = '{}' ]; then
+  unmet "no review has a \"Verdict: no blocking findings\" line; post one with the review skill (tools/review-pr.sh post)"
+else
+  reviewed_sha=$(printf '%s\n' "$latest" | jq -r .commit_id)
+  printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")' >/dev/null ||
+    unmet "the latest review's verdict is blocking findings; fix them, then post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)"
+  # Cloud agents author and review under the owner's account, so the review must attest its independence.
+  printf '%s\n' "$latest" | jq -e '(.body // "") | gsub("[*_]"; "") | contains("Independent agent review:")' >/dev/null ||
+    unmet "the latest review lacks the line \"Independent agent review: <who>\"; post it again with that line (tools/review-pr.sh post adds it from the review skill template)"
+fi
+finish_unmet
+
+git -C "$root" fetch -q origin "$tested_sha" 2>/dev/null || true
+git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+git -C "$root" worktree add -q "$worktree" "$branch"
 rebased=
 if [ "$reviewed_sha" != "$head_sha" ]; then
   git -C "$root" fetch origin "$reviewed_sha" || fail "the reviewed commit $reviewed_sha is not available"

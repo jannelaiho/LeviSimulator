@@ -22,17 +22,20 @@ esac
 EOF
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted"
-printf '%s\n' '{"commit_id":"abc","event":"COMMENT"}' >"$tmp/review.json"
+printf '%s\n' '{"commit_id":"abc","event":"COMMENT","body":"Verdict: no blocking findings\nIndependent agent review: a separate agent"}' >"$tmp/review.json"
 handoff=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
 grep -Fq 'Follow-up review after old' <<<"$handoff"
 grep -Fq 'git diff old abc' <<<"$handoff"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm >/dev/null
 grep -Fq 'api repos/upstream/project/pulls/42' "$GH_CALLS"
 grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
-printf '%s\n' '## Independent review of abc' '' 'Verdict: no blocking findings, see `run()`' >"$tmp/review.md"
+printf '%s\n' '## Independent review of abc' '' 'Verdict: no blocking findings, see `run()`' 'Independent agent review: a separate agent' >"$tmp/review.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.md" --confirm
 jq -e '.commit_id == "abc" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
 printf '%s\n' '{"commit_id": "abc", "body": "broken' 'line"}' >"$tmp/broken.json"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/broken.json" --confirm 2>"$tmp/err"
 grep -Fq 'is not valid JSON' "$tmp/err"
+printf '%s\n' 'Verdict: no blocking findings' >"$tmp/bare.md"
+! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/bare.md" --confirm 2>"$tmp/err"
+grep -Fq 'Independent agent review' "$tmp/err"
 printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

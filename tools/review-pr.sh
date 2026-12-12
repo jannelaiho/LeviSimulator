@@ -12,6 +12,8 @@ Usage:
 --review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
 "comments": [...]}, for findings on lines) or just the summary as Markdown, which is posted as a COMMENT on the
 current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
+The review must carry the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and
+"Independent agent review: <who>", each on its own line; post refuses it otherwise.
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
@@ -117,6 +119,20 @@ case "$mode" in
       review_file="$PWD/$review_file"
     fi
     [ -f "$review_file" ] || fail "review file not found: $review_file"
+    # The merge gate reads these two lines word for word, so a review without them is refused here instead of later.
+    if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
+      # Broken JSON is reported below, with its own message.
+      review_text=$(jq -r '.body // ""' "$review_file" 2>/dev/null) || review_text=$(printf 'Verdict: blocking findings\nIndependent agent review: unparsed')
+    else
+      review_text=$(cat "$review_file")
+    fi
+    review_text=$(printf '%s\n' "$review_text" | tr -d '*_')
+    missing=
+    printf '%s\n' "$review_text" | grep -Eq '^[[:space:]]*Verdict: (no )?blocking findings' ||
+      missing="$missing a line \"Verdict: no blocking findings\" (or \"Verdict: blocking findings\");"
+    printf '%s\n' "$review_text" | grep -Eq '^[[:space:]]*Independent agent review: ..' ||
+      missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
+    [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
     # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
     if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then

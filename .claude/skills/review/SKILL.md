@@ -98,6 +98,7 @@ Independent agent review: <who reviewed>, with no part in writing this change.
 
 The merge gate reads the first two lines word for word: write `Verdict: no blocking findings` (or
 `Verdict: blocking findings`) and `Independent agent review: …` exactly like this, each on its own line.
+`tools/review-pr.sh post` refuses a review that lacks either line, so a refusal at merge time cannot come from them.
 Keep the whole summary under about 15 lines. The `Independent agent review:` line is required when the
 review is posted from the same GitHub account as the pull request, which is how cloud agent sessions post: the
 merge check counts such a review only with it. Name yourself as an agent, for example "a separate Claude

@@ -27,8 +27,8 @@ case "$*" in
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg verdict "$VERDICT" --arg sha "$REVIEWED" --arg prefix "${PREFIX-Verdict: }" \
-      '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings",author_association:"OWNER"},
-         {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict),author_association:"OWNER"},
+      '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings\nIndependent agent review: a separate agent",author_association:"OWNER"},
+         {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict + "\nIndependent agent review: a separate agent"),author_association:"OWNER"},
          {state:"COMMENTED",commit_id:"head",body:"Verdict: no blocking findings",author_association:"NONE"}]]' ;;
   'api --paginate --slurp repos/upstream/project/issues/42/comments?per_page=100')
     jq -n --arg record "$RECORD" --arg who "${RECORD_BY:-OWNER}" --arg older "$OLDER" \
@@ -88,4 +88,8 @@ FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.inva
 FILE=.claude/settings.json OLDER= RECORD='' expect 2 'no passing test:pr record'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
 FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
+# One refusal lists every unmet requirement, not just the first.
+BODY='no link' FILE=game/a.ts OLDER= RECORD='' VERDICT='blocking findings' expect 2 'links no issue'
+grep -Fq 'no passing test:pr record' "$tmp/output"
+grep -Fq 'verdict is blocking findings' "$tmp/output"
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'

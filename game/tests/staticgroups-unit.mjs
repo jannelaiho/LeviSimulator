@@ -88,5 +88,24 @@ flagged.matrixWorldNeedsUpdate = true;
 flagged.updateMatrix();
 ok(flagged.matrixWorldNeedsUpdate, "a group marked stale by other code stays marked");
 
+const posed = new THREE.Group();
+const leg = new THREE.Mesh();
+leg.matrixAutoUpdate = false;
+posed.add(leg);
+scene.add(posed);
+frame();
+leg.matrix.makeTranslation(0, 3, 0);
+leg.matrixWorldNeedsUpdate = true;
+frame();
+ok(leg.matrixWorld.elements[13] === 3, "a matrix written by hand and marked shows under an unmoving group");
+
+const moved = new THREE.Group();
+moved.add(new THREE.Mesh());
+scene.add(moved);
+frame();
+moved.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0, 9));
+frame();
+ok(moved.children[0].matrixWorld.elements[14] === 9, "applyMatrix4 on a group moves its children");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

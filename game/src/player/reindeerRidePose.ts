@@ -171,6 +171,9 @@ export class DeerFigure {
       M.multiply(T).multiply(R).multiply(L);
     }
     this.body.matrix.copy(M);
+    // matrices written by hand: mark them, as the group above never moves and so never forces a recompute
+    this.body.matrixWorldNeedsUpdate = true;
+    this.head.matrixWorldNeedsUpdate = true;
     const nod = ww * 0.05 * Math.sin(2 * ph) * mv + gw * 0.1 * Math.sin(ph + 2.2) + tw * 0.03 * Math.sin(2 * ph + 0.5);
     const headP = ridden ? -0.12 + nod - b * 0.3 * sb : -1.15 * g.graze + nod;
     E.set(headP, g.turn * -0.35 + (ridden ? 0 : Math.sin(time * 0.4) * 0.3 * (1 - g.graze)), 0, "YXZ");
@@ -202,6 +205,7 @@ export class DeerFigure {
       T.makeRotationX(a).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
       if (l > 0) T.multiply(L.makeScale(1, 1 - 0.2 * l, 1));
       this.legs[k].matrix.multiplyMatrices(M, T);
+      this.legs[k].matrixWorldNeedsUpdate = true;
     }
     this.saddle.set(0, SADDLE.y, SADDLE.z).applyMatrix4(M);
   }

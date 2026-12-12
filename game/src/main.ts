@@ -98,9 +98,9 @@ import { onBoard } from "./sim/board";
 
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
+  installStaticGroups();
   // Mobile WebKit is sensitive to GPU memory/bandwidth spikes when gameplay starts.
   // Avoid the multisampled main framebuffer and render at native resolution on touch devices.
-  installStaticGroups();
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");

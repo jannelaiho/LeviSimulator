@@ -43,9 +43,12 @@ const worldBefore: number[] = new Array(16).fill(0);
 const updateWorldMatrix = Object3D.prototype.updateWorldMatrix;
 
 function updateWorldMatrixMarkingChildren(this: Object3D, updateParents = false, updateChildren = false, force = false): void {
+  // the recursive calls below share worldBefore, so they run before it is filled; with updateChildren the subtree is refreshed anyway
+  if (updateChildren) return updateWorldMatrix.call(this, updateParents, true, force);
+  if (updateParents && this.parent) this.parent.updateWorldMatrix(true, false);
   const e = this.matrixWorld.elements;
   for (let i = 0; i < 16; i++) worldBefore[i] = e[i];
-  updateWorldMatrix.call(this, updateParents, updateChildren, force);
+  updateWorldMatrix.call(this, false, false, force);
   for (let i = 0; i < 16; i++) {
     if (e[i] === worldBefore[i]) continue;
     for (const c of this.children) c.matrixWorldNeedsUpdate = true;

@@ -119,5 +119,15 @@ const seat = car.localToWorld(new THREE.Vector3());
 frame();
 ok(seat.x === 7 && panel.matrixWorld.elements[12] === 7, "a group whose world matrix was read before the frame still moves its meshes");
 
+const off = new THREE.Group();
+const offKid = new THREE.Mesh();
+off.add(offKid);
+off.position.set(3, 0, 0);
+scene.add(off);
+frame();
+offKid.matrixWorldNeedsUpdate = false;
+off.localToWorld(new THREE.Vector3());
+ok(!offKid.matrixWorldNeedsUpdate, "reading an unmoved group away from the origin does not mark its children");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

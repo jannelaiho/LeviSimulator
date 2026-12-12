@@ -57,29 +57,31 @@ fi
 set -m
 pids=""
 stop() {
+  status=$?
   trap - INT TERM EXIT
   echo
   echo "Stopping..."
   for p in $pids; do kill -TERM -- "-$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
-  exit 0
+  exit $status
 }
-trap stop INT TERM EXIT
+trap stop EXIT
+trap "exit 0" INT TERM
 
 # FEED_DEBUG lifts the per-address limits so several local tabs can play together; never set in production
-npx wrangler dev --port "$worker_port" --ip 127.0.0.1 --var FEED_DEBUG:1 &
+npx wrangler dev --port "$worker_port" --ip 127.0.0.1 --var FEED_DEBUG:1 </dev/null &
 pids="$pids $!"
 if [ "$built" = 1 ]; then
   url="http://localhost:$worker_port"
 else
-  LEVI_WORKER_PORT=$worker_port npx vite --port "$client_port" --strictPort &
+  LEVI_WORKER_PORT=$worker_port npx vite --port "$client_port" --strictPort </dev/null &
   pids="$pids $!"
   url="http://localhost:$client_port"
 fi
 
 # wait for the entry point, bail out if a server died
 i=0
-until curl -fs -o /dev/null "$url/"; do
+until curl -fs -m 2 -o /dev/null "$url/"; do
   for p in $pids; do kill -0 "$p" 2>/dev/null || { echo "A server exited before it was ready" >&2; exit 1; }; done
   i=$((i + 1))
   [ $i -lt 120 ] || { echo "Timed out waiting for $url" >&2; exit 1; }

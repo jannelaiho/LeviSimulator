@@ -17,3 +17,6 @@
 # Seen on main df47933 in a 4-core Linux cloud container (software WebGL), 2026-12-12.
 voice #827 software ^open mic: T unmutes it$
 voice #827 software ^speaking mark: shows on A.s name tag and holds through a 200 ms pause
+
+# Seen on main 0bce7c0 in a cloud container (software WebGL), 2026-12-12.
+title-intro #833 software ^watchdog: test still running after 300 s

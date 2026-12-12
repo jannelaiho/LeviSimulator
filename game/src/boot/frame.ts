@@ -1,0 +1,376 @@
+import * as THREE from "three";
+import { hourOfDay, step, TICK, type PlayerState } from "../sim";
+import { climbBusy } from "../sim/climb";
+import { dreaming } from "../sim/dream";
+import { skisAway } from "../sim/skiStash";
+import { onBoard } from "../sim/board";
+import { audio } from "../audio";
+import { closeAudioSettings } from "../ui/audioSettings";
+import { markerCtx } from "../ui/markers";
+import { frameCap } from "../render/frameCap";
+import { weatherFrame } from "../render/weather";
+import { updateFlagSims } from "../render/flagSim";
+import { capFog, distanceCull, restoreCull } from "../render/budget";
+import { SinkSmoother, skiSinkAt, snowSinkAt } from "../fx/snowDepth";
+import { setViewYaw } from "../player/actions";
+import type { FrameInfo, TickInfo } from "../features/context";
+import type { Game } from "./game";
+import { MEET_START } from "./trip";
+import { jumpBlocked, tickPunchHold } from "./input";
+import { openVenueCounter, overlayOpen } from "./overlays";
+import type { PromptLine } from "./promptLine";
+
+const _tq = new THREE.Quaternion(),
+  _tq2 = new THREE.Quaternion(),
+  _tv = new THREE.Vector3(),
+  _tc = new THREE.Vector3();
+const _UP = new THREE.Vector3(0, 1, 0);
+function applyTrickRotation(root: THREE.Object3D, p: PlayerState): void {
+  const t = p.trick;
+  if (!t || p.grounded || (p.mode !== "ski" && p.mode !== "walk") || (Math.abs(t.flip) < 1e-3 && Math.abs(t.spin) < 1e-3)) return;
+  _tv.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+  _tq.setFromAxisAngle(_UP, t.spin).multiply(_tq2.setFromAxisAngle(_tv, t.flip));
+  root.quaternion.copy(_tq);
+  _tc.set(0, 0.95, 0);
+  root.position.add(_tc).sub(_tc.clone().applyQuaternion(_tq));
+}
+
+const CAM_MIN_POST = 0.15;
+const RADIUS_NEAR_PLAYER = 60;
+const TAXI_MIN_DISTANCE = 120;
+
+/** The per-frame update and render of the whole game; `frame` is the requestAnimationFrame callback. */
+export class FrameLoop {
+  private hudT = 0;
+  private saveT = 0;
+  private clock = 0;
+  private wasInside = false;
+  private menuWasOpen = false;
+  private frameStart = performance.now() / 1000;
+  private skyHour = 0;
+  private pitch = 0;
+  private indoors = false;
+  private readonly pos = new THREE.Vector3();
+  private readonly prev = { x: 0, y: 0, z: 0 };
+  private readonly camProbe = new THREE.Vector3();
+  private readonly pushProbe = new THREE.Vector3();
+  private readonly playerSink = new SinkSmoother();
+  private readonly frameInfo: FrameInfo;
+  private readonly tickInfo: TickInfo;
+
+  constructor(
+    private readonly g: Game,
+    private readonly prompt: PromptLine,
+    private readonly save: () => void,
+  ) {
+    this.frameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state: g.run.state, pos: this.pos };
+    this.tickInfo = { dt: TICK, state: g.run.state, input: g.input };
+  }
+
+  /** Whether the camera would end up inside a solid at this spot. */
+  readonly camBlocked = (x: number, z: number, y?: number): boolean => {
+    const g = this.g;
+    const sp = g.run.state.player;
+    if (sp.bench && Math.abs(x - sp.x) < 1 && Math.abs(z - sp.z) < 1) return false;
+    this.camProbe.set(x, 0, z);
+    return g.world.collide(this.camProbe, 0.3, y === undefined ? undefined : y - 0.75, CAM_MIN_POST);
+  };
+
+  readonly frame = (now: number, bg = false, scaled = false): void => {
+    const g = this.g;
+    const { run, help, map, host, controls, worldClock, net, events, wheels } = g;
+    if (!bg) {
+      // a key let go during this frame's work is still down when keys.tick runs: judge a hold at the frame's start
+      this.frameStart = now / 1000;
+      requestAnimationFrame(this.frame);
+      if (document.hidden) return;
+      if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
+      if (run.timeScale > 1 && !run.introPlaying) {
+        const d = now + run.virtMs - run.last;
+        for (let i = 1; i < run.timeScale; i++) this.frame(run.last + d, true, true);
+        run.virtMs += (run.timeScale - 1) * d;
+      }
+      now += run.virtMs;
+    }
+    if (run.introPlaying) {
+      run.last = now;
+      return;
+    }
+    const menuOpen = overlayOpen(g) || wheels.isOpen;
+    if (menuOpen && !this.menuWasOpen) closeAudioSettings();
+    this.menuWasOpen = menuOpen;
+    const dt = Math.min(0.1, (now - run.last) / 1000);
+    run.last = now;
+    this.clock += dt;
+    const { state } = run;
+    const paused = !run.playing || help.isOpen || map.isOpen;
+    const live = !run.playing && host.worldLive();
+    if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline);
+    events.rules.setShift(worldClock.dayShift);
+    const p = state.player;
+    const fi = this.frameInfo;
+    fi.dt = dt;
+    fi.playing = run.playing;
+    fi.paused = paused;
+    fi.active = run.playing && !run.introPlaying;
+    fi.clock = this.clock;
+    fi.bg = bg;
+    fi.state = state;
+    this.tickInfo.state = state;
+
+    if (jumpBlocked(g)) controls.dropCharge();
+    if (!paused) this.simulate(dt, p);
+    this.placePlayer(dt, paused, p);
+    this.updatePlayerAndVehicles(dt, paused, p);
+    this.updateSky(dt, paused);
+    this.updateWorld(dt, paused, live, scaled, p);
+    this.render(dt, bg);
+    this.updateHud(dt, p);
+  };
+
+  /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
+  private simulate(dt: number, p: PlayerState): void {
+    const { run, controls, rig, input, commands, host, crime, join, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { state } = run;
+    const { prev } = this;
+    run.acc += dt;
+    let n = 0;
+    while (run.acc >= TICK) {
+      prev.x = p.x;
+      prev.y = p.y;
+      prev.z = p.z;
+      controls.sample(rig.yaw, input);
+      host.tick("steer", this.tickInfo);
+      crime.guns.steer(input);
+      host.get("tours").steer(state, input);
+      host.get("ride").steer(state, input);
+      join.steer(input);
+      if (this.brushHeld()) input.brush = true;
+      host.tick("beforeStep", this.tickInfo);
+      step(state, input, commands.splice(0), simWorld, TICK);
+      host.get("tours").tick(state, TICK);
+      events.step(state, TICK);
+      host.get("ride").tick(state, TICK);
+      join.tick(state, TICK);
+      host.tick("afterStep", this.tickInfo);
+      run.acc -= TICK;
+      if (++n > 8) {
+        run.acc = 0;
+        break;
+      }
+    }
+    setViewYaw(rig.yaw);
+    keys.tick(state, performance.now() / 1000, this.frameStart);
+    if (n > 0) brawl.afterStep();
+    if (n > 0) events.tick(state, n * TICK, commands);
+    if (n > 0) quests.tick(state, n * TICK);
+    // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
+    if (n > 0 && !host.get("ride").riding && !join.busy && !climbBusy(state)) {
+      const shoved = npcs.pushPlayer(
+        p,
+        n * TICK,
+        (x, z) => {
+          this.pushProbe.set(x, 0, z);
+          world.collide(this.pushProbe, 0.4);
+          return this.pushProbe;
+        },
+        !p.bench,
+      );
+      if (shoved && p.bench) p.bench = null;
+    }
+    for (const t of state.events) hud.toast(t);
+    state.events.length = 0;
+
+    if (p.mode === "inside" && !state.interior && !choice.isOpen && !commands.some((c) => c.type === "leave") && p.venueId) openVenueCounter(this.g, p.venueId);
+    if (this.wasInside && p.mode !== "inside") this.save();
+    this.wasInside = p.mode === "inside";
+
+    this.saveT += dt;
+    if (this.saveT > 60) {
+      this.saveT = 0;
+      this.save();
+    }
+  }
+
+  private brushHeld(): boolean {
+    const { keys, controls } = this.g;
+    return (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
+  }
+
+  /** Where the avatar stands this frame (interpolated between ticks), how deep in the snow, and the held-punch timer. */
+  private placePlayer(dt: number, paused: boolean, p: PlayerState): void {
+    const { run, avatar, world, wheels, brawl } = this.g;
+    const { state } = run;
+    const { pos, prev } = this;
+    const a = paused ? 1 : run.acc / TICK;
+    if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
+    else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
+
+    avatar.root.position.copy(pos);
+    {
+      const gh = world.heightAt(pos.x, pos.z);
+      const onSnow = !state.interior && p.grounded && pos.y < gh + 0.3 && pos.y > gh - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
+      const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05;
+      const onSkis = p.mode === "ski" && !p.butt; // skis float a few cm deep, on the visible snow relief
+      avatar.root.position.y -= this.playerSink.update(
+        onSnow && !inBank ? (onSkis ? skiSinkAt(pos.x, pos.z, p.yaw, !!state.stats.xcSkis) : snowSinkAt(pos.x, pos.z)) : 0,
+        dt,
+      );
+    }
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    this.pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
+    avatar.fight = state.brawl ?? null;
+    wheels.update(paused ? 0 : dt);
+    if (!paused) brawl.update(dt);
+    if (!paused) tickPunchHold(this.g, dt);
+  }
+
+  /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
+  private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
+    const { run, avatar, world, host, crime, drive, controls, wheels, phone, social, socialX, choice, rig, join } = this.g;
+    const { state } = run;
+    const { pos } = this;
+    avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
+    {
+      const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined;
+      avatar.rideRole = rv ? 0 : 1;
+      avatar.rideSteer = rv?.steer ?? 0;
+      avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0;
+    }
+    const fi = this.frameInfo;
+    host.frame("pose", fi);
+    host.frame("beforeAvatar", fi);
+    avatar.skisAway = skisAway(state);
+    avatar.board = onBoard(state);
+    avatar.update(p, state.stats, dt, this.pitch, this.clock);
+    applyTrickRotation(avatar.root, p);
+    crime.update(dt, paused);
+    host.frame("player", fi);
+    host.frame("beforeDrive", fi);
+    drive.update(state, pos, dt, this.clock, paused, avatar.root);
+    host.frame("afterVehicles", fi);
+    const mouse = wheels.filterMouse(controls.consumeMouse());
+    phone.update(dt);
+    social.update(dt, state, run.playing, paused || choice.isOpen || phone.isOpen);
+    socialX?.update(dt, state, paused || !run.playing);
+    if (!drive.camera(state, pos, mouse, dt, this.clock, this.camBlocked))
+      rig.update(
+        pos.x,
+        pos.y + (host.get("ride").camLift() ?? 0) + (join.camLift() ?? 0),
+        pos.z,
+        p,
+        mouse,
+        dt,
+        this.clock,
+        state.stats.intox,
+        world.heightAt,
+        this.camBlocked,
+      );
+  }
+
+  /** Weather, the sky and the world's own animation. */
+  private updateSky(dt: number, paused: boolean): void {
+    const { run, world, net, events, worldClock, camera, host, police, map, help, spawnSel } = this.g;
+    const { state } = run;
+    weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!events.rules.active(state.time, k));
+    this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
+    world.setTimeOfDay(this.skyHour);
+    world.update(dt, camera);
+    updateFlagSims(dt, camera, !state.interior);
+    host.frame("sky", this.frameInfo);
+    police.frame(run.playing && !map.isOpen && !help.isOpen);
+    spawnSel.update(dt);
+  }
+
+  /** On the first walk after a join, offers a taxi to where the other players are (once per join). */
+  private arriveByTaxi(): void {
+    const { run, net, interiors, commands } = this.g;
+    const { state } = run;
+    let best: { nick: string; x: number; z: number } | null = null;
+    let bestN = -1;
+    const spots: { nick: string; x: number; z: number }[] = [];
+    for (const rp of net.remotes.map.values()) {
+      const c = rp.cur;
+      if (!c) continue;
+      const door = c.interior ? interiors.interiorWorld(c.interior)?.door : null;
+      if (c.interior && !door) continue;
+      spots.push({ nick: rp.nick, x: door ? door.x : c.x, z: door ? door.z : c.z });
+    }
+    for (const sp of spots) {
+      const n = spots.filter((o) => Math.hypot(o.x - sp.x, o.z - sp.z) < RADIUS_NEAR_PLAYER).length;
+      if (n > bestN) {
+        bestN = n;
+        best = sp;
+      }
+    }
+    const p = state.player;
+    if (best && Math.hypot(best.x - p.x, best.z - p.z) > TAXI_MIN_DISTANCE) {
+      const name = bestN > 1 ? `${best.nick} and ${bestN - 1} other${bestN > 2 ? "s" : ""}` : best.nick;
+      commands.push({ type: "drive", cmd: { a: "arriveTaxi", name, x: best.x, z: best.z } });
+    }
+  }
+
+  /** NPCs, events, the network and the other per-frame systems that follow the player. */
+  private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
+    const { run, net, interiors, events, quests, join, npcs, host, brawl, avatar, camera, world, rig, choice, phone } = this.g;
+    const { state } = run;
+    const { pos } = this;
+    const idle = paused || !run.playing;
+    if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;
+    if (MEET_START || run.hotelStart) net.arrivePending = 0;
+    if (net.arrivePending && run.playing && !paused && state.player.mode === "walk" && !state.interior && [...net.remotes.map.values()].some((r) => r.cur)) {
+      net.arrivePending = 0;
+      this.arriveByTaxi();
+    }
+    markerCtx.hide =
+      markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
+    host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
+    events.update(paused ? 0 : dt, state, camera, idle, pos);
+    join.update(idle ? 0 : dt, state);
+    quests.update(paused ? 0 : dt, state, camera, idle);
+    npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
+    const fi = this.frameInfo;
+    host.frame("afterNpcs", fi);
+    host.frame("beforeNet", fi);
+    if (!scaled) net.update(dt, state, camera, this.clock);
+    join.frame(paused ? 0 : dt, pos, p.yaw, avatar);
+    host.frame("afterRemotes", fi);
+    if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
+    this.indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, this.clock, camera);
+    host.frame("late", fi);
+  }
+
+  private render(dt: number, bg: boolean): void {
+    const { run, gfx, scene, camera, renderer, interiors, phone, effects, choice, map, help, npcs, world, minimap } = this.g;
+    const { state } = run;
+    const { indoors, pos } = this;
+    const paused = !run.playing || help.isOpen || map.isOpen;
+    gfx.setHour(this.skyHour);
+    if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) {
+      if (!indoors) capFog(scene), distanceCull(scene, camera);
+      gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
+      restoreCull();
+      phone.afterRender(renderer.domElement);
+    }
+    effects.update(state, this.clock);
+    audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
+    minimap.update(dt, state, run.playing && !map.isOpen && !help.isOpen);
+  }
+
+  /** The HUD refreshes ten times a second. */
+  private updateHud(dt: number, p: PlayerState): void {
+    const { run, hud, choice, controls, map, help, phone, pisteById, host, touch } = this.g;
+    const { state } = run;
+    this.hudT += dt;
+    if (this.hudT > 0.1 && run.playing) {
+      this.hudT = 0;
+      const piste = p.pisteId ? (pisteById.get(p.pisteId) ?? null) : host.pisteName(state);
+      choice.tick(state.stats.money);
+      hud.update(state, piste, this.prompt.text(), !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
+      if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
+      touch?.update();
+    }
+  }
+}

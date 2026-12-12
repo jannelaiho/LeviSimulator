@@ -1,0 +1,60 @@
+import { radioAvailable } from "../radio/api";
+import { EQUIP_ENABLED } from "../flags";
+import { preferE, promptFor, touchTagsE } from "../player/actions";
+import { TOUCH } from "../ui/device";
+import { TouchControls } from "../ui/touch";
+import type { Game } from "./game";
+import { overlayOpen } from "./overlays";
+
+/** The on-screen controls on touch devices; null on desktop. */
+export const mountTouch = (g: Game): TouchControls | null => {
+  if (!TOUCH) return null;
+  const { run, host, controls, wheels, events, interiors, brawl, crime } = g;
+  return new TouchControls({
+    controls,
+    canvas: g.renderer.domElement,
+    wheels,
+    ctx: () => ({
+      playing: run.playing && !run.introPlaying,
+      overlay: overlayOpen(g),
+      wheel: wheels.isOpen,
+      game: events.karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
+      e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),
+      q: brawl.down || g.run.state.blackout ? "" : promptFor("Q", g.run.state),
+      c: EQUIP_ENABLED && !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
+      gun: !!crime.guns.drawn(),
+      throw: host.get("throws").canThrow(),
+      mode: g.run.state.player.mode,
+      shotski: !!g.run.state.shotski?.run,
+      xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
+      mg: events.karaoke.active
+        ? "karaoke"
+        : host.get("minigames").current === host.get("minigames").ice
+          ? "ice"
+          : host.get("minigames").current === host.get("minigames").molkky
+            ? host.get("minigames").molkky.phase === "pick"
+              ? "pick"
+              : "molkky"
+            : interiors.bar.busy
+              ? interiors.bar.ui.isPicking
+                ? "pick"
+                : interiors.bar.darts.running
+                  ? "darts"
+                  : "arm"
+              : null,
+      ride: !!host.get("ride").riding,
+      tour: host.get("tours").riding ? (host.get("tours").active?.kind === "husky" ? "husky" : "seat") : null,
+      derby: !!(g.run.state as { happenings?: { sled?: unknown } }).happenings?.sled,
+      conga: host.get("conga").active,
+      seated: !!g.run.state.player.bench || (g.run.state.interior?.seat ?? -1) >= 0,
+      radio: radioAvailable(g.run.state),
+      fighting: performance.now() / 1000 - brawl.fightAt < 4,
+    }),
+    guns: crime.guns,
+    tags: (n) => (g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n)),
+    pickTag: (t) => (t.key ? interiors.touchPick(g.run.state, t.key) && preferE("interior") : preferE(t.id)),
+    indoors: () => !!g.run.state.interior,
+    camera: () => g.camera,
+    heightAt: (x, z) => g.world.heightAt(x, z),
+  });
+};

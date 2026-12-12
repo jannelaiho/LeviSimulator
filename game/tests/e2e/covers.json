@@ -28,6 +28,7 @@
   ],
   "shared": {
     "game/src/main.ts": ["flow", "timescale"],
+    "game/src/boot/": ["flow", "timescale"],
     "game/src/net/index.ts": ["pvp", "sledhill-mp"],
     "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
     "game/src/sim/types.ts": [],

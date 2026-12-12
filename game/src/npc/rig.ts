@@ -1095,8 +1095,8 @@ function skiGeo(): THREE.BufferGeometry {
   const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
   // tongues lie flat on the top face and point at the tip
   const flames = flameRow(
-    [-0.02, 0.02, -0.02, 0.02, 0, 0.0],
-    [0.3, 0.36, 0.3, 0.36, 0.3, 0.0],
+    [-0.02, 0.02, -0.02, 0.02],
+    [0.3, 0.36, 0.3, 0.36],
     0.036,
     (g, x, i) => g.rotateX(-Math.PI / 2).translate(x, -0.1055, [0.72, 0.44, -0.25, -0.58][i]!),
     FEAT.GEAR_FLAMES,

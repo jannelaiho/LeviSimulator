@@ -53,8 +53,8 @@ A feature that only changes rendering also proves it touches nothing else: the d
 ## 5. Tests
 
 - The feature's own unit and e2e tests no longer skip (`SKIP … _ENABLED is off` is not coverage).
-- `tests/e2e/covers.json` has the feature's entry and its `flags` mapping, which lists the feature's tests and
-  the tests of what it could disturb.
+- The feature's tests carry a `// flag: <name>` header line (see `tests/e2e/jobs.mjs`), and so do the tests of
+  what it could disturb.
 - A test that used this flag as its "off" example gets another flag.
 - Run the feature's own e2e tests once, built with the flag on. The affected tests and the smoke set run once
   for the pull request with `npm run test:pr`, not here.
@@ -84,5 +84,5 @@ git diff --stat HEAD~1       # one file
 A flag that ships on is a kill switch only until the feature has proved itself, so it must not stay. Once the
 flip merges, file a Task with low priority (`tools/create_issue.sh`), unassigned: "Delete `<NAME>_ENABLED` and its
 off-path". Whoever picks it up deletes the flag, every branch that only ran with it off, any test that patched
-or skipped on it, its `flags` entry in `game/tests/e2e/covers.json`, and its `PREVIEW_FLAGS` entry, once the
+or skipped on it, the `// flag:` lines naming it in the test headers, and its `PREVIEW_FLAGS` entry, once the
 feature has been live for a day in a release with no reason to switch it off.

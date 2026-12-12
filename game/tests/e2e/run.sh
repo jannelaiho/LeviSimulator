@@ -55,30 +55,14 @@ export E2E_BASE E2E_OUT
 mkdir -p "$E2E_OUT/shots"
 rm -f "${E2E_OUT:?}/times.txt" "${E2E_OUT:?}/summary.md"
 JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
-# name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/      longest first
-# (order: the measured times of the 2026-12-06 runs; longest first, so the pool ends evenly)
+# Each line is: name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/. The
+# test scripts declare them in a `// e2e: <name> <low|full>` header line; the order is the measured times of earlier
+# runs, longest first, so the pool ends evenly (jobs.mjs).
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
 # the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
 ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
-grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
-sledhill-kids  low  sledhill-kids.mjs
-sit            low  sit.mjs
-cloudsave      low  cloudsave.mjs
-game-menu      low  game-menu.mjs
-ghost          low  ghost.mjs
-race           low  race.mjs
-social         low  social.mjs
-knock          low  knock.mjs
-touch          low  touch.mjs
-sanity         low  sanity.mjs
-jump           low  jump.mjs
-reconnect      low  reconnect.mjs
-shop           low  shop.mjs
-flow           low  flow.mjs
-voice          low  voice.mjs
-ios            full ios.mjs
-spots          low  spots.mjs
-JOBS
+LIST=$(node "$HERE/jobs.mjs" list 2>/dev/null) || { echo "SUITE FAILED: $(node "$HERE/jobs.mjs" list 2>&1 >/dev/null | head -n 3)" >&2; exit 1; }
+printf '%s\n' "$LIST" | grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS"
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
@@ -103,6 +87,7 @@ fi
 TOTAL=$(( $(date +%s) - T0 ))
 echo "total ${TOTAL}s" >> "$E2E_OUT/times.txt"
 cat "$E2E_OUT/times.txt"
+node "$HERE/jobs.mjs" remember "$E2E_OUT/times.txt" 2>/dev/null || true # the order of the next run
 # ---- verdict. A test passed only if it exited 0, printed no FAIL line, at least one PASS line and its "ALL OK"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to

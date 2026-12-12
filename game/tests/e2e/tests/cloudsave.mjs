@@ -1,3 +1,10 @@
+// e2e: cloudsave low
+// covers: game/src/cloudsave/
+// covers: game/worker/saves.ts
+// covers: game/src/profiles/store.ts
+// covers: game/src/profiles/ui.ts
+// covers: game/src/achievements/store.ts
+// covers: game/src/scores/store.ts
 // Character backups under the short recovery code (src/cloudsave, worker/saves.ts): a character backed up on one
 // device is restored in a fresh browser with its money and carried data; an unchanged device loads newer progress
 // before playing; a device with progress of its own keeps it under a new code instead of overwriting; the server

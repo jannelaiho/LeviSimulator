@@ -1,3 +1,7 @@
+// e2e: jump low
+// covers: game/src/sim/jumpCharge.ts
+// covers: game/src/sim/physics.ts
+// covers: game/src/player/controls.ts
 // The charged jump (src/sim/jumpCharge.ts) through the real keyboard: holding Space crouches and never jumps by itself,
 // not even on key repeat; letting go jumps once at the cap, on foot and on skis; a blur or Help opened mid-hold drops
 // it. tests/jump-unit.mjs proves the rest of the rules (tap level, hold lengths, the cap, mode changes).

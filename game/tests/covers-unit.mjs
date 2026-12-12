@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { affected, loadMap, mergedFromMain, RUN_SH, runShChange } from "./e2e/affected.mjs";
+import { ordered, parseHeader, remember, scanJobs } from "./e2e/jobs.mjs";
+import { affected, loadMap, mergedFromMain } from "./e2e/affected.mjs";
 
 const game = fileURLToPath(new URL("..", import.meta.url));
 const repo = path.join(game, "..");
@@ -26,19 +27,45 @@ const scripts = fs.readdirSync(path.join(game, "tests/e2e/tests")).filter((f) =>
 const entries = Object.entries(map.tests);
 const mapped = entries.map(([, t]) => t.script);
 const noEntry = scripts.filter((s) => !mapped.includes(s));
-ok(noEntry.length === 0, `every e2e script has an entry in covers.json (missing: ${noEntry.join(" ") || "none"})`);
-const twice = mapped.filter((s, i) => mapped.indexOf(s) !== i);
-ok(twice.length === 0, `no script is mapped twice (${twice.join(" ") || "none"})`);
+ok(noEntry.length === 0, `every e2e script declares its job in a "// e2e: <name> <low|full>" header line (missing: ${noEntry.join(" ") || "none"})`);
+const names0 = scanJobs().flatMap((j) => (j.name ? [j.name] : []));
+const dupName = names0.filter((n, i) => names0.indexOf(n) !== i);
+ok(dupName.length === 0, `no job name is used twice (${dupName.join(" ") || "none"})`);
 const noScript = entries.filter(([, t]) => !scripts.includes(t.script)).map(([n]) => n);
-ok(noScript.length === 0, `every entry names a script that exists (wrong: ${noScript.join(" ") || "none"})`);
+ok(noScript.length === 0, `every job names a script that exists (wrong: ${noScript.join(" ") || "none"})`);
 
-// job names are what ONLY= selects: they must be run.sh's
-const runSh = fs.readFileSync(path.join(game, "tests/e2e/run.sh"), "utf8");
-const jobs = new Map([...runSh.matchAll(/^([a-z0-9-]+)\s+(?:low|full)\s+(\S+\.mjs)$/gm)].map((m) => [m[1], m[2]]));
-const wrongJob = entries.filter(([n, t]) => jobs.get(n) !== t.script).map(([n]) => n);
-ok(wrongJob.length === 0, `every entry is a run.sh job with the same script (wrong: ${wrongJob.join(" ") || "none"})`);
-const noMap = [...jobs.keys()].filter((n) => !map.tests[n]);
-ok(noMap.length === 0, `every run.sh job has an entry (missing: ${noMap.join(" ") || "none"})`);
+// the job list run.sh runs: every declared job, longest measured first, the unmeasured by name
+const job = (name, ...rest) => ({ name, gfx: "low", script: `${name}.mjs`, covers: [], flags: [], shared: [], ...rest[0] });
+const order = ordered(
+  [job("b"), job("a"), job("c"), job("d")],
+  new Map([
+    ["c", 90],
+    ["d", 10],
+  ]),
+)
+  .map((j) => j.name)
+  .join("");
+ok(order === "cdab", `jobs run longest measured first, then by name (${order})`);
+const hdr = parseHeader(
+  "// e2e: x-y full\n// covers: a/b.ts\n// covers: c/\n// flag: races\n// shared: game/src/main.ts\n// prose\nimport x;\n// e2e: z low\n",
+  "x.mjs",
+);
+ok(
+  hdr.name === "x-y" && hdr.gfx === "full" && hdr.covers.join() === "a/b.ts,c/" && hdr.flags.join() === "races" && hdr.shared.join() === "game/src/main.ts",
+  "a script header gives its job, covers, flags and shared files, and only the leading comment block counts",
+);
+let threw = false;
+try {
+  parseHeader("// e2e: bad medium\n", "x.mjs");
+} catch {
+  threw = true;
+}
+ok(threw, "a header with an unknown graphics tier is refused");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-times-"));
+fs.writeFileSync(path.join(tmp, "times.txt"), "a rc=0 40s tries=1\nb rc=1 99s tries=1\nc rc=0 7s tries=2\ntotal 146s\n");
+remember(path.join(tmp, "times.txt"), path.join(tmp, "cache.txt"));
+ok(fs.readFileSync(path.join(tmp, "cache.txt"), "utf8") === "a 40\n", "only a first-try pass is remembered as a job's time");
+fs.rmSync(tmp, { recursive: true });
 
 const paths = [...map.full, ...Object.keys(map.shared), ...map.netSmoke.covers, ...entries.flatMap(([, t]) => t.covers)];
 const gone = [...new Set(paths)].filter((p) => !fs.existsSync(path.join(repo, p)) || (p.endsWith("/") && !fs.statSync(path.join(repo, p)).isDirectory()));
@@ -85,21 +112,8 @@ r = pick(["game/src/net/protocol.ts"]);
 ok(!r.tests.has("race") && !r.tests.has("cloudsave"), "a shared file does not pick every test that would match it");
 r = pick(["game/tests/e2e/lib.mjs"]);
 ok(r.full.length === 1, "the e2e harness means the full suite");
-const added = runShChange("--- a/game/tests/e2e/run.sh\n+++ b/game/tests/e2e/run.sh\n@@ -40,0 +41 @@\n+newtest        low  newtest.mjs\n");
-ok(added.added.join() === "newtest" && !added.other, "a run.sh diff that only adds a job line is read as that job");
-r = pick([RUN_SH], { runSh: added });
-ok(
-  r.full.length === 0 && r.tests.has("newtest") && map.smoke.every((n) => r.tests.has(n)),
-  `a new job in run.sh picks that job and the smoke set, not the full suite (${names(r)})`,
-);
-r = pick([RUN_SH], { runSh: runShChange("@@ -105 +105 @@\n-xargs -P 1\n+xargs -P 2\n") });
-ok(r.full.length === 1, "any other change to run.sh means the full suite");
-ok(runShChange("@@ -50 +50 @@\n-sit            low  sit.mjs\n").added.length === 0, "a removed job line needs nothing run");
-const comment = runShChange("@@ -9,2 +9,2 @@\n-# old words\n+# new words\n-  # an indented one\n+  # reworded\n");
-ok(!comment.other && comment.added.length === 0, "a changed comment line in run.sh runs nothing");
-ok(runShChange("@@ -105 +105 @@\n-xargs -P 1 # one\n+xargs -P 2 # one\n").other, "a code line with a comment after it is still a change");
-r = pick([RUN_SH]);
-ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
+r = pick(["game/tests/e2e/run.sh"]);
+ok(r.full.length === 1, "a change to run.sh means the full suite");
 r = pick(["game/src/player/actions.ts"], { cap: null });
 ok(r.tests.has("social"), `the action keys pick the tests that use them (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);

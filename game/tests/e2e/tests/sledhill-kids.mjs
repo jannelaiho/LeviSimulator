@@ -1,3 +1,7 @@
+// e2e: sledhill-kids low
+// covers: game/src/sledhill/
+// covers: game/src/npc/skiers.ts
+// covers: game/src/npc/vehicles.ts
 // sledhill, part 3 of 5: a kid along on the back (Q); around the hill
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";

@@ -1,5 +1,5 @@
 {
-  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. `netSmoke.tests` (social and reconnect, two players each) run only when a changed file is under `netSmoke.covers`; the rest of the smoke set runs for any code change. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a job added to run.sh, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many). A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
+  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Each test's job name, graphics tier, covered files, flags and shared files are `// e2e:`, `// covers:`, `// flag:` and `// shared:` lines at the top of its script (see jobs.mjs), so a new test adds no line here. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. `netSmoke.tests` (social and reconnect, two players each) run only when a changed file is under `netSmoke.covers`; the rest of the smoke set runs for any code change. A shared file gets the smoke set plus the few tests that name it in a `// shared:` header line, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many).",
   "cap": 6,
   "smoke": ["sanity", "ios", "touch"],
   "netSmoke": {
@@ -24,24 +24,26 @@
     "tools/fetch_nls.py",
     "tools/fetch_osm.py",
     "game/package-lock.json",
-    "game/vite.config.ts"
+    "game/vite.config.ts",
+    "game/tests/e2e/run.sh",
+    "game/tests/e2e/jobs.mjs"
   ],
-  "shared": {
-    "game/src/main.ts": ["flow"],
-    "game/src/boot/": ["flow"],
-    "game/src/net/index.ts": [],
-    "game/src/net/protocol.ts": [],
-    "game/src/sim/types.ts": [],
-    "game/src/world/index.ts": [],
-    "game/src/ui/screens.ts": ["flow"],
-    "game/worker/room.ts": ["race"],
-    "game/worker/index.ts": [],
-    "game/src/flags.ts": [],
-    "game/src/types.ts": [],
-    "game/src/features/": [],
-    "game/index.html": [],
-    "game/package.json": []
-  },
+  "shared": [
+    "game/src/main.ts",
+    "game/src/boot/",
+    "game/src/net/index.ts",
+    "game/src/net/protocol.ts",
+    "game/src/sim/types.ts",
+    "game/src/world/index.ts",
+    "game/src/ui/screens.ts",
+    "game/worker/room.ts",
+    "game/worker/index.ts",
+    "game/src/flags.ts",
+    "game/src/types.ts",
+    "game/src/features/",
+    "game/index.html",
+    "game/package.json"
+  ],
   "ignore": [
     "\\.md$",
     "^\\.claude/",
@@ -57,151 +59,7 @@
     "^game/tests/e2e/affected\\.(mjs|sh)$",
     "^game/tests/e2e/known(\\.mjs|-failures\\.txt)$",
     "^game/biome\\.json$",
-    "^\\.gitignore$"
-  ],
-  "flags": {},
-  "tests": {
-    "sledhill-kids": {
-      "script": "sledhill-kids.mjs",
-      "covers": ["game/src/sledhill/", "game/src/npc/skiers.ts", "game/src/npc/vehicles.ts"]
-    },
-    "sit": {
-      "script": "sit.mjs",
-      "covers": [
-        "game/src/player/sit.ts",
-        "game/src/player/sit.feature.ts",
-        "game/src/player/avatar.ts",
-        "game/src/sim/sit.ts",
-        "game/src/npc/sitters.ts",
-        "game/src/npc/look.ts",
-        "game/src/npc/sitSchedule.ts",
-        "game/src/player/npcSitSync.ts",
-        "game/src/player/npcSitSync.feature.ts",
-        "game/src/world/seats.ts",
-        "game/src/world/tuikku.ts",
-        "game/src/minigames/molkky.ts",
-        "game/src/player/actions.ts",
-        "game/src/world/openYards/"
-      ]
-    },
-    "cloudsave": {
-      "script": "cloudsave.mjs",
-      "covers": [
-        "game/src/cloudsave/",
-        "game/worker/saves.ts",
-        "game/src/profiles/store.ts",
-        "game/src/profiles/ui.ts",
-        "game/src/achievements/store.ts",
-        "game/src/scores/store.ts"
-      ]
-    },
-    "game-menu": {
-      "script": "game-menu.mjs",
-      "covers": ["game/src/menu/", "game/src/ui/audioSettings.ts"]
-    },
-    "ghost": {
-      "script": "ghost.mjs",
-      "covers": ["game/src/ghost/"]
-    },
-    "race": {
-      "script": "race.mjs",
-      "covers": ["game/src/race/", "game/src/ghost/model.ts", "game/src/ghost/ghost.feature.ts"]
-    },
-    "social": {
-      "script": "social.mjs",
-      "covers": [
-        "game/src/social/",
-        "game/src/npc/talk.ts",
-        "game/src/ui/subtitles.ts",
-        "game/src/player/carry.ts",
-        "game/src/sim/carry.ts",
-        "game/src/player/actions.ts",
-        "game/src/ui/choiceWheel.ts",
-        "game/src/ui/choiceLayout.ts"
-      ]
-    },
-    "reconnect": {
-      "script": "reconnect.mjs",
-      "covers": ["game/src/net/resume.ts", "game/src/net/client.ts"]
-    },
-    "knock": {
-      "script": "knock.mjs",
-      "covers": ["game/src/props/", "game/src/snowman/", "game/src/snowfort/", "game/src/player/actions.ts", "game/src/world/mesh.ts"]
-    },
-    "jump": {
-      "script": "jump.mjs",
-      "covers": ["game/src/sim/jumpCharge.ts", "game/src/sim/physics.ts", "game/src/player/controls.ts"]
-    },
-    "sanity": {
-      "script": "sanity.mjs",
-      "covers": [
-        "game/src/ui/hud.ts",
-        "game/src/sim/physics.ts",
-        "game/src/sim/skiHire.ts",
-        "game/src/sim/board.ts",
-        "game/src/player/skiHire.ts",
-        "game/src/player/skiHire.feature.ts",
-        "game/src/drive/",
-        "game/src/sim/carPhysics.ts",
-        "game/src/world/roads.ts",
-        "game/src/world/roadDeck.ts",
-        "tools/run-e2e.sh",
-        "tools/e2e-runner-lock.sh",
-        "tools/ensure-game-deps.sh"
-      ]
-    },
-    "touch": {
-      "script": "touch.mjs",
-      "covers": ["game/src/ui/touch.ts", "game/src/ui/touchModes.ts", "game/src/ui/touchArc.ts", "game/src/ui/device.ts"]
-    },
-    "ios": {
-      "script": "ios.mjs",
-      "covers": [
-        "game/src/ui/device.ts",
-        "game/src/render/quality.ts",
-        "game/src/render/budget.ts",
-        "game/src/render/index.ts",
-        "game/src/render/atmosphere.ts",
-        "game/src/render/next/",
-        "game/src/world/sky.ts"
-      ]
-    },
-    "flow": {
-      "script": "flow.mjs",
-      "covers": [
-        "game/src/intro/",
-        "game/src/profiles/",
-        "game/src/npc/pedestrians.ts",
-        "game/src/npc/index.ts",
-        "game/src/world/streets.ts",
-        "game/src/world/streetWear.ts",
-        "game/src/world/roads.ts",
-        "game/src/world/roadDeck.ts"
-      ]
-    },
-    "voice": {
-      "script": "voice.mjs",
-      "covers": ["game/src/voice/", "game/worker/voice.ts"]
-    },
-    "spots": {
-      "script": "spots.mjs",
-      "covers": [
-        "game/src/world/spots.ts",
-        "game/src/world/spots.feature.ts",
-        "game/src/world/takenSpots.ts",
-        "game/src/sim/commands.ts",
-        "game/src/player/builtinActions.ts",
-        "game/src/guide/index.ts",
-        "game/src/guide/guide.feature.ts",
-        "game/src/tours/index.ts",
-        "game/src/tours/tours.feature.ts",
-        "game/src/season/mount.ts",
-        "game/src/minigames/iceFishing.ts"
-      ]
-    },
-    "shop": {
-      "script": "shop.mjs",
-      "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts", "game/src/ui/choiceWheel.ts", "game/src/ui/choiceLayout.ts"]
-    }
-  }
+    "^\\.gitignore$",
+    "^\\.gitattributes$"
+  ]
 }

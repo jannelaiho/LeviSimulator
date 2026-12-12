@@ -37,12 +37,10 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
-  or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
+  or `NONE`. The map is built from the `// e2e:` / `// covers:` header lines of each test script plus `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add a `// covers:` line to the test script that covers it.
   Keep one path per line in its lists (`ignore` included), so branches that each add a file add separate lines
   and rebase without a conflict; never extend another entry's regular expression.
-- **A new job in `run.sh`** goes where its measured time puts it in the longest-first list (the seconds in its
-  `times.txt` line), never just at the end: lines appended after the same last job make parallel branches conflict.
-  A change to `run.sh` that only adds job lines runs just those jobs; any other edit to it runs the full suite.
+- **A new test declares its own job** in the first lines of its script (`// e2e: <name> <low|full>`, one `// covers: <path>` per file; see `tests/e2e/jobs.mjs`). There is no job list, README table or `covers.json` entry to edit, so parallel branches that add tests do not conflict. Any change to `run.sh` runs the full suite.
 - **A change with no game code runs no browser test.** `test:affected` answers `NONE` for documents, rules,
   workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
   changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
@@ -86,7 +84,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   three times only when it failed alone.
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
   checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its
-  `run.sh`, `covers.json` and README entries in a pull request, and close its flake issue with a note. Do not add it
+  its header lines (they go with the file) in a pull request, and close its flake issue with a note. Do not add it
   to `known-failures.txt` and do not stretch timeouts to keep it. Coverage lost this way is named under Not verified.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner

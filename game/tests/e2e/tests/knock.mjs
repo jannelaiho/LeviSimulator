@@ -1,3 +1,9 @@
+// e2e: knock low
+// covers: game/src/props/
+// covers: game/src/snowman/
+// covers: game/src/snowfort/
+// covers: game/src/player/actions.ts
+// covers: game/src/world/mesh.ts
 // Knocking props over on foot + building snowmen, two players in one room:
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";

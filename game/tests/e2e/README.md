@@ -17,7 +17,7 @@ Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../..
   to the fix delta run, without smoke.
 - **A release:** the affected tests since the last release tag plus the smoke set (`social` and `reconnect` only for net, social or worker changes, or when the pick is FULL or empty), then the live sanity check.
 - **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
-  release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the
+  release of the day. When the harness (`run.sh`, `jobs.mjs`, `gate.sh`, `lib.mjs`, `preload.mjs`), the
   sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world pipeline (`tools/`, `public/world/`, the world
   loader) changed, `test:affected` prints `FULL`: run the tests whose files changed plus the smoke set, and say in
   the pull request that the full suite was not run. Turning on a flag runs that feature's tests.
@@ -30,14 +30,15 @@ ends with one of:
 - `FULL`: the harness, the sim step or the world pipeline changed; do not run the whole suite unless the owner asked, run the tests whose files changed plus the smoke set;
 - `NONE`: nothing for this suite (documents, rules or unit tests).
 
-The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
-in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
-`ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the few tests listed for each (`flow`
-for `main.ts`, `boot/` and `ui/screens.ts`; `race` for the room), a flag turned on in `src/flags.ts` gets the
-tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
-only adds or removes job lines gets the jobs it adds; any other change to it prints `FULL`. A file the map does not
-know is listed with the smoke set: add it to the test that covers it. For a pull request (the default base `origin/main`; a release tag or a commit base is never capped) the tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
-`npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
+Each test declares itself in the leading `//` comment lines of its script (read by [jobs.mjs](jobs.mjs)): `// e2e: <name> <low|full>`
+(its job name and graphics tier), one `// covers: <path>` line per file it covers (a path ending in `/` covers the
+folder), `// flag: <name>` for a flag whose turning on runs it and `// shared: <path>` for a shared file it is one of
+the few tests for. [covers.json](covers.json) keeps only what is common: the smoke set, the cap, the lists of files that
+mean the full suite or are shared, and the ignore patterns. Because every test's facts live in its own file, branches
+that each add a test do not conflict. The shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the tests that name them in a `// shared:` line, a flag turned on in `src/flags.ts` gets the
+tests that name it, and a changed test script or helper gets the tests that use it. Any change to `run.sh` prints `FULL`. A file the map does not
+know is listed with the smoke set: add a `// covers:` line to the test that covers it. For a pull request (the default base `origin/main`; a release tag or a commit base is never capped) the tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
+`npm run test:unit`) fails when a script has no `// e2e:` line, a job name is used twice or a mapped path is gone.
 
 One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").
 Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and delete
@@ -159,25 +160,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/shop.mjs
 
 Only critical player flows have E2E tests (see [docs/agent-testing.md](../../../docs/agent-testing.md)); a new feature gets unit tests instead.
 
-| Test | Script | What it checks |
-| --- | --- | --- |
-| `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
-| `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back; around the hill NPC skiers, traffic and lift riders still run |
-| `flow` | `flow.mjs` | New player: title, character, intro plays, Space skips it, populated village |
-| `jump` | `jump.mjs` | The charged jump through the real keyboard, on foot and on skis: holding Space never jumps (2 s, key repeat), letting go jumps once at the cap; a blur or Help opened while held drops it. Unit checks for the rest (tap level, hold lengths, the cap, mode changes): `node tests/jump-unit.mjs` |
-| `social` | `social.mjs` | (social) NPC invite forced yes / no, the companion follows and leaves, Hold E opens the NPC choice wheel (Esc closes it), a drink given to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored €10 offer lapses with nothing moved; bribing the poliisi: refused (fine numbers) and serious offence (arrest) |
-| `voice` | `voice.mjs` | (voice) proximity voice chat, privacy: (voice2) everyone listens by default with no microphone and no dialog, the first T press asks for the mic, no signalling or credentials while far apart, offer / answer when close, every SDP on the wire relay-only (no host / srflx / mDNS, raddr blanked), every RTCPeerConnection relay-only, push-to-talk lights the mic chip and B hears A and sees the speaking mark over A's name tag, a muted player gets no connection / audio element, voice off stops the mic (track "ended") and the server refuses signalling. Needs a TURN relay: with no `VOICE_DEV_TURN` on the dev worker the server answers "unavailable" and the test SKIPs after checking that. Unit checks without a browser: `node tests/voice-unit.mjs`, `node tests/voicespeak-unit.mjs` |
-| `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
-| `reconnect` | `reconnect.mjs` | Two players: a dropped connection resumes the same player with no leave or arrival seen, chat missed meanwhile arrives once, a player who never returns leaves after the 30 s grace, a closed page leaves at once |
-| `spots` | `spots.mjs` | A lift is boarded from its entrance zone in front of the bottom station, not from anywhere near it |
-| `ghost` | `ghost.mjs` | Skiing a long piste top to bottom saves the run; the next run races its ghost and only a faster run replaces it |
-| `race` | `race.mjs` | Two players: one hosts a race at the top of a piste, the other joins, both ski down and see the same standings; a snowmobile race |
-| `shop` | `shop.mjs` | The rental counter's gear shelf: a bought piece costs its price and is worn at once, the season pass gives a lift pass, a reload keeps both |
-| `cloudsave` | `cloudsave.mjs` | A character backed up under the recovery code is restored in a fresh browser with its money; conflicts keep both; the server refuses bad writes |
-| `game-menu` | `game-menu.mjs` | Esc opens and closes the game menu, its entries open the map and the controls card |
-| `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
-| `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
-| `knock` | `knock.mjs` | (knock) Knocking props over on foot and building snowmen, two players: G (shove) tips a bin and the other player sees it go over, F (jab) beheads a village snowman and V (kick) flattens it, a bench shoved with a run-up tips, three Hold E on open snow build a snowman the other player sees, it is solid, a kick flattens it on both screens |
+Each script's own header says what it checks. `node jobs.mjs list` prints the jobs (name, graphics tier, script) in the order the suite runs them. There is no table to keep: a new test adds only its own file.
 
 ## Local-only
 
@@ -189,7 +172,7 @@ The software-rendering settings are still here for a machine without a GPU (slow
 
 - `E2E_RENDER=software`: Chromium draws WebGL with SwiftShader (`--use-angle=swiftshader
   --enable-unsafe-swiftshader`); every Chromium page then gets a device pixel ratio of 0.5 (`E2E_SCALE`).
-- A logic test (`low` in the job list) in software WebGL draws only the frame each `shot()` shows and the frame a
+- A logic test (`low` in its `// e2e:` line) in software WebGL draws only the frame each `shot()` shows and the frame a
   phone photo copies; every other frame, the title screen included, runs everything but the draw. Drawing is about 90%
   of a frame there, so this makes the simulation several times faster (a 4-core cloud container: 0.3 → 2-7 frames a
   second), and a start takes ~17 s instead of ~28 s (no shader compile for a first frame). `E2E_DRAW=all` draws every frame. Visual (`full`) tests draw every frame unless `E2E_LOWGFX=1` makes them logic tests.
@@ -228,17 +211,17 @@ So a failure that is not on the list is not on `main`'s list of known problems: 
 unless a run of the same test on a build of `main` fails the same way. Then file an issue and add the entry in
 its own small pull request, so the next branch does not have to find it out again. The pull request that fixes a
 known failure removes its entries; the list should stay close to empty. `node tests/known-failures-unit.mjs` checks
-the matching and that every entry names a test in `run.sh`.
+the matching and that every entry names a test with an `// e2e:` header.
 
 ## How it works
 
-- `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then gives the
+- `run.sh` runs the job list (read from the script headers by `jobs.mjs`, longest tests first by the times of the last runs, kept in `node_modules/.cache/e2e-times.txt`) through a pool of workers (`xargs -P`), then gives the
   verdict: a test passed only if it exited 0, printed no line starting with `FAIL`, at least one `PASS` line, and
   ended with `ALL OK`. One that exited 0 after `SKIP <reason>` is skipped; anything else (a non-zero exit, or exit 0
   with no verdict) failed in the pool and runs once more alone; its verdict is that second run's.
 - `preload.mjs` is loaded into every test with `node --import`. It gives each test its own multiplayer room
   (`&room=`), makes `page.goto` wait for the response instead of the load event, stamps log lines with the
-  elapsed seconds, and stops a test that hangs. Tests marked `low` in the job list (logic tests) also get
+  elapsed seconds, and stops a test that hangs. Tests marked `low` in their `// e2e:` line (logic tests) also get
   `&lowgfx=1` and redraw at 20 fps, which keeps many browsers on one GPU usable; `full` tests render normally.
 - `lib.mjs` has the shared steps: `boot()` (title, character, skip the intro), `until()` (poll a condition in
   the page), `simWait()` (wait on sim time), `worldTo()` (move the world clock), `check()`, `shot()`, `finish()`.
@@ -270,14 +253,14 @@ the matching and that every entry names a test in `run.sh`.
   per 30 s per player (feed key) and, in production, one per 10 s per IP address. Every local test player has the same
   address, so the worker for the suite is started with `--var FEED_DEBUG:1`, which lifts the per-network limits
   (`worker/feedLimits.ts`); the per-player ones stay.
-- End with `await finish(browser)`, add the test to the job list in `run.sh` where its measured time puts it (longest first, never just appended at the end, which makes parallel branches conflict) and give it an entry in `covers.json`.
+- End with `await finish(browser)`. Start the script with the `// e2e: <name> <low|full>` line and one `// covers: <path>` line per file it covers (see jobs.mjs); nothing else is edited, so parallel branches adding tests do not conflict.
 - Let exceptions through. `lib.mjs` turns an uncaught throw or an unhandled rejection into a `FAIL exception:` line
   with the stack, screenshots the pages still open, closes the browser and exits 1. A test that wraps its body in a
   top-level `try` hands the exception over with `catch (e) { await exception(e); }`; a bare `try { … } finally {
   await finish(browser); }` would exit 0 and hide it (`tests/e2e-harness-unit.mjs` checks this).
 - Keep a test (one job) under about a minute: the suite's wall time is never shorter than its longest job. A long
   test is split into parts that each boot their own state (teleports, debug handles, the clock offset) instead of
-  relying on an earlier part: name them `<test>-<part>` in `tests/` and in the job list, so `ONLY=<test>` still runs
+  relying on an earlier part: name them `<test>-<part>` in `tests/` and in the `// e2e:` line, so `ONLY=<test>` still runs
   them all, and put the shared setup in `helpers/<test>.mjs`. A check the old test made once stays a PASS line in
   exactly one part; the other parts guard what they rely on with `need()` (`helpers/part.mjs`: a FAIL line only when
   it does not hold), so the number of checks stays the same.

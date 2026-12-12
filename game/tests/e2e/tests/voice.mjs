@@ -1,3 +1,6 @@
+// e2e: voice low
+// covers: game/src/voice/
+// covers: game/worker/voice.ts
 // Proximity voice chat, privacy first. Two players in one browser (fake microphone):
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
 import { chromium } from "playwright";

@@ -1,5 +1,6 @@
 // Node unit checks for the known-failures list (tests/e2e/known.mjs, known-failures.txt), no browser: a test counts as
 // a known failure only when every FAIL line it printed is listed for that test, and the list itself names real tests.
+import { scanJobs } from "./e2e/jobs.mjs";
 import fs from "node:fs";
 import { failLines, knownIssues, parseKnown, unseen } from "./e2e/known.mjs";
 
@@ -52,16 +53,9 @@ ok(parseKnown(both2, true)[1].source === "^b", "the software mark is not part of
 
 const here = new URL("e2e/", import.meta.url);
 const real = parseKnown(fs.readFileSync(new URL("known-failures.txt", here), "utf8"), true);
-const jobs = new Set(
-  fs
-    .readFileSync(new URL("run.sh", here), "utf8")
-    .split("<<'JOBS'\n")[1]
-    .split("\nJOBS")[0]
-    .split("\n")
-    .map((l) => l.split(/\s+/)[0]),
-);
+const jobs = new Set(scanJobs().map((j) => j.name));
 const strays = real.filter((e) => !jobs.has(e.test)).map((e) => e.test);
-ok(strays.length === 0, `every entry of known-failures.txt names a test in run.sh (${strays.join(",") || "ok"})`);
+ok(strays.length === 0, `every entry of known-failures.txt names a test with an e2e header (${strays.join(",") || "ok"})`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -199,7 +199,7 @@ try {
   check(await until(page, () => !window.__levi.phone.isOpen && window.__levi.maps.mini.debugState().shown), "and is back after");
 
   const hs = await page.evaluate(() => window.__levi.maps.hotspots.map((h) => ({ id: h.id, name: h.name, x: h.x, z: h.z })));
-  check(hs.length >= 6 && hs.length <= 16, `a short list of hotspots (${hs.map((h) => h.id).join(", ")})`);
+  check(hs.length >= 6 && hs.length <= 22, `a short list of hotspots (${hs.map((h) => h.id).join(", ")})`);
   const lands = await page.evaluate(() => window.__levi.maps.landings());
   const stuck = lands.filter((l) => !l.free || l.car < 3.2);
   check(

@@ -140,6 +140,8 @@ export class YetiShare {
   /** a handover waiting for the heir's first word, and players who did not answer one */
   private handTo = 0;
   private handUntil = 0;
+  /** who handed us the event we own, so their "done" still counts */
+  private passedBy = 0;
   private readonly refused = new Map<number, number>();
   private doneEv = 0;
   private doneUntil = 0;
@@ -235,13 +237,15 @@ export class YetiShare {
     this.stats.recv++;
     if (op === "done") {
       const v = ints(data, 1);
-      if (v && v[0] === this.ev && this.role === "mirror") this.end();
+      // the player who just handed it to us may have ended it before our first word reached them (they went indoors)
+      if (v && v[0] === this.ev && (this.role === "mirror" || (this.role === "owner" && from === this.passedBy))) this.end();
       return;
     }
     if (op === "pass") {
       const v = ints(data, 2);
       if (!v || v[0] !== this.ev || this.role !== "mirror") return;
       if (v[1] === self) {
+        this.passedBy = from;
         this.role = "owner";
         this.owner = self;
         this.epoch = this.host.epoch();
@@ -295,6 +299,7 @@ export class YetiShare {
 
   private claim(): void {
     this.stats.claims++;
+    this.passedBy = 0;
     this.handTo = 0;
     this.role = "owner";
     this.owner = this.io.self();

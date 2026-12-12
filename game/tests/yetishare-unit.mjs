@@ -167,6 +167,21 @@ b.host.mirror = false;
 tickAll(2);
 ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the lower id keeps a doubly claimed event");
 
+// the player who handed it over ends it before the heir's first word reaches them: the heir ends it too
+{
+  const ev = a.share.ev;
+  a.share.tick(T, 80, { id: 7, d: 50 });
+  ok(b.share.role === "owner" && a.share.role === "owner", "a handover is under way");
+  b.share.onMsg(3, "done", [ev], T);
+  ok(b.share.role === "idle" && !b.host.ev, "the heir obeys the done of the player who passed it");
+  // put the room back as it was: A owns it, B copies
+  b.host.ev = null;
+  a.share.role = "idle";
+  a.share.ev = 0;
+  tickAll(2);
+  ok(a.share.role === "owner" && b.share.role === "mirror", "a fresh event settles again: " + a.share.role + " " + b.share.role);
+}
+
 // a silent owner is replaced
 a.online = false;
 T += S.SILENT_S + 1;
@@ -175,12 +190,13 @@ ok(b.share.role === "owner", "an owner silent for long is replaced");
 a.online = true;
 
 // two events at once: the lower id's wins on every screen
+const dropped0 = b.host.dropped;
 a.host.ev = { lair: { ...lair(), x: -500 }, pose: null };
 a.share.role = "idle";
 a.share.ev = 0;
 a.host.mirror = false;
 tickAll(1);
-ok(b.share.role === "mirror" && b.host.dropped === 1 && near(b.host.ev.lair.x, -500), "a lower id's event replaces a higher id's: " + b.share.role);
+ok(b.share.role === "mirror" && b.host.dropped === dropped0 + 1 && near(b.host.ev.lair.x, -500), "a lower id's event replaces a higher id's: " + b.share.role);
 ok(b.host.fresh >= 2, "and is heard of as a new rumour");
 
 // an owner who goes offline keeps their creature; the copy does too
@@ -235,6 +251,21 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
     c.share.tick(T, 100, { id: 50, d: 20 });
   }
   ok(c.log.includes("prog"), "a state change gets out a token at a time: " + c.log);
+  room.set(51, { id: 51, online: true, share: { onMsg() {} } });
+  c.log.length = 0;
+  c.tokens = 0;
+  for (let t = 0; t < 3; t += 0.1) {
+    T += 0.1;
+    c.tokens = Math.min(1, c.tokens + 0.1 * 0.4);
+    c.share.tick(T, 100, { id: 51, d: 20 });
+  }
+  ok(c.log.includes("pass"), "and a handover too: " + c.log);
+  room.delete(51);
+  // a new creature started here at once gets a new event number
+  const ev0 = c.share.ev;
+  c.host.ep++;
+  c.share.tick(T, 100, null);
+  ok(c.share.ev !== ev0 && c.share.ev > 0, "a replaced creature is a new event");
   room.delete(50);
   room.delete(1);
 }

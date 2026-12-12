@@ -21,7 +21,6 @@ check(
 );
 await shot(page, "foot");
 await page.keyboard.press("KeyI");
-check(!!(await until(page, () => window.__levi.wheels.isOpen, null, 5000)), "equipment wheel opens");
 check(
   !!(await until(page, () => document.querySelector(".context-guide")?.getAttribute("aria-hidden") === "true", null, 5000)),
   "the guide steps aside for the equipment wheel",

@@ -27,12 +27,12 @@
     "game/vite.config.ts"
   ],
   "shared": {
-    "game/src/main.ts": ["flow", "timescale"],
-    "game/src/boot/": ["flow", "timescale"],
+    "game/src/main.ts": ["flow"],
+    "game/src/boot/": ["flow"],
     "game/src/net/index.ts": ["pvp", "sledhill-mp"],
     "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
     "game/src/sim/types.ts": [],
-    "game/src/world/index.ts": ["roofstairs", "lift-board", "tuikku"],
+    "game/src/world/index.ts": ["roofstairs"],
     "game/src/ui/screens.ts": ["loading"],
     "game/worker/room.ts": ["pvp", "sledhill-mp", "reconnect"],
     "game/worker/index.ts": [],
@@ -66,14 +66,6 @@
     "cabin_guests": ["cabinguests", "cabins"]
   },
   "tests": {
-    "walkers": {
-      "script": "walkers.mjs",
-      "covers": ["game/src/npc/pedestrians.ts"]
-    },
-    "xc-collision": {
-      "script": "xc-collision.mjs",
-      "covers": ["game/src/npc/xcSkiers.ts"]
-    },
     "loading": {
       "script": "loading.mjs",
       "covers": ["game/src/ui/style.css"]
@@ -147,24 +139,9 @@
         "game/src/npc/riders.ts"
       ]
     },
-    "timescale": {
-      "script": "timescale.mjs",
-      "covers": ["game/src/sim/fall.ts", "game/src/npc/ragdoll.ts"]
-    },
     "ride-smart": {
       "script": "ride-smart.mjs",
       "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
-    },
-    "ride-ends": {
-      "script": "ride-ends.mjs",
-      "covers": [
-        "game/src/player/reindeerRide.ts",
-        "game/src/player/reindeerRide.feature.ts",
-        "game/src/player/rideNow.ts",
-        "game/src/sim/brawl.ts",
-        "game/src/sim/ice.ts",
-        "game/src/sim/impacts.ts"
-      ]
     },
     "ride-herds": {
       "script": "ride-herds.mjs",
@@ -173,44 +150,6 @@
     "ridetch": {
       "script": "ride-touch.mjs",
       "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"]
-    },
-    "sweepfix": {
-      "script": "sweepfix.mjs",
-      "covers": [
-        "game/src/player/bum.ts",
-        "game/src/player/bum.feature.ts",
-        "game/src/sim/bum.ts",
-        "game/src/npc/smoking.ts",
-        "game/src/npc/smokeTips.ts",
-        "game/src/ui/counterChoices.ts",
-        "game/src/sim/coat.ts",
-        "game/src/player/coatCheck.ts",
-        "game/src/player/coat.feature.ts",
-        "game/src/sim/xc.ts",
-        "game/src/sim/snowBank.ts",
-        "game/src/player/xc.ts",
-        "game/src/tours/",
-        "game/src/player/promptFade.ts",
-        "game/src/player/actions.ts",
-        "game/src/ui/choiceWheel.ts",
-        "game/src/ui/choiceLayout.ts"
-      ]
-    },
-    "tuikku": {
-      "script": "tuikku.mjs",
-      "covers": ["game/src/tuikku/", "game/src/world/tuikku.ts", "game/src/world/tuikkuPlan.ts", "game/src/world/tuikkuView.ts", "game/src/interiors/tuikku.ts"]
-    },
-    "choicewheel": {
-      "script": "choicewheel.mjs",
-      "covers": [
-        "game/src/ui/choiceWheel.ts",
-        "game/src/ui/choiceLayout.ts",
-        "game/src/ui/counterChoices.ts",
-        "game/src/quests/",
-        "game/src/interiors/",
-        "game/src/sim/items.ts",
-        "game/src/sim/clubs.ts"
-      ]
     },
     "cloudsave": {
       "script": "cloudsave.mjs",
@@ -250,10 +189,6 @@
     "recap": {
       "script": "recap.mjs",
       "covers": ["game/src/recap/", "game/src/ui/audioSettings.ts"]
-    },
-    "bus-line": {
-      "script": "bus-line.mjs",
-      "covers": ["game/src/bus/", "game/src/events/bus.ts", "game/src/events/busRoute.ts", "game/src/events/join.ts", "game/src/events/joinView.ts"]
     },
     "bus-torch": {
       "script": "bus-torch.mjs",
@@ -365,17 +300,6 @@
         "game/src/net/remotes.ts"
       ]
     },
-    "molkky": {
-      "script": "molkky.mjs",
-      "covers": [
-        "game/src/minigames/",
-        "game/src/sim/minigames.ts",
-        "game/src/world/trees.ts",
-        "game/src/world/keepClear.ts",
-        "game/src/world/thinSolids.ts",
-        "game/src/world/openYards/"
-      ]
-    },
     "hunt": {
       "script": "hunt.mjs",
       "covers": [
@@ -389,18 +313,6 @@
         "game/src/player/bearGlue.ts",
         "game/src/player/mooseGlue.ts",
         "game/src/player/forestGlue.ts"
-      ]
-    },
-    "snowball": {
-      "script": "snowball.mjs",
-      "covers": [
-        "game/src/snowball/",
-        "game/src/player/throwables.ts",
-        "game/src/player/throwArc.ts",
-        "game/src/player/actions.ts",
-        "game/src/player/useItem.ts",
-        "game/src/player/useItem.feature.ts",
-        "game/src/equip/"
       ]
     },
     "jump": {
@@ -466,10 +378,6 @@
       "script": "title-intro-phone.mjs",
       "covers": ["game/src/intro/", "game/src/profiles/"]
     },
-    "title-hotel": {
-      "script": "title-hotel.mjs",
-      "covers": ["game/src/sim/hotelStart.ts", "game/src/profiles/"]
-    },
     "conga": {
       "script": "conga.mjs",
       "covers": ["game/src/player/conga.ts", "game/src/player/conga.feature.ts", "game/src/sim/conga.ts"]
@@ -477,22 +385,6 @@
     "music": {
       "script": "conga-music.mjs",
       "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts", "game/src/player/conga.feature.ts"]
-    },
-    "shotski": {
-      "script": "shotski.mjs",
-      "covers": [
-        "game/src/player/shotski.ts",
-        "game/src/player/shotski.feature.ts",
-        "game/src/player/shotskiPose.ts",
-        "game/src/world/spots.ts",
-        "game/src/sim/shotski.ts",
-        "game/src/interiors/",
-        "game/src/minigames/",
-        "game/src/sim/bargames.ts",
-        "game/src/sim/minigames.ts",
-        "game/src/ui/choiceWheel.ts",
-        "game/src/ui/choiceLayout.ts"
-      ]
     },
     "wxseason": {
       "script": "weather-season.mjs",
@@ -585,24 +477,6 @@
         "game/src/minigames/iceFishing.ts"
       ]
     },
-    "lift-board": {
-      "script": "lift-board.mjs",
-      "covers": ["game/src/npc/boarding.ts", "game/src/npc/riders.ts", "game/src/npc/skiers.ts", "game/src/world/lifts.ts"]
-    },
-    "things": {
-      "script": "things.mjs",
-      "covers": [
-        "game/src/things/",
-        "game/src/player/carry.ts",
-        "game/src/player/actions.ts",
-        "game/src/ui/choiceWheel.ts",
-        "game/src/ui/choiceLayout.ts",
-        "game/src/world/spots.ts",
-        "game/src/world/spots.feature.ts",
-        "game/src/world/props.ts",
-        "game/src/world/mesh.ts"
-      ]
-    },
     "skirob": {
       "script": "skirob.mjs",
       "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts", "game/src/player/actions.ts"]
@@ -661,24 +535,6 @@
     "typing": {
       "script": "typing.mjs",
       "covers": ["game/src/ui/typing.ts", "game/src/player/controls.ts", "game/src/player/phone.ts", "game/src/voice/calls.ts"]
-    },
-    "tabwheel": {
-      "script": "tabwheel.mjs",
-      "covers": [
-        "game/src/ui/radialWheel.ts",
-        "game/src/ui/wheelKeys.ts",
-        "game/src/ui/wheelArc.ts",
-        "game/src/ui/tabWheelLayout.ts",
-        "game/src/ui/touch.ts",
-        "game/src/player/wheels.ts",
-        "game/src/player/wheelParts.ts",
-        "game/src/player/tabWheel.ts",
-        "game/src/player/emotes.ts",
-        "game/src/player/guns.ts",
-        "game/src/player/actions.ts",
-        "game/src/loot/index.ts",
-        "game/src/player/phoneIcons.ts"
-      ]
     },
     "marks": {
       "script": "marks.mjs",

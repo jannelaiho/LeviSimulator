@@ -27,7 +27,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   first, so a `FULL` answer without `--full-selection` stops before T0.
 - **The smoke set** is `sanity|ios|touch`. `feed` and `social` (two browsers, about 4 of the ~7 minutes) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
-  fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
+  fixed tests: `flow` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while independent review runs.
   A code change after that run invalidates T1. A base-only rebase keeps it.

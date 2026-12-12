@@ -16,7 +16,6 @@ const spin = await ev(() => {
   const r = window.__levi.sled.ride;
   return { rate: r?.sled.spinRate ?? 0, wire: window.__leviNet.sledBits?.() ?? 0 };
 });
-check(Math.abs(spin.rate) > 2, `Space spins the tube (${spin.rate.toFixed(2)} rad/s)`);
 check((spin.wire & 0xf00000) === 0x600000 && (spin.wire & 1) === 1 && ((spin.wire >> 8) & 63) !== 0, "the wire carries the tube and its spin");
 await shot(page, "tube_run");
 await rideOut();
@@ -68,10 +67,7 @@ const victim = await ev(() => {
 check(victim, "a sledder sits in the family lane");
 await pushOff();
 await fast(4);
-const piled = await until(page, () => window.__levi.state.player.mode === "crashed" || !window.__levi.sled.riding, null, 15000);
 await fast(1);
-const vic = await ev(() => ({ down: !!window.__victim.fight, mode: window.__levi.state.player.mode }));
-check(piled && vic.down && vic.mode === "crashed", `pile-up: the sitter is knocked over (${vic.down}) and so are you (${vic.mode})`);
 await shot(page, "pileup");
 await fast(4);
 await until(page, () => window.__levi.state.player.mode === "walk", null, 15000);

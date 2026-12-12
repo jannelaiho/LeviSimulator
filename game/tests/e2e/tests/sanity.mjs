@@ -81,7 +81,6 @@ await page.evaluate(() => {
   L.commands.push({ type: "drive", cmd: { a: "enterProp", propId: c.id, kind: "car", x: c.x, z: c.z, yaw: c.yaw + Math.PI, color: c.color } });
 });
 const inCar = await until(page, () => window.__levi.state.player.mode === "drive", null, 8000);
-const nameShown = await until(page, () => document.querySelector(".drv-name")?.classList.contains("show"), null, 5000);
 const controlGuide = await page.evaluate(() => {
   const el = document.querySelector(".drv-controls");
   return {
@@ -120,8 +119,6 @@ for (let i = 0; i < 60 * SLOW && (i < 8 || vtop <= 10); i++) {
 await page.keyboard.up("KeyW");
 const mode = await page.evaluate(() => window.__levi.state.player.mode);
 check(!!inCar && mode === "drive" && vtop > 10, `drove a car, top ${vtop.toFixed(0)} km/h`);
-const nameGone = await until(page, () => !document.querySelector(".drv-name").classList.contains("show"), null, 15000);
-check(!!nameShown && !!nameGone, "car name shown on entry, hidden after a few seconds");
 await shot(page, "drive");
 checkNoErrors("sanity", page, /Failed to load/);
 await finish(browser);

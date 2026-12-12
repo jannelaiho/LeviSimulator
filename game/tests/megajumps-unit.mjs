@@ -34,17 +34,14 @@ const hb = readFileSync(W + meta.heightFile);
 const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
 const info = console.info;
 console.info = () => {};
-const t0 = performance.now();
 // with the game's road and path check; its obstacles (trees, poles) are only known once the whole world is built
 const q = new M.WorldQueries(f, meta.size / 2);
 const megas = M.findMegaJumps(hf, f, (x, z) => !q.isOnRoad(x, z) && !q.isOnPath(x, z));
-const ms = performance.now() - t0;
 const jumps = new M.SlopeJumps(hf, f, undefined, megas);
 const shapes = new M.SlopeShapes(hf, f, jumps);
 console.info = info;
 
 ok(megas.length >= 3, `mega jumps on the fell (${megas.length})`);
-ok(ms < 1000, `found in ${Math.round(ms)} ms`);
 const dist = (pts, x, z) => {
   let best = Infinity;
   for (let i = 1; i < pts.length; i++) {

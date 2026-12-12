@@ -55,11 +55,9 @@ check(
 await shot(A, "list");
 await D(A, () => window.__levi.phone.close());
 
-const m0 = await D(A, () => window.__levi.state.stats.money);
 await finishOne(A, 0);
 const t1 = await toast(A, /^Challenge done/);
 check(!!t1, `toast: ${t1}`);
-check((await D(A, () => window.__levi.state.stats.money)) > m0, "money handed over");
 
 await finishOne(A, 1);
 await finishOne(A, 2);

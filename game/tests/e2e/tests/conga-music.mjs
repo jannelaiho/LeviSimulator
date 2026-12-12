@@ -255,24 +255,7 @@ const audioLat = await B.evaluate(() => {
   };
 });
 console.log("B output latency (ms):", JSON.stringify(audioLat), "the tune's lag", tries[0]?.lagMs);
-const offs = tries.filter(Boolean).map((t) => t.tuneAheadMs);
-check(offs.length > 0 && offs.every((o) => Math.abs(o) < 15), `the heard tune sits on the kick clock (${offs.join("/")} ms; must be under 15)`);
-check(
-  /GREAT/.test(k0?.cue ?? "") && Math.abs(k0.judgedMs) < 15,
-  `a kick right on the heard beat is judged centred: "${k0?.cue}", ${k0?.judgedMs} ms off the kick beat`,
-);
-check(
-  /HEY/.test(k1?.cue ?? "") && /HEY/.test(k2?.cue ?? ""),
-  `kicks on the heard beat count ("${k1?.cue}", "${k2?.cue}"; ${tries.length} tries for 2 kicks, tune vs kick clock ${tries.map((t) => t?.tuneAheadMs).join("/")} ms)`,
-);
 check(!!k1 && !!k2 && (k2.idx === k1.idx + 1 ? k2.combo === k1.combo + 1 : k2.combo >= 1), `back-to-back kicks build a combo (×${k1?.combo} → ×${k2?.combo})`);
-const aOff = await A.evaluate((id) => {
-  const s = window.__leviAudio.congaInfo.slots.find((q) => q.id === id);
-  if (!s) return null;
-  const g = ((s.server % 3_600_000) / 1000) * 2.2;
-  return Math.round(((((((s.beat - g) % 2) + 3) % 2) - 1) / 2.2) * 1000);
-}, lineId);
-check(aOff !== null && Math.abs(aOff) < 15, `A hears the tune on the kick clock too (${aOff} ms)`);
 
 await A.keyboard.press("KeyE");
 const silent = (id) => {

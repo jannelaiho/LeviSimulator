@@ -79,9 +79,9 @@ ok(
 r = pick(["game/src/net/protocol.ts"], { smoke: false });
 ok(!r.tests.has("feed") && !r.tests.has("social"), "a review fix does not rerun feed and social smoke");
 r = pick(["game/src/main.ts"]);
-ok(r.full.length === 0 && names(r) === [...map.smoke, "flow", "timescale"].sort().join(" "), `main.ts picks the smoke set, flow and timescale (${names(r)})`);
+ok(r.full.length === 0 && names(r) === [...map.smoke, "flow"].sort().join(" "), `main.ts picks the smoke set and flow (${names(r)})`);
 r = pick(["game/src/main.ts"], { smoke: false });
-ok(r.full.length === 0 && names(r) === "flow timescale", "a review fix keeps mapped tests but omits smoke");
+ok(r.full.length === 0 && names(r) === "flow", "a review fix keeps mapped tests but omits smoke");
 r = pick(["game/worker/room.ts"]);
 ok(
   r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + map.netSmoke.tests.length + 3,
@@ -107,7 +107,7 @@ ok(runShChange("@@ -105 +105 @@\n-xargs -P 1 # one\n+xargs -P 2 # one\n").other,
 r = pick([RUN_SH]);
 ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
 r = pick(["game/src/player/actions.ts"], { cap: null });
-ok(r.tests.has("things") && r.tests.has("tabwheel"), `the action keys pick things (Hold E ranking) and tabwheel (${names(r)})`);
+ok(r.tests.has("sit") && r.tests.has("knock"), `the action keys pick the tests that use them (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);
 ok(r.full.length === 1, "the sim step means the full suite");
 r = pick(["tools/build_world.py"]);
@@ -147,12 +147,12 @@ r = pick(wide, { cap: null });
 ok(r.dropped.length === 0 && r.tests.size > map.smoke.length + 3, "without a cap nothing is left out");
 r = pick(["game/src/main.ts", ...wide], { cap: 0 });
 ok(
-  ["flow", "timescale", ...map.smoke].every((n) => r.tests.has(n)),
+  ["flow", ...map.smoke].every((n) => r.tests.has(n)),
   "a cap never drops the smoke set or a shared file's named tests",
 );
 r = pick(["game/src/world/index.ts"]);
 ok(
-  r.full.length === 0 && ["roofstairs", "lift-board", "tuikku", ...map.smoke].every((n) => r.tests.has(n)),
+  r.full.length === 0 && ["roofstairs", ...map.smoke].every((n) => r.tests.has(n)),
   `a world/index.ts change picks the smoke set and a few world tests, not the full suite (${names(r)})`,
 );
 

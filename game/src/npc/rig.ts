@@ -1456,7 +1456,7 @@ ${FLAG_GLSL}`,
       .replace(
         "#include <beginnormal_vertex>",
         `vec3 objectNormal = vec3(normal);
-if (iParams.w > 0.5 && dot(npcBareN, npcBareN) > 0.25) objectNormal = npcBareN; // smooth skin, not quilting
+if (iParams.w > 0.99 && dot(npcBareN, npcBareN) > 0.25) objectNormal = npcBareN; // smooth skin, not quilting
 vec3 npcFlagP = vec3(position);
 #ifdef USE_INSTANCING
 if (npcTone.z > 3.5) {
@@ -1483,7 +1483,7 @@ if (npcTone.z > 3.5) {
         "#include <color_vertex>",
         `vColor = vec4(1.0);
 vColor.rgb *= color;
-if (iParams.w > 0.5) vColor.rgb *= npcBare.w;
+if (iParams.w > 0.99) vColor.rgb *= npcBare.w;
 vNpcRough = npcMat;
 vNpcP = position;
 {
@@ -1503,13 +1503,14 @@ vNpcP = position;
       .replace(
         "#include <begin_vertex>",
         `vec3 transformed = npcFlagP;
-if (iParams.w > 0.5) transformed += npcBare.xyz;
+if (iParams.w > 0.99) transformed += npcBare.xyz;
 {
   float fid = npcTone.y;
-  if (fid > 30.5) { if (iParams.w > 0.5) transformed = vec3(0.0); }
-  else if (fid > 24.5 && fid < 26.5) { // FEAT.FLAMES and FEAT.GEAR_FLAMES ride in the fraction of iParams.w as 1/8 and 2/8
+  if (fid > 30.5) { if (iParams.w > 0.99) transformed = vec3(0.0); }
+  else if (fid > 23.5 && fid < 26.5) { // bits 24..26 (GLASS, FLAMES, GEAR_FLAMES) ride in the fraction of iParams.w as 4/8, 1/8 and 2/8
     float k = floor(fract(iParams.w) * 8.0 + 0.5);
-    if (fid < 25.5 ? mod(k, 2.0) < 0.5 : k < 1.5) transformed = vec3(0.0);
+    float sel = fid < 24.5 ? 4.0 : fid < 25.5 ? 1.0 : 2.0;
+    if (mod(floor(k / sel), 2.0) < 0.5) transformed = vec3(0.0);
   }
   else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
   float an = npcTone.z;
@@ -1791,11 +1792,11 @@ export class CharacterBatch {
     b[i * 3 + 1] = c2.g;
     b[i * 3 + 2] = c2.b;
     const q = this.params[part].array as Float32Array;
-    q[i * 4] = this.bits & ~(FEAT.FLAMES | FEAT.GEAR_FLAMES); // a float holds 24 bits exactly: the flame bit travels in w
+    q[i * 4] = this.bits & 0xffffff; // a float holds 24 bits exactly: higher bits would round the low ones, so they travel in w
 
     q[i * 4 + 1] = this.seed;
     q[i * 4 + 2] = this.sway;
-    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.125 : 0) + (this.bits & FEAT.GEAR_FLAMES ? 0.25 : 0);
+    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.125 : 0) + (this.bits & FEAT.GEAR_FLAMES ? 0.25 : 0) + (this.bits & FEAT.GLASS ? 0.5 : 0);
   }
   private putLimb(part: number, m: THREE.Matrix4, c: THREE.Color, k: number): void {
     if (k === 1) return this.put(part, m, c);

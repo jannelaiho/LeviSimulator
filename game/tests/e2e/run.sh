@@ -117,6 +117,7 @@ bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
 clock2         low  clock-happenings.mjs
 celeb          low  celeb-arrive.mjs
+herd           low  herd-road.mjs
 things         low  things.mjs
 spots          low  spots.mjs
 lift-board     low  lift-board.mjs

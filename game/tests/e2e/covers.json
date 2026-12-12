@@ -505,6 +505,10 @@
       "script": "celeb-arrive.mjs",
       "covers": ["game/src/events/", "game/src/npc/walls.ts"]
     },
+    "herd": {
+      "script": "herd-road.mjs",
+      "covers": ["game/src/events/"]
+    },
     "spots": {
       "script": "spots.mjs",
       "covers": [

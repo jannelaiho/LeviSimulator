@@ -58,7 +58,7 @@ export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
-export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
+export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
 
@@ -375,6 +375,29 @@ const where = (l) =>
     }
   ok(seen > 0 && starOff === 0, `a sighting's live position is the celebrity's (${seen} sightings)`);
   ok(fanHits === 0, `nobody of the entourage inside a building on any sighting of two months${fanHits ? ` (${fanHits})` : ""}`);
+
+  let herds = 0,
+    herdOff = 0,
+    herdWalled = 0,
+    herdSecret = 0;
+  for (let day = 1; day <= 60; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind !== "herd") continue;
+      herds++;
+      if (!h.surprise || h.announce >= 0) herdSecret++;
+      for (let t = h.start; t < h.end; t += 0.5) {
+        M.livePos(places, h, t, p);
+        M.herdAt(places, h, t, 0, o);
+        if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) herdOff++;
+        for (let i = 0; i < 6; i++) {
+          M.herdAt(places, h, t, i, o);
+          if (walls.blocked(o[0], o[1], 0.5) >= 0) herdWalled++;
+        }
+      }
+    }
+  ok(herds > 0 && herdSecret === 0, `the reindeer herd turns up on some days and stays unannounced (${herds} in two months)`);
+  ok(herdOff === 0, "the herd's live position is its leader's");
+  ok(herdWalled === 0, `no reindeer of the herd inside a building${herdWalled ? ` (${herdWalled})` : ""}`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

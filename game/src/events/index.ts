@@ -43,6 +43,7 @@ import {
   JUDGES,
   entourageAt,
   livePos,
+  herdAt,
   polttaritAt,
   RACE_BETS,
   RACE_END,
@@ -56,7 +57,20 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule";
+import {
+  auroraForecast,
+  bigairField,
+  celebOf,
+  karaokeField,
+  mmToClock,
+  HERD_SIZE,
+  raceOrder,
+  REINDEER,
+  seedDay,
+  seedT,
+  SONGS,
+  type Happening,
+} from "./schedule";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
@@ -103,6 +117,7 @@ const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
+const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
 const o2 = [0, 0, 0, 0];
 const o2b = [0, 0, 0, 0];
 const starLook = (l: Look) => {
@@ -773,6 +788,9 @@ export class EventSystem {
       case "polttarit":
         if (d < NEAR) return (this.polttarit(h, now, pos), true);
         break;
+      case "herd":
+        if (d < NEAR) return (this.herd(h, now), true);
+        break;
       case "celeb":
         if (d < NEAR) return (this.celeb(h, now), true);
         break;
@@ -1244,6 +1262,18 @@ export class EventSystem {
       l.feat = (l.feat ?? 0) & ~(1 << 13);
     });
     this.chant(h.id, ["Lisää löylyä!", "105 degrees is for beginners", "Veikko hasn't blinked in 20 minutes", "AVANTOON!"], x, y0 + 2.3, z, 5);
+  }
+
+  private herd(h: Happening, now: number): void {
+    const walking = now < h.end - 1;
+    for (let i = 0; i < HERD_SIZE; i++) {
+      const m = herdAt(this.P, h, now, i, o6);
+      this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, walking ? 0.45 : 0);
+    }
+    const lead = herdAt(this.P, h, now, 0, o2b);
+    const x = lead[0],
+      z = lead[1];
+    this.chant(h.id, HERD_CHANT, x, this.y(x, z) + 2.6, z, 5);
   }
 
   private polttarit(h: Happening, now: number, pos: number[]): void {

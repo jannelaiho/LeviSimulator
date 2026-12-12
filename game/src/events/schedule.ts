@@ -27,7 +27,8 @@ export type HappeningKind =
   | "bigair"
   | "karaoke"
   | "derby"
-  | "snowfight";
+  | "snowfight"
+  | "herd";
 
 export interface Happening {
   id: string;
@@ -68,6 +69,7 @@ const KINDS: HappeningKind[] = [
   "karaoke",
   "derby",
   "snowfight",
+  "herd",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -209,6 +211,21 @@ export function dayPlan(day: number, P: Places): Happening[] {
     0,
     true,
   );
+  if (r(day, "herd") < 0.5) {
+    const h0 = 12 + Math.floor(r(day, "herd", 1) * 20) * 0.25;
+    add(
+      "herd",
+      "🦌",
+      "Reindeer herd on the main road",
+      "on the village main road",
+      "traffic waits, the herd does not",
+      P.bus.path.at(P.bus.stop) as Pt,
+      h0,
+      h0 + 0.75,
+      0,
+      true,
+    );
+  }
   if (r(day, "aurora") < 0.6 || day === 1) {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;
@@ -218,6 +235,10 @@ export function dayPlan(day: number, P: Places): Happening[] {
   out.sort((a, b) => a.start - b.start);
   return out;
 }
+
+/** The stretch of main road the herd walks: this far either side of the bus stop. */
+export const HERD_REACH = 45;
+export const HERD_SIZE = 6;
 
 export function auroraForecast(plan: Happening[]): string {
   return plan.some((h) => h.kind === "aurora")

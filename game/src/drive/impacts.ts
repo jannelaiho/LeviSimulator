@@ -58,6 +58,7 @@ import { CrashFx } from "./crash";
 import { mooseCarHit } from "../player/mooseGlue";
 import { sledSim } from "../sledhill/simHook";
 import { onXc } from "../sim/xc";
+import { GETUP_GRACE_S, levelWithVehicle, mayHitAgain, playerDown } from "./trafficHit";
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -169,6 +170,7 @@ export class Impacts {
   private dodge = new WeakMap<object, { t: number; ok: boolean }>();
   private sayT = 0;
   private trafficT = 0;
+  private trafficHitT = new WeakMap<object, number>();
   private edgeT = 0;
   private treeT = 0;
   readonly stats = {
@@ -955,17 +957,23 @@ export class Impacts {
 
   private traffic(s: SimState): void {
     const p = s.player;
-    if (this.trafficT > 0 || (s.brawl?.downT ?? 0) > 0) return;
+    if (playerDown(p.mode, s.brawl?.downT ?? 0)) {
+      this.trafficT = Math.max(this.trafficT, GETUP_GRACE_S);
+      return;
+    }
+    if (this.trafficT > 0) return;
     if (climbBusy(s)) return;
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
+      if (!mayHitAgain(this.trafficHitT.get(c), this.time)) continue;
       const cfx = -Math.sin(c.yaw),
         cfz = -Math.cos(c.yaw);
       const dx = p.x - c.x,
         dz = p.z - c.z;
       const along = dx * cfx + dz * cfz,
         side = dx * -cfz + dz * cfx;
+      if (!levelWithVehicle(p.y, c.y, c.type, along)) continue;
       if (c.type === 3) {
         if (Math.abs(c.v) < 2.5 || along < -1.6 || along > 1.5 + 0.55 || Math.abs(side) > 0.55 + 0.3) continue;
         this.flattenedByTraffic(s, c, cfx, cfz, side);
@@ -987,6 +995,7 @@ export class Impacts {
   private flattenedByTraffic(s: SimState, c: NpcCar, cfx: number, cfz: number, side: number): void {
     const p = s.player;
     this.trafficT = 3;
+    this.trafficHitT.set(c, this.time);
     const sgn = Math.sign(side) || 1;
     const v = Number.isFinite(c.v) ? Math.abs(c.v) : 8;
     let vx = cfx * v * 0.9 + -cfz * sgn * 2.5,

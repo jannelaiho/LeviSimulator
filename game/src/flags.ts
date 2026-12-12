@@ -53,7 +53,7 @@ export const MEGA_JUMPS_ENABLED: boolean = true;
 export const ODD_JOBS_ENABLED: boolean = true;
 
 /** Live races between players down a piste, hosted and joined at its top (src/race). */
-export const RACES_ENABLED: boolean = false;
+export const RACES_ENABLED: boolean = true;
 
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
 export const RENDER_NEXT_ENABLED: boolean = true;

@@ -142,7 +142,7 @@ coordinates, ground height, controls, debug handles, how features register) and
 
 Run `npm run test:pr` from `game/` before opening a pull request. It takes about 10 minutes, longer than a
 foreground shell allows: run it in the background (redirect to a log) and wait for the completion notice; it ends with
-a `test:pr: PASSED` line or a failure. Format only with `npm run format` (Biome), never Prettier. It runs T0 (`npm run format`, `npm run check`,
+a `test:pr: PASSED` line or a failure. A test run is never left running when your turn ends (the session may stop it) and runs never overlap: wait for the whole run before replying or starting another. Format only with `npm run format` (Biome), never Prettier. It runs T0 (`npm run format`, `npm run check`,
 `npx tsc --noEmit -p .`, `npx tsc -p worker --noEmit`, `npm run build`, `npm run test:unit` in `game/`), then the
 affected E2E tests plus smoke (`tools/run-e2e.sh --affected`; `npm run test:affected` prints the pick). A change
 with no game code (docs, rules, contributor scripts) runs no E2E test, and when it also leaves `game/` and the scripts
@@ -152,7 +152,7 @@ The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md
 
 - Each stage runs its tier once; a pull request has one E2E gate (T1), run in parallel with independent review.
   A code change after that run invalidates T1; a base-only rebase keeps it. Rebase onto latest `main` before running it.
-- The smoke set is `sanity|ios|touch|feed|social`. The full suite (T3) runs only when the owner asks.
+- The smoke set is `sanity|ios|touch`; `feed|social` (two browsers, ~4 minutes) join it only when a changed file is listed under `netSmoke.covers` in `game/tests/e2e/covers.json` (net, social, worker code) or the selection is FULL. The full suite (T3) runs only when the owner asks.
 - **Passed on retry:** the runner reruns each test that failed in the pool once more, alone. If it passes alone, the
   box may be ticked: `test:pr` ends with `PASSED ON RETRY` and a line to paste under Checks. The pull request must
   list each such test with its first run's failing check and an open issue for it (search first, else file a Bug,

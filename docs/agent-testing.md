@@ -20,7 +20,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
   changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
   first, so a `FULL` answer without `--full-selection` stops before T0.
-- **The smoke set** is `sanity|ios|touch|feed|social`. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
+- **The smoke set** is `sanity|ios|touch`. `feed` and `social` (two browsers, about 4 of the ~7 minutes) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
@@ -66,6 +66,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
   never another checkout's `dist`.
 - Prove logic with a unit test where that shows the same thing.
+
+**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Start `test:pr` in the background, wait on its log marker with a time limit, and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
 
 **Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
 with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and

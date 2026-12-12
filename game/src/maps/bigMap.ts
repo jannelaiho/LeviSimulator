@@ -598,28 +598,32 @@ export class BigMap {
 
     const zs = this.zones();
     if (zs.length && !this.dashZone.length) this.dashZone = [6 * pr, 6 * pr];
-    if (zs.length && !this.fontZone) this.fontZone = `${Math.round(16 * pr)}px sans-serif`;
+    if (zs.length && !this.fontZone) this.fontZone = `bold ${Math.round(34 * pr)}px sans-serif`;
     for (const zn of zs) {
       const zx = screenX(v, zn.x) * pr,
         zy = screenY(v, zn.z) * pr,
         zr = (zn.r / v.mpp) * pr;
       if (zx + zr < 0 || zy + zr < 0 || zx - zr > this.dyn.width || zy - zr > this.dyn.height) continue;
-      c.globalAlpha = 0.28 * zn.a;
-      c.fillStyle = "#b9a7ff";
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 450);
+      c.globalAlpha = (0.38 + 0.12 * pulse) * zn.a;
+      c.fillStyle = "#a78bff";
       c.beginPath();
       c.arc(zx, zy, zr, 0, TAU);
       c.fill();
-      c.globalAlpha = 0.7 * zn.a;
-      c.strokeStyle = "#e4dcff";
-      c.lineWidth = 1.5 * pr;
+      c.globalAlpha = 0.95 * zn.a;
+      c.strokeStyle = "#fff";
+      c.lineWidth = 3 * pr;
       c.setLineDash(this.dashZone);
       c.stroke();
       c.setLineDash([]);
-      c.globalAlpha = 0.9 * zn.a;
+      c.globalAlpha = zn.a;
       c.fillStyle = "#fff";
+      c.strokeStyle = "#3a2a7a";
+      c.lineWidth = 4 * pr;
       c.font = this.fontZone;
       c.textAlign = "center";
       c.textBaseline = "middle";
+      c.strokeText("?", zx, zy);
       c.fillText("?", zx, zy);
       c.globalAlpha = 1;
     }
@@ -925,7 +929,7 @@ export class BigMap {
     latu.className = "sw";
     latu.style.background = `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
-    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "bus", "activity"] as const) {
+    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "activity"] as const) {
       const cv = document.createElement("canvas");
       cv.width = cv.height = Math.round(18 * this.pr);
       drawPlaceIcon(cv.getContext("2d")!, k, cv.width / 2, cv.height / 2, cv.width * (k === "home" ? 0.32 : 0.4));

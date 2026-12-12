@@ -5,7 +5,9 @@
  * anywhere in debug builds, the day and night palettes, the phone minimap's tap, and the debug handle
  * window.__levi.maps.
  */
+import { CABINS, hasKey } from "../cabins/catalogue";
 import { defineFeature } from "../features/context";
+import { CABINS_ENABLED } from "../flags";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { hopSpots, landingFree } from "../sim/hopSpots";
@@ -52,9 +54,43 @@ export default defineFeature("mapWiring", {
       }
       return atms ?? NO_PLACES;
     };
-    big.extraPlaces = extra;
+    // cabins to rent or buy: one stable Place each, rewritten when the state changes so a frame allocates nothing
+    const cabinPlaces: Place[] = [];
+    const cabinIds: string[] = [];
+    if (CABINS_ENABLED) {
+      for (const def of CABINS) {
+        const pts = ctx.world.features.buildings.find((q) => q.id === def.building)?.points;
+        if (!pts?.length) continue;
+        let x = 0,
+          z = 0;
+        for (const q of pts) {
+          x += q[0];
+          z += q[1];
+        }
+        cabinPlaces.push({ kind: "cabin", x: x / pts.length, z: z / pts.length, name: def.name, what: "" });
+        cabinIds.push(def.id);
+      }
+    }
+    const merged: Place[] = [];
+    const withCabins = (): readonly Place[] => {
+      const base = extra();
+      if (!cabinPlaces.length) return base;
+      const s = ctx.state();
+      for (let i = 0; i < cabinPlaces.length; i++) {
+        const mine = hasKey(s, cabinIds[i]);
+        cabinPlaces[i].kind = mine ? "home" : "cabin";
+        cabinPlaces[i].what = mine ? "Your cabin" : "Cabin to rent or buy";
+      }
+      if (merged.length !== base.length + cabinPlaces.length) {
+        merged.length = 0;
+        merged.push(...base, ...cabinPlaces);
+      }
+      return merged;
+    };
+    big.extraPlaces = withCabins;
     big.zones = () => ctx.maybe("yeti")?.zones ?? [];
-    mini.extraPlaces = extra;
+    mini.zones = big.zones;
+    mini.extraPlaces = withCabins;
 
     let wp: { x: number; z: number; label: string; icon: string } | null = null;
     big.onWaypoint = (p) => {

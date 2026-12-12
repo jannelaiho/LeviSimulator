@@ -32,6 +32,16 @@ import { CodeDialog, Creator, guard, toggleWear } from "./ui";
 import { showGiftScreen } from "../gift/screen";
 import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
+import { CLOUD_SAVE_ENABLED } from "../flags";
+import { CloudSync } from "../cloudsave/sync";
+
+/** something another system keeps per character outside the save, carried by codes and backups */
+export interface Carry {
+  /** the character's data, or undefined when there is none */
+  read(id: string): unknown;
+  /** takes a restored character's data */
+  write(id: string, v: unknown): void;
+}
 
 export interface ProfilesOptions {
   titleSlot: HTMLElement;
@@ -65,6 +75,11 @@ export class Profiles {
   /** extra sections a feature adds to the Profile sheet above the wardrobe, as escaped HTML */
   readonly sections: ((s: SimState) => string)[] = [];
   private links: { code: string; key: string; label: string; run: () => void }[] = [];
+  private carries = new Map<string, Carry>();
+  /** restored data for a system that has not registered its carry yet (it loads lazily) */
+  private pendingCarry = new Map<string, Map<string, unknown>>();
+  readonly cloud: CloudSync | null = null;
+  private starting = false;
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -76,10 +91,42 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
+    if (CLOUD_SAVE_ENABLED) this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x) });
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
+  }
+
+  /** lets a system's per-character data travel with codes and backups under `name` */
+  carry(name: string, c: Carry): void {
+    this.carries.set(name, c);
+    const waiting = this.pendingCarry.get(name);
+    if (!waiting) return;
+    this.pendingCarry.delete(name);
+    for (const [id, v] of waiting) if (this.store.list.some((x) => x.id === id)) c.write(id, v);
+  }
+
+  private extra(id: string): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [name, c] of this.carries) {
+      const v = c.read(id);
+      if (v !== undefined) out[name] = v;
+    }
+    for (const [name, m] of this.pendingCarry) if (m.has(id)) out[name] = m.get(id);
+    return out;
+  }
+
+  private adopt(id: string, extra: Record<string, unknown>): void {
+    for (const [name, v] of Object.entries(extra)) {
+      const c = this.carries.get(name);
+      if (c) c.write(id, v);
+      else {
+        let m = this.pendingCarry.get(name);
+        if (!m) this.pendingCarry.set(name, (m = new Map()));
+        m.set(id, v);
+      }
+    }
   }
 
   /** Save JSON for the active character (null = never played / no character). */
@@ -168,6 +215,44 @@ export class Profiles {
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
+    this.cloud?.saved(c, document.hidden);
+  }
+
+  /**
+   * Starts a trip once a backup check is done: newer progress from another device is loaded first. The check gives up
+   * after a few seconds offline, and a second press meanwhile does nothing.
+   */
+  private startWith(run: () => void): void {
+    const c = this.store.active;
+    if (!this.cloud || !c) return run();
+    if (this.starting) return;
+    this.starting = true;
+    // a note from the last trip has been on the title screen; one from this check shows when the player is back
+    this.cloud.note = "";
+    const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Checking backup…";
+    }
+    void this.cloud
+      .beforePlay(c)
+      .catch((e) => console.warn("[cloudsave] check before play failed", e))
+      .finally(() => {
+        this.starting = false;
+        this.refreshSummary(c);
+        run();
+      });
+  }
+
+  /** the title card's line from the save, after a backup replaced it */
+  private refreshSummary(c: CharMeta): void {
+    const s = this.store.readSave(c.id);
+    const st = s ? deserialize(s) : null;
+    if (!st) return;
+    const p = progOf(st);
+    const levels: Record<string, number> = {};
+    for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
+    this.store.update(c.id, { sum: { day: day(st), money: Math.round(st.stats.money), levels } });
   }
 
   toTitle(): void {
@@ -234,7 +319,9 @@ export class Profiles {
     const first = !list.length ? `<div class="pf-first">Pick a name and a jacket. Everything else you earn on the slopes and in the bars.</div>` : "";
     const migrated = this.store.migrated
       ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>`
-      : "";
+      : this.cloud?.note
+        ? `<div class="pf-note">${esc(this.cloud.note)}</div>`
+        : "";
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
     const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${esc(l.label)} <kbd>${l.key}</kbd></button>`).join("");
@@ -275,7 +362,7 @@ export class Profiles {
       }
       menuAct(() => {
         this.releasePreview();
-        this.o.start(true);
+        this.startWith(() => this.o.start(true));
       })();
     });
     on(
@@ -297,9 +384,17 @@ export class Profiles {
       }),
     );
     on("import", () =>
-      this.codes.ask(async (code) => {
+      this.codes.ask(!!this.cloud, async (code) => {
         try {
-          const c = await this.store.importCode(code);
+          let c: CharMeta;
+          if (this.cloud && !/^\s*LEVI1\./i.test(code)) c = await this.cloud.restore(code);
+          else {
+            const r = await this.store.importCode(code);
+            this.adopt(r.c.id, r.extra);
+            c = r.c;
+          }
+          this.store.setActive(c.id);
+          this.refreshSummary(c);
           this.render();
           this.o.hudRoot.dispatchEvent(new CustomEvent("profiles:imported", { detail: c.id }));
           return null;
@@ -381,7 +476,7 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.o.start(!this.store.readSave(act.id));
+    this.startWith(() => this.o.start(!this.store.readSave(act.id)));
   }
 
   private hotelHtml(): string {
@@ -401,7 +496,11 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    h.start();
+    this.startWith(() => {
+      const again = this.activeSave();
+      if (again && !h.block(again)) h.start();
+      else this.o.start(!again);
+    });
   }
 
   /**
@@ -566,7 +665,18 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     try {
-      this.codes.show(c.name, await this.store.exportCode(c.id));
+      const long = await this.store.exportCode(c.id, this.extra(c.id));
+      const cloud = this.cloud;
+      if (!cloud?.works) return this.codes.show(c.name, long);
+      const link = cloud.ensureLink(c);
+      this.codes.show(c.name, long, { key: link.key, backedUp: link.rev > 0 ? link.at : 0 });
+      // an autosave's backup may still be out: wait for it rather than report it as a failure
+      for (let i = 0; i < 160 && cloud.isBusy(c); i++) await new Promise((r) => setTimeout(r, 100));
+      const ok = await cloud.push(c);
+      const now = c.cloud;
+      if (!now || !this.codes.open) return;
+      if (now.key !== link.key) return this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0 });
+      this.codes.status(cloud.tooLarge(c) ? -2 : ok || now.rev ? now.at || Date.now() : -1);
     } catch (e) {
       console.warn("[profiles] export failed", e);
     }

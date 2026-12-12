@@ -24,12 +24,19 @@
   "durable_objects": {
     // (feed) FEED: the one global Frostagram feed (worker/feed.ts), also SQLite-backed
     // (scores) SCORES: the one global leaderboard object (worker/scores.ts), SQLite-backed too
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "FEED", "class_name": "Feed" }, { "name": "SCORES", "class_name": "Scores" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "FEED", "class_name": "Feed" },
+      { "name": "SCORES", "class_name": "Scores" },
+      // SAVES: character backups under their recovery codes (worker/saves.ts), SQLite-backed, one global instance
+      { "name": "SAVES", "class_name": "Saves" }
+    ]
   },
   // (scores) v3 adds the Scores class. Tags are applied in order and never edited once deployed: only ever append.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Feed"] },
-    { "tag": "v3", "new_sqlite_classes": ["Scores"] }
+    { "tag": "v3", "new_sqlite_classes": ["Scores"] },
+    { "tag": "v4", "new_sqlite_classes": ["Saves"] }
   ]
 }

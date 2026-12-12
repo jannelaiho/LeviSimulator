@@ -71,6 +71,7 @@ ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
 choicewheel    low  choicewheel.mjs
 today          low  today.mjs
+cloudsave      low  cloudsave.mjs
 game-menu      low  game-menu.mjs
 arrival        low  arrival.mjs
 ghost          low  ghost.mjs

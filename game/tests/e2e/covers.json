@@ -215,6 +215,17 @@
         "game/src/sim/clubs.ts"
       ]
     },
+    "cloudsave": {
+      "script": "cloudsave.mjs",
+      "covers": [
+        "game/src/cloudsave/",
+        "game/worker/saves.ts",
+        "game/src/profiles/store.ts",
+        "game/src/profiles/ui.ts",
+        "game/src/achievements/store.ts",
+        "game/src/scores/store.ts"
+      ]
+    },
     "today": {
       "script": "today.mjs",
       "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]

@@ -6,10 +6,11 @@ interface __BaseEnv_Env {
 	ROOMS: DurableObjectNamespace /* Room */;
 	FEED: DurableObjectNamespace /* Feed */; // (feed) hand-added; `wrangler types` regenerates the same line
 	SCORES: DurableObjectNamespace /* Scores */; // (scores) hand-added; `wrangler types` regenerates the same line
+	SAVES: DurableObjectNamespace /* Saves */; // hand-added; `wrangler types` regenerates the same line
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		durableNamespaces: "Room" | "Feed" | "Scores"; // (scores)
+		durableNamespaces: "Room" | "Feed" | "Scores" | "Saves"; // (scores)
 	}
 	interface Env extends __BaseEnv_Env {}
 }

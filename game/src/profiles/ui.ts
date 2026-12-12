@@ -4,6 +4,7 @@
  */
 import "./profiles.css";
 import { cleanNick, NICK_MAX } from "../net/protocol";
+import { showCloudKey } from "../cloudsave/proto";
 import { randomNick } from "../net/identity";
 import { REWARDS } from "../sim/progress";
 import {
@@ -284,24 +285,43 @@ export class CodeDialog {
     guard(this.o);
   }
 
-  show(name: string, code: string): void {
-    this.o.innerHTML = `<div class="card"><h2>Recovery code · ${esc(name)}</h2>
+  /**
+   * The character's codes. With a backup, the short code leads (it always restores the latest backed-up progress) and
+   * the long offline code, a snapshot of this moment that needs no server, sits under "Offline copy".
+   */
+  show(name: string, code: string, cloud?: { key: string; backedUp: number }): void {
+    const short = cloud ? showCloudKey(cloud.key) : "";
+    this.o.innerHTML = cloud
+      ? `<div class="card"><h2>Recovery code · ${esc(name)}</h2>
+      <p>Your progress (money, gear, passes, skills, outfits, story, achievements) is backed up under this code as you play. Write it down or keep it somewhere safe: on a new device, or if this browser is cleared, choose <b>import a code</b> and enter it to carry on where you left off. Anyone with the code can load this character.</p>
+      <div class="pf-key" data-k="key">${short}</div><div class="pf-sync"></div><div class="err"></div>
+      <details class="pf-offline"><summary>Offline copy</summary><p>A snapshot of this moment that works without the server. It doesn't update as you play.</p><textarea readonly spellcheck="false"></textarea>
+      <div class="row"><button class="btn" data-k="dl">Download .txt</button><button class="btn" data-k="copylong">Copy</button></div></details>
+      <div class="row"><button class="btn" data-k="copy">Copy code</button><button class="btn primary" data-k="close">Done</button></div></div>`
+      : `<div class="card"><h2>Recovery code · ${esc(name)}</h2>
       <p>Everything about this character (look, skills, rewards, money, quests, where you left them) in one line of text. Keep it somewhere safe, or paste it into <b>Import code</b> on another device. It stays on your device unless you copy it.</p>
       <textarea readonly spellcheck="false"></textarea><div class="err"></div>
       <div class="row"><button class="btn" data-k="dl">Download .txt</button><button class="btn" data-k="copy">Copy</button><button class="btn primary" data-k="close">Done</button></div></div>`;
     const ta = this.o.querySelector("textarea")!;
     ta.value = code;
-    this.o.querySelector<HTMLButtonElement>("[data-k=close]")!.onclick = () => this.hide();
-    this.o.querySelector<HTMLButtonElement>("[data-k=copy]")!.onclick = async () => {
-      ta.select();
-      const err = this.o.querySelector(".err")!;
+    const err = this.o.querySelector(".err")!;
+    const copy = async (text: string, select: () => void) => {
+      select();
       try {
-        await navigator.clipboard.writeText(code);
+        await navigator.clipboard.writeText(text);
         err.textContent = "Copied.";
       } catch {
         err.textContent = "Select the text and copy it (Ctrl/Cmd + C).";
       }
     };
+    const selectKey = () => {
+      const el = this.o.querySelector(".pf-key");
+      if (el) getSelection()?.selectAllChildren(el);
+    };
+    this.o.querySelector<HTMLButtonElement>("[data-k=close]")!.onclick = () => this.hide();
+    this.o.querySelector<HTMLButtonElement>("[data-k=copy]")!.onclick = () => (cloud ? copy(short, selectKey) : copy(code, () => ta.select()));
+    const copyLong = this.o.querySelector<HTMLButtonElement>("[data-k=copylong]");
+    if (copyLong) copyLong.onclick = () => copy(code, () => ta.select());
     this.o.querySelector<HTMLButtonElement>("[data-k=dl]")!.onclick = () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([code + "\n"], { type: "text/plain" }));
@@ -310,21 +330,51 @@ export class CodeDialog {
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
     this.o.classList.add("show");
-    ta.focus();
-    ta.select();
+    if (cloud) {
+      this.status(cloud.backedUp || 0);
+      this.o.querySelector<HTMLButtonElement>("[data-k=copy]")!.focus();
+    } else {
+      ta.focus();
+      ta.select();
+    }
   }
 
-  ask(onCode: (code: string) => Promise<string | null>): void {
+  get open(): boolean {
+    return this.o.classList.contains("show");
+  }
+
+  /** the backup line under the short code: when it was last backed up (ms), 0 while checking, -1 when it failed, -2 too large */
+  status(at: number): void {
+    const el = this.o.querySelector(".pf-sync");
+    if (!el) return;
+    el.textContent =
+      at > 0
+        ? `Backed up ${new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.`
+        : at === -2
+          ? "This character's save is too large to back up. Use the offline copy below."
+          : at < 0
+            ? "Not backed up yet: the server can't be reached. The game keeps trying while you play."
+            : "Backing up…";
+  }
+
+  ask(cloud: boolean, onCode: (code: string) => Promise<string | null>): void {
     this.o.innerHTML = `<div class="card"><h2>Import a character</h2>
-      <p>Paste a recovery code (starts with <b>LEVI1.</b>). The character is added as a new slot on this device.</p>
-      <textarea spellcheck="false" placeholder="LEVI1.…"></textarea><div class="err"></div>
+      <p>${
+        cloud
+          ? "Enter a recovery code (<b>LEVI-…</b>) to load the character's latest backed-up progress, or paste an offline copy (<b>LEVI1.…</b>)."
+          : "Paste a recovery code (starts with <b>LEVI1.</b>)."
+      } The character is added as a new slot on this device.</p>
+      <textarea spellcheck="false" placeholder="${cloud ? "LEVI-XXXXX-XXXXX-XXXXX-XXXXX" : "LEVI1.…"}"></textarea><div class="err"></div>
       <div class="row"><button class="btn" data-k="close">Cancel</button><button class="btn primary" data-k="ok">Import</button></div></div>`;
     const ta = this.o.querySelector("textarea")!;
     const err = this.o.querySelector(".err")!;
+    const ok = this.o.querySelector<HTMLButtonElement>("[data-k=ok]")!;
     this.o.querySelector<HTMLButtonElement>("[data-k=close]")!.onclick = () => this.hide();
-    this.o.querySelector<HTMLButtonElement>("[data-k=ok]")!.onclick = async () => {
+    ok.onclick = async () => {
       err.textContent = "";
+      ok.disabled = true;
       const e = await onCode(ta.value.trim());
+      ok.disabled = false;
       if (e) err.textContent = e;
       else this.hide();
     };

@@ -19,9 +19,10 @@
 # and "; known: <name>(#<issue>)" when a test failed only in checks listed in known-failures.txt (exit 0 likewise).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
-# is_known <name> <log> <rc>: the test ended on its own (its verdict, or the watchdog) and failed only in checks that
+# is_known <name> <log> <rc>: the test ended on its own (its verdict, or the watchdog; a test whose verdict is a SKIP
+# after FAIL lines exits 0) and failed only in checks that
 # known-failures.txt lists for it; prints the issues. A kill or crash after a listed check is not known.
-is_known() { { [ "$3" = "1" ] || [ "$3" = "124" ]; } && node "$HERE/known.mjs" match "$KNOWN" "$1" "$2"; }
+is_known() { { [ "$3" = "0" ] || [ "$3" = "1" ] || [ "$3" = "124" ]; } && node "$HERE/known.mjs" match "$KNOWN" "$1" "$2"; }
 # A run is good when it exited 0, printed no FAIL line, and either skipped or ended with ALL OK after a PASS line.
 good() { [ "$2" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$1" && { grep -q -E "${V}SKIP " "$1" || { grep -q -E "${V}ALL OK" "$1" && grep -q -E "${V}PASS " "$1"; }; }; }
 

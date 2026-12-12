@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
-import { megaProfile, type MegaJump } from "./megaJumps";
+import { flyMega, megaProfile, type MegaJump } from "./megaJumps";
 
 interface Jump {
   x: number;
@@ -16,6 +16,7 @@ interface Jump {
   /** a mega jump: table and landing hill past the lip (megaJumps.ts) */
   K?: number;
   LD?: number;
+  HH?: number;
   /** metres past the lip the flights reach, kept clear (a plain kicker's is 50) */
   F?: number;
 }
@@ -32,6 +33,44 @@ const SIZE = {
   xl: { L: 10, H: 2.8, W: 5.2 },
 } as const;
 type SizeKey = keyof typeof SIZE;
+/** the landing physics crashes below −17 m/s into the snow; a kicker must stay clear of that at every speed a skier can bring */
+const SAFE_VN = -15;
+const SAFE_SPEEDS = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
+/** landing hills tried past a big kicker's lip, smallest first: the crest's height as a multiple of the lip, the length of the table, the length of the fall */
+const HILLS = [1.5, 2, 2.5, 3]
+  .flatMap((up) => [10, 20, 30].flatMap((K) => [20, 30, 40].map((LD) => ({ up, K, LD }))))
+  .filter((h) => h.K + h.LD <= 55)
+  .sort((a, b) => a.up * (a.K + a.LD) - b.up * (b.K + b.LD));
+const HILL_W = 8;
+
+/** Whether a skier leaving this kicker at any of the usual speeds lands without a crash and still on the run. */
+function landsSafe(
+  hf: Heightfield,
+  run: Pt[],
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  shape: { L: number; H: number; K: number; LD: number; HH?: number },
+): boolean {
+  for (const v of SAFE_SPEEDS) {
+    const fl = flyMega(hf, shape, x, z, dx, dz, v);
+    if (fl.vn < SAFE_VN || distToPolyline(run, fl.x, fl.z) > 14) return false;
+  }
+  return true;
+}
+
+/** A big kicker's own shape: the plain kicker when its sheer drop already lands everyone, else with a landing hill shaped past the lip so the flight meets the snow at its own angle. */
+function withHill(hf: Heightfield, run: Pt[], x: number, z: number, dx: number, dz: number, size: SizeKey): Jump {
+  const { L, H, W } = SIZE[size];
+  const plain: Jump = { x, z, dx, dz, L, H, W };
+  if (size === "s" || landsSafe(hf, run, x, z, dx, dz, { L, H, K: 0, LD: 0 })) return plain;
+  for (const h of HILLS) {
+    const HH = H * h.up;
+    if (landsSafe(hf, run, x, z, dx, dz, { L, H, K: h.K, LD: h.LD, HH })) return { ...plain, W: HILL_W, K: h.K, LD: h.LD, HH, F: h.K + h.LD + 10 };
+  }
+  return plain;
+}
 
 export class SlopeJumps {
   readonly group = new THREE.Group();
@@ -170,12 +209,12 @@ export class SlopeJumps {
           clearLine(p.points, jx, jz, dx, dz, 3);
         if (!ok(x, z, 45) || !lands(x, z)) continue;
         last = s;
-        this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
+        this.jumps.push(withHill(hf, pts, x, z, dx, dz, main));
         if (!novice && this.jumps.length < MAX_JUMPS) {
-          const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
           const x2 = b[0] + dz * sideSign * off,
             z2 = b[1] - dx * sideSign * off;
-          if (ok(x2, z2, 12) && lands(x2, z2)) this.jumps.push({ x: x2, z: z2, dx, dz, ...SIZE[second] });
+          const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
+          if (ok(x2, z2, 12) && lands(x2, z2)) this.jumps.push(withHill(hf, pts, x2, z2, dx, dz, second));
         }
       }
     }

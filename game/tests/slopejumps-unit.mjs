@@ -8,7 +8,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
-    contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts";`,
+    contents: `export { Heightfield } from "./src/world/terrain.ts"; export { SlopeJumps } from "./src/world/slopeJumps.ts"; export { flyMega } from "./src/world/megaJumps.ts";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -82,6 +82,18 @@ const own = jumps.filter((j) =>
 ok(own.length === jumps.length, `every kicker lands on a run (${own.length} of ${jumps.length})`);
 const event = f.pistes.find((p) => p.id === "piste1378406771");
 ok(!event || !jumps.some((j) => dist(event.points, j.x, j.z) < 8), "the event piste keeps its own course clear");
+
+// the biggest kickers are the hardest, but a fast skier still lands every one of them without a yard sale
+let crashy = 0;
+for (const j of jumps.filter((k) => k.H > 1))
+  for (let v = 8; v <= (j.H > 2 ? 26 : 18); v += 2)
+    if (M.flyMega(hf, { L: j.L, H: j.H, K: j.K ?? 0, LD: j.LD ?? 0, HH: j.HH }, j.x, j.z, j.dx, j.dz, v).vn < -15) crashy++;
+ok(crashy === 0, `no kicker above the smallest (with its landing hill) crashes a skier (8 to 26 m/s on the big ones, to 18 on a medium) (${crashy} flights)`);
+ok(jumps.filter((j) => j.H >= 2.8).length >= 15, "the biggest kickers are all still there");
+ok(
+  jumps.some((j) => j.LD),
+  "the big ones that need it get a landing hill",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -698,7 +698,7 @@ export class Room extends DurableObject<Env> {
         if (!list) return this.strike(ws, c, 2);
         if (!list.length && m.length > 1) return;
         const out = ["L", c.a.id, now, ...list];
-        for (const [w2, o] of this.conns) if (o !== c && o.a.id && (o.a.fx ?? 0) & FX_NPCS) this.send(w2, out);
+        for (const [w2, o] of this.conns) if (o !== c && o.a.id && !o.a.w && (o.a.fx ?? 0) & FX_NPCS) this.send(w2, out);
         return;
       }
       case "a":

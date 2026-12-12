@@ -518,10 +518,10 @@ export class MooseHerd {
       m.kickT = -1;
       m.sighted = false;
       m.calf = calf;
-      m.scale = scale;
+      m.scale = clamp(scale, 0.5, 1.5);
       m.antlers = calf ? 0 : antlers;
       for (const o of m.meshes.all) o.material = calf ? GEO!.calf : GEO!.adult;
-      m.meshes.root.scale.setScalar(scale);
+      m.meshes.root.scale.setScalar(m.scale);
       this.showAntlers(m);
     }
     const a = this.aims[i];

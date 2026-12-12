@@ -371,9 +371,6 @@ export function placeHuts(w: GameWorld): Hut[] {
   for (let i = 0; i < huts.length; i++) {
     const h = huts[i];
     P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4);
-    const rx = h.x + Math.cos(h.yaw) * 3.6,
-      rz = h.z - Math.sin(h.yaw) * 3.6;
-    P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
     w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
     const fx = Math.sin(h.yaw),
       fz = Math.cos(h.yaw);

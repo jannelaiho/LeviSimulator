@@ -53,7 +53,7 @@ import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING } from "./spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
 
@@ -789,15 +789,25 @@ export class Props {
 
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
     for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
-    // a chairlift or gondola station covers both ends of the line; its deck and roof reach about 9.5 m (13 m for a
-    // gondola) from the end at the corners
+    // a chairlift or gondola station stands at both ends of the line. The bottom's room reaches the deck's corners
+    // (about 9.5 m, 13 m for a gondola); the top's only covers the deck itself, so the racks beside it still fit
     for (const l of f.lifts) {
       if (l.type !== "gondola" && l.type !== "chair_lift") {
         this.occ.add(l.points[0][0], l.points[0][1], 8);
         continue;
       }
-      const r = l.type === "gondola" ? 13 : 9.5;
-      for (const [x, z] of [l.points[0], l.points[l.points.length - 1]]) this.occ.add(x, z, r);
+      const gondola = l.type === "gondola";
+      this.occ.add(l.points[0][0], l.points[0][1], gondola ? 13 : 9.5);
+      const n = l.points.length;
+      const [tx, tz] = l.points[n - 1];
+      const [px, pz] = l.points[n - 2];
+      const len = Math.hypot(tx - px, tz - pz) || 1;
+      const st = liftStation(l.type);
+      const hw = gondola ? 6.2 : 6;
+      for (const k of [-1, 1]) {
+        const a = k * Math.max(0, st.halfL - hw);
+        this.occ.add(tx + ((tx - px) / len) * a, tz + ((tz - pz) / len) * a, hw);
+      }
     }
 
     const t0 = performance.now();

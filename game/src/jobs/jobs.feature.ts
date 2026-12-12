@@ -109,7 +109,7 @@ export default defineFeature(
           z,
           stand: [x + ox * 1.2, z + oz * 1.2],
           takeLabel: `Take a delivery run: ${b.what}`,
-          swapLabel: `Swap your run for ${b.what}`,
+          swapLabel: `Swap your run for the ${b.what}`,
           handLabel: `Hand over the ${b.what}`,
         });
       }

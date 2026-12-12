@@ -21,7 +21,7 @@ export interface JobBoard {
 export const JOB_BOARDS: readonly JobBoard[] = [
   { venue: "v17", what: "pizzas", icon: "🍕", sign: "PIZZA DRIVERS WANTED", pickup: "Three boxes, still steaming. The cook taps the clock on the wall." },
   { venue: "v39", what: "groceries", icon: "🛒", sign: "DELIVERY HELP WANTED", pickup: "Two bags: salmiakki, rye bread, eleven bottles of lonkero." },
-  { venue: "v43", what: "a ski bag", icon: "🎿", sign: "SKI BAG COURIER", pickup: "A guest left their skis behind. The bag weighs more than you." },
+  { venue: "v43", what: "ski bag", icon: "🎿", sign: "SKI BAG COURIER", pickup: "A guest left their skis behind. The bag weighs more than you." },
 ];
 
 /** venue kinds a run can go to: places with a front desk or a counter to hand things over at */

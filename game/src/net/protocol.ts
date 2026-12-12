@@ -113,6 +113,13 @@ export const F = {
   taxiRide: 4,
 } as const;
 
+/**
+ * A walker in a hot tub: bathing shares bit 11 with the outdoor fight move code (combat/moves.ts moveBits), so a
+ * kick sets it too. The sender sets bathing only on a hot tub seat, always with F.seated, which a kick never sets.
+ */
+export const bathingOnWire = (mode: string | undefined, flags: number): boolean =>
+  mode === "walk" && (flags & (F.bathing | F.seated)) === (F.bathing | F.seated);
+
 export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): boolean => kind === "taxi" && (flags & F.taxiRide) !== 0;
 
 export const EMOTE_SHIFT = 20;

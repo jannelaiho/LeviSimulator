@@ -245,8 +245,12 @@ ok(
   ok(!!activeCall(E.s, T + CALL_RING_MS - 1) && !activeCall(E.s, T + CALL_RING_MS + 1), "an unanswered ring expires after CALL_RING_MS");
   ok(callOp("accept", E, D, T + CALL_RING_MS + 1).toA?.[1] === "hangup" && !callLinked(D, E, T + CALL_RING_MS + 1), "accept after the ring expired: refused");
   const F = side(6, false);
-  ok(callOp("ring", D, F, T + 100_000).toA?.[3] === "unavailable", "callee with voice off: unavailable");
   ok(callOp("ring", F, D, T + 100_000).toA?.[3] === "off", "caller with voice off: told to turn it on");
+  const G = side(7);
+  const rung = callOp("ring", G, F, T + 100_000);
+  ok(rung.toA?.[1] === "ringing" && rung.toB?.[1] === "ring", "callee with voice off still rings, so the phone can offer to turn voice on");
+  ok(callOp("accept", F, G, T + 101_000).toA?.[1] === "hangup", "accept while still announced as voice off: refused");
+  callOp("hangup", G, F, T + 102_000);
   ok(
     callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable",
     "not in the room / self: unavailable",

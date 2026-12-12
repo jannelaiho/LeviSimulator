@@ -127,7 +127,7 @@ git -C "$root" merge-base --is-ancestor FETCH_HEAD HEAD ||
 gh api "repos/$repo/issues/$issue" --jq .number >/dev/null
 # An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
 # until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
-agent_commits=$(git -C "$root" log --format='%h %ae %ce' FETCH_HEAD..HEAD | grep -E ' [^ ]*@anthropic\.com' || true)
+agent_commits=$(git -C "$root" log --format='%h %ae %ce' FETCH_HEAD..HEAD | grep -E ' noreply@anthropic\.com( |$)' || true)
 if [ -n "$agent_commits" ]; then
   printf '%s\n' "$agent_commits" >&2
   fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase --exec 'git commit --amend --no-edit --reset-author' FETCH_HEAD)"

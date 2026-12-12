@@ -30,5 +30,4 @@ snowball #416 software ^exception: Error: the sim stalled
 
 # Seen on main 6c83393 / 81cf7c1 in a cloud container (software WebGL), 2026-12-12.
 choicewheel #612 software ^and choosing it buys nothing
-choicewheel #612 software ^a kossu by key
 title-hotel #606 software ^watchdog: test still running

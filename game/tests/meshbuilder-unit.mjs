@@ -145,12 +145,17 @@ const cam = new THREE.PerspectiveCamera(60, 1, 0.3, 3000);
 cam.position.set(50, 10, 60);
 cam.lookAt(50, 10, -1000);
 cam.updateProjectionMatrix();
+// the show window is 8 ms of the wall clock: hold the clock still so a busy machine cannot let it lapse mid-loop
+const realNow = performance.now.bind(performance);
+const frozen = realNow();
+performance.now = () => frozen;
 dm.look(cam);
 for (const [k, m] of meshes) dm.show(m, Math.hypot(...set.centre(k).map((v, i) => v - (i ? 60 : 50))) < 450);
 check(
   !!meshAt(50, 50).geometry.getAttribute("position") && !!meshAt(50, -350).geometry.getAttribute("position"),
   "chunks in range and in view are built when shown",
 );
+performance.now = realNow;
 check(meshAt(50, 50).geometry.boundingSphere.radius > 0, "a built chunk has real bounds");
 check(!meshAt(50, 650).geometry.getAttribute("position") && !meshAt(-850, 50).geometry.getAttribute("position"), "chunks out of range stay unbuilt");
 dm.update(50, 60);

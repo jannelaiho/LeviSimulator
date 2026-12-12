@@ -1,0 +1,124 @@
+// Node unit checks for shared village NPCs: the room's check of an "l" message (validNpcEntries in
+// src/net/protocol.ts) and the entry codec in src/npcshare/wire.ts (looks to ints and back, fight flags).
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`).catch((e) => {
+  console.log(`FAIL load: ${String(e).slice(0, 300)}`);
+  process.exit(1);
+});
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+const near = () => true;
+const head = (slot = 1) => [slot, 0, 1000, 200, -3000, 100, 150, 0];
+
+// the room's check
+check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a heartbeat");
+check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
+check(m.validNpcEntries(["l", head(), head(2), head(3), head(4), head(5)], 1, near) === null, "more than NPC_ENTRIES entries are refused");
+check(m.validNpcEntries(["l", [1, 0, 1, 2, 3]], 1, near) === null, "a short entry is refused");
+check(m.validNpcEntries(["l", [...head(), 1, 2]], 1, near) === null, "a look of the wrong length is refused");
+check(m.validNpcEntries(["l", [...head().slice(0, 7), "x"]], 1, near) === null, "a string is refused");
+check(m.validNpcEntries(["l", [...head().slice(0, 7), Infinity]], 1, near) === null, "a non-finite number is refused");
+check(m.validNpcEntries(["l", "nope"], 1, near) === null, "a non-array entry is refused");
+const cl = m.validNpcEntries(["l", [999, 9, 1e9, 0, 0, 5000, 99999, -5]], 1, near)[0];
+check(cl[0] === 255 && cl[1] === 2 && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0, "head fields are clamped to their ranges");
+const far = m.validNpcEntries(["l", head(1), [2, 0, 900000, 0, 0, 0, 0, 0]], 1, (x) => x < 100000);
+check(far.length === 1 && far[0][0] === 1, "entries away from the sender are dropped");
+
+// looks survive the trip
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const color = () => new m.Color(Math.floor(rnd() * 0xffffff));
+const makeLook = (kid) => ({
+  jacket: color(),
+  pants: color(),
+  hat: color(),
+  glove: color(),
+  boot: color(),
+  scarf: color(),
+  skin: color(),
+  gear: color(),
+  accent: rnd() < 0.5 ? color() : undefined,
+  hair: rnd() < 0.5 ? color() : undefined,
+  hatType: Math.floor(rnd() * 3),
+  scale: kid ? 0.55 + rnd() * 0.17 : 0.88 + rnd() * 0.22,
+  bulk: 0.95 + rnd() * 0.25,
+  feat: Math.floor(rnd() * 0x1ffffff),
+  mouth: 64,
+  stoop: rnd() < 0.2 ? rnd() * 0.2 : 0,
+  limb: 0.9 + rnd() * 0.2,
+  seed: rnd(),
+  hatless: rnd() < 0.2,
+  knit: rnd() < 0.2,
+});
+let lookOk = true;
+let longest = 0;
+for (const outfit of [false, true]) {
+  for (let i = 0; i < 20; i++) {
+    const l = makeLook(outfit);
+    const e = head();
+    m.lookToWire(l, e);
+    if (e.length !== m.NPC_HEAD_LEN + m.NPC_LOOK_LEN) lookOk = false;
+    const v = m.validNpcEntries(["l", e], 1, near);
+    if (!v) lookOk = false;
+    const b = m.lookFromWire(v[0], m.NPC_HEAD_LEN);
+    const same = (a, c) => (a ? a.getHex() : -1) === (c ? c.getHex() : -1);
+    if (
+      !same(l.jacket, b.jacket) ||
+      !same(l.pants, b.pants) ||
+      !same(l.hat, b.hat) ||
+      !same(l.skin, b.skin) ||
+      !same(l.hair, b.hair) ||
+      !same(l.accent, b.accent)
+    )
+      lookOk = false;
+    if (l.hatType !== b.hatType || Math.abs(l.scale - b.scale) > 0.002 || Math.abs(l.bulk - b.bulk) > 0.002 || ((l.feat ?? 0) & 0xffffff) !== b.feat)
+      lookOk = false;
+    if (!!l.hatless !== !!b.hatless || !!l.knit !== !!b.knit || Math.abs((l.stoop ?? 0) - b.stoop) > 0.002) lookOk = false;
+    longest = Math.max(longest, JSON.stringify(e).length);
+  }
+}
+check(lookOk, "a villager's look comes back the same (colours, hat, size, features)");
+check(m.lookFromWire(head(), m.NPC_HEAD_LEN) === null, "an entry without a look gives none");
+// the client puts at most two looks in a message of four entries; the worst case must fit the room's limit
+const worst = JSON.stringify([
+  "l",
+  Array(m.NPC_HEAD_LEN + m.NPC_LOOK_LEN).fill(-16777215),
+  Array(m.NPC_HEAD_LEN + m.NPC_LOOK_LEN).fill(16777215),
+  Array(m.NPC_HEAD_LEN).fill(-10000000),
+  Array(m.NPC_HEAD_LEN).fill(-10000000),
+]);
+check(worst.length <= m.MAX_MSG_BYTES, `a full message fits MAX_MSG_BYTES (${worst.length} <= ${m.MAX_MSG_BYTES}); real looks ~${longest} chars`);
+
+// fight flags
+check(m.fightFlags(null) === 0, "no fight, no flags");
+check(m.fightFlags({ mode: "down" }) === m.F.down, "knocked down sends the down bit");
+const hook = m.fightFlags({ mode: "angry", nmove: "hook", mt: 0.1 });
+check(
+  (hook & m.F.swingA) !== 0 && (hook & m.F.swingB) === 0 && m.MOVE_BY_CODE[m.moveCode(hook, false)] === "hook",
+  "a hook is a punch swing with its move code",
+);
+check(m.moveCode(m.fightFlags({ mode: "stagger" }), false) === 3, "a stagger shows groggy");
+check(m.moveCode(m.fightFlags({ mode: "angry", guard: 0.5 }), false) === 1, "guard up shows the guard stance");
+
+if (failures) {
+  console.log(`${failures} failure(s)`);
+  process.exit(1);
+}
+console.log("npcshare: all passed");

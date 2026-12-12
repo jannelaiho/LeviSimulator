@@ -283,6 +283,12 @@ export class PoliceForce {
   get vanCount(): number {
     return this.vans.length;
   }
+  /** officers on foot who are after the player or holding them (src/npcshare), with their looks */
+  pursuers(fn: (b: Body, look: Look) => void): void {
+    for (const v of this.vans)
+      for (const o of v.officers)
+        if (o.mode === "chase" || o.mode === "search" || o.mode === "winded" || o.mode === "bust" || o.mode === "stop" || o.grabT !== undefined) fn(o, o.look);
+  }
   get officerCount(): number {
     let n = 0;
     for (const v of this.vans) for (const o of v.officers) if (o.mode !== "ride") n++;

@@ -293,8 +293,8 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   if (w.rangeT <= 0 || w.seeR === undefined) {
     w.rangeT = 0.5;
     const h = hourOfDay(s),
-      rise = 10 - 4.5 * wx.dayLen,
-      set = 14 + 7 * wx.dayLen;
+      rise = wx.sunNoon - Math.max(wx.sunHalf, 2),
+      set = wx.sunNoon + Math.max(wx.sunHalf, 2);
     w.seeR = sightRange({
       night: h < rise || h > set,
       blizzard: wx.kind === "blizzard" ? wx.k : 0,

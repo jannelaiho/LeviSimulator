@@ -169,6 +169,9 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
 
   wx.daylight = Math.max(kind === "bluebird" ? k : 0, Math.min(1, sea.daylight * 1.6) * (1 - w.cloud * 0.55));
   wx.dayLen = sea.daylight;
+  wx.sunNoon = sea.sun.noon;
+  wx.sunHalf = sea.sun.half;
+  wx.sunElev = sea.sun.maxElev;
 
   wx.upperClosed = !!live && live.ev.kind === "blizzard" && (live.phase === "on" || live.phase === "easing");
   wx.closingIn = live?.phase === "warning" && live.ev.kind === "blizzard" ? Math.max(0, Math.ceil(live.ev.start - now)) : null;

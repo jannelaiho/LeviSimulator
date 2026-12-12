@@ -1,0 +1,52 @@
+// Node unit checks for the real sun times at Levi (src/season/solar.ts) and how the season calendar uses them.
+import { build } from "esbuild";
+
+const root = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/season/solar.ts"; export { seasonAt } from "./src/season/calendar.ts"; export { mapNight } from "./src/maps/mapMath.ts";`,
+    resolveDir: root,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+let fails = 0;
+const ok = (c, m) => {
+  if (!c) fails++;
+  console.log(`${c ? "ok  " : "FAIL"} ${m}`);
+};
+const on = (y, mo, d) => M.sunOn(y, mo, d, M.summerTime(y, mo, d));
+const len = (s) => s.half * 2;
+
+ok(len(on(2026, 12, 21)) === 0 && on(2026, 12, 21).maxElev < 0, "polar night at the winter solstice");
+ok(len(on(2026, 6, 21)) === 24, "midnight sun at the summer solstice");
+ok(Math.abs(len(on(2026, 3, 20)) - 12.2) < 0.4, `equinox day is about 12 h (${len(on(2026, 3, 20)).toFixed(2)})`);
+ok(Math.abs(on(2026, 6, 21).maxElev / (Math.PI / 180) - 45.6) < 0.3, "June noon sun is about 45.6 degrees up");
+ok(Math.abs(on(2027, 1, 20).half * 2 - 3.5) < 1.2, `Jan 20 day is short but real (${len(on(2027, 1, 20)).toFixed(2)} h)`);
+ok(Math.abs(on(2026, 12, 21).noon - 12.3) < 0.2, "winter solar noon is about 12:20 local");
+ok(Math.abs(on(2026, 7, 1).noon - 13.3) < 0.25, "summer solar noon is about 13:20 local (summer time)");
+ok(
+  M.summerTime(2026, 3, 28) === 0 && M.summerTime(2026, 3, 29) === 1 && M.summerTime(2026, 10, 24) === 1 && M.summerTime(2026, 10, 25) === 0,
+  "EU summer time switch days 2026",
+);
+let prev = -1,
+  grows = true;
+for (let d = 1; d <= 31; d++) {
+  const L = len(on(2027, 1, d));
+  if (L < prev) grows = false;
+  prev = L;
+}
+ok(grows, "days lengthen through January");
+const dec = M.seasonAt(Date.UTC(2026, 11, 12, 10));
+const apr = M.seasonAt(Date.UTC(2027, 3, 15, 10));
+ok(dec.daylight === 0 && dec.sun.half === 0, "no sun in the middle of December");
+ok(apr.daylight > 0.9 && apr.sun.half > 6, "April days are bright and long");
+ok(M.seasonAt(Date.UTC(2026, 6, 15, 10)).sun.half === 0, "the off-season keeps winter");
+ok(!M.mapNight(12, 0, 12) && M.mapNight(18, 0, 12), "maps stay dark outside the midwinter window");
+ok(!M.mapNight(20, 9, 13.3), "maps stay light at 20:00 on a long day");
+process.exit(fails ? 1 : 0);

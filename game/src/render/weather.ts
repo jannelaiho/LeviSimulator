@@ -26,6 +26,10 @@ export interface WeatherState {
   /** extra daylight 0..1: a low sun (bluebird day, spring) */
   daylight?: number;
   dayLen?: number;
+  /** the real sun today (see Season.sun); unset on pages that never run weatherFrame */
+  sunNoon?: number;
+  sunHalf?: number;
+  sunElev?: number;
 }
 
 // Defaults (intro / debug pages that never call weatherFrame): a clear night, light flurries, aurora.
@@ -142,6 +146,9 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   weather.wxK = wx.k;
   weather.daylight = wx.daylight;
   weather.dayLen = wx.dayLen;
+  weather.sunNoon = wx.sunNoon;
+  weather.sunHalf = wx.sunHalf;
+  weather.sunElev = wx.sunElev;
   const f = weather.force;
   weather.snow = f.snow ?? w.snow;
   weather.cloud = f.cloud ?? (f.snow !== undefined ? clamp01(Math.max(f.snow * 2.5, 0)) : w.cloud);

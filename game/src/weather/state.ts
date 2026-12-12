@@ -27,6 +27,10 @@ export interface WxLive {
   /** extra daylight 0..1 (bluebird sun, spring days): how strong the sun is */
   daylight: number;
   dayLen: number;
+  /** the real sun today: local solar-noon hour, half the daylight in hours, height at noon in radians */
+  sunNoon: number;
+  sunHalf: number;
+  sunElev: number;
   skiMu: number;
   traffic: number;
   barFill: number;
@@ -58,6 +62,9 @@ export const wx: WxLive = {
   ice: 0,
   daylight: 0,
   dayLen: 0,
+  sunNoon: 12,
+  sunHalf: 0,
+  sunElev: -0.03,
   skiMu: 1,
   traffic: 1,
   barFill: 1,

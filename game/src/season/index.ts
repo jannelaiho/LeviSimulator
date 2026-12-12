@@ -22,6 +22,7 @@ const DEFAULT: Season = {
   name: "Kaamos",
   offSeason: false,
   daylight: 0,
+  sun: { noon: 12, half: 0, maxElev: -0.03 },
   crowd: 1,
   snowCover: 1,
   xmas: 0,

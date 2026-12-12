@@ -142,11 +142,12 @@ export const tileFrom = (a: number, origin: number, span: number): number => Mat
 
 /**
  * Whether the maps wear the night palette at this game hour: when the sky is dark, as src/world/sky.ts draws it.
- * In midwinter that is outside about 8:45–15:15; dayLen (0..1, src/render/weather.ts) widens the light hours in spring.
+ * In midwinter that is outside about 8:45–15:15; sunHalf (half the real daylight, hours, src/render/weather.ts) widens
+ * the light hours around solar noon as the days lengthen.
  */
-export function mapNight(hour: number, dayLen = 0): boolean {
+export function mapNight(hour: number, sunHalf = 0, noon = 12): boolean {
   const h = ((hour % 24) + 24) % 24;
-  return Math.abs(h - 12) > Math.max(3.25, 3.4 + 6 * dayLen);
+  return Math.abs(h - noon) > Math.max(3.25, sunHalf + 0.8);
 }
 
 /** A short wait as m:ss, rounded up (seconds, for the teleport's recharge on the map card). */

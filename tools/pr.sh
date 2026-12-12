@@ -102,10 +102,24 @@ fi
 tested_sha=$(git -C "$root" rev-parse HEAD)
 record_note='not posted (--no-record)'
 fixed_selection=
-if [ "$record" = true ] && [ "$fix" = true ] &&
-  ! fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>/dev/null); then
-  record=false
-  record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
+# The fix's E2E selection comes from the changes since REVIEWED_SHA through their merge base, so a head that no
+# longer contains that commit (an amend, a dropped commit) can undo tested code unseen: only a descendant chains.
+if [ "$record" = true ] && [ "$fix" = true ]; then
+  if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
+    record=false
+    record_note="not posted: HEAD does not contain $reviewed_sha (amended or rebased), so a full npm run test:pr is needed"
+  else
+    # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
+    err=$(mktemp)
+    rc=0
+    fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
+    if [ "$rc" != 0 ]; then
+      record=false
+      record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
+      [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
+    fi
+    rm -f "$err"
+  fi
 fi
 if [ "$record" = true ] && ! record_note=$(sh "$root/tools/test-record.sh" patch 2>&1 >/dev/null); then
   record=false

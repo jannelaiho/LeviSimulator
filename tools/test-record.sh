@@ -31,6 +31,7 @@ marker='<!-- test:pr record -->'
 root=$(git rev-parse --show-toplevel)
 
 patch_of() {
+  git -C "$root" patch-id --verbatim </dev/null >/dev/null 2>&1 || fail "git 2.40 or newer is needed (git patch-id --verbatim)"
   [ -z "$(git -C "$root" status --porcelain)" ] || fail "the work tree has uncommitted or untracked files"
   base=$(git -C "$root" merge-base origin/main "$1") || fail "no merge base with origin/main"
   id=$(git -C "$root" diff --binary "$base" "$1" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)

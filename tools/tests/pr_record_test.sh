@@ -95,6 +95,11 @@ grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
 ! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out"
 SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
 ! posted
+# An amend that drops the reviewed commit is not a delta on top of it.
+git -C "$repo" reset -q --hard "$reviewed"
+git -C "$repo" commit -q --amend -m amended --allow-empty
+SELECTION=lift run 0 "HEAD does not contain $reviewed (amended or rebased)" --fix "$reviewed"
+! posted
 
 touch "$repo/stray.txt"
 run 0 'record: not posted: the work tree has uncommitted or untracked files' --force

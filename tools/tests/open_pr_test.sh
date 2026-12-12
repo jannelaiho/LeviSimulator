@@ -80,6 +80,8 @@ suggested=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
 export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
 g commit -q --amend -m 'feat: rewritten again'
 run 2 --no-rebase
+g fetch -q origin feature && g checkout -q FETCH_HEAD && g checkout -q feature
+run 2 --no-rebase
 grep -Fq 'commits that are not in HEAD' "$tmp/out"
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$suggested" ]] || { echo 'FAIL the suggestion commit was overwritten' >&2; exit 1; }
 # A clean rebase that changes the patch's context (main edited a line next to the branch's) is still pushed.

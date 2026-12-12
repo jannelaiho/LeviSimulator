@@ -1,4 +1,5 @@
 // Node unit checks for the e2e impact map (tests/e2e/covers.json) and the picker that reads it (tests/e2e/affected.mjs):
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +15,13 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const scripts = fs.readdirSync(path.join(game, "tests/e2e/tests")).filter((f) => f.endsWith(".mjs"));
+// Only tracked scripts count: an agent's untracked ad-hoc look script in tests/ must not fail the check.
+const tracked = new Set(
+  execFileSync("git", ["ls-files", "--", "tests/e2e/tests"], { cwd: game, encoding: "utf8" })
+    .split("\n")
+    .map((f) => path.basename(f)),
+);
+const scripts = fs.readdirSync(path.join(game, "tests/e2e/tests")).filter((f) => f.endsWith(".mjs") && tracked.has(f));
 const entries = Object.entries(map.tests);
 const mapped = entries.map(([, t]) => t.script);
 const noEntry = scripts.filter((s) => !mapped.includes(s));

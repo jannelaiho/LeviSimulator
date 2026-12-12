@@ -20,6 +20,10 @@ interface Placed {
   z: number;
   /** the spot a step in front of the board, where a player reads it */
   stand: [number, number];
+  /** prompt labels, built once so the prompt does not build strings every frame */
+  takeLabel: string;
+  swapLabel: string;
+  handLabel: string;
 }
 
 /** seconds past the limit before the customer gives up and orders elsewhere */
@@ -82,28 +86,44 @@ export default defineFeature(
         const ol = Math.hypot(ox, oz) || 1;
         ox /= ol;
         oz /= ol;
-        let x = v.door[0] + ox * 1.2 + oz * 2.6,
-          z = v.door[1] + oz * 1.2 - ox * 2.6;
-        probe.set(x, 0, z);
-        if (ctx.world.collide(probe, 0.4)) {
-          x = v.door[0] + ox * 1.2 - oz * 2.6;
-          z = v.door[1] + oz * 1.2 + ox * 2.6;
+        // either side of the door, else straight out from it where the street is
+        let x = v.door[0] + ox * 2.4,
+          z = v.door[1] + oz * 2.4;
+        for (const side of [1, -1]) {
+          probe.set(v.door[0] + ox * 1.2 + oz * 2.6 * side, 0, v.door[1] + oz * 1.2 - ox * 2.6 * side);
+          if (!ctx.world.collide(probe, 0.4)) {
+            x = probe.x;
+            z = probe.z;
+            break;
+          }
         }
         const sign = makeSign(b.sign, post, postMat, boardGeo);
         sign.position.set(x, ctx.world.heightAt(x, z), z);
         sign.rotation.y = Math.atan2(-ox, -oz) + Math.PI;
         ctx.scene.add(sign);
         signs.push(sign);
-        placed.push({ board: b, venue: v, x, z, stand: [x + ox * 1.2, z + oz * 1.2] });
+        placed.push({
+          board: b,
+          venue: v,
+          x,
+          z,
+          stand: [x + ox * 1.2, z + oz * 1.2],
+          takeLabel: `Take a delivery run: ${b.what}`,
+          swapLabel: `Swap your run for ${b.what}`,
+          handLabel: `Hand over the ${b.what}`,
+        });
       }
 
       let run: Run | null = null;
+      /** the board the running run came from, for its hand-over label */
+      let from: Placed | null = null;
       let last = "";
       let runState: SimState | null = null;
       const target = { x: 0, z: 0, label: "", icon: "" };
 
       const clear = () => {
         run = null;
+        from = null;
         events.jobTarget = null;
       };
 
@@ -125,6 +145,7 @@ export default defineFeature(
         if (!r) return false;
         const dropped = run ? boardOf(run.board) : undefined;
         run = r;
+        from = p;
         runState = s;
         last = r.to;
         target.icon = p.board.icon;
@@ -165,8 +186,9 @@ export default defineFeature(
           label: (s) => {
             const p = boardAt(s);
             if (!p) return null;
-            if (run && run.board === p.venue.id) return null;
-            return run ? `Swap your run for ${p.board.what}` : `Take a delivery run: ${p.board.what}`;
+            // a run can end at a venue that has a board by its door: there E hands it over, never swaps it away
+            if (run && (run.board === p.venue.id || atDoor(s))) return null;
+            return run ? p.swapLabel : p.takeLabel;
           },
           at: (s) => {
             const p = boardAt(s);
@@ -174,7 +196,7 @@ export default defineFeature(
           },
           run: (s) => {
             const p = boardAt(s);
-            return p ? take(s, p) : false;
+            return p && !atDoor(s) ? take(s, p) : false;
           },
         }),
       );
@@ -186,7 +208,7 @@ export default defineFeature(
           focus: "static",
           // the venue's own door would win E on its doorstep (a faced door gets a bonus); the hand-over comes first
           blocks: true,
-          label: (s) => (atDoor(s) && run ? `Hand over the ${boardOf(run.board)?.what ?? "delivery"}` : null),
+          label: (s) => (atDoor(s) && from ? from.handLabel : null),
           at: (s) => (atDoor(s) && run ? { x: run.x, z: run.z } : null),
           run: (s) => (atDoor(s) ? deliver(s) : false),
         }),

@@ -25,7 +25,7 @@ npm run test:affected -- <last tag>  # a release candidate: gh release view --js
 ```
 
 It lists each test with the files that chose it and ends with `ONLY="…"` (the affected tests plus the smoke
-set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
+set: `sanity`, `ios`, `touch`, plus `social` and `reconnect` for network changes), `FULL` or `NONE`. Run exactly that.
 
 - **A pull request (T1):** run `npm run test:pr` once, after the independent review is clean, on the head you
   will merge. It runs T0 and the affected E2E tests plus smoke. Until then run only the affected test(s) with

@@ -5,7 +5,7 @@
 #                                     an idle 12-core M2 Pro takes 5-6 (no job runs much over a minute, so the wall
 #                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
-#   ONLY="feed|pvp" sh run.sh ...     run a subset; a split test's parts are <test>-<part>: ONLY=ride runs every ride-* part
+#   ONLY="race|shop" sh run.sh ...    run a subset; a split test's parts are <test>-<part>: ONLY=ride runs every ride-* part
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test
@@ -61,80 +61,24 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
 ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
 grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
-sledhill-flow  low  sledhill-flow.mjs
-sledhill-run   low  sledhill-run.mjs
-sledhill-tube  low  sledhill-tube.mjs
 sledhill-kids  low  sledhill-kids.mjs
-feedtags       low  feedtags.mjs
-feedcomments   low  feedcomments.mjs
 sit            low  sit.mjs
-ride-smart     low  ride-smart.mjs
-today          low  today.mjs
 cloudsave      low  cloudsave.mjs
 game-menu      low  game-menu.mjs
-arrival        low  arrival.mjs
 ghost          low  ghost.mjs
-ghost-rivals   low  ghost-rivals.mjs
 race           low  race.mjs
-npcshare       low  npcshare.mjs
-trafficshare   low  trafficshare.mjs
-recap          low  recap.mjs
 social         low  social.mjs
-meetup         low  meetup.mjs
-vehicle-visibility low vehicle-visibility.mjs
-radio          low  radio.mjs
-climb2-top     low  climb2-top.mjs
-roofstairs     low  roofstairs.mjs
 knock          low  knock.mjs
-ride-herds     low  ride-herds.mjs
-ridetch        low  ride-touch.mjs
-climb2-car     low  climb2-car.mjs
-clock          low  clock.mjs
-police         low  police.mjs
-climb2-hop     low  climb2-hop.mjs
 touch          low  touch.mjs
-control-hints  low  control-hints.mjs
-fight-guide    low  fight-guide.mjs
-title-intro-phone low  title-intro-phone.mjs
-webcams        low  webcams.mjs
-hunt           low  hunt.mjs
-feed           low  feed.mjs
-yeti           low  yeti.mjs
-daily          low  daily.mjs
 sanity         low  sanity.mjs
-settings       low  settings.mjs
-pvp            low  pvp.mjs
-climb          low  climb.mjs
 jump           low  jump.mjs
-sledhill-mp    low  sledhill-mp.mjs
 reconnect      low  reconnect.mjs
 shop           low  shop.mjs
-cabins         low  cabins.mjs
-cabinsphone    low  cabinsphone.mjs
 jobs           low  jobs.mjs
-cabinguests    low  cabinguests.mjs
 flow           low  flow.mjs
-loading        full loading.mjs
-wxseason       low  weather-season.mjs
-conga          low  conga.mjs
-music          low  conga-music.mjs
 voice          low  voice.mjs
-videocall      low  videocall.mjs
-bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
-clock2         low  clock-happenings.mjs
-herd           low  herd-road.mjs
 spots          low  spots.mjs
-skirob         low  skirob.mjs
-marks          low  marks.mjs
-maps           low  maps.mjs
-drops          low  drops.mjs
-encounters     low  encounters.mjs
-dream          low  dream.mjs
-typing         low  typing.mjs
-legend         low  legend.mjs
-legend-arcs    low  legend-arcs.mjs
-legend-scenes  low  legend-scenes.mjs
 JOBS
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"

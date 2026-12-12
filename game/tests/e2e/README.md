@@ -15,7 +15,7 @@ Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../..
   independent review is running. Merge immediately once the local checks and review pass.
 - **A blocking review fix:** run `npm run test:fix -- <reviewed-commit>`. T0 runs again and only tests mapped
   to the fix delta run, without smoke.
-- **A release:** the affected tests since the last release tag plus the smoke set (`feed` and `social` only for net, social or worker changes, or when the pick is FULL or empty), then the live sanity check.
+- **A release:** the affected tests since the last release tag plus the smoke set (`social` and `reconnect` only for net, social or worker changes, or when the pick is FULL or empty), then the live sanity check.
 - **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
   release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the
   sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world pipeline (`tools/`, `public/world/`, the world
@@ -26,14 +26,14 @@ Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../..
 release tag for a release) plus anything not yet committed, prints each test with the files that chose it, and
 ends with one of:
 
-- `ONLY="…"`: run those, e.g. `ONLY="sledhill-run|sanity|ios|touch|feed|social" npm run test:e2e -- <base> 3`;
+- `ONLY="…"`: run those, e.g. `ONLY="race|sanity|ios|touch|social|reconnect" npm run test:e2e -- <base> 3`;
 - `FULL`: the harness, the sim step or the world pipeline changed; do not run the whole suite unless the owner asked, run the tests whose files changed plus the smoke set;
 - `NONE`: nothing for this suite (documents, rules or unit tests).
 
 The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
 in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
 `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the few tests listed for each (`flow`
-for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
+for `main.ts`, `boot/` and `ui/screens.ts`; `race` for the room), a flag turned on in `src/flags.ts` gets the
 tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
 only adds or removes job lines gets the jobs it adds; any other change to it prints `FULL`. A file the map does not
 know is listed with the smoke set: add it to the test that covers it. For a pull request (the default base `origin/main`; a release tag or a commit base is never capped) the tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
@@ -77,7 +77,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` |
 | Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; an idle 12-core M2 Pro takes 5-6, a busy or smaller machine fewer) |
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
-| Subset of tests | | `ONLY` | all, e.g. `ONLY="feed\|pvp"`; `ONLY=ride` runs every `ride-*` part, `ONLY=ride-smart` one part |
+| Subset of tests | | `ONLY` | all, e.g. `ONLY="race\|shop"` |
 | Poll timeout multiplier | | `E2E_SLACK` | `4` |
 | Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `300` |
 
@@ -145,63 +145,39 @@ server up (`sh tests/e2e/gate.sh node tests/e2e/touch-audit.mjs`); `WK=1` uses W
 ## Run one test
 
 ```sh
-ONLY=feed npm run test:e2e -- http://127.0.0.1:8787
-cat tests/e2e/out/feed.log
+ONLY=shop npm run test:e2e -- http://127.0.0.1:8787
+cat tests/e2e/out/shop.log
 ```
 
 Or directly, without the runner (no private room, full graphics, plain log lines):
 
 ```sh
-cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
+cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/shop.mjs
 ```
 
 ## The tests
 
+Only critical player flows have E2E tests (see [docs/agent-testing.md](../../../docs/agent-testing.md)); a new feature gets unit tests instead.
+
 | Test | Script | What it checks |
 | --- | --- | --- |
-| `hunt` | `hunt.mjs` | Hunting offline: licence or not, game, protected animals, reindeer, the hunting party, moose, bear |
-| `ride-smart` | `ride-smart.mjs` | (ride) The smart animal: galloping into a wall throws (forced), no throw at a trot, village gallop throws per minute before / after (scripted, seeded) |
-| `ride-herds` | `ride-herds.mjs` | (ride) The paddock herd (Antti's fee, homesick, walks home, fence jump), the forest herder's herd |
-| `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
-| `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
-| `settings` | `settings.mjs` | Sound & settings and Help at 1280×720: the panel fits in the window, Esc (also with a select focused), the speaker button and a click outside close it, the keys work again afterwards (Space does not reopen it, H opens Help), Help closes by Esc and by click, every text in both at WCAG AA contrast |
-| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, conga kick and combo, indoor ducking |
-| `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
-| `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube on the wire with its spin, a fence spill (the empty sled slides on), sledding on a ski piste: warned, then fined |
 | `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back, a race against a kid; around the hill NPC skiers, traffic and lift riders still run |
-| `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 sim s (= 90 game minutes, 11:00-12:30), played at time scale 4: at least 5 through the speed trap, no jam in the run-out, loose sleds picked up |
-| `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
-| `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player: title, character, intro plays, Space skips it, populated village |
-| `loading` | `loading.mjs` | Loading: visible real stages, desktop and phone layout, animation and reduced-motion mode |
-| `title-intro-phone` | `title-intro-phone.mjs` | The same on a phone: a tap on the entry starts the film, a tap skips it, nothing changed |
-| `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
-| `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |
 | `jump` | `jump.mjs` | The charged jump through the real keyboard, on foot and on skis: holding Space never jumps (2 s, key repeat), letting go jumps once at the cap; a blur or Help opened while held drops it. Unit checks for the rest (tap level, hold lengths, the cap, mode changes): `node tests/jump-unit.mjs` |
-| `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
-| `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
-| `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride), a bonnet slide, a snowy pitched roof drunk |
-| `roofstairs` | `roofstairs.mjs` | (roofstairs) Up a stair tower with W onto its roof (another player sees you up there), up the hotel's wall ladder with Space (the other player sees you climb it), up a cabin's ladder onto its roof walkway and back down it. |
-| `bus-torch` | `bus-torch.mjs` | (join) Torchlight descent: A takes a torch at the top, B sees it lit, a fall puts it out. |
 | `social` | `social.mjs` | (social) NPC invite forced yes / no, the companion follows and leaves, Hold E opens the NPC choice wheel (Esc closes it), a drink given to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored €10 offer lapses with nothing moved; bribing the poliisi: refused (fine numbers) and serious offence (arrest) |
-| `meetup` | `meetup.mjs` | Meet-up, two players: B invites A and A says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A, still not after reloading, and B's ping puts no taxi / beam line on A's screen; A invites B, B accepts (U), the prompt line offers taxi and beam, the first B only asks and the second B beams next to A for €60 and A sees it; A's "meet me here" ping gives B a taxi / beam line, at a parked car the B key stays the car's (no beam, nothing paid), and U books the taxi; a taxi booked from the phone's Together row follows A when A moves; A leaves the room and B's taxi drives off with nothing paid. Unit checks for the taxi's moving drop and refund: `node tests/meetup-unit.mjs` |
 | `voice` | `voice.mjs` | (voice) proximity voice chat, privacy: (voice2) everyone listens by default with no microphone and no dialog, the first T press asks for the mic, no signalling or credentials while far apart, offer / answer when close, every SDP on the wire relay-only (no host / srflx / mDNS, raddr blanked), every RTCPeerConnection relay-only, push-to-talk lights the mic chip and B hears A and sees the speaking mark over A's name tag, a muted player gets no connection / audio element, voice off stops the mic (track "ended") and the server refuses signalling. Needs a TURN relay: with no `VOICE_DEV_TURN` on the dev worker the server answers "unavailable" and the test SKIPs after checking that, and after checking the speaking mark with a simulated received level (a click does not show it, a short pause does not flicker it, it goes when the voice stops, it is at least 5 % of the window height). Unit checks without a browser: `node tests/voice-unit.mjs`, `node tests/voicespeak-unit.mjs` |
-| `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
-| `feedcomments` | `feedcomments.mjs` | Frostagram comments, two players: A posts a snap; B opens its comment thread (empty), writes a comment with the keyboard (the phone stays open, nobody moves), the post counts 1; A, away from the phone, gets a "commented on your photo" banner, reads the comment and deletes it as the post's author (count back to 0). Unit checks: `node tests/feedcomments-unit.mjs` |
-| `feedtags` | `feedtags.mjs` | Frostagram tags and post banners, three players: a muted author rings nothing, your own post nothing, a line waits while the phone is open; tagging a room-mate (Tab from the caption, then a number key), the tagged player's line names the author and goes before (and drops) the plain line, the others get the plain line, O opens the post with its tag; a second post at once is quiet; a row inserted without naming the tag column (the debug fill) loads. The migration of a database from before tags: `node tests/feedtags-unit.mjs`. Needs the worker started with `--var FEED_DEBUG:1` (three players posting from one address), else SKIP. Unit checks: `node tests/feedtags-unit.mjs` |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
-| `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
-| `pvp` | `pvp.mjs` | Player hits player: hit lands, the swing seen by the other client |
 | `reconnect` | `reconnect.mjs` | Two players: a dropped connection resumes the same player with no leave or arrival seen, chat missed meanwhile arrives once, a player who never returns leaves after the 30 s grace, a closed page leaves at once |
+| `spots` | `spots.mjs` | A lift is boarded from its entrance zone in front of the bottom station, not from anywhere near it |
+| `ghost` | `ghost.mjs` | Skiing a long piste top to bottom saves the run; the next run races its ghost and only a faster run replaces it |
+| `race` | `race.mjs` | Two players: one hosts a race at the top of a piste, the other joins, both ski down and see the same standings; a snowmobile race |
+| `shop` | `shop.mjs` | The rental counter's gear shelf: a bought piece costs its price and is worn at once, the season pass gives a lift pass, a reload keeps both |
+| `cloudsave` | `cloudsave.mjs` | A character backed up under the recovery code is restored in a fresh browser with its money; conflicts keep both; the server refuses bad writes |
+| `game-menu` | `game-menu.mjs` | Esc opens and closes the game menu, its entries open the map and the controls card |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
 | `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
-| `drops` | `drops.mjs` | Two players: A drops a rifle and a beer from the equipment wheel (hold I, arrows, G), B picks both up with E (the rifle keeps its rounds, the beer its sips) and A sees them gone; both press E on a dropped shovel at once and the room gives it to exactly one |
 | `knock` | `knock.mjs` | (knock) Knocking props over on foot and building snowmen, two players: G (shove) tips a bin and the other player sees it go over, F (jab) beheads a village snowman and V (kick) flattens it, a standing shove doesn't move a bench but one with a run-up does, three Hold E on open snow build a snowman the other player sees, it is solid, a kick flattens it on both screens |
-| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
-| `radio` | `radio.mjs` | (radio) Radio Poronkusema for two clients: the same item / song / bar in one car and in a radio venue, K toggles, a crash cuts it, walking away stops it |
-| `wxseason` | `weather-season.mjs` | (wx) (season) Two clients agree on the weather event and the season period: live, fast-forwarded into the next blizzard, and a ?date= override |
-| `maps` | `maps.mjs` | The reworked minimap and big map, offline: M opens the big map centred on you, a mouse drag pans, the wheel zooms about the cursor, − / = and the − button zoom, arrow keys pan, the centre button and C come back to you, a click on a place opens its card and Set waypoint makes it the target; after M closes it, the minimap points at the target from its rim in the right direction with the distance, and steps aside while the phone is open. A hotspot's card offers Teleport, which puts you there; straight after it says it is recharging, and on a lift it says why not. At 22:00 both maps go dark (never under the open big map) and pale again by day. Then on a phone (iPhone 13 landscape): Menu → Map, a one-finger drag pans, a pinch zooms, the − and centre buttons, × closes; a small minimap beside the clock, clear of the touch buttons and the money plate, opens the big map when tapped and steps aside for the phone and a wheel. Unit checks: `node tests/maps-unit.mjs` |
 
 ## Local-only
 

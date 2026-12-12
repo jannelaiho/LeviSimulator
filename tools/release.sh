@@ -89,7 +89,7 @@ if [ "$last_line" = "FULL" ]; then
     echo "release: test:affected returned FULL; choose tests covering the changed files and rerun with --e2e-selection <regex>" >&2
     exit 1
   fi
-  selection="$e2e_selection|sanity|ios|touch|feed|social"
+  selection="$e2e_selection|sanity|ios|touch|social|reconnect"
 elif [ -n "$e2e_selection" ]; then
   echo "release: --e2e-selection is only valid when test:affected returns FULL" >&2
   exit 2

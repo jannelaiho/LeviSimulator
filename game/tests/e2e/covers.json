@@ -1,9 +1,9 @@
 {
-  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. `netSmoke.tests` (feed and social, two browsers, ~4 of the ~7 minutes of the smoke set) run only when a changed file is under `netSmoke.covers`; the rest of the smoke set runs for any code change. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a job added to run.sh, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many). A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
+  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. `netSmoke.tests` (social and reconnect, two players each) run only when a changed file is under `netSmoke.covers`; the rest of the smoke set runs for any code change. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. `cap` limits the tests beyond the smoke set: the named ones (a shared file's list, a flag, a job added to run.sh, a changed test script or helper) always run, and the tests matched only by a changed file fill what is left, best first (a file that maps to few tests lifts each more than a hub file that maps to many). A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
   "cap": 6,
   "smoke": ["sanity", "ios", "touch"],
   "netSmoke": {
-    "tests": ["feed", "social"],
+    "tests": ["social", "reconnect"],
     "covers": ["game/src/net/", "game/src/social/", "game/worker/", "game/src/player/frostafeed.ts", "game/src/npc/talk.ts"]
   },
   "full": [
@@ -29,12 +29,12 @@
   "shared": {
     "game/src/main.ts": ["flow"],
     "game/src/boot/": ["flow"],
-    "game/src/net/index.ts": ["pvp", "sledhill-mp"],
-    "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
+    "game/src/net/index.ts": [],
+    "game/src/net/protocol.ts": [],
     "game/src/sim/types.ts": [],
-    "game/src/world/index.ts": ["roofstairs"],
-    "game/src/ui/screens.ts": ["loading"],
-    "game/worker/room.ts": ["pvp", "sledhill-mp", "reconnect"],
+    "game/src/world/index.ts": [],
+    "game/src/ui/screens.ts": ["flow"],
+    "game/worker/room.ts": ["race"],
     "game/worker/index.ts": [],
     "game/src/flags.ts": [],
     "game/src/types.ts": [],
@@ -61,54 +61,12 @@
   ],
   "flags": {
     "races": ["race"],
-    "npc_share": ["npcshare"],
-    "traffic_share": ["trafficshare"],
-    "cabins": ["cabins", "cabinsphone"],
-    "odd_jobs": ["jobs"],
-    "cabin_guests": ["cabinguests", "cabins"]
+    "odd_jobs": ["jobs"]
   },
   "tests": {
-    "loading": {
-      "script": "loading.mjs",
-      "covers": ["game/src/ui/style.css"]
-    },
-    "fight-guide": {
-      "script": "fight-guide.mjs",
-      "covers": ["game/src/controlHints/", "game/src/player/brawl.ts"]
-    },
-    "control-hints": {
-      "script": "control-hints.mjs",
-      "covers": [
-        "game/src/controlHints/",
-        "game/src/tours/index.ts",
-        "game/src/tours/tours.feature.ts",
-        "game/src/npc/equipment.ts",
-        "game/src/npc/anim.ts",
-        "game/src/npc/rig.ts",
-        "game/src/player/avatar.ts",
-        "game/src/player/yardSale.ts",
-        "game/src/player/skiStash.ts"
-      ]
-    },
-    "sledhill-run": {
-      "script": "sledhill-run.mjs",
-      "covers": ["game/src/sledhill/"]
-    },
-    "sledhill-tube": {
-      "script": "sledhill-tube.mjs",
-      "covers": ["game/src/sledhill/"]
-    },
     "sledhill-kids": {
       "script": "sledhill-kids.mjs",
       "covers": ["game/src/sledhill/", "game/src/npc/skiers.ts", "game/src/npc/vehicles.ts"]
-    },
-    "sledhill-flow": {
-      "script": "sledhill-flow.mjs",
-      "covers": ["game/src/sledhill/npc.ts", "game/src/sledhill/physics.ts", "game/src/sledhill/site.ts"]
-    },
-    "sledhill-mp": {
-      "script": "sledhill-mp.mjs",
-      "covers": ["game/src/sledhill/wire.ts", "game/src/sledhill/proto.ts", "game/src/net/remotes.ts"]
     },
     "sit": {
       "script": "sit.mjs",
@@ -129,18 +87,6 @@
         "game/src/world/openYards/"
       ]
     },
-    "ride-smart": {
-      "script": "ride-smart.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
-    },
-    "ride-herds": {
-      "script": "ride-herds.mjs",
-      "covers": ["game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts", "game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts"]
-    },
-    "ridetch": {
-      "script": "ride-touch.mjs",
-      "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"]
-    },
     "cloudsave": {
       "script": "cloudsave.mjs",
       "covers": [
@@ -152,10 +98,6 @@
         "game/src/scores/store.ts"
       ]
     },
-    "today": {
-      "script": "today.mjs",
-      "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/guide/guide.feature.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
-    },
     "game-menu": {
       "script": "game-menu.mjs",
       "covers": ["game/src/menu/", "game/src/ui/audioSettings.ts"]
@@ -164,33 +106,9 @@
       "script": "ghost.mjs",
       "covers": ["game/src/ghost/"]
     },
-    "ghost-rivals": {
-      "script": "ghost-rivals.mjs",
-      "covers": ["game/src/ghost/", "game/src/scores/app.ts", "game/worker/scores.ts"]
-    },
-    "trafficshare": {
-      "script": "trafficshare.mjs",
-      "covers": ["game/src/trafficshare/", "game/src/npc/trafficFleet.ts", "game/src/npc/vehicles.ts"]
-    },
-    "npcshare": {
-      "script": "npcshare.mjs",
-      "covers": ["game/src/npcshare/", "game/src/npc/moose.ts", "game/src/npc/police.ts"]
-    },
     "race": {
       "script": "race.mjs",
       "covers": ["game/src/race/", "game/src/ghost/model.ts", "game/src/ghost/ghost.feature.ts"]
-    },
-    "arrival": {
-      "script": "arrival.mjs",
-      "covers": ["game/src/arrival/", "game/src/today/", "game/src/guide/catalogue.ts"]
-    },
-    "recap": {
-      "script": "recap.mjs",
-      "covers": ["game/src/recap/", "game/src/ui/audioSettings.ts"]
-    },
-    "bus-torch": {
-      "script": "bus-torch.mjs",
-      "covers": ["game/src/events/join.ts", "game/src/events/joinView.ts", "game/src/scores/", "game/worker/scores.ts"]
     },
     "social": {
       "script": "social.mjs",
@@ -205,113 +123,13 @@
         "game/src/ui/choiceLayout.ts"
       ]
     },
-    "meetup": {
-      "script": "meetup.mjs",
-      "covers": [
-        "game/src/social/meetup.ts",
-        "game/src/social/meetup.feature.ts",
-        "game/src/sim/vehicle.ts",
-        "game/src/player/phone.ts",
-        "game/src/voice/mutes.ts",
-        "game/src/player/phoneTaxi.ts"
-      ]
-    },
     "reconnect": {
       "script": "reconnect.mjs",
       "covers": ["game/src/net/resume.ts", "game/src/net/client.ts"]
     },
-    "vehicle-visibility": {
-      "script": "vehicle-visibility.mjs",
-      "covers": ["game/src/drive/parkedSync.ts", "game/src/drive/index.ts", "game/src/net/", "game/worker/room.ts"]
-    },
-    "radio": {
-      "script": "radio.mjs",
-      "covers": ["game/src/radio/", "game/src/audio/"]
-    },
-    "climb": {
-      "script": "climb.mjs",
-      "covers": [
-        "game/src/player/climb.ts",
-        "game/src/player/climb.feature.ts",
-        "game/src/player/climbPose.ts",
-        "game/src/sim/climb.ts",
-        "game/src/sim/climbShape.ts"
-      ]
-    },
-    "climb2-hop": {
-      "script": "climb2-hop.mjs",
-      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/sim/climbShape.ts", "game/src/world/seats.ts"]
-    },
-    "climb2-car": {
-      "script": "climb2-car.mjs",
-      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/drive/", "game/src/world/roads.ts", "game/src/world/roadDeck.ts"]
-    },
-    "climb2-top": {
-      "script": "climb2-top.mjs",
-      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/world/roofs.ts"]
-    },
-    "roofstairs": {
-      "script": "roofstairs.mjs",
-      "covers": [
-        "game/src/roofstairs/",
-        "game/src/player/climb.ts",
-        "game/src/player/climbPose.ts",
-        "game/src/sim/climb.ts",
-        "game/src/sim/climbShape.ts",
-        "game/src/world/index.ts",
-        "game/src/world/town.ts",
-        "game/src/world/roofs.ts",
-        "game/src/npc/walls.ts"
-      ]
-    },
     "knock": {
       "script": "knock.mjs",
       "covers": ["game/src/props/", "game/src/snowman/", "game/src/player/actions.ts", "game/src/world/mesh.ts"]
-    },
-    "clock": {
-      "script": "clock.mjs",
-      "covers": ["game/src/net/worldClock.ts", "game/src/sim/stats.ts", "game/src/sim/vehicle.ts"]
-    },
-    "clock2": {
-      "script": "clock-happenings.mjs",
-      "covers": ["game/src/events/", "game/src/weather/", "game/src/net/worldClock.ts"]
-    },
-    "police": {
-      "script": "police.mjs",
-      "covers": [
-        "game/src/npc/police.ts",
-        "game/src/player/police.ts",
-        "game/src/sim/wanted.ts",
-        "game/src/sim/policeIntel.ts",
-        "game/src/sim/brawl.ts",
-        "game/src/player/brawl.ts"
-      ]
-    },
-    "pvp": {
-      "script": "pvp.mjs",
-      "covers": [
-        "game/src/combat/",
-        "game/src/sim/brawl.ts",
-        "game/src/player/brawl.ts",
-        "game/src/npc/fight.ts",
-        "game/src/drive/impacts.ts",
-        "game/src/net/remotes.ts"
-      ]
-    },
-    "hunt": {
-      "script": "hunt.mjs",
-      "covers": [
-        "game/src/player/hunting.ts",
-        "game/src/player/hunting.feature.ts",
-        "game/src/player/guns.ts",
-        "game/src/sim/guns.ts",
-        "game/src/npc/moose.ts",
-        "game/src/npc/bear.ts",
-        "game/src/npc/forestLife.ts",
-        "game/src/player/bearGlue.ts",
-        "game/src/player/mooseGlue.ts",
-        "game/src/player/forestGlue.ts"
-      ]
     },
     "jump": {
       "script": "jump.mjs",
@@ -334,10 +152,6 @@
         "tools/e2e-runner-lock.sh",
         "tools/ensure-game-deps.sh"
       ]
-    },
-    "settings": {
-      "script": "settings.mjs",
-      "covers": ["game/src/ui/audioSettings.ts", "game/src/ui/prefs.ts", "game/src/ui/theme.ts", "game/src/ui/style.css"]
     },
     "touch": {
       "script": "touch.mjs",
@@ -368,88 +182,9 @@
         "game/src/world/roadDeck.ts"
       ]
     },
-    "title-intro-phone": {
-      "script": "title-intro-phone.mjs",
-      "covers": ["game/src/intro/", "game/src/profiles/"]
-    },
-    "conga": {
-      "script": "conga.mjs",
-      "covers": ["game/src/player/conga.ts", "game/src/player/conga.feature.ts", "game/src/sim/conga.ts"]
-    },
-    "music": {
-      "script": "conga-music.mjs",
-      "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts", "game/src/player/conga.feature.ts"]
-    },
-    "wxseason": {
-      "script": "weather-season.mjs",
-      "covers": [
-        "game/src/weather/",
-        "game/src/season/",
-        "game/src/hands/cue.ts",
-        "game/src/hands/local.ts",
-        "game/src/hands/pose.ts",
-        "game/src/hands/proto.ts",
-        "game/src/hands/timing.ts",
-        "game/src/world/streets.ts",
-        "game/src/world/streetWear.ts"
-      ]
-    },
     "voice": {
       "script": "voice.mjs",
       "covers": ["game/src/voice/", "game/worker/voice.ts"]
-    },
-    "videocall": {
-      "script": "videocall.mjs",
-      "covers": ["game/src/voice/calls.ts", "game/src/voice/video.ts", "game/src/voice/selfie.ts", "game/src/voice/voice.feature.ts"]
-    },
-    "feed": {
-      "script": "feed.mjs",
-      "covers": [
-        "game/src/player/frostafeed.ts",
-        "game/src/net/feedProto.ts",
-        "game/worker/feed.ts",
-        "game/worker/feedDb.ts",
-        "game/worker/feedLimits.ts",
-        "game/src/player/phone.ts"
-      ]
-    },
-    "yeti": {
-      "script": "yeti.mjs",
-      "covers": ["game/src/yeti/", "game/src/player/frostafeed.ts", "game/src/player/phone.ts"]
-    },
-    "feedcomments": {
-      "script": "feedcomments.mjs",
-      "covers": [
-        "game/src/player/frostafeed.ts",
-        "game/src/net/feedProto.ts",
-        "game/src/ui/notif.ts",
-        "game/src/ui/notifier.feature.ts",
-        "game/worker/feed.ts",
-        "game/worker/feedDb.ts",
-        "game/worker/feedLimits.ts"
-      ]
-    },
-    "feedtags": {
-      "script": "feedtags.mjs",
-      "covers": [
-        "game/src/feedtags/",
-        "game/src/player/frostafeed.ts",
-        "game/src/ui/notif.ts",
-        "game/src/ui/notifier.feature.ts",
-        "game/src/ui/notifQueue.ts",
-        "game/worker/feed.ts",
-        "game/worker/feedDb.ts",
-        "game/worker/feedLimits.ts",
-        "game/src/player/phone.ts"
-      ]
-    },
-    "daily": {
-      "script": "daily.mjs",
-      "covers": ["game/src/daily/", "game/src/achievements/", "game/src/player/phone.ts"]
-    },
-    "herd": {
-      "script": "herd-road.mjs",
-      "covers": ["game/src/events/"]
     },
     "spots": {
       "script": "spots.mjs",
@@ -467,30 +202,6 @@
         "game/src/minigames/iceFishing.ts"
       ]
     },
-    "skirob": {
-      "script": "skirob.mjs",
-      "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts", "game/src/player/actions.ts"]
-    },
-    "encounters": {
-      "script": "encounters.mjs",
-      "covers": ["game/src/encounters/"]
-    },
-    "dream": {
-      "script": "dream.mjs",
-      "covers": ["game/src/dream/", "game/src/sim/dream.ts", "game/src/sim/stats.ts", "game/src/player/effects.ts"]
-    },
-    "cabins": {
-      "script": "cabins.mjs",
-      "covers": ["game/src/cabins/", "game/src/recap/"]
-    },
-    "cabinguests": {
-      "script": "cabinguests.mjs",
-      "covers": ["game/src/cabins/"]
-    },
-    "cabinsphone": {
-      "script": "cabinsphone.mjs",
-      "covers": ["game/src/cabins/phone.feature.ts", "game/src/cabins/phoneApp.ts", "game/src/cabins/phoneModel.ts", "game/src/player/phone.ts"]
-    },
     "jobs": {
       "script": "jobs.mjs",
       "covers": ["game/src/jobs/", "game/src/events/index.ts"]
@@ -498,55 +209,6 @@
     "shop": {
       "script": "shop.mjs",
       "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts"]
-    },
-    "legend": {
-      "script": "legend.mjs",
-      "covers": ["game/src/legend/", "game/src/cutscene/"]
-    },
-    "legend-arcs": {
-      "script": "legend-arcs.mjs",
-      "covers": ["game/src/legend/finales-more.ts", "game/src/legend/steps.ts"]
-    },
-    "legend-scenes": {
-      "script": "legend-scenes.mjs",
-      "covers": ["game/src/cutscene/scenes-more.ts"]
-    },
-    "drops": {
-      "script": "drops.mjs",
-      "covers": [
-        "game/src/drops/",
-        "game/src/player/wheels.ts",
-        "game/src/player/tabWheel.ts",
-        "game/src/player/wheelParts.ts",
-        "game/src/ui/radialWheel.ts",
-        "game/src/ui/touch.ts"
-      ]
-    },
-    "typing": {
-      "script": "typing.mjs",
-      "covers": ["game/src/ui/typing.ts", "game/src/player/controls.ts", "game/src/player/phone.ts", "game/src/voice/calls.ts"]
-    },
-    "marks": {
-      "script": "marks.mjs",
-      "covers": ["game/src/marks/", "game/src/quests/index.ts", "game/src/player/reach.ts", "game/src/world/spots.ts"]
-    },
-    "webcams": {
-      "script": "webcams.mjs",
-      "covers": [
-        "game/src/webcams/",
-        "game/src/net/client.ts",
-        "game/src/features/host.ts",
-        "game/src/profiles/index.ts",
-        "game/worker/camLink.ts",
-        "game/worker/index.ts",
-        "game/wrangler.jsonc",
-        "game/public/webcams/",
-        "game/tools/webcam-stills.mjs"
-      ]
-    },
-    "maps": {
-      "script": "maps.mjs",
-      "covers": ["game/src/maps/", "game/src/sim/hop.ts", "game/src/sim/hopSpots.ts", "game/src/ui/style.css"]
     }
   }
 }

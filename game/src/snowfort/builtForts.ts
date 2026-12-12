@@ -19,7 +19,6 @@ import { registerAction } from "../player/actions";
 import { setThinSolids } from "../world/thinSolids";
 import { InstBatch } from "../events/props";
 import { fortBlockGeo, fortChunkGeo, fortSnowMat } from "../snowball/forts";
-import { toast } from "../sim/state";
 import { audio } from "../audio";
 import { currentVehicle } from "../sim/vehicle";
 import type { KnockNet } from "../props/knockNet";
@@ -168,14 +167,12 @@ export class BuiltForts {
       const old = this.mine();
       for (let i = 0; i <= old.length - MAX_MINE; i++) old[i].melt = true;
       f = this.add(0, this.nextFid++, p.x - Math.sin(p.yaw) * FIRST_AHEAD, p.z - Math.cos(p.yaw) * FIRST_AHEAD, Math.round(p.yaw * 1000) / 1000, 0, 0);
-      toast(s, "A fort block. Scoop more snow and press E by the wall to build it up.", "info");
     }
     f.n++;
     this.stats.placed++;
     this.o.commands.push({ type: "crime", cmd: { a: "pack" } });
     slotPose(f.x, f.z, f.yaw, f.n - 1, _pose);
     audio.play("thump", { x: _pose[0], y: p.y + 0.3, z: _pose[1] }, { gain: 0.4, pitch: 0.9 });
-    if (f.n === FORT_SLOTS) toast(s, "The fort is done. Now you need someone to throw snowballs at.", "good");
     this.announce(f);
     this.dirty = true;
     return true;

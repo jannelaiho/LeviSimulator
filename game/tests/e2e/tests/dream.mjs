@@ -43,10 +43,10 @@ try {
 
   // walking works in the dream: hold W for a moment
   await P.keyboard.down("KeyW");
-  await P.waitForTimeout(1200);
+  // wait for the movement rather than a fixed hold: a loaded software-WebGL box runs few frames per second
+  const walked = await until(P, (from) => Math.hypot(window.__levi.state.player.x - from.x, window.__levi.state.player.z - from.z) > 1, inDream.p, 15000);
   await P.keyboard.up("KeyW");
-  const walked = await look();
-  check(Math.hypot(walked.p.x - inDream.p.x, walked.p.z - inDream.p.z) > 1, "the player walks in the dream");
+  check(!!walked, "the player walks in the dream");
 
   // reaching the light wakes them on that doorstep with the wallet intact
   await P.evaluate(() => {

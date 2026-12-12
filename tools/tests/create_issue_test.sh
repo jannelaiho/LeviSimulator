@@ -8,6 +8,9 @@ trap 'rm -rf "$tmp"' EXIT
 cat >"$tmp/gh" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_CALLS"
+# set_priority.sh pipes its JSON in; a mock that exits first makes that printf die of SIGPIPE under pipefail,
+# which only happens when the machine is loaded enough for the mock to win the race.
+case "$*" in *"--input -"*) cat >/dev/null ;; esac
 case "$1 $2" in
   "api user")
     printf '%s\n' tester

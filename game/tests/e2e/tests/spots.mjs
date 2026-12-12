@@ -43,7 +43,8 @@ try {
     atGate = "";
   for (const st of lift.stands) {
     await tp(st.x, st.z, st.yaw);
-    await A.waitForTimeout(800);
+    // the prompt refreshes a few frames after arriving, which takes longer under load
+    await until(A, () => /Ride/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
     if (await liftOffered()) offered++;
     const pr = await prompt();
     if (!atGate && /Ride/.test(pr)) atGate = pr;

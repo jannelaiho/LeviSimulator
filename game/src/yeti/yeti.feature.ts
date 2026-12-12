@@ -375,9 +375,7 @@ export default defineFeature("yeti", {
         notify({
           app: "maps",
           key: "yeti.rumour",
-          text: at
-            ? `Something mystical is going on near ${at}`
-            : "Something mystical is going on up on the fell",
+          text: at ? `Something mystical is going on near ${at}` : "Something mystical is going on up on the fell",
         });
       },
     });

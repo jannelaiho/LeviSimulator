@@ -27,8 +27,10 @@ npm run test:affected -- <last tag>  # a release candidate: gh release view --js
 It lists each test with the files that chose it and ends with `ONLY="…"` (the affected tests plus the smoke
 set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
 
-- **A pull request (T1):** run `npm run test:pr` once. It runs T0 and the affected E2E tests plus smoke while
-  review is in progress. Code changes after this run invalidate T1; a base-only rebase does not.
+- **A pull request (T1):** run `npm run test:pr` once, after the independent review is clean, on the head you
+  will merge. It runs T0 and the affected E2E tests plus smoke. Until then run only the affected test(s) with
+  `tools/run-e2e.sh --tests '<regex>'`. Code changes after this run invalidate T1; a base-only rebase does not.
+  Tests press the real keys and controls; they do not call feature code directly.
 - **A blocking-review fix:** run `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only tests mapped to
   files changed since that review, without smoke. If selection is `NONE`, no browser run is needed.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
@@ -85,6 +87,7 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
   and `; known: <name>(#<issue>)` when a test failed only in checks listed in `tests/e2e/known-failures.txt`.
   Per-test logs are in `tests/e2e/out/<test>.log` (a flaky test's first run in `<test>.try1.log`), screenshots in
   `tests/e2e/out/shots/`.
+- With the owner's go-ahead the run can happen on their Mac through Remote Control (GPU, 2 workers, no memory crashes); optional.
 - On macOS the browsers render on the GPU. Elsewhere they render in software, several times slower: raise
   `E2E_SLOW` rather than editing timeouts.
 - In a cloud agent container (software WebGL, about 4 cores) run `npm run test:pr` with `E2E_WORKERS=1

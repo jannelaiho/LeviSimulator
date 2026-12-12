@@ -41,10 +41,9 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
    to pass? Do the tests the summary lists exist, and would they fail without the change?
-4. **Read, do not rerun.** Review runs in parallel with the PR's local T0/T1 result. Do not rerun tests. Verify
+4. **Read, do not rerun.** Review comes before the PR's full T0/T1 run, so the run may not exist yet: do not wait for it or rerun tests. If a run is recorded, verify
    that a full-PR `npm run test:pr` ran the `test:affected` selection plus smoke, or that a review follow-up
-   used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing or stale evidence is a
-   finding.
+   used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing evidence is not a finding before the review is clean; stale evidence on a PR marked ready is. Also check that new tests press the real input (keys, touch, prompt) and do not call feature code directly.
 5. **The summary.** Is "Not verified" honest and complete given what you now know? Are screenshots present
    for visible changes? Do the release-note lines match what the change does?
 

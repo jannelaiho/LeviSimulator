@@ -102,7 +102,7 @@ coordinates, ground height, controls, debug handles, how features register) and
    and `git config user.email <id>+<login>@users.noreply.github.com` yourself.
 5. **The pull request carries its issue and evidence** (see below). Open it, push to it and change its title or
    body only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs. Open it as a draft while the work is in
-   progress, and mark it ready for review once T1 has passed and the review has no blocking findings. Then
+   progress, and mark it ready for review once the review has no blocking findings and T1 has passed on the final head. Then
    merge it by squash (see the `integrate` skill) without waiting for another go-ahead: add the
    `ready to merge` label, and the "Merge when ready" workflow checks the review and the ticked `npm run test:pr`
    box and squash-merges it into `main`: one commit per pull request, titled with the pull request title plus ` (#N)`, no body
@@ -139,9 +139,14 @@ coordinates, ground height, controls, debug handles, how features register) and
   step aside when a menu or the phone is open.
 - **Low graphics is a real tier.** Say what a visual change costs there (triangles, draw calls, texture memory).
 
-## Checks before you open a pull request
+## Checks before a pull request merges
 
-Run `npm run test:pr` from `game/` before opening a pull request. It takes about 10 minutes. Run it in the
+While iterating, run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`), not the full
+`test:pr`. Open the pull request as a draft, get the independent review, and run `npm run test:pr` from `game/`
+**once, after the review is clean**, on the head you mean to merge. A review that changes code makes the run
+stale, which is why the run waits. The merge gate still needs the ticked box on the final head. Tests must press
+the real keys or touch controls the player uses (through the prompt), never call feature code directly. The run
+takes about 10 minutes. Run it in the
 **foreground** (`npm run test:pr > /tmp/test-pr.log 2>&1` with the longest shell timeout, 600000 ms in a cloud session)
 and do not end your turn, or reply, until it ends with a `test:pr: PASSED` line or a failure: a run left going when
 the turn ends is stopped with the session and lost. If the shell times out first, block on the log in the foreground
@@ -153,7 +158,7 @@ the game unit tests check untouched, T0 skips the game type-checks, build and un
 
 The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md):
 
-- Each stage runs its tier once; a pull request has one E2E gate (T1), run in parallel with independent review.
+- Each stage runs its tier once; a pull request has one E2E gate (T1), run after the independent review is clean.
   A code change after that run invalidates T1; a base-only rebase keeps it. Rebase onto latest `main` before running it.
 - The smoke set is `sanity|ios|touch`; `feed|social` (two browsers, ~4 minutes) join it only when a changed file is listed under `netSmoke.covers` in `game/tests/e2e/covers.json` (net, social, worker code) or the selection is FULL. The full suite (T3) runs only when the owner asks.
 - **Passed on retry:** the runner reruns each test that failed in the pool once more, alone. If it passes alone, the

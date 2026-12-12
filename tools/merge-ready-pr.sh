@@ -110,7 +110,7 @@ if [ "$docs_only" = true ]; then
 fi
 
 printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
-  fail "tick the \`npm run test:pr\` box in the pull request once it has passed on the head"
+  fail "tick the \`npm run test:pr\` box in the pull request once the review is clean and the full run has passed on the head"
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
 # ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \

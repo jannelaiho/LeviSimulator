@@ -75,9 +75,9 @@ secret: a classic token with the `project` scope, and while the repository is pr
 2. Run the game locally (see the [README](README.md#running-locally)).
 3. Keep the change focused: one fix or feature per pull request.
 4. Follow the [coding conventions](CONVENTIONS.md).
-5. Before opening the pull request, run `npm run test:pr` from `game/`. It runs T0, the affected end-to-end
+5. After the independent review is clean, run `npm run test:pr` from `game/`. It runs T0, the affected end-to-end
    tests and the smoke set once for the pull request (a change outside the game runs only the checks it can
-   affect). Start it while independent review is in progress.
+   affect). Until then run only the tests your change affects (`tools/run-e2e.sh --tests REGEX`).
    The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
    in fresh worktrees; this requires network access.
 6. A code change after the passing run invalidates T1. For a blocking review fix, run

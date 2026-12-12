@@ -9,7 +9,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 | Tier | What | When |
 |---|---|---|
 | T0 | format, check, both type-checks, build, unit tests | every code change; a release runs the same checks locally on the release commit |
-| T1 | the affected e2e tests plus the smoke set | once per pull request, in parallel with independent review |
+| T1 | the affected e2e tests plus the smoke set | once per pull request, after the independent review is clean |
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
 | T3 | the full e2e suite | only when the owner asks for it |
 
@@ -29,14 +29,26 @@ Testing comes in four tiers. Each stage runs its tier once:
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room, and `reconnect` for the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
-- **A pull request has one E2E gate.** Run `npm run test:pr` from `game/` while independent review runs.
-  A code change after that run invalidates T1. A base-only rebase keeps it.
-- **A blocking review finding starts a short fix loop.** Fix and push, then run
+- **A pull request has one E2E gate, and it comes after the review.** While iterating, run only the affected
+  test(s) with `tools/run-e2e.sh --tests '<regex>'`. Open a draft, get the independent review, fix what it finds
+  (re-checking with just the affected tests), and run the full `npm run test:pr` from `game/` once, on the head
+  you intend to merge. Running it earlier wastes ten minutes whenever the review changes code. A code change
+  after that run invalidates T1. A base-only rebase keeps it.
+- **Tests drive the real input.** Press the keys, touch controls and prompt choices a player uses; do not call
+  feature functions or set state directly to get past the part being tested. A test that skips the input path
+  passes while the feature is unreachable in play.
+- **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control
+  session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
+  use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not
+  happen. It is never required; the cloud run counts the same.
+- **A blocking review finding starts a short fix loop.** Fix and push, re-check with the affected tests, and
+  have the delta reviewed; the full `test:pr` still runs once after that. Only when `test:pr` already ran on an
+  earlier head, run
   `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
   repeating smoke. The reviewer checks only the delta and its interaction
   with the earlier review.
-- **The pull request gates run in parallel:** local T0/T1 and independent review. Once they pass for the same
-  code, merge immediately. There is no merge-time or batch E2E stage.
+- **The pull request gates run in order:** independent review first, then local T0/T1 on the reviewed head. Once
+  both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
   harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
   `npm run test:affected` answers `FULL`, run the tests whose files changed plus the smoke set, and say in the

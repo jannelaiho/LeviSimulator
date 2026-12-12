@@ -23,6 +23,9 @@ export interface YetiBrain {
 export const NOTICE_M = 38;
 export const STAND_M = 13;
 export const STARTLE_M = 6;
+/** An engine is loud, so a vehicle startles it from further off, but a slow roll still counts as calm. */
+export const STARTLE_VEHICLE_M = 10;
+const CALM_SPEED_VEHICLE = 4;
 const WALK = 1.3;
 const APPROACH = 1.1;
 const LEAVE = 2.2;
@@ -55,7 +58,7 @@ function awayFrom(b: YetiBrain, px: number, pz: number, pick: () => number): voi
 }
 
 /** Advance one step. `pick` returns a random 0..1. Returns the story beat that just began, if any. */
-export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspeed: number, pick: () => number): YetiEvent | null {
+export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspeed: number, pick: () => number, vehicle = false): YetiEvent | null {
   const d = Math.hypot(px - b.x, pz - b.z);
   b.st += dt;
   b.v = 0;
@@ -65,7 +68,7 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
     go(b, b.tx, b.tz, b.state === "bolt" ? BOLT : LEAVE, dt);
     return null;
   }
-  if (b.state !== "wander" && (d < STARTLE_M || (pspeed > 6 && d < 20))) {
+  if (b.state !== "wander" && (d < (vehicle ? STARTLE_VEHICLE_M : STARTLE_M) || (!vehicle && pspeed > 6 && d < 20))) {
     b.state = "bolt";
     b.st = 0;
     awayFrom(b, px, pz, pick);
@@ -94,7 +97,7 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
       b.state = "wander";
       return null;
     }
-    b.calm = pspeed < CALM_SPEED && d <= STAND_M + 4 ? b.calm + dt : 0;
+    b.calm = pspeed < (vehicle ? CALM_SPEED_VEHICLE : CALM_SPEED) && d <= STAND_M + 4 ? b.calm + dt : 0;
     if (b.calm >= CALM_S) {
       b.state = "wave";
       b.st = 0;

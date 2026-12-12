@@ -493,6 +493,10 @@
         "game/src/player/phone.ts"
       ]
     },
+    "yeti": {
+      "script": "yeti.mjs",
+      "covers": ["game/src/yeti/", "game/src/player/frostafeed.ts", "game/src/player/phone.ts"]
+    },
     "feedcomments": {
       "script": "feedcomments.mjs",
       "covers": [

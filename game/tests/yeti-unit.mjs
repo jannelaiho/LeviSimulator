@@ -43,6 +43,28 @@ run(b, 0, 0, 0, 0.5);
 ev = run(b, 0, 0, 8, 1);
 ok(ev.includes("bolt"), "bolts when the player runs");
 
+// at the wheel: a slow roll is calm and gets a wave, a fast pass or an engine up close sends it off
+const runV = (b, px, pz, ps, secs) => {
+  const ev = [];
+  for (let t = 0; t < secs; t += 0.1) {
+    const e = R.stepYeti(b, 0.1, px, pz, ps, () => 0.5, true);
+    if (e) ev.push(e);
+  }
+  return ev;
+};
+b = mk(0, -30);
+ev = runV(b, 0, 0, 3, 40);
+ok(ev.includes("wave") && !ev.includes("bolt"), "waves at a vehicle idling or crawling: " + ev);
+b = mk(0, -30);
+b.z = -8;
+ev = runV(b, 0, 0, 15, 2);
+ok(ev.includes("bolt"), "an engine within 10 m sends it off");
+b = mk(0, -30);
+b.z = -14;
+b.state = "curious";
+ev = runV(b, 0, 0, 15, 1);
+ok(!ev.includes("bolt"), "a fast vehicle 14 m off does not bolt it by speed alone");
+
 b = mk(0, -200);
 ev = run(b, 0, 0, 0, 5);
 ok(b.state === "wander" && !ev.length, "ignores a player 200 m away");

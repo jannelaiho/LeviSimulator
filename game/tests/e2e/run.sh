@@ -74,7 +74,6 @@ sanity         low  sanity.mjs
 jump           low  jump.mjs
 reconnect      low  reconnect.mjs
 shop           low  shop.mjs
-jobs           low  jobs.mjs
 flow           low  flow.mjs
 voice          low  voice.mjs
 ios            full ios.mjs

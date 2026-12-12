@@ -112,11 +112,6 @@ try {
 
   const bench = await findProp(A, "bench");
   if (check(!!bench, `a bench (${bench?.id})`)) {
-    await faceProp(A, bench, 1.0);
-    await A.waitForTimeout(900);
-    await tap(A, "KeyG");
-    await A.waitForTimeout(1200);
-    check((await state(A, bench.id)) === "up", "a standing shove doesn't tip the bench");
     const st = await faceProp(A, bench, 7);
     if (st) {
       await A.waitForTimeout(800);

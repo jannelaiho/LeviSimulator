@@ -14,7 +14,4 @@
 #    entry whose check held, which is the sign it may be fixed.
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
-# Seen on main df47933 in a 4-core Linux cloud container (software WebGL), 2026-12-12.
-voice #827 software ^open mic: T unmutes it$
-voice #827 software ^speaking mark: shows on A.s name tag and holds through a 200 ms pause
 

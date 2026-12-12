@@ -324,11 +324,15 @@ export class Guide {
     body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
   }
 
-  private setWaypoint(e: GuideEntry, p: Pos): void {
+  setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
     this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
     this.o.target({ x: p.x, z: p.z, label: e.name, icon: e.icon });
     this.o.closePhone();
     this.o.toast(`${e.name}: marked on your map. Follow the arrow.`, "info");
+  }
+
+  isMarked(id: string): boolean {
+    return this.wp?.id === id;
   }
 
   clearWaypoint(): void {
@@ -337,7 +341,7 @@ export class Guide {
     this.draw();
   }
 
-  private taxi(e: GuideEntry, p: Pos): void {
+  taxi(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
     const s = this.o.getState();
     if (s.interior || driveOf(s).taxi || (s.player.mode !== "walk" && s.player.mode !== "ski")) return;
     this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: e.name, x: p.x, z: p.z } });

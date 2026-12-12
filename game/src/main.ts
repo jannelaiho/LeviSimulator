@@ -988,6 +988,7 @@ async function main(): Promise<void> {
             achv: a,
             tile: phone.achvApp,
           });
+          host.provide("daily", daily);
         })
         .catch((e) => console.warn("[daily] failed to load", e));
     })
@@ -1028,6 +1029,7 @@ async function main(): Promise<void> {
     },
     live: (k) => !!events.rules.active(state.time, k as never),
   });
+  host.provide("guide", guide);
   phone.guideApp = guide.phoneApp();
   map.guidePois = () => guide.mapPois();
   guideFirst = () => guide.firstHint(TOUCH);

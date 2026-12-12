@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
-import { FOUNDER_GEAR } from "../gift/gift";
+import { FIRE_PANTS, FOUNDER_GEAR } from "../gift/gift";
 
 /** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
@@ -153,7 +153,7 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   achv_hivis: { slot: "jacket", apply: (l) => ((l.jacket = 0xd8e030), (l.accent = 0x2b3a52), (l.jacketStyle = 4)) },
   // Founding Tester gift (src/gift): the skis' colour is the mark other players read
   gift_fire_skis: { slot: "gear", apply: (l) => (l.gear = FOUNDER_GEAR) },
-  gift_fire_overalls: { slot: "suit", apply: (l) => ((l.jacket = 0x1a1412), (l.pants = 0x1a1412), (l.accent = 0xe8321a), (l.jacketStyle = 2)) },
+  gift_fire_overalls: { slot: "suit", apply: (l) => ((l.jacket = 0x1a1412), (l.pants = FIRE_PANTS), (l.accent = 0xe8321a), (l.jacketStyle = 0)) },
   gift_fire_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0x1a1412)) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
@@ -210,7 +210,7 @@ export function toRigLook(l: CharLook): Look {
     bulk: l.build,
     accent: c(l.accent),
     hair: c(l.hair),
-    feat: featOf(l),
+    feat: featOf(l) | (l.pants === FIRE_PANTS ? FEAT.FLAMES : 0),
     mouth: FEAT.SMILE,
     stoop: 0,
     limb: 0.9 + (l.build - 0.95) * 0.9,
@@ -236,7 +236,7 @@ export function wireExtras(look: Look, w: WireLook): Look {
   if (w[5] >= 0 && w[5] < SKIN_TONES.length) look.skin = new THREE.Color(SKIN_TONES[w[5]]);
   if (w.length < 12) return look;
   look.hair = new THREE.Color(w[7]!);
-  look.feat = w[8]!;
+  look.feat = w[8]! | (w[1] === FIRE_PANTS ? FEAT.FLAMES : 0);
   look.scale = uq(w[9]!, 0.9, 1.1);
   look.bulk = uq(w[10]!, 0.95, 1.18);
   look.limb = 0.9 + (look.bulk - 0.95) * 0.9;

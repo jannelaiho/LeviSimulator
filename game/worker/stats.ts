@@ -251,6 +251,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
     lenLabels: LEN_LABELS,
     errors: await errTop(storage),
+    feedback: await fbList(storage),
   });
 }
 
@@ -293,8 +294,8 @@ let evTimer = false;
 let evRate = new Map<string, { t: number; n: number }>();
 
 /** the body as text, or null when it is larger than EV_BODY_MAX (read with a cap, never whole) */
-async function readCapped(req: Request): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > EV_BODY_MAX || !req.body) return null;
+async function readCapped(req: Request, max = EV_BODY_MAX): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max || !req.body) return null;
   const rd = req.body.getReader();
   const dec = new TextDecoder();
   let out = "";
@@ -303,7 +304,7 @@ async function readCapped(req: Request): Promise<string | null> {
     const { done, value } = await rd.read();
     if (done) return out + dec.decode();
     n += value.byteLength;
-    if (n > EV_BODY_MAX) {
+    if (n > max) {
       void rd.cancel().catch(() => {});
       return null;
     }
@@ -407,6 +408,106 @@ export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> 
     }
   }
   return [...all.values()].sort((x, y) => y.n - x.n).slice(0, ERR_TOP);
+}
+
+/**
+ * POST /api/feedback: the in-game feedback form, {"r": 1..5, "t": short text, "v": build id}. Anonymous: only the
+ * rating, the cleaned text and the build are kept, with the time; no address, name, id or room. Spam is bounded
+ * three ways: FB_PER_IP per client address per FB_WINDOW_MS (counted in memory only, never stored), FB_PER_HOUR in
+ * all per isolate, and the ledger keeps only the last FB_KEEP entries. Always answers 204 so the page sees no
+ * difference when stats are off.
+ */
+const FB_BODY_MAX = 2048;
+const FB_TEXT_MAX = 400;
+const FB_PER_IP = 3;
+const FB_WINDOW_MS = 10 * 60_000;
+const FB_PER_HOUR = 60;
+const FB_KEEP = 200;
+const FB_SHOW = 50;
+const F = "f:";
+let fbRate = new Map<string, { t: number; n: number }>();
+let fbHour = { t: 0, n: 0 };
+
+export interface Feedback {
+  t: number;
+  r: number;
+  x: string;
+  v: string;
+}
+
+/** a rating 1..5 and text with control characters and line runs removed, or null when it is not feedback */
+export function parseFeedback(body: unknown, now: number): Feedback | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as { r?: unknown; t?: unknown; v?: unknown };
+  const r = Math.round(Number(b.r));
+  if (!(r >= 1 && r <= 5)) return null;
+  const raw = typeof b.t === "string" ? b.t.replace(/\s+/g, " ") : "";
+  const x = [...raw]
+    .filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)
+    .join("")
+    .trim()
+    .slice(0, FB_TEXT_MAX);
+  const v = typeof b.v === "string" && /^[\w.-]{1,16}$/.test(b.v) ? b.v : "unknown";
+  return { t: now, r, x, v };
+}
+
+function fbOver(ip: string, now: number): boolean {
+  if (now - fbHour.t >= 3600_000) fbHour = { t: now, n: 0 };
+  if (fbHour.n >= FB_PER_HOUR) return true;
+  if (fbRate.size > 2000) fbRate = new Map();
+  const r = fbRate.get(ip);
+  // the isolate-wide count only grows for an address still under its own limit, so one address cannot use it all up
+  if (r && now - r.t < FB_WINDOW_MS && r.n >= FB_PER_IP) return true;
+  if (!r || now - r.t >= FB_WINDOW_MS) fbRate.set(ip, { t: now, n: 1 });
+  else r.n++;
+  fbHour.n++;
+  return false;
+}
+
+export async function statsFeedback(req: Request, env: StatsEnv, ctx: ExecutionContext): Promise<Response> {
+  const done = new Response(null, { status: 204 });
+  if (!env.STATS_KEY || req.method !== "POST") return done;
+  try {
+    const now = Date.now();
+    if (fbOver(req.headers.get("cf-connecting-ip") ?? "?", now)) return done;
+    const text = await readCapped(req, FB_BODY_MAX);
+    const fb = text === null ? null : parseFeedback(JSON.parse(text), now);
+    if (!fb) return done;
+    const ledger = env.ROOMS.get(env.ROOMS.idFromName(STATS_ROOM));
+    ctx.waitUntil(
+      ledger.fetch("https://stats/stats-fb", { method: "POST", body: JSON.stringify(fb) }).then(
+        (res) => void res.body?.cancel().catch(() => {}),
+        () => {},
+      ),
+    );
+  } catch {
+    /* feedback never matters to play */
+  }
+  return done;
+}
+
+let fbSeq = 0;
+
+export async function statsFbAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
+  let fb: Feedback;
+  try {
+    // the Worker already cleaned it; re-clean through the same rules in the stored shape
+    const b = (await req.json()) as Feedback;
+    const c = parseFeedback({ r: b.r, t: b.x, v: b.v }, Date.now());
+    if (!c) return new Response(null, { status: 400 });
+    fb = c;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  await storage.put(F + String(fb.t).padStart(14, "0") + String(fbSeq++ % 1000).padStart(3, "0"), fb);
+  const keys = [...(await storage.list({ prefix: F, limit: FB_KEEP + 50 })).keys()];
+  if (keys.length > FB_KEEP) await storage.delete(keys.slice(0, keys.length - FB_KEEP));
+  return new Response(null, { status: 204 });
+}
+
+/** the newest feedback first */
+export async function fbList(storage: DurableObjectStorage): Promise<Feedback[]> {
+  return [...(await storage.list<Feedback>({ prefix: F, reverse: true, limit: FB_SHOW })).values()];
 }
 
 const BASE_HEADERS: Record<string, string> = {

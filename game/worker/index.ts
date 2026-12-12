@@ -15,7 +15,7 @@ import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 export { Room } from "./room";
 export { Feed } from "./feed";
 export { Scores } from "./scores";
-import { statsRoute, statsEvent, type StatsEnv } from "./stats";
+import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
 import { camLink } from "./camLink";
 
 export default {
@@ -79,6 +79,11 @@ export default {
       const origin = req.headers.get("origin");
       if (origin && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response(null, { status: 204 });
       return statsEvent(req, env as StatsEnv, ctx);
+    }
+    if (url.pathname === "/api/feedback") {
+      const origin = req.headers.get("origin");
+      if (origin && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response(null, { status: 204 });
+      return statsFeedback(req, env as StatsEnv, ctx);
     }
     if (url.pathname === "/stats" || url.pathname === "/api/stats") {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);

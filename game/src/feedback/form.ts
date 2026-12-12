@@ -1,0 +1,47 @@
+/**
+ * The feedback form in the Profile sheet: a rating and a few words, sent anonymously to POST /api/feedback
+ * (worker/stats.ts). Nothing identifying is sent: no name, character, room or save.
+ */
+const MAX = 400;
+
+const build = (): string => /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";
+
+export function renderFeedback(root: HTMLElement): void {
+  root.innerHTML = `<div class="rw"><span class="n">Tell us what you think. Anonymous.</span><button data-fb-open>Feedback</button></div>`;
+  const open = root.querySelector<HTMLButtonElement>("[data-fb-open]")!;
+  open.onclick = () => {
+    let rating = 0;
+    root.innerHTML = `<div class="fb-form"><div class="fb-stars" role="radiogroup" aria-label="Rating">${[1, 2, 3, 4, 5]
+      .map((n) => `<button type="button" data-r="${n}" role="radio" aria-checked="false" aria-label="${n} of 5">☆</button>`)
+      .join(
+        "",
+      )}</div><textarea maxlength="${MAX}" rows="3" placeholder="What is fun, broken or missing? (optional)" spellcheck="true"></textarea><div class="rw"><span class="n fb-note"></span><button data-fb-send class="off">Send</button></div></div>`;
+    const stars = [...root.querySelectorAll<HTMLButtonElement>("[data-r]")];
+    const send = root.querySelector<HTMLButtonElement>("[data-fb-send]")!;
+    const text = root.querySelector<HTMLTextAreaElement>("textarea")!;
+    const note = root.querySelector<HTMLElement>(".fb-note")!;
+    for (const b of stars)
+      b.onclick = () => {
+        rating = Number(b.dataset.r);
+        for (const s of stars) {
+          const on = Number(s.dataset.r) <= rating;
+          s.textContent = on ? "★" : "☆";
+          s.setAttribute("aria-checked", String(Number(s.dataset.r) === rating));
+        }
+        send.classList.remove("off");
+      };
+    send.onclick = () => {
+      if (!rating) return void (note.textContent = "Pick a rating first.");
+      send.disabled = true;
+      fetch("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({ r: rating, t: text.value.slice(0, MAX), v: build() }),
+        headers: { "content-type": "text/plain" },
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        keepalive: true,
+      }).catch(() => {});
+      root.innerHTML = `<div class="rw"><span class="n">Thanks! Sent anonymously.</span></div>`;
+    };
+  };
+}

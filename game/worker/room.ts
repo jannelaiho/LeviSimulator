@@ -33,7 +33,7 @@ import {
   OP_REFUSED,
   validDrop,
 } from "../src/drops/proto";
-import { StatsPend, statsAdd, statsErrAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
+import { StatsPend, statsAdd, statsErrAdd, statsFbAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
 import {
   BATCH_MS,
   CHAT_HISTORY,
@@ -312,6 +312,7 @@ export class Room extends DurableObject<Env> {
     {
       const p = new URL(req.url).pathname;
       if (req.method === "POST" && p === "/stats-add") return statsAdd(this.ctx.storage, req);
+      if (req.method === "POST" && p === "/stats-fb") return statsFbAdd(this.ctx.storage, req);
       if (req.method === "POST" && p === "/stats-err") return statsErrAdd(this.ctx.storage, req);
       if (req.method === "GET" && p === "/stats-get") return statsGet(this.ctx.storage);
       if (req.method === "GET" && p === "/stats-voice") return statsVoice(this.ctx.storage, this.env as StatsEnv);

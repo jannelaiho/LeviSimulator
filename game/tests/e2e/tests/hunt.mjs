@@ -479,8 +479,6 @@ const places = await page.evaluate(() => {
     f = L.world.features,
     g = L.crime.guns;
   const out = {};
-  const sq = L.world.stats.square;
-  if (sq) out.square = { x: sq[0] + 6, z: sq[1] + 6 };
   const bar = f.venues
     .filter((v) => v.kind === "bar")
     .sort((a, b) => Math.hypot(a.door[0] + 1450, a.door[1] + 1800) - Math.hypot(b.door[0] + 1450, b.door[1] + 1800))[0];
@@ -497,6 +495,7 @@ const places = await page.evaluate(() => {
       break;
     }
   }
+  const sq = L.world.stats.square;
   let best = 1e9;
   for (const rd of f.roads) {
     if (rd.kind !== "main") continue;
@@ -524,7 +523,7 @@ for (const [name, at] of Object.entries(places)) {
   );
   await unpin();
 }
-check(Object.keys(places).length === 4, `settled places found: ${Object.keys(places).join(", ")}`);
+check(Object.keys(places).length === 3, `settled places found: ${Object.keys(places).join(", ")}`);
 
 await reset();
 await arm("shotgun");

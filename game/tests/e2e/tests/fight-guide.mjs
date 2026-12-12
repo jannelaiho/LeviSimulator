@@ -5,7 +5,6 @@ import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, until, watchErrors 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page, { query: "&lowgfx=1" });
-const guideText = () => document.querySelector(".context-guide")?.textContent ?? "";
 for (let i = 0; i < 3; i++) {
   await page.keyboard.press("q");
   await page.waitForTimeout(700);
@@ -18,7 +17,13 @@ for (let i = 0; i < 2; i++) {
   await page.keyboard.press("q");
   await page.waitForTimeout(1500);
 }
-check(await page.evaluate(guideText).then((t) => t.includes("Haymaker")), "the fight keys stay up while the fight goes on");
+check(
+  await page.evaluate(() => {
+    const g = document.querySelector(".context-guide");
+    return g?.getAttribute("aria-hidden") === "false" && g.textContent.includes("Haymaker");
+  }),
+  "the fight keys stay up while the fight goes on",
+);
 check(
   !!(await until(
     page,

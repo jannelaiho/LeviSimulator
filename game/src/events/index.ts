@@ -194,6 +194,8 @@ export class EventSystem {
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
   tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** the door a delivery run goes to (src/jobs) */
+  jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   tracked: ArrowTarget | null = null;
@@ -588,6 +590,13 @@ export class EventSystem {
       this.beacons.add(gt.x, gy, gt.z, gt.icon, "ping", cam, true);
       this.targets.unshift({ key: "guide", x: gt.x, y: gy, z: gt.z, label: `${gt.icon} ${gt.label}`, kind: "ping" });
     }
+    const jt = this.jobTarget;
+    if (jt) {
+      const gy = w.heightAt(jt.x, jt.z);
+      eventMarkers.push({ x: jt.x, z: jt.z, icon: jt.icon, label: jt.label, active: true, kind: "quest" });
+      this.beacons.add(jt.x, gy, jt.z, jt.icon, "quest", cam, true);
+      this.targets.unshift({ key: "job", x: jt.x, y: gy, z: jt.z, label: `${jt.icon} ${jt.label}`, kind: "quest" });
+    }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
       const gy = w.heightAt(hs.x, hs.z);
@@ -610,7 +619,7 @@ export class EventSystem {
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;
     let arrowA = 1;
     const mk = markerMode();
-    if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour" && arrowT.key !== "guide") {
+    if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour" && arrowT.key !== "guide" && arrowT.key !== "job") {
       arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
       if (arrowA <= 0.01) arrowT = null;
     }
@@ -756,6 +765,8 @@ export class EventSystem {
     if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
     const tour = this.targets.find((t) => t.key === "tour");
     if (tour && this.targetIdx < 0) return Math.hypot(tour.x - px, tour.z - pz) < 6 ? null : tour;
+    const job = this.targets.find((t) => t.key === "job");
+    if (job && this.targetIdx < 0) return Math.hypot(job.x - px, job.z - pz) < 6 ? null : job;
     const gd = this.targets.find((t) => t.key === "guide");
     if (gd && this.targetIdx < 0) return Math.hypot(gd.x - px, gd.z - pz) < 6 ? null : gd;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];

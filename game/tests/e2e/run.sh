@@ -118,6 +118,7 @@ shotski        low  shotski.mjs
 shop           low  shop.mjs
 cabins         low  cabins.mjs
 cabinsphone    low  cabinsphone.mjs
+jobs           low  jobs.mjs
 flow           full flow.mjs
 loading        full loading.mjs
 wxseason       low  weather-season.mjs

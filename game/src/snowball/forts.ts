@@ -51,6 +51,26 @@ export interface FortSite {
 
 const _v = new THREE.Vector3();
 
+/** one packed-snow block, a little lumpy (also the player-built forts' block, src/snowfort) */
+export function fortBlockGeo(): THREE.BufferGeometry {
+  return protoGeo([
+    {
+      geo: deform(box(BW, BH, BD), (v) => v.set(v.x * (1 + Math.sin(v.y * 9 + v.z * 5) * 0.03), v.y, v.z * (1 + Math.cos(v.x * 7) * 0.04))),
+      color: C("#eef3fa"),
+    },
+  ]);
+}
+
+/** a lump of a broken block */
+export function fortChunkGeo(): THREE.BufferGeometry {
+  return protoGeo([{ geo: deform(sphere(0.2, 6, 4), (v) => v.set(v.x * 1.3, v.y * 0.8, v.z)), color: C("#e8eef7") }]);
+}
+
+/** the forts' snow: a cool emissive so the blocks read in the polar night */
+export function fortSnowMat(): THREE.MeshLambertMaterial {
+  return new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
+}
+
 /** seconds the forts take to slump into the snow after a match */
 const SINK_S = 3;
 
@@ -70,16 +90,9 @@ export class Forts {
     scene: THREE.Scene,
     private world: World,
   ) {
-    const snow = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
-    const blockGeo = protoGeo([
-      {
-        geo: deform(box(BW, BH, BD), (v) => v.set(v.x * (1 + Math.sin(v.y * 9 + v.z * 5) * 0.03), v.y, v.z * (1 + Math.cos(v.x * 7) * 0.04))),
-        color: C("#eef3fa"),
-      },
-    ]);
-    const chunkGeo = protoGeo([{ geo: deform(sphere(0.2, 6, 4), (v) => v.set(v.x * 1.3, v.y * 0.8, v.z)), color: C("#e8eef7") }]);
-    this.batch = new InstBatch(blockGeo, snow, 160, "snowfort-blocks");
-    this.chunks = new InstBatch(chunkGeo, snow, 200, "snowfort-chunks");
+    const snow = fortSnowMat();
+    this.batch = new InstBatch(fortBlockGeo(), snow, 160, "snowfort-blocks");
+    this.chunks = new InstBatch(fortChunkGeo(), snow, 200, "snowfort-chunks");
     this.extras.name = "snowfort-extras";
     this.extras.visible = false;
     scene.add(this.batch.mesh, this.chunks.mesh, this.extras);

@@ -60,6 +60,8 @@ export type CrimeCommand =
   | { a: "drop" }
   | { a: "used" }
   | { a: "throw" }
+  /** the snowball in the hand is pressed into a snow fort wall */
+  | { a: "pack" }
   | { a: "toss" }
   | { a: "tossLand"; w: WeaponId; x: number; y: number; z: number; q: number[]; dur: number; interior?: string | null }
   | { a: "gain"; amount: number; text: string; kind?: ToastKind; heat?: number; reason?: string; crime?: boolean; key?: string; respawn?: number }
@@ -173,6 +175,10 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
         c.weapon = null;
         if (def.breakText) toast(s, def.breakText, "drunk");
       }
+      return;
+    }
+    case "pack": {
+      if (c.weapon?.id === "snowball") c.weapon = null;
       return;
     }
     case "throw": {

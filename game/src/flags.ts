@@ -43,6 +43,9 @@ export const MEGA_JUMPS_ENABLED: boolean = true;
 /** Lighting trial: the fell's sun shadows over the valley and sunlight in the haze (src/render/next). */
 export const RENDER_NEXT_ENABLED: boolean = true;
 
+/** Gear to keep and a season lift pass for sale at the ski rental counters (src/shop). */
+export const SHOP_ENABLED: boolean = true;
+
 /** Roller sections and banked turns shaped into the downhill runs (src/world/slopeShapes.ts). */
 export const SLOPE_SHAPES_ENABLED: boolean = true;
 

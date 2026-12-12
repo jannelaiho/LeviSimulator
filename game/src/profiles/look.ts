@@ -157,6 +157,13 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   gift_fire_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0x1a1412)) },
   // Local Legend favour (src/legend): Pirjo's ski school colours
   legend_ski_school: { slot: "jacket", apply: (l) => ((l.jacket = 0xb3202a), (l.accent = 0xf2f2f0), (l.jacketStyle = 2)) },
+  // sold at the ski rental counters (src/shop): existing shapes in colours no picker offers
+  shop_knit_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0xe6dcc6) },
+  shop_bobble_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0xb3262e)) },
+  shop_down_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0x86b8d8), (l.accent = 0xf0f2f4), (l.jacketStyle = 0)) },
+  shop_race_skis: { slot: "gear", apply: (l) => (l.gear = 0x23262b) },
+  shop_retro_suit: { slot: "suit", apply: (l) => ((l.jacket = 0x36cbbd), (l.pants = 0x36cbbd), (l.accent = 0xf24ea0), (l.jacketStyle = 1)) },
+  shop_chrome_skis: { slot: "gear", apply: (l) => (l.gear = 0xdfe4ea) },
   achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) },
 };
 

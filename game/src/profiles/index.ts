@@ -132,10 +132,15 @@ export class Profiles {
   }
 
   private equipGift(s: SimState): void {
+    this.wear(s, GIFT_IDS);
+  }
+
+  /** put unlocked wardrobe pieces on the playing character, replacing whatever was worn in the same slot */
+  wear(s: SimState, ids: readonly string[]): void {
     const c = this.playing;
     if (!c) return;
     const look: CharLook = { ...c.look, wear: [...c.look.wear] };
-    for (const id of GIFT_IDS) if (!look.wear.includes(id)) toggleWear(look, id);
+    for (const id of ids) if (!look.wear.includes(id)) toggleWear(look, id);
     this.store.update(c.id, { look });
     this.dress(s);
     this.save(s);

@@ -588,7 +588,7 @@ export class QuestSystem {
     if (q.focus >= q.active.length) q.focus = 0;
   }
 
-  /** The nearest giver with a quest to hand in, else with an offer (the Today card). */
+  /** The nearest giver with a quest to hand in, else with an offer. */
   nearestGiver(s: SimState): { id: string; name: string; x: number; z: number; ready: boolean } | null {
     const p = s.player;
     let best: { g: GiverSpot; ready: boolean; d: number } | null = null;

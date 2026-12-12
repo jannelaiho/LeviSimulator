@@ -48,11 +48,11 @@ const clock = (m: number): string => {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 
-/** The happening to point at: the one on now, otherwise the soonest to start. Surprises stay secret until they run. */
+/** The happening to point at: the one on now, otherwise the soonest to start. Weather (a storm, the aurora) is no place to go, and a surprise stays secret until it runs. */
 export function nextHappening(plan: readonly Happening[], now: number): TodayHappening | null {
   let best: Happening | null = null;
   for (const h of plan) {
-    if (h.end <= now) continue;
+    if (h.end <= now || h.kind === "storm" || h.kind === "aurora") continue;
     const live = h.start <= now;
     if (!live && (h.surprise || h.announce < 0 || h.announce > now)) continue;
     if (!best || h.start < best.start) best = h;

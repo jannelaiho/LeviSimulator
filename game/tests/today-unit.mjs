@@ -43,6 +43,7 @@ n = nextHappening([H("soon", 1030, 1100), H("now", 950, 1200)], now);
 check(n?.id === "now" && n.live && n.when.startsWith("on now until"), "one running now beats one about to start");
 n = nextHappening([H("far", 1000 + 600, 1000 + 700, { announce: 0 })], now);
 check(n?.when === "at 02:40", "a far one gives its clock time");
+check(nextHappening([H("w", 900, 1500, { kind: "storm" }), H("a", 950, 1500, { kind: "aurora" })], now) === null, "a storm or the aurora is not pointed at");
 check(nextHappening([H("secret", 1030, 1100, { surprise: true, announce: -1 })], now) === null, "a surprise stays secret until it runs");
 check(nextHappening([H("secret", 950, 1100, { surprise: true, announce: -1 })], now)?.live === true, "a surprise that is running shows");
 check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) === null, "one not announced yet is not shown");

@@ -29,6 +29,7 @@ export const STALL_S = 60;
 /** metres down the course from its top line at GO that count as a jumped start, and what it costs */
 export const FALSE_M = 8;
 export const FALSE_PENALTY_S = 3;
+export const FALSE_S_PER_M = 0.25;
 
 export type Phase = "gather" | "count" | "run" | "over";
 
@@ -418,7 +419,8 @@ export class Judge {
   step(len: number, hitS: number, hitD: number, x: number, z: number, skiing: boolean, el: number, dt: number): Verdict {
     if (!this.started) {
       this.started = true;
-      if (hitS > FALSE_M) this.penalty = FALSE_PENALTY_S;
+      // more than any head start is worth: a skier needs well over a second for each 5 m from a standstill
+      if (hitS > FALSE_M) this.penalty = FALSE_PENALTY_S + (hitS - FALSE_M) * FALSE_S_PER_M;
     }
     if (!skiing || Math.hypot(x - this.lastX, z - this.lastZ) > JUMP_M || el > MAX_S) return "out";
     this.lastX = x;

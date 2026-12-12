@@ -13,7 +13,7 @@ import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { SimState } from "../sim";
 import { escapeHtml } from "../ui/hud";
-import { FALSE_M, FALSE_PENALTY_S, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
 
 declare module "../features/context" {
   interface Handles {
@@ -200,7 +200,7 @@ export default defineFeature(
         }
         if (r.phase === "count") {
           // the time counts from GO wherever the racer stands, so one further down than the start line is told to step up
-          const ahead = hit.s > FALSE_M ? ` · back up to the start or +${FALSE_PENALTY_S} s` : "";
+          const ahead = hit.s > FALSE_M ? ` · back up to the start or lose ${Math.round(FALSE_PENALTY_S + (hit.s - FALSE_M) * FALSE_S_PER_M)} s` : "";
           set(`<b>${Math.max(1, Math.ceil(r.goAt - t))}</b><i>${escapeHtml(c?.name || "the piste")}${ahead}</i>`);
           return;
         }
@@ -208,7 +208,7 @@ export default defineFeature(
         if (r.phase === "run") {
           const place = rank.indexOf(r.me) + 1;
           const mine = r.me.time ?? (r.me.out ? null : t - r.goAt + judge.penalty);
-          const pen = judge.penalty && r.me.time === null ? ` · jumped the start +${FALSE_PENALTY_S} s` : "";
+          const pen = judge.penalty && r.me.time === null ? ` · jumped the start +${judge.penalty.toFixed(1)} s` : "";
           if (t - r.goAt < 1) return set(`<b>GO</b><i>${escapeHtml(c?.name || "the piste")}${pen}</i>`);
           if (r.me.out) return set(`<b>out</b><i>waiting for the others</i>`);
           return set(`<b>${ordinal(place)}</b><i>${r.me.time !== null ? "finished " : ""}${fmtTime(mine ?? 0)}${pen}</i>`);

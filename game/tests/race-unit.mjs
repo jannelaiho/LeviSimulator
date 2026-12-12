@@ -246,7 +246,10 @@ const advance = (s, ...ps) => {
   check(J.step(500, 2, 1, 0, 0, true, 0.1, 0.25) === "on" && J.penalty === 0, "standing at the start line at GO costs nothing");
   J.reset(0, 30);
   J.step(500, 30, 1, 0, 30, true, 0.1, 0.25);
-  check(J.penalty === m.FALSE_PENALTY_S, "already well down the course at GO is a jumped start");
+  check(J.penalty === m.FALSE_PENALTY_S + (30 - m.FALSE_M) * m.FALSE_S_PER_M, "already well down the course at GO is a jumped start");
+  J.reset(0, 58);
+  J.step(500, 58, 1, 0, 58, true, 0.1, 0.25);
+  check(J.penalty > 12, `waiting far down the course costs more than the head start is worth (+${J.penalty} s for 58 m)`);
   J.reset(0, 0);
   let v = "on";
   for (let i = 0; i < 40 && v === "on"; i++) v = J.step(500, 10 + i, 60, 0, 0, true, i * 0.25, 0.25);

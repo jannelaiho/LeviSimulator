@@ -1098,7 +1098,7 @@ function skiGeo(): THREE.BufferGeometry {
     [-0.02, 0.02, -0.02, 0.02, 0, 0.0],
     [0.3, 0.36, 0.3, 0.36, 0.3, 0.0],
     0.036,
-    (g, x, i) => g.rotateX(-Math.PI / 2).translate(x, -0.1055, 0.55 - Math.min(i, 4) * 0.28 + 0.04),
+    (g, x, i) => g.rotateX(-Math.PI / 2).translate(x, -0.1055, [0.72, 0.44, -0.25, -0.58][i]!),
     FEAT.GEAR_FLAMES,
   );
   return merge(body, tip, tail, binding, deco, ...flames);

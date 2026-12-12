@@ -30,6 +30,11 @@ case "$*" in
       '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings",author_association:"OWNER"},
          {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict),author_association:"OWNER"},
          {state:"COMMENTED",commit_id:"head",body:"Verdict: no blocking findings",author_association:"NONE"}]]' ;;
+  'api --paginate --slurp repos/upstream/project/issues/42/comments?per_page=100')
+    jq -n --arg record "$RECORD" --arg who "${RECORD_BY:-OWNER}" --arg older "$OLDER" \
+      '[[{body:$older,author_association:"OWNER"},
+         {body:"a plain comment",author_association:"OWNER"}],
+        [{body:$record,author_association:$who}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
     jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
@@ -51,21 +56,28 @@ expect() {
   fi
 }
 
-export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false LOGIN=jannelaiho BODY=$'Closes #7\n\n- [x] `npm run test:pr` passed on the head commit' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
-expect 0 '--reviewed-sha head --checks-passed --same-account-agent-review --confirm'
+tested=cccccccccccccccccccccccccccccccccccccccc
+patch=dddddddddddddddddddddddddddddddddddddddd
+export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a change' DRAFT=false LOGIN=jannelaiho BODY='Closes #7' FILE=src/a.ts VERDICT='no blocking findings' REVIEWED=head
+export OLDER=$'<!-- test:pr record -->\n- Tested: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`\n- Patch: `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`'
+export RECORD=$'<!-- test:pr record -->\r\n`npm run test:pr` passed.\r\n\r\n- Tested: `'$tested$'`\r\n- Patch: `'$patch$'`\r\n- Selection: `smoke`'
+expect 0 "--reviewed-sha head --tested-sha $tested --tested-patch $patch --same-account-agent-review --confirm"
+RECORD_BY=NONE expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --tested-patch bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+RECORD=$'<!-- test:pr record -->\n- Tested: `'$tested'`' expect 0 "--tested-sha $tested --same-account-agent-review"
+RECORD='- Tested: `'$tested'`' expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 DRAFT=true expect 2 'is a draft'
 MERGED=true expect 0 'already merged; nothing to do'
 MERGED=true DRAFT=true expect 0 'already merged; nothing to do'
 FILE=.github/workflows/x.yml expect 2 'may not change workflows'
-BODY=$'Closes #7\n- [ ] `npm run test:pr` passed' expect 2 'tick the'
+BODY=$'Closes #7\n- [x] `npm run test:pr` passed' OLDER= RECORD='a plain comment' expect 2 'no passing test:pr record'
 BODY='- [x] `npm run test:pr` passed on the head commit' expect 2 'links no issue'
-BODY=$'Fixes: #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
+BODY=$'Fixes: #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --tested-sha'
 BODY='- [x] `npm run test:pr` passed, see #7' expect 2 'links no issue'
 FILE=README.md BODY='' expect 2 'links no issue'
-BODY=$'Related to #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
-LOGIN='dependabot[bot]' BODY='- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --checks-passed'
+BODY=$'Related to #7\n- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --tested-sha'
+LOGIN='dependabot[bot]' BODY='- [x] `npm run test:pr` passed' expect 0 '--reviewed-sha head --tested-sha'
 VERDICT='blocking findings' expect 2 "latest review's verdict is blocking findings; fix them, then post a delta review"
-PREFIX='**Verdict:** ' expect 0 '--reviewed-sha head --checks-passed'
+PREFIX='**Verdict:** ' expect 0 '--reviewed-sha head --tested-sha'
 PREFIX='**Verdict:** ' VERDICT='blocking findings' expect 2 "verdict is blocking findings"
 PREFIX='Looks fine: ' REVIEWED=newest expect 0 '--reviewed-sha older --rebased-after-review'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
@@ -73,7 +85,7 @@ EMAIL=noreply@anthropic.com expect 2 'authored or committed by an agent'
 COMMITTER=noreply@anthropic.com expect 2 'authored or committed by an agent'
 EMAIL=198982749+Copilot@users.noreply.github.com expect 2 'authored or committed by an agent'
 FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 2 'Co-authored-by trailer'
-FILE=.claude/settings.json BODY='Closes #7' expect 2 'tick the'
+FILE=.claude/settings.json OLDER= RECORD='' expect 2 'no passing test:pr record'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
 FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
-printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, unticked checks, outsiders and blocking verdicts, with or without bold'
+printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'

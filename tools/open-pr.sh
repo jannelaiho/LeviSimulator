@@ -24,7 +24,6 @@ If the branch is behind the base it is rebased onto it first. On a conflict the 
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
 A branch rewritten since its last push (a rebase) is pushed with --force-with-lease, and only when every commit
   on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
-It warns when a code change's description has no `npm run test:pr` box, which the merge needs.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -164,12 +163,6 @@ if [ -n "$body_file" ]; then
     { print }
     END { if (!done) printf "%s%s\n", lead(), refs }
   ' >"$body_with_issue"
-  docs_only=true
-  for file in $(git -C "$root" diff --name-only "$base_sha...HEAD"); do
-    case "$file" in *.md|.claude/skills/*|docs/*) ;; *) docs_only=false ;; esac
-  done
-  [ "$docs_only" = true ] || grep -Eq '^[[:space:]]*- \[[ xX]\] .*npm run test:pr' "$body_with_issue" ||
-    warn "the description has no \`npm run test:pr\` box; the merge needs it ticked for a code change (see .github/pull_request_template.md)"
 fi
 
 # The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own

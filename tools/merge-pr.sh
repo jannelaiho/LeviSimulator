@@ -8,6 +8,7 @@ Squash-merge a reviewed pull request and remove its branch and worktree.
 Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --checks-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --tested-sha SHA [--tested-patch ID] --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
 --repo OWNER/REPO names the target repository; it defaults to the checkout's GitHub repository.
@@ -18,6 +19,8 @@ current PR patch have the same stable patch id, or when the reviewed patch appli
 new base without a conflict and gives exactly the head's files (main changed lines next to
 the branch's own). A conflict resolved by hand, or any other change, still requires a
 review of the current head.
+--tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
+the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
@@ -38,6 +41,8 @@ worktree=
 reviewed_sha=
 confirm=false
 checks_passed=false
+tested_sha=
+tested_patch=
 docs_only=false
 rebased_after_review=false
 same_account_agent_review=false
@@ -57,6 +62,16 @@ while [ "$#" -gt 0 ]; do
     --checks-passed)
       checks_passed=true
       shift
+      ;;
+    --tested-sha)
+      [ "$#" -ge 2 ] || fail "--tested-sha requires a commit hash"
+      tested_sha=$2
+      shift 2
+      ;;
+    --tested-patch)
+      [ "$#" -ge 2 ] || fail "--tested-patch requires a patch id"
+      tested_patch=$2
+      shift 2
       ;;
     --docs-only)
       docs_only=true
@@ -135,36 +150,54 @@ if [ "$docs_only" = true ]; then
     esac
   done
 else
-  [ "$checks_passed" = true ] || fail "run the pull request local checks first and pass --checks-passed"
+  [ "$checks_passed" = true ] || [ -n "$tested_sha" ] ||
+    fail "run the pull request local checks first and pass --checks-passed"
 fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || fail "worktree HEAD does not match the PR head"
 git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
+NL='
+'
+head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
+current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
+  git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the stable patch
+# ids match, or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
+# (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
+# resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count.
+same_patch() {
+  old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
+  old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
+  replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
+    return 1
+  [ "${replayed%%"$NL"*}" = "$(git -C "$worktree" rev-parse "$head_sha^{tree}")" ] || return 2
+}
 if [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     fail "reviewed SHA does not match the current PR head; review the new head"
   git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
     fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
-  reviewed_base=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha")
-  NL='
-'
-  head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
-  reviewed_patch=$(git -C "$worktree" diff --binary "$reviewed_base" "$reviewed_sha" |
-    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
-    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-  if [ -z "$reviewed_patch" ] || [ "$reviewed_patch" != "$current_patch" ]; then
-    # Main changed lines near the branch's own: the review still holds if git, applying the reviewed patch to
-    # the new base with no conflict, builds exactly the head's tree. A conflict resolved by hand can place or
-    # change lines in ways a patch comparison does not see, so it needs a review of the resolution.
-    replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$reviewed_base" \
-      "$head_base" "$reviewed_sha" 2>/dev/null) ||
-      fail "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
-    [ "${replayed%%"$NL"*}" = "$(git -C "$worktree" rev-parse "$head_sha^{tree}")" ] ||
-      fail "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+  same=0
+  same_patch "$reviewed_sha" || same=$?
+  [ "$same" != 1 ] ||
+    fail "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+  [ "$same" = 0 ] ||
+    fail "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+fi
+# The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
+# pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.
+if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head_sha" ] &&
+  { [ -z "$tested_patch" ] || [ "$tested_patch" != "$current_patch" ]; }; then
+  same=2
+  if git -C "$worktree" cat-file -e "$tested_sha^{commit}" 2>/dev/null; then
+    same=0
+    same_patch "$tested_sha" || same=$?
   fi
+  [ "$same" = 0 ] ||
+    fail "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)

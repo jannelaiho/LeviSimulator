@@ -43,7 +43,6 @@ grep -Fq -- '--issue NUMBER' "$tmp/out"
 run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
 [[ $(sed -n 4p "$POSTED") = 'Closes #7' && $(sed -n 1p "$POSTED") = '<!-- claude-projects-attribution: {} -->' ]] ||
   { cat "$POSTED" >&2; echo 'FAIL the issue line is not right below the attribution' >&2; exit 1; }
-grep -Fq 'no `npm run test:pr` box' "$tmp/out"
 [[ $(git rev-parse origin/feature 2>/dev/null || git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
 
 # Updating: a rewritten body without the issue line keeps the open pull request's.
@@ -96,4 +95,4 @@ run 0
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
 
-printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, warns on a missing test:pr box, aborts a conflicting rebase cleanly and never drops a remote commit'
+printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly and never drops a remote commit'

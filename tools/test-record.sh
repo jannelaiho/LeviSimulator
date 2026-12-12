@@ -1,0 +1,88 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Read or post the record that `npm run test:pr` passed, on the branch's open pull request. tools/pr.sh calls it.
+
+Usage:
+  tools/test-record.sh patch
+  tools/test-record.sh find SELECTION
+  tools/test-record.sh post SHA SELECTION T0 [RETRIED] --confirm
+
+patch prints the stable patch id of HEAD against its merge base with origin/main, and fails when the work tree
+has uncommitted or untracked files, since a run there tests something no commit holds.
+find prints the link to a record on the pull request for HEAD's patch and the same E2E selection; it exits 1 when
+there is none.
+post comments the record for SHA, which must still be HEAD with a clean work tree. The merge gate
+(tools/merge-ready-pr.sh) reads the newest record and merges only when its commit or its patch is the head's.
+EOF
+}
+
+fail() {
+  printf 'test-record: %s\n' "$*" >&2
+  exit 2
+}
+
+marker='<!-- test:pr record -->'
+root=$(git rev-parse --show-toplevel)
+
+patch_of() {
+  [ -z "$(git -C "$root" status --porcelain)" ] || fail "the work tree has uncommitted or untracked files"
+  base=$(git -C "$root" merge-base origin/main "$1") || fail "no merge base with origin/main"
+  id=$(git -C "$root" diff --binary "$base" "$1" | git -C "$root" patch-id --stable | cut -d' ' -f1)
+  [ -n "$id" ] || fail "the branch has no change against origin/main"
+  printf '%s\n' "$id"
+}
+
+# Sets repo and pr to the open pull request of the current branch, from a clone of the repository or of a fork.
+find_pr() {
+  branch=$(git -C "$root" symbolic-ref --short -q HEAD) || fail "HEAD is detached; check out the pull request's branch"
+  repo_json=$(gh api 'repos/{owner}/{repo}') || fail "cannot reach GitHub with gh"
+  repo=$(printf '%s\n' "$repo_json" | jq -r '.parent.full_name // .full_name')
+  head_owner=$(printf '%s\n' "$repo_json" | jq -r .owner.login)
+  pr=$(gh api "repos/$repo/pulls?head=$head_owner:$branch&state=open" --jq '.[0].number // empty') ||
+    fail "cannot list the pull requests of $repo"
+  [ -n "$pr" ] || fail "branch $branch has no open pull request; open it with tools/open-pr.sh first"
+}
+
+case "${1:-}" in
+  patch)
+    [ "$#" = 1 ] || { usage >&2; exit 2; }
+    patch_of HEAD
+    ;;
+  find)
+    [ "$#" = 2 ] || { usage >&2; exit 2; }
+    id=$(patch_of HEAD)
+    find_pr
+    url=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" |
+      jq -r --arg m "$marker" --arg p "- Patch: \`$id\`" --arg s "- Selection: \`$2\`" \
+        '[.[][] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+          | select((.body // "") | startswith($m) and (split("\n") | map(rtrimstr("\r")) | index($p) != null and index($s) != null))
+          | .html_url][-1] // ""')
+    [ -n "$url" ] || exit 1
+    printf '%s\n' "$url"
+    ;;
+  post)
+    [ "$#" -ge 5 ] && [ "$#" -le 6 ] || { usage >&2; exit 2; }
+    eval "last=\${$#}"
+    [ "$last" = --confirm ] || fail "posting the record requires --confirm"
+    sha=$2 selection=$3 t0=$4 retried=
+    [ "$#" = 6 ] && retried=$5
+    [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || fail "HEAD moved during the run; run test:pr again on the new head"
+    id=$(patch_of "$sha")
+    find_pr
+    body=$(printf '%s\n`npm run test:pr` passed on %s.\n\n- Tested: `%s`\n- Patch: `%s`\n- Selection: `%s`\n- T0: %s' \
+      "$marker" "$sha" "$sha" "$id" "$selection" "$t0")
+    [ -z "$retried" ] || body=$(printf '%s\n- Passed on retry: %s' "$body" "$retried")
+    gh api "repos/$repo/issues/$pr/comments" -f body="$body" --jq .html_url ||
+      fail "GitHub refused the record comment on pull request $pr"
+    ;;
+  -h|--help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

@@ -62,6 +62,7 @@
   "flags": {
     "races": ["race"],
     "npc_share": ["npcshare"],
+    "traffic_share": ["trafficshare"],
     "cabins": ["cabins", "cabinsphone"],
     "odd_jobs": ["jobs"],
     "cabin_guests": ["cabinguests", "cabins"]
@@ -178,6 +179,10 @@
     "ghost-rivals": {
       "script": "ghost-rivals.mjs",
       "covers": ["game/src/ghost/", "game/src/scores/app.ts", "game/worker/scores.ts"]
+    },
+    "trafficshare": {
+      "script": "trafficshare.mjs",
+      "covers": ["game/src/trafficshare/", "game/src/npc/trafficFleet.ts", "game/src/npc/vehicles.ts"]
     },
     "npcshare": {
       "script": "npcshare.mjs",

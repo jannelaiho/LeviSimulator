@@ -24,7 +24,6 @@ import { Controls } from "./player/controls";
 import { Avatar } from "./player/avatar";
 import { NpcSystem } from "./npc";
 import { DriveSystem } from "./drive";
-import { Impacts } from "./drive/impacts";
 import { BrawlGlue } from "./player/brawl";
 import { PoliceGlue } from "./player/police";
 import { CameraRig } from "./player/cameraRig";
@@ -47,9 +46,7 @@ import { radioAvailable } from "./radio/api";
 import { addSettingSlider, addSettingToggle, closeAudioSettings, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs";
 import { InteriorSystem } from "./interiors";
-import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
-import { ThrowGlue } from "./player/throwables";
 import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player/actions";
 import { focusE, current as currentAction, debugTargets, focusEAction, isIdleOption } from "./player/actions";
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade";
@@ -157,8 +154,6 @@ async function main(): Promise<void> {
   const npcs = new NpcSystem(scene, world, app);
   const rig = new CameraRig(camera);
   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
-  const impacts = new Impacts({ scene, world, simWorld, npcs, drive, avatar, getState: () => state });
-  const carry = new CarryView(scene, world, avatar);
 
   let state: SimState = newState(spawn.x, spawn.z);
   const commands: Command[] = [];
@@ -372,24 +367,9 @@ async function main(): Promise<void> {
   crime.connectNet(net);
   crime.connectInteriors(interiors);
   host.provide("crime", crime);
-  const throws = new ThrowGlue({
-    scene,
-    world,
-    npcs,
-    avatar,
-    interiors,
-    crime,
-    rig,
-    commands,
-    getState: () => state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-  });
-  throws.connectNet(net);
-  host.provide("throws", throws);
   crime.guns.attach(rig, camera);
   crime.guns.keysTaken = () => wheels.isOpen;
   drive.connectNet(net, commands);
-  impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   const doorOf = (id: string) => interiors.interiorWorld(id)?.door ?? null;
   const minimap = new MiniMap(hud.root, world, net, doorOf);
@@ -773,7 +753,7 @@ async function main(): Promise<void> {
           q: brawl.down || state.blackout ? "" : promptFor("Q", state),
           c: EQUIP_ENABLED && !brawl.down && !state.blackout ? promptFor("C", state) : "",
           gun: !!crime.guns.drawn(),
-          throw: throws.canThrow(),
+          throw: host.get("throws").canThrow(),
           mode: state.player.mode,
           shotski: !!state.shotski?.run,
           xc: state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt,
@@ -829,7 +809,7 @@ async function main(): Promise<void> {
     npcs,
     avatar,
     crime,
-    throws,
+    throws: host.get("throws"),
     rig,
     net,
     camera,
@@ -874,7 +854,6 @@ async function main(): Promise<void> {
   });
   crime.guns.busy = () => !!ride.riding || ladderClimbing(state);
   brawl.busy = () => !!ride.riding || ladderClimbing(state);
-  impacts.ride = ride;
   host.provide("ride", ride);
   const join = mountJoin({
     scene,
@@ -1025,7 +1004,7 @@ async function main(): Promise<void> {
     if (
       !EQUIP_ENABLED &&
       (code === "KeyX" || code === "KeyZ") &&
-      carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, choice.isOpen)
+      host.get("carry").onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, choice.isOpen)
     )
       return;
     if (choice.isOpen) {
@@ -1050,7 +1029,7 @@ async function main(): Promise<void> {
       if (shift ? buttSlide(state, commands) : keys.press("C", state)) return;
     }
     if (code === "KeyR" && crime.guns.reloadKey()) return;
-    if (code === "KeyR" && throws.press()) return;
+    if (code === "KeyR" && host.get("throws").press()) return;
     if (code === "KeyR" && !state.interior && snowball.press()) return;
     if (state.interior && brawl.indoorOk) {
       if (code === "KeyF") {
@@ -1094,7 +1073,7 @@ async function main(): Promise<void> {
     }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE" && !keys.release("E", state)) promptFade.poke();
-    if (code === "KeyR") throws.release();
+    if (code === "KeyR") host.get("throws").release();
     if (code === "KeyG") brawl.release("guard");
     if (code === "KeyV") brawl.release("kick");
     if (code === "KeyR") snowball.release();
@@ -1351,14 +1330,11 @@ async function main(): Promise<void> {
     avatar.board = onBoard(state);
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
-    carry.update(state, dt, clock);
     crime.update(dt, paused);
     host.frame("player", frameInfo);
-    throws.update(dt, paused);
     snowball.update(dt, paused);
     host.frame("beforeDrive", frameInfo);
     drive.update(state, pos, dt, clock, paused, avatar.root);
-    impacts.update(state, dt, paused);
     host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
@@ -1453,7 +1429,6 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
   startBackgroundTicker(() => frame(performance.now() + virtMs, true));
 
-  if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviThrow: throws });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSkis: skiHire });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviSnow: snowball });
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviClock: worldClock });
@@ -1474,8 +1449,6 @@ async function main(): Promise<void> {
           scene,
           drive,
           interiors,
-          carry,
-          impacts,
           events,
           crime,
           wheels,

@@ -49,4 +49,5 @@ ok(apr.daylight > 0.9 && apr.sun.half > 6, "April days are bright and long");
 ok(M.seasonAt(Date.UTC(2026, 6, 15, 10)).sun.half === 0, "the off-season keeps winter");
 ok(!M.mapNight(12, 0, 12) && M.mapNight(18, 0, 12), "maps stay dark outside the midwinter window");
 ok(!M.mapNight(20, 9, 13.3), "maps stay light at 20:00 on a long day");
+ok(!M.mapNight(0, 11, 13.3) && !M.mapNight(1, 11, 13.3), "the midnight sun holds across 00:00 on the map");
 process.exit(fails ? 1 : 0);

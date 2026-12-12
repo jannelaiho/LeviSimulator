@@ -274,14 +274,15 @@ export class Sky {
     let S = 0;
     if (D > 0.01) {
       // Real sunrise and sunset for the date; the sun's path is centred on solar noon, not on 12:00.
-      const half = Math.max(weather.sunHalf ?? 0, 0.5);
+      const half = Math.max(weather.sunHalf ?? 0, 2.6); // never shorter than the midwinter bluebird window
       const noon = weather.sunNoon ?? 12;
-      const dn = Math.abs(h - noon);
+      const dh = ((((h - noon + 12) % 24) + 24) % 24) - 12; // hours from solar noon, wrapped so the midnight sun holds across 00:00
+      const dn = Math.abs(dh);
       S = D * THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6);
       if (S > 0.001) {
         const top = Math.max(weather.sunElev ?? 0.035, 0.035); // radians: ~2° in kaamos, ~45° at the June noon
         const elev = 0.035 + (top - 0.035) * Math.max(0, 1 - dn / (half + 1));
-        const az = ((h - noon) / 12) * Math.PI * 0.9;
+        const az = (dh / 12) * Math.PI * 0.9;
         _sunDir.set(-Math.sin(az), elev, Math.cos(az)).normalize();
         (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
         (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));

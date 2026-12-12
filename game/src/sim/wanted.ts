@@ -293,10 +293,9 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   if (w.rangeT <= 0 || w.seeR === undefined) {
     w.rangeT = 0.5;
     const h = hourOfDay(s),
-      rise = wx.sunNoon - Math.max(wx.sunHalf, 2),
-      set = wx.sunNoon + Math.max(wx.sunHalf, 2);
+      d = Math.abs(h - wx.sunNoon);
     w.seeR = sightRange({
-      night: h < rise || h > set,
+      night: Math.min(d, 24 - d) > Math.max(wx.sunHalf, 2),
       blizzard: wx.kind === "blizzard" ? wx.k : 0,
       driving: p.mode === "drive",
       piste: (p.mode === "ski" || p.mode === "walk") && !w0.isOnRoad(p.x, p.z) && !!w0.pisteAt(p.x, p.z),

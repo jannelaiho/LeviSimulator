@@ -147,7 +147,8 @@ export const tileFrom = (a: number, origin: number, span: number): number => Mat
  */
 export function mapNight(hour: number, sunHalf = 0, noon = 12): boolean {
   const h = ((hour % 24) + 24) % 24;
-  return Math.abs(h - noon) > Math.max(3.25, sunHalf + 0.8);
+  const d = Math.abs(h - noon);
+  return Math.min(d, 24 - d) > Math.max(3.25, sunHalf + 0.8);
 }
 
 /** A short wait as m:ss, rounded up (seconds, for the teleport's recharge on the map card). */

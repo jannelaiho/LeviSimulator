@@ -156,12 +156,11 @@ try {
   await key(B, "KeyU");
   const meet = await lineIs(B, "meet", "beam €60");
   check(!!meet && /Utaxi €\d+Bbeam €60Kwalk$/.test(meet), `U: B's line offers U taxi · B beam · K walk, prices on the keys: "${meet}"`);
-  await shot(B, "meet-line");
+  // no screenshot between the keys: the line lives 12 s and the beam question 5 s of wall time, and one drawn frame on software WebGL takes longer
   await key(B, "KeyB");
   const ask = await lineIs(B, "meet", "B again");
   check(!!ask && /Bbeam €60Kno$/.test(ask), `first B: the line asks before paying: "${ask}"`);
   check(d2(await pos(B), here) < 1 && (await pos(B)).money === m0, "nothing paid, nobody moved yet");
-  await shot(B, "beam-ask");
   await key(B, "KeyB");
   const beamed = await untilSim(
     B,

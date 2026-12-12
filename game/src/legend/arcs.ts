@@ -115,6 +115,86 @@ export const ARCS: readonly Arc[] = [
     favour: { kind: "wardrobe", id: "legend_concierge_scarf", label: "Concierge scarf" },
     after: '"Five stars. They wrote that the village has a guide who tips the hat. Wear the scarf. You are the front desk now."',
   },
+  {
+    giver: "tourist",
+    problem: "Has one night left in Lapland and a lot to tell Bielefeld.",
+    steps: [
+      {
+        quests: ["lost_tourist"],
+        line: '"I have a bus home soon. I cannot go home before I find the gondola. Walk me there. Slowly."',
+      },
+      {
+        quests: ["group_photo", "aurora_photo", "summit_postcard"],
+        line: '"Bielefeld wants proof. A summit postcard, a group photo with friends, or the northern lights, whichever comes first."',
+      },
+      {
+        quests: ["farewell_night"],
+        line: '"Tonight is my farewell night, at the Areena. I have told everybody I am a local. Please be my guide."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_souvenir_hat", label: "Souvenir bobble hat" },
+    after: '"Bielefeld has seen the photo. Four people have booked. Take the hat, it says LAPLAND on it. In three languages."',
+  },
+  {
+    giver: "sculptor",
+    problem: "Is opening a gallery of snow, with no visitors and one nose.",
+    steps: [
+      {
+        quests: ["carrot"],
+        line: '"My snowman has no nose. A gallery needs one exhibit with a nose. Fetch a carrot."',
+      },
+      {
+        quests: ["conga", "still_life"],
+        line: '"Living art. Start a conga with friends, or be a still life yourself, next to me, for a moment."',
+      },
+      {
+        quests: ["gallery_opening"],
+        line: '"The gallery opens tonight. The critics are lost among my sculptures. I need you for the unveiling."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_sculptor_smock", label: "Sculptor's smock" },
+    after: '"The critics wrote: very snow. I will frame it. Take the smock. It has been in contact with art."',
+  },
+  {
+    giver: "herder",
+    problem: "Has a fence that is always a little broken and a reindeer that is always a little loose.",
+    steps: [
+      {
+        quests: ["reindeer"],
+        line: '"Rudolf-Pekka is out again. If you can bring him back, you may be a person I can talk to."',
+      },
+      {
+        quests: ["fence_check"],
+        line: '"The fence is long. I am one man. Walk it for me. My cousins will be at the posts."',
+      },
+      {
+        quests: ["poro_parade"],
+        line: '"The village has a parade and Rudolf-Pekka is invited. He will only walk with you."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_herder_coat", label: "Herder's wool coat" },
+    after: '"Mm. Rudolf-Pekka asks about you. He does not ask about me. Wear the coat. It smells of reindeer. Good smell."',
+  },
+  {
+    giver: "guide",
+    problem: "Runs the last safari of the season with a sleigh he keeps losing guests from.",
+    steps: [
+      {
+        quests: ["safari"],
+        line: '"Three guests fell off the sleigh. Again. Find them before the agency notices."',
+      },
+      {
+        quests: ["test_ride"],
+        line: '"Before I trust you with guests, a test ride. Four hundred metres, no crashing."',
+      },
+      {
+        quests: ["campfire_safari"],
+        line: '"Last safari of the season. The guests are at the camp with sausages. Come and sit with them."',
+      },
+    ],
+    favour: { kind: "wardrobe", id: "legend_safari_suit", label: "Safari guide suit" },
+    after: '"Twelve years, zero deaths, now two helpers. The agency sends its thanks. The agency does not know about the sleigh."',
+  },
 ];
 
 export const ARC_BY_GIVER: ReadonlyMap<GiverId, Arc> = new Map(ARCS.map((a) => [a.giver, a]));

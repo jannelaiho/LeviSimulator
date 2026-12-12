@@ -141,6 +141,7 @@ dream          low  dream.mjs
 walkers        low  walkers.mjs
 typing         low  typing.mjs
 legend         low  legend.mjs
+legend-arcs    low  legend-arcs.mjs
 JOBS
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"

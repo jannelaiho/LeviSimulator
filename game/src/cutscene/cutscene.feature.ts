@@ -7,14 +7,14 @@
  */
 import { defineFeature } from "../features/context";
 import { LOCAL_LEGEND_ENABLED } from "../flags";
-import { ARC_STEPS } from "../legend/arcs";
-import { legendOf, stepOf } from "../legend/state";
+import { ARC_STEPS, LOCALS } from "../legend/arcs";
+import { arcsDoneOf, legendOf, stepOf } from "../legend/state";
 import { addSettingToggle } from "../ui/audioSettings";
 import { prefs, setPrefs } from "../ui/prefs";
 import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
 import { CutscenePlayer } from "./player";
-import { SCENE_BY_ID, SCENES } from "./scenes";
+import { PROMOTION, SCENE_BY_ID, SCENES } from "./scenes";
 import { frameOf, type Scene } from "./script";
 
 /** metres from the giver within which a scene may start; its shots stay close, inside the loaded world */
@@ -32,7 +32,11 @@ const sceneFor = (giver: GiverId, kind: Scene["kind"]): Scene | undefined => SCE
 function due(s: SimState, giver: GiverId): Scene | null {
   const seen = legendOf(s).seen ?? [];
   const finale = sceneFor(giver, "finale");
-  if (finale && stepOf(s, giver) >= ARC_STEPS) return seen.includes(finale.id) ? null : finale;
+  if (finale && stepOf(s, giver) >= ARC_STEPS) {
+    if (!seen.includes(finale.id)) return finale;
+    // every arc done: the promotion plays here, at whoever the player is talking to
+    return arcsDoneOf(s) >= LOCALS.length && !seen.includes(PROMOTION.id) ? { ...PROMOTION, giver } : null;
+  }
   const meet = sceneFor(giver, "meet");
   return meet && !seen.includes(meet.id) ? meet : null;
 }
@@ -96,7 +100,14 @@ export default defineFeature(
           // Off skips the scene without marking it seen, so switching it back on plays it at the next talk.
           if (!prefs.cutscenes) return false;
           const sc = due(s, giver);
-          return !!sc && start(s, sc, false, open);
+          // a finale that completes the set leads straight into the promotion
+          return (
+            !!sc &&
+            start(s, sc, false, () => {
+              const next = due(s, giver);
+              if (!next || !start(s, next, false, open)) open();
+            })
+          );
         };
         // A finished arc's toast says the giver wants a word, which is where the finale plays.
         const done = story.done;

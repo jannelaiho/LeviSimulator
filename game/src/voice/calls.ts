@@ -202,6 +202,7 @@ export class CallManager {
 
   answer(): void {
     if (this.st !== "in") return;
+    if (!this.v.settings.on) void this.v.enable();
     this.v.callMic();
     this.v.net.client.send(["z", "accept", this.peer]);
     this.line = "Connecting…";
@@ -227,13 +228,13 @@ export class CallManager {
     if (typeof op !== "string" || typeof id !== "number") return;
     switch (op) {
       case "ring": {
-        // someone calls us: not while busy / do not disturb / muted / voice off / the phone cannot open
+        // someone calls us: not while busy / do not disturb / muted / the phone cannot open
         const nick = String(m[3] ?? this.v.net.remotes.map.get(id)?.nick ?? "Someone").slice(0, 24);
-        if (this.st !== "idle" || this.dnd || this.v.isMuted(id) || !this.v.settings.on) return void this.v.net.client.send(["z", "decline", id, "u"]);
+        if (this.st !== "idle" || this.dnd || this.v.isMuted(id)) return void this.v.net.client.send(["z", "decline", id, "u"]);
         const ph = this.phone();
         if (ph && !ph.isOpen) ph.open();
         if (!ph?.isOpen) return void this.v.net.client.send(["z", "decline", id, "u"]);
-        this.set("in", id, nick, "is calling you");
+        this.set("in", id, nick, this.v.settings.on ? "is calling you" : "is calling you. Answering turns on voice chat.");
         this.startTone("ring");
         return;
       }
@@ -407,13 +408,13 @@ export class CallManager {
   private fillList(box: HTMLElement): void {
     const v = this.v;
     let html = `<div class="ph-sec">Calls</div>`;
-    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Sound &amp; settings to make and get calls.</div>`;
+    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Sound &amp; settings to make calls.</div>`;
     else {
       const rows = [...v.net.remotes.map.values()]
         .sort((a, b) => a.nick.localeCompare(b.nick))
         .map((r) => {
-          const can = v.voiceOn.has(r.id) && !v.isMuted(r.id) && this.st === "idle";
-          return `<button class="ph-row" data-call="${r.id}" ${can ? "" : "disabled"}><span class="n"><b>${esc(r.nick)}</b></span><span class="m">${v.isMuted(r.id) ? "muted" : v.voiceOn.has(r.id) ? "Call" : "no voice"}</span></button>`;
+          const can = !v.isMuted(r.id) && this.st === "idle";
+          return `<button class="ph-row" data-call="${r.id}" ${can ? "" : "disabled"}><span class="n"><b>${esc(r.nick)}</b></span><span class="m">${v.isMuted(r.id) ? "muted" : v.voiceOn.has(r.id) ? "Call" : "Call (voice off)"}</span></button>`;
         })
         .join("");
       html += rows || `<div class="ph-card">Nobody to call in this room yet.</div>`;

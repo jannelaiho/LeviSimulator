@@ -342,6 +342,8 @@ export class VoiceSystem {
     this.settings.off = false;
     this.save();
     if (mode === "open") this.tryTalk();
+    // announce now so a call accepted right after still finds us on the server's voice list
+    this.tick(performance.now());
     this.ui.refresh();
   }
 

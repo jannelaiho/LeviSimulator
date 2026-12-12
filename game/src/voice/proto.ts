@@ -351,7 +351,8 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (!a.voice) return { toA: ["Z", "fail", bid, "off"] };
       if (ca) return { toA: ["Z", "fail", bid, "busy"] };
       if (now - (a.s.ringT ?? -Infinity) < CALL_RING_MIN_MS) return { toA: ["Z", "fail", bid, "rate"] };
-      if (!b || b.id === a.id || !b.voice) return { toA: ["Z", "fail", bid, "unavailable"] };
+      // a callee with voice off still rings: the new client offers to turn it on, an older one declines as unavailable
+      if (!b || b.id === a.id) return { toA: ["Z", "fail", bid, "unavailable"] };
       if (cb) return { toA: ["Z", "fail", bid, "busy"] };
       if (now - (a.s.noRing?.get(b.id) ?? -Infinity) < CALL_REDIAL_MS) return { toA: ["Z", "fail", bid, "declined"] };
       a.s.ringT = now;

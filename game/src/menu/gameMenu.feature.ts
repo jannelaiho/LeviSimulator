@@ -2,7 +2,8 @@
  * The game menu: Esc opens a short list (Resume, Map, Phone, Controls, Settings, Back to the title) when nothing else
  * took the key. main.ts offers Esc to it only after every overlay, wheel, minigame and event handler has passed, so
  * it never competes with them. Each entry presses the key that already does the job; there is no second code path.
- * Touch has the round Menu button instead, so this is a keyboard route only.
+ * With the mouse captured, browsers spend the first Esc on releasing the capture and send no key at all, so a release
+ * that the game did not ask for opens the menu too. Touch has the round Menu button instead.
  */
 import { defineFeature } from "../features/context";
 
@@ -68,6 +69,7 @@ export default defineFeature("gameMenu", {
       }
       b.addEventListener("click", () => {
         close();
+        if (e.label === "Resume") ctx.controls.lock();
         e.run();
       });
       root.append(b);
@@ -77,11 +79,13 @@ export default defineFeature("gameMenu", {
 
     let open = false;
     let sel = 0;
+    let wasLocked = false;
     const mark = (): void => btns.forEach((b, i) => b.classList.toggle("sel", i === sel));
     function close(): void {
       if (!open) return;
       open = false;
       root.classList.remove("show");
+      ctx.controls.enabled = true;
     }
     function show(): boolean {
       if (open || ctx.ui.overlayOpen()) return false;
@@ -89,6 +93,7 @@ export default defineFeature("gameMenu", {
       sel = 0;
       mark();
       root.classList.add("show");
+      ctx.controls.enabled = false;
       return true;
     }
 
@@ -116,6 +121,13 @@ export default defineFeature("gameMenu", {
       true,
     );
 
+    // the mouse capture ended on its own (Esc, alt-tab) while playing with nothing else open: show the menu
+    document.addEventListener("pointerlockchange", () => {
+      const locked = document.pointerLockElement === ctx.renderer.domElement;
+      const lost = wasLocked && !locked;
+      wasLocked = locked;
+      if (lost && performance.now() - ctx.controls.unlockAskedAt > 1000 && ctx.active() && !ctx.ui.overlayOpen()) show();
+    });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });
     ctx.onDispose(() => (close(), root.remove(), style.remove()));
     return {

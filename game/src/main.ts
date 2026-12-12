@@ -7,6 +7,7 @@ import { DEBUG, type Game } from "./boot/game";
 import { FrameLoop } from "./boot/frame";
 import { PromptLine } from "./boot/promptLine";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
+import { loadIntro } from "./boot/trip";
 
 /** The `?debug` handles the end-to-end tests and the dev console use. */
 function installDebugHandles(g: Game, prompt: PromptLine): void {
@@ -57,6 +58,7 @@ async function main(): Promise<void> {
   const loop = new FrameLoop(g, prompt, () => saveGame(g));
   g.run.last = performance.now();
   g.run.state.player.y = g.world.heightAt(g.spawn.x, g.spawn.z);
+  if (!g.profiles.activeSave()) void loadIntro();
   requestAnimationFrame(loop.frame);
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);

@@ -49,7 +49,7 @@ import { DEBUG, type Game } from "./game";
 import { counterRows, openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
-import { loadIntro, replayIntro, startTrip } from "./trip";
+import { replayIntro, startTrip } from "./trip";
 
 /** Writes the current trip to the active save slot; does nothing before the trip has started. */
 export const saveGame = (g: Game): void => {
@@ -180,10 +180,9 @@ export async function bootCore(g: Game): Promise<void> {
 /** The title screen, the network, the interiors and the glue between crime, brawls and driving. */
 export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, brawl, drive, rig, camera, map, simWorld } = g;
-  const introMod = loadIntro();
   g.run.guideFirst = null;
   const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
-  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, introMod, fresh));
+  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
   initPwa(g.title.slot.parentElement);
   host.provide("title", g.title);
 
@@ -195,9 +194,9 @@ export function bootSystems(g: Game): void {
     hudRoot: hud.root,
     avatar,
     net,
-    start: (fresh) => void startTrip(g, introMod, fresh),
+    start: (fresh) => void startTrip(g, fresh),
     controls,
-    watchIntro: () => void replayIntro(g, introMod),
+    watchIntro: () => void replayIntro(g),
     hotel: {
       name: hotelName,
       block: (save) => {
@@ -205,7 +204,7 @@ export function bootSystems(g: Game): void {
         const why = st ? hotelStartBlock(st) : null;
         return why ? HOTEL_BLOCK_TEXT[why] : null;
       },
-      start: () => void startTrip(g, introMod, false, true),
+      start: () => void startTrip(g, false, true),
     },
   });
   host.provide("net", net);

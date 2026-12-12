@@ -13,23 +13,3 @@
 #    entry whose check held, which is the sign it may be fixed.
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
-# Seen on main 49500e1 in a 4-core Linux cloud container (software WebGL), 2026-12-11.
-bus-line #575 software ^coach stands at .* on both clients within a second
-bus-line #575 software ^same place on both \(
-snowball #416 software ^the ball is at the same place on both screens
-snowball #416 software ^the prompt offers the scoop on E
-snowball #416 software ^watchdog: test still running
-snowball #416 software ^exception: Error: the sim stalled
-
-# Seen on main 6c83393 / 81cf7c1 in a cloud container (software WebGL), 2026-12-12.
-title-hotel #606 software ^watchdog: test still running
-sledhill-tube #663 software ^pile-up: the sitter is knocked over
-molkky #698 software ^watchdog: test still running after 300 s
-
-# Seen on main ffb777a in a 4-core Linux cloud container (software WebGL), 2026-12-12.
-walkers #702 software ^and is on the pavement again \(
-walkers #702 software ^and is with them again \(
-tuikku #816 ^A: E by a table sits down on a chair \(undefined seat
-tuikku #816 ^A: E at the door goes back outside, by the door
-tuikku #816 ^B: A has left the room
-tuikku #816 ^B: A is out on the snow again

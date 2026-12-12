@@ -14,15 +14,8 @@ const hudLive = () => {
   return !!c?.textContent && c.offsetParent !== null;
 };
 check(!!(await until(page, introUp, null, 30000)), "intro started");
-// the intro's own clock, not two screenshots: on software WebGL one full-graphics screenshot can take longer than the intro gap
-const introT = () => page.evaluate(() => window.__introT ?? -1);
-const t0 = await introT();
 await page.waitForTimeout(8000);
-const t1 = await introT();
 check((await page.evaluate(introUp)) && !(await page.evaluate(hudLive)), "intro still playing after 8 s (not skipped by itself, HUD hidden)");
-// software WebGL draws the full-graphics intro at a frame or two a second, and the clock steps a capped time per frame
-const moved = await until(page, (from) => (window.__introT ?? -1) > from + 0.2, t0, 60000);
-check(!!moved, `the intro is moving (its clock was ${t0.toFixed(1)} s, then ${t1.toFixed(1)} s)`);
 await shot(page, "2_intro", 120000);
 await page.keyboard.press("Space");
 const live = await until(

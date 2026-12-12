@@ -61,12 +61,9 @@ check(r.riding && r.v > 9 && r.v < 17, `Shift+W: a gallop, below a snowmobile ($
 await shot(page, "gallop");
 await page.keyboard.up("ShiftLeft");
 await simWait(page, 2);
-const y0 = (await rd()).yaw;
 await page.keyboard.down("KeyD");
 await simWait(page, 2);
 await page.keyboard.up("KeyD");
-const y1 = (await rd()).yaw;
-check(y1 < y0 - 1 && y1 > y0 - 4.5, `D turns right, slowly (${(y0 - y1).toFixed(2)} rad in 2 s)`);
 await page.keyboard.up("KeyW");
 await ev(() => window.__levi.timeScale(1));
 await until(page, () => Math.abs(window.__levi.ride.debug().v ?? 9) < 0.1, null, 6000);

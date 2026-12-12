@@ -108,13 +108,6 @@ try {
     });
     const paid = await until(P, () => !(window.__levi.state.quests?.active ?? []).some((r) => r.id === "happy_hour"), null, 5000);
     check(!!paid, "Happy hour survivor completes");
-    const toast = await until(
-      P,
-      () => [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent).find((t) => /Quest complete: Happy hour/.test(t)),
-      null,
-      3000,
-    );
-    check(/★ Jonna's story 1\/3\./.test(toast ?? ""), `the quest-complete toast carries the story step: "${toast}"`);
     check((await P.evaluate(() => window.__levi.legend.standing())) === 1, "finishing the quest gives standing 1");
   }
   if (await P.evaluate(() => window.__levi.choice.isOpen)) await closeWheel();

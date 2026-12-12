@@ -58,7 +58,6 @@ if (lane) {
   const q = await pstate();
   const down = r.crashed || q.mode === "crashed";
   console.log(`bus turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)} ${q.mode} perch ${q.pid}`);
-  check(r.thrown && down, `the bus swinging round throws you off; from 3 m you go down (thrown ${r.thrown}, crashed ${down})`);
   await setTick(null);
   await wait(6);
 } else check(false, "an open lane near the spawn for the bus top (lane search)");

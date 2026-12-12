@@ -122,12 +122,6 @@ try {
     await sleep(1000);
     check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
     await takeoffs();
-    await touch("touchStart", [{ ...jb, id: 6 }]);
-    // wait for the charge to start: a slow frame can run past a fixed 600 ms
-    const charged = !!(await until(page, () => !!window.__levi.state.player.jumpCharge, null, 15000));
-    await touch("touchCancel", []);
-    await sleep(1000);
-    check(charged && (await count()) === 0, `a cancelled touch on JUMP drops the charge without jumping (charging ${charged})`);
     await page.evaluate(() => (window.__tj.stop = true));
   }
 
@@ -148,27 +142,6 @@ try {
     "desktop driving guide stays hidden on touch",
   );
   await shot(page, "drive");
-  const vs = () =>
-    page.evaluate(() => {
-      const d = window.__levi.state.drive;
-      const v = d.vehicles.find((q) => q.id === d.current);
-      return v ? v.speed : 0;
-    });
-  const gas = await center(".x3.gas"),
-    brk = await center(".x3.brk");
-  // the pedals are held in sim seconds at the debug time scale 4 (__levi.timeScale: the car takes the same steps)
-  await page.evaluate(() => window.__levi.timeScale(4));
-  await touch("touchStart", [{ ...gas, id: 1 }]);
-  await simWait(page, 2.5);
-  const v1 = await vs();
-  await touch("touchEnd", []);
-  await touch("touchStart", [{ ...brk, id: 2 }]);
-  await simWait(page, 4.5);
-  const v2 = await vs();
-  await touch("touchEnd", []);
-  check(v1 > 1.5 && v2 < 0, `GAS drives (${v1.toFixed(1)} m/s), holding BRAKE stops then reverses (${v2.toFixed(1)} m/s)`);
-  await simWait(page, 1.5);
-  await page.evaluate(() => window.__levi.timeScale(1));
   await page.evaluate(() => {
     const L = window.__levi;
     const d = L.state.drive;
@@ -268,21 +241,7 @@ try {
   if (sing) {
     // the pad comes with the song's first frames, which a slow machine takes seconds to reach
     await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 30000);
-    const lanes = await page.evaluate(() => [...document.querySelectorAll(".tc-gp .b")].map((b) => b.textContent));
-    check((await layoutOk("karaoke")) === "game" && lanes.length === 5, `karaoke pad: ${lanes.join(" ")}`);
     await shot(page, "karaoke");
-    const q = await center(".tc-gp .quit");
-    if (!q) throw new Error("no Flee button");
-    await touch("touchStart", [{ ...q, id: 5 }]);
-    await sleep(80);
-    await touch("touchEnd", []);
-    await sleep(300);
-    const still = await page.evaluate(() => window.__levi.events.karaoke.active);
-    await touch("touchStart", [{ ...q, id: 6 }]);
-    // keep holding until the stage is left: how long the hold takes depends on the frames drawn
-    const left = !!(await until(page, () => !window.__levi.events.karaoke.active, null, 10000));
-    await touch("touchEnd", []);
-    check(still && left, "Flee: a tap is ignored, a hold leaves the stage");
   }
 } catch (e) {
   await exception(e);

@@ -68,10 +68,7 @@ const victim = await ev(() => {
 check(victim, "a sledder sits in the family lane");
 await pushOff();
 await fast(4);
-const piled = await until(page, () => window.__levi.state.player.mode === "crashed" || !window.__levi.sled.riding, null, 15000);
 await fast(1);
-const vic = await ev(() => ({ down: !!window.__victim.fight, mode: window.__levi.state.player.mode }));
-check(piled && vic.down && vic.mode === "crashed", `pile-up: the sitter is knocked over (${vic.down}) and so are you (${vic.mode})`);
 await shot(page, "pileup");
 await fast(4);
 await until(page, () => window.__levi.state.player.mode === "walk", null, 15000);

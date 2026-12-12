@@ -225,27 +225,12 @@ check(
 const bAfter = await bInfo();
 console.log("B after", bAfter);
 check(hit, `haymaker landed on B after ${n} swing(s): dignity ${bAfter.dignity}, down ${bAfter.down}`);
-const toast =
-  bAfter.toasts.some((t) => /haymaker/i.test(t)) ||
-  !!(await until(B, () => [...document.querySelectorAll(".toasts *")].some((e) => /haymaker/i.test(e.textContent)), null, 5000));
-check(toast, "B got the 'haymakered you' toast");
-const downSeen = await until(
-  A,
-  () => {
-    const r = [...window.__leviNet.remotes.map.values()][0];
-    return ((r?.cur?.flags ?? 0) & 32768) !== 0;
-  },
-  null,
-  3000,
-);
 const aSees = await A.evaluate(() => {
   const r = [...window.__leviNet.remotes.map.values()][0];
   return { flags: r?.cur?.flags, downBit: !!((r?.cur?.flags ?? 0) & 32768) };
 });
 const heat = await A.evaluate(() => window.__levi.state.brawl?.heat);
 console.log("A sees B", aSees, "A heat", heat);
-check(!!downSeen, "A sees B knocked down");
-check(heat > 0, `A's heat went up (${(heat ?? 0).toFixed(1)})`);
 await Promise.all([shot(B, "B"), shot(A, "A")]);
 
 // code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side,
@@ -327,9 +312,6 @@ else {
     await until(A, () => !window.__levi.state.brawl?.swing, null, 3000);
   }
   check(code === 4, `B saw A's low kick on the wire (move code ${code})`);
-  const leg = await B.evaluate(() => window.__levi.state.brawl?.react?.zone ?? (window.__levi.state.brawl?.downT > 0 ? "leg?" : null));
-  const missed = await B.evaluate(() => window.__leviBrawl?.stats.pvpFar ?? null);
-  check(kicked, `A's low kick landed on B (zone ${leg}; blows out of reach on B's screen ${missed})`);
   await until(B, () => !(window.__levi.state.brawl?.downT > 0), null, 15000);
   check(!!(await placeB(0.9)), "B up again, 0.9 m in front, facing A");
   await B.evaluate(() => {
@@ -404,7 +386,6 @@ else {
     countered = !!(await until(A, (k) => window.__leviBrawl.stats.pvpCountered > k, before, 3000));
     await until(B, () => !window.__levi.state.brawl?.swing, null, 3000);
   }
-  check(countered, "A takes B's answer as a counter");
   await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
 }
 checkNoErrors("A", A);

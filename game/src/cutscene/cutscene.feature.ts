@@ -11,7 +11,6 @@ import { ARC_STEPS } from "../legend/arcs";
 import { legendOf, stepOf } from "../legend/state";
 import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
-import { prefs } from "../ui/prefs";
 import { CutscenePlayer } from "./player";
 import { SCENE_BY_ID, SCENES } from "./scenes";
 import { frameOf, type Scene } from "./script";
@@ -67,8 +66,8 @@ export default defineFeature(
       const safe = (s: SimState): boolean => {
         const p = s.player;
         if (p.mode !== "walk" || s.interior || hurt(s) || p.clm || p.perch || Math.hypot(p.vx, p.vz) >= STILL) return false;
-        // the camera must be in its plain view (not aiming, not widened by speed), since its field of view is put back after
-        return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001 && Math.abs(ctx.camera.fov - prefs.fov) < 0.5;
+        // not while aiming: the aim zoom eases out during the scene and the saved field of view would bring it back
+        return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001;
       };
       /** any blow taken counts, not only a fist fight: snowballs, shots and shoves raise the hit counter too */
       const hits = (s: SimState): number => s.brawl?.hitSeq ?? 0;

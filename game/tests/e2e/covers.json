@@ -343,6 +343,7 @@
       "script": "hunt.mjs",
       "covers": [
         "game/src/player/hunting.ts",
+        "game/src/player/hunting.feature.ts",
         "game/src/player/guns.ts",
         "game/src/sim/guns.ts",
         "game/src/npc/moose.ts",

@@ -10,7 +10,7 @@
 import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
 import { confiscateGuns, loadedRounds } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";
-import { carryOf, noteHand } from "./carry";
+import { carryOf, noteHand } from "./carryState";
 import { pick, rand, toast } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
 import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";

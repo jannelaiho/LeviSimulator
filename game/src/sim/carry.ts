@@ -5,6 +5,10 @@
  * Plain serialisable state on SimState.carry (optional: old saves lack it). No three.js.
  */
 import { ITEMS } from "./items";
+import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand } from "./carryState";
+import type { HandHints } from "./carryState";
+export { BURN_S, carryOf, DRAGS, HAND_RING, noteHand };
+export type { HandHintKind, HandHints } from "./carryState";
 import { brawlState } from "./brawl";
 import { applyCrimeCommand } from "./crime";
 import { clamp, day, pick, rand, toast } from "./state";
@@ -42,8 +46,6 @@ export const SIPS: Partial<Record<ItemId, number>> = {
   whitewine: 4,
 };
 export const CIGS_PER_PACK = 10;
-export const DRAGS = 7;
-export const BURN_S = 150;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
@@ -91,19 +93,6 @@ export interface CarryState {
   act?: HandHints;
 }
 
-export type HandHintKind = "eat" | "drink" | "give" | "take";
-export interface HandHints {
-  seq: number;
-  ring: string[];
-}
-export const HAND_RING = 4;
-
-export function noteHand(s: SimState, kind: HandHintKind, item: string): void {
-  const h = (carryOf(s).act ??= { seq: 0, ring: [] });
-  h.seq++;
-  h.ring[h.seq % HAND_RING] = `${kind}:${item}`;
-}
-
 /** use: sip (or smoke when smoke / no drink) · drop: pick up what is in reach, else put down · put: put down only (never picks up; a cigarette before the skis) */
 export type CarryCommand =
   | { a: "use"; smoke?: boolean }
@@ -111,30 +100,6 @@ export type CarryCommand =
   | { a: "toss" }
   | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number }
   | import("./bum").BumCommand;
-
-export function carryOf(s: SimState): CarryState {
-  if (!s.carry) {
-    s.carry = {
-      hand: null,
-      smoke: null,
-      cigs: 0,
-      ground: [],
-      nextId: 1,
-      sipT: 0,
-      dragT: 0,
-      sipSeq: 0,
-      dragSeq: 0,
-      lightSeq: 0,
-      litSeq: 0,
-      coughSeq: 0,
-      spillSeq: 0,
-      fly: null,
-      spillCd: 0,
-      emptyT: 0,
-    };
-  }
-  return s.carry;
-}
 
 export function drinkName(id: ItemId): string {
   switch (id) {

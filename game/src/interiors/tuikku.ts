@@ -13,8 +13,9 @@
  * side), and the panorama cylinder is turned by the same yaw so every window shows its real direction.
  */
 import * as THREE from "three";
-import { L, type Rand, FACE, exitDoor, STOOL_Y, type InteriorLayout, type LayoutInput, type Prop } from "./layout";
-import { plane, shade, type Ctx } from "./build";
+import { L, FACE, exitDoor, STOOL_Y } from "./layoutKit";
+import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";
+import { plane, shade, type Ctx } from "./buildKit";
 import { ITEMS, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";

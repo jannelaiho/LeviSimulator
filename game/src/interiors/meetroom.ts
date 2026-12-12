@@ -14,9 +14,10 @@
  * Local frame as every interior (layout.ts): street door in the south wall (+z), walking in faces north (-z).
  */
 import * as THREE from "three";
-import { L, FACE, exitDoor, type InteriorLayout, type LayoutInput, type Point, type Prop } from "./layout";
+import { L, FACE, exitDoor } from "./layoutKit";
+import type { InteriorLayout, LayoutInput, Point, Prop } from "./layout";
 import type { Rand } from "./layout";
-import { plane, type Ctx } from "./build";
+import { plane, type Ctx } from "./buildKit";
 import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./index";

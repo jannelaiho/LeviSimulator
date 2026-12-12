@@ -32,7 +32,7 @@ import {
   skisOnShoulder,
 } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
-import { xcFromWire } from "./protocol";
+import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { FOUNDER_TITLE, isFounderGear } from "../gift/gift";
@@ -492,7 +492,7 @@ export class RemotePlayer {
 
   get renderedLook(): Look {
     const s = this.cur;
-    return s?.mode === "walk" && (s.flags & F.bathing) !== 0 ? bareLook(this.look) : this.look;
+    return s && bathingOnWire(s.mode, s.flags) ? bareLook(this.look) : this.look;
   }
 
   constructor(

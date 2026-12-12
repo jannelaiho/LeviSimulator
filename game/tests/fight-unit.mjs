@@ -7,7 +7,8 @@ const out = await build({
     contents: `
       export { MAX_ENGAGED, RING, COUNTER_T, COUNTER_SPEED, mayEngage, swingDone, takeTurn, TURN_IDLE, waitVelocity } from "./src/combat/tactics.ts";
       export { applyBrawlCommand, stepBrawl, brawlState } from "./src/sim/brawl.ts";
-      export { MOVES } from "./src/combat/moves.ts";
+      export { MOVES, MOVE_BY_CODE, STANCE, moveBits } from "./src/combat/moves.ts";
+      export { F, bathingOnWire } from "./src/net/protocol.ts";
     `,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -26,6 +27,18 @@ const check = (ok, name, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? ` (${extra})` : ""}`);
   if (!ok) bad++;
 };
+
+// --- a fight move outdoors never reads as bathing: other players would see the kicker undressed
+{
+  for (let code = 1; code < m.MOVE_BY_CODE.length; code++) {
+    const flags = m.F.grounded | m.F.swingA | m.moveBits(code, false);
+    check(!m.bathingOnWire("walk", flags), `move ${m.MOVE_BY_CODE[code]} keeps the clothes on`);
+  }
+  for (const [name, code] of Object.entries(m.STANCE))
+    check(!m.bathingOnWire("walk", m.F.grounded | m.moveBits(code, false)), `stance ${name} keeps the clothes on`);
+  check(m.bathingOnWire("walk", m.F.grounded | m.F.seated | m.F.bathing), "a hot tub seat still undresses");
+  check(!m.bathingOnWire("ski", m.F.seated | m.F.bathing), "only walkers bathe");
+}
 
 // --- tactics helpers
 {

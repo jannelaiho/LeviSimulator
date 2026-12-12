@@ -475,6 +475,7 @@ html.touch .ui .toast {
   align-items: flex-start;
   box-sizing: border-box;
   max-height: 100%;
+  overflow: hidden auto;
   width: min(460px, 44vw);
   padding: 24px 0 24px max(56px, 6vw);
   color: var(--paper);

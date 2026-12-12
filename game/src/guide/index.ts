@@ -72,7 +72,6 @@ const CSS = `
 .gd-tk{flex:none;width:12px;height:12px;box-sizing:border-box;border:2px solid currentColor;opacity:.55;position:relative}
 .gd-tk.on{opacity:1;background:currentColor}
 .gd-tk.on::after{content:"";position:absolute;left:2px;top:-1px;width:3px;height:6px;border:solid #f2f4f6;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.ph-row:hover .gd-tk.on::after,.ph-row:focus-visible .gd-tk.on::after{border-color:#232a33}
 .gd-tk.na{border-style:dotted}
 .gd-open{font:600 10px/1 var(--f-display);padding:2px 4px 1px;border:1.5px solid currentColor;white-space:nowrap}
 .gd-open.no{opacity:.5}

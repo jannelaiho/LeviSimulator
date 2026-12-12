@@ -54,7 +54,7 @@ const DROP_HOLD_MS = 600;
 const CSS = `
 .rwheel.one.tabbed .slot .sb{display:none}
 .rwheel.one.tabbed .slot .mk{display:inline-flex;align-items:center;gap:2px;margin-top:3px;padding:1px 2px;border-radius:9px;background:rgba(255,255,255,.14);font:700 11px/1 var(--f-display);color:var(--sign)}
-.rwheel.one.tabbed .slot.sel .mk{background:rgba(27,47,107,.18);color:var(--ink)}
+.rwheel.one.tabbed .slot.sel .mk{background:rgba(35,42,51,.18);color:var(--ink)}
 .rwheel.one.tabbed .slot .mk .cy{display:inline-block;padding:2px 6px;font-size:13px;cursor:pointer}
 html.touch .rwheel.one.tabbed .slot .mk{margin-top:4px}
 html.touch .rwheel.one.tabbed .slot .mk .cy{position:relative;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:20px}

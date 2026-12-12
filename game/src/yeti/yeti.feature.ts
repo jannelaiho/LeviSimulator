@@ -25,12 +25,17 @@ const GAP: [number, number] = [25 * 60, 45 * 60];
 const PHOTO_RANGE = 55;
 const PHOTO_VIEW = 0.9;
 /** The map circle for a rumour: only ever a rough area with the creature somewhere inside it, and it fades out. */
-const RUMOUR_R = 150;
-const LAIR_DIST: [number, number] = [220, 480];
+const RUMOUR_R = 100;
+/** hot/cold: the circle shrinks towards this as the player closes in, so it narrows the search instead of just marking a district */
+const RUMOUR_MIN_R = 45;
+const RUMOUR_SHRINK = 0.4;
+/** how far off the circle's centre the creature sits, as a share of the radius, so it is never at the middle */
+const RUMOUR_OFFSET = 0.45;
+const LAIR_DIST: [number, number] = [200, 380];
 const RUMOUR_S = 20 * 60;
 const RUMOUR_FADE_S = 90;
 /** a lurking creature wakes (becomes a normal sighting) once the player gets this close */
-const WAKE_DIST = 110;
+const WAKE_DIST = 140;
 const WAKE_NEAR = 20;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
@@ -70,6 +75,7 @@ export class YetiGlue {
   /** at most one faded map circle; the array is reused so nothing is allocated per frame */
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private rumourLeft = 0;
+  private offDir = 0;
   /** the creature is out there inside the circle, waiting for someone to come looking; it is hidden and still */
   lurking = false;
   /** seconds before a creature sent back to its lair may wake again, so it never jumps back in front of the player */
@@ -161,17 +167,18 @@ export class YetiGlue {
         z = pz + Math.sin(a) * d;
       if (!this.okSpot(x, z)) continue;
       const off = Math.random() * Math.PI * 2;
-      const r = RUMOUR_R * (0.2 + Math.random() * 0.5);
       this.zones.length = 0;
-      this.zones.push({ x: x + Math.cos(off) * r, z: z + Math.sin(off) * r, r: RUMOUR_R, a: 1 });
+      this.zones.push({ x, z, r: RUMOUR_R, a: 1 });
+      this.offDir = off;
+      this.lairX = x;
+      this.lairZ = z;
+      this.fitZone(px, pz);
       this.rumourLeft = RUMOUR_S;
       const b = this.brain;
       b.state = "wander";
       b.st = b.v = b.calm = 0;
       this.rest = 0;
       this.returned = false;
-      this.lairX = x;
-      this.lairZ = z;
       b.yaw = Math.random() * Math.PI * 2;
       this.active = true;
       this.wave = 0;
@@ -208,8 +215,20 @@ export class YetiGlue {
     this.rumourLeft = 0;
   }
 
+  /** Size the circle by how far the player is from the creature, keeping the creature inside but off-centre. */
+  private fitZone(px: number, pz: number): void {
+    const zn = this.zones[0];
+    if (!zn) return;
+    const d = Math.hypot(px - this.lairX, pz - this.lairZ);
+    const r = Math.max(RUMOUR_MIN_R, Math.min(RUMOUR_R, d * RUMOUR_SHRINK));
+    zn.r = r;
+    zn.x = this.lairX + Math.cos(this.offDir) * r * RUMOUR_OFFSET;
+    zn.z = this.lairZ + Math.sin(this.offDir) * r * RUMOUR_OFFSET;
+  }
+
   private tickRumour(dt: number): void {
     if (!this.zones.length) return;
+    if (this.active && this.lurking) this.fitZone(this.lastPx, this.lastPz);
     this.rumourLeft -= dt;
     this.zones[0].a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
     if (this.rumourLeft <= 0) {

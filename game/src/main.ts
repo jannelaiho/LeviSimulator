@@ -52,7 +52,6 @@ import { focusE, current as currentAction, debugTargets, focusEAction, isIdleOpt
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade";
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
-import { CongaGlue } from "./player/conga";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { Phone } from "./player/phone";
 import { SkiHire } from "./player/skiHire";
@@ -72,7 +71,6 @@ import { flagSimGroup, updateFlagSims } from "./render/flagSim";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
 import { markerCtx, mountMarkerSetting } from "./ui/markers";
 import { TOUCH } from "./ui/device";
-import { Minigames } from "./minigames";
 import { Profiles } from "./profiles";
 import { ShotSkiGlue } from "./player/shotski";
 import { TouchControls } from "./ui/touch";
@@ -626,18 +624,6 @@ async function main(): Promise<void> {
   host.require("pee");
   police.attach({ commands, avatar, net, drive }); // cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
-  const minigames = new Minigames({
-    scene,
-    world,
-    npcs,
-    rig,
-    controls,
-    commands,
-    getState: () => state,
-    hudRoot: hud.root,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    avatar,
-  });
   const shotski = new ShotSkiGlue({
     scene,
     world,
@@ -654,21 +640,7 @@ async function main(): Promise<void> {
       openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
     },
   });
-  host.provide("minigames", minigames);
   host.provide("shotski", shotski);
-  const conga = new CongaGlue({
-    world,
-    npcs,
-    net,
-    avatar,
-    interiors,
-    commands,
-    getState: () => state,
-    hudRoot: hud.root,
-    wheels,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-  });
-  host.provide("conga", conga);
   const phone = new Phone({
     hudRoot: hud.root,
     controls,
@@ -695,13 +667,13 @@ async function main(): Promise<void> {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     spots: () => {
       const out: { act: string; x: number; z: number; r: number; label: string; title: string }[] = [];
-      const m = minigames.molkky.spot,
-        i = minigames.ice.spot;
+      const m = host.get("minigames").molkky.spot,
+        i = host.get("minigames").ice.spot;
       if (m) out.push({ act: "molkky", x: m.x, z: m.z, r: 16, label: "at the mölkky court", title: "Mölkky at the village green" });
       if (i) out.push({ act: "icefish", x: i.x, z: i.z, r: 14, label: "at the ice-fishing hut", title: "Ice fishing at the hut" });
       return out;
     },
-    busy: () => !!minigames.current,
+    busy: () => !!host.get("minigames").current,
     keyBusy: (code) => (code === "KeyB" && drive.usesB(state)) || (code === "KeyK" && radioAvailable(state)),
     closePhone: () => phone.close(),
     activity: (s) => {
@@ -736,7 +708,7 @@ async function main(): Promise<void> {
           playing: playing && !introPlaying,
           overlay: overlayOpen(),
           wheel: wheels.isOpen,
-          game: events.karaoke.active ? "karaoke" : minigames.current || interiors.bar.busy ? "game" : null,
+          game: events.karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
           e: brawl.down || state.blackout ? "" : promptFor("E", state),
           q: brawl.down || state.blackout ? "" : promptFor("Q", state),
           c: EQUIP_ENABLED && !brawl.down && !state.blackout ? promptFor("C", state) : "",
@@ -747,10 +719,10 @@ async function main(): Promise<void> {
           xc: state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt,
           mg: events.karaoke.active
             ? "karaoke"
-            : minigames.current === minigames.ice
+            : host.get("minigames").current === host.get("minigames").ice
               ? "ice"
-              : minigames.current === minigames.molkky
-                ? minigames.molkky.phase === "pick"
+              : host.get("minigames").current === host.get("minigames").molkky
+                ? host.get("minigames").molkky.phase === "pick"
                   ? "pick"
                   : "molkky"
                 : interiors.bar.busy
@@ -763,7 +735,7 @@ async function main(): Promise<void> {
           ride: !!ride.riding,
           tour: tours.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
           derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
-          conga: conga.active,
+          conga: host.get("conga").active,
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
           radio: radioAvailable(state),
           fighting: performance.now() / 1000 - brawl.fightAt < 4,
@@ -836,7 +808,7 @@ async function main(): Promise<void> {
     commands,
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    busy: () => !!tours.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+    busy: () => !!tours.riding || host.get("conga").active || !!state.shotski?.run || !!host.get("minigames").current,
     tours,
     print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz),
   });
@@ -866,7 +838,7 @@ async function main(): Promise<void> {
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     busy: () =>
-      minigames.current || state.shotski?.run || conga.active || snowball.fight.joined
+      host.get("minigames").current || state.shotski?.run || host.get("conga").active || snowball.fight.joined
         ? "finish the game first"
         : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
           ? "hop off first"
@@ -875,7 +847,7 @@ async function main(): Promise<void> {
   social.meetup = meetup;
   phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   map.hopBusy = () =>
-    minigames.current || conga.active || snowball.fight.joined
+    host.get("minigames").current || host.get("conga").active || snowball.fight.joined
       ? "finish the game first"
       : ride.riding || tours.riding || host.get("sledHill").riding || join.bus.riding
         ? "hop off first"
@@ -929,8 +901,8 @@ async function main(): Promise<void> {
     online: () => net.client.isOnline,
     tourStart: (id) => tours.startOf(id),
     tourDesk: () => tours.desk ?? null,
-    ice: () => minigames.ice.hut,
-    molkky: () => minigames.molkky.site,
+    ice: () => host.get("minigames").ice.hut,
+    molkky: () => host.get("minigames").molkky.site,
     fightSpot: () => snowball.fight.spots[0] ?? null,
     fireworks: () => {
       const sp = host.get("season").standPos;
@@ -978,7 +950,7 @@ async function main(): Promise<void> {
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     if (!choice.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return;
-    if (!choice.isOpen && !map.isOpen && !help.isOpen && conga.onKey(code)) return;
+    if (!choice.isOpen && !map.isOpen && !help.isOpen && host.get("conga").onKey(code)) return;
     if (net.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     if (social.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
     const p = state.player;
@@ -1205,7 +1177,7 @@ async function main(): Promise<void> {
         prev.y = p.y;
         prev.z = p.z;
         controls.sample(rig.yaw, input);
-        conga.steer(state, input);
+        host.tick("steer", tickInfo);
         snowball.steer(input);
         crime.guns.steer(input);
         tours.steer(state, input);
@@ -1330,7 +1302,6 @@ async function main(): Promise<void> {
     daily?.update(paused ? 0 : dt, state, playing && !introPlaying);
     social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen);
     socialX?.update(dt, state, paused || !playing);
-    minigames.update(paused ? 0 : dt, state, camera.position);
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked))
       rig.update(pos.x, pos.y + (ride.camLift() ?? 0) + (join.camLift() ?? 0), pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
@@ -1371,7 +1342,8 @@ async function main(): Promise<void> {
         }
       }
     }
-    markerCtx.hide = markerCtx.tv || choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active || dreaming(state);
+    markerCtx.hide =
+      markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
     tours.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing);
     guide.update(dt, playing, paused || choice.isOpen || phone.isOpen);
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
@@ -1385,11 +1357,10 @@ async function main(): Promise<void> {
     if (!scaled) net.update(dt, state, camera, clock);
     join.frame(paused ? 0 : dt, pos, p.yaw, avatar);
     host.frame("afterRemotes", frameInfo);
-    conga.update(paused ? 0 : dt, state);
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, clock, camera);
     shotski.late(dt, camera);
-    conga.late(dt, camera);
+    host.frame("late", frameInfo);
     gfx.setHour(skyHour);
     if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
     if (!bg) {
@@ -1440,10 +1411,8 @@ async function main(): Promise<void> {
           crime,
           wheels,
           phone,
-          minigames,
           social,
           shotski,
-          conga,
           tours,
           ride,
           skiHire,

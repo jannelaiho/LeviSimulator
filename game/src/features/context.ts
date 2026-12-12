@@ -32,10 +32,8 @@ import type { SkiHire } from "../player/skiHire";
 import type { Phone } from "../player/phone";
 import type { FootKnock } from "../props/footKnock";
 import type { SnowballGlue } from "../snowball";
-import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
 import type { ReindeerRide } from "../player/reindeerRide";
-import type { CongaGlue } from "../player/conga";
 import type { mountJoin } from "../events/join";
 import type { TitleScreen } from "../ui/screens";
 import type { Guide } from "../guide";
@@ -61,10 +59,8 @@ export interface Handles {
   phone: Phone;
   footKnock: FootKnock;
   snowball: SnowballGlue;
-  minigames: Minigames;
   tours: ToursGlue | null;
   ride: ReindeerRide | null;
-  conga: CongaGlue;
   join: ReturnType<typeof mountJoin> | null;
   guide: Guide;
   /** published once the daily module has loaded */
@@ -93,9 +89,11 @@ export type FramePhase =
   /** after the ski couriers, before the network update */
   | "beforeNet"
   /** after the remote players were posed */
-  | "afterRemotes";
+  | "afterRemotes"
+  /** after the interiors drew, with the camera placed (speech bubbles, screen-space labels) */
+  | "late";
 
-export type TickPhase = "beforeStep" | "afterStep";
+export type TickPhase = "steer" | "beforeStep" | "afterStep";
 
 /** One object, updated in place every frame: hooks must not keep it or allocate from it. */
 export interface FrameInfo {

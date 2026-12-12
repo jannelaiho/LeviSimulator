@@ -189,6 +189,13 @@ html.touch .ph-sf .bar button{min-width:44px;height:44px}
 html.phone:not(.tc-menu-open) .net-status{display:none!important}
 /* phones: no minimap (Menu → Map) */
 html.phone .minimap{display:none!important}
+/* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
+   an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to beside the fire cluster */
+html.phone.tc-cov .hud-tl{visibility:hidden}
+html.phone.tc-menu-open .ui .toasts{visibility:hidden}
+html.phone.touch .gun-ammo{right:calc(190px + env(safe-area-inset-right));bottom:16px}
+html.phone.touch .hunt-lic{right:calc(190px + env(safe-area-inset-right));bottom:52px}
+.tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}
 .tc-pad .b{position:static;height:56px;min-width:56px}

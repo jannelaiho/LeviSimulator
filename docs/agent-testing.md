@@ -38,7 +38,9 @@ Testing comes in four tiers. Each stage runs its tier once:
   pull request that the full suite was not run.
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
-  as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
+  as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. `test:pr` then
+  ends with `PASSED ON RETRY` and the box may be ticked, with a "Passed on retry: <test> (<check>; issue #N)"
+  line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). Run a test
   three times only when it failed alone.
 - **Reviewers do not rerun tests.** They verify the recorded T0/T1 evidence.
 - **Known failures on main** are listed in `game/tests/e2e/known-failures.txt`, each with its issue. The runner

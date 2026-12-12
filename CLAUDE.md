@@ -153,6 +153,11 @@ The basics, with the full rules in [docs/agent-testing.md](docs/agent-testing.md
 - Each stage runs its tier once; a pull request has one E2E gate (T1), run in parallel with independent review.
   A code change after that run invalidates T1; a base-only rebase keeps it. Rebase onto latest `main` before running it.
 - The smoke set is `sanity|ios|touch|feed|social`. The full suite (T3) runs only when the owner asks.
+- **Passed on retry:** the runner reruns each test that failed in the pool once more, alone. If it passes alone, the
+  box may be ticked: `test:pr` ends with `PASSED ON RETRY` and a line to paste under Checks. The pull request must
+  list each such test with its first run's failing check and an open issue for it (search first, else file a Bug,
+  Priority medium); say so in the review. A test that fails alone too is a failure: no box. Never run it again to
+  get a clean pass.
 - A test failing for a reason unrelated to your change: say so with the output; never delete, weaken or retry it until
   it passes. Known failures on `main` are in `game/tests/e2e/known-failures.txt`; do not rerun `main` to check them.
 - Start every script that opens a browser through the gate: `sh tests/e2e/gate.sh node my-look.mjs`. Test a frozen

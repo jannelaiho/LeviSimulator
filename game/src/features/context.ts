@@ -6,6 +6,7 @@
 import type * as THREE from "three";
 import type { PisteData } from "../types";
 import type { loadWorld } from "../world";
+import type { MenuEntry } from "../sim/items";
 import type { Command, SimInput, SimState, SimWorld, ToastKind } from "../sim";
 import type { Hud } from "../ui/hud";
 import type { ChoiceWheel } from "../ui/choiceWheel";
@@ -27,8 +28,7 @@ import type { EventSystem } from "../events";
 import type { QuestSystem } from "../quests";
 import type { ActionKeys } from "../player/actions";
 import type { Wheels } from "../player/wheels";
-import type { ShotSkiGlue } from "../player/shotski";
-import type { SkiHire } from "../player/skiHire";
+import type { SocialSystem } from "../social";
 import type { Phone } from "../player/phone";
 import type { FootKnock } from "../props/footKnock";
 import type { mountJoin } from "../events/join";
@@ -51,8 +51,7 @@ export interface Handles {
   quests: QuestSystem;
   keys: ActionKeys;
   wheels: Wheels;
-  shotski: ShotSkiGlue;
-  skiHire: SkiHire;
+  social: SocialSystem;
   phone: Phone;
   footKnock: FootKnock;
   join: ReturnType<typeof mountJoin> | null;
@@ -119,6 +118,8 @@ export interface UiServices {
   overlayOpen(): boolean;
   readonly choice: ChoiceWheel;
   toggleMap(on: boolean): void;
+  /** the shop-counter menu: `rows` is read again on every rebuild, `keep` ends the menu when it returns false */
+  openCounter(title: string, idle: string, line: string | undefined, rows: () => MenuEntry[], keep?: () => boolean): void;
 }
 
 export type GameWorld = Awaited<ReturnType<typeof loadWorld>>;

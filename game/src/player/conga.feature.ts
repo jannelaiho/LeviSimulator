@@ -29,7 +29,7 @@ export default defineFeature("conga", {
     });
     ctx.onTick("steer", (t) => conga.steer(t.state, t.input));
     ctx.onFrame("afterRemotes", (f) => conga.update(f.paused ? 0 : f.dt, f.state));
-    ctx.onFrame("late", (f) => conga.late(f.dt, ctx.camera));
+    ctx.onFrame("late", (f) => conga.late(f.dt, ctx.camera), { after: ["shotski"] });
     ctx.debug("conga", conga);
     return conga;
   },

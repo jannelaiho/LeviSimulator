@@ -173,6 +173,7 @@ export const TEMPLATES: Tpl[] = [
   T("b_runover", "bonus", "together", "Bumper Buddies", "Get run over by another player. Forgive them.", "t:pvp_car"),
   T("b_fg_post", "bonus", "photo", "Pics or It Didn't Happen", "Post a photo to Frostagram. The fell is the star; you are the frame.", "fg_posts"),
   T("b_fg_likes", "bonus", "photo", "Small-Town Famous", "Collect {n} from other people on your Frostagram posts.", "fg_likes_in", [3], { unit: "likes" }),
+  T("b_fg_mate", "bonus", "photo", "Say Cheese, Mate", "Post a photo with another player in frame.", "fg_mate"),
   T("b_fg_like", "bonus", "photo", "Double-Tap Diplomacy", "Like {n} by other people on Frostagram.", "fg_liked", [5], { unit: "photos" }),
 ];
 

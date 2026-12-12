@@ -38,6 +38,8 @@
  *   skill_min, coat                      (s.prog, src/sim/progress.ts) · s.coat.at
  *   aurora_s, summit_night               outdoors with weather.aurora ≥ 0.35 (s) · on the summit 22:00–04:00 (Env)
  *   mp                                   another player in the room (Env.remotes)
+ *   fg_moments, fg_aurora, fg_storm,     a counted Frostagram post with that photo-goal moment in frame (src/photogoals):
+ *   fg_bluebird, fg_mate, fg_mates       distinct kinds · each kind · posts with another player in frame
  *   sauna, avanto, karaoke, kippis,      commands: act sauna / avanto / karaoke / kippis (inside, as the sim requires),
  *   darts, arm, conga, deer_throw,       bargame win, conga end (led, len), brawl "landed" on a reindeer (thrown /
  *   deer_punch                           punched)
@@ -405,13 +407,19 @@ export class AchEngine {
     else if (board === "fish.big") this.max("fish_kg", value);
   }
 
-  feedStat(e: { k: string; day?: string; subject?: string | null; n?: number; id?: number }): void {
+  feedStat(e: { k: string; day?: string; subject?: string | null; moments?: readonly string[]; n?: number; id?: number }): void {
     if (e.k === "post") {
       this.add("fg_posts", 1);
       if (e.day) this.put("fg_days", e.day);
       if (e.subject && /^[a-z]{2,16}$/.test(e.subject)) {
         this.put("fg_animals", e.subject);
         if (e.subject === "reindeer") this.flag("fg_deer");
+      }
+      for (const m of e.moments ?? []) {
+        if (!/^[a-z]{2,16}$/.test(m)) continue;
+        this.put("fg_moments", m);
+        this.flag(`fg_${m}`);
+        if (m === "mate") this.add("fg_mates", 1);
       }
     } else if (e.k === "best") this.max("fg_best", Number(e.n));
     else if (e.k === "likeIn") this.add("fg_likes_in", 1);

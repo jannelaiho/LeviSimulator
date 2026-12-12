@@ -20,7 +20,11 @@ import { notify } from "../ui/notif";
 const STORE = "levi.feed";
 export const FEED_COUNT_GAP_MS = 3 * 60_000;
 
-export type FeedStat = { k: "post"; day: string; subject: string | null } | { k: "best"; n: number } | { k: "likeIn" } | { k: "liked"; id: number };
+export type FeedStat =
+  | { k: "post"; day: string; subject: string | null; moments?: readonly string[] }
+  | { k: "best"; n: number }
+  | { k: "likeIn" }
+  | { k: "liked"; id: number };
 const statFns: ((e: FeedStat) => void)[] = [];
 export function onFeedStat(fn: (e: FeedStat) => void): void {
   statFns.push(fn);
@@ -207,7 +211,7 @@ export class FrostaFeed {
   private sheetNote: HTMLElement;
   private sheetSt: HTMLElement;
   private sheetGo: HTMLButtonElement;
-  private pending: { jpeg: string; meta: PostMeta; subject: string | null } | null = null; // subject: what was in frame (never sent)
+  private pending: { jpeg: string; meta: PostMeta; subject: string | null; moments: readonly string[] } | null = null; // subject, moments: what was in frame (never sent)
   private posting = false;
   private view: { body: HTMLElement; list: HTMLElement; pill: HTMLElement; end: HTMLElement; io: IntersectionObserver; more: IntersectionObserver } | null =
     null;
@@ -289,9 +293,9 @@ export class FrostaFeed {
   }
 
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
-  offer(jpeg: string, meta: PostMeta, subject: string | null = null): boolean {
+  offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = []): boolean {
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
-    this.pending = { jpeg, meta, subject };
+    this.pending = { jpeg, meta, subject, moments };
     this.sheetImg.src = jpeg;
     this.sheetIn.value = "";
     this.sheetNote.textContent = this.st.noted ? "Visible to all players" : "Posts are visible to all players.";
@@ -321,7 +325,7 @@ export class FrostaFeed {
     if (kept) this.o.toast("Kept private. Your secret is safe with the reindeer.", "info");
   }
 
-  private recordPost(id: number, subject: string | null): void {
+  private recordPost(id: number, subject: string | null, moments: readonly string[] = []): void {
     this.st.mine.push(id);
     if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
     this.st.noted = true;
@@ -330,7 +334,7 @@ export class FrostaFeed {
     const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
     if (counts) this.st.counted = now;
     this.save();
-    if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject });
+    if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject, moments });
     this.newest = Math.max(this.newest, id);
   }
 
@@ -368,7 +372,7 @@ export class FrostaFeed {
     this.posting = false;
     if (this.pending !== p) return;
     if (r?.post) {
-      this.recordPost(r.post.id, p.subject);
+      this.recordPost(r.post.id, p.subject, p.moments);
       this.closeSheet(false);
       this.o.toast("Posted to Frostagram. Fame is one reindeer away.", "good");
       this.o.onPosted?.();

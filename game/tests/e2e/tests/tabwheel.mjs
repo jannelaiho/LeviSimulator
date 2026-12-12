@@ -29,6 +29,9 @@ try {
   const freeMouse = async () => {
     await P.evaluate(() => document.exitPointerLock?.());
     await until(P, () => !document.pointerLockElement, null, 3000);
+    // the menu opens 150 ms after the lock ends (gameMenu.feature.ts): close it only once it has had its chance, or it opens
+    // after the close and keeps the keyboard for the rest of the run (#756)
+    await sleep(500);
     await P.evaluate(() => window.__levi.gameMenu?.close());
   };
   await freeMouse();
@@ -408,13 +411,21 @@ try {
   const cdp = await pc.newCDPSession(T);
   const touch = (type, pts) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: 1, radiusX: 4, radiusY: 4, force: 1 })) });
-  const tcentre = (sel) =>
-    T.evaluate((s) => {
-      const e = [...document.querySelectorAll(s)].find((q) => q.getBoundingClientRect().width > 0);
-      if (!e) return null;
-      const r = e.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    }, sel);
+  // waits for the element to be laid out: right after a state change it may not exist yet, and a null point would throw in touch()
+  const tcentre = async (sel) => {
+    const pt = await until(
+      T,
+      (s) => {
+        const e = [...document.querySelectorAll(s)].find((q) => q.getBoundingClientRect().width > 0);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      },
+      sel,
+      3000,
+    );
+    return pt || null;
+  };
   const ttap = async (pt) => {
     await touch("touchStart", [pt]);
     await touch("touchEnd", []);

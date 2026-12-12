@@ -107,7 +107,8 @@ if (line?.stops?.length >= 2) {
   const moving = await untilNode(() => B.evaluate(() => window.__join.bus.coaches[0].v > 4), 40000, 250);
   check(!!moving, "the coach drives on");
   check(!!(await A.evaluate(() => window.__join.bus.ride)), "A still on board as it leaves");
-  const pr2 = (await promptIs(A, "next stop")) || (await prompt(A));
+  // "Get off ..." is a standing prompt: the bottom line fades after a few seconds while the key keeps working, so read the unfaded text
+  const pr2 = await until(A, () => /next stop/i.test(window.__leviPromptAll()) && window.__leviPromptAll(), null, 5000);
   await A.keyboard.press("KeyE");
   check(/next stop/i.test(pr2) && !!(await until(A, () => window.__join.bus.ride?.want, null, 2000)), `E: get off at the next stop (${JSON.stringify(pr2)})`);
   if (moving) {

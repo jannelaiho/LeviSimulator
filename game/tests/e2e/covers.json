@@ -60,6 +60,7 @@
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
     "arrival": ["arrival"],
+    "ghost_races": ["ghost"],
     "encounters": ["encounters"],
     "blackout_dream": ["dream"],
     "local_legend": ["legend"],
@@ -212,6 +213,10 @@
     "game-menu": {
       "script": "game-menu.mjs",
       "covers": ["game/src/menu/", "game/src/ui/audioSettings.ts"]
+    },
+    "ghost": {
+      "script": "ghost.mjs",
+      "covers": ["game/src/ghost/"]
     },
     "arrival": {
       "script": "arrival.mjs",

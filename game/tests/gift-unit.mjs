@@ -13,7 +13,7 @@ await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export * from "./src/gift/gift.ts";`,
-      `export { cleanCharLook, randomCharLook, effectiveLook, GEAR_COLOURS, toWire } from "./src/profiles/look.ts";`,
+      `export { cleanCharLook, randomCharLook, effectiveLook, GEAR_COLOURS, PANTS_COLOURS, toWire } from "./src/profiles/look.ts";`,
       `export { REWARDS } from "./src/sim/progress.ts";`,
       `export { Color } from "three";`,
     ].join("\n"),
@@ -48,7 +48,7 @@ ok(g.toWire(eff)[4] === g.FOUNDER_GEAR, "the colour reaches other players in the
 ok(g.effectiveLook(base, []).gear !== g.FOUNDER_GEAR, "without the unlock the gift items show nothing");
 const fe = g.effectiveLook(g.cleanCharLook({ ...g.randomCharLook(), wear: g.GIFT_IDS }), g.GIFT_IDS);
 ok(fe.pants === g.FIRE_PANTS && fe.jacket !== g.FIRE_PANTS, "the overalls' trouser colour marks them for the flame decals");
-ok(!g.GEAR_COLOURS.includes(g.FIRE_PANTS), "that colour is in no picker palette");
+ok(!g.PANTS_COLOURS.includes(g.FIRE_PANTS), "that colour is in no picker palette");
 ok(
   g.GIFT_IDS.every((id) => g.REWARDS.some((r) => r.id === id)),
   "both items are listed in the wardrobe",

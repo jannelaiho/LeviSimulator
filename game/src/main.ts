@@ -307,6 +307,7 @@ async function main(): Promise<void> {
     avatar,
     net,
     start: (fresh) => void startTrip(fresh),
+    controls,
     watchIntro: () => void replayIntro(),
     hotel: {
       name: hotelName,

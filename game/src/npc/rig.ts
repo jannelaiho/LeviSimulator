@@ -290,7 +290,7 @@ export const FEAT = {
   GLOVE: 1 << 22,
   LACES: 1 << 23,
   GLASS: 1 << 24,
-  /** hot-rod flame decals on the torso and thighs; local-only bit, set from the look (the wire feat holds 24 bits) */
+  /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
   FLAMES: 1 << 25,
 } as const;
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
@@ -547,8 +547,9 @@ function flameTongue(w: number, h: number, lean: number): THREE.BufferGeometry[]
     s.closePath();
     return s;
   };
-  const outline = new THREE.ExtrudeGeometry(shape(1), { depth: 0.004, bevelEnabled: false, curveSegments: 6 });
-  const heart = new THREE.ExtrudeGeometry(shape(0.62), { depth: 0.004, bevelEnabled: false, curveSegments: 6 }).translate(0, h * 0.02, 0.0025);
+  // flat, front face only: they are on every close character's mesh, so they must stay cheap
+  const outline = new THREE.ShapeGeometry(shape(1), 4).translate(0, 0, 0.004);
+  const heart = new THREE.ShapeGeometry(shape(0.62), 4).translate(0, h * 0.02, 0.006);
   return [fixed(outline, 0xffc21a, FEAT.FLAMES), fixed(heart, 0xe02a12, FEAT.FLAMES)];
 }
 /** a row of flames along the hem of the overalls, with a red band under them */
@@ -1470,6 +1471,7 @@ if (iParams.w > 0.5) transformed += npcBare.xyz;
 {
   float fid = npcTone.y;
   if (fid > 30.5) { if (iParams.w > 0.5) transformed = vec3(0.0); }
+  else if (fid > 24.5 && fid < 25.5) { if (fract(iParams.w) < 0.2) transformed = vec3(0.0); } // FEAT.FLAMES rides in the fraction of iParams.w
   else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
@@ -1750,10 +1752,11 @@ export class CharacterBatch {
     b[i * 3 + 1] = c2.g;
     b[i * 3 + 2] = c2.b;
     const q = this.params[part].array as Float32Array;
-    q[i * 4] = this.bits;
+    q[i * 4] = this.bits & ~FEAT.FLAMES; // a float holds 24 bits exactly: the flame bit travels in w
+
     q[i * 4 + 1] = this.seed;
     q[i * 4 + 2] = this.sway;
-    q[i * 4 + 3] = this.bare;
+    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.25 : 0);
   }
   private putLimb(part: number, m: THREE.Matrix4, c: THREE.Color, k: number): void {
     if (k === 1) return this.put(part, m, c);

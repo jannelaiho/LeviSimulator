@@ -7,15 +7,31 @@ export interface GiftScreen {
   equip(): void;
 }
 
-export function showGiftScreen(host: HTMLElement, o: GiftScreen): void {
+/** the game's input, so the card can take the mouse and keys while it is open */
+export interface GiftControls {
+  enabled: boolean;
+  unlock(): void;
+}
+
+export function showGiftScreen(host: HTMLElement, o: GiftScreen, controls?: GiftControls): void {
+  document.querySelector(".gift-screen")?.remove();
   const root = document.createElement("div");
   root.className = "gift-screen";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "A gift for you");
   root.innerHTML = `<div class="gift-card"><div class="gift-flames" aria-hidden="true">🔥🔥🔥</div><h2>A gift for you</h2><p class="gift-body">Founding Tester fire gear: beanie, overalls and skis, and a title over your name.</p><div class="gift-row"><button class="gift-main" data-act="claim">CLAIM</button></div></div>`;
   host.appendChild(root);
+  // the Play click locks the pointer just after this card opens: give the mouse back, and keep the game still
+  const free = () => {
+    if (controls) controls.enabled = false;
+    if (document.pointerLockElement) controls?.unlock();
+  };
+  free();
+  document.addEventListener("pointerlockchange", free);
   const close = () => {
     removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerlockchange", free);
+    if (controls) controls.enabled = true;
     root.remove();
   };
   const onKey = (e: KeyboardEvent) => {

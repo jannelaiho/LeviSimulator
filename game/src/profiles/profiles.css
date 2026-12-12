@@ -698,7 +698,7 @@
 .gift-screen {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 80; /* above the touch controls */
   display: flex;
   align-items: center;
   justify-content: center;

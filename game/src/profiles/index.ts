@@ -38,6 +38,7 @@ export interface ProfilesOptions {
   avatar: Avatar;
   net: Net;
   start: (fresh: boolean) => void;
+  controls?: { enabled: boolean; unlock(): void };
   watchIntro?: () => void;
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
 }
@@ -113,7 +114,8 @@ export class Profiles {
       p.xp.rep = ((state as SimState & { quests?: { total?: number } }).quests?.total ?? 0) * 70;
     }
     progOf(state);
-    if (giftEligible(c.name, progOf(state).unlocked)) showGiftScreen(document.body, { claim: () => this.claimGift(state), equip: () => this.equipGift(state) });
+    if (giftEligible(c.name, progOf(state).unlocked))
+      showGiftScreen(document.body, { claim: () => this.claimGift(state), equip: () => this.equipGift(state) }, this.o.controls);
     this.dress(state);
     this.store.update(c.id, { played: Date.now() });
     this.save(state);

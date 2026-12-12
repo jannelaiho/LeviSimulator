@@ -101,7 +101,7 @@ export default defineFeature("mapWiring", {
     const tiles = mapTiles(ctx.world);
     ctx.onFrame("afterNpcs", (fr) => {
       if (!fr.playing || big.isOpen) return;
-      const night = mapNight((((fr.state.time % 1440) + 1440) % 1440) / 60, weather.dayLen ?? 0);
+      const night = mapNight((((fr.state.time % 1440) + 1440) % 1440) / 60, weather.sunHalf ?? 0, weather.sunNoon ?? 12);
       if (night === tiles.night) return;
       mini.crossFade();
       tiles.setNight(night);

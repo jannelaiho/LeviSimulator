@@ -23,6 +23,7 @@
  *                                sale all year (the big shows only in the New Year window).
  */
 import { place } from "../place/index.ts";
+import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
 export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek" | "spring" | "vappu";
 
@@ -36,6 +37,8 @@ export interface Season {
   minute: number;
   offSeason: boolean;
   daylight: number;
+  /** the real sun at Levi on this date (zero day length when the game keeps winter) */
+  sun: Sun;
   crowd: number;
   snowCover: number;
   xmas: number;
@@ -99,14 +102,8 @@ export function realNewYear(ms: number): boolean {
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
-  let daylight = 0;
-  if (p.mo === 1) daylight = Math.max(0, (p.d - 6) / 25) * 0.25;
-  else if (p.mo === 2) daylight = 0.25 + (p.d / 28) * 0.25;
-  else if (p.mo === 3) daylight = 0.5 + (p.d / 31) * 0.3;
-  else if (p.mo === 4 || p.mo === 5) daylight = 0.85 + (p.mo === 5 ? 0.15 : 0);
-  else if (p.mo === 10) daylight = 0.45 - (p.d / 31) * 0.2;
-  else if (p.mo === 11) daylight = 0.25 - (p.d / 30) * 0.25;
-  if (off) daylight = 0;
+  const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d));
+  const daylight = off ? 0 : dayStrength(sun);
   const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : 1;
   const xmas = id === "xmas" ? 1 : id === "advent" ? 0.75 : id === "nye" ? 0.6 : id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0;
@@ -121,6 +118,7 @@ export function seasonAt(ms: number): Season {
     minute: p.mi,
     offSeason: off,
     daylight,
+    sun: off ? { noon: 12, half: 0, maxElev: -0.03 } : sun,
     crowd,
     snowCover,
     xmas,

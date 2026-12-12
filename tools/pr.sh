@@ -85,7 +85,7 @@ for file in $({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$r
   [ "$game_changed" = false ] || break
 done
 if [ "$game_changed" = true ]; then
-  sh "$root/tools/check.sh"
+  sh "$root/tools/check.sh" --build-only
   export LEVI_CHECKED_BUILD=1
 else
   printf 'test:pr: no file under game/ changed; skipping the game type-checks, build and unit tests\n'
@@ -94,7 +94,16 @@ fi
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
 e2e_log=$(mktemp)
 e2e_rc=$(mktemp)
-trap 'rm -f "$e2e_log" "$e2e_rc"' EXIT
+unit_log=$(mktemp)
+unit_rc=$(mktemp)
+trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
+# The unit tests run beside the browser tests: one browser leaves about 40% of the CPU idle, so this saves most of
+# the unit tests' 40 s. Their output is printed after the browser run.
+unit_pid=
+if [ "$game_changed" = true ]; then
+  { rc=0; sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
+  unit_pid=$!
+fi
 {
   if [ "$fix" = true ]; then
     if [ -n "$full_selection" ]; then
@@ -109,7 +118,14 @@ trap 'rm -f "$e2e_log" "$e2e_rc"' EXIT
   fi
   echo $? > "$e2e_rc"
 } 2>&1 | tee "$e2e_log"
-[ "$(cat "$e2e_rc")" = 0 ] || exit 1
+e2e_ok=true
+[ "$(cat "$e2e_rc")" = 0 ] || e2e_ok=false
+if [ -n "$unit_pid" ]; then
+  wait "$unit_pid" || true
+  printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'
+  if [ "$(cat "$unit_rc")" = 0 ]; then tail -n 15 "$unit_log"; else tail -n 60 "$unit_log"; printf 'test:pr: unit tests FAILED\n'; exit 1; fi
+fi
+[ "$e2e_ok" = true ] || exit 1
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).

@@ -75,6 +75,10 @@ coordinates, ground height, controls, debug handles, how features register) and
    is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
    working tree. Assigning the issue and linking the pull request with `Closes #N` is all the board needs; report a
    failed `Sync board status` run.
+   The board shows In Progress for any open assigned issue, so when your session ends or parks without closing an issue
+   (the rest of an epic, an abandoned task), unassign it with `gh api -X DELETE repos/OWNER/REPO/issues/N/assignees -f 'assignees[]=LOGIN'`.
+   The workflow only runs for events in the repository's Actions policy (Settings > Actions > Policies, Restrict events);
+   a workflow that uses a new trigger needs it added there by the owner.
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.

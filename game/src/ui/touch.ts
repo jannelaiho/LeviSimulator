@@ -507,9 +507,7 @@ export class TouchControls {
       // (only when C has no hold of its own, which would then have no touch route)
       const eSame = TOUCH_ARC_ENABLED && !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
       // the arc layout also drops it on foot, where the skis are not on
-      // a fight keeps it on foot too, since KICK took over its usual place
-      const inFight = TOUCH_ARC_ENABLED && !!c.fighting && c.mode === "walk";
-      show(this.cBtn, !!skis && !eSame && (c.mode === "ski" || inFight || (c.mode === "walk" && !TOUCH_ARC_ENABLED)));
+      show(this.cBtn, !!skis && !eSame && (c.mode === "ski" || (c.mode === "walk" && !TOUCH_ARC_ENABLED)));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);

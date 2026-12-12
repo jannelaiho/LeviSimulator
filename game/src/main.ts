@@ -70,6 +70,7 @@ import { installSocialExtras } from "./social/extras";
 import { coatLook } from "./player/coatCheck";
 import { Graphics, mountQualitySetting } from "./render";
 import { frameCap } from "./render/frameCap";
+import { installStaticGroups } from "./render/staticGroups";
 import { weatherFrame } from "./render/weather";
 import { flagSimGroup, updateFlagSims } from "./render/flagSim";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth";
@@ -96,6 +97,7 @@ import { onBoard } from "./sim/board";
 
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
+  installStaticGroups();
   // Mobile WebKit is sensitive to GPU memory/bandwidth spikes when gameplay starts.
   // Avoid the multisampled main framebuffer and render at native resolution on touch devices.
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });

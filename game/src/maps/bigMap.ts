@@ -116,6 +116,10 @@ export class BigMap {
   waypoint: () => { x: number; z: number } | null = () => null;
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => [];
+  /** faded circles for rumours: a rough area, never an exact spot (alpha 0..1) */
+  private dashZone: number[] = [];
+  private fontZone = "";
+  zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   hotspots: () => readonly Hotspot[] = () => [];
   hopWhy: () => string | null = () => null;
   hopBusy: () => string | null = () => null;
@@ -197,6 +201,8 @@ export class BigMap {
     }
     this.tiles = mapTiles(world);
     this.pr = Math.min(this.tiles.pr, MAP_DPR_MAX);
+    this.dashZone = [];
+    this.fontZone = "";
     this.fonts = new LabelFonts(this.pr);
     this.fontName = `700 ${Math.round(13 * this.pr)}px ${FONT}`;
     this.fontEvent = `600 ${Math.round(12 * this.pr)}px ${FONT}`;
@@ -590,6 +596,33 @@ export class BigMap {
     const tg = this.target();
     this.dynBoxes.copyFrom(this.boxes);
 
+    const zs = this.zones();
+    if (zs.length && !this.dashZone.length) this.dashZone = [6 * pr, 6 * pr];
+    if (zs.length && !this.fontZone) this.fontZone = `${Math.round(16 * pr)}px sans-serif`;
+    for (const zn of zs) {
+      const zx = screenX(v, zn.x) * pr,
+        zy = screenY(v, zn.z) * pr,
+        zr = (zn.r / v.mpp) * pr;
+      if (zx + zr < 0 || zy + zr < 0 || zx - zr > this.dyn.width || zy - zr > this.dyn.height) continue;
+      c.globalAlpha = 0.28 * zn.a;
+      c.fillStyle = "#b9a7ff";
+      c.beginPath();
+      c.arc(zx, zy, zr, 0, TAU);
+      c.fill();
+      c.globalAlpha = 0.7 * zn.a;
+      c.strokeStyle = "#e4dcff";
+      c.lineWidth = 1.5 * pr;
+      c.setLineDash(this.dashZone);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 0.9 * zn.a;
+      c.fillStyle = "#fff";
+      c.font = this.fontZone;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("?", zx, zy);
+      c.globalAlpha = 1;
+    }
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.font = this.fontEvent;

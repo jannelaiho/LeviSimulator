@@ -66,4 +66,47 @@ const before = await posts();
 await tapE();
 check(!!(await until(A, (n) => window.__levi.phone.feed.st.mine.length > n, before, 20000)), "driving: E took the photo and posted it");
 check((await pos()).mode === "drive", "still in the car (E did not get out)");
+
+// a rumour: a rough circle on the map and a phone notice that never names the creature
+await A.keyboard.press("KeyE").catch(() => {});
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.active = false;
+  y.rig.root.visible = false;
+  y.wait = 100;
+  window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } });
+});
+check(!!(await until(A, () => window.__levi.yeti.zones.length === 1, null, 15000)), "a rumour circle appears before the next sighting");
+const rum = await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  const p = window.__levi.state.player;
+  const z = y.zones[0];
+  return { d: Math.hypot(z.x - p.x, z.z - p.z), r: z.r, notes: (window.__leviNotif?.items ?? []).map((x) => x.text) };
+});
+console.log("rumour:", rum);
+check(rum.d > rum.r, `the circle is not on top of the player (${Math.round(rum.d)} m away, radius ${rum.r})`);
+check(
+  rum.notes.some((t) => /mystical/.test(t)) && !rum.notes.some((t) => /yeti/i.test(t.replace(/Photographic evidence/, ""))),
+  `the notice is vague (${rum.notes.at(-1)})`,
+);
+// a faded rumour must not hold the sighting back: the player is far from the circle, yet the next one comes
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.rumourLeft = 0.2;
+  y.wait = 0.2;
+});
+check(
+  !!(await until(A, () => window.__levi.yeti.active && window.__levi.yeti.zones.length === 0, null, 30000)),
+  "once the rumour has faded the next sighting still comes",
+);
+await A.evaluate(() => {
+  const y = window.__levi.yeti;
+  y.active = false;
+  y.rig.root.visible = false;
+  y.rumourLeft = 600;
+  y.zones.push({ x: window.__levi.state.player.x + 250, z: window.__levi.state.player.z, r: 150, a: 1 });
+});
+await A.keyboard.press("KeyM");
+await A.waitForTimeout(1500);
+await shot(A, "yeti_rumour_map");
 await finish(browser);

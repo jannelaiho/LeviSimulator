@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
+import { notify } from "../ui/notif";
 import { registerAction } from "../player/actions";
 import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
@@ -24,6 +25,11 @@ const GAP: [number, number] = [25 * 60, 45 * 60];
 const SPAWN_DIST: [number, number] = [70, 115];
 const PHOTO_RANGE = 55;
 const PHOTO_VIEW = 0.9;
+/** The map circle for a rumour: it is only ever a rough area, and it fades out. */
+const RUMOUR_LEAD = 150;
+const RUMOUR_R = 150;
+const RUMOUR_S = 600;
+const RUMOUR_FADE_S = 90;
 const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
@@ -55,6 +61,11 @@ export class YetiGlue {
   sightings = 0;
   /** seconds of outdoor play until the next try to spawn one */
   wait = rand(FIRST_GAP);
+  /** at most one faded map circle; the array is reused so nothing is allocated per frame */
+  readonly zones: { x: number; z: number; r: number; a: number }[] = [];
+  private rumourLeft = 0;
+  /** one rumour per wait, so a faded one lets the sighting go ahead */
+  private rumoured = false;
   private phase = 0;
   private wave = 0;
   private life = 0;
@@ -73,6 +84,7 @@ export class YetiGlue {
       world: import("../features/context").AppContext["world"];
       camera: THREE.PerspectiveCamera;
       toast: (t: string, k?: "good" | "info" | "bad") => void;
+      onRumour?: (x: number, z: number) => void;
     },
   ) {
     this.rig.root.visible = false;
@@ -106,6 +118,45 @@ export class YetiGlue {
     return (D.x * dx + D.y * dy + D.z * dz) / l;
   }
 
+  /** A vague hint: a circle somewhere near where the next one may be seen, not the spot itself. */
+  private startRumour(px: number, pz: number): void {
+    this.rumoured = true;
+    for (let k = 0; k < 12; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = rand([180, 320]);
+      const x = px + Math.cos(a) * d,
+        z = pz + Math.sin(a) * d;
+      if (!this.okSpot(x, z)) continue;
+      this.zones.length = 0;
+      this.zones.push({ x, z, r: RUMOUR_R, a: 1 });
+      this.rumourLeft = RUMOUR_S;
+      this.o.onRumour?.(x, z);
+      return;
+    }
+  }
+
+  private endRumour(): void {
+    this.zones.length = 0;
+    this.rumourLeft = 0;
+  }
+
+  private tickRumour(px: number, pz: number, dt: number): void {
+    if (!this.zones.length) {
+      if (!this.rumoured && this.wait < RUMOUR_LEAD && this.wait > 0) this.startRumour(px, pz);
+      return;
+    }
+    this.rumourLeft -= dt;
+    const z = this.zones[0];
+    z.a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
+    if (this.rumourLeft <= 0) this.endRumour();
+  }
+
+  /** While a rumour is out the next sighting waits for the player to be in that area, or for the rumour to fade. */
+  private inRumour(px: number, pz: number): boolean {
+    const z = this.zones[0];
+    return !z || Math.hypot(px - z.x, pz - z.z) < z.r + 60;
+  }
+
   private trySpawn(px: number, pz: number): boolean {
     for (let k = 0; k < 16; k++) {
       const a = Math.random() * Math.PI * 2;
@@ -124,6 +175,7 @@ export class YetiGlue {
       b.tz = pz + (Math.random() - 0.5) * 50;
       b.yaw = Math.atan2(-(b.tx - x), -(b.tz - z));
       this.active = true;
+      this.endRumour();
       this.photographed = false;
       this.life = 0;
       this.wave = 0;
@@ -138,6 +190,7 @@ export class YetiGlue {
     this.active = false;
     this.rig.root.visible = false;
     this.wait = rand(GAP);
+    this.rumoured = false;
   }
 
   /** Clear the ground in front of it: step round a trunk, a road or a piste instead of through it. */
@@ -169,7 +222,8 @@ export class YetiGlue {
     if (!playing || !outdoors) return;
     if (!this.active) {
       this.wait -= dt;
-      if (this.wait <= 0 && !this.trySpawn(px, pz)) this.wait = 5;
+      this.tickRumour(px, pz, dt);
+      if (this.wait <= 0 && (!this.inRumour(px, pz) || !this.trySpawn(px, pz))) this.wait = 5;
       return;
     }
     this.life += dt;
@@ -223,7 +277,21 @@ export default defineFeature("yeti", {
   after: ["phone"],
   mount(ctx) {
     const phone = ctx.get("phone");
-    const yeti = new YetiGlue({ world: ctx.world, camera: ctx.camera, toast: ctx.toast });
+    const yeti = new YetiGlue({
+      world: ctx.world,
+      camera: ctx.camera,
+      toast: ctx.toast,
+      onRumour: (x, z) => {
+        const at = ctx.world.venueNear(x, z, 500)?.name;
+        notify({
+          app: "feed",
+          key: "yeti.rumour",
+          text: at
+            ? `Locals say something mystical is going on near ${at}. Check the map.`
+            : "Locals say something mystical is going on up on the fell. Check the map.",
+        });
+      },
+    });
     ctx.scene.add(yeti.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;

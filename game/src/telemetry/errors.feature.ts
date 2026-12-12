@@ -22,8 +22,8 @@ export default defineFeature("errors", {
       }
     };
     window.addEventListener("error", (e) => {
-      // a failed <img>/<script> load fires on the element with no message: nothing to report
-      if (e.message) send("error", e.message, e.error?.stack ?? `${e.filename}:${e.lineno}:${e.colno}`);
+      // a failed <img>/<script> load has no message, and a cross-origin script or extension says only "Script error.": nothing to report
+      if (e.message && e.message !== "Script error.") send("error", e.message, e.error?.stack ?? `${e.filename}:${e.lineno}:${e.colno}`);
     });
     window.addEventListener("unhandledrejection", (e) => {
       const why = e.reason as { message?: unknown; stack?: unknown } | string | undefined;

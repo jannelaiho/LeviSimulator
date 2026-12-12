@@ -91,6 +91,7 @@ ok(
   "urls, numbers and long ids are removed from messages",
 );
 ok(cleanMsg("x".repeat(500)).length === 100 && cleanMsg(undefined) === "" && cleanMsg("a\nb") === "a b", "messages are capped and cleaned");
+ok(cleanMsg(`Unexpected token 'a' in JSON "my secret nick" `) === "Unexpected token <q> in JSON <q>", "quoted text (it may be player input) is removed");
 const hA = hash32("abc");
 ok(hA === hash32("ab" + "c") && hash32("a") !== hash32("b") && /^[0-9a-f]{8}$/.test(hash32("")), "hash is stable, 8 hex");
 ok(topFrame("Error\n at f (https://x/assets/main-abc.js?v=1:10:20)") === "main-abc.js:10:20" && topFrame(5) === "", "top stack frame is file:line:col only");

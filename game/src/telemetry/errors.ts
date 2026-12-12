@@ -36,6 +36,7 @@ export function hash32(s: string): string {
 export function cleanMsg(m: unknown): string {
   const s = typeof m === "string" ? m : m instanceof Error ? m.message : "";
   return s
+    .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "<q>")
     .replace(/https?:\/\/\S+/gi, "<url>")
     .replace(/[?&]\w+=\S*/g, "")
     .replace(/\b[0-9a-f]{8,}\b/gi, "<id>")

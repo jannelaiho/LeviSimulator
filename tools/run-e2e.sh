@@ -10,6 +10,7 @@ Usage:
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
+  The regex is matched against test names; a leading ^ or trailing $ is accepted ('^legend$').
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added. When no game code
   changed (NONE), it runs nothing.

@@ -26,4 +26,4 @@ export const NPC_SHARE_ENABLED: boolean = true;
 export const TRAFFIC_SHARE_ENABLED: boolean = true;
 
 /** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
-export const YETI_SHARE_ENABLED: boolean = false;
+export const YETI_SHARE_ENABLED: boolean = true;

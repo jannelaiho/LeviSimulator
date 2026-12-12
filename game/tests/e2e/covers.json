@@ -59,10 +59,7 @@
     "^game/biome\\.json$",
     "^\\.gitignore$"
   ],
-  "flags": {
-    "races": ["race"],
-    "odd_jobs": ["jobs"]
-  },
+  "flags": {},
   "tests": {
     "sledhill-kids": {
       "script": "sledhill-kids.mjs",

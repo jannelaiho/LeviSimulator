@@ -15,7 +15,6 @@ import {
   hudLive,
   neutralQuery,
   shot,
-  skipFlagOff,
   until,
   waitTitle,
   watchErrors,
@@ -25,7 +24,6 @@ const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const fresh = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   const A = await boot(await fresh());
-  if (!(await A.evaluate(() => !!window.__leviProfiles?.cloud))) await skipFlagOff(browser, "cloud_save");
 
   // backs the playing character up now (after any backup already on its way) and answers its link
   const backup = (page) =>

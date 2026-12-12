@@ -33,7 +33,6 @@ import { CodeDialog, Creator, guard, toggleWear } from "./ui";
 import { showGiftScreen } from "../gift/screen";
 import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
-import { CLOUD_SAVE_ENABLED } from "../flags";
 import { CloudSync } from "../cloudsave/sync";
 
 /** something another system keeps per character outside the save, carried by codes and backups */
@@ -92,7 +91,7 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
-    if (CLOUD_SAVE_ENABLED) this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x) });
+    this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x) });
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();

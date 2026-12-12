@@ -19,23 +19,8 @@
  * the server half of a flag.
  */
 
-/** Rent or buy a log cabin near the village, decorate it, heat its sauna and sleep there (src/cabins). */
-export const CABINS_ENABLED: boolean = true;
-
-/** Invite other players into your cabin: each key holder has a room of their own, laid out with their decorations (src/cabins). */
-export const CABIN_GUESTS_ENABLED: boolean = true;
-
-/** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
-export const CLOUD_SAVE_ENABLED: boolean = true;
-
 /** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
 export const NPC_SHARE_ENABLED: boolean = true;
-
-/** Delivery runs from "drivers wanted" boards beside a few venues, paid per run with a tip for speed (src/jobs). */
-export const ODD_JOBS_ENABLED: boolean = true;
-
-/** Live races between players down a piste, hosted and joined at its top (src/race). */
-export const RACES_ENABLED: boolean = true;
 
 /** Show the same road traffic (cars, taxis, buses, plows, snowmobiles) to every player in a room (src/trafficshare). */
 export const TRAFFIC_SHARE_ENABLED: boolean = true;

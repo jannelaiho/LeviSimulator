@@ -7,7 +7,6 @@
  */
 import { CABINS, hasKey } from "../cabins/catalogue";
 import { defineFeature } from "../features/context";
-import { CABINS_ENABLED } from "../flags";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { hopSpots, landingFree } from "../sim/hopSpots";
@@ -57,7 +56,7 @@ export default defineFeature("mapWiring", {
     // cabins to rent or buy: one stable Place each, rewritten when the state changes so a frame allocates nothing
     const cabinPlaces: Place[] = [];
     const cabinIds: string[] = [];
-    if (CABINS_ENABLED) {
+    {
       for (const def of CABINS) {
         const pts = ctx.world.features.buildings.find((q) => q.id === def.building)?.points;
         if (!pts?.length) continue;

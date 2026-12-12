@@ -20,7 +20,7 @@
  */
 
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
-export const MINIGAME_SHARE_ENABLED: boolean = false;
+export const MINIGAME_SHARE_ENABLED: boolean = true;
 
 /** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
 export const NPC_SHARE_ENABLED: boolean = true;

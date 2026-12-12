@@ -211,7 +211,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     : null;
   if (shapes) root.add(shapes.group);
   // after the shapes: a pole on a banked turn stands on the bank, not buried in it
-  const pistes = new PisteExtras((x, z) => hf.heightAt(x, z) + (shapes ? shapes.bump(x, z) : 0), features, glow, lightSources);
+  const pistes = new PisteExtras(
+    (x, z) => hf.heightAt(x, z) + (shapes ? shapes.bump(x, z) : 0),
+    features,
+    glow,
+    lightSources,
+    (x, z, r) => lifts.nearDeck(x, z, r),
+  );
   root.add(venueWindows.group);
   props.avoid.push(...tourSites(features).clear);
   if (tuikku) {

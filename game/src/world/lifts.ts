@@ -429,10 +429,13 @@ function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]):
   return c;
 }
 
+/** Metres round a station's deck that a map building may not reach into: the roof overhangs it and the flags stand beside it. */
+const STATION_MARGIN = 2.5;
+
 /**
- * The map's own buildings that a chairlift or gondola line runs into at one of its stations. The open station
- * stands in their place, so they are left out of the world: otherwise people would queue into their walls. A
- * venue's building is always kept.
+ * The map's own buildings that a chairlift or gondola station runs into or crowds, within STATION_MARGIN of its
+ * deck. The open station stands in their place, so they are left out of the world: otherwise people would queue
+ * into their walls and the roof would cut through theirs. A venue's building is always kept.
  */
 export function stationBuildingIds(f: WorldFeatures): Set<string> {
   const out = new Set<string>();
@@ -449,12 +452,16 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
         uz = (b[1] - a[1]) / len;
       for (const bd of f.buildings) {
         if (bd.venueId || out.has(bd.id)) continue;
-        let hit = false;
-        for (const t of [-1, -0.5, 0, 0.5, 1])
-          for (const w of [-1, 0, 1]) {
-            const side = (w * shape.width) / 2;
-            hit ||= insidePoly(a[0] + ux * t * shape.half - uz * side, a[1] + uz * t * shape.half + ux * side, bd.points);
-          }
+        // a building corner inside the station's footprint or its margin, or the footprint's own points inside the building
+        const hl = shape.half + STATION_MARGIN,
+          hw = shape.width / 2 + STATION_MARGIN;
+        let hit = bd.points.some(([x, z]) => {
+          const rx = x - a[0],
+            rz = z - a[1];
+          return Math.abs(rx * ux + rz * uz) <= hl && Math.abs(rz * ux - rx * uz) <= hw;
+        });
+        for (let t = -1; t <= 1.001 && !hit; t += 0.25)
+          for (let w = -1; w <= 1.001 && !hit; w += 0.25) hit = insidePoly(a[0] + ux * t * hl - uz * w * hw, a[1] + uz * t * hl + ux * w * hw, bd.points);
         if (hit) out.add(bd.id);
       }
     }

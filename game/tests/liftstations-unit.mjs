@@ -1,5 +1,5 @@
 // Node unit checks for the open chairlift and gondola stations (src/world/lifts.ts): every deck stands clear of
-// the ground under its whole footprint and people walk on its top.
+// the ground under its whole footprint, people walk on its top, and no map building or piste pole crowds it.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -39,7 +39,7 @@ const out = await build({
     contents: `
 export { Heightfield } from "./src/world/terrain.ts";
 export { GlowMap } from "./src/world/lights.ts";
-export { Lifts } from "./src/world/lifts.ts";
+export { Lifts, stationBuildingIds } from "./src/world/lifts.ts";
 export { liftStation } from "./src/world/spots.ts";
 `,
     resolveDir: ROOT,
@@ -63,6 +63,8 @@ const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
 const hb = readFileSync(W + meta.heightFile);
 const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
 const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+const crowding = M.stationBuildingIds(f);
+f.buildings = f.buildings.filter((b) => !crowding.has(b.id));
 const lifts = new M.Lifts(hf, f, new M.GlowMap(meta.size / 2, 8), []);
 
 // each station: its end of the line, the line's direction there, and its deck's size as lifts.ts builds it
@@ -111,6 +113,17 @@ for (const s of stations) {
 ok(skirt, "just past a deck's edge its surface slopes down to the snow");
 ok(away, "a metre past a deck's edge the ground is the snow's own");
 
+const crowded = [];
+for (const b of f.buildings) {
+  if (b.venueId) continue;
+  for (const s of stations)
+    for (const [x, z] of b.points) {
+      const along = Math.abs((x - s.x) * s.ux + (z - s.z) * s.uz),
+        across = Math.abs((z - s.z) * s.ux - (x - s.x) * s.uz);
+      if (along <= s.half + 2.4 && across <= s.hw + 2.4) crowded.push(`${b.id} at ${s.name}`);
+    }
+}
+ok(!crowded.length, `no map building stands within 2.4 m of a station deck${crowded.length ? `: ${[...new Set(crowded)].join(", ")}` : ""}`);
 ok(
   stations.every((s) => lifts.nearDeck(...at(s, 0, s.hw + 0.9), 1) && !lifts.nearDeck(...at(s, 0, s.hw + 1.1), 1)),
   "nearDeck reaches exactly the asked distance past a deck's side",

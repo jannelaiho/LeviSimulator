@@ -789,7 +789,16 @@ export class Props {
 
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
     for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
-    for (const l of f.lifts) this.occ.add(l.points[0][0], l.points[0][1], l.type === "gondola" ? 12 : 8);
+    // a chairlift or gondola station covers both ends of the line; its deck and roof reach about 9.5 m (13 m for a
+    // gondola) from the end at the corners
+    for (const l of f.lifts) {
+      if (l.type !== "gondola" && l.type !== "chair_lift") {
+        this.occ.add(l.points[0][0], l.points[0][1], 8);
+        continue;
+      }
+      const r = l.type === "gondola" ? 13 : 9.5;
+      for (const [x, z] of [l.points[0], l.points[l.points.length - 1]]) this.occ.add(x, z, r);
+    }
 
     const t0 = performance.now();
     this.square = this.placeSquare();

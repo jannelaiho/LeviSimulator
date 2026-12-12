@@ -251,7 +251,7 @@ export class Notifier {
 
   private show(it: Item, now: number): void {
     const touch = document.documentElement.classList.contains("touch");
-    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "open the map" : "see it"}`}</small></span>`;
+    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? (it.app === "maps" ? "Tap to see the search area on the map" : "Tap to open") : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "see the search area on the map" : "see it"}`}</small></span>`;
     this.ban.querySelector("b")!.textContent = it.text;
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");

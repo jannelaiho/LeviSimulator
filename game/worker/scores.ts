@@ -29,7 +29,7 @@
  * this is a hobby game, the limits only keep the tables sane.
  */
 import { DurableObject } from "cloudflare:workers";
-import features from "../public/world/features.json";
+import ghostPisteIds from "./ghost-pistes.json";
 import { cleanRoom } from "../src/net/protocol";
 import {
   GHOST_ID_RE,
@@ -74,9 +74,7 @@ const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 const GHOST_BODY_MAX = 120_000;
 /** the pistes a ghost can be uploaded for: only real downhill pistes, so made-up ids cannot fill the table */
-const GHOST_PISTES = new Set(
-  (features as { pistes: { id: string; type: string; area?: boolean }[] }).pistes.filter((p) => p.type === "downhill" && !p.area).map((p) => p.id),
-);
+const GHOST_PISTES = new Set<string>(ghostPisteIds);
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });

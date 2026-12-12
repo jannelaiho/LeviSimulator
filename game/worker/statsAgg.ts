@@ -3,6 +3,7 @@
  * (tests/stats-unit.mjs) can load it directly. Everything here is an anonymous counter: no names, no IPs, no ids.
  */
 
+import { place } from "../src/place/index.ts";
 import { EVENT_KEYS } from "../src/telemetry/engage.ts";
 import type { ErrReport } from "../src/telemetry/errors.ts";
 
@@ -64,7 +65,7 @@ export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
 export const hourKey = (ms: number): string => new Date(ms).toISOString().slice(0, 13).replace(/[-T]/g, "");
 export const hourStart = (hk: string): number => Date.UTC(+hk.slice(0, 4), +hk.slice(4, 6) - 1, +hk.slice(6, 8), +hk.slice(8, 10));
 
-const fiDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit" });
+const fiDay = new Intl.DateTimeFormat("en-CA", { timeZone: place.timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
 export const dayKey = (ms: number): string => fiDay.format(new Date(ms));
 
 export function onlineTotal(rooms: Record<string, [number, number]>, now: number): number {

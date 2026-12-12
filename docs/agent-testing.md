@@ -13,8 +13,8 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 |---|---|
 | Boot, character creation and spawn (desktop full graphics, iPhone WebKit) | `flow`, `sanity`, `ios` |
 | Core movement and controls: keyboard on foot, on skis and driving; the charged jump; the phone touch layout | `sanity`, `jump`, `touch` |
-| Riding a lift and skiing a piste down | `spots`, `ghost` |
-| The game menu that reaches settings | `game-menu` |
+| Boarding a lift and finishing a piste run | `spots`, `ghost` |
+| The game menu (Esc) and its entries | `game-menu` |
 | Saving: a purchase survives a reload; cloud backup and restore | `shop`, `cloudsave` |
 | Money and purchases | `shop` |
 | Multiplayer: two players see and deal with each other; a dropped connection resumes | `social`, `reconnect` |

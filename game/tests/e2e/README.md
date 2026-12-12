@@ -87,7 +87,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Low graphics for every test | | `E2E_LOWGFX=1` | off (only the logic tests) |
 | No audio device (null sink) | | `E2E_AUDIO=null` | off |
 | Run a test that failed in the pool once more, alone, after the pool | | `E2E_RETRY` | `1` (`0`: no second run) |
-| Start the shared world at this minute of the day (clock2 only; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
+| Start the shared world at this minute of the day (for a test that needs a set time of day; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
 
 Output: `<out>/<test>.log` per test, `<out>/summary.md` (the result table), `<out>/times.txt` (exit code and seconds per test, total), and
 screenshots in `<out>/shots/<test>_<label>.png`.
@@ -196,8 +196,8 @@ The software-rendering settings are still here for a machine without a GPU (slow
 - `E2E_LOWGFX=1`, `E2E_SLOW=4` (every time limit times four), `E2E_AUDIO=null` (no sound device), `E2E_RETRY=1`.
 
 A test that cannot mean anything on the machine prints `SKIP <reason>` and stops (`skip()` in `lib.mjs`):
-`ios` when WebKit has no WebGL 2 there, `music` when there is no running audio clock, and `clock` and `music`
-(they measure real time) when the game draws fewer than 10 frames a second (`needRealTime()`). A skip is listed with
+`ios` when WebKit has no WebGL 2 there, and a test that measures real time when the game draws fewer than 10 frames a
+second (`needRealTime()`). A skip is listed with
 its reason and counted as skipped in the summary; it is never counted as a pass.
 
 ```sh

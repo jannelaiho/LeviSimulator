@@ -66,7 +66,7 @@ npx wrangler dev --port 8787 --ip 127.0.0.1 --persist-to /tmp/levi-e2e-state --v
 - If another checkout shares this `dist`, build in a git worktree of your branch and start `wrangler dev` there.
 - `--persist-to` keeps this run's rooms and feed apart from anyone else's. Use a fresh directory.
 - `--var FEED_DEBUG:1` lifts the feed's per-network limits, which every local player shares one address for; without
-  it `feedtags` skips.
+  it those limits apply to every test player at once.
 - No `.dev.vars` with real secrets. Voice media needs a relay and will `SKIP` locally; that is expected.
 
 ## 3. Run

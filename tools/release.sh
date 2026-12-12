@@ -94,7 +94,7 @@ elif [ -n "$e2e_selection" ]; then
   echo "release: --e2e-selection is only valid when test:affected returns FULL" >&2
   exit 2
 elif [ "$last_line" = "NONE" ] || [ -z "$selection" ]; then
-  selection="sanity|ios|touch|feed|social"
+  selection="sanity|ios|touch|social|reconnect"
 fi
 
 if [ -n "$selection" ]; then

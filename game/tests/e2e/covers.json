@@ -208,7 +208,7 @@
     },
     "shop": {
       "script": "shop.mjs",
-      "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts"]
+      "covers": ["game/src/shop/", "game/src/ui/counterExtras.ts", "game/src/ui/choiceWheel.ts", "game/src/ui/choiceLayout.ts"]
     }
   }
 }

@@ -156,6 +156,8 @@ export default defineFeature(
           return !!sc && start(ctx.state(), sc, true);
         },
         skip: () => player.stop("skip"),
+        /** the settings switch, for tests */
+        setEnabled: (on: boolean) => setPrefs({ cutscenes: on }),
         playing: () => player.playing?.id ?? null,
         time: () => player.time,
         due: (giver: GiverId) => due(ctx.state(), giver)?.id ?? null,

@@ -9,11 +9,11 @@
 
 ## Checks
 
-- [ ] `npm run test:pr` passed on the head commit, run after the review was clean (list the selected E2E tests and result below)
+`npm run test:pr`, run after the review was clean: <!-- its result and selected E2E tests. On a passing run it comments a "test:pr record" on this pull request, which is what the merge checks. -->
 
 <!-- A test that failed in the pool and passed on the runner's one rerun: add a line "Passed on retry: <test> (<failing check>; issue #N)" (test:pr prints it). -->
 <!-- Which e2e tests ran, pass and fail counts, and any that skipped. -->
-<!-- Documentation only (Markdown, docs/, .claude/skills): write "Documentation only" here and leave the box unticked; the merge needs no checks. -->
+<!-- Documentation only (Markdown, docs/, .claude/skills): write "Documentation only" here; the merge needs no checks. -->
 <!-- Code changed by a blocking review fix uses `npm run test:fix -- REVIEWED_SHA`, not a full smoke rerun. -->
 
 ## Review

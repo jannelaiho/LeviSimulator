@@ -114,6 +114,31 @@ TEST_HEAD=$(rebased '')
 export TEST_HEAD TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
 status=$(run_merge --rebased-after-review)
 reached_merge
+# test:pr's record stands in for --checks-passed under the same rule: its commit, or its patch id, is the head's.
+run_tested() {
+  local status=0
+  (cd "$tmp/repo" && TEST_REVIEWED="$TEST_HEAD" "$root/tools/merge-pr.sh" 42 \
+    --worktree "$tmp/worktree" --reviewed-sha "$TEST_HEAD" --confirm "$@") >"$tmp/output" 2>&1 || status=$?
+  printf '%s' "$status"
+}
+patch_of() {
+  git -C "$tmp/worktree" diff --binary "$(git -C "$tmp/worktree" merge-base "$main" "$1")" "$1" | git patch-id --verbatim | cut -d' ' -f1
+}
+unknown=0123456789abcdef0123456789abcdef01234567
+status=$(run_tested --tested-sha "$TEST_HEAD")
+reached_merge
+status=$(run_tested --tested-sha "$reviewed")
+reached_merge
+status=$(run_tested --tested-sha "$unknown" --tested-patch "$(patch_of "$TEST_HEAD")")
+reached_merge
+status=$(run_tested --tested-sha "$unknown" --tested-patch "$unknown")
+test "$status" = 2
+grep -Fq "the head changed after test:pr passed on $unknown" "$tmp/output"
+status=$(run_tested --tested-sha "$unknown")
+test "$status" = 2
+status=$(run_tested)
+test "$status" = 2
+grep -Fq 'run the pull request local checks first' "$tmp/output"
 git -C "$tmp/worktree" reset -q --hard "$TEST_HEAD"
 printf 'one\nTWO\nthree\nfive\nsix\nFOUR\nseven\n' >"$tmp/worktree/example.ts"
 git -C "$tmp/worktree" commit -q --amend -am "feature line moved by hand"
@@ -121,6 +146,9 @@ TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 status=$(run_merge --rebased-after-review)
 test "$status" = 2
 grep -Fq 'the head changed after the review; post a delta review on the new head' "$tmp/output"
+status=$(run_tested --tested-sha "$reviewed" --tested-patch "$(patch_of "$reviewed")")
+test "$status" = 2
+grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
 main_commit 's/three/THREE/'
 TEST_HEAD=$(rebased 'one\nTWO\nTHREE\nFOUR\nfive\nsix\nseven\n')
 TEST_MAIN=$main
@@ -128,4 +156,4 @@ status=$(run_merge --rebased-after-review)
 test "$status" = 2
 grep -Fq 'the reviewed patch conflicts with the new base' "$tmp/output"
 
-printf '%s\n' 'PASS merge keeps a review only for a patch-equivalent or cleanly replayed rebase'
+printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase'

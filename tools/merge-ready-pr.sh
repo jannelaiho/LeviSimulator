@@ -15,8 +15,8 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
 - a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
-- any other change needs the ticked `npm run test:pr` box in the body and a posted review whose
-  verdict is "no blocking findings", on the head or on a commit with the same patch.
+- any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
+  review whose verdict is "no blocking findings", each on the head or on a commit with the same patch.
 EOF2
 }
 
@@ -109,8 +109,17 @@ if [ "$docs_only" = true ]; then
     --reviewed-sha "$head_sha" --docs-only --confirm
 fi
 
-printf '%s\n' "$pr_json" | jq -r '.body // ""' | grep -Eq '^[[:space:]]*- \[[xX]\] .*npm run test:pr' ||
-  fail "tick the \`npm run test:pr\` box in the pull request once the review is clean and the full run has passed on the head"
+# tools/pr.sh posts this record when test:pr passes on a clean, committed head. The newest one counts; merge-pr.sh
+# checks that its commit, or its patch, is the head's.
+record=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
+  '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))
+    | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+    | .body][-1] // ""')
+tested_sha=$(printf '%s\n' "$record" | sed -n 's/^- Tested: `\([0-9a-f]\{40\}\)`.*/\1/p' | head -n 1)
+tested_patch=$(printf '%s\n' "$record" | sed -n 's/^- Patch: `\([0-9a-f]\{40,64\}\)`.*/\1/p' | head -n 1)
+[ -n "$tested_sha" ] ||
+  fail "no passing test:pr record; once the review is clean, run \`npm run test:pr\` from game/ on the pushed head (it posts the record)"
+git -C "$root" fetch -q origin "$tested_sha" 2>/dev/null || true
 # The latest verdict counts: a later "blocking findings" review overrides an earlier clean one. Markdown emphasis is
 # ignored, so "**Verdict:** no blocking findings" counts the same as the plain line.
 latest=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" | jq -c \
@@ -129,4 +138,5 @@ fi
 # Cloud agents author and review under the owner's account; merge-pr.sh then requires the review's
 # "Independent agent review:" attestation.
 exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
-  --reviewed-sha "$reviewed_sha" $rebased --checks-passed --same-account-agent-review --confirm
+  --reviewed-sha "$reviewed_sha" $rebased --tested-sha "$tested_sha" ${tested_patch:+--tested-patch "$tested_patch"} \
+  --same-account-agent-review --confirm

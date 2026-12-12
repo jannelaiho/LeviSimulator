@@ -33,7 +33,10 @@ Testing comes in four tiers. Each stage runs its tier once:
   test(s) with `tools/run-e2e.sh --tests '<regex>'`. Open a draft, get the independent review, fix what it finds
   (re-checking with just the affected tests), and run the full `npm run test:pr` from `game/` once, on the head
   you intend to merge. Running it earlier wastes ten minutes whenever the review changes code. A code change
-  after that run invalidates T1. A base-only rebase keeps it.
+  after that run invalidates T1. A base-only rebase keeps it: the passing run comments a test:pr record (commit,
+  stable patch id, selection) on the pull request, the merge gate accepts it while the head carries the same
+  patch, and `test:pr` itself skips when that patch and selection already have a record. A dirty work tree or a
+  branch without an open pull request gets no record, so commit and open the draft first.
 - **Tests drive the real input.** Press the keys, touch controls and prompt choices a player uses; do not call
   feature functions or set state directly to get past the part being tested. A test that skips the input path
   passes while the feature is unreachable in play.
@@ -45,7 +48,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   have the delta reviewed; the full `test:pr` still runs once after that. Only when `test:pr` already ran on an
   earlier head, run
   `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
-  repeating smoke. The reviewer checks only the delta and its interaction
+  repeating smoke, and posts a record for the new head when the newest record is for the reviewed commit's patch. The reviewer checks only the delta and its interaction
   with the earlier review.
 - **The pull request gates run in order:** independent review first, then local T0/T1 on the reviewed head. Once
   both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
@@ -56,7 +59,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
   as flaky with its first run's output (`<test>.try1.log`); it is not proven again. `test:pr` then
-  ends with `PASSED ON RETRY` and the box may be ticked, with a "Passed on retry: <test> (<check>; issue #N)"
+  prints a "passed on retry" line, ends with `PASSED` and still posts its record, with a "Passed on retry: <test> (<check>; issue #N)"
   line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). Run a test
   three times only when it failed alone.
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
@@ -74,7 +77,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or
 weaken it in a pull request about something else (a flaky test goes in its own deleting pull request, see above). A test that also fails on `main` and has an open issue does not block the pull request: link the
-issue next to the output and tick the `npm run test:pr` box. Only a deterministic failure belongs in `known-failures.txt`; a flaky one is deleted.
+issue next to the output; `test:pr` passes and posts its record. Only a deterministic failure belongs in `known-failures.txt`; a flaky one is deleted.
 
 Headless browsers are heavy on this game, and several agents may share one machine:
 
@@ -88,7 +91,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
   never another checkout's `dist`.
 - Prove logic with a unit test where that shows the same thing.
 
-**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Run `test:pr` in the foreground with the longest shell timeout (600000 ms in a cloud session), its output in a log, and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. If the shell call times out before the run ends, block on the log in the foreground again, for example `timeout 590 sh -c 'until grep -q "^test:pr: \(PASSED\|.*FAILED\)" /tmp/test-pr.log; do sleep 15; done'`, as often as it takes. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
+**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Run `test:pr` in the foreground with the longest shell timeout (600000 ms in a cloud session), its output in a log (`npm run test:pr -- --log /tmp/test-pr.log` prints only the stages and a closing summary of each stage, the failing tests and the record), and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. If the shell call times out before the run ends, block on the log in the foreground again, for example `timeout 590 sh -c 'until grep -q "^test:pr: \(PASSED\|.*FAILED\)" /tmp/test-pr.log; do sleep 15; done'`, as often as it takes. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
 
 **Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
 with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and

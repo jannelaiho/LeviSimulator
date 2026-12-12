@@ -9,20 +9,29 @@ usage() {
 Run the browser-test gate for a pull request.
 
 Usage:
-  tools/pr.sh
-  tools/pr.sh [--full-selection REGEX]
-  tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX]
+  tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--log FILE]
+  tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
 
 The default runs T0 and the affected E2E tests plus smoke once for the pull request.
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
 --full-selection names the tests for changed files when test:affected returns FULL.
+
+On a clean, committed head whose branch has an open pull request, a passing run comments a test:pr record there
+(the commit, its stable patch id and the E2E selection): the merge gate needs it. When the pull request already
+has a record for the same patch and selection, the run is skipped, so a rebase that leaves the patch alone needs
+no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run posts a record only when the
+newest record is for REVIEWED_SHA's patch, since it tests only the delta on top of that run; it never skips.
+--log FILE sends the full output to FILE and prints only the stages and the closing summary.
 EOF
 }
 
 fix=false
 reviewed_sha=
 full_selection=
+force=false
+record=true
+log=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --fix)
@@ -42,6 +51,22 @@ while [ "$#" -gt 0 ]; do
       full_selection=$2
       shift 2
       ;;
+    --force)
+      force=true
+      shift
+      ;;
+    --no-record)
+      record=false
+      shift
+      ;;
+    --log)
+      [ "$#" -ge 2 ] || {
+        usage >&2
+        exit 2
+      }
+      log=$2
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -53,6 +78,20 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+# say prints a line that belongs on the terminal; with --log everything else goes only to the log.
+exec 3>&1
+if [ -n "$log" ]; then
+  : >"$log"
+  # A log inside the work tree would leave it unclean, so the run could pass with no record.
+  [ -z "$(git status --porcelain -- "$log" 2>/dev/null)" ] ||
+    { printf 'test:pr: --log %s is inside the work tree and not ignored; put the log outside the repository\n' "$log" >&2; rm -f "$log"; exit 2; }
+  exec >>"$log" 2>&1
+fi
+say() {
+  printf '%s\n' "$*"
+  [ -z "$log" ] || printf '%s\n' "$*" >&3
+}
+
 root=$(git rev-parse --show-toplevel)
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
@@ -60,13 +99,49 @@ if [ "$fix" = true ]; then
 else
   base=origin/main
 fi
+tested_sha=$(git -C "$root" rev-parse HEAD)
+record_note='not posted (--no-record)'
+fixed_selection=
+# The fix's E2E selection comes from the changes since REVIEWED_SHA through their merge base, so a head that no
+# longer contains that commit (an amend, a dropped commit) can undo tested code unseen: only a descendant chains.
+if [ "$record" = true ] && [ "$fix" = true ]; then
+  if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
+    record=false
+    record_note="not posted: HEAD does not contain $reviewed_sha (amended or rebased), so a full npm run test:pr is needed"
+  else
+    # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
+    err=$(mktemp)
+    rc=0
+    fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
+    if [ "$rc" != 0 ]; then
+      record=false
+      record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
+      [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
+    fi
+    rm -f "$err"
+  fi
+fi
+if [ "$record" = true ] && ! record_note=$(sh "$root/tools/test-record.sh" patch 2>&1 >/dev/null); then
+  record=false
+  record_note="not posted: ${record_note#test-record: }"
+elif [ "$record" = true ]; then
+  record_note='not posted (the run did not pass)'
+fi
 
 # Settle the E2E selection before T0, so a FULL answer without --full-selection stops in seconds, not after the build.
 sh "$root/tools/ensure-game-deps.sh"
 selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | tail -n 1)
 if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
-  printf 'test:pr: test:affected answered FULL; pass --full-selection with the tests for the changed files\n' >&2
+  say 'test:pr: test:affected answered FULL; pass --full-selection with the tests for the changed files' >&2
   exit 2
+fi
+recorded_selection=${selection:-none}
+[ "$selection" != FULL ] || recorded_selection=$full_selection
+
+if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ] &&
+  url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>/dev/null); then
+  say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
+  exit 0
 fi
 
 # A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its
@@ -87,13 +162,40 @@ for file in $({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$r
   esac
   [ "$game_changed" = false ] || break
 done
+
+t0_kind='T0 full'
+[ "$game_changed" = true ] || t0_kind='T0 no-game'
+t0_state=passed
+unit_state='did not run'
+e2e_state='did not run'
+retried=
+
+summary() {
+  say ''
+  say '--- test:pr summary ---'
+  say "$t0_kind: $t0_state"
+  say "unit and tools tests: $unit_state"
+  say "E2E ($recorded_selection): $e2e_state"
+  [ -z "$retried" ] || say "passed on retry: $retried"
+  say "record: $record_note"
+  [ -z "$log" ] || say "full log: $log"
+  say "$1"
+}
+
+say "test:pr: $t0_kind (format, lint, type-checks, build)"
 if [ "$game_changed" = true ]; then
-  sh "$root/tools/check.sh" --build-only
+  sh "$root/tools/check.sh" --build-only || t0_state=FAILED
   export LEVI_CHECKED_BUILD=1
 else
   printf 'test:pr: no file under game/ changed; skipping the game type-checks, build and unit tests\n'
-  sh "$root/tools/check.sh" --no-game
+  sh "$root/tools/check.sh" --no-game || t0_state=FAILED
 fi
+if [ "$t0_state" = FAILED ]; then
+  summary 'test:pr: T0 FAILED (see above)'
+  exit 1
+fi
+[ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
+
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
 e2e_log=$(mktemp)
 e2e_rc=$(mktemp)
@@ -110,6 +212,7 @@ if [ "$game_changed" = true ]; then
   { rc=0; UNIT_JOBS=$unit_jobs sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
   unit_pid=$!
 fi
+say "test:pr: E2E ($recorded_selection)$([ -z "$unit_pid" ] || echo ', with the unit tests beside it')"
 {
   if [ "$fix" = true ]; then
     if [ -n "$full_selection" ]; then
@@ -126,18 +229,41 @@ fi
 } 2>&1 | tee "$e2e_log"
 e2e_ok=true
 [ "$(cat "$e2e_rc")" = 0 ] || e2e_ok=false
+# run.sh ends with "SUITE OK: ..." or "SUITE FAILED: ..." naming the failed, crashed and flaky tests.
+e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | tail -n 1)
+[ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
+retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'
-  if [ "$(cat "$unit_rc")" = 0 ]; then grep -E '^(unit:|tools tests)' "$unit_log" || tail -n 3 "$unit_log"; else cat "$unit_log"; printf 'test:pr: unit tests FAILED\n'; exit 1; fi
+  if [ "$(cat "$unit_rc")" = 0 ]; then
+    unit_state=passed
+    grep -E '^(unit:|tools tests)' "$unit_log" || tail -n 3 "$unit_log"
+  else
+    unit_state='FAILED (see the unit test output above)'
+    cat "$unit_log"
+    summary 'test:pr: unit tests FAILED'
+    exit 1
+  fi
 fi
-[ "$e2e_ok" = true ] || { printf 'test:pr: E2E tests FAILED (see above)\n'; exit 1; }
-retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
+if [ "$e2e_ok" = false ]; then
+  summary 'test:pr: E2E tests FAILED (see above)'
+  exit 1
+fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).
-  printf 'test:pr: PASSED ON RETRY: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
+  printf 'test:pr: passed on retry: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
   printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"\n' "$retried"
 fi
-printf 'test:pr: PASSED (%s, E2E: %s)\n' "$([ "$game_changed" = true ] && echo 'T0 full' || echo 'T0 no-game')" "${selection:-none}"
+if [ "$record" = true ]; then
+  # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
+  [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
+  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>&1); then
+    record_note="posted $url"
+  else
+    record_note="not posted: ${url#test-record: }"
+  fi
+fi
+summary "test:pr: PASSED ($t0_kind, E2E: $recorded_selection)"
 exit
 }

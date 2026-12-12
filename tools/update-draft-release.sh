@@ -46,6 +46,13 @@ latest_published=$(printf '%s\n' "$releases" |
 published_tag=$(printf '%s\n' "$latest_published" | jq -r '.tag_name // empty')
 published_at=$(printf '%s\n' "$latest_published" | jq -r '.published_at // empty')
 
+# The semver releases before v0.1.55 were deleted when the history was rewritten, so the newest release left is an
+# older date-named one. Until a semver release is published again, take the notes' starting point from the file.
+baseline_file=tools/release-baseline
+if [ -z "$published_semver" ] && [ -f "$baseline_file" ]; then
+  read -r published_tag published_at < "$baseline_file"
+fi
+
 package_version=$(
   node -e '
     const version = require(process.argv[1]).version

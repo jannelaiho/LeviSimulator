@@ -11,6 +11,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "levi-draft-release-"));
 const bin = path.join(dir, "bin");
 fs.mkdirSync(bin);
 
+// The script reads game/package.json and tools/ from its working directory; a fixture keeps the real version and
+// the real release baseline file out of what these tests expect.
+const repoDir = path.join(dir, "repo");
+fs.mkdirSync(path.join(repoDir, "game"), { recursive: true });
+fs.mkdirSync(path.join(repoDir, "tools"));
+fs.writeFileSync(path.join(repoDir, "game/package.json"), JSON.stringify({ version: "0.1.0" }));
+fs.copyFileSync(path.join(root, "tools/release-notes.mjs"), path.join(repoDir, "tools/release-notes.mjs"));
+
 fs.writeFileSync(
   path.join(bin, "gh"),
   `#!/bin/sh
@@ -79,7 +87,7 @@ const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = 
   const result = spawnSync("sh", [script], {
     encoding: "utf8",
     timeout: 10_000,
-    cwd: root,
+    cwd: repoDir,
     env: {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
@@ -198,6 +206,15 @@ try {
   check(
     !missingTag.calls.includes("git push") || !missingTag.calls.includes(":refs/tags/v2026.12.07.1"),
     "a missing legacy draft tag does not cause a failing deletion push",
+  );
+
+  const baselineFile = path.join(repoDir, "tools/release-baseline");
+  fs.writeFileSync(baselineFile, "abc1234 2026-12-12T00:01:12Z\n");
+  const withBaseline = run();
+  fs.rmSync(baselineFile);
+  check(
+    withBaseline.calls.includes("git rev-list --reverse abc1234..deadbeef") && withBaseline.calls.includes("merged:>=2026-12-12"),
+    "the release baseline file starts the notes while no semantic release is published",
   );
 
   const taggedLegacy = run({ tagSha: "oldlegacy", tagName: "v2026.12.07.1" });

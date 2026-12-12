@@ -1,7 +1,7 @@
 /**
  * Getting skis without the hunt.
  *
- *  1. SkiBuddy rental huts: a shipping-container hut with a counter, a clerk and a ski rack at every main lift base
+ *  1. SkiBuddy rental huts: a shipping-container hut with a counter, a clerk at every main lift base
  *     (one per cluster of chairlift / gondola bottoms: Front Slope, Glacier Express, Gondoli 2000, Levi Six, Levi West,
  *     Levi South) and at the cross-country start. Placed after load on open ground near the bottom stations, clear of
  *     buildings (+ yards), roads, lift lines / stations, XC tracks, props and trees, preferring spots off the pistes.
@@ -142,7 +142,7 @@ function signTexture(): THREE.CanvasTexture {
   return signTex;
 }
 
-/** The hut in its own frame: counter / window on +z, ski rack on +x. Body extends below 0 so slopes don't show a gap. */
+/** The hut in its own frame: counter / window on +z. Body extends below 0 so slopes don't show a gap. */
 function hutGeometry(): THREE.BufferGeometry {
   const T = BRAND,
     W = "#f4f1e8",
@@ -166,16 +166,6 @@ function hutGeometry(): THREE.BufferGeometry {
   g.push(part(4.3, 0.9, 0.1, 0, 3.35, 0.2, D));
   g.push(part(0.08, 0.7, 0.08, -1.9, 2.95, 0.2, D));
   g.push(part(0.08, 0.7, 0.08, 1.9, 2.95, 0.2, D));
-  g.push(part(0.08, 1.3, 0.08, 3.5, 0.65, -0.9, D));
-  g.push(part(0.08, 1.3, 0.08, 3.5, 0.65, 0.9, D));
-  g.push(part(0.08, 0.08, 1.95, 3.5, 1.25, 0, D));
-  const ski = ["#e0262b", "#f2c200", "#1f5fd1", "#2bb673", "#ff6a00"];
-  for (let k = 0; k < 5; k++) {
-    const z = -0.75 + k * 0.37;
-    g.push(part(0.09, 1.75, 0.025, 3.75, 0.85, z - 0.05, ski[k], 0, 0, 0.28));
-    g.push(part(0.09, 1.75, 0.025, 3.75, 0.85, z + 0.05, ski[k], 0, 0, 0.28));
-    g.push(part(0.02, 1.25, 0.02, 3.62, 0.62, z + 0.12, "#c9ced4", 0, 0, 0.2));
-  }
   g.push(part(0.06, 4.2, 0.06, -3.4, 2.1, 1.0, "#c9ced4"));
   g.push(part(0.04, 0.6, 0.9, -3.4, 3.8, 1.5, T));
   const m = mergeGeometries(g, false)!;
@@ -381,9 +371,6 @@ export function placeHuts(w: GameWorld): Hut[] {
   for (let i = 0; i < huts.length; i++) {
     const h = huts[i];
     P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4);
-    const rx = h.x + Math.cos(h.yaw) * 3.6,
-      rz = h.z - Math.sin(h.yaw) * 3.6;
-    P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
     w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
     const fx = Math.sin(h.yaw),
       fz = Math.cos(h.yaw);

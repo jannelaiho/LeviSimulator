@@ -189,6 +189,9 @@ export class XcTracks {
     this.counts.km = Math.round(this.counts.km * 10) / 10;
 
     const stakes: { x: number; y: number; z: number; c: number }[] = [];
+    // trail stakes stay out of a big lift's base, where the ticket booth, queue and signs already crowd the snow
+    const bases = f.lifts.filter((l) => (l.type === "chair_lift" || l.type === "gondola") && l.points.length >= 2).map((l) => l.points[0]);
+    const nearBase = (x: number, z: number) => bases.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 40);
     const plates: { x: number; y: number; z: number; yaw: number; label: number }[] = [];
     net.trails.forEach((t, ti) => {
       if (t.len < 60) return;
@@ -199,7 +202,7 @@ export class XcTracks {
         const o = side * (t.hw + 0.5);
         const x = P.x - P.tz * o,
           z = P.z + P.tx * o;
-        if (!offRoad(x, z)) continue;
+        if (!offRoad(x, z) || nearBase(x, z)) continue;
         stakes.push({ x, y: hf.heightAt(x, z), z, c: (k >> 1) % 2 });
       }
       for (let s = PLATE_STEP; s < t.len - 30; s += PLATE_STEP) {

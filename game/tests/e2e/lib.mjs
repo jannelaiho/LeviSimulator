@@ -321,8 +321,11 @@ let said = false;
  * Tests run with a neutral season and no weather events unless they opt in: a test that passes its own
  * date= / season= (e.g. season=live) or wx= (e.g. wx=live, wx=blizzard) keeps it.
  */
-export const neutralQuery = (query = "") => (/[?&](date|season)=/.test(query) ? "" : "&season=off") + (/[?&]wx=/.test(query) ? "" : "&wx=calm");
+export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query) ? "" : "&season=off") + (/(^|[?&])wx=/.test(query) ? "" : "&wx=calm");
+/** A query fragment to append after `?debug`: "date=…", "&date=…" and "?date=…" all become "&date=…". */
+export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
 export async function boot(page, { query = "", online = false } = {}) {
+  query = debugQuery(query);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   if (!said) {

@@ -2,7 +2,7 @@
  * Live season state: the calendar period for the shared wall clock (server clock online, Date.now()
  * offline), Europe/Helsinki dates. Updated from weatherFrame (render/weather.ts) a few times a second.
  *
- * Debug: URL ?date=2026-12-31T23:50 (Helsinki local), or window.__leviSeason.setDate("12-24") / .clear().
+ * Debug: URL ?date=2026-12-31T23:50 (Helsinki local; also 2026-12-31 or 12-24, noon; beats ?season=off), or window.__leviSeason.setDate("12-24") / .clear().
  * The debug date is an offset added to the wall clock, so it keeps running from the given moment.
  */
 import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
@@ -36,9 +36,10 @@ function urlDate(wallMs: number): void {
   fromUrl = true;
   if (typeof location === "undefined") return;
   const qs = new URLSearchParams(location.search);
-  neutral = qs.get("season") === "off";
   const q = qs.get("date");
   const t = q ? parseDebugDate(q, wallMs) : null;
+  // an explicit, valid date wins over season=off: asking for a day means asking for that day's season
+  neutral = qs.get("season") === "off" && t === null;
   if (t !== null) {
     offsetMs = t - wallMs;
     cur = seasonAt(wallMs + offsetMs);

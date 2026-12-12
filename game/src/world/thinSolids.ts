@@ -15,7 +15,7 @@
  * over lamps / signs stop blocking (knockedDown()). The circles are the visible pole, and the walker counts as
  * slimmer than against walls (FOOT), so nothing narrow closes up.
  */
-import { propsRegistry } from "./props";
+import { propsRegistry } from "./propsRegistry";
 import { CK, type ClimbShape } from "../sim/climbShape";
 
 export const thinPoles: number[] = [];

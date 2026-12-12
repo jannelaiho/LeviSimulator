@@ -4,6 +4,8 @@
  */
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
+import { addSettingToggle } from "./settingToggle";
+export { addSettingToggle };
 
 const CSS = `
 .snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
@@ -41,20 +43,6 @@ export function closeAudioSettings(): boolean {
   const active = document.activeElement;
   if (active instanceof HTMLElement && panel.contains(active)) active.blur();
   return true;
-}
-
-export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
-  const box = document.querySelector(".snd-panel .extra");
-  if (!box) return;
-  const l = document.createElement("label");
-  l.textContent = label;
-  const cb = document.createElement("input");
-  cb.type = "checkbox";
-  cb.checked = get();
-  cb.addEventListener("input", () => set(cb.checked));
-  l.append(cb);
-  box.append(l);
-  document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get()));
 }
 
 export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): void {

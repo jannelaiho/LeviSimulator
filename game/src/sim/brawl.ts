@@ -6,6 +6,8 @@
 import { confiscateGuns, ownedGuns } from "./guns";
 import { isGun } from "../combat/weapons";
 import { stepWalk } from "./physics";
+import { brawlState, POLICE_HEAT } from "./brawlState";
+export { brawlState, POLICE_HEAT };
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
 import { onStairs } from "./climbShape";
@@ -142,31 +144,7 @@ export function knockdownDuration(strength: number, drunk: number, stunScale: nu
   return 1.7 + str * 0.7 + intox * 0.9 + (1 - clamp(stunScale, 0, 1)) * 0.3;
 }
 
-export const POLICE_HEAT = 80;
 export const BAN_MINUTES = 150;
-
-export function brawlState(s: SimState): BrawlState {
-  if (!s.brawl) {
-    s.brawl = {
-      heat: 0,
-      dignity: 100,
-      downT: 0,
-      downTotal: 0,
-      swing: null,
-      strikeSeq: 0,
-      strikeKind: "punch",
-      strikeMiss: false,
-      spam: 0,
-      calm: 99,
-      bans: {},
-      putka: null,
-      policeComing: false,
-      msgCd: 0,
-      knockdowns: 0,
-    };
-  }
-  return s.brawl;
-}
 
 export function bannedAt(s: SimState, venueId: string | null): boolean {
   const b = s.brawl;

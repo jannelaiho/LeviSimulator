@@ -1,5 +1,7 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
 import { placeLooks } from "./looksProps";
+import { propsRegistry } from "./propsRegistry";
+export { propsRegistry };
 import * as THREE from "three";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -708,7 +710,6 @@ interface KnockRec extends Knockable {
   down: boolean;
   lamp: number;
 }
-export const propsRegistry: { current: Props | null } = { current: null };
 
 export class Props {
   readonly group = new ParkingGroup();

@@ -1,0 +1,171 @@
+// Vehicle specs and the drive-state accessor shared by vehicle, climb, carCrash and snowCar, kept apart so they need
+// not import vehicle.ts. vehicle.ts re-exports them.
+import type { DriveState, VehicleKind } from "./driveTypes";
+import type { SimState } from "./types";
+
+export interface VehicleSpec {
+  name: string;
+  len: number;
+  wid: number;
+  maxV: number;
+  accel: number;
+  brake: number;
+  maxRev: number;
+  steer: number;
+  wheelbase: number;
+  grip: number;
+  offroad: "stuck" | "ok" | "slow" | "tank";
+  licence: boolean;
+  enclosed: boolean;
+}
+
+export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
+  car: {
+    name: "Volvoo 245 Polar Estate",
+    len: 4.4,
+    wid: 1.8,
+    maxV: 36,
+    accel: 3.6,
+    brake: 3.4,
+    maxRev: 6,
+    steer: 0.55,
+    wheelbase: 2.7,
+    grip: 3.2,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  van: {
+    name: "Fordson Transitti",
+    len: 4.8,
+    wid: 1.9,
+    maxV: 31,
+    accel: 2.8,
+    brake: 3.0,
+    maxRev: 5,
+    steer: 0.5,
+    wheelbase: 3.1,
+    grip: 2.8,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  taxi: {
+    name: "Mersedes E-Taksi",
+    len: 4.6,
+    wid: 1.85,
+    maxV: 38,
+    accel: 3.9,
+    brake: 3.6,
+    maxRev: 6,
+    steer: 0.55,
+    wheelbase: 2.9,
+    grip: 3.3,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  pickup: {
+    name: "Toyoda Hilux-ish",
+    len: 5.2,
+    wid: 1.9,
+    maxV: 34,
+    accel: 3.4,
+    brake: 3.4,
+    maxRev: 6,
+    steer: 0.5,
+    wheelbase: 3.1,
+    grip: 3.6,
+    offroad: "slow",
+    licence: true,
+    enclosed: true,
+  },
+  police: {
+    name: "Poliisi van",
+    len: 5.0,
+    wid: 1.95,
+    maxV: 40,
+    accel: 4.0,
+    brake: 4.0,
+    maxRev: 6,
+    steer: 0.5,
+    wheelbase: 3.2,
+    grip: 3.6,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  snowmobile: {
+    name: "Linksi 600 snowmobile",
+    len: 2.9,
+    wid: 1.1,
+    maxV: 17,
+    accel: 4.2,
+    brake: 4.5,
+    maxRev: 3,
+    steer: 0.6,
+    wheelbase: 1.7,
+    grip: 4.5,
+    offroad: "ok",
+    licence: true,
+    enclosed: false,
+  },
+  kicksled: {
+    name: "Potkukelkka (kick sled)",
+    len: 2.0,
+    wid: 0.6,
+    maxV: 7,
+    accel: 1.5,
+    brake: 2.5,
+    maxRev: 0.6,
+    steer: 0.5,
+    wheelbase: 1.4,
+    grip: 6,
+    offroad: "slow",
+    licence: false,
+    enclosed: false,
+  },
+  snowcat: {
+    name: "PisteBullie 600 groomer",
+    len: 6.5,
+    wid: 4.2,
+    maxV: 6.5,
+    accel: 1.6,
+    brake: 4,
+    maxRev: 3,
+    steer: 0.0,
+    wheelbase: 3.5,
+    grip: 9,
+    offroad: "tank",
+    licence: true,
+    enclosed: true,
+  },
+};
+
+export function newDriveState(): DriveState {
+  return {
+    vehicles: [],
+    current: -1,
+    nextId: 1,
+    taken: [],
+    skis: null,
+    licenceBanDay: 0,
+    heat: 0,
+    police: null,
+    taxi: null,
+    chaser: null,
+    trail: [],
+    trailT: 0,
+    policeCd: 20,
+    msgCd: 0,
+    rentalNagged: false,
+    seeded: false,
+    drunkWarned: false,
+  };
+}
+
+export function driveOf(s: SimState): DriveState {
+  const st = s as SimState & { drive?: DriveState };
+  if (!st.drive) st.drive = newDriveState();
+  return st.drive;
+}

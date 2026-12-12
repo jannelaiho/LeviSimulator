@@ -9,13 +9,16 @@
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
 import { aboveVehicle } from "./climb";
+import { driveOf, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
+export { driveOf, newDriveState, VEHICLE_SPECS };
+export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state";
 import { bankAt, vehicleBankDrag } from "./snowBank";
-import { crash } from "./physics";
+import { crash } from "./crashState";
 import type { DriveCommand, DriveState, PoliceState, TaxiState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-import { POLICE_HEAT } from "./brawl";
+import { POLICE_HEAT } from "./brawlState";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
 import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints } from "./policeIntel";
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
@@ -28,145 +31,6 @@ const BRAKE_MUL = 2.2;
 export type { DriveCommand, DriveState, VehicleKind, VehicleState } from "./driveTypes";
 
 const G = 9.81;
-
-export interface VehicleSpec {
-  name: string;
-  len: number;
-  wid: number;
-  maxV: number;
-  accel: number;
-  brake: number;
-  maxRev: number;
-  steer: number;
-  wheelbase: number;
-  grip: number;
-  offroad: "stuck" | "ok" | "slow" | "tank";
-  licence: boolean;
-  enclosed: boolean;
-}
-
-export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
-  car: {
-    name: "Volvoo 245 Polar Estate",
-    len: 4.4,
-    wid: 1.8,
-    maxV: 36,
-    accel: 3.6,
-    brake: 3.4,
-    maxRev: 6,
-    steer: 0.55,
-    wheelbase: 2.7,
-    grip: 3.2,
-    offroad: "stuck",
-    licence: true,
-    enclosed: true,
-  },
-  van: {
-    name: "Fordson Transitti",
-    len: 4.8,
-    wid: 1.9,
-    maxV: 31,
-    accel: 2.8,
-    brake: 3.0,
-    maxRev: 5,
-    steer: 0.5,
-    wheelbase: 3.1,
-    grip: 2.8,
-    offroad: "stuck",
-    licence: true,
-    enclosed: true,
-  },
-  taxi: {
-    name: "Mersedes E-Taksi",
-    len: 4.6,
-    wid: 1.85,
-    maxV: 38,
-    accel: 3.9,
-    brake: 3.6,
-    maxRev: 6,
-    steer: 0.55,
-    wheelbase: 2.9,
-    grip: 3.3,
-    offroad: "stuck",
-    licence: true,
-    enclosed: true,
-  },
-  pickup: {
-    name: "Toyoda Hilux-ish",
-    len: 5.2,
-    wid: 1.9,
-    maxV: 34,
-    accel: 3.4,
-    brake: 3.4,
-    maxRev: 6,
-    steer: 0.5,
-    wheelbase: 3.1,
-    grip: 3.6,
-    offroad: "slow",
-    licence: true,
-    enclosed: true,
-  },
-  police: {
-    name: "Poliisi van",
-    len: 5.0,
-    wid: 1.95,
-    maxV: 40,
-    accel: 4.0,
-    brake: 4.0,
-    maxRev: 6,
-    steer: 0.5,
-    wheelbase: 3.2,
-    grip: 3.6,
-    offroad: "stuck",
-    licence: true,
-    enclosed: true,
-  },
-  snowmobile: {
-    name: "Linksi 600 snowmobile",
-    len: 2.9,
-    wid: 1.1,
-    maxV: 17,
-    accel: 4.2,
-    brake: 4.5,
-    maxRev: 3,
-    steer: 0.6,
-    wheelbase: 1.7,
-    grip: 4.5,
-    offroad: "ok",
-    licence: true,
-    enclosed: false,
-  },
-  kicksled: {
-    name: "Potkukelkka (kick sled)",
-    len: 2.0,
-    wid: 0.6,
-    maxV: 7,
-    accel: 1.5,
-    brake: 2.5,
-    maxRev: 0.6,
-    steer: 0.5,
-    wheelbase: 1.4,
-    grip: 6,
-    offroad: "slow",
-    licence: false,
-    enclosed: false,
-  },
-  snowcat: {
-    name: "PisteBullie 600 groomer",
-    len: 6.5,
-    wid: 4.2,
-    maxV: 6.5,
-    accel: 1.6,
-    brake: 4,
-    maxRev: 3,
-    steer: 0.0,
-    wheelbase: 3.5,
-    grip: 9,
-    offroad: "tank",
-    licence: true,
-    enclosed: true,
-  },
-};
 
 /**
  * Seats for riding together online: [right, forward, up] in metres from the vehicle centre (sim yaw frame:
@@ -237,34 +101,6 @@ const CAR_NAMES = [
   "Fiatti Pandaa 4x4",
 ];
 const VAN_NAMES = ["Fordson Transitti", "Mersedes Sprintteri", "Volksvägen Kuljettaja"];
-
-export function newDriveState(): DriveState {
-  return {
-    vehicles: [],
-    current: -1,
-    nextId: 1,
-    taken: [],
-    skis: null,
-    licenceBanDay: 0,
-    heat: 0,
-    police: null,
-    taxi: null,
-    chaser: null,
-    trail: [],
-    trailT: 0,
-    policeCd: 20,
-    msgCd: 0,
-    rentalNagged: false,
-    seeded: false,
-    drunkWarned: false,
-  };
-}
-
-export function driveOf(s: SimState): DriveState {
-  const st = s as SimState & { drive?: DriveState };
-  if (!st.drive) st.drive = newDriveState();
-  return st.drive;
-}
 
 export function currentVehicle(s: SimState): VehicleState | null {
   const d = driveOf(s);

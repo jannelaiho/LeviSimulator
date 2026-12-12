@@ -18,12 +18,12 @@
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { CK, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
-import { brawlState } from "./brawl";
-import { crash } from "./physics";
+import { brawlState } from "./brawlState";
+import { crash } from "./crashState";
 import { bankAt, bankSupport } from "./snowBank";
 import { stepFall } from "./fall";
 import { addHeat } from "./wanted";
-import { VEHICLE_SPECS } from "./vehicle";
+import { VEHICLE_SPECS } from "./vehicleBase";
 import type { DriveState } from "./driveTypes";
 
 export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6, ladder: 7 } as const;

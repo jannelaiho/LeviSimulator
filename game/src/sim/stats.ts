@@ -1,4 +1,5 @@
 /** Stats, clock, ski patrol, blackouts, sleeping. */
+import { dreaming, rollDream, type DreamEnd } from "./dream";
 import { PATROL_LINES } from "./items";
 import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state";
 import type { SimState, SimWorld } from "./types";
@@ -103,19 +104,31 @@ function skiPatrol(s: SimState): void {
 
 export function stepBlackout(s: SimState, w: SimWorld, dt: number): void {
   const b = s.blackout;
-  if (!b) return;
+  // a running dream holds the blackout where it is; tickDream walks the player meanwhile
+  if (!b || dreaming(s)) return;
   b.t += dt;
   const p = s.player;
   p.vx = p.vy = p.vz = 0;
   p.speed = 0;
   if (!b.applied && b.t >= BLACKOUT_FADE) {
+    if (b.dream === undefined) {
+      b.dream = rollDream(s, w);
+      // the dream runs until it ends, then the wake-up below takes over
+      if (b.dream) return;
+    }
     b.applied = true;
-    wakeSomewhereFunny(s, w);
+    wakeSomewhereFunny(s, w, b.dream?.end ?? null, b.dream?.home ?? "");
   }
   if (b.t >= BLACKOUT_TOTAL) s.blackout = null;
 }
 
-function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
+const DREAM_WAKE: Record<DreamEnd, string> = {
+  home: "",
+  caught: "Something with antlers breathed down your neck. ",
+  time: "You ran from it all night. ",
+};
+
+function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = null, home = ""): void {
   const p = s.player;
   const st = s.stats;
   const f = w.features;
@@ -125,7 +138,10 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   let z = p.z;
   let msg: string;
   const drinkingVenues = f.venues.filter((v) => (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant") && (v.door[0] !== v.x || v.door[1] !== v.z));
-  if (drinkingVenues.length) {
+  if (dream === "home") {
+    // the dream's light was a real door, and the body walked there: wake where it stands, wallet intact
+    msg = `You wake up on the doorstep of ${home}, hugging the door handle. You made it home. It is not your home.`;
+  } else if (drinkingVenues.length) {
     const v = pick(s, drinkingVenues);
     const dx = v.door[0] - v.x;
     const dz = v.door[1] - v.z;
@@ -141,7 +157,8 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
     }
     msg = "You wake up at the hotel door. Your phone has 47 photos of a snowman.";
   }
-  const lost = Math.min(st.money, Math.floor(rand(s) * 40));
+  if (dream) msg = DREAM_WAKE[dream] + msg;
+  const lost = dream === "home" ? 0 : Math.min(st.money, Math.floor(rand(s) * 40));
   st.money -= lost;
   if (lost > 5) msg += ` Your wallet is €${lost} lighter. Receipt says: "Glögi ×14".`;
   p.x = x;
@@ -154,7 +171,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   st.hangover = clamp(st.hangover + 15, 0, 100);
   st.energy = clamp(st.energy - 15, 0, 100);
   st.warmth = clamp(st.warmth - 20, 0, 100);
-  st.fun += 10;
+  st.fun += dream ? 15 : 10;
   toast(s, shared ? `BLACKOUT. The night went on without your memory. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
 }
 

@@ -1,5 +1,10 @@
-/** Screen effects: drunk blur/saturation, double vision ghost, hangover desaturation, blackout fade. */
+/** Screen effects: drunk blur/saturation, double vision ghost, hangover desaturation, blackout fade, the blackout dream's grade. */
 import { BLACKOUT_FADE, BLACKOUT_TOTAL, type SimState } from "../sim";
+import { dreaming } from "../sim/dream";
+
+/** the dream fades in from black over this many seconds, drained of colour */
+const DREAM_IN = 1.2;
+const DREAM_FILTER = "saturate(0.45) contrast(1.2) brightness(0.65)";
 
 export class ScreenEffects {
   private ghost: HTMLCanvasElement;
@@ -21,6 +26,7 @@ export class ScreenEffects {
   }
 
   update(s: SimState, time: number): void {
+    if (dreaming(s)) return this.dream(s.blackout!.dream!.t);
     const d = s.stats.intox / 100;
     const h = s.stats.hangover / 100;
 
@@ -57,6 +63,19 @@ export class ScreenEffects {
       fade =
         t < BLACKOUT_FADE ? t / BLACKOUT_FADE : t < BLACKOUT_FADE + 1 ? 1 : Math.max(0, 1 - (t - BLACKOUT_FADE - 1) / (BLACKOUT_TOTAL - BLACKOUT_FADE - 1));
     }
+    this.setFade(fade);
+  }
+
+  private dream(t: number): void {
+    if (this.lastFilter !== DREAM_FILTER) {
+      this.gl.style.filter = DREAM_FILTER;
+      this.lastFilter = DREAM_FILTER;
+    }
+    if (this.ghost.style.display !== "none") this.ghost.style.display = "none";
+    this.setFade(Math.max(0, 1 - t / DREAM_IN));
+  }
+
+  private setFade(fade: number): void {
     if (Math.abs(fade - this.lastFade) > 0.01) {
       this.fade.style.opacity = fade.toFixed(2);
       this.lastFade = fade;

@@ -128,6 +128,7 @@ marks          low  marks.mjs
 maps           low  maps.mjs
 drops          low  drops.mjs
 encounters     low  encounters.mjs
+dream          low  dream.mjs
 walkers        low  walkers.mjs
 typing         low  typing.mjs
 legend         low  legend.mjs

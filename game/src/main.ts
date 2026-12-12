@@ -16,6 +16,7 @@ import {
   type SimInput,
   type SimState,
 } from "./sim";
+import { dreaming } from "./sim/dream";
 import { HOTEL_BLOCK_TEXT, hotelStartBlock } from "./sim/hotelStart";
 import type { MenuEntry } from "./sim/items";
 import { makeSimWorld } from "./player/worldAdapter";
@@ -1138,7 +1139,7 @@ async function main(): Promise<void> {
     // the side guide's fight list follows the hint below; every early return leaves it off
     const hints = host.maybe("controlHints");
     hints?.fight(false);
-    if (state.blackout) return "";
+    if (state.blackout) return dreaming(state) ? (host.promptOverride(state) ?? "") : "";
     if (choice.isOpen) return state.venueLine ? escapeHtml(stripEmoji(state.venueLine)) : "";
     const override = host.promptOverride(state);
     if (override !== null) return override;

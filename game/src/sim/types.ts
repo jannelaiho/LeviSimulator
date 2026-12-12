@@ -150,7 +150,7 @@ export interface SimState {
   player: PlayerState;
   stats: Stats;
   /** Blackout sequence: t counts up in real seconds; null when not blacking out */
-  blackout: { t: number; applied: boolean } | null;
+  blackout: { t: number; applied: boolean; dream?: import("./dream").Dream | null } | null;
   events: Toast[];
   venueLine: string;
   /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */

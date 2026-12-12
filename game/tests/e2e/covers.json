@@ -61,6 +61,7 @@
     "webcams": ["webcams"],
     "arrival": ["arrival"],
     "encounters": ["encounters"],
+    "blackout_dream": ["dream"],
     "local_legend": ["legend"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
@@ -544,6 +545,10 @@
     "encounters": {
       "script": "encounters.mjs",
       "covers": ["game/src/encounters/"]
+    },
+    "dream": {
+      "script": "dream.mjs",
+      "covers": ["game/src/dream/", "game/src/sim/dream.ts", "game/src/sim/stats.ts", "game/src/player/effects.ts"]
     },
     "legend": {
       "script": "legend.mjs",

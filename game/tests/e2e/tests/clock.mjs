@@ -108,6 +108,8 @@ const bo = await A.evaluate(async () => {
     x0 = s.player.x;
   s.stats.intox = 95;
   const started = await window.__w(() => !!s.blackout, 5000);
+  // this checks the clock skip, so rule out the blackout dream (src/sim/dream.ts) that would stretch the blackout
+  if (s.blackout && s.blackout.dream === undefined) s.blackout.dream = null;
   const over = await window.__w(() => !s.blackout && s.stats.intox <= 70, 20000);
   return { started: !!started, over: !!over, dt: s.time - t0, real: (performance.now() - r0) / 1000, moved: Math.abs(s.player.x - x0), intox: s.stats.intox };
 });

@@ -221,7 +221,7 @@ const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.cl
 const UTIL: [string, string][] = [
   ["KeyM", "Map"],
   ["KeyT", "Chat"],
-  ["KeyH", "?"],
+  ["KeyH", "Help"],
   ["", "Options"],
 ];
 
@@ -284,6 +284,8 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
+      /** true while Q has no action at all (asked only on a tap, not every frame) */
+      qIdle?: () => boolean;
     },
   ) {
     const st = document.createElement("style");
@@ -502,6 +504,7 @@ export class TouchControls {
       this.wordsT = now;
       touchWords(this.jumpLabel);
       this.placePhone();
+      this.placeLeftPills();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
     if (PHONE) this.placeMinimap();
@@ -698,7 +701,9 @@ export class TouchControls {
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
-        if (page === "equip") tapKey("KeyQ");
+        // where Q has no action at all (no jab allowed here, nothing in hand), a tap opens the gear wheel instead of
+        // doing nothing
+        if (page === "equip" && !this.o.qIdle?.()) tapKey("KeyQ");
         else this.openOne(page, b, -1, true);
         return;
       }
@@ -735,6 +740,20 @@ export class TouchControls {
     if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
     const mv = `${right + 56}px`;
     if (this.top.style.right !== mv) this.top.style.right = mv;
+  }
+
+  /** RADIO and TALK sit in the top-left under the clock and quest card, which grows with the quest text */
+  private tlB = "";
+  private placeLeftPills(): void {
+    const tl = document.querySelector<HTMLElement>(".hud-tl");
+    const r = tl?.getBoundingClientRect();
+    const root = this.el.getBoundingClientRect();
+    // a card taller than half the screen is a menu or a long message passing through: keep the pills where they were
+    if (!r || !r.height || r.bottom - root.top > root.height * 0.5) return;
+    const v = `${Math.round(r.bottom - root.top + 8)}px`;
+    if (v === this.tlB) return;
+    this.tlB = v;
+    this.el.style.setProperty("--tl-b", v);
   }
 
   private wheel(code: string): void {
@@ -1051,7 +1070,8 @@ export const ICON = {
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
   buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
   seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
-  bag: svg('<path d="M7 8V6.5a5 5 0 0 1 10 0V8M5 8h14l1 13H4zM9 13h6"/>'),
+  // a backpack, not a handbag: the handbag outline read as a padlock on a phone
+  bag: svg('<path d="M9.5 5V3h5v2"/><rect x="5" y="5" width="14" height="16" rx="4"/><path d="M8.5 13.5h7V18h-7zM5 11h14"/>'),
   hand: svg(
     '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>',
   ),
@@ -1069,7 +1089,13 @@ export const ICON = {
   sled: svg('<path d="M3 15h14a4 4 0 0 0 4-4M6.5 15v3M14 15v3M2.5 18h16.5"/>'),
   ball: svg('<circle cx="12" cy="13" r="7"/><path d="M8 11c1-1.5 2.5-2 4-2"/>'),
   horn: svg('<path d="M3 10v4h3l7 4.5v-13L6 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  dot: svg('<circle cx="12" cy="12" r="4"/>'),
+  // the fallback for an action no other icon fits: a lone dot made the round E button look empty
+  tap: svg(
+    '<path d="M9.5 21.5l-3.8-5a1.5 1.5 0 0 1 2.4-1.8l1.4 1.8V9a1.5 1.5 0 0 1 3 0v4.5l4.4.9a2 2 0 0 1 1.6 2.3l-.8 4.8"/><path d="M6.5 8a4.5 4.5 0 0 1 9 0"/>',
+  ),
+  eye: svg('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  rest: svg('<path d="M3 5v15M3 16h18v4M21 16v-3.5a3 3 0 0 0-3-3h-7.5V16"/><circle cx="6.8" cy="12.5" r="1.8"/>'),
+  mic: svg('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
 };
 export type IconName = keyof typeof ICON;
 const E_ICONS: [RegExp, IconName][] = [
@@ -1084,12 +1110,16 @@ const E_ICONS: [RegExp, IconName][] = [
   [/\b(dart|darts|play|game|bet|race|wrestle|karaoke|sing|mölkky|slalom)\b/, "game"],
   [/\b(drink|sip|kippis|shot|beer)\b/, "drink"],
   [/\b(ski|skis)\b/, "ski"],
-  [/\b(pick up|take|grab|scoop|collect|carry)\b/, "hand"],
+  [/\b(pick up|take|grab|scoop|collect|carry|pat|pet|stroke|scratch|hug|feed|shake)\b/, "hand"],
+  [/\b(snowball|snowman|snow angel|pack)\b/, "ball"],
+  [/\b(lie down|lie|nap|sleep|rest|watch the sky)\b/, "rest"],
+  [/\b(look|read|watch|check|admire|peek|inspect|view)\b/, "eye"],
+  [/\b(phone|mute|unmute|speak)\b/, "mic"],
 ];
 function iconFor(label: string): IconName {
   const l = label.toLowerCase();
   for (const [re, n] of E_ICONS) if (re.test(l)) return n;
-  return "dot";
+  return "tap";
 }
 export function slotIcon(label: string): IconName {
   const l = label.toLowerCase();

@@ -83,7 +83,8 @@ export function pocketIcon(label: string): string {
   if (/pass/.test(l)) return EXTRA_ICON.card;
   if (/warmer/.test(l)) return EXTRA_ICON.flame;
   if (/skis/.test(l)) return ICON.down;
-  return ICON.dot;
+  if (/talk|mute/.test(l)) return ICON.mic;
+  return ICON.tap;
 }
 
 export function emoteIcon(label: string): string {

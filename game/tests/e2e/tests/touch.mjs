@@ -1,11 +1,30 @@
 // Touch smoke test: Chromium with an iPhone 13 landscape profile: touch UI comes up (html.touch.phone, on-screen buttons),
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep, simWait } from "../lib.mjs";
+import {
+  BASE,
+  GPU_ARGS,
+  check,
+  exception,
+  finish,
+  shot,
+  buildChunks,
+  seedCharacter,
+  startNew,
+  waitTitle,
+  skipIntro,
+  watchErrors,
+  checkNoErrors,
+  until,
+  sleep,
+  simWait,
+} from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
+await seedCharacter(page);
 await page.goto(`${BASE}/?debug&season=off&wx=calm`);
 await waitTitle(page);
+await buildChunks(page);
 await startNew(page);
 check(await skipIntro(page, { synthetic: true }), "character made, intro skipped, HUD up");
 await page.waitForTimeout(1500);

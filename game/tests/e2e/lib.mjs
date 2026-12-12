@@ -31,9 +31,14 @@ export async function shot(page, label, timeout = 30000) {
       });
     })
     .catch(() => {});
+  // the sheet that drops shadows for speed (preload.mjs) is off while a picture is taken
+  const sheet = (off) =>
+    page.evaluate((off) => void (document.getElementById("e2e-no-shadows") && (document.getElementById("e2e-no-shadows").disabled = off)), off).catch(() => {});
+  await sheet(true);
   return page
     .screenshot({ path: file, timeout: timeout * SLOW })
-    .catch((e) => (console.log(`(no screenshot "${label}": ${String(e.message).split("\n")[0]})`), null));
+    .catch((e) => (console.log(`(no screenshot "${label}": ${String(e.message).split("\n")[0]})`), null))
+    .finally(() => sheet(false));
 }
 
 export const SLOW = Number(process.env.E2E_SLOW ?? 1);
@@ -276,8 +281,36 @@ export const checkNoErrors = (name, page, allow) => {
 };
 
 export const waitTitle = (page) => page.waitForSelector(".title.show", { timeout: 45000 * SLACK });
+/**
+ * Builds the chunk meshes the game would otherwise build in slices over the first ~20 s of play, during which the
+ * sim runs at 6-18 of its 60 ticks a second on software WebGL and every wait in the test stretches. Building them at
+ * the title costs about 1 s. Not for the measuring tools (look, render-bench, power-bench): they want the game's own
+ * memory and cost, which this build inflates.
+ */
+export const buildChunks = (page) => page.evaluate(() => window.__levi?.world?.buildDeferred?.()).catch(() => {});
+/**
+ * Makes the page start with a saved character, as a returning player does, so the title offers "Play as" at once
+ * instead of the character creator (about 3 s of every start). Only a browser with no saved characters is seeded; a
+ * test about the creator (or a second page in one browser) does not call this; boot() does it with { seed: true }.
+ */
+export async function seedCharacter(page, name = "Tester" + Math.floor(Math.random() * 900 + 100)) {
+  await page.addInitScript((name) => {
+    try {
+      if (localStorage.getItem("levisim.chars.v1")) return;
+      const now = Date.now();
+      localStorage.setItem(
+        "levisim.chars.v1",
+        JSON.stringify({ v: 1, active: "e2eseed", list: [{ id: "e2eseed", name, look: {}, created: now, played: now }] }),
+      );
+      window.__e2eSeeded = true;
+    } catch {}
+  }, name);
+  return page;
+}
 export async function startNew(page) {
-  if (await page.$(".pf-chars")) {
+  if (await page.evaluate(() => !!window.__e2eSeeded && !!document.querySelector(".pf-acts [data-k=play]"))) {
+    await page.click(".pf-acts [data-k=play]");
+  } else if (await page.$(".pf-chars")) {
     await page.click(".pf-acts [data-k=new]");
     const nm = await page.waitForSelector("input[data-k=name]", { timeout: 10000 * SLACK }).catch(() => null);
     if (nm && !(await nm.inputValue())) await nm.fill("Tester" + Math.floor(Math.random() * 900 + 100));
@@ -298,7 +331,8 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
     if (Date.now() - t0 > timeoutMs) return false;
     if (synthetic) await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
     else await page.keyboard.press("Space");
-    await page.waitForTimeout(250);
+    // wake as soon as the HUD is up instead of after a fixed quarter second
+    await page.waitForFunction(hudLive, null, { timeout: 250, polling: 50 }).catch(() => {});
   }
   await page.waitForTimeout(300);
   return true;
@@ -324,10 +358,12 @@ let said = false;
 export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query) ? "" : "&season=off") + (/(^|[?&])wx=/.test(query) ? "" : "&wx=calm");
 /** A query fragment to append after `?debug`: "date=…", "&date=…" and "?date=…" all become "&date=…". */
 export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
-export async function boot(page, { query = "", online = false } = {}) {
+export async function boot(page, { query = "", online = false, seed = false } = {}) {
   query = debugQuery(query);
+  if (seed) await seedCharacter(page);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
+  await buildChunks(page);
   if (!said) {
     said = true;
     console.log("webgl:", await webglRenderer(page));

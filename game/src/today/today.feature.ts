@@ -10,6 +10,12 @@ import { driveOf, taxiFee } from "../sim/vehicle";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
 
+declare module "../features/context" {
+  interface Handles {
+    today: { show: (auto: boolean) => void };
+  }
+}
+
 const SEEN_KEY = "levi.today.seen";
 const ARRIVE_DELAY_S = 8;
 const SHOW_S = 14;
@@ -197,5 +203,6 @@ export default defineFeature("today", {
     });
     ctx.debug("today", { show: () => show(false), hide, model });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));
+    return { show };
   },
 });

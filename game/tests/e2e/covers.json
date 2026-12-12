@@ -61,6 +61,7 @@
     "render_next": ["ios", "sanity", "choicewheel"],
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
+    "arrival": ["arrival"],
     "encounters": ["encounters"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
@@ -202,6 +203,10 @@
     "today": {
       "script": "today.mjs",
       "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
+    },
+    "arrival": {
+      "script": "arrival.mjs",
+      "covers": ["game/src/arrival/", "game/src/today/", "game/src/guide/catalogue.ts"]
     },
     "bus-line": {
       "script": "bus-line.mjs",

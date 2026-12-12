@@ -228,7 +228,7 @@ export class CallManager {
     if (typeof op !== "string" || typeof id !== "number") return;
     switch (op) {
       case "ring": {
-        // someone calls us: not while busy / do not disturb / muted / voice off / the phone cannot open
+        // someone calls us: not while busy / do not disturb / muted / the phone cannot open
         const nick = String(m[3] ?? this.v.net.remotes.map.get(id)?.nick ?? "Someone").slice(0, 24);
         if (this.st !== "idle" || this.dnd || this.v.isMuted(id)) return void this.v.net.client.send(["z", "decline", id, "u"]);
         const ph = this.phone();
@@ -408,7 +408,7 @@ export class CallManager {
   private fillList(box: HTMLElement): void {
     const v = this.v;
     let html = `<div class="ph-sec">Calls</div>`;
-    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Sound &amp; settings to make and get calls.</div>`;
+    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Sound &amp; settings to make calls.</div>`;
     else {
       const rows = [...v.net.remotes.map.values()]
         .sort((a, b) => a.nick.localeCompare(b.nick))

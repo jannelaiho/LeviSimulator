@@ -18,6 +18,9 @@ const FAREWELL_R = 14;
 /** Where Günther's farewell night is: the Areena, or the front slope base in a world without one. */
 const farewell = (c: QCtx): Pt2 => c.places.areena ?? c.places.frontBase;
 
+const GUENTHER_LOST = ['"Hallo? Where is the guide? HALLO?"', '"Too fast! I am carrying a souvenir!"', '"It is dark and I am in a hurry. Please."'];
+const RUDOLF_LOST = ['"*Rudolf-Pekka is eating the decorations*"', '"*the reindeer sits down in the road*"'];
+
 const farewellNight: QuestDef = {
   id: "farewell_night",
   giver: "tourist",
@@ -36,7 +39,7 @@ const farewellNight: QuestDef = {
   tick(r, c) {
     const f = farewell(c);
     if (r.step === 0) {
-      c.follow(r, 5.2, ['"Hallo? Where is the guide? HALLO?"', '"Too fast! I am carrying a souvenir!"', '"It is dark and I am in a hurry. Please."']);
+      c.follow(r, 5.2, GUENTHER_LOST);
       if (d2(r.x, r.z, f.x, f.z) < FAREWELL_R) {
         r.step = 1;
         r.n = 0;
@@ -184,11 +187,10 @@ const poroParade: QuestDef = {
     r.z = g.z + 2;
   },
   tick(r, c) {
-    const lost = ['"*Rudolf-Pekka is eating the decorations*"', '"*the reindeer sits down in the road*"'];
     const v = c.places.village;
     const g = c.giver("herder");
     const before = r.k;
-    c.follow(r, 6, lost);
+    c.follow(r, 6, RUDOLF_LOST);
     if (r.step === 0) {
       if (!before && !r.k) r.n += c.moved;
       if (r.n >= PARADE_M && d2(r.x, r.z, v.x, v.z) < PARADE_R) {

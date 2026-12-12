@@ -57,18 +57,18 @@ const CSS = `
 .rwheel.show{opacity:1;transform:scale(1);pointer-events:auto}
 .rwheel .ring,.rwheel .hl{position:absolute;inset:0;border-radius:50%;
   -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%);mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%)}
-.rwheel .ring{background:var(--plate)}
-.rwheel .hub{position:absolute;left:50%;top:50%;width:218px;height:218px;margin:-109px 0 0 -109px;border-radius:50%;background:var(--plate)}
+.rwheel .ring{background:rgba(10,17,38,.56)}
+.rwheel .hub{position:absolute;left:50%;top:50%;width:218px;height:218px;margin:-109px 0 0 -109px;border-radius:50%;background:radial-gradient(circle,rgba(10,17,38,.22) 0 62%,transparent 71%)}
 .rwheel .hl{opacity:0;transition:opacity .06s}
-.rwheel .slot{position:absolute;width:100px;margin-left:-50px;margin-top:-22px;text-align:center;color:var(--paper);cursor:pointer}
+.rwheel .slot{text-shadow:0 1px 2px rgba(5,9,22,.85);position:absolute;width:100px;margin-left:-50px;margin-top:-22px;text-align:center;color:var(--paper);cursor:pointer}
 .rwheel .slot .ic{font-size:22px;line-height:26px;display:block}
 .rwheel .slot .lb{font:700 17px/1 var(--f-display);display:block;padding-top:2px}
 .rwheel .slot .sb{font-size:10.5px;color:var(--muted);display:block;line-height:1.2;margin-top:2px}
 .rwheel .slot .n{display:inline-block;margin-bottom:3px;min-width:16px;padding:2px 3px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 12px/13px var(--f-display)}
-.rwheel .slot.sel,.rwheel .slot.sel .sb{color:var(--ink)}
+.rwheel .slot.sel,.rwheel .slot.sel .sb{color:var(--ink);text-shadow:none}
 .rwheel .slot.sel .n{background:var(--ink);color:var(--sign)}
 .rwheel .slot.off{opacity:.3}
-.rwheel .mid{position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:var(--paper)}
+.rwheel .mid{text-shadow:0 1px 3px rgba(5,9,22,.9);position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:var(--paper)}
 .rwheel .mid .t{font:600 12px/1 var(--f-display);color:var(--paper)}
 .rwheel .mid .c{font:700 22px/1 var(--f-display);margin-top:5px;min-height:22px;color:var(--sign)}
 .rwheel .mid .s{font:600 13px/1.2 var(--f-body);color:var(--paper);margin-top:4px}
@@ -83,7 +83,7 @@ const STICK = 110;
 /** keepKeyed: how far the cursor must move, px, before it takes over a highlight made with the keys */
 const KEY_KEEP_PX = 6;
 const DEAD = 24;
-const SPOKE_DEG = 0.7;
+const SPOKE_DEG = 0.4;
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
 
@@ -193,7 +193,7 @@ export class RadialWheel {
     const n = slots.length;
     const g = this.g;
     this.edges = this.opts.evenArc && n ? arcEdges(n, g.rx, g.ry) : null;
-    this.ringEl.style.background = `${this.spokes(n)}, var(--plate)`;
+    this.ringEl.style.background = `${this.spokes(n)}, rgba(10,17,38,.56)`;
     this.off.length = n;
     for (let i = 0; i < n; i++) this.off[i] = !!slots[i].disabled;
     this.slotsEl.innerHTML = slots
@@ -380,7 +380,7 @@ export class RadialWheel {
   }
 
   private spokes(n: number): string {
-    const line = "rgba(255,255,255,.2)";
+    const line = "rgba(255,255,255,.13)";
     if (this.g.rx === this.g.ry && !this.edges) {
       const w = 360 / (n || 1);
       return `repeating-conic-gradient(from ${-w / 2}deg, ${line} 0deg ${SPOKE_DEG}deg, transparent ${SPOKE_DEG}deg ${w}deg)`;
@@ -406,7 +406,7 @@ export class RadialWheel {
         from += (w - max) / 2;
         w = max;
       }
-      this.hl.style.background = `conic-gradient(from ${from}deg, var(--sign) 0deg ${w}deg, transparent ${w}deg)`;
+      this.hl.style.background = `conic-gradient(from ${from}deg, rgba(233,240,244,.9) 0deg ${w}deg, transparent ${w}deg)`;
       this.hl.style.opacity = "1";
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;

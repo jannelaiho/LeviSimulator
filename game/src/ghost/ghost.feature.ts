@@ -52,6 +52,7 @@ declare module "../features/context" {
 const KEY = "levisim.ghost.v1";
 const RIVAL_KEY = "levisim.ghost.rival.v1";
 const SENT_KEY = "levisim.ghost.sent.v1";
+const OWNER_KEY = "levisim.ghost.owner.v1";
 const MAX_RIVALS = 8;
 const MAX_COURSES_KEPT = 40;
 const SAMPLE_S = 0.25;
@@ -127,6 +128,8 @@ export default defineFeature(
       // another player's run chosen for a piste, and the best time already sent per character and piste
       const rivals: Record<string, Rival> = readJson<Rival>(RIVAL_KEY);
       const sent: Record<string, number> = readJson<number>(SENT_KEY);
+      // which character recorded each saved best: the book is per device, so a second character must not upload the first one's run
+      const owner: Record<string, string> = readJson<string>(OWNER_KEY);
       const rivalRuns = new Map<string, Run>();
       const rivalRun = (id: string): Run | null => {
         const r = rivals[id];
@@ -153,6 +156,12 @@ export default defineFeature(
         const ch = scores.link.char();
         const mine = book[id];
         if (!scores.link.uploads || !ch || !mine || !scores.link.online() || syncing.has(id)) return;
+        // a best from before owners were recorded goes to the first character that asks
+        if (owner[id] === undefined) {
+          owner[id] = ch.id;
+          writeJson(OWNER_KEY, owner);
+        }
+        if (owner[id] !== ch.id) return;
         const k = `${ch.id}/${id}`;
         if (sent[k] !== undefined && sent[k] <= mine.time) return;
         syncing.add(id);
@@ -270,12 +279,17 @@ export default defineFeature(
           delete book[c.id];
           book[c.id] = run;
           save();
+          const who = scores.link.char();
+          if (who) {
+            owner[c.id] = who.id;
+            writeJson(OWNER_KEY, owner);
+          }
           void sync(c.id);
         }
         const rv = rivalOf(c.id);
         const verdict =
           rv && run.time < rv.time
-            ? `beat ${rv.nick}, ${fmtGap(run.time - rv.time)} s`
+            ? `beat ${esc(rv.nick)}, ${fmtGap(run.time - rv.time)} s`
             : !best
               ? "first run saved"
               : faster

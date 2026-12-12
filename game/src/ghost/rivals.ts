@@ -46,7 +46,11 @@ export class RivalsView {
       this.draw();
     },
     back: () => {
-      if (!this.piste) return false;
+      if (!this.piste) {
+        // an answer still on its way must not paint over the screen the app returns to
+        this.gen++;
+        return false;
+      }
       this.piste = null;
       this.draw();
       return true;

@@ -19,7 +19,7 @@
  *   POST /api/scores/debug/fill?b=&n= only with the SCORES_DEBUG=1 var (wrangler dev --var SCORES_DEBUG:1);
  *                                     with it, ?now=<ms> also overrides the clock (period tests)
  *   Ghost runs (src/ghost): table ghosts(piste, who, nick, time, run, ts), each player's fastest packed run per piste,
- *   the GHOST_KEEP fastest per piste kept, rows untouched for 90 days dropped.
+ *   the GHOST_KEEP fastest per piste kept.
  *   POST /api/scores/ghost?c=       { p, t, r, nick }  one run, validated as a plausible run (src/ghost/proto.ts)
  *   GET  /api/scores/ghost/index    every piste holding ghosts: fastest nick and time
  *   GET  /api/scores/ghost?p=&c=    one piste's table (no run data)
@@ -29,6 +29,7 @@
  * this is a hobby game, the limits only keep the tables sane.
  */
 import { DurableObject } from "cloudflare:workers";
+import features from "../public/world/features.json";
 import { cleanRoom } from "../src/net/protocol";
 import {
   GHOST_ID_RE,
@@ -72,10 +73,20 @@ const DAY = 24 * HOUR;
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 const GHOST_BODY_MAX = 120_000;
+/** the pistes a ghost can be uploaded for: only real downhill pistes, so made-up ids cannot fill the table */
+const GHOST_PISTES = new Set(
+  (features as { pistes: { id: string; type: string; area?: boolean }[] }).pistes.filter((p) => p.type === "downhill" && !p.area).map((p) => p.id),
+);
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const err = (status: number, error: string) => json({ error }, status);
+
+/** the id a run is fetched by: per piste, so one player's runs cannot be linked across pistes */
+async function runId(who: string, piste: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kunniataulu-ghost:${who}/${piste}`)));
+  return Array.from(d.slice(0, 12), (x) => x.toString(16).padStart(2, "0")).join("");
+}
 
 async function hashWho(key: string, char: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kunniataulu:${key}/${char}`)));
@@ -137,8 +148,8 @@ export class Scores extends DurableObject<Env> {
       if (path === "/board") return this.board(url.searchParams.get("b"), url.searchParams.get("p"), who, now);
       if (path === "/summary") return this.summary(who, now);
       if (path === "/ghost/index") return this.ghostIndex();
-      if (path === "/ghost") return this.ghostList(url.searchParams.get("p"), who);
-      if (path === "/ghost/run") return this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
+      if (path === "/ghost") return await this.ghostList(url.searchParams.get("p"), who);
+      if (path === "/ghost/run") return await this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
       return err(404, "Not found");
     }
     if (req.method !== "POST") return err(405, "Method not allowed");
@@ -266,7 +277,6 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM scores WHERE period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
     this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
-    this.sql.exec(`DELETE FROM ghosts WHERE ts < ?`, now - 90 * DAY);
   }
 
   private push(board: string, nick: string, value: number, period: Period, now: number): void {
@@ -355,17 +365,12 @@ export class Scores extends DurableObject<Env> {
     const piste = body && typeof body.p === "string" ? body.p : "";
     const time = body && typeof body.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
     const run = unpackRun(body?.r, time);
-    if (!GHOST_PISTE_RE.test(piste)) return err(400, "No such piste");
+    if (!GHOST_PISTE_RE.test(piste) || !GHOST_PISTES.has(piste)) return err(400, "No such piste");
     if (!run) return err(400, "That run is not readable");
     if (!plausibleRun(run)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
     const nick = cleanNick(body.nick) || "Tourist";
     const have = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
-    if (!have) {
-      const known = this.sql.exec<Row>(`SELECT 1 FROM ghosts WHERE piste = ? LIMIT 1`, piste).toArray().length > 0;
-      if (!known && Number(this.sql.exec<Row>(`SELECT COUNT(DISTINCT piste) AS n FROM ghosts`).one().n) >= GHOST_PISTES_MAX)
-        return err(400, "No room for another piste");
-    }
     const improved = !have || time < Number(have.time);
     if (improved) {
       this.sql.exec(
@@ -399,11 +404,11 @@ export class Scores extends DurableObject<Env> {
     return json({ pistes } satisfies GhostIndex);
   }
 
-  private ghostList(piste: string | null, who: string): Response {
+  private async ghostList(piste: string | null, who: string): Promise<Response> {
     if (!piste || !GHOST_PISTE_RE.test(piste)) return err(400, "No such piste");
     const all = this.sql.exec<Row>(`SELECT who, nick, time FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT ?`, piste, GHOST_KEEP).toArray();
-    const row = (r: Row, i: number): GhostRow => [i + 1, String(r.nick), Number(r.time), String(r.who), who && r.who === who ? 1 : 0];
-    const rows = all.map(row);
+    const ids = await Promise.all(all.map((r) => runId(String(r.who), piste)));
+    const rows = all.map((r, i): GhostRow => [i + 1, String(r.nick), Number(r.time), ids[i], who && r.who === who ? 1 : 0]);
     // the table shows the fastest few and always the player's own row and the one just ahead of it
     const mineAt = rows.findIndex((r) => r[4] === 1);
     const keep = new Set<number>(rows.slice(0, GHOST_SHOW - 2).map((_, i) => i));
@@ -414,11 +419,13 @@ export class Scores extends DurableObject<Env> {
     return json({ piste, rows: rows.filter((_, i) => keep.has(i)).slice(0, GHOST_SHOW) } satisfies GhostList);
   }
 
-  private ghostRun(piste: string | null, id: string | null): Response {
+  private async ghostRun(piste: string | null, id: string | null): Promise<Response> {
     if (!piste || !GHOST_PISTE_RE.test(piste) || !id || !GHOST_ID_RE.test(id)) return err(400, "No such run");
-    const r = this.sql.exec<Row>(`SELECT nick, time, run FROM ghosts WHERE piste = ? AND who = ?`, piste, id).toArray()[0];
-    if (!r) return err(404, "That run is gone");
-    return json({ piste, id, nick: String(r.nick), time: Number(r.time), run: String(r.run) } satisfies GhostRun);
+    for (const r of this.sql.exec<Row>(`SELECT who, nick, time, run FROM ghosts WHERE piste = ? ORDER BY time LIMIT ?`, piste, GHOST_KEEP)) {
+      if ((await runId(String(r.who), piste)) === id)
+        return json({ piste, id, nick: String(r.nick), time: Number(r.time), run: String(r.run) } satisfies GhostRun);
+    }
+    return err(404, "That run is gone");
   }
 
   private debugFill(b: string | null, n: number, now: number): Response {

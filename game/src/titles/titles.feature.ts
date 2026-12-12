@@ -15,16 +15,18 @@ export default defineFeature(
     mount(ctx) {
       const net = ctx.get("net");
       const prev = net.lookWire;
-      net.lookWire = (w) =>
-        withTitle(prev ? prev(w) : w, titleOf(ctx.state()).id);
+      net.lookWire = (w) => withTitle(prev ? prev(w) : w, titleOf(ctx.state()).id);
       let sent = titleOf(ctx.state()).id;
       let wait = 0;
+      let repeat = false;
       ctx.onFrame("afterRemotes", (f) => {
         wait -= f.dt;
         if (wait > 0) return;
         wait = LOOK_MIN_MS / 1000 + 0.25;
         const id = titleOf(f.state).id;
-        if (id === sent) return;
+        // the server drops a look sent within LOOK_MIN_MS of another one (an outfit change), so send a change twice
+        if (id === sent && !repeat) return;
+        repeat = id !== sent;
         sent = id;
         net.sendLook();
       });

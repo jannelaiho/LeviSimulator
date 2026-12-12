@@ -11,12 +11,7 @@ import type { WireLook } from "../net/protocol";
 import { TITLES, type TitleId } from "../legend/state";
 
 /** Index is the rung sent on the wire; 0 is the first rung, which a nameplate does not announce. */
-export const RUNGS: readonly TitleId[] = [
-  "daytripper",
-  "regular",
-  "local",
-  "legend",
-];
+export const RUNGS: readonly TitleId[] = ["daytripper", "regular", "local", "legend"];
 
 const MARK_R = 1;
 const MARK_B = 2;
@@ -27,10 +22,7 @@ export function withTitle(w: WireLook, id: TitleId): WireLook {
   if (rung < 1 || w.length < 12) return w;
   const x = w.slice() as WireLook;
   const h = x[7]!;
-  x[7] =
-    (((h >> 16) & 0xfc) | MARK_R) * 65536 +
-    ((((h >> 8) & 0xfc) | rung) << 8) +
-    ((h & 0xfc) | MARK_B);
+  x[7] = (((h >> 16) & 0xfc) | MARK_R) * 65536 + ((((h >> 8) & 0xfc) | rung) << 8) + ((h & 0xfc) | MARK_B);
   return x;
 }
 

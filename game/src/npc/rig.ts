@@ -292,6 +292,8 @@ export const FEAT = {
   GLASS: 1 << 24,
   /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
   FLAMES: 1 << 25,
+  /** flame skins on the skis and the board, shown with the fire skis alone; local-only like FLAMES */
+  GEAR_FLAMES: 1 << 26,
 } as const;
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
@@ -536,7 +538,7 @@ function onJacket(g: THREE.BufferGeometry, x: number, y: number, side: -1 | 1, l
 }
 
 /** One flame tongue standing on y = 0, facing +z, leaning by `lean`: the yellow outline and the red heart inside it. */
-function flameTongue(w: number, h: number, lean: number): THREE.BufferGeometry[] {
+function flameTongue(w: number, h: number, lean: number, bit: number = FEAT.FLAMES): THREE.BufferGeometry[] {
   const shape = (k: number): THREE.Shape => {
     const s = new THREE.Shape();
     const a = (w / 2) * k;
@@ -550,7 +552,7 @@ function flameTongue(w: number, h: number, lean: number): THREE.BufferGeometry[]
   // flat, front face only: they are on every close character's mesh, so they must stay cheap
   const outline = new THREE.ShapeGeometry(shape(1), 4).translate(0, 0, 0.004);
   const heart = new THREE.ShapeGeometry(shape(0.62), 4).translate(0, h * 0.02, 0.006);
-  return [fixed(outline, 0xffc21a, FEAT.FLAMES), fixed(heart, 0xe02a12, FEAT.FLAMES)];
+  return [fixed(outline, 0xffc21a, bit), fixed(heart, 0xe02a12, bit)];
 }
 /** a row of flames along the hem of the overalls, with a red band under them */
 function flameRow(
@@ -558,10 +560,11 @@ function flameRow(
   hs: number[],
   w: number,
   place: (g: THREE.BufferGeometry, x: number, i: number) => THREE.BufferGeometry,
+  bit: number = FEAT.FLAMES,
 ): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   xs.forEach((x, i) => {
-    for (const g of flameTongue(w, hs[i], (i % 2 ? 1 : -1) * w * 0.35)) out.push(place(g, x, i));
+    for (const g of flameTongue(w, hs[i], (i % 2 ? 1 : -1) * w * 0.35, bit)) out.push(place(g, x, i));
   });
   return out;
 }
@@ -656,11 +659,19 @@ function torsoGeo(): THREE.BufferGeometry {
   const fhs = [0.3, 0.46, 0.36, 0.56, 0.56, 0.36, 0.46, 0.3];
   const flamesF = flameRow(fxs, fhs, 0.066, (g, x) => onJacket(g.rotateY(Math.PI), x, -0.14, -1, 0.004));
   const flamesB = flameRow(fxs, fhs, 0.066, (g, x) => onJacket(g, x, -0.14, 1, 0.004));
-  const bandRings: Ring[] = [-0.17, -0.15, -0.13].map((y) => {
-    const [w, d, p] = torsoAt(TORSO_C, y);
-    return { y, w: w + 0.006, d: d + 0.006, p };
-  });
-  const flameBand = fixed(loft(bandRings, 22, null, null), 0xc4210f, FEAT.FLAMES);
+  // a smooth one-piece skin over the quilted jacket shape, so the overalls do not read as a jacket on trousers
+  const shellRings: Ring[] = ys
+    .filter((y) => y < 0.5)
+    .map((y) => {
+      const [w, d, p] = torsoAt(TORSO_C, y);
+      const pf = torsoPuff(y);
+      return { y, w: w + pf + 0.004, d: d + pf + 0.004, p };
+    });
+  const overallShell = fixed(loft(shellRings, 22, 0.01, 0.004), 0x16110f, FEAT.FLAMES);
+  const flamesB2 = flameRow([-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], [0.26, 0.34, 0.3, 0.38, 0.3, 0.34, 0.26], 0.05, (g, x) =>
+    onJacket(g.rotateY(Math.PI), x, 0.08, -1, 0.006),
+  );
+  const flamesBB = flameRow([-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], [0.26, 0.34, 0.3, 0.38, 0.3, 0.34, 0.26], 0.05, (g, x) => onJacket(g, x, 0.08, 1, 0.006));
   const holder = fixed(roundBox(0.06, 0.08, 0.008), 0x2a5a9a, FEAT.PASS)
     .rotateY(-0.95)
     .translate(-0.17, 0.04, -0.075);
@@ -693,9 +704,11 @@ function torsoGeo(): THREE.BufferGeometry {
     holder,
     card,
     cord,
-    flameBand,
+    overallShell,
     ...flamesF,
     ...flamesB,
+    ...flamesB2,
+    ...flamesBB,
   );
 }
 
@@ -1080,7 +1093,15 @@ function skiGeo(): THREE.BufferGeometry {
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
   const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
-  return merge(body, tip, tail, binding, deco);
+  // tongues lie flat on the top face and point at the tip
+  const flames = flameRow(
+    [-0.02, 0.02, -0.02, 0.02],
+    [0.3, 0.36, 0.3, 0.36],
+    0.036,
+    (g, x, i) => g.rotateX(-Math.PI / 2).translate(x, -0.1055, [0.72, 0.44, -0.25, -0.58][i]!),
+    FEAT.GEAR_FLAMES,
+  );
+  return merge(body, tip, tail, binding, deco, ...flames);
 }
 function poleGeo(): THREE.BufferGeometry {
   const shaft = prep(new THREE.CylinderGeometry(0.009, 0.007, 1.12, 5), 0xb8bcc4).translate(0, -0.56, 0);
@@ -1099,7 +1120,18 @@ function boardGeo(): THREE.BufferGeometry {
   n2.translate(0, -0.04, 0);
   const bL = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(-0.25, 0.05, 0);
   const bR = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(0.25, 0.05, 0);
-  return merge(deck, n1, n2, bL, bR);
+  const flames = flameRow(
+    [-0.5, -0.38, -0.26, 0.26, 0.38, 0.5],
+    [0.2, 0.26, 0.2, 0.2, 0.26, 0.2],
+    0.07,
+    (g, x) =>
+      g
+        .rotateX(-Math.PI / 2)
+        .rotateY(-Math.PI / 2)
+        .translate(x, 0.0262, 0),
+    FEAT.GEAR_FLAMES,
+  );
+  return merge(deck, n1, n2, bL, bR, ...flames);
 }
 function sledGeo(): THREE.BufferGeometry {
   const tub = prep(roundBox(0.44, 0.06, 0.78)).translate(0, 0.04, 0);
@@ -1250,7 +1282,9 @@ function uArmGeo(): THREE.BufferGeometry {
     (y) => (y < 0 && y > -UARM ? quiltShade(-y, 0.075) : 1),
   );
   const band = rough(fixed(new THREE.CylinderGeometry(0.074, 0.074, 0.028, 12, 1, true), 0xdde4ec, FEAT.REFLECT), 0.35).translate(0, -0.2, 0);
-  return rough(merge(arm, band), 0.55);
+  const sleeve = fixed(new THREE.CylinderGeometry(0.081, 0.066, UARM - 0.02, 12, 1, true), 0x16110f, FEAT.FLAMES).translate(0, -UARM / 2, 0);
+  const sleeveFlames = flameRow([0], [0.2], 0.06, (g) => g.rotateY(Math.PI).translate(0, -UARM + 0.03, -0.084));
+  return rough(merge(arm, band, sleeve, ...sleeveFlames), 0.55);
 }
 function fArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(
@@ -1264,7 +1298,9 @@ function fArmGeo(): THREE.BufferGeometry {
     (y) => (y < 0 && y > -FARM + 0.04 ? quiltShade(-y, 0.07) : 1),
   );
   const cuff = prep(new THREE.CylinderGeometry(0.062, 0.062, 0.035, 12, 1, true), 0x8a8a8a, TWO, CLOTH).translate(0, -FARM + 0.035, 0);
-  return rough(merge(arm, cuff), 0.55);
+  const sleeve = fixed(new THREE.CylinderGeometry(0.07, 0.056, FARM - 0.05, 12, 1, true), 0x16110f, FEAT.FLAMES).translate(0, -FARM / 2 - 0.005, 0);
+  const sleeveFlames = flameRow([0], [0.17], 0.05, (g) => g.rotateY(Math.PI).translate(0, -FARM + 0.06, -0.07));
+  return rough(merge(arm, cuff, sleeve, ...sleeveFlames), 0.55);
 }
 const thighR = (t: number) => 0.104 - 0.026 * t;
 function thighGeo(): THREE.BufferGeometry {
@@ -1471,7 +1507,10 @@ if (iParams.w > 0.5) transformed += npcBare.xyz;
 {
   float fid = npcTone.y;
   if (fid > 30.5) { if (iParams.w > 0.5) transformed = vec3(0.0); }
-  else if (fid > 24.5 && fid < 25.5) { if (fract(iParams.w) < 0.2) transformed = vec3(0.0); } // FEAT.FLAMES rides in the fraction of iParams.w
+  else if (fid > 24.5 && fid < 26.5) { // FEAT.FLAMES and FEAT.GEAR_FLAMES ride in the fraction of iParams.w as 1/8 and 2/8
+    float k = floor(fract(iParams.w) * 8.0 + 0.5);
+    if (fid < 25.5 ? mod(k, 2.0) < 0.5 : k < 1.5) transformed = vec3(0.0);
+  }
   else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
@@ -1752,11 +1791,11 @@ export class CharacterBatch {
     b[i * 3 + 1] = c2.g;
     b[i * 3 + 2] = c2.b;
     const q = this.params[part].array as Float32Array;
-    q[i * 4] = this.bits & ~FEAT.FLAMES; // a float holds 24 bits exactly: the flame bit travels in w
+    q[i * 4] = this.bits & ~(FEAT.FLAMES | FEAT.GEAR_FLAMES); // a float holds 24 bits exactly: the flame bit travels in w
 
     q[i * 4 + 1] = this.seed;
     q[i * 4 + 2] = this.sway;
-    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.25 : 0);
+    q[i * 4 + 3] = this.bare + (this.bits & FEAT.FLAMES ? 0.125 : 0) + (this.bits & FEAT.GEAR_FLAMES ? 0.25 : 0);
   }
   private putLimb(part: number, m: THREE.Matrix4, c: THREE.Color, k: number): void {
     if (k === 1) return this.put(part, m, c);

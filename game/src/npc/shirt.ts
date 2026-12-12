@@ -22,7 +22,7 @@ const KNITS = ["#e9e2d0", "#b9b7b1", "#3a3d44", "#243552", "#2f4a36", "#6e2430",
 );
 const YOKES = ["#efe9db", "#1d2433", "#8a2a2e", "#c9a456"].map((h) => new THREE.Color(h));
 
-const DROP = FEAT.POCKETS | FEAT.REFLECT | FEAT.FUR_TRIM | FEAT.BACKPACK | FEAT.PASS | FEAT.GOGGLES_UP | FEAT.MITTEN | FEAT.TWO_TONE | SHIRT_BIT;
+const DROP = FEAT.POCKETS | FEAT.REFLECT | FEAT.FUR_TRIM | FEAT.BACKPACK | FEAT.PASS | FEAT.GOGGLES_UP | FEAT.MITTEN | FEAT.TWO_TONE | FEAT.FLAMES | SHIRT_BIT;
 
 const _a = { h: 0, s: 0, l: 0 };
 const _b = { h: 0, s: 0, l: 0 };

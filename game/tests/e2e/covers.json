@@ -212,6 +212,10 @@
       "script": "arrival.mjs",
       "covers": ["game/src/arrival/", "game/src/today/", "game/src/guide/catalogue.ts"]
     },
+    "recap": {
+      "script": "recap.mjs",
+      "covers": ["game/src/recap/", "game/src/ui/audioSettings.ts"]
+    },
     "bus-line": {
       "script": "bus-line.mjs",
       "covers": ["game/src/bus/", "game/src/events/bus.ts", "game/src/events/busRoute.ts", "game/src/events/join.ts", "game/src/events/joinView.ts"]

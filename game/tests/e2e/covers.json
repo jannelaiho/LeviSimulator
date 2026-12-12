@@ -204,6 +204,10 @@
       "script": "today.mjs",
       "covers": ["game/src/today/", "game/src/guide/index.ts", "game/src/daily/ui.ts", "game/src/ui/audioSettings.ts"]
     },
+    "game-menu": {
+      "script": "game-menu.mjs",
+      "covers": ["game/src/menu/", "game/src/ui/audioSettings.ts"]
+    },
     "arrival": {
       "script": "arrival.mjs",
       "covers": ["game/src/arrival/", "game/src/today/", "game/src/guide/catalogue.ts"]

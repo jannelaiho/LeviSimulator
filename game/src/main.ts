@@ -1070,6 +1070,7 @@ async function main(): Promise<void> {
     if (code === "Backspace") return quests.quitFocused();
     if (code === "KeyM") return toggleMap(true);
     if (!ladderClimbing(state) && events.onKey(code, e, state, commands)) return;
+    if (code === "Escape" && host.maybe("gameMenu")?.open()) return;
     const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
     const onLadder = ladderClimbing(state);
     if (code === "KeyE" || code === "KeyQ") {

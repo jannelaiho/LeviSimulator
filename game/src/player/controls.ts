@@ -86,7 +86,11 @@ export class Controls {
     }
   }
 
+  /** when the game last asked to release the mouse itself, to tell that from the browser's own release (Esc) */
+  unlockAskedAt = -Infinity;
+
   unlock(): void {
+    this.unlockAskedAt = performance.now();
     if (TOUCH) return void (this.touchLock = false);
     if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = false);
     if (this.locked) document.exitPointerLock?.();

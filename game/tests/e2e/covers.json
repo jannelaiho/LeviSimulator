@@ -70,6 +70,7 @@
     "local_legend": ["legend", "legend-arcs", "legend-scenes"],
     "shop": ["shop"],
     "cabins": ["cabins", "cabinsphone"],
+    "odd_jobs": ["jobs"],
     "snowboard": ["sanity", "control-hints", "jump"],
     "video_calls": ["videocall", "voice"]
   },
@@ -626,6 +627,10 @@
     "cabinsphone": {
       "script": "cabinsphone.mjs",
       "covers": ["game/src/cabins/phone.feature.ts", "game/src/cabins/phoneApp.ts", "game/src/cabins/phoneModel.ts", "game/src/player/phone.ts"]
+    },
+    "jobs": {
+      "script": "jobs.mjs",
+      "covers": ["game/src/jobs/", "game/src/events/index.ts"]
     },
     "shop": {
       "script": "shop.mjs",

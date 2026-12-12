@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
-import { CABINS_ENABLED } from "../flags";
+import { CABINS_ENABLED, ODD_JOBS_ENABLED } from "../flags";
 import { doorOnWall } from "../interiors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { DOOR_REACH } from "../player/reach";
@@ -250,7 +250,11 @@ export default defineFeature(
         return out;
       };
 
-      const broke = (s: SimState, price: number) => ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}. Lapland is not cheap.`, "bad");
+      const broke = (s: SimState, price: number) =>
+        ctx.toast(
+          `That's €${price}. You have €${Math.floor(s.stats.money)}. Lapland is not cheap.${ODD_JOBS_ENABLED ? " The delivery boards at Pitsa Factory, Ä-market and Ski Rental pay per run." : ""}`,
+          "bad",
+        );
 
       const pick = (e: MenuEntry): boolean => {
         if (e.kind !== "action" || !e.id.startsWith(PREFIX)) return false;

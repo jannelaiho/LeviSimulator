@@ -421,8 +421,8 @@ function bootPhoneAndSocial(g: Game): void {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     spots: () => {
       const out: { act: string; x: number; z: number; r: number; label: string; title: string }[] = [];
-      const m = host.get("minigames").molkky.spot,
-        i = host.get("minigames").ice.spot;
+      const m = host.get("minigames").molkky?.spot,
+        i = host.get("minigames").ice?.spot;
       if (m) out.push({ act: "molkky", x: m.x, z: m.z, r: 16, label: "at the mölkky court", title: "Mölkky at the village green" });
       if (i) out.push({ act: "icefish", x: i.x, z: i.z, r: 14, label: "at the ice-fishing hut", title: "Ice fishing at the hut" });
       return out;

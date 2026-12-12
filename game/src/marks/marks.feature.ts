@@ -24,7 +24,7 @@ export default defineFeature("marks", {
         interiors,
         sources: () => {
           const games = ctx.maybe("minigames");
-          const molkky = games?.molkky.spot;
+          const molkky = games?.molkky?.spot;
           return {
             spots: interactionSpots.all(),
             boards: ctx.maybe("things")?.boards.filter((b) => b.kind === "notice"),

@@ -45,7 +45,7 @@ export interface MarkSources {
   };
   interiors: InteriorSystem;
   sources(): Omit<PointSources, "venues" | "fires">;
-  minigames(): { molkky: { active: boolean }; ice: { active: boolean } } | null;
+  minigames(): { molkky: { active: boolean } | null; ice: { active: boolean } | null } | null;
   questMarks(out: Float32Array): number;
   covered(): boolean;
   carried(): boolean;
@@ -107,9 +107,9 @@ export class Marks {
       case Use.Vend:
         return s.stats.money < VEND_MIN ? MARKS.dim : skis;
       case Use.Molkky:
-        return this.o.minigames()?.molkky.active ? 0 : skis;
+        return this.o.minigames()?.molkky?.active ? 0 : skis;
       case Use.Ice:
-        return this.o.minigames()?.ice.active ? 0 : skis;
+        return this.o.minigames()?.ice?.active ? 0 : skis;
       case Use.Lift:
         return this.liftClosed[this.liftOf[i]] ? 0 : 1;
       case Use.Fire:

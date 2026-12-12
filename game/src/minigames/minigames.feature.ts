@@ -29,6 +29,7 @@ export default defineFeature("minigames", {
       net: ctx.get("net"),
     });
     ctx.onFrame("afterVehicles", (f) => minigames.update(f.paused ? 0 : f.dt, f.state, ctx.camera.position));
+    void minigames.load().catch((e) => console.warn("[minigames] failed to load", e));
     ctx.debug("minigames", minigames);
     return minigames;
   },

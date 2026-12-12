@@ -4,10 +4,10 @@
  * players cannot switch anything on and a flag that is off still removes its code from the bundle. Every build
  * still checks that each flag is in the literal form, so a malformed one fails the build. Tests: tests/flags-unit.mjs.
  *
- *   VITE_FLAGS=races,-mega_jumps npx vite build --outDir <dir>  build time: the literals in src/flags.ts are replaced,
+ *   VITE_FLAGS=npc_share,-mega_jumps npx vite build --outDir <dir>  build time: the literals in src/flags.ts are replaced,
  *                                                            so the override build is tree-shaken like any other
- *   VITE_FLAGS=races npm run dev                              the same, as the dev server's starting values
- *   http://localhost:5173/?flags=races,-mega_jumps            dev server only, read at page load
+ *   VITE_FLAGS=npc_share npm run dev                              the same, as the dev server's starting values
+ *   http://localhost:5173/?flags=npc_share,-mega_jumps            dev server only, read at page load
  *   https://<site>/?flags=<name>                                the deployed build, only for a flag in PREVIEW_FLAGS
  *
  * A name is the constant without `_ENABLED`, in lower case; `-name` turns a flag off, `name` or `+name` on.

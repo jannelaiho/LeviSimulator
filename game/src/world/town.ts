@@ -11,6 +11,7 @@ import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs"
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
+import { ParkingGroup } from "../render/parking";
 
 export const VILLAGE: [number, number] = [-1450, -1800];
 
@@ -318,7 +319,7 @@ interface TrimCtx {
 }
 
 export class Town {
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   readonly wallMat: THREE.MeshLambertMaterial;
   readonly logMat: THREE.MeshLambertMaterial;
   readonly roofMat: THREE.MeshLambertMaterial;

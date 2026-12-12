@@ -6,6 +6,7 @@ import type { Heightfield } from "./terrain";
 import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
+import { ParkingGroup } from "../render/parking";
 
 const SMALL = 225;
 const GROUP = 3;
@@ -567,7 +568,7 @@ export const forestRegistry: { current: Forest | null } = { current: null };
 
 export class Forest {
   villageTrees = 0;
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   private trunks: Float32Array[] = [];
   private tdim = 0;
   private thalf = 0;
@@ -1002,13 +1003,13 @@ gl_Position = projectionMatrix * mvPosition;`,
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
       const expand = d < LOD_EXPAND;
-      if (b.imp) b.imp.visible = !expand && d < maxDist;
+      if (b.imp) this.group.show(b.imp, !expand && d < maxDist);
       for (const s of b.small) {
         const sd = boxDist(px, pz, s.x0, s.z0, SMALL);
         const hi = expand && sd < LOD_HI;
         const mid = expand && !hi;
-        for (const m of s.hi) m.visible = hi;
-        for (const m of s.mid) m.visible = mid;
+        for (const m of s.hi) this.group.show(m, hi);
+        for (const m of s.mid) this.group.show(m, mid);
       }
     }
   }

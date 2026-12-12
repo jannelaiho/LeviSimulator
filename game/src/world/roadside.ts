@@ -5,6 +5,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { C, Chunked, deferredMeshes, Proto, cyl, deform, place, sphere } from "./mesh";
 import { rng, walkPolyline } from "./util";
+import { ParkingGroup } from "../render/parking";
 
 const CHUNK = 450;
 const RANGE = 900;
@@ -32,7 +33,7 @@ function boulderProto(seed: number): Proto {
 }
 
 export class Roadside {
-  readonly group = new THREE.Group();
+  readonly group = new ParkingGroup();
   readonly counts: Record<string, number> = { plowPoles: 0, roadsideBoulders: 0 };
   readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
   private chunks: { mesh: THREE.Mesh; cx: number; cz: number }[] = [];

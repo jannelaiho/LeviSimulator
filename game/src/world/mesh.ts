@@ -1,6 +1,7 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { setShown } from "../render/parking";
 
 export interface Part {
   geo: THREE.BufferGeometry;
@@ -504,7 +505,7 @@ export class DeferredMeshes {
   }
 
   show(m: THREE.Object3D, visible: boolean): void {
-    m.visible = visible;
+    setShown(m, visible);
     if (!visible || !this.list.length) return;
     const p = this.pending.get(m);
     if (!p) return;

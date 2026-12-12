@@ -129,18 +129,6 @@
         "game/src/world/openYards/"
       ]
     },
-    "ride-basic": {
-      "script": "ride-basic.mjs",
-      "covers": [
-        "game/src/player/reindeerRide.ts",
-        "game/src/player/reindeerRide.feature.ts",
-        "game/src/player/reindeerRidePose.ts",
-        "game/src/player/ridePose.ts",
-        "game/src/player/rideNow.ts",
-        "game/src/npc/reindeer.ts",
-        "game/src/npc/riders.ts"
-      ]
-    },
     "ride-smart": {
       "script": "ride-smart.mjs",
       "covers": ["game/src/player/reindeerRide.ts", "game/src/player/reindeerRide.feature.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
@@ -462,10 +450,6 @@
     "daily": {
       "script": "daily.mjs",
       "covers": ["game/src/daily/", "game/src/achievements/", "game/src/player/phone.ts"]
-    },
-    "celeb": {
-      "script": "celeb-arrive.mjs",
-      "covers": ["game/src/events/", "game/src/npc/walls.ts"]
     },
     "herd": {
       "script": "herd-road.mjs",

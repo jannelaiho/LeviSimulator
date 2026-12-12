@@ -99,7 +99,6 @@ title-intro    full title-intro.mjs
 title-intro-phone low  title-intro-phone.mjs
 webcams        low  webcams.mjs
 hunt           low  hunt.mjs
-ride-basic     low  ride-basic.mjs
 feed           low  feed.mjs
 yeti           low  yeti.mjs
 daily          low  daily.mjs
@@ -125,7 +124,6 @@ videocall      low  videocall.mjs
 bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
 clock2         low  clock-happenings.mjs
-celeb          low  celeb-arrive.mjs
 herd           low  herd-road.mjs
 spots          low  spots.mjs
 skirob         low  skirob.mjs

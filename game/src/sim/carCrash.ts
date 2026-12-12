@@ -16,7 +16,7 @@
 import { clamp, pick, rand, toast } from "./state";
 import { bankAt, vehicleBankRide } from "./snowBank";
 import { crash } from "./crashState";
-import { collideVehicle, exitVehicle } from "./vehicle";
+import { vehicleHooks } from "./vehicleHooks";
 import { driveOf, VEHICLE_SPECS } from "./vehicleBase";
 import { addHeat as wantedHeat, policeNoise } from "./wanted";
 import type { FlipState, VehicleState } from "./driveTypes";
@@ -229,7 +229,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
     v.y += v.vy * dt;
     f.roll += f.vr * dt;
     f.pitch += f.vp * dt;
-    collideVehicle(s, v, w);
+    vehicleHooks.collide(s, v, w);
     const g = w.heightAt(v.x, v.z);
     if (v.y <= g) land(s, v, f, g);
     v.speed = v.vx * fx + v.vz * fz;
@@ -243,7 +243,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
   v.vz *= k;
   v.x += v.vx * dt;
   v.z += v.vz * dt;
-  collideVehicle(s, v, w);
+  vehicleHooks.collide(s, v, w);
   v.y = w.heightAt(v.x, v.z);
   v.vy = 0;
   v.speed = v.vx * fx + v.vz * fz;
@@ -360,7 +360,7 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
       const vx = v.vx,
         vz = v.vz,
         vy = v.vy ?? 0;
-      exitVehicle(s, v, w);
+      vehicleHooks.exit(s, v, w);
       v.vx = vx * 0.55;
       v.vz = vz * 0.55;
       v.vy = vy;

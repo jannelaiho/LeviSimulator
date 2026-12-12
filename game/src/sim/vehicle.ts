@@ -22,6 +22,7 @@ import { POLICE_HEAT } from "./brawlState";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
 import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints } from "./policeIntel";
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
+import { vehicleHooks } from "./vehicleHooks";
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
@@ -2239,3 +2240,6 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   }
   void w;
 }
+
+vehicleHooks.collide = collideVehicle;
+vehicleHooks.exit = exitVehicle;

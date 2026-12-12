@@ -47,6 +47,5 @@ const off = await page.$$eval("[data-rent][disabled],[data-buy][disabled]", (e) 
 check(off >= 4, `with €10 every Rent and Buy button is off (${off})`);
 await shot(page, "broke");
 
-await checkNoErrors(page);
-await browser.close();
-finish();
+checkNoErrors("cabinsphone", page);
+await finish(browser);

@@ -32,6 +32,8 @@ const SIZE = {
   xl: { L: 10, H: 2.8, W: 5.2 },
 } as const;
 type SizeKey = keyof typeof SIZE;
+/** metres along the run to the next kicker after one of this size: a skier at 26 m/s flies about 65 m off an XL and lands on the snow beyond it, not on the next kicker */
+const LANDING_RUN: Record<SizeKey, number> = { s: 0, m: 0, l: 110, xl: 135 };
 
 export class SlopeJumps {
   readonly group = new THREE.Group();
@@ -136,9 +138,11 @@ export class SlopeJumps {
       const step = park ? 60 : novice ? 130 : SPACING;
       let station = 0;
       let last = -Infinity;
+      // the next kicker has to lie beyond where a fast skier off the last one comes down
+      let need = step;
       // a spot that doesn't fit only moves the search on a little, so a bend or a flat patch doesn't cost the whole station
       for (let s = park || !novice ? 60 : 110; s < len - 70 && this.jumps.length < MAX_JUMPS; s += SCAN) {
-        if (s - last < step) continue;
+        if (s - last < need) continue;
         const a = at(pts, s - 30),
           b = at(pts, s),
           c = at(pts, s + 35);
@@ -170,6 +174,7 @@ export class SlopeJumps {
           clearLine(p.points, jx, jz, dx, dz, 3);
         if (!ok(x, z, 45) || !lands(x, z)) continue;
         last = s;
+        need = Math.max(step, LANDING_RUN[main]);
         this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
         if (!novice && this.jumps.length < MAX_JUMPS) {
           const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";

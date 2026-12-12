@@ -76,6 +76,16 @@ for (const a of jumps)
     if (ahead > 2 && ahead < 55 && side < 6) inFlight++;
   }
 ok(inFlight === 0, `no kicker sits in another one's flight or landing (${inFlight})`);
+// a fast skier off a big kicker flies 60 m and more: the next kicker in the lane lies beyond that
+let tooNear = 0;
+for (const a of jumps.filter((j) => j.K === undefined && j.H >= 2))
+  for (const b of jumps) {
+    if (a === b) continue;
+    const ahead = (b.x - a.x) * a.dx + (b.z - a.z) * a.dz,
+      side = Math.abs(-(b.x - a.x) * a.dz + (b.z - a.z) * a.dx);
+    if (ahead > 2 && ahead < (a.H >= 2.8 ? 100 : 85) && side < 8) tooNear++;
+  }
+ok(tooNear === 0, `no kicker within a big kicker's long flight (${tooNear})`);
 const own = jumps.filter((j) =>
   runs.some((p) => dist(p.points, j.x + j.dx * 25, j.z + j.dz * 25) < 11 && dist(p.points, j.x + j.dx * 45, j.z + j.dz * 45) < 13),
 );

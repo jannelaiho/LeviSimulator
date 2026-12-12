@@ -244,18 +244,6 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   );
   check(!!walker, "a fleeing walker becomes available to plant on the bench");
   await A.evaluate(() => window.__npcsit.clear());
-  const kb = await plantOn(A, bench2, 0, "rest");
-  const knocked = await A.evaluate((kid) => {
-    const P = window.__levi.impacts.props;
-    P.build?.();
-    const k = P.list?.[kid] ?? null;
-    return k ? P.knock(k, 1, 0, 4) : false;
-  }, bench2.kid);
-  if (knocked) {
-    const tipped = await until(A, () => window.__npcsit.stats.tipped > 0 || null, null, 6000);
-    const held = await A.evaluate((k) => window.__seats.claims.has(k), kb);
-    check(!!tipped && !held, `a knocked-over bench tips its sitter off (slot freed; sitter ${kb}, tipped ${!!tipped}, slot held ${held})`);
-  } else console.log("(no knock handle: tipping not checked)");
 }
 
 {

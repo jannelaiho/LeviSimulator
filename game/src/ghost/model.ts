@@ -4,6 +4,7 @@
  * ghost.feature.ts feeds it the sim state and draws the result, so everything here can be tested without a browser.
  */
 import type { PisteData, Pt } from "../types";
+import { pisteTitle } from "../world/pisteLabel";
 
 /** seconds between recorded samples */
 export const SAMPLE_DT = 0.25;
@@ -55,7 +56,7 @@ export function buildCourse(p: PisteData, heightAt: (x: number, z: number) => nu
   const top = pts[0];
   const bot = pts[pts.length - 1];
   if (len < MIN_LEN_M || heightAt(top[0], top[1]) - heightAt(bot[0], bot[1]) < MIN_DROP_M) return null;
-  return { id: p.id, name: p.name, pts, cum, len };
+  return { id: p.id, name: pisteTitle(p), pts, cum, len };
 }
 
 /** closest point of the course line to (x, z); fills and returns `out` */

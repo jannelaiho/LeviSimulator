@@ -8,6 +8,7 @@ import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../type
 import { xcNet } from "../sim/xcTrack";
 import { uprightAngle } from "./mapMath";
 import { stopShown } from "../bus/stopNames";
+import { pisteMapLabel } from "../world/pisteLabel";
 
 export type ShapeKind = "lake" | "pisteArea" | "piste" | "latu" | "road" | "building" | "lift";
 
@@ -191,7 +192,7 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
   const pistes: LabelCand[] = [];
   for (const p of f.pistes) {
     if (p.type !== "downhill" || p.area || !p.ref) continue;
-    const ref = p.ref.split(";")[0].trim();
+    const ref = pisteMapLabel(p);
     if (!ref || ref.length > 5) continue;
     const m = midOf(p.points);
     if (m.len < 120) continue;

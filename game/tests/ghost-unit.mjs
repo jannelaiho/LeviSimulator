@@ -37,6 +37,9 @@ const piste = (o = {}) => ({
 });
 const c = m.buildCourse(piste(), h);
 check(c && c.pts[0][0] === 0 && c.len === 1000, "a piste listed bottom first is read top to bottom");
+check(m.buildCourse(piste({ ref: "7B;7C" }), h).name === "7B", "a course is named as the map labels it: the first ref");
+check(m.buildCourse(piste(), h).name === "Test", "without a ref the OSM name is used");
+check(m.buildCourse(piste({ name: "" }), h).name === "Piste", "with neither it is just Piste");
 check(m.buildCourse(piste({ type: "nordic" }), h) === null, "a nordic trail is not a course");
 check(m.buildCourse(piste({ area: true }), h) === null, "a piste area is not a course");
 check(

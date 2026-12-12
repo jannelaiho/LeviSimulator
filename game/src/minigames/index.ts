@@ -3,7 +3,8 @@
  * village square (molkky.ts). Each game registers its own E actions; while one is active this takes over the
  * keyboard + mouse (capture-phase listeners, like interiors/bargames.ts), freezes walking (controls.enabled),
  * layers the game's pose on the player (chained onto avatar.emote) and draws the games' NPCs through
- * npcs.extras. main.ts only constructs it and calls update() once per frame.
+ * npcs.extras. The games themselves load in their own chunk (games.ts) so they stay out of the first download;
+ * until load() has finished `ice` and `molkky` are null and nothing is running.
  */
 import { lookDelta } from "../ui/prefs";
 import * as THREE from "three";
@@ -12,20 +13,17 @@ import { emoteToBits, GAME_EMOTE } from "../player/emotes";
 import type { Net } from "../net";
 import type { SimState } from "../sim";
 import type { MgCtx, Minigame } from "./common";
-import { IceFishing } from "./iceFishing";
-import { Molkky } from "./molkky";
+import type { IceFishing } from "./iceFishing";
+import type { Molkky } from "./molkky";
 
 export class Minigames {
-  readonly ice: IceFishing;
-  readonly molkky: Molkky;
-  private list: Minigame[];
+  ice: IceFishing | null = null;
+  molkky: Molkky | null = null;
+  private list: Minigame[] = [];
   private froze = false;
   private cam = new THREE.Vector3();
 
   constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {
-    this.ice = new IceFishing(c);
-    this.molkky = new Molkky(c);
-    this.list = [this.ice, this.molkky];
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
       const g = this.current;
@@ -49,6 +47,14 @@ export class Minigames {
     addEventListener("mousedown", this.onMouse, true);
     addEventListener("mouseup", this.onMouse, true);
     document.addEventListener("mousemove", this.onMove);
+  }
+
+  /** Builds the games from their chunk; the hut's collision box and the games' E actions exist from then on. */
+  async load(): Promise<void> {
+    const { IceFishing, Molkky } = await import("./games");
+    this.ice = new IceFishing(this.c);
+    this.molkky = new Molkky(this.c);
+    this.list = [this.ice, this.molkky];
   }
 
   get current(): Minigame | null {

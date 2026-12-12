@@ -9,6 +9,11 @@ import { overlayOpen } from "./overlays";
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
   const { run, host, controls, wheels, events, interiors, brawl, crime } = g;
+  // compared only while a game runs: both are null until the games' chunk has loaded
+  const mgOn = (k: "ice" | "molkky"): boolean => {
+    const m = host.get("minigames");
+    return !!m.current && m.current === m[k];
+  };
   return new TouchControls({
     controls,
     canvas: g.renderer.domElement,
@@ -28,10 +33,10 @@ export const mountTouch = (g: Game): TouchControls | null => {
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
       mg: events.karaoke.active
         ? "karaoke"
-        : host.get("minigames").current === host.get("minigames").ice
+        : mgOn("ice")
           ? "ice"
-          : host.get("minigames").current === host.get("minigames").molkky
-            ? host.get("minigames").molkky.phase === "pick"
+          : mgOn("molkky")
+            ? host.get("minigames").molkky?.phase === "pick"
               ? "pick"
               : "molkky"
             : interiors.bar.busy

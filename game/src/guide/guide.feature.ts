@@ -33,8 +33,8 @@ export default defineFeature("guide", {
       online: () => net.client.isOnline,
       tourStart: (id) => tours.startOf(id),
       tourDesk: () => tours.desk ?? null,
-      ice: () => minigames.ice.hut,
-      molkky: () => minigames.molkky.site,
+      ice: () => minigames.ice?.hut ?? null,
+      molkky: () => minigames.molkky?.site ?? null,
       fightSpot: () => snowball.fight.spots[0] ?? null,
       fireworks: () => {
         const sp = season.standPos;

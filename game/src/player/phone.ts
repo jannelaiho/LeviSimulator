@@ -193,6 +193,8 @@ export class Phone {
   notifKey?: () => boolean;
   onShow?: (app: string) => void;
   inFrame?: () => string | null;
+  /** photo-goal moments in the shot (weather, a friend); see src/photogoals */
+  momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
   lastFeedShot: string | null = null;
 
@@ -905,6 +907,7 @@ export class Phone {
         jpeg,
         { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` },
         subject,
+        this.momentsInFrame?.() ?? [],
       );
     }
     this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");

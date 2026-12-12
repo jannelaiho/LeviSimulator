@@ -16,7 +16,7 @@
 
 ## Review
 
-<!-- Code changes: an independent review is posted as a comment before merging. Documentation only: write "Exempt". -->
+<!-- Code changes: an independent review is posted as a comment before merging. Docs and agent rules only (nothing under game/ or tools/): write "Exempt". Test-only and tool-only changes are code and get a review. -->
 <!-- Write "Full PR" for the first review, or "Delta from <reviewed full SHA>" for a follow-up. -->
 
 ## Merge readiness

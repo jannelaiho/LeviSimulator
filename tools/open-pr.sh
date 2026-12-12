@@ -8,9 +8,13 @@ Push the current clean branch and open a pull request using a prepared body.
 Usage:
   tools/open-pr.sh --confirm --repo OWNER/REPO --issue NUMBER
     [--head-owner OWNER] [--relation closes|related] --title TITLE
-    --body-file PATH [--base main] [--draft]
+    --body-file PATH [--base main] [--branch NAME] [--draft]
 
-The selected issue reference is added to the pull request body. Keep the prepared body
+The selected issue reference is added to the pull request body, below any leading attribution lines
+(an HTML comment or "_Requested by" line), which must stay first. If the branch is behind the base it is
+rebased onto it first (stopping with the conflict if that fails). --branch names the branch when HEAD is
+detached (a worktree checked out at a commit). It pushes to the remote holding your fork of --repo, else the one
+holding --repo, whatever it is called (origin, github, upstream). Keep the prepared body
 file outside the repository so the worktree remains clean. For a fork, --repo is the
 upstream repository and --head-owner is the fork owner (defaults to your GitHub login).
 --draft opens it as a draft. Only REST calls are used, so it also works where GraphQL is unavailable.
@@ -31,6 +35,7 @@ head_owner=
 issue=
 relation=closes
 draft=false
+branch_arg=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --confirm)
@@ -64,6 +69,11 @@ while [ "$#" -gt 0 ]; do
     --head-owner)
       [ "$#" -ge 2 ] || fail "--head-owner requires an owner"
       head_owner=$2
+      shift 2
+      ;;
+    --branch)
+      [ "$#" -ge 2 ] || fail "--branch requires a name"
+      branch_arg=$2
       shift 2
       ;;
     --issue)
@@ -112,8 +122,8 @@ if grep -Eiq '(closes|fixes|resolves|related to|refs)[[:space:]]+#[0-9]+' "$body
 fi
 
 root=$(git rev-parse --show-toplevel)
-branch=$(git -C "$root" branch --show-current)
-[ -n "$branch" ] || fail "detached HEAD is not supported"
+branch=${branch_arg:-$(git -C "$root" branch --show-current)}
+[ -n "$branch" ] || fail "detached HEAD: pass --branch NAME to publish HEAD as that branch"
 [ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean"
 login=$(gh api user --jq .login)
@@ -122,8 +132,28 @@ if [ -z "$head_owner" ]; then
 fi
 base_url=$(gh api "repos/$repo" --jq .clone_url)
 git -C "$root" fetch "$base_url" "$base"
-git -C "$root" merge-base --is-ancestor FETCH_HEAD HEAD ||
-  fail "rebase onto $repo/$base before opening the pull request"
+rebased=false
+if ! git -C "$root" merge-base --is-ancestor FETCH_HEAD HEAD; then
+  printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2
+  git -C "$root" rebase FETCH_HEAD || {
+    git -C "$root" rebase --abort || true
+    fail "rebase onto $repo/$base failed; resolve it by hand: git fetch $base_url $base && git rebase FETCH_HEAD"
+  }
+  rebased=true
+fi
+# The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own
+# remote when contributing from a fork), else the one that holds the target repository, whatever it is named.
+remote=
+for want in "$head_owner/${repo#*/}" "$repo"; do
+  for r in $(git -C "$root" remote); do
+    case $(git -C "$root" remote get-url --push "$r") in
+      *"$want"|*"$want".git) remote=$r; break ;;
+    esac
+  done
+  [ -z "$remote" ] || break
+done
+[ -n "$remote" ] || remote=$(git -C "$root" remote | head -n 1)
+[ -n "$remote" ] || fail "no git remote to push to"
 gh api "repos/$repo/issues/$issue" --jq .number >/dev/null
 # An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
 # until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
@@ -136,13 +166,23 @@ fi
 body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
 trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
 if [ "$relation" = closes ]; then
-  printf 'Closes #%s\n\n' "$issue" >"$body_with_issue"
+  ref="Closes #$issue"
 else
-  printf 'Related to #%s\n\n' "$issue" >"$body_with_issue"
+  ref="Related to #$issue"
 fi
-cat "$body_file" >>"$body_with_issue"
+# Leading attribution lines (and blanks between them) stay first; the issue reference follows them.
+awk -v ref="$ref" '
+  !done && ($0 ~ /^<!--.*attribution/ || $0 ~ /^_Requested by/ || $0 ~ /^[[:space:]]*$/) { head = head $0 "\n"; next }
+  !done { done = 1; printf "%s%s\n\n", head, ref }
+  { print }
+  END { if (!done) printf "%s%s\n", head, ref }
+' "$body_file" >"$body_with_issue"
 
-git -C "$root" push --set-upstream origin "$branch"
+if [ "$rebased" = true ]; then
+  git -C "$root" push --force-with-lease --set-upstream "$remote" "HEAD:refs/heads/$branch"
+else
+  git -C "$root" push --set-upstream "$remote" "HEAD:refs/heads/$branch"
+fi
 cd "$root"
 gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
   -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url

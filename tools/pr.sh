@@ -105,3 +105,4 @@ else
     sh "$root/tools/run-e2e.sh" --affected
   fi
 fi
+printf 'test:pr: PASSED (%s, E2E: %s)\n' "$([ "$game_changed" = true ] && echo 'T0 full' || echo 'T0 no-game')" "${selection:-none}"

@@ -71,7 +71,10 @@ ok(
 r = pick(["game/src/sledhill/physics.ts"]);
 ok(!r.tests.has("feed") && !r.tests.has("social"), "game code outside net, social and worker leaves feed and social out of smoke");
 r = pick(["game/worker/room.ts"]);
-ok(["feed", "social", ...map.smoke].every((n) => r.tests.has(n)), "worker code adds feed and social to the smoke set");
+ok(
+  ["feed", "social", ...map.smoke].every((n) => r.tests.has(n)),
+  "worker code adds feed and social to the smoke set",
+);
 r = pick(["game/src/net/protocol.ts"], { smoke: false });
 ok(!r.tests.has("feed") && !r.tests.has("social"), "a review fix does not rerun feed and social smoke");
 r = pick(["game/src/main.ts"]);

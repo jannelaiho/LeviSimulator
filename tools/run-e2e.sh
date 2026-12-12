@@ -138,7 +138,7 @@ if [ "$mode" = affected ]; then
     FULL)
       [ -n "$full_selection" ] || fail "test:affected returned FULL; pass --full-selection for changed files"
       if [ "$smoke" = true ]; then
-        # FULL means the harness changed, which feed and social exercise too
+        # FULL (harness, sim step, world pipeline) is wide enough to warrant feed and social too
         selection="$full_selection|sanity|ios|touch|feed|social"
       else
         selection=$full_selection

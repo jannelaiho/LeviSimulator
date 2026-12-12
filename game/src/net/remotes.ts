@@ -1119,6 +1119,11 @@ export class RemotePlayers {
     else this.offset += (off - this.offset) * 0.01;
   }
 
+  /** true once a server timestamp has arrived, so serverNow() is the server's clock */
+  clockKnown(): boolean {
+    return this.offset !== null;
+  }
+
   serverNow(): number {
     return performance.now() - (this.offset ?? 0);
   }

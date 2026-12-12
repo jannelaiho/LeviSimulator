@@ -741,6 +741,18 @@ export class IceFishing implements Minigame {
     }
   }
 
+  /** past MAX_HOLES the oldest holes freeze over, never the one we sit at */
+  private trimHoles(): void {
+    while (this.holes.length > MAX_HOLES) {
+      const old = this.holes.find((h) => h !== this.hole);
+      if (!old) return;
+      this.dropHole(old);
+    }
+  }
+
+  /** where another player last fished: the ice group stays drawn round there, far from the hut too */
+  private remoteAt: { x: number; z: number } | null = null;
+
   /** a landed fish flops on the ice beside the hole */
   private flop(sp: FishSpecies, kg: number, at: { x: number; y: number; z: number }, yaw: number): void {
     const g = fishMesh(sp, kg);
@@ -766,7 +778,8 @@ export class IceFishing implements Minigame {
     h.g!.position.z = z;
     this.group.add(h.g!);
     this.holes.push(h);
-    while (this.holes.length > MAX_HOLES) this.dropHole(this.holes[0]);
+    this.trimHoles();
+    this.remoteAt = { x, z };
     return h;
   }
 
@@ -820,7 +833,7 @@ export class IceFishing implements Minigame {
           h.g.position.z = h.z;
           this.group.add(h.g);
           this.holes.push(h);
-          while (this.holes.length > MAX_HOLES) this.dropHole(this.holes[0]);
+          this.trimHoles();
           this.say("Through! Water wells up. Sit down on the bucket…", 1.6);
           this.startJig();
         }
@@ -941,7 +954,8 @@ export class IceFishing implements Minigame {
     }
     const time = performance.now() / 1000;
     const near = this.hut && Math.hypot(this.hut.x - camPos.x, this.hut.z - camPos.z) < 250;
-    this.group.visible = !!near || this.active;
+    const ra = this.remoteAt;
+    this.group.visible = !!near || this.active || (!!ra && Math.hypot(ra.x - camPos.x, ra.z - camPos.z) < 150);
     if (!near) return;
     for (const f of this.fishers) {
       const fx = -Math.sin(f.yaw),

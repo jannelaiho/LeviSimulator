@@ -81,10 +81,13 @@ export default defineFeature(
           const st = molkky.site;
           return st ? Math.hypot(st.x - x, st.z - z) : Infinity;
         };
+        let opens = 0;
         const sendOpen = (): void => {
           const g = molkky.seatsNow();
           lastOpen = now();
           send("open", MOLKKY_QID, [net.selfId, run, g.bet, g.turn, packSeats(g.seats), g.friends[0], g.friends[1]]);
+          // someone who starts watching partway through sees the pins where they are, not freshly set up
+          if (opens++ % 3 === 1) send("prog", MOLKKY_QID, [net.selfId, run, ...packPins(molkky.pinsNow())]);
         };
 
         molkky.share = {
@@ -132,10 +135,14 @@ export default defineFeature(
           if (id === net.selfId) return;
           if (data[0] === net.selfId) return run && data[1] === run ? toMyGame(id, nick, op, data) : undefined;
           const before = follow.game;
+          // a game is announced by a host standing at the pitch, so nobody can fake one from across the map
+          const hc = op === "open" ? net.remotes.map.get(id)?.cur : null;
+          if (op === "open" && (!hc || hc.interior || distToPitch(hc.x, hc.z) > JOIN_M * 2)) return;
           const m = follow.onMsg(id, op, data, now());
           if (!m) return;
           const p = ctx.state().player;
-          const near = distToPitch(p.x, p.z) <= WATCH_M;
+          // a host plays only its own game; another game's throws and results are not for it
+          const near = distToPitch(p.x, p.z) <= WATCH_M && !molkky.hosting;
           switch (m.op) {
             case "open": {
               const g = m.game;
@@ -148,6 +155,9 @@ export default defineFeature(
               }
               return;
             }
+            case "prog":
+              if (near) molkky.remotePins(m.pins);
+              return;
             case "mark":
               if (near || molkky.guest) molkky.remoteThrow(m.seat, m.yaw, m.power, m.x, m.z);
               return;
@@ -200,7 +210,11 @@ export default defineFeature(
         const frame = (): void => {
           while (retry.length && net.sendQuest(retry[0][0], retry[0][1], retry[0][2])) retry.shift();
           if (!online()) {
-            if (follow.game && follow.expire(Infinity)) molkky.othersGame(false, false);
+            // our own connection dropped: a friend's game is over for us, with the stake back
+            if (follow.game && follow.expire(Infinity)) {
+              molkky.hostGone();
+              molkky.othersGame(false, false);
+            }
             return;
           }
           const t = now();

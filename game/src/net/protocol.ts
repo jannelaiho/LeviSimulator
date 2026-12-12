@@ -742,6 +742,8 @@ export function validMinigame(qid: string, op: string, data: QuestData, sender: 
   switch (op) {
     case "open":
       return host && data.length === 7 && n(2, 0, 20) && n(3, 0, 4) && str(4) && n(5, 0, 1e7) && n(6, 0, 1e7);
+    case "prog":
+      return host && data.length === 4 && str(2) && str(3);
     case "join":
       return !host && data.length === 2;
     case "mark":

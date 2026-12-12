@@ -5,6 +5,7 @@
  * Mölkky (questId "molkky"); the player who started the game (the host) runs it: the turns, the knocks and the scores.
  * data[0] is always the host, data[1] the host's game number:
  *   open  [host, run, bet, turn, seats, friend1, friend2]  host: the game is on (every few seconds and on a roster change)
+ *   prog  [host, run, pinsA, pinsB]                        host: where the pins stand now (with every third open)
  *   join  [host, run]                                      a player at the pitch asks for a seat
  *   mark  [host, run, seat, yawMrad, power‰, xCm, zCm]      a throw: the host's own or a local's, or a friend's
  *   done  [host, run, seat, pinsA, pinsB, seats, code, pts] host: the throw's result (code = next turn * 8 + winner + 2)
@@ -140,6 +141,7 @@ export class MolkkyFollow {
     | { op: "mark"; seat: number; yaw: number; power: number; x: number; z: number }
     | { op: "done"; seat: number; pins: { n: number; across: number; along: number }[]; seats: SeatScore[]; next: number; winner: number; pts: number }
     | { op: "leave"; who: number }
+    | { op: "prog"; pins: { n: number; across: number; along: number }[] }
     | null {
     const host = data[0],
       run = data[1];
@@ -157,6 +159,10 @@ export class MolkkyFollow {
       return { op, game };
     }
     if (!g || g.host !== host || g.run !== run) return null;
+    if (op === "prog") {
+      const pins = id === host && data.length === 4 ? unpackPins(data[2], data[3]) : null;
+      return pins ? { op, pins } : null;
+    }
     if (op === "leave") {
       if (id === host) this.game = null;
       return { op, who: id };

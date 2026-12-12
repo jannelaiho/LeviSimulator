@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/minigames/molkkyWire.ts"; export { validMinigame, MINIGAME_NEAR_CM } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/minigames/molkkyWire.ts"; export { validMinigame, MINIGAME_NEAR_CM } from "./src/net/protocol.ts"; export { applyMinigameCommand } from "./src/sim/minigames.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -92,6 +92,9 @@ check(f.game.turn === 3 && f.game.heard === 4, "a result keeps the game alive an
 check(f.onMsg(me, "done", done, 4) === null, "only the host scores a throw");
 check(f.onMsg(2, "done", [2, 77, 1, a, "x", m.packSeats(seats), 0, 0], 4) === null, "a result with broken pins is dropped");
 check(f.onMsg(2, "done", [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(6, -1), 0], 4) === null, "a result naming a seat that is not there is dropped");
+const pg = f.onMsg(2, "prog", [2, 77, a, b], 4);
+check(pg?.op === "prog" && pg.pins.length === 12 && Math.abs(pg.pins[0].along - back[0].along) < 1e-9, "the host's pin snapshot reaches a late onlooker");
+check(f.onMsg(me, "prog", [2, 77, a, b], 4) === null && f.onMsg(2, "prog", [2, 77, a], 4) === null, "only the host sends a whole snapshot");
 check(f.onMsg(me, "leave", [2, 77], 5)?.who === me && f.game, "a friend leaving does not end the game");
 check(!f.expire(4 + m.GAME_LOST_S - 1) && f.expire(4 + m.GAME_LOST_S), "a game that goes quiet is forgotten");
 f.onMsg(2, "open", open(2, 80), 20);
@@ -112,12 +115,27 @@ check(!V("molkky", "mark", [4, 9, 3, 100, 500, 10_000, -5_000], 6, at(10_000, -5
 check(!V("molkky", "mark", [4, 9, 3, 100, 1001, 10_000, -5_000], 6, s), "a power over 1000 is refused");
 check(V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 4, s) && !V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 6, s), "only the host sends a result");
 check(V("molkky", "leave", [4, 9], 6, s) && !V("molkky", "leave", [4, 9, 1], 6, s), "leave is two numbers");
+check(V("molkky", "prog", [4, 9, a, b], 4, s) && !V("molkky", "prog", [4, 9, a, b], 6, s), "only the host sends a pin snapshot");
 check(!V("molkky", "roster", [4, 9], 4, s) && !V("molkky", "join", [0, 9], 6, s), "unknown ops and a missing host are refused");
 check(V("icefish", "mark", [10_200, -4_900], 6, s) && !V("icefish", "mark", [90_000, -4_900], 6, s), "a hole must be next to the fisher");
 check(V("icefish", "done", [10_200, -4_900, 6, 1250], 6, s), "a landed fish passes");
 check(!V("icefish", "done", [10_200, -4_900, 16, 1250], 6, s) && !V("icefish", "done", [10_200, -4_900, 1, 0], 6, s), "an unknown fish or one weighing nothing is refused");
 check(!V("icefish", "mark", [10_200, -4_900], 6, null), "nothing passes before the sender has a position");
 check(m.FISH_ORDER.length === 7 && new Set(m.FISH_ORDER).size === 7, "every fish species has one wire number");
+
+// ---- stakes in the sim ----
+const sim = () => ({ stats: { money: 100, fun: 0 }, minigames: undefined });
+let st = sim();
+m.applyMinigameCommand(st, { a: "molkkyStake", bet: 10 });
+m.applyMinigameCommand(st, { a: "molkkyEnd", won: false, bet: 10, pot: 0, quit: true, refund: true });
+check(st.stats.money === 100 && st.minigames.molkky.won === 0, "a game whose host left gives the friend's stake back, and is no win");
+st = sim();
+m.applyMinigameCommand(st, { a: "molkkyStake", bet: 10 });
+m.applyMinigameCommand(st, { a: "molkkyEnd", won: true, bet: 10, pot: 50 });
+check(st.stats.money === 140, "a winner with two friends in takes all five stakes");
+st = sim();
+m.applyMinigameCommand(st, { a: "molkkyEnd", won: true, bet: 10, pot: 999 });
+check(st.stats.money === 150, "the pot is capped at five stakes");
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);

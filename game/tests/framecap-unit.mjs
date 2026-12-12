@@ -40,6 +40,7 @@ ok(M.readFpsSetting() === 60, "the default limit is 60 fps");
 near(drawsPerSecond(120, 60), 60, "60 fps on a 120 Hz display");
 near(drawsPerSecond(144, 60), 60, "60 fps on a 144 Hz display");
 near(drawsPerSecond(60, 60), 60, "60 fps on a 60 Hz display");
+near(drawsPerSecond(60.3, 60), 60.3, "a 60.3 Hz display draws every frame at a 60 fps limit");
 near(drawsPerSecond(120, 30), 30, "30 fps on a 120 Hz display");
 near(drawsPerSecond(60, 30), 30, "30 fps on a 60 Hz display");
 near(drawsPerSecond(120, 0), 120, "no limit draws every display frame");

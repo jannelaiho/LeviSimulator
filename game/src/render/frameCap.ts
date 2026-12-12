@@ -18,8 +18,6 @@ export function readFpsSetting(): FpsChoice {
 
 export class FrameCap {
   fps: FpsChoice = readFpsSetting();
-  /** Frames drawn since the page loaded, for benchmarks. */
-  drawn = 0;
   private next = 0;
   private prev = 0;
   /** Running estimate of the display's frame interval, in ms. */
@@ -52,16 +50,13 @@ export class FrameCap {
     const d = now - this.prev;
     this.prev = now;
     if (d > 0 && d < 100) this.interval += (d - this.interval) * 0.1;
-    if (limit <= 0) {
-      this.drawn++;
-      return true;
-    }
     const gap = 1000 / limit;
+    // a display at about the limit's rate (60.3 Hz against 60) draws every frame: skipping one shows as a hitch
+    if (limit <= 0 || this.interval > gap * 0.95) return true;
     // half a display frame of slack, so timestamp jitter does not push a draw to the frame after
     if (now < this.next - this.interval / 2) return false;
     // a long stall or a lower limit than before restarts the schedule instead of drawing a burst to catch up
     this.next = now - this.next > gap ? now + gap : this.next + gap;
-    this.drawn++;
     return true;
   }
 }

@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { World } from "../types";
 import { weather } from "../render/weather";
 import { capFog, distanceCull, restoreCull } from "../render/budget";
+import { FrameCap, frameCap } from "../render/frameCap";
 import { LOW_END, TOUCH } from "../ui/device";
 import { skyNight } from "../drive/vehicleLook";
 import { IntroAudio } from "./audio";
@@ -183,9 +184,12 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       return shots[shots.length - 1];
     };
 
+    // its own schedule at the player's frame-rate choice: the main loop's runs alongside and returns early
+    const cap = new FrameCap();
     const frame = (now: number) => {
       if (done) return;
       raf = requestAnimationFrame(frame);
+      if (!cap.due(now, frameCap.fps)) return;
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       if (opts.clock) T = opts.clock();

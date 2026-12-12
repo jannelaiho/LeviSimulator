@@ -57,7 +57,7 @@ The real files are the best examples: `src/player/bear.feature.ts` (publishes a 
 |---|---|
 | `mount(ctx)` | Build the feature, register actions, scene objects and hooks. Return a value to publish it. |
 | `ctx.onFrame(phase, fn, { after })` | Per-frame work. `phase` (`FramePhase` in `context.ts`) is the point in the frame where `fn` runs; `after` orders it behind other features' hooks in the same phase. `fn` gets one `FrameInfo` object reused every frame: do not keep it, and do not allocate in `fn`. |
-| `ctx.onTick(phase, fn)` | Work on each fixed simulation step: `"beforeStep"` runs right before `step()`, `"afterStep"` after it and the systems main.ts ticks. |
+| `ctx.onTick(phase, fn)` | Work on each fixed simulation step: `"steer"` runs right after the controls are sampled into the step input, `"beforeStep"` right before `step()`, `"afterStep"` after it and the systems main.ts ticks. |
 | `ctx.onPromptOverride(fn)` | Replace the whole prompt line while `fn` returns text. |
 | `ctx.onPisteName(fn)` | The trail name on the HUD when the player is on no downhill piste. |
 | `ctx.onWorldLive(fn)` | While `fn` returns true off-trip (the title screen), the NPCs keep moving. |

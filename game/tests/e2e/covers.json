@@ -439,11 +439,11 @@
     },
     "conga": {
       "script": "conga.mjs",
-      "covers": ["game/src/player/conga.ts", "game/src/sim/conga.ts"]
+      "covers": ["game/src/player/conga.ts", "game/src/player/conga.feature.ts", "game/src/sim/conga.ts"]
     },
     "music": {
       "script": "conga-music.mjs",
-      "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts"]
+      "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts", "game/src/player/conga.feature.ts"]
     },
     "shotski": {
       "script": "shotski.mjs",

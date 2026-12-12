@@ -769,7 +769,8 @@ export function climbLand(s: SimState, ground: number): boolean {
     p.vx = pr.tvx;
     p.vz = pr.tvz ?? 0;
   }
-  if (drop > 2.6 || (pr.thrown && hs > 3.5) || (pr.slick >= 1 && drop > 1.2)) {
+  // a rider thrown off a bus top never lands on their feet: the drop alone is enough, whatever the speed
+  if (drop > 2.6 || (pr.thrown && (hs > 3.5 || drop > 2)) || (pr.slick >= 1 && drop > 1.2)) {
     p.y = ground;
     p.grounded = true;
     crash(s);

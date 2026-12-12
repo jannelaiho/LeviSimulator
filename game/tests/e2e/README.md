@@ -295,6 +295,9 @@ the matching and that every entry names a test in `run.sh`.
   shared world clock, network round trips.
 - The page exposes debug handles with `?debug`: `window.__levi` (state, commands, world, npcs, …),
   `window.__leviNet`, `window.__leviClock`, `window.__leviAudio`.
+- A phone notification is cleared the moment its app is open (`clear(app)` in `src/ui/notif.ts`), so a player
+  with the phone open on Frostagram never shows a feed item in `window.__leviNotif.items` or a banner in its `log`.
+  Close the phone, or be on another app, before waiting for a banner.
 - Online, `state.time` follows the shared world clock (one game day per 24 real minutes). Use `worldTo()` to
   get a time of day; writing `state.time` only works offline.
 - The Frostagram feed is one store for all rooms and a dev server keeps it between runs. It allows one post

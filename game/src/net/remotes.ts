@@ -36,6 +36,7 @@ import { xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { FOUNDER_TITLE, isFounderGear } from "../gift/gift";
+import { titleOfLook } from "../titles/ladder";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
@@ -89,12 +90,21 @@ const CAR_DETAIL_M = 150;
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
 /** src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
-export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
+export const remoteCarLook: {
+  fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
+} = { fn: null };
 export const remoteSled: {
   pose:
     | ((
         id: number,
-        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        s: {
+          x: number;
+          z: number;
+          yaw: number;
+          speed: number;
+          steer: number;
+          vcol: number;
+        },
         mode: string,
         down: boolean,
         tp: Pose,
@@ -104,12 +114,21 @@ export const remoteSled: {
       ) => number | null)
     | null;
 } = { pose: null };
-export const remoteSeat: { at: ((id: number, s: { x: number; z: number; yaw: number; vcol: number }) => void) | null } = { at: null };
+export const remoteSeat: {
+  at: ((id: number, s: { x: number; z: number; yaw: number; vcol: number }) => void) | null;
+} = { at: null };
 export const remoteMount: {
   pose:
     | ((
         id: number,
-        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        s: {
+          x: number;
+          z: number;
+          yaw: number;
+          speed: number;
+          steer: number;
+          vcol: number;
+        },
         on: boolean,
         tp: Pose,
         look: Look,
@@ -181,7 +200,18 @@ const NUM_KEYS = [
   "xcSkiR",
 ] as const;
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
-const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
+const FIN: FallInput = {
+  vx: 0,
+  vz: 0,
+  air: 0,
+  lieYaw: 0,
+  back: null,
+  getUp: -1,
+  roll: true,
+  nx: 0,
+  ny: 1,
+  nz: 0,
+};
 
 export function sampleFrom(t: number, s: WireState): Sample {
   return {
@@ -211,7 +241,12 @@ function lerpAngle(a: number, b: number, k: number): number {
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const MAT_CHAIR = new THREE.MeshLambertMaterial({ color: "#c0392b" });
 const MAT_METAL = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
-const MAT_GLASS = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
+const MAT_GLASS = new THREE.MeshLambertMaterial({
+  color: "#9fc4e0",
+  transparent: true,
+  opacity: 0.25,
+  depthWrite: false,
+});
 const MAT_DARK = new THREE.MeshLambertMaterial({ color: "#1a1d22" });
 
 function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number): THREE.Mesh {
@@ -271,7 +306,12 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   cv.height = 64;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
   const sprite = new THREE.Sprite(mat);
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
@@ -298,39 +338,56 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   return { sprite, redraw };
 }
 
-/** A small line above a nameplate (the Founding Tester title). A child of the tag, so the tag itself keeps its shape. */
-function makeTitle(parent: THREE.Sprite): { sprite: THREE.Sprite; set: (t: string) => void } {
+/** Up to two small lines above a nameplate: the holiday title, with the Founding Tester line above it. A child of the tag, so the tag itself keeps its shape. */
+function makeTitle(parent: THREE.Sprite): {
+  sprite: THREE.Sprite;
+  set: (founder: string, ladder: string) => void;
+} {
   const cv = document.createElement("canvas");
   cv.width = 256;
-  cv.height = 20;
+  cv.height = 40;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
   sprite.position.set(0, 1, 0); // local to the tag: one tag-height up
-  sprite.scale.set(1, 0.3125, 1);
   sprite.visible = false;
   parent.add(sprite);
-  const set = (t: string) => {
-    sprite.visible = !!t;
-    if (!t) return;
+  sprite.scale.set(1, 0.625, 1);
+  const set = (founder: string, ladder: string) => {
+    sprite.visible = !!founder || !!ladder;
+    if (!sprite.visible) return;
     const g = cv.getContext("2d")!;
-    g.clearRect(0, 0, 256, 20);
+    g.clearRect(0, 0, 256, 40);
     g.font = "bold 17px system-ui, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineWidth = 3;
     g.strokeStyle = "rgba(10,14,24,0.8)";
-    g.strokeText(t, 128, 11, 250);
-    g.fillStyle = "#ffb43a";
-    g.fillText(t, 128, 11, 250);
+    // the bottom row sits next to the tag; the Founding Tester line takes the row above only when both show
+    const draw = (t: string, y: number, fill: string) => {
+      g.strokeText(t, 128, y, 250);
+      g.fillStyle = fill;
+      g.fillText(t, 128, y, 250);
+    };
+    if (ladder) draw(ladder, 31, "#f4f1e8");
+    if (founder) draw(founder, ladder ? 11 : 31, "#ffb43a");
     tex.needsUpdate = true;
   };
   return { sprite, set };
 }
 
-export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
+export const remoteToss: {
+  pose: ((id: number, p: Pose) => number | null) | null;
+} = { pose: null };
 /** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
 export interface RemoteHandGate extends GateIn {
   yaw: number;
@@ -338,7 +395,9 @@ export interface RemoteHandGate extends GateIn {
   armed: boolean;
   cup: boolean;
 }
-export const remoteHands: { pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null } = { pose: null };
+export const remoteHands: {
+  pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
+} = { pose: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -362,7 +421,10 @@ export class RemotePlayer {
   private outsideScene = true;
   readonly group = new THREE.Group();
   private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
-  private title: { sprite: THREE.Sprite; set: (t: string) => void };
+  private title: {
+    sprite: THREE.Sprite;
+    set: (founder: string, ladder: string) => void;
+  };
   private target: Pose = newPose();
   private pose: Pose = newPose();
   private lean = 0;
@@ -403,7 +465,16 @@ export class RemotePlayer {
   private polePhase = 0;
   private xcAnim: XcAnim | null = null;
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
-  readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0, aimYaw: 0 };
+  readonly held = {
+    id: null as WeaponId | null,
+    at: -1,
+    far: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    aimYaw: 0,
+  };
   get climbKind(): number {
     return remoteClimbKind(this.id);
   }
@@ -437,9 +508,9 @@ export class RemotePlayer {
     this.group.name = `remote-${id}`;
   }
 
-  /** a new look arrived: the nameplate title follows the skis */
+  /** a new look arrived: the nameplate titles follow the skis and the hair-carried rung */
   retitle(look: WireLook): void {
-    this.title.set(isFounderGear(look[4]) ? FOUNDER_TITLE : "");
+    this.title.set(isFounderGear(look[4]) ? FOUNDER_TITLE : "", titleOfLook(look) ?? "");
   }
 
   rename(n: string): void {
@@ -717,14 +788,30 @@ export class RemotePlayer {
       }
       rate = 10;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, {
+        role: 0,
+        scale: this.look.scale,
+        bulk: this.look.bulk,
+        speed: s.speed,
+        steer: 0,
+        time,
+        seed: this.seed,
+      });
       rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
       kickSledPose(tp, s.speed, time);
       tp.rootY = -0.3;
       rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, {
+        role: 1,
+        scale: this.look.scale,
+        bulk: this.look.bulk,
+        speed: s.speed,
+        steer: 0,
+        time,
+        seed: this.seed,
+      });
       rate = 14;
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
@@ -933,7 +1020,15 @@ export class RemotePlayer {
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
       const cyy = det ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0) : y;
-      this.car = { x: s.x, y: cyy, z: s.z, yaw: s.yaw, speed: s.speed, kind, seatZ: det?.seatZ };
+      this.car = {
+        x: s.x,
+        y: cyy,
+        z: s.z,
+        yaw: s.yaw,
+        speed: s.speed,
+        kind,
+        seatZ: det?.seatZ,
+      };
       carSeat(this.car, 0, SEAT);
       bx = SEAT.x;
       bz = SEAT.z;

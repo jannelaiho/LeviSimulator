@@ -104,7 +104,10 @@ trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
 # the unit tests' 40 s. Their output is printed after the browser run.
 unit_pid=
 if [ "$game_changed" = true ]; then
-  { rc=0; sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
+  # two unit workers on a 4-core box: the browser tests beside them time out when they are starved of CPU
+  cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+  unit_jobs=$((cores > 4 ? cores - 2 : 2))
+  { rc=0; UNIT_JOBS=$unit_jobs sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
   unit_pid=$!
 fi
 {

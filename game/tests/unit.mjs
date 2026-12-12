@@ -20,7 +20,8 @@ const files = fs
   .filter((f) => f.endsWith("-unit.mjs"))
   .sort()
   .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
-const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, os.availableParallelism()));
+// UNIT_JOBS lets test:pr leave cores for the browser tests it runs beside, which time out when starved
+const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
 const run = (f) =>
   new Promise((done) => {

@@ -16,6 +16,7 @@ import { registerAction, PRIORITY } from "../player/actions";
 import type { SimState } from "../sim";
 import { currentVehicle } from "../sim/vehicle";
 import type { Pt } from "../types";
+import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
 import { AHEAD_M, BACK_M, OFF_ROUTE, buildRoutes, nextGate, pointAt, projectSpan, raceKindOf, type RaceCourse, type RaceKind } from "./routes";
@@ -223,8 +224,9 @@ export default defineFeature(
           id: "race.drive",
           key: "E",
           priority: PRIORITY.seat + 5,
-          // the tap's own label (the seat's "Get out"), so the touch E button keeps this first and offers the hold
-          label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? (ctx.drive.eLabel(s) ?? "") : null),
+          // on touch the tap's own label (the seat's "Get out") keeps this first on the E button, which drops empty-labelled
+          // holds behind labelled actions; on desktop it stays empty, so the line's offer is not faded as a standing exit
+          label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? (TOUCH ? (ctx.drive.eLabel(s) ?? "") : "") : null),
           holdLabel: (s) => (s.player.mode === "drive" && !leaving() ? pick(s) : null),
           run: () => false,
           hold: (s) => void doAct(s),

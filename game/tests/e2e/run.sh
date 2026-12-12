@@ -69,6 +69,7 @@ ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
 choicewheel    low  choicewheel.mjs
 today          low  today.mjs
+game-menu      low  game-menu.mjs
 arrival        low  arrival.mjs
 tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs

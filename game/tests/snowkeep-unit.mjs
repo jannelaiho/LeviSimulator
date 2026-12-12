@@ -52,7 +52,7 @@ const cold = () => -12;
   const r = k.message(1, undefined, pose(99), 0, 0, 9);
   ok(k.list.filter((e) => e.owner === 1).length === M.SNOW_OWNER_CAP, "a builder keeps at most SNOW_OWNER_CAP");
   ok(
-    r.out.some(([id, d]) => id === 0 && d[0] === 6 && d[1] === 1 && d[2] === 1 && d[3] === 0) && !k.list.some((e) => e.sid === 1),
+    r.out.some(([id, d]) => id === -1 && d[0] === 6 && d[1] === 1 && d[2] === 1 && d[3] === 0) && !k.list.some((e) => e.sid === 1),
     "their oldest goes, and the room says so",
   );
 }
@@ -63,28 +63,32 @@ const cold = () => -12;
   k.message(1, "tokaaaaa", pose(6, 300, 0, 2), 0, 0, 0);
   const r = k.leave(1, 10);
   const kid = k.list[0]?.sid;
-  ok(k.list.length === 1 && k.list[0].owner === 0 && kid > 0, "a finished snowman becomes the room's when its builder leaves");
+  ok(k.list.length === 1 && k.list[0].owner === -1 && kid > 0, "a finished snowman becomes the room's when its builder leaves");
   ok(
-    r.some(([id, d]) => id === 0 && d.join() === `6,1,5,${kid}`),
+    r.some(([id, d]) => id === -1 && d.join() === `6,1,5,${kid}`),
     "the room renames it for everyone",
   );
   ok(
-    r.some(([id, d]) => id === 0 && d.join() === "6,1,6,0"),
+    r.some(([id, d]) => id === -1 && d.join() === "6,1,6,0"),
     "a half-built one goes",
   );
   const j = k.joinMessages();
-  ok(j.length === 1 && j[0][0] === 0 && j[0][1][0] === 2 && j[0][1][1] === kid, "a joiner hears the room's snowman from player 0");
-  ok(!k.message(3, undefined, [3, 0, kid, 0, 2005], 9000, 0, 20).relay, "a knock from across the village is refused");
-  ok(k.message(3, undefined, [3, 0, kid, 0, 2005], 100, 0, 20).relay && k.list[0].p & 32, "a punch takes the head off and it stays");
+  ok(j.length === 1 && j[0][0] === -1 && j[0][1][0] === 2 && j[0][1][1] === kid, "a joiner hears the room's snowman as the room (-1)");
+  ok(!k.message(3, undefined, [3, -1, kid, 0, 2005], 9000, 0, 20).relay, "a knock from across the village is refused");
+  ok(k.message(3, undefined, [3, -1, kid, 0, 2005], 100, 0, 20).relay && k.list[0].p & 32, "a punch takes the head off and it stays");
   const back = new M.SnowKeep(cold);
   back.load(JSON.parse(JSON.stringify(k.save())));
   ok(back.list.length === 1 && back.next === k.next && !k.dirty, "it saves and loads");
   const r2 = back.message(7, "tokaaaaa", pose(5), 0, 0, 30);
   ok(
-    r2.out.some(([id, d]) => id === 0 && d.join() === `4,${kid}`) && back.list.length === 1 && back.list[0].owner === 7,
+    r2.out.some(([id, d]) => id === -1 && d.join() === `4,${kid}`) && back.list.length === 1 && back.list[0].owner === 7,
     "its builder back on a new socket takes it back",
   );
-  ok(k.message(3, undefined, [3, 0, kid, 0, 5], 100, 0, 30).relay && k.list.length === 0, "a kick flattens it");
+  const far = new M.SnowKeep(cold);
+  far.load(JSON.parse(JSON.stringify(k.save())));
+  far.message(8, "tokaaaaa", pose(5), 90000, 90000, 30);
+  ok(far.list.length === 1 && far.list[0].owner === 8, "even from across the village, since it is the same snowman");
+  ok(k.message(3, undefined, [3, -1, kid, 0, 5], 100, 0, 30).relay && k.list.length === 0, "a kick flattens it");
   ok(k.message(3, undefined, [3, 9, 9, 0, 5], 100, 0, 30).relay, "a knock on one the room never kept still passes");
 }
 
@@ -96,9 +100,9 @@ const cold = () => -12;
   }
   const first = k.list[0].sid;
   const r = k.message(99, undefined, pose(1), 0, 0, 100);
-  ok(k.list.length === M.SNOW_ROOM_CAP && !k.list.some((e) => e.sid === first && e.owner === 0), "a full room pushes out its oldest");
+  ok(k.list.length === M.SNOW_ROOM_CAP && !k.list.some((e) => e.sid === first && e.owner === -1), "a full room pushes out its oldest");
   ok(
-    r.out.some(([id, d]) => id === 0 && d.join() === `4,${first}`),
+    r.out.some(([id, d]) => id === -1 && d.join() === `4,${first}`),
     "and says it is gone",
   );
   const busy = new M.SnowKeep(cold);
@@ -108,6 +112,15 @@ const cold = () => -12;
     r2.relay && busy.list.length === M.SNOW_ROOM_CAP && !busy.list.some((e) => e.owner === 99),
     "a room full of builders still here shows a new one live without keeping it",
   );
+}
+
+{
+  const k = new M.SnowKeep(cold);
+  for (let round = 0; round < 3; round++) {
+    for (let i = 1; i <= M.SNOW_OWNER_CAP; i++) k.message(10 + round, "tokhostile", pose(round * 10 + i), 0, 0, round * 10 + i);
+    k.leave(10 + round, round * 10 + 9);
+  }
+  ok(k.list.length === M.SNOW_OWNER_CAP, `leaving and coming back does not fill the room (${k.list.length} kept)`);
 }
 
 {
@@ -130,7 +143,7 @@ const cold = () => -12;
   k.sweep(new Set([1]), 100 * H);
   ok(k.list.length === 1 && k.list[0].owner === 1, "a builder still here keeps theirs whatever the time");
   const r = k.sweep(new Set(), 100 * H + 1);
-  ok(k.list.length === 1 && k.list[0].owner === 0 && r.some(([, d]) => d[0] === 6), "a builder gone while the room slept hands theirs over");
+  ok(k.list.length === 1 && k.list[0].owner === -1 && r.some(([, d]) => d[0] === 6), "a builder gone while the room slept hands theirs over");
   const idle = k.sweep(new Set(), 200 * H);
   ok(!k.list.length && idle.some(([, d]) => d[0] === 4), "a room left alone for days wakes up with them melted");
 }

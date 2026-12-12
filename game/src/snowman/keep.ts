@@ -3,9 +3,11 @@
  * three.js.
  *
  * Snowmen travel on the knock relay (src/props/knockNet.ts). The room reads those messages as they pass so a
- * snowman outlives its builder: when the builder leaves, a finished snowman becomes the room's (owner 0, its sid
- * replaced by a room id) and stays until the weather melts it or a passer-by knocks it flat. A joiner hears every
- * stored snowman as the relay message its builder would have sent; the room's own speak as player 0.
+ * snowman outlives its builder: when the builder leaves, a finished snowman becomes the room's (owner SNOW_ROOM_ID,
+ * its sid replaced by a room id) and stays until the weather melts it or a passer-by knocks it flat. A joiner hears
+ * every stored snowman as the relay message its builder would have sent; the room's own speak as SNOW_ROOM_ID. That
+ * is negative, never a player, so a client from before the room kept snowmen takes them for another player's: it
+ * neither claims them as its own (owner 0 there means "mine") nor re-announces them.
  *
  * Bounds: SNOW_ROOM_CAP stored per room (a new one pushes out the oldest of the room's own), SNOW_OWNER_CAP per
  * builder. A room-owned snowman wears down by meltPerHour of the shared world weather (baseTemp on the shared clock),
@@ -16,8 +18,13 @@ import { seasonAt } from "../season/calendar";
 
 /** the knock relay's quest id (src/props/knockNet.ts sends on it) */
 export const KNOCK_QID = "knock";
+/** the room's own sender id and owner on the knock relay */
+export const SNOW_ROOM_ID = -1;
 export const SNOW_ROOM_CAP = 30;
-/** the builder's three plus the one being rolled (the client melts the oldest only once its builder walks away) */
+/**
+ * the builder's three plus the one being rolled (the client melts the oldest only once its builder walks away). The
+ * room's snowmen left by the same page token count too, so leaving and coming back cannot fill the room.
+ */
 export const SNOW_OWNER_CAP = 4;
 /** a new snowman must be this close to its builder (cm) */
 export const SNOW_BUILD_RANGE_CM = 6000;
@@ -29,9 +36,9 @@ export const SNOW_MOVE_CM = 300;
 const WEAR_STEP_MS = 4 * 60_000;
 
 export interface KeptSnowman {
-  /** builder's player id, or 0 once the room owns it */
+  /** builder's player id, or SNOW_ROOM_ID once the room owns it */
   owner: number;
-  /** builder's snowman id, or the room's id when owner is 0 */
+  /** builder's snowman id, or the room's id once the room owns it */
   sid: number;
   x: number;
   z: number;
@@ -53,7 +60,7 @@ export interface SnowKeepSave {
   list: KeptSnowman[];
 }
 
-/** a relay message to send as player `id` (0: the room itself) */
+/** a relay message to send as player `id` (SNOW_ROOM_ID: the room itself) */
 export type SnowOut = [id: number, data: number[]];
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
@@ -141,22 +148,23 @@ export class SnowKeep {
         Object.assign(e, { x, z, p, size });
         return { relay: true, out };
       }
-      if (far(x, z, SNOW_BUILD_RANGE_CM)) return { relay: false, out };
-      const back = tok ? this.list.find((o) => o.owner === 0 && o.tok === tok && o.osid === sid) : undefined;
+      const back = tok ? this.list.find((o) => o.owner === SNOW_ROOM_ID && o.tok === tok && o.osid === sid) : undefined;
       if (back) {
-        // the builder is back on a new socket and still has it: theirs again, and the room's copy goes
-        out.push([0, [4, back.sid]]);
+        // the builder is back on a new socket and still has it (from wherever they are now): theirs again, and the
+        // room's copy goes
+        out.push([SNOW_ROOM_ID, [4, back.sid]]);
         this.remove(back);
-      }
-      const mine = this.list.filter((o) => o.owner === id);
+      } else if (far(x, z, SNOW_BUILD_RANGE_CM)) return { relay: false, out };
+      const mine = this.list.filter((o) => o.owner === id || (!!tok && o.owner === SNOW_ROOM_ID && o.tok === tok));
       if (mine.length >= SNOW_OWNER_CAP) {
-        out.push([0, [6, id, mine[0].sid, 0]]);
-        this.remove(mine[0]);
+        const old = mine.find((o) => o.owner === SNOW_ROOM_ID) ?? mine[0];
+        out.push(old.owner === SNOW_ROOM_ID ? [SNOW_ROOM_ID, [4, old.sid]] : [SNOW_ROOM_ID, [6, id, old.sid, 0]]);
+        this.remove(old);
       }
       if (this.list.length >= SNOW_ROOM_CAP) {
-        const old = this.list.find((o) => o.owner === 0);
+        const old = this.list.find((o) => o.owner === SNOW_ROOM_ID);
         if (!old) return { relay: true, out }; // a room full of builders still here: shown live, not kept
-        out.push([0, [4, old.sid]]);
+        out.push([SNOW_ROOM_ID, [4, old.sid]]);
         this.remove(old);
       }
       this.list.push({ owner: id, sid, x, z, p, size, born: now, wear: 0, at: now, tok, osid: sid });
@@ -164,7 +172,7 @@ export class SnowKeep {
       return { relay: true, out };
     }
     if (d[0] === 3) {
-      if (d.length < 5 || !int(d[1], 0, 1e9) || !int(d[2], 1, 1e9) || !int(d[3], -1e4, 1e4) || !int(d[4], 0, 2999)) return { relay: false, out };
+      if (d.length < 5 || !int(d[1], SNOW_ROOM_ID, 1e9) || !int(d[2], 1, 1e9) || !int(d[3], -1e4, 1e4) || !int(d[4], 0, 2999)) return { relay: false, out };
       const e = this.find(d[1] as number, d[2] as number);
       if (!e) return { relay: true, out };
       if (far(e.x, e.z, SNOW_KNOCK_RANGE_CM)) return { relay: false, out };
@@ -192,13 +200,13 @@ export class SnowKeep {
       if (e.owner !== id) continue;
       if ((e.p & 3) === 3) {
         const kid = this.next++;
-        out.push([0, [6, id, e.sid, kid]]);
-        e.owner = 0;
+        out.push([SNOW_ROOM_ID, [6, id, e.sid, kid]]);
+        e.owner = SNOW_ROOM_ID;
         e.sid = kid;
         e.at = now;
         this.dirty = true;
       } else {
-        out.push([0, [6, id, e.sid, 0]]);
+        out.push([SNOW_ROOM_ID, [6, id, e.sid, 0]]);
         this.remove(e);
       }
     }
@@ -210,7 +218,7 @@ export class SnowKeep {
     const out: SnowOut[] = [];
     for (const id of new Set(this.list.map((e) => e.owner))) if (id > 0 && !live.has(id)) out.push(...this.leave(id, now));
     for (const e of this.list.slice()) {
-      if (e.owner !== 0 || now - e.at < WEAR_STEP_MS) continue;
+      if (e.owner !== SNOW_ROOM_ID || now - e.at < WEAR_STEP_MS) continue;
       // past two days at the slowest rate it has melted whatever the weather did
       const from = Math.max(e.at, now - 48 * 3_600_000);
       for (let t = from; t < now && e.wear < 1; t += WEAR_STEP_MS) e.wear += (meltPerHour(this.temp(t)) * Math.min(WEAR_STEP_MS, now - t)) / 3_600_000;
@@ -218,7 +226,7 @@ export class SnowKeep {
       e.at = now;
       this.dirty = true;
       if (e.wear >= 1) {
-        out.push([0, [4, e.sid]]);
+        out.push([SNOW_ROOM_ID, [4, e.sid]]);
         this.remove(e);
       }
     }

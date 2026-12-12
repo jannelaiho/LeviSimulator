@@ -11,8 +11,9 @@
  *   3  a built snowman knocked:   [3, ownerId, sid, angMrad, sh]   sh = speed*10 + keep*1000 (keep 2 = beheaded, 0 = all)
  *   4  my snowman is gone:        [4, sid]
  *   5  strain on a heavy prop:    [5, id, impulse*10]  (two people shoving a bench: everyone adds the others' pushes)
- *   6  from the room (player 0):  [6, ownerId, sid, roomSid]  the builder left; their snowman is now the room's
- *      (roomSid 0: it is gone). The room also sends 2 and 4 as player 0 for its own snowmen (src/snowman/keep.ts).
+ *   6  from the room (player -1): [6, ownerId, sid, roomSid]  the builder left; their snowman is now the room's
+ *      (roomSid 0: it is gone). The room also sends 2 and 4 as player -1 for its own snowmen, and a knock on one is
+ *      [3, -1, roomSid, …] (src/snowman/keep.ts SNOW_ROOM_ID).
  */
 import type { Net } from "../net";
 import { KNOCK_QID } from "../snowman/keep";

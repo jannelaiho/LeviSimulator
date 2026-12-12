@@ -804,7 +804,7 @@ export class Room extends DurableObject<Env> {
       this.snowSweep(Date.now());
       for (const [by, d] of this.snow.joinMessages()) {
         let nick = "";
-        for (const o of this.conns.values()) if (by && o.a.id === by) nick = o.a.nick;
+        for (const o of this.conns.values()) if (by > 0 && o.a.id === by) nick = o.a.nick;
         this.send(ws, ["Q", by, nick, "mark", KNOCK_QID, d]);
       }
     }

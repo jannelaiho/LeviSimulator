@@ -262,7 +262,7 @@ try {
         B.evaluate(
           (id) =>
             !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith(id + ":")) &&
-            window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("0:")),
+            window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("-1:")),
           idA,
         ),
       15000,
@@ -274,7 +274,7 @@ try {
     await C.evaluate(() => {
       window.__leviNet.arrivePending = 0;
     });
-    const onC = await until(C, () => window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("0:") && m.stage === 3) ?? null, null, 20000);
+    const onC = await until(C, () => window.__leviKnock.snowmen.debug().find((m) => m.key.startsWith("-1:") && m.stage === 3) ?? null, null, 20000);
     check(!!onC && Math.hypot(onC.x - kept.x, onC.z - kept.z) < 0.1, `a newcomer sees it where it was built (${JSON.stringify(onC)})`);
     if (onC) {
       await C.evaluate((s) => {
@@ -283,9 +283,9 @@ try {
       }, onC);
       await C.waitForTimeout(900);
       await tap(C, "KeyV");
-      const goneC = await until(C, () => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("0:")) || null, null, 4000);
+      const goneC = await until(C, () => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("-1:")) || null, null, 4000);
       check(!!goneC, "the newcomer kicks it flat");
-      const goneB = await untilNode(() => B.evaluate(() => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("0:"))), 12000, 300);
+      const goneB = await untilNode(() => B.evaluate(() => !window.__leviKnock.snowmen.debug().some((m) => m.key.startsWith("-1:"))), 12000, 300);
       check(!!goneB, "B sees it flattened");
     }
     checkNoErrors("C", C);

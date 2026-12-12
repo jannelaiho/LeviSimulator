@@ -1,25 +1,31 @@
 /**
- * Live races between players down a piste, on skis or a snowboard. At the top of a race course (the ghost races'
- * downhill pistes) E hosts a race when other players are online; players at the same start join it with E, and the host
- * starts the 3-2-1 with E once someone is in. Each racer is timed from their own GO to the finish line; leaving the
- * piste, taking the skis off or a teleport is out, and moving off before GO costs a few seconds. A small plate where the
- * ghost readout sits shows the countdown, your place and time, and the standings at the end; the ghost stays away
- * meanwhile. The wire and the bookkeeping are in model.ts.
+ * Live races between players: down a piste on skis or a snowboard, or along a route on a snowmobile, a kick sled or in a
+ * car. At the top of a race course (the ghost races' downhill pistes) or at either end of a vehicle route (routes.ts) E
+ * hosts a race when other players are online; players at the same start on the same kind of ride join it with E, and the
+ * host starts the 3-2-1 with E once someone is in. Each racer is timed from their own GO to the finish line; leaving the
+ * course, getting off what they race on or a teleport is out, and moving off before GO costs a few seconds. On a route
+ * the waypoint arrow leads from checkpoint to checkpoint. A small plate where the ghost readout sits shows the
+ * countdown, your place and time, and the standings at the end; the ghost stays away meanwhile. The wire and the
+ * bookkeeping are in model.ts.
  */
 import { defineFeature } from "../features/context";
 import { RACES_ENABLED } from "../flags";
-import { buildCourse, fmtTime, project, type Course, type Hit } from "../ghost/model";
+import { buildCourse, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { SimState } from "../sim";
+import { currentVehicle } from "../sim/vehicle";
+import type { Pt } from "../types";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { AHEAD_M, BACK_M, OFF_ROUTE, buildRoutes, nextGate, pointAt, projectSpan, raceKindOf, type RaceCourse, type RaceKind } from "./routes";
 
 declare module "../features/context" {
   interface Handles {
     race: {
       book: RaceBook;
-      courses: readonly Course[];
+      /** pistes first (kind "ski"), then the vehicle routes */
+      courses: readonly RaceCourse[];
       /** a race is gathering, counting down, on or showing its result */
       busy: () => boolean;
       /** what E would do now, and doing it (the same as pressing E) */
@@ -56,12 +62,15 @@ export default defineFeature(
       const net = ctx.get("net");
       const social = ctx.get("social");
       const world = ctx.world;
-      const courses: Course[] = [];
-      const byId = new Map<string, Course>();
+      const events = ctx.get("events");
+      const courses: RaceCourse[] = [];
       for (const p of world.features.pistes) {
         const c = buildCourse(p, (x, z) => world.heightAt(x, z));
-        if (c) courses.push(c), byId.set(c.id, c);
+        if (c) courses.push({ ...c, kind: "ski", gates: [] });
       }
+      courses.push(...buildRoutes(world.features.roads));
+      const byId = new Map<string, RaceCourse>();
+      for (const c of courses) byId.set(c.id, c);
 
       const now = (): number => performance.now() / 1000;
       const book = new RaceBook(
@@ -93,18 +102,30 @@ export default defineFeature(
 
       const nameOf = (id: number, nick: string): string => (id === book.race?.me.id ? "you" : escapeHtml(nick || net.remotes.map.get(id)?.nick || "a racer"));
       const courseName = (id: string): string => byId.get(id)?.name || "the piste";
+      const along = (c: RaceCourse | undefined): string =>
+        !c || c.kind === "ski" ? `down ${escapeHtml(c?.name || "the piste")}` : `along ${escapeHtml(c.name)}`;
+      const RIDE: Record<RaceKind, string> = { ski: "", snowmobile: "snowmobile ", kicksled: "kick-sled ", car: "car " };
+      const OFFER: Record<RaceKind, string> = { ski: "Race", snowmobile: "Snowmobile race", kicksled: "Kick-sled race", car: "Car race" };
 
       // what E does now: computed by the label and done by run, so the two never disagree
       type Act = "host" | "join" | "start" | "cancel" | "leave" | "done" | null;
       let act: Act = null;
-      let actCourse: Course | null = null;
+      let actCourse: RaceCourse | null = null;
       let actOffer: Offer | null = null;
-      const onSkis = (s: SimState): boolean => s.player.mode === "ski" && !s.interior;
+      /** what the player races on now: skis or a board, or the class of the vehicle they drive */
+      const rideOf = (s: SimState): RaceKind | null => {
+        if (s.interior) return null;
+        if (s.player.mode === "ski") return "ski";
+        if (s.player.mode !== "drive") return null;
+        const v = currentVehicle(s);
+        return v ? raceKindOf(v.kind) : null;
+      };
       const pick = (s: SimState): string | null => {
         act = null;
-        if (!onSkis(s) || !net.client.isOnline) return null;
+        if (!net.client.isOnline) return null;
         const p = s.player;
         const r = book.race;
+        // a racer can always walk away from their race, even lying in the snow after the finish
         if (r) {
           // finished or out: free to go before the slowest racer is down
           if (r.phase === "over" || ((r.phase === "run" || r.phase === "count") && (r.me.out || r.me.time !== null))) return ((act = "done"), "Leave the race");
@@ -113,18 +134,28 @@ export default defineFeature(
           if (r.racers.length > 1) return ((act = "start"), `Start the race (${r.racers.length} racers)`);
           return ((act = "cancel"), "Call off the race");
         }
+        const ride = rideOf(s);
+        if (!ride) return null;
         for (const o of book.offers.values()) {
-          if (Math.hypot(p.x - o.x, p.z - o.z) > START_R || !byId.has(o.course)) continue;
+          const c = byId.get(o.course);
+          if (!c || c.kind !== ride || Math.hypot(p.x - o.x, p.z - o.z) > START_R) continue;
           actOffer = o;
-          return ((act = "join"), `Join ${escapeHtml(o.nick)}'s race down ${escapeHtml(courseName(o.course))}`);
+          return ((act = "join"), `Join ${escapeHtml(o.nick)}'s ${RIDE[ride]}race ${along(c)}`);
         }
-        if (p.speed > 4 || net.remotes.map.size === 0) return null;
+        const v = ride === "ski" ? null : currentVehicle(s);
+        if ((v ? Math.abs(v.speed) : p.speed) > 4 || net.remotes.map.size === 0) return null;
+        // the nearest start: road ends are shared by several routes
+        let best = START_R;
+        actCourse = null;
         for (const c of courses) {
-          if (Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > START_R) continue;
+          if (c.kind !== ride) continue;
+          const d = Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]);
+          if (d > best) continue;
+          best = d;
           actCourse = c;
-          return ((act = "host"), `Host a race down ${escapeHtml(c.name || "the piste")}`);
         }
-        return null;
+        if (!actCourse) return null;
+        return ((act = "host"), `Host a ${RIDE[ride]}race ${along(actCourse)}`);
       };
       const doAct = (s: SimState): boolean => {
         pick(s);
@@ -133,7 +164,11 @@ export default defineFeature(
           case "host": {
             const c = actCourse!;
             if (!book.host(c.id, c.pts[0][0], c.pts[0][1], 1 + Math.floor(Math.random() * 9_000_000), t)) return false;
-            social.offer("race", c.pts[0][0], c.pts[0][1], "", { label: `Race down ${c.name || "the piste"}`, need: RACE_MAX - 1, quiet: true });
+            social.offer("race", c.pts[0][0], c.pts[0][1], "", {
+              label: OFFER[c.kind] + (c.kind === "ski" ? ` down ${c.name || "the piste"}` : ` along ${c.name}`),
+              need: RACE_MAX - 1,
+              quiet: true,
+            });
             return true;
           }
           case "join":
@@ -182,6 +217,32 @@ export default defineFeature(
       const judge = new Judge();
       let tracking: Race | null = null;
       let lastT = 0;
+      // the waypoint arrow on a route: the next checkpoint, or the finish
+      const target = { x: 0, z: 0, label: "", icon: "", text: "" };
+      const gateAt: Pt = [0, 0];
+      let shownGate = -1;
+      /** where the racer is along the course: a piste anywhere on its line, a route only near where they have got to */
+      const follow = (c: RaceCourse, x: number, z: number, s: number): Hit =>
+        c.kind === "ski" ? project(c, x, z, hit) : projectSpan(c, x, z, s - BACK_M, s + AHEAD_M, hit);
+      const aim = (c: RaceCourse | null, s: number): void => {
+        if (!c || !c.gates.length) {
+          shownGate = -1;
+          if (events.raceTarget === target) events.raceTarget = null;
+          return;
+        }
+        const g = Math.min(nextGate(c, s), c.gates.length - 1);
+        if (g !== shownGate) {
+          shownGate = g;
+          pointAt(c, c.gates[g], gateAt);
+          target.x = gateAt[0];
+          target.z = gateAt[1];
+          const last = g === c.gates.length - 1;
+          target.icon = last ? "🏁" : "🚩";
+          target.label = last ? "Finish" : `Checkpoint ${g + 1}/${c.gates.length - 1}`;
+          target.text = `${target.icon} ${target.label}`;
+        }
+        events.raceTarget = target;
+      };
 
       const out = (): void => {
         book.leave(now());
@@ -211,7 +272,8 @@ export default defineFeature(
           const pen = judge.penalty && r.me.time === null ? ` · jumped the start +${judge.penalty.toFixed(1)} s` : "";
           if (t - r.goAt < 1) return set(`<b>GO</b><i>${escapeHtml(c?.name || "the piste")}${pen}</i>`);
           if (r.me.out) return set(`<b>out</b><i>waiting for the others</i>`);
-          return set(`<b>${ordinal(place)}</b><i>${r.me.time !== null ? "finished " : ""}${fmtTime(mine ?? 0)}${pen}</i>`);
+          const left = c && c.kind !== "ski" && r.me.time === null ? ` · ${((c.len - judge.s) / 1000).toFixed(1)} km to go` : "";
+          return set(`<b>${ordinal(place)}</b><i>${r.me.time !== null ? "finished " : ""}${fmtTime(mine ?? 0)}${left}${pen}</i>`);
         }
         let line = "";
         for (let i = 0; i < rank.length && i < RACE_MAX; i++) {
@@ -241,30 +303,35 @@ export default defineFeature(
         const r = book.tick(t);
         if (!r) {
           tracking = null;
+          aim(null, 0);
           return void hide();
         }
         const p = f.state.player;
         const c = byId.get(r.course);
-        if (!c) return void out();
+        if (!c) return void (out(), aim(null, 0));
         if (r.phase === "gather") {
-          if (Math.hypot(p.x - r.x, p.z - r.z) > LEAVE_R || !onSkis(f.state)) return void out();
+          if (Math.hypot(p.x - r.x, p.z - r.z) > LEAVE_R || rideOf(f.state) !== c.kind) return void (out(), aim(null, 0));
         } else if (r.phase === "count") {
-          project(c, p.x, p.z, hit);
+          follow(c, p.x, p.z, 0);
         } else if (r.phase === "run" && !r.me.out && r.me.time === null) {
           if (tracking !== r) {
             // the first look since GO (a tab in the background sees none during the countdown)
             tracking = r;
-            judge.reset(p.x, p.z);
+            judge.reset(p.x, p.z, OFF_ROUTE[c.kind].m, OFF_ROUTE[c.kind].s);
             lastT = t;
           }
-          project(c, p.x, p.z, hit);
+          follow(c, p.x, p.z, judge.s);
           const el = t - r.goAt;
-          const v = judge.step(c.len, hit.s, hit.d, p.x, p.z, p.mode === "ski" || p.mode === "crashed", el, t - lastT);
+          // on a piste a fall still counts as skiing; a vehicle racer has to stay at the wheel (or bars) of the same kind
+          const riding = c.kind === "ski" ? p.mode === "ski" || p.mode === "crashed" : rideOf(f.state) === c.kind;
+          const v = judge.step(c.len, hit.s, hit.d, p.x, p.z, riding, el, t - lastT);
           lastT = t;
-          if (v === "out") return void out();
+          if (v === "out") return void (out(), aim(null, 0));
           if (v === "finish") book.finish(el + judge.penalty, t);
           else book.progress(judge.s, t);
         }
+        const going = book.race?.phase === "count" || (book.race?.phase === "run" && !book.race.me.out && book.race.me.time === null);
+        aim(going ? c : null, book.race?.phase === "run" ? judge.s : 0);
         if (book.race) show(book.race, t);
         else hide();
       });
@@ -281,6 +348,7 @@ export default defineFeature(
         off();
         offLeave();
         net.onQuest = prevQ;
+        aim(null, 0);
         style.remove();
         plate.remove();
       });

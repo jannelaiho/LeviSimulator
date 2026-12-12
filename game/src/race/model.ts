@@ -390,8 +390,9 @@ export class RaceBook {
 export type Verdict = "on" | "out" | "finish";
 
 /**
- * One racer's run down the course, judged a few times a second from where they are: the furthest point reached, the
- * jumped-start penalty, and the ghost races' rules for going off the piste, a teleport, the time limit and the finish.
+ * One racer's run along the course, judged a few times a second from where they are: the furthest point reached, the
+ * jumped-start penalty, and the ghost races' rules for going off the course, a teleport, the time limit and the finish.
+ * A piste keeps the ghost races' off-piste distance; a vehicle route passes its own to reset().
  */
 export class Judge {
   /** metres down the course reached */
@@ -401,8 +402,12 @@ export class Judge {
   private off = 0;
   private lastX = 0;
   private lastZ = 0;
+  private offM = OFF_M;
+  private offS = OFF_S;
 
-  reset(x: number, z: number): void {
+  reset(x: number, z: number, offM = OFF_M, offS = OFF_S): void {
+    this.offM = offM;
+    this.offS = offS;
     this.s = 0;
     this.penalty = 0;
     this.started = false;
@@ -412,22 +417,22 @@ export class Judge {
   }
 
   /**
-   * `hitS`/`hitD` = where the racer projects onto the course line, `skiing` = still on skis or a board (or lying after a
-   * crash), `el` = seconds since GO, `dt` = seconds since the last call. Already well down the course at the first call
+   * `hitS`/`hitD` = where the racer projects onto the course line, `riding` = still on what they race on (skis or a board,
+   * lying after a crash included; or the same kind of vehicle), `el` = seconds since GO, `dt` = seconds since the last call. Already well down the course at the first call
    * after GO is a jumped start.
    */
-  step(len: number, hitS: number, hitD: number, x: number, z: number, skiing: boolean, el: number, dt: number): Verdict {
+  step(len: number, hitS: number, hitD: number, x: number, z: number, riding: boolean, el: number, dt: number): Verdict {
     if (!this.started) {
       this.started = true;
       // more than any head start is worth: a skier needs well over a second for each 5 m from a standstill
       if (hitS > FALSE_M) this.penalty = FALSE_PENALTY_S + (hitS - FALSE_M) * FALSE_S_PER_M;
     }
-    if (!skiing || Math.hypot(x - this.lastX, z - this.lastZ) > JUMP_M || el > MAX_S) return "out";
+    if (!riding || Math.hypot(x - this.lastX, z - this.lastZ) > JUMP_M || el > MAX_S) return "out";
     this.lastX = x;
     this.lastZ = z;
-    this.off = hitD > OFF_M ? this.off + dt : 0;
-    if (this.off > OFF_S) return "out";
+    this.off = hitD > this.offM ? this.off + dt : 0;
+    if (this.off > this.offS) return "out";
     if (hitS > this.s) this.s = hitS;
-    return this.s >= len - FINISH_R && hitD < OFF_M ? "finish" : "on";
+    return this.s >= len - FINISH_R && hitD < this.offM ? "finish" : "on";
   }
 }

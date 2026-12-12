@@ -1,6 +1,6 @@
 /**
  * What the phone's cabin shop shows, as plain data: one card per cabin with its state, how far it is and what a
- * tap would do. No DOM or three.js here: tests/cabins-unit.mjs runs it in Node.
+ * tap would do. No DOM or three.js here: tests/cabinsphone-unit.mjs runs it in Node.
  */
 import type { SimState } from "../sim/types";
 import { BUY_PRICE, CABINS, cabinDef, cabinOf, hasKey, owns, RENT_NIGHTS, RENT_PRICE, rentLeftText, rents } from "./catalogue";

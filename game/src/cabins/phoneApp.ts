@@ -41,6 +41,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export function cabinsPhoneApp(host: CabinsAppHost) {
   /** the Buy button waiting for its second tap */
   let sure: string | null = null;
+  /** what the body shows now, so a refresh with nothing new draws nothing */
+  let shown = "";
   return {
     name: "Cabins",
     sub: "rent · buy · keys",
@@ -52,7 +54,7 @@ export function cabinsPhoneApp(host: CabinsAppHost) {
       sure = null;
       return true;
     },
-    render(body: HTMLElement): void {
+    render(body: HTMLElement, full = true): void {
       if (!cssDone) {
         cssDone = true;
         const st = document.createElement("style");
@@ -61,6 +63,10 @@ export function cabinsPhoneApp(host: CabinsAppHost) {
       }
       const draw = () => {
         const cards = host.cards();
+        const sig = `${sure}|${Math.floor(host.money())}|${JSON.stringify(cards)}`;
+        if (!full && sig === shown) return;
+        shown = sig;
+        full = true;
         body.innerHTML =
           `<div class="cb-top"><span>Your wallet</span><b>€${Math.floor(host.money())}</b></div>` +
           (cards.length
@@ -101,7 +107,7 @@ export function cabinsPhoneApp(host: CabinsAppHost) {
           };
         });
       };
-      sure = null;
+      if (full) sure = null;
       draw();
     },
   };

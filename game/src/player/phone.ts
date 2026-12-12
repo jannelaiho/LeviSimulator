@@ -166,7 +166,15 @@ export class Phone {
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
   /** the cabin shop: a feature fills it in; render() draws into the body and is called again after each buy */
-  cabinsApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void; back: () => boolean } | null = null;
+  cabinsApp: {
+    name: string;
+    sub: string;
+    color: string;
+    title: string;
+    foot: string;
+    render: (body: HTMLElement, full: boolean) => void;
+    back: () => boolean;
+  } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   private chatLog: { sys: boolean; text: string }[] = [];
@@ -481,8 +489,12 @@ export class Phone {
         if (this.cabinsApp) {
           const app = this.cabinsApp;
           if (full) {
-            app.render(this.frame(app.title, app.foot));
+            app.render(this.frame(app.title, app.foot), true);
             this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+          } else {
+            // the app redraws only when what it shows changed, so a key held on a button keeps its focus
+            const b = this.scr.querySelector<HTMLElement>(".ph-body");
+            if (b) app.render(b, false);
           }
         }
         break;

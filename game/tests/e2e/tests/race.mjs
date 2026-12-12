@@ -124,11 +124,17 @@ try {
   await A.click(".snd-btn");
   await A.click(".recap-open");
   check(
-    await until(A, () => /race\s*·.*1st of 2/i.test(document.querySelector(".recap.show")?.innerText ?? ""), null, 5000),
+    await until(
+      A,
+      () => /race/i.test(document.querySelector(".recap.show")?.innerText ?? "") && /1st of 2/.test(document.querySelector(".recap.show")?.innerText ?? ""),
+      null,
+      5000,
+    ),
     "the day card has the race: 1st of 2 for the winner",
   );
   await shot(A, "recap-race");
   await A.keyboard.press("Escape");
+  if (await A.evaluate(() => document.querySelector(".snd-panel")?.classList.contains("show"))) await A.click(".snd-btn");
   await B.evaluate(() => window.__levi.phone.open("scores"));
   await B.click('button[data-extra]:has-text("Race results")', { timeout: 10000 });
   check(

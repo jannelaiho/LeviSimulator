@@ -1,0 +1,59 @@
+// Node unit checks for the Yeti's behaviour (src/yeti/rules.ts): it is curious, waves at a calm player, leaves, and
+// bolts when walked at or when the player runs.
+import { build } from "esbuild";
+
+const out = await build({ entryPoints: ["src/yeti/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });
+const R = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+
+let fail = 0;
+const ok = (c, m) => {
+  if (!c) {
+    fail++;
+    console.log("FAIL", m);
+  }
+};
+const mk = (x, z) => ({ state: "wander", st: 0, x, z, yaw: 0, tx: x, tz: z - 40, v: 0, calm: 0 });
+const run = (b, px, pz, ps, secs) => {
+  const ev = [];
+  for (let t = 0; t < secs; t += 0.1) {
+    const e = R.stepYeti(b, 0.1, px, pz, ps, () => 0.5);
+    if (e) ev.push(e);
+  }
+  return ev;
+};
+
+let b = mk(0, -30);
+let ev = run(b, 0, 0, 0, 40);
+ok(ev[0] === "notice", "notices a player 30 m away: " + ev);
+ok(ev.includes("wave"), "waves at a player standing still: " + ev);
+ok(ev.includes("leave") && b.state === "leave", "then leaves: " + ev);
+ok(!ev.includes("bolt"), "a calm player never makes it bolt");
+const d0 = Math.hypot(b.x, b.z);
+run(b, 0, 0, 0, 20);
+ok(Math.hypot(b.x, b.z) > d0 + 20, "it walks away after leaving");
+
+b = mk(0, -30);
+ev = run(b, 0, 0, 0, 3);
+ev = ev.concat(run(b, 0, -27, 5, 3));
+ok(ev.includes("bolt") || b.state === "bolt", "bolts when walked at (<6 m)");
+
+b = mk(0, -30);
+b.z = -20;
+run(b, 0, 0, 0, 0.5);
+ev = run(b, 0, 0, 8, 1);
+ok(ev.includes("bolt"), "bolts when the player runs");
+
+b = mk(0, -200);
+ev = run(b, 0, 0, 0, 5);
+ok(b.state === "wander" && !ev.length, "ignores a player 200 m away");
+
+// following a leaving yeti to its goal sends it on instead of circling
+b = mk(0, -30);
+b.state = "leave";
+b.tx = 5;
+b.tz = -30;
+run(b, 0, -29, 1, 5);
+ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
+
+if (fail) process.exit(1);
+console.log("yeti-unit: ok");

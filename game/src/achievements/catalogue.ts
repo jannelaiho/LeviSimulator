@@ -770,6 +770,17 @@ const DEFS: AchDef[] = [
   },
   { id: "deer_punch", group: "Secrets", name: "Bad Idea, Well Executed", desc: "Punch a reindeer.", m: "deer_punch", n: [1], pts: [15], rw: [M], hidden: true },
   {
+    id: "yeti_photo",
+    group: "Secrets",
+    name: "Blurry but Real",
+    desc: "Photograph the Yeti. It is not a myth. Probably.",
+    m: "t:yeti",
+    n: [1],
+    pts: [25],
+    rw: [H],
+    hidden: true,
+  },
+  {
     id: "ski_bus",
     group: "Secrets",
     name: "Technically on the Bus",

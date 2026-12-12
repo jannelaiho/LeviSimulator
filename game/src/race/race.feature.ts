@@ -59,7 +59,7 @@ const CSS = `
 export default defineFeature(
   "race",
   RACES_ENABLED && {
-    after: ["net", "social", "quests"],
+    after: ["net", "social", "quests", "events"],
     mount(ctx) {
       const net = ctx.get("net");
       const social = ctx.get("social");

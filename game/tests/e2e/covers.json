@@ -126,7 +126,7 @@
     },
     "knock": {
       "script": "knock.mjs",
-      "covers": ["game/src/props/", "game/src/snowman/", "game/src/player/actions.ts", "game/src/world/mesh.ts"]
+      "covers": ["game/src/props/", "game/src/snowman/", "game/src/snowfort/", "game/src/player/actions.ts", "game/src/world/mesh.ts"]
     },
     "jump": {
       "script": "jump.mjs",

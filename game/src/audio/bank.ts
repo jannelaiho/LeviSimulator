@@ -8,6 +8,8 @@
  * Memory: ~45 buffers, pitched ones at 32 kHz / 22 kHz, about 4 MB in total.
  */
 
+import { rng } from "../seeded";
+
 export type DrumId =
   | "kick"
   | "kickBig"
@@ -81,16 +83,6 @@ interface Def {
 
 const TAU = Math.PI * 2;
 const mtof = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
-
-function rng(seed: number): () => number {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), s | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const TBL = 2048;
 const tables = new Map<string, Float32Array>();

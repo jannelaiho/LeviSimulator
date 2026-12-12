@@ -8,7 +8,6 @@
  * DriveState.heat = how often the poliisi pull you over). While a pursuit is on, a poliisi car follows
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
-import { phoneRoute } from "../ui/hints";
 import { aboveVehicle } from "./climb";
 import { driveOf, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
@@ -1842,7 +1841,7 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   p.y = w.heightAt(at[0], at[1]);
   toast(
     s,
-    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : ` No skis? ${phoneRoute("SkiBuddy")} brings them.`}`,
+    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : ` No skis? Phone → SkiBuddy brings them.`}`,
     "good",
   );
 }

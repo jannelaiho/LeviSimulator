@@ -406,7 +406,7 @@ export class ReindeerRide {
       label: (s) => (this.ride && s.player.mode === "walk" ? "" : null),
       run: () => false,
     });
-    // Q while riding: pat it (and never "skis on" in the saddle)
+    // Q while riding: pat it (skis on / butt-slide on C are blocked in the saddle below)
     registerAction({
       id: "ride:pat",
       key: "Q",

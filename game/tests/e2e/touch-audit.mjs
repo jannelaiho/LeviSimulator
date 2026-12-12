@@ -152,7 +152,7 @@ for (const [W, H] of sizes) {
       });
       await sleep(500);
     };
-    let footAt = await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
+    const footAt = await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
     await step("walk", async () => {
       await save(page, W, "walk");
       await wheelProbe(page, W, "walk");

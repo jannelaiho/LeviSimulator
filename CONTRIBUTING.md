@@ -86,7 +86,8 @@ secret: a classic token with the `project` scope, and while the repository is pr
    in fresh worktrees; this requires network access.
 6. A code change after the passing run invalidates T1. For a blocking review fix, run
    `npm run test:fix -- REVIEWED_SHA`: T0 runs again and only E2E tests mapped to the fix delta run, without
-   the smoke set. A rebase-only change keeps the existing result.
+   the smoke set. When the newest test:pr record is for REVIEWED_SHA's patch, the fix run posts its own record
+   for the new head; otherwise run the full `npm run test:pr`. A rebase-only change keeps the existing result.
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use
    `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`

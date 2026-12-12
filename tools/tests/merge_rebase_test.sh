@@ -122,7 +122,7 @@ run_tested() {
   printf '%s' "$status"
 }
 patch_of() {
-  git -C "$tmp/worktree" diff --binary "$(git -C "$tmp/worktree" merge-base "$main" "$1")" "$1" | git patch-id --stable | cut -d' ' -f1
+  git -C "$tmp/worktree" diff --binary "$(git -C "$tmp/worktree" merge-base "$main" "$1")" "$1" | git patch-id --verbatim | cut -d' ' -f1
 }
 unknown=0123456789abcdef0123456789abcdef01234567
 status=$(run_tested --tested-sha "$TEST_HEAD")

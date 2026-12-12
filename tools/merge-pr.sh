@@ -162,14 +162,14 @@ NL='
 '
 head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
-  git -C "$worktree" patch-id --stable | cut -d' ' -f1)
-# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the stable patch
-# ids match, or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
+  git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
+# same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch
+# ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count.
 same_patch() {
   old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
-  old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
     return 1

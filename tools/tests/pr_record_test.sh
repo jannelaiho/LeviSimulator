@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# tools/pr.sh with its stages stubbed: when it posts, skips or withholds the test:pr record, and what it prints.
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/repo/tools" "$tmp/repo/game/tests/e2e"
+repo=$tmp/repo
+git -C "$repo" init -q -b main
+git -C "$repo" config user.name Tester
+git -C "$repo" config user.email test@example.invalid
+cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$repo/tools/"
+printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
+printf '#!/bin/sh\necho "check $*" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
+cat >"$repo/tools/run-e2e.sh" <<'EOF'
+#!/bin/sh
+echo "e2e $*" >>"$STAGES"
+echo "lots of browser output"
+if [ "${E2E_RC:-0}" = 0 ]; then echo "SUITE OK: tests: 2 passed, 0 failed, 0 skipped${FLAKY:+; flaky: $FLAKY}"
+else echo "SUITE FAILED: tests: 1 passed, 1 failed, 0 skipped; failed checks: lift-ride; crashed: none; no verdict: none"; fi
+exit "${E2E_RC:-0}"
+EOF
+printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
+printf 'one\n' >"$repo/game/a.ts"
+chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
+git -C "$repo" add . && git -C "$repo" commit -q -m initial
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+git -C "$repo" checkout -q -b feature
+printf 'two\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am feature
+
+cat >"$tmp/bin/gh" <<'MOCK'
+#!/bin/sh
+case "$*" in
+  'api repos/{owner}/{repo}') echo '{"full_name":"up/project","owner":{"login":"up"}}' ;;
+  'api repos/up/project/pulls?head=up:feature&state=open --jq .[0].number // empty') echo 5 ;;
+  'api --paginate --slurp repos/up/project/issues/5/comments?per_page=100')
+    jq -n --rawfile body "$POSTED" '[[{body:$body,author_association:"OWNER",html_url:"https://example.invalid/c/1"}]]' ;;
+  'api repos/up/project/issues/5/comments -f body='*' --jq .html_url')
+    body=${*#api repos/up/project/issues/5/comments -f body=}
+    printf '%s' "${body% --jq .html_url}" >"$POSTED"
+    echo posted >>"$STAGES"
+    echo https://example.invalid/c/1 ;;
+  *) echo "unexpected gh command: $*" >&2; exit 1 ;;
+esac
+MOCK
+chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages"
+: >"$POSTED"
+
+run() {
+  local expected=$1 message=$2 status=0
+  shift 2
+  : >"$STAGES"
+  (cd "$repo/game" && sh ../tools/pr.sh "$@") >"$tmp/out" 2>&1 || status=$?
+  if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/out"; then
+    cat "$tmp/out" >&2
+    printf 'FAIL pr.sh %s: expected %s with "%s", got %s\n' "$*" "$expected" "$message" "$status" >&2
+    exit 1
+  fi
+}
+posted() { grep -qx posted "$STAGES"; }
+
+CHECK_RC=1 run 1 'test:pr: T0 FAILED'
+! posted && { grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }; }
+E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
+! posted && grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
+[ ! -s "$POSTED" ]
+
+run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --log "$tmp/full.log"
+posted
+grep -Fq 'record: posted https://example.invalid/c/1' "$tmp/out"
+grep -Fq "full log: $tmp/full.log" "$tmp/out"
+! grep -q 'lots of browser output' "$tmp/out"
+grep -q 'lots of browser output' "$tmp/full.log"
+grep -Fq 'test:pr: PASSED' "$tmp/full.log"
+grep -Fxq -- "- Tested: \`$(git -C "$repo" rev-parse HEAD)\`" "$POSTED"
+
+run 0 'PASSED earlier on this patch with the same selection (https://example.invalid/c/1); skipped'
+! grep -q '^e2e' "$STAGES"
+SELECTION='smoke|lift' run 0 'test:pr: PASSED (T0 full, E2E: smoke|lift)'
+posted
+run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --force
+posted
+run 0 'record: not posted (--no-record)' --no-record --force
+! posted
+
+# A blocking-review fix: test:fix posts on top of the full run's record, and only then.
+reviewed=$(git -C "$repo" rev-parse HEAD)
+printf 'three\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix
+FLAKY=lift-ride SELECTION=lift run 0 'test:pr: PASSED' --fix "$reviewed"
+posted
+grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
+grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
+! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out"
+SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
+! posted
+
+touch "$repo/stray.txt"
+run 0 'record: not posted: the work tree has uncommitted or untracked files' --force
+! posted
+rm "$repo/stray.txt"
+run 2 'is inside the work tree and not ignored' --log inside.log
+[ ! -e "$repo/game/inside.log" ]
+
+printf '%s\n' 'PASS test:pr posts its record only after a clean passing run, skips a recorded patch, chains test:fix and summarises with --log'

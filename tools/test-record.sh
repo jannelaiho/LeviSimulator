@@ -8,12 +8,15 @@ Read or post the record that `npm run test:pr` passed, on the branch's open pull
 Usage:
   tools/test-record.sh patch
   tools/test-record.sh find SELECTION
+  tools/test-record.sh selection-of SHA
   tools/test-record.sh post SHA SELECTION T0 [RETRIED] --confirm
 
-patch prints the stable patch id of HEAD against its merge base with origin/main, and fails when the work tree
+patch prints the verbatim patch id (whitespace counts) of HEAD against its merge base with origin/main, and fails when the work tree
 has uncommitted or untracked files, since a run there tests something no commit holds.
 find prints the link to a record on the pull request for HEAD's patch and the same E2E selection; it exits 1 when
 there is none.
+selection-of prints the selection of the newest record when that record is for SHA's patch, and exits 1 otherwise:
+a test:fix run on top of it may then post its own record.
 post comments the record for SHA, which must still be HEAD with a clean work tree. The merge gate
 (tools/merge-ready-pr.sh) reads the newest record and merges only when its commit or its patch is the head's.
 EOF
@@ -30,7 +33,7 @@ root=$(git rev-parse --show-toplevel)
 patch_of() {
   [ -z "$(git -C "$root" status --porcelain)" ] || fail "the work tree has uncommitted or untracked files"
   base=$(git -C "$root" merge-base origin/main "$1") || fail "no merge base with origin/main"
-  id=$(git -C "$root" diff --binary "$base" "$1" | git -C "$root" patch-id --stable | cut -d' ' -f1)
+  id=$(git -C "$root" diff --binary "$base" "$1" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)
   [ -n "$id" ] || fail "the branch has no change against origin/main"
   printf '%s\n' "$id"
 }
@@ -55,13 +58,29 @@ case "${1:-}" in
     [ "$#" = 2 ] || { usage >&2; exit 2; }
     id=$(patch_of HEAD)
     find_pr
+    # Only the newest record counts, as at the merge gate: an older one for this patch is stale once another followed.
     url=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" |
       jq -r --arg m "$marker" --arg p "- Patch: \`$id\`" --arg s "- Selection: \`$2\`" \
         '[.[][] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-          | select((.body // "") | startswith($m) and (split("\n") | map(rtrimstr("\r")) | index($p) != null and index($s) != null))
-          | .html_url][-1] // ""')
+          | select((.body // "") | startswith($m))][-1] // {}
+          | select((.body // "") | split("\n") | map(rtrimstr("\r")) | index($p) != null and index($s) != null)
+          | .html_url')
     [ -n "$url" ] || exit 1
     printf '%s\n' "$url"
+    ;;
+  selection-of)
+    [ "$#" = 2 ] || { usage >&2; exit 2; }
+    git -C "$root" cat-file -e "$2^{commit}" 2>/dev/null || fail "unknown commit $2"
+    id=$(patch_of "$2")
+    find_pr
+    selection=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" |
+      jq -r --arg m "$marker" --arg p "- Patch: \`$id\`" \
+        '[.[][] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+          | select((.body // "") | startswith($m))][-1] // {}
+          | (.body // "") | split("\n") | map(rtrimstr("\r"))
+          | select(index($p) != null) | .[] | select(startswith("- Selection: `")) | ltrimstr("- Selection: `") | rtrimstr("`")')
+    [ -n "$selection" ] || exit 1
+    printf '%s\n' "$selection"
     ;;
   post)
     [ "$#" -ge 5 ] && [ "$#" -le 6 ] || { usage >&2; exit 2; }

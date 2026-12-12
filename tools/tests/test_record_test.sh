@@ -46,7 +46,7 @@ fails() {
 
 patch=$(rec patch)
 [[ $patch =~ ^[0-9a-f]{40}$ ]]
-[ "$patch" = "$(git -C "$repo" diff --binary main HEAD | git patch-id --stable | cut -d' ' -f1)" ]
+[ "$patch" = "$(git -C "$repo" diff --binary main HEAD | git patch-id --verbatim | cut -d' ' -f1)" ]
 [ "$(rec find smoke || echo none)" = none ]
 
 fails 'requires --confirm' post "$head" smoke 'T0 full' '' --nope
@@ -75,6 +75,19 @@ printf 'four\n' >>"$repo/a.txt" && git -C "$repo" commit -q -am more
 
 rec post "$(git -C "$repo" rev-parse HEAD)" NONE 'T0 no-game' 'drive-lift' --confirm >/dev/null
 grep -Fxq -- '- Passed on retry: drive-lift' "$POSTED"
+more=$(git -C "$repo" rev-parse HEAD)
+[ "$(rec find NONE)" = https://example.invalid/c/1 ]
+[ "$(rec selection-of "$more")" = NONE ]
+# Only the newest record counts: going back to an earlier patch whose record was superseded does not skip.
+git -C "$repo" reset -q --hard HEAD~1
+[ "$(rec find 'smoke|lift' || echo none)" = none ]
+[ "$(rec selection-of HEAD || echo none)" = none ]
+git -C "$repo" reset -q --hard "$more"
+# Whitespace can change what code does, so it changes the patch id.
+sed -i.bak 's/four/fo ur/' "$repo/a.txt" && rm "$repo/a.txt.bak"
+git -C "$repo" commit -q -am spacing
+[ "$(rec find NONE || echo none)" = none ]
+[ "$(rec selection-of "$more")" = NONE ]
 
 echo dirty >>"$repo/a.txt"
 fails 'uncommitted or untracked' patch
@@ -86,4 +99,4 @@ NO_PR=1 fails 'has no open pull request' find smoke
 git -C "$repo" checkout -q --detach
 fails 'HEAD is detached' find smoke
 
-printf '%s\n' 'PASS test-record keys the test:pr record by stable patch id and selection, survives a clean rebase and refuses dirty trees'
+printf '%s\n' 'PASS test-record keys the test:pr record by stable patch id and selection, counts only the newest, survives a clean rebase, sees whitespace and refuses dirty trees'

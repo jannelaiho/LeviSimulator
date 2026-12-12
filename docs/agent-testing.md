@@ -48,7 +48,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   have the delta reviewed; the full `test:pr` still runs once after that. Only when `test:pr` already ran on an
   earlier head, run
   `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
-  repeating smoke. The reviewer checks only the delta and its interaction
+  repeating smoke, and posts a record for the new head when the newest record is for the reviewed commit's patch. The reviewer checks only the delta and its interaction
   with the earlier review.
 - **The pull request gates run in order:** independent review first, then local T0/T1 on the reviewed head. Once
   both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
@@ -59,7 +59,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
   as flaky with its first run's output (`<test>.try1.log`); it is not proven again. `test:pr` then
-  ends with `PASSED ON RETRY` and still posts its record, with a "Passed on retry: <test> (<check>; issue #N)"
+  prints a "passed on retry" line, ends with `PASSED` and still posts its record, with a "Passed on retry: <test> (<check>; issue #N)"
   line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). Run a test
   three times only when it failed alone.
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its

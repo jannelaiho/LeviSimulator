@@ -34,7 +34,7 @@ Merge only when all of these hold:
    ```
 
 3. **Evidence:** the pull request has a test:pr record comment (posted by a passing `npm run test:pr`, started after the review was clean) for the head's patch. After the full run, a blocking-review
-   fix uses `npm run test:fix -- <reviewed-commit>`, which reruns T0 and does not repeat smoke.
+   fix uses `npm run test:fix -- <reviewed-commit>`, which reruns T0, does not repeat smoke, and posts a record for the new head on top of the full run's.
 4. **The tree is clean:** `git status --short` prints nothing, and the branch is pushed.
 
 A branch that fails any of these goes back to its author with the reason.

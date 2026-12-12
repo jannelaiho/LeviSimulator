@@ -20,7 +20,8 @@ A change with no file under game/ runs only formatting, lint and the tools tests
 On a clean, committed head whose branch has an open pull request, a passing run comments a test:pr record there
 (the commit, its stable patch id and the E2E selection): the merge gate needs it. When the pull request already
 has a record for the same patch and selection, the run is skipped, so a rebase that leaves the patch alone needs
-no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run is never recorded.
+no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run posts a record only when the
+newest record is for REVIEWED_SHA's patch, since it tests only the delta on top of that run; it never skips.
 --log FILE sends the full output to FILE and prints only the stages and the closing summary.
 EOF
 }
@@ -81,6 +82,9 @@ done
 exec 3>&1
 if [ -n "$log" ]; then
   : >"$log"
+  # A log inside the work tree would leave it unclean, so the run could pass with no record.
+  [ -z "$(git status --porcelain -- "$log" 2>/dev/null)" ] ||
+    { printf 'test:pr: --log %s is inside the work tree and not ignored; put the log outside the repository\n' "$log" >&2; rm -f "$log"; exit 2; }
   exec >>"$log" 2>&1
 fi
 say() {
@@ -92,13 +96,17 @@ root=$(git rev-parse --show-toplevel)
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
   base=$reviewed_sha
-  record=false
 else
   base=origin/main
 fi
 tested_sha=$(git -C "$root" rev-parse HEAD)
 record_note='not posted (--no-record)'
-[ "$fix" = false ] || record_note='not posted (a --fix run)'
+fixed_selection=
+if [ "$record" = true ] && [ "$fix" = true ] &&
+  ! fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>/dev/null); then
+  record=false
+  record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
+fi
 if [ "$record" = true ] && ! record_note=$(sh "$root/tools/test-record.sh" patch 2>&1 >/dev/null); then
   record=false
   record_note="not posted: ${record_note#test-record: }"
@@ -116,7 +124,7 @@ fi
 recorded_selection=${selection:-none}
 [ "$selection" != FULL ] || recorded_selection=$full_selection
 
-if [ "$record" = true ] && [ "$force" = false ] &&
+if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ] &&
   url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>/dev/null); then
   say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
   exit 0
@@ -230,10 +238,12 @@ if [ "$e2e_ok" = false ]; then
 fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).
-  printf 'test:pr: PASSED ON RETRY: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
+  printf 'test:pr: passed on retry: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
   printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"\n' "$retried"
 fi
 if [ "$record" = true ]; then
+  # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
+  [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
   if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>&1); then
     record_note="posted $url"
   else

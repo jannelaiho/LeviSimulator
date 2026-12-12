@@ -61,6 +61,24 @@ export class ScoreStore {
     return c;
   }
 
+  /** the character's personal bests, or undefined when it has none (they travel with codes and backups) */
+  peekPb(char: string): Record<string, Pb> | undefined {
+    const pb = this.d.chars[char]?.pb;
+    return pb && Object.keys(pb).length ? pb : undefined;
+  }
+
+  /** a restored character's personal bests, replacing this one's; malformed entries are dropped */
+  adoptPb(char: string, v: unknown): void {
+    const pb: Record<string, Pb> = {};
+    if (v && typeof v === "object" && !Array.isArray(v))
+      for (const [b, e] of Object.entries(v as Record<string, unknown>)) {
+        const o = e as Partial<Pb> | null;
+        if (o && typeof o.v === "number" && Number.isFinite(o.v) && typeof o.d === "string" && typeof o.t === "number") pb[b] = { v: o.v, d: o.d, t: o.t };
+      }
+    this.of(char).pb = pb;
+    this.flush(true);
+  }
+
   keepOnly(ids: readonly string[]): void {
     for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
   }

@@ -7,6 +7,7 @@
  *   GET /api/health             "ok"
  *   /api/feed…                  (feed) Frostagram feed -> Durable Object `Feed` (one global instance, worker/feed.ts)
  *   /api/scores…                (scores) leaderboards -> Durable Object `Scores` (one global instance, worker/scores.ts)
+ *   /api/save                   character backups under recovery codes -> Durable Object `Saves` (one global instance, worker/saves.ts)
  *   GET /stats, /api/stats      (stats) private owner dashboard (worker/stats.ts); 404 unless the STATS_KEY secret is set
  *   GET /cam/<id>               the game page opened on one webcam, with a link preview for chat apps (worker/camLink.ts)
  */
@@ -15,6 +16,7 @@ import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 export { Room } from "./room";
 export { Feed } from "./feed";
 export { Scores } from "./scores";
+export { Saves } from "./saves";
 import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
 import { camLink } from "./camLink";
 
@@ -70,6 +72,27 @@ export default {
         : {};
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-max-age": "86400" } });
       const res = await env.SCORES.get(env.SCORES.idFromName("global")).fetch(req);
+      if (!origin) return res;
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+      return out;
+    }
+    if (url.pathname === "/api/save") {
+      // the code travels in a header, so only this site's pages (and a local dev server) may send it here
+      const origin = req.headers.get("Origin");
+      const o = origin && URL.canParse(origin) ? new URL(origin) : null;
+      const okOrigin = !origin || (!!o && (o.host === url.host || o.hostname === "localhost" || o.hostname === "127.0.0.1"));
+      if (!okOrigin) return new Response("Forbidden origin", { status: 403 });
+      const cors: Record<string, string> = origin
+        ? {
+            "access-control-allow-origin": origin,
+            "access-control-allow-headers": "content-type, x-save-key",
+            "access-control-allow-methods": "GET, PUT",
+            vary: "Origin",
+          }
+        : {};
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-max-age": "86400" } });
+      const res = await env.SAVES.get(env.SAVES.idFromName("global")).fetch(req);
       if (!origin) return res;
       const out = new Response(res.body, res);
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);

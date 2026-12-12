@@ -25,6 +25,9 @@ export const ARRIVAL_ENABLED: boolean = true;
 /** Blackout dream: a drink blackout sometimes drops the player into a short playable nightmare (src/sim/dream.ts, src/dream). */
 export const BLACKOUT_DREAM_ENABLED: boolean = true;
 
+/** Back each character up on the server under a short recovery code, and restore it on any device (src/cloudsave). */
+export const CLOUD_SAVE_ENABLED: boolean = false;
+
 /** Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters). */
 export const ENCOUNTERS_ENABLED: boolean = true;
 

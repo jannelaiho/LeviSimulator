@@ -813,6 +813,7 @@ async function main(): Promise<void> {
       });
       phone.achvApp = achv.phoneApp();
       const a = achv;
+      profiles.carry("achv", { read: (id) => a.store.peek(id), write: (id, v) => a.adopt(id, v) });
       void import("./daily")
         .then((d) => {
           daily = new d.Daily({

@@ -60,7 +60,7 @@
     "equip": ["control-hints", "drops", "tabwheel", "shotski", "sweepfix", "roofstairs", "conga", "music", "skirob", "sledhill-kids", "snowball", "sit"],
     "webcams": ["webcams"],
     "arrival": ["arrival"],
-    "ghost_races": ["ghost"],
+    "ghost_races": ["ghost", "ghost-rivals"],
     "encounters": ["encounters"],
     "blackout_dream": ["dream"],
     "local_legend": ["legend", "legend-arcs", "legend-scenes"],
@@ -237,6 +237,10 @@
     "ghost": {
       "script": "ghost.mjs",
       "covers": ["game/src/ghost/"]
+    },
+    "ghost-rivals": {
+      "script": "ghost-rivals.mjs",
+      "covers": ["game/src/ghost/", "game/src/scores/app.ts", "game/worker/scores.ts"]
     },
     "arrival": {
       "script": "arrival.mjs",

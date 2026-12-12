@@ -36,7 +36,7 @@ import {
 import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
 import { ScoreWatch } from "./watch";
-import { ScoresApp, type PhoneScoresApp } from "./app";
+import { ScoresApp, type PhoneExtra, type PhoneScoresApp } from "./app";
 
 export interface ScoresOptions {
   net: Net;
@@ -95,6 +95,16 @@ export class Scores {
   private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
+  /** one more page on the phone app's home screen, set by a feature (the ghost picker) */
+  extra: PhoneExtra | null = null;
+  /** what the ghost races (src/ghost) need: signed requests to this server and who is playing */
+  readonly link = {
+    call: <T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}) => this.api<T>(method, path, body, q),
+    online: () => this.o.net.client.isOnline,
+    char: () => this.o.char(),
+    nick: () => this.o.net.id.nick,
+    uploads: this.uploads,
+  };
   readonly log: string[] = [];
   lastReply: SubmitReply | null = null;
   lastError = "";
@@ -112,6 +122,7 @@ export class Scores {
       summary: (force) => this.summary(force),
       board: (id, p) => this.board(id, p),
       news: (s) => this.news(s),
+      extra: () => this.extra,
     });
     if (location.search.includes("debug")) Object.assign(window, { __leviScores: this });
   }

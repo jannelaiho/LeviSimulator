@@ -75,6 +75,7 @@ cloudsave      low  cloudsave.mjs
 game-menu      low  game-menu.mjs
 arrival        low  arrival.mjs
 ghost          low  ghost.mjs
+ghost-rivals   low  ghost-rivals.mjs
 recap          low  recap.mjs
 tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs

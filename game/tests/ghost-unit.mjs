@@ -2,7 +2,11 @@
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/ghost/model.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  stdin: {
+    contents: `export * from "./src/ghost/model.ts"; export * from "./src/ghost/proto.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -79,6 +83,27 @@ const back = m.parseBook(m.stringifyBook({ p1: best }));
 check(back.p1 && back.p1.time === 50 && back.p1.d.length === best.d.length, "a saved run reads back");
 check(Object.keys(m.parseBook("not json")).length === 0 && Object.keys(m.parseBook(null)).length === 0, "bad or missing saves give nothing");
 check(Object.keys(m.parseBook(JSON.stringify({ a: { t: 5, d: [1, 2, 3] }, b: { t: "x", d: [] } }))).length === 0, "a malformed run is skipped");
+
+// the wire format: small, lossless to the packed precision, and the server's plausibility check
+const sam = (t, speed) => {
+  const r = new m.Recorder();
+  r.start();
+  for (let k = 0; k < t; k += 0.05) r.push(k, k * speed + 0.04, 3 * Math.sin(k), 3.3 * Math.sin(k), k * speed, k % 3 === 0 ? 1 : 0, 0.1 * Math.sin(k));
+  return r.finish(t, t * speed, 0, 0, t * speed, 0, 0);
+};
+const run = sam(120, 20);
+const packed = m.packRun(run);
+check(packed.length < run.d.length * 4, `a two minute run packs small (${packed.length} chars for ${run.d.length} numbers)`);
+const un = m.unpackRun(packed, run.time);
+check(un && un.d.length === run.d.length && run.d.every((v, i) => Math.abs(v - un.d[i]) < 0.006), "a packed run unpacks to the same run");
+check(m.plausibleRun(un), "a normal run is plausible");
+check(!m.plausibleRun({ time: 5, d: un.d }) && !m.plausibleRun({ time: 2000, d: un.d }), "a time that does not match the samples is not");
+const jump = { time: run.time, d: [...un.d] };
+jump.d[m.STRIDE * 40] += 500;
+check(!m.plausibleRun(jump), "a teleport inside a run is not");
+check(!m.plausibleRun(sam(4, 20)), "a run under the minimum time is not");
+check(m.unpackRun("1,2,3", 20) === null && m.unpackRun(12, 20) === null && m.unpackRun(packed.replace(/,/, ",;"), 20) === null, "malformed text is refused");
+check(m.unpackRun("x".repeat(m.GHOST_MAX_CHARS + 1), 20) === null, "an oversized run is refused");
 
 console.log(failures ? "SOME FAILED" : "ALL OK");
 process.exit(failures ? 1 : 0);

@@ -18,12 +18,32 @@
  *   GET  /api/scores/summary?c=       leaders + my ranks on every board             -> SummaryReply
  *   POST /api/scores/debug/fill?b=&n= only with the SCORES_DEBUG=1 var (wrangler dev --var SCORES_DEBUG:1);
  *                                     with it, ?now=<ms> also overrides the clock (period tests)
+ *   Ghost runs (src/ghost): table ghosts(piste, who, nick, time, run, ts), each player's fastest packed run per piste,
+ *   the GHOST_KEEP fastest per piste kept, rows untouched for 90 days dropped.
+ *   POST /api/scores/ghost?c=       { p, t, r, nick }  one run, validated as a plausible run (src/ghost/proto.ts)
+ *   GET  /api/scores/ghost/index    every piste holding ghosts: fastest nick and time
+ *   GET  /api/scores/ghost?p=&c=    one piste's table (no run data)
+ *   GET  /api/scores/ghost/run?p=&id=   one run, by the opaque id the table gave
  * Anti-abuse: unknown boards and values outside a board's min / max are rejected, nicknames go through
  * cleanNick, POSTs are rate-limited per browser key and per IP (memory only). Scores are still client-reported:
  * this is a hobby game, the limits only keep the tables sane.
  */
 import { DurableObject } from "cloudflare:workers";
 import { cleanRoom } from "../src/net/protocol";
+import {
+  GHOST_ID_RE,
+  GHOST_KEEP,
+  GHOST_PISTE_RE,
+  GHOST_PISTES_MAX,
+  GHOST_SHOW,
+  plausibleRun,
+  unpackRun,
+  type GhostIndex,
+  type GhostList,
+  type GhostPutReply,
+  type GhostRow,
+  type GhostRun,
+} from "../src/ghost/proto";
 import { BOARDS, boardOf, type BoardDef } from "../src/scores/boards";
 import {
   cleanDetail,
@@ -51,6 +71,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
+const GHOST_BODY_MAX = 120_000;
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -83,6 +104,16 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS scores_rank ON scores(board, period, rv, ts)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS scores_who ON scores(who)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS ghosts(
+      piste TEXT NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, time REAL NOT NULL, run TEXT NOT NULL, ts INTEGER NOT NULL,
+      PRIMARY KEY(piste, who)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_rank ON ghosts(piste, time)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_who ON ghosts(who)`);
+  }
+
+  /** the local test worker (`wrangler dev --var FEED_DEBUG:1`, never set in production) lifts the per-address limit: every test player shares one */
+  private get localTest(): boolean {
+    return (this.env as { FEED_DEBUG?: string }).FEED_DEBUG === "1";
   }
 
   private get debug(): boolean {
@@ -105,11 +136,15 @@ export class Scores extends DurableObject<Env> {
       const who = keyOk && SCORE_CHAR_RE.test(char) ? await hashWho(key, char) : "";
       if (path === "/board") return this.board(url.searchParams.get("b"), url.searchParams.get("p"), who, now);
       if (path === "/summary") return this.summary(who, now);
+      if (path === "/ghost/index") return this.ghostIndex();
+      if (path === "/ghost") return this.ghostList(url.searchParams.get("p"), who);
+      if (path === "/ghost/run") return this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
       return err(404, "Not found");
     }
     if (req.method !== "POST") return err(405, "Method not allowed");
     if (!keyOk) return err(400, "Missing score key");
     if (path === "/debug/fill") return this.debugFill(url.searchParams.get("b"), Number(url.searchParams.get("n")) || 0, now);
+    if (path === "/ghost") return this.ghostPut(req, key, char, now);
     if (path !== "/") return err(404, "Not found");
     return this.submit(req, key, now);
   }
@@ -148,6 +183,7 @@ export class Scores extends DurableObject<Env> {
     const nick = cleanNick(body.nick) || "Tourist";
     const P = periodsAt(now);
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
+    this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
 
     const res: SubmitResult[] = [];
     const pushes: { board: string; value: number; period: Period }[] = [];
@@ -230,6 +266,7 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM scores WHERE period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
     this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
+    this.sql.exec(`DELETE FROM ghosts WHERE ts < ?`, now - 90 * DAY);
   }
 
   private push(board: string, nick: string, value: number, period: Period, now: number): void {
@@ -297,6 +334,91 @@ export class Scores extends DurableObject<Env> {
       }
     }
     return json({ left: { d: P.dLeft, w: P.wLeft }, boards } satisfies SummaryReply);
+  }
+
+  private async ghostPut(req: Request, key: string, char: string, now: number): Promise<Response> {
+    const wall = Date.now();
+    // one run is a few kilobytes and a player only improves a few times a session; the test worker lifts the address limit
+    if (!this.take(this.keyRate, `g${key}`, 4, 20_000, wall)) return err(429, "Easy now. The ghost keeper is still writing the last one down.");
+    if (!this.localTest && !this.take(this.ipRate, `g${req.headers.get("cf-connecting-ip") ?? "local"}`, 12, 5000, wall))
+      return err(429, "Lots of ghosts from your network. Try again in a bit.");
+    if (!SCORE_CHAR_RE.test(char)) return err(400, "Bad character id");
+    if (Number(req.headers.get("content-length") ?? 0) > GHOST_BODY_MAX) return err(413, "Too much.");
+    let body: Record<string, unknown>;
+    try {
+      const text = await req.text();
+      if (text.length > GHOST_BODY_MAX) return err(413, "Too much.");
+      body = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return err(400, "Bad request");
+    }
+    const piste = body && typeof body.p === "string" ? body.p : "";
+    const time = body && typeof body.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
+    const run = unpackRun(body?.r, time);
+    if (!GHOST_PISTE_RE.test(piste)) return err(400, "No such piste");
+    if (!run) return err(400, "That run is not readable");
+    if (!plausibleRun(run)) return err(400, "That does not look like a run");
+    const who = await hashWho(key, char);
+    const nick = cleanNick(body.nick) || "Tourist";
+    const have = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
+    if (!have) {
+      const known = this.sql.exec<Row>(`SELECT 1 FROM ghosts WHERE piste = ? LIMIT 1`, piste).toArray().length > 0;
+      if (!known && Number(this.sql.exec<Row>(`SELECT COUNT(DISTINCT piste) AS n FROM ghosts`).one().n) >= GHOST_PISTES_MAX)
+        return err(400, "No room for another piste");
+    }
+    const improved = !have || time < Number(have.time);
+    if (improved) {
+      this.sql.exec(
+        `INSERT INTO ghosts(piste, who, nick, time, run, ts) VALUES(?, ?, ?, ?, ?, ?)
+         ON CONFLICT(piste, who) DO UPDATE SET nick = excluded.nick, time = excluded.time, run = excluded.run, ts = excluded.ts`,
+        piste,
+        who,
+        nick,
+        time,
+        body.r as string,
+        now,
+      );
+      this.sql.exec(
+        `DELETE FROM ghosts WHERE piste = ? AND who IN (SELECT who FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT -1 OFFSET ?)`,
+        piste,
+        piste,
+        GHOST_KEEP,
+      );
+    }
+    const mine = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
+    const rank = mine ? 1 + Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM ghosts WHERE piste = ? AND time < ?`, piste, Number(mine.time)).one().n) : 0;
+    return json({ ok: improved && !!mine, rank } satisfies GhostPutReply);
+  }
+
+  private ghostIndex(): Response {
+    const pistes: GhostIndex["pistes"] = {};
+    const rows = this.sql
+      .exec<Row>(`SELECT piste, nick, MIN(time) AS time, COUNT(*) AS n FROM ghosts GROUP BY piste ORDER BY piste LIMIT ?`, GHOST_PISTES_MAX)
+      .toArray();
+    for (const r of rows) pistes[String(r.piste)] = [String(r.nick), Number(r.time), Number(r.n)];
+    return json({ pistes } satisfies GhostIndex);
+  }
+
+  private ghostList(piste: string | null, who: string): Response {
+    if (!piste || !GHOST_PISTE_RE.test(piste)) return err(400, "No such piste");
+    const all = this.sql.exec<Row>(`SELECT who, nick, time FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT ?`, piste, GHOST_KEEP).toArray();
+    const row = (r: Row, i: number): GhostRow => [i + 1, String(r.nick), Number(r.time), String(r.who), who && r.who === who ? 1 : 0];
+    const rows = all.map(row);
+    // the table shows the fastest few and always the player's own row and the one just ahead of it
+    const mineAt = rows.findIndex((r) => r[4] === 1);
+    const keep = new Set<number>(rows.slice(0, GHOST_SHOW - 2).map((_, i) => i));
+    if (mineAt >= 0) {
+      keep.add(mineAt);
+      if (mineAt > 0) keep.add(mineAt - 1);
+    }
+    return json({ piste, rows: rows.filter((_, i) => keep.has(i)).slice(0, GHOST_SHOW) } satisfies GhostList);
+  }
+
+  private ghostRun(piste: string | null, id: string | null): Response {
+    if (!piste || !GHOST_PISTE_RE.test(piste) || !id || !GHOST_ID_RE.test(id)) return err(400, "No such run");
+    const r = this.sql.exec<Row>(`SELECT nick, time, run FROM ghosts WHERE piste = ? AND who = ?`, piste, id).toArray()[0];
+    if (!r) return err(404, "That run is gone");
+    return json({ piste, id, nick: String(r.nick), time: Number(r.time), run: String(r.run) } satisfies GhostRun);
   }
 
   private debugFill(b: string | null, n: number, now: number): Response {

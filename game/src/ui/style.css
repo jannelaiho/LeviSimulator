@@ -773,7 +773,7 @@ html.touch .ui .toast {
   background: var(--sign);
 }
 
-/* (mobile) short screens (landscape phones, small windows): the fine print joins the flow instead of sitting on the buttons */
+/* (mobile) short screens (landscape phones, small windows): the poster tightens and the fine print drops closer to the edge */
 @media (max-height: 520px) {
   .poster {
     margin-block: 10px;

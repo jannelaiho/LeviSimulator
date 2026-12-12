@@ -310,8 +310,12 @@ export class Profiles {
     }
     const menu = this.box.querySelector<HTMLElement>(".pf-menu");
     // the poster clips its overflow, so flip against its edge as well as the window's
-    const edge = Math.min(innerWidth, this.box.closest(".poster")?.getBoundingClientRect().right ?? innerWidth) - 6;
-    if (menu && menu.getBoundingClientRect().right > edge) menu.classList.add("flip");
+    const frame = this.box.closest(".poster")?.getBoundingClientRect();
+    if (menu && menu.getBoundingClientRect().right > Math.min(innerWidth, frame?.right ?? innerWidth) - 6) {
+      menu.classList.add("flip");
+      // a lone card in a narrow poster has no room either side, so the menu drops below it
+      if (menu.getBoundingClientRect().left < Math.max(0, frame?.left ?? 0) + 6) menu.classList.replace("flip", "below");
+    }
     const f = this.focusNext;
     this.focusNext = "";
     if (f === "card") this.box.querySelector<HTMLElement>(".pf-card.on")?.focus();

@@ -120,6 +120,9 @@ try {
   await shot(B, "standings");
   check((await phase(A)) === "over", "the standings stay up");
 
+  // the vehicle race: leave the standings, sit on snowmobiles at the start of the shortest snowmobile route
+  for (const P of [A, B])
+    check(await P.evaluate(() => /^Leave the race/.test(window.__levi.race.label() ?? "") && window.__levi.race.act()), "leaving the finished race");
   // the result is kept: the settings panel's day card counts the race, and Kunniataulu lists it
   await A.click(".snd-btn");
   await A.click(".recap-open");
@@ -149,9 +152,6 @@ try {
   await shot(B, "race-results");
   await B.evaluate(() => window.__levi.phone.close?.());
 
-  // the vehicle race: leave the standings, sit on snowmobiles at the start of the shortest snowmobile route
-  for (const P of [A, B])
-    check(await P.evaluate(() => /^Leave the race/.test(window.__levi.race.label() ?? "") && window.__levi.race.act()), "leaving the finished race");
   const route = await A.evaluate(() => {
     const c = window.__levi.race.courses.filter((k) => k.kind === "snowmobile").sort((a, b) => a.len - b.len)[0];
     return { id: c.id, len: c.len, x: c.pts[0][0], z: c.pts[0][1] };

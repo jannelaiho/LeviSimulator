@@ -13,7 +13,7 @@ import { driveOf } from "../sim/vehicle";
 import { notify } from "../ui/notif";
 import { wx } from "../weather/runtime";
 import type { SimState } from "../sim";
-import { cablesReach, FIRST, GAP, GIVE_UP, PATIENCE, PUSHES, REACH, STALL_TEMP, pickStalled, thanks, type StallCar } from "./rules";
+import { cablesReach, carClaimed, FIRST, GAP, GIVE_UP, PATIENCE, PUSHES, REACH, STALL_TEMP, pickStalled, thanks, type StallCar } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -21,8 +21,6 @@ declare module "../features/context" {
   }
 }
 
-/** metres a shoved stalled car may move before it counts as taken */
-const MOVED = 3;
 const ASK = ["\"Excuse me! The car won't start. It's minus thirty. Is that normal?\"", '"Hello? Do you have cables? Or strong arms? Anything?"'];
 const JUMP = [
   'The engine coughs, thinks about it, and roars. "Kiitos! You saved our whole holiday."',
@@ -116,15 +114,11 @@ export class FrozenCar {
     return this.v.set(c.x, this.o.height(c.x, c.z) + h, c.z);
   }
 
-  /**
-   * Whether somebody has made the car their own: driven it, taken it away or shoved it off its spot. A car merely
-   * woken into a vehicle by the player's own car driving up for the cables is still the stalled one.
-   */
+  /** Whether somebody has driven the stalled car off, entered it or shoved it away (see carClaimed). */
   private taken(s: SimState, c: StallCar): boolean {
     const d = driveOf(s);
-    if (d.taken.includes(c.id)) return true;
-    for (const v of d.vehicles) if (v.propId === c.id && (v.entered || Math.hypot(v.x - c.x, v.z - c.z) > MOVED)) return true;
-    return false;
+    for (const v of d.vehicles) if (v.propId === c.id) return carClaimed(true, { entered: !!v.entered, movedM: Math.hypot(v.x - c.x, v.z - c.z) });
+    return carClaimed(d.taken.includes(c.id), null);
   }
 
   private release(c: StallCar): void {

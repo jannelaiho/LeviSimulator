@@ -51,3 +51,16 @@ export const cablesReach = (car: { x: number; z: number }, vx: number, vz: numbe
 
 /** What the tourists give: more for the quick jump-start than for a sweaty push. r is 0..1. */
 export const thanks = (jump: boolean, r: number): number => (jump ? 30 : 20) + Math.floor(r * 4) * 5;
+
+/** metres a shoved stalled car may move before it counts as taken */
+export const MOVED = 3;
+
+/**
+ * Whether somebody has made the stalled car theirs. Waking a parked car into a vehicle also lists it as taken, which
+ * the player's own car driving up for the cables does, so the list alone says nothing: a vehicle still standing at
+ * its spot, never entered, is still the stalled car. Listed with no vehicle left means it was driven off or removed.
+ */
+export function carClaimed(listed: boolean, vehicle: { entered: boolean; movedM: number } | null): boolean {
+  if (vehicle) return vehicle.entered || vehicle.movedM > MOVED;
+  return listed;
+}

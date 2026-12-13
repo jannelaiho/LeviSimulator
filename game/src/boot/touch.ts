@@ -8,7 +8,7 @@ import { overlayOpen } from "./overlays";
 /** The on-screen controls on touch devices; null on desktop. */
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
-  const { run, host, controls, wheels, events, interiors, brawl, crime } = g;
+  const { run, host, controls, wheels, events, interiors, brawl } = g;
   // compared only while a game runs: both are null until the games' chunk has loaded
   const mgOn = (k: "ice" | "molkky"): boolean => {
     const m = host.get("minigames");
@@ -28,7 +28,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),
       q: brawl.down || g.run.state.blackout ? "" : promptFor("Q", g.run.state),
       c: !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
-      gun: !!crime.guns.drawn(),
+      gun: !!host.get("crime").guns.drawn(),
       mode: g.run.state.player.mode,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
@@ -55,7 +55,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       radio: radioAvailable(g.run.state),
       fighting: performance.now() / 1000 - brawl.fightAt < 4,
     }),
-    guns: crime.guns,
+    guns: host.get("crime").guns,
     tags: (n) => (g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n)),
     pickTag: (t) => (t.key ? interiors.touchPick(g.run.state, t.key) && preferE("interior") : preferE(t.id)),
     indoors: () => !!g.run.state.interior,

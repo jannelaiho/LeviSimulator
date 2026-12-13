@@ -33,7 +33,6 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
     drive: g.drive,
     interiors: g.interiors,
     events: g.events,
-    crime: g.crime,
     wheels: g.wheels,
     phone: g.phone,
     social: g.social,

@@ -130,7 +130,7 @@ export class FrameLoop {
 
   /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, crime, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
     const { state } = run;
     const { prev } = this;
     run.acc += dt;
@@ -141,7 +141,6 @@ export class FrameLoop {
       prev.z = p.z;
       controls.sample(this.g.phone.moveYaw ?? rig.yaw, input);
       host.tick("steer", this.tickInfo);
-      crime.guns.steer(input);
       host.get("tours").steer(state, input);
       host.get("ride").steer(state, input);
       this.g.phone.steer(input);
@@ -227,7 +226,7 @@ export class FrameLoop {
 
   /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, crime, drive, controls, wheels, phone, social, socialX, choice, rig } = this.g;
+    const { run, avatar, world, host, drive, controls, wheels, phone, social, socialX, choice, rig } = this.g;
     const { state } = run;
     const { pos } = this;
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
@@ -244,7 +243,6 @@ export class FrameLoop {
     avatar.board = onBoard(state);
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
-    crime.update(dt, paused);
     host.frame("player", fi);
     host.frame("beforeDrive", fi);
     drive.update(state, pos, dt, this.clock, paused, avatar.root);

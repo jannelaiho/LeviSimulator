@@ -24,7 +24,6 @@ import { radioAvailable } from "../radio/api";
 import { mountAudioSettings } from "../ui/audioSettings";
 import { onPrefs, prefs } from "../ui/prefs";
 import { InteriorSystem } from "../interiors";
-import { CrimeGlue } from "../player/crime";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
 import { registerBuiltinActions } from "../player/builtinActions";
@@ -176,7 +175,7 @@ export async function bootCore(g: Game): Promise<void> {
 
 /** The title screen, the network, the interiors and the glue between crime, brawls and driving. */
 export function bootSystems(g: Game): void {
-  const { f, world, hud, scene, host, commands, npcs, controls, avatar, brawl, drive, rig, camera, map, simWorld } = g;
+  const { f, world, hud, scene, host, commands, npcs, controls, avatar, brawl, drive, map, simWorld } = g;
   g.run.guideFirst = null;
   const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
   g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
@@ -235,31 +234,6 @@ export function bootSystems(g: Game): void {
   net.interiorFlags = () => interiors.wireFlags();
   host.provide("interiors", interiors);
   brawl.connectNet(net);
-  g.crime = new CrimeGlue({
-    scene,
-    world,
-    npcs,
-    avatar,
-    commands,
-    getState: () => g.run.state,
-    hudRoot: hud.root,
-    hooks: {
-      choice: g.choice,
-      menuOpen: () => g.choice.isOpen,
-      toast: (text, kind = "info") => hud.toast({ text, kind }),
-    },
-  });
-  const crime = g.crime;
-  brawl.hooks = crime;
-  brawl.indoor = interiors.fight;
-  brawl.toast = (text) => hud.toast({ text, kind: "bad" });
-  brawl.gunDrawn = () => !!crime.guns.drawn();
-  brawl.rig = rig;
-  crime.connectNet(net);
-  crime.connectInteriors(interiors);
-  host.provide("crime", crime);
-  crime.guns.attach(rig, camera);
-  crime.guns.keysTaken = () => g.wheels.isOpen;
   drive.connectNet(net, commands);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   host.provide("maps", { big: map });
@@ -419,7 +393,7 @@ function bootPhoneAndSocial(g: Game): void {
   });
   phone.together = (el) => g.social.fillPhone(el);
   host.provide("social", g.social);
-  phone.camBlocked = () => (g.crime.guns.drawn() ? "Put the gun away before filming." : null);
+  phone.camBlocked = () => (host.get("crime").guns.drawn() ? "Put the gun away before filming." : null);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
   g.socialX = installSocialExtras({
     world,

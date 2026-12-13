@@ -19,7 +19,7 @@ export const tickPunchHold = (g: Game, dt: number): void => {
 
 /** Wires the keyboard and mouse to the game: presses, releases and the hold-to-haymaker punch. */
 export const bindInput = (g: Game): void => {
-  const { run, controls, wheels, phone, choice, map, help, host, net, social, quests, events, keys, promptFade, crime, brawl, drive, commands } = g;
+  const { run, controls, wheels, phone, choice, map, help, host, net, social, quests, events, keys, promptFade, brawl, drive, commands } = g;
   controls.onPress = (code, e) => {
     const { state } = run;
     if (!run.playing) return;
@@ -56,7 +56,7 @@ export const bindInput = (g: Game): void => {
     if (code === "KeyC" && !state.interior && !onLadder) {
       if (shift ? buttSlide(state, commands) : keys.press("C", state)) return;
     }
-    if (code === "KeyR" && crime.guns.reloadKey()) return;
+    if (code === "KeyR" && host.get("crime").guns.reloadKey()) return;
     if (code === "KeyR" && host.get("throws").press()) return;
     if (code === "KeyR" && !state.interior && host.get("snowball").press()) return;
     if (state.interior && brawl.indoorOk) {
@@ -76,7 +76,7 @@ export const bindInput = (g: Game): void => {
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker), nothing with a gun drawn
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else if (crime.guns.drawn())
+      else if (host.get("crime").guns.drawn())
         return; // Q fires, hold Q puts the gun away; F stays out of it
       else if (shift) brawl.swing("haymaker");
       else fHold = 0;

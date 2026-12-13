@@ -21,7 +21,11 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only E2E tests mapped to the fix delta, without
   repeating smoke, and posts a record for the new head when the newest record is for the reviewed commit's patch. The reviewer checks only the delta and its interaction
   with the earlier review.
-- **The pull request gates run in order:** independent review first, then local T0/T1 on the reviewed head. Once
+- **T0 also runs on GitHub.** The "T0" check (`.github/workflows/t0.yml`, free runners, `tools/check.sh`, on the head
+  commit itself) runs on every pull request. The independent review starts only once it is green for the head, and
+  `test:pr` prints that T0 was skipped when the newest check already passed for the commit under test (`--force`
+  runs it again; a change to the workflows or `tools/check.sh` never skips). E2E never runs there.
+- **The pull request gates run in order:** green T0 check, independent review, then local T1 on the reviewed head. Once
   both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
   harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When

@@ -42,6 +42,7 @@ case "$*" in
     printf '%s' "${2#body=}" >"$POSTED"
     echo posted >>"$STAGES"
     echo https://example.invalid/c/1 ;;
+  'api repos/{owner}/{repo}/commits/'*'/check-runs?check_name=T0&per_page=100 --jq '*) echo "${CI_T0:-none}" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -110,3 +111,9 @@ run 2 'is inside the work tree and not ignored' --log inside.log
 [ ! -e "$repo/game/inside.log" ]
 
 printf '%s\n' 'PASS test:pr posts its record only after a clean passing run, skips a recorded patch, chains test:fix and summarises with --log'
+
+# The T0 check on GitHub: a newest run that passed skips T0 here; anything else, a dirty tree or --force runs it.
+CI_T0=failure run 0 'T0 runs here (the newest T0 check on GitHub for this commit is: failure)' --no-record
+CI_T0=success run 0 'test:pr: PASSED (T0 (CI), E2E: smoke)' --no-record
+grep -Fq 'T0 skipped: the T0 check on GitHub passed' "$tmp/out"
+CI_T0=success run 0 'T0 runs here (--force)' --no-record --force

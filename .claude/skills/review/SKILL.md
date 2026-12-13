@@ -36,6 +36,14 @@ their findings into the single review described under "The verdict": dedupe, dro
 unverifiable, keep only meaningful findings, and write the `Verdict:` and `Independent agent review:` lines
 yourself, naming the agents used. The gate reads only that posted review.
 
+## Start only on a green T0 check
+
+The "T0" check (`.github/workflows/t0.yml`: format, lint, type-checks, unit tests, build on a free GitHub runner)
+runs on every pull request. Start the review only once it is green for the head you review, so no review tokens go
+to a head that does not build: `gh api 'repos/{owner}/{repo}/commits/<head>/check-runs?check_name=T0' --jq '.check_runs[].conclusion'`
+must print `success`. While it is `null` or missing, wait for it (it takes about 5 minutes); if it is `failure`, the
+author fixes the head first. Documentation-only and agent-rules pull requests, which need no review, are exempt.
+
 ## Steps
 
 ```sh

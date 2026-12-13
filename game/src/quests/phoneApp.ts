@@ -5,6 +5,7 @@
  * The quest texts are ours; story sections arrive as already escaped HTML.
  */
 import type { QuestLog } from "./index";
+import type { Target } from "./defs";
 
 export interface QuestsAppHost {
   log: () => QuestLog;
@@ -13,6 +14,9 @@ export interface QuestsAppHost {
   track: (n: number) => void;
   drop: (id: string) => void;
   leaveCoop: () => void;
+  /** the ways to a quest's place now: whether it is marked, the taxi fare (null: not offered), the teleport (null: no help) */
+  ways: (id: string, t: Target) => { marked: boolean; fare: number | null; hop: { name: string; why: string | null } | null };
+  go: (act: "mark" | "taxi" | "hop", id: string, t: Target) => void;
 }
 
 const CSS = `
@@ -31,6 +35,8 @@ const CSS = `
 .qa-btn:hover,.qa-btn:focus-visible{background:var(--sign);color:var(--ink)}
 .qa-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 2px #232a33}
 .qa-btn.alt:hover,.qa-btn.alt:focus-visible{background:var(--sign)}
+.qa-c .w .qa-btn{font-size:12.5px;min-height:32px}
+.qa-c .why{font-size:11.5px;opacity:.7}
 .qa-btn.sure{background:#7a1f1f;color:#fff}
 .qa-btn[disabled]{opacity:.4;cursor:default}
 .qa-quiet{font-size:12px;opacity:.7;padding:6px 10px}
@@ -78,7 +84,8 @@ export function questsPhoneApp(host: QuestsAppHost) {
       const draw = () => {
         const log = host.log();
         const extra = host.sections();
-        const sig = `${sure}|${JSON.stringify(log)}|${extra}`;
+        const wy = new Map(log.active.map((a) => [a.id, a.target ? host.ways(a.id, a.target) : null] as const));
+        const sig = `${sure}|${JSON.stringify(log)}|${extra}|${JSON.stringify([...wy])}`;
         if (!full && sig === shown) return;
         shown = sig;
         full = true;
@@ -93,12 +100,25 @@ export function questsPhoneApp(host: QuestsAppHost) {
             `<div class="b"><button class="qa-btn" data-track="${log.active.length}"${co.tracked ? " disabled" : ""}>${co.tracked ? "Tracking" : "Track"}</button>` +
             `<button class="qa-btn alt${sure === COOP ? " sure" : ""}" data-leave>${sure === COOP ? "Confirm leave" : "Leave"}</button></div></div>`
           : "";
+        const ways = (a: QuestLog["active"][number]): string => {
+          if (!a.target) return "";
+          const w = wy.get(a.id);
+          if (!w) return "";
+          const hop = w.hop;
+          const btns =
+            `<button class="qa-btn alt" data-go="mark" data-id="${esc(a.id)}">${w.marked ? "Remove marker" : "Show on map"}</button>` +
+            (w.fare !== null ? `<button class="qa-btn alt" data-go="taxi" data-id="${esc(a.id)}">Taxi · €${w.fare}</button>` : "") +
+            (hop ? `<button class="qa-btn alt" data-go="hop" data-id="${esc(a.id)}"${hop.why ? " disabled" : ""}>Teleport</button>` : "");
+          const note = hop ? `<div class="why">Teleport lands at ${esc(hop.name)}${hop.why ? `: ${esc(hop.why)}` : ""}.</div>` : "";
+          return `<div class="b w">${btns}</div>${note}`;
+        };
         const active = log.active.length
           ? log.active
               .map(
                 (a) =>
                   `<div class="qa-c${a.tracked ? " on" : ""}"><div class="h"><b>${esc(a.title)}</b><small>${a.step}/${a.steps}</small></div>` +
                   `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(a.text)}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
+                  ways(a) +
                   `<div class="b"><button class="qa-btn" data-track="${a.n}"${a.tracked ? " disabled" : ""}>${a.tracked ? "Tracking" : "Track"}</button>` +
                   `<button class="qa-btn alt${sure === a.id ? " sure" : ""}" data-drop="${esc(a.id)}">${sure === a.id ? "Confirm drop" : "Drop"}</button></div></div>`,
               )
@@ -135,6 +155,15 @@ export function questsPhoneApp(host: QuestsAppHost) {
             }
             draw();
             body.querySelector<HTMLButtonElement>("[data-leave]")?.focus();
+          };
+        });
+        body.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) => {
+          b.onclick = () => {
+            const a = log.active.find((q) => q.id === b.dataset.id);
+            if (!a?.target) return;
+            sure = null;
+            host.go(b.dataset.go as "mark" | "taxi" | "hop", a.id, a.target);
+            draw();
           };
         });
         body.querySelectorAll<HTMLButtonElement>("[data-drop]").forEach((b) => {

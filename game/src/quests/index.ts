@@ -73,6 +73,8 @@ export interface ActiveRow {
   prog: string;
   handIn: boolean;
   tracked: boolean;
+  /** where the current step leads, when it has a place */
+  target: Target | null;
 }
 export interface OfferRow {
   id: string;
@@ -944,6 +946,7 @@ export class QuestSystem {
         prog: def.progress?.(r, c) ?? "",
         handIn: def.turnIn !== undefined && r.step === def.turnIn,
         tracked: i === q.focus,
+        target: def.target?.(r, c) ?? null,
       });
     });
     const g = this.coop.mine();

@@ -59,6 +59,7 @@ import {
 } from "./rules";
 import {
   auroraForecast,
+  isDestination,
   bigairField,
   celebOf,
   karaokeField,
@@ -433,7 +434,7 @@ export class EventSystem {
   private togetherBonus(s: SimState): void {
     const net = this.o.net;
     if (!net?.client.isOnline || s.interior) return;
-    const h = this.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && q.kind !== "storm" && q.kind !== "bus");
+    const h = this.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && (isDestination(q.kind) || q.kind === "aurora") && q.kind !== "bus");
     if (!h || this.together.has(h.id)) return;
     const pos = livePos(this.P, h, s.time, o4);
     if (h.kind !== "aurora" && Math.hypot(s.player.x - pos[0], s.player.z - pos[1]) > 150) return;
@@ -514,7 +515,7 @@ export class EventSystem {
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      if ((live || soon) && h.kind !== "storm" && h.kind !== "aurora" && star !== STAR_AWAY) {
+      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);

@@ -29,7 +29,7 @@ import type { WireInvite } from "../net/protocol";
 import { F, INVITE_ALL_MS, INVITE_MIN_MS } from "../net/protocol";
 import type { EventSystem } from "../events";
 import { livePos } from "../events/rules";
-import { mmToClock } from "../events/schedule";
+import { isDestination, mmToClock } from "../events/schedule";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { audio } from "../audio";
@@ -624,9 +624,7 @@ export class SocialSystem {
     if (c.mode === "crashed" || c.flags & F.down) return { ...base, act: "meet", what: "lying in the snow", x, z, group: `down:${id}` };
     for (const sp of this.o.spots?.() ?? [])
       if (Math.hypot(sp.x - x, sp.z - z) < sp.r) return { ...base, act: sp.act, what: sp.label, x: sp.x, z: sp.z, group: `spot:${sp.act}` };
-    const h = this.o.events.rules
-      .around(s.time)
-      .find((q) => s.time >= q.start && s.time < q.end && q.kind !== "storm" && q.kind !== "aurora" && q.kind !== "bus");
+    const h = this.o.events.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && isDestination(q.kind) && q.kind !== "bus");
     if (h) {
       const pos = livePos(this.o.events.places, h, s.time);
       if (Math.hypot(pos[0] - x, pos[1] - z) < 70) return { ...base, act: "event", what: `at the ${h.title}`, x: pos[0], z: pos[1], group: `ev:${h.id}` };

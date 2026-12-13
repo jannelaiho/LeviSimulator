@@ -59,7 +59,7 @@ export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
-export { dayPlan } from "./src/events/schedule.ts";
+export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
 
 `,
@@ -398,6 +398,32 @@ const where = (l) =>
   ok(herds > 0 && herdSecret === 0, `the reindeer herd turns up on some days and stays unannounced (${herds} in two months)`);
   ok(herdOff === 0, "the herd's live position is its leader's");
   ok(herdWalled === 0, `no reindeer of the herd inside a building${herdWalled ? ` (${herdWalled})` : ""}`);
+
+  let cuts = 0,
+    cutBad = 0,
+    wallets = 0,
+    walletBad = 0,
+    secret = 0;
+  for (let day = 1; day <= 60; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind === "blackout") {
+        cuts++;
+        const hr = (h.start - (day - 1) * 1440) / 60;
+        if (hr < 17 || hr >= 22 || h.end - h.start < 90 || h.end - h.start > 150 || day < 2) cutBad++;
+        if (!h.surprise || h.announce >= 0) secret++;
+        if (M.blackoutLevel(h, h.start - 1) !== 0 || M.blackoutLevel(h, h.end) !== 0) cutBad++;
+        if (M.blackoutLevel(h, (h.start + h.end) / 2) !== 1) cutBad++;
+        if (M.blackoutLevel(h, h.start + 0.1) !== 0 || M.blackoutLevel(h, h.end - 0.1) !== 0) cutBad++;
+      }
+      if (h.kind === "wallet") {
+        wallets++;
+        if (!h.surprise || h.announce >= 0) secret++;
+        if (walls.blocked(h.x, h.z, 0.3) >= 0) walletBad++;
+      }
+    }
+  ok(cuts > 0 && cutBad === 0, `power cuts turn up in the evening, flicker on and off and are fully dark between (${cuts} in two months, ${cutBad} bad)`);
+  ok(wallets > 0 && walletBad === 0, `lost wallets turn up on open street, not inside a building (${wallets} in two months, ${walletBad} bad)`);
+  ok(secret === 0, "power cuts and lost wallets stay unannounced");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

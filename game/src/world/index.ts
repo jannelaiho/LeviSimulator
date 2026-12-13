@@ -1,4 +1,5 @@
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
+import { power } from "./power";
 import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
@@ -288,11 +289,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const setTimeOfDay = (hours: number) => {
     sky.setTimeOfDay(hours);
     const night = 1 - sky.twilight;
-    town.setNight(night);
-    props.setNight(night);
+    // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
+    const lit = night * (1 - power.cut);
+    town.setNight(lit);
+    props.setNight(lit);
     yards.setNight(night);
-    venueWindows.setNight(night);
-    tuikku?.setNight(night);
+    venueWindows.setNight(lit);
+    tuikku?.setNight(lit);
     nature.setNight(night);
     roadside.setNight(night);
     wallDrifts.setNight(night);
@@ -301,8 +304,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     lifts.setNight(night);
     xcTracks.setNight(night);
     setForestNight(forest, night);
-    terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
-    pool.strength = 0.5 + 0.5 * night;
+    terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
+    pool.strength = 0.5 + 0.5 * lit;
   };
   setTimeOfDay(20);
 

@@ -32,8 +32,8 @@ declare module "../features/context" {
 
 /** euros: from the village, and from the airport (which also covers the flight in from the south) */
 export const FARE = { pad: 140, airport: 320 } as const;
-/** metres south-east of the summit where the airport flight comes in over the south slopes */
-const AIR_START: readonly [number, number] = [350, 2500];
+/** metres south-east of the summit where the airport flight comes in over the slopes; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
+const AIR_START: readonly [number, number] = [250, 1700];
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
 /** seconds the rotors take to wind down after landing */
@@ -216,7 +216,8 @@ export default defineFeature("heli", {
       i.aim = false;
     });
 
-    ctx.onFrame("sky", (fr) => {
+    // the camera moves before the world reads it (sky dome, chunk and forest culling follow the camera, not the player)
+    ctx.onFrame("camera", (fr) => {
       const dt = fr.paused ? 0 : fr.dt;
       if (run) {
         if (fr.state !== run.s || !ctx.playing()) return land(run, "abort");
@@ -234,8 +235,12 @@ export default defineFeature("heli", {
         ctx.camera.up.set(0, 1, 0);
         ctx.camera.lookAt(look3.set(look.x, look.y, look.z));
         if (run.t >= run.dur) land(run, "end");
-        return;
       }
+    });
+
+    ctx.onFrame("sky", (fr) => {
+      const dt = fr.paused ? 0 : fr.dt;
+      if (run) return;
       if (rpm > 0) {
         rpm = Math.max(0, rpm - dt / WIND_DOWN_S);
         heli.spin(dt, rpm);

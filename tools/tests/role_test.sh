@@ -25,10 +25,13 @@ check() { # expected perms [env...]
 check maintainer PERMS=true,true,true,true
 check maintainer PERMS=false,true,true,false
 check collaborator PERMS=false,false,true,false
-check collaborator PERMS=false,false,false,true
+check contributor PERMS=false,false,false,true
 check contributor PERMS=false,false,false,false
-check contributor PERMS=
+check unknown PERMS=
 check contributor PERMS=false,false,false,false IS_FORK=1
+# GH_REPO for the session is written only for a hook that was given an env file.
+PERMS=true,true,true,true CLAUDE_ENV_FILE="$tmp/env" sh "$root/tools/role.sh" --hint >/dev/null
+grep -Fxq 'export GH_REPO=me/repo' "$tmp/env" || { echo 'FAIL GH_REPO was not exported' >&2; exit 1; }
 # A checkout of a fork asks about the upstream, not the fork the account owns.
 : >"$tmp/calls"
 check maintainer PERMS=true,true,true,true IS_FORK=1 >/dev/null

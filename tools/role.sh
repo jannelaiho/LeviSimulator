@@ -10,8 +10,8 @@ Usage:
   tools/role.sh [--repo OWNER/REPO] [--hint | --print-repo]
 
   maintainer    admin or maintain permission: may review, test and merge pull requests (tools/ship-pr.sh)
-  collaborator  write or triage permission: opens pull requests from a branch of the repository and may merge its own
-  contributor   anything else: works from a fork and stops at a ready pull request; a maintainer takes it from there
+  collaborator  write permission: opens pull requests from a branch of the repository
+  contributor   anything else (triage and read included): works from a fork and stops at a ready pull request; a maintainer takes it from there
 
 The canonical repository is --repo, else the upstream when the checkout's repository is a fork, else the checkout's
 own repository, read through gh from the git remotes. --hint prints one sentence for an agent's session start;
@@ -43,7 +43,8 @@ admin=false maintain=false push=false triage=false
 # shellcheck disable=SC2086
 [ -z "$perms" ] || { IFS=, ; set -- $perms; unset IFS; admin=$1 maintain=$2 push=$3 triage=$4; }
 role=contributor
-[ "$push" != true ] && [ "$triage" != true ] || role=collaborator
+[ -n "$perms" ] || role=unknown
+[ "$push" != true ] || role=collaborator
 [ "$admin" != true ] && [ "$maintain" != true ] || role=maintainer
 
 if [ "$hint" = false ]; then
@@ -51,8 +52,11 @@ if [ "$hint" = false ]; then
   exit 0
 fi
 case "$role" in
-  maintainer) msg='You may review, test and merge pull requests here (tools/ship-pr.sh). A fork pull request needs the owner'\''s approval first: docs/agent-fork-prs.md.' ;;
+  maintainer) msg='You may review, test and merge pull requests here (tools/ship-pr.sh). Never take a fork pull request on without the owner'\''s approval (CONTRIBUTING.md).' ;;
   collaborator) msg='Work on a branch of this repository and open a pull request; the merge gate and a maintainer decide the merge.' ;;
+  unknown) msg='GitHub could not be read (is gh signed in?), so the role is not known; do not assume maintainer rights.' ;;
   *) msg='Work from a fork and stop at a ready pull request from it; a maintainer reviews and merges (CONTRIBUTING.md).' ;;
 esac
+# A fork checkout's own repository has no issues: point gh's {owner}/{repo} placeholders at the canonical one.
+[ -z "${CLAUDE_ENV_FILE:-}" ] || [ -z "$repo" ] || printf 'export GH_REPO=%s\n' "$repo" >>"$CLAUDE_ENV_FILE"
 printf 'role: %s on %s. %s\n' "$role" "${repo:-an unknown repository}" "$msg"

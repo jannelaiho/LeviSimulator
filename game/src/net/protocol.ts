@@ -759,6 +759,26 @@ export function validMinigame(qid: string, op: string, data: QuestData, sender: 
 }
 
 /**
+ * The bar games and karaoke seen by other players in the same room (src/interiors/barWire.ts has the messages):
+ * questId "bargame". The room checks the shape and that the sender is indoors (the receivers compare interiors).
+ */
+export const BARGAME_QID = "bargame";
+export function validBarGame(op: string, data: QuestData, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!s || !s[11]) return false;
+  switch (op) {
+    case "mark":
+      return data.length === 3 && n(0, 0, 0) && n(1, -400, 400) && n(2, -400, 400);
+    case "leave":
+      return data.length === 1 && n(0, 0, 0);
+    case "done":
+      return data.length === 3 && n(0, 0, 2) && n(1, 0, 1000) && n(2, 0, 1000) && (data[0] === 2 || (data[1] as number) <= 2);
+  }
+  return false;
+}
+
+/**
  * Village NPCs shared between players (src/npcshare). Each client runs its own crowd; the player an NPC is
  * involved with (a fight, an arrest, a moose near them) owns it and sends its pose, and other players draw a copy.
  * Client -> server ["l", entry, …], at most NPC_ENTRIES entries (NPC_ENTRIES_MAX with FX_CROWD), NPC_RATE messages a second; with no entries it

@@ -128,6 +128,8 @@ import {
   validConga,
   validRace,
   validMinigame,
+  validBarGame,
+  BARGAME_QID,
   MOLKKY_QID,
   ICEFISH_QID,
 } from "../src/net/protocol";
@@ -603,6 +605,7 @@ export class Room extends DurableObject<Env> {
     if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
     if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === BARGAME_QID && !validBarGame(q.op, q.data, c.a.s ?? null)) return;
     if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
     if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return;

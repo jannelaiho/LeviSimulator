@@ -7,7 +7,7 @@
  * "ping" is answered with "pong" by the Durable Object's auto-response (does not wake it up).
  *
  * Client -> server
- *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
+ *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build, optOut?] (optOut 1 = the owner's device, not counted; worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
  *   ["h", PROTO, nick, look, null, info, fx, HELLO_WATCH]  a webcam watcher's hello (src/webcams): it gets the welcome and every
  *                                            broadcast, and nobody hears of it ("j" / "l", the roster, the count). After it a watcher
  *                                            sends only "c" (relayed with its nick marked by WATCH_MARK) and "v"; the room drops the rest

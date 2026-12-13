@@ -1,13 +1,14 @@
 /** Anonymous client error reports (src/telemetry/errors.ts): script errors, rejected promises, WebGL loss, reload loops. */
 import { defineFeature } from "../features/context";
 import { PHONE, TOUCH } from "../ui/device";
+import { statsOptOut } from "./optout";
 import { ERR_PER_LOAD, loadLoop, makeReport, type ErrKind, type ErrReport } from "./errors";
 
 const LOOP_KEY = "levisim.loads.v1";
 
 export default defineFeature("errors", {
   mount(ctx) {
-    if (ctx.debugOn || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
+    if (statsOptOut() || ctx.debugOn || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
     const build = /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";
     const dev = PHONE ? "phone" : TOUCH ? "tablet" : "desktop";
     const seen = new Set<string>();

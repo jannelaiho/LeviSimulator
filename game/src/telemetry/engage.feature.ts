@@ -1,5 +1,6 @@
 /** Anonymous first-step and return counters (src/telemetry/engage.ts). */
 import { defineFeature } from "../features/context";
+import { statsOptOut } from "./optout";
 import { cleanData, cohortOf, newSteps, visitEvent, type EngageData, type Progress } from "./engage";
 
 const KEY = "levisim.eng.v1";
@@ -21,7 +22,7 @@ function send(events: string[], uid?: string): void {
 export default defineFeature("engage", {
   mount(ctx) {
     // test and debug sessions and local builds must not pollute the numbers
-    if (ctx.debugOn || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
+    if (statsOptOut() || ctx.debugOn || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
     const today = ymd();
     let raw: unknown = null;
     let stored = false;

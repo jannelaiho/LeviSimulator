@@ -34,6 +34,7 @@ import {
   OP_REFUSED,
   validDrop,
 } from "../src/drops/proto";
+import { helloOptOut } from "./statsAgg";
 import { StatsPend, statsAdd, statsErrAdd, statsUniqAdd, statsFbAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
 import {
   BATCH_MS,
@@ -865,11 +866,13 @@ export class Room extends DurableObject<Env> {
     if (ghost && !used.has(ghost.id)) id = ghost.id;
     c.a.tok = tok;
     c.a.id = id;
-    c.a.jt = ghost?.jt ?? Date.now();
+    // jt 0 keeps the session out of the length counters (StatsPend.leave skips it)
+    const optOut = helloOptOut(m[5]);
+    c.a.jt = optOut ? 0 : (ghost?.jt ?? Date.now());
     if (watch) {
       c.a.w = 1;
       this.st.f("watch");
-    } else this.st.join(m[5], tok, !!ghost);
+    } else if (!optOut) this.st.join(m[5], tok, !!ghost);
     c.a.look = look;
     c.a.fx = helloFx(m[6]);
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);

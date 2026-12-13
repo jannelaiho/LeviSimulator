@@ -120,7 +120,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 }
 
 {
-  const { f, q, town, props, keepClear, doorZones, huts, season, world, hf, roads, xc, jumps, places } = buildWorld(M, { forest });
+  const { f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
 
   ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");
   ok(town.doors.some((d) => d.venue) && doorZones >= 2 * town.doors.length, `every door keeps its ground clear (${town.doors.length} doors)`);

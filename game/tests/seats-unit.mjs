@@ -81,7 +81,7 @@ const ok = (c, m) => {
   ok(p.kneeL <= p.hipL, "a child on a bench sits with its thighs on it and its feet dangling");
 }
 
-const { f, hf, q, props, yards, xc, tuikku, heightAt, world, season } = buildWorld(M);
+const { props, yards, xc, tuikku, heightAt, world, season } = buildWorld(M);
 
 // the game builds chunk meshes as the camera nears them; the seat checks look at every chunk
 M.deferredMeshes.buildAll();

@@ -10,6 +10,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
   const { run, host, controls, interiors, brawl } = g;
   const wheels = host.get("wheels");
+  const phone = host.get("phone");
   // compared only while a game runs: both are null until the games' chunk has loaded
   const mgOn = (k: "ice" | "molkky"): boolean => {
     const m = host.get("minigames");
@@ -22,8 +23,8 @@ export const mountTouch = (g: Game): TouchControls | null => {
     qIdle: () => !current("Q", g.run.state),
     ctx: () => ({
       playing: run.playing && !run.introPlaying,
-      overlay: overlayOpen(g) && !g.phone.selfie,
-      camera: g.phone.selfie,
+      overlay: overlayOpen(g) && !phone.selfie,
+      camera: phone.selfie,
       wheel: wheels.isOpen,
       game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),

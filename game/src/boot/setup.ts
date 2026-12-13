@@ -24,7 +24,6 @@ import { InteriorSystem } from "../interiors";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
 import { registerBuiltinActions } from "../player/builtinActions";
-import { Phone } from "../player/phone";
 import { coatLook } from "../player/coatCheck";
 import { Graphics, mountQualitySetting } from "../render";
 import { installStaticGroups } from "../render/staticGroups";
@@ -257,7 +256,8 @@ export function bootUi(g: Game): void {
   const events = host.get("events");
 
   renderer.domElement.addEventListener("click", () => {
-    if (g.run.playing && !choice.isOpen && !map.isOpen && !g.phone.feed.sheetOpen && (!g.phone.isOpen || g.phone.selfie)) controls.lock();
+    const phone = host.get("phone");
+    if (g.run.playing && !choice.isOpen && !map.isOpen && !phone.feed.sheetOpen && (!phone.isOpen || phone.selfie)) controls.lock();
   });
 
   g.keys = new ActionKeys(commands);
@@ -274,7 +274,7 @@ export function bootUi(g: Game): void {
     const state = g.run.state;
     if (a === "taxi") {
       toggleMap(g, false);
-      g.phone.openApp("taxi");
+      host.get("phone").openApp("taxi");
     } else {
       events.onKey(a === "ping" ? "KeyL" : "KeyJ", { shiftKey: a === "arrow" } as KeyboardEvent, state, commands);
       for (const t of state.events) hud.toast(t);
@@ -291,14 +291,12 @@ export function bootUi(g: Game): void {
   host.require("pee");
   police.attach({ commands, avatar, net, drive }); // cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
-  bootPhoneAndSocial(g);
   g.touch = mountTouch(g);
-  g.phone.extraApp = g.profiles.phoneApp(() => g.run.state);
   g.run.guideFirst = () => host.get("guide").firstHint(TOUCH);
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
-    g.phone.close();
+    host.get("phone").close();
     choice.close();
     if (map.isOpen) toggleMap(g, false);
     if (help.isOpen) help.toggle(false);
@@ -310,27 +308,4 @@ export function bootUi(g: Game): void {
     g.profiles.toTitle();
     g.title.show();
   };
-}
-
-function bootPhoneAndSocial(g: Game): void {
-  const { hud, world, net, interiors, commands, host, npcs } = g;
-  const events = host.get("events");
-  g.phone = new Phone({
-    hudRoot: hud.root,
-    controls: g.controls,
-    rig: g.rig,
-    world,
-    net,
-    events,
-    interiors,
-    wheels: () => host.get("wheels"),
-    commands,
-    getState: () => g.run.state,
-    toggleMap: (on) => toggleMap(g, on),
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-  });
-  const phone = g.phone;
-  host.provide("phone", phone);
-  phone.camBlocked = () => (host.get("crime").guns.drawn() ? "Put the gun away before filming." : null);
-  phone.inFrame = () => npcs.forest.animalInFrame(30);
 }

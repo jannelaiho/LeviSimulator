@@ -25,7 +25,8 @@ export class PromptLine {
   constructor(private readonly g: Game) {}
 
   text(): string {
-    const { run, host, choice, drive, brawl, phone, help, map, npcs, interiors, promptFade } = this.g;
+    const { run, host, choice, drive, brawl, help, map, npcs, interiors, promptFade } = this.g;
+    const phone = host.get("phone");
     const state = run.state;
     const p = state.player;
     // the side guide's fight list follows the hint below; every early return leaves it off

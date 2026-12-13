@@ -33,6 +33,15 @@ to one decision a day and keep code moving:
   on one decision card, then squash-merges each approved one with `tools/merge-pr.sh` run from the session (the workflow token may
   not merge a workflow change), oldest first, and checks its first run.
 
+## The commands, in one block
+
+```
+tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue N --title 'type: summary' --body-file PATH
+tools/review-pr.sh handoff N --repo jannelaiho/LeviSimulator
+tools/review-pr.sh post N --repo jannelaiho/LeviSimulator --review-file PATH --confirm
+tools/ship-pr.sh N --confirm
+```
+
 ## What a pull request must say
 
 The pull request template (`.github/pull_request_template.md`) has these headings; fill in every one.
@@ -45,6 +54,9 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 - Code you point to is a link that opens it: `https://github.com/<owner>/<repo>/blob/<full commit hash>/<path>#L10-L20`,
   with the function or file name as the link text. The same goes for review comments and issues.
 - **What you did not verify.** Typecheck-only paths, untested devices, multiplayer cases not tried.
+- **Workflow notes.** Friction you hit in the tools, docs or rules, each with a suggested fix, or `Nothing`.
+  A weekly sweep (`tools/workflow-notes.sh`, Monday 08:00 Helsinki) reads the section from the week's merged pull requests,
+  skips what an open issue already covers and files a Task with a priority for each concrete note.
 - Release-note lines, one per player-visible change, under the heading they belong to:
   **Features**, **Fixes**, **Technical improvements**, **Known issues**.
 

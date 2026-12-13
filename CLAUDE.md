@@ -69,8 +69,8 @@ The rules agents break most often:
 
 ## House rules
 
-- **Minimal HUD.** No new panels, toasts, chat clutter or Help rows without the owner's say-so; reuse the prompt line.
-- **Effects are realistic,** not cartoonish: the humour is in what happens. Standing prompts show a few seconds and fade.
+- **Minimal HUD.** No new panels, toasts, chat clutter or Help rows without the owner's say-so; reuse the prompt line (standing prompts show a few seconds and fade).
+- **Effects are realistic,** not cartoonish: the humour is in what happens.
 - **Touch is a first-class input.** Anything reachable by key needs a touch route; touch buttons step aside when a menu or the phone is open.
 - **Low graphics is a real tier.** Say what a visual change costs there (triangles, draw calls, texture memory).
 
@@ -82,7 +82,7 @@ The rules agents break most often:
 - **Never end your turn, or reply, while `test:pr` runs:** the run is stopped with the session. Run it detached and
   wait on its log in the same turn (command in docs/agent-testing-run.md). Runs never overlap.
 - **E2E covers only critical player flows;** a new feature gets unit tests, not a new E2E script. Tests press the
-  real keys or touch controls. **Flaky tests are deleted, not quarantined,** in their own pull request. A test
+  real keys or touch controls. Update a test your change affects in the same pull request. **Flaky tests are deleted, not quarantined,** in their own pull request. A test
   failing for an unrelated reason: say so with the output; never delete, weaken or retry it in your pull request.
 - Anything not tried by hand goes under the pull request's "Not verified", one bullet per item.
 

@@ -134,6 +134,9 @@ Full rules, tiers and the smoke set: [docs/agent-testing.md](docs/agent-testing.
 The pull request template has every heading to fill in; what a pull request must say (screenshots on `pr-assets`,
 linked code, what you did not verify, release-note lines) is in [docs/agent-pull-requests.md](docs/agent-pull-requests.md).
 `main` is released by a person publishing a GitHub Release (see the `release` skill).
+Anything a pull request did not try by hand goes in its "Not verified" section, one bullet per item, in words a
+player can act on (device, input, second player); `tools/playtest-list.sh` gathers those from the pull requests
+merged since the last published release. When the owner releases, the coordinator posts that list to them.
 
 ## Installed plugins
 

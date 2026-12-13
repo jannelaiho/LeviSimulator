@@ -27,7 +27,7 @@
 
 ## Not verified
 
-<!-- Paths checked by type-check only, devices not tried, multiplayer cases not run. Write "Nothing" only if that is true. -->
+<!-- One bullet per item a person should try by hand: devices not tried, inputs, multiplayer cases, paths checked by type-check only. They become the release playtest checklist (tools/playtest-list.sh). Write "Nothing" only if that is true. -->
 
 ## Release notes
 

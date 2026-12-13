@@ -136,6 +136,11 @@ secret: a classic token with the `project` scope, and while the repository is pr
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.
 
+## Before a release: the playtest checklist
+
+`tools/playtest-list.sh` prints what merged since the last published release and was not tried by hand, taken from
+each pull request's "Not verified" section. Run it when the owner is about to release.
+
 ## Open pull requests keep moving
 
 An open pull request always has active work: local checks running, a review in progress, a fix underway, or a named

@@ -1105,7 +1105,7 @@ export class Yards {
     const rd = this.q.nearestRoad(x, z);
     if (rd && rd.edge < roadMargin) return false;
     if (this.q.isOnRoad(x, z)) return false;
-    if (this.q.pisteAt(x, z)) return false;
+    if (this.q.pisteAt(x, z) || this.q.onXc(x, z, r + 1)) return false;
     if (this.q.obstacleNear(x, z, r * 0.8)) return false;
     return true;
   }
@@ -1235,7 +1235,7 @@ export class Yards {
                   pz = z + e.uz * o;
                 return !this.q.nearBuilding(px, pz, dd - 0.12) && !this.occ.hit(px, pz, 0.35) && !this.q.isOnRoad(px, pz);
               });
-              if (!ok || this.q.pisteAt(x, z)) continue;
+              if (!ok || this.q.pisteAt(x, z) || this.q.onXc(x, z, 1.5)) continue;
               const rd = this.q.nearestRoad(x, z);
               if (rd && rd.edge < 0.8) continue;
               this.put(item, proto, x, z, yawOut, paint, gi);

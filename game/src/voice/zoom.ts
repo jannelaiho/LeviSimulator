@@ -59,9 +59,9 @@ export function mountZoom(sh: ScreenShare): ZoomView {
     btn.classList.toggle("show", live && !open);
     if (!live) return show(false);
     if (!open) return;
-    cap.textContent = `${sh.who()} ${sh.sharing ? "are" : "is"} presenting`;
+    cap.textContent = sh.presenting();
     if (vid.srcObject !== sh.video.srcObject) vid.srcObject = sh.video.srcObject;
-    if (vid.paused) void vid.play().catch(() => undefined);
+    if (vid.paused) void vid.play().catch((e) => console.warn("[screen] zoom play", e));
   };
   btn.addEventListener("click", (e) => (e.stopPropagation(), show(true)));
   close.addEventListener("click", (e) => (e.stopPropagation(), show(false)));
@@ -70,10 +70,11 @@ export function mountZoom(sh: ScreenShare): ZoomView {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!open || e.key !== "Escape") return;
+      if (!open) return;
+      // the view covers the room: keys must not walk the player out of it unseen (key-ups still pass, so nothing sticks)
       e.preventDefault();
       e.stopImmediatePropagation();
-      show(false);
+      if (e.key === "Escape") show(false);
     },
     true,
   );

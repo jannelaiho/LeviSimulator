@@ -58,12 +58,13 @@ export class Tow {
 
   private canSki(s: SimState): boolean {
     const p = s.player;
-    return p.mode === "ski" && !p.butt && !s.interior && !s.blackout;
+    // XC skis are left out: the tow code would replace their stride code on the wire
+    return p.mode === "ski" && !p.butt && !s.interior && !s.blackout && !s.stats.xcSkis;
   }
 
   private towedBy(driver: number): number {
     let n = 0;
-    for (const r of this.net.remotes.map.values()) if (r.cur && towFromWire(r.cur.vcol) === driver) n++;
+    for (const r of this.net.remotes.map.values()) if (r.cur?.mode === "ski" && towFromWire(r.cur.vcol) === driver) n++;
     return n + (this.towing === driver ? 1 : 0);
   }
 
@@ -153,7 +154,8 @@ export class Tow {
       const drive = p.mode === "drive";
       for (const r of this.net.remotes.map.values()) {
         const cur = r.cur;
-        if (n >= MAX_ROPES || !r.visible || !cur) continue;
+        // vcol is a paint colour in other modes
+        if (n >= MAX_ROPES || !r.visible || !cur || cur.mode !== "ski") continue;
         const d = towFromWire(cur.vcol);
         if (d < 0) continue;
         const e = this.ends[n];

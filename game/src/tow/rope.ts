@@ -3,7 +3,7 @@
  * rear hook beyond it, damped along the rope so the line does not twang. Kept free of three.js and the net.
  */
 export const ROPE_LEN = 4;
-/** the rope lets go past this stretch, a wipe-out in the snow rather than a tug of war */
+/** the rope lets go past this stretch, the line drops rather than a tug of war */
 export const ROPE_SNAP = 11;
 /** the hook sits this far behind the snowmobile's centre */
 export const HOOK_BACK = 0.9;

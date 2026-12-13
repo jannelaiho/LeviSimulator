@@ -424,6 +424,11 @@ html.touch .ui .toast {
 .overlay.show {
   display: flex;
 }
+/* the controls card is read with nothing else on screen: the prompt and a toast showed through its lower edge */
+html:has(.overlay.help.show) .ui .toasts,
+html:has(.overlay.help.show) .ui .hud-prompt {
+  visibility: hidden;
+}
 .card {
   border-radius: 12px;
   padding: 22px 26px 18px;

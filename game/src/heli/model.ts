@@ -1,5 +1,5 @@
 /**
- * The helicopter, built once from a handful of primitives (about 700 triangles, 14 draw calls; nothing is textured).
+ * The helicopter, built once from a handful of primitives (about 870 triangles, 18 meshes; nothing is textured).
  * The ride in this folder flies it; anything that wants a helicopter can build another with `buildHelicopter()`.
  * Local space: forward is -z (the game's yaw 0), up is +y, the skids rest on y = 0, the rotor mast is on the origin.
  */

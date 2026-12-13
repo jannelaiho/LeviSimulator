@@ -196,7 +196,6 @@ export default defineFeature("heli", {
       put({ x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
       ctx.rig.snap();
       profiles.save(done.s);
-      ctx.toast("Levitunturi. Wind, rime and a view of absolutely everything. The way down is the fun part.", "info");
     }
 
     // skipping takes a hold (src/cutscene/holdSkip.ts); the click or tap when the finger lifts afterwards is swallowed

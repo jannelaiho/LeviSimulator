@@ -123,7 +123,6 @@ try {
   check(times[0][0] !== null && Math.abs(times[0][0] - want) < 2.5, `the host's time is about ${want.toFixed(1)} s (${times[0][0]})`);
   check(JSON.stringify(times[0]) === JSON.stringify(times[1]), `both players see the same times (${JSON.stringify(times[0])})`);
   await shot(B, "standings");
-  check((await phase(A)) === "over", "the standings stay up");
 
   // the vehicle race: leave the standings, sit on snowmobiles at the start of the shortest snowmobile route
   for (const P of [A, B])

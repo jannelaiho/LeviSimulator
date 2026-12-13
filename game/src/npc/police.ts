@@ -17,6 +17,7 @@ import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
 import type { Vehicles } from "./vehicles";
+import { boxPush } from "./boxPush";
 import { GridNav } from "./nav";
 import { OUT as WALL, wallsOf } from "./walls";
 import { CONE_OFFICER, CONE_VAN, SP_AHEAD, SP_CAR, SP_DOOR, SP_LKP, canSeeFrom } from "../sim/policeIntel";
@@ -113,6 +114,8 @@ interface Officer extends Body {
 
 export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 
+/** the van as a push-out box: half width, front, back (m) */
+const VAN_BOX: [number, number, number] = [1.0, 2.5, 2.5];
 const RUN = 4.6;
 /** seconds of the booking talk (sim/brawl.ts BUST_TALK) */
 const BUST_TALK_S = 5;
@@ -407,40 +410,7 @@ export class PoliceForce {
     let pushed = false;
     for (const van of this.vans) {
       const v = van.v;
-      const dx = p.x - v.x,
-        dz = p.z - v.z;
-      if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
-      const fx = -Math.sin(v.yaw),
-        fz = -Math.cos(v.yaw),
-        rx = Math.cos(v.yaw),
-        rz = -Math.sin(v.yaw);
-      const lf = dx * fx + dz * fz,
-        lr = dx * rx + dz * rz;
-      const hl = 2.5 + r,
-        hw = 1.0 + r;
-      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
-      let nx: number, nz: number, k: number;
-      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
-        k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
-        nx = fx;
-        nz = fz;
-      } else {
-        k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
-        nx = rx;
-        nz = rz;
-      }
-      p.x += nx * k;
-      p.z += nz * k;
-      if (p.vx !== undefined && p.vz !== undefined) {
-        const sx = nx * Math.sign(k),
-          sz = nz * Math.sign(k);
-        const vn = p.vx * sx + p.vz * sz;
-        if (vn < 0) {
-          p.vx -= sx * vn;
-          p.vz -= sz * vn;
-        }
-      }
-      pushed = true;
+      if (boxPush(p, v.x, v.z, v.yaw, VAN_BOX, r, 0, 5)) pushed = true;
     }
     return pushed;
   }

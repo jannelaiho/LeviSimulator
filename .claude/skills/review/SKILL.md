@@ -20,6 +20,21 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
   new again. A new head SHA alone is not a reason to launch or post another review. If the patch is unchanged
   and only commit metadata or ancestry changed, report that the existing review still applies and stop.
 
+## Use the pr-review-toolkit agents
+
+The installed `pr-review-toolkit` plugin supplies the specialist reviewers. Run them as the review, in
+one parallel batch on the exact head, all on Opus, and do not add a second review pass on top:
+
+- `pr-review-toolkit:code-reviewer`: always.
+- `pr-review-toolkit:silent-failure-hunter`: when the diff adds try/catch, fallbacks, or network or worker code.
+- `pr-review-toolkit:pr-test-analyzer`: when the diff adds or changes tests or behaviour that needs them.
+- `pr-review-toolkit:type-design-analyzer`: when the diff adds or reshapes types (protocol, save data, `sim/types.ts`).
+
+Give each the PR number, head SHA and the checklist below (the CLAUDE.md rules are the review criteria). Then merge
+their findings into the single review described under "The verdict": dedupe, drop anything that is style or
+unverifiable, keep only meaningful findings, and write the `Verdict:` and `Independent agent review:` lines
+yourself, naming the agents used. The gate reads only that posted review.
+
 ## Steps
 
 ```sh

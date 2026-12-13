@@ -5,7 +5,7 @@
 #                                     an idle 12-core M2 Pro takes 5-6 (no job runs much over a minute, so the wall
 #                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
-#   ONLY="race|shop" sh run.sh ...    run a subset; a split test's parts are <test>-<part>: ONLY=<test> runs every part
+#   ONLY="ghost|shop" sh run.sh ...    run a subset; a split test's parts are <test>-<part>: ONLY=<test> runs every part
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test

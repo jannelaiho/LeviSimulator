@@ -81,8 +81,8 @@ const pick = (files, opt) => affected(files, map, opt);
 const names = (r) => [...r.tests.keys()].sort().join(" ");
 const smoke = [...map.smoke].sort().join(" ");
 
-let r = pick(["game/src/race/model.ts"]);
-ok(r.full.length === 0 && ["race", ...map.smoke].every((n) => r.tests.has(n)), `a race file picks the race test and the smoke set (${names(r)})`);
+let r = pick(["game/src/ghost/model.ts"]);
+ok(r.full.length === 0 && ["ghost", ...map.smoke].every((n) => r.tests.has(n)), `a ghost file picks the ghost test and the smoke set (${names(r)})`);
 ok(!r.tests.has("shop"), "and not unrelated tests");
 r = pick(["game/src/sim/types.ts"]);
 ok(r.full.length === 0 && names(r) === smoke, `shared files with no additions pick the smoke set only (${names(r)})`);
@@ -90,7 +90,7 @@ r = pick(["game/src/sim/types.ts"], { smoke: false });
 ok(r.full.length === 0 && r.tests.size === 0, "a review fix with no mapped tests does not rerun smoke");
 r = pick(["game/src/ui/screens.ts"]);
 ok(r.full.length === 0 && names(r) === [...map.smoke, "flow"].sort().join(" "), `the loading screen picks the new-player flow and the smoke set (${names(r)})`);
-r = pick(["game/src/race/model.ts"]);
+r = pick(["game/src/ghost/model.ts"]);
 ok(!r.tests.has("social") && !r.tests.has("reconnect"), "game code outside net, social and worker leaves the two-player smoke tests out");
 r = pick(["game/worker/room.ts"]);
 ok(
@@ -105,11 +105,11 @@ r = pick(["game/src/main.ts"], { smoke: false });
 ok(r.full.length === 0 && names(r) === "flow", "a review fix keeps mapped tests but omits smoke");
 r = pick(["game/worker/room.ts"]);
 ok(
-  r.full.length === 0 && ["race", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + map.netSmoke.tests.length + 3,
+  r.full.length === 0 && map.smoke.every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + map.netSmoke.tests.length + 3,
   `the room relay picks the smoke set and a few multiplayer tests (${names(r)})`,
 );
 r = pick(["game/src/net/protocol.ts"]);
-ok(!r.tests.has("race") && !r.tests.has("cloudsave"), "a shared file does not pick every test that would match it");
+ok(!r.tests.has("ghost") && !r.tests.has("cloudsave"), "a shared file does not pick every test that would match it");
 r = pick(["game/tests/e2e/lib.mjs"]);
 ok(r.full.length === 1, "the e2e harness means the full suite");
 r = pick(["game/tests/e2e/run.sh"]);
@@ -128,11 +128,11 @@ r = pick(["README.md", "game/tests/e2e/README.md", ".claude/skills/e2e/SKILL.md"
 ok(r.full.length === 0 && r.tests.size === 0 && r.unmapped.length === 0, "documents, rules and unit tests need no e2e test");
 r = pick(["game/tests/e2e/tests/shop.mjs"]);
 ok(r.tests.has("shop"), "a changed test script picks its job");
-r = pick(["game/tests/e2e/helpers/skis.mjs"], { scripts: { race: 'import { x } from "../helpers/skis.mjs";', sanity: "" } });
-ok(r.tests.has("race") && !r.tests.has("shop"), "a changed helper picks the tests that import it");
-r = affected(["game/src/flags.ts"], { ...map, flags: { sample_flag: ["race"] } }, { flags: ["sample_flag"] });
+r = pick(["game/tests/e2e/helpers/skis.mjs"], { scripts: { ghost: 'import { x } from "../helpers/skis.mjs";', sanity: "" } });
+ok(r.tests.has("ghost") && !r.tests.has("shop"), "a changed helper picks the tests that import it");
+r = affected(["game/src/flags.ts"], { ...map, flags: { sample_flag: ["ghost"] } }, { flags: ["sample_flag"] });
 ok(
-  ["race", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
+  ["ghost", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
   `turning on a flag picks that feature's tests, not the full suite (${names(r)})`,
 );
 r = pick(["game/src/somewhere/new.ts"]);

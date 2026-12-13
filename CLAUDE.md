@@ -121,7 +121,7 @@ Full rules, tiers and the smoke set: [docs/agent-testing.md](docs/agent-testing.
 - **Never end your turn, or reply, while `test:pr` runs:** the run is stopped with the session and lost. Run it in
   the foreground with output to a log and wait on that log (command in docs/agent-testing.md). Runs never overlap.
 - **E2E tests cover only critical player flows** (boot and spawn, core controls on desktop and touch, lifts and skiing,
-  saving, money, multiplayer, races; the list is in docs/agent-testing.md). A new feature gets unit tests, not a new
+  saving, money, multiplayer; the list is in docs/agent-testing.md). A new feature gets unit tests, not a new
   E2E script, unless it changes one of those flows.
 - Tests press the real keys or touch controls, never call feature code directly; update a test your change affects
   in the same pull request.

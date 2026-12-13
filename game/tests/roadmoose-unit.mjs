@@ -90,6 +90,13 @@ const make = (ceded = false) => {
   ok(glue.update(780.5, 100, 70, null) === 0, "no event, no pay");
 }
 {
+  const { herd, glue } = make();
+  glue.update(610, 100, 70, h);
+  herd.list[0].held = true;
+  glue.update(2000, 100, 70, null);
+  ok(herd.releases === 1 && !herd.list[0].held, "a clock jump past the event still lets the held moose go");
+}
+{
   const { glue } = make();
   glue.update(610, 100, 70, h);
   ok(glue.update(612, 400, 400, h) === 0, "a player far away is not paid");

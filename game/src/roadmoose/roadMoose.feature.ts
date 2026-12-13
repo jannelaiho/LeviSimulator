@@ -51,25 +51,36 @@ export class RoadMooseGlue {
 
   /** the moose standing at the spot: my own, or the keeper's copy */
   private find(h: Happening): Moose | null {
-    let best: Moose | null = null;
-    let bd = SPOT_R;
-    const look = (list: readonly Moose[]): void => {
-      for (const m of list) {
-        if (!m.active || m.calf) continue;
-        const d = Math.hypot(m.x - h.x, m.z - h.z);
-        if (d < bd) {
-          bd = d;
-          best = m;
-        }
+    this.best = null;
+    this.bestD = SPOT_R;
+    this.look(this.o.herd.list, h);
+    this.look(this.o.herd.mirrors, h);
+    return this.best;
+  }
+
+  private best: Moose | null = null;
+  private bestD = SPOT_R;
+  /** the moose this client spawned and still holds in place */
+  private mine: Moose | null = null;
+
+  private look(list: readonly Moose[], h: Happening): void {
+    for (const m of list) {
+      if (!m.active || m.calf) continue;
+      const d = Math.hypot(m.x - h.x, m.z - h.z);
+      if (d < this.bestD) {
+        this.bestD = d;
+        this.best = m;
       }
-    };
-    look(this.o.herd.list);
-    look(this.o.herd.mirrors);
-    return best;
+    }
   }
 
   /** Returns the fee when the moose has just been calmly seen off by a player close enough to claim it. */
   update(now: number, px: number, pz: number, h: Happening | null): number {
+    // however the event ended (its time ran out, a sleep or a clock jump skipped past it), a moose held here is let go
+    if (this.mine && (!h || now >= h.end - 0.2)) {
+      if (this.mine.held) this.o.herd.release(this.mine);
+      this.mine = null;
+    }
     if (!h) {
       this.lastState = "";
       this.charged = false;
@@ -78,10 +89,7 @@ export class RoadMooseGlue {
     const near = Math.hypot(px - h.x, pz - h.z);
     let m = this.find(h);
     if (!m && near < SPAWN_R && this.ended !== h.id && !this.o.herd.suppress?.(h.x, h.z)) m = this.spawn(h);
-    if (now >= h.end - 0.2) {
-      if (m && m.held) this.o.herd.release(m);
-      return 0;
-    }
+    if (now >= h.end - 0.2) return 0;
     if (!m) {
       this.lastState = "";
       return 0;
@@ -107,6 +115,7 @@ export class RoadMooseGlue {
     if (!m) return null;
     m.held = true;
     m.t = 5;
+    this.mine = m;
     this.lastState = "stand";
     return m;
   }
@@ -146,9 +155,17 @@ export default defineFeature("roadMoose", {
         return [out[2], out[3]];
       },
     });
+    let lastMinute = -1;
+    let today: Happening | null = null;
     ctx.onFrame("afterNpcs", (f) => {
       const s = f.state;
-      const fee = glue.update(s.time, s.player.x, s.player.z, events.rules.active(s.time, "moose"));
+      // looked up about once a game minute: it builds the day's list
+      const minute = Math.floor(s.time);
+      if (minute !== lastMinute) {
+        lastMinute = minute;
+        today = events.rules.active(s.time, "moose");
+      }
+      const fee = glue.update(s.time, s.player.x, s.player.z, today && s.time < today.end ? today : null);
       if (fee) ctx.push({ type: "crime", cmd: { a: "gain", amount: fee, text: MOOSE_LINE(fee), kind: "good" } });
     });
     ctx.debug("roadMoose", glue);

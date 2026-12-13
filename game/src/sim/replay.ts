@@ -7,11 +7,12 @@
  * Only what `step()` does is covered: systems that change the state outside it (tours, rides, NPC shoves in
  * boot/frame.ts) are not in the recording yet, so a recording taken in the running game can part from them. A few
  * sim modules also keep state outside SimState (the gondola door count in liftExit.ts, the cold-start crank in
- * vehicle.ts, the snow-car smoothing in snowCar.ts); a recording started mid-way through those can part too.
+ * vehicle.ts, the snow-car smoothing in snowCar.ts), and `step()` reads the live weather (`wx` in weather/state.ts),
+ * which is not recorded; a recording started mid-way through those, or under other weather, can part too.
  * Recording copies every input and command, so it is a debugging and test tool, not something to leave on.
  */
 import { step } from "./index";
-import { TICK } from "./state";
+import { serialize, TICK } from "./state";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export const REPLAY_VERSION = 1;
@@ -54,16 +55,16 @@ export interface ReplayResult {
  * they are output, not state. FNV-1a over the JSON is enough to spot a difference; it is not meant to be secure.
  */
 export function hashState(s: SimState): string {
-  return fnv1a(stateJson(s));
+  return fnv1a(serialize(s));
 }
 
-/** Records steps; call `tick()` with exactly what is passed to `step()`, before or after it, once per step. */
+/** Records steps; call `tick()` once per step, right after `step()`, with exactly the input and commands passed to it. */
 export class Recorder {
   private readonly rec: Recording;
   private last = "";
 
   constructor(s: SimState, dt = TICK, hashEvery = HASH_EVERY) {
-    this.rec = { v: REPLAY_VERSION, dt, start: stateJson(s), ticks: 0, hashEvery, frames: [], hashes: [] };
+    this.rec = { v: REPLAY_VERSION, dt, start: serialize(s), ticks: 0, hashEvery, frames: [], hashes: [] };
   }
 
   /** `s` is the state after the step this input and these commands drove. */
@@ -113,10 +114,6 @@ export function replay(rec: Recording, w: SimWorld): ReplayResult {
     }
   }
   return { ok: true, ticks: rec.ticks, divergedAt: null, expected: null, got: null, state: s };
-}
-
-function stateJson(s: SimState): string {
-  return JSON.stringify({ ...s, events: [] });
 }
 
 function fnv1a(str: string): string {

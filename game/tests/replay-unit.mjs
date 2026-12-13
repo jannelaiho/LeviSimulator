@@ -43,7 +43,7 @@ const world = {
   liftPath: () => null,
 };
 
-const TICKS = 900;
+const TICKS = 930; // not a multiple of HASH_EVERY, so finish() adds a last hash
 const base = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
 /** the input and commands of tick t: walk drunk, turn, put skis on, ski with turns, jump, teleport back */
 function script(t) {
@@ -81,6 +81,7 @@ console.log(
 );
 ok(a.modes.has("ski") && a.modes.has("walk"), "the scripted session walks and skis");
 ok(a.rec.hashes.length === Math.ceil(TICKS / HASH_EVERY), `a hash every ${HASH_EVERY} ticks (${a.rec.hashes.length})`);
+ok(a.rec.hashes.at(-1)[0] === TICKS, "the last hash is of the final step");
 ok(a.rec.frames.length < TICKS / 2, "only changed inputs are stored");
 ok(new Set(a.rec.hashes.map((h) => h[1])).size > a.rec.hashes.length / 2, "the state hash changes as the player moves");
 

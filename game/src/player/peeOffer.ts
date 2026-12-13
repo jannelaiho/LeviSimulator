@@ -12,7 +12,7 @@ import type { SimState } from "../sim/types";
 /** seconds the offer is the E prompt on screen */
 export const OFFER_SHOW_S = 5;
 export const OFFER_WAIT_S = 30;
-export const OFFER_REST_S = 180;
+export const OFFER_REST_S = 600;
 export const AWAY_S = 2;
 
 const onFootOutdoors = (s: SimState): boolean => s.player.mode === "walk" && !s.interior;

@@ -26,8 +26,8 @@ import { addHeat } from "./wanted";
 import type { SimInput, SimState } from "./types";
 
 export const PEE_DUR = 5;
-export const PEE_SHOW = 50;
-export const PEE_URGENT = 70;
+export const PEE_SHOW = 65;
+export const PEE_URGENT = 80;
 const PER_DRINK = 15;
 export const PEE_BURST = 88;
 const AIM_SPEED = 1.1;

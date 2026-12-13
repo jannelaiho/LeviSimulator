@@ -199,6 +199,8 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** the door a delivery run goes to (src/jobs) */
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** a stalled tourist car waiting for a jump-start (src/frozencar) */
+  carTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** the next checkpoint of a live race along a route (src/race) */
   raceTarget: { x: number; z: number; label: string; icon: string /** icon and label together */; text: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
@@ -620,6 +622,13 @@ export class EventSystem {
       eventMarkers.push({ x: jt.x, z: jt.z, icon: jt.icon, label: jt.label, active: true, kind: "quest" });
       this.beacons.add(jt.x, gy, jt.z, jt.icon, "quest", cam, true);
       this.targets.unshift({ key: "job", x: jt.x, y: gy, z: jt.z, label: `${jt.icon} ${jt.label}`, kind: "quest" });
+    }
+    const ct = this.carTarget;
+    if (ct) {
+      const gy = w.heightAt(ct.x, ct.z);
+      eventMarkers.push({ x: ct.x, z: ct.z, icon: ct.icon, label: ct.label, active: true, kind: "ping" });
+      this.beacons.add(ct.x, gy, ct.z, ct.icon, "ping", cam, true);
+      this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
     }
     const rt = this.raceTarget;
     if (rt) {

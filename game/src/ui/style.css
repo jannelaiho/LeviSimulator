@@ -289,6 +289,15 @@ kbd,
 .hud-prompt b {
   margin-right: 7px;
 }
+/* one action per block: a long line breaks between actions, not inside a name (ui/promptHtml.ts). The keycaps
+   already part the actions, so the dot between them gives way to a gap and never dangles at a line's end */
+.hud-prompt .pc {
+  display: inline-block;
+  margin: 0 9px;
+}
+.hud-prompt .pc-sep {
+  font-size: 0;
+}
 .hud-prompt strong {
   color: var(--sign);
   font-weight: 600;

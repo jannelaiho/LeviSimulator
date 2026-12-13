@@ -34,7 +34,8 @@ export type HappeningKind =
   | "injured"
   | "moose"
   | "husky"
-  | "tree";
+  | "tree"
+  | "impostor";
 
 export interface Happening {
   id: string;
@@ -85,6 +86,7 @@ const KINDS: HappeningKind[] = [
   "moose",
   "husky",
   "tree",
+  "impostor",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -330,6 +332,22 @@ export function dayPlan(day: number, P: Places): Happening[] {
       P.bus.path.at(P.bus.stop + (r(day, "tree", 3) - 0.5) * 2 * HERD_REACH) as Pt,
       t0,
       t0 + 3,
+      0,
+      true,
+    );
+  }
+  if (day >= 2 && r(day, "impostor") < 0.35) {
+    // after Joulupukki's own visit at noon, a few Santas on the square and one of them is a fraud
+    const m0 = 14 + Math.floor(r(day, "impostor", 1) * 8) * 0.25; // 14:00-15:45, over by 17:45
+    add(
+      "impostor",
+      "🎅",
+      "Too many Santas",
+      "around the village square",
+      "one of them is not Joulupukki: find the fake and accuse him (E)",
+      P.square,
+      m0,
+      m0 + 2,
       0,
       true,
     );

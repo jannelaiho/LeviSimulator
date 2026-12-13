@@ -151,6 +151,8 @@ export class BigMap {
   private legend: HTMLDivElement;
   /** the place kind picked in the legend: its markers get a pulsing ring, the others dim */
   private lit: PlaceKind | null = null;
+  /** the lit kind's markers, listed once when it is picked so the ring frame allocates nothing */
+  private litList: { x: number; z: number }[] = [];
   private legendRows = new Map<PlaceKind, HTMLButtonElement>();
   private tiles: MapTiles;
   private fonts: LabelFonts;
@@ -352,6 +354,7 @@ export class BigMap {
   }
 
   open(px: number, pz: number, yaw: number): void {
+    if (this.lit) this.lightKind(this.lit);
     this.isOpen = true;
     this.overlay.classList.add("show");
     this.overlay.classList.remove("side");
@@ -441,12 +444,13 @@ export class BigMap {
   /** Tapping a legend entry again clears it; otherwise the view moves to the nearest marker of that kind. */
   private lightKind(kind: PlaceKind): void {
     this.lit = this.lit === kind ? null : kind;
+    this.litList = this.lit ? this.placesOfKind(kind) : [];
     for (const [k, b] of this.legendRows) b.classList.toggle("on", k === this.lit);
     if (this.lit) {
       const v = this.view;
       let best: { x: number; z: number } | null = null;
       let bd = Infinity;
-      for (const p of this.placesOfKind(kind)) {
+      for (const p of this.litList) {
         const d = Math.hypot(p.x - this.px, p.z - this.pz);
         if (d < bd) {
           bd = d;
@@ -742,7 +746,7 @@ export class BigMap {
       const ph = (t * 1.2) % 1;
       c.strokeStyle = PLACE_COLOR[this.lit];
       c.lineWidth = 3 * pr;
-      for (const p of this.placesOfKind(this.lit)) {
+      for (const p of this.litList) {
         const x = screenX(v, p.x) * pr,
           y = screenY(v, p.z) * pr;
         if (x < -40 || y < -40 || x > this.dyn.width + 40 || y > this.dyn.height + 40) continue;

@@ -254,7 +254,7 @@ export function bootSystems(g: Game): void {
   };
 }
 
-/** Settings, quests, the map and phone, the wheels, social features, touch controls and the way back to the title. */
+/** Settings, quests, the map and phone, social features, touch controls and the way back to the title. */
 export function bootUi(g: Game): void {
   const { scene, world, npcs, hud, net, commands, choice, map, help, controls, renderer, interiors, host, drive, rig, avatar, brawl, police } = g;
   mountPlaySettings(g);

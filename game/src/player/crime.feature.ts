@@ -34,7 +34,7 @@ export default defineFeature("crime", {
     crime.guns.attach(ctx.rig, ctx.camera);
     // the wheels are built after this mounts, so they are looked up when a key is pressed
     crime.guns.keysTaken = () => ctx.maybe("wheels")?.isOpen ?? false;
-    ctx.onTick("steer", (t) => crime.guns.steer(t.input));
+    ctx.onTick("steer", (t) => crime.guns.steer(t.input), { after: ["conga", "snowball"] });
     ctx.onFrame("player", (f) => crime.update(f.dt, f.paused));
     ctx.debug("crime", crime);
     return crime;

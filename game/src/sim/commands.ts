@@ -3,6 +3,7 @@ import { applyLootCommand } from "../loot/sim";
 import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
+import { applyPikeCommand } from "../pikefrenzy/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
 import { applyClimbCommand } from "./climb";
@@ -270,6 +271,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "encounter":
       applyEncounterCommand(s, cmd.cmd);
+      break;
+
+    case "pike":
+      applyPikeCommand(s, cmd);
       break;
 
     case "teleport":

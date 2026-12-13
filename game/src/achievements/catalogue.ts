@@ -364,6 +364,17 @@ const DEFS: AchDef[] = [
     rw: [E, { money: 60 }],
   },
   {
+    id: "pike",
+    group: "Village life",
+    name: "Kuningaskala",
+    desc: "Land the giant pike first in the ice-fishing frenzy {n}.",
+    m: "pike",
+    n: [1, 3],
+    unit: "×",
+    pts: [20, 40],
+    rw: [{ money: 40 }, { money: 120 }],
+  },
+  {
     id: "quests",
     group: "Village life",
     name: "Odd-Job Tourist",

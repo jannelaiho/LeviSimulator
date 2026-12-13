@@ -303,4 +303,5 @@ export type Command =
   | import("./skiHire").SkiHireCommand
   | import("./climb").ClimbCommand
   | { type: "drops"; cmd: import("../drops/sim").DropCommand }
-  | { type: "encounter"; cmd: import("../encounters/sim").EncounterCommand };
+  | { type: "encounter"; cmd: import("../encounters/sim").EncounterCommand }
+  | import("../pikefrenzy/sim").PikeCommand;

@@ -56,3 +56,14 @@ export function ufoDrift(clock: number, out: [number, number]): [number, number]
   out[1] = Math.sin(clock * 0.22) * 35;
   return out;
 }
+
+/** Furthest the camera can be from the craft and still frame it: it hovers up to 1.1 km from the square and shows from afar. */
+export const PHOTO_RANGE = 1500;
+/** cos of the largest angle off screen centre that counts as having it in frame (about 30 degrees) */
+export const PHOTO_VIEW = 0.86;
+
+/** Whether a craft `ground` (the craft must also be inside 80% of the fog distance, or it is not actually visible)
+ *  metres away, `facing` (cosine) off the view direction, is clearly enough in sight to photograph. */
+export function canFrame(ground: number, facing: number, fogFar = Infinity): boolean {
+  return ground <= Math.min(PHOTO_RANGE, fogFar * 0.8) && facing > PHOTO_VIEW;
+}

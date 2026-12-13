@@ -406,7 +406,6 @@ const where = (l) =>
         if (Math.hypot(h.x - places.airport[0], h.z - places.airport[1]) > 1e-9) lugOff++;
       } else {
         flights++;
-        M.livePos(places, h, h.start, p);
         if (Math.hypot(h.x - places.bus.path.at(places.bus.stop)[0], h.z - places.bus.path.at(places.bus.stop)[1]) > 1e-9) flightOff++;
       }
     }

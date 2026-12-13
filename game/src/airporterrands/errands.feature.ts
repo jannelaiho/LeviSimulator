@@ -73,6 +73,7 @@ export default defineFeature(
       let flight: Happening | null = null;
       let luggage: Happening | null = null;
       let lastMinute = -1;
+      let lastState: ReturnType<typeof ctx.state> | null = null;
       let run: { id: string; left: number; limit: number; x: number; z: number; warned: boolean } | null = null;
       const stateOf = (s: ReturnType<typeof ctx.state>) => (s as WithAirport).airport;
       const owed = (s: ReturnType<typeof ctx.state>) => {
@@ -89,15 +90,15 @@ export default defineFeature(
         } catch {}
       };
 
-      function touristSpot(h: Happening): [number, number] {
-        return run && run.id === h.id ? [run.x, run.z] : [h.x, h.z];
-      }
       const nearTourist = (s: ReturnType<typeof ctx.state>) => {
         const h = flight;
         if (!h || run || claimed === h.id || !onFoot(s)) return false;
         return Math.hypot(s.player.x - h.x, s.player.z - h.z) < TOURIST_REACH;
       };
       const nearDoor = (s: ReturnType<typeof ctx.state>) => onFoot(s) && Math.hypot(s.player.x - gx, s.player.z - gz) < DOOR_REACH;
+
+      /** the tourist has kept up: a player who drove or sprinted ahead has not delivered anybody */
+      const touristAtDoor = () => !!run && Math.hypot(run.x - gx, run.z - gz) < DOOR_REACH + 3;
 
       function end(win: boolean, s: ReturnType<typeof ctx.state>): void {
         const r = run!;
@@ -118,6 +119,13 @@ export default defineFeature(
       ctx.onFrame("afterNpcs", (f) => {
         if (f.paused || !f.playing) return;
         const s = f.state;
+        if (s !== lastState) {
+          // a new trip or another character: an unfinished run belonged to the one that has gone
+          lastState = s;
+          run = null;
+          forced = null;
+          lastMinute = -1;
+        }
         const now = s.time;
         const minute = Math.floor(now);
         if (minute !== lastMinute) {
@@ -134,7 +142,7 @@ export default defineFeature(
           run.left -= f.dt;
           if (!run.warned && run.left < 10) {
             run.warned = true;
-            ctx.toast("10 seconds. The tourist is already counting the ways to miss this flight.", "bad");
+            ctx.toast(LINES.hurry, "bad");
           }
           if (inAirport(s)) end(true, s);
           else if (run.left <= 0) end(false, s);
@@ -151,7 +159,8 @@ export default defineFeature(
         const h = flight && claimed !== flight.id ? flight : null;
         tourist.visible = !!h;
         if (h) {
-          const [tx, tz] = touristSpot(h);
+          const tx = run && run.id === h.id ? run.x : h.x,
+            tz = run && run.id === h.id ? run.z : h.z;
           tourist.position.set(tx, ctx.world.heightAt(tx, tz), tz);
           tourist.rotation.y = Math.atan2(s.player.x - tx, s.player.z - tz);
         }
@@ -165,12 +174,12 @@ export default defineFeature(
           priority: PRIORITY.event - 10,
           label: (s) => {
             if (!nearDoor(s)) return null;
-            if (run) return "Rush the tourist into the airport";
+            if (run) return touristAtDoor() ? "Rush the tourist into the airport" : null;
             return owed(s) ? "Go in to the airport for your bag" : null;
           },
           run: (s) => {
             if (!nearDoor(s)) return false;
-            if (run) return end(true, s);
+            if (run) return touristAtDoor() ? end(true, s) : false;
             if (!owed(s)) return false;
             enterHall();
           },

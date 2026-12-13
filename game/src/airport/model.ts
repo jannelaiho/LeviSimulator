@@ -21,7 +21,7 @@ export interface AirportState {
   ref: string;
   /** how the player left for Levi, once they have */
   ride?: string;
-  /** the desk has rung to say the bag turned up (airporterrands); set only while the bag is lost or reported */
+  /** the desk has rung to say the bag turned up; stays set once the bag is collected */
   called?: boolean;
 }
 

@@ -42,7 +42,7 @@ ok(M.tip(0, 30) === 0 && M.tip(-3, 30) === 0, "arriving at the last second earns
 ok(M.tip(15, 30) > 0 && M.tip(15, 30) < M.FLIGHT_TIP, "half the time left earns part of the tip");
 ok(M.tip(5, 0) === 0, "a zero limit cannot divide");
 ok(M.tip(10, 30) % 5 === 0, "the tip is in whole fives");
-for (const k of ["call", "collect", "start", "win", "late", "gone"]) {
+for (const k of ["call", "collect", "start", "win", "late", "hurry"]) {
   const t = typeof M.LINES[k] === "function" ? M.LINES[k](40) : M.LINES[k];
   ok(!/\b(press|tap|click)\b/i.test(t) && !/\[?\b[EQC]\b\]?/.test(t.replace(/\bE\b(?=\s*$)/, "")), `the ${k} line names no keys`);
 }

@@ -28,5 +28,5 @@ export const LINES = {
   start: (secs: number) => `"My flight leaves soon!" Run with them to the airport door, ${secs} seconds. They are right behind you.`,
   win: (eur: number) => `The tourist waves from the gate and hands you €${eur}. "Best taxi in Lapland, and you did not even charge a fare."`,
   late: "The departures board flips to GATE CLOSED. The tourist sits down on their suitcase and starts to laugh, then to cry, then to look up trains.",
-  gone: "The tourist gives up on you and flags the next bus.",
+  hurry: "10 seconds. The tourist is already counting the ways to miss this flight.",
 } as const;

@@ -117,17 +117,16 @@ while :; do
     case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer; continue ;; esac
     test_summary
     printf '%s\n' "$answer"
-    if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'behind|head moved|moved past|rebase onto'; then
+    if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
       retried=1
       branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
       if [ "$(git branch --show-current 2>/dev/null)" = "$branch" ] && [ -z "$(git status --short)" ]; then
         printf 'ship-pr: main moved; rebasing once with tools/open-pr.sh and trying again\n'
         before=$(git rev-parse HEAD)
-        git fetch -q origin main 2>/dev/null || true
         if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" >/dev/null; then
           pr_json=$(gh api "repos/$repo/pulls/$pr")
           last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
-          gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null
+          gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || fail "could not add the label again after the rebase"
           waited=0
           [ "$before" = "$(git rev-parse HEAD)" ] || printf 'ship-pr: rebased; the review and test:pr record still count only if the patch is unchanged\n'
           continue

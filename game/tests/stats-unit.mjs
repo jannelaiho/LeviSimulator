@@ -143,7 +143,10 @@ addErr(rows, rep, 1);
 ok(rows[rep.h].n === 3 && rows[rep.h].d.phone === 3, "error rows add up");
 for (let i = 0; i < 150; i++) addErr(rows, { ...rep, h: i.toString(16).padStart(8, "0") }, 1);
 ok(Object.keys(rows).length === 100, "a day keeps at most 100 error rows");
-ok(helloOptOut([0, 0, 2, "abc", 1]) && !helloOptOut([0, 0, 2, "abc"]) && !helloOptOut(null) && !helloOptOut([0, 0, 2, "abc", 0]), "only the trailing 1 opts a hello out");
+ok(
+  helloOptOut([0, 0, 2, "abc", 1]) && !helloOptOut([0, 0, 2, "abc"]) && !helloOptOut(null) && !helloOptOut([0, 0, 2, "abc", 0]),
+  "only the trailing 1 opts a hello out",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

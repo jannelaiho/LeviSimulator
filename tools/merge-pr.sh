@@ -223,7 +223,7 @@ if [ "$docs_only" != true ]; then
       'any(.[][]; .commit_id == $sha and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")))' \
       >/dev/null &&
       fail "the review of $reviewed_sha lacks the \"Independent agent review: <who>\" line; post it again with that line"
-    fail "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo)"
+    fail "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo); if an agent reviewed from the author's own account, verify its independence and rerun with --same-account-agent-review"
   fi
 fi
 

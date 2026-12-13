@@ -23,6 +23,7 @@ import {
 } from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
+import { boxPush } from "./boxPush";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -133,56 +134,6 @@ export interface PropVehicle {
   /** the player's car never knocks it about (src/drive/crash.ts) */
   fixed: true;
   box: [number, number, number];
-}
-function boxPush(
-  p: { x: number; z: number; vx?: number; vz?: number },
-  x: number,
-  z: number,
-  yaw: number,
-  f: [number, number, number],
-  r: number,
-  v = 0,
-): boolean {
-  const dx = p.x - x,
-    dz = p.z - z;
-  if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false;
-  const fx = -Math.sin(yaw),
-    fz = -Math.cos(yaw),
-    rx = Math.cos(yaw),
-    rz = -Math.sin(yaw);
-  const off = (f[1] - f[2]) / 2;
-  const lf = dx * fx + dz * fz - off,
-    lr = dx * rx + dz * rz;
-  const hl = (f[1] + f[2]) / 2 + r,
-    hw = f[0] + r;
-  if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) return false;
-  let nx: number, nz: number, k: number;
-  if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
-    k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
-    nx = fx;
-    nz = fz;
-    if (v > 0.2 && lf > 0) {
-      const side = Math.sign(lr || 1) * Math.min(Math.abs(k) * 0.8, hw - Math.abs(lr));
-      p.x += rx * side;
-      p.z += rz * side;
-    }
-  } else {
-    k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
-    nx = rx;
-    nz = rz;
-  }
-  p.x += nx * k;
-  p.z += nz * k;
-  if (p.vx !== undefined && p.vz !== undefined) {
-    const sx = nx * Math.sign(k),
-      sz = nz * Math.sign(k);
-    const vn = p.vx * sx + p.vz * sz;
-    if (vn < 0) {
-      p.vx -= sx * vn;
-      p.vz -= sz * vn;
-    }
-  }
-  return true;
 }
 const LAMP = new THREE.Color(1, 1, 1);
 const BRAKE = new THREE.Color(2.6, 1, 1);
@@ -786,43 +737,7 @@ export class Vehicles {
   pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.4): boolean {
     let pushed = false;
     for (const v of this.list) {
-      if (!v.active || v.type !== 3) continue;
-      const dx = p.x - v.x,
-        dz = p.z - v.z;
-      if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
-      const f = footOf(v);
-      const fx = -Math.sin(v.yaw),
-        fz = -Math.cos(v.yaw),
-        rx = Math.cos(v.yaw),
-        rz = -Math.sin(v.yaw);
-      const off = (f[1] - f[2]) / 2;
-      const lf = dx * fx + dz * fz - off,
-        lr = dx * rx + dz * rz;
-      const hl = (f[1] + f[2]) / 2 + r,
-        hw = f[0] + r;
-      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
-      let nx: number, nz: number, k: number;
-      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
-        k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
-        nx = fx;
-        nz = fz;
-      } else {
-        k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
-        nx = rx;
-        nz = rz;
-      }
-      p.x += nx * k;
-      p.z += nz * k;
-      if (p.vx !== undefined && p.vz !== undefined) {
-        const sx = nx * Math.sign(k),
-          sz = nz * Math.sign(k);
-        const vn = p.vx * sx + p.vz * sz;
-        if (vn < 0) {
-          p.vx -= sx * vn;
-          p.vz -= sz * vn;
-        }
-      }
-      pushed = true;
+      if (v.active && v.type === 3 && boxPush(p, v.x, v.z, v.yaw, footOf(v), r, 0, 4)) pushed = true;
     }
     for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true;
     return pushed;

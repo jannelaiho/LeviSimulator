@@ -63,7 +63,7 @@ export const openBooth = (g: Game, liftName: string): void => {
 export const toggleMap = (g: Game, on: boolean): void => {
   const { state } = g.run;
   g.keys.cancel(state);
-  g.events.showScheduleIn(on ? g.map.schedule : null);
+  g.host.get("events").showScheduleIn(on ? g.map.schedule : null);
   if (on) {
     g.map.open(state.player.x, state.player.z, state.player.yaw);
     g.controls.unlock();

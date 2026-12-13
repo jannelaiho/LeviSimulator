@@ -15,7 +15,6 @@ import { ScreenEffects } from "../player/effects";
 import { Hud } from "../ui/hud";
 import { ChoiceWheel } from "../ui/choiceWheel";
 import { BigMap } from "../maps/bigMap";
-import { EventSystem } from "../events";
 import { QuestSystem } from "../quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
@@ -260,9 +259,7 @@ export function bootSystems(g: Game): void {
 export function bootUi(g: Game): void {
   const { scene, world, npcs, hud, net, commands, choice, map, help, controls, renderer, interiors, host, drive, rig, avatar, brawl, police } = g;
   mountPlaySettings(g);
-  g.events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net });
-  const events = g.events;
-  host.provide("events", events);
+  const events = host.get("events");
   g.quests = new QuestSystem({
     scene,
     world,
@@ -349,7 +346,8 @@ export function bootUi(g: Game): void {
 }
 
 function bootPhoneAndSocial(g: Game): void {
-  const { hud, world, net, events, interiors, commands, host, drive, npcs, choice } = g;
+  const { hud, world, net, interiors, commands, host, drive, npcs, choice } = g;
+  const events = host.get("events");
   g.phone = new Phone({
     hudRoot: hud.root,
     controls: g.controls,

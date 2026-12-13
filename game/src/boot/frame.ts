@@ -78,7 +78,7 @@ export class FrameLoop {
 
   readonly frame = (now: number, bg = false, scaled = false): void => {
     const g = this.g;
-    const { run, help, map, host, controls, worldClock, net, events, wheels } = g;
+    const { run, help, map, host, controls, worldClock, net, wheels } = g;
     if (!bg) {
       // a key let go during this frame's work is still down when keys.tick runs: judge a hold at the frame's start
       this.frameStart = now / 1000;
@@ -106,7 +106,7 @@ export class FrameLoop {
     const paused = !run.playing || help.isOpen || map.isOpen;
     const live = !run.playing && host.worldLive();
     if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline);
-    events.rules.setShift(worldClock.dayShift);
+    host.get("events").rules.setShift(worldClock.dayShift);
     const p = state.player;
     const fi = this.frameInfo;
     fi.dt = dt;
@@ -130,7 +130,7 @@ export class FrameLoop {
 
   /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
     const { state } = run;
     const { prev } = this;
     run.acc += dt;
@@ -148,7 +148,7 @@ export class FrameLoop {
       host.tick("beforeStep", this.tickInfo);
       step(state, input, commands.splice(0), simWorld, TICK);
       host.get("tours").tick(state, TICK);
-      events.step(state, TICK);
+      host.get("events").step(state, TICK);
       host.get("ride").tick(state, TICK);
       host.tick("afterStep", this.tickInfo);
       run.acc -= TICK;
@@ -160,7 +160,7 @@ export class FrameLoop {
     setViewYaw(rig.yaw);
     keys.tick(state, performance.now() / 1000, this.frameStart);
     if (n > 0) brawl.afterStep();
-    if (n > 0) events.tick(state, n * TICK, commands);
+    if (n > 0) host.get("events").tick(state, n * TICK, commands);
     if (n > 0) quests.tick(state, n * TICK);
     // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
     if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
@@ -273,9 +273,9 @@ export class FrameLoop {
 
   /** Weather, the sky and the world's own animation. */
   private updateSky(dt: number, paused: boolean): void {
-    const { run, world, net, events, worldClock, camera, host, police, map, help } = this.g;
+    const { run, world, net, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
-    weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!events.rules.active(state.time, k));
+    weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!host.get("events").rules.active(state.time, k));
     this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
     world.setTimeOfDay(this.skyHour);
     world.update(dt, camera);
@@ -314,7 +314,7 @@ export class FrameLoop {
 
   /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
-    const { run, net, interiors, events, quests, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
+    const { run, net, interiors, quests, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
     const { state } = run;
     const { pos } = this;
     const idle = paused || !run.playing;
@@ -325,9 +325,15 @@ export class FrameLoop {
       this.arriveByTaxi();
     }
     markerCtx.hide =
-      markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
+      markerCtx.tv ||
+      choice.isOpen ||
+      phone.isOpen ||
+      !!host.get("minigames").current ||
+      interiors.bar.busy ||
+      host.get("events").karaoke.active ||
+      dreaming(state);
     host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
-    events.update(paused ? 0 : dt, state, camera, idle, pos);
+    host.get("events").update(paused ? 0 : dt, state, camera, idle, pos);
     quests.update(paused ? 0 : dt, state, camera, idle);
     npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     const fi = this.frameInfo;

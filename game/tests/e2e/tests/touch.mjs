@@ -22,6 +22,8 @@ import {
   until,
   sleep,
   simWait,
+  inAirport,
+  SLACK,
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -42,7 +44,7 @@ const st = await page.evaluate(() => ({
 console.log(st);
 check(/\btouch\b/.test(st.touch) && /\bphone\b/.test(st.touch), `touch + phone layout (html class "${st.touch}")`);
 check(st.btns > 0, `${st.btns} on-screen buttons`);
-check(st.mode === "walk", "player on foot");
+check(st.mode === "walk" || st.mode === "inside", "player on foot (in Levi or in the airport hall)");
 
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) =>
@@ -54,6 +56,33 @@ const center = (sel) =>
     const r = e.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, sel);
+const tapAt = async (p) => {
+  await touch("touchStart", [{ ...p, id: 5 }]);
+  await sleep(80);
+  await touch("touchEnd", []);
+};
+// a new trip starts in the airport hall: out through the doors by touch (USE, then the bus on the wheel)
+if (await inAirport(page)) {
+  await page.evaluate(() => {
+    const d = window.__levi.airport.doors;
+    window.__levi.commands.push({ type: "interiorWarp", x: d.x, z: d.z, yaw: Math.PI });
+  });
+  await sleep(800);
+  const use = await center(".tc-e");
+  if (use) await tapAt(use);
+  await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK }).catch(() => {});
+  const bus = await center('.slot[data-i="0"]');
+  if (bus) await tapAt(bus);
+  check(
+    await until(
+      page,
+      () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk" && !!window.__levi.state.airport?.ride,
+      null,
+      15000 * SLACK,
+    ),
+    "USE at the airport doors and the bus on the wheel reach Levi by touch",
+  );
+}
 const layoutOk = async (name) => {
   const r = await page.evaluate(() => {
     const out = [];

@@ -48,6 +48,7 @@ const info = () =>
     const inf = R?.info;
     return {
       mode: window.__levi?.state.player.mode,
+      hall: window.__levi?.state.interior?.id === "airport",
       frame: inf?.render?.frame,
       mem: inf?.memory,
       calls: inf?.render?.calls,
@@ -76,8 +77,9 @@ try {
   const f = samples.map((s) => s.frame);
   check(f[3] > f[0] + 3, `rendering: ${f[3] - f[0]} frames in 4.8 s`);
   check(
-    samples.every((s) => s.mode === "walk"),
-    "player on foot throughout",
+    // a new trip starts in the Kittilä airport hall, where the player walks "inside"
+    samples.every((s) => s.mode === "walk" || (s.mode === "inside" && s.hall)),
+    "player on foot throughout (in the airport hall or in Levi)",
   );
   const g = samples.map((s) => s.mem?.geometries ?? 0),
     tx = samples.map((s) => s.mem?.textures ?? 0);

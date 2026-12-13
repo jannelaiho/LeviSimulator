@@ -7,6 +7,7 @@ import { defineFeature } from "../features/context";
 import { ENTRIES } from "../guide/catalogue";
 import { onFeedStat } from "../player/frostafeed";
 import type { SimState } from "../sim";
+import { inAirport } from "../airport/model";
 import { begin, complete, FINISH_PAY, isOn, reached, renderPanel, STEP_PAY, STEPS, type ArrivalState, type Probe, type Step, type StepId } from "./model";
 
 type WithArrival = SimState & { arrival?: ArrivalState };
@@ -140,7 +141,8 @@ export default defineFeature("arrival", {
         const p = read(s);
         for (const id of reached(a, p)) finishStep(s, id);
       }
-      draw(a);
+      // the first steps are all in Levi: the panel waits until the player has left the airport
+      draw(inAirport(s) ? undefined : a);
     });
 
     ctx.debug("arrival", { get: () => (ctx.state() as WithArrival).arrival, finish: (id: StepId) => finishStep(ctx.state() as WithArrival, id) });

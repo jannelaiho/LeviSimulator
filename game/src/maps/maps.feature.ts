@@ -7,7 +7,7 @@
  */
 import { CABINS, hasKey } from "../cabins/catalogue";
 import { defineFeature } from "../features/context";
-import { MEET_SITES } from "../interiors/meetroom";
+import { MEET_ID, MEET_SITES } from "../interiors/meetroom";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { hopSpots, landingFree } from "../sim/hopSpots";
@@ -77,6 +77,7 @@ export default defineFeature("mapWiring", {
       if (!meetPlaces) {
         meetPlaces = [];
         for (const site of MEET_SITES) {
+          if (site.id === MEET_ID) continue; // the guide already pins this one
           const d = inner(site.id);
           if (d)
             meetPlaces.push({

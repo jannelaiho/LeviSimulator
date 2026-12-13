@@ -185,7 +185,10 @@ export class VoiceSystem {
     renegotiate: (id) => void this.offer(id, false, true),
     inMeet: () => this.inMeet,
     canView: (id) => this.screenCap.has(id),
-    inRoomWith: (id) => isMeetRoom(this.o.net.remotes.map.get(id)?.cur?.interior),
+    inRoomWith: (id) => {
+      const theirs = this.o.net.remotes.map.get(id)?.cur?.interior;
+      return isMeetRoom(theirs) && theirs === this.o.getState().interior?.id;
+    },
     selfId: () => this.o.net.selfId,
     ready: () => this.available(),
     nick: (id) => this.o.net.remotes.map.get(id)?.nick ?? `Player ${id}`,
@@ -557,6 +560,8 @@ export class VoiceSystem {
   private frame(): void {
     const now = performance.now();
     this.icons.update(now);
+    const inRoom = this.inMeet;
+    if (inRoom !== this.wasInRoom) (this.wasInRoom = inRoom), this.ui.refresh();
     const on = this.settings.on && this.status !== "off";
     if (!on) return this.share.reset();
     // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
@@ -569,8 +574,6 @@ export class VoiceSystem {
       return;
     }
     this.share.tick(now);
-    const inRoom = this.inMeet;
-    if (inRoom !== this.wasInRoom) (this.wasInRoom = inRoom), this.ui.refresh();
     const inMeet = this.meetOpenHere;
     if (inMeet !== this.wasInMeet) {
       this.wasInMeet = inMeet;

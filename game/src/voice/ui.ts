@@ -84,8 +84,15 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     e.stopPropagation();
     const sh = v.share;
     if (sh.sharing) return sh.stop();
-    if (!sh.canStart) return void api.hint("Turn on voice chat in Sound & settings to share your screen.", true);
-    void sh.start().then(() => badge.classList.toggle("show", shareBadge() !== ""));
+    if (!sh.canStart)
+      return void api.hint(
+        v.settings.on
+          ? "Voice chat isn't connected right now, so there is nobody to share with. Try again in a moment."
+          : "Turn on voice chat in Sound & settings to share your screen.",
+        true,
+      );
+    const done = () => badge.classList.toggle("show", shareBadge() !== "");
+    sh.start().then(done, () => (done(), api.hint("Could not share your screen.", true)));
   });
   /** the in-room button: stop while sharing, start when the meeting room is open for a share (nobody else presenting) */
   const shareBadge = (): "" | "stop" | "start" => {

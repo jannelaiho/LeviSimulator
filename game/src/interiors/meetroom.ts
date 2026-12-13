@@ -142,7 +142,7 @@ export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDo
         c.fillStyle = "#ffe7a8";
         c.textAlign = "center";
         c.font = "bold 52px 'Trebuchet MS', sans-serif";
-        c.fillText(site.title, 256, 62);
+        c.fillText(site.title, 256, 62, 480);
         c.font = "26px 'Trebuchet MS', sans-serif";
         c.fillStyle = "#cfe3ff";
         c.fillText("meeting room · daily stand-ups · pulla", 256, 108);
@@ -632,7 +632,8 @@ export class Standup {
   private onMsg(from: number, _nick: string, op: string, data: unknown[]): void {
     if (!this.inRoom()) return;
     // another meeting room's clock is not ours
-    if (from !== this.self()) {
+    // (a join is always answered: the sender's snapshot lags behind their message, so its room is not known yet)
+    if (from !== this.self() && op !== "join") {
       const r = this.o.net.remotes.map.get(from);
       if (r && r.cur?.interior !== this.o.getState().interior?.id) return;
     }

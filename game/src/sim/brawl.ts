@@ -657,7 +657,7 @@ function bookIt(s: SimState): void {
   const skis = confiscateStolenSkis(s);
   toast(
     s,
-    `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.${skis ? ` ${skis}` : ""}${known ? ' "The poliisi know your name by now." It fades after two quiet days.' : ""}`,
+    `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.${skis ? ` ${skis}` : ""}${known ? ' "The poliisi know your name by now." It fades if you stay out of trouble.' : ""}`,
     "bad",
   );
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);

@@ -31,7 +31,7 @@ check(m.strikeVenue(s, "a") === 60, "first throw-out keeps the door shut an hour
 check(m.strikeVenue(s, "a") === 120 && m.strikeVenue(s, "a") === 240 && m.strikeVenue(s, "a") === 480, "each repeat doubles it up to 8 h");
 check(m.strikeVenue(s, "a") === 480 && m.venueStrikes(s, "a") === 5, "capped at 8 h, strikes keep counting");
 check(m.venueStrikes(s, "b") === 0, "other venues are unaffected");
-s.time = at(3).time;
+s.time = at(3).time; // 24 h after noon on day 2
 check(m.venueStrikes(s, "a") === 4, "a clean day takes one strike away");
 s.time = at(7).time;
 check(m.venueStrikes(s, "a") === 0, "five clean days clear five strikes");
@@ -47,17 +47,41 @@ check(m.policeMarks(p) === 0, "and keeps fading");
 const o = at(4);
 m.adoptArrests(o, 5);
 check(m.policeMarks(o) === 3, "an old save's arrests become marks, capped");
+m.adoptArrests(o, 1);
+check(m.policeMarks(o) === 3, "adoption happens once");
 const o2 = at(4);
 m.adoptArrests(o2, 0);
 check(o2.rep?.police === undefined, "no arrests, no marks");
 const o3 = at(4);
-o3.rep = { venues: {}, police: { n: 1, d: 4 } };
+o3.rep = { venues: {}, adopted: true, police: { n: 1, t: o3.time } };
 m.adoptArrests(o3, 3);
 check(m.policeMarks(o3) === 1, "adopting never overrides a real record");
 
 const junk = at(4);
-junk.rep = { venues: { x: { n: "many", d: NaN } } };
+junk.rep = { venues: { x: { n: "many", t: NaN } } };
 check(m.venueStrikes(junk, "x") === 0, "a mangled mark reads as clean");
+for (const rep of [{}, { police: { n: 1, t: 0 } }, null, { venues: 5 }]) {
+  const q = at(4);
+  q.rep = rep;
+  check(
+    m.venueStrikes(q, "x") === 0 && m.strikeVenue(q, "x") === 60 && m.venueStrikes(q, "x") === 1,
+    "a save with a partial rep still works",
+    JSON.stringify(rep),
+  );
+}
+const late = at(4, 23);
+m.strikeVenue(late, "a");
+late.time += 70;
+check(m.venueStrikes(late, "a") === 1, "a strike at 23:00 is still there at 00:10");
+check(m.strikeVenue(late, "a") === 120, "so the second throw-out the same night is longer");
+late.time += 1440;
+check(m.venueStrikes(late, "a") === 1, "24 h after the last strike one is gone", String(m.venueStrikes(late, "a")));
+const pl = at(4, 23);
+m.markPolice(pl);
+pl.time += 70;
+check(m.policeMarks(pl) === 1, "a police mark at 23:00 is still there at 00:10");
+pl.time += 2880;
+check(m.policeMarks(pl) === 0, "and gone two days later");
 
 const v = at(4, 22);
 check(m.reopens(v, v.time + 90) === "23:30", "reopens names a clock time");

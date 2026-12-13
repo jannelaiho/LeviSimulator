@@ -58,7 +58,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       if (v && thrownOutOf(s, v.id)) {
         toast(
           s,
-          `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
+          `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back after ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
           "bad",
         );
         return;

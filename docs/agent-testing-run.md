@@ -1,5 +1,7 @@
 # Running tests safely
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 Read this before starting a browser script or `test:pr`. Which tests: [agent-testing.md](agent-testing.md); the gate:
 [agent-testing-pr.md](agent-testing-pr.md).
 

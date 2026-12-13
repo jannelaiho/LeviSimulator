@@ -1,5 +1,7 @@
 # The pull request test gate
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 Read this when a pull request is ready for its T1 run, a review finding needs a fix, or a test fails. Which tests
 to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testing-run.md](agent-testing-run.md).
 

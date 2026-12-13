@@ -1,5 +1,7 @@
 # Testing rules for agents
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 Which tests to run and write. Read this when choosing tests. The PR gate (test:pr, fix loop, flaky tests, known
 failures) is in [agent-testing-pr.md](agent-testing-pr.md) and running them safely (browser slots, detached start,
 waiting) in [agent-testing-run.md](agent-testing-run.md). The `e2e` skill has the failure procedure and

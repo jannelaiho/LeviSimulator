@@ -1,5 +1,7 @@
 # Issues, branches and commits for agents
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 The detail behind steps 1 to 3 and 6 of "How work flows" in [CLAUDE.md](../CLAUDE.md).
 
 ## Fewer tool calls

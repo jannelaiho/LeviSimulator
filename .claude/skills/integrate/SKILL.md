@@ -49,7 +49,7 @@ A branch that fails any of these goes back to its author with the reason.
 
 ## 2. The pull request
 
-Open or update each pull request from its prepared description with `tools/open-pr.sh` (CONTRIBUTING.md),
+Open or update each pull request from its prepared description with `tools/open-pr.sh` (docs/maintainer-workflow.md),
 filling every heading of `.github/pull_request_template.md`. It uses
 only GitHub's REST API; `gh pr` commands need GraphQL, which cloud sessions do not have.
 
@@ -99,7 +99,7 @@ the author is the contributor: run the authorship check in step 1 yourself befor
 removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
 the owner, who merges it with `tools/merge-pr.sh`.
 
-A session that may merge can instead run `tools/merge-pr.sh` (CONTRIBUTING.md), which ends in a squash merge
+A session that may merge can instead run `tools/merge-pr.sh` (docs/maintainer-workflow.md), which ends in a squash merge
 pinned to the sha of the branch head, the head on which the local checks passed. Never `gh pr merge`, never the
 merge or rebase button.
 

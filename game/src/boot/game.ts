@@ -13,7 +13,6 @@ import type { ScreenEffects } from "../player/effects";
 import type { Hud } from "../ui/hud";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import type { BigMap } from "../maps/bigMap";
-import type { MiniMap } from "../maps/miniMap";
 import type { EventSystem } from "../events";
 import type { QuestSystem } from "../quests";
 import type { HelpScreen, TitleScreen } from "../ui/screens";
@@ -90,7 +89,6 @@ export interface Game {
   profiles: Profiles;
   interiors: InteriorSystem;
   crime: CrimeGlue;
-  minimap: MiniMap;
   events: EventSystem;
   quests: QuestSystem;
   keys: ActionKeys;

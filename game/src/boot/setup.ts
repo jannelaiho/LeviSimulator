@@ -15,7 +15,6 @@ import { ScreenEffects } from "../player/effects";
 import { Hud } from "../ui/hud";
 import { ChoiceWheel } from "../ui/choiceWheel";
 import { BigMap } from "../maps/bigMap";
-import { MiniMap } from "../maps/miniMap";
 import { EventSystem } from "../events";
 import { QuestSystem } from "../quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
@@ -264,9 +263,7 @@ export function bootSystems(g: Game): void {
   crime.guns.keysTaken = () => g.wheels.isOpen;
   drive.connectNet(net, commands);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
-  const doorOf = (id: string) => interiors.interiorWorld(id)?.door ?? null;
-  g.minimap = new MiniMap(hud.root, world, net, doorOf);
-  host.provide("maps", { big: map, mini: g.minimap });
+  host.provide("maps", { big: map });
   map.others = () => {
     const out: { nick: string; x: number; z: number; color: string; inside: boolean }[] = [];
     for (const rp of net.remotes.map.values()) {

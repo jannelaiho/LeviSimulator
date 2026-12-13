@@ -341,7 +341,7 @@ export class FrameLoop {
   }
 
   private render(dt: number, bg: boolean): void {
-    const { run, gfx, scene, camera, renderer, interiors, phone, effects, choice, map, help, npcs, world, minimap } = this.g;
+    const { run, gfx, scene, camera, renderer, interiors, phone, effects, choice, map, help, npcs, world } = this.g;
     const { state } = run;
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
@@ -355,7 +355,6 @@ export class FrameLoop {
     }
     effects.update(state, this.clock);
     audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
-    minimap.update(dt, state, run.playing && !map.isOpen && !help.isOpen);
   }
 
   /** The HUD refreshes ten times a second. */

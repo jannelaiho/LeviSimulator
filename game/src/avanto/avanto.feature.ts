@@ -16,7 +16,22 @@ import { TOUCH } from "../ui/device";
 import { prefs } from "../ui/prefs";
 import { typesIntoField } from "../ui/typing";
 import { breathe, cueStep, darePrompt, rivalsIn, shiver, STRAY, startDare, stepDare, wins, type Dare } from "./dare";
-import { AVANTO_QID, friendsIn, gone, hear, joinable, matches, newParty, outlasted, type Party, SETTLE_S, tenths, wireSeed } from "./together";
+import {
+  AVANTO_QID,
+  friendsIn,
+  gone,
+  hear,
+  JOIN_S,
+  joinable,
+  matches,
+  newParty,
+  OPEN_EVERY,
+  outlasted,
+  type Party,
+  SETTLE_S,
+  tenths,
+  wireSeed,
+} from "./together";
 
 /** camera shiver at full cold (radians of roll / pitch) and its speed (Hz-ish) */
 const SHIVER_ROT = 0.022;
@@ -43,6 +58,11 @@ export default defineFeature("avanto", {
     let run = Math.floor(Math.random() * 1e6);
     let shownFriends = -1;
     let joinLabel = "";
+    /** when the host last sent its open, to resend it while the dare can be joined */
+    let openT = 0;
+    /** a climb-out the quest rate limit held back, retried until it goes (it ends the friends' wait) */
+    let doneRetry: number[] | null = null;
+    let doneUntil = 0;
     let text = "";
     let shownSec = -1;
     let shownLeft = -1;
@@ -61,9 +81,7 @@ export default defineFeature("avanto", {
 
     const shared = (): boolean => MINIGAME_SHARE_ENABLED && net.client.isOnline && net.selfId > 0;
     const now = (): number => performance.now() / 1000;
-    const send = (op: string, data: number[]): void => {
-      if (shared()) net.sendQuest(op, AVANTO_QID, data);
-    };
+    const send = (op: string, data: number[]): boolean => shared() && net.sendQuest(op, AVANTO_QID, data);
     const inRoom = (id: number, room: string): boolean => net.remotes.map.get(id)?.cur?.interior === room;
     // a friend who left the room or the game while in the water counts as out (after anyone still in the water)
     let goneAt = 0;
@@ -88,7 +106,10 @@ export default defineFeature("avanto", {
       dare = null;
       interiors.plungeHold = false;
       setBlur(0);
-      if (party) send("done", [party.host, party.run, tenths(d.t)]);
+      if (party && party.friends.size > 0 && !send("done", [party.host, party.run, tenths(d.t)]) && shared()) {
+        doneRetry = [party.host, party.run, tenths(d.t)];
+        doneUntil = now() + 5;
+      }
       if (quiet) {
         party = null;
         return;
@@ -129,6 +150,7 @@ export default defineFeature("avanto", {
         // a new dare forgets the last one, even one still waiting for friends to climb out
         settle = null;
         party = null;
+        doneRetry = null;
         if (joinable(heard, room, now())) {
           party = heard;
           heard = null;
@@ -140,7 +162,8 @@ export default defineFeature("avanto", {
           if (room && shared()) {
             run = (run + 1) % 1e7;
             party = newParty(net.selfId, run, seed, room, now());
-            send("open", [net.selfId, run, seed]);
+            openT = now();
+            send("open", [net.selfId, run, seed, 0]);
           }
         }
         interiors.plungeHold = true;
@@ -166,9 +189,16 @@ export default defineFeature("avanto", {
       return text;
     });
     ctx.onFrame("player", (f) => {
-      if (party) {
+      // offline the friends list empties, which says nothing about who is in the water
+      if (party && shared()) {
         goneAt = dare ? dare.t : (settle?.t ?? 0) + 0.1;
         party.friends.forEach(dropGone);
+      }
+      if (doneRetry && (send("done", doneRetry) || now() > doneUntil)) doneRetry = null;
+      // the host repeats the open while it can be joined, for a friend who walked in after it or missed it
+      if (dare && party && party.host === net.selfId && now() - party.at <= JOIN_S - 1 && now() - openT >= OPEN_EVERY) {
+        openT = now();
+        send("open", [party.host, party.run, party.seed, tenths(now() - party.at)]);
       }
       if (settle) settleNow();
       if (!dare) return;
@@ -212,7 +242,9 @@ export default defineFeature("avanto", {
         const room = ctx.state().interior?.id;
         if (!room || !inRoom(id, room)) return;
         if (op === "open" && data[0] === id && typeof data[2] === "number") {
-          heard = newParty(id, data[1] as number, data[2], room, now());
+          if (matches(heard, data)) return;
+          const age = typeof data[3] === "number" ? Math.max(0, Math.min(JOIN_S, data[3] / 10)) : 0;
+          heard = newParty(id, data[1] as number, data[2], room, now() - age);
           heard.friends.set(id, -1);
           const who = nick || net.remotes.map.get(id)?.nick || "A friend";
           joinLabel = `Join ${who} in the ice hole: last one in wins`;

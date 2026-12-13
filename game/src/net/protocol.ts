@@ -804,7 +804,7 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
   const host = data[0] === sender;
   switch (op) {
     case "open":
-      return host && data.length === 3 && n(2, 0, 1e7);
+      return host && (data.length === 3 || (data.length === 4 && n(3, 0, AVANTO_DONE_MAX))) && n(2, 0, 1e7);
     case "join":
       return !host && data.length === 2;
     case "done":

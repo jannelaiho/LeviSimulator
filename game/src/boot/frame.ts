@@ -325,7 +325,13 @@ export class FrameLoop {
       this.arriveByTaxi();
     }
     markerCtx.hide =
-      markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || host.get("events").karaoke.active || dreaming(state);
+      markerCtx.tv ||
+      choice.isOpen ||
+      phone.isOpen ||
+      !!host.get("minigames").current ||
+      interiors.bar.busy ||
+      host.get("events").karaoke.active ||
+      dreaming(state);
     host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
     host.get("events").update(paused ? 0 : dt, state, camera, idle, pos);
     quests.update(paused ? 0 : dt, state, camera, idle);

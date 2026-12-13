@@ -101,7 +101,9 @@ export default defineFeature("hotelstay", {
           const s = ctx.state();
           if (canCheckIn(stayOf(s))) {
             setStep(s, "room");
-            say(LINES.checkedIn);
+            // the counter menu stays open and hides the prompt line: the line goes in the menu, the room line follows once it closes
+            s.venueLine = LINES.checkedIn;
+            inSaid = false;
           }
           return true;
         },
@@ -144,6 +146,7 @@ export default defineFeature("hotelstay", {
       since += f.dt;
       if (since < CHECK_S) return;
       since = 0;
+      if (ctx.ui.overlayOpen()) return;
       const here = inHotel(s);
       if (!here) inSaid = false;
       if (st.step === "ski" && !announced) {

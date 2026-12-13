@@ -1,8 +1,10 @@
 /**
  * Anonymous engagement counters: which first steps a browser reaches and how long after its first visit it returns.
  * The browser keeps its own first-visit day and the steps it has reached in localStorage and sends only fixed event
- * names (below) to POST /api/ev, which adds them to the owner stats ledger (worker/stats.ts). No id, name, address
- * or timestamp is sent, so a counter can't be tied to a person. Plain TS with no DOM: the Node test loads it.
+ * names (below) to POST /api/ev, which adds them to the owner stats ledger (worker/stats.ts). No name, address or
+ * timestamp is sent. The visit event also carries a random per-browser id: the worker hashes it into a unique-player
+ * sketch (worker/statsAgg.ts) and keeps neither the id nor its hash, so a counter can't be tied to a person.
+ * Plain TS with no DOM: the Node test loads it.
  */
 
 /** first-time milestones, each counted once per browser */
@@ -22,7 +24,11 @@ export interface EngageData {
   /** the last day a visit was counted, so reloads and extra tabs count once a day */
   last: string;
   steps: string[];
+  /** random 128-bit browser id (32 hex), only ever sent with the visit event; "" until made */
+  uid: string;
 }
+
+export const UID_RE = /^[0-9a-f]{32}$/;
 
 const DAY_MS = 86_400_000;
 const dayNum = (ymd: string): number => Date.parse(ymd + "T00:00:00Z") / DAY_MS;
@@ -49,7 +55,8 @@ export function cleanData(v: unknown, today: string): EngageData {
   const ymdOk = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(dayNum(v));
   const last = ymdOk(o.last) ? o.last : "";
   const steps = Array.isArray(o.steps) ? o.steps.filter((s): s is string => (STEPS as readonly string[]).includes(s as string)) : [];
-  return { first, last, steps: [...new Set(steps)] };
+  const uid = typeof o.uid === "string" && UID_RE.test(o.uid) ? o.uid : "";
+  return { first, last, steps: [...new Set(steps)], uid };
 }
 
 /** worker side: keep only known event names, at most EVENT_MAX of them */
@@ -57,6 +64,13 @@ export function parseEvents(body: unknown): string[] {
   const e = (body as { e?: unknown } | null)?.e;
   if (!Array.isArray(e)) return [];
   return [...new Set(e.filter((k): k is string => typeof k === "string" && EVENT_KEYS.includes(k)))].slice(0, EVENT_MAX);
+}
+
+/** worker side: the browser id of a visit request, or null when absent, malformed or sent without a visit event */
+export function parseUid(body: unknown): string | null {
+  const u = (body as { u?: unknown } | null)?.u;
+  if (typeof u !== "string" || !UID_RE.test(u)) return null;
+  return parseEvents(body).some((k) => k.startsWith("v:")) ? u : null;
 }
 
 /** What the player has done so far this page load; one object reused by the caller. */

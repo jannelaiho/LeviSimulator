@@ -230,7 +230,11 @@ function render(j) {
   var d90 = lastDays(j.days || [], 90), today = d90[d90.length - 1], d30 = d90.slice(-30), d7 = d90.slice(-7);
   var sess = function (d) { return Math.max(0, (d.n || 0) - (d.rc || 0)); };
   var fin = (today.len || []).reduce(function (a, b) { return a + b; }, 0);
+  var u = j.uniq;
   var tiles = [
+    ["Unique players today", u ? "~" + fmt(u.today) : "–"],
+    ["Unique players, 7 days", u ? "~" + fmt(u.d7) : "–"],
+    ["Unique players, all time" + (u ? " (since " + u.since + ")" : ""), u ? "~" + fmt(u.all) : "–"],
     ["Online now", fmt(j.online || 0)],
     ["Peak today", fmt(today.pk || 0)],
     ["Sessions today", fmt(sess(today))],

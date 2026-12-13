@@ -77,6 +77,36 @@ grep -Fq 'reviewed SHA does not match the current PR head' "$tmp/output"
 status=$(run_merge --rebased-after-review)
 reached_merge
 
+# A fix after the review that touches only whole-line comments and blank lines keeps the review; a trailing
+# comment or a directive comment does not.
+comment_fix() {
+  printf '%b' "$1" >>"$tmp/worktree/feature.ts"
+  git -C "$tmp/worktree" add feature.ts
+  git -C "$tmp/worktree" commit -q -m "comment fix"
+  TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+  export TEST_HEAD
+}
+comment_fix '\n// explains why\n'
+status=$(run_merge --rebased-after-review)
+reached_merge
+# The test:pr record is not carried over a comment fix: test:pr also checks formatting.
+status=0
+(cd "$tmp/repo" && TEST_REVIEWED="$TEST_HEAD" "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" \
+  --reviewed-sha "$TEST_HEAD" --tested-sha "$reviewed" --confirm) >"$tmp/output" 2>&1 || status=$?
+test "$status" = 2
+grep -Fq 'the head changed after test:pr passed' "$tmp/output"
+comment_fix '/* hides code */\n'
+status=$(run_merge --rebased-after-review)
+test "$status" = 2
+grep -Fq 'the head changed after the review' "$tmp/output"
+git -C "$tmp/worktree" reset -q --hard HEAD~2
+comment_fix 'feature // trailing\n'
+status=$(run_merge --rebased-after-review)
+test "$status" = 2
+git -C "$tmp/worktree" reset -q --hard HEAD~1
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+export TEST_HEAD
+
 echo changed >>"$tmp/worktree/feature.ts"
 git -C "$tmp/worktree" add feature.ts
 git -C "$tmp/worktree" commit -q -m "change after review"

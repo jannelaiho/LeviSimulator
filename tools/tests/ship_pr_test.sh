@@ -22,10 +22,13 @@ case "$*" in
       jq -n --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"},
                {id:12,user:{login:"github-actions[bot]"},body:$refusal}]]'
+    elif [ -n "${NO_RECORD:-}" ]; then
+      jq -n '[[]]'
     else
       jq -n '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"}]]'
     fi ;;
+  'api --paginate --slurp repos/up/project/pulls/7/files?per_page=100') jq -n '[[{filename:"tools/ship-pr.sh"}]]' ;;
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS" ;;
   'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS" ;;
@@ -60,6 +63,7 @@ grep -Fq 'NOT MERGED: pull request 7 was refused' "$tmp/output"
 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 # A refusal about main moving retries only from the pull request's own branch (the mock reports none), so here it just fails.
 OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' ship 1 'NOT MERGED' --confirm
+NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
 ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]
 ship 2 'whole number' --confirm --timeout soon

@@ -26,7 +26,7 @@ export const TOURS: Record<TourId, TourDef> = {
     id: "husky",
     name: "Husky safari",
     blurb: "drive your own dog team round the forest loop, timed",
-    price: 45,
+    price: 30,
     from: 8,
     to: 20,
     board: "tours.husky",
@@ -36,7 +36,7 @@ export const TOURS: Record<TourId, TourDef> = {
     id: "safari",
     name: "Snowmobile safari",
     blurb: "guided convoy to the lean-to on the lake shore, sausage included",
-    price: 55,
+    price: 40,
     from: 8,
     to: 23,
     board: "tours.safari",
@@ -46,7 +46,7 @@ export const TOURS: Record<TourId, TourDef> = {
     id: "reindeer",
     name: "Reindeer sleigh ride",
     blurb: "a slow lap in a sleigh, lichen for the herd, hot juice in the kota",
-    price: 30,
+    price: 20,
     from: 9,
     to: 21,
     board: "tours.reindeer",
@@ -56,14 +56,14 @@ export const TOURS: Record<TourId, TourDef> = {
     id: "aurora",
     name: "Aurora hunt",
     blurb: "out to the dark lake shore to wait for the northern lights",
-    price: 35,
+    price: 25,
     from: 17,
     to: 6,
     board: "tours.aurora",
     startLabel: "Aurora hunt: the sled",
   },
 };
-export const AURORA_SLED_EXTRA = 15;
+export const AURORA_SLED_EXTRA = 10;
 
 export const BOARD_DEFS = {
   husky: "tours.husky",

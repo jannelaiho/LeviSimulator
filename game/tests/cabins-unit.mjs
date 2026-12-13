@@ -73,9 +73,9 @@ const fresh = (money = 5000) => {
   ok(!g.hasKey(s, "cabin1") && g.hasKey(s, "cabin2"), "a new rent replaces the old key");
 }
 {
-  const s = fresh(100);
-  ok(g.rentCabin(s, "cabin1").why === "money" && s.stats.money === 100, "a short wallet rents nothing");
-  ok(g.buyCabin(s, "cabin1").why === "money" && s.stats.money === 100, "a short wallet buys nothing");
+  const s = fresh(90);
+  ok(g.rentCabin(s, "cabin1").why === "money" && s.stats.money === 90, "a short wallet rents nothing");
+  ok(g.buyCabin(s, "cabin1").why === "money" && s.stats.money === 90, "a short wallet buys nothing");
   ok(g.rentCabin(s, "nope").why === "unknown", "an unknown cabin is refused");
 }
 {

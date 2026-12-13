@@ -115,7 +115,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "Dozens of lifts, one mountain, a great deal of falling over.",
     where: "Ski Rental north of the hotels, or a SkiBuddy hut at any lift base.",
     when: "All day. Whiteouts put the upper lifts on hold.",
-    price: "Skis €45 per trip · lift pass €62 per day",
+    price: "Skis €30 per trip · lift pass €40 per day",
     how: `${SKIS_KEY} skis on/off · E at a lift · W pole · A/D carve · S plough · Space jump`,
     at: rental,
     done: (c) => c.ach("km_down") || c.ach("lifts"),
@@ -129,7 +129,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "The Finnish way to suffer outdoors. Lit tracks, a kota with a fire, a time trial.",
     where: "The latu start by the kota (blue dashed lines on the map).",
     when: "Always. The lit loop is the one to do in the dark.",
-    price: "Track free · XC skis €29–32",
+    price: "Track free · XC skis €20–22",
     how: "Hold W to ski (tap it on the beat for a bit more speed) · Space double-pole · E at the start: time trial",
     at: (c) => {
       const k = xcNet(c.world.features).course?.start;

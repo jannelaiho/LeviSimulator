@@ -288,6 +288,15 @@ for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
   fi
 done
 
+# A "Related to" slice leaves its epic open. Unassign the pull request's author from it, so the board does not keep the
+# epic in In Progress after the session that did the slice has ended; the next session assigns itself again.
+pr_author=$(printf '%s\n' "$pr_json" | jq -r '.user.login')
+for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
+  grep -Eio '(^|[^[:alnum:]_])related to[[:space:]]+#[0-9]+' | grep -Eo '[0-9]+$' | sort -u); do
+  gh api -X DELETE "repos/$repo/issues/$issue/assignees" -f "assignees[]=$pr_author" >/dev/null 2>&1 ||
+    printf 'merge-pr: could not unassign %s from issue #%s\n' "$pr_author" "$issue" >&2
+done
+
 if [ "$head_repo" = "$repo" ]; then
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.

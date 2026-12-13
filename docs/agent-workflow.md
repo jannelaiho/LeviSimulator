@@ -22,6 +22,7 @@ The detail behind steps 1, 3 and 4 of "How work flows" in [CLAUDE.md](../CLAUDE.
   failed run.
 - When a session ends or parks without closing an issue (the rest of an epic, an abandoned task), unassign it:
   `gh api -X DELETE repos/OWNER/REPO/issues/N/assignees -f 'assignees[]=LOGIN'`.
+  Merging a pull request that says `Related to #N` does this for you (`tools/merge-pr.sh`).
 - A workflow only runs for events in the repository's Actions policy (Settings > Actions > Policies, Restrict
   events). A workflow with a new trigger needs it added there by the owner.
 

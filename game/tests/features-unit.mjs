@@ -191,7 +191,7 @@ walk(path.join(ROOT, "src"));
 // main.ts and the setup stages in src/boot/ are where the shared systems are published
 const bootDir = path.join(ROOT, "src/boot");
 const main = [path.join(ROOT, "src/main.ts"), ...fs.readdirSync(bootDir).map((n) => path.join(bootDir, n))].map((f) => fs.readFileSync(f, "utf8")).join("\n");
-const published = new Set([...main.matchAll(/host\.provide\("(\w+)"/g)].map((m) => m[1]));
+const published = new Set([...main.matchAll(/host\.provide\(\s*"(\w+)"/g)].map((m) => m[1]));
 const ids = new Map();
 const afters = [];
 for (const f of files) {
@@ -200,7 +200,7 @@ for (const f of files) {
     ok(!ids.has(m[1]), `feature id "${m[1]}" is unique (${path.relative(ROOT, f)})`);
     ids.set(m[1], f);
   }
-  for (const m of src.matchAll(/after: \[([^\]]*)\]/g)) for (const a of m[1].matchAll(/"(\w+)"/g)) afters.push([path.relative(ROOT, f), a[1]]);
+  for (const m of src.matchAll(/after:\s*\[([^\]]*)\]/g)) for (const a of m[1].matchAll(/"(\w+)"/g)) afters.push([path.relative(ROOT, f), a[1]]);
 }
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
 const unlisted = [];
@@ -208,11 +208,11 @@ for (const f of files) {
   const src = fs.readFileSync(f, "utf8");
   const mountAt = src.indexOf("mount(");
   if (mountAt < 0) continue;
-  const spec = /after: \[([^\]]*)\]/.exec(src.slice(0, mountAt));
+  const spec = /after:\s*\[([^\]]*)\]/.exec(src.slice(0, mountAt));
   const listed = new Set(spec ? [...spec[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : []);
   const thenAt = src.indexOf(".then(", mountAt);
   const body = src.slice(mountAt, thenAt < 0 ? src.length : thenAt);
-  for (const m of body.matchAll(/ctx\.get\("(\w+)"\)/g)) if (!listed.has(m[1])) unlisted.push(`${path.relative(ROOT, f)} → ${m[1]}`);
+  for (const m of body.matchAll(/ctx\.get\(\s*"(\w+)"\s*\)/g)) if (!listed.has(m[1])) unlisted.push(`${path.relative(ROOT, f)} → ${m[1]}`);
 }
 ok(unlisted.length === 0, `every ctx.get() at mount time names something in the feature's \`after\`${unlisted.length ? ": " + unlisted.join(", ") : ""}`);
 const unknown = afters.filter(([, a]) => !ids.has(a) && !published.has(a));

@@ -72,7 +72,7 @@ The game runs on phones. Code that runs every frame or every tick is held to a s
 - A feature with its flag off costs players nothing: it is not in the production build.
 - One feature never flips another feature's flag.
 - A flag is temporary. Once its feature has been live switched on for a day with no reason to turn it off, the
-  flag is deleted with its off-path code, its test patches and its `covers.json` entry (the `switch-on` skill
+  flag is deleted with its off-path code, its test patches and its `// flag:` header lines in the E2E scripts (the `switch-on` skill
   files that follow-up). `game/src/flags.ts` lists only features that are unfinished or still a kill switch.
 
 ## Comments

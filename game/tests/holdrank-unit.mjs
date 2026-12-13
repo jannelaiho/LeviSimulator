@@ -253,21 +253,36 @@ scene([lie, sparkler, rocket, door, feed], () => {
   ok(p === "E: Enter Bistro · Hold E: Throw the log on the fire", `lie-down + sparkler + rocket, door + fire: the log is Hold E (${p})`);
 });
 
-for (const [file, id] of [
-  ["src/events/join.ts", "join:aurora-lie"],
-  ["src/events/join.ts", "join:sparkler"],
-  ["src/season/mount.ts", "season:rocket-light"],
-]) {
+// The registrations sit inside constructors that need three.js and the DOM, so the flag is read from the object
+// literal's own top level: nested braces are dropped, so key order, line breaks and what the callbacks do don't matter.
+function topLevelOf(file, id) {
   const src = readFileSync(file, "utf8");
   const at = src.indexOf(`id: "${id}"`);
-  const block = at < 0 ? "" : src.slice(at, src.indexOf("label:", at));
-  ok(/\bambient: true\b/.test(block), `${id} (${file}) is flagged ambient`);
+  if (at < 0) return "";
+  let open = at;
+  for (let depth = 0; open >= 0; open--) {
+    if (src[open] === "}") depth++;
+    else if (src[open] === "{" && depth-- === 0) break;
+  }
+  let end = open;
+  for (let depth = 0; end < src.length; end++) {
+    if (src[end] === "{") depth++;
+    else if (src[end] === "}" && --depth === 0) break;
+  }
+  let body = src.slice(open + 1, end);
+  for (let prev = ""; prev !== body; ) {
+    prev = body;
+    body = body.replace(/\{[^{}]*\}/g, "");
+  }
+  return body;
 }
-{
-  const src = readFileSync("src/snowman/snowmen.ts", "utf8");
-  const at = src.indexOf('id: "snowman:roll"');
-  const block = at < 0 ? "" : src.slice(at, src.indexOf("label:", at));
-  ok(/\bground: true\b/.test(block), "snowman:roll (src/snowman/snowmen.ts) is flagged ground");
+for (const [file, id, flag] of [
+  ["src/events/join.ts", "join:aurora-lie", "ambient"],
+  ["src/events/join.ts", "join:sparkler", "ambient"],
+  ["src/season/mount.ts", "season:rocket-light", "ambient"],
+  ["src/snowman/snowmen.ts", "snowman:roll", "ground"],
+]) {
+  ok(new RegExp(`\\b${flag}:\\s*true\\b`).test(topLevelOf(file, id)), `${id} (${file}) is flagged ${flag}`);
 }
 
 console.log(failed ? "SOME FAILED" : "ALL OK");

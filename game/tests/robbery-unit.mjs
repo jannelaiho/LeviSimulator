@@ -1,6 +1,6 @@
 // Player robbery takes a small, server-enforced share while old and new clients keep the same message shape.
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
+import { flatSource } from "./flat-source.mjs";
 
 const out = await build({
   stdin: {
@@ -36,10 +36,10 @@ ok(robberyAmount(10_000) <= ROB_MAX, "the client payout fits the server's mixed-
 ok((SERVER_FX & FX_ROBBERY) !== 0 && (helloFx(FX_LOOT | FX_ROBBERY) & FX_ROBBERY) !== 0, "new clients and servers announce balanced robbery");
 ok((helloFx(FX_LOOT) & FX_ROBBERY) === 0, "an old client does not claim balanced robbery");
 ok(supportsBalancedRobbery(FX_ROBBERY) && !supportsBalancedRobbery(FX_LOOT), "mixed-version robbery follows the capability");
-const client = readFileSync(new URL("../src/net/client.ts", import.meta.url), "utf8");
-const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
-ok(/FX_LOOT \| FX_ROBBERY/.test(client), "the browser announces balanced robbery");
-ok(/if \(!supportsBalancedRobbery\(target\.a\.fx!\)\) return/.test(room), "the server never asks an old victim for money");
+const client = flatSource(new URL("../src/net/client.ts", import.meta.url));
+const room = flatSource(new URL("../worker/room.ts", import.meta.url));
+ok(/FX_LOOT\|FX_ROBBERY/.test(client), "the browser announces balanced robbery");
+ok(/if\(!supportsBalancedRobbery\(\w+\.a\.fx\)\)\{?return/.test(room), "the server never asks an old victim for money");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

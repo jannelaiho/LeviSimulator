@@ -21,7 +21,7 @@ export default defineFeature("avanto", {
       dare = null;
       interiors.plungeHold = false;
       if (quiet) return;
-      // losing is silent: the clock on the prompt line just stops; only a win speaks (the sim's line)
+      // losing is silent: the prompt line just goes away; only a win speaks (the sim's line)
       if (wins(d, d.t)) ctx.push({ type: "act", action: "avantoWin" });
     };
 

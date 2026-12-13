@@ -128,6 +128,7 @@ html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a 
 html.touch:has(.ph-sf.show) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
+.ph-sf.sheetonly>:not(.fg-sheet){display:none}
 .ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:600 15px/1 var(--f-display);color:#fff}
 .ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
 .ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(255,255,255,.08);font:600 12px var(--f-body)}
@@ -286,7 +287,19 @@ export class Phone {
     });
     this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
     o.hudRoot.parentElement?.append(this.sf);
-    this.feed = new FrostaFeed({ net: o.net, toast: o.toast, overlay: this.sf });
+    this.feed = new FrostaFeed({
+      net: o.net,
+      toast: o.toast,
+      overlay: this.sf,
+      onSheetClosed: () => {
+        if (!this.sf.classList.contains("sheetonly")) return;
+        this.sf.classList.remove("sheetonly");
+        if (this.app !== "selfie") {
+          this.sf.classList.remove("show");
+          this.o.controls.lock();
+        }
+      },
+    });
 
     new MutationObserver((recs) => {
       for (const r of recs)
@@ -1002,13 +1015,18 @@ export class Phone {
       if (this.feed.prompts && this.o.net.client.isOnline) {
         const F = FILTERS[0];
         const s = this.o.getState();
-        this.feed.offer(
+        const shown = this.feed.offer(
           feedJpeg(gl, F.css, F.tint),
           { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` },
           null,
           [],
           cap,
         );
+        if (shown && this.app !== "selfie") {
+          // the sheet lives in the camera overlay: show only the sheet over the game, and free the mouse so Post can be clicked
+          this.sf.classList.add("show", "sheetonly");
+          this.o.controls.unlock();
+        }
       }
     }
     if (!this.wantShot || this.app !== "selfie") return;

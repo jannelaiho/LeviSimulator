@@ -229,7 +229,15 @@ export class FrostaFeed {
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
 
-  constructor(private o: { net: Net; toast: (text: string, kind?: "info" | "good" | "bad") => void; overlay: HTMLElement; onPosted?: () => void }) {
+  constructor(
+    private o: {
+      net: Net;
+      toast: (text: string, kind?: "info" | "good" | "bad") => void;
+      overlay: HTMLElement;
+      onPosted?: () => void;
+      onSheetClosed?: () => void;
+    },
+  ) {
     if (!document.getElementById("feed-css")) {
       const s = document.createElement("style");
       s.id = "feed-css";
@@ -318,6 +326,7 @@ export class FrostaFeed {
   closeSheet(kept: boolean): void {
     if (!this.sheetOpen) return;
     this.sheet.classList.remove("show");
+    this.o.onSheetClosed?.();
     this.sheetIn.blur();
     this.sheetImg.removeAttribute("src");
     this.pending = null;

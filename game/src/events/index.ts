@@ -511,8 +511,8 @@ export class EventSystem {
     const p = s.player;
     for (const h of list) {
       const live = now >= h.start && now < h.end;
-      // only when it starts in front of us, not when the clock is jumped into the middle of one
-      if (live && now - h.start < 120 && (h.kind === "blackout" || h.kind === "wallet") && !this.alerted.has(h.id)) {
+      // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
+      if (live && now - h.start < 5 && (h.kind === "blackout" || h.kind === "wallet") && !this.alerted.has(h.id)) {
         this.alerted.add(h.id);
         notify({
           app: "maps",

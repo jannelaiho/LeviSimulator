@@ -277,11 +277,15 @@ export class Notifier {
     const touch = document.documentElement.classList.contains("touch");
     const alert = it.alert;
     this.ban.classList.toggle("nt-alert", !!alert);
+    // an alert with no spot (power cut) has no search area to show
+    const area = it.app === "maps" && (!alert || alert.x !== undefined);
     const hint = touch
       ? it.app === "maps"
-        ? "Tap to see the search area on the map"
+        ? area
+          ? "Tap to see the search area on the map"
+          : "Tap to open the map"
         : "Tap to open"
-      : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "see the search area on the map" : "see it"}`;
+      : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? (area ? "see the search area on the map" : "open the map") : "see it"}`;
     const icon = iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic");
     if (alert) {
       this.ban.innerHTML = `${icon}<span class="tx"><b></b><span class="ln"></span><small>${hint}</small></span>`;

@@ -15,6 +15,7 @@ import { pick, rand, toast } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
 import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
 import { bribeOutcome } from "../social/bribe";
+import { policeMarks } from "./rep";
 import { hourOfDay } from "./state";
 
 export interface GroundWeapon {
@@ -487,7 +488,7 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   else if (choice === "apologise") outcome = r < (drunk > 70 ? 0.6 : 0.85) ? "warn" : "fine";
   else if (choice === "argue") outcome = drunk > 50 ? (r < 0.5 ? "arrest" : "fine") : r < 0.35 ? "warn" : r < 0.85 ? "fine" : "arrest";
   else outcome = r < 0.7 ? "warn" : "fine";
-  if (b.knockdowns >= 6 && outcome === "warn") outcome = "fine";
+  if ((b.knockdowns >= 6 || policeMarks(s) >= 2) && outcome === "warn") outcome = "fine";
   const arrests = wq.arrests;
   if (outcome === "arrest") {
     toast(s, pick(s, ARGUE_ARREST), "bad");

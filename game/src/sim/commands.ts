@@ -11,6 +11,7 @@ import { clamp, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
+import { doorLine, reopens, venueStrikes } from "./rep";
 import { applyCarryCommand, buyToHand, noteHand } from "./carry";
 import { consumeKind } from "../hands/timing";
 import { applyCrimeCommand } from "./crime";
@@ -55,7 +56,11 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
       if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
       if (v && thrownOutOf(s, v.id)) {
-        toast(s, `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "You again? Ei."`, "bad");
+        toast(
+          s,
+          `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
+          "bad",
+        );
         return;
       }
       if (v && v.kind === "club" && /areena|arena/i.test(v.name) && st.intox > 78) {

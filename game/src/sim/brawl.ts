@@ -14,6 +14,7 @@ import { onStairs } from "./climbShape";
 import { confiscateStolenSkis } from "./stolenSkis";
 import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
+import { adoptArrests, markPolice, policeMarks, strikeVenue } from "./rep";
 import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
 import {
   DEFAULT_MOVE,
@@ -154,7 +155,6 @@ export function bannedAt(s: SimState, venueId: string | null): boolean {
 }
 
 const FIGHT_KINDS = new Set(["bar", "club", "restaurant"]);
-export const THROWN_OUT_MINUTES = 60;
 
 export function fightVenue(s: SimState, w: SimWorld): { id: string; name: string } | null {
   const it = s.interior;
@@ -614,7 +614,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
   st.fun += 3;
   if (id) {
     b.barOut ??= {};
-    b.barOut[id] = s.time + THROWN_OUT_MINUTES;
+    b.barOut[id] = s.time + strikeVenue(s, id);
     b.bans[id] = Math.max(b.bans[id] ?? 0, s.time + BAN_MINUTES);
   }
   if (b.barBad) {
@@ -636,7 +636,8 @@ function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   const level = Math.max(wq.level, b.heat >= 90 ? 3 : b.heat >= POLICE_HEAT ? 2 : 1);
   const why = wq.reason || "public brawling";
   b.swing = null;
-  const fine = 100 + 100 * level + Math.min(3, wq.arrests) * 50;
+  adoptArrests(s, wq.arrests);
+  const fine = 100 + 100 * level + policeMarks(s) * 50;
   const vanOk = Number.isFinite(vx) && Number.isFinite(vz) && p.mode === "walk" && Math.hypot(vx! - p.x, vz! - p.z) < 32;
   wq.bust = { stage: "cuff", t: 0, tx: vanOk ? vx! : null, tz: vanOk ? vz! : null, fine, why, gun: ownedGuns(s).length > 0 || isGun(s.crime?.weapon?.id) };
   if (wq.phase !== "chase" && wq.phase !== "search") wq.phase = "chase";
@@ -647,13 +648,18 @@ function bookIt(s: SimState): void {
   const b = brawlState(s);
   const st = s.stats;
   const q = wantedOf(s).bust!;
+  const known = markPolice(s) >= 2;
   const paid = Math.min(st.money, q.fine);
   st.money -= paid;
   q.paid = paid;
   b.knockdowns = 0;
   st.fun += 2;
   const skis = confiscateStolenSkis(s);
-  toast(s, `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.${skis ? ` ${skis}` : ""}`, "bad");
+  toast(
+    s,
+    `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.${skis ? ` ${skis}` : ""}${known ? ' "The poliisi know your name by now." It fades after two quiet days.' : ""}`,
+    "bad",
+  );
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 

@@ -182,6 +182,7 @@ export interface SimState {
   things?: import("../things/sim").ThingsState;
   drops?: import("../drops/sim").DropsState;
   encounters?: import("../encounters/sim").EncounterState;
+  rep?: import("./rep").RepState;
 }
 
 export interface SimInput {

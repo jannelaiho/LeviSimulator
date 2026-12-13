@@ -448,7 +448,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
   return { doorAt, passAt, goIn, visit, doorRows, decorRows, pick };
 }
 
-function registerCabinActions(ctx: AppContext, guests: Guests, rooms: Rooms, menu: Menu) {
+function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
   const { myRoom, inOwnRoom } = rooms;
   const { doorAt, passAt, visit, goIn, doorRows, decorRows, pick } = menu;
   ctx.onDispose(addCounterExtra({ rows: () => [], pick }));
@@ -532,7 +532,7 @@ export default defineFeature("cabins", {
     const asked = { room: "" };
     const menu = doorMenu(ctx, guests, placed, rooms, decor, asked);
     const { doorRows, decorRows, pick } = menu;
-    registerCabinActions(ctx, guests, rooms, menu);
+    registerCabinActions(ctx, rooms, menu);
 
     ctx.get("recap").sleptAt = (s) => {
       const it = s.interior;

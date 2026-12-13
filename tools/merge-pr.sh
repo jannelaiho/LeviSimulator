@@ -312,6 +312,13 @@ if [ "$head_repo" = "$repo" ]; then
 else
   printf 'merge-pr: left fork branch %s/%s for its owner to clean up\n' "$head_repo" "$branch"
 fi
+# A fork's head.ref is the contributor's own choice of name (often main), so it never names a local branch to delete;
+# the worktree of a fork pull request is on a branch called fork-pr-N, made for it.
+local_branch=$branch
+if [ "$head_repo" != "$repo" ]; then
+  local_branch=$(git -C "$worktree" symbolic-ref --short -q HEAD || true)
+  case "$local_branch" in "fork-pr-$pr") ;; *) local_branch= ;; esac
+fi
 git -C "$root" worktree remove "$worktree"
-git -C "$root" branch -D "$branch"
-printf 'Squash-merged PR #%s and cleaned up %s\n' "$pr" "$branch"
+[ -z "$local_branch" ] || git -C "$root" branch -D "$local_branch"
+printf 'Squash-merged PR #%s and cleaned up %s\n' "$pr" "${local_branch:-its worktree}"

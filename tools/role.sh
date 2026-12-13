@@ -52,7 +52,7 @@ if [ "$hint" = false ]; then
   exit 0
 fi
 case "$role" in
-  maintainer) msg='You may review, test and merge pull requests here (tools/ship-pr.sh). Never take a fork pull request on without the owner'\''s approval (CONTRIBUTING.md).' ;;
+  maintainer) msg='You may review, test and merge pull requests here (tools/ship-pr.sh). Never take a fork pull request on without the owner'\''s approval (docs/maintainer-workflow.md#pull-requests-from-forks).' ;;
   collaborator) msg='Work on a branch of this repository and open a pull request; the merge gate and a maintainer decide the merge.' ;;
   unknown) msg='GitHub could not be read (is gh signed in?), so the role is not known; do not assume maintainer rights.' ;;
   *) msg='Work from a fork and stop at a ready pull request from it; a maintainer reviews and merges (CONTRIBUTING.md).' ;;

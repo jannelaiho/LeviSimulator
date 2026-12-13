@@ -22,7 +22,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 case "$*" in
   'api repos/upstream/project/pulls/42')
     jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" \
-      '{draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:"upstream/project"}}}' ;;
+      '{draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -66,6 +66,8 @@ RECORD_BY=NONE expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -
 RECORD=$'<!-- test:pr record -->\n- Tested: `'$tested'`' expect 0 "--tested-sha $tested --same-account-agent-review"
 RECORD='- Tested: `'$tested'`' expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 DRAFT=true expect 2 'is a draft'
+# A fork's head is never merged by the label or workflow path; a maintainer takes it with tools/fork-pr.sh.
+HEAD_REPO=stranger/project expect 2 'only branches of upstream/project can be merged here'
 MERGED=true expect 0 'already merged; nothing to do'
 MERGED=true DRAFT=true expect 0 'already merged; nothing to do'
 FILE=.github/workflows/x.yml expect 2 'may not change workflows'

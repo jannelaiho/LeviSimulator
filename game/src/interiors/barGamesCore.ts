@@ -5,11 +5,10 @@
 import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
-import { registerAction, PRIORITY } from "../player/actions";
 import type { CameraRig } from "../player/cameraRig";
 import { DartsGame } from "./darts";
 import { ArmWrestle } from "./armwrestle";
-import type { BarCtx, BarGame, BarShare } from "./bargames";
+import type { BarCtx, BarGame } from "./bargames";
 
 import { stripEmoji } from "../ui/theme";
 

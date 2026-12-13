@@ -1,6 +1,7 @@
 /**
- * Bar minigames controller: darts at the oche (darts.ts) and arm wrestling at the games-room
- * table (armwrestle.ts), both in the bar's games room (layout.ts gamesRoom).
+ * Bar minigames shell: darts at the oche (darts.ts) and arm wrestling at the games-room table (armwrestle.ts),
+ * both in the bar's games room (layout.ts gamesRoom). The behaviour lives in barGamesCore.ts, a lazy chunk; this
+ * shell holds the E actions and loads it. The text below describes the whole.
  *
  * E (registerAction, above the plain interior actions) opens a small bet picker, then the game takes over
  * input like karaoke does: a capture-phase key / mouse listener swallows everything while it runs, so WASD,

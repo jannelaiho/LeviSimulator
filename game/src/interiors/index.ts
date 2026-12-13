@@ -596,8 +596,7 @@ export class InteriorSystem {
 
   /** Starts fetching the room builder, or returns the fetch already under way. A failed fetch is tried again. */
   loadBuilder(): Promise<void> {
-    void this.bar.loadGames().catch(() => {});
-    void this.bar.loadGames().catch(() => {});
+    void this.bar.loadGames().catch((err) => console.warn("bar games failed to load", err));
     this.buildLoad ??= import("./build").then(
       (m) => {
         this.buildFn = m.buildInterior;

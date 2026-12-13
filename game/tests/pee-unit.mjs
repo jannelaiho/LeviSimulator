@@ -64,14 +64,14 @@ function fill(every = 0) {
 }
 
 const sober = fill();
-ok(Math.abs(sober.show - 812) < 2, `sober: "Pee" first offered after ~812 s (${sober.show.toFixed(0)} s; was ~438 s at 35)`);
-ok(Math.abs(sober.hint - 1000) < 2 && sober.hint === sober.urgent, `sober: the hint comes once the urgent prompt does, ~1000 s (${sober.hint.toFixed(0)} s)`);
+ok(Math.abs(sober.show - 1625) < 2, `sober: "Pee" first offered after ~1625 s (${sober.show.toFixed(0)} s; was ~812 s at the old rate)`);
+ok(Math.abs(sober.hint - 2000) < 2 && sober.hint === sober.urgent, `sober: the hint comes once the urgent prompt does, ~2000 s (${sober.hint.toFixed(0)} s)`);
 ok(sober.hints === 1, `sober: one hint per fill, not repeated while you hold it (${sober.hints})`);
-ok(Math.abs(sober.accident - 1250) < 2, `sober: the accident at 100 is still ~1250 s (${sober.accident.toFixed(0)} s)`);
+ok(Math.abs(sober.accident - 2500) < 2, `sober: the accident at 100 is still ~2500 s (${sober.accident.toFixed(0)} s)`);
 
 const night = fill(60);
-ok(Math.abs(night.show - 240) < 2 && Math.abs(night.hint - 250) < 2, `a drink a minute: "Pee" at ~240 s, the hint at ~250 s (${night.show}, ${night.hint})`);
-ok(night.hints === 1 && night.accident > 0 && night.accident < 380, `a drink a minute: one hint, then the accident by ~380 s (${night.accident.toFixed(0)} s)`);
+ok(Math.abs(night.show - 360) < 2 && Math.abs(night.hint - 420) < 2, `a drink a minute: "Pee" at ~360 s, the hint at ~420 s (${night.show}, ${night.hint})`);
+ok(night.hints === 1 && night.accident > 0 && night.accident < 520, `a drink a minute: one hint, then the accident by ~520 s (${night.accident.toFixed(0)} s)`);
 
 {
   const s = newState(0, 0, 1);

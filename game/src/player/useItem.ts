@@ -40,6 +40,8 @@ export interface UsePorts {
   fire(): void;
   /** put the drawn gun away */
   holster(): void;
+  /** the gun is raised to aim: Q is then held to steady the shot, never to put it away */
+  aimed(): boolean;
   /** fists are allowed here: outdoors, or a room where a fight is allowed */
   fightOk(s: SimState): boolean;
 }
@@ -154,9 +156,9 @@ export function useItemActions(p: UsePorts): UseItem {
       if (hands(s)?.kind !== "gun") return false;
       p.fire();
     },
-    holdLabel: (s) => (hands(s)?.kind === "gun" ? "put it away" : null),
+    holdLabel: (s) => (hands(s)?.kind === "gun" && !p.aimed() ? "put it away" : null),
     hold: (s) => {
-      if (hands(s)?.kind === "gun") p.holster();
+      if (hands(s)?.kind === "gun" && !p.aimed()) p.holster();
     },
   };
 

@@ -51,6 +51,7 @@ const ports = {
   swing: (kind) => void log.push(kind),
   fire: () => void log.push("fire"),
   holster: () => void log.push("holster"),
+  aimed: () => false,
   fightOk: () => fightOk,
 };
 

@@ -76,7 +76,8 @@ export const bindInput = (g: Game): void => {
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker), nothing with a gun drawn
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else if (crime.guns.drawn()) return; // Q fires, hold Q puts the gun away; F stays out of it
+      else if (crime.guns.drawn())
+        return; // Q fires, hold Q puts the gun away; F stays out of it
       else if (shift) brawl.swing("haymaker");
       else fHold = 0;
     }

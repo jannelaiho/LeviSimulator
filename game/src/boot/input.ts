@@ -10,7 +10,8 @@ const F_HAYMAKER = 0.3;
 
 /** Frame step of the F hold: a hold long enough turns the punch into a haymaker. */
 export const tickPunchHold = (g: Game, dt: number): void => {
-  const { run, choice, map, help, brawl } = g;
+  const { run, choice, map, help } = g;
+  const brawl = g.host.get("brawl");
   if (fHold >= 0 && (fHold += dt) >= F_HAYMAKER) {
     fHold = -1;
     const phone = g.host.get("phone");
@@ -20,7 +21,8 @@ export const tickPunchHold = (g: Game, dt: number): void => {
 
 /** Wires the keyboard and mouse to the game: presses, releases and the hold-to-haymaker punch. */
 export const bindInput = (g: Game): void => {
-  const { run, controls, choice, map, help, host, net, keys, promptFade, brawl, drive, commands } = g;
+  const { run, controls, choice, map, help, host, net, keys, promptFade, drive, commands } = g;
+  const brawl = host.get("brawl");
   const phone = host.get("phone");
   const wheels = host.get("wheels");
   const social = host.get("social");

@@ -25,7 +25,9 @@ export class PromptLine {
   constructor(private readonly g: Game) {}
 
   text(): string {
-    const { run, host, choice, drive, brawl, help, map, npcs, interiors, promptFade } = this.g;
+    const { run, host, choice, drive, help, map, npcs, promptFade } = this.g;
+    const brawl = host.get("brawl");
+    const interiors = host.get("interiors");
     const phone = host.get("phone");
     const state = run.state;
     const p = state.player;

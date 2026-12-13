@@ -31,7 +31,7 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
     camera: g.camera,
     scene: g.scene,
     drive: g.drive,
-    interiors: g.interiors,
+    interiors: g.host.get("interiors"),
     phone: g.host.get("phone"),
     choice: g.choice,
     timeScale(k: number) {

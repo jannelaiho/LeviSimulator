@@ -39,7 +39,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (!loaded) state.player.yaw = spawnYaw(g);
   state.player.y = world.heightAt(state.player.x, state.player.z);
   profiles.begin(state, !loaded);
-  const meetAt = MEET_START && !state.interior ? g.interiors.interiorWorld(MEET_ID)?.door : null;
+  const meetAt = MEET_START && !state.interior ? g.host.get("interiors").interiorWorld(MEET_ID)?.door : null;
   if (meetAt) {
     state.player.x = meetAt.x - Math.sin(meetAt.yaw) * 1.0;
     state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;

@@ -12,6 +12,7 @@ export interface QuestsAppHost {
   sections: () => string;
   track: (n: number) => void;
   drop: (id: string) => void;
+  leaveCoop: () => void;
 }
 
 const CSS = `
@@ -46,6 +47,8 @@ html.touch .qa-btn,html.touch .qa-sec button{min-height:44px;min-width:44px}
 `;
 
 let cssDone = false;
+/** the Leave button's second-tap marker, which no quest id can equal */
+const COOP = "#coop";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
@@ -83,6 +86,13 @@ export function questsPhoneApp(host: QuestsAppHost) {
         const at = document.activeElement as HTMLElement | null;
         const keep = at && body.contains(at) ? [...body.querySelectorAll("button")].indexOf(at as HTMLButtonElement) : -1;
         const top = body.scrollTop;
+        const co = log.coop;
+        const coopCard = co
+          ? `<div class="qa-c${co.tracked ? " on" : ""}"><div class="h"><b>${esc(co.title)}</b><small>👥 co-op</small></div>` +
+            `<div class="l">${esc(co.step)}${co.prog ? `<i>${esc(co.prog)}</i>` : ""}<i>With ${esc(co.who)} · ${esc(co.giver)}</i></div>` +
+            `<div class="b"><button class="qa-btn" data-track="${log.active.length}"${co.tracked ? " disabled" : ""}>${co.tracked ? "Tracking" : "Track"}</button>` +
+            `<button class="qa-btn alt${sure === COOP ? " sure" : ""}" data-leave>${sure === COOP ? "Confirm leave" : "Leave"}</button></div></div>`
+          : "";
         const active = log.active.length
           ? log.active
               .map(
@@ -93,7 +103,9 @@ export function questsPhoneApp(host: QuestsAppHost) {
                   `<button class="qa-btn alt${sure === a.id ? " sure" : ""}" data-drop="${esc(a.id)}">${sure === a.id ? "Confirm drop" : "Drop"}</button></div></div>`,
               )
               .join("")
-          : `<div class="qa-quiet">Nothing on. Anyone with a "!" over their head has a job.</div>`;
+          : co
+            ? ""
+            : `<div class="qa-quiet">Nothing on. Anyone with a "!" over their head has a job.</div>`;
         const offers = log.offers.length
           ? log.offers
               .map(
@@ -104,7 +116,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
           : `<div class="qa-quiet">The locals have no more jobs today.</div>`;
         body.innerHTML =
           `<div class="qa-top"><span>Done</span><b>${log.done}/${log.total}</b></div>` +
-          `<div class="qa-h">On now · ${log.active.length}/${log.max}</div>${active}` +
+          `<div class="qa-h">On now · ${log.active.length}/${log.max}</div>${active}${coopCard}` +
           `<div class="qa-sec">${extra}</div>` +
           `<div class="qa-h">Jobs on offer</div>${offers}`;
         body.querySelectorAll<HTMLButtonElement>("[data-track]").forEach((b) => {
@@ -112,6 +124,17 @@ export function questsPhoneApp(host: QuestsAppHost) {
             sure = null;
             host.track(Number(b.dataset.track));
             draw();
+          };
+        });
+        body.querySelectorAll<HTMLButtonElement>("[data-leave]").forEach((b) => {
+          b.onclick = () => {
+            if (sure !== COOP) sure = COOP;
+            else {
+              sure = null;
+              host.leaveCoop();
+            }
+            draw();
+            body.querySelector<HTMLButtonElement>("[data-leave]")?.focus();
           };
         });
         body.querySelectorAll<HTMLButtonElement>("[data-drop]").forEach((b) => {

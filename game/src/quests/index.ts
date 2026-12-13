@@ -82,8 +82,19 @@ export interface OfferRow {
   money: number;
   dist: number;
 }
+/** The co-op quest you have joined: one at a time, shown after the solo ones. */
+export interface CoopRow {
+  title: string;
+  giver: string;
+  step: string;
+  prog: string;
+  /** the group, "you, Anna" */
+  who: string;
+  tracked: boolean;
+}
 export interface QuestLog {
   active: ActiveRow[];
+  coop: CoopRow | null;
   offers: OfferRow[];
   done: number;
   total: number;
@@ -886,12 +897,25 @@ export class QuestSystem {
     this.o.toast(`Quest dropped: ${def.title}. ${GIVERS[def.giver].name} pretends not to mind.`, "info");
   }
 
+  /** Leaves the co-op quest you have joined, as the giver's "leave" choice does. */
+  leaveCoop(): void {
+    if (!this.coop.mine()) return;
+    this.coop.leave();
+    const s = this.state;
+    if (s) {
+      const q = questsOf(s);
+      if (q.focus >= q.active.length) q.focus = 0;
+    }
+    this.hudT = 1;
+  }
+
   /** Makes the n-th active quest the tracked one (the HUD tracker and waypoint follow it). */
   track(n: number): void {
     const s = this.state;
     if (!s) return;
     const q = questsOf(s);
-    if (n >= 0 && n < q.active.length) q.focus = n;
+    // the co-op quest sits right after the solo ones in the tracker's order (views())
+    if (n >= 0 && n < q.active.length + (this.coop.mine() ? 1 : 0)) q.focus = n;
     this.hudT = 1;
   }
 
@@ -922,6 +946,12 @@ export class QuestSystem {
         tracked: i === q.focus,
       });
     });
+    const g = this.coop.mine();
+    const line = g ? this.coop.lines(c) : null;
+    const coop: CoopRow | null =
+      g && line
+        ? { title: line.title, giver: GIVERS[g.def.giver].name, step: line.step, prog: line.prog, who: line.who, tracked: q.focus === q.active.length }
+        : null;
     const offers: OfferRow[] = [];
     for (const def of QUESTS) {
       if (def.coop || !this.available(s, def)) continue;
@@ -930,6 +960,7 @@ export class QuestSystem {
     offers.sort((a, b) => a.dist - b.dist);
     return {
       active,
+      coop,
       offers,
       done: QUESTS.filter((d) => !d.coop && q.done[d.id] !== undefined).length,
       total: QUESTS.filter((d) => !d.coop).length,

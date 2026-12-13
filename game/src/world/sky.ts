@@ -297,7 +297,8 @@ export class Sky {
         const top = Math.max(weather.sunElev ?? 0.035, 0.035); // radians: ~2° in kaamos, ~45° at the June noon
         const elev = SUN_CURVE_ENABLED ? Math.max(_pos.alt, 0.035) : 0.035 + (top - 0.035) * Math.max(0, 1 - dn / (half + 1));
         const az = SUN_CURVE_ENABLED ? _pos.az : (dh / 12) * Math.PI * 0.9;
-        _sunDir.set(-Math.sin(az), elev, Math.cos(az)).normalize();
+        // The horizontal part has length 1, so the height component is tan(elevation), not the angle itself.
+        _sunDir.set(-Math.sin(az), SUN_CURVE_ENABLED ? Math.tan(elev) : elev, Math.cos(az)).normalize();
         (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
         (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));
         (u.uMid.value as THREE.Color).lerp(SUNNY.mid, S);

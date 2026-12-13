@@ -63,4 +63,9 @@ ok(
 ok(pos.az > 0, "the afternoon sun is west of south");
 M.sunAltAz(M.place.latitude, jun.maxElev, 12, pos);
 ok(pos.alt > 0 && Math.abs(Math.abs(pos.az) - Math.PI) < 1e-6, "the midnight sun stands low in the north");
+// A place further south has its own day length and noon height, not Levi's.
+const south = M.sunOn(2026, 6, 21, 1, 60);
+ok(Math.abs(south.maxElev / (Math.PI / 180) - 53.4) < 0.3, "June noon sun at 60 degrees north is about 53.4 degrees up");
+ok(south.half < 12, "no midnight sun at 60 degrees north");
+ok(typeof M.place.latitude === "number" && Number.isFinite(M.place.latitude), "the place always has a latitude");
 process.exit(fails ? 1 : 0);

@@ -102,7 +102,7 @@ export function realNewYear(ms: number): boolean {
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
-  const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d));
+  const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude);
   const daylight = off ? 0 : dayStrength(sun);
   const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : 1;

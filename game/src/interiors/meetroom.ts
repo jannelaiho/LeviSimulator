@@ -59,7 +59,7 @@ const TX = 0.3,
   TZ = -0.4,
   TW = 1.3,
   TL = 5.2;
-const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 1.4, w: 4.27, h: 2.4 };
+const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 2.25, w: 4.27, h: 2.4 };
 
 export function meetDoor(
   world: World,
@@ -205,7 +205,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair");
   l.prop("mtScreen", SCREEN.x, SCREEN.z, { yaw: FACE.south, y: SCREEN.y, w: SCREEN.w, h: SCREEN.h });
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
-  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 3.2, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
+  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 3.62, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
   l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone");
   l.prop("mtWhiteboard", -W / 2 + 0.05, -1.4, { yaw: FACE.west });
   l.point("whiteboard", -W / 2 + 0.8, -1.4, 1.2, "Read the whiteboard");

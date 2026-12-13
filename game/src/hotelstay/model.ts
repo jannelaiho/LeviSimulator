@@ -46,6 +46,9 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
   return null;
 }
 
+/** check-in is still ahead (walking down or at the desk) */
+export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
+
 /** the check-in row is on offer only at the desk step */
 export const canCheckIn = (st: StayState | undefined): boolean => st?.step === "desk";
 

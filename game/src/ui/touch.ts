@@ -450,6 +450,8 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
+    // a minigame pad hides the E / Q / JUMP buttons, so the prompt line no longer repeats them and must show
+    if (game) document.documentElement.classList.remove("tc-dup");
     if (!covered && !game) {
       this.setE(c.e);
       this.setHands(c);

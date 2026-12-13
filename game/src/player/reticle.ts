@@ -5,6 +5,7 @@
  *  - muzzle blocked: a small orange ring with a slash where the bullet would really stop (a trunk, a wall, a bank)
  *  - out of range: dashed and faded (the point under the reticle is past the gun's reach)
  *  - working the bolt / reloading: a ring that fills
+ *  - assist lock: a larger orange dot when the aim assist has a body to pull the shot to
  *  - hit: four yellow ticks for 0.2 s; down / kill: bigger red ticks for 0.5 s
  *  - scope (rifle, wheel up while aimed): a black ring round a thin cross-hair instead of the ticks
  * No legality hint: it never says whether a target may be shot.
@@ -23,6 +24,8 @@ export interface ReticleView {
   /** 0..1 the scope is up */
   scope: number;
   lowered: boolean;
+  /** the aim assist holds a target */
+  lock: boolean;
 }
 
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] {
@@ -105,7 +108,7 @@ export class Reticle {
     const op = !v.on ? 0 : scoped ? (this.hitT > 0 || v.ring >= 0 || v.blocked ? 1 : 0) : v.dashed ? 0.35 : v.lowered ? 0.3 : 0.7 + 0.3 * v.aim;
     const g = Math.max(3, Math.min(120, v.gap));
     const len = 9;
-    const key = `${op.toFixed(2)}|${g.toFixed(1)}|${v.dashed ? 1 : 0}|${v.ring >= 0 ? v.ring.toFixed(2) : "-"}|${v.blocked ? `${v.blocked.x.toFixed(0)},${v.blocked.y.toFixed(0)}` : "-"}|${this.hitT > 0 ? `${this.hitKill ? "k" : "h"}${this.hitT.toFixed(2)}` : "-"}|${scoped ? 1 : 0}|${v.aim > 0.5 ? 1 : 0}`;
+    const key = `${op.toFixed(2)}|${g.toFixed(1)}|${v.dashed ? 1 : 0}|${v.ring >= 0 ? v.ring.toFixed(2) : "-"}|${v.blocked ? `${v.blocked.x.toFixed(0)},${v.blocked.y.toFixed(0)}` : "-"}|${this.hitT > 0 ? `${this.hitKill ? "k" : "h"}${this.hitT.toFixed(2)}` : "-"}|${scoped ? 1 : 0}|${v.aim > 0.5 ? 1 : 0}|${v.lock ? 1 : 0}`;
     if (key === this.last) return;
     this.last = key;
     this.root.style.opacity = String(op);
@@ -118,7 +121,8 @@ export class Reticle {
     this.tickG.setAttribute("stroke-dasharray", v.dashed ? "3 3" : "none");
     this.tickG.setAttribute("stroke-width", v.dashed ? "2" : "2.5");
     this.dot.style.display = scoped ? "none" : "";
-    this.dot.setAttribute("fill", v.aim > 0.5 && !v.dashed ? "#ff5a3a" : "#fff");
+    this.dot.setAttribute("fill", (v.aim > 0.5 || v.lock) && !v.dashed ? "#ff5a3a" : "#fff");
+    this.dot.setAttribute("r", v.lock ? "3.4" : "1.8");
     const ringOn = v.ring >= 0;
     this.ringBg.style.display = this.ringArc.style.display = ringOn ? "" : "none";
     if (ringOn) {

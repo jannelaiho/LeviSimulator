@@ -64,8 +64,8 @@ export interface Ride {
   price: number;
   /** what the black screen says on the way */
   caption: string;
-  /** after the fade: where the player ends up (null = the usual Levi spawn by the hotel door) */
-  land?(s: SimState): void;
+  /** after the fade: where the player ends up (the usual Levi spawn by the hotel door); a promise holds the welcome back until a film is over */
+  land?(s: SimState): void | Promise<void>;
   /** the ride lands somewhere other than the hotel, so the hotel welcome is left out */
   silent?: boolean;
 }

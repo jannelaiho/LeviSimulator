@@ -38,17 +38,20 @@ tr '\0' '\n' <"$tmp/names" >"$tmp/list"
 while IFS= read -r file; do
   case "$file" in
     CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*) exit 1 ;;
-    *.md) continue ;;
-    *.ts|*.mjs|*.js) ;;
+    *.md|*.ts|*.mjs|*.js) ;;
     *) exit 1 ;;
   esac
   g cat-file -e "$a:$file" 2>/dev/null && g cat-file -e "$b:$file" 2>/dev/null || exit 1
+  case "$file" in *.md) continue ;; esac
   g show "$a:$file" >"$tmp/old" || exit 1
   g show "$b:$file" >"$tmp/new" || exit 1
   [ "$(unsafe <"$tmp/old")" = ok ] && [ "$(unsafe <"$tmp/new")" = ok ] || exit 1
   # U+2028 and U+2029 end a JavaScript line comment, but git and awk do not see a line break there.
   ls_re=$(printf '\342\200[\250\251]')
-  ! LC_ALL=C grep -q "$ls_re" "$tmp/old" "$tmp/new" || exit 1
+  # grep answers 1 for no match; a match (0) or an error (2) both refuse.
+  ls_status=0
+  LC_ALL=C grep -q "$ls_re" "$tmp/old" "$tmp/new" || ls_status=$?
+  [ "$ls_status" -eq 1 ] || exit 1
   g --literal-pathspecs diff --no-ext-diff --no-textconv --no-renames -U0 "$a" "$b" -- "$file" >"$tmp/diff" || exit 1
   grep -Eq '^(new file|deleted file|old mode|new mode|similarity|rename|Binary files|GIT binary)' "$tmp/diff" && exit 1
   awk '
@@ -60,7 +63,7 @@ while IFS= read -r file; do
       if (line == "") next
       if (line !~ /^\/\/( |$)/) { bad = 1; next }
       line = tolower(line)
-      if (line ~ /@ts-|biome-ignore|eslint|istanbul|c8 |@vite|__pure__|sourcemapping|@license|@preserve|@jsx|@vitest|@flow|webpackchunk/) bad = 1
+      if (line ~ /@ts-|biome-ignore|eslint|istanbul|c8 |@vite|__pure__|sourcemapping|@license|@preserve|@jsx|@vitest|@flow|webpackchunk|__no_side_effects__/) bad = 1
     }
     END { exit (bad || !seen) ? 1 : 0 }' "$tmp/diff" || exit 1
 done <"$tmp/list"

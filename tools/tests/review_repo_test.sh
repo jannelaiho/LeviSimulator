@@ -9,16 +9,16 @@ cat >"$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >>"$GH_CALLS"
 case "$*" in
-  'api repos/upstream/project/pulls/42 --jq .head.sha') echo abc ;;
+  'api repos/upstream/project/pulls/42 --jq .head.sha') echo abcdef1234567 ;;
   'api repos/upstream/project/pulls/42 --jq .head.ref') echo some-branch ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42')
-    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;
+    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
-    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;
+    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/reviews') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42/reviews --input -') cat >"$POSTED" ;;
   'api repos/upstream/project/pulls/42/reviews --input '*) echo '{}' ;;
@@ -27,23 +27,30 @@ esac
 EOF
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted" BIG="$tmp/big.json"
-printf '%s\n' '{"commit_id":"abc","event":"COMMENT","body":"Verdict: no blocking findings\nIndependent agent review: a separate agent"}' >"$tmp/review.json"
+printf '%s\n' '{"commit_id":"abcdef1234567","event":"COMMENT","body":"## Independent review of abcdef1\n\nVerdict: no blocking findings\nIndependent agent review: a separate agent"}' >"$tmp/review.json"
 handoff=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
 grep -Fq 'Follow-up review after old' <<<"$handoff"
-grep -Fq 'git diff old abc' <<<"$handoff"
+grep -Fq 'git diff old abcdef1234567' <<<"$handoff"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm >/dev/null
 grep -Fq 'api repos/upstream/project/pulls/42' "$GH_CALLS"
 grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
-printf '%s\n' '## Independent review of abc' '' 'Verdict: no blocking findings, see `run()`' 'Independent agent review: a separate agent' >"$tmp/review.md"
+printf '%s\n' '## Independent review of abcdef1234567' '' 'Verdict: no blocking findings, see `run()`' 'Independent agent review: a separate agent' >"$tmp/review.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.md" --confirm
-jq -e '.commit_id == "abc" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
-printf '%s\n' '{"commit_id": "abc", "body": "broken' 'line"}' >"$tmp/broken.json"
+jq -e '.commit_id == "abcdef1234567" and .event == "COMMENT" and (.body | contains("see `run()`"))' "$POSTED" >/dev/null
+printf '%s\n' '{"commit_id": "abcdef1234567", "body": "broken' 'line"}' >"$tmp/broken.json"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/broken.json" --confirm 2>"$tmp/err"
 grep -Fq 'is not valid JSON' "$tmp/err"
 printf '%s\n' 'Verdict: no blocking findings' >"$tmp/bare.md"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/bare.md" --confirm 2>"$tmp/err"
 grep -Fq 'Independent agent review' "$tmp/err"
+printf '%s\n' '## Independent review of 1111111' '' 'Verdict: blocking findings' 'Independent agent review: a separate agent' >"$tmp/stale.md"
+! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm 2>"$tmp/err"
+grep -Fq 'pull request head is now' "$tmp/err"
+printf '%s\n' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/nohash.md"
+! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
+grep -Fq 'needs a heading' "$tmp/err"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm --force >/dev/null
 # A pull request with thousands of long file names must not overflow the argument limit.
 jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"
-"$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abc'
+"$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abcdef1234567'
 printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

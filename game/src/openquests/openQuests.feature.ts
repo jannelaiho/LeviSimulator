@@ -6,16 +6,18 @@
  */
 import { defineFeature } from "../features/context";
 import { ARC_STEPS, ARCS } from "../legend/arcs";
-import { openStepFor, stepOf } from "../legend/state";
-import { GIVERS } from "../quests/defs";
+import { legendOf, openStepFor, stepOf } from "../legend/state";
+import { GIVERS, QUEST_BY_ID, type GiverId } from "../quests/defs";
+import { questsOf } from "../quests";
 import { inAirport } from "../airport/model";
 import { active as stayActive, type WithStay } from "../hotelstay/model";
-import { group, type Input, type Place, type Row } from "./model";
+import { givers, group, type Giver, type Input, type Place, type Row } from "./model";
 
 const REFRESH_S = 0.5;
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** "Jonna (bartender)" reads as "Jonna" */
 const nameOf = (g: keyof typeof GIVERS): string => GIVERS[g].label.replace(/\s*\(.*\)$/, "");
+const roleOf = (g: GiverId): string => /\(([^)]*)\)/.exec(GIVERS[g].label)?.[1] ?? "";
 const HOTEL_WP = "stay.hotel";
 
 export default defineFeature("openQuests", {
@@ -34,6 +36,18 @@ export default defineFeature("openQuests", {
     const placeOf = new Map<string, Place>();
     let shown = "";
     let since = REFRESH_S;
+
+    /** a giver is met once the player has seen their first-meeting scene or finished one of their jobs */
+    const metOf = (s: ReturnType<typeof ctx.state>): string[] => {
+      const seen = legendOf(s).seen ?? [];
+      const met = new Set<string>();
+      for (const id of Object.keys(questsOf(s).done)) {
+        const d = QUEST_BY_ID.get(id);
+        if (d) met.add(d.giver);
+      }
+      for (const g of Object.keys(GIVERS)) if (seen.includes(`${g}_meet`)) met.add(g);
+      return [...met];
+    };
 
     const gather = (): Input => {
       const s = ctx.state();
@@ -56,6 +70,21 @@ export default defineFeature("openQuests", {
         }),
         coop: log.coop ? { title: log.coop.title, step: log.coop.step, prog: log.coop.prog, who: log.coop.who } : null,
         arcs: ARCS.map((a) => ({ giver: a.giver, name: nameOf(a.giver), problem: a.problem, n: stepOf(s, a.giver) })).filter((a) => a.n > 0 && a.n < ARC_STEPS),
+        offers: log.offers.map((o) => {
+          const arc = openStepFor(s, o.id)?.arc;
+          return {
+            id: o.id,
+            title: o.title,
+            pitch: o.pitch,
+            money: o.money,
+            giver: o.giverId,
+            name: nameOf(o.giverId),
+            role: roleOf(o.giverId),
+            place: { x: o.x, z: o.z, name: nameOf(o.giverId), icon: "❗" },
+            begins: arc ? `${nameOf(arc.giver)}'s story` : null,
+          };
+        }),
+        met: metOf(s),
         arrival: null,
         stay: null,
         live: [],
@@ -111,9 +140,35 @@ export default defineFeature("openQuests", {
     };
     const section = (head: string, rows: Row[]) => (rows.length ? `<h4>${head}</h4>${rows.map(rowHtml).join("")}` : "");
 
+    const giverHtml = (g: Giver): string => {
+      placeOf.set(g.id, g.place);
+      markOf.set(g.id, `giver:${g.id}`);
+      const on = guide.isMarked(`giver:${g.id}`);
+      const btn = `<button data-go="${esc(g.id)}"${on ? ' class="on"' : ""}>${on ? "Marked" : "Show on map"}</button>`;
+      const head = `<div class="g"><span><b>${esc(g.name)}</b> <small>${esc(g.role)}</small></span>${g.fresh ? '<span class="new">Not met yet</span>' : ""}</div>`;
+      const jobs = g.jobs
+        .map((j) => {
+          const lines = [j.begins ? `Part of ${j.begins}` : "", j.hook].filter(Boolean).map((l) => `<small>${esc(l)}</small>`);
+          return `<div class="q o"><div class="h"><b>${esc(j.title)}</b>${j.money ? `<span class="p">€${j.money}</span>` : ""}</div>${lines.join("")}</div>`;
+        })
+        .join("");
+      return `${head}${jobs}<div class="q o">${btn}</div>`;
+    };
+
+    let shownAvail = "";
+    const drawAvail = (list: Giver[]): void => {
+      const html = list.map(giverHtml).join("") || `<div class="none">Nothing new to start right now. Check back tomorrow.</div>`;
+      if (html !== shownAvail) {
+        shownAvail = html;
+        big.avail.innerHTML = html;
+      }
+    };
+
     const draw = (): void => {
       placeOf.clear();
-      const g = group(gather());
+      const inp = gather();
+      const g = group(inp);
+      drawAvail(givers(inp));
       const html =
         section("Main", g.main) + section("Side and errands", g.side) + section("Happening now", g.live) ||
         `<div class="none">Nothing open. Anyone with a "!" over their head has a job.</div>`;
@@ -124,7 +179,7 @@ export default defineFeature("openQuests", {
       }
     };
 
-    big.todo.addEventListener("click", (e) => {
+    const onClick = (e: Event): void => {
       e.stopPropagation();
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-go]");
       const id = b?.dataset.go;
@@ -134,7 +189,9 @@ export default defineFeature("openQuests", {
       if (guide.isMarked(mk)) guide.clearWaypoint();
       else guide.setWaypoint({ id: mk, name: p.name, icon: p.icon }, p);
       draw();
-    });
+    };
+    big.todo.addEventListener("click", onClick);
+    big.avail.addEventListener("click", onClick);
 
     ctx.onFrame("afterNpcs", (f) => {
       if (!big.isOpen) return void (since = REFRESH_S);

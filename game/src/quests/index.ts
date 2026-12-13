@@ -80,6 +80,10 @@ export interface OfferRow {
   id: string;
   title: string;
   giver: string;
+  giverId: GiverId;
+  /** where the giver stands now */
+  x: number;
+  z: number;
   pitch: string;
   money: number;
   dist: number;
@@ -958,7 +962,18 @@ export class QuestSystem {
     const offers: OfferRow[] = [];
     for (const def of QUESTS) {
       if (def.coop || !this.available(s, def)) continue;
-      offers.push({ id: def.id, title: def.title, giver: GIVERS[def.giver].name, pitch: def.pitch, money: def.reward.money, dist: near(def.giver) });
+      const at = this.giverNow(def.giver, s);
+      offers.push({
+        id: def.id,
+        title: def.title,
+        giver: GIVERS[def.giver].name,
+        giverId: def.giver,
+        x: at.x,
+        z: at.z,
+        pitch: def.pitch,
+        money: def.reward.money,
+        dist: near(def.giver),
+      });
     }
     offers.sort((a, b) => a.dist - b.dist);
     return {

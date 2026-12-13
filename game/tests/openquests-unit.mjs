@@ -17,7 +17,7 @@ const check = (c, name) => {
 };
 const place = { x: 1, z: 2, name: "Bar", icon: "!" };
 const q = (o) => ({ id: "a", title: "A", text: "Do it", prog: "", step: 1, steps: 3, place: null, arc: null, ...o });
-const base = { quests: [], coop: null, arcs: [], arrival: null, stay: null, live: [] };
+const base = { quests: [], coop: null, arcs: [], offers: [], met: [], arrival: null, stay: null, live: [] };
 
 check(m.isEmpty(m.group(base)), "nothing open is empty");
 const g = m.group({ ...base, quests: [q({ id: "happy_hour", arc: "Jonna" }), q({ id: "lost_tourist", place })] });
@@ -45,5 +45,19 @@ check(c.main[0].id === "arrival" && c.main[0].prog === "2/5", "Arrival day is Ma
 check(c.side.map((r) => r.id).join() === "stay,coop", "hotel check-in and co-op are Side");
 check(c.live[0].sub === "13 min left" && c.live[1].sub === "", "live rows show minutes left, none when unknown");
 check(m.leftText(0) === "" && m.leftText(-3) === "", "an ended window shows no time");
+
+const o = (id, giver, extra) => ({ id, title: id, pitch: '"First bit. Second bit."', money: 10, giver, name: giver, role: "r", place, begins: null, ...extra });
+const av = m.givers({
+  ...base,
+  met: ["bartender"],
+  offers: [o("a", "bartender"), o("b", "bartender", { begins: "Jonna's story" }), o("c", "herder")],
+});
+check(av.length === 2 && av[0].jobs.length === 2, "offers group under their giver, in the order offered");
+check(av[0].jobs[0].id === "b", "a job that moves a story on comes first under its giver");
+check(!av[0].fresh && av[1].fresh, "a giver the player has not met is marked new");
+check(av[0].id === "giver:bartender" && av[0].place === place, "the giver row carries the waypoint id and place");
+check(m.givers(base).length === 0, "no offers, no givers");
+check(m.hook('"Disaster. The sauna is warming."') === "Disaster.", "a hook is the first sentence without quotes");
+check(m.hook("x ".repeat(60)).endsWith("…") && m.hook("x ".repeat(60)).length <= 73, "a long hook is cut at a word");
 
 if (failures) process.exit(1);

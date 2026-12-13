@@ -91,7 +91,7 @@ html.phone .map2.side .map-side{display:flex}
 .map-tab[aria-pressed=true]{color:var(--paper);border-bottom-color:var(--sign)}
 .map-tab:focus-visible{outline:2px solid var(--sign);outline-offset:2px}
 html.touch .map-tab{min-height:44px;display:inline-flex;align-items:center;padding:0}
-.map-side[data-tab=quests] .ev-mirror,.map-side[data-tab=events] .map-todo{display:none}
+.map-side:not([data-tab=events]) .ev-mirror,.map-side:not([data-tab=quests]) .map-todo:not(.map-avail),.map-side:not([data-tab=avail]) .map-avail{display:none}
 .map-todo{font:400 12.5px/1.35 var(--f-body);color:var(--muted)}
 .map-todo h4{margin:12px 0 2px;font:600 12px/1 var(--f-display);color:var(--sign)}
 .map-todo .q{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 0 9px;border-top:1px solid var(--rule)}
@@ -103,6 +103,11 @@ html.touch .map-tab{min-height:44px;display:inline-flex;align-items:center;paddi
 .map-todo .q button:hover,.map-todo .q button:focus-visible{background:var(--sign);color:var(--ink)}
 .map-todo .q button.on{box-shadow:inset 0 0 0 1px var(--sign)}
 html.touch .map-todo .q button{min-height:44px;min-width:44px}
+.map-todo .g{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 0;padding-top:9px;border-top:1px solid var(--rule)}
+.map-todo .g small{font-size:12px;color:var(--muted)}
+.map-todo .g .new{font:600 11px/1 var(--f-display);color:var(--sign)}
+.map-todo .q.o{border-top:0;padding:4px 0 3px}
+.map-todo .q.o button{margin-top:0}
 .map-todo .none{padding:8px 0;color:var(--muted)}
 `;
 
@@ -133,6 +138,8 @@ export class BigMap {
   readonly schedule: HTMLDivElement;
   /** the Open quests tab's body, drawn by src/openquests */
   readonly todo: HTMLDivElement;
+  /** the Available tab's body (quests nobody has started yet), drawn by src/openquests */
+  readonly avail: HTMLDivElement;
   guidePois: () => GuidePoi[] = () => [];
   onWaypoint: (p: { x: number; z: number; label: string } | null) => void = () => {};
   waypoint: () => { x: number; z: number } | null = () => null;
@@ -364,14 +371,17 @@ export class BigMap {
     tabs.className = "map-tabs";
     this.todo = document.createElement("div");
     this.todo.className = "map-todo";
+    this.avail = document.createElement("div");
+    this.avail.className = "map-todo map-avail";
     this.schedule = document.createElement("div");
     this.schedule.className = "ev-panel ev-mirror";
-    const pick = (t: "quests" | "events") => {
+    const pick = (t: "quests" | "avail" | "events") => {
       side.dataset.tab = t;
       for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.t === t));
     };
     for (const [t, label] of [
       ["quests", "Open quests"],
+      ["avail", "Available"],
       ["events", "Events today"],
     ] as const) {
       const b = document.createElement("button");
@@ -385,7 +395,7 @@ export class BigMap {
       tabs.append(b);
     }
     pick("quests");
-    side.append(tabs, this.todo, this.schedule);
+    side.append(tabs, this.todo, this.avail, this.schedule);
     this.overlay.append(this.stage, side);
     parent.append(this.overlay);
 

@@ -18,6 +18,7 @@ await build({
       `export { ARC_BY_GIVER } from "./src/legend/arcs.ts";`,
       `export { legendOf } from "./src/legend/state.ts";`,
       `export { localsHtml } from "./src/legend/locals.ts";`,
+      `export * from "./src/cutscene/listen.ts";`,
       `export { PROMOTION } from "./src/cutscene/scenes.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -117,6 +118,16 @@ ok(s.legend.seen === undefined, "a broken seen list is dropped");
 s.legend = { v: 1, steps: {}, seen: ["a", 3] };
 C.legendOf(s);
 ok(s.legend.seen === undefined, "a seen list with a non-string is dropped");
+
+// a scene viewer is seen listening: the minigame emote plus F.dance, on foot only, and nothing else matches
+ok(C.isListening(C.LISTEN_BITS, "walk"), "the listening bits read back as listening");
+ok(!C.isListening(C.LISTEN_BITS, "inside") && !C.isListening(C.LISTEN_BITS, "ski"), "only a walker can be listening");
+ok(!C.isListening(15 << 20, "walk"), "a minigame player is not listening");
+ok(!C.isListening(256, "walk") && !C.isListening((3 << 20) | 256, "walk"), "dance alone or with another emote is not listening");
+{
+  const p = { shL: 0, shR: 0, elbowL: 0, elbowR: 0, armOutL: 0, armOutR: 0, headYaw: 0, headPitch: 0, torsoRoll: 0, expr: 3 };
+  ok(C.listenPose(p, 1) > 0 && p.elbowL > 1 && p.expr === 0, "the listening pose folds the arms");
+}
 
 if (bad) {
   console.log(`${bad} cutscene check(s) failed`);

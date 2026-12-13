@@ -130,7 +130,12 @@ export interface LiveEncounter {
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
 /** Surprise pop-ups that ping the phone when they start; `at` also puts a map position on the banner. */
-const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: boolean }>> = {
+const bagMissing = (s: SimState): boolean => {
+  const b = (s as { airport?: { bag: string } }).airport?.bag;
+  return b === "lost" || b === "reported";
+};
+/** `only` keeps a pop-up for the players it concerns (a bag turning up is news only to whoever lost one) */
+const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: boolean; only?: (s: SimState) => boolean }>> = {
   blackout: { title: "Power cut in Sirkka", text: "Street lamps and windows are going dark", at: false },
   wallet: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },
   injured: { title: "Injured skier on the slope", text: "Someone is down and can't get up. Call ski patrol or tow them down.", at: true },
@@ -138,6 +143,8 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   tree: { title: "Fallen tree on the road", text: "A storm felled a tree across the main road and the cars are queuing", at: true },
   impostor: { title: "Fake Santa on the square", text: "Santas everywhere on the square, and one of them is a fraud", at: true },
   husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
+  luggage: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
+  flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
 const o2 = [0, 0, 0, 0];
@@ -552,12 +559,12 @@ export class EventSystem {
     for (const h of list) {
       const live = now >= h.start && now < h.end;
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
-      if (live && now - h.start < 5 && ALERTS[h.kind] && !this.alerted.has(h.id)) {
+      if (live && now - h.start < 5 && ALERTS[h.kind] && !this.alerted.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true)) {
         this.alerted.add(h.id);
         const a = ALERTS[h.kind]!;
         notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
-      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id))
+      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true))
         this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? h.x : NaN, h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);

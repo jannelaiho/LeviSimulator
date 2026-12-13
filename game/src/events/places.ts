@@ -33,6 +33,8 @@ export interface Places {
   bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
   santa: Pt;
+  /** the village spawn, where the Kittilä airport hall opens */
+  airport: Pt;
   sculptures: Pt[];
   kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };
   derby: { name: string; loop: Path; tent: Pt; start: Pt; dir: Pt; lake: boolean };
@@ -356,6 +358,7 @@ export function buildPlaces(w: World): Places {
     bus: { path: bus, stop, wid: drive.wid },
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     santa,
+    airport: [village.x, village.z],
     sculptures,
     kicker,
     derby,

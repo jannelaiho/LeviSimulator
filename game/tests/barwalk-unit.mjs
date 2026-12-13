@@ -392,6 +392,30 @@ const where = (l) =>
   ok(teamOff === 0, "the team's live position is its leader's");
   ok(teamWalled === 0, `no husky of the runaway team inside a building${teamWalled ? ` (${teamWalled})` : ""}`);
 
+  let lug = 0,
+    lugOff = 0,
+    flights = 0,
+    flightOff = 0,
+    errandSecret = 0;
+  for (let day = 1; day <= 60; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind !== "luggage" && h.kind !== "flight") continue;
+      if (!h.surprise || h.announce >= 0) errandSecret++;
+      if (h.kind === "luggage") {
+        lug++;
+        if (Math.hypot(h.x - places.airport[0], h.z - places.airport[1]) > 1e-9) lugOff++;
+      } else {
+        flights++;
+        if (Math.hypot(h.x - places.bus.path.at(places.bus.stop)[0], h.z - places.bus.path.at(places.bus.stop)[1]) > 1e-9) flightOff++;
+      }
+    }
+  ok(
+    lug > 0 && flights > 0 && errandSecret === 0,
+    `the airport errands turn up on some days and stay unannounced (${lug} bag calls, ${flights} flights in two months)`,
+  );
+  ok(lugOff === 0, "the bag call points at the airport door");
+  ok(flightOff === 0, "the tourist waits at the bus stop");
+
   let cuts = 0,
     cutBad = 0,
     wallets = 0,

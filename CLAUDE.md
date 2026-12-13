@@ -139,8 +139,8 @@ linked code, what you did not verify, release-note lines) is in [docs/agent-pull
 
 Use these where they fit; the repo's own tools stay the way to do the work, the plugins add the method:
 
-- **Review:** the `review` skill runs the `pr-review-toolkit` agents (code-reviewer, silent-failure-hunter,
-  pr-test-analyzer, type-design-analyzer as relevant); its posted review is what the merge gate reads.
+- **Review:** the `review` skill runs the `pr-review-toolkit` code-reviewer (Opus), plus silent-failure-hunter and
+  pr-test-analyzer only on risky PRs; its posted review is what the merge gate reads.
 - **UI, HUD and visual work:** load `frontend-design` first, then keep to the house rules above.
 - **Launching the game and screenshots:** the `run` skill, backed by the `look` skill (`look.mjs`).
 - **Editing this file or `AGENTS.md`:** use `claude-md-management` (`revise-claude-md`, `claude-md-improver`).

@@ -990,7 +990,7 @@ export class Phone {
     else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
-  /** Post what the game camera shows right now to Frostagram with this caption (taken after the next render). */
+  /** Offer the post sheet for what the game camera shows right now, with this suggested caption the player can edit (taken after the next render). */
   sceneShot(cap: string): void {
     this.sceneCap = cap;
   }
@@ -1002,9 +1002,11 @@ export class Phone {
       if (this.feed.prompts && this.o.net.client.isOnline) {
         const F = FILTERS[0];
         const s = this.o.getState();
-        void this.feed.autoPost(
+        this.feed.offer(
           feedJpeg(gl, F.css, F.tint),
           { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` },
+          null,
+          [],
           cap,
         );
       }

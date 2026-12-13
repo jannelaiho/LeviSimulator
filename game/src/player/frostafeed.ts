@@ -292,11 +292,11 @@ export class FrostaFeed {
   }
 
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
-  offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = []): boolean {
+  offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = [], suggestion = ""): boolean {
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
     this.pending = { jpeg, meta, subject, moments };
     this.sheetImg.src = jpeg;
-    this.sheetIn.value = "";
+    this.sheetIn.value = suggestion;
     this.sheetNote.textContent = this.st.noted ? "Visible to all players" : "Posts are visible to all players.";
     this.sheetNote.classList.toggle("quiet", this.st.noted);
     this.sheetSt.textContent = "";
@@ -335,24 +335,6 @@ export class FrostaFeed {
     this.save();
     if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject, moments });
     this.newest = Math.max(this.newest, id);
-  }
-
-  /** Post a shot straight away with a caption (the Yeti photo): the same switch in Settings turns it off. */
-  async autoPost(jpeg: string, meta: PostMeta, cap: string): Promise<void> {
-    if (!this.st.prompt || !this.o.net.client.isOnline) return;
-    if (this.posting) return void this.o.toast("Frostagram is busy with another post. That shot stayed on your phone.", "info");
-    const first = !this.st.noted;
-    this.posting = true;
-    const r = await this.api<{ post?: FeedPost; error?: string }>("POST", "", {
-      img: jpeg.slice(jpeg.indexOf(",") + 1),
-      cap,
-      ...meta,
-    });
-    this.posting = false;
-    if (!r?.post) return void this.o.toast("That shot stayed on your phone: Frostagram would not take it.", "info");
-    this.recordPost(r.post.id, null);
-    this.o.toast(first ? "Posted to Frostagram, visible to all players. Switch it off in Settings." : "Posted to Frostagram.", "good");
-    this.o.onPosted?.();
   }
 
   private async submit(): Promise<void> {

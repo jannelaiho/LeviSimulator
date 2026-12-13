@@ -194,8 +194,8 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 
   ok(huts.length >= 4, `rental huts placed (${huts.length})`);
   ok(
-    huts.some((h) => h.name.endsWith("Summit")),
-    "a rental hut stands at the summit where the helicopter lands",
+    huts.some((h) => h.name.endsWith("Glacier Express top")),
+    "a rental hut stands at the Glacier Express top where the helicopter lands",
   );
   const own = new KeepClear();
   own.doors(town.doors, f.venues);

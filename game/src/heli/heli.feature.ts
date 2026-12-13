@@ -14,7 +14,7 @@ import { addCounterExtra } from "../ui/counterExtras";
 import { TOUCH } from "../ui/device";
 import { PRIORITY, registerAction } from "../player/actions";
 import { bindHoldSkip } from "../cutscene/holdSkip";
-import { settleOn, VILLAGE_SQUARE } from "../sim/hopSpots";
+import { settleOn } from "../sim/hopSpots";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
 import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type Spot } from "./flight";
@@ -92,6 +92,9 @@ function segDist(x: number, z: number, a: readonly number[], b: readonly number[
   return Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
 }
 
+/** where the pad is wanted: the open ground below Ravintola Winkkari, south-west of the Front Slope spot */
+const PAD_NEAR: readonly [number, number] = [-1451, -1563];
+
 export default defineFeature("heli", {
   after: ["airport", "profiles", "interiors"],
   mount(ctx) {
@@ -124,7 +127,7 @@ export default defineFeature("heli", {
       }
       return false;
     };
-    const site: Site | null = findSite(VILLAGE_SQUARE, {
+    const site: Site | null = findSite(PAD_NEAR, {
       heightAt: ground,
       clear: (x, z, r) =>
         !place.occHit(x, z, r) &&
@@ -137,12 +140,13 @@ export default defineFeature("heli", {
     if (!site) return handle;
 
     const group = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, 1.2, 28), [
+    const base = site.top - site.low + 1.2;
+    const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, base, 28), [
       new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
       new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
       new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
     ]);
-    slab.position.set(site.x, site.top + 0.08 - 0.6, site.z);
+    slab.position.set(site.x, site.top + 0.08 - base / 2, site.z);
     group.add(slab);
     const lamp = new THREE.MeshBasicMaterial({ color: "#ffb84a" });
     for (let i = 0; i < 6; i++) {

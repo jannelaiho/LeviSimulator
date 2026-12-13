@@ -22,6 +22,17 @@ awk '{ for (i = 1; i <= NF; i++) if ($i == "-") { print $5 "\t" $(i + 1); break 
     case "$mp" in /mnt|/mnt/*) continue ;; esac # /mnt now shows the tree; mounts below it are covered
     mount -o remount,bind,ro "$mp" || { printf 'fork-pr: cannot make %s read-only\n' "$mp" >&2; exit 125; }
   done
+# Kernel settings files are writable by uid 0 without any capability, and the command maps to uid 0 of the host when
+# this runs as root. Make the settings trees read-only so a pull request cannot change host-wide behaviour
+# (core_pattern would run its code as root on the next crash).
+for settings in /proc/sys /proc/sysrq-trigger /proc/irq /proc/bus /sys; do
+  [ -e "$settings" ] || continue
+  mount --bind "$settings" "$settings" 2>/dev/null && mount -o remount,bind,ro "$settings" 2>/dev/null && continue
+  # /sys may not be bindable here (a new network namespace owns its own view); empty it instead.
+  [ "$settings" = /sys ] && mount -t tmpfs -o ro tmpfs /sys && continue
+  printf 'fork-pr: cannot make %s read-only\n' "$settings" >&2
+  exit 125
+done
 python3 -c '
 import fcntl, socket, struct
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

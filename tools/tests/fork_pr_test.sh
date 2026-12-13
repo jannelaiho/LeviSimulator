@@ -63,6 +63,9 @@ else
     touch "'"$root"'/tools/planted" 2>/dev/null && echo "repo-writable"
     touch /mnt/x && echo "tree-writable"
     mount -o remount,bind,rw / 2>/dev/null && echo "remount-worked"
+    for f in /proc/sys/kernel/core_pattern /proc/sys/kernel/hostname /sys/kernel/mm/transparent_hugepage/enabled; do
+      [ -e "$f" ] && ( : >>"$f" ) 2>/dev/null && echo "kernel-settings-writable"
+    done
     umount /tmp 2>/dev/null && echo "umount-worked"
     umount /root 2>/dev/null && echo "umount-worked"
     touch /dev/shm/forkpr-probe 2>/dev/null
@@ -76,7 +79,7 @@ else
   for want in 'token=[] pwd=/mnt' tree-writable own-loopback-ok; do
     grep -Fq "$want" <<<"$probe" || { echo "FAIL sandbox lacks '$want': $probe" >&2; exit 1; }
   done
-  for leak in remount-worked umount-worked repo-writable host-socket-visible host-env-readable host-loopback-reachable; do
+  for leak in kernel-settings-writable remount-worked umount-worked repo-writable host-socket-visible host-env-readable host-loopback-reachable; do
     if grep -Fq "$leak" <<<"$probe"; then echo "FAIL sandbox leaks: $leak" >&2; exit 1; fi
   done
 fi

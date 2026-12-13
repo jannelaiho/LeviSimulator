@@ -85,7 +85,7 @@ case "$cmd" in
     [ -f "$dir/CLAUDE.md" ] || fail "$dir is not an exported tree"
     # PATH entries that are empty or relative would let the pull request's own files shadow a tool.
     case ":$PATH:" in *::*|*:.:*|*:[!/]*) fail "PATH has an empty or relative entry; fix it first" ;; esac
-    exec unshare --user --map-root-user --mount --net --pid --mount-proc --fork \
+    exec unshare --user --map-root-user --mount --net --pid --uts --ipc --mount-proc --fork \
       sh "$(dirname -- "$0")/fork-pr-sandbox.sh" "$home" "$dir" "$@" ;;
 esac
 

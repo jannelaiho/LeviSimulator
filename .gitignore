@@ -22,5 +22,6 @@ __pycache__/
 PLAN.md
 .claude/*
 !.claude/skills/
+!.claude/hooks/
 !.claude/settings.json
 .DS_Store

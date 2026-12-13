@@ -41,11 +41,9 @@ export default defineFeature("avanto", {
         return true;
       },
       begin: (s) => {
-        // a rival's answer to the dare: the three of them wait for the player at the hole
         dare = startDare(s.rng, s.interior?.x ?? 0, s.interior?.z ?? 0);
         interiors.plungeHold = true;
         shown = -1;
-        ctx.toast('Veikko: "Last one out buys the beer." Pirjo and Matti are already in.', "info");
       },
     };
     ctx.onPromptOverride((s) => {

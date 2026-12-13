@@ -6,6 +6,7 @@ import { capFog, distanceCull, restoreCull } from "../render/budget";
 import { FrameCap, frameCap } from "../render/frameCap";
 import { LOW_END, TOUCH } from "../ui/device";
 import { skyNight } from "../drive/vehicleLook";
+import { HoldSkip, RELEASE } from "../cutscene/holdSkip";
 import { IntroAudio } from "./audio";
 import { disposeParticleTextures } from "./particles";
 import { disposePropTextures } from "./props";
@@ -135,20 +136,24 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     const skip = () => {
       if (endAt < 0) endAt = T;
     };
+    // skipping takes a press and hold (src/cutscene/holdSkip.ts), so a stray tap does not end the film
+    const hold = new HoldSkip(overlay.root, skip);
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Space" || e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter") {
         e.preventDefault();
         e.stopPropagation();
-        skip();
+        if (!e.repeat) hold.down();
       }
     };
     const onPointer = (e: PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      skip();
+      hold.down();
     };
+    const onRelease = () => hold.up();
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPointer, true);
+    for (const t of RELEASE) window.addEventListener(t, onRelease, true);
 
     const finish = () => {
       if (done) return;
@@ -156,6 +161,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPointer, true);
+      for (const t of RELEASE) window.removeEventListener(t, onRelease, true);
+      hold.dispose();
       stage.dispose();
       disposeParticleTextures();
       disposePropTextures();
@@ -200,6 +207,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
         if (h != null && Math.abs(h - T) < 0.25 && endAt < 0) T += Math.max(-0.5 * dt, Math.min(0.5 * dt, (h - T) * 0.15)); // never backwards
       }
       W.__introT = T;
+      hold.frame(dt);
       if (T >= total + 0.05 || (endAt >= 0 && T - endAt > 0.4)) {
         finish();
         return;

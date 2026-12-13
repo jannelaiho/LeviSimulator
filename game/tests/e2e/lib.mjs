@@ -334,10 +334,12 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
   const t0 = Date.now();
   while (!(await page.evaluate(hudLive))) {
     if (Date.now() - t0 > timeoutMs) return false;
-    if (synthetic) await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
-    else await page.keyboard.press("Space");
-    // wake as soon as the HUD is up instead of after a fixed quarter second
-    await page.waitForFunction(hudLive, null, { timeout: 250, polling: 50 }).catch(() => {});
+    // the intro skips on a press and hold: keep the key down until the HUD is up (or the hold has surely run out)
+    if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
+    else await page.keyboard.down("Space");
+    await page.waitForFunction(hudLive, null, { timeout: 2500, polling: 50 }).catch(() => {});
+    if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" })));
+    else await page.keyboard.up("Space");
   }
   await page.waitForTimeout(300);
   return true;

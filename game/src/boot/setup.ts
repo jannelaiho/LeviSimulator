@@ -303,7 +303,7 @@ export function bootUi(g: Game): void {
   host.provide("quests", g.quests);
 
   renderer.domElement.addEventListener("click", () => {
-    if (g.run.playing && !choice.isOpen && !map.isOpen && !g.phone.isOpen) controls.lock();
+    if (g.run.playing && !choice.isOpen && !map.isOpen && (!g.phone.isOpen || g.phone.selfie)) controls.lock();
   });
 
   g.keys = new ActionKeys(commands);
@@ -419,6 +419,7 @@ function bootPhoneAndSocial(g: Game): void {
   });
   phone.together = (el) => g.social.fillPhone(el);
   host.provide("social", g.social);
+  phone.camBlocked = () => (g.crime.guns.drawn() ? "Put the gun away before filming." : null);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
   g.socialX = installSocialExtras({
     world,

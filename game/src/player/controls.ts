@@ -20,6 +20,8 @@ export class Controls {
     this.on = v;
     if (!v) this.jumpArmed = false;
   }
+  /** The arrow keys turn instead of walk (the phone camera), so they stay out of sample(). */
+  arrowLook = false;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};
   jumpBlocked: () => boolean = () => false;
@@ -110,13 +112,19 @@ export class Controls {
     this.jumpRelease = false;
   }
 
+  /** Held right now, even while input is off. */
+  held(code: string): boolean {
+    return this.keys.has(code);
+  }
+
   down(code: string): boolean {
     return this.enabled && this.keys.has(code);
   }
 
   sample(camYaw: number, out: SimInput): SimInput {
-    out.forward = (this.down("KeyW") || this.down("ArrowUp") ? 1 : 0) - (this.down("KeyS") || this.down("ArrowDown") ? 1 : 0);
-    out.right = (this.down("KeyD") || this.down("ArrowRight") ? 1 : 0) - (this.down("KeyA") || this.down("ArrowLeft") ? 1 : 0);
+    const ar = !this.arrowLook;
+    out.forward = (this.down("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.down("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);
+    out.right = (this.down("KeyD") || (ar && this.down("ArrowRight")) ? 1 : 0) - (this.down("KeyA") || (ar && this.down("ArrowLeft")) ? 1 : 0);
     out.run = this.down("ShiftLeft") || this.down("ShiftRight");
     const st = this.enabled ? this.stick : null; // joystick, unless keys already steer
     if (st && !out.forward && !out.right) {

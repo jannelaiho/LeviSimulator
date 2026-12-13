@@ -21,7 +21,8 @@ export const mountTouch = (g: Game): TouchControls | null => {
     qIdle: () => !current("Q", g.run.state),
     ctx: () => ({
       playing: run.playing && !run.introPlaying,
-      overlay: overlayOpen(g),
+      overlay: overlayOpen(g) && !g.phone.selfie,
+      camera: g.phone.selfie,
       wheel: wheels.isOpen,
       game: events.karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),

@@ -26,6 +26,8 @@ import { audio } from "../audio";
 export interface TouchCtx {
   playing: boolean;
   overlay: boolean;
+  /** the phone camera is up: the world stays playable, but its action buttons give way to the viewfinder */
+  camera?: boolean;
   wheel: boolean;
   game: null | "game" | "karaoke";
   e: string;
@@ -441,8 +443,8 @@ export class TouchControls {
     const game = !!c.game || !!c.mg || touchPad.reqs.size > 0;
     const covered = c.overlay || c.wheel;
     const mode = this.m3.update(c, covered);
-    show(this.top, !covered && !game);
-    show(this.act, !covered && !game);
+    show(this.top, !covered && !game && !c.camera);
+    show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
     show(this.xBtn, covered || sndOpen());
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise

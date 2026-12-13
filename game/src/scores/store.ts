@@ -5,6 +5,7 @@
  *           (for "X took your #1"), and the running totals of the current night (bar crawl, fun)
  * Personal bests work offline; nothing here ever leaves the device except through src/scores/index.ts submissions.
  */
+import { KeptJson, readKept } from "../profiles/keptJson";
 import { SCORE_KEY_RE } from "./proto";
 
 const KEY = "levisim.scores.v1";
@@ -34,19 +35,12 @@ interface Data {
 
 const newKey = (): string => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join("");
 
-export class ScoreStore {
-  private d: Data;
-  private dirty = false;
-
+export class ScoreStore extends KeptJson<Data> {
   constructor() {
-    let d: Partial<Data> = {};
-    try {
-      d = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Data>;
-    } catch {}
+    const d = readKept(KEY) as Partial<Data>;
     const fresh = !(typeof d.key === "string" && SCORE_KEY_RE.test(d.key));
-    this.d = { v: 1, key: fresh ? newKey() : d.key!, chars: d.chars && typeof d.chars === "object" ? d.chars : {} };
+    super(KEY, { v: 1, key: fresh ? newKey() : d.key!, chars: d.chars && typeof d.chars === "object" ? d.chars : {} });
     if (fresh) this.flush(true); // the key must be the same next time
-    window.addEventListener("pagehide", () => this.flush());
   }
 
   get key(): string {
@@ -81,17 +75,5 @@ export class ScoreStore {
 
   keepOnly(ids: readonly string[]): void {
     for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
-  }
-
-  touch(): void {
-    this.dirty = true;
-  }
-
-  flush(force = false): void {
-    if (!this.dirty && !force) return;
-    this.dirty = false;
-    try {
-      localStorage.setItem(KEY, JSON.stringify(this.d));
-    } catch {}
   }
 }

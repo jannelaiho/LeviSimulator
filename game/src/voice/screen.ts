@@ -9,6 +9,7 @@
  * Low rate on purpose (SCREEN_KBPS, SCREEN_FPS): relay egress is the one cost voice has to watch.
  */
 import { SCREEN_FPS, SCREEN_KBPS, SCREEN_MAX_MS, SCREEN_MAX_W } from "./proto";
+import { SCREEN_SHARE_ENABLED } from "../flags";
 
 /** what the share needs of a voice link (Peer in index.ts) */
 export interface ShareLink {
@@ -67,9 +68,15 @@ export class ScreenShare {
   get supported(): boolean {
     return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
   }
-  /** a share can be offered here: supported, voice on, standing in the meeting room */
+  /** a share can be offered here: the flag is on, supported, voice on, standing in the meeting room (watching needs no flag) */
   get canStart(): boolean {
-    return this.supported && this.h.ready() && this.h.inMeet();
+    return SCREEN_SHARE_ENABLED && this.supported && this.h.ready() && this.h.inMeet();
+  }
+  /** players our screen reaches right now */
+  get viewers(): number {
+    let n = 0;
+    if (this.from === SELF) for (const l of this.h.links()) if (l.vsent && l.connected && l.vtx?.currentDirection === "sendonly") n++;
+    return n;
   }
   /** the picture for the wall screen, or null when nothing is being shared (or it has not produced a frame yet) */
   frame(): HTMLVideoElement | null {
@@ -80,7 +87,7 @@ export class ScreenShare {
   }
 
   async start(): Promise<void> {
-    if (!this.supported || !this.h.inMeet()) return;
+    if (!SCREEN_SHARE_ENABLED || !this.supported || !this.h.inMeet()) return;
     if (this.from !== 0) return this.h.toast(this.from === SELF ? "You are already sharing." : `${this.who()} is presenting. Wait for them to finish.`);
     let s: MediaStream;
     try {
@@ -169,7 +176,12 @@ export class ScreenShare {
       }
     }
     if (this.from === SELF && l.vsent) {
-      if (dir === "sendonly" || dir === "sendrecv") return (void (l.vfail = 0), this.capRate(l));
+      if (dir === "sendonly" || dir === "sendrecv") {
+        l.vfail = 0;
+        this.capRate(l);
+        // the panel counts who sees the share
+        return this.h.changed();
+      }
       // an earlier negotiation finishing before ours is not a refusal
       if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so

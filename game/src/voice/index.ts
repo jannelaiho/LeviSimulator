@@ -33,6 +33,7 @@ import {
   videoSendonly,
   voiceGain,
   VOICE_CAP_SCREEN,
+  VOICE_CAP_SHARE,
   VOICE_DROP_M,
   VOICE_MEET_ROOM,
   meetMicLive,
@@ -238,7 +239,8 @@ export class VoiceSystem {
   }
 
   private caps(): number {
-    return SCREEN_SHARE_ENABLED ? VOICE_CAP_SCREEN : 0;
+    // every client can watch a share; only one with the flag on can start one
+    return VOICE_CAP_SCREEN | (SCREEN_SHARE_ENABLED ? VOICE_CAP_SHARE : 0);
   }
 
   available(): boolean {
@@ -1085,7 +1087,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();
-  if (SCREEN_SHARE_ENABLED) voiceApi.screen = v.share;
+  voiceApi.screen = v.share;
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviVoice: v });
   return v;
 }

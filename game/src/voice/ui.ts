@@ -108,10 +108,11 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
           .join("")}</select></label>`;
       if (v.inMeet && s.mode !== "listen")
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
-      if (SCREEN_SHARE_ENABLED && v.inMeet && v.share.supported) {
-        const sh = v.share;
+      const sh = v.share;
+      if (v.inMeet && (sh.viewing || (SCREEN_SHARE_ENABLED && sh.supported))) {
+        const n = sh.viewers;
         if (sh.sharing)
-          html += `<div class="vc-row"><span>You are sharing your screen with this room</span><button data-vc-share="stop">Stop sharing</button></div>`;
+          html += `<div class="vc-row"><span>${n ? `You are sharing your screen with ${n} ${n === 1 ? "person" : "people"} here` : "You are sharing your screen. Nobody here can see it yet."}</span><button data-vc-share="stop">Stop sharing</button></div>`;
         else if (sh.viewing) html += `<div class="vc-st">${esc(sh.who())} is presenting on the wall screen.</div>`;
         else
           html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;

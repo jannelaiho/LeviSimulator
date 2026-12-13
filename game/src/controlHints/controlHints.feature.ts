@@ -36,7 +36,7 @@ const actionGuide = (e: string, q: string) => {
 };
 
 export default defineFeature("controlHints", {
-  after: ["wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl"],
+  after: ["heliFly", "wheels", "minigames", "conga", "join", "ride", "tours", "sledHill", "crime", "events", "interiors", "brawl"],
   mount(ctx) {
     if (TOUCH) return null;
     // skis live on C, which the bottom line no longer mentions
@@ -58,6 +58,7 @@ export default defineFeature("controlHints", {
       sled: guide("Sled", row("W", "Push off") + row("A D", "Lean") + row("S", "Heels in") + row("Space", "Lie back / spin")),
       chairlift: guide("Lift", row("Space", "Hold to fast-forward")),
       seated: guide("Seated", ""),
+      heli: guide("Helicopter", row("W S", "Speed") + row("A D", "Turn") + row("Space", "Climb") + row("Shift", "Sink") + row("E", "Get out (landed)")),
       fight: guide(
         "Fight",
         row("Q", "Punch (empty hands)") +
@@ -89,6 +90,7 @@ export default defineFeature("controlHints", {
     const events = ctx.get("events");
     const interiors = ctx.get("interiors");
     const brawl = ctx.get("brawl");
+    const heliFly = ctx.get("heliFly");
     let rendered: HintMode | "board" | "husky" | keyof typeof rideGuides | null = null;
     let shown = false;
     let base = "";
@@ -111,7 +113,7 @@ export default defineFeature("controlHints", {
       const timed = timer.visible(frame.active ? mode : null, frame.clock);
       // the sled keeps its guide up for the whole ride, as the car does
       const husky = !!tours?.huskyRiding;
-      const whole = !husky ? (fightOn ? "fight" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
+      const whole = !husky ? (fightOn ? "fight" : heliFly?.flight ? "heli" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
       const visible = (husky || !!whole || timed) && !blocked;
       const renderedMode = husky ? "husky" : (whole ?? (mode === "ski" && onBoard(frame.state) ? "board" : mode));
       if (visible && renderedMode && renderedMode !== rendered) {

@@ -53,15 +53,11 @@ const BOARD_M = 5;
 const HOME_M = 110;
 /** metres: the chase camera's distance while flying */
 const CAM_DIST = 16;
-/** seconds the flight controls stay on the prompt line after take-off */
-const HINT_S = 8;
 /** metres kept inside the world's edge */
 const EDGE_IN = 40;
 /** metres over the ground above which nothing is tall enough to hit (some solids have no height and reach the sky) */
 const CLEAR_ABOVE_M = 40;
 
-const HINT_FLY = "<b>W</b> <b>S</b> speed · <b>A</b> <b>D</b> turn · <b>Space</b> climb · <b>Shift</b> sink";
-const HINT_LANDED = "<b>Space</b> lift off · <b>E</b> get out";
 const HINT_SPOOL = "The rotors are winding up…";
 const HINT_LAND_FIRST = "Land first. It is a long way down.";
 /** seconds the land-first line shows after Get out is pressed in the air */
@@ -120,8 +116,6 @@ export default defineFeature("heliFly", {
     /** the rented helicopter stands where it was left, waiting */
     let parked: Flight | null = null;
     let engine = true;
-    let flownT = 0;
-    let landedT = 0;
     let landFirstUntil = 0;
     let camDist = 0;
     let pad = false;
@@ -164,8 +158,6 @@ export default defineFeature("heliFly", {
       bound = s;
       parked = null;
       engine = true;
-      flownT = 0;
-      landedT = 0;
       model.group.visible = true;
       camDist = ctx.rig.dist;
       ctx.rig.dist = Math.max(camDist, CAM_DIST);
@@ -293,11 +285,6 @@ export default defineFeature("heliFly", {
       }
       const r = stepFlight(flight, stick, probes, t.dt, engine);
       if (r === "crash") return leave(s, "crash");
-      if (flight.landed) landedT += t.dt;
-      else {
-        flownT += t.dt;
-        landedT = 0;
-      }
       pinPlayer(s);
     });
 
@@ -370,9 +357,7 @@ export default defineFeature("heliFly", {
       if (!flight || s !== bound) return null;
       if (flight.rpm < LIFT_RPM) return HINT_SPOOL;
       if (performance.now() < landFirstUntil) return HINT_LAND_FIRST;
-      if (TOUCH) return "";
-      if (flight.landed) return landedT < HINT_S ? HINT_LANDED : "";
-      return flownT < HINT_S ? HINT_FLY : "";
+      return "";
     });
 
     heliPad.selfFly = { label: "Fly it yourself", price: FLY_FARE, start };

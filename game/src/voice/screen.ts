@@ -106,6 +106,7 @@ export class ScreenShare {
     track.addEventListener("ended", () => this.stop());
     this.stream = s;
     this.from = SELF;
+    for (const l of this.h.links()) l.vfail = 0;
     this.video.srcObject = s;
     void this.video.play().catch(() => undefined);
     this.stopT = window.setTimeout(() => {
@@ -153,7 +154,9 @@ export class ScreenShare {
   afterAnswer(l: ShareLink): void {
     const dir = l.vtx?.currentDirection;
     if (this.from === SELF && l.vsent) {
-      if (dir === "sendonly" || dir === "sendrecv") return void this.capRate(l);
+      if (dir === "sendonly" || dir === "sendrecv") return (void (l.vfail = 0), this.capRate(l));
+      // an earlier negotiation finishing before ours is not a refusal
+      if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so
       l.vsent = false;
       if (++l.vfail === SHARE_TRIES) this.h.toast(`${this.h.nick(l.id)} could not receive your screen.`);
@@ -202,7 +205,7 @@ export class ScreenShare {
   giveUp(l: ShareLink): void {
     l.vfail = SHARE_TRIES;
     l.vsent = false;
-    if (l.vtx) l.vtx.direction = "inactive";
+    if (l.vtx) l.vtx.direction = "recvonly";
     this.h.toast(`Could not show your screen to ${this.h.nick(l.id)}.`);
   }
 

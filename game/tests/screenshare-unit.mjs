@@ -84,6 +84,11 @@ function make(over = {}) {
   l.vtx.currentDirection = "recvonly";
   for (let i = 0; i < 3; i++) (l.vsent = true), share.afterAnswer(l);
   ok(l.vfail === 3 && st.toasts.length === 1, "a link that never takes our picture is given up after three tries, with one message");
+  const n = link(2, "recvonly");
+  n.vtx.currentDirection = null;
+  n.vsent = true;
+  share.afterAnswer(n);
+  ok(n.vfail === 0 && n.vsent, "a negotiation that did not settle our video is not counted as a refusal");
   share.giveUp(link(2));
   share.reset();
   ok(share.from === 0, "reset ends a share");

@@ -555,7 +555,7 @@ export class Standup {
       ],
       onPick: (e) => {
         this.o.choice.close();
-        this.open();
+        if (!this.cur || this.cur.done) this.open();
         if (e.id === "mt:share") void sh.start();
       },
     });

@@ -863,7 +863,7 @@ export class VoiceSystem {
       const sdp = this.localSdp(p);
       if (!sdp && again && p.vsent) {
         // a video offer too big for the signalling cap: leave the voice link alone and give up on the picture
-        await p.pc.setLocalDescription({ type: "rollback" });
+        if (p.pc.signalingState === "have-local-offer") await p.pc.setLocalDescription({ type: "rollback" });
         return this.share.giveUp(p);
       }
       if (!sdp) return this.drop(id, false, 30_000);

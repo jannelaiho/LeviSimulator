@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, neutralQuery, realErrors, skipIntro, startNew, until, waitTitle, watchErrors, worldTo } from "./lib.mjs";
+import { GPU_ARGS, SLACK, SOFTWARE, SLOW, neutralQuery, realErrors, skipIntro, startNew, until, waitTitle, watchErrors, worldTo } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const pos = [];
@@ -20,8 +20,10 @@ const opt = {
   low: false,
   phone: false,
   roots: false,
+  front: false,
+  do: [],
 };
-const WITH_VALUE = new Set(["at", "flags", "weather", "time", "yaw", "dist", "pitch", "shot", "perf", "settle"]);
+const WITH_VALUE = new Set(["at", "flags", "weather", "time", "yaw", "dist", "pitch", "shot", "perf", "settle", "do"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -31,14 +33,14 @@ for (let i = 0; i < args.length; i++) {
   const [, k, inline] = m;
   if (!(k in opt)) throw new Error(`unknown option --${k}`);
   if (!WITH_VALUE.has(k)) opt[k] = true;
-  else if (k === "at") opt.at.push(inline ?? args[++i]);
+  else if (k === "at" || k === "do") opt[k].push(inline ?? args[++i]);
   else opt[k] = inline ?? args[++i];
 }
 const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
-    "       [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--shot name] [--perf seconds] [--settle frames] [--roots]",
+    "       [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -84,6 +86,32 @@ try {
     opt.phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } },
   );
   const page = watchErrors(await ctx.newPage());
+  // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
+  page.setDefaultTimeout(120000 * SLOW);
+  // software WebGL spends ~90% of a frame drawing, which starves clicks (the stall at Create) and made a run take
+  // 7 minutes: draw only the frames the picture or the perf measure needs (window.__e2eDraw, as the suite's preload does)
+  if (SOFTWARE && !opt.perf && !opt.roots)
+    await page.addInitScript(() => {
+      let gfx;
+      window.__e2eDraw = 0;
+      Object.defineProperty(window, "__gfx", {
+        configurable: true,
+        get: () => gfx,
+        set(v) {
+          gfx = v;
+          if (v.renderer) v.renderer.compileAsync = undefined;
+          const render = v.render.bind(v);
+          v.render = (scene, camera, outdoor) => {
+            if (window.__e2eDraw > 0) {
+              window.__e2eDraw--;
+              return render(scene, camera, outdoor);
+            }
+            if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
+            if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+          };
+        },
+      });
+    });
   const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
@@ -100,6 +128,7 @@ try {
   }
 
   for (const stop of stops) {
+    const line_do = [];
     const target = { x: 0, z: 0 };
     const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
     if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
@@ -108,7 +137,12 @@ try {
       const p = await page.evaluate(`(${PLACES[stop.where]})(window.__levi)`);
       [target.x, target.z] = Array.isArray(p) ? p : [p.x, p.z];
     }
-    const cam = { yaw: stop.yaw ?? num(opt.yaw) ?? 0, dist: stop.dist ?? num(opt.dist), pitch: stop.pitch ?? num(opt.pitch) };
+    const cam = {
+      yaw: stop.yaw ?? num(opt.yaw) ?? 0,
+      front: stop.front === 1 || (opt.front && stop.front !== 0),
+      dist: stop.dist ?? num(opt.dist),
+      pitch: stop.pitch ?? num(opt.pitch),
+    };
     await page.evaluate(
       ({ x, z, cam }) => {
         const L = window.__levi;
@@ -120,12 +154,24 @@ try {
     if (!arrived) throw new Error(`the player never reached ${stop.where}`);
     await page.evaluate((cam) => {
       const rig = window.__levi.rig;
-      rig.yaw = cam.yaw;
+      rig.yaw = cam.front ? cam.yaw + Math.PI : cam.yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
       if (cam.pitch !== null) rig.pitch = cam.pitch;
       if (cam.dist !== null) rig.dist = cam.dist;
       rig.autoFollow = false;
       rig.snap();
     }, cam);
+    // --do "<js>": an expression or function body run with `L` = window.__levi at every stop, after the camera is
+    // placed and before the settle frames (emote, spawn something, open an app); a promise is awaited
+    for (const code of opt.do) {
+      const r = await page.evaluate(
+        async ([c]) => {
+          const L = window.__levi;
+          return await new Function("L", `return (${c});`)(L);
+        },
+        [code],
+      );
+      if (r !== undefined && r !== null) line_do.push(r);
+    }
     await page.evaluate(
       (frames) =>
         new Promise((res) => {
@@ -141,8 +187,26 @@ try {
       const p = state.player;
       return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
     });
-    const line = { ...seen, stop: stop.label, x: +target.x.toFixed(1), z: +target.z.toFixed(1), low: opt.low, phone: opt.phone };
+    const line = {
+      ...seen,
+      ...(line_do.length ? { do: line_do } : {}),
+      stop: stop.label,
+      x: +target.x.toFixed(1),
+      z: +target.z.toFixed(1),
+      low: opt.low,
+      phone: opt.phone,
+    };
     if (opt.shot) {
+      await page.evaluate(
+        () =>
+          new Promise((res) => {
+            if (!("__e2eDraw" in window)) return res();
+            window.__e2eDraw = 2;
+            const t0 = performance.now();
+            const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
+            f();
+          }),
+      );
       const file = path.join(outDir, `${opt.shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
       await page.screenshot({ path: file, timeout: 30000 * SLACK });
       line.shot = file;

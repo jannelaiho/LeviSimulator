@@ -15,9 +15,11 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw
 
+from place import PLACE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "game" / "public" / "world"
-SIZE = 5400
+SIZE = PLACE["area"]["playSize"]
 HALF = SIZE / 2
 
 

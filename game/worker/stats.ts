@@ -38,6 +38,7 @@ import {
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
 import { parseEvents } from "../src/telemetry/engage";
+import { place } from "../src/place";
 import { parseErrors, type ErrReport } from "../src/telemetry/errors";
 import STATS_PAGE from "./stats.html";
 
@@ -530,7 +531,7 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { ...BASE_HEADERS, allow: "GET" } });
   if (path === "/stats") {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-    return new Response(STATS_PAGE.replaceAll("__NONCE__", nonce), {
+    return new Response(STATS_PAGE.replaceAll("__NONCE__", nonce).replaceAll("__TIMEZONE__", place.timeZone), {
       headers: {
         ...BASE_HEADERS,
         "content-type": "text/html; charset=utf-8",

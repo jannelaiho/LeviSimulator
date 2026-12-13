@@ -200,11 +200,12 @@ export class CameraRig {
       let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
       // Backed against a wall the camera would sit a hand's width from it and the wall fills the screen. Instead tip
       // it up over the player's shoulder: a steeper orbit needs less room behind, so it stays further from the wall.
-      const want = this.hitWall ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
+      const want = this.hitWall && aim <= 0 ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
       this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
-      if (this.tightK < 1e-3) this.tightK = 0;
+      // aiming fires along the camera, so it never tips up
+      if (aim > 0 || this.tightK < 1e-3) this.tightK = 0;
       if (this.tightK > 0) {
-        pitch = Math.min(1.3, Math.max(pitch, pitch + TIGHT_PITCH * this.tightK));
+        pitch = Math.min(1.3, pitch + TIGHT_PITCH * this.tightK);
         free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
       }
       if (!Number.isFinite(this.freeDist)) this.freeDist = free;

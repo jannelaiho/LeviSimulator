@@ -387,7 +387,13 @@ export async function leaveAirport(page) {
   await page.keyboard.press("e");
   await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK });
   await page.keyboard.press("1");
-  return until(page, () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk", null, 15000 * SLACK);
+  // done once the ride's black screen has lifted and the trip remembers the ride
+  return until(
+    page,
+    () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk" && !!window.__levi.state.airport?.ride,
+    null,
+    15000 * SLACK,
+  );
 }
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);

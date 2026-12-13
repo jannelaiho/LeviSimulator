@@ -74,7 +74,12 @@ if (await inAirport(page)) {
   const bus = await center('.slot[data-i="0"]');
   if (bus) await tapAt(bus);
   check(
-    await until(page, () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk", null, 15000 * SLACK),
+    await until(
+      page,
+      () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk" && !!window.__levi.state.airport?.ride,
+      null,
+      15000 * SLACK,
+    ),
     "USE at the airport doors and the bus on the wheel reach Levi by touch",
   );
 }

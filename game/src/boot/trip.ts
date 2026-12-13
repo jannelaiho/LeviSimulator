@@ -61,8 +61,11 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();
-  if (!run.hotelStart) g.host.get("spawnNear").begin();
-  if (!loaded) {
+  // a brand-new trip may start at Kittilä airport, which welcomes the player to Levi when they leave it
+  const atAirport = !loaded && !MEET_START && !!g.host.maybe("airport")?.arrive(state);
+  if (!run.hotelStart && !atAirport) g.host.get("spawnNear").begin();
+  if (atAirport) hud.toast({ text: "Flight landed. Kittilä airport, 15 km from Levi.", kind: "info" });
+  else if (!loaded) {
     hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" });
     hud.toast({
       text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.",
@@ -71,7 +74,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     });
   } else if (run.hotelStart) hud.toast({ text: "Trip resumed at your hotel's door. Your liver remembers everything.", kind: "info" });
   else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
-  const gh = run.guideFirst?.();
+  const gh = atAirport ? null : run.guideFirst?.();
   if (gh) hud.toast({ text: gh, kind: "info", after: true });
 };
 

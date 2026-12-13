@@ -13,6 +13,7 @@ import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { CLUB_PROPS } from "./clubProps";
 import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
+import { AIRPORT_PROPS } from "../airport/props";
 
 export interface AnimCtx {
   t: number;
@@ -1612,7 +1613,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t];
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t];
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

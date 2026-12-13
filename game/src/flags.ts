@@ -19,6 +19,9 @@
  * the server half of a flag.
  */
 
+/** A new trip starts in the Kittilä airport arrivals hall: belt 1, a lost bag, then a bus or taxi to Levi (src/airport). */
+export const AIRPORT_ENABLED: boolean = false;
+
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 

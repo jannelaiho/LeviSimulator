@@ -62,7 +62,7 @@ export class RotorVoice {
   }
 
   /** `pos` places a positional voice; `quiet` mutes it (paused game) */
-  set(rpm: number, speed: number, climb: number, quiet: boolean, pos?: { x: number; y: number; z: number }): void {
+  set(rpm: number, speed: number, climb: number, quiet: boolean, pos?: { x: number; y: number; z: number }, level = 1): void {
     const t = this.e.ctx.currentTime;
     const l = rotorLevels(rpm, speed, climb, this.lv);
     // the thump's gain rides 1 - depth/2 + depth/2 * sin: the base is the level, the LFO the cut
@@ -72,7 +72,7 @@ export class RotorVoice {
     this.hiss.gain.setTargetAtTime(l.hiss * 0.035, t, TC);
     this.whine.gain.setTargetAtTime(l.whine * 0.025, t, TC);
     this.whineOsc.frequency.setTargetAtTime(l.whineHz, t, TC);
-    this.out.gain.setTargetAtTime(quiet || rpm <= 0.01 ? 0 : 1, t, 0.05);
+    this.out.gain.setTargetAtTime(quiet || rpm <= 0.01 ? 0 : level, t, 0.05);
     if (pos && this.panner) setPos(this.panner, pos.x, pos.y, pos.z);
   }
 
@@ -103,14 +103,15 @@ export function rotorEngine(): Engine | null {
 export class FlatRotor {
   private voice: RotorVoice | null = null;
 
-  update(rpm: number, speed: number, climb: number, paused: boolean): void {
+  /** `level` 0..1 fades a helicopter the player has walked away from */
+  update(rpm: number, speed: number, climb: number, paused: boolean, level = 1): void {
     const e = rotorEngine();
     if (!e || rpm <= 0.01) {
       this.stop();
       return;
     }
     this.voice ??= new RotorVoice(e, false);
-    this.voice.set(rpm, speed, climb, paused);
+    this.voice.set(rpm, speed, climb, paused, undefined, level);
   }
 
   stop(): void {

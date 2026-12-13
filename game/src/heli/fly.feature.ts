@@ -358,7 +358,7 @@ export default defineFeature("heliFly", {
       model.group.position.set(parked.x, parked.y, parked.z);
       model.group.rotation.set(0, parked.yaw, 0);
       model.spin(dt, parked.rpm);
-      rotor.update(parked.rpm, 0, 0, f.paused);
+      rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
       if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
         parked = null;
         model.group.visible = false;

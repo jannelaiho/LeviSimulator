@@ -271,7 +271,7 @@ export default defineFeature("heli", {
         rpm = Math.max(0, rpm - dt / WIND_DOWN_S);
         heli.spin(dt, rpm);
       }
-      rotor.update(rpm, 0, 0, fr.paused);
+      rotor.update(rpm, 0, 0, fr.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(heli.group.position) / 80));
       // a landed helicopter flies home to its pad once nobody is looking
       if (!atHome && !lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
         put(padPose);

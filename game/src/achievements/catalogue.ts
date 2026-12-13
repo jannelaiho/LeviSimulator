@@ -353,6 +353,17 @@ const DEFS: AchDef[] = [
     rw: [M, { money: 80, look: "achv_sauna_hat" }],
   },
   {
+    id: "dare",
+    group: "Village life",
+    name: "Jääkarhu",
+    desc: "Outlast the sauna crowd in the avanto dare {n}. Last one out wins.",
+    m: "dare",
+    n: [1, 5],
+    unit: "×",
+    pts: [10, 25],
+    rw: [E, { money: 60 }],
+  },
+  {
     id: "quests",
     group: "Village life",
     name: "Odd-Job Tourist",

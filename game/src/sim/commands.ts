@@ -400,10 +400,22 @@ function act(s: SimState, action: string, w: SimWorld): void {
         );
       }
       return say(s, pick(s, AVANTO_LINES), "good");
+    case "avantoWin":
+      st.money += AVANTO_PRIZE;
+      st.fun += 15;
+      st.warmth = clamp(st.warmth - 15, 0, 100);
+      skipTime(s, 5);
+      return say(s, pick(s, AVANTO_WIN_LINES), "good");
     default:
       return partyAct(s, action as PartyAction, w);
   }
 }
+
+const AVANTO_PRIZE = 20;
+const AVANTO_WIN_LINES = [
+  'You are the last one in the ice hole. The Finns climb out one by one, shake your hand and pay the €20 bet. "Jääkarhu," says Veikko.',
+  "Everyone else has gone to the sauna to complain. You float on alone, a very cold winner. €20 and a title nobody can pronounce.",
+];
 
 const AVANTO_LINES = [
   "You lower yourself into the ice hole. Your soul briefly leaves your body and files a complaint.",

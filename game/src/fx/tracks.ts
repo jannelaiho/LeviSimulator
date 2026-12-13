@@ -1,5 +1,6 @@
 // Dynamic tracks in the snow: footprints, ski grooves, butt-slide / fall trenches, carve spray and tyre /
 import * as THREE from "three";
+import { runIdle } from "../idle";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
@@ -41,11 +42,21 @@ function rnd(seed: number): () => number {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
+/** An empty atlas now; the tiles are drawn one at a time while the game idles (see idle.ts), then it is uploaded once. */
 function makeAtlas(): THREE.DataTexture {
   const W = TILE * COLS,
     H = TILE * ROWS;
   const out = new Uint8Array(W * H * 4);
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.flipY = false;
+  const pending: (() => void)[] = [];
   const tile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
+    pending.push(() => drawTile(index, ch, tiled, blur, draw));
+  };
+  const drawTile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
     const c = document.createElement("canvas");
     c.width = TILE;
     c.height = tiled ? TILE * 3 : TILE;
@@ -222,12 +233,13 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox, oy, 12, TILE);
     c.fillRect(ox + 244, oy, 12, TILE);
   });
-  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.flipY = false;
-  t.needsUpdate = true;
+  for (let i = 0; i < pending.length; i++) {
+    const last = i === pending.length - 1;
+    runIdle(() => {
+      pending[i]();
+      if (last) t.needsUpdate = true;
+    });
+  }
   return t;
 }
 

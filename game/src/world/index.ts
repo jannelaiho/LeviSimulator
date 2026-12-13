@@ -10,6 +10,7 @@ import { fellY } from "./fell";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
 import { deferredMeshes } from "./mesh";
+import { flushIdle, runIdle } from "../idle";
 import { LIFT as XC_LIFT } from "./xcTracks";
 import { Nature } from "./nature";
 import { Roadside } from "./roadside";
@@ -243,6 +244,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
   root.add(wallDrifts.group);
   const bankField = new SnowBankField(hf, [props.group, wallDrifts.group]);
+  runIdle(() => {
+    if (!bankField.build(performance.now() + 3)) return false;
+    console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: Math.round(bankField.buildMs) });
+  });
   root.add(roadside.group);
   forest.isBlocked = () => false;
   const snowfall = new Snowfall();
@@ -324,7 +329,6 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     square: props.square,
   };
   console.info("[world] loaded", stats);
-  console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: bankField.buildMs });
 
   return {
     meta,
@@ -389,7 +393,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     liftNear,
     liftPath: (lift) => lifts.path(lift),
     setTimeOfDay,
-    buildDeferred: () => deferredMeshes.buildAll(),
+    buildDeferred: () => {
+      deferredMeshes.buildAll();
+      flushIdle();
+    },
     setLiftClock(sec) {
       liftClock = sec;
     },

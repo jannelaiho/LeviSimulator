@@ -17,20 +17,57 @@ export class SnowBankField {
   tris = 0;
   buildMs = 0;
 
+  /** Geometries still to rasterise, the one in progress, and how far into it (triangle index, then its heights). */
+  private todo: THREE.BufferGeometry[] = [];
+  private cur: THREE.BufferGeometry | null = null;
+  private at = 0;
+  private H: Float32Array | null = null;
+  private done = false;
+
+  /**
+   * The bank meshes are rasterised a slice at a time by build(), so loading does not wait for them: until it is
+   * done depthAt reads 0 where nothing has been drawn into the grid yet.
+   */
   constructor(
     private hf: Heightfield,
     sources: THREE.Object3D[],
     names = ["snowbanks", "wall-drifts"],
   ) {
-    const t0 = performance.now();
     for (const src of sources)
       src.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (!m.isMesh || !names.includes(m.name)) return;
-        this.addGeometry(m.geometry);
+        if (m.isMesh && names.includes(m.name)) this.todo.push(m.geometry);
       });
-    this.pool = this.pool.slice(0, this.used);
-    this.buildMs = Math.round(performance.now() - t0);
+  }
+
+  get finished(): boolean {
+    return this.done;
+  }
+
+  /** Rasterises until the deadline (performance.now() ms); true once every triangle is in. */
+  build(deadline: number): boolean {
+    const t0 = performance.now();
+    while (!this.done) {
+      if (!this.cur) {
+        const g = this.todo.shift();
+        if (!g) {
+          this.pool = this.pool.slice(0, this.used);
+          this.done = true;
+          break;
+        }
+        if (!g.getAttribute("position")) continue;
+        this.cur = g;
+        this.at = 0;
+        this.H = this.heights(g);
+      }
+      if (this.triangles(this.cur, deadline)) {
+        this.cur = null;
+        this.H = null;
+      }
+      if (performance.now() >= deadline) break;
+    }
+    this.buildMs += performance.now() - t0;
+    return this.done;
   }
 
   get tileCount(): number {
@@ -41,26 +78,36 @@ export class SnowBankField {
     return this.pool.byteLength;
   }
 
-  private addGeometry(g: THREE.BufferGeometry): void {
+  private heights(g: THREE.BufferGeometry): Float32Array {
     const pos = g.getAttribute("position");
-    if (!pos) return;
     const n = pos.count;
     const P = pos.array as ArrayLike<number>;
     const st = (pos as THREE.BufferAttribute).itemSize ?? 3;
     const H = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = P[i * st],
-        y = P[i * st + 1],
-        z = P[i * st + 2];
-      H[i] = y - this.hf.heightAt(x, z);
-    }
+    for (let i = 0; i < n; i++) H[i] = P[i * st + 1] - this.hf.heightAt(P[i * st], P[i * st + 2]);
+    return H;
+  }
+
+  /** Rasterises triangles from this.at on; true when the geometry is finished. */
+  private triangles(g: THREE.BufferGeometry, deadline: number): boolean {
+    const pos = g.getAttribute("position");
+    const P = pos.array as ArrayLike<number>;
+    const st = (pos as THREE.BufferAttribute).itemSize ?? 3;
+    const H = this.H as Float32Array;
     const idx = g.getIndex();
+    const I = idx ? idx.array : null;
+    const end = I ? I.length : pos.count;
     const tri = (a: number, b: number, c: number) =>
       this.raster(P[a * st], P[a * st + 2], H[a], P[b * st], P[b * st + 2], H[b], P[c * st], P[c * st + 2], H[c]);
-    if (idx) {
-      const I = idx.array;
-      for (let i = 0; i + 2 < I.length; i += 3) tri(I[i], I[i + 1], I[i + 2]);
-    } else for (let i = 0; i + 2 < n; i += 3) tri(i, i + 1, i + 2);
+    for (let n = 0; this.at + 2 < end; this.at += 3) {
+      if (I) tri(I[this.at], I[this.at + 1], I[this.at + 2]);
+      else tri(this.at, this.at + 1, this.at + 2);
+      if ((++n & 255) === 0 && performance.now() >= deadline) {
+        this.at += 3;
+        return false;
+      }
+    }
+    return true;
   }
 
   private raster(ax: number, az: number, ah: number, bx: number, bz: number, bh: number, cx: number, cz: number, ch: number): void {
@@ -99,6 +146,7 @@ export class SnowBankField {
         this.pool = np;
       }
       this.tiles.set(k, (t = this.used));
+      this.cK = NaN;
       this.used += TN * TN;
     }
     const o = t + (j - tz * TN) * TN + (i - tx * TN);

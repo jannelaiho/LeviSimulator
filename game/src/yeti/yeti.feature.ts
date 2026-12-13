@@ -1,7 +1,7 @@
 /**
  * A rare Yeti wandering the forests and the high fell, off the pistes and roads. It is shy and curious: it comes
  * closer when you stand still, waves, then ambles away; walk at it or run and it bolts. Press E to take a photo while
- * it is in view, on foot, skis or at the wheel; the shot is posted to Frostagram. With YETI_SHARE_ENABLED everyone in the
+ * it is in view, on foot, skis or at the wheel; the shot opens the Frostagram post sheet with a suggested caption. With YETI_SHARE_ENABLED everyone in the
  * room meets the same one (share.ts, yetishare.feature.ts); each player still takes their own photo. The behaviour is in
  * rules.ts, the look in model.ts.
  */
@@ -57,7 +57,7 @@ const SEEN_DIST = 70;
 export const SLIPPED_LINE = "The Yeti slipped away. Maybe next time.";
 export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
 
-/** Frostagram captions for the photo; the phone posts the frame the player just saw. */
+/** Frostagram caption suggestions; the post sheet shows the frame the player just saw and they may edit it. */
 const CAPTIONS = [
   "Something big and white out in the trees. Look at the blur.",
   "Told you. Nobody believed me at the bar.",

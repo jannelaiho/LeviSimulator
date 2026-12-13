@@ -128,6 +128,7 @@ html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a 
 html.touch:has(.ph-sf.show) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
+.ph-sf.sheetonly>:not(.fg-sheet){display:none}
 .ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:600 15px/1 var(--f-display);color:#fff}
 .ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
 .ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(255,255,255,.08);font:600 12px var(--f-body)}
@@ -240,6 +241,8 @@ export class Phone {
   /** photo-goal moments in the shot (weather, a friend); see src/photogoals */
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
+  /** open() is dropping a photo's sheet: do not give the mouse back to the game just before the phone takes it */
+  private opening = false;
   lastFeedShot: string | null = null;
 
   constructor(private o: PhoneOptions) {
@@ -286,7 +289,19 @@ export class Phone {
     });
     this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
     o.hudRoot.parentElement?.append(this.sf);
-    this.feed = new FrostaFeed({ net: o.net, toast: o.toast, overlay: this.sf });
+    this.feed = new FrostaFeed({
+      net: o.net,
+      toast: o.toast,
+      overlay: this.sf,
+      onSheetClosed: () => {
+        if (!this.sf.classList.contains("sheetonly")) return;
+        this.sf.classList.remove("sheetonly");
+        if (this.app !== "selfie") {
+          this.sf.classList.remove("show");
+          if (!this.opening) this.o.controls.lock();
+        }
+      },
+    });
 
     new MutationObserver((recs) => {
       for (const r of recs)
@@ -353,6 +368,12 @@ export class Phone {
     if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside")
       return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad");
+    // a photo's sheet over the game is dropped when the phone opens, so it never turns up inside the camera
+    if (this.sf.classList.contains("sheetonly")) {
+      this.opening = true;
+      this.feed.closeSheet(true);
+      this.opening = false;
+    }
     this.o.controls.enabled = false;
     this.o.controls.unlock();
     this.show(app);
@@ -410,6 +431,7 @@ export class Phone {
 
   /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
+    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
     if (!this.app) {
       // P opens the phone; O is the old key, kept as an alias for a release
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
@@ -990,7 +1012,7 @@ export class Phone {
     else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
-  /** Post what the game camera shows right now to Frostagram with this caption (taken after the next render). */
+  /** Offer the post sheet for what the game camera shows right now, with this suggested caption the player can edit (taken after the next render). */
   sceneShot(cap: string): void {
     this.sceneCap = cap;
   }
@@ -1002,11 +1024,19 @@ export class Phone {
       if (this.feed.prompts && this.o.net.client.isOnline) {
         const F = FILTERS[0];
         const s = this.o.getState();
-        void this.feed.autoPost(
+        const shown = this.feed.offer(
           feedJpeg(gl, F.css, F.tint),
           { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` },
+          null,
+          [],
           cap,
+          this.app === "selfie",
         );
+        if (shown && this.app !== "selfie") {
+          // the sheet lives in the camera overlay: show only the sheet over the game, and free the mouse so Post can be clicked
+          this.sf.classList.add("show", "sheetonly");
+          this.o.controls.unlock();
+        }
       }
     }
     if (!this.wantShot || this.app !== "selfie") return;

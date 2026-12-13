@@ -18,7 +18,6 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 | Saving: a purchase survives a reload; cloud backup and restore | `shop`, `cloudsave` |
 | Money and purchases | `shop` |
 | Multiplayer: two players see and deal with each other; a dropped connection resumes | `social`, `reconnect` |
-| Live races between players | `race` |
 
 - **A new feature adds no E2E test** unless it adds or changes one of these flows, or the owner names a new flow as
   critical. Test its logic with a unit test (`game/tests/*-unit.mjs`), and extend an existing E2E test rather than
@@ -47,7 +46,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   first, so a `FULL` answer without `--full-selection` stops before T0.
 - **The smoke set** is `sanity|ios|touch`. `social` and `reconnect` (two players each) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
-  fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`, and `race` for the room.
+  fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **A pull request has one E2E gate, and it comes after the review.** While iterating, run only the affected
   test(s) with `tools/run-e2e.sh --tests '<regex>'`. Open a draft, get the independent review, fix what it finds

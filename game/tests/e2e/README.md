@@ -26,7 +26,7 @@ Each stage runs its tier once (the tiers are in [docs/agent-testing.md](../../..
 release tag for a release) plus anything not yet committed, prints each test with the files that chose it, and
 ends with one of:
 
-- `ONLY="…"`: run those, e.g. `ONLY="race|sanity|ios|touch|social|reconnect" npm run test:e2e -- <base> 3`;
+- `ONLY="…"`: run those, e.g. `ONLY="ghost|sanity|ios|touch|social|reconnect" npm run test:e2e -- <base> 3`;
 - `FULL`: the harness, the sim step or the world pipeline changed; do not run the whole suite unless the owner asked, run the tests whose files changed plus the smoke set;
 - `NONE`: nothing for this suite (documents, rules or unit tests).
 
@@ -78,7 +78,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` |
 | Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; an idle 12-core M2 Pro takes 5-6, a busy or smaller machine fewer) |
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
-| Subset of tests | | `ONLY` | all, e.g. `ONLY="race\|shop"` |
+| Subset of tests | | `ONLY` | all, e.g. `ONLY="ghost\|shop"` |
 | Poll timeout multiplier | | `E2E_SLACK` | `4` |
 | Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `300` |
 

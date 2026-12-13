@@ -13,6 +13,9 @@ do not improvise around it.
   `ready to merge` label and its workflow (step 5), or `tools/merge-pr.sh`. Never use the merge or rebase button or
   `gh pr merge`, and never push to `main` by hand. Never force-push `main`. Merging deploys only the preview; only a release deploys production (the `release` skill).
 
+Batch independent checks (authorship, `git status`, review and record lookups) into one tool call, and let
+`ship-pr.sh` block rather than polling the pull request ("Fewer tool calls" in `docs/agent-workflow.md`).
+
 All commands run in a worktree of the branch, from `game/` where they name `npm` or `npx`.
 
 ## 1. Check the branch

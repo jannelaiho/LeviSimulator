@@ -41,6 +41,7 @@ import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
 import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS, skiCourier } from "../ui/skiPois";
+import { heliLanding } from "../heli/landing";
 import { takeSpot } from "../world/takenSpots";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
@@ -363,6 +364,10 @@ export function placeHuts(w: GameWorld): Hut[] {
           : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
     place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
   }
+  // where the helicopter sets players down: a new player flying up needs skis and a pass before the first run.
+  // The helicopter parks about 11 m from the landing point, so the hut goes further out.
+  const top = heliLanding(f.lifts);
+  if (top) place(top[0], top[1], "SkiBuddy hut · Glacier Express top", false, [26, 32, 40, 50, 62], 30, top);
   if (net) {
     const st = net.course?.start ?? net.kota ?? net.boards[0] ?? null;
     if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);

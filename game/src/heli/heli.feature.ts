@@ -1,11 +1,12 @@
 /**
  * Helicopter rides to the top of the fell. A helipad in the village (a marker on the map, E on the pad) and a third
- * way out of the airport doors both fly the same short film: the player is set down at the summit at once, then a
+ * way out of the airport doors both fly the same short film: the player is set down at the Glacier Express top at once, then a
  * chase camera follows the helicopter from the pad (or in from the south, for the airport) and lands it beside them.
  * Holding any key or a finger on the screen skips the film. Only the player's own screen sees the helicopter; others see them at the top.
  *
  * Debug: window.__levi.heli. `buildHelicopter()` (model.ts) is the reusable model.
  */
+import { heliLanding } from "./landing";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
@@ -32,7 +33,7 @@ declare module "../features/context" {
 
 /** euros: from the village, and from the airport (which also covers the flight in from the south) */
 export const FARE = { pad: 140, airport: 320 } as const;
-/** metres south-east of the summit where the airport flight comes in over the slopes; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
+/** metres south-east of the landing point where the airport flight begins, on the fell's flank; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
 const AIR_START: readonly [number, number] = [250, 1700];
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
@@ -79,11 +80,11 @@ export default defineFeature("heli", {
     const world = ctx.simWorld;
     const profiles = ctx.get("profiles");
     const f = ctx.world.features;
-    const summit = f.spawns.find((s) => s.id === "summit");
+    const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(f.lifts));
     const place = ctx.world.placement;
     const handle: Heli = { pad: null };
-    if (!summit || !place) return handle;
-    const top = summit;
+    if (!top0 || !place) return handle;
+    const top = top0;
 
     const ground = (x: number, z: number): number => world.heightAt(x, z);
     const site: Site | null = findSite(VILLAGE_SQUARE, {
@@ -142,9 +143,9 @@ export default defineFeature("heli", {
     const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
     const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
 
-    /** the player's spot and the helicopter's spot at the summit */
+    /** the player's spot and the helicopter's spot at the landing point */
     const landing = (): { me: [number, number]; heli: [number, number] } => {
-      const me = settleOn(world, summit.x, summit.z) ?? [summit.x, summit.z];
+      const me = settleOn(world, top0.x, top0.z) ?? [top0.x, top0.z];
       const h = settleOn(world, me[0] + 9, me[1] + 7) ?? [me[0] + 9, me[1] + 7];
       return { me, heli: h };
     };
@@ -284,7 +285,7 @@ export default defineFeature("heli", {
       }),
     );
 
-    // the third way out of the airport doors: in from the south over the slopes, onto the summit
+    // the third way out of the airport doors: in from the south over the slopes, onto the Glacier Express top
     ctx.maybe("airport")?.rides.push({
       id: "helicopter",
       label: "Helicopter to the fell top",

@@ -21,6 +21,8 @@ export interface AirportState {
   ref: string;
   /** how the player left for Levi, once they have */
   ride?: string;
+  /** the desk has rung to say the bag turned up (airporterrands); set only while the bag is lost or reported */
+  called?: boolean;
 }
 
 export type WithAirport = SimState & { airport?: AirportState };
@@ -48,6 +50,20 @@ export function beltStops(a: AirportState): boolean {
 export function report(a: AirportState): boolean {
   if (a.bag !== "lost") return false;
   a.bag = "reported";
+  return true;
+}
+
+/** The airport rings: the missing bag has turned up. Returns false when there is no missing bag to ring about. */
+export function callBack(a: AirportState): boolean {
+  if (a.bag !== "lost" && a.bag !== "reported") return false;
+  a.called = true;
+  return true;
+}
+
+/** The player takes the bag from the desk. Returns false unless the desk has rung. */
+export function collect(a: AirportState): boolean {
+  if (!a.called || (a.bag !== "lost" && a.bag !== "reported")) return false;
+  a.bag = "found";
   return true;
 }
 

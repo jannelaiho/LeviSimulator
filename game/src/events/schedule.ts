@@ -35,7 +35,9 @@ export type HappeningKind =
   | "moose"
   | "husky"
   | "tree"
-  | "impostor";
+  | "impostor"
+  | "luggage"
+  | "flight";
 
 export interface Happening {
   id: string;
@@ -54,7 +56,8 @@ export interface Happening {
 }
 
 /** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or arrow target (the Today card still shows them once live). */
-export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet" && k !== "moose";
+export const isDestination = (k: HappeningKind): boolean =>
+  k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet" && k !== "moose" && k !== "luggage";
 
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
@@ -87,6 +90,8 @@ const KINDS: HappeningKind[] = [
   "husky",
   "tree",
   "impostor",
+  "luggage",
+  "flight",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -348,6 +353,27 @@ export function dayPlan(day: number, P: Places): Happening[] {
       P.square,
       m0,
       m0 + 2,
+      0,
+      true,
+    );
+  }
+  if (day >= 2 && r(day, "luggage") < 0.5) {
+    // the airport rings players whose bag went missing on arrival; the happening is only the day's moment for the call
+    const l0 = 9 + Math.floor(r(day, "luggage", 1) * 24) * 0.5;
+    add("luggage", "🧳", "Your bag has turned up", "at Kittilä airport", "the lost-luggage desk has called: collect it", P.airport, l0, l0 + 4, 0, true);
+  }
+  if (day >= 2 && r(day, "flight") < 0.3) {
+    // a tourist at the bus stop who has missed the airport bus and has a flight to catch
+    const f0 = 10 + Math.floor(r(day, "flight", 1) * 16) * 0.5;
+    add(
+      "flight",
+      "✈️",
+      "Tourist about to miss a flight",
+      "at the bus stop",
+      "get them to the airport door in time (E)",
+      P.bus.path.at(P.bus.stop) as Pt,
+      f0,
+      f0 + 3,
       0,
       true,
     );

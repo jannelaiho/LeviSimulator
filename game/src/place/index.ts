@@ -12,6 +12,8 @@ export interface Place {
   defaultRoom: string;
   /** IANA time zone of the place: daily challenges, scoreboard periods and the season calendar cut on it */
   timeZone: string;
+  /** side of the square play area in metres */
+  playSize: number;
 }
 
-export const place: Place = levi;
+export const place: Place = { ...levi, playSize: levi.area.playSize };

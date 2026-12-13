@@ -3,6 +3,7 @@
 // The shade map is worked out in a worker (terrainShade.worker.ts) and read once per pixel by every lit material,
 // through a patch to three's light chunk, so it costs one texture read and works on every tier and on WebGL 1.
 import * as THREE from "three";
+import { place } from "../../place";
 import { TOUCH } from "../../ui/device";
 
 // Texels per side over the whole map: about 10.5 m each on desktop, 21 m on phones.
@@ -16,7 +17,7 @@ const PEN_TWILIGHT = 0.06;
 const STRENGTH_TWILIGHT = 0.3;
 
 /** [half size of the world, 1 / size, strength 0..1, 0]; shared by reference with every material's uniforms. */
-export const TERRAIN_SHADE_P = new Float32Array([2700, 1 / 5400, 0, 0]);
+export const TERRAIN_SHADE_P = new Float32Array([place.playSize / 2, 1 / place.playSize, 0, 0]);
 let tex: THREE.DataTexture | null = null;
 
 /** Adds the terrain shade to the first directional light of every built-in lit material. Call before anything compiles. */

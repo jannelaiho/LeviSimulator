@@ -212,7 +212,7 @@ function hourLine(el, pts) {
 function lastDays(days, n) {
   var out = [], byDay = {};
   days.forEach(function (d) { byDay[d.day] = d; });
-  var fi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit" });
+  var fi = new Intl.DateTimeFormat("en-CA", { timeZone: "__TIMEZONE__", year: "numeric", month: "2-digit", day: "2-digit" });
   for (var i = n - 1; i >= 0; i--) { var k = fi.format(new Date(Date.now() - i * DAYMS)); out.push(byDay[k] || { day: k, n: 0, rc: 0, pk: 0, sec: 0, len: [], dev: {}, gfx: {}, ver: {}, f: {}, rep: 0 }); }
   return out;
 }

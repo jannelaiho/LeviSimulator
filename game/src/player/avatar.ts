@@ -346,8 +346,9 @@ export class Avatar {
     } else if (mode === "crashed") {
       if (fallen) rate = 16;
       else crashPose(t, 0, time, 0.15);
-      t.skis = this.gearOff || !st.hasSkis || this.board ? 0 : 3;
-      t.board = !this.gearOff && st.hasSkis && this.board;
+      const worn = st.hasSkis && !!p.fallWearingSkis;
+      t.skis = this.gearOff || !worn || this.board ? 0 : 3;
+      t.board = !this.gearOff && worn && this.board;
       t.boardCarry = false;
       t.poles = false;
     } else if (mode === "lift") {
@@ -441,7 +442,7 @@ export class Avatar {
     const fr = this.fight;
     if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
     if (fallen && this.fall) {
-      const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
+      const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || !p.fallWearingSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
       this.fall.apply(t, p.yaw, 1, time);
       t.skis = skis;
       t.board = false;

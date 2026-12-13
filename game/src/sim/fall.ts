@@ -9,7 +9,6 @@
  */
 import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
-import { skisAway } from "./skiStash";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank";
 
@@ -23,8 +22,9 @@ const MAJOR_LIE_S = 1.1;
 const MINOR_GET_UP_S = 0.75;
 const MAJOR_GET_UP_S = 0.65;
 
-function wearingSkis(s: SimState): boolean {
-  return s.stats.hasSkis && (s.player.fallWearingSkis ?? !skisAway(s));
+/** Whether the skis (or board) are on the feet during a fall; carried or put-away gear never flies off. */
+export function wearingSkis(s: SimState): boolean {
+  return s.stats.hasSkis && (s.player.fallWearingSkis ?? false);
 }
 
 export interface FallState {

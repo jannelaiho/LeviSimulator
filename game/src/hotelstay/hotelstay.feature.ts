@@ -136,7 +136,7 @@ export default defineFeature("hotelstay", {
         since = CHECK_S;
       }
       const st = stayOf(s);
-      if (!f.active || !active(st) || heli?.running) return;
+      if (!f.active || !active(st) || heli?.riding) return;
       since += f.dt;
       if (since < CHECK_S) return;
       since = 0;

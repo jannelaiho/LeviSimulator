@@ -1,7 +1,8 @@
 // Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
 import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFrame } from "../src/telemetry/errors.ts";
 import { addErr } from "../worker/statsAgg.ts";
-import { cohortOf, visitEvent, cleanData, parseEvents, newSteps } from "../src/telemetry/engage.ts";
+import { cohortOf, visitEvent, cleanData, parseEvents, parseUid, newSteps } from "../src/telemetry/engage.ts";
+import { hllSlot, hllAdd, hllEmpty, hllMerge, hllCount } from "../worker/statsAgg.ts";
 import { lenBucket, emptyAgg, mergeAgg, applyReport, onlineTotal, hourKey, hourStart, dayKey, MAP_CAP, ROOM_STALE_MS, LEN_LABELS } from "../worker/statsAgg.ts";
 
 let bad = 0;
@@ -70,6 +71,30 @@ ok(
 );
 ok(parseEvents({ e: ["v:new", "s:ski", "s:ski", "x:evil", 5, "v:d1", "s:lift", "s:drink"] }).length === 4, "only known names, deduped, at most 4");
 ok(parseEvents(null).length === 0 && parseEvents({ e: "v:new" }).length === 0, "bad bodies give nothing");
+// unique players
+const U1 = "0123456789abcdef0123456789abcdef";
+ok(parseUid({ e: ["v:new"], u: U1 }) === U1, "a visit with a good id gives the id");
+ok(
+  parseUid({ e: ["s:ski"], u: U1 }) === null && parseUid({ e: ["v:new"], u: "XYZ" }) === null && parseUid({ e: ["v:new"] }) === null,
+  "no visit, bad id or no id gives nothing",
+);
+ok(cleanData({ uid: U1 }, "2026-12-11").uid === U1 && cleanData({ uid: "nope" }, "2026-12-11").uid === "", "stored id is cleaned");
+const rnd = async (i) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("p" + i)));
+for (const n of [10, 1000, 20000]) {
+  const regs = hllEmpty();
+  const slots = [];
+  for (let i = 0; i < n; i++) slots.push(hllSlot(await rnd(i)));
+  for (let i = 0; i < slots.length; i += 256) hllAdd(regs, slots.slice(i, i + 256));
+  hllAdd(regs, slots.slice(0, 256));
+  const c = hllCount(regs);
+  ok(Math.abs(c - n) <= Math.max(1, n * 0.1), `sketch of ${n} players counts ${c}`);
+}
+const ra = hllEmpty();
+const rb = hllEmpty();
+hllAdd(ra, [hllSlot(await rnd(1)), hllSlot(await rnd(2))]);
+hllAdd(rb, [hllSlot(await rnd(2)), hllSlot(await rnd(3))]);
+ok(hllCount(hllMerge(ra, rb)) === 3, "merging day sketches counts a repeat player once");
+ok(!hllAdd(hllEmpty(), [-1, 1.5, "x", 1e9, 5 * 64 + 0, 5 * 64 + 40]) && hllCount(hllEmpty()) === 0, "bad slots are ignored");
 const vd = { first: "2026-12-10", last: "", steps: [] };
 ok(visitEvent(vd, false, "2026-12-11") === "v:new" && vd.last === "2026-12-11", "first ever visit counts as new");
 ok(visitEvent(vd, true, "2026-12-11") === null, "a reload the same day counts nothing");

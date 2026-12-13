@@ -35,9 +35,14 @@ import {
   type Agg,
   type Cur,
   type Report,
+  hllAdd,
+  hllCount,
+  hllEmpty,
+  hllMerge,
+  hllSlot,
 } from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
-import { parseEvents } from "../src/telemetry/engage";
+import { parseEvents, parseUid } from "../src/telemetry/engage";
 import { place } from "../src/place";
 import { parseErrors, type ErrReport } from "../src/telemetry/errors";
 import STATS_PAGE from "./stats.html";
@@ -251,6 +256,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     hours: hours.sort((a, b) => a.t - b.t),
     days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
     lenLabels: LEN_LABELS,
+    uniq: await uniqGet(storage, now),
     errors: await errTop(storage),
     feedback: await fbList(storage),
   });
@@ -289,8 +295,10 @@ const EV_FLUSH_MS = 15_000;
 const EV_BODY_MAX = 1024;
 const EV_PER_MIN = 20;
 const EV_ERR_KEYS = 40;
+const HLL_PEND_MAX = 256;
 let evPend: Record<string, number> = {};
 let evErr = new Map<string, ErrReport & { n: number }>();
+let evUniq: number[] = [];
 let evTimer = false;
 let evRate = new Map<string, { t: number; n: number }>();
 
@@ -326,6 +334,8 @@ function overRate(ip: string, now: number): boolean {
 async function flushEv(env: StatsEnv): Promise<void> {
   const f = evPend;
   const errs = [...evErr.values()];
+  const uniq = evUniq;
+  evUniq = [];
   evPend = {};
   evErr = new Map();
   evTimer = false;
@@ -337,6 +347,7 @@ async function flushEv(env: StatsEnv): Promise<void> {
   try {
     if (Object.keys(f).length) await post("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f } } satisfies Report);
     if (errs.length) await post("/stats-err", { errs });
+    if (uniq.length) await post("/stats-uniq", { u: uniq });
   } catch {
     /* counters never matter to play */
   }
@@ -357,7 +368,13 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
       if (e) e.n++;
       else if (evErr.size < EV_ERR_KEYS) evErr.set(key, { ...r, n: 1 });
     }
-    if (!evTimer && (Object.keys(evPend).length || evErr.size)) {
+    const uid = parseUid(body);
+    if (uid && evUniq.length < HLL_PEND_MAX) {
+      // hashed here and dropped: only the register slot travels on, never the id or its digest
+      const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`levi-uid:${uid}`)));
+      evUniq.push(hllSlot(d));
+    }
+    if (!evTimer && (Object.keys(evPend).length || evErr.size || evUniq.length)) {
       evTimer = true;
       ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
     }
@@ -365,6 +382,44 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
     /* counters never matter to play */
   }
   return done;
+}
+
+const U = "u:";
+const U_ALL = "uall";
+
+/** POST /stats-uniq on the ledger: fold register slots into today's sketch and the all-time one */
+export async function statsUniqAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
+  let slots: unknown;
+  try {
+    slots = ((await req.json()) as { u?: unknown }).u;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const now = Date.now();
+  const key = U + dayKey(now);
+  const day = (await storage.get<number[]>(key)) ?? hllEmpty();
+  const all = (await storage.get<{ r: number[]; since: string }>(U_ALL)) ?? { r: hllEmpty(), since: dayKey(now) };
+  const g1 = hllAdd(day, slots);
+  const g2 = hllAdd(all.r, slots);
+  if (g1) await storage.put(key, day);
+  if (g2 || !(await storage.get(U_ALL))) await storage.put(U_ALL, all);
+  const old = [...(await storage.list({ prefix: U, end: U + dayKey(now - DAYS_KEEP * 86_400_000), limit: 64 })).keys()];
+  if (old.length) await storage.delete(old);
+  return new Response(null, { status: 204 });
+}
+
+/** approximate unique browsers: today, the last 7 Finnish days, everything since counting began */
+async function uniqGet(storage: DurableObjectStorage, now: number): Promise<{ today: number; d7: number; all: number; since: string } | null> {
+  const all = await storage.get<{ r: number[]; since: string }>(U_ALL);
+  if (!all) return null;
+  const today = U + dayKey(now);
+  const week = hllEmpty();
+  let t = 0;
+  for (const [k, regs] of await storage.list<number[]>({ prefix: U, start: U + dayKey(now - 6 * 86_400_000) })) {
+    hllMerge(week, regs);
+    if (k === today) t = hllCount(regs);
+  }
+  return { today: t, d7: hllCount(week), all: hllCount(all.r), since: all.since };
 }
 
 const E = "e:";

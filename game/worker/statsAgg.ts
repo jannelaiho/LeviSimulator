@@ -130,3 +130,51 @@ export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): v
   bump(row.b, r.b, n, 4);
   bump(row.d, r.d, n, 4);
 }
+
+/**
+ * Unique-player sketch (HyperLogLog, 1024 one-byte registers, about 3% error). A player's id is hashed once and only
+ * folded into the registers, so the ledger holds counts of zeros, never an id, a hash or a per-player row.
+ */
+export const HLL_M = 1024;
+
+/** a register update from a SHA-256 digest: slot = register * 64 + rank (leading zeros of the next 32 bits, plus one) */
+export function hllSlot(d: Uint8Array): number {
+  const reg = ((d[0] << 8) | d[1]) & (HLL_M - 1);
+  const rest = ((d[2] << 24) | (d[3] << 16) | (d[4] << 8) | d[5]) >>> 0;
+  return reg * 64 + (rest === 0 ? 33 : Math.clz32(rest) + 1);
+}
+
+/** apply wire slots (untrusted) to registers; returns whether any register grew */
+export function hllAdd(regs: number[], slots: unknown): boolean {
+  let grew = false;
+  if (!Array.isArray(slots)) return false;
+  for (const s of slots.slice(0, HLL_M)) {
+    if (typeof s !== "number" || !Number.isInteger(s) || s < 0 || s >= HLL_M * 64) continue;
+    const r = s >> 6;
+    const rank = s & 63;
+    if (rank >= 1 && rank <= 33 && rank > (regs[r] ?? 0)) {
+      regs[r] = rank;
+      grew = true;
+    }
+  }
+  return grew;
+}
+
+export const hllEmpty = (): number[] => new Array<number>(HLL_M).fill(0);
+
+/** dst = max(dst, src) per register */
+export function hllMerge(dst: number[], src: number[] | null | undefined): number[] {
+  if (Array.isArray(src)) for (let i = 0; i < HLL_M; i++) dst[i] = Math.max(dst[i], Math.min(33, Math.max(0, Math.floor(Number(src[i])) || 0)));
+  return dst;
+}
+
+export function hllCount(regs: number[]): number {
+  let sum = 0;
+  let zeros = 0;
+  for (let i = 0; i < HLL_M; i++) {
+    sum += 2 ** -(regs[i] ?? 0);
+    if (!regs[i]) zeros++;
+  }
+  const e = ((0.7213 / (1 + 1.079 / HLL_M)) * HLL_M * HLL_M) / sum;
+  return Math.round(e <= 2.5 * HLL_M && zeros > 0 ? HLL_M * Math.log(HLL_M / zeros) : e);
+}

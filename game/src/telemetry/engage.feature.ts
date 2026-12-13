@@ -10,9 +10,9 @@ const ymd = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function send(events: string[]): void {
+function send(events: string[], uid?: string): void {
   try {
-    if (events.length) navigator.sendBeacon("/api/ev", new Blob([JSON.stringify({ e: events })], { type: "text/plain" }));
+    if (events.length) navigator.sendBeacon("/api/ev", new Blob([JSON.stringify(uid ? { e: events, u: uid } : { e: events })], { type: "text/plain" }));
   } catch {
     /* counters never matter to play */
   }
@@ -33,6 +33,7 @@ export default defineFeature("engage", {
       /* private mode: every load counts as a new browser and re-sends its steps, which only over-counts */
     }
     const data: EngageData = cleanData(raw, today);
+    if (!data.uid) data.uid = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     const save = (): void => {
       try {
         localStorage.setItem(KEY, JSON.stringify(data));
@@ -40,7 +41,7 @@ export default defineFeature("engage", {
     };
     const cohort = cohortOf(stored ? data.first : null, today);
     const visit = visitEvent(data, stored, today);
-    if (visit) send([visit]);
+    if (visit) send([visit], data.uid);
     save();
     // first steps are the first day's story; a later day reaching one for the first time says nothing about onboarding
     const early = cohort === "new" || cohort === "d0";

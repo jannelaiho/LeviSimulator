@@ -14,11 +14,13 @@ export interface Site {
   z: number;
   /** the highest ground under the pad: its top sits here */
   top: number;
+  /** the lowest ground under it: the pad's base reaches down here so a sloping edge never shows a gap */
+  low: number;
 }
 
 /** metres: the pad's radius, with room round it; and the most the ground may differ across the pad */
 export const PAD_R = 6.5;
-const ROOM = 4;
+const ROOM = 2;
 const LEVEL = 1.1;
 const STEP = 7;
 const MAX_R = 420;
@@ -40,7 +42,7 @@ export function findSite(from: readonly [number, number], p: Probes): Site | nul
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);
       }
-      if (hi - lo <= LEVEL) return { x, z, top: hi };
+      if (hi - lo <= LEVEL) return { x, z, top: hi, low: lo };
     }
   }
   return null;

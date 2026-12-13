@@ -5,6 +5,8 @@
  */
 import * as THREE from "three";
 import { audio } from "../audio";
+import { Rng } from "../npc/rng";
+import { firePlan } from "./firePlan";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 
@@ -99,8 +101,10 @@ export class Fireworks {
   private t0: Float32Array;
   private dir: Float32Array;
   private col: Float32Array;
-  private next = 0;
+  private lastBucket = -1;
+  private fired = -1e6;
   private slot = 0;
+  private readonly dice = new Rng(1);
   time = 0;
   constructor() {
     const n = SHELLS * PER;
@@ -161,25 +165,34 @@ export class Fireworks {
     this.points.name = "ev-fireworks";
   }
 
-  update(dt: number, active: boolean, x: number, ground: number, z: number, cam: THREE.Vector3, viewportH: number): void {
+  /** `clock` is the shared world minute, so everyone online sees the same bursts at the same time. */
+  update(dt: number, active: boolean, x: number, ground: number, z: number, cam: THREE.Vector3, viewportH: number, clock: number): void {
     this.time += dt;
     this.mat.uniforms.uTime.value = this.time;
     this.mat.uniforms.uScale.value = viewportH * 0.5;
-    if (active && this.time >= this.next) {
-      this.next = this.time + 0.45 + Math.random() * 0.9;
-      const k = 1 + (Math.random() < 0.25 ? 2 : 0);
-      for (let i = 0; i < k; i++) this.launch(x + (Math.random() - 0.5) * 80, ground + 110 + Math.random() * 70, z + (Math.random() - 0.5) * 80, cam, i * 0.15);
+    const bucket = Math.floor(clock);
+    if (bucket !== this.lastBucket) {
+      const jump = bucket - this.lastBucket;
+      this.lastBucket = bucket;
+      const plan = active && jump >= 1 && jump <= 2 ? firePlan(bucket) : null;
+      if (plan) {
+        this.dice.reset(plan.seed);
+        const r = this.dice;
+        this.fired = this.time;
+        for (let i = 0; i < plan.k; i++)
+          this.launch(x + (r.next() - 0.5) * 80, ground + 110 + r.next() * 70, z + (r.next() - 0.5) * 80, cam, i * 0.15 + plan.lag, r);
+      }
     }
-    this.points.visible = active || this.time - this.next < 6;
+    this.points.visible = active || this.time - this.fired < 8;
   }
 
-  private launch(x: number, y: number, z: number, cam: THREE.Vector3, lag: number): void {
+  private launch(x: number, y: number, z: number, cam: THREE.Vector3, lag: number, r: Rng): void {
     const s = this.slot++ % SHELLS;
     const t0 = this.time + 1.6 + lag;
-    const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    const c2 = Math.random() < 0.3 ? PALETTE[Math.floor(Math.random() * PALETTE.length)] : c;
-    const speed = 22 + Math.random() * 18;
-    const ring = Math.random() < 0.25;
+    const c = PALETTE[r.int(PALETTE.length)];
+    const c2 = r.next() < 0.3 ? PALETTE[r.int(PALETTE.length)] : c;
+    const speed = 22 + r.next() * 18;
+    const ring = r.next() < 0.25;
     for (let j = 0; j < PER; j++) {
       const i = s * PER + j;
       this.origin[i * 3] = x;
@@ -187,18 +200,18 @@ export class Fireworks {
       this.origin[i * 3 + 2] = z;
       this.t0[i] = t0;
       if (j < TRAIL) {
-        this.dir[i * 4] = (Math.random() - 0.5) * 0.4;
+        this.dir[i * 4] = (r.next() - 0.5) * 0.4;
         this.dir[i * 4 + 3] = -1 - j;
         continue;
       }
-      const u = Math.random() * 2 - 1,
-        th = Math.random() * Math.PI * 2;
+      const u = r.next() * 2 - 1,
+        th = r.next() * Math.PI * 2;
       const rr = Math.sqrt(1 - u * u);
       let dx = rr * Math.cos(th),
         dy = u,
         dz = rr * Math.sin(th);
       if (ring) {
-        dy = (Math.random() - 0.5) * 0.1;
+        dy = (r.next() - 0.5) * 0.1;
         const l = Math.hypot(dx, dz) || 1;
         dx /= l;
         dz /= l;
@@ -206,7 +219,7 @@ export class Fireworks {
       this.dir[i * 4] = dx;
       this.dir[i * 4 + 1] = dy;
       this.dir[i * 4 + 2] = dz;
-      this.dir[i * 4 + 3] = speed * (0.85 + Math.random() * 0.3);
+      this.dir[i * 4 + 3] = speed * (0.85 + r.next() * 0.3);
       const cc = j % 2 ? c : c2;
       this.col[i * 3] = cc[0];
       this.col[i * 3 + 1] = cc[1];
@@ -217,8 +230,8 @@ export class Fireworks {
     const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
     if (d < 1500) {
       const delay = t0 - this.time + d / 340;
-      audio.play("thump", { x, y, z }, { delay, pitch: 0.35 + Math.random() * 0.15, gain: 1, ref: 120, reverb: 0.8, bus: "amb" });
-      if (Math.random() < 0.6) audio.play("treeCrack", { x, y, z }, { delay: delay + 0.5, gain: 0.5, ref: 120, reverb: 0.6, bus: "amb", pitch: 1.4 });
+      audio.play("thump", { x, y, z }, { delay, pitch: 0.35 + r.next() * 0.15, gain: 1, ref: 120, reverb: 0.8, bus: "amb" });
+      if (r.next() < 0.6) audio.play("treeCrack", { x, y, z }, { delay: delay + 0.5, gain: 0.5, ref: 120, reverb: 0.6, bus: "amb", pitch: 1.4 });
     }
   }
 }

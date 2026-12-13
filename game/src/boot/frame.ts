@@ -271,7 +271,7 @@ export class FrameLoop {
 
   /** Weather, the sky and the world's own animation. */
   private updateSky(dt: number, paused: boolean): void {
-    const { run, world, net, events, worldClock, camera, host, police, map, help, spawnSel } = this.g;
+    const { run, world, net, events, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
     weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!events.rules.active(state.time, k));
     this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
@@ -280,7 +280,6 @@ export class FrameLoop {
     updateFlagSims(dt, camera, !state.interior);
     host.frame("sky", this.frameInfo);
     police.frame(run.playing && !map.isOpen && !help.isOpen);
-    spawnSel.update(dt);
   }
 
   /** On the first walk after a join, offers a taxi to where the other players are (once per join). */

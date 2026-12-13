@@ -214,6 +214,7 @@ export class FallenTree {
     if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h);
     const j = this.job;
     if (!j) return;
+    if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
     if (w >= 0 && !this.o.send(w, j.id)) j.unsent();
     if (j.due() && this.claimed !== h.id) {

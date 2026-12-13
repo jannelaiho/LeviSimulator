@@ -44,7 +44,7 @@ export default defineFeature("encounterline", {
       }
       const e = events.encounters[cur];
       // strings are rebuilt only when what they show changes: the minutes tick once a game minute
-      const mins = Math.ceil(e.left);
+      const mins = Number.isNaN(e.left) ? -1 : Math.ceil(e.left);
       if (e.key === key && mins === lastMin && n === lastN) return;
       key = e.key;
       lastMin = mins;

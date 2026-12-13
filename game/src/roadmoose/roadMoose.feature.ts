@@ -95,7 +95,10 @@ export class RoadMooseGlue {
       this.lastState = "";
       return 0;
     }
-    if (!WAITING.has(m.state)) this.ended = h.id;
+    if (!WAITING.has(m.state)) {
+      this.ended = h.id;
+      doneEncounters.add(h.id);
+    }
     if (m.state === "charge" || m.state === "kick") this.charged = true;
     let fee = 0;
     if (m.state === "leave" && WAITING.has(this.lastState) && !this.charged && near < PAY_R && this.claimed !== h.id) {

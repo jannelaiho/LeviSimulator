@@ -1,7 +1,7 @@
 /**
  * Bladder + going for a pee. Plain TS over SimState, deterministic (rand(s) only).
  *
- * Stats.bladder 0..100 (absent on old saves = 0): +15 per alcoholic drink (detected from s.record.drinks)
+ * Stats.bladder 0..100 (absent on old saves = 0): +10 per alcoholic drink (detected from s.record.drinks)
  * and a slow rise over time. The "Pee" action from PEE_SHOW, a one-time hint at PEE_URGENT; at 100, outdoors on foot,
  * you go where you stand.
  * Command { type: "pee" }: outdoors, walking, standing still-ish -> PlayerState.pee (render hint: pose,
@@ -28,7 +28,10 @@ import type { SimInput, SimState } from "./types";
 export const PEE_DUR = 5;
 export const PEE_SHOW = 65;
 export const PEE_URGENT = 80;
-const PER_DRINK = 15;
+const PER_DRINK = 10;
+// Per second: roughly half the old 0.08 + 0.1 so the need comes about half as often.
+const BASE_FILL = 0.04;
+const INTOX_FILL = 0.05;
 export const PEE_BURST = 88;
 const AIM_SPEED = 1.1;
 const AIM_SIDE = 0.9;
@@ -243,7 +246,7 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
 
   if (s.record.drinks > ps.drinks) bl += (s.record.drinks - ps.drinks) * PER_DRINK;
   ps.drinks = s.record.drinks;
-  bl += dt * (0.08 + 0.1 * (st.intox / 100));
+  bl += dt * (BASE_FILL + INTOX_FILL * (st.intox / 100));
   bl = clamp(bl, 0, 100);
 
   if (ps.queue != null) {

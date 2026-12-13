@@ -59,7 +59,7 @@ const fresh = (money) => {
   ok(cards[2].arrow === "↙", "a cabin to the south-west points down-left");
 }
 {
-  const s = fresh(100);
+  const s = fresh(90);
   const c = g.cabinCards(s, at)[0];
   ok(c.rentShort && c.buyShort, "a short wallet is flagged on both buttons");
 }

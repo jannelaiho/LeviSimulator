@@ -115,7 +115,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "Dozens of lifts, one mountain, a great deal of falling over.",
     where: "Ski Rental north of the hotels, or a SkiBuddy hut at any lift base.",
     when: "All day. Whiteouts put the upper lifts on hold.",
-    price: "Skis €45 per trip · lift pass €62 per day",
+    price: "Skis €30 per trip · lift pass €40 per day",
     how: `${SKIS_KEY} skis on/off · E at a lift · W pole · A/D carve · S plough · Space jump`,
     at: rental,
     done: (c) => c.ach("km_down") || c.ach("lifts"),

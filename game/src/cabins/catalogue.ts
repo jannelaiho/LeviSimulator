@@ -24,7 +24,7 @@ export const CABINS: readonly CabinDef[] = [
 ];
 
 /** Euros for a rent of RENT_NIGHTS nights */
-export const RENT_PRICE = 150;
+export const RENT_PRICE = 100;
 export const RENT_NIGHTS = 3;
 /** Check-out is at noon, in minutes after midnight */
 const CHECKOUT_MIN = 12 * 60;

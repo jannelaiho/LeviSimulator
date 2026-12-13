@@ -290,29 +290,43 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
 }
 
 /**
- * Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup"
- *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick) | "ringing" | "cancel" |
- *            "accept" | "live" | "decline" (extra "u" = not available) | "hangup" | "fail" (extra = why).
- * An accepted call lets the two exchange signalling ("d" with a 5th element "c") at any distance in the room.
+ * Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup" | "invite"
+ *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick, then "g" for an invitation
+ *            into a group call) | "ringing" | "cancel" | "accept" | "live" | "decline" (extra "u" = not available) |
+ *            "hangup" (that player left the call) | "join" (that player joined the live call) | "fail" (extra = why).
+ * An accepted call lets its players exchange signalling ("d" with a 5th element "c") at any distance in the room.
+ * Group call: a player in a live call sends "invite" for another player in the room, who rings like for a normal call
+ * and joins on "accept". The server then tells everyone with "join". Up to CALL_MAX players, every pair connected
+ * (a mesh, like proximity voice). Only clients with FX_GROUPCALL are invited, and only into a call whose players all have it.
  */
 export const CALL_RING_MS = 25_000;
 export const CALL_RING_MIN_MS = 10_000;
 export const CALL_REDIAL_MS = 30_000;
-export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup";
-const CALL_OPS = new Set<string>(["ring", "cancel", "accept", "decline", "hangup"]);
+/** most players in one call, counting yourself */
+export const CALL_MAX = 6;
+export const CALL_INVITE_MIN_MS = 2000;
+export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup" | "invite";
+const CALL_OPS = new Set<string>(["ring", "cancel", "accept", "decline", "hangup", "invite"]);
 export interface CallState {
   peer: number;
   st: "out" | "in" | "live";
   t: number;
+  /** live: the other players in the call besides peer */
+  grp?: number[];
+  /** in: this ring is an invitation into peer's live call */
+  g?: 1;
 }
 export interface CallSlot {
   call?: CallState | null;
   ringT?: number;
+  invT?: number;
   noRing?: Map<number, number>;
 }
 export interface CallSide {
   id: number;
   voice: boolean;
+  /** the client understands group calls (FX_GROUPCALL); an older one would end up stuck in one */
+  group?: boolean;
   s: CallSlot;
 }
 
@@ -331,17 +345,60 @@ export function activeCall(s: CallSlot, now: number): CallState | null {
   return c && (c.st === "live" || now - c.t < CALL_RING_MS) ? c : null;
 }
 
-/** both sides agree they are in a live call with each other: only then may signalling skip the range check */
+/** every other player in this call (a ringing call has just the one) */
+export function callOthers(c: CallState): number[] {
+  return c.st === "live" && c.grp ? [c.peer, ...c.grp] : [c.peer];
+}
+
+function setOthers(c: CallState, ids: number[]): void {
+  c.peer = ids[0];
+  if (ids.length > 1) c.grp = ids.slice(1);
+  else delete c.grp;
+}
+
+/** both sides agree they are in the same live call: only then may signalling skip the range check */
 export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
   const ca = activeCall(a.s, now),
     cb = activeCall(b.s, now);
-  return !!ca && !!cb && ca.st === "live" && cb.st === "live" && ca.peer === b.id && cb.peer === a.id;
+  return !!ca && !!cb && ca.st === "live" && cb.st === "live" && callOthers(ca).includes(b.id) && callOthers(cb).includes(a.id);
 }
 
-export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = ""): { toA?: unknown[]; toB?: unknown[] } {
+export interface CallResult {
+  toA?: unknown[];
+  toB?: unknown[];
+  /** further messages, to other players in the call: [player id, message] */
+  also?: [number, unknown[]][];
+  /** every player whose call state changed besides a and b (the room saves their connections) */
+  touched?: number[];
+}
+export type CallFind = (id: number) => CallSide | null;
+
+/** a leaves its call: each other player drops a, and a call left with nobody ends */
+function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number): CallResult {
+  const res: CallResult = { also: [], touched: [] };
+  a.s.call = null;
+  for (const id of callOthers(ca)) {
+    const o = find(id);
+    const c = o && activeCall(o.s, now);
+    if (!o || !c) continue;
+    if (c.st === "live") {
+      const rest = callOthers(c).filter((x) => x !== a.id);
+      if (rest.length === callOthers(c).length) continue;
+      if (rest.length) setOthers(c, rest);
+      else o.s.call = null;
+    } else if (c.peer === a.id) o.s.call = null;
+    else continue;
+    res.also!.push([id, ["Z", "hangup", a.id]]);
+    res.touched!.push(id);
+  }
+  return res;
+}
+
+export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = "", find?: CallFind): CallResult {
   const bid = b?.id ?? 0;
   const ca = activeCall(a.s, now),
     cb = b ? activeCall(b.s, now) : null;
+  const lookup: CallFind = (id) => (id === a.id ? a : id === bid ? b : (find?.(id) ?? null));
   const end = () => {
     a.s.call = null;
     if (b && cb?.peer === a.id) b.s.call = null;
@@ -359,28 +416,67 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       a.s.call = { peer: b.id, st: "out", t: now };
       b.s.call = { peer: a.id, st: "in", t: now };
       return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id] };
+    case "invite": {
+      if (ca?.st !== "live" || !a.voice) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (!b || b.id === a.id || callOthers(ca).includes(b.id) || !a.group || !b.group) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (callOthers(ca).some((id) => !lookup(id)?.group)) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (callOthers(ca).length + 1 >= CALL_MAX) return { toA: ["Z", "fail", bid, "full"] };
+      if (now - (a.s.invT ?? -Infinity) < CALL_INVITE_MIN_MS) return { toA: ["Z", "fail", bid, "rate"] };
+      if (cb) return { toA: ["Z", "fail", bid, "busy"] };
+      if (now - (a.s.noRing?.get(b.id) ?? -Infinity) < CALL_REDIAL_MS) return { toA: ["Z", "fail", bid, "declined"] };
+      a.s.invT = now;
+      b.s.call = { peer: a.id, st: "in", t: now, g: 1 };
+      return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id, "g"] };
+    }
     case "cancel":
       if (!b || ca?.st !== "out" || ca.peer !== b.id) return {};
       end();
       return { toB: ["Z", "cancel", a.id] };
-    case "accept":
-      if (!b || ca?.st !== "in" || ca.peer !== b.id || cb?.st !== "out" || cb.peer !== a.id || !a.voice || !b.voice) {
+    case "accept": {
+      if (ca?.st === "in" && ca.g && b && ca.peer === b.id && cb?.st === "live" && a.voice && b.voice && callOthers(cb).length + 1 < CALL_MAX) {
+        const members = [b.id, ...callOthers(cb).filter((x) => x !== b.id)];
+        const res: CallResult = { toA: ["Z", "live", b.id], also: [], touched: [] };
+        a.s.call = { peer: b.id, st: "live", t: now };
+        setOthers(a.s.call, members);
+        for (const id of members) {
+          const o = lookup(id);
+          const c = o && activeCall(o.s, now);
+          if (!o || !c || c.st !== "live") continue;
+          setOthers(c, [...callOthers(c), a.id]);
+          res.also!.push([id, ["Z", "join", a.id]]);
+          if (id !== b.id) res.also!.push([a.id, ["Z", "join", id]]), res.touched!.push(id);
+        }
+        return res;
+      }
+      if (!b || ca?.st !== "in" || ca.g || ca.peer !== b.id || cb?.st !== "out" || cb.peer !== a.id || !a.voice || !b.voice) {
         if (ca?.peer === bid) a.s.call = null;
         return { toA: ["Z", "hangup", bid] };
       }
       a.s.call = { peer: b.id, st: "live", t: now };
       b.s.call = { peer: a.id, st: "live", t: now };
       return { toA: ["Z", "live", b.id], toB: ["Z", "accept", a.id] };
+    }
     case "decline":
       if (!b || ca?.st !== "in" || ca.peer !== b.id) return {};
-      end();
+      a.s.call = null;
+      if (!ca.g && cb?.peer === a.id) b.s.call = null;
       (b.s.noRing ??= new Map()).set(a.id, now);
       if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
       return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
-    case "hangup":
-      if (!b || !ca || ca.peer !== b.id) return {};
-      end();
-      return { toB: ["Z", "hangup", a.id] };
+    case "hangup": {
+      // a live call is left whoever the client named: its tile player may have just left
+      if (!ca || (ca.st !== "live" && (!b || ca.peer !== bid))) return {};
+      const r = leaveCall(a, ca, lookup, now);
+      const mine = r.also!.find(([id]) => id === bid);
+      return { toB: mine?.[1], also: r.also!.filter((x) => x !== mine), touched: r.touched!.filter((id) => id !== bid) };
+    }
   }
   return {};
+}
+
+/** the player's call ended because they left the room or turned voice off: everyone else in it is told */
+export function dropCall(a: CallSide, find: CallFind, now: number): CallResult {
+  const ca = activeCall(a.s, now);
+  if (!ca) return {};
+  return leaveCall(a, ca, find, now);
 }

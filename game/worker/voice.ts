@@ -16,9 +16,10 @@
  * When a cap would be crossed, no new credentials are minted ("resting") and existing ones expire within the TTL.
  */
 import {
-  activeCall,
   callLinked,
   callOp,
+  dropCall,
+  type CallFind,
   validCall,
   type CallSide,
   type CallSlot,
@@ -36,7 +37,7 @@ import {
   VOICE_TTL_S,
   type BudgetState,
 } from "../src/voice/proto";
-import type { WireState } from "../src/net/protocol";
+import { FX_GROUPCALL, type WireState } from "../src/net/protocol";
 export interface VoiceEnv {
   ROOMS: DurableObjectNamespace;
   TURN_KEY_ID?: string;
@@ -60,12 +61,12 @@ export interface VoiceConn extends CallSlot {
 
 export interface VConn {
   /** cl: the phone call, kept in the attachment so a room waking from hibernation still knows it (keepCall) */
-  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall };
+  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall; fx?: number };
   voice?: VoiceConn;
 }
 
-/** [peer id, 0 out / 1 in / 2 live, start ms] */
-export type WireCall = [number, 0 | 1 | 2, number];
+/** [peer id, 0 out / 1 in / 2 live, start ms, the other live players besides the peer, 1 = invitation into a group call] */
+export type WireCall = [number, 0 | 1 | 2, number, number[]?, 1?];
 const CALL_STS = ["out", "in", "live"] as const;
 
 export interface VoiceRoom {
@@ -96,7 +97,15 @@ const vc = (c: VConn): VoiceConn =>
     sigT: Date.now(),
     onT: 0,
     credT: 0,
-    call: c.a.cl ? { peer: c.a.cl[0], st: CALL_STS[c.a.cl[1]], t: c.a.cl[2] } : null,
+    call: c.a.cl
+      ? {
+          peer: c.a.cl[0],
+          st: CALL_STS[c.a.cl[1]],
+          t: c.a.cl[2],
+          ...(c.a.cl[3]?.length ? { grp: [...c.a.cl[3]] } : {}),
+          ...(c.a.cl[4] ? { g: 1 as const } : {}),
+        }
+      : null,
   });
 
 /** Copy a connection's call into its attachment (saved only when it changed). */
@@ -108,13 +117,26 @@ function keepCall(R: VoiceRoom, ws: WebSocket, c: VConn): void {
     delete c.a.cl;
   } else {
     const st = CALL_STS.indexOf(k.st) as 0 | 1 | 2;
-    if (was && was[0] === k.peer && was[1] === st && was[2] === k.t) return;
-    c.a.cl = [k.peer, st, k.t];
+    const next: WireCall = [k.peer, st, k.t];
+    if (k.grp?.length || k.g) next.push(k.grp?.length ? [...k.grp] : [], ...(k.g ? [1 as const] : []));
+    if (was && JSON.stringify(was) === JSON.stringify(next)) return;
+    c.a.cl = next;
   }
   R.save(ws, c);
 }
 
-const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) });
+const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, group: !!((c.a.fx ?? 0) & FX_GROUPCALL), s: vc(c) });
+
+function connOf(R: VoiceRoom, id: number): [WebSocket, VConn] | null {
+  for (const [w, o] of R.conns) if (o.a.id === id && id) return [w, o];
+  return null;
+}
+const findSide =
+  (R: VoiceRoom): CallFind =>
+  (id) => {
+    const e = connOf(R, id);
+    return e ? side(e[1]) : null;
+  };
 
 export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[], now: number): boolean {
   switch (m[0]) {
@@ -129,11 +151,19 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       let tw: WebSocket | null = null,
         t: VConn | null = null;
       for (const [w2, o] of R.conns) if (o.a.id === z.to && o.a.id) (tw = w2), (t = o);
-      const r = callOp(z.op, side(c), t ? side(t) : null, now, z.reason);
+      const r = callOp(z.op, side(c), t ? side(t) : null, now, z.reason, findSide(R));
       keepCall(R, ws, c);
       if (tw && t) keepCall(R, tw, t);
+      for (const id of r.touched ?? []) {
+        const e = connOf(R, id);
+        if (e) keepCall(R, e[0], e[1]);
+      }
       if (r.toA) R.send(ws, r.toA);
-      if (r.toB && tw) R.send(tw, r.toB[1] === "ring" ? [...r.toB, c.a.nick ?? ""] : r.toB);
+      if (r.toB && tw) R.send(tw, r.toB[1] === "ring" ? ["Z", "ring", r.toB[2], c.a.nick ?? "", ...r.toB.slice(3)] : r.toB);
+      for (const [id, msg] of r.also ?? []) {
+        const e = id === c.a.id ? [ws] : connOf(R, id);
+        if (e) R.send(e[0], msg);
+      }
       return true;
     }
     case "a": {
@@ -244,23 +274,23 @@ export function nearEnough(a: WireState | null, b: WireState | null): boolean | 
 }
 
 export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce: boolean): void {
-  const v = c.voice;
+  // a room that woke from hibernation has no voice state until a voice message, but its call is in the attachment
+  const v = c.voice ?? (c.a.cl ? vc(c) : undefined);
   const was = !!c.a.v;
   if (was) {
     delete c.a.v;
     if (ws) R.save(ws, c);
   }
   if (v) {
-    const call = activeCall(v, Date.now());
-    if (call) {
-      v.call = null;
-      if (ws) keepCall(R, ws, c);
-      for (const [w2, o] of R.conns)
-        if (o !== c && o.a.id === call.peer) {
-          if (o.voice?.call?.peer === c.a.id) o.voice.call = null;
-          keepCall(R, w2, o);
-          R.send(w2, ["Z", "hangup", c.a.id]);
-        }
+    const r = dropCall(side(c), findSide(R), Date.now());
+    if (ws) keepCall(R, ws, c);
+    for (const id of r.touched ?? []) {
+      const e = connOf(R, id);
+      if (e) keepCall(R, e[0], e[1]);
+    }
+    for (const [id, msg] of r.also ?? []) {
+      const e = connOf(R, id);
+      if (e) R.send(e[0], msg);
     }
     for (const o of R.conns.values()) o.voice?.pairs.delete(c.a.id);
     v.pairs.clear();

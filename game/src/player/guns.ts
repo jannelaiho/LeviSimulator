@@ -568,7 +568,7 @@ export class GunGlue {
     r.look = c.hit.k;
     r.at.copy(CAMP).addScaledVector(CAMD, c.hit.k === "none" ? t0 + 300 : c.t);
     const alive = c.hit.k === "body" || c.hit.k === "remote";
-    if (!alive) {
+    if (!alive && this.scopeK < 0.01) {
       const tgt = this.assist(CAMP, CAMD, assistCone(this.aim), Math.min(def.range, ASSIST_RANGE), c.hit.k === "none" ? 1e9 : c.t + 1);
       if (tgt) {
         r.at.copy(tgt);

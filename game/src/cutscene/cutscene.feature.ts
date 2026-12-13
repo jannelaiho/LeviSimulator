@@ -136,7 +136,8 @@ export default defineFeature("cutscene", {
       i.aim = false;
     });
 
-    ctx.onFrame("sky", (f) => {
+    // the camera moves before the world reads it (sky dome, culling and chunk builds follow the camera)
+    ctx.onFrame("camera", (f) => {
       if (noteT > 0) noteT -= f.dt;
       const s = f.state;
       if (player.playing && (s.player.mode !== "walk" || s.interior || hurt(s) || brawl.fightAt !== fightAt || hits(s) !== hitSeq)) player.stop("abort");

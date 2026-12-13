@@ -226,7 +226,7 @@ export class FrameLoop {
     if (!paused) tickPunchHold(this.g, dt);
   }
 
-  /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
+  /** The avatar's pose, vehicles, the phone, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
     const { run, avatar, world, host, drive, controls, phone, rig } = this.g;
     const wheels = host.get("wheels");

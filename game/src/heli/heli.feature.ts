@@ -1,0 +1,330 @@
+/**
+ * Helicopter rides to the top of the fell. A helipad in the village (a marker on the map, E on the pad) and a third
+ * way out of the airport doors both fly the same short film: the player is set down at the summit at once, then a
+ * chase camera follows the helicopter from the pad (or in from the south, for the airport) and lands it beside them.
+ * Holding any key or a finger on the screen skips the film. Only the player's own screen sees the helicopter; others see them at the top.
+ *
+ * Debug: window.__levi.heli. `buildHelicopter()` (model.ts) is the reusable model.
+ */
+import * as THREE from "three";
+import { defineFeature } from "../features/context";
+import { addCounterExtra } from "../ui/counterExtras";
+import { TOUCH } from "../ui/device";
+import { PRIORITY, registerAction } from "../player/actions";
+import { HoldSkip, RELEASE } from "../cutscene/holdSkip";
+import { settleOn, VILLAGE_SQUARE } from "../sim/hopSpots";
+import type { MenuEntry } from "../sim/items";
+import type { SimState } from "../sim";
+import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type Spot } from "./flight";
+import { buildHelicopter, SKID_Y } from "./model";
+import { findSite, PAD_R, type Site } from "./site";
+
+export interface Heli {
+  /** the village helipad, once found (null when the world has no room for it) */
+  pad: { x: number; z: number } | null;
+}
+
+declare module "../features/context" {
+  interface Handles {
+    heli: Heli;
+  }
+}
+
+/** euros: from the village, and from the airport (which also covers the flight in from the south) */
+export const FARE = { pad: 140, airport: 320 } as const;
+/** metres south-east of the summit where the airport flight comes in over the south slopes */
+const AIR_START: readonly [number, number] = [350, 2500];
+/** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
+const GRACE_S = 0.6;
+/** seconds the rotors take to wind down after landing */
+const WIND_DOWN_S = 4;
+/** metres from the camera at which a landed helicopter flies home to its pad unseen */
+const HOME_M = 110;
+const ROW = "heli:";
+/** ms a held skip swallows clicks at most while the key or finger is still down */
+const HELD_SWALLOW_MS = 4000;
+/** ms after a skip or a landing in which a click or tap still to come is swallowed */
+const SWALLOW_MS = 450;
+const TAKEN = ["keydown", "pointerdown", "mousedown", "click", "touchstart"] as const;
+
+interface Run {
+  s: SimState;
+  from: Spot;
+  to: Spot;
+  parkYaw: number;
+  endYaw: number;
+  u0: number;
+  dur: number;
+  t: number;
+}
+
+function padTexture(): THREE.CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#3b4046";
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "#e8c53a";
+  g.lineWidth = 5;
+  g.beginPath();
+  g.arc(64, 64, 56, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = "#f2f2f0";
+  g.fillRect(36, 34, 11, 60);
+  g.fillRect(81, 34, 11, 60);
+  g.fillRect(36, 58, 56, 11);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export default defineFeature("heli", {
+  after: ["airport", "profiles", "interiors"],
+  mount(ctx) {
+    const world = ctx.simWorld;
+    const profiles = ctx.get("profiles");
+    const f = ctx.world.features;
+    const summit = f.spawns.find((s) => s.id === "summit");
+    const place = ctx.world.placement;
+    const handle: Heli = { pad: null };
+    if (!summit || !place) return handle;
+    const top = summit;
+
+    const ground = (x: number, z: number): number => world.heightAt(x, z);
+    const site: Site | null = findSite(VILLAGE_SQUARE, {
+      heightAt: ground,
+      clear: (x, z, r) =>
+        !place.occHit(x, z, r) &&
+        !place.obstacleNear(x, z, r) &&
+        !place.nearBuilding(x, z, r) &&
+        place.roadEdge(x, z) > r &&
+        !world.pisteAt(x, z) &&
+        !world.collide({ x, y: ground(x, z), z }, r),
+    });
+    if (!site) return handle;
+    handle.pad = { x: site.x, z: site.z };
+
+    const group = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, 1.2, 28), [
+      new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
+    ]);
+    slab.position.set(site.x, site.top + 0.08 - 0.6, site.z);
+    group.add(slab);
+    const lamp = new THREE.MeshBasicMaterial({ color: "#ffb84a" });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), lamp);
+      l.position.set(site.x + Math.cos(a) * (PAD_R - 0.4), site.top + 0.2, site.z + Math.sin(a) * (PAD_R - 0.4));
+      group.add(l);
+    }
+    const heli = buildHelicopter();
+    const padPose: Pose = { x: site.x, y: site.top + 0.08 + SKID_Y, z: site.z, yaw: 2.4 };
+    const put = (p: Pose): void => {
+      heli.group.position.set(p.x, p.y, p.z);
+      heli.group.rotation.y = p.yaw;
+    };
+    put(padPose);
+    group.add(heli.group);
+    ctx.world.root.add(group);
+    ctx.onDispose(() => {
+      group.removeFromParent();
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.geometry && !heli.group.getObjectById(m.id)) m.geometry.dispose();
+      });
+    });
+
+    const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0 };
+    const eye: Spot = { x: 0, y: 0, z: 0 };
+    const look: Spot = { x: 0, y: 0, z: 0 };
+    const look3 = new THREE.Vector3();
+    let run: Run | null = null;
+    let rpm = 0;
+    let atHome = true;
+    let swallowUntil = 0;
+
+    const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
+    const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
+
+    /** the player's spot and the helicopter's spot at the summit */
+    const landing = (): { me: [number, number]; heli: [number, number] } => {
+      const me = settleOn(world, summit.x, summit.z) ?? [summit.x, summit.z];
+      const h = settleOn(world, me[0] + 9, me[1] + 7) ?? [me[0] + 9, me[1] + 7];
+      return { me, heli: h };
+    };
+
+    /** Takes the village fare, puts the player at the top and starts the film from the pad or in from the south. */
+    function fly(s: SimState, origin: "pad" | "airport"): boolean {
+      if (run) return false;
+      // the airport counter has taken its fare already
+      if (origin === "pad") {
+        if (s.stats.money < FARE.pad) return false;
+        s.stats.money -= FARE.pad;
+      }
+      const to = landing();
+      const end: Spot = { x: to.heli[0], y: ground(to.heli[0], to.heli[1]) + SKID_Y, z: to.heli[1] };
+      let from: Spot;
+      let u0 = 0;
+      if (origin === "pad") from = { x: padPose.x, y: padPose.y, z: padPose.z };
+      else {
+        const ax = top.x + AIR_START[0];
+        const az = top.z + AIR_START[1];
+        from = { x: ax, y: ground(ax, az), z: az };
+        u0 = LIFT_U;
+      }
+      const parkYaw = origin === "pad" ? padPose.yaw : headingTo(from, end);
+      run = {
+        s,
+        from,
+        to: end,
+        parkYaw,
+        endYaw: headingTo(from, end) + 0.5,
+        u0,
+        dur: flightSeconds(Math.hypot(end.x - from.x, end.z - from.z)) * (1 - u0),
+        t: 0,
+      };
+      atHome = false;
+      ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
+      return true;
+    }
+
+    function land(done: Run, how: "end" | "skip" | "abort"): void {
+      run = null;
+      if (how === "abort") return;
+      put({ x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
+      ctx.rig.snap();
+      profiles.save(done.s);
+    }
+
+    // skipping takes a hold (src/cutscene/holdSkip.ts); the click or tap when the finger lifts afterwards is swallowed
+    const hold = new HoldSkip(ctx.app, () => {
+      if (run) land(run, "skip");
+      swallowUntil = performance.now() + HELD_SWALLOW_MS;
+    });
+    const swallow = (e: Event): void => {
+      if (!run) {
+        if (performance.now() < swallowUntil && e.type !== "keydown") {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      if (e.type === "keydown" && (e as KeyboardEvent).key === "F12") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (run.t >= GRACE_S && !(e.type === "keydown" && (e as KeyboardEvent).repeat)) hold.down();
+    };
+    const release = (): void => {
+      hold.up();
+      if (!run && swallowUntil > performance.now() + SWALLOW_MS) swallowUntil = performance.now() + SWALLOW_MS;
+    };
+    for (const t of TAKEN) window.addEventListener(t, swallow, { capture: true, passive: false });
+    for (const t of RELEASE) window.addEventListener(t, release, true);
+    ctx.onDispose(() => {
+      for (const t of TAKEN) window.removeEventListener(t, swallow, { capture: true });
+      for (const t of RELEASE) window.removeEventListener(t, release, true);
+      hold.dispose();
+    });
+
+    // the player stays put in their own time while it plays, whatever keys were already held
+    ctx.onTick("beforeStep", (t) => {
+      if (!run) return;
+      const i = t.input;
+      i.forward = 0;
+      i.right = 0;
+      i.run = false;
+      i.jump = false;
+      i.jumpHeld = false;
+      i.jumpCharge = false;
+      i.jumpRelease = false;
+      i.aim = false;
+    });
+
+    ctx.onFrame("sky", (fr) => {
+      const dt = fr.paused ? 0 : fr.dt;
+      if (run) {
+        if (fr.state !== run.s || !ctx.playing()) return land(run, "abort");
+        run.t += dt;
+        hold.frame(dt);
+        if (!run) return;
+        const u = run.u0 + (1 - run.u0) * Math.min(1, run.t / run.dur);
+        heliAt(run.from, run.to, run.parkYaw, run.endYaw, u, ground, pose);
+        put(pose);
+        rpm = Math.min(1, rpm + dt / 1.2);
+        heli.spin(dt, rpm);
+        chaseCamera(pose, u, eye, look);
+        eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 3);
+        ctx.camera.position.set(eye.x, eye.y, eye.z);
+        ctx.camera.up.set(0, 1, 0);
+        ctx.camera.lookAt(look3.set(look.x, look.y, look.z));
+        if (run.t >= run.dur) land(run, "end");
+        return;
+      }
+      if (rpm > 0) {
+        rpm = Math.max(0, rpm - dt / WIND_DOWN_S);
+        heli.spin(dt, rpm);
+      }
+      // a landed helicopter flies home to its pad once nobody is looking
+      if (!atHome && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
+        put(padPose);
+        atHome = true;
+      }
+    });
+
+    ctx.onPromptOverride(() => (run ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : null));
+
+    const rows = (): MenuEntry[] => [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
+    ctx.onDispose(
+      addCounterExtra({
+        rows: () => [],
+        pick: (e) => {
+          if (!e.id.startsWith(ROW)) return false;
+          const s = ctx.state();
+          if (!nearPad(s, 6) || run) return true;
+          if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
+          else fly(s, "pad");
+          return true;
+        },
+      }),
+    );
+    ctx.onDispose(
+      registerAction({
+        id: "heli:pad",
+        priority: PRIORITY.door,
+        label: (s) => (!run && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
+        run: () =>
+          ctx.ui.openCounter(
+            "Levi Helipad",
+            "scenic flights",
+            "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
+            rows,
+            () => nearPad(ctx.state(), 6),
+          ),
+      }),
+    );
+
+    // the third way out of the airport doors: in from the south over the slopes, onto the summit
+    ctx.maybe("airport")?.rides.push({
+      id: "helicopter",
+      label: "Helicopter to the fell top",
+      price: FARE.airport,
+      caption: "Helicopter · the forest turns to fell, the fell turns to a very large hill",
+      silent: true,
+      land: (s) => void fly(s, "airport"),
+    });
+
+    ctx.debug("heli", {
+      pad: handle.pad,
+      fly: (origin: "pad" | "airport" = "pad") => fly(ctx.state(), origin),
+      get running() {
+        return !!run;
+      },
+      landing,
+      /** puts the player on the pad, for tests and screenshots */
+      visit: () => ctx.push({ type: "teleport", x: site.x + PAD_R + 2, z: site.z, yaw: Math.PI / 2 }),
+    });
+    return handle;
+  },
+});

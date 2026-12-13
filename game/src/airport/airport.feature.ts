@@ -123,10 +123,7 @@ export default defineFeature(
           riding = false;
           profiles.save(now);
           if (lost) ctx.toast(LINES.leftBag, "info");
-          ctx.toast("Welcome to Levi. −22 °C, no sun until January. Your hotel is right here.", "info");
-          ctx.toast("Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.", "good");
-          const gh = guide.firstHint(TOUCH);
-          if (gh) ctx.toast(gh, "info");
+          if (!r.silent) welcome();
           for (const fn of leaveFns) fn(now, r);
         }, RIDE_MS);
       }

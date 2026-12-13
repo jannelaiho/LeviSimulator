@@ -97,6 +97,7 @@ export const PLACE_COLOR: Record<PlaceKind, string> = {
   activity: "#c2185b",
   hop: "#5b3df5",
   cabin: "#2f7d6d",
+  heli: "#c0392b",
 };
 
 export const PLACE_NAME: Record<PlaceKind, string> = {
@@ -113,6 +114,7 @@ export const PLACE_NAME: Record<PlaceKind, string> = {
   activity: "Things to do",
   hop: "Teleport spot",
   cabin: "Cabin to rent or buy",
+  heli: "Helicopter rides",
 };
 
 export const TARGET_COLOR: Record<string, string> = { quest: "#3fbf62", event: "#ff8a78", ping: "#22c6f0", hotspot: "#ff5ad8" };
@@ -490,6 +492,15 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
       c.lineTo(x - g * 0.7, y + g * 0.9);
       c.lineTo(x + g * 0.7, y + g * 0.9);
       c.lineTo(x + g * 0.7, y - g * 0.1);
+      c.stroke();
+      break;
+    case "heli":
+      c.moveTo(x - g * 0.6, y - g * 0.8);
+      c.lineTo(x - g * 0.6, y + g * 0.8);
+      c.moveTo(x + g * 0.6, y - g * 0.8);
+      c.lineTo(x + g * 0.6, y + g * 0.8);
+      c.moveTo(x - g * 0.6, y);
+      c.lineTo(x + g * 0.6, y);
       c.stroke();
       break;
     case "hop":

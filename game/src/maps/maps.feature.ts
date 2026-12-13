@@ -91,20 +91,24 @@ export default defineFeature("mapWiring", {
       }
       return meetPlaces;
     };
+    let helipad: Place | null = null;
     const merged: Place[] = [];
     const withCabins = (): readonly Place[] => {
       const base = extra();
       const meet = meets();
-      if (!cabinPlaces.length && !meet.length) return base;
+      const pad = ctx.maybe("heli")?.pad;
+      if (pad && !helipad) helipad = { kind: "heli", x: pad.x, z: pad.z, name: "Helipad", what: "Helicopter rides to the fell top" };
+      if (!cabinPlaces.length && !meet.length && !helipad) return base;
       const s = ctx.state();
       for (let i = 0; i < cabinPlaces.length; i++) {
         const mine = hasKey(s, cabinIds[i]);
         cabinPlaces[i].kind = mine ? "home" : "cabin";
         cabinPlaces[i].what = mine ? "Your cabin" : "Cabin to rent or buy";
       }
-      if (merged.length !== base.length + cabinPlaces.length + meet.length) {
+      if (merged.length !== base.length + cabinPlaces.length + meet.length + (helipad ? 1 : 0)) {
         merged.length = 0;
         merged.push(...base, ...cabinPlaces, ...meet);
+        if (helipad) merged.push(helipad);
       }
       return merged;
     };

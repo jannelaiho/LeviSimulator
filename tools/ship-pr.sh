@@ -11,7 +11,10 @@ Usage:
 It marks the pull request ready for review, adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It exits 0 once the pull request is merged and 1 with the workflow's reason when
-it is refused or nothing happens within the timeout (default 900 s). The workflow does the checking:
+it is refused or nothing happens within the timeout (default 900 s). When the refusal says the branch is behind
+main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
+tools/open-pr.sh (a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
+record are matched by patch) and adds the label again; set SHIP_PR_NO_RETRY=1 to turn that off. The workflow does the checking:
 tools/merge-ready-pr.sh. A pull request that changes .github/workflows/ is merged by the owner instead.
 EOF
 }
@@ -97,6 +100,7 @@ printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s 
 
 waited=0
 cleanup=
+retried=${SHIP_PR_NO_RETRY:+1}
 while :; do
   sleep "$poll"
   waited=$((waited + poll))
@@ -113,6 +117,22 @@ while :; do
     case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer; continue ;; esac
     test_summary
     printf '%s\n' "$answer"
+    if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
+      retried=1
+      branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
+      if [ "$(git branch --show-current 2>/dev/null)" = "$branch" ] && [ -z "$(git status --short)" ]; then
+        printf 'ship-pr: main moved; rebasing once with tools/open-pr.sh and trying again\n'
+        before=$(git rev-parse HEAD)
+        if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" >/dev/null; then
+          pr_json=$(gh api "repos/$repo/pulls/$pr")
+          last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
+          gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || fail "could not add the label again after the rebase"
+          waited=0
+          [ "$before" = "$(git rev-parse HEAD)" ] || printf 'ship-pr: rebased; the review and test:pr record still count only if the patch is unchanged\n'
+          continue
+        fi
+      fi
+    fi
     fail "NOT MERGED: pull request $pr was refused; fix the reason above and run ship-pr again" 1
   fi
   [ "$waited" -lt "$timeout" ] ||

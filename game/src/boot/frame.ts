@@ -280,6 +280,7 @@ export class FrameLoop {
         world.heightAt,
         this.camBlocked,
       );
+    host.frame("camera", fi);
   }
 
   /** Weather, the sky and the world's own animation. */

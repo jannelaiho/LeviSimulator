@@ -73,6 +73,8 @@ export type FramePhase =
   | "beforeDrive"
   /** after vehicles, impacts and knocked props, before the camera reads the mouse */
   | "afterVehicles"
+  /** after the camera rig placed the camera, before the sky and the world read it: a film camera is set here */
+  | "camera"
   /** after the sky and the world chunks are set for this frame */
   | "sky"
   /** after the NPCs were posed for this frame */

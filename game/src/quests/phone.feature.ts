@@ -15,6 +15,7 @@ export default defineFeature("questsPhone", {
       sections: () => quests.sections.map((f) => f(ctx.state())).join(""),
       track: (n) => quests.track(n),
       drop: (id) => quests.drop(id),
+      leaveCoop: () => quests.leaveCoop(),
     });
     ctx.onDispose(() => {
       phone.questsApp = null;

@@ -13,7 +13,7 @@ and prepare each pull request for merge without waiting to be prompted for each 
 report the concrete blocker; do not leave actionable work idle.
 **An open pull request always has active work:** local checks running, a review in progress, a fix underway, or a
 named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
-reply, list the open pull requests (`gh api 'repos/jannelaiho/LeviSimulator/pulls?state=open'`) and act on any
+reply, list the open pull requests (`gh api 'repos/{owner}/{repo}/pulls?state=open'`) and act on any
 that has none of these. A draft is no exception: a stalled draft names its blocker in its description.
 
 ## Workflow changes are batched for the owner
@@ -35,10 +35,13 @@ to one decision a day and keep code moving:
 
 ## The commands, in one block
 
+`REPO` is the canonical repository: `REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)` (in a fork,
+`--repo` is the upstream, so use `gh repo view --json parent`).
+
 ```
-tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue N --title 'type: summary' --body-file PATH --draft
-tools/review-pr.sh handoff N --repo jannelaiho/LeviSimulator
-tools/review-pr.sh post N --repo jannelaiho/LeviSimulator --review-file PATH --confirm
+tools/open-pr.sh --confirm --repo "$REPO" --issue N --title 'type: summary' --body-file PATH --draft
+tools/review-pr.sh handoff N --repo "$REPO"
+tools/review-pr.sh post N --repo "$REPO" --review-file PATH --confirm
 tools/ship-pr.sh N --confirm
 ```
 

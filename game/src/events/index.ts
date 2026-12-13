@@ -72,6 +72,7 @@ import {
   seedT,
   SONGS,
   type Happening,
+  type HappeningKind,
 } from "./schedule";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -119,6 +120,14 @@ const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
+/** Surprise pop-ups that ping the phone when they start; `at` also puts a map position on the banner. */
+const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: boolean }>> = {
+  blackout: { title: "Power cut in Sirkka", text: "Street lamps and windows are going dark", at: false },
+  wallet: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },
+  injured: { title: "Injured skier on the slope", text: "Someone is down and can't get up. Call ski patrol or tow them down.", at: true },
+  moose: { title: "Moose on the road", text: "A moose is standing on the main road and the cars are queuing", at: true },
+  husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
+};
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
 const o2 = [0, 0, 0, 0];
 const o2b = [0, 0, 0, 0];
@@ -514,37 +523,10 @@ export class EventSystem {
     for (const h of list) {
       const live = now >= h.start && now < h.end;
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
-      if (
-        live &&
-        now - h.start < 5 &&
-        (h.kind === "blackout" || h.kind === "wallet" || h.kind === "injured" || h.kind === "moose") &&
-        !this.alerted.has(h.id)
-      ) {
+      if (live && now - h.start < 5 && ALERTS[h.kind] && !this.alerted.has(h.id)) {
         this.alerted.add(h.id);
-        const spot = h.kind !== "blackout";
-        notify({
-          app: "maps",
-          key: `pop.${h.kind}`,
-          text:
-            h.kind === "wallet"
-              ? "Somebody dropped it on the village main road"
-              : h.kind === "injured"
-                ? "Someone is down and can't get up. Call ski patrol or tow them down."
-                : h.kind === "moose"
-                  ? "A moose is standing on the main road and the cars are queuing"
-                  : "Street lamps and windows are going dark",
-          alert: {
-            title:
-              h.kind === "wallet"
-                ? "Lost wallet on the street"
-                : h.kind === "injured"
-                  ? "Injured skier on the slope"
-                  : h.kind === "moose"
-                    ? "Moose on the road"
-                    : "Power cut in Sirkka",
-            ...(spot ? { x: h.x, z: h.z } : {}),
-          },
-        });
+        const a = ALERTS[h.kind]!;
+        notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);

@@ -3,6 +3,7 @@
  * timing, bets, votes, dares, achievements. Mutates SimState stats and pushes toasts into s.events.
  * Saved state lives in an optional `happenings` field on SimState (old saves simply lack it).
  */
+import { dogAt } from "../huskyrun/sim";
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
@@ -226,6 +227,9 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
       return out;
     case "herd":
       herdAt(P, h, now, 0, out);
+      return out;
+    case "husky":
+      dogAt(P.bus.path, P.bus.stop, now - h.start, h.end - h.start, 0, out);
       return out;
     case "torch":
       P.torch.path.at(torchS(P, h, now), out);

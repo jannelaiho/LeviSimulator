@@ -26,6 +26,7 @@ export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTO
 export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
 export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
+export { dogAt, TEAM_SIZE } from "./src/huskyrun/sim.ts";
 
 `,
     resolveDir: ROOT,
@@ -363,6 +364,33 @@ const where = (l) =>
   ok(herds > 0 && herdSecret === 0, `the reindeer herd turns up on some days and stays unannounced (${herds} in two months)`);
   ok(herdOff === 0, "the herd's live position is its leader's");
   ok(herdWalled === 0, `no reindeer of the herd inside a building${herdWalled ? ` (${herdWalled})` : ""}`);
+
+  let teams = 0,
+    teamOff = 0,
+    teamWalled = 0,
+    teamSecret = 0,
+    teamStart = 0;
+  for (let day = 1; day <= 60; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind !== "husky") continue;
+      teams++;
+      if (!h.surprise || h.announce >= 0) teamSecret++;
+      M.dogAt(places.bus.path, places.bus.stop, 0, h.end - h.start, 0, o);
+      if (Math.hypot(o[0] - h.x, o[1] - h.z) > 1) teamStart++;
+      for (let t = h.start; t < h.end; t += 0.5) {
+        M.livePos(places, h, t, p);
+        M.dogAt(places.bus.path, places.bus.stop, t - h.start, h.end - h.start, 0, o);
+        if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) teamOff++;
+        for (let i = 0; i < M.TEAM_SIZE; i++) {
+          M.dogAt(places.bus.path, places.bus.stop, t - h.start, h.end - h.start, i, o);
+          if (walls.blocked(o[0], o[1], 0.4) >= 0) teamWalled++;
+        }
+      }
+    }
+  ok(teams > 0 && teamSecret === 0, `the runaway husky team turns up on some days and stays unannounced (${teams} in two months)`);
+  ok(teamStart === 0, "the team starts out at the bus stop, where the phone alert points");
+  ok(teamOff === 0, "the team's live position is its leader's");
+  ok(teamWalled === 0, `no husky of the runaway team inside a building${teamWalled ? ` (${teamWalled})` : ""}`);
 
   let cuts = 0,
     cutBad = 0,

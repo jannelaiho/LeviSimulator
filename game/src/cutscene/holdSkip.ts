@@ -78,3 +78,55 @@ export class HoldSkip {
     this.el.classList.toggle("on", on);
   }
 }
+
+/** the events a film swallows so they do not reach the game underneath */
+export const TAKEN = ["keydown", "pointerdown", "mousedown", "click", "touchstart"] as const;
+/** ms a held skip swallows clicks at most while the key or finger is still down */
+const HELD_SWALLOW_MS = 4000;
+/** ms after a skip in which a click or tap still to come is swallowed */
+const SWALLOW_MS = 450;
+
+export interface BoundHold {
+  hold: HoldSkip;
+  dispose(): void;
+}
+
+/**
+ * Wires a HoldSkip to the window for a film that runs only while `active()` is true: every key, click or touch is
+ * kept from the game and starts the hold once `ready()` (so the key that began the film cannot end it); the click
+ * or tap when the finger lifts after a skip is swallowed too. The film calls `hold.frame(dt)` each frame.
+ */
+export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () => boolean, onSkip: () => void): BoundHold {
+  let swallowUntil = 0;
+  const hold = new HoldSkip(app, () => {
+    if (active()) onSkip();
+    swallowUntil = performance.now() + HELD_SWALLOW_MS;
+  });
+  const swallow = (e: Event): void => {
+    if (!active()) {
+      if (performance.now() < swallowUntil && e.type !== "keydown") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (e.type === "keydown" && (e as KeyboardEvent).key === "F12") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (ready() && !(e.type === "keydown" && (e as KeyboardEvent).repeat)) hold.down();
+  };
+  const release = (): void => {
+    hold.up();
+    if (!active() && swallowUntil > performance.now() + SWALLOW_MS) swallowUntil = performance.now() + SWALLOW_MS;
+  };
+  for (const t of TAKEN) window.addEventListener(t, swallow, { capture: true, passive: false });
+  for (const t of RELEASE) window.addEventListener(t, release, true);
+  return {
+    hold,
+    dispose() {
+      for (const t of TAKEN) window.removeEventListener(t, swallow, { capture: true });
+      for (const t of RELEASE) window.removeEventListener(t, release, true);
+      hold.dispose();
+    },
+  };
+}

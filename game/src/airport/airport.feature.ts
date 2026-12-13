@@ -118,13 +118,17 @@ export default defineFeature(
           const a = stateOf(now);
           const lost = a.bag === "waiting";
           leave(a, r.id);
-          r.land?.(now);
+          profiles.save(now);
           veil.style.opacity = "0";
           riding = false;
-          profiles.save(now);
-          if (lost) ctx.toast(LINES.leftBag, "info");
-          if (!r.silent) welcome();
-          for (const fn of leaveFns) fn(now, r);
+          // a ride's film (src/roadride, src/heli) holds the welcome back until it ends
+          void Promise.resolve(r.land?.(now)).then(() => {
+            if (ctx.state() !== now) return;
+            profiles.save(now);
+            if (lost) ctx.toast(LINES.leftBag, "info");
+            if (!r.silent) welcome();
+            for (const fn of leaveFns) fn(now, r);
+          });
         }, RIDE_MS);
       }
 

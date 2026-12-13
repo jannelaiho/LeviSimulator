@@ -11,7 +11,7 @@ import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
 import { TOUCH } from "../ui/device";
 import { PRIORITY, registerAction } from "../player/actions";
-import { HoldSkip, RELEASE } from "../cutscene/holdSkip";
+import { bindHoldSkip } from "../cutscene/holdSkip";
 import { settleOn, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
@@ -41,11 +41,6 @@ const WIND_DOWN_S = 4;
 /** metres from the camera at which a landed helicopter flies home to its pad unseen */
 const HOME_M = 110;
 const ROW = "heli:";
-/** ms a held skip swallows clicks at most while the key or finger is still down */
-const HELD_SWALLOW_MS = 4000;
-/** ms after a skip or a landing in which a click or tap still to come is swallowed */
-const SWALLOW_MS = 450;
-const TAKEN = ["keydown", "pointerdown", "mousedown", "click", "touchstart"] as const;
 
 interface Run {
   s: SimState;
@@ -143,7 +138,6 @@ export default defineFeature("heli", {
     let run: Run | null = null;
     let rpm = 0;
     let atHome = true;
-    let swallowUntil = 0;
 
     const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
     const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
@@ -198,35 +192,15 @@ export default defineFeature("heli", {
       profiles.save(done.s);
     }
 
-    // skipping takes a hold (src/cutscene/holdSkip.ts); the click or tap when the finger lifts afterwards is swallowed
-    const hold = new HoldSkip(ctx.app, () => {
-      if (run) land(run, "skip");
-      swallowUntil = performance.now() + HELD_SWALLOW_MS;
-    });
-    const swallow = (e: Event): void => {
-      if (!run) {
-        if (performance.now() < swallowUntil && e.type !== "keydown") {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        return;
-      }
-      if (e.type === "keydown" && (e as KeyboardEvent).key === "F12") return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (run.t >= GRACE_S && !(e.type === "keydown" && (e as KeyboardEvent).repeat)) hold.down();
-    };
-    const release = (): void => {
-      hold.up();
-      if (!run && swallowUntil > performance.now() + SWALLOW_MS) swallowUntil = performance.now() + SWALLOW_MS;
-    };
-    for (const t of TAKEN) window.addEventListener(t, swallow, { capture: true, passive: false });
-    for (const t of RELEASE) window.addEventListener(t, release, true);
-    ctx.onDispose(() => {
-      for (const t of TAKEN) window.removeEventListener(t, swallow, { capture: true });
-      for (const t of RELEASE) window.removeEventListener(t, release, true);
-      hold.dispose();
-    });
+    // skipping takes a hold (src/cutscene/holdSkip.ts)
+    const bound = bindHoldSkip(
+      ctx.app,
+      () => !!run,
+      () => !!run && run.t >= GRACE_S,
+      () => run && land(run, "skip"),
+    );
+    const hold = bound.hold;
+    ctx.onDispose(() => bound.dispose());
 
     // the player stays put in their own time while it plays, whatever keys were already held
     ctx.onTick("beforeStep", (t) => {

@@ -71,7 +71,7 @@ export class Overlay {
     r.appendChild(this.title);
     this.hint = document.createElement("div");
     this.hint.className = "i2-hint";
-    this.hint.textContent = touch ? "Tap to skip" : "Space to skip";
+    this.hint.textContent = touch ? "Hold to skip" : "Hold Space to skip";
     r.appendChild(this.hint);
     this.tintEl = document.createElement("div");
     this.tintEl.className = "i2-tint";

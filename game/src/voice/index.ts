@@ -35,7 +35,7 @@ import {
   VOICE_CAP_SCREEN,
   VOICE_CAP_SHARE,
   VOICE_DROP_M,
-  VOICE_MEET_ROOM,
+  isMeetRoom,
   meetMicLive,
   meetMuteOnEntry,
   openMuteOnLeave,
@@ -185,7 +185,10 @@ export class VoiceSystem {
     renegotiate: (id) => void this.offer(id, false, true),
     inMeet: () => this.inMeet,
     canView: (id) => this.screenCap.has(id),
-    inRoomWith: (id) => this.o.net.remotes.map.get(id)?.cur?.interior === VOICE_MEET_ROOM,
+    inRoomWith: (id) => {
+      const theirs = this.o.net.remotes.map.get(id)?.cur?.interior;
+      return isMeetRoom(theirs) && theirs === this.o.getState().interior?.id;
+    },
     selfId: () => this.o.net.selfId,
     ready: () => this.available(),
     nick: (id) => this.o.net.remotes.map.get(id)?.nick ?? `Player ${id}`,
@@ -296,8 +299,9 @@ export class VoiceSystem {
       this.ui.refresh();
     });
   }
+  private wasInRoom = false;
   get inMeet(): boolean {
-    return this.o.active() && this.o.getState().interior?.id === VOICE_MEET_ROOM;
+    return this.o.active() && isMeetRoom(this.o.getState().interior?.id);
   }
   get touchHeld(): boolean {
     return this.touchTalk;
@@ -556,6 +560,8 @@ export class VoiceSystem {
   private frame(): void {
     const now = performance.now();
     this.icons.update(now);
+    const inRoom = this.inMeet;
+    if (inRoom !== this.wasInRoom) (this.wasInRoom = inRoom), this.ui.refresh();
     const on = this.settings.on && this.status !== "off";
     if (!on) return this.share.reset();
     // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
@@ -716,7 +722,7 @@ export class VoiceSystem {
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
       const call = this.calls.livePeers.has(id); // the call partner: phone audio only, never doubled by the positional path
-      const meet = g.same && st.interior?.id === VOICE_MEET_ROOM;
+      const meet = g.same && isMeetRoom(st.interior?.id);
       const k = call ? 0 : meet ? 1 : voiceGain(g.d, g.muffled);
       p.phGain?.gain.setTargetAtTime(call ? 1.4 : 0, t, 0.05);
       if (p.gain && ctx) {

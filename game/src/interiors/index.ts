@@ -56,7 +56,7 @@ import { BarGames } from "./bargames";
 import { BarFight } from "./fight";
 import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";
 import { toLook } from "../net/identity";
-import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom";
+import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 /** sub-room ids whose plain building id is remembered for interiorWorld */
@@ -486,10 +486,12 @@ export class InteriorSystem {
   }
 
   private setupMeet(): void {
-    const m = meetDoor(this.o.world);
-    if (!m) return;
-    this.extra.push({ id: MEET_ID, name: MEET_NAME, kind: "hotel", door: m.door, yaw: m.yaw });
-    this.o.outdoor.add(meetMarker(this.o.world, m));
+    for (const site of MEET_SITES) {
+      const m = meetDoor(this.o.world, site);
+      if (!m) continue;
+      this.extra.push({ id: site.id, name: site.name, kind: "hotel", door: m.door, yaw: m.yaw });
+      this.o.outdoor.add(meetMarker(this.o.world, m, site));
+    }
   }
 
   private setupMokki(): void {

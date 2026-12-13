@@ -33,6 +33,8 @@ export const VOICE_CRED_MIN_MS = 20_000;
 export const VOICE_DUTY = 0.15;
 export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY);
 export const VOICE_MEET_ROOM = "meetroom";
+/** the stand-up room or one of its sisters beside other hotels (interiors/meetroom.ts MEET_SITES) */
+export const isMeetRoom = (interior?: string | null): boolean => interior === VOICE_MEET_ROOM || (!!interior && interior.startsWith("meetroom-"));
 /**
  * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
  * credential ledger does not count: it is kept tiny (a slide-deck frame rate; one stream per player in the room, so about 1.2 Mbit/s at the full 12) and stops by itself.
@@ -137,12 +139,12 @@ export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMu
   return openMuted ? "unmute" : "mute";
 }
 export function voicePeerLimit(interior?: string | null): number {
-  return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
+  return isMeetRoom(interior) ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
 }
 export function voiceReserveBytes(interior?: string | null, screen = false): number {
   const voice = VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY;
   // only for a player whose client can share: their relay may carry one stream to every other player in the room
-  const video = screen && interior === VOICE_MEET_ROOM ? VOICE_TTL_S * VOICE_MEET_PEERS * SCREEN_BYTES_PER_S * SCREEN_DUTY : 0;
+  const video = screen && isMeetRoom(interior) ? VOICE_TTL_S * VOICE_MEET_PEERS * SCREEN_BYTES_PER_S * SCREEN_DUTY : 0;
   return Math.round(voice + video);
 }
 export const VOICE_MONTH_GB = 700;

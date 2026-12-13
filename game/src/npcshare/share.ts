@@ -24,12 +24,14 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
+import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, type Look } from "../npc/rig";
 import { unseen, type Sight } from "../npc/sight";
 import type { Net } from "../net";
 import {
   F,
+  FX_BEARS,
   FX_CROWD,
   FX_NPCS,
   MODES,
@@ -225,6 +227,11 @@ export class NpcShare {
     return this.on && (this.d.net.serverFx & FX_CROWD) !== 0;
   }
 
+  /** the server also takes bears */
+  get bearsOn(): boolean {
+    return this.on && (this.d.net.serverFx & FX_BEARS) !== 0;
+  }
+
   /** a lower-id sharer is within CEDE_R of (x, z), so it keeps the animals there */
   ceded(x: number, z: number): boolean {
     return near(this.keepers, x, z, CEDE_R);
@@ -358,6 +365,14 @@ export class NpcShare {
         // a moose busy with me jumps the queue; an idle one only when I keep its area
         if (d < MOOSE_R && (mooseEngaged(m) || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
       }
+      // a bear is spawned near the one player it meets, so whoever has it streams it
+      if (this.bearsOn) {
+        for (const b of this.d.npcs.bears.list) {
+          if (!b.active) continue;
+          const d = Math.hypot(b.x - px, b.z - pz);
+          if (d < MOOSE_R) this.pick(b, null, NPC_KIND.bear, d * 0.5);
+        }
+      }
       // walkers I took over stay mine while near me: a person at first (its copy replaces the owner's in view)
       for (const [b, o] of this.owned) {
         if (o.held < 0 || b.fight) continue;
@@ -369,7 +384,14 @@ export class NpcShare {
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
-        if (o.idle > LINGER_S || o.kind === NPC_KIND.moose || o.kind === NPC_KIND.van || (b as { active?: boolean }).active === false) continue;
+        if (
+          o.idle > LINGER_S ||
+          o.kind === NPC_KIND.moose ||
+          o.kind === NPC_KIND.bear ||
+          o.kind === NPC_KIND.van ||
+          (b as { active?: boolean }).active === false
+        )
+          continue;
         // a walker that left my crowd area becomes the receiver's own when I stop sending it
         if (o.kind === NPC_KIND.walker) continue;
         // an officer back in the van rides along with it: not a walker to draw
@@ -467,6 +489,12 @@ export class NpcShare {
       const flags = code | (m.calf ? 16 : 0) | ((m.antlers & 3) << 5) | (Math.round(Math.max(0.5, Math.min(1.5, m.scale)) * 100) << 8);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, cm(Math.max(0, m.v)), flags];
     }
+    if (p.kind === NPC_KIND.bear) {
+      const r = b as Bear;
+      const code = Math.max(0, BEAR_STATES.indexOf(r.state));
+      const size = Math.round(Math.max(0.6, Math.min(1.8, r.meshes.root.scale.x)) * 100);
+      return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, cm(Math.max(0, r.v)), code | (size << 8)];
+    }
     if (p.kind === NPC_KIND.van) {
       const v = (b as { v?: number }).v ?? 0;
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, v))), p.code];
@@ -502,6 +530,11 @@ export class NpcShare {
           (f & 16) !== 0,
           (f >> 5) & 3,
         );
+        continue;
+      }
+      if (kind === NPC_KIND.bear) {
+        const f = e[7];
+        this.d.npcs.bears.mirror(key, e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100, f & 15, ((f >> 8) & 255) / 100);
         continue;
       }
       if (kind === NPC_KIND.van) {
@@ -662,6 +695,7 @@ export class NpcShare {
     this.batch.end();
     this.mooseN = 0;
     this.d.npcs.moose.eachMirror(this.ageMoose);
+    this.d.npcs.bears.eachMirror(this.ageBear);
     this.stats.copies = this.copies.size;
     this.stats.moose = this.mooseN;
   }
@@ -752,6 +786,10 @@ export class NpcShare {
     else this.mooseN++;
   };
 
+  private readonly ageBear = (key: number, b: Bear, age: number): void => {
+    if (age > VIEW_S || (age > STALE_S && unseen(this.sight, b.x, b.y, b.z))) this.d.npcs.bears.unmirror(key);
+  };
+
   private clear(): void {
     for (const c of this.copies.values()) c.r.dispose();
     this.copies.clear();
@@ -759,6 +797,9 @@ export class NpcShare {
     const keys: number[] = [];
     this.d.npcs.moose.eachMirror((key) => keys.push(key));
     for (const k of keys) this.d.npcs.moose.unmirror(k);
+    keys.length = 0;
+    this.d.npcs.bears.eachMirror((key) => keys.push(key));
+    for (const k of keys) this.d.npcs.bears.unmirror(k);
     this.mooseN = this.stats.moose = this.stats.copies = this.stats.vans = 0;
   }
 }

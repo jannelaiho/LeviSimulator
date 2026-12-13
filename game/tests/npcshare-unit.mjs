@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -38,8 +38,10 @@ check(
   m.validNpcEntries(["l", ...Array.from({ length: m.NPC_ENTRIES_MAX + 1 }, (_, i) => head(i))], 1, near) === null,
   "more than NPC_ENTRIES_MAX entries are refused",
 );
-for (const k of ["van", "walker", "take"])
+for (const k of ["van", "walker", "take", "bear"])
   check(m.validNpcEntries(["l", [1, m.NPC_KIND[k], 0, 0, 0, 0, 0, 0]], 1, near)?.[0][1] === m.NPC_KIND[k], `a ${k} entry keeps its kind`);
+check(m.NPC_KIND.bear > m.NPC_KIND.take, "the bear kind is appended after the older kinds");
+check((m.helloFx(m.FX_BEARS | m.FX_CROWD) & m.FX_BEARS) !== 0, "the server keeps a client's FX_BEARS bit");
 const take = m.validNpcEntries(["l", [7, m.NPC_KIND.take, 100, 0, 100, 10, 200, 123456]], 1, near)[0];
 check(take[6] === 200 && take[7] === 123456, "a take entry keeps the new slot and the owner id");
 check(m.validNpcEntries(["l", [1, 0, 1, 2, 3]], 1, near) === null, "a short entry is refused");
@@ -47,8 +49,11 @@ check(m.validNpcEntries(["l", [...head(), 1, 2]], 1, near) === null, "a look of 
 check(m.validNpcEntries(["l", [...head().slice(0, 7), "x"]], 1, near) === null, "a string is refused");
 check(m.validNpcEntries(["l", [...head().slice(0, 7), Infinity]], 1, near) === null, "a non-finite number is refused");
 check(m.validNpcEntries(["l", "nope"], 1, near) === null, "a non-array entry is refused");
-const cl = m.validNpcEntries(["l", [999, 9, 1e9, 0, 0, 5000, 99999, -5]], 1, near)[0];
-check(cl[0] === 255 && cl[1] === 5 && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0, "head fields are clamped to their ranges");
+const cl = m.validNpcEntries(["l", [999, 99, 1e9, 0, 0, 5000, 99999, -5]], 1, near)[0];
+check(
+  cl[0] === 255 && cl[1] === m.NPC_KIND.bear && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0,
+  "head fields are clamped to their ranges",
+);
 const far = m.validNpcEntries(["l", head(1), [2, 0, 900000, 0, 0, 0, 0, 0]], 1, (x) => x < 100000);
 check(far.length === 1 && far[0][0] === 1, "entries away from the sender are dropped");
 

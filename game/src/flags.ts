@@ -28,5 +28,8 @@ export const NPC_SHARE_ENABLED: boolean = true;
 /** Build a snow fort out of scooped snowballs, seen by every player and kept by the room like snowmen (src/snowfort). */
 export const SNOW_FORTS_ENABLED: boolean = true;
 
+/** Draw the sun's height, bearing and the twilight blend from the place's latitude instead of the hand-tuned curve (src/world/sky.ts). */
+export const SUN_CURVE_ENABLED: boolean = false;
+
 /** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
 export const YETI_SHARE_ENABLED: boolean = true;

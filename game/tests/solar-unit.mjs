@@ -4,7 +4,7 @@ import { build } from "esbuild";
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/solar.ts"; export { seasonAt } from "./src/season/calendar.ts"; export { mapNight } from "./src/maps/mapMath.ts";`,
+    contents: `export * from "./src/season/solar.ts"; export { place } from "./src/place/index.ts"; export { seasonAt } from "./src/season/calendar.ts"; export { mapNight } from "./src/maps/mapMath.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -50,4 +50,17 @@ ok(M.seasonAt(Date.UTC(2026, 6, 15, 10)).sun.half === 0, "the off-season keeps w
 ok(!M.mapNight(12, 0, 12) && M.mapNight(18, 0, 12), "maps stay dark outside the midwinter window");
 ok(!M.mapNight(20, 9, 13.3), "maps stay light at 20:00 on a long day");
 ok(!M.mapNight(0, 11, 13.3) && !M.mapNight(1, 11, 13.3), "the midnight sun holds across 00:00 on the map");
+const pos = { alt: 0, az: 0 };
+const jun = on(2026, 6, 21);
+M.sunAltAz(M.place.latitude, jun.maxElev, 0, pos);
+ok(Math.abs(pos.alt - jun.maxElev) < 1e-6 && Math.abs(pos.az) < 1e-6, "the curve puts the noon sun on the meridian at the day's top height");
+const apr15 = on(2027, 4, 15);
+M.sunAltAz(M.place.latitude, apr15.maxElev, apr15.half, pos);
+ok(
+  Math.abs(pos.alt / (Math.PI / 180) + 0.833) < 0.6,
+  `the curve's sun reaches the horizon at the almanac sunset (${(pos.alt / (Math.PI / 180)).toFixed(2)} deg)`,
+);
+ok(pos.az > 0, "the afternoon sun is west of south");
+M.sunAltAz(M.place.latitude, jun.maxElev, 12, pos);
+ok(pos.alt > 0 && Math.abs(Math.abs(pos.az) - Math.PI) < 1e-6, "the midnight sun stands low in the north");
 process.exit(fails ? 1 : 0);

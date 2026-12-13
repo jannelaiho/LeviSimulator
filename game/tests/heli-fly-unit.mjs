@@ -1,0 +1,143 @@
+// Node unit checks for flying the helicopter yourself (src/heli): the flight model and its wire code.
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+const DT = 1 / 60;
+const flat = (h = 100, wall = null) => ({ heightAt: () => h, blocked: (x, y, z) => !!wall && wall(x, y, z), edge: 2000 });
+const fly = (f, stick, p, s, engine = true) => {
+  const seen = new Set();
+  for (let t = 0; t < s; t += DT) seen.add(m.stepFlight(f, stick, p, DT, engine));
+  return seen;
+};
+const STILL = { fwd: 0, turn: 0, lift: 0 };
+const UP = { fwd: 0, turn: 0, lift: 1 };
+
+{
+  const f = m.newFlight(0, 100, 0, 0);
+  fly(f, UP, flat(), 2);
+  check(f.landed && f.y === 100, "it stays on the ground while the rotors wind up");
+  fly(f, UP, flat(), m.SPOOL_S);
+  check(!f.landed && f.y > 105, `with the rotors up to speed it climbs (${(f.y - 100).toFixed(1)} m)`);
+  const y0 = f.y;
+  fly(f, STILL, flat(), 3);
+  check(Math.abs(f.y - y0) < 6 && Math.abs(f.vy) < 0.2, "let go of the stick, it settles into a hover");
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(), 12);
+  check(f.z < -200 && m.forwardSpeed(f) > 45 && m.forwardSpeed(f) <= m.MAX_FWD, `full forward heads north at speed (${m.forwardSpeed(f).toFixed(1)} m/s)`);
+  check(f.pitch < -0.1 && f.pitch >= -m.MAX_TILT, "the nose dips going forward");
+  const yaw0 = f.yaw;
+  fly(f, { fwd: 1, turn: 1, lift: 0 }, flat(), 1);
+  check(f.yaw < yaw0 - 0.3 && f.roll > 0.05, "turning right lowers the yaw, as everywhere in the game, and banks it right side down");
+  const fx = -Math.sin(f.yaw);
+  check(fx > 0.25, "after turning right from north it heads east");
+  fly(f, STILL, flat(), 15);
+  check(Math.hypot(f.vx, f.vz) < 1, "let go, it slows to a hover");
+  const seen = fly(f, { fwd: 0, turn: 0, lift: -1 }, flat(), 6);
+  check(f.landed && f.y === 100 && seen.has("touchdown") && !seen.has("crash"), "sinking at full stick sets it down gently");
+}
+
+{
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  fly(f, UP, flat(), 8);
+  const seen = fly(f, STILL, flat(), 10, false);
+  check(seen.has("crash"), "with the engine off it falls too fast to land");
+}
+
+{
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  fly(f, { fwd: 0, turn: 0, lift: 0.3 }, flat(), 1);
+  const seen = fly(f, { fwd: 1, turn: 0, lift: -0.3 }, flat(), 8);
+  check(seen.has("crash"), "flying fast into the ground is a crash");
+}
+
+{
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  const wall = (x, y, z) => z < -30 && y < 140;
+  fly(f, { fwd: 0, turn: 0, lift: 0.5 }, flat(100, wall), 1);
+  const seen = fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(100, wall), 6);
+  check(seen.has("bump") && f.z >= -31, "it cannot fly through something solid");
+  fly(f, UP, flat(100, wall), 8);
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(100, wall), 4);
+  check(f.z < -60, "it flies over it once high enough");
+}
+
+{
+  // a roof 20 m up under a hovering helicopter: sinking stops on it, not inside it
+  const roof = (x, y) => Math.abs(x) < 50 && y < 120;
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  f.landed = false;
+  f.y = 140;
+  const seen = fly(f, { fwd: 0, turn: 0, lift: -1 }, flat(100, roof), 8);
+  check(seen.has("bump") && f.y >= 119 && !seen.has("crash"), `sinking onto a roof stops on top (${f.y.toFixed(1)} m)`);
+  const inside = m.newFlight(0, 110, 0, 0);
+  inside.rpm = 1;
+  inside.landed = false;
+  fly(inside, UP, flat(100, roof), 6);
+  check(inside.y > 120, "one set down inside the roof can still climb out of it");
+}
+
+{
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  fly(f, UP, flat(), 120);
+  check(f.y - 100 <= m.CEILING + 1, `it stops climbing at the ceiling (${Math.round(f.y - 100)} m)`);
+  const g = m.newFlight(1990, 100, 0, -Math.PI / 2);
+  g.rpm = 1;
+  fly(g, { fwd: 1, turn: 0, lift: 0.4 }, flat(), 5);
+  check(g.x === 2000 && g.vx === 0, "it stops at the world's edge");
+}
+
+// the wire code: tagged, round-trips, never an XC code, so today's server passes it through unchanged
+{
+  const w = { pitch: 0, roll: 0, rpm: 0 };
+  const v = m.heliToWire(-0.2, 0.15, 1);
+  check((v & m.HELI_TAG_MASK) === m.HELI_TAG && v <= 0xffffff && !(v & (1 << 23)), "the code is a 24-bit HELI_TAG without the XC bit");
+  check(m.heliFromWire(v, w) && Math.abs(w.pitch + 0.2) < 0.03 && Math.abs(w.roll - 0.15) < 0.03 && w.rpm === 1, "pitch, roll and rotor speed round-trip");
+  check(
+    m.heliFromWire(m.heliToWire(-5, 5, 0.5), w) && w.pitch < 0 && w.roll > 0 && Math.abs(w.rpm - 4 / 7) < 1e-9,
+    "out-of-range tilt clamps instead of wrapping",
+  );
+  const others = [0, 0x100000, 0x400000, 0x500000, 0x600000, 0x700000, m.joinToWire(3, 40), m.TOW_TAG | (12 << 8), 1 << 23];
+  check(
+    others.every((o) => !m.heliFromWire(o, w)),
+    "other features' codes are not a helicopter",
+  );
+  // what today's clients make of it: no reindeer, sled, tow, bus, climb or XC code, so they draw a player
+  check(
+    !m.mountFromWire(v) &&
+      !m.sledFromWire(v) &&
+      m.towFromWire(v) === -1 &&
+      m.towerOf(v) === -1 &&
+      !m.joinFromWire(v) &&
+      !m.climbFromWire(v) &&
+      !m.xcFromWire(v),
+    "the existing decoders all ignore the helicopter code",
+  );
+  const walk = m.MODES.indexOf("walk");
+  const st = m.validState([100, 5000, 100, 0, walk, 0, 0, 0, 0, 0, v, ""]);
+  check(st && st[10] === v, "the server's validation passes the code through in mode walk");
+}
+
+console.log(failures ? "SOME FAILED" : "ALL OK");
+process.exit(failures ? 1 : 0);

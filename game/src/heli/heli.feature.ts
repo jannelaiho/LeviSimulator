@@ -23,6 +23,14 @@ import { findSite, PAD_R, type Site } from "./site";
 export interface Heli {
   /** the village helipad, once found (null when the world has no room for it) */
   pad: { x: number; z: number } | null;
+  /** where the helicopter stands on the pad, skids on its deck */
+  padPose: Pose | null;
+  /** takes the pad's helicopter away while a player flies it themselves (true), and puts it back on the pad (false) */
+  lend(out: boolean): void;
+  /** the film is playing */
+  readonly riding: boolean;
+  /** a counter row that lets the player fly it themselves (fly.feature.ts); start() is false when refused */
+  selfFly: { label: string; price: number; start(s: SimState): boolean } | null;
 }
 
 declare module "../features/context" {
@@ -82,7 +90,7 @@ export default defineFeature("heli", {
     const f = ctx.world.features;
     const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(f.lifts));
     const place = ctx.world.placement;
-    const handle: Heli = { pad: null };
+    const handle: Heli = { pad: null, padPose: null, lend: () => {}, riding: false, selfFly: null };
     if (!top0 || !place) return handle;
     const top = top0;
 
@@ -98,7 +106,6 @@ export default defineFeature("heli", {
         !world.collide({ x, y: ground(x, z), z }, r),
     });
     if (!site) return handle;
-    handle.pad = { x: site.x, z: site.z };
 
     const group = new THREE.Group();
     const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, 1.2, 28), [
@@ -123,6 +130,18 @@ export default defineFeature("heli", {
     };
     put(padPose);
     group.add(heli.group);
+    let lent = false;
+    handle.pad = { x: site.x, z: site.z };
+    handle.padPose = padPose;
+    handle.lend = (out) => {
+      lent = out;
+      heli.group.visible = !out;
+      if (out || run) return;
+      put(padPose);
+      atHome = true;
+      rpm = 0;
+    };
+    Object.defineProperty(handle, "riding", { get: () => !!run });
     ctx.world.root.add(group);
     ctx.onDispose(() => {
       group.removeFromParent();
@@ -153,6 +172,8 @@ export default defineFeature("heli", {
     /** Takes the village fare, puts the player at the top and starts the film from the pad or in from the south. */
     function fly(s: SimState, origin: "pad" | "airport"): boolean {
       if (run) return false;
+      // the airport counter has taken its fare already, so the helicopter comes from elsewhere then
+      if (lent) heli.group.visible = true;
       // the airport counter has taken its fare already
       if (origin === "pad") {
         if (s.stats.money < FARE.pad) return false;
@@ -247,7 +268,7 @@ export default defineFeature("heli", {
         heli.spin(dt, rpm);
       }
       // a landed helicopter flies home to its pad once nobody is looking
-      if (!atHome && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
+      if (!atHome && !lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
         put(padPose);
         atHome = true;
       }
@@ -255,7 +276,12 @@ export default defineFeature("heli", {
 
     ctx.onPromptOverride(() => (run ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : null));
 
-    const rows = (): MenuEntry[] => [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
+    const rows = (): MenuEntry[] => {
+      const own = handle.selfFly;
+      const list: MenuEntry[] = [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
+      if (own) list.push({ kind: "action", id: `${ROW}fly`, label: own.label, price: own.price });
+      return list;
+    };
     ctx.onDispose(
       addCounterExtra({
         rows: () => [],
@@ -263,7 +289,9 @@ export default defineFeature("heli", {
           if (!e.id.startsWith(ROW)) return false;
           const s = ctx.state();
           if (!nearPad(s, 6) || run) return true;
-          if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
+          if (lent) return true;
+          if (e.id === `${ROW}fly`) handle.selfFly?.start(s);
+          else if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
           else fly(s, "pad");
           return true;
         },
@@ -273,14 +301,16 @@ export default defineFeature("heli", {
       registerAction({
         id: "heli:pad",
         priority: PRIORITY.door,
-        label: (s) => (!run && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
+        // while it is out on a rented flight the pad has nothing to offer
+        label: (s) => (!run && !lent && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
         run: () =>
           ctx.ui.openCounter(
             "Levi Helipad",
             "scenic flights",
             "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
             rows,
-            () => nearPad(ctx.state(), 6),
+            // renting it closes the counter: the player is in the pilot's seat
+            () => nearPad(ctx.state(), 6) && !lent,
           ),
       }),
     );

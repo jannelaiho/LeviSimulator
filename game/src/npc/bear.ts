@@ -25,12 +25,19 @@ import { forestRegistry } from "../world/trees";
 import { animalMove, navBusy, navFace, type NavMem } from "./animalNav";
 import { audio } from "../audio";
 import { wx } from "../weather/state";
+import { FEED_AT, FEED_NOTICE } from "../bait/rules";
 
 export const BEAR_INTERVAL_MIN: [number, number] = [5, 9];
 export const BEAR_NIGHT_RATE = 0.5;
 export const BEAR_VILLAGE = { x: -1450, z: -1800, r: 450 };
 const NOTICE = 40;
 export const BEAR_BLIPS: { x: number; z: number }[] = [];
+/** a hung bait (src/bait): a bear that wanders walks to it, eats for `left` seconds and then leaves */
+export interface BearBait {
+  x: number;
+  z: number;
+  left: number;
+}
 const CHASE_SPEED = 9;
 /** weapon damage that kills a bear: ~2-3 rifle hits (GUNS rifle dmg 6, less at range), 4-5 pistol rounds */
 export const BEAR_KILL = 13;
@@ -302,6 +309,7 @@ export class Bears {
   onEvent: ((e: BearEvent, b: Bear) => void) | null = null;
   wildT = 0;
   nextT: number;
+  bait: BearBait | null = null;
   private noises: { x: number; z: number; r: number }[] = [];
   private panicT = 0;
   lastSense: BearSense | null = null;
@@ -722,9 +730,29 @@ export class Bears {
         break;
       }
       case "wander": {
+        const bt = this.bait;
+        if (bt) {
+          b.tx = bt.x;
+          b.tz = bt.z;
+        }
+        const feeding = !!bt && Math.hypot(bt.x - b.x, bt.z - b.z) < FEED_AT;
+        if (feeding && bt) {
+          bt.left -= dt;
+          face = Math.atan2(-(bt.x - b.x), -(bt.z - b.z));
+          hp = 0.75 + Math.sin(b.life * 2.1) * 0.12;
+          if (bt.left <= 0) {
+            this.bait = null;
+            this.setState(b, "leave");
+          } else if (d < FEED_NOTICE && reachable && !inside) {
+            this.setState(b, "alert");
+            audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
+            this.onEvent?.("notice", b);
+          }
+          break;
+        }
         const tdx = b.tx - b.x,
           tdz = b.tz - b.z;
-        if (Math.hypot(tdx, tdz) < 4) {
+        if (!bt && Math.hypot(tdx, tdz) < 4) {
           const a = b.yaw + r.range(-1.2, 1.2);
           b.tx = b.x - Math.sin(a) * 40;
           b.tz = b.z - Math.cos(a) * 40;

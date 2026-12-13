@@ -134,6 +134,13 @@ case "$mode" in
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push
+    # to a pull request's branch has silently not arrived before.
+    local_branch=$(git branch --show-current 2>/dev/null || true)
+    pr_branch=$(gh api "repos/$repo/pulls/$pr" --jq .head.ref)
+    if [ "$local_branch" = "$pr_branch" ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$head_sha" ]; then
+      printf 'review-pr: warning: local HEAD is not the pull request head %s; the review is posted on that head. Push with tools/open-pr.sh if the local commits are meant to be reviewed.\n' "$head_sha" >&2
+    fi
     # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
     if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
       jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"

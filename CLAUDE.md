@@ -76,8 +76,9 @@ coordinates, ground height, controls, debug handles, how features register) and
    repository: if `git config user.email` is not the person's noreply address, run the script yourself first). Details:
    [docs/agent-workflow.md](docs/agent-workflow.md).
 5. **The pull request carries its issue and evidence.** Open it as a draft, and push to it or change its title or body
-   only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs. Once the review has no blocking
-   findings and T1 has passed on the final head (test:pr posts its record on the pull request), run
+   only with `tools/open-pr.sh`, which keeps the `Closes #N` line the merge needs (a plain `git push` to the
+   branch is not enough: use the tool again to update it). Once a review with no blocking findings is **posted on the
+   pull request** with `tools/review-pr.sh post` and T1 has passed on the final head (test:pr posts its record on the pull request), run
    `tools/ship-pr.sh N --confirm`: it marks it ready, adds the `ready to merge` label and waits for the workflow, which
    squash-merges it as one commit titled with the pull request title plus ` (#N)`, so the title must be a
    `type: summary` subject. Merge only that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or
@@ -85,7 +86,10 @@ coordinates, ground height, controls, debug handles, how features register) and
    `.github/workflows/` is merged by the owner in a daily batch.
 6. **Code is reviewed by someone who did not write it**, with the `review` skill, before it is merged. An authoring
    agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review the
-   fix. Documentation-only and agent-rules pull requests are exempt. An open pull request always has active work or a
+   fix. A review counts only once it is posted on the pull request with `tools/review-pr.sh post` (it must carry the
+   lines `Verdict: no blocking findings` and `Independent agent review: …`); `ship-pr.sh` refuses without it. The
+   reviewer writes the review but does not post it: the author posts it. Documentation-only and agent-rules pull
+   requests are exempt. An open pull request always has active work or a
    named blocker written in it, so before ending a session list the open pull requests and act on any that has none.
    Details: [docs/agent-pull-requests.md](docs/agent-pull-requests.md).
 7. **Branches do not linger.** Delete an upstream branch and its worktree as soon as it is merged. A branch with no

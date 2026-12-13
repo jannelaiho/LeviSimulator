@@ -134,6 +134,10 @@ code, never a bare `path:line`:
 
 ### How to post it
 
+A reviewer subagent returns the review text to the author; the author (who has the GitHub access) writes it to a
+file and posts it, because `tools/ship-pr.sh` refuses until it is on the pull request. The subagent may post it
+itself only when its brief says so.
+
 Write the review to a file with a quoted heredoc (`<<'EOF'`), so backticks in it are never run by the shell, and
 post it with the tool. A summary with no findings on lines can be plain Markdown; the tool posts it on the
 current head:

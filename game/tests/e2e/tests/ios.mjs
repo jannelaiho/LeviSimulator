@@ -1,3 +1,11 @@
+// e2e: ios full
+// covers: game/src/ui/device.ts
+// covers: game/src/render/quality.ts
+// covers: game/src/render/budget.ts
+// covers: game/src/render/index.ts
+// covers: game/src/render/atmosphere.ts
+// covers: game/src/render/next/
+// covers: game/src/world/sky.ts
 // iOS smoke test: WebKit with an iPhone 13 landscape profile: the game boots, a character can be made, the intro skips,
 // the game runs for a few seconds on the phone render budget without errors / a page crash.
 import { webkit, devices } from "playwright";

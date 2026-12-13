@@ -3,33 +3,30 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scanJobs } from "./jobs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const loadMap = () => JSON.parse(fs.readFileSync(path.join(HERE, "covers.json"), "utf8"));
+// covers.json holds what is shared by all tests; each test's own facts come from the header of its script (jobs.mjs).
+export const loadMap = (jobs = scanJobs()) => {
+  const map = JSON.parse(fs.readFileSync(path.join(HERE, "covers.json"), "utf8"));
+  map.tests = {};
+  map.flags = {};
+  const shared = Object.fromEntries(map.shared.map((p) => [p, []]));
+  for (const j of jobs.filter((j) => j.name)) {
+    map.tests[j.name] = { script: j.script, covers: j.covers };
+    for (const f of j.flags) (map.flags[f] ??= []).push(j.name);
+    for (const p of j.shared) (shared[p] ??= []).push(j.name);
+  }
+  map.shared = shared;
+  return map;
+};
 
 export const matches = (entry, file) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry);
 
-export const RUN_SH = "game/tests/e2e/run.sh";
-const JOB = /^([a-z0-9-]+)\s+(?:low|full)\s+\S+\.mjs\s*$/;
-
-export function runShChange(diff) {
-  const added = [];
-  let other = false;
-  for (const l of diff.split("\n")) {
-    if (!/^[+-]/.test(l) || /^(\+\+\+|---) /.test(l)) continue;
-    if (/^\s*#/.test(l.slice(1))) continue;
-    const job = JOB.exec(l.slice(1));
-    if (!job) other = true;
-    else if (l[0] === "+") added.push(job[1]);
-  }
-  return { added, other };
-}
-
-// A test is "named" when something asked for it outright: a shared file's list, a flag, a job added to run.sh or its
-// own script or helper changing. A test only matched by a file under `covers` is "ranked", and the map's `cap` limits
+// A test is "named" when something asked for it outright: a shared file's list, a flag, its own script or helper changing. A test only matched by a file under `covers` is "ranked", and the map's `cap` limits
 // how many of those run. Each changed file shares one point among the tests it maps to, so a hub file that maps to
 // ten tests lifts each little, and a file only one test covers lifts that test a lot.
-export function affected(files, map, { flags = [], scripts = {}, runSh = null, smoke = true, cap = map.cap ?? null } = {}) {
+export function affected(files, map, { flags = [], scripts = {}, smoke = true, cap = map.cap ?? null } = {}) {
   const full = [];
   const tests = new Map();
   const named = new Set();
@@ -52,11 +49,6 @@ export function affected(files, map, { flags = [], scripts = {}, runSh = null, s
     }
     // the two-browser feed and social tests are smoke only for network, feed and server code
     if (smoke && map.netSmoke.covers.some((e) => matches(e, f))) for (const n of map.netSmoke.tests) add(n, `${f} (net smoke)`);
-    if (f === RUN_SH) {
-      if (!runSh || runSh.other) full.push(f);
-      else for (const name of runSh.added) add(name, `${f} (job added)`);
-      continue;
-    }
     const shared = Object.keys(map.shared).find((e) => matches(e, f));
     if (shared) {
       if (smoke) for (const s of map.smoke) add(s, `${f} (shared: smoke)`);
@@ -155,8 +147,7 @@ function main() {
     const p = path.join(HERE, "tests", t.script);
     if (fs.existsSync(p)) scripts[name] = fs.readFileSync(p, "utf8");
   }
-  const runSh = runShChange(git(["diff", "-U0", "--no-renames", from, "--", RUN_SH]));
-  const r = affected(files, map, { flags, scripts, runSh, smoke, ...(capped ? {} : { cap: null }) });
+  const r = affected(files, map, { flags, scripts, smoke, ...(capped ? {} : { cap: null }) });
   console.log(`${files.length} files changed since ${base}`);
   for (const fl of flags) if (!map.flags[fl]?.length) console.log(`flag ${fl}: no e2e test covers it`);
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);

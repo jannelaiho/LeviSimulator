@@ -1,3 +1,6 @@
+// e2e: reconnect low
+// covers: game/src/net/resume.ts
+// covers: game/src/net/client.ts
 // Multiplayer reconnect: a dropped connection resumes the same player with nobody seeing them leave; a closed
 // page leaves at once; a player who never comes back leaves when the room's grace runs out.
 import { chromium } from "playwright";

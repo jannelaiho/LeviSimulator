@@ -1,3 +1,8 @@
+// e2e: race low
+// covers: game/src/race/
+// covers: game/src/ghost/model.ts
+// covers: game/src/ghost/ghost.feature.ts
+// shared: game/worker/room.ts
 // Live races between players (src/race): one player hosts at the top of a piste, the other joins there, the host starts
 // the 3-2-1, both ski down, and both see the same standings. The ghost readout stays away during the race. Then the same
 // two race snowmobiles along a snowmobile track, led by the checkpoint arrow.

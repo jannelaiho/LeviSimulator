@@ -191,7 +191,7 @@ Plain Node scripts (`*-unit.mjs`) that import the simulation and pure functions.
 
 - Playwright scripts start a frozen production build against `wrangler dev`, one browser per script, two or three game clients in one browser for multiplayer tests, WebKit with an iPhone profile for an iOS smoke test.
 - They drive the game through the `window.__levi` debug handles: teleport, push commands, read state. They do not click pixels.
-- **Pick tests by changed files.** A `covers.json` maps each test to the files it covers. `npm run test:affected` prints the tests to run. Shared files get the smoke set plus a few fixed tests; harness or world-data changes answer FULL. A unit test fails when a mapped path is gone, so the map cannot rot.
+- **Pick tests by changed files.** Each test script lists the files it covers in a `// covers:` header line (and `covers.json` holds the shared rules). `npm run test:affected` prints the tests to run. Shared files get the smoke set plus a few fixed tests; harness or world-data changes answer FULL. A unit test fails when a mapped path is gone, so the map cannot rot.
 - **Software WebGL is slow; draw less.** Cloud containers have no GPU, so Chromium renders on the CPU. Logic tests draw only the frames they screenshot. This cut the smoke set in a 4-core container from 44 minutes to about 6, and a whole pull request check to about 10 minutes.
 - **One heavy browser run per machine.** Two suites at once ran a container out of memory. A machine-wide lock makes a second run wait.
 

@@ -1,3 +1,15 @@
+// e2e: flow low
+// covers: game/src/intro/
+// covers: game/src/profiles/
+// covers: game/src/npc/pedestrians.ts
+// covers: game/src/npc/index.ts
+// covers: game/src/world/streets.ts
+// covers: game/src/world/streetWear.ts
+// covers: game/src/world/roads.ts
+// covers: game/src/world/roadDeck.ts
+// shared: game/src/main.ts
+// shared: game/src/boot/
+// shared: game/src/ui/screens.ts
 // New-player flow: title → character → the intro cinematic plays (watched for
 import { chromium } from "playwright";
 import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors } from "../lib.mjs";

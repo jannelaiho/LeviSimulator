@@ -38,14 +38,14 @@ set: `sanity`, `ios`, `touch`, plus `social` and `reconnect` for network changes
 - **Full suite (T3):** only when the owner asks for it; never routinely, not daily and not with the first
   release of the day. When it prints `FULL` (the harness, the sim step or the world pipeline changed), run the
   tests whose files changed plus the smoke set, and say in the pull request that the full suite was not run.
-  Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in
-  `run.sh` gets that job, and turning on a flag gets that feature's tests.
+  Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new test script
+  gets that job, and turning on a flag gets that feature's tests.
 - **After a rebase:** do not run e2e again when the patch is unchanged. A code-changing conflict resolution
   invalidates T1.
 - **Reviewers** do not run e2e tests.
 
-If it lists a file as "not in covers.json", add the file to the entry of the test that covers it in
-`tests/e2e/covers.json` (or leave it with the smoke set when no test covers it) and say so in the report.
+If it lists a file as "not in covers.json", add a `// covers: <path>` line to the header of the test script
+that covers it (or leave it with the smoke set when no test covers it) and say so in the report.
 
 A test whose feature flag is off prints `SKIP` and is counted as skipped, not passed; that is not coverage. Say so in the report. To
 cover a held-back feature, build with its flag switched on: `VITE_FLAGS=<name> npm run build` (names and

@@ -24,7 +24,7 @@ minutes on one issue.
    [docs/agent-code-notes.md](../../../docs/agent-code-notes.md) for how features register. Note the
    `*.feature.ts` file to add or change, and whether it needs a flag in `game/src/flags.ts`.
 3. Find the tests: the unit test to add or extend (`game/tests/*-unit.mjs`), and what
-   `game/tests/e2e/covers.json` maps the likely files to.
+   the `// covers:` header lines of the E2E scripts (`game/tests/e2e/tests/`) map the likely files to.
 4. Decide what you can. Pick the option a careful contributor would pick, following CLAUDE.md and the house
    rules (minimal HUD, touch route, low-graphics cost, parody names). Leave as an open question only what
    changes the goal or cannot be undone, and give your recommended answer with it.

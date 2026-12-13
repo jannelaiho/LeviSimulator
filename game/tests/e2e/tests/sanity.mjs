@@ -1,3 +1,17 @@
+// e2e: sanity low
+// covers: game/src/ui/hud.ts
+// covers: game/src/sim/physics.ts
+// covers: game/src/sim/skiHire.ts
+// covers: game/src/sim/board.ts
+// covers: game/src/player/skiHire.ts
+// covers: game/src/player/skiHire.feature.ts
+// covers: game/src/drive/
+// covers: game/src/sim/carPhysics.ts
+// covers: game/src/world/roads.ts
+// covers: game/src/world/roadDeck.ts
+// covers: tools/run-e2e.sh
+// covers: tools/e2e-runner-lock.sh
+// covers: tools/ensure-game-deps.sh
 // Sanity round: minimal HUD (clock is time only, the money plate always shows and rings on a change), skis are inventory,
 import { chromium } from "playwright";
 import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";

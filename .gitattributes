@@ -1,0 +1,2 @@
+# Append-only lists: two branches that each add a line merge by keeping both (local merges and rebases).
+game/tests/e2e/known-failures.txt merge=union

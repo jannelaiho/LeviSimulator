@@ -1,3 +1,18 @@
+// e2e: sit low
+// covers: game/src/player/sit.ts
+// covers: game/src/player/sit.feature.ts
+// covers: game/src/player/avatar.ts
+// covers: game/src/sim/sit.ts
+// covers: game/src/npc/sitters.ts
+// covers: game/src/npc/look.ts
+// covers: game/src/npc/sitSchedule.ts
+// covers: game/src/player/npcSitSync.ts
+// covers: game/src/player/npcSitSync.feature.ts
+// covers: game/src/world/seats.ts
+// covers: game/src/world/tuikku.ts
+// covers: game/src/minigames/molkky.ts
+// covers: game/src/player/actions.ts
+// covers: game/src/world/openYards/
 // Sitting and the newly solid props. A walks into the mölkky sign post (stopped, and its "E to play"
 // NPC sitters share the slots: an NPC's slot is never offered, the free half next to it is ("Sit down" beats
 import { chromium } from "playwright";

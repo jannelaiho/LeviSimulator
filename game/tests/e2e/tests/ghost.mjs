@@ -1,3 +1,5 @@
+// e2e: ghost low
+// covers: game/src/ghost/
 // Ghost races (src/ghost): skiing a long downhill piste top to bottom saves the run, the next run is raced against a
 // ghost of it with the gap shown, and only a faster run replaces it.
 import { chromium } from "playwright";

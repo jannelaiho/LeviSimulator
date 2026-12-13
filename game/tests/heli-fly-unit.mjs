@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -137,6 +137,21 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const walk = m.MODES.indexOf("walk");
   const st = m.validState([100, 5000, 100, 0, walk, 0, 0, 0, 0, 0, v, ""]);
   check(st && st[10] === v, "the server's validation passes the code through in mode walk");
+}
+
+{
+  const L = () => ({});
+  const idle = m.rotorLevels(0, 0, 0, L());
+  const hover = m.rotorLevels(1, 0, 0, L());
+  const fast = m.rotorLevels(1, 55, 0, L());
+  const climbing = m.rotorLevels(1, 0, 7, L());
+  check(idle.thump === 0 && idle.hiss === 0 && idle.whine === 0, "a stopped rotor is silent");
+  check(hover.chopHz > m.rotorLevels(0.3, 0, 0, L()).chopHz, "the chop quickens with rotor speed");
+  check(hover.thump > m.rotorLevels(0.5, 0, 0, L()).thump, "the thump grows with rotor speed");
+  check(fast.hiss > hover.hiss && fast.chopDepth < hover.chopDepth, "speed adds air rush and thins the chop");
+  check(climbing.whineHz > hover.whineHz && climbing.thump > hover.thump, "climbing strains the turbine up");
+  const wild = m.rotorLevels(9, -50, 99, L());
+  check(Object.values(wild).every((v) => Number.isFinite(v)) && wild.thump <= 1.5, "out-of-range input stays finite and bounded");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

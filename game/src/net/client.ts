@@ -9,6 +9,7 @@ import { HELLO_WATCH, validCamId } from "./protocol";
 import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS } from "./protocol";
 import { NPC_SHARE_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
+import { statsOptOut } from "../telemetry/optout";
 import { CLOSE_RECONNECTING } from "./resume";
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
@@ -74,7 +75,7 @@ function tabToken(fresh = false): string {
 }
 let SESSION = tabToken();
 
-function helloInfo(): [number, number, number, string] {
+function helloInfo(): [number, number, number, string] | [number, number, number, string, 1] {
   let gfx = -1;
   try {
     const set = localStorage.getItem("levisim.gfx"),
@@ -83,7 +84,7 @@ function helloInfo(): [number, number, number, string] {
     gfx = t === "low" ? 0 : t === "medium" ? 1 : t === "high" ? 2 : -1;
   } catch {}
   const build = /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";
-  return [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build];
+  return statsOptOut() ? [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build, 1] : [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build];
 }
 
 function serverUrl(room: string): string {

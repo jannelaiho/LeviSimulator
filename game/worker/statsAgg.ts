@@ -178,3 +178,8 @@ export function hllCount(regs: number[]): number {
   const e = ((0.7213 / (1 + 1.079 / HLL_M)) * HLL_M * HLL_M) / sum;
   return Math.round(e <= 2.5 * HLL_M && zeros > 0 ? HLL_M * Math.log(HLL_M / zeros) : e);
 }
+
+/** a hello whose info carries the trailing opt-out flag (src/telemetry/optout.ts) is left out of every counter */
+export function helloOptOut(v: unknown): boolean {
+  return Array.isArray(v) && v[4] === 1;
+}

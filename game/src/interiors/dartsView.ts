@@ -70,25 +70,37 @@ export class FriendDarts {
     this.by.clear();
   }
 
-  frame(dt: number, s: SimState): void {
+  private dt = 0;
+  private present: (id: number) => boolean = () => true;
+  private step = (list: Shown[], id: number): void => {
+    // a thrower who left the room cannot take the darts down, so they go with them
+    if (!this.present(id)) {
+      this.clear(id);
+      return;
+    }
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i];
+      d.age += this.dt;
+      if (d.age > DART_STAY_S) {
+        d.g.removeFromParent();
+        list.splice(i, 1);
+        continue;
+      }
+      if (d.t >= FLIGHT) continue;
+      d.t = Math.min(FLIGHT, d.t + this.dt);
+      const u = d.t / FLIGHT;
+      d.g.position.lerpVectors(d.from, d.to, u);
+      d.g.position.y += Math.sin(u * Math.PI) * 0.06;
+    }
+    if (!list.length) this.by.delete(id);
+  };
+
+  /** present: whether that thrower still stands in this room */
+  frame(dt: number, s: SimState, present: (id: number) => boolean): void {
     if (!this.by.size) return;
     if (s.interior?.id !== this.room) return this.clearAll();
-    for (const [id, list] of this.by) {
-      for (let i = list.length - 1; i >= 0; i--) {
-        const d = list[i];
-        d.age += dt;
-        if (d.age > DART_STAY_S) {
-          d.g.removeFromParent();
-          list.splice(i, 1);
-          continue;
-        }
-        if (d.t >= FLIGHT) continue;
-        d.t = Math.min(FLIGHT, d.t + dt);
-        const u = d.t / FLIGHT;
-        d.g.position.lerpVectors(d.from, d.to, u);
-        d.g.position.y += Math.sin(u * Math.PI) * 0.06;
-      }
-      if (!list.length) this.by.delete(id);
-    }
+    this.dt = dt;
+    this.present = present;
+    this.by.forEach(this.step);
   }
 }

@@ -50,7 +50,7 @@ export default defineFeature(
       };
       events.karaoke.onSung = (r) => send("done", [GAME_KARAOKE, Math.max(0, Math.min(1000, r.score)), 0]);
 
-      ctx.onFrame("afterVehicles", (f) => darts.frame(f.dt, ctx.state()));
+      ctx.onFrame("afterVehicles", (f) => darts.frame(f.dt, ctx.state(), sameRoom));
       ctx.onDispose(() => {
         interiors.bar.share = null;
         events.karaoke.onSung = null;

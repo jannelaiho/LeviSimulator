@@ -5,63 +5,12 @@
  * The contact height on the target gives the zone (head / body / leg).
  */
 import * as THREE from "three";
-import type { Pose } from "../npc/rig";
+import { NEUTRAL_POSE, type Pose } from "../npc/rig";
 import { MOVES, type Limb, type MoveId, type Zone } from "./moves";
 import { movePose } from "./poses";
 
 const HIP_H = 0.92;
-const NEUTRAL: Pose = {
-  rootPitch: 0,
-  rootRoll: 0,
-  rootY: 0,
-  rootYaw: 0,
-  rootX: 0,
-  rootZ: 0,
-  crouch: 0,
-  pelvisYaw: 0,
-  torsoPitch: 0,
-  torsoRoll: 0,
-  torsoYaw: 0,
-  headPitch: 0,
-  headYaw: 0,
-  hipL: 0,
-  hipR: 0,
-  legOutL: 0.03,
-  legOutR: 0.03,
-  kneeL: 0.05,
-  kneeR: 0.05,
-  footPitch: 0,
-  footL: 0,
-  footR: 0,
-  shL: 0,
-  shR: 0,
-  armOutL: 0.12,
-  armOutR: 0.12,
-  elbowL: 0.15,
-  elbowR: 0.15,
-  twistL: 0,
-  twistR: 0,
-  poleL: -1.2,
-  poleR: -1.2,
-  skiYawL: 0,
-  skiYawR: 0,
-  skis: 0,
-  poles: false,
-  board: false,
-  boardCarry: false,
-  sled: false,
-  cup: false,
-  badge: false,
-  akja: false,
-  shovel: false,
-  phone: false,
-  flag: false,
-  counter: false,
-  expr: 0,
-  xc: false,
-  xcSkiL: 0,
-  xcSkiR: 0,
-};
+const NEUTRAL = NEUTRAL_POSE;
 const resetPose = (p: Pose): Pose => Object.assign(p, NEUTRAL);
 const THIGH = 0.42,
   SHIN = 0.42,

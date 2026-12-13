@@ -46,6 +46,17 @@ git -C "$tmp/repo" rebase -q --force-rebase "@{-1}"
 TEST_NAME= sh "$tmp/repo/tools/set-git-identity.sh" --force >/dev/null
 [[ $(git -C "$tmp/repo" config user.name) == person ]] || { echo 'FAIL an account with no name did not fall back to its login' >&2; exit 1; }
 
+# An identity that is not an agent's is somebody's own and is kept, even in a cloud session; --force replaces it.
+git -C "$tmp/repo" config user.name 'Own Name'
+git -C "$tmp/repo" config user.email own@example.com
+CLAUDE_CODE_REMOTE=true sh "$tmp/repo/tools/set-git-identity.sh" >/dev/null
+[[ $(identity) == 'Own Name <own@example.com>' ]] || { echo "FAIL an existing identity was overwritten: $(identity)" >&2; exit 1; }
+FAIL_GH=true CLAUDE_CODE_REMOTE=true sh "$tmp/repo/tools/set-git-identity.sh" >/dev/null
+sh "$tmp/repo/tools/set-git-identity.sh" --force >/dev/null
+[[ $(git -C "$tmp/repo" config user.name) == 'Pat Person' ]] || { echo 'FAIL --force did not replace the identity' >&2; exit 1; }
+
+git -C "$tmp/repo" config user.name Claude
+git -C "$tmp/repo" config user.email noreply@anthropic.com
 if FAIL_GH=true CLAUDE_CODE_REMOTE=true sh "$tmp/repo/tools/set-git-identity.sh" >"$tmp/out"; then
   echo 'FAIL a GitHub lookup error was ignored' >&2
   exit 1

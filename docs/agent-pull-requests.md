@@ -35,8 +35,7 @@ to one decision a day and keep code moving:
 
 ## The commands, in one block
 
-`REPO` is the canonical repository: `REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)` (in a fork,
-`--repo` is the upstream, so use `gh repo view --json parent`).
+`REPO` is the canonical repository: `REPO=$(tools/role.sh --print-repo)` (the upstream when the checkout is a fork).
 
 ```
 tools/open-pr.sh --confirm --repo "$REPO" --issue N --title 'type: summary' --body-file PATH --draft

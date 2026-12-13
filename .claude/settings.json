@@ -12,6 +12,11 @@
             "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR/tools/set-git-identity.sh\" || true",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/tools/role.sh\" --hint || true",
+            "timeout": 30
           }
         ]
       }

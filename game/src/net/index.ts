@@ -23,7 +23,7 @@ import { NetClient, type NetStatus } from "./client";
 import { RESUME_GRACE_MS } from "./resume";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
-import { FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
+import { EMOTE_EXT_BIT, FX_EMOTE_EXT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
 
 /** a weapon index for an "x" message: the wire-safe look-alike, plus the found weapon's own index after it */
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
@@ -816,6 +816,7 @@ export class Net {
     flags |= this.weaponBits?.() ?? 0;
     flags |= this.lampBits?.() ?? 0;
     if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT);
+    if (!(this.serverFx & FX_EMOTE_EXT)) flags &= ~EMOTE_EXT_BIT;
     // on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
     if (p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
       vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);

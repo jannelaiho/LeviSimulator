@@ -114,6 +114,7 @@ import {
   type WireLook,
   type WireState,
   LOOK_MIN_MS,
+  EMOTE_EXT_BIT,
   EMOTE_MASK,
   EMOTE_SHIFT,
   PEE_EMOTE_WIRE,
@@ -445,7 +446,7 @@ export class Room extends DurableObject<Env> {
     c.a.s = s;
     c.a.rx = now;
     if (!s[11]) c.a.out = [s[0], s[2]];
-    if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
+    if (!(s[7] & EMOTE_EXT_BIT) && (s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
     this.scheduleFlush();

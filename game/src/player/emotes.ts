@@ -7,7 +7,7 @@
  * src/net/protocol.ts). Receivers see it start / stop with the sender's state; late joiners see a dance too.
  */
 import type { Pose } from "../npc/rig";
-import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
@@ -20,6 +20,9 @@ export interface EmoteDef {
   say?: string[];
   reply?: string[];
 }
+
+/** the first emote on the wire's second page (EMOTE_EXT_BIT): both palms up, weighing, "6 7" */
+export const SIX_SEVEN_EMOTE = 16;
 
 export const EMOTES: EmoteDef[] = [
   {
@@ -51,6 +54,7 @@ export const EMOTES: EmoteDef[] = [
     reply: ["Kippis!", "Kippis!", "Hölökyn kölökyn!"],
   },
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
+  { id: SIX_SEVEN_EMOTE, name: "Six Seven", icon: "⚖️", dur: 3.6, say: ["6 7", "6… 7!", "SIX SEVEN"], reply: ["…6 7?", "Mitä? Six seven?"] },
 ];
 /** wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
 export const PEE_EMOTE = 9;
@@ -176,10 +180,16 @@ export function peeDancePose(p: Pose, at: number): number {
   p.expr = 1;
   return 16;
 }
-export const emoteDef = (id: number): EmoteDef | null => EMOTES[id - 1] ?? null;
+export function emoteDef(id: number): EmoteDef | null {
+  // ids are the list position + 1, except the second page, which follows the first-page ids on the wheel
+  const d = EMOTES[id - 1];
+  if (d?.id === id) return d;
+  for (let i = 0; i < EMOTES.length; i++) if (EMOTES[i].id === id) return EMOTES[i];
+  return null;
+}
 
-export const emoteToBits = (id: number): number => (id & 15) << EMOTE_SHIFT;
-export const emoteFromBits = (flags: number): number => (flags & EMOTE_MASK) >>> EMOTE_SHIFT;
+export const emoteToBits = (id: number): number => (id > 15 ? EMOTE_EXT_BIT | (((id - 16) & 15) << EMOTE_SHIFT) : (id & 15) << EMOTE_SHIFT);
+export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -338,6 +348,23 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       p.elbowL = 1.7;
       p.twistL = 1.3;
       return 14;
+    }
+    case SIX_SEVEN_EMOTE: {
+      // palms up in front, one hand rising while the other drops, like weighing two things
+      const k = smooth(clamp(at * 4, 0, 1));
+      const w = Math.sin(at * 8.5) * k;
+      p.shL = 1.0 + 0.32 * w;
+      p.shR = 1.0 - 0.32 * w;
+      p.elbowL = p.elbowR = 1.15;
+      p.armOutL = p.armOutR = 0.3;
+      p.twistL = p.twistR = 1.35 * k;
+      p.torsoPitch = 0.04;
+      p.torsoRoll = 0.04 * w;
+      p.headPitch = 0.06;
+      p.headYaw = 0.12 * Math.sin(at * 4.25);
+      p.crouch = 0.02 + 0.015 * Math.abs(w);
+      p.expr = 2;
+      return 16;
     }
     case 8: {
       if (at < 0.45) {

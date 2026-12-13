@@ -127,7 +127,13 @@ export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): bo
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
 export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; GAME_EMOTE; old servers strip it: plain standing pose); 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
-export const FLAGS_MAX = 0x3fffffff;
+/**
+ * Emote ids above EMOTE_MAX (the four-bit field is full): flags bit 30 means "second page", the id is then 16 plus the
+ * field (src/player/emotes.ts emoteFromBits). Sent only to a server that announced FX_EMOTE_EXT; an older one clamps
+ * flags to 0x3fffffff, which would turn every bit on. An older client never reads the bit and shows no emote.
+ */
+export const EMOTE_EXT_BIT = 1 << 30;
+export const FLAGS_MAX = 0x7fffffff;
 
 /**
  * Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
@@ -157,7 +163,9 @@ export const FX_CROWD = 32;
 export const FX_GROUPCALL = 64;
 /** the server takes the bear kind in "l" (needs FX_NPCS); an older one clamps the kind to a take entry, so a client sends bears only after the server announced this bit */
 export const FX_BEARS = 128;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS;
+/** the server takes flags bit 30 (EMOTE_EXT_BIT); a client sends it only after the server announced this */
+export const FX_EMOTE_EXT = 256;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);

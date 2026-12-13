@@ -36,7 +36,7 @@ import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { titleOfLook } from "../titles/ladder";
-import { remoteEmote } from "../player/emotes";
+import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -1005,7 +1005,7 @@ export class RemotePlayer {
         fr.mounted != null ||
         (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
         (mode === "walk" && climbFromWire(s.vcol) != null) ||
-        (mode === "walk" && ((flags >>> 20) & 15) !== 0);
+        (mode === "walk" && emoteFromBits(flags) !== 0);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;

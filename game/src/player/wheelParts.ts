@@ -45,6 +45,7 @@ export const EXTRA_ICON = {
   palm: svg('<circle cx="12" cy="12" r="9"/><path d="M8.5 15.5h7M7 9l4 2M17 9l-4 2"/>'),
   shrug: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>'),
   toast: svg('<path d="M4 4h6l-1 9H5zM14 4h6l-1 9h-4zM7 13v6M17 13v6M5 19h4M15 19h4"/>'),
+  scales: svg('<path d="M12 4v16M7 20h10M4 7h16M4 7l-2 6a3 3 0 0 0 6 0zM20 7l-2 6a3 3 0 0 0 6 0z"/>'),
   worm: svg('<path d="M2 14c2.5-5 5-5 7.5 0s5 5 7.5 0 3-4 5-2"/>'),
   drop: svg('<path d="M12 3c3.5 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.5 6-11z"/>'),
   conga: svg(
@@ -68,6 +69,7 @@ const EMOTE_ICON = [
   EXTRA_ICON.shrug,
   EXTRA_ICON.toast,
   EXTRA_ICON.worm,
+  EXTRA_ICON.scales,
 ];
 const EMOTE_NAMES = new Map(EMOTES.map((d, i) => [d.name, i]));
 export const HELD_LABEL = /^(Headlamp off|Lower the binoculars|Zip up|Stop the conga|Leave the conga)$/;

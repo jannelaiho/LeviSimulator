@@ -15,10 +15,9 @@ import { localsHtml } from "./locals";
 import { advance, finaleOpen, giverLine, legendOf, standingOf, stepTag, titleOf } from "./state";
 
 export default defineFeature("legend", {
-  after: ["quests", "profiles"],
+  after: ["quests"],
   mount(ctx) {
     const quests = ctx.get("quests");
-    const profiles = ctx.get("profiles");
     addQuests(STEP_QUESTS);
     addQuests(FINALES);
     addQuests(FINALES_MORE);

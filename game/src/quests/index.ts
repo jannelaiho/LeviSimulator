@@ -903,7 +903,7 @@ export class QuestSystem {
     const from = s.player;
     const near = (id: GiverId): number => {
       const at = this.giverNow(id, s);
-      return Math.round(d2(at.x, at.z, from.x, from.z));
+      return Math.round(d2(at.x, at.z, from.x, from.z) / 10) * 10;
     };
     const active: ActiveRow[] = [];
     q.active.forEach((r, i) => {
@@ -928,7 +928,13 @@ export class QuestSystem {
       offers.push({ id: def.id, title: def.title, giver: GIVERS[def.giver].name, pitch: def.pitch, money: def.reward.money, dist: near(def.giver) });
     }
     offers.sort((a, b) => a.dist - b.dist);
-    return { active, offers, done: Object.keys(q.done).length, total: QUESTS.filter((d) => !d.coop).length, max: MAX_SOLO };
+    return {
+      active,
+      offers,
+      done: QUESTS.filter((d) => !d.coop && q.done[d.id] !== undefined).length,
+      total: QUESTS.filter((d) => !d.coop).length,
+      max: MAX_SOLO,
+    };
   }
 
   private views(s: SimState): { title: string; step: string; prog: string; who: string; target: Target | null }[] {

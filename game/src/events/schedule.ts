@@ -28,7 +28,9 @@ export type HappeningKind =
   | "karaoke"
   | "derby"
   | "snowfight"
-  | "herd";
+  | "herd"
+  | "blackout"
+  | "wallet";
 
 export interface Happening {
   id: string;
@@ -70,6 +72,8 @@ const KINDS: HappeningKind[] = [
   "derby",
   "snowfight",
   "herd",
+  "blackout",
+  "wallet",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -226,6 +230,36 @@ export function dayPlan(day: number, P: Places): Happening[] {
       true,
     );
   }
+  if (day >= 2 && r(day, "blackout") < 0.22) {
+    const b0 = 17 + Math.floor(r(day, "blackout", 1) * 9) * 0.5;
+    add(
+      "blackout",
+      "🔌",
+      "Power cut in Sirkka",
+      "across the village",
+      "street lamps and windows go dark until the grid comes back",
+      P.square,
+      b0,
+      b0 + 1.5 + Math.floor(r(day, "blackout", 2) * 3) * 0.5,
+      0,
+      true,
+    );
+  }
+  if (r(day, "wallet") < 0.4) {
+    const w0 = 10 + Math.floor(r(day, "wallet", 1) * 20) * 0.5;
+    add(
+      "wallet",
+      "👛",
+      "Lost wallet on the street",
+      "on the village main road",
+      "somebody dropped it, press E to pick it up",
+      P.bus.path.at(P.bus.stop + (r(day, "wallet", 3) - 0.5) * 2 * HERD_REACH) as Pt,
+      w0,
+      w0 + 2,
+      0,
+      true,
+    );
+  }
   if (r(day, "aurora") < 0.6 || day === 1) {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;
@@ -234,6 +268,19 @@ export function dayPlan(day: number, P: Places): Happening[] {
   }
   out.sort((a, b) => a.start - b.start);
   return out;
+}
+
+/** The power is out for the whole village between a flicker at the start and one at the end. */
+export const BLACKOUT_FLICKER = 3;
+/** 0 = lights on, 1 = all dark, for `now` (game minutes) during a power cut happening. */
+export function blackoutLevel(h: Happening, now: number): number {
+  const t = now - h.start,
+    left = h.end - now;
+  if (t < 0 || left <= 0) return 0;
+  const step = (u: number) => Math.floor((u / BLACKOUT_FLICKER) * 8);
+  if (t < BLACKOUT_FLICKER) return [0, 1, 0, 1, 1, 0, 1, 1][step(t)];
+  if (left < BLACKOUT_FLICKER) return [0, 1, 1, 0, 1, 0, 1, 0][step(left)];
+  return 1;
 }
 
 /** The stretch of main road the herd walks: this far either side of the bus stop. */

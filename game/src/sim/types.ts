@@ -271,7 +271,7 @@ export type ItemId =
   | "tuolihissi"
   | "jaalasi";
 
-export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
+export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | "avantoWin" | import("./party").PartyAction;
 
 export type Command =
   | { type: "buy"; item: ItemId }

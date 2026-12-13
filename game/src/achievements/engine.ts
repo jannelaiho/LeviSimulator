@@ -391,6 +391,7 @@ export class AchEngine {
     const inside = s.player.mode === "inside";
     if (x.type === "act" && inside) {
       if (x.action === "sauna" || x.action === "avanto" || x.action === "karaoke") this.add(x.action, 1);
+      else if (x.action === "avantoWin") this.add("dare", 1);
       else if (x.action === "kippis" && s.stats.money >= 40) this.add("kippis", 1);
     } else if (x.type === "bargame" && x.outcome === "win") this.add(x.game === "darts" ? "darts" : "arm", 1);
     else if (x.type === "conga" && x.a === "end" && x.led) this.max("conga", Number(x.len));

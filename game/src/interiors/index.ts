@@ -284,6 +284,10 @@ export class InteriorSystem {
   >();
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
+  /** the avanto dare (src/avanto): names the ice hole's prompt, climbs the player out, and holds the plunge pose while it runs */
+  dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
+  /** keeps the plunge pose in the water while true, so the dare can last longer than the dip animation */
+  plungeHold = false;
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -846,6 +850,7 @@ export class InteriorSystem {
     if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)";
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
     if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s);
+    if (this.dareHook) label = this.dareHook.label(t.p) ?? label;
     if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label;
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
@@ -860,7 +865,7 @@ export class InteriorSystem {
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
-      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : p.label, x: p.x, y, z: p.z, top: fk === `p${i}`, d });
+      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? p.label), x: p.x, y, z: p.z, top: fk === `p${i}`, d });
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
@@ -940,7 +945,7 @@ export class InteriorSystem {
       const lines = POINT_LINES[k] ?? ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
-    if (this.meetHook?.use(p, s)) return;
+    if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;
     if ((p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
       const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
       return H.openCounter(lay.name, m.sub, m.items, m.line);
@@ -1046,6 +1051,7 @@ export class InteriorSystem {
       case "avanto":
         this.startAnim("plunge", 3.5);
         window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 800);
+        this.dareHook?.begin(s);
         return H.push({ type: "act", action: "avanto" });
       case "jukebox": {
         this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
@@ -1282,7 +1288,8 @@ export class InteriorSystem {
     this.t += dt;
     const t = this.t;
     if (this.anim.kind) {
-      this.anim.t += dt;
+      // held in the water (the pose is submerged before 2.6 s), then it plays on out of the hole
+      this.anim.t = this.plungeHold && this.anim.kind === "plunge" ? Math.min(this.anim.t + dt, 2.2) : this.anim.t + dt;
       if (this.anim.t > this.anim.dur) this.anim.kind = "";
     }
     if (this.hasCup > 0) this.hasCup -= dt;

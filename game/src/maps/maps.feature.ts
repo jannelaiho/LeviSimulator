@@ -13,13 +13,12 @@ import { hopSpots, landingFree } from "../sim/hopSpots";
 import { mapNight, waitText } from "./mapMath";
 import { mapTiles } from "./tiles";
 import type { BigMap } from "./bigMap";
-import type { MiniMap } from "./miniMap";
 import type { Place } from "./mapData";
 import { venueDoors } from "./players";
 
 declare module "../features/context" {
   interface Handles {
-    maps: { big: BigMap; mini: MiniMap };
+    maps: { big: BigMap };
   }
 }
 
@@ -28,10 +27,11 @@ const ARRIVE_M = 14;
 const NO_PLACES: readonly Place[] = [];
 
 export default defineFeature("mapWiring", {
-  after: ["maps", "events", "net", "interiors"],
+  after: ["maps", "miniMap", "events", "net", "interiors"],
   mount(ctx) {
     const maps = ctx.get("maps");
-    const { big, mini } = maps;
+    const { big } = maps;
+    const mini = ctx.get("miniMap");
     const events = ctx.get("events");
     const interiors = ctx.get("interiors");
     const inner = (id: string) => interiors.interiorWorld(id)?.door ?? null;

@@ -63,6 +63,7 @@ export class UfoGlue {
     private o: {
       world: import("../features/context").AppContext["world"];
       camera: THREE.PerspectiveCamera;
+      fog: () => THREE.Fog | THREE.FogExp2 | null;
     },
   ) {
     this.rig.root.visible = false;
@@ -134,7 +135,10 @@ export class UfoGlue {
     const s = this.sighting;
     if (!s || !this.rig.root.visible || this.photoDay === s.day) return false;
     const ground = Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z);
-    return this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 && canFrame(ground, this.inView());
+    return (
+      this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 &&
+      canFrame(ground, this.inView(), (this.o.fog() as THREE.Fog | null)?.far ?? Infinity)
+    );
   }
 
   markPhotographed(): void {
@@ -163,7 +167,7 @@ export default defineFeature("ufo", {
   after: ["phone"],
   mount(ctx) {
     const phone = ctx.get("phone");
-    const ufo = new UfoGlue({ world: ctx.world, camera: ctx.camera });
+    const ufo = new UfoGlue({ world: ctx.world, camera: ctx.camera, fog: () => ctx.scene.fog });
     ctx.scene.add(ufo.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;

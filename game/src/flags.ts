@@ -22,6 +22,9 @@
 /** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
 export const NPC_SHARE_ENABLED: boolean = true;
 
+/** Build a snow fort out of scooped snowballs, seen by every player and kept by the room like snowmen (src/snowfort). */
+export const SNOW_FORTS_ENABLED: boolean = true;
+
 /** Show the same road traffic (cars, taxis, buses, plows, snowmobiles) to every player in a room (src/trafficshare). */
 export const TRAFFIC_SHARE_ENABLED: boolean = true;
 

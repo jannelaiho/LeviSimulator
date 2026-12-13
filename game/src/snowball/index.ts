@@ -75,6 +75,15 @@ const SCOOP_S = 0.8,
   PILE_S = 0.45,
   BIG_S = 1.9;
 const THROW_GAP = 0.35;
+/** a ball's fort block index at or past this is a block of a player-built fort (builtForts), not the arena's */
+const BUILT_BLOCK = 100_000;
+
+/** what the snowballs need from the player-built forts (src/snowfort/builtForts.ts) */
+export interface BuiltFortTarget {
+  hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number;
+  inFort(x: number, z: number): boolean;
+  damage(idx: number, dmg: number, fx: number, fz: number, mine: boolean): boolean;
+}
 const QUEUE_MAX = 8;
 
 interface Scoop {
@@ -94,6 +103,8 @@ export class SnowballGlue {
   readonly splats: Splats;
   readonly fight: Fight;
   readonly forts: Forts;
+  /** the players' own snow forts (src/snowfort), set by their feature: snowballs hit them too */
+  builtForts: BuiltFortTarget | null = null;
   readonly reactions: Reactions;
   private puffs: SnowPuffs;
   private camSnow: CamSnow;
@@ -177,8 +188,13 @@ export class SnowballGlue {
       others: () => this.othersDrawn(),
       selfId: () => this.selfId(),
       targets: {
-        fortHit: (x, y, z, r, n) => this.forts.hit(x, y, z, r, n),
-        inFort: (x, z) => this.forts.inFort(x, z),
+        fortHit: (x, y, z, r, n) => {
+          const i = this.forts.hit(x, y, z, r, n);
+          if (i >= 0 || !this.builtForts) return i;
+          const j = this.builtForts.hit(x, y, z, r, n);
+          return j >= 0 ? BUILT_BLOCK + j : -1;
+        },
+        inFort: (x, z) => this.forts.inFort(x, z) || !!this.builtForts?.inFort(x, z),
         fighterHit: (x, y, z, r, skip, only, out) => this.fight.fighterHit(x, y, z, r, skip, only, out),
       },
     });
@@ -611,7 +627,8 @@ export class SnowballGlue {
         break;
       case "fort":
         this.puffs.spawn(h.x, h.z, b.big ? 0.8 : 0.5, h.nx * 2, h.nz * 2, h.y);
-        if (h.block !== undefined && this.forts.damage(h.block, b.big ? 2 : 1, -h.nx, -h.nz)) audio.play("crunch", at, { gain: 0.6, pitch: 0.7 });
+        if (h.block !== undefined && h.block >= BUILT_BLOCK) this.builtForts?.damage(h.block - BUILT_BLOCK, b.big ? 2 : 1, -h.nx, -h.nz, b.mine);
+        else if (h.block !== undefined && this.forts.damage(h.block, b.big ? 2 : 1, -h.nx, -h.nz)) audio.play("crunch", at, { gain: 0.6, pitch: 0.7 });
         soft(0.45);
         break;
       case "body": {

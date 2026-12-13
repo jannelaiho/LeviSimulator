@@ -14,6 +14,8 @@
  *   6  from the room (player -1): [6, ownerId, sid, roomSid]  the builder left; their snowman is now the room's
  *      (roomSid 0: it is gone). The room also sends 2 and 4 as player -1 for its own snowmen, and a knock on one is
  *      [3, -1, roomSid, …] (src/snowman/keep.ts SNOW_ROOM_ID).
+ *   7–10 player-built snow forts (src/snowman/fortKeep.ts has their layout): 7 my fort stands / grew, 8 blocks
+ *      knocked off one, 9 my fort is gone, 10 the room took it over. Clients from before forts ignore them.
  */
 import type { Net } from "../net";
 import { KNOCK_QID } from "../snowman/keep";

@@ -726,3 +726,33 @@ html:has(.overlay.help.show) .ui .hud-prompt {
     bottom: 8px;
   }
 }
+
+/* The live-encounter line under the clock: one quiet row, a button only when it has a place to point to. */
+.enc-line {
+  all: unset;
+  display: flex;
+  box-sizing: border-box;
+  max-width: 260px;
+  margin-top: 6px;
+  padding: 4px 7px;
+  gap: 4px;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: rgba(10, 14, 20, 0.5);
+  color: var(--paper, #f3efe6);
+  font: 500 12px / 1.2 var(--f-body);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.enc-line > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enc-line:disabled {
+  cursor: default;
+}
+.enc-line:focus-visible,
+.enc-line:not(:disabled):hover {
+  background: rgba(10, 14, 20, 0.7);
+}

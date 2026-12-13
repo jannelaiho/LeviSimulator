@@ -118,6 +118,14 @@ const LAG_HERE = 0.25;
 /** a crowd coming out of a bar: metres between one and the next, and minutes until the last is in its place */
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
+export interface LiveEncounter {
+  key: string;
+  title: string;
+  icon: string;
+  x: number;
+  z: number;
+  left: number;
+}
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
 /** Surprise pop-ups that ping the phone when they start; `at` also puts a map position on the banner. */
@@ -213,6 +221,9 @@ export class EventSystem {
   /** a stalled tourist car waiting for a jump-start (src/frozencar) */
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** surprise happenings and encounters live right now, refilled each frame (slots are reused); the HUD line reads them */
+  readonly encounters: LiveEncounter[] = [];
+  encounterN = 0;
   /** the next checkpoint of a live race along a route (src/race) */
   raceTarget: { x: number; z: number; label: string; icon: string /** icon and label together */; text: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
@@ -447,6 +458,19 @@ export class EventSystem {
     return out;
   }
 
+  /** `x` NaN: nowhere to point to; `left` NaN: no known end (world minutes otherwise) */
+  private addEncounter(key: string, title: string, icon: string, x: number, z: number, left: number): void {
+    const a = this.encounters;
+    const e = a[this.encounterN] ?? (a[this.encounterN] = { key, title, icon, x, z, left });
+    e.key = key;
+    e.title = title;
+    e.icon = icon;
+    e.x = x;
+    e.z = z;
+    e.left = left;
+    this.encounterN++;
+  }
+
   private togetherBonus(s: SimState): void {
     const net = this.o.net;
     if (!net?.client.isOnline || s.interior) return;
@@ -494,6 +518,7 @@ export class EventSystem {
     this.beacons.begin(dt);
     eventMarkers.length = 0;
     this.targets.length = 0;
+    this.encounterN = 0;
 
     const race = this.rules.slalomStatus(s);
     this.raceHud(race);
@@ -531,6 +556,7 @@ export class EventSystem {
         const a = ALERTS[h.kind]!;
         notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
+      if (live && ALERTS[h.kind]) this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? h.x : NaN, h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
@@ -627,6 +653,7 @@ export class EventSystem {
       const gy = w.heightAt(ct.x, ct.z);
       eventMarkers.push({ x: ct.x, z: ct.z, icon: ct.icon, label: ct.label, active: true, kind: "ping" });
       this.beacons.add(ct.x, gy, ct.z, ct.icon, "ping", cam, true);
+      this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
       this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
     }
     const pt = this.pikeTarget;
@@ -634,6 +661,7 @@ export class EventSystem {
       const gy = w.heightAt(pt.x, pt.z);
       eventMarkers.push({ x: pt.x, z: pt.z, icon: pt.icon, label: pt.label, active: true, kind: "ping" });
       this.beacons.add(pt.x, gy, pt.z, pt.icon, "ping", cam, true);
+      this.addEncounter("pikefrenzy", pt.label, pt.icon, pt.x, pt.z, NaN);
       this.targets.unshift({ key: "pikefrenzy", x: pt.x, y: gy, z: pt.z, label: `${pt.icon} ${pt.label}`, kind: "ping" });
     }
     const rt = this.raceTarget;

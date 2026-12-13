@@ -41,7 +41,7 @@ export const SCREEN_KBPS = 120;
 export const SCREEN_FPS = 3;
 export const SCREEN_MAX_W = 960;
 export const SCREEN_MAX_MS = 10 * 60_000;
-/** capability bits a client announces with voice on ("a" and "A" carry them as the last field); an old client sends none */
+// Capability bits a client announces with voice on ("a" and "A" carry them as the last field); an old client sends none.
 /** can show a shared screen on the wall: only these players are sent video */
 export const VOICE_CAP_SCREEN = 1;
 /** may share a screen (SCREEN_SHARE_ENABLED on its client): only these credentials reserve a share's relay egress */

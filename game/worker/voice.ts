@@ -176,6 +176,12 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const caps = on && typeof m[3] === "number" ? m[3] & (VOICE_CAP_SCREEN | VOICE_CAP_SHARE) : 0;
       const was = !!c.a.v,
         wasT = c.a.vt ? 1 : 0;
+      // a client already on may announce other caps (a reload keeps the attachment): keep the latest
+      if (on && was && (c.a.vk ?? 0) !== caps) {
+        if (caps) c.a.vk = caps;
+        else delete c.a.vk;
+        R.save(ws, c);
+      }
       if (on && was && wasT !== talk) {
         if (now - v.onT < TALK_MIN_MS) return true;
         v.onT = now;

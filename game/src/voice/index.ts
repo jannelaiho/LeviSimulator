@@ -278,6 +278,10 @@ export class VoiceSystem {
   get isTalker(): boolean {
     return !!this.mic && this.settings.mode !== "listen";
   }
+  /** links to nearby listeners are wanted: we speak, or we share a screen (a share needs links even without a mic) */
+  private get wantsLinks(): boolean {
+    return this.isTalker || this.share.sharing;
+  }
   private tryTalk(): void {
     if (!this.settings.on || this.settings.mode === "listen" || this.mic || this.micAsking || this.micDenied) return;
     this.micAsking = true;
@@ -635,11 +639,11 @@ export class VoiceSystem {
       this.talkers.clear();
       this.sentTalker = -1;
       this.sentTalkerT = now;
-      net.client.send(["a", 1, this.isTalker ? 1 : 0, this.caps()]);
+      net.client.send(["a", 1, this.wantsLinks ? 1 : 0, this.caps()]);
       this.iceAsked = 0;
       if (this.status === "starting" || this.status === "offline") (this.status = "on"), this.ui.refresh();
     }
-    const talker = this.isTalker ? 1 : 0;
+    const talker = this.wantsLinks ? 1 : 0;
     if (talker !== this.sentTalker && now - this.sentTalkerT > 2000) {
       this.sentTalkerT = now;
       net.client.send(["a", 1, talker, this.caps()]);
@@ -993,7 +997,7 @@ export class VoiceSystem {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from]))
-        if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
+        if (!this.isMuted(id) && (this.wantsLinks || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
       const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id));
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
     }

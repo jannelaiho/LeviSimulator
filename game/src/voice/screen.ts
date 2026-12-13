@@ -287,6 +287,7 @@ export class ScreenShare {
 
   private unsend(l: ShareLink): void {
     l.vsent = false;
+    this.h.changed();
     if (!l.vtx) return;
     try {
       void l.vtx.sender.replaceTrack(null).catch((e) => console.warn("[screen] replaceTrack", e));

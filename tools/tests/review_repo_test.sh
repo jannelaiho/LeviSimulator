@@ -16,13 +16,17 @@ case "$*" in
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
+  'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
+  'api repos/upstream/project/pulls/43')
+    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;
+  'api --paginate --slurp repos/upstream/project/pulls/43/reviews') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42/reviews --input -') cat >"$POSTED" ;;
   'api repos/upstream/project/pulls/42/reviews --input '*) echo '{}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted"
+export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted" BIG="$tmp/big.json"
 printf '%s\n' '{"commit_id":"abc","event":"COMMENT","body":"Verdict: no blocking findings\nIndependent agent review: a separate agent"}' >"$tmp/review.json"
 handoff=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
 grep -Fq 'Follow-up review after old' <<<"$handoff"
@@ -39,4 +43,7 @@ grep -Fq 'is not valid JSON' "$tmp/err"
 printf '%s\n' 'Verdict: no blocking findings' >"$tmp/bare.md"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/bare.md" --confirm 2>"$tmp/err"
 grep -Fq 'Independent agent review' "$tmp/err"
+# A pull request with thousands of long file names must not overflow the argument limit.
+jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"
+"$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abc'
 printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

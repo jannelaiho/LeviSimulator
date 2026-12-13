@@ -57,10 +57,13 @@ case "$mode" in
       esac
     done
     case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
-    pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100")
-    pr_json=$(gh api "repos/$repo/pulls/$pr" | jq --argjson files "$pr_files" \
+    # The file list of a large pull request overflows the argument limit, so jq reads it from a file.
+    files_file=$(mktemp)
+    trap 'rm -f "$files_file"' EXIT
+    gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" >"$files_file"
+    pr_json=$(gh api "repos/$repo/pulls/$pr" | jq --slurpfile files "$files_file" \
       '{title, url: .html_url, state, baseRefName: .base.ref, headRefName: .head.ref, headRefOid: .head.sha,
-        files: [$files[][] | {path: .filename, additions, deletions}]}')
+        files: [$files[0][][] | {path: .filename, additions, deletions}]}')
     head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
     if [ -z "$previous" ]; then
       reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")

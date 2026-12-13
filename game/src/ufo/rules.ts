@@ -20,6 +20,18 @@ const r = (day: number, salt: number) => hash01(day * 6007 + SEED, salt, SEED);
 
 /** The sighting that starts on the evening of `day`, or null. It may run past midnight. */
 export function ufoOfDay(day: number): Sighting | null {
+  let s = CACHE.get(day);
+  if (s === undefined) {
+    s = compute(day);
+    CACHE.set(day, s);
+  }
+  return s;
+}
+
+/** One entry per day looked at, so the per-frame lookup in ufoAt allocates nothing. */
+const CACHE = new Map<number, Sighting | null>();
+
+function compute(day: number): Sighting | null {
   if (day < 2 || r(day, 1) >= UFO_ODDS) return null;
   const start = (day - 1) * 1440 + 21 * 60 + Math.floor(r(day, 2) * 6) * 30;
   const end = start + 150 + Math.floor(r(day, 3) * 5) * 30;

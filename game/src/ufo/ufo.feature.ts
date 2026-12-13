@@ -43,7 +43,8 @@ const DRIFT: [number, number] = [0, 0];
 
 export class UfoGlue {
   readonly rig = makeUfo();
-  readonly zones: { x: number; z: number; r: number; a: number }[] = [{ x: 0, z: 0, r: 0, a: 0 }];
+  private readonly zone = { x: 0, z: 0, r: 0, a: 1 };
+  readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private shown = false;
   private sighting: Sighting | null = null;
   private notified = 0;
@@ -67,7 +68,6 @@ export class UfoGlue {
     },
   ) {
     this.rig.root.visible = false;
-    this.zones.length = 0;
   }
 
   /** Whether the craft is out right now. */

@@ -33,6 +33,10 @@ for (let day = 1; day <= 400; day++) {
 ok(R.ufoOfDay(1) === null, "no UFO on the arrival day");
 ok(nights > 80 && nights < 160, `about 30% of nights, got ${nights}/400`);
 
+ok(R.canFrame(1000, 0.9), "a craft at its farthest hover point, well in view, can be photographed");
+ok(!R.canFrame(1000, 0.5), "a craft far off to the side cannot");
+ok(!R.canFrame(2500, 1), "a craft out of range cannot");
+
 const o = [0, 0];
 R.ufoDrift(0, o);
 ok(o[0] === 0 && o[1] === 0, "drift starts at the hover point");

@@ -9,7 +9,7 @@ import { notify } from "../ui/notif";
 import { registerAction } from "../player/actions";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import { makeUfo } from "./model";
-import { ufoAt, ufoDrift, type Sighting } from "./rules";
+import { canFrame, ufoAt, ufoDrift, type Sighting } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,8 +18,6 @@ declare module "../features/context" {
 }
 
 const ALTITUDE = 130;
-const PHOTO_RANGE = 420;
-const PHOTO_VIEW = 0.93;
 /** the map circle: wide when far, narrowing as the player closes in, always offset so it never marks the spot */
 const ZONE_R: [number, number] = [320, 130];
 const ZONE_NEAR = 250;
@@ -135,8 +133,8 @@ export class UfoGlue {
   canPhoto(): boolean {
     const s = this.sighting;
     if (!s || !this.rig.root.visible || this.photoDay === s.day) return false;
-    if (Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z) > PHOTO_RANGE) return false;
-    return this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 && this.inView() > PHOTO_VIEW;
+    const ground = Math.hypot(this.o.camera.position.x - this.x, this.o.camera.position.z - this.z);
+    return this.rig.root.position.y < this.o.world.heightAt(this.x, this.z) + ALTITUDE * 3 && canFrame(ground, this.inView());
   }
 
   markPhotographed(): void {

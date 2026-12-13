@@ -87,7 +87,13 @@ export default defineFeature("mapWiring", {
       return merged;
     };
     big.extraPlaces = withCabins;
-    big.zones = () => ctx.maybe("yeti")?.zones ?? [];
+    const zones: { x: number; z: number; r: number; a: number }[] = [];
+    big.zones = () => {
+      zones.length = 0;
+      for (const z of ctx.maybe("yeti")?.zones ?? []) zones.push(z);
+      for (const z of ctx.maybe("ufo")?.zones ?? []) zones.push(z);
+      return zones;
+    };
     mini.zones = big.zones;
     mini.extraPlaces = withCabins;
 

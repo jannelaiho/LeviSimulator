@@ -1,0 +1,45 @@
+// Node unit checks for the night's UFO (src/ufo/rules.ts): seeded by the game day, evenings only, a plausible share of nights.
+import { build } from "esbuild";
+
+const out = await build({ entryPoints: ["src/ufo/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });
+const R = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+
+let fail = 0;
+const ok = (c, m) => {
+  if (!c) {
+    fail++;
+    console.log("FAIL", m);
+  }
+};
+
+let nights = 0;
+for (let day = 1; day <= 400; day++) {
+  const a = R.ufoOfDay(day);
+  const b = R.ufoOfDay(day);
+  ok(JSON.stringify(a) === JSON.stringify(b), `day ${day} is deterministic`);
+  if (!a) continue;
+  nights++;
+  const hour = ((a.start - (day - 1) * 1440) / 60) | 0;
+  ok(hour >= 21 && hour <= 23, `day ${day} starts in the evening, got ${hour}`);
+  const len = a.end - a.start;
+  ok(len >= 150 && len <= 270, `day ${day} lasts 150-270 game minutes, got ${len}`);
+  const d = Math.hypot(a.dx, a.dz);
+  ok(d >= 450 && d <= 1100, `day ${day} hovers 450-1100 m away, got ${d}`);
+  ok(R.ufoAt(a.start)?.day === day, `day ${day} is on at its start`);
+  ok(R.ufoAt(a.end - 1)?.day === day, `day ${day} is still on just before its end`);
+  ok(R.ufoAt(a.start - 1)?.day !== day, `day ${day} is off before its start`);
+  ok(R.ufoAt(a.end)?.day !== day, `day ${day} is off at its end`);
+}
+ok(R.ufoOfDay(1) === null, "no UFO on the arrival day");
+ok(nights > 80 && nights < 160, `about 30% of nights, got ${nights}/400`);
+
+const o = [0, 0];
+R.ufoDrift(0, o);
+ok(o[0] === 0 && o[1] === 0, "drift starts at the hover point");
+for (let t = 0; t < 600; t += 3) {
+  R.ufoDrift(t, o);
+  ok(Math.abs(o[0]) <= 70 && Math.abs(o[1]) <= 35, "drift stays within its figure of eight");
+}
+
+if (fail) process.exit(1);
+console.log("ufo-unit ok");

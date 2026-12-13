@@ -822,6 +822,17 @@ const DEFS: AchDef[] = [
     hidden: true,
   },
   {
+    id: "ufo_photo",
+    group: "Secrets",
+    name: "Not a Reindeer",
+    desc: "Photograph a UFO over the fell. Nobody will believe you.",
+    m: "t:ufo",
+    n: [1],
+    pts: [25],
+    rw: [H],
+    hidden: true,
+  },
+  {
     id: "ski_bus",
     group: "Secrets",
     name: "Technically on the Bus",

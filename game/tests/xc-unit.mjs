@@ -126,9 +126,8 @@ function ride(s, seconds, make) {
   check(Math.abs(s.player.yaw) < 0.08, `the track lines up a skier who is not steering (yaw ${s.player.yaw.toFixed(3)})`);
 }
 
-// a herringbone climb on a steady uphill is brisk, yet slower than walking pace and never slides back
-{
-  const grade = 0.18;
+// a herringbone climb on a steady uphill is brisk, yet slower than walking pace (2.4 m/s off road) and never slides back
+for (const grade of [0.12, 0.18]) {
   const hill = {
     ...flat,
     heightAt: (_x, z) => (80 - z) * grade,
@@ -142,9 +141,9 @@ function ride(s, seconds, make) {
   };
   const s = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(s, input(1), hill, DT);
-  check(xcOf(s).tech === XT.herring, "holding W up a steep hill is a herringbone climb");
-  check(s.player.speed > 2.1 && s.player.speed < 4.2, `herringbone climbs at a brisk pace (${s.player.speed.toFixed(2)} m/s)`);
-  check(80 - s.player.z > 20, `herringbone makes real progress uphill (${(80 - s.player.z).toFixed(1)} m in 10 s)`);
+  check(xcOf(s).tech === XT.herring, `holding W up a ${grade * 100}% hill is a herringbone climb`);
+  check(s.player.speed > 1.8 && s.player.speed < 2.4, `herringbone at ${grade * 100}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`);
+  check(80 - s.player.z > 18, `herringbone makes real progress uphill (${(80 - s.player.z).toFixed(1)} m in 10 s)`);
 }
 
 if (failed) {

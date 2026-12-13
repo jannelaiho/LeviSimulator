@@ -45,7 +45,7 @@ Related to #8, fixes #9, still unresolved #10}" \
   'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
   'api repos/upstream/project/issues/10 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api -X PATCH repos/upstream/project/issues/'*) printf '%s\n' "$*" >>"$CLOSED" ;;
-  'api -X PATCH repos/upstream/project/pulls/42 -f body='*) printf '%s' "${*#*-f body=}" >"$BODY_PATCH" ;;
+  'api -X PATCH repos/upstream/project/pulls/42 -f body='*) for body; do :; done; printf '%s' "${body#body=}" >"$BODY_PATCH" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"src/example.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits')
     jq -n --arg login "$COMMIT_AUTHOR" '[[{author: (if $login == "" then null else {login:$login} end)}]]' ;;

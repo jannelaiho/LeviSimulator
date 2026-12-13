@@ -20,7 +20,12 @@ export interface LegendSave {
   bar?: string;
   /** cutscenes already played for this character (ids in src/cutscene/scenes.ts), so each plays once */
   seen?: string[];
+  /** skiers towed down the fell to the base (src/rescue); each adds a point of standing up to HELP_CAP */
+  help?: number;
 }
+
+/** Most standing the rescues add, so helping alone never reaches the Regular title. */
+export const HELP_CAP = 2;
 
 type S = SimState & { legend?: LegendSave; quests?: { done?: Record<string, number> } };
 
@@ -67,6 +72,7 @@ export function legendOf(s: SimState): LegendSave {
     if (n === undefined || !validStep(n)) l.steps[arc.giver] = retroCredit(arc, done);
   }
   if (l.bar !== undefined && typeof l.bar !== "string") l.bar = undefined;
+  if (l.help !== undefined) l.help = typeof l.help === "number" && Number.isInteger(l.help) && l.help >= 0 ? Math.min(l.help, HELP_CAP) : undefined;
   if (l.seen !== undefined && !(Array.isArray(l.seen) && l.seen.every((id) => typeof id === "string"))) l.seen = undefined;
   return l;
 }
@@ -77,7 +83,15 @@ export function standingOf(s: SimState): number {
   const l = legendOf(s);
   let n = 0;
   for (const arc of ARCS) n += l.steps[arc.giver] ?? 0;
-  return n;
+  return n + (l.help ?? 0);
+}
+
+/** One more rescued skier; returns true while it still adds standing. */
+export function addHelp(s: SimState): boolean {
+  const l = legendOf(s);
+  if ((l.help ?? 0) >= HELP_CAP) return false;
+  l.help = (l.help ?? 0) + 1;
+  return true;
 }
 
 export function arcsDoneOf(s: SimState): number {

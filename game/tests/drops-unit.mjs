@@ -250,9 +250,12 @@ const out1 = (s, what) => {
     olderServer = {};
   ok(!((oldServer.fx ?? 0) & M.FX_DROPS) && !((olderServer.fx ?? 0) & M.FX_DROPS), "a new client with an old server sends nothing (drops stay local)");
   const glue = flatSource(new URL("../src/drops/glue.ts", import.meta.url));
-  ok(/serverFx&FX_DROPS/.test(glue) && /=\(\w+\.fx\?\?0\)&FX_DROPS;if\(/.test(glue), "the glue checks the server's bit before it sends");
+  ok(/serverFx&FX_DROPS/.test(glue) && /(\w+)=\(\w+\.fx\?\?0\)&FX_DROPS;if\(\1\)/.test(glue), "the glue checks the server's bit before it sends");
   const room = flatSource(new URL("../worker/room.ts", import.meta.url));
-  ok(/if\(!\(\w+\.a\.fx&FX_DROPS\)\)returnthis\.strike/.test(room) && /\w+\.a\.fx&FX_DROPS/.test(room), "the room only takes and sends drops with the bit");
+  ok(
+    /if\(!\(\w+\.a\.fx&FX_DROPS\)\)returnthis\.strike/.test(room) && /if\(\w+\.a\.id&&\w+\.a\.fx&FX_DROPS\)this\.send\(\w+,\["M",OP_DROP/.test(room),
+    "the room only takes and sends drops with the bit",
+  );
 }
 
 {

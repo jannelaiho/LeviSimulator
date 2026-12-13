@@ -14,6 +14,8 @@ import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 export interface VoiceUi {
   refresh(): void;
   live(show: boolean, on: boolean): void;
+  /** an overlay covers the game: hide the in-room buttons, even while voice is off and live() is not called */
+  cover(on: boolean): void;
   hint(text: string, again?: boolean): void;
 }
 
@@ -33,7 +35,7 @@ const CSS = `
   color:var(--ink);font:600 13px/1 var(--f-display);cursor:pointer}
 .vc-share.show{display:flex}
 html.touch .vc-share{left:50%;bottom:92px;transform:translateX(-50%);height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
-html.tc-cov .vc-share,html.tc-menu-open .vc-share{display:none}
+html.tc-cov .vc-share,html.tc-menu-open .vc-share,html.vc-cov .vc-share,html.vc-cov .vc-zoomb{display:none}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
 .vc-chip.tog{pointer-events:auto;cursor:pointer;opacity:.75}
 .vc-chip.live{opacity:1}
@@ -192,6 +194,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     liveNow = false,
     covNow = false,
     kindNow: MicChip | "" = "";
+  let coverNow = false;
   const api: VoiceUi = {
     hint(text, again = false) {
       if (hinted && !again) return;
@@ -208,6 +211,9 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       if (m) badge.textContent = m === "stop" ? "Sharing your screen · stop" : "Share screen on the wall";
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
+    },
+    cover(on) {
+      if (on !== coverNow) document.documentElement.classList.toggle("vc-cov", (coverNow = on));
     },
     live(show, on) {
       show = show && v.settings.on;

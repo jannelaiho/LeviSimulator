@@ -562,6 +562,7 @@ export class VoiceSystem {
     this.icons.update(now);
     const inRoom = this.inMeet;
     if (inRoom !== this.wasInRoom) (this.wasInRoom = inRoom), this.ui.refresh();
+    this.ui.cover(this.covered);
     const on = this.settings.on && this.status !== "off";
     if (!on) return this.share.reset();
     // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game

@@ -380,347 +380,43 @@ export class Room extends DurableObject<Env> {
       if (m[0] !== "h") return this.strike(ws, c, 1);
       return this.hello(ws, c, m);
     }
-    if (c.a.w) {
-      // a watcher may only chat and say which camera it watches
-      if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
-      if (m[0] !== "v") return;
-      const cam = validCamId(m[1]);
-      if (!cam || cam === c.a.cam) return;
-      // the latest camera always counts; only the stored copy is throttled, since the count reads the live one
-      c.a.cam = cam;
-      if (now - (c.camT ?? 0) >= CAM_MIN_MS) {
-        c.camT = now;
-        ws.serializeAttachment(c.a);
-      }
-      this.viewersSoon();
-      return;
-    }
+    if (c.a.w) return this.onWatcher(ws, c, m, now);
 
     switch (m[0]) {
-      case "s": {
-        c.stateTok = Math.min(STATE_RATE, c.stateTok + ((now - c.stateT) / 1000) * STATE_RATE);
-        c.stateT = now;
-        if (c.stateTok < 1) return this.strike(ws, c, 1);
-        c.stateTok -= 1;
-        const s = validState(m, 1);
-        if (!s) return this.strike(ws, c, 2);
-        const s0 = c.a.s;
-        if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
-        c.a.s = s;
-        c.a.rx = now;
-        if (!s[11]) c.a.out = [s[0], s[2]];
-        if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
-        else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
-        c.dirty = true;
-        this.scheduleFlush();
-        return;
-      }
+      case "s":
+        return this.onState(ws, c, m, now);
       case "c":
         return this.chat(ws, c, m[1], now, c.a.nick);
-      case "n": {
-        if (now - c.nickT < NICK_COOLDOWN_MS) {
-          this.send(ws, ["e", "rate", "You just changed your name. Give it a few seconds."]);
-          return;
-        }
-        const nick = cleanNick(m[1]);
-        if (!nick) {
-          this.send(ws, ["e", "nick", `Nicknames are ${2}–${NICK_MAX} letters, digits, _ . or -`]);
-          return;
-        }
-        c.nickT = now;
-        c.a.nick = this.uniqueNick(nick, ws);
-        ws.serializeAttachment(c.a);
-        this.broadcast(["n", c.a.id, c.a.nick]);
-        return;
-      }
-      case "x": {
-        c.hitTok = Math.min(HIT_RATE, c.hitTok + ((now - c.hitT) / 1000) * HIT_RATE);
-        c.hitT = now;
-        if (c.hitTok < 1) return this.strike(ws, c, 1);
-        c.hitTok -= 1;
-        const tid = m[1],
-          kind = m[2];
-        if (
-          typeof tid !== "number" ||
-          tid === c.a.id ||
-          (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW && kind !== HIT_SHOT)
-        )
-          return this.strike(ws, c, 1);
-        const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
-        const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
-        if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
-        const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]);
-        this.st.f("hit");
-        if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1);
-        let target: Conn | null = null;
-        for (const o of this.conns.values()) if (o.a.id === tid) target = o;
-        const a = c.a.s,
-          t = target?.a.s;
-        if (target && a && t && (a[11] || t[11])) {
-          if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
-          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return;
-          if (weapon > 0 && kind !== 2)
-            this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
-          else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
-          return;
-        }
-        if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
-        if (kind === HIT_CAR) {
-          // run over: the attacker must be driving
-          if (a[4] !== DRIVE_MODE || Math.hypot(a[0] - t[0], a[2] - t[2]) > CAR_HIT_RANGE_CM) return;
-          this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
-          return;
-        }
-        if (!BRAWL_MODES.has(a[4])) return;
-        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
-        if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
-        else if (weapon > 0 && kind !== 2)
-          this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
-        else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
-        return;
-      }
-      case "b": {
-        const weapon = m[1],
-          yaw = m[2],
-          pitch = m[3];
-        if (typeof weapon !== "number" || !Number.isInteger(weapon) || weapon < GUN_MIN || weapon > WEAPON_MAX) return this.strike(ws, c, 1);
-        if (typeof yaw !== "number" || typeof pitch !== "number" || !Number.isFinite(yaw) || !Number.isFinite(pitch)) return this.strike(ws, c, 1);
-        if (now - (c.shotT ?? 0) < SHOT_MIN_MS) return;
-        const a = c.a.s;
-        if (!a || a[11] || !BRAWL_MODES.has(a[4])) return;
-        c.shotT = now;
-        this.st.f("shot");
-        const y = Math.max(-7000, Math.min(7000, Math.round(yaw))),
-          p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
-        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
-        return;
-      }
-      case "t": {
-        const tv = validThrown(m, 1);
-        if (!tv) return this.strike(ws, c, 1);
-        if (now - (c.throwT ?? 0) < THROWN_MIN_MS) return;
-        const a = c.a.s;
-        if (!a || (!a[11] && !BRAWL_MODES.has(a[4])) || (a[11] && a[4] !== INSIDE_MODE)) return;
-        if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
-        c.throwT = now;
-        this.st.f("throw");
-        const old = tv[0] <= WEAPON_MAX || tv[0] >= 30 ? null : ["T", c.a.id, weaponWire(tv[0]) || 8, ...tv.slice(1)];
-        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, old && !(o.a.fx! & FX_LOOT) ? old : ["T", c.a.id, ...tv]);
-        return;
-      }
-      case "r": {
-        if (now - (c.robT ?? 0) < ROB_MIN_MS) return;
-        const tid = m[1];
-        if (typeof tid !== "number" || tid === c.a.id) return this.strike(ws, c, 1);
-        let target: Conn | null = null;
-        for (const o of this.conns.values()) if (o.a.id === tid) target = o;
-        const a = c.a.s,
-          t = target?.a.s;
-        if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
-        if (!supportsBalancedRobbery(target.a.fx!)) return;
-        if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
-        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
-        if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return;
-        c.robT = now;
-        this.st.f("rob");
-        target.robBy = { id: c.a.id, t: now };
-        for (const [w2, o] of this.conns) if (o === target) this.send(w2, ["R", c.a.id, c.a.nick]);
-        return;
-      }
-      case "g": {
-        const rid = m[1],
-          amt = m[2];
-        const rb = c.robBy;
-        if (typeof rid !== "number" || typeof amt !== "number" || !Number.isFinite(amt)) return this.strike(ws, c, 1);
-        if (!rb || rb.id !== rid || now - rb.t > ROB_ANSWER_MS) return;
-        c.robBy = null;
-        const euros = robberyWireAmount(amt);
-        for (const [w2, o] of this.conns) if (o.a.id === rid) this.send(w2, ["G", c.a.id, c.a.nick, euros]);
-        return;
-      }
-      case "p": {
-        if (now - (c.pingT ?? 0) < PING_MIN_MS) {
-          this.send(ws, ["e", "rate", "One meet-up ping per 20 seconds."]);
-          return;
-        }
-        const x = m[1],
-          z = m[2];
-        if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
-        if (Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || !pingInRange(c.a.s, c.a.out, x, z)) return;
-        const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
-        c.pingT = now;
-        this.st.f("ping");
-        this.broadcast(["P", c.a.id, c.a.nick, Math.round(x), Math.round(z), label, now]);
-        return;
-      }
-      case "q": {
-        c.questTok = Math.min(QUEST_BURST, (c.questTok ?? QUEST_BURST) + ((now - (c.questT ?? now)) / 1000) * QUEST_RATE);
-        c.questT = now;
-        if (c.questTok < 1) return this.strike(ws, c, 1);
-        const q = validQuest(m[1], m[2], m[3]);
-        if (!q) return this.strike(ws, c, 2);
-        if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-        if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return;
-        if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
-        if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-        if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-        if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
-        if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
-        if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return;
-        if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return;
-        if (q.qid === SLED_QID) {
-          let t: Conn | null = null;
-          for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
-          if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0), c.moveX, c.moveZ, t?.moveX, t?.moveZ)) return;
-          c.sledT = now;
-        }
-        if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
-        let snowOut: SnowOut[] = [];
-        if (q.qid === KNOCK_QID) {
-          const s = c.a.s;
-          const r = this.snow.message(c.a.id, c.a.tok, q.data, s ? s[0] : null, s ? s[2] : null, now);
-          if (!r.relay) return;
-          snowOut = r.out;
-        }
-        c.questTok -= 1;
-        this.st.f(`q:${q.qid}`);
-        if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
-        this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
-        if (q.qid === KNOCK_QID) this.snowSent(snowOut, now);
-        return;
-      }
-      case "k": {
-        c.parkTok = Math.min(PARK_RATE * 2, (c.parkTok ?? PARK_RATE * 2) + ((now - (c.parkT ?? now)) / 1000) * PARK_RATE);
-        c.parkT = now;
-        if (c.parkTok < 1) return this.strike(ws, c, 1);
-        c.parkTok -= 1;
-        const pk = validParked(m, 1);
-        if (!pk) return this.strike(ws, c, 2);
-        const a = c.a.s;
-        if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
-        if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
-          let oldK = -1,
-            oldT = Infinity;
-          for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
-          this.parked.delete(oldK);
-          for (const [ownerWs, owner] of this.conns) {
-            if (!owner.a.pk?.includes(oldK)) continue;
-            owner.a.pk = owner.a.pk.filter((id) => id !== oldK);
-            if (!owner.a.pk.length) delete owner.a.pk;
-            try {
-              ownerWs.serializeAttachment(owner.a);
-            } catch {}
-          }
-        }
-        this.parked.set(pk[0], [now, ...pk]);
-        for (const [otherWs, other] of this.conns) {
-          if (!other.a.pk?.includes(pk[0])) continue;
-          other.a.pk = other.a.pk.filter((id) => id !== pk[0]);
-          if (!other.a.pk.length) delete other.a.pk;
-          if (otherWs !== ws) {
-            try {
-              otherWs.serializeAttachment(other.a);
-            } catch {}
-          }
-        }
-        if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
-        ws.serializeAttachment(c.a);
-        if (!(pk[8] & PK.moving)) this.saveParked();
-        this.st.f("park");
-        this.broadcast(["K", c.a.id, ...pk], ws);
-        return;
-      }
-      case "v": {
-        if (now - (c.invT ?? 0) < INVITE_MIN_MS) {
-          this.send(ws, ["e", "rate", "Easy with the invites: one every few seconds."]);
-          return;
-        }
-        const v = validInvite(m, 1);
-        if (!v) return this.strike(ws, c, 2);
-        const a = c.a.s;
-        if (!a || v.to === c.a.id || (!a[11] && Math.hypot(a[0] - v.x, a[2] - v.z) > INVITE_RANGE_CM)) return;
-        if (v.to === 0 && now - (c.invAllT ?? 0) < INVITE_ALL_MS) {
-          this.send(ws, ["e", "rate", "You just invited everyone. Give them a minute."]);
-          return;
-        }
-        c.invT = now;
-        this.st.f("invite");
-        if (v.to === 0) c.invAllT = now;
-        const pair = (c.invPair ??= new Map());
-        const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
-        let sent = 0;
-        for (const [w2, o] of this.conns) {
-          if (o === c || !o.a.id || o.a.w || (v.to && o.a.id !== v.to)) continue;
-          if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
-          pair.set(o.a.id, now);
-          const by = (o.invBy ??= new Map());
-          by.set(c.a.id, now);
-          if (by.size > 16) for (const [k, t] of by) if (now - t > INVITE_TTL_MS) by.delete(k);
-          try {
-            w2.send(out);
-            sent++;
-          } catch {}
-        }
-        if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
-        if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
-        return;
-      }
-      case "o": {
-        if (now - (c.lookT ?? 0) < LOOK_MIN_MS) return;
-        const look = validLook(m[1]);
-        if (!look) return this.strike(ws, c, 1);
-        c.lookT = now;
-        this.st.f("outfit");
-        c.a.look = look;
-        ws.serializeAttachment(c.a);
-        for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
-        return;
-      }
-      case "u": {
-        const act = m[1];
-        if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
-        if (now - (c.invWdT ?? 0) < 1000) return;
-        c.invWdT = now;
-        for (const [w2, o] of this.conns) if (o !== c && o.invBy?.delete(c.a.id)) this.send(w2, ["U", c.a.id, act]);
-        return;
-      }
-      case "y": {
-        const iid = m[1],
-          ok = m[2];
-        if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
-        const t = c.invBy?.get(iid);
-        if (t === undefined || now - t > INVITE_TTL_MS) return;
-        c.invBy!.delete(iid);
-        for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
-        return;
-      }
+      case "n":
+        return this.onNick(ws, c, m, now);
+      case "x":
+        return this.onHit(ws, c, m, now);
+      case "b":
+        return this.onShot(ws, c, m, now);
+      case "t":
+        return this.onThrown(ws, c, m, now);
+      case "r":
+        return this.onRob(ws, c, m, now);
+      case "g":
+        return this.onRobGive(ws, c, m, now);
+      case "p":
+        return this.onPing(ws, c, m, now);
+      case "q":
+        return this.onQuest(ws, c, m, now);
+      case "k":
+        return this.onParked(ws, c, m, now);
+      case "v":
+        return this.onInvite(ws, c, m, now);
+      case "o":
+        return this.onLook(ws, c, m, now);
+      case "u":
+        return this.onInviteWithdraw(ws, c, m, now);
+      case "y":
+        return this.onInviteReply(ws, c, m, now);
       case "m":
         return this.dropMessage(ws, c, m, now);
-      case "l": {
-        c.npcTok = Math.min(NPC_RATE + 2, (c.npcTok ?? NPC_RATE + 2) + ((now - (c.npcT ?? now)) / 1000) * NPC_RATE);
-        c.npcT = now;
-        if (c.npcTok < 1) return this.strike(ws, c, 1);
-        c.npcTok -= 1;
-        const a = c.a.s;
-        const list = validNpcEntries(m, 1, (x, z) => !!a && !a[11] && Math.hypot(a[0] - x, a[2] - z) <= NPC_RANGE_CM);
-        if (!list) return this.strike(ws, c, 2);
-        if (!list.length && m.length > 1) return;
-        const out = ["L", c.a.id, now, ...list];
-        // a client without FX_CROWD knows only people, officers and moose
-        let old: unknown[] | null = null;
-        // only players who could see these NPCs; a player with no state yet hears the next one
-        for (const [w2, o] of this.conns) {
-          const b = o.a.s;
-          const fx = o.a.fx ?? 0;
-          if (o === c || !o.a.id || o.a.w || !(fx & FX_NPCS) || !b || !a || Math.hypot(a[0] - b[0], a[2] - b[2]) > NPC_RELAY_CM) continue;
-          if (fx & FX_CROWD) this.send(w2, out);
-          else {
-            old ??= ["L", c.a.id, now, ...list.filter((e) => e[1] < NPC_KIND.van)];
-            if (old.length > 3 || list.length === 0) this.send(w2, old);
-          }
-        }
-        return;
-      }
+      case "l":
+        return this.onNpcs(ws, c, m, now);
       case "a":
       case "i":
       case "d":
@@ -732,6 +428,358 @@ export class Room extends DurableObject<Env> {
       default:
         return this.strike(ws, c, 1);
     }
+  }
+
+  private onState(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    c.stateTok = Math.min(STATE_RATE, c.stateTok + ((now - c.stateT) / 1000) * STATE_RATE);
+    c.stateT = now;
+    if (c.stateTok < 1) return this.strike(ws, c, 1);
+    c.stateTok -= 1;
+    const s = validState(m, 1);
+    if (!s) return this.strike(ws, c, 2);
+    const s0 = c.a.s;
+    if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
+    c.a.s = s;
+    c.a.rx = now;
+    if (!s[11]) c.a.out = [s[0], s[2]];
+    if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
+    else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
+    c.dirty = true;
+    this.scheduleFlush();
+    return;
+  }
+
+  private onNick(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (now - c.nickT < NICK_COOLDOWN_MS) {
+      this.send(ws, ["e", "rate", "You just changed your name. Give it a few seconds."]);
+      return;
+    }
+    const nick = cleanNick(m[1]);
+    if (!nick) {
+      this.send(ws, ["e", "nick", `Nicknames are ${2}–${NICK_MAX} letters, digits, _ . or -`]);
+      return;
+    }
+    c.nickT = now;
+    c.a.nick = this.uniqueNick(nick, ws);
+    ws.serializeAttachment(c.a);
+    this.broadcast(["n", c.a.id, c.a.nick]);
+    return;
+  }
+
+  private onHit(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    c.hitTok = Math.min(HIT_RATE, c.hitTok + ((now - c.hitT) / 1000) * HIT_RATE);
+    c.hitT = now;
+    if (c.hitTok < 1) return this.strike(ws, c, 1);
+    c.hitTok -= 1;
+    const tid = m[1],
+      kind = m[2];
+    if (
+      typeof tid !== "number" ||
+      tid === c.a.id ||
+      (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW && kind !== HIT_SHOT)
+    )
+      return this.strike(ws, c, 1);
+    const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
+    const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
+    if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
+    const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]);
+    this.st.f("hit");
+    if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1);
+    let target: Conn | null = null;
+    for (const o of this.conns.values()) if (o.a.id === tid) target = o;
+    const a = c.a.s,
+      t = target?.a.s;
+    if (target && a && t && (a[11] || t[11])) {
+      if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
+      if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return;
+      if (weapon > 0 && kind !== 2)
+        this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+      else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
+      return;
+    }
+    if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
+    if (kind === HIT_CAR) {
+      // run over: the attacker must be driving
+      if (a[4] !== DRIVE_MODE || Math.hypot(a[0] - t[0], a[2] - t[2]) > CAR_HIT_RANGE_CM) return;
+      this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
+      return;
+    }
+    if (!BRAWL_MODES.has(a[4])) return;
+    if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
+    if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
+    else if (weapon > 0 && kind !== 2)
+      this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+    else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
+    return;
+  }
+
+  private onShot(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const weapon = m[1],
+      yaw = m[2],
+      pitch = m[3];
+    if (typeof weapon !== "number" || !Number.isInteger(weapon) || weapon < GUN_MIN || weapon > WEAPON_MAX) return this.strike(ws, c, 1);
+    if (typeof yaw !== "number" || typeof pitch !== "number" || !Number.isFinite(yaw) || !Number.isFinite(pitch)) return this.strike(ws, c, 1);
+    if (now - (c.shotT ?? 0) < SHOT_MIN_MS) return;
+    const a = c.a.s;
+    if (!a || a[11] || !BRAWL_MODES.has(a[4])) return;
+    c.shotT = now;
+    this.st.f("shot");
+    const y = Math.max(-7000, Math.min(7000, Math.round(yaw))),
+      p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
+    for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
+    return;
+  }
+
+  private onThrown(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const tv = validThrown(m, 1);
+    if (!tv) return this.strike(ws, c, 1);
+    if (now - (c.throwT ?? 0) < THROWN_MIN_MS) return;
+    const a = c.a.s;
+    if (!a || (!a[11] && !BRAWL_MODES.has(a[4])) || (a[11] && a[4] !== INSIDE_MODE)) return;
+    if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
+    c.throwT = now;
+    this.st.f("throw");
+    const old = tv[0] <= WEAPON_MAX || tv[0] >= 30 ? null : ["T", c.a.id, weaponWire(tv[0]) || 8, ...tv.slice(1)];
+    for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, old && !(o.a.fx! & FX_LOOT) ? old : ["T", c.a.id, ...tv]);
+    return;
+  }
+
+  private onRob(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (now - (c.robT ?? 0) < ROB_MIN_MS) return;
+    const tid = m[1];
+    if (typeof tid !== "number" || tid === c.a.id) return this.strike(ws, c, 1);
+    let target: Conn | null = null;
+    for (const o of this.conns.values()) if (o.a.id === tid) target = o;
+    const a = c.a.s,
+      t = target?.a.s;
+    if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
+    if (!supportsBalancedRobbery(target.a.fx!)) return;
+    if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
+    if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
+    if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return;
+    c.robT = now;
+    this.st.f("rob");
+    target.robBy = { id: c.a.id, t: now };
+    for (const [w2, o] of this.conns) if (o === target) this.send(w2, ["R", c.a.id, c.a.nick]);
+    return;
+  }
+
+  private onRobGive(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const rid = m[1],
+      amt = m[2];
+    const rb = c.robBy;
+    if (typeof rid !== "number" || typeof amt !== "number" || !Number.isFinite(amt)) return this.strike(ws, c, 1);
+    if (!rb || rb.id !== rid || now - rb.t > ROB_ANSWER_MS) return;
+    c.robBy = null;
+    const euros = robberyWireAmount(amt);
+    for (const [w2, o] of this.conns) if (o.a.id === rid) this.send(w2, ["G", c.a.id, c.a.nick, euros]);
+    return;
+  }
+
+  private onPing(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (now - (c.pingT ?? 0) < PING_MIN_MS) {
+      this.send(ws, ["e", "rate", "One meet-up ping per 20 seconds."]);
+      return;
+    }
+    const x = m[1],
+      z = m[2];
+    if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
+    if (Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || !pingInRange(c.a.s, c.a.out, x, z)) return;
+    const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
+    c.pingT = now;
+    this.st.f("ping");
+    this.broadcast(["P", c.a.id, c.a.nick, Math.round(x), Math.round(z), label, now]);
+    return;
+  }
+
+  private onQuest(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    c.questTok = Math.min(QUEST_BURST, (c.questTok ?? QUEST_BURST) + ((now - (c.questT ?? now)) / 1000) * QUEST_RATE);
+    c.questT = now;
+    if (c.questTok < 1) return this.strike(ws, c, 1);
+    const q = validQuest(m[1], m[2], m[3]);
+    if (!q) return this.strike(ws, c, 2);
+    if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
+    if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === SLED_QID) {
+      let t: Conn | null = null;
+      for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
+      if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0), c.moveX, c.moveZ, t?.moveX, t?.moveZ)) return;
+      c.sledT = now;
+    }
+    if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
+    let snowOut: SnowOut[] = [];
+    if (q.qid === KNOCK_QID) {
+      const s = c.a.s;
+      const r = this.snow.message(c.a.id, c.a.tok, q.data, s ? s[0] : null, s ? s[2] : null, now);
+      if (!r.relay) return;
+      snowOut = r.out;
+    }
+    c.questTok -= 1;
+    this.st.f(`q:${q.qid}`);
+    if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
+    this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
+    if (q.qid === KNOCK_QID) this.snowSent(snowOut, now);
+    return;
+  }
+
+  private onParked(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    c.parkTok = Math.min(PARK_RATE * 2, (c.parkTok ?? PARK_RATE * 2) + ((now - (c.parkT ?? now)) / 1000) * PARK_RATE);
+    c.parkT = now;
+    if (c.parkTok < 1) return this.strike(ws, c, 1);
+    c.parkTok -= 1;
+    const pk = validParked(m, 1);
+    if (!pk) return this.strike(ws, c, 2);
+    const a = c.a.s;
+    if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
+    if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
+      let oldK = -1,
+        oldT = Infinity;
+      for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
+      this.parked.delete(oldK);
+      for (const [ownerWs, owner] of this.conns) {
+        if (!owner.a.pk?.includes(oldK)) continue;
+        owner.a.pk = owner.a.pk.filter((id) => id !== oldK);
+        if (!owner.a.pk.length) delete owner.a.pk;
+        try {
+          ownerWs.serializeAttachment(owner.a);
+        } catch {}
+      }
+    }
+    this.parked.set(pk[0], [now, ...pk]);
+    for (const [otherWs, other] of this.conns) {
+      if (!other.a.pk?.includes(pk[0])) continue;
+      other.a.pk = other.a.pk.filter((id) => id !== pk[0]);
+      if (!other.a.pk.length) delete other.a.pk;
+      if (otherWs !== ws) {
+        try {
+          otherWs.serializeAttachment(other.a);
+        } catch {}
+      }
+    }
+    if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
+    ws.serializeAttachment(c.a);
+    if (!(pk[8] & PK.moving)) this.saveParked();
+    this.st.f("park");
+    this.broadcast(["K", c.a.id, ...pk], ws);
+    return;
+  }
+
+  private onInvite(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (now - (c.invT ?? 0) < INVITE_MIN_MS) {
+      this.send(ws, ["e", "rate", "Easy with the invites: one every few seconds."]);
+      return;
+    }
+    const v = validInvite(m, 1);
+    if (!v) return this.strike(ws, c, 2);
+    const a = c.a.s;
+    if (!a || v.to === c.a.id || (!a[11] && Math.hypot(a[0] - v.x, a[2] - v.z) > INVITE_RANGE_CM)) return;
+    if (v.to === 0 && now - (c.invAllT ?? 0) < INVITE_ALL_MS) {
+      this.send(ws, ["e", "rate", "You just invited everyone. Give them a minute."]);
+      return;
+    }
+    c.invT = now;
+    this.st.f("invite");
+    if (v.to === 0) c.invAllT = now;
+    const pair = (c.invPair ??= new Map());
+    const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
+    let sent = 0;
+    for (const [w2, o] of this.conns) {
+      if (o === c || !o.a.id || o.a.w || (v.to && o.a.id !== v.to)) continue;
+      if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
+      pair.set(o.a.id, now);
+      const by = (o.invBy ??= new Map());
+      by.set(c.a.id, now);
+      if (by.size > 16) for (const [k, t] of by) if (now - t > INVITE_TTL_MS) by.delete(k);
+      try {
+        w2.send(out);
+        sent++;
+      } catch {}
+    }
+    if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
+    if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
+    return;
+  }
+
+  private onLook(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (now - (c.lookT ?? 0) < LOOK_MIN_MS) return;
+    const look = validLook(m[1]);
+    if (!look) return this.strike(ws, c, 1);
+    c.lookT = now;
+    this.st.f("outfit");
+    c.a.look = look;
+    ws.serializeAttachment(c.a);
+    for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
+    return;
+  }
+
+  private onInviteWithdraw(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const act = m[1];
+    if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
+    if (now - (c.invWdT ?? 0) < 1000) return;
+    c.invWdT = now;
+    for (const [w2, o] of this.conns) if (o !== c && o.invBy?.delete(c.a.id)) this.send(w2, ["U", c.a.id, act]);
+    return;
+  }
+
+  private onInviteReply(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const iid = m[1],
+      ok = m[2];
+    if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
+    const t = c.invBy?.get(iid);
+    if (t === undefined || now - t > INVITE_TTL_MS) return;
+    c.invBy!.delete(iid);
+    for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
+    return;
+  }
+
+  private onNpcs(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    c.npcTok = Math.min(NPC_RATE + 2, (c.npcTok ?? NPC_RATE + 2) + ((now - (c.npcT ?? now)) / 1000) * NPC_RATE);
+    c.npcT = now;
+    if (c.npcTok < 1) return this.strike(ws, c, 1);
+    c.npcTok -= 1;
+    const a = c.a.s;
+    const list = validNpcEntries(m, 1, (x, z) => !!a && !a[11] && Math.hypot(a[0] - x, a[2] - z) <= NPC_RANGE_CM);
+    if (!list) return this.strike(ws, c, 2);
+    if (!list.length && m.length > 1) return;
+    const out = ["L", c.a.id, now, ...list];
+    // a client without FX_CROWD knows only people, officers and moose
+    let old: unknown[] | null = null;
+    // only players who could see these NPCs; a player with no state yet hears the next one
+    for (const [w2, o] of this.conns) {
+      const b = o.a.s;
+      const fx = o.a.fx ?? 0;
+      if (o === c || !o.a.id || o.a.w || !(fx & FX_NPCS) || !b || !a || Math.hypot(a[0] - b[0], a[2] - b[2]) > NPC_RELAY_CM) continue;
+      if (fx & FX_CROWD) this.send(w2, out);
+      else {
+        old ??= ["L", c.a.id, now, ...list.filter((e) => e[1] < NPC_KIND.van)];
+        if (old.length > 3 || list.length === 0) this.send(w2, old);
+      }
+    }
+    return;
+  }
+
+  /** A watcher may only chat and say which camera it watches. */
+  private onWatcher(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    // a watcher may only chat and say which camera it watches
+    if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
+    if (m[0] !== "v") return;
+    const cam = validCamId(m[1]);
+    if (!cam || cam === c.a.cam) return;
+    // the latest camera always counts; only the stored copy is throttled, since the count reads the live one
+    c.a.cam = cam;
+    if (now - (c.camT ?? 0) >= CAM_MIN_MS) {
+      c.camT = now;
+      ws.serializeAttachment(c.a);
+    }
+    this.viewersSoon();
+    return;
   }
 
   private voiceRoom(): VoiceRoom {

@@ -78,7 +78,8 @@ export class FrameLoop {
 
   readonly frame = (now: number, bg = false, scaled = false): void => {
     const g = this.g;
-    const { run, help, map, host, controls, worldClock, net, wheels } = g;
+    const { run, help, map, host, controls, worldClock, net } = g;
+    const wheels = host.get("wheels");
     if (!bg) {
       // a key let go during this frame's work is still down when keys.tick runs: judge a hold at the frame's start
       this.frameStart = now / 1000;
@@ -197,7 +198,8 @@ export class FrameLoop {
 
   /** Where the avatar stands this frame (interpolated between ticks), how deep in the snow, and the held-punch timer. */
   private placePlayer(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, wheels, brawl } = this.g;
+    const { run, avatar, world, host, brawl } = this.g;
+    const wheels = host.get("wheels");
     const { state } = run;
     const { pos, prev } = this;
     const a = paused ? 1 : run.acc / TICK;
@@ -226,7 +228,8 @@ export class FrameLoop {
 
   /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, drive, controls, wheels, phone, social, socialX, choice, rig } = this.g;
+    const { run, avatar, world, host, drive, controls, phone, social, socialX, choice, rig } = this.g;
+    const wheels = host.get("wheels");
     const { state } = run;
     const { pos } = this;
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;

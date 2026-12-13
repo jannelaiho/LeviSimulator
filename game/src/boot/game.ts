@@ -20,7 +20,6 @@ import type { WorldClock } from "../net/worldClock";
 import type { InteriorSystem } from "../interiors";
 import type { ActionKeys } from "../player/actions";
 import type { PromptFade } from "../player/promptFade";
-import type { Wheels } from "../player/wheels";
 import type { Phone } from "../player/phone";
 import type { SocialSystem } from "../social";
 import type { installSocialExtras } from "../social/extras";
@@ -88,7 +87,6 @@ export interface Game {
   quests: QuestSystem;
   keys: ActionKeys;
   promptFade: PromptFade;
-  wheels: Wheels;
   phone: Phone;
   social: SocialSystem;
   socialX: ReturnType<typeof installSocialExtras>;

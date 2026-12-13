@@ -26,7 +26,6 @@ import { InteriorSystem } from "../interiors";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
 import { registerBuiltinActions } from "../player/builtinActions";
-import { Wheels } from "../player/wheels";
 import { Phone } from "../player/phone";
 import { SocialSystem } from "../social";
 import { installSocialExtras } from "../social/extras";
@@ -305,22 +304,6 @@ export function bootUi(g: Game): void {
     hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
   };
 
-  g.wheels = new Wheels({
-    hudRoot: hud.root,
-    controls,
-    avatar,
-    npcs,
-    interiors,
-    net,
-    rig,
-    brawl,
-    commands,
-    getState: () => g.run.state,
-    toggleMap: (on) => toggleMap(g, on),
-    toast: (text) => hud.toast({ text, kind: "info" }),
-    openPhone: () => g.phone.open(),
-  });
-  host.provide("wheels", g.wheels);
   host.require("pee");
   police.attach({ commands, avatar, net, drive }); // cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
@@ -356,7 +339,7 @@ function bootPhoneAndSocial(g: Game): void {
     net,
     events,
     interiors,
-    wheels: () => g.wheels,
+    wheels: () => host.get("wheels"),
     commands,
     getState: () => g.run.state,
     toggleMap: (on) => toggleMap(g, on),

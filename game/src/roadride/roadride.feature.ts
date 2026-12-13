@@ -111,7 +111,8 @@ export default defineFeature("roadride", {
       i.aim = false;
     });
 
-    ctx.onFrame("sky", (fr) => {
+    // the camera moves before the world reads it (sky dome, culling and chunk builds follow the camera)
+    ctx.onFrame("camera", (fr) => {
       const r = run;
       if (!r) return;
       if (fr.state !== r.s || !ctx.playing()) return end(r);

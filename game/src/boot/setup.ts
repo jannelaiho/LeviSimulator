@@ -162,7 +162,7 @@ export async function bootCore(g: Game): Promise<void> {
   watchContextLoss(renderer.domElement, () => saveGame(g));
 }
 
-/** The title screen, the network, the interiors and the glue between crime, brawls and driving. */
+/** The title screen, the network, the clock, profiles and the drive's network hook. */
 export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;

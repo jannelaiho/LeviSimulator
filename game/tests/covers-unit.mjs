@@ -200,8 +200,8 @@ ok(r.full.length === 0 && map.smoke.every((n) => r.tests.has(n)), `a world/index
   }
 }
 
-r = pick(["game/tests/e2e/tests/sit.mjs", ...wide], { cap: 0 });
-ok(r.tests.has("sit"), "a changed test script always runs");
+r = pick(["game/tests/e2e/tests/jump.mjs", ...wide], { cap: 0 });
+ok(r.tests.has("jump"), "a changed test script always runs");
 ok(Number.isInteger(map.cap) && map.cap > 0, "covers.json sets a cap");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

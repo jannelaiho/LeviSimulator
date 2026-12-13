@@ -117,6 +117,8 @@ fi
 base_url=$(gh api "repos/$repo" --jq .clone_url)
 git -C "$root" fetch -q "$base_url" "$base"
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
+# Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
+git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
 start_head=$(git -C "$root" rev-parse HEAD)
 if [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2

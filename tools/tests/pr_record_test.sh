@@ -12,6 +12,7 @@ git -C "$repo" config user.name Tester
 git -C "$repo" config user.email test@example.invalid
 cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$repo/tools/"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
+printf '#!/bin/sh\nexit 0\n' >"$repo/tools/sync-main.sh"
 printf '#!/bin/sh\necho "check $*" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
 cat >"$repo/tools/run-e2e.sh" <<'EOF'
 #!/bin/sh

@@ -130,9 +130,13 @@ fi
 
 # Settle the E2E selection before T0, so a FULL answer without --full-selection stops in seconds, not after the build.
 sh "$root/tools/ensure-game-deps.sh"
+# A stale origin/main (after open-pr.sh rebased onto another remote) makes every file main gained look changed.
+sh "$root/tools/sync-main.sh"
 selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | tail -n 1)
 if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
   say 'test:pr: test:affected answered FULL; pass --full-selection with the tests for the changed files' >&2
+  smoke=$(jq -r '.smoke | join("|")' "$root/game/tests/e2e/covers.json" 2>/dev/null) || smoke=
+  [ -z "$smoke" ] || say "test:pr: if the change is small, the smoke set is a fair choice: --full-selection '$smoke'" >&2
   exit 2
 fi
 recorded_selection=${selection:-none}

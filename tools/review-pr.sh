@@ -80,6 +80,9 @@ case "$mode" in
       printf '\nThe latest review already names the current head %s.\n' "$head_sha"
       printf 'Do not create another review unless the scope or evidence changed.\n'
     else
+      printf 'Fetch the base first (git fetch %s %s) and diff against FETCH_HEAD, not a local origin/%s that may be stale: git diff FETCH_HEAD...%s\n' \
+        "$(printf '%s\n' "$pr_json" | jq -r '.url | sub("/pull/[0-9]+$"; "") + ".git"')" "$(printf '%s\n' "$pr_json" | jq -r .baseRefName)" \
+        "$(printf '%s\n' "$pr_json" | jq -r .baseRefName)" "$head_sha"
       printf '\nInitial independent review of %s; review the full PR diff.\n' "$head_sha"
     fi
     ;;

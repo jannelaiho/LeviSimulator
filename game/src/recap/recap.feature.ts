@@ -7,7 +7,7 @@
 import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
-import { closeAudioSettings } from "../ui/audioSettings";
+import { popCard } from "../ui/popCard";
 import { loadResults } from "../race/results";
 import { cleanMark, recapOf, renderRecap, worthShowing, type DayMark, type Recap } from "./model";
 
@@ -64,11 +64,8 @@ export default defineFeature("recap", {
     card.setAttribute("aria-label", "Day recap");
     ctx.hud.root.append(card);
 
-    let open = false;
-    let fadeT = 0;
-    let hover = false;
-    card.addEventListener("pointerenter", () => (hover = true));
-    card.addEventListener("pointerleave", () => (hover = false));
+    const pop = popCard(card, SHOW_S);
+    const hide = pop.hide;
 
     // one mark per character: each keeps its own counters, and the title screen's placeholder state never takes one
     let who = "";
@@ -93,42 +90,13 @@ export default defineFeature("recap", {
       if (list.length) r.races = list;
     };
 
-    function hide(): void {
-      open = false;
-      clearTimeout(fadeT);
-      card.classList.remove("show");
-      card.replaceChildren();
-    }
-
     function show(r: Recap, title: string, auto: boolean): void {
-      closeAudioSettings();
       card.innerHTML = renderRecap(r, title);
       card.onclick = (e) => {
         if ((e.target as HTMLElement).closest("button[data-a=close]")) hide();
       };
-      open = true;
-      hover = false;
-      card.classList.add("show");
-      clearTimeout(fadeT);
-      if (auto) {
-        const wait = (): void => {
-          if (hover) fadeT = window.setTimeout(wait, 1500);
-          else hide();
-        };
-        fadeT = window.setTimeout(wait, SHOW_S * 1000);
-      }
+      pop.show(auto);
     }
-
-    addEventListener(
-      "keydown",
-      (e) => {
-        if (open && e.code === "Escape") {
-          e.stopImmediatePropagation();
-          hide();
-        }
-      },
-      true,
-    );
 
     const panel = document.querySelector(".snd-panel .extra");
     if (panel) {
@@ -173,8 +141,8 @@ export default defineFeature("recap", {
         if (r && worthShowing(r) && (!ctx.debugOn || recapTest)) pending = r;
         keep(markOf(s));
       }
-      if (open && ctx.ui.overlayOpen()) hide();
-      if (!pending || !f.active || open || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed") return;
+      if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
+      if (!pending || !f.active || pop.isOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed") return;
       show(pending, `Day ${pending.day}`, true);
       pending = null;
     });

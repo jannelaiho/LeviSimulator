@@ -7,7 +7,7 @@ import { defineFeature } from "../features/context";
 import { fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
 import { driveOf, taxiFee } from "../sim/vehicle";
-import { closeAudioSettings } from "../ui/audioSettings";
+import { popCard } from "../ui/popCard";
 import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
 
 declare module "../features/context" {
@@ -67,11 +67,8 @@ export default defineFeature("today", {
     card.setAttribute("aria-label", "Today");
     ctx.hud.root.append(card);
 
-    let open = false;
-    let fadeT = 0;
-    let hover = false;
-    card.addEventListener("pointerenter", () => (hover = true));
-    card.addEventListener("pointerleave", () => (hover = false));
+    const pop = popCard(card, SHOW_S);
+    const hide = pop.hide;
 
     const fare = (p: Spot): number | null => {
       const s = ctx.state();
@@ -112,15 +109,7 @@ export default defineFeature("today", {
       };
     }
 
-    function hide(): void {
-      open = false;
-      clearTimeout(fadeT);
-      card.classList.remove("show");
-      card.replaceChildren();
-    }
-
     function show(auto: boolean): void {
-      closeAudioSettings();
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
       if (m.happening)
@@ -148,30 +137,8 @@ export default defineFeature("today", {
           else guide.setWaypoint({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);
         } else if (a === "taxi") guide.taxi({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);
       };
-      open = true;
-      hover = false;
-      card.classList.add("show");
-      clearTimeout(fadeT);
-      if (auto) {
-        const wait = () => {
-          if (hover) fadeT = window.setTimeout(wait, 1500);
-          else hide();
-        };
-        fadeT = window.setTimeout(wait, SHOW_S * 1000);
-      }
+      pop.show(auto);
     }
-
-    // Esc closes the card before it reaches anything else
-    addEventListener(
-      "keydown",
-      (e) => {
-        if (open && e.code === "Escape") {
-          e.stopImmediatePropagation();
-          hide();
-        }
-      },
-      true,
-    );
 
     const panel = document.querySelector(".snd-panel .extra");
     if (panel) {
@@ -186,7 +153,7 @@ export default defineFeature("today", {
     let activeS = 0;
     let arrived = false;
     ctx.onFrame("afterNpcs", (f) => {
-      if (open && ctx.ui.overlayOpen()) hide();
+      if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (arrived || !f.active) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;

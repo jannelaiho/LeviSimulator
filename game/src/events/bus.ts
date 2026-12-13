@@ -577,6 +577,8 @@ export class TourBus {
       } else check(b.x, b.z, 0.3, -0.25, "p");
     }
     for (const q of this.o.npcs.traffic.solids) check(q.x, q.z, 1.2, 0.2, "v");
+    const fixed = this.o.npcs.traffic.fixed;
+    for (let i = 0; i < fixed.length; i += 2) check(fixed[i], fixed[i + 1], 0.8, 0.2, "v");
     c.blocker = who;
     c.free = free;
     return free;

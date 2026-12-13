@@ -126,6 +126,7 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   wallet: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },
   injured: { title: "Injured skier on the slope", text: "Someone is down and can't get up. Call ski patrol or tow them down.", at: true },
   moose: { title: "Moose on the road", text: "A moose is standing on the main road and the cars are queuing", at: true },
+  tree: { title: "Fallen tree on the road", text: "A storm felled a tree across the main road and the cars are queuing", at: true },
   husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];

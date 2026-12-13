@@ -33,7 +33,8 @@ export type HappeningKind =
   | "wallet"
   | "injured"
   | "moose"
-  | "husky";
+  | "husky"
+  | "tree";
 
 export interface Happening {
   id: string;
@@ -83,6 +84,7 @@ const KINDS: HappeningKind[] = [
   "injured",
   "moose",
   "husky",
+  "tree",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -312,6 +314,22 @@ export function dayPlan(day: number, P: Places): Happening[] {
       P.bus.path.at(P.bus.stop) as Pt,
       k0,
       k0 + 1.5,
+      0,
+      true,
+    );
+  }
+  if (storm || (day >= 2 && r(day, "tree") < 0.08)) {
+    // a storm leaves a tree across the main road once it has blown over; otherwise the odd windy night does
+    const t0 = storm ? Math.ceil(storm[1] / 15) / 4 + 0.25 : 8 + Math.floor(r(day, "tree", 1) * 20) * 0.5;
+    add(
+      "tree",
+      "🌲",
+      "Fallen tree on the road",
+      "on the village main road",
+      "traffic is stuck behind it. Saw it up together (E), more hands go faster",
+      P.bus.path.at(P.bus.stop + (r(day, "tree", 3) - 0.5) * 2 * HERD_REACH) as Pt,
+      t0,
+      t0 + 3,
       0,
       true,
     );

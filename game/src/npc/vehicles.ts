@@ -364,6 +364,8 @@ export class Vehicles {
   gameAt: ((t0: number) => number) | null = null;
   /** x, z pairs of other players on or near the road: traffic brakes for them as for the local player */
   readonly others: number[] = [];
+  /** x, z pairs of things lying on the road (the fallen tree, owned by that one feature): traffic and the tour coach stop short of them */
+  readonly fixed: number[] = [];
   private fleet: Fleet | null = null;
   private fleetT = 0;
   private readonly lookRng = new Rng(1);
@@ -916,6 +918,7 @@ export class Vehicles {
     };
     for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
     for (let i = 0; i < this.others.length; i += 2) check(this.others[i], this.others[i + 1], 1.8);
+    for (let i = 0; i < this.fixed.length; i += 2) check(this.fixed[i], this.fixed[i + 1], 1.8);
     check(c.px, c.pz, 1.8);
     free = Math.min(free, this.gapAhead(v));
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;

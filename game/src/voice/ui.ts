@@ -14,6 +14,8 @@ import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 export interface VoiceUi {
   refresh(): void;
   live(show: boolean, on: boolean): void;
+  /** an overlay covers the game: hide the in-room buttons, even while voice is off and live() is not called */
+  cover(on: boolean): void;
   hint(text: string, again?: boolean): void;
 }
 
@@ -192,6 +194,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     liveNow = false,
     covNow = false,
     kindNow: MicChip | "" = "";
+  let coverNow = false;
   const api: VoiceUi = {
     hint(text, again = false) {
       if (hinted && !again) return;
@@ -209,6 +212,9 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
     },
+    cover(on) {
+      if (on !== coverNow) document.documentElement.classList.toggle("vc-cov", (coverNow = on));
+    },
     live(show, on) {
       show = show && v.settings.on;
       if (show !== shown) chip.classList.toggle("show", (shown = show));
@@ -217,10 +223,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         chip.classList.toggle("live", on);
       }
       const cov = v.covered;
-      if (cov !== covNow) {
-        chip.classList.toggle("cov", (covNow = cov));
-        document.documentElement.classList.toggle("vc-cov", cov);
-      }
+      if (cov !== covNow) chip.classList.toggle("cov", (covNow = cov));
       const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.openMuted, on);
       if (kind === kindNow) return;
       kindNow = kind;

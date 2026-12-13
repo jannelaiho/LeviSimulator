@@ -21,7 +21,7 @@ export interface Site {
 /** metres: the pad's radius, with room round it; and the most the ground may differ across the pad */
 export const PAD_R = 6.5;
 const ROOM = 2;
-const LEVEL = 2.5;
+const LEVEL = 1.1;
 const STEP = 7;
 const MAX_R = 420;
 const RING = 8;

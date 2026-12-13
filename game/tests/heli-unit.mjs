@@ -54,8 +54,8 @@ check(eye.z > 100 && eye.y > 50 && look.z < 100, "the camera is behind and above
 const flat = { heightAt: () => 5, clear: (x) => x > 50 };
 const site = m.findSite([0, 0], flat);
 check(site && site.x > 50 && site.top === 5, "the pad goes on the nearest clear, level ground");
-const hill = m.findSite([0, 0], { heightAt: (x) => x * 0.1, clear: () => true });
-check(hill && hill.top - hill.low > 1 && hill.top - hill.low <= 2.5, "a gentle slope gets a pad whose base reaches the low side");
+const hill = m.findSite([0, 0], { heightAt: (x) => x * 0.07, clear: () => true });
+check(hill && hill.top - hill.low > 0.5 && hill.top - hill.low <= 1.1, "a gentle slope gets a pad whose base reaches the low side");
 check(m.findSite([0, 0], { heightAt: (x) => x, clear: () => true }) === null, "a slope gets no pad");
 check(m.findSite([0, 0], { heightAt: () => 0, clear: () => false }) === null, "nowhere clear gets no pad");
 

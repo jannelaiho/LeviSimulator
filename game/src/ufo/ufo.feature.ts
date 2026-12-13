@@ -107,9 +107,13 @@ export class UfoGlue {
     const dist = Math.hypot(px - hx, pz - hz);
     const k = Math.min(1, Math.max(0, (dist - ZONE_NEAR) / (ZONE_FAR - ZONE_NEAR)));
     const a = s.day * 2.4;
-    this.zones.length = 0;
-    if (leave === 0 && time - s.start > 0)
-      this.zones.push({ x: hx + Math.cos(a) * ZONE_OFFSET, z: hz + Math.sin(a) * ZONE_OFFSET, r: ZONE_R[1] + (ZONE_R[0] - ZONE_R[1]) * k, a: 1 });
+    if (leave === 0 && time - s.start > 0) {
+      const zn = this.zone;
+      zn.x = hx + Math.cos(a) * ZONE_OFFSET;
+      zn.z = hz + Math.sin(a) * ZONE_OFFSET;
+      zn.r = ZONE_R[1] + (ZONE_R[0] - ZONE_R[1]) * k;
+      if (this.zones.length === 0) this.zones.push(zn);
+    } else this.zones.length = 0;
   }
 
   private hide(): void {

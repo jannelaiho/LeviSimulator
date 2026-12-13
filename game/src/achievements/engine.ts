@@ -39,7 +39,7 @@
  *   aurora_s, summit_night               outdoors with weather.aurora ≥ 0.35 (s) · on the summit 22:00–04:00 (Env)
  *   mp                                   another player in the room (Env.remotes)
  *   fg_moments, fg_aurora, fg_storm,     a counted Frostagram post with that photo-goal moment in frame (src/photogoals):
- *   fg_bluebird, fg_mate, fg_mates       distinct kinds · each kind · posts with another player in frame
+ *   fg_bluebird, fg_bear, fg_mate, fg_mates       distinct kinds · each kind · posts with another player in frame
  *   sauna, avanto, karaoke, kippis,      commands: act sauna / avanto / karaoke / kippis (inside, as the sim requires),
  *   darts, arm, conga, deer_throw,       bargame win, conga end (led, len), brawl "landed" on a reindeer (thrown /
  *   deer_punch                           punched)

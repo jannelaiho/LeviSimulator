@@ -1,5 +1,5 @@
 /**
- * Photo goals: the phone camera notes what a snap caught (the northern lights, a blizzard, a bluebird day, a friend
+ * Photo goals: the phone camera notes what a snap caught (the northern lights, a blizzard, a bluebird day, a bear, a friend
  * in frame) for the Frostagram achievements and daily challenges. Reads the camera at the moment of the shot only.
  */
 import * as THREE from "three";
@@ -12,6 +12,7 @@ const PM = new THREE.Matrix4();
 const SPH = new THREE.Sphere();
 const NEAR: number[] = [];
 const OUT: Moment[] = [];
+const BEARS: number[] = [];
 
 export default defineFeature("photogoals", {
   after: ["net", "phone"],
@@ -32,7 +33,19 @@ export default defineFeature("photogoals", {
           SPH.radius = 0.9;
           if (FRUSTUM.intersectsSphere(SPH)) NEAR.push(r.head.distanceTo(cam.position));
         }
-      return momentsOf({ indoors: !!ctx.state().interior, aurora: weather.aurora, wxKind: weather.wxKind, wxK: weather.wxK, matesInFrame: NEAR }, OUT).slice();
+      BEARS.length = 0;
+      const bears = ctx.npcs.bears;
+      for (const list of [bears.list, bears.mirrors])
+        for (const b of list) {
+          if (!b.active || b.state === "killed" || b.state === "down") continue;
+          SPH.center.set(b.x, b.y + 1, b.z);
+          SPH.radius = 1.4;
+          if (FRUSTUM.intersectsSphere(SPH)) BEARS.push(SPH.center.distanceTo(cam.position));
+        }
+      return momentsOf(
+        { indoors: !!ctx.state().interior, aurora: weather.aurora, wxKind: weather.wxKind, wxK: weather.wxK, matesInFrame: NEAR, bearsInFrame: BEARS },
+        OUT,
+      ).slice();
     };
     ctx.onDispose(() => {
       phone.momentsInFrame = undefined;

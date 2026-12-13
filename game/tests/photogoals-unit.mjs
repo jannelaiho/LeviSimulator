@@ -16,7 +16,7 @@ const out = await build({
 });
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { momentsOf, MATE_RANGE, ACHIEVEMENTS } = M;
+const { momentsOf, MATE_RANGE, BEAR_RANGE, ACHIEVEMENTS } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -57,6 +57,13 @@ e.feedStat({ k: "post", day: "2026-12-12", subject: null, moments: ["mate"] });
 ok(e.val("fg_mates") === 2 && e.val("fg_moments") === 2, "a second friend shot counts as a photo but not a new moment");
 e.feedStat({ k: "post", day: "2026-12-12", subject: null, moments: ["Bad Name!", "x"] });
 ok(e.val("fg_moments") === 2, "malformed moment names are ignored");
+
+ok(m({ bearsInFrame: [BEAR_RANGE - 1] }) === "bear", "a bear close enough counts");
+ok(m({ bearsInFrame: [BEAR_RANGE + 1] }) === "", "a distant bear does not");
+ok(m({ indoors: true, bearsInFrame: [10] }) === "bear", "a bear through the window still counts");
+const b = new AchEngine(fresh(), { skill: 1 });
+b.feedStat({ k: "post", day: "2026-12-12", subject: null, moments: ["bear"] });
+ok(b.val("fg_bear") === 1 && b.val("fg_moments") === 1, "a bear shot feeds its goal and the album");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

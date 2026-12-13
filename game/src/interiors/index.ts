@@ -1285,7 +1285,7 @@ export class InteriorSystem {
     if (this.hasCup > 0) this.hasCup -= dt;
     this.hourT -= dt;
     if (this.hourT <= 0) {
-      this.hourT = 2;
+      this.hourT = 0.5;
       this.syncPlayers(s, e.lay);
       this.life.setHour(hourOfDay(s));
     }

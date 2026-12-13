@@ -75,7 +75,12 @@ export default defineFeature("openQuests", {
       if (stayActive(st)) {
         markOf.set("stay", HOTEL_WP);
         inp.stay = {
-          text: st.step === "room" ? "Take the lift up to your room." : "Ski down to the village and check in at reception.",
+          text:
+            st.step === "room"
+              ? "Take the lift up to your room."
+              : st.step === "desk"
+                ? "Check in at reception."
+                : "Ski down to the village and check in at reception.",
           place: st.step === "room" ? null : door,
         };
       }

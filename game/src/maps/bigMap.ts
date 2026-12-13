@@ -13,7 +13,7 @@ import { PHONE, TOUCH } from "../ui/device";
 import { DIFFICULTY_COLOR } from "../types";
 import { type EdgeOut, LabelBoxes, type MapView, clampView, distanceKey, distanceText, edgeArrow, fitMpp, panBy, screenX, screenY, zoomAt } from "./mapMath";
 import type { Place, PlaceKind } from "./mapData";
-import { FONT, PAL, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
+import { FONT, PAL, PLACE_COLOR, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
@@ -60,7 +60,9 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-scale i{display:block;height:4px;border:2px solid var(--paper);border-top:0}
 .map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;font:600 12px/1.2 var(--f-display);max-width:330px}
 .map2-legend.show{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
-.map2-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.map2-legend span,.map2-legend button{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.map2-legend button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:4px;margin:-3px -4px;padding:3px 4px;min-height:32px;cursor:pointer}
+.map2-legend button.on{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
 .map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .map2-legend canvas{width:18px;height:18px;flex:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
@@ -147,6 +149,11 @@ export class BigMap {
   private scaleEl: HTMLDivElement;
   private scaleText: HTMLSpanElement;
   private legend: HTMLDivElement;
+  /** the place kind picked in the legend: its markers get a pulsing ring, the others dim */
+  private lit: PlaceKind | null = null;
+  /** the lit kind's markers, listed once when it is picked so the ring frame allocates nothing */
+  private litList: { x: number; z: number }[] = [];
+  private legendRows = new Map<PlaceKind, HTMLButtonElement>();
   private tiles: MapTiles;
   private fonts: LabelFonts;
   private pr: number;
@@ -347,6 +354,7 @@ export class BigMap {
   }
 
   open(px: number, pz: number, yaw: number): void {
+    if (this.lit) this.lightKind(this.lit);
     this.isOpen = true;
     this.overlay.classList.add("show");
     this.overlay.classList.remove("side");
@@ -418,6 +426,45 @@ export class BigMap {
     clampView(this.view, this.tiles.data.half);
     this.dirty = true;
     this.preview();
+  }
+
+  /** every marker of a kind, wherever it is and at any zoom */
+  private placesOfKind(kind: PlaceKind): { x: number; z: number }[] {
+    const data = this.tiles.data;
+    const out: { x: number; z: number }[] = [];
+    if (data.home?.kind === kind) out.push(data.home);
+    if (kind === "hop") out.push(...this.hotspots());
+    for (const p of this.extraPlaces()) if (p.kind === kind) out.push(p);
+    for (const p of data.places) if (p.kind === kind) out.push(p);
+    if (kind === "rental") out.push(...SKI_POIS);
+    if (kind === "activity") out.push(...this.guidePois());
+    return out;
+  }
+
+  /** Tapping a legend entry again clears it; otherwise the view moves to the nearest marker of that kind. */
+  private lightKind(kind: PlaceKind): void {
+    this.lit = this.lit === kind ? null : kind;
+    this.litList = this.lit ? this.placesOfKind(kind) : [];
+    for (const [k, b] of this.legendRows) b.classList.toggle("on", k === this.lit);
+    if (this.lit) {
+      const v = this.view;
+      let best: { x: number; z: number } | null = null;
+      let bd = Infinity;
+      for (const p of this.litList) {
+        const d = Math.hypot(p.x - this.px, p.z - this.pz);
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (best) {
+        v.cx = best.x;
+        v.cz = best.z;
+        v.mpp = Math.min(v.mpp, 1.2);
+        clampView(v, this.tiles.data.half);
+      }
+    }
+    this.dirty = true;
   }
 
   centre(): void {
@@ -601,7 +648,10 @@ export class BigMap {
     if (sx < -10 || sy < -10 || sx > v.w + 10 || sy > v.h + 10 || this.hits >= MAX_HITS) return;
     const rr = r / this.pr + 1.5;
     if (!this.boxes.place(sx - rr, sy - rr, sx + rr, sy + rr)) return;
+    const dim = this.lit !== null && kind !== this.lit;
+    if (dim) this.bctx.globalAlpha = 0.3;
     drawPlaceIcon(this.bctx, kind, sx * this.pr, sy * this.pr, r);
+    if (dim) this.bctx.globalAlpha = 1;
     const i = this.hits++;
     this.hitX[i] = sx;
     this.hitY[i] = sy;
@@ -690,6 +740,26 @@ export class BigMap {
       c.textAlign = "center";
       c.textBaseline = "alphabetic";
       this.net.remotes.map.forEach(this.drawRemote);
+    }
+
+    if (this.lit) {
+      const ph = (t * 1.2) % 1;
+      c.strokeStyle = PLACE_COLOR[this.lit];
+      c.lineWidth = 3 * pr;
+      for (const p of this.litList) {
+        const x = screenX(v, p.x) * pr,
+          y = screenY(v, p.z) * pr;
+        if (x < -40 || y < -40 || x > this.dyn.width + 40 || y > this.dyn.height + 40) continue;
+        c.globalAlpha = 1 - ph;
+        c.beginPath();
+        c.arc(x, y, (11 + 16 * ph) * pr, 0, TAU);
+        c.stroke();
+        c.globalAlpha = 0.9;
+        c.beginPath();
+        c.arc(x, y, 11 * pr, 0, TAU);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
     }
 
     if (tg) {
@@ -941,8 +1011,17 @@ export class BigMap {
   private makeLegend(): HTMLDivElement {
     const el = document.createElement("div");
     el.className = "map2-legend";
-    const row = (content: HTMLElement | string, text: string) => {
-      const s = document.createElement("span");
+    const row = (content: HTMLElement | string, text: string, kind?: PlaceKind) => {
+      const s = document.createElement(kind ? "button" : "span");
+      if (kind) {
+        s.setAttribute("type", "button");
+        s.title = "Show these on the map";
+        s.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.lightKind(kind);
+        });
+        this.legendRows.set(kind, s as HTMLButtonElement);
+      }
       if (typeof content === "string") {
         const sw = document.createElement("i");
         sw.className = "sw";
@@ -961,11 +1040,11 @@ export class BigMap {
     latu.className = "sw";
     latu.style.background = `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
-    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "activity"] as const) {
+    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "taxi", "heli", "activity"] as const) {
       const cv = document.createElement("canvas");
       cv.width = cv.height = Math.round(18 * this.pr);
       drawPlaceIcon(cv.getContext("2d")!, k, cv.width / 2, cv.height / 2, cv.width * (k === "home" ? 0.32 : 0.4));
-      row(cv, PLACE_NAME[k]);
+      row(cv, PLACE_NAME[k], k);
     }
     const you = document.createElement("canvas");
     you.width = you.height = Math.round(18 * this.pr);

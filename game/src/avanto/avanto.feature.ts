@@ -1,11 +1,12 @@
 /**
  * The avanto dare at the public sauna (rules in dare.ts): E at the ice hole starts it, the breath cue and the cold
  * clock show on the prompt line, Space breathes out, E climbs out. The cold shows as a shiver of the camera and, near
- * the end, a blur. Outlasting the three sauna-goers sends the "avantoWin" act. Needs the interiors, which hold the
- * plunge pose in the water while the dare runs.
+ * the end, a blur added through the screen effects so it stacks with a drunk blur. Outlasting the three sauna-goers
+ * sends the "avantoWin" act. Needs the interiors, which hold the plunge pose in the water while the dare runs.
  */
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
+import { screenExtra } from "../player/effects";
 import { TOUCH } from "../ui/device";
 import { prefs } from "../ui/prefs";
 import { typesIntoField } from "../ui/typing";
@@ -25,7 +26,6 @@ export default defineFeature("avanto", {
   after: ["interiors"],
   mount(ctx) {
     const interiors = ctx.get("interiors");
-    const canvas = ctx.renderer.domElement;
     let dare: Dare | null = null;
     let text = "";
     let shownSec = -1;
@@ -39,7 +39,8 @@ export default defineFeature("avanto", {
     const setBlur = (step: number): void => {
       if (step === shownBlur) return;
       shownBlur = step;
-      canvas.style.filter = step ? `blur(${((step / BLUR_STEPS) * BLUR_MAX).toFixed(2)}px) saturate(${(1 - step * 0.06).toFixed(2)})` : "";
+      screenExtra.blur = (step / BLUR_STEPS) * BLUR_MAX;
+      screenExtra.drain = step * 0.06;
     };
 
     const end = (quiet: boolean): void => {

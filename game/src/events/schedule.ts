@@ -48,7 +48,7 @@ export interface Happening {
   wofs?: number;
 }
 
-/** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or Today card entry. */
+/** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or arrow target (the Today card still shows them once live). */
 export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet";
 
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);

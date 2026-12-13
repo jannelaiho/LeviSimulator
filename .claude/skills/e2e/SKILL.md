@@ -101,6 +101,9 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 
 ## 4. When a test fails
 
+Read results through a filter (`grep -E 'FAIL|SUITE'`, `tail -n 40`), never the whole log, and wait on a run with one
+blocking command, not repeated checks ("Fewer tool calls" in `docs/agent-workflow.md`).
+
 1. Read its log; every check is a `PASS` or `FAIL` line, and the first `FAIL` is usually the cause of the rest.
 2. Look at its screenshots.
 3. **Known failures on main.** A test listed as `known:` failed only in checks that `tests/e2e/known-failures.txt`

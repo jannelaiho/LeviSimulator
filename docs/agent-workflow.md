@@ -2,6 +2,20 @@
 
 The detail behind steps 1, 3 and 4 of "How work flows" in [CLAUDE.md](../CLAUDE.md).
 
+## Fewer tool calls
+
+Every model call re-reads the whole context, so the number of calls drives cost more than the size of any one output.
+
+- Send independent tool calls together in one step (reads, searches, `git status`, `gh api` lookups); chain dependent
+  shell commands with `&&` in one call.
+- Wait on a long run with one blocking command (a foreground run with a timeout, `wait $PID`, or `timeout 590 sh -c
+  'until grep -q <marker> <log>; do sleep 15; done'`). Never poll with a call per check, and never end the turn while
+  a run is going.
+- Read output through a filter (`grep -E 'FAIL|PASSED|FAILED'`, `tail -n 40`) or a Haiku or Sonnet subagent that
+  returns only the conclusion. Never read a full test log or a large file into the main context.
+- Message the coordinator only with a result, a blocker or a question: each message wakes it, and its wake re-reads a
+  large context. Progress goes on the checklist.
+
 ## Issues
 
 - Every piece of work has an issue before it starts, including work asked for in a chat message and work that never

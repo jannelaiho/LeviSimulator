@@ -61,7 +61,8 @@ coordinates, ground height, controls, debug handles, how features register) and
    one without a linked issue, and name an issue in words, not by number alone. Branch from the canonical remote's latest `main` as `feat/…`, `fix/…`, `test/…`,
    `docs/…` or `chore/…` (a cloud session that may push only `claude/…` uses that branch). Finished work is pushed,
    never left in a working tree. Issues without a `## Spec` get one first (the `spec` skill). The board moves
-   itself; never edit it by hand. Details: [docs/agent-workflow.md](docs/agent-workflow.md).
+   itself; never edit it by hand. Details: [docs/agent-workflow.md](docs/agent-workflow.md). **Fewer tool calls:** batch
+   independent calls, block on long runs instead of polling, filter logs (same file).
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.

@@ -20,6 +20,7 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { PAD_R } from "./site";
 import { RemoteHelis } from "./remoteHelis";
+import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
 
 export interface HeliFly {
@@ -100,6 +101,7 @@ export default defineFeature("heliFly", {
     ctx.onFrame("afterRemotes", (f) => remote.frame(ctx.camera, f.paused ? 0 : f.dt));
 
     const model = buildHelicopter();
+    const rotor = new FlatRotor();
     model.group.visible = false;
     ctx.world.root.add(model.group);
     const prevBits = net.mountBits;
@@ -108,6 +110,7 @@ export default defineFeature("heliFly", {
       if (pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();
+      rotor.stop();
       remote.root.removeFromParent();
       model.group.removeFromParent();
     });
@@ -343,14 +346,19 @@ export default defineFeature("heliFly", {
         model.group.position.set(f.pos.x, f.pos.y - SEAT_LIFT, f.pos.z);
         model.group.rotation.set(flight.pitch, flight.yaw, -flight.roll, "YXZ");
         model.spin(dt, flight.rpm);
+        rotor.update(flight.rpm, Math.hypot(flight.vx, flight.vz), flight.vy, f.paused);
         usePad(true);
         return;
       }
-      if (!parked) return;
+      if (!parked) {
+        rotor.stop();
+        return;
+      }
       parked.rpm = Math.max(0, parked.rpm - dt / SPOOL_DOWN_S);
       model.group.position.set(parked.x, parked.y, parked.z);
       model.group.rotation.set(0, parked.yaw, 0);
       model.spin(dt, parked.rpm);
+      rotor.update(parked.rpm, 0, 0, f.paused);
       if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
         parked = null;
         model.group.visible = false;

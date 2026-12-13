@@ -6,6 +6,7 @@
  *
  * Debug: window.__levi.heli. `buildHelicopter()` (model.ts) is the reusable model.
  */
+import { FlatRotor } from "./rotorSound";
 import { heliLanding } from "./landing";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -157,6 +158,8 @@ export default defineFeature("heli", {
     const look3 = new THREE.Vector3();
     let run: Run | null = null;
     let rpm = 0;
+    const rotor = new FlatRotor();
+    ctx.onDispose(() => rotor.stop());
     let atHome = true;
 
     const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
@@ -251,6 +254,7 @@ export default defineFeature("heli", {
         put(pose);
         rpm = Math.min(1, rpm + dt / 1.2);
         heli.spin(dt, rpm);
+        rotor.update(rpm, 40, 0, fr.paused);
         chaseCamera(pose, u, eye, look);
         eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 3);
         ctx.camera.position.set(eye.x, eye.y, eye.z);
@@ -267,6 +271,7 @@ export default defineFeature("heli", {
         rpm = Math.max(0, rpm - dt / WIND_DOWN_S);
         heli.spin(dt, rpm);
       }
+      rotor.update(rpm, 0, 0, fr.paused);
       // a landed helicopter flies home to its pad once nobody is looking
       if (!atHome && !lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
         put(padPose);

@@ -4,7 +4,7 @@
  * hold the plunge pose in the water while the dare runs.
  */
 import { defineFeature } from "../features/context";
-import { darePrompt, lastRival, MAX_STAY, rivalsIn, startDare, STRAY, wins, type Dare } from "./dare";
+import { darePrompt, MAX_STAY, rivalsIn, startDare, STRAY, wins, type Dare } from "./dare";
 
 export default defineFeature("avanto", {
   after: ["interiors"],
@@ -21,16 +21,8 @@ export default defineFeature("avanto", {
       dare = null;
       interiors.plungeHold = false;
       if (quiet) return;
-      const best = lastRival(d);
-      const t = Math.floor(d.t);
+      // losing is silent: the clock on the prompt line just stops; only a win speaks (the sim's line)
       if (wins(d, d.t)) ctx.push({ type: "act", action: "avantoWin" });
-      else
-        ctx.toast(
-          d.t >= MAX_STAY
-            ? `The cold throws everyone out at ${MAX_STAY} s. ${best.name} was in for ${Math.floor(best.at)} s.`
-            : `Out after ${t} s. ${best.name} stayed ${Math.floor(best.at)} s and says nothing, loudly.`,
-          "info",
-        );
     };
 
     interiors.dareHook = {

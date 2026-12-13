@@ -403,7 +403,6 @@ function act(s: SimState, action: string, w: SimWorld): void {
     case "avantoWin":
       st.money += AVANTO_PRIZE;
       st.fun += 15;
-      st.warmth = clamp(st.warmth - 15, 0, 100);
       skipTime(s, 5);
       return say(s, pick(s, AVANTO_WIN_LINES), "good");
     default:

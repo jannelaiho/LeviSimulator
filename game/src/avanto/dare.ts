@@ -7,9 +7,8 @@ import { hash01 } from "../npc/rng";
 
 export const MAX_STAY = 45;
 /** the player counts as out when they stray this far from where they went in (metres) */
-export const STRAY = 3.5;
+export const STRAY = 2.2;
 export const RIVALS = ["Veikko", "Pirjo", "Matti"] as const;
-export const DARE_PRIZE = 20;
 
 export interface Dare {
   t: number;
@@ -19,9 +18,9 @@ export interface Dare {
   z: number;
 }
 
-/** Rival limits: 9 to 36 s, so beating all three means staying in most of the way to the cold cut-off. */
+/** Rival limits: 9 to 47 s. The cold cut-off is 45 s, so a rival can outlast it and the dare can be lost. */
 export function startDare(seed: number, x: number, z: number): Dare {
-  return { t: 0, limits: RIVALS.map((_, i) => 9 + hash01(seed, i + 1, 77) * 27), x, z };
+  return { t: 0, limits: RIVALS.map((_, i) => 9 + hash01(seed, i + 1, 77) * 38), x, z };
 }
 
 /** Rivals still in the water. */
@@ -38,9 +37,9 @@ export function lastRival(d: Dare): { name: string; at: number } {
   return { name: RIVALS[k], at: d.limits[k] };
 }
 
-/** Whether staying `t` seconds beats every rival. */
+/** Whether staying `t` seconds (capped by the cold) beats every rival. */
 export function wins(d: Dare, t: number): boolean {
-  return t > lastRival(d).at;
+  return Math.min(t, MAX_STAY) > lastRival(d).at;
 }
 
 /** The prompt line while the dare runs. */

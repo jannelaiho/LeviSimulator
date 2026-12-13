@@ -865,7 +865,7 @@ export class InteriorSystem {
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
-      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : p.label, x: p.x, y, z: p.z, top: fk === `p${i}`, d });
+      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? p.label), x: p.x, y, z: p.z, top: fk === `p${i}`, d });
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {

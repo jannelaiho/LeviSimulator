@@ -106,8 +106,9 @@ merge or rebase button.
 
 ## 6. Clean up
 
+The remote branch is deleted by the `delete-merged-branch` workflow; do not delete or report it. Remove the local one:
+
 ```sh
-git push origin --delete <branch>
 git worktree remove <path> && git branch -D <branch>
 ```
 

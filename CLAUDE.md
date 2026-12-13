@@ -92,7 +92,7 @@ coordinates, ground height, controls, debug handles, how features register) and
    requests are exempt. An open pull request always has active work or a
    named blocker written in it, so before ending a session list the open pull requests and act on any that has none.
    Details: [docs/agent-pull-requests.md](docs/agent-pull-requests.md).
-7. **Branches do not linger.** Delete an upstream branch and its worktree as soon as it is merged. A branch with no
+7. **Branches do not linger.** The `delete-merged-branch` workflow deletes the remote branch when its pull request merges; do not delete it yourself or report it. Remove your own local worktree. A branch with no
    commits for two weeks is finished or deleted; say which. `pr-assets` is the one permanent branch besides `main`.
 8. **Decide and keep going.** When you are fairly sure which option is right, take it, say which you took and why,
    and carry on; do not wait for the owner on choices a reviewer can check and a later commit can undo. Ask the owner

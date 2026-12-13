@@ -54,6 +54,6 @@ The detail behind steps 1, 3 and 4 of "How work flows" in [CLAUDE.md](../CLAUDE.
 
 ## Branch clean-up
 
-An upstream branch is deleted, locally and remotely, as soon as it is merged, and so is its worktree. A fork branch is
+The `delete-merged-branch` workflow deletes an upstream branch on GitHub when its pull request merges, so agents do not delete or report remote branches (cloud sessions cannot push deletions anyway). Delete your local branch and worktree. A fork branch is
 left to its owner or GitHub's automatic cleanup. A branch with no commits for two weeks is either finished or
 deleted; say which in the pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.

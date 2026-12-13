@@ -47,7 +47,7 @@ export const canReach = (c: Casualty, px: number, pz: number): boolean => Math.h
 export const delivered = (c: Casualty, bx: number, bz: number): boolean => Math.hypot(bx - c.x, bz - c.z) < DELIVER_M;
 
 export const CALL_LINE = "You call 112 and describe the slope. Ski patrol is on the way. Wait with them.";
-export const PATROL_LINE = (eur: number) => `🚑 Ski patrol takes over, the skier waves weakly. Finder's thanks: €${eur}.`;
+export const PATROL_LINE = (eur: number) => `🚑 Ski patrol takes over, the skier waves weakly. Thanks from the family: €${eur}.`;
 export const LOAD_LINE = "You roll them onto your sled. They say something in Swedish that sounds polite.";
 export const DROP_LINE = "You stop and lay them in the snow again.";
 export const TOW_LINE = (eur: number, standing: boolean) =>

@@ -72,7 +72,7 @@ export function legendOf(s: SimState): LegendSave {
     if (n === undefined || !validStep(n)) l.steps[arc.giver] = retroCredit(arc, done);
   }
   if (l.bar !== undefined && typeof l.bar !== "string") l.bar = undefined;
-  if (l.help !== undefined && !(typeof l.help === "number" && Number.isInteger(l.help) && l.help >= 0 && l.help <= HELP_CAP)) l.help = undefined;
+  if (l.help !== undefined) l.help = typeof l.help === "number" && Number.isInteger(l.help) && l.help >= 0 ? Math.min(l.help, HELP_CAP) : undefined;
   if (l.seen !== undefined && !(Array.isArray(l.seen) && l.seen.every((id) => typeof id === "string"))) l.seen = undefined;
   return l;
 }

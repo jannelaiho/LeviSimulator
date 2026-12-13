@@ -175,7 +175,7 @@ export default defineFeature("rescue", {
     ctx.onFrame("afterNpcs", (f) => {
       if (!r.cas || r.cas.phase === "down") r.sync(events.rules.active(f.state.time, "injured"));
       const p = f.state.player;
-      const line = r.update(f.dt, p.x, p.z, p.vx, p.vz, sled.towable);
+      const line = r.update(f.paused ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.towable);
       if (line) ctx.toast(line.line, "good");
     });
     const near = (s: { player: { x: number; z: number }; interior?: unknown }) => !s.interior && r.canCall(s.player.x, s.player.z);
@@ -194,9 +194,10 @@ export default defineFeature("rescue", {
       id: "rescue.call",
       key: "E",
       priority: 736,
-      label: (s) => (near(s) ? "Call ski patrol" : null),
+      // not while carrying a sled: E there sits down on it, which is how a tow starts
+      label: (s) => (!sled.carry && near(s) ? "Call ski patrol" : null),
       run: (s) => {
-        if (!near(s)) return false;
+        if (sled.carry || !near(s)) return false;
         ctx.toast(r.call(), "good");
       },
       at: () => (r.cas ? { x: r.cas.x, z: r.cas.z, y: r.group.position.y } : null),

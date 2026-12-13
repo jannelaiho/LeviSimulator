@@ -33,6 +33,30 @@ export const VOICE_CRED_MIN_MS = 20_000;
 export const VOICE_DUTY = 0.15;
 export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY);
 export const VOICE_MEET_ROOM = "meetroom";
+/**
+ * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
+ * credential ledger does not count: it is kept tiny (a slide-deck frame rate, one viewer link each) and stops by itself.
+ */
+export const SCREEN_KBPS = 120;
+export const SCREEN_FPS = 3;
+export const SCREEN_MAX_W = 960;
+export const SCREEN_MAX_MS = 10 * 60_000;
+
+/**
+ * Trim an SDP with a video section so it fits the signalling cap: header extensions and every feedback type but
+ * nack / pli go (the browser needs none of them for one low-rate VP8 stream). Audio sections pass untouched.
+ */
+export function shrinkVideoSdp(sdp: string): string {
+  let video = false;
+  const out: string[] = [];
+  for (const line of sdp.split(/\r?\n/)) {
+    if (!line) continue;
+    if (line.startsWith("m=")) video = line.startsWith("m=video");
+    if (video && (/^a=extmap:/i.test(line) || (/^a=rtcp-fb:/i.test(line) && !/ nack( pli)?$/i.test(line)))) continue;
+    out.push(line);
+  }
+  return out.join("\r\n") + "\r\n";
+}
 export const VOICE_MEET_PEERS = 11;
 export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
   return inMeet && optOn && !muted && hasMic;

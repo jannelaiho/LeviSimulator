@@ -1,3 +1,5 @@
+import type { ScreenShare } from "./screen";
+
 // Hooks into proximity voice chat (src/voice) for the rest of the client.
 
 export const voiceApi: {
@@ -12,6 +14,8 @@ export const voiceApi: {
   /** is this player (remote id, or the local player's own net id) talking right now (~300 ms)? */
   talking?: (id: number) => boolean;
   speaking?: () => ReadonlySet<number>;
+  /** screen sharing in the meeting room (only set while SCREEN_SHARE_ENABLED) */
+  screen?: ScreenShare;
 } = {};
 
 export const voiceTakesT = (e?: { isTrusted?: boolean }): boolean => e?.isTrusted !== false;

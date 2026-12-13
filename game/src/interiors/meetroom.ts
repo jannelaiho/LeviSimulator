@@ -627,6 +627,25 @@ export class Standup {
     const g = cv.getContext("2d")!;
     const Wd = cv.width,
       Hd = cv.height;
+    const shared = voiceApi.screen?.frame();
+    if (shared) {
+      // someone is presenting: their picture takes the wall, fitted, with a thin caption (voice/screen.ts)
+      g.fillStyle = "#05080d";
+      g.fillRect(0, 0, Wd, Hd);
+      const k = Math.min(Wd / (shared.videoWidth || Wd), (Hd - 28) / (shared.videoHeight || Hd));
+      const w = (shared.videoWidth || Wd) * k,
+        h = (shared.videoHeight || Hd) * k;
+      g.drawImage(shared, (Wd - w) / 2, 28 + (Hd - 28 - h) / 2, w, h);
+      g.fillStyle = "#16304f";
+      g.fillRect(0, 0, Wd, 28);
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+      g.fillStyle = "#ffe7a8";
+      g.font = "bold 18px 'Trebuchet MS', sans-serif";
+      g.fillText(`${voiceApi.screen!.who()} is presenting`, 12, 15);
+      screenDirty = true;
+      return;
+    }
     const c = this.cur;
     const running = !!c && !c.done;
     const el = c ? c.done || now - c.t0 : 0;

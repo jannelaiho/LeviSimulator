@@ -51,5 +51,6 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 ## Releases (for reference; a person runs them)
 
 `main` is released by publishing a GitHub Release tagged `vMAJOR.MINOR.PATCH`, which triggers the deploy workflow.
-Checks run locally on the pull request head and never deploy. Nothing runs automatically on `main` itself:
+Checks run locally on the pull request head and never deploy to production. Each merge to `main` deploys a preview
+(https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests:
 the release runs the checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.

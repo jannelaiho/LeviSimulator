@@ -16,7 +16,7 @@ the pull request into `main` immediately. Follow it.
 
 - Every pull request lands as one squash commit titled `<pull request title> (#N)`, with no body or trailers. Merge
   only through the label or `tools/merge-pr.sh`, never the merge or rebase button or `gh pr merge`.
-- Merging does not deploy. Only publishing a release does.
+- Merging deploys only the preview (`main-levi-simulator.rotsi.workers.dev`). Only publishing a release deploys production.
 
 ## Publishing a release
 

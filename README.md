@@ -141,7 +141,10 @@ Production is a single Cloudflare Worker that also serves the static game on the
 score and stats state live in Durable Objects (`game/worker/`).
 Publishing a semantically versioned GitHub Release (`vMAJOR.MINOR.PATCH`) runs
 [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Pull requests run formatting, lint, type-checks,
-build, unit tests and affected end-to-end tests locally before they are merged. Deployment is owner-managed and
+build, unit tests and affected end-to-end tests locally before they are merged. Every commit on `main` is also
+deployed to a preview at <https://main-levi-simulator.rotsi.workers.dev> by
+[.github/workflows/preview.yml](.github/workflows/preview.yml); the preview has its own Durable Object data, separate
+from production. Production deployment is owner-managed and
 is not part of a normal contribution. The repository is public; contributions go through issues and pull
 requests as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 

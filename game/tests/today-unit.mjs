@@ -36,6 +36,7 @@ const H = (id, start, end, over = {}) => ({
 
 const now = 1000;
 check(nextHappening([], now) === null, "an empty plan points at nothing");
+check(nextHappening([H("lost", 950, 1200, { kind: "wallet" })], now) === null, "a lost wallet is not pointed at");
 check(nextHappening([H("past", 800, 900)], now) === null, "a happening that is over is skipped");
 let n = nextHappening([H("late", 1500, 1600), H("soon", 1030, 1100)], now);
 check(n?.id === "soon" && n.when === "in 30 min" && !n.live, "the soonest happening wins and says how long");

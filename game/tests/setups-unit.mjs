@@ -1,0 +1,91 @@
+// The __levi.setup debug handles (src/debug/setups.feature.ts) with a stub context: what they push and refuse.
+import { build } from "esbuild";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: { contents: `export { default } from "./src/debug/setups.feature.ts";`, resolveDir: ROOT, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.document ??= {
+  createElement: () => ({
+    getContext: () => ({ createLinearGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+    toDataURL: () => "data:image/jpeg;base64,AA",
+  }),
+};
+const { default: feature } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")).catch((e) => {
+  console.log("IMPORT FAIL", String(e.message).slice(0, 300));
+  process.exit(1);
+});
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const pushed = [];
+const added = new Map();
+const groups = new Map();
+let selfId = 0;
+const debug = {};
+const state = { player: { x: 100, z: 200, yaw: 0 }, crime: {} };
+const handles = {
+  net: {
+    id: { nick: "me", look: [0, 0, 0, 0, 0, 0, 0] },
+    remotes: { map: added, add: (id, nick) => added.set(id, { nick, push() {} }), remove: (id) => added.delete(id), serverNow: () => 0 },
+  },
+  phone: { isOpen: false, open() {}, close() {}, feed: { offer: () => true } },
+  quests: {
+    coop: {
+      groups,
+      get self() {
+        return selfId;
+      },
+    },
+  },
+};
+const mk = (debugOn) => ({
+  debugOn,
+  state: () => state,
+  simWorld: { heightAt: () => 0 },
+  npcs: { spawnBear: () => ({}), spawnMoose: () => null },
+  push: (c) => pushed.push(c),
+  get: (k) => handles[k],
+  onFrame() {},
+  debug: (k, v) => (debug[k] = v),
+});
+
+feature.mount(mk(false));
+ok(!debug.setup, "nothing is published without debug");
+feature.mount(mk(true));
+const S = debug.setup;
+ok(S && typeof S.gun === "function", "published as setup");
+
+S.gun("rifle");
+ok(state.crime.guns.rifle > 0, "gun: the player owns it");
+ok(pushed.map((c) => c.cmd.op).join() === "loadAll,draw", "gun: loads then draws");
+ok(typeof S.gun("nonsense") === "string", "gun: an unknown id is refused with a reason");
+S.gun("rifle", false);
+ok(pushed.at(-1).cmd.op === "holster", "gun: holsters");
+
+pushed.length = 0;
+S.vehicle("pickup", 5);
+const d = pushed[0].cmd;
+ok(d.a === "enterNpc" && d.kind === "pickup" && Math.abs(d.z - 195) < 1e-6, "vehicle: enters one ahead (forward is -z at yaw 0)");
+
+ok(typeof S.coop("group_photo") === "string", "coop: refused without a self id");
+selfId = 7;
+ok(typeof S.coop("nope") === "string", "coop: refused for a non co-op quest");
+ok(S.coop("group_photo", 2) === true && groups.get("7:group_photo").members.length === 3, "coop: a started group of three");
+ok(added.size === 2, "coop: the fake members stand in the room");
+S.clearRemotes();
+ok(added.size === 0, "clearRemotes removes them");
+
+ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report whether they fit");
+ok(S.postSheet() === true, "postSheet asks the feed to offer");
+process.exit(bad ? 1 : 0);

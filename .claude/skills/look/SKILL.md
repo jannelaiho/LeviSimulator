@@ -55,6 +55,24 @@ in metres), `rig` (the distance asked for), `shot` (the path) and, with `--perf`
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
 
+## Instant states (`L.setup`)
+
+`--do` runs against `window.__levi`, and `L.setup` (src/debug/setups.feature.ts) puts the game in a state at once, so a
+check never has to play its way there. Each returns `true` or a short reason. Other handles that already exist:
+`L.yeti.spawnHere()`, `L.ufo.spawnHere()`, `L.popups.forceCut = 1` (power cut), `L.encounters.force(L.state)`.
+
+| Call | State |
+|---|---|
+| `L.setup.app("feed")` | A phone app by id: home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra |
+| `L.setup.postSheet()` | The Frostagram post sheet over the game with a test photo (needs the online room) |
+| `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
+| `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room) |
+| `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
+| `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |
+| `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, snowmobile, kicksled or snowcat that far ahead |
+
+Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`.
+
 ## Reading it
 
 - **Look at every PNG you take.** A `cam` far below `rig` means a wall pulled the camera in to the player's head:

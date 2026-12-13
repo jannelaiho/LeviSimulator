@@ -40,9 +40,9 @@ export const mountTouch = (g: Game): TouchControls | null => {
               ? "pick"
               : "molkky"
             : interiors.bar.busy
-              ? interiors.bar.ui.isPicking
+              ? interiors.bar.picking
                 ? "pick"
-                : interiors.bar.darts.running
+                : interiors.bar.dartsRunning
                   ? "darts"
                   : "arm"
               : null,

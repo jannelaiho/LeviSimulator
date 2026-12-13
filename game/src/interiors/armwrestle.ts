@@ -15,7 +15,8 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
 import type { Prop } from "./layout";
 import { h01 } from "./barmath";
-import type { BarCtx, BarGame, BarUi } from "./bargames";
+import type { BarCtx, BarGame } from "./bargames";
+import type { BarUi } from "./barGamesCore";
 import { GAME_ARM } from "./barWire";
 
 const NAMES = ["Iso-Antti", "Raimo", "Teuvo", "Seppo", "Vesa", "Kalevi", "Jouko", "Arska"];

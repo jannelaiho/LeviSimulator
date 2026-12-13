@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { BarCtx } from "./bargames";
-import { boardFrame, FLIGHT, makeDart } from "./darts";
+import { boardFrame, FLIGHT, makeDart } from "./dartsKit";
 import { scoreAt } from "./dartboard";
 import { DARTS_SHOWN, DART_STAY_S } from "./barWire";
 

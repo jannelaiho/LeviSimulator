@@ -119,6 +119,9 @@ function aFrameProto(r: () => number): Proto {
   ]);
 }
 
+/** The player's hotel venue ("Sokkelo Hotel Levi", the village spawn); ids are stable. */
+const HOTEL_VENUE_ID = "v10";
+
 function picnicProto(): Proto {
   const W = C("#7a5a3c");
   const parts: Part[] = [
@@ -468,7 +471,8 @@ function core(k: YardKit, x: LooksExtra): void {
         k.takeRack();
         k.q.addBox(px, pz, 0.9, 0.25, yaw, 1.1);
       });
-    if (h % 4 === 1)
+    // The hotel door is where every player spawns; a table there only blocks the way out.
+    if (h % 4 === 1 && d.venue.id !== HOTEL_VENUE_ID)
       tryPut(3.5, 2.6, 1.3, (px, pz, yaw) => {
         k.put(picnicProto(), px, pz, yaw + Math.PI / 2);
         k.q.addBox(px, pz, 0.9, 0.9, yaw + Math.PI / 2, 0.8);

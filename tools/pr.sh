@@ -12,7 +12,7 @@ Usage:
   tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--log FILE]
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
 
-The default runs T0 and the affected E2E tests plus smoke once for the pull request.
+The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
 --full-selection names the tests for changed files when test:affected returns FULL.
@@ -186,15 +186,34 @@ summary() {
   say "$1"
 }
 
-# The "T0" check of .github/workflows/t0.yml runs the same tools/check.sh on GitHub's free runners. When it passed on
-# this exact commit (so it is pushed and the tree is clean), run neither T0 nor the unit tests again; --force reruns.
+# The "T0" check of .github/workflows/t0.yml runs tools/check.sh on GitHub's free runners, on exactly the head
+# commit. When its newest run passed for this commit (pushed, clean tree), run neither T0 nor the unit tests again;
+# --force reruns. A change to the workflows or to check.sh itself never skips, since that change could make the check
+# green without running the checks.
 ci_t0=false
-if [ "$force" = false ] && [ -z "$(git -C "$root" status --porcelain)" ] &&
-  [ "$(gh api "repos/{owner}/{repo}/commits/$(git -C "$root" rev-parse HEAD)/check-runs?check_name=T0" \
-    --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length' 2>/dev/null)" -ge 1 ] 2>/dev/null; then
-  ci_t0=true
+ci_why=
+if [ "$force" = true ]; then
+  ci_why='--force'
+elif [ -n "$(git -C "$root" status --porcelain)" ]; then
+  ci_why='the work tree has uncommitted files'
+elif git -C "$root" diff --name-only "$from" | grep -Eq '^(\.github/workflows/|tools/check\.sh$)'; then
+  ci_why='the change touches the workflows or tools/check.sh'
+else
+  ci_head=$(git -C "$root" rev-parse HEAD)
+  ci_result=$(gh api "repos/{owner}/{repo}/commits/$ci_head/check-runs?check_name=T0&per_page=100" \
+    --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion // "none"' 2>&1) ||
+    ci_result="gh failed: $(printf '%s' "$ci_result" | head -n 1)"
+  if [ "$ci_result" = success ]; then
+    ci_t0=true
+  else
+    ci_why="the newest T0 check on GitHub for this commit is: $ci_result"
+  fi
+fi
+if [ "$ci_t0" = true ]; then
   t0_kind='T0 (CI)'
-  say "test:pr: T0 skipped: the T0 check on GitHub already passed for $(git -C "$root" rev-parse --short HEAD), the commit under test. --force runs it here too."
+  say "test:pr: T0 skipped: the T0 check on GitHub passed for $(git -C "$root" rev-parse --short HEAD), the commit under test. --force runs it here too."
+else
+  say "test:pr: T0 runs here ($ci_why)"
 fi
 
 say "test:pr: $t0_kind (format, lint, type-checks, build)"

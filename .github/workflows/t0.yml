@@ -7,7 +7,8 @@ name: T0 checks
 # Free quota (about 6 min a run).
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: read
@@ -25,6 +26,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          # The head itself, not the merge with main, so the check is filed under the commit it tested.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

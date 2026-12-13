@@ -214,6 +214,18 @@ const HIT: Record<AnimalKind, [number, number]> = {
 };
 
 type PMode = "walk" | "stand" | "sit" | "ride" | "wave";
+/** What one animal step wants this frame: speed, heading, turn rate, pitch and roll targets, and where the player is. */
+interface Intent {
+  want: number;
+  face: number;
+  turn: number;
+  pitchT: number;
+  rollT: number;
+  d: number;
+  away: number;
+  toP: number;
+}
+
 interface Person {
   active: boolean;
   x: number;
@@ -394,6 +406,8 @@ export class ForestLife {
     bumps: 0,
   };
   private inWoods = false;
+  // Reused every frame by stepAnimal and the per-kind steps it hands off to, so nothing is allocated.
+  private intent: Intent = { want: 0, face: 0, turn: 0, pitchT: 0, rollT: 0, d: 0, away: 0, toP: 0 };
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;
   private cam = new THREE.Vector3();
@@ -1671,532 +1685,620 @@ export class ForestLife {
 
   private stepAnimal(c: Ctx, a: Animal): void {
     const dt = c.dt;
-    const r = this.rng;
     a.st += dt;
     a.life += dt;
     a.cool -= dt;
-    const w = this.world;
     const dx = c.px - a.x,
       dz = c.pz - a.z;
     const d = Math.hypot(dx, dz) || 1e-3;
-    const away = Math.atan2(dx, dz);
-    const toP = Math.atan2(-dx, -dz);
-    let want = 0,
-      face = a.yaw,
-      turn = 4,
-      pitchT = 0,
-      rollT = 0;
-    const k = a.kind;
+    const mv = this.intent;
+    mv.want = 0;
+    mv.face = a.yaw;
+    mv.turn = 4;
+    mv.pitchT = 0;
+    mv.rollT = 0;
+    mv.d = d;
+    mv.away = Math.atan2(dx, dz);
+    mv.toP = Math.atan2(-dx, -dz);
     if (a.state === "dead") {
-      if (a.alt > 0) {
-        a.vy -= 9.8 * dt;
-        a.alt = Math.max(0, a.alt + a.vy * dt);
-        a.x += a.tx * dt;
-        a.z += a.tz * dt;
-      }
-      a.v = 0;
-      a.flap = 0;
-      a.y = w.heightAt(a.x, a.z);
-      a.roll += (a.zig - a.roll) * Math.min(1, dt * 6);
-      a.pitch += (0 - a.pitch) * Math.min(1, dt * 6);
-      if (a.st > 900 || (a.st > 150 && d > 90 && unseen(c, a.x, a.y, a.z, 400))) a.active = false;
+      this.stepDead(c, a, mv);
       return;
     }
-    if (a.state === "enter" || a.state === "glide") {
-      const tdx = a.tx - a.x,
-        tdz = a.tz - a.z,
-        td = Math.hypot(tdx, tdz);
-      face = Math.atan2(-tdx, -tdz);
-      if (a.state === "enter") {
-        want = Math.min(ENTER_V[k] ?? 4, td * 1.5 + 0.8);
-        turn = 8;
-        pitchT = k === "fox" ? -0.1 : 0;
-        if (td < 1 || a.st > 18) this.arrived(a);
-        else if (this.threat(c, a, 7) > 1.3) {
-          this.arrived(a);
-          if (k === "hare") this.bolt(c, a);
+    if (a.state === "enter" || a.state === "glide") this.stepArriving(c, a, mv);
+    else this.stepByKind(c, a, mv);
+    this.retireAmbient(c, a);
+    if (!a.active) return;
+    if ((d > 200 || (a.amb && a.life > 25 && d > 110)) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
+      a.active = false;
+      return;
+    }
+    this.applyIntent(c, a, mv);
+  }
+
+  private stepDead(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const w = this.world;
+    const { d } = mv;
+    if (a.alt > 0) {
+      a.vy -= 9.8 * dt;
+      a.alt = Math.max(0, a.alt + a.vy * dt);
+      a.x += a.tx * dt;
+      a.z += a.tz * dt;
+    }
+    a.v = 0;
+    a.flap = 0;
+    a.y = w.heightAt(a.x, a.z);
+    a.roll += (a.zig - a.roll) * Math.min(1, dt * 6);
+    a.pitch += (0 - a.pitch) * Math.min(1, dt * 6);
+    if (a.st > 900 || (a.st > 150 && d > 90 && unseen(c, a.x, a.y, a.z, 400))) a.active = false;
+    return;
+  }
+
+  private stepArriving(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const k = a.kind;
+    const tdx = a.tx - a.x,
+      tdz = a.tz - a.z,
+      td = Math.hypot(tdx, tdz);
+    mv.face = Math.atan2(-tdx, -tdz);
+    if (a.state === "enter") {
+      mv.want = Math.min(ENTER_V[k] ?? 4, td * 1.5 + 0.8);
+      mv.turn = 8;
+      mv.pitchT = k === "fox" ? -0.1 : 0;
+      if (td < 1 || a.st > 18) this.arrived(a);
+      else if (this.threat(c, a, 7) > 1.3) {
+        this.arrived(a);
+        if (k === "hare") this.bolt(c, a);
+      }
+    } else {
+      mv.turn = 5;
+      mv.want = (k === "owl" ? 6 : k === "jay" ? 6 : k === "capercaillie" ? 8 : 9) * Math.min(1, td / 5 + 0.25);
+      const altT = a.ay + Math.min(a.zig - a.ay, td * 0.35);
+      a.alt += (altT - a.alt) * Math.min(1, c.dt * 3);
+      a.flap = k === "owl" ? (Math.sin(a.life * 3) > 0.6 ? 0.6 : 0.15) : td > 10 ? (Math.sin(a.life * 2 + a.seed * 5) > -0.2 ? 1 : 0.2) : 1;
+      mv.pitchT = td < 3 ? 0.3 : 0;
+      if (td < 0.5 || a.st > 25) {
+        this.arrived(a);
+        a.flap = 0;
+      } else if ((k === "ptarmigan" || k === "capercaillie") && td < 6 && this.threat(c, a, 10) > 0) {
+        this.arrived(a);
+        this.burst(c, a);
+      }
+    }
+  }
+
+  private stepByKind(c: Ctx, a: Animal, mv: Intent): void {
+    switch (a.kind) {
+      case "hare":
+        this.stepHare(c, a, mv);
+        break;
+      case "fox":
+        this.stepFox(c, a, mv);
+        break;
+      case "wolverine":
+        this.stepWolverine(c, a, mv);
+        break;
+      case "dog":
+        this.stepDog(c, a, mv);
+        break;
+      case "squirrel":
+        this.stepSquirrel(c, a, mv);
+        break;
+      case "ptarmigan":
+      case "capercaillie":
+        this.stepGrouse(c, a, mv);
+        break;
+      case "jay":
+        this.stepJay(c, a, mv);
+        break;
+      case "raven":
+        this.stepRaven(c, a, mv);
+        break;
+      case "owl":
+        this.stepOwl(c, a, mv);
+        break;
+    }
+  }
+
+  private stepHare(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away, toP } = mv;
+    const th = a.state === "bolt" ? 0 : this.threat(c, a, 14);
+    if (a.state === "sit" || a.state === "hop" || a.state === "freeze") {
+      if (th > 1.4 || (th > 0 && a.state === "freeze" && a.st > 1.5)) {
+        this.bolt(c, a);
+        return;
+      }
+      if (th > 0 && a.state !== "freeze" && d > 9) {
+        a.state = "freeze";
+        a.st = 0;
+      }
+      if (d < 4 && Math.hypot(this.sense0.vx, this.sense0.vz) > 4) {
+        this.bolt(c, a);
+        a.yaw = toP + (r.chance(0.5) ? 1.6 : -1.6);
+        return;
+      }
+    }
+    if (a.state === "sit") {
+      mv.pitchT = 0.05 + Math.sin(a.life * 3 + a.seed * 9) * 0.03;
+      if (a.st > r.range(3, 9)) {
+        a.state = "hop";
+        a.st = 0;
+        const ang = a.yaw + r.range(-1.4, 1.4);
+        a.tx = a.x - Math.sin(ang) * r.range(3, 7);
+        a.tz = a.z - Math.cos(ang) * r.range(3, 7);
+      }
+    } else if (a.state === "freeze") {
+      mv.pitchT = 0.18;
+      if (th === 0 && a.st > 3) (a.state = "sit"), (a.st = 0);
+    } else if (a.state === "hop") {
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = 1.4;
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.6 || a.st > 6) (a.state = "sit"), (a.st = 0);
+    } else if (a.state === "bolt" || a.state === "flee") {
+      const chaser = this.chaserOf(a);
+      const base = chaser ? Math.atan2(chaser.x - a.x, chaser.z - a.z) : away;
+      a.zig -= dt;
+      if (a.zig <= 0) {
+        a.zig = r.range(0.4, 0.9);
+        a.tx = base + (r.chance(0.5) ? 1 : -1) * r.range(0.35, 0.9);
+      }
+      mv.face = a.tx;
+      mv.turn = 14;
+      mv.want = chaser ? 12.5 : 10;
+      if (a.st > 7 && d > 70 && !chaser) this.despawnIfUnseen(c, a, true);
+      if (a.st > 12 && !chaser) (a.state = "sit"), (a.st = 0);
+    }
+    return;
+  }
+
+  private stepFox(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away, toP } = mv;
+    const th = this.threat(c, a, 11);
+    const engaged = a.state === "stalk" || a.state === "chase";
+    if (th > 1.5 && a.state !== "flee") {
+      a.state = "flee";
+      a.st = 0;
+      if (a.other) this.giveUp(a);
+    }
+    if (a.state === "trot") {
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 25) {
+        const ang = a.yaw + r.range(-1.2, 1.2);
+        a.tx = a.x - Math.sin(ang) * 30;
+        a.tz = a.z - Math.cos(ang) * 30;
+        a.st = 0;
+      }
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) + Math.sin(a.life * 0.8) * 0.35;
+      mv.want = 2.3;
+      mv.pitchT = -0.12;
+      if (d < 32 && d > 12 && r.chance(dt * 0.25) && c.pmode !== "inside") (a.state = "stare"), (a.st = 0);
+      else if (r.chance(dt * 0.12)) (a.state = "listen"), (a.st = 0);
+    } else if (a.state === "listen") {
+      mv.pitchT = -0.32;
+      mv.rollT = Math.sin(a.st * 2) * 0.12;
+      if (a.st > r.range(1.4, 2.6)) {
+        a.state = "pounce";
+        a.st = 0;
+        a.vy = 4.6;
+        a.alt = 0.01;
+        if (d < 60) this.onEvent?.("pounce", a.x, a.z);
+      }
+    } else if (a.state === "pounce") {
+      mv.want = 1.6;
+      a.vy -= 11 * dt;
+      a.alt += a.vy * dt;
+      mv.pitchT = a.vy > 0 ? 0.55 : -1.35;
+      mv.turn = 0;
+      if (a.alt <= 0) {
+        a.alt = 0;
+        a.state = "buried";
+        a.st = 0;
+        a.v = 0;
+        this.onPrint?.(a.x - Math.sin(a.yaw) * 0.3, a.z - Math.cos(a.yaw) * 0.3, -Math.sin(a.yaw), -Math.cos(a.yaw), 2.2);
+      }
+    } else if (a.state === "buried") {
+      mv.pitchT = -1.15;
+      a.sink = Math.min(0.12, a.sink + dt * 1.5);
+      if (a.st > 1.4) {
+        a.state = "shake";
+        a.st = 0;
+      }
+    } else if (a.state === "shake") {
+      a.sink = Math.max(0, a.sink - dt * 2);
+      mv.rollT = Math.sin(a.st * 30) * 0.25 * (1 - a.st / 0.8);
+      if (a.st > 0.8) (a.state = "trot"), (a.st = 0);
+    } else if (a.state === "stare") {
+      mv.face = toP;
+      mv.pitchT = 0.05;
+      if (a.st > r.range(2, 4)) {
+        a.state = "leave";
+        a.st = 0;
+      }
+    } else if (a.state === "leave") {
+      mv.face = away + Math.sin(a.life * 0.6) * 0.3;
+      mv.want = 3;
+      if (a.st > 5 && d > 60) this.despawnIfUnseen(c, a, true);
+      if (a.st > 20) (a.state = "trot"), (a.st = 0);
+    } else if (a.state === "flee") {
+      mv.face = away;
+      mv.want = 9;
+      mv.turn = 6;
+      if (a.st > 4 && d > 70) this.despawnIfUnseen(c, a, true);
+      if (a.st > 14) (a.state = "trot"), (a.st = 0);
+    } else if (a.state === "stalk") {
+      const h = a.other;
+      if (!h || !h.active) {
+        a.state = "trot";
+        return;
+      }
+      const hd = Math.hypot(h.x - a.x, h.z - a.z);
+      mv.face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
+      mv.want = 0.9;
+      mv.pitchT = -0.15;
+      a.sink = 0.07;
+      if (hd < 9 || a.st > 14) {
+        a.state = "chase";
+        a.st = 0;
+        a.sink = 0;
+        if (h.state !== "bolt") this.bolt(c, h, a);
+        this.onEvent?.("chase", a.x, a.z);
+        if (a.cool <= 0) audio.play("foxBark", a, { gain: 0.5, ref: 12, variant: 0 }), (a.cool = 5);
+      }
+    } else if (a.state === "chase") {
+      const h = a.other;
+      if (!h || !h.active) {
+        this.giveUp(a);
+        return;
+      }
+      mv.face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
+      mv.turn = 5;
+      mv.want = 11.5;
+      if (a.st > r.range(5, 7) || Math.hypot(h.x - a.x, h.z - a.z) > 30) this.giveUp(a);
+    } else if (a.state === "scraps") {
+      mv.face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+      mv.pitchT = -0.5 + Math.sin(a.st * 5) * 0.12;
+      if (Math.hypot(a.ax - a.x, a.az - a.z) > 1.2) mv.want = 1;
+      if (r.chance(dt * 0.4)) {
+        for (const o of a.scene?.animals ?? EMPTY) {
+          if (o.kind === "raven" && o.active && o.state === "ground" && Math.hypot(o.x - a.x, o.z - a.z) < 4) {
+            o.state = "hopup";
+            o.st = 0;
+            o.vy = 3.5;
+            if (o.cool <= 0) audio.play("raven", o, { gain: 0.6, ref: 15 }), (o.cool = 3);
+            return;
+          }
         }
+        a.yaw += r.range(-0.6, 0.6);
+      }
+      if (a.st > 60) (a.state = "trot"), (a.st = 0);
+    }
+    if (engaged || a.state === "trot" || a.state === "leave") {
+      if (this.night && a.cool <= 0 && d < 160 && r.chance(dt * 0.05)) {
+        audio.play("foxBark", a, { gain: 0.6, ref: 25, reverb: 0.5, variant: r.chance(0.4) ? 1 : 0 });
+        a.cool = 20;
+      }
+    }
+    return;
+  }
+
+  private stepWolverine(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away } = mv;
+    if (a.state === "lope") {
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = 6.5;
+      mv.turn = 2;
+      if (a.st > 0.5 && a.st - dt <= 0.5) this.onWolverine?.(a.x, a.z);
+      if (r.chance(dt * 0.5)) this.onWolverine?.(a.x, a.z);
+      if (d < 50 && !a.scene?.told) {
+        if (a.scene) a.scene.told = true;
+        this.onEvent?.("wolverine", a.x, a.z);
+      }
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 5 || a.st > 40) (a.state = "flee"), (a.st = 0);
+      if (this.threat(c, a, 12) > 1.3) (a.state = "flee"), (a.st = 0);
+    } else {
+      mv.face = away;
+      mv.want = 7.5;
+      this.despawnIfUnseen(c, a, d > 60);
+    }
+    return;
+  }
+
+  private stepDog(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away, toP } = mv;
+    const sc = a.scene;
+    const lead = sc?.people[0];
+    if (!sc || !lead) {
+      a.state = "flee";
+      mv.face = away;
+      mv.want = 6;
+      this.despawnIfUnseen(c, a, d > 40);
+      return;
+    }
+    if (a.state === "range") {
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 8) {
+        const ang = Math.atan2(sc.dx, sc.dz) + r.range(-1.4, 1.4);
+        const dd = r.range(15, 45);
+        a.tx = lead.x + Math.sin(ang) * dd;
+        a.tz = lead.z + Math.cos(ang) * dd;
+        a.st = 0;
+      }
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = 5.5;
+      mv.pitchT = -0.15;
+      if (r.chance(dt * 0.06)) {
+        a.state = "bay";
+        a.st = 0;
+        a.ax = a.x + r.range(-2, 2);
+        a.az = a.z + r.range(-2, 2);
+      }
+      if (d < 45 && !sc.told && sc.b === 0 && r.chance(dt * 0.15)) {
+        a.state = "visit";
+        a.st = 0;
+        sc.b = 1;
+      }
+    } else if (a.state === "bay" && Math.hypot(a.ax - a.x, a.az - a.z) > 5) {
+      mv.face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+      mv.want = 6.5;
+      a.st = 0;
+    } else if (a.state === "bay") {
+      mv.face = Math.atan2(-(a.ax - a.x), -(a.az - a.z)) + 0.3;
+      mv.pitchT = 0.35;
+      if (a.cool <= 0) {
+        audio.play("dogBark", a, { gain: 0.8, ref: 18, reverb: 0.4, variant: 2 + r.int(3), pitch: r.range(0.95, 1.08) });
+        a.cool = r.range(1.2, 2.2);
+      }
+      if (a.st > r.range(7, 12)) (a.state = "range"), (a.st = 0);
+    } else if (a.state === "visit") {
+      mv.face = toP;
+      mv.want = d > 2.5 ? 6.5 : 0;
+      if (d < 3 && a.cool <= 0) {
+        audio.play("dogBark", a, { gain: 0.8, ref: 6, variant: 1 });
+        a.cool = 1.5;
+        this.onEvent?.("dogVisit", a.x, a.z);
+      }
+      mv.rollT = d < 3 ? Math.sin(a.st * 14) * 0.05 : 0;
+      if (a.st > 9 || d > 70) (a.state = "range"), (a.st = 0);
+    } else {
+      mv.face = Math.atan2(-(lead.x - a.x), -(lead.z - a.z));
+      mv.want = 6;
+      if (Math.hypot(lead.x - a.x, lead.z - a.z) < 6) (a.state = "range"), (a.st = 0);
+    }
+    return;
+  }
+
+  private stepSquirrel(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, toP } = mv;
+    const th = this.threat(c, a, 7);
+    if (th > 0 && a.state !== "climb") {
+      a.state = "climb";
+      a.st = 0;
+      let bx = a.x,
+        bz = a.z,
+        bd = 1e9;
+      forestRegistry.current?.eachTrunk(a.x, a.z, 10, (tx, tz) => {
+        const q = Math.hypot(tx - a.x, tz - a.z);
+        if (q < bd) (bd = q), (bx = tx), (bz = tz);
+      });
+      a.tx = bx;
+      a.tz = bz;
+      if (a.cool <= 0) audio.play("squirrelChatter", a, { gain: 0.6, ref: 8 }), (a.cool = 3);
+    }
+    if (a.state === "hop") {
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.8 || a.st > 5) {
+        const ang = r.next() * 6.28;
+        a.tx = a.x + Math.cos(ang) * r.range(3, 9);
+        a.tz = a.z + Math.sin(ang) * r.range(3, 9);
+        a.state = r.chance(0.5) ? "situp" : "hop";
+        a.st = 0;
+      }
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = 2.4;
+    } else if (a.state === "situp") {
+      mv.pitchT = 0.9;
+      mv.face = d < 25 ? toP : a.yaw;
+      if (d < 22 && a.cool <= 0) {
+        audio.play("squirrelChatter", a, { gain: 0.55, ref: 7 });
+        a.cool = r.range(3, 6);
+      }
+      if (a.st > r.range(3, 7)) (a.state = "hop"), (a.st = 0);
+    } else if (a.state === "climb") {
+      const td = Math.hypot(a.tx - a.x, a.tz - a.z);
+      if (td > 0.3) {
+        mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+        mv.want = 5;
       } else {
-        turn = 5;
-        want = (k === "owl" ? 6 : k === "jay" ? 6 : k === "capercaillie" ? 8 : 9) * Math.min(1, td / 5 + 0.25);
-        const altT = a.ay + Math.min(a.zig - a.ay, td * 0.35);
-        a.alt += (altT - a.alt) * Math.min(1, c.dt * 3);
-        a.flap = k === "owl" ? (Math.sin(a.life * 3) > 0.6 ? 0.6 : 0.15) : td > 10 ? (Math.sin(a.life * 2 + a.seed * 5) > -0.2 ? 1 : 0.2) : 1;
-        pitchT = td < 3 ? 0.3 : 0;
-        if (td < 0.5 || a.st > 25) {
-          this.arrived(a);
-          a.flap = 0;
-        } else if ((k === "ptarmigan" || k === "capercaillie") && td < 6 && this.threat(c, a, 10) > 0) {
-          this.arrived(a);
-          this.burst(c, a);
+        mv.pitchT = 1.45;
+        a.alt += dt * 1.6;
+        a.yaw += dt * 2;
+        if (a.alt > 5 || a.st > 6) a.active = false;
+      }
+    }
+    return;
+  }
+
+  private stepGrouse(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d } = mv;
+    const k = a.kind;
+    const flushR = k === "capercaillie" ? 18 : 16;
+    if (a.state === "feed") {
+      const th = this.threat(c, a, flushR);
+      if (th > 0) {
+        this.burst(c, a);
+        return;
+      }
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.3 || a.st > 3) {
+        a.tx = a.ax + r.range(-3, 3);
+        a.tz = a.az + r.range(-3, 3);
+        a.st = 0;
+      }
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = r.chance(0.5) ? 0.35 : 0;
+      mv.pitchT = Math.sin(a.life * 4 + a.seed * 20) > 0.6 ? -0.5 : 0;
+    } else if (a.state === "fly" && a.st < 0) {
+      mv.want = 0;
+    } else if (a.state === "fly") {
+      mv.face = a.tx;
+      mv.want = k === "capercaillie" ? 11 : 13;
+      mv.turn = 2;
+      if (a.st < 1.2) {
+        a.vy += (4 - a.vy) * Math.min(1, dt * 3);
+        a.flap = 1;
+      } else {
+        a.vy += (-1.1 - a.vy) * Math.min(1, dt * 1.5);
+        a.flap = Math.max(0, a.flap - dt * 1.2);
+      }
+      a.alt = Math.max(0, a.alt + a.vy * dt);
+      mv.pitchT = a.vy * 0.08;
+      if (a.st > 2 && a.alt < 0.05) {
+        a.state = "feed";
+        a.st = 0;
+        a.ax = a.x;
+        a.az = a.z;
+        a.flap = 0;
+      }
+      if (a.st > 2 && d > 70) this.despawnIfUnseen(c, a, true);
+    }
+    return;
+  }
+
+  private stepJay(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away } = mv;
+    if (a.state === "flit" || a.state === "camp" || a.state === "thief") {
+      const thief = a.state === "thief";
+      const camp = a.state === "camp";
+      if (a.st > (camp ? r.range(3, 7) : r.range(2, 5)) && a.alt <= 0.02) {
+        const still = Math.hypot(this.sense0.vx, this.sense0.vz) < 0.8;
+        const cx = camp ? a.ax : still && d < 40 ? c.px : a.x;
+        const cz = camp ? a.az : still && d < 40 ? c.pz : a.z;
+        const ang = r.next() * 6.28,
+          dd = camp ? r.range(2, 4) : r.range(2.5, 5);
+        a.tx = cx + Math.cos(ang) * dd;
+        a.tz = cz + Math.sin(ang) * dd;
+        a.st = 0;
+        a.vy = 2.2;
+        if (a.cool <= 0 && d < 30) audio.play("jayCall", a, { gain: 0.5, ref: 8 }), (a.cool = r.range(4, 9));
+        audio.play("wingWhirr", a, { gain: 0.25, ref: 5, variant: 2 });
+      }
+      if (thief) {
+        a.tx = c.px;
+        a.tz = c.pz;
+        if (d < 1.5) {
+          a.state = "fly";
+          a.st = 0;
+          a.tx = r.next() * 6.28;
+          a.vy = 3;
+          audio.play("jayCall", a, { gain: 0.6, ref: 6 });
         }
       }
-    } else
-      switch (k) {
-        case "hare": {
-          const th = a.state === "bolt" ? 0 : this.threat(c, a, 14);
-          if (a.state === "sit" || a.state === "hop" || a.state === "freeze") {
-            if (th > 1.4 || (th > 0 && a.state === "freeze" && a.st > 1.5)) {
-              this.bolt(c, a);
-              break;
-            }
-            if (th > 0 && a.state !== "freeze" && d > 9) {
-              a.state = "freeze";
-              a.st = 0;
-            }
-            if (d < 4 && Math.hypot(this.sense0.vx, this.sense0.vz) > 4) {
-              this.bolt(c, a);
-              a.yaw = toP + (r.chance(0.5) ? 1.6 : -1.6);
-              break;
-            }
-          }
-          if (a.state === "sit") {
-            pitchT = 0.05 + Math.sin(a.life * 3 + a.seed * 9) * 0.03;
-            if (a.st > r.range(3, 9)) {
-              a.state = "hop";
-              a.st = 0;
-              const ang = a.yaw + r.range(-1.4, 1.4);
-              a.tx = a.x - Math.sin(ang) * r.range(3, 7);
-              a.tz = a.z - Math.cos(ang) * r.range(3, 7);
-            }
-          } else if (a.state === "freeze") {
-            pitchT = 0.18;
-            if (th === 0 && a.st > 3) (a.state = "sit"), (a.st = 0);
-          } else if (a.state === "hop") {
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 1.4;
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.6 || a.st > 6) (a.state = "sit"), (a.st = 0);
-          } else if (a.state === "bolt" || a.state === "flee") {
-            const chaser = this.chaserOf(a);
-            const base = chaser ? Math.atan2(chaser.x - a.x, chaser.z - a.z) : away;
-            a.zig -= dt;
-            if (a.zig <= 0) {
-              a.zig = r.range(0.4, 0.9);
-              a.tx = base + (r.chance(0.5) ? 1 : -1) * r.range(0.35, 0.9);
-            }
-            face = a.tx;
-            turn = 14;
-            want = chaser ? 12.5 : 10;
-            if (a.st > 7 && d > 70 && !chaser) this.despawnIfUnseen(c, a, true);
-            if (a.st > 12 && !chaser) (a.state = "sit"), (a.st = 0);
-          }
-          break;
-        }
-        case "fox": {
-          const th = this.threat(c, a, 11);
-          const engaged = a.state === "stalk" || a.state === "chase";
-          if (th > 1.5 && a.state !== "flee") {
-            a.state = "flee";
-            a.st = 0;
-            if (a.other) this.giveUp(a);
-          }
-          if (a.state === "trot") {
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 25) {
-              const ang = a.yaw + r.range(-1.2, 1.2);
-              a.tx = a.x - Math.sin(ang) * 30;
-              a.tz = a.z - Math.cos(ang) * 30;
-              a.st = 0;
-            }
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) + Math.sin(a.life * 0.8) * 0.35;
-            want = 2.3;
-            pitchT = -0.12;
-            if (d < 32 && d > 12 && r.chance(dt * 0.25) && c.pmode !== "inside") (a.state = "stare"), (a.st = 0);
-            else if (r.chance(dt * 0.12)) (a.state = "listen"), (a.st = 0);
-          } else if (a.state === "listen") {
-            pitchT = -0.32;
-            rollT = Math.sin(a.st * 2) * 0.12;
-            if (a.st > r.range(1.4, 2.6)) {
-              a.state = "pounce";
-              a.st = 0;
-              a.vy = 4.6;
-              a.alt = 0.01;
-              if (d < 60) this.onEvent?.("pounce", a.x, a.z);
-            }
-          } else if (a.state === "pounce") {
-            want = 1.6;
-            a.vy -= 11 * dt;
-            a.alt += a.vy * dt;
-            pitchT = a.vy > 0 ? 0.55 : -1.35;
-            turn = 0;
-            if (a.alt <= 0) {
-              a.alt = 0;
-              a.state = "buried";
-              a.st = 0;
-              a.v = 0;
-              this.onPrint?.(a.x - Math.sin(a.yaw) * 0.3, a.z - Math.cos(a.yaw) * 0.3, -Math.sin(a.yaw), -Math.cos(a.yaw), 2.2);
-            }
-          } else if (a.state === "buried") {
-            pitchT = -1.15;
-            a.sink = Math.min(0.12, a.sink + dt * 1.5);
-            if (a.st > 1.4) {
-              a.state = "shake";
-              a.st = 0;
-            }
-          } else if (a.state === "shake") {
-            a.sink = Math.max(0, a.sink - dt * 2);
-            rollT = Math.sin(a.st * 30) * 0.25 * (1 - a.st / 0.8);
-            if (a.st > 0.8) (a.state = "trot"), (a.st = 0);
-          } else if (a.state === "stare") {
-            face = toP;
-            pitchT = 0.05;
-            if (a.st > r.range(2, 4)) {
-              a.state = "leave";
-              a.st = 0;
-            }
-          } else if (a.state === "leave") {
-            face = away + Math.sin(a.life * 0.6) * 0.3;
-            want = 3;
-            if (a.st > 5 && d > 60) this.despawnIfUnseen(c, a, true);
-            if (a.st > 20) (a.state = "trot"), (a.st = 0);
-          } else if (a.state === "flee") {
-            face = away;
-            want = 9;
-            turn = 6;
-            if (a.st > 4 && d > 70) this.despawnIfUnseen(c, a, true);
-            if (a.st > 14) (a.state = "trot"), (a.st = 0);
-          } else if (a.state === "stalk") {
-            const h = a.other;
-            if (!h || !h.active) {
-              a.state = "trot";
-              break;
-            }
-            const hd = Math.hypot(h.x - a.x, h.z - a.z);
-            face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
-            want = 0.9;
-            pitchT = -0.15;
-            a.sink = 0.07;
-            if (hd < 9 || a.st > 14) {
-              a.state = "chase";
-              a.st = 0;
-              a.sink = 0;
-              if (h.state !== "bolt") this.bolt(c, h, a);
-              this.onEvent?.("chase", a.x, a.z);
-              if (a.cool <= 0) audio.play("foxBark", a, { gain: 0.5, ref: 12, variant: 0 }), (a.cool = 5);
-            }
-          } else if (a.state === "chase") {
-            const h = a.other;
-            if (!h || !h.active) {
-              this.giveUp(a);
-              break;
-            }
-            face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
-            turn = 5;
-            want = 11.5;
-            if (a.st > r.range(5, 7) || Math.hypot(h.x - a.x, h.z - a.z) > 30) this.giveUp(a);
-          } else if (a.state === "scraps") {
-            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
-            pitchT = -0.5 + Math.sin(a.st * 5) * 0.12;
-            if (Math.hypot(a.ax - a.x, a.az - a.z) > 1.2) want = 1;
-            if (r.chance(dt * 0.4)) {
-              for (const o of a.scene?.animals ?? EMPTY) {
-                if (o.kind === "raven" && o.active && o.state === "ground" && Math.hypot(o.x - a.x, o.z - a.z) < 4) {
-                  o.state = "hopup";
-                  o.st = 0;
-                  o.vy = 3.5;
-                  if (o.cool <= 0) audio.play("raven", o, { gain: 0.6, ref: 15 }), (o.cool = 3);
-                  break;
-                }
-              }
-              a.yaw += r.range(-0.6, 0.6);
-            }
-            if (a.st > 60) (a.state = "trot"), (a.st = 0);
-          }
-          if (engaged || a.state === "trot" || a.state === "leave") {
-            if (this.night && a.cool <= 0 && d < 160 && r.chance(dt * 0.05)) {
-              audio.play("foxBark", a, { gain: 0.6, ref: 25, reverb: 0.5, variant: r.chance(0.4) ? 1 : 0 });
-              a.cool = 20;
-            }
-          }
-          break;
-        }
-        case "wolverine": {
-          if (a.state === "lope") {
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 6.5;
-            turn = 2;
-            if (a.st > 0.5 && a.st - dt <= 0.5) this.onWolverine?.(a.x, a.z);
-            if (r.chance(dt * 0.5)) this.onWolverine?.(a.x, a.z);
-            if (d < 50 && !a.scene?.told) {
-              if (a.scene) a.scene.told = true;
-              this.onEvent?.("wolverine", a.x, a.z);
-            }
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 5 || a.st > 40) (a.state = "flee"), (a.st = 0);
-            if (this.threat(c, a, 12) > 1.3) (a.state = "flee"), (a.st = 0);
-          } else {
-            face = away;
-            want = 7.5;
-            this.despawnIfUnseen(c, a, d > 60);
-          }
-          break;
-        }
-        case "dog": {
-          const sc = a.scene;
-          const lead = sc?.people[0];
-          if (!sc || !lead) {
-            a.state = "flee";
-            face = away;
-            want = 6;
-            this.despawnIfUnseen(c, a, d > 40);
-            break;
-          }
-          if (a.state === "range") {
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 8) {
-              const ang = Math.atan2(sc.dx, sc.dz) + r.range(-1.4, 1.4);
-              const dd = r.range(15, 45);
-              a.tx = lead.x + Math.sin(ang) * dd;
-              a.tz = lead.z + Math.cos(ang) * dd;
-              a.st = 0;
-            }
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 5.5;
-            pitchT = -0.15;
-            if (r.chance(dt * 0.06)) {
-              a.state = "bay";
-              a.st = 0;
-              a.ax = a.x + r.range(-2, 2);
-              a.az = a.z + r.range(-2, 2);
-            }
-            if (d < 45 && !sc.told && sc.b === 0 && r.chance(dt * 0.15)) {
-              a.state = "visit";
-              a.st = 0;
-              sc.b = 1;
-            }
-          } else if (a.state === "bay" && Math.hypot(a.ax - a.x, a.az - a.z) > 5) {
-            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
-            want = 6.5;
-            a.st = 0;
-          } else if (a.state === "bay") {
-            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z)) + 0.3;
-            pitchT = 0.35;
-            if (a.cool <= 0) {
-              audio.play("dogBark", a, { gain: 0.8, ref: 18, reverb: 0.4, variant: 2 + r.int(3), pitch: r.range(0.95, 1.08) });
-              a.cool = r.range(1.2, 2.2);
-            }
-            if (a.st > r.range(7, 12)) (a.state = "range"), (a.st = 0);
-          } else if (a.state === "visit") {
-            face = toP;
-            want = d > 2.5 ? 6.5 : 0;
-            if (d < 3 && a.cool <= 0) {
-              audio.play("dogBark", a, { gain: 0.8, ref: 6, variant: 1 });
-              a.cool = 1.5;
-              this.onEvent?.("dogVisit", a.x, a.z);
-            }
-            rollT = d < 3 ? Math.sin(a.st * 14) * 0.05 : 0;
-            if (a.st > 9 || d > 70) (a.state = "range"), (a.st = 0);
-          } else {
-            face = Math.atan2(-(lead.x - a.x), -(lead.z - a.z));
-            want = 6;
-            if (Math.hypot(lead.x - a.x, lead.z - a.z) < 6) (a.state = "range"), (a.st = 0);
-          }
-          break;
-        }
-        case "squirrel": {
-          const th = this.threat(c, a, 7);
-          if (th > 0 && a.state !== "climb") {
-            a.state = "climb";
-            a.st = 0;
-            let bx = a.x,
-              bz = a.z,
-              bd = 1e9;
-            forestRegistry.current?.eachTrunk(a.x, a.z, 10, (tx, tz) => {
-              const q = Math.hypot(tx - a.x, tz - a.z);
-              if (q < bd) (bd = q), (bx = tx), (bz = tz);
-            });
-            a.tx = bx;
-            a.tz = bz;
-            if (a.cool <= 0) audio.play("squirrelChatter", a, { gain: 0.6, ref: 8 }), (a.cool = 3);
-          }
-          if (a.state === "hop") {
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.8 || a.st > 5) {
-              const ang = r.next() * 6.28;
-              a.tx = a.x + Math.cos(ang) * r.range(3, 9);
-              a.tz = a.z + Math.sin(ang) * r.range(3, 9);
-              a.state = r.chance(0.5) ? "situp" : "hop";
-              a.st = 0;
-            }
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 2.4;
-          } else if (a.state === "situp") {
-            pitchT = 0.9;
-            face = d < 25 ? toP : a.yaw;
-            if (d < 22 && a.cool <= 0) {
-              audio.play("squirrelChatter", a, { gain: 0.55, ref: 7 });
-              a.cool = r.range(3, 6);
-            }
-            if (a.st > r.range(3, 7)) (a.state = "hop"), (a.st = 0);
-          } else if (a.state === "climb") {
-            const td = Math.hypot(a.tx - a.x, a.tz - a.z);
-            if (td > 0.3) {
-              face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-              want = 5;
-            } else {
-              pitchT = 1.45;
-              a.alt += dt * 1.6;
-              a.yaw += dt * 2;
-              if (a.alt > 5 || a.st > 6) a.active = false;
-            }
-          }
-          break;
-        }
-        case "ptarmigan":
-        case "capercaillie": {
-          const flushR = k === "capercaillie" ? 18 : 16;
-          if (a.state === "feed") {
-            const th = this.threat(c, a, flushR);
-            if (th > 0) {
-              this.burst(c, a);
-              break;
-            }
-            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.3 || a.st > 3) {
-              a.tx = a.ax + r.range(-3, 3);
-              a.tz = a.az + r.range(-3, 3);
-              a.st = 0;
-            }
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = r.chance(0.5) ? 0.35 : 0;
-            pitchT = Math.sin(a.life * 4 + a.seed * 20) > 0.6 ? -0.5 : 0;
-          } else if (a.state === "fly" && a.st < 0) {
-            want = 0;
-          } else if (a.state === "fly") {
-            face = a.tx;
-            want = k === "capercaillie" ? 11 : 13;
-            turn = 2;
-            if (a.st < 1.2) {
-              a.vy += (4 - a.vy) * Math.min(1, dt * 3);
-              a.flap = 1;
-            } else {
-              a.vy += (-1.1 - a.vy) * Math.min(1, dt * 1.5);
-              a.flap = Math.max(0, a.flap - dt * 1.2);
-            }
-            a.alt = Math.max(0, a.alt + a.vy * dt);
-            pitchT = a.vy * 0.08;
-            if (a.st > 2 && a.alt < 0.05) {
-              a.state = "feed";
-              a.st = 0;
-              a.ax = a.x;
-              a.az = a.z;
-              a.flap = 0;
-            }
-            if (a.st > 2 && d > 70) this.despawnIfUnseen(c, a, true);
-          }
-          break;
-        }
-        case "jay": {
-          if (a.state === "flit" || a.state === "camp" || a.state === "thief") {
-            const thief = a.state === "thief";
-            const camp = a.state === "camp";
-            if (a.st > (camp ? r.range(3, 7) : r.range(2, 5)) && a.alt <= 0.02) {
-              const still = Math.hypot(this.sense0.vx, this.sense0.vz) < 0.8;
-              const cx = camp ? a.ax : still && d < 40 ? c.px : a.x;
-              const cz = camp ? a.az : still && d < 40 ? c.pz : a.z;
-              const ang = r.next() * 6.28,
-                dd = camp ? r.range(2, 4) : r.range(2.5, 5);
-              a.tx = cx + Math.cos(ang) * dd;
-              a.tz = cz + Math.sin(ang) * dd;
-              a.st = 0;
-              a.vy = 2.2;
-              if (a.cool <= 0 && d < 30) audio.play("jayCall", a, { gain: 0.5, ref: 8 }), (a.cool = r.range(4, 9));
-              audio.play("wingWhirr", a, { gain: 0.25, ref: 5, variant: 2 });
-            }
-            if (thief) {
-              a.tx = c.px;
-              a.tz = c.pz;
-              if (d < 1.5) {
-                a.state = "fly";
-                a.st = 0;
-                a.tx = r.next() * 6.28;
-                a.vy = 3;
-                audio.play("jayCall", a, { gain: 0.6, ref: 6 });
-              }
-            }
-            this.flyTo(a, dt, thief ? 6 : 4);
-            face = a.v > 0.2 ? Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) : a.yaw;
-            want = -1;
-            if (!camp && !thief && (d > 80 || a.life > 70)) this.despawnIfUnseen(c, a, true);
-            if (this.threat(c, a, 3) > 1.6) this.leave(a);
-          } else if (a.state === "mob") {
-            const o = a.other;
-            if (!o || !o.active) {
-              this.leave(a);
-              break;
-            }
-            if (a.st > r.range(0.8, 2)) {
-              const ang = r.next() * 6.28;
-              a.tx = o.x + Math.cos(ang) * r.range(1, 3);
-              a.tz = o.z + Math.sin(ang) * r.range(1, 3);
-              a.ay = Math.max(0.5, o.alt + r.range(-1.5, 0.8));
-              a.st = 0;
-              if (a.cool <= 0 && d < 60) audio.play("jayCall", a, { gain: 0.55, ref: 12, variant: 1 }), (a.cool = r.range(1.5, 3));
-            }
-            a.alt += (a.ay - a.alt) * Math.min(1, dt * 3);
-            a.x += (a.tx - a.x) * Math.min(1, dt * 2);
-            a.z += (a.tz - a.z) * Math.min(1, dt * 2);
-            a.flap = Math.abs(a.tx - a.x) + Math.abs(a.tz - a.z) > 0.3 ? 1 : 0;
-            face = Math.atan2(-(o.x - a.x), -(o.z - a.z));
-            want = -1;
-            if (a.scene && a.scene.st > 50) this.leave(a);
-          } else this.flyAway(c, a, d, away);
-          if (a.state === "fly") want = -1;
-          break;
-        }
-        case "raven": {
-          if (a.state === "circle" || a.state === "follow") {
-            const o = a.other;
-            if (o && o.active) (a.ax = o.x), (a.az = o.z);
-            else if (a.state === "follow") a.state = "circle";
-            const ang = a.life * 0.35 + a.seed * 6;
-            a.tx = a.ax + Math.cos(ang) * 14;
-            a.tz = a.az + Math.sin(ang) * 14;
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 9;
-            turn = 1.5;
-            rollT = 0.35;
-            a.flap = Math.sin(a.life * 0.7 + a.seed) > 0.3 ? 1 : 0.15;
-            if (a.cool <= 0 && d < 150) {
-              audio.play("raven", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.7, ref: 25, reverb: 0.5, bus: "amb" });
-              a.cool = r.range(6, 14);
-            }
-            if (!a.scene && (a.life > 60 || d > 160)) this.despawnIfUnseen(c, a, true);
-          } else if (a.state === "ground" || a.state === "hopup") {
-            if (a.state === "hopup") {
-              a.vy -= 9 * dt;
-              a.alt = Math.max(0, a.alt + a.vy * dt);
-              a.flap = a.vy > -1 ? 1 : 0.3;
-              if (a.alt <= 0 && a.st > 0.3) (a.state = "ground"), (a.st = 0), (a.flap = 0);
-            } else if (a.st > r.range(1, 3)) {
-              a.tx = a.ax + r.range(-3, 3);
-              a.tz = a.az + r.range(-3, 3);
-              a.st = 0;
-              if (a.cool <= 0 && d < 80) audio.play("raven", a, { gain: 0.5, ref: 14 }), (a.cool = r.range(3, 7));
-            }
-            a.x += (a.tx - a.x) * Math.min(1, dt * 1.5);
-            a.z += (a.tz - a.z) * Math.min(1, dt * 1.5);
-            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
-            want = -1;
-            if (this.threat(c, a, 14) > 0) this.leave(a);
-          } else this.flyAway(c, a, d, away);
-          if (a.state === "fly") want = -1;
-          break;
-        }
-        case "owl": {
-          if (a.state === "perch") {
-            face = d < 60 ? toP : a.yaw + Math.sin(a.life * 0.3) * 0.02;
-            turn = 1.2;
-            if (this.night && a.cool <= 0 && d < 160) {
-              audio.play("owlHoot", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.8, ref: 25, reverb: 0.6, bus: "amb" });
-              a.cool = r.range(7, 15);
-            }
-            if (this.night && d < 60 && !a.scene && a.flock === 0) {
-              a.flock = 1;
-              this.onEvent?.("owl", a.x, a.z);
-            }
-            if (this.threat(c, a, 9) > 0) this.leave(a);
-            if (!a.scene && a.life > 150) this.despawnIfUnseen(c, a, true);
-          } else this.flyAway(c, a, d, away);
-          want = -1;
-          break;
-        }
+      this.flyTo(a, dt, thief ? 6 : 4);
+      mv.face = a.v > 0.2 ? Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) : a.yaw;
+      mv.want = -1;
+      if (!camp && !thief && (d > 80 || a.life > 70)) this.despawnIfUnseen(c, a, true);
+      if (this.threat(c, a, 3) > 1.6) this.leave(a);
+    } else if (a.state === "mob") {
+      const o = a.other;
+      if (!o || !o.active) {
+        this.leave(a);
+        return;
       }
+      if (a.st > r.range(0.8, 2)) {
+        const ang = r.next() * 6.28;
+        a.tx = o.x + Math.cos(ang) * r.range(1, 3);
+        a.tz = o.z + Math.sin(ang) * r.range(1, 3);
+        a.ay = Math.max(0.5, o.alt + r.range(-1.5, 0.8));
+        a.st = 0;
+        if (a.cool <= 0 && d < 60) audio.play("jayCall", a, { gain: 0.55, ref: 12, variant: 1 }), (a.cool = r.range(1.5, 3));
+      }
+      a.alt += (a.ay - a.alt) * Math.min(1, dt * 3);
+      a.x += (a.tx - a.x) * Math.min(1, dt * 2);
+      a.z += (a.tz - a.z) * Math.min(1, dt * 2);
+      a.flap = Math.abs(a.tx - a.x) + Math.abs(a.tz - a.z) > 0.3 ? 1 : 0;
+      mv.face = Math.atan2(-(o.x - a.x), -(o.z - a.z));
+      mv.want = -1;
+      if (a.scene && a.scene.st > 50) this.leave(a);
+    } else this.flyAway(c, a, d, away);
+    if (a.state === "fly") mv.want = -1;
+    return;
+  }
+
+  private stepRaven(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const r = this.rng;
+    const { d, away } = mv;
+    if (a.state === "circle" || a.state === "follow") {
+      const o = a.other;
+      if (o && o.active) (a.ax = o.x), (a.az = o.z);
+      else if (a.state === "follow") a.state = "circle";
+      const ang = a.life * 0.35 + a.seed * 6;
+      a.tx = a.ax + Math.cos(ang) * 14;
+      a.tz = a.az + Math.sin(ang) * 14;
+      mv.face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      mv.want = 9;
+      mv.turn = 1.5;
+      mv.rollT = 0.35;
+      a.flap = Math.sin(a.life * 0.7 + a.seed) > 0.3 ? 1 : 0.15;
+      if (a.cool <= 0 && d < 150) {
+        audio.play("raven", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.7, ref: 25, reverb: 0.5, bus: "amb" });
+        a.cool = r.range(6, 14);
+      }
+      if (!a.scene && (a.life > 60 || d > 160)) this.despawnIfUnseen(c, a, true);
+    } else if (a.state === "ground" || a.state === "hopup") {
+      if (a.state === "hopup") {
+        a.vy -= 9 * dt;
+        a.alt = Math.max(0, a.alt + a.vy * dt);
+        a.flap = a.vy > -1 ? 1 : 0.3;
+        if (a.alt <= 0 && a.st > 0.3) (a.state = "ground"), (a.st = 0), (a.flap = 0);
+      } else if (a.st > r.range(1, 3)) {
+        a.tx = a.ax + r.range(-3, 3);
+        a.tz = a.az + r.range(-3, 3);
+        a.st = 0;
+        if (a.cool <= 0 && d < 80) audio.play("raven", a, { gain: 0.5, ref: 14 }), (a.cool = r.range(3, 7));
+      }
+      a.x += (a.tx - a.x) * Math.min(1, dt * 1.5);
+      a.z += (a.tz - a.z) * Math.min(1, dt * 1.5);
+      mv.face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+      mv.want = -1;
+      if (this.threat(c, a, 14) > 0) this.leave(a);
+    } else this.flyAway(c, a, d, away);
+    if (a.state === "fly") mv.want = -1;
+    return;
+  }
+
+  private stepOwl(c: Ctx, a: Animal, mv: Intent): void {
+    const r = this.rng;
+    const { d, away, toP } = mv;
+    if (a.state === "perch") {
+      mv.face = d < 60 ? toP : a.yaw + Math.sin(a.life * 0.3) * 0.02;
+      mv.turn = 1.2;
+      if (this.night && a.cool <= 0 && d < 160) {
+        audio.play("owlHoot", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.8, ref: 25, reverb: 0.6, bus: "amb" });
+        a.cool = r.range(7, 15);
+      }
+      if (this.night && d < 60 && !a.scene && a.flock === 0) {
+        a.flock = 1;
+        this.onEvent?.("owl", a.x, a.z);
+      }
+      if (this.threat(c, a, 9) > 0) this.leave(a);
+      if (!a.scene && a.life > 150) this.despawnIfUnseen(c, a, true);
+    } else this.flyAway(c, a, d, away);
+    mv.want = -1;
+    return;
+  }
+
+  private retireAmbient(c: Ctx, a: Animal): void {
     if (a.active && a.amb && !a.scene && a.life > 40 + a.seed * 35 && a.st > 3) {
       const s0 = a.state;
       if (s0 === "feed") this.burst(c, a);
@@ -2212,22 +2314,23 @@ export class ForestLife {
         if (bd > 1e8) this.leave(a);
       }
     }
-    if (!a.active) return;
-    if ((d > 200 || (a.amb && a.life > 25 && d > 110)) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
-      a.active = false;
-      return;
-    }
+  }
+
+  private applyIntent(c: Ctx, a: Animal, mv: Intent): void {
+    const dt = c.dt;
+    const w = this.world;
+    const k = a.kind;
     const kr = (rate: number) => Math.min(1, dt * rate);
-    a.pitch += (pitchT - a.pitch) * kr(a.state === "pounce" ? 6 : 5);
-    a.roll += (rollT - a.roll) * kr(5);
+    a.pitch += (mv.pitchT - a.pitch) * kr(a.state === "pounce" ? 6 : 5);
+    a.roll += (mv.rollT - a.roll) * kr(5);
     const ground = a.alt < 0.3;
-    if (ground && want > 0 && navBusy(a)) {
-      face = navFace(a, face, dt);
-      if (navBusy(a)) turn = Math.max(turn, 10);
+    if (ground && mv.want > 0 && navBusy(a)) {
+      mv.face = navFace(a, mv.face, dt);
+      if (navBusy(a)) mv.turn = Math.max(mv.turn, 10);
     }
-    if (turn > 0) a.yaw += angDiff(a.yaw, face) * kr(turn);
-    if (want >= 0) {
-      a.v += (want - a.v) * kr(want > a.v ? 4 : 5);
+    if (mv.turn > 0) a.yaw += angDiff(a.yaw, mv.face) * kr(mv.turn);
+    if (mv.want >= 0) {
+      a.v += (mv.want - a.v) * kr(mv.want > a.v ? 4 : 5);
       const fx = -Math.sin(a.yaw),
         fz = -Math.cos(a.yaw);
       const mx = fx * a.v * dt,

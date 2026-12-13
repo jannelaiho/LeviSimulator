@@ -86,7 +86,7 @@ export default defineFeature("hotelstay", {
     ctx.maybe("airport")?.onLeave((s, ride) => {
       const probe = { hasSkis: s.stats.hasSkis, hasPass: s.stats.hasLiftPass, mode: s.player.mode, distance: s.record.distanceSkied, drinks: s.record.drinks };
       if (!startsFor(ride.id, stayOf(s), isNewCharacter(probe))) return;
-      (s as SimState & WithStay).stay = begin();
+      (s as SimState & WithStay).stay = begin(ride.id);
       profiles.save(s);
     });
 

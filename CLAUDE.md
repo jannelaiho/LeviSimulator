@@ -82,6 +82,7 @@ The rules agents break most often:
 
 ## Checks
 
+- Commands, from `game/` (Node 26): `npm run dev`, `typecheck`, `test:unit`, `check` (Biome CI). `tools/check.sh` runs the same T0 gate that GitHub runs.
 - While iterating run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`). After the independent
   review, run `npm run test:pr` from `game/` **once**, on the head you mean to merge, after rebasing onto latest
   `main`. Format only with `npm run format` (Biome), never Prettier.

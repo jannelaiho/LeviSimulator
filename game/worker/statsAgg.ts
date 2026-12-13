@@ -179,7 +179,7 @@ export function hllCount(regs: number[]): number {
   return Math.round(e <= 2.5 * HLL_M && zeros > 0 ? HLL_M * Math.log(HLL_M / zeros) : e);
 }
 
-/** a hello whose info carries the trailing opt-out flag (src/telemetry/optout.ts) is left out of every counter */
+/** a hello whose info carries the trailing opt-out flag (src/telemetry/optout.ts) is left out of the join counters and session length; players online, peak and feature event counts still include it */
 export function helloOptOut(v: unknown): boolean {
   return Array.isArray(v) && v[4] === 1;
 }

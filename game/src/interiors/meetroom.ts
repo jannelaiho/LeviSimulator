@@ -29,6 +29,27 @@ const PI = Math.PI,
 
 export const MEET_ID = "meetroom";
 export const MEET_NAME = "Kokoustila Poro (meeting room)";
+
+/**
+ * Every meeting room: the same room built behind a street door next to a hotel's. Ids are stable (saves and other
+ * players name them) and must start with "meetroom" (voice/proto.ts isMeetRoom): append, never renumber.
+ * Each room is its own meeting: the clock, the wall screen and the open mic are shared only with players inside it.
+ */
+export interface MeetSite {
+  id: string;
+  name: string;
+  /** the hotel whose facade the door is on */
+  hotel: RegExp;
+  /** upper-case name on the signs */
+  title: string;
+}
+export const MEET_SITES: readonly MeetSite[] = [
+  { id: MEET_ID, name: MEET_NAME, hotel: /your hotel/i, title: "KOKOUSTILA PORO" },
+  { id: "meetroom-panodraama", name: "Kokoustila Panodraama (meeting room)", hotel: /panodraama/i, title: "KOKOUSTILA PANODRAAMA" },
+  { id: "meetroom-k6", name: "Kokoustila K6 (meeting room)", hotel: /^K6 Levi/i, title: "KOKOUSTILA K6" },
+  { id: "meetroom-sirkkatahti", name: "Kokoustila Sirkkatähti (meeting room)", hotel: /Sirkkat/i, title: "KOKOUSTILA SIRKKATÄHTI" },
+];
+export const meetSite = (id: string | null | undefined): MeetSite | undefined => MEET_SITES.find((q) => q.id === id);
 export const STANDUP_QID = "standup";
 
 const W = 9,
@@ -38,13 +59,16 @@ const TX = 0.3,
   TZ = -0.4,
   TW = 1.3,
   TL = 5.2;
-const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 1.78, w: 2.8, h: 1.575 };
+const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 1.4, w: 4.27, h: 2.4 };
 
-export function meetDoor(world: World): { door: [number, number]; yaw: number; wall: [number, number]; along: [number, number] } | null {
+export function meetDoor(
+  world: World,
+  site: MeetSite = MEET_SITES[0],
+): { door: [number, number]; yaw: number; wall: [number, number]; along: [number, number] } | null {
   const f = world.features;
   const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
-  let v = f.venues.find((q) => q.kind === "hotel" && /your hotel/i.test(q.name));
-  if (!v && sp) {
+  let v = f.venues.find((q) => q.kind === "hotel" && site.hotel.test(q.name));
+  if (!v && sp && site.id === MEET_ID) {
     let bd = 80;
     for (const q of f.venues) {
       const d = Math.hypot(q.door[0] - sp.x, q.door[1] - sp.z);
@@ -98,7 +122,7 @@ export function meetDoor(world: World): { door: [number, number]; yaw: number; w
   return { door: [dx, dz], yaw: Math.atan2(-nx, -nz), wall: [wx, wz], along: [ux, uz] };
 }
 
-export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDoor>>): THREE.Group {
+export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDoor>>, site: MeetSite = MEET_SITES[0]): THREE.Group {
   const g = new THREE.Group();
   g.name = "meetroom-marker";
   const [wx, wz] = m.wall;
@@ -118,7 +142,7 @@ export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDo
         c.fillStyle = "#ffe7a8";
         c.textAlign = "center";
         c.font = "bold 52px 'Trebuchet MS', sans-serif";
-        c.fillText("KOKOUSTILA PORO", 256, 62);
+        c.fillText(site.title, 256, 62);
         c.font = "26px 'Trebuchet MS', sans-serif";
         c.fillStyle = "#cfe3ff";
         c.fillText("meeting room · daily stand-ups · pulla", 256, 108);
@@ -161,6 +185,7 @@ function textTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => vo
 
 export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
+  const site = meetSite(inp.id) ?? MEET_SITES[0];
   l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea");
   const doorX = -2.8;
   exitDoor(l, doorX, D, 1.3, "#555c64");
@@ -180,7 +205,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair");
   l.prop("mtScreen", SCREEN.x, SCREEN.z, { yaw: FACE.south, y: SCREEN.y, w: SCREEN.w, h: SCREEN.h });
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
-  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 2.78, w: 1.9, h: 0.22, s: "KOKOUSTILA PORO · max 12 hlö", c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
+  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 2.8, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
   l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone");
   l.prop("mtWhiteboard", -W / 2 + 0.05, -1.4, { yaw: FACE.west });
   l.point("whiteboard", -W / 2 + 0.8, -1.4, 1.2, "Read the whiteboard");
@@ -199,12 +224,19 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.light(TX, HGT - 0.3, TZ - 1.4, "#f4f8ff", 3.2, 11);
   l.light(TX, HGT - 0.3, TZ + 1.6, "#f4f8ff", 3.2, 11);
   l.light(W / 2 - 1.0, 2.0, 2.7, "#ffd9a0", 1.5, 5);
-  return l.build("hotel", inp.id, inp.name, 'Kokoustila Poro. Booked "daily, recurring, forever". E at the screen starts the meeting clock.', seed, {
-    hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
-    background: "#0c1018",
-    spawn: { x: doorX, z: D / 2 - 1.1, yaw: 0 },
-    music: "none",
-  });
+  return l.build(
+    "hotel",
+    inp.id,
+    inp.name,
+    `${site.title[0]}${site.title.slice(1).toLowerCase()}. Booked "daily, recurring, forever". E at the screen starts the meeting clock.`,
+    seed,
+    {
+      hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
+      background: "#0c1018",
+      spawn: { x: doorX, z: D / 2 - 1.1, yaw: 0 },
+      music: "none",
+    },
+  );
 }
 
 type PropFn = (c: Ctx, p: Prop) => void;
@@ -491,6 +523,7 @@ interface Meeting {
 export class Standup {
   private cur: Meeting | null = null;
   private lastIn = 0;
+  private room = "";
   private pressT = 0;
   private replyT: { at: number; run: number } | null = null;
   private drawT = 0;
@@ -531,7 +564,7 @@ export class Standup {
       this.o.toast(l[Math.floor(this.r() * l.length)], "info");
       return true;
     }
-    if (s.interior?.id !== MEET_ID) return true;
+    if (!meetSite(s.interior?.id)) return true;
     const now = performance.now();
     if (now - this.pressT < 1500) return true;
     this.pressT = now;
@@ -579,7 +612,7 @@ export class Standup {
     return this.o.net.client.isOnline ? this.o.net.selfId : 0;
   }
   private inRoom(): boolean {
-    return this.o.getState().interior?.id === MEET_ID;
+    return !!meetSite(this.o.getState().interior?.id);
   }
   private name(id: number): string {
     if (id === this.self()) return this.o.net.id.nick || "You";
@@ -590,13 +623,19 @@ export class Standup {
   private present(): number[] {
     const me = this.self();
     const ids: number[] = [];
-    for (const r of this.o.net.remotes.map.values()) if (r.id !== me && r.cur?.interior === MEET_ID) ids.push(r.id);
+    const room = this.o.getState().interior?.id;
+    for (const r of this.o.net.remotes.map.values()) if (r.id !== me && r.cur?.interior === room) ids.push(r.id);
     ids.sort((a, b) => a - b);
     return [me, ...ids];
   }
 
   private onMsg(from: number, _nick: string, op: string, data: unknown[]): void {
     if (!this.inRoom()) return;
+    // another meeting room's clock is not ours
+    if (from !== this.self()) {
+      const r = this.o.net.remotes.map.get(from);
+      if (r && r.cur?.interior !== this.o.getState().interior?.id) return;
+    }
     const now = performance.now();
     const c = this.cur;
     if (op === "join") {
@@ -626,7 +665,11 @@ export class Standup {
 
   private tick(): void {
     const now = performance.now();
-    if (now - this.lastIn > 1500) {
+    const room = this.o.getState().interior?.id ?? "";
+    const moved = room !== this.room;
+    this.room = room;
+    if (moved || now - this.lastIn > 1500) {
+      if (moved) this.cur = null;
       if (this.cur && (this.cur.done || now - this.cur.t0 > 6 * 3_600_000)) this.cur = null;
       this.replyT = null;
       if (this.o.net.client.isOnline && this.o.net.selfId) this.o.net.sendQuest("join", STANDUP_QID, [0, 0]);
@@ -684,7 +727,7 @@ export class Standup {
     g.textAlign = "left";
     g.fillStyle = "#ffe7a8";
     g.font = "bold 30px 'Trebuchet MS', sans-serif";
-    g.fillText(running ? "MEETING IN PROGRESS" : c ? "MEETING OVER" : "KOKOUSTILA PORO", 22, 29);
+    g.fillText(running ? "MEETING IN PROGRESS" : c ? "MEETING OVER" : (meetSite(this.o.getState().interior?.id) ?? MEET_SITES[0]).title, 22, 29);
     if (!c) {
       g.fillStyle = "#ffffff";
       g.font = "bold 28px 'Trebuchet MS', sans-serif";

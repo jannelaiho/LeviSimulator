@@ -31,6 +31,7 @@ const CSS = `
 .vc-share{position:fixed;left:54px;bottom:124px;z-index:60;height:34px;padding:0 10px;display:none;align-items:center;gap:6px;background:var(--sign);
   color:var(--ink);font:600 13px/1 var(--f-display);cursor:pointer}
 .vc-share.show{display:flex}
+html.touch .vc-share{left:50%;bottom:92px;transform:translateX(-50%);height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
 html.tc-cov .vc-share,html.tc-menu-open .vc-share{display:none}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
 .vc-chip.tog{pointer-events:auto;cursor:pointer;opacity:.75}
@@ -77,7 +78,21 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   const badge = document.createElement("div");
   badge.className = "vc-share";
   badge.textContent = "Sharing your screen · stop";
-  badge.addEventListener("click", () => v.share.stop());
+  badge.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
+  badge.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+  badge.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const sh = v.share;
+    if (sh.sharing) return sh.stop();
+    if (!sh.canStart) return void api.hint("Turn on voice chat in Sound & settings to share your screen.", true);
+    void sh.start().then(() => badge.classList.toggle("show", shareBadge() !== ""));
+  });
+  /** the in-room button: stop while sharing, start when the meeting room is open for a share (nobody else presenting) */
+  const shareBadge = (): "" | "stop" | "start" => {
+    const sh = v.share;
+    if (sh.sharing) return "stop";
+    return v.inMeet && !sh.viewing && SCREEN_SHARE_ENABLED && sh.supported ? "start" : "";
+  };
   document.body.append(badge);
 
   const box = document.createElement("div");
@@ -168,7 +183,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     liveNow = false,
     covNow = false,
     kindNow: MicChip | "" = "";
-  return {
+  const api: VoiceUi = {
     hint(text, again = false) {
       if (hinted && !again) return;
       hinted = true;
@@ -178,7 +193,9 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       hintT = window.setTimeout(() => hintEl.classList.remove("show"), 6000);
     },
     refresh: () => {
-      badge.classList.toggle("show", v.share.sharing);
+      const m = shareBadge();
+      badge.classList.toggle("show", m !== "");
+      if (m) badge.textContent = m === "stop" ? "Sharing your screen · stop" : "Share screen on the wall";
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
     },
@@ -207,4 +224,5 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       }
     },
   };
+  return api;
 }

@@ -7,6 +7,7 @@
  */
 import { CABINS, hasKey } from "../cabins/catalogue";
 import { defineFeature } from "../features/context";
+import { MEET_SITES } from "../interiors/meetroom";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { hopSpots, landingFree } from "../sim/hopSpots";
@@ -70,19 +71,39 @@ export default defineFeature("mapWiring", {
         cabinIds.push(def.id);
       }
     }
+    // every meeting room, from its door; they never change, so one Place each, built once the doors exist
+    let meetPlaces: Place[] | null = null;
+    const meets = (): readonly Place[] => {
+      if (!meetPlaces) {
+        meetPlaces = [];
+        for (const site of MEET_SITES) {
+          const d = inner(site.id);
+          if (d)
+            meetPlaces.push({
+              kind: "activity",
+              x: d.x,
+              z: d.z,
+              name: site.name.replace(/ \(meeting room\)/, ""),
+              what: "Meeting room: stand-ups, screen sharing",
+            });
+        }
+      }
+      return meetPlaces;
+    };
     const merged: Place[] = [];
     const withCabins = (): readonly Place[] => {
       const base = extra();
-      if (!cabinPlaces.length) return base;
+      const meet = meets();
+      if (!cabinPlaces.length && !meet.length) return base;
       const s = ctx.state();
       for (let i = 0; i < cabinPlaces.length; i++) {
         const mine = hasKey(s, cabinIds[i]);
         cabinPlaces[i].kind = mine ? "home" : "cabin";
         cabinPlaces[i].what = mine ? "Your cabin" : "Cabin to rent or buy";
       }
-      if (merged.length !== base.length + cabinPlaces.length) {
+      if (merged.length !== base.length + cabinPlaces.length + meet.length) {
         merged.length = 0;
-        merged.push(...base, ...cabinPlaces);
+        merged.push(...base, ...cabinPlaces, ...meet);
       }
       return merged;
     };

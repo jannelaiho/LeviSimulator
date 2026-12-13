@@ -34,6 +34,7 @@ import {
   VOICE_MAX_PEERS,
   VOICE_MEET_PEERS,
   voicePeerLimit,
+  isMeetRoom,
   voiceReserveBytes,
   validCall,
   activeCall,
@@ -370,6 +371,15 @@ function callOthersCount(side) {
   ok(
     voiceReserveBytes("meetroom") === (voiceReserveBytes("") * 12) / 7 && voiceReserveBytes("") === VOICE_RESERVE_BYTES,
     "meetroom credentials reserve for 11 peers + a call (12/7 of the normal)",
+  );
+  ok(
+    isMeetRoom("meetroom") &&
+      isMeetRoom("meetroom-k6") &&
+      !isMeetRoom("meetroomx") &&
+      !isMeetRoom("bar") &&
+      !isMeetRoom(null) &&
+      voicePeerLimit("meetroom-k6") === VOICE_MEET_PEERS,
+    "every meeting room (meetroom, meetroom-<hotel>) gets the stand-up peer limit",
   );
 }
 

@@ -1,5 +1,5 @@
 /**
- * Gift code: one code unlocks the Founding Tester set (fire beanie, fire skis, fire overalls, a nameplate title).
+ * Gift code: one code unlocks the Founding Tester set (fire beanie, fire skis, fire overalls).
  * Only the SHA-256 of the code is in the repository. The code is not tied to a name, because names are not unique.
  * The skis' gear colour is outside every picker palette, so other players recognise the set from the look they
  * already receive and no wire change is needed.
@@ -12,7 +12,6 @@ export const GIFT_IDS: readonly string[] = [GIFT_SKIS, GIFT_OVERALLS, GIFT_BEANI
 export const FOUNDER_GEAR = 0xff4a12;
 /** The overalls' trouser colour: outside every picker palette, so it also marks them for the flame decals */
 export const FIRE_PANTS = 0x1a1413;
-export const FOUNDER_TITLE = "★ Founding Tester";
 
 /** Two codes: one for the player it was made for, one for the owner. */
 const CODE_HASHES: readonly string[] = [
@@ -33,8 +32,6 @@ export async function codeValid(input: string): Promise<boolean> {
   if (n.length < 8 || n.length > 24 || !globalThis.crypto?.subtle) return false;
   return CODE_HASHES.includes(await sha256Hex(n));
 }
-
-export const isFounderGear = (gear: number): boolean => gear === FOUNDER_GEAR;
 
 /** Characters the gift was made for get it on a prompt, no code. Names are not unique, so this is a courtesy, not a lock. */
 export const giftEligible = (name: string, unlocked: readonly string[]): boolean =>

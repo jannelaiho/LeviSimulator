@@ -13,4 +13,4 @@ Old clients and old servers talk to new ones, and saves and other players refere
 3. Validate the new field in `game/worker/room.ts` and treat a missing field as the old behaviour.
 4. Ids for venues, lifts, pistes, roads and spawns are append-only.
 5. Add or update a unit test in `game/tests` that decodes a message without the new field.
-6. Server or multiplayer changes get a second independent review.
+6. Server or multiplayer changes count as risky: the review adds the silent-failure-hunter and pr-test-analyzer agents (see the review skill).

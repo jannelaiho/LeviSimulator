@@ -7,7 +7,7 @@ case "$path" in
   */game/public/world/*)
     echo "Blocked: game/public/world is generated. Change the tool in tools/ that writes it." >&2; exit 2 ;;
   */.env|*/.env.*|*/.dev.vars|*/.dev.vars.*)
-    echo "Blocked: secret file. Never read, edit or commit it." >&2; exit 2 ;;
+    echo "Blocked: secret file. Never edit or commit it." >&2; exit 2 ;;
   */package-lock.json|*/yarn.lock|*/pnpm-lock.yaml)
     echo "Blocked: lock files change only through the package manager." >&2; exit 2 ;;
 esac

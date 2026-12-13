@@ -8,6 +8,7 @@
  */
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {
@@ -405,5 +406,6 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       emoteEvents.onRemote?.(playerId, id);
     }
   }
+  if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
   return applyEmote(p, id, now - e.t0, cup, 0.1);
 }

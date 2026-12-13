@@ -14,6 +14,7 @@ import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
 import { CutscenePlayer } from "./player";
 import { PROMOTION, SCENE_BY_ID, SCENES } from "./scenes";
+import { LISTEN_BITS } from "./listen";
 import { frameOf, type Scene } from "./script";
 
 /** metres from the giver within which a scene may start; its shots stay close, inside the loaded world */
@@ -50,7 +51,7 @@ function markSeen(s: SimState, sc: Scene): void {
 }
 
 export default defineFeature("cutscene", {
-  after: ["legend", "quests", "brawl", "phone"],
+  after: ["legend", "quests", "brawl", "phone", "net", "wheels"],
   mount(ctx) {
     const quests = ctx.get("quests");
     const brawl = ctx.get("brawl");
@@ -141,6 +142,13 @@ export default defineFeature("cutscene", {
       if (player.playing && (s.player.mode !== "walk" || s.interior || hurt(s) || brawl.fightAt !== fightAt || hits(s) !== hitSeq)) player.stop("abort");
       player.frame(f.paused ? 0 : f.dt);
     });
+
+    // others see a listener, not a frozen player (listen.ts); chained after the emote wheel and the minigames
+    const net = ctx.get("net");
+    if (net) {
+      const prevBits = net.emoteBits;
+      net.emoteBits = () => (player.playing ? LISTEN_BITS : (prevBits?.() ?? 0));
+    }
 
     ctx.onPromptOverride(() => (player.playing ? "" : noteT > 0 ? note : null));
 

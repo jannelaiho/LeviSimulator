@@ -504,9 +504,24 @@ function sceneKippis(S: Stage, k: MayhemCtx, m: Scope): void {
   k.game(s0 + 3.2 * B, "gulp", 0.8);
 }
 
-function sceneRifle(S: Stage, k: MayhemCtx, m: Scope): void {
-  const { cast, hero, p, H, guns, moose, WX, gy, T0, burst, shake, add, spot } = m;
+/** Where the hunter stands, which way they face and the tree they shoot at. */
+interface RifleGeo {
+  hx: number;
+  hy: number;
+  hz: number;
+  fx: number;
+  fz: number;
+  rx: number;
+  rz: number;
+  yaw: number;
+  tx: number;
+  tz: number;
+  crown: number;
+  pc: number;
+}
 
+function sceneRifle(S: Stage, k: MayhemCtx, m: Scope): void {
+  const { gy, spot } = m;
   const [hx, hz] = spot.hp;
   const [fx, fz] = spot.fw;
   const [rx, rz] = rightOf(fx, fz);
@@ -518,6 +533,15 @@ function sceneRifle(S: Stage, k: MayhemCtx, m: Scope): void {
   const dist = Math.hypot(tx - hx, tz - hz);
   const crown = Math.max(4, th * 0.6);
   const pc = Math.atan2(gy(tx, tz) + crown - (hy + 1.45), dist);
+  const geo: RifleGeo = { hx, hy, hz, fx, fz, rx, rz, yaw, tx, tz, crown, pc };
+  rifleShot(S, k, m, geo);
+  rifleMoose(S, k, m, geo);
+}
+
+/** The hunter fires at a treetop. */
+function rifleShot(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
+  const { cast, hero, p, H, guns, WX, gy, T0, burst, shake, add } = m;
+  const { hx, hy, hz, fx, fz, rx, rz, yaw, tx, tz, crown, pc } = g;
   const ts = 2 * B;
   const mz = V();
   add(
@@ -562,7 +586,12 @@ function sceneRifle(S: Stage, k: MayhemCtx, m: Scope): void {
   k.game(s0 + ts + 0.28, "shotEcho", 0.9);
   k.game(s0 + ts + 0.25, "treeCrack", 0.5, { pitch: 1.4 });
   k.game(s0 + 3 * B, "gunAction", 1);
+}
 
+/** A moose charges past and the hunter runs, then trips. */
+function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
+  const { cast, hero, p, H, guns, moose, WX, gy, T0, burst, shake, add } = m;
+  const { hx, hy, hz, fx, fz, rx, rz, yaw } = g;
   const vM = 11,
     vH = 6.2;
   const mAt = (t: number) => 11 - vM * t; // metres ahead of the hero (along fw)
@@ -716,112 +745,67 @@ function sceneFlare(S: Stage, k: MayhemCtx, m: Scope): void {
   k.cue(s0 + ts + 0.05, "whoosh", 1.1, 0.7);
 }
 
+/** The pub-door fight's cast, places and beat times. */
+interface BrawlRig {
+  M: number[];
+  ax: number;
+  az: number;
+  yawH: number;
+  yawO: number;
+  opp: ReturnType<Scope["big"]>;
+  pair2: ReturnType<Scope["cast"]["look"]>[];
+  watchers: ReturnType<Scope["looks"]>;
+  thrower: ReturnType<Scope["cast"]["look"]>;
+  tpos: number[];
+  bottleEnd: THREE.Vector3;
+  P0: THREE.Vector3;
+  tP1: number;
+  tP2: number;
+  tH: number;
+  bThrow: number;
+  bHit: number;
+}
+
+/** Poses the hero or the opponent into a punch that winds up before `t0`. */
+function punchAt(p: Scope["p"], t: number, t0: number, kind: number, wind: number): void {
+  if (t > t0 - wind && t < t0 + 0.32) swingPose(p, kind, clamp01((t - (t0 - wind)) / wind), t > t0 ? clamp01((t - t0) / 0.25) : 0);
+}
+
 function sceneBrawl(S: Stage, k: MayhemCtx, m: Scope): void {
-  const { cast, hero, p, low, H, drinks, shards, WX, ox, oz, cx, cz, cl, gy, T0, looks, big, burst, shake, add } = m;
+  const { cast, low, gy, T0, cl, looks, big, burst, shake, add, shards, WX, ox, oz } = m;
 
   const M = cl(6.0, 3.2);
-  const ax = cx,
-    az = cz;
-  const yawH = yawOf(ax, az),
-    yawO = yawOf(-ax, -az);
-  const opp = big("brawler", 77, "#22262d");
-  const pair2 = [cast.look("br2a", "street", 81), cast.look("br2b", "local", 82)];
-  const watchers = looks("brw", low ? 3 : 5, 830);
-  const tP1 = B,
-    tP2 = 2 * B,
-    tH = 3 * B;
-  const bThrow = 2.3 * B,
-    bHit = 3.5 * B;
-  const thrower = cast.look("thrower", "ski", 85);
-  const tpos = cl(2.2, 7.5);
+  const ax = m.cx,
+    az = m.cz;
   const bottleEnd = V();
   {
     const e = cl(1.0, -1.0);
     bottleEnd.set(e[0], gy(e[0], e[1]) + 0.1, e[1]);
   }
-  const P0 = V();
+  const rig: BrawlRig = {
+    M,
+    ax,
+    az,
+    yawH: yawOf(ax, az),
+    yawO: yawOf(-ax, -az),
+    opp: big("brawler", 77, "#22262d"),
+    pair2: [cast.look("br2a", "street", 81), cast.look("br2b", "local", 82)],
+    watchers: looks("brw", low ? 3 : 5, 830),
+    thrower: cast.look("thrower", "ski", 85),
+    tpos: cl(2.2, 7.5),
+    bottleEnd,
+    P0: V(),
+    tP1: B,
+    tP2: 2 * B,
+    tH: 3 * B,
+    bThrow: 2.3 * B,
+    bHit: 3.5 * B,
+  };
+  const { tP1, tP2, tH, bHit } = rig;
   add("brawl", 5, 23.0, WX({ snow: 0.3, cloud: 0.5 }), (t) => {
-    const sway = Math.sin(t * 5) * 0.06;
-    const hit2 = t > tP2 ? Math.exp(-(t - tP2) * 7) : 0;
-    let hx = M[0] - ax * 0.62 - ax * 0.2 * hit2,
-      hz = M[1] - az * 0.62 - az * 0.2 * hit2;
-    idlePose(p, t, 0, 1);
-    swingPose(p, -1, 0, 0);
-    const sw = (t0: number, kind: number, wind: number) => {
-      if (t > t0 - wind && t < t0 + 0.32) swingPose(p, kind, clamp01((t - (t0 - wind)) / wind), t > t0 ? clamp01((t - t0) / 0.25) : 0);
-    };
-    sw(tP1, 0, 0.14);
-    sw(tH, 1, 0.3);
-    p.torsoPitch -= 0.3 * hit2;
-    p.headPitch -= 0.5 * hit2;
-    if (hit2 > 0.2) p.expr = 1;
-    hx += ax * sway;
-    cast.add(hx, gy(hx, hz), hz, yawH, p, hero);
-    const hit1 = t > tP1 ? Math.exp(-(t - tP1) * 7) : 0;
-    const down = t > tH ? clamp01((t - tH) / 0.34) : 0;
-    const ox2 = M[0] + ax * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down)),
-      oz2 = M[1] + az * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down));
-    if (down <= 0) {
-      idlePose(p, t, 0, 2);
-      swingPose(p, -1, 0, 0);
-      sw(tP2, 0, 0.14);
-      p.torsoPitch -= 0.3 * hit1;
-      p.headPitch -= 0.55 * hit1;
-      p.headYaw += 0.4 * hit1;
-      if (hit1 > 0.2) p.expr = 1;
-      cast.add(ox2 - ax * sway, gy(ox2, oz2), oz2, yawO, p, opp);
-    } else {
-      crashPose(p, 0, t, down >= 1 ? 0.5 : 0);
-      p.rootPitch = (Math.PI / 2) * easeOut(down);
-      p.rootY = 0.16 * down + (down >= 1 ? Math.max(0, Math.sin((t - tH - 0.34) * 14)) * 0.05 * Math.exp(-(t - tH - 0.34) * 6) : 0);
-      cast.add(ox2, gy(ox2, oz2), oz2, yawO, p, opp);
-    }
-    const W = cl(8.2, 1.0);
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1;
-      const wx = W[0] + ax * s * 0.45 + Math.sin(t * 3 + i) * 0.15,
-        wz = W[1] + az * s * 0.45;
-      idlePose(p, t, 0, 10 + i);
-      swingPose(p, 2, 1, 0.5 + 0.5 * Math.sin(t * 6 + i * 2));
-      p.torsoPitch += 0.35;
-      cast.add(wx, gy(wx, wz), wz, i ? yawO : yawH, p, pair2[i]);
-    }
-    watchers.forEach((l, i) => {
-      const w = cl(1.6 + (i % 2) * 0.6, 1.2 + i * 1.3);
-      idlePose(p, t, 1, i);
-      applyEmote(p, i % 2 ? 4 : 7, (t + i * 0.3) % 2.4, i % 2 === 0);
-      drunkOverlay(p, 0.4, t, i);
-      cast.add(w[0], gy(w[0], w[1]), w[1], yawOf(M[0] - w[0], M[1] - w[1]), p, l);
-    });
-    {
-      idlePose(p, t, 0, 12);
-      const u = clamp01((t - (bThrow - 0.25)) / 0.25);
-      if (t < bThrow + 0.2) {
-        p.shR = lerp(-0.3, 2.6, u) - (u >= 1 ? 1.2 * clamp01((t - bThrow) / 0.2) : 0);
-        p.elbowR = 0.5;
-        p.armOutR = 0.3;
-        p.torsoYaw = 0.4 - 0.8 * u;
-        p.expr = 1;
-      }
-      const ty = gy(tpos[0], tpos[1]);
-      const yawT = yawOf(bottleEnd.x - tpos[0], bottleEnd.z - tpos[1]);
-      cast.add(tpos[0], ty, tpos[1], yawT, p, thrower);
-      if (t < bThrow) {
-        H.set(tpos[0], ty, tpos[1], yawT, p, thrower);
-        drinks.bottle.visible = true;
-        drinks.bottle.position.copy(H.r);
-        drinks.bottle.rotation.set(0, 0, 0);
-        P0.copy(H.r);
-      } else if (t < bHit) {
-        const a = (t - bThrow) / (bHit - bThrow);
-        H.set(tpos[0], ty, tpos[1], yawT, p, thrower);
-        const st = V(tpos[0], ty + 2.0, tpos[1]);
-        drinks.bottle.visible = true;
-        drinks.bottle.position.lerpVectors(st, bottleEnd, a);
-        drinks.bottle.position.y += Math.sin(a * Math.PI) * 1.2;
-        drinks.bottle.rotation.set(a * 14, yawT, 0, "YXZ");
-      }
-    }
+    brawlFighters(m, rig, t);
+    brawlCrowd(m, rig, t);
+    brawlBottle(m, rig, t);
     burst(shards, t, bHit, bHit + 0.07, bottleEnd, V(-ox * 1.5, 2.2, -oz * 1.5), 1);
     const kk = smooth((t - tH + 0.3) / 0.5);
     const cp = V(M[0] + ox * lerp(3.0, 2.4, kk) - ax * 0.3, 0, M[1] + oz * lerp(3.0, 2.4, kk) - az * 0.3);
@@ -840,6 +824,100 @@ function sceneBrawl(S: Stage, k: MayhemCtx, m: Scope): void {
   k.game(s0 + bHit, "shatter", 0.9, { duck: [0.15, 0.65] });
   k.game(s0 + tH + 0.1, "cheer", 0.8);
   k.game(s0 + 0.2, "laugh", 0.5);
+}
+
+/** The hero and the brawler trade punches until the brawler goes down. */
+function brawlFighters(m: Scope, r: BrawlRig, t: number): void {
+  const { cast, hero, p, gy } = m;
+  const { M, ax, az, yawH, yawO, opp, tP1, tP2, tH } = r;
+  const sway = Math.sin(t * 5) * 0.06;
+  const hit2 = t > tP2 ? Math.exp(-(t - tP2) * 7) : 0;
+  let hx = M[0] - ax * 0.62 - ax * 0.2 * hit2,
+    hz = M[1] - az * 0.62 - az * 0.2 * hit2;
+  idlePose(p, t, 0, 1);
+  swingPose(p, -1, 0, 0);
+  punchAt(p, t, tP1, 0, 0.14);
+  punchAt(p, t, tH, 1, 0.3);
+  p.torsoPitch -= 0.3 * hit2;
+  p.headPitch -= 0.5 * hit2;
+  if (hit2 > 0.2) p.expr = 1;
+  hx += ax * sway;
+  cast.add(hx, gy(hx, hz), hz, yawH, p, hero);
+  const hit1 = t > tP1 ? Math.exp(-(t - tP1) * 7) : 0;
+  const down = t > tH ? clamp01((t - tH) / 0.34) : 0;
+  const ox2 = M[0] + ax * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down)),
+    oz2 = M[1] + az * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down));
+  if (down <= 0) {
+    idlePose(p, t, 0, 2);
+    swingPose(p, -1, 0, 0);
+    punchAt(p, t, tP2, 0, 0.14);
+    p.torsoPitch -= 0.3 * hit1;
+    p.headPitch -= 0.55 * hit1;
+    p.headYaw += 0.4 * hit1;
+    if (hit1 > 0.2) p.expr = 1;
+    cast.add(ox2 - ax * sway, gy(ox2, oz2), oz2, yawO, p, opp);
+  } else {
+    crashPose(p, 0, t, down >= 1 ? 0.5 : 0);
+    p.rootPitch = (Math.PI / 2) * easeOut(down);
+    p.rootY = 0.16 * down + (down >= 1 ? Math.max(0, Math.sin((t - tH - 0.34) * 14)) * 0.05 * Math.exp(-(t - tH - 0.34) * 6) : 0);
+    cast.add(ox2, gy(ox2, oz2), oz2, yawO, p, opp);
+  }
+}
+
+/** The second scuffle behind them and the onlookers. */
+function brawlCrowd(m: Scope, r: BrawlRig, t: number): void {
+  const { cast, p, gy, cl } = m;
+  const { M, ax, az, yawH, yawO, pair2, watchers } = r;
+  const W = cl(8.2, 1.0);
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    const wx = W[0] + ax * s * 0.45 + Math.sin(t * 3 + i) * 0.15,
+      wz = W[1] + az * s * 0.45;
+    idlePose(p, t, 0, 10 + i);
+    swingPose(p, 2, 1, 0.5 + 0.5 * Math.sin(t * 6 + i * 2));
+    p.torsoPitch += 0.35;
+    cast.add(wx, gy(wx, wz), wz, i ? yawO : yawH, p, pair2[i]);
+  }
+  watchers.forEach((l, i) => {
+    const w = cl(1.6 + (i % 2) * 0.6, 1.2 + i * 1.3);
+    idlePose(p, t, 1, i);
+    applyEmote(p, i % 2 ? 4 : 7, (t + i * 0.3) % 2.4, i % 2 === 0);
+    drunkOverlay(p, 0.4, t, i);
+    cast.add(w[0], gy(w[0], w[1]), w[1], yawOf(M[0] - w[0], M[1] - w[1]), p, l);
+  });
+}
+
+/** Someone in the crowd throws a bottle that shatters on the ground. */
+function brawlBottle(m: Scope, r: BrawlRig, t: number): void {
+  const { cast, p, H, drinks, gy } = m;
+  const { thrower, tpos, bottleEnd, P0, bThrow, bHit } = r;
+  idlePose(p, t, 0, 12);
+  const u = clamp01((t - (bThrow - 0.25)) / 0.25);
+  if (t < bThrow + 0.2) {
+    p.shR = lerp(-0.3, 2.6, u) - (u >= 1 ? 1.2 * clamp01((t - bThrow) / 0.2) : 0);
+    p.elbowR = 0.5;
+    p.armOutR = 0.3;
+    p.torsoYaw = 0.4 - 0.8 * u;
+    p.expr = 1;
+  }
+  const ty = gy(tpos[0], tpos[1]);
+  const yawT = yawOf(bottleEnd.x - tpos[0], bottleEnd.z - tpos[1]);
+  cast.add(tpos[0], ty, tpos[1], yawT, p, thrower);
+  if (t < bThrow) {
+    H.set(tpos[0], ty, tpos[1], yawT, p, thrower);
+    drinks.bottle.visible = true;
+    drinks.bottle.position.copy(H.r);
+    drinks.bottle.rotation.set(0, 0, 0);
+    P0.copy(H.r);
+  } else if (t < bHit) {
+    const a = (t - bThrow) / (bHit - bThrow);
+    H.set(tpos[0], ty, tpos[1], yawT, p, thrower);
+    const st = V(tpos[0], ty + 2.0, tpos[1]);
+    drinks.bottle.visible = true;
+    drinks.bottle.position.lerpVectors(st, bottleEnd, a);
+    drinks.bottle.position.y += Math.sin(a * Math.PI) * 1.2;
+    drinks.bottle.rotation.set(a * 14, yawT, 0, "YXZ");
+  }
 }
 
 function sceneBouncer(S: Stage, k: MayhemCtx, m: Scope): void {

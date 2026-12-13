@@ -3,7 +3,7 @@
  * Pure data: no DOM, so the Worker bundles it too. A build for another place (PLACE=<id>, see vite.config.ts) defines
  * __PLACE__; without it the bundle holds Levi.
  */
-import { LAT_DEG } from "../season/solar";
+import { LAT_DEG } from "../season/solar.ts";
 import levi from "../../../places/levi/place.json" with { type: "json" };
 
 export interface Place {

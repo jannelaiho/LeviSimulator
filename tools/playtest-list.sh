@@ -7,7 +7,7 @@ usage() {
 Gather the "Not verified" sections of pull requests merged since the last published release.
 
 Usage:
-  tools/playtest-list.sh [--since ISO_TIME] [--json FILE]
+  tools/playtest-list.sh [--repo OWNER/REPO] [--since ISO_TIME] [--json FILE]
 
 Prints Markdown: one block per pull request that left something untested, with what it changed and what
 nobody checked. The coordinator posts it when the owner releases. --since overrides the last release time;
@@ -17,9 +17,11 @@ EOF2
 
 since=''
 json=''
+repo=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) since=${2:?}; shift 2 ;;
+    --repo) repo=${2:?}; shift 2 ;;
     --json) json=${2:?}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "playtest-list: unknown option: $1" >&2; exit 2 ;;
@@ -27,7 +29,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$json" ]; then
-  repo=${GITHUB_REPOSITORY:-$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}
+  repo=${repo:-${GITHUB_REPOSITORY:-$(git -C "$(dirname -- "$0")" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}}
   if [ -z "$since" ]; then
     since=$(gh api "repos/$repo/releases?per_page=100" \
       --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .published_at')
@@ -37,7 +39,7 @@ if [ -z "$json" ]; then
   trap 'rm -f "$json"' EXIT
   gh api -X GET search/issues --paginate -f per_page=100 \
     -f q="repo:$repo is:pr is:merged merged:>$since" \
-    --jq '.items[] | {number, title, body, url: .html_url}' | jq -s . >"$json"
+    --jq '.items[] | {number, title, body, url: .html_url}' | jq -s 'sort_by(.number)' >"$json"
   echo "# Playtest checklist: merged since $since"
 else
   echo "# Playtest checklist"
@@ -51,11 +53,11 @@ jq -r '.[] | [.number, .title, .url, (.body // "")] | tojson | @base64' "$json" 
   title=$(jq -r '.[1]' <<<"$line")
   url=$(jq -r '.[2]' <<<"$line")
   body=$(jq -r '.[3]' <<<"$line")
-  body=$(printf '%s\n' "$body" | tr -d '\r' | sed -e ':a' -e 's/<!--[^>]*-->//g' -e '/<!--/{N;ba' -e '}')
+  body=$(printf '%s\n' "$body" | tr -d '\r' | perl -0pe 's/<!--.*?(-->|\z)//gs')
   changed=$(printf '%s\n' "$body" | awk '/^## /{s=($0=="## What changed");next} s&&NF{print;exit}')
   nv=$(printf '%s\n' "$body" | awk '/^## /{s=($0=="## Not verified");next} s&&NF')
   [ -n "$nv" ] || continue
-  case "$(printf '%s' "$nv" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:].')" in nothing|none|n/a) continue ;; esac
+  case "$(printf '%s' "$nv" | sed 's/^[-*] *//' | tr '[:upper:]' '[:lower:]' | tr -d '[:space:].')" in nothing|none|n/a) continue ;; esac
   printf -- '- **%s** ([#%s](%s))\n' "$title" "$n" "$url"
   [ -z "$changed" ] || printf '  - Try: %s\n' "$changed"
   printf '%s\n' "$nv" | sed -e 's/^[-*] //' -e 's/^/  - Check: /'

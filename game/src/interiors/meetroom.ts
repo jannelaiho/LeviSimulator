@@ -297,7 +297,6 @@ export const MEET_PROPS: Record<string, PropFn> = {
       y = p.y ?? 1.8;
     c.b.push(p.x, y, p.z, p.yaw);
     c.b.box(0, -h / 2 - 0.05, 0.02, w + 0.1, h + 0.1, 0.06, "#121417");
-    c.b.box(0, -h / 2 - 0.25, 0.05, 0.1, 0.2, 0.02, "#2a2d31");
     c.b.pop();
     const t = new THREE.CanvasTexture(screenCanvas());
     t.colorSpace = THREE.SRGBColorSpace;

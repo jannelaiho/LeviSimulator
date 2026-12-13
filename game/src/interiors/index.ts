@@ -1714,6 +1714,10 @@ export class InteriorSystem {
     this.steam.frustumCulled = false;
     this.scene.add(this.steam);
   }
+  /** the sauna fills with steam for a few seconds (after a climb-out of the ice hole) */
+  puffSteam(seconds: number): void {
+    this.steamT = Math.max(this.steamT, Math.min(5, seconds));
+  }
   private updateSteam(dt: number, inRoom: boolean): void {
     const st = this.steam;
     if (!st) {

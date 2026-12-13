@@ -7,14 +7,34 @@
  * Players in the same sauna take one dare together (messages in together.ts): going in within a few seconds of a
  * friend joins their dare, on their clock and against the same sauna-goers, and the last one in wins. Wraps
  * net.onQuest, so it comes after the quests.
+ *
+ * The stay is a Kunniataulu board (record.ts): the ice hole's prompt shows today's and the all-time record, and
+ * climbing out steams up the sauna, wobbles the legs and counts as a steam-cloud moment for a Frostagram snap.
  */
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
 import { MINIGAME_SHARE_ENABLED } from "../flags";
 import { screenExtra } from "../player/effects";
+import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
 import { prefs } from "../ui/prefs";
 import { typesIntoField } from "../ui/typing";
+import {
+  AVANTO_BOARD,
+  climbLine,
+  FRESH_S,
+  holeLabel,
+  leader,
+  LINE_S,
+  ownStay,
+  STEAM_S,
+  steamy,
+  WOBBLE_PACE,
+  WOBBLE_S,
+  wobbleRoll,
+  type Records,
+} from "./record";
+import type { BoardReply } from "../scores/proto";
 import { breathe, cueStep, darePrompt, rivalsIn, shiver, STRAY, startDare, stepDare, wins, type Dare } from "./dare";
 import {
   AVANTO_QID,
@@ -44,10 +64,12 @@ const BLUR_STEPS = 6;
 const JOLT = 0.45;
 
 export default defineFeature("avanto", {
-  after: ["interiors", "net", "quests"],
+  after: ["interiors", "net", "quests", "scores", "phone", "photogoals", "conga"],
   mount(ctx) {
     const interiors = ctx.get("interiors");
     const net = ctx.get("net");
+    const scores = ctx.get("scores");
+    const phone = ctx.get("phone");
     let dare: Dare | null = null;
     /** the dare shared with friends: the one this player is in, or kept after climbing out until the others are */
     let party: Party | null = null;
@@ -70,6 +92,32 @@ export default defineFeature("avanto", {
     let jolt = 0;
     let misses = 0;
     let beat = 0;
+    /** the records at the ice hole (today, all time), fetched once the label is wanted and kept for FRESH_S */
+    let records: Records | null = null;
+    let recordsAt = -1e9;
+    let recordsBusy = false;
+    /** after a climb-out: the legs wobble for `wobble` seconds, and `outAt` is when, for the steam-cloud snap */
+    let wobble = 0;
+    let outAt = 0;
+    /** seconds of the host's clock that passed before this player went in (a joiner), which are not their stay */
+    let lateBy = 0;
+    let afterLine: { text: string; until: number } | null = null;
+
+    const fetchRecords = (): void => {
+      if (recordsBusy || now() - recordsAt < FRESH_S || !net.client.isOnline) return;
+      recordsBusy = true;
+      recordsAt = now();
+      const ch = scores.link.char();
+      const get = (p: string) => scores.link.call<BoardReply>("GET", "/board", undefined, { b: AVANTO_BOARD, p, c: ch?.id ?? "" });
+      Promise.all([get("d"), get("a")])
+        .then(([d, a]) => {
+          records = { today: leader(d?.rows), all: leader(a?.rows) };
+        })
+        .catch(() => {})
+        .finally(() => {
+          recordsBusy = false;
+        });
+    };
 
     const setBlur = (step: number): void => {
       if (step === shownBlur) return;
@@ -103,6 +151,18 @@ export default defineFeature("avanto", {
       if (beat && wins(d, t)) ctx.push({ type: "act", action: "avantoWin" });
     };
 
+    // out of the ice hole: the stay goes on the board, the sauna steams, the legs wobble, the prompt line says how it went
+    const climbOut = (d: Dare): void => {
+      const t = ownStay(d.t, lateBy);
+      reportScore(AVANTO_BOARD, t, wins(d, d.t) ? "beat all three" : "");
+      afterLine = { text: climbLine(t, records, Math.floor(Math.random() * 4)), until: now() + LINE_S };
+      // the score is uploaded a moment later, so the refetch waits for it
+      recordsAt = now() - FRESH_S + 5;
+      wobble = WOBBLE_S;
+      outAt = now();
+      interiors.puffSteam(STEAM_S);
+    };
+
     const end = (quiet: boolean): void => {
       if (!dare) return;
       const d = dare;
@@ -114,6 +174,7 @@ export default defineFeature("avanto", {
         party = null;
         return;
       }
+      climbOut(d);
       settle = { t: d.t, d, until: now() + SETTLE_S };
       settleNow();
     };
@@ -129,15 +190,14 @@ export default defineFeature("avanto", {
     };
     window.addEventListener("keydown", onKey);
 
+    const holeLabelNow = (): string => {
+      if (ctx.state().interior) fetchRecords();
+      return holeLabel(records);
+    };
+
     interiors.dareHook = {
       label: (p) =>
-        p.kind !== "avanto"
-          ? null
-          : dare
-            ? "Climb out of the ice hole"
-            : joinable(heard, ctx.state().interior?.id, now())
-              ? joinLabel
-              : "Take the dare: stay in the ice hole",
+        p.kind !== "avanto" ? null : dare ? "Climb out of the ice hole" : joinable(heard, ctx.state().interior?.id, now()) ? joinLabel : holeLabelNow(),
       use: (p) => {
         if (p.kind !== "avanto" || !dare) return false;
         end(false);
@@ -153,9 +213,11 @@ export default defineFeature("avanto", {
         if (joinable(heard, room, now())) {
           party = heard;
           heard = null;
-          dare = startDare(party.seed, x, z, now() - party.at);
+          lateBy = now() - party.at;
+          dare = startDare(party.seed, x, z, lateBy);
           sendSure("join", [party.host, party.run]);
         } else {
+          lateBy = 0;
           const seed = wireSeed(s.rng);
           dare = startDare(seed, x, z);
           if (room && shared()) {
@@ -173,6 +235,11 @@ export default defineFeature("avanto", {
       },
     };
     ctx.onPromptOverride((s) => {
+      if (!dare && afterLine && s.interior) {
+        if (now() < afterLine.until) return afterLine.text;
+        afterLine = null;
+        return null;
+      }
       if (!dare || !s.interior) return null;
       const sec = Math.floor(dare.t);
       const n = rivalsIn(dare);
@@ -200,6 +267,7 @@ export default defineFeature("avanto", {
         send("open", [party.host, party.run, party.seed, tenths(now() - party.at)]);
       }
       if (settle) settleNow();
+      if (wobble > 0) wobble = f.paused ? wobble : wobble - f.dt;
       if (!dare) return;
       const s = f.state;
       if (!s.interior || s.player.mode !== "inside") return end(true);
@@ -218,7 +286,10 @@ export default defineFeature("avanto", {
     });
     // after the camera is placed for the frame, so the rig overwrites the shiver again next frame
     ctx.onFrame("late", (f) => {
-      if (!dare) return;
+      if (!dare) {
+        if (wobble > 0 && prefs.shake) ctx.camera.rotation.z += wobbleRoll(wobble, f.clock);
+        return;
+      }
       if (jolt > 0) jolt -= f.dt;
       const k = Math.min(1, shiver(dare) + (jolt > 0 ? (jolt / JOLT) * 0.5 : 0));
       setBlur(Math.round(Math.max(0, (k - BLUR_FROM) / (1 - BLUR_FROM)) * BLUR_STEPS));
@@ -228,6 +299,20 @@ export default defineFeature("avanto", {
       ctx.camera.rotation.z += Math.sin(t) * a;
       ctx.camera.rotation.x += Math.sin(t * 1.37 + 1.1) * a * 0.6;
     });
+    // wet legs: slower on the way out, unless a conga already sets the pace
+    ctx.onTick(
+      "steer",
+      (t) => {
+        if (wobble > 0 && t.state.interior && t.input.speedMul === undefined) t.input.speedMul = WOBBLE_PACE;
+      },
+      { after: ["conga"] },
+    );
+    // a snap just after climbing out catches the steam cloud
+    const momentsBefore = phone.momentsInFrame;
+    phone.momentsInFrame = () => {
+      const m = momentsBefore?.() ?? [];
+      return steamy(outAt, now()) && ctx.state().interior ? [...m, "steam"] : m;
+    };
     if (MINIGAME_SHARE_ENABLED) {
       const prev = net.onQuest;
       net.onQuest = (id, nick, op, qid, data) => {
@@ -261,6 +346,7 @@ export default defineFeature("avanto", {
     });
     ctx.onDispose(() => {
       window.removeEventListener("keydown", onKey);
+      phone.momentsInFrame = momentsBefore;
       setBlur(0);
       interiors.dareHook = null;
       interiors.plungeHold = false;

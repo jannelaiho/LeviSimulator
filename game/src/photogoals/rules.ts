@@ -3,7 +3,8 @@
  * (photogoals.feature.ts) reads the live weather, camera and players and passes them in.
  * The moments never leave the phone: they only feed local achievements and daily challenges.
  */
-export type Moment = "aurora" | "storm" | "bluebird" | "mate" | "bear";
+export type Moment = "aurora" | "storm" | "bluebird" | "mate" | "bear" | "steam";
+// "steam" (a snap just after climbing out of the avanto) is added by src/avanto, which knows when that was
 
 /** a friend only counts when close enough to be recognised in the shot */
 export const MATE_RANGE = 14;

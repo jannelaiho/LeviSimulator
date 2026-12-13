@@ -160,6 +160,17 @@ export const BOARDS: BoardDef[] = [
     how: "Start a conga (hold Y), count who follows.",
   },
   {
+    id: "town.avanto",
+    group: "Village",
+    title: "Longest stay in the ice hole",
+    unit: "s",
+    best: "max",
+    min: 8,
+    max: 180,
+    digits: 1,
+    how: "Take the dare at the public sauna's ice hole. Breathe out on the cue.",
+  },
+  {
     id: "town.crawl",
     group: "Village",
     title: "Bar crawl, bars in one night",

@@ -139,6 +139,9 @@ for (const grade of [0.12, 0.18]) {
       return o;
     },
   };
+  const tapped = skier();
+  for (let i = 0; i < 10 / DT; i++) stepXc(tapped, input((i * DT) % 0.52 < 0.1 ? 1 : 0), hill, DT);
+  check(tapped.player.speed < 2.4, `tapping W on the beat up ${grade * 100}% is still slower than walking (${tapped.player.speed.toFixed(2)} m/s)`);
   const s = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(s, input(1), hill, DT);
   check(xcOf(s).tech === XT.herring, `holding W up a ${grade * 100}% hill is a herringbone climb`);

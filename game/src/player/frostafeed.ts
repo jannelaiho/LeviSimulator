@@ -689,7 +689,7 @@ export class FrostaFeed {
       btn.classList.toggle("on", open);
       if (!open) return input.blur();
       void this.loadComments(el, p.id);
-      if (!TOUCH && focus) setTimeout(() => input.focus(), 0);
+      if (!TOUCH) setTimeout(() => input.focus(), 0);
     };
     const submit = async () => {
       const text = input.value.trim();

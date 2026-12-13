@@ -1,5 +1,5 @@
 /**
- * The road traffic fleet every client shares (TRAFFIC_SHARE_ENABLED): a fixed set of slots, each driving
+ * The road traffic fleet every client shares: a fixed set of slots, each driving
  * back-to-back trips timetabled on the shared clock, like the ski bus (src/bus/line.ts). Nothing is sent over
  * the wire: a trip is a pure function of (fleet seed, slot, trip number) and the clock, so every client that
  * steps the same slot to the same moment has the car at the same spot.

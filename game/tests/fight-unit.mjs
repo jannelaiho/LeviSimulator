@@ -135,6 +135,16 @@ const check = (ok, name, extra = "") => {
   const plain = s.brawl.swing;
   check(plain.move === "jab" && !plain.counter, "a swing out of nowhere is a plain jab");
 
+  // a kick from a bench stands the sitter up: seated plus a move code would read as bathing to other players
+  s = fresh();
+  s.player.bench = { key: "bench:1", x: 0, z: 0, yaw: 0 };
+  m.applyBrawlCommand(s, { a: "swing", kind: "shove", move: "pushkick" }, world);
+  check(s.player.bench === null && !!s.brawl.swing, "swinging from an ordinary bench stands the sitter up");
+  s = fresh();
+  s.player.bench = { key: "y:hotTubs:1", x: 0, z: 0, yaw: 0 };
+  m.applyBrawlCommand(s, { a: "swing", kind: "shove", move: "pushkick" }, world);
+  check(!!s.player.bench && !!s.brawl.swing, "a hot tub bather keeps the seat while swinging");
+
   s = fresh();
   m.applyBrawlCommand(s, { a: "guard", on: true }, world);
   for (let i = 0; i < 10; i++) m.stepBrawl(s, world, 1 / 30);

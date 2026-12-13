@@ -100,7 +100,7 @@ export default defineFeature("setups", {
         for (const id of fakes.keys()) net.remotes.remove(id);
         fakes.clear();
       },
-      /** Join a fake co-op group of the player and `others` fake remotes (adds them). Needs an online room (a self id). */
+      /** Join a fake co-op group of the player and `others` fake remotes (adds them). Needs an online room (a self id). The group sends its roster, fake ids included, to the room: use it on a local worker only. */
       coop(qid = "group_photo", others = 2): Result {
         const def = QUEST_BY_ID.get(qid);
         if (!def?.coop) return `${qid} is not a co-op quest`;
@@ -125,7 +125,7 @@ export default defineFeature("setups", {
           congaBreak: 0,
           warnT: 0,
           warned: false,
-          rosterT: t,
+          rosterT: 0,
           seen: t,
           started: true,
           doneSent: false,

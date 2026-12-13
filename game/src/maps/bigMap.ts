@@ -86,6 +86,24 @@ html.touch .map2-card button{min-height:44px}
 html.phone .overlay.map2{padding:6px}
 html.phone .map2 .map-side{display:none;position:absolute;right:6px;top:6px;bottom:6px;z-index:3;width:min(320px,60vw)}
 html.phone .map2.side .map-side{display:flex}
+.map-tabs{display:flex;gap:14px;border-bottom:1px solid var(--rule);margin:4px 0 2px}
+.map-tab{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 0 7px;font:600 14px/1 var(--f-display);color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.map-tab[aria-pressed=true]{color:var(--paper);border-bottom-color:var(--sign)}
+.map-tab:focus-visible{outline:2px solid var(--sign);outline-offset:2px}
+html.touch .map-tab{min-height:44px;display:inline-flex;align-items:center;padding:0}
+.map-side[data-tab=quests] .ev-mirror,.map-side[data-tab=events] .map-todo{display:none}
+.map-todo{font:400 12.5px/1.35 var(--f-body);color:var(--muted)}
+.map-todo h4{margin:12px 0 2px;font:600 12px/1 var(--f-display);color:var(--sign)}
+.map-todo .q{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 0 9px;border-top:1px solid var(--rule)}
+.map-todo .q .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;align-self:stretch}
+.map-todo .q b{font:600 14px/1.2 var(--f-display);color:var(--paper)}
+.map-todo .q small{font-size:12px;color:var(--muted)}
+.map-todo .q .p{font:600 12px/1.3 var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--paper)}
+.map-todo .q button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:3px;padding:5px 9px;min-height:30px;font:600 12px/1.2 var(--f-display);color:var(--paper);background:rgba(255,255,255,.1)}
+.map-todo .q button:hover,.map-todo .q button:focus-visible{background:var(--sign);color:var(--ink)}
+.map-todo .q button.on{box-shadow:inset 0 0 0 1px var(--sign)}
+html.touch .map-todo .q button{min-height:44px;min-width:44px}
+.map-todo .none{padding:8px 0;color:var(--muted)}
 `;
 
 const CENTRE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>`;
@@ -113,6 +131,8 @@ export class BigMap {
   onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   readonly schedule: HTMLDivElement;
+  /** the Open quests tab's body, drawn by src/openquests */
+  readonly todo: HTMLDivElement;
   guidePois: () => GuidePoi[] = () => [];
   onWaypoint: (p: { x: number; z: number; label: string } | null) => void = () => {};
   waypoint: () => { x: number; z: number } | null = () => null;
@@ -339,9 +359,33 @@ export class BigMap {
       });
       side.append(b);
     }
+    // the panel opens on the player's open quests (filled by src/openquests); the event schedule is the other tab
+    const tabs = document.createElement("div");
+    tabs.className = "map-tabs";
+    this.todo = document.createElement("div");
+    this.todo.className = "map-todo";
     this.schedule = document.createElement("div");
     this.schedule.className = "ev-panel ev-mirror";
-    side.append(this.schedule);
+    const pick = (t: "quests" | "events") => {
+      side.dataset.tab = t;
+      for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.t === t));
+    };
+    for (const [t, label] of [
+      ["quests", "Open quests"],
+      ["events", "Events today"],
+    ] as const) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.dataset.t = t;
+      b.className = "map-tab";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        pick(t);
+      });
+      tabs.append(b);
+    }
+    pick("quests");
+    side.append(tabs, this.todo, this.schedule);
     this.overlay.append(this.stage, side);
     parent.append(this.overlay);
 

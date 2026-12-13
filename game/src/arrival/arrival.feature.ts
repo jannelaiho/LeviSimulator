@@ -16,6 +16,13 @@ type WithArrival = SimState & { arrival?: ArrivalState };
 const CHECK_S = 0.5;
 const JUST_S = 4;
 
+declare module "../features/context" {
+  interface Handles {
+    /** the step the map's Open quests tab lists, with its place when it has one */
+    arrival: { now(): { done: number; total: number; step: Step; id: string; place: { x: number; z: number } | null } | null };
+  }
+}
+
 export default defineFeature("arrival", {
   after: ["guide", "today", "quests"],
   mount(ctx) {
@@ -156,5 +163,12 @@ export default defineFeature("arrival", {
 
     ctx.debug("arrival", { get: () => (ctx.state() as WithArrival).arrival, finish: (id: StepId) => finishStep(ctx.state() as WithArrival, id) });
     ctx.onDispose(() => el.remove());
+    return {
+      now() {
+        const a = (ctx.state() as WithArrival).arrival;
+        const c = a && isOn(a) ? stepNow(a) : null;
+        return a && c ? { done: a.done.length, total: STEPS.length, step: c, id: markId(c), place: spotOf(c.spot) } : null;
+      },
+    };
   },
 });

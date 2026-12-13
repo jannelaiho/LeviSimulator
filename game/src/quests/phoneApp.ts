@@ -84,7 +84,8 @@ export function questsPhoneApp(host: QuestsAppHost) {
       const draw = () => {
         const log = host.log();
         const extra = host.sections();
-        const sig = `${sure}|${JSON.stringify(log)}|${extra}`;
+        const wy = new Map(log.active.map((a) => [a.id, a.target ? host.ways(a.id, a.target) : null] as const));
+        const sig = `${sure}|${JSON.stringify(log)}|${extra}|${JSON.stringify([...wy])}`;
         if (!full && sig === shown) return;
         shown = sig;
         full = true;
@@ -101,7 +102,8 @@ export function questsPhoneApp(host: QuestsAppHost) {
           : "";
         const ways = (a: QuestLog["active"][number]): string => {
           if (!a.target) return "";
-          const w = host.ways(a.id, a.target);
+          const w = wy.get(a.id);
+          if (!w) return "";
           const hop = w.hop;
           const btns =
             `<button class="qa-btn alt" data-go="mark" data-id="${esc(a.id)}">${w.marked ? "Remove marker" : "Show on map"}</button>` +

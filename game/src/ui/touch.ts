@@ -153,7 +153,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-emo .ic{width:26px;height:26px}
 .tc .b.tc-ph{right:72px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: follows the money plate (placePhone) */
 .tc-ph .ic{width:24px;height:24px}
-.tc .b.tc-items{right:184px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
+.tc .b.tc-items{right:160px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
 .tc-items .ic{width:24px;height:24px}
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */

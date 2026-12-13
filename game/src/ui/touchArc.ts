@@ -48,7 +48,7 @@ ${ON} .b.tc-e .h{font:500 11px/1.2 var(--f-body);white-space:normal;opacity:.75}
 ${ON} .b.tc-e.dn .tx{background:var(--plate)}
 ${ON} .b.tc-h{${at(R_IN, 135)};${SIZE}}
 ${ON} .tc-c{${at(R_IN, 90)};${SIZE};padding:3px 4px 0;font-size:11px!important;line-height:1.05;white-space:normal;text-align:center}
-${ON} :is(.tc-f,.tc-g){${at(R_OUT, 160)};${SIZE}}
+${ON} :is(.tc-f,.tc-g){${at(R_OUT, 150)};${SIZE}}
 ${ON} .tc-emo{display:none!important}
 /* a fight, on foot or on skis: KICK takes the context spot, GUARD the outer arc above HANDS, HIT stays on HANDS */
 ${ON}.tc-combat .b.x3.kick{${at(R_IN, 90)};${SIZE}}
@@ -64,11 +64,11 @@ ${ON}.tc-combat .tc-c{${at(R_OUT, 90)};${SIZE}}
 .tc.arc :is(.b.tc-ph,.b.tc-items){top:8px;width:44px;height:44px}
 .tc.arc :is(.b.tc-ph,.b.tc-items,.tc-top .b.tc-menu){border:2px solid transparent;background-clip:padding-box}
 .tc.arc :is(.tc-ph,.tc-items) .ic{width:20px;height:20px}
-.tc.arc :is(.b.tc-ph,.b.tc-items,.tc-top .b.tc-menu):not(.dn){background:rgba(14,18,24,.55)}
+.tc.arc :is(.b.tc-ph,.b.tc-items,.tc-top .b.tc-menu):not(.dn){background-color:rgba(14,18,24,.55)}
 .tc.arc .tc-top .b:not(.tc-menu){min-width:140px;height:44px;justify-content:flex-start;padding:3px 16px 0;background:var(--plate-solid)}
 /* the open list is taller than the gap above the thumb grid on small phones; the grid steps aside until it folds */
 html.phone.tc-menu-open .tc.arc .tc-act>:not(.tc-ph){visibility:hidden}
-/* tablets keep a minimap in the bottom-right: lift it clear of the E caption */
+/* tablets keep a minimap in the bottom-right: lift it clear of the tallest arc stack (the skis button in a fight) */
 html.touch:not(.phone):has(.tc.arc) .minimap{bottom:320px}
 html.touch:not(.phone):has(.tc.arc) .minimap-zoom{bottom:506px}
 `;

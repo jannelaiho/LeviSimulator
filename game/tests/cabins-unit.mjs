@@ -2,6 +2,7 @@
 // nothing, a rent ends at noon after its last night, decorations are bought once and can be put away, the state
 // survives a save, a bad save is cleaned, and the room lays out every decoration with the same id giving the same room.
 // Guests: each key holder has a room of their own, an invitation lets a player in, and only the host furnishes it.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +32,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

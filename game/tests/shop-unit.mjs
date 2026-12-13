@@ -1,6 +1,7 @@
 // Node unit checks for the rental counters' "Gear to keep" shelf (src/shop/catalogue.ts): buying takes the money once
 // and keeps the piece through a save, a short wallet buys nothing, every piece has a wardrobe look, and the season
 // pass leaves a lift pass each morning but not twice in a day, nor straight after the ski patrol took it.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +28,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

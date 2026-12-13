@@ -1,5 +1,6 @@
 // Node unit checks for the Yeti's behaviour (src/yeti/rules.ts): it is curious, waves at a calm player, leaves, and
 // bolts when walked at or when the player runs.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,7 +110,7 @@ await build({
   outfile,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const W = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 for (const l of R.YETI_LOOT) {

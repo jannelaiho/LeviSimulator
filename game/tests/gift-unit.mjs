@@ -1,5 +1,6 @@
 // Node unit checks for the gift code (src/gift/gift.ts): the hash accepts the code however it is typed, rejects
 // others, and the Founding Tester skis keep their colour through a three.js Color and the wire look.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +28,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

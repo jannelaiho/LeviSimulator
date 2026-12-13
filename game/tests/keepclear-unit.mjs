@@ -1,90 +1,21 @@
 // Node unit checks for the ground kept clear in front of doors and counters (src/world/keepClear.ts): the zone
 // getImageData returns noise, as browsers that resist fingerprinting do: placement must not read pixels back from a
-import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { WORLD_DIR, bundleWorld, buildWorld } from "./helpers/world.mjs";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+installBrowserStubs({ noisyPixels: true });
 
-const ctx2d = () =>
-  new Proxy(
-    {},
-    {
-      get(t, k) {
-        if (k in t) return t[k];
-        if (k === "getImageData")
-          return (_x, _y, w, h) => {
-            const data = new Uint8ClampedArray(w * h * 4);
-            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 256;
-            return { data, width: w, height: h };
-          };
-        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
-        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
-        return () => {};
-      },
-      set(t, k, v) {
-        t[k] = v;
-        return true;
-      },
-    },
-  );
-const noop = () => {};
-globalThis.document = {
-  createElement: (n) =>
-    n === "canvas"
-      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
-      : { style: {}, appendChild: noop, addEventListener: noop },
-  querySelector: () => null,
-  body: { appendChild: noop },
-  addEventListener: noop,
-};
-globalThis.window = globalThis;
-globalThis.addEventListener = noop;
-globalThis.removeEventListener = noop;
-globalThis.requestAnimationFrame = () => 0;
-Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.screen = { width: 1920, height: 1080 };
-globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.matchMedia = () => ({ matches: false });
-globalThis.Image = class {};
-
-const out = await build({
-  stdin: {
-    contents: `
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { RoadSurface } from "./src/world/roads.ts";
-export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { Props, YARD_CHUNK, YARD_RANGE_LOW, YARD_SHOW_LOW } from "./src/world/props.ts";
+const M = await bundleWorld(`
+export { YARD_CHUNK, YARD_RANGE_LOW, YARD_SHOW_LOW } from "./src/world/props.ts";
 export { Chunked } from "./src/world/mesh.ts";
-export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
-export { buildPlaces } from "./src/events/places.ts";
-export { placeHuts } from "./src/player/skiHire.ts";
-export { seasonSpots } from "./src/season/mount.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
-
 export { decodeGrayPng } from "./src/world/grayPng.ts";
 export { setOpenYardForest, openYardStats } from "./src/world/openYards/dress.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
-export { TuikkuSite } from "./src/world/tuikku.ts";
-`,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
-});
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+`);
 const { KeepClear } = M;
 
 const TAKEABLES = 2001;
@@ -158,7 +89,7 @@ const ok = (c, m) => {
   );
 }
 
-const W = ROOT + "public/world/";
+const W = WORLD_DIR;
 const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
 const forestPng = readFileSync(W + meta.forestMask);
 const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
@@ -189,62 +120,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 }
 
 {
-  const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
-  const hb = readFileSync(W + meta.heightFile);
-  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  M.setOpenYardForest(forest, meta.size / 2);
-  const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const q = new M.WorldQueries(f, meta.size / 2);
-  q.groundAt = (x, z) => hf.heightAt(x, z);
-  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-  const glow = new M.GlowMap(meta.size / 2, 8);
-  const lights = [];
-  const info = console.info;
-  console.info = noop;
-  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-  const keepClear = new KeepClear();
-  keepClear.doors(town.doors, f.venues);
-  const doorZones = keepClear.count;
-  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
-  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-  const world = {
-    meta,
-    features: f,
-    stats: { square: props.square },
-    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
-    normalAt: (x, z, o) => hf.normalAt(x, z, o),
-    pisteAt: (x, z) => q.pisteAt(x, z),
-    isOnRoad: (x, z) => q.isOnRoad(x, z),
-    collide: (p, r, fy) => {
-      let hit = q.collide(p, r, fy);
-      if (r <= 3 && M.collideDyn(p, r, fy)) {
-        q.collide(p, r, fy);
-        hit = true;
-      }
-      return hit;
-    },
-    placement: {
-      occHit: (x, z, r) => props.occ.hit(x, z, r),
-      obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
-      nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
-      roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
-      addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
-    },
-    keepClear,
-  };
-  const places = M.buildPlaces(world);
-  const huts = M.placeHuts(world);
-  const season = M.seasonSpots(world, places);
-  console.info = info;
+  const { f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
 
   ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");
   ok(town.doors.some((d) => d.venue) && doorZones >= 2 * town.doors.length, `every door keeps its ground clear (${town.doors.length} doors)`);

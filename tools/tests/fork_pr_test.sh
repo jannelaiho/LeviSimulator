@@ -62,16 +62,21 @@ else
     echo "token=[${GH_TOKEN:-}] pwd=$(pwd)"
     touch "'"$root"'/tools/planted" 2>/dev/null && echo "repo-writable"
     touch /mnt/x && echo "tree-writable"
+    mount -o remount,bind,rw / 2>/dev/null && echo "remount-worked"
+    umount /tmp 2>/dev/null && echo "umount-worked"
+    umount /root 2>/dev/null && echo "umount-worked"
+    touch /dev/shm/forkpr-probe 2>/dev/null
     [ -e "'"$tmp"'/host/sock" ] && echo "host-socket-visible"
     grep -l SECRETPROBE /proc/[0-9]*/environ 2>/dev/null | head -1 | sed "s/^/host-env-readable:/"
     python3 -c "import socket;socket.create_connection((\"127.0.0.1\",'"$port"'),2);print(\"host-loopback-reachable\")" 2>/dev/null
     python3 -c "import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));s.listen(1);c=socket.create_connection(s.getsockname(),2);print(\"own-loopback-ok\")"
   ')
   rm -f "$root/tools/planted"
+  [ ! -e /dev/shm/forkpr-probe ] || { rm -f /dev/shm/forkpr-probe; echo 'FAIL sandbox wrote to the host /dev/shm' >&2; exit 1; }
   for want in 'token=[] pwd=/mnt' tree-writable own-loopback-ok; do
     grep -Fq "$want" <<<"$probe" || { echo "FAIL sandbox lacks '$want': $probe" >&2; exit 1; }
   done
-  for leak in repo-writable host-socket-visible host-env-readable host-loopback-reachable; do
+  for leak in remount-worked umount-worked repo-writable host-socket-visible host-env-readable host-loopback-reachable; do
     if grep -Fq "$leak" <<<"$probe"; then echo "FAIL sandbox leaks: $leak" >&2; exit 1; fi
   done
 fi

@@ -10,7 +10,7 @@ shift 2
 mount --make-rprivate / || exit 125
 mount --bind "$dir" /mnt || exit 125
 # Scratch space and the places credentials and sockets live are replaced by empty tmpfs mounts.
-for fresh in "$home" /tmp /run /var/run /var/tmp /root; do
+for fresh in "$home" /tmp /run /var/run /var/tmp /root /dev/shm; do
   [ -d "$fresh" ] && [ ! -L "$fresh" ] || continue
   mount -t tmpfs tmpfs "$fresh" || exit 125
 done
@@ -27,5 +27,7 @@ import fcntl, socket, struct
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 fcntl.ioctl(s, 0x8914, struct.pack("16sH", b"lo", 1 | 0x40))' || exit 125
 cd /mnt
-exec env -i PATH="$PATH" HOME="$home" TMPDIR=/tmp LANG=C.UTF-8 TERM=dumb CI=1 \
+# The command runs in a nested user namespace as an unprivileged user: the mounts above are locked against it, and it
+# holds no capabilities, so it cannot remount, unmount or mount anything to undo them.
+exec unshare --user --mount --map-user=1000 --map-group=1000 env -i PATH="$PATH" HOME="$home" TMPDIR=/tmp LANG=C.UTF-8 TERM=dumb CI=1 \
   ${PLAYWRIGHT_BROWSERS_PATH:+PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH"} "$@"

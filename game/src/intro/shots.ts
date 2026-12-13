@@ -6,7 +6,7 @@ import { Path } from "../events/places";
 import { iceField } from "../sim/iceField";
 import { bareLook } from "../npc/look";
 import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../npc/anim";
-import { newPose } from "../npc/rig";
+import { newPose, type Look } from "../npc/rig";
 import { applyEmote, congaPose } from "../player/emotes";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { skyNight } from "../drive/vehicleLook";
@@ -81,6 +81,32 @@ interface KickerFlight {
   flyPose: (tau: number) => void;
 }
 
+interface IceCampSpot {
+  /** Set when the swim happens by the aurora tour's lake instead of at a camp. */
+  aur: [number, number] | null;
+  h1: [number, number];
+  h2: [number, number];
+  holeY: number;
+}
+
+interface IceWatcher {
+  look: Look;
+  dx: number;
+  dz: number;
+  seed: number;
+}
+
+interface IceCampWalk {
+  startP: Pt;
+  ux: number;
+  uz: number;
+  walkLen: number;
+  wv: number;
+  tStop: number;
+  tJump: number;
+  holeY: number;
+}
+
 interface YardSaleRig {
   land: THREE.Vector3;
   landYaw: number;
@@ -150,6 +176,7 @@ export class Stage {
   deer: Deer[];
   private gear: Gear;
   private holes: THREE.Group;
+  private icePose = newPose();
   parts: Particles[] = [];
   spray: Particles;
   puff: Particles;
@@ -1266,9 +1293,9 @@ export class Stage {
     cue(k.T - dur + 0.2, "bells", dur - 0.2, 1);
   }
 
-  private sceneIceCamp(k: BuildCtx): void {
-    const { world, f, village, cast, hero, p, add, cue, sites } = k;
-    const dur = 4.4;
+  /** The winter-swimming hole: the lake camp nearest the village, or a spot by the aurora tour when there is one. */
+  private iceCampSpot(k: BuildCtx): IceCampSpot {
+    const { f, village, sites } = k;
     const ice = iceField(f);
     let best = ice.lakes.find((l) => l.camp && l.lake.kind === "lake" && Math.hypot(l.camp.x - village.x, l.camp.z - village.z) < 1800) ?? null;
     for (const l of ice.lakes)
@@ -1298,8 +1325,106 @@ export class Stage {
         }
     }
     const h1 = aur ?? camp.holes[0] ?? ([camp.x, camp.z] as [number, number]);
-    const h2: [number, number] = [h1[0] + 3.2, h1[1] - 0.6];
-    const holeY = this.gy(h1[0], h1[1]);
+    return { aur, h1, h2: [h1[0] + 3.2, h1[1] - 0.6], holeY: this.gy(h1[0], h1[1]) };
+  }
+
+  /** The bystanders: the fisher beside the second hole, or the aurora watchers and their reindeer sleigh. */
+  private iceCampBystanders(k: BuildCtx, c: IceCampSpot, t: number, tSplash: number, fisher: Look, watchers: IceWatcher[]): void {
+    const { world, cast } = k;
+    const { aur, h1, h2 } = c;
+    const P1 = this.icePose;
+    if (!aur) {
+      crashPose(P1, 2, t, 0);
+      P1.kneeL = P1.kneeR = 1.1;
+      P1.shL = P1.shR = 0.6;
+      P1.elbowL = P1.elbowR = 1.4;
+      P1.headPitch = 0.35;
+      P1.headYaw = t > tSplash + 0.45 && t < tSplash + 1.9 ? 0.45 * smooth((t - tSplash - 0.45) * 3) * (1 - smooth((t - tSplash - 1.4) * 2.5)) : 0;
+      cast.add(h2[0] + 0.1, this.gy(h2[0], h2[1]), h2[1] + 0.85, yawOf(0, -1) - 0.2, P1, fisher);
+      return;
+    }
+    for (const w of watchers) {
+      const x = h1[0] + w.dx,
+        z = h1[1] + w.dz;
+      idlePose(P1, t, w.seed, 1.3 + w.seed);
+      P1.headPitch = -0.5 + (t > tSplash + 0.3 ? 0.35 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0);
+      P1.headYaw = t > tSplash + 0.3 ? -0.5 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0;
+      if (w.seed === 1) {
+        P1.shR = 2.4;
+        P1.elbowR = 0.2;
+        P1.armOutR = 0.3;
+      }
+      cast.add(x, this.gy(x, z), z, yawOf(0.15 * w.seed - 0.3, -1), P1, w.look);
+    }
+    const c3 = this.convoy[3];
+    if (c3 && this.reki) {
+      const yx = h1[0] - 8.5,
+        yz = h1[1] + 2.5;
+      this.reki.place((a, b) => this.gy(a, b), yx, yz, 0.4);
+      const d = TM.REKI.hitch + 1.25;
+      c3.place(world, yx - Math.sin(0.4) * d, yz - Math.cos(0.4) * d, 0.4, 0);
+      c3.lights(false, 1);
+    }
+  }
+
+  /** The swimmer walks to the hole, hesitates and jumps in; returns the yaw and writes the root position into `out`. */
+  private iceCampSwimmer(k: BuildCtx, s: IceCampWalk, t: number, out: THREE.Vector3): number {
+    const { p } = k;
+    const { startP, ux, uz, walkLen, wv, tStop, tJump, holeY } = s;
+    let x: number, y: number, z: number;
+    if (t < tStop) {
+      const d = wv * t;
+      x = startP[0] + ux * d;
+      z = startP[1] + uz * d;
+      y = this.gy(x, z);
+      walkPose(p, stridePhase(d, wv * 0.9), wv * 0.9);
+      p.shL = p.shR = 0.35;
+      p.elbowL = p.elbowR = 2.1;
+      p.armOutL = p.armOutR = -0.15;
+      p.headPitch = 0.15;
+      p.crouch += 0.04;
+    } else if (t < tJump) {
+      const d = walkLen;
+      x = startP[0] + ux * d;
+      z = startP[1] + uz * d;
+      y = this.gy(x, z);
+      idlePose(p, t, 0, 0.4);
+      const k = (t - tStop) / (tJump - tStop);
+      p.shL = p.shR = 0.35 + k * 1.9;
+      p.elbowL = p.elbowR = 2.1 - k * 1.7;
+      p.armOutL = p.armOutR = 0.3;
+      p.crouch = 0.12 * Math.sin(k * Math.PI);
+      p.hipL = p.hipR = 0.3 * Math.sin(k * Math.PI);
+      p.kneeL = p.kneeR = 0.6 * Math.sin(k * Math.PI);
+      p.rootRoll = Math.sin(t * 40) * 0.015;
+    } else {
+      const u = t - tJump;
+      const d = walkLen + Math.min(1, u / 0.3) * 0.7;
+      x = startP[0] + ux * d;
+      z = startP[1] + uz * d;
+      const drop =
+        u < 0.3
+          ? 0.25 * Math.sin((u / 0.3) * Math.PI)
+          : -Math.min(1.42, (u - 0.3) * 6) + (u > 0.55 ? Math.sin((u - 0.55) * 5) * 0.06 * Math.exp(-(u - 0.55)) : 0);
+      y = holeY + drop;
+      idlePose(p, t, 0, 0.4);
+      p.shL = p.shR = u < 0.4 ? 2.6 : 1.2;
+      p.armOutL = p.armOutR = u < 0.4 ? 0.2 : 1.0;
+      p.elbowL = p.elbowR = 0.3;
+      p.hipL = p.hipR = u < 0.3 ? 0.5 : 0.1;
+      p.kneeL = p.kneeR = u < 0.3 ? 1.1 : 0.2;
+      p.expr = 1;
+      p.headPitch = -0.15;
+    }
+    out.set(x, y, z);
+    return yawOf(ux, uz);
+  }
+
+  private sceneIceCamp(k: BuildCtx): void {
+    const { cast, hero, p, add, cue } = k;
+    const dur = 4.4;
+    const c = this.iceCampSpot(k);
+    const { aur, h1, h2, holeY } = c;
     const bare0 = bareLook(hero);
     const flush = new THREE.Color("#d99a7c");
     const bare: typeof bare0 = { ...bare0, skin: flush, jacket: flush, scarf: flush, glove: flush, boot: flush, accent: flush };
@@ -1312,14 +1437,15 @@ export class Stage {
       tStop = walkLen / wv,
       tJump = tStop + 0.75,
       tSplash = tJump + 0.3;
-    const P1 = newPose();
-    const watchers = aur
+    const walk: IceCampWalk = { startP, ux, uz, walkLen, wv, tStop, tJump, holeY };
+    const watchers: IceWatcher[] = aur
       ? [
           { look: cast.tourLook("aila"), dx: -3.4, dz: -1.6, seed: 1 },
           { look: cast.tourLook("t1"), dx: -4.5, dz: -0.9, seed: 2 },
           { look: cast.tourLook("t2"), dx: -2.6, dz: -2.8, seed: 3 },
         ]
       : [];
+    const root = V();
     add({
       name: aur ? "aurora" : "avanto",
       dur,
@@ -1332,85 +1458,9 @@ export class Stage {
         hs[1].position.set(h2[0], this.gy(h2[0], h2[1]), h2[1]);
         hs[1].visible = !aur;
         cast.batch.glow.value = 0.13;
-        if (!aur) {
-          crashPose(P1, 2, t, 0);
-          P1.kneeL = P1.kneeR = 1.1;
-          P1.shL = P1.shR = 0.6;
-          P1.elbowL = P1.elbowR = 1.4;
-          P1.headPitch = 0.35;
-          P1.headYaw = t > tSplash + 0.45 && t < tSplash + 1.9 ? 0.45 * smooth((t - tSplash - 0.45) * 3) * (1 - smooth((t - tSplash - 1.4) * 2.5)) : 0;
-          cast.add(h2[0] + 0.1, this.gy(h2[0], h2[1]), h2[1] + 0.85, yawOf(0, -1) - 0.2, P1, fisher);
-        } else {
-          for (const w of watchers) {
-            const x = h1[0] + w.dx,
-              z = h1[1] + w.dz;
-            idlePose(P1, t, w.seed, 1.3 + w.seed);
-            P1.headPitch = -0.5 + (t > tSplash + 0.3 ? 0.35 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0);
-            P1.headYaw = t > tSplash + 0.3 ? -0.5 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0;
-            if (w.seed === 1) {
-              P1.shR = 2.4;
-              P1.elbowR = 0.2;
-              P1.armOutR = 0.3;
-            }
-            cast.add(x, this.gy(x, z), z, yawOf(0.15 * w.seed - 0.3, -1), P1, w.look);
-          }
-          const c = this.convoy[3];
-          if (c && this.reki) {
-            const yx = h1[0] - 8.5,
-              yz = h1[1] + 2.5;
-            this.reki.place((a, b) => this.gy(a, b), yx, yz, 0.4);
-            const d = TM.REKI.hitch + 1.25;
-            c.place(world, yx - Math.sin(0.4) * d, yz - Math.cos(0.4) * d, 0.4, 0);
-            c.lights(false, 1);
-          }
-        }
-        let x: number, y: number, z: number;
-        const yaw = yawOf(ux, uz);
-        if (t < tStop) {
-          const d = wv * t;
-          x = startP[0] + ux * d;
-          z = startP[1] + uz * d;
-          y = this.gy(x, z);
-          walkPose(p, stridePhase(d, wv * 0.9), wv * 0.9);
-          p.shL = p.shR = 0.35;
-          p.elbowL = p.elbowR = 2.1;
-          p.armOutL = p.armOutR = -0.15;
-          p.headPitch = 0.15;
-          p.crouch += 0.04;
-        } else if (t < tJump) {
-          const d = walkLen;
-          x = startP[0] + ux * d;
-          z = startP[1] + uz * d;
-          y = this.gy(x, z);
-          idlePose(p, t, 0, 0.4);
-          const k = (t - tStop) / (tJump - tStop);
-          p.shL = p.shR = 0.35 + k * 1.9;
-          p.elbowL = p.elbowR = 2.1 - k * 1.7;
-          p.armOutL = p.armOutR = 0.3;
-          p.crouch = 0.12 * Math.sin(k * Math.PI);
-          p.hipL = p.hipR = 0.3 * Math.sin(k * Math.PI);
-          p.kneeL = p.kneeR = 0.6 * Math.sin(k * Math.PI);
-          p.rootRoll = Math.sin(t * 40) * 0.015;
-        } else {
-          const u = t - tJump;
-          const d = walkLen + Math.min(1, u / 0.3) * 0.7;
-          x = startP[0] + ux * d;
-          z = startP[1] + uz * d;
-          const drop =
-            u < 0.3
-              ? 0.25 * Math.sin((u / 0.3) * Math.PI)
-              : -Math.min(1.42, (u - 0.3) * 6) + (u > 0.55 ? Math.sin((u - 0.55) * 5) * 0.06 * Math.exp(-(u - 0.55)) : 0);
-          y = holeY + drop;
-          idlePose(p, t, 0, 0.4);
-          p.shL = p.shR = u < 0.4 ? 2.6 : 1.2;
-          p.armOutL = p.armOutR = u < 0.4 ? 0.2 : 1.0;
-          p.elbowL = p.elbowR = 0.3;
-          p.hipL = p.hipR = u < 0.3 ? 0.5 : 0.1;
-          p.kneeL = p.kneeR = u < 0.3 ? 1.1 : 0.2;
-          p.expr = 1;
-          p.headPitch = -0.15;
-        }
-        cast.add(x, y, z, yaw, p, bare);
+        this.iceCampBystanders(k, c, t, tSplash, fisher, watchers);
+        const yaw = this.iceCampSwimmer(k, walk, t, root);
+        cast.add(root.x, root.y, root.z, yaw, p, bare);
         const cp = V(h1[0] + 1.3, 0, h1[1] + lerp(5.6, 4.7, easeInOut(t / dur)));
         cp.y = holeY + lerp(0.5, 0.6, t / dur);
         this.aim(cp, V(h1[0] + 1.5, holeY + 1.75, h1[1] - 6), 58);

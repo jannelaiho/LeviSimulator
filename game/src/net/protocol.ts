@@ -155,7 +155,9 @@ export const FX_NPCS = 16;
 export const FX_CROWD = 32;
 /** the client understands group phone calls ("invite" / "join"); the server announces it too, and only invites players who have it */
 export const FX_GROUPCALL = 64;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL;
+/** the server takes the bear kind in "l" (needs FX_NPCS); an older one strikes the whole message, so a client sends bears only after it is announced */
+export const FX_BEARS = 128;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
@@ -791,9 +793,10 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
  * sender's crowd, shown to the players who cede that area to the sender; and a take entry
  *   [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]
  * says the sender has taken over owner's walker in ownerSlot (it hit it, or ran it over) and sends it as newSlot now.
+ * With FX_BEARS: a bear's flags are its BEAR_STATES code (low 4 bits) and its size in percent from bit 8, as for a moose.
  */
-export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5 } as const;
-export const NPC_KINDS = 6;
+export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6 } as const;
+export const NPC_KINDS = 7;
 /** entries a server without FX_CROWD takes in one "l"; one with it takes NPC_ENTRIES_MAX in up to NPC_MSG_MAX bytes */
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;

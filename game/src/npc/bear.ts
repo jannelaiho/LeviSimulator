@@ -35,6 +35,7 @@ const CHASE_SPEED = 9;
 /** weapon damage that kills a bear: ~2-3 rifle hits (GUNS rifle dmg 6, less at range), 4-5 pistol rounds */
 export const BEAR_KILL = 13;
 const MAX_BEARS = 2;
+const MAX_MIRRORS = 2;
 
 export interface BearSense {
   vx: number;
@@ -47,6 +48,31 @@ export interface BearSense {
 export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt" | "carHit" | "chase" | "swipe" | "wounded" | "killed";
 
 type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down" | "killed";
+
+/** the state's number on the wire (src/npcshare): append only */
+export const BEAR_STATES = [
+  "wander",
+  "sit",
+  "alert",
+  "watch",
+  "chase",
+  "swipe",
+  "sniff",
+  "leave",
+  "flee",
+  "down",
+  "killed",
+] as const satisfies readonly State[];
+
+/** where another player's bear was last heard, for the copy to move toward */
+interface MirrorAim {
+  key: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  age: number;
+}
 
 export interface Bear extends Body, NavMem {
   active: boolean;
@@ -265,6 +291,10 @@ const SWIPE_LINES = [
 export class Bears {
   readonly group = new THREE.Group();
   readonly list: Bear[] = [];
+  /** other players' bears (src/npcshare): drawn like the others, never stepped, never in the bodies */
+  readonly mirrors: Bear[] = [];
+  private aims: MirrorAim[] = [];
+  private drawn: Bear[] | null = null;
   private rng: Rng;
   sense: (() => BearSense) | null = null;
   hitPlayer: ((h: PlayerHit) => void) | null = null;
@@ -333,6 +363,83 @@ export class Bears {
       };
       this.list.push(b);
     }
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      const meshes = makeMeshes();
+      this.group.add(meshes.root);
+      meshes.root.visible = false;
+      this.mirrors.push({ ...this.list[0], active: false, meshes, react: undefined, onTalk: undefined });
+      this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
+    }
+  }
+
+  /** Another player's bear `key` is at x/y/z (m), facing yaw, at v m/s, in a BEAR_STATES code, at scale. False when every copy is taken. */
+  mirror(key: number, x: number, y: number, z: number, yaw: number, v: number, code: number, scale: number): boolean {
+    let i = this.aims.findIndex((a) => a.key === key);
+    if (i < 0) {
+      i = this.aims.findIndex((a) => a.key < 0);
+      if (i < 0) return false;
+      const b = this.mirrors[i];
+      b.active = true;
+      b.x = x;
+      b.y = y;
+      b.z = z;
+      b.yaw = yaw;
+      b.phase = 0;
+      b.rear = b.sit = b.roll = b.headYaw = b.headPitch = 0;
+      b.swipeT = -1;
+      b.meshes.root.scale.setScalar(clamp(scale, 0.6, 1.8));
+    }
+    const a = this.aims[i];
+    a.key = key;
+    a.x = x;
+    a.y = y;
+    a.z = z;
+    a.yaw = yaw;
+    a.age = 0;
+    this.mirrors[i].v = v;
+    this.mirrors[i].state = BEAR_STATES[code] ?? "wander";
+    return true;
+  }
+
+  /** stop drawing another player's bear `key` */
+  unmirror(key: number): void {
+    const i = this.aims.findIndex((a) => a.key === key);
+    if (i < 0) return;
+    this.aims[i].key = -1;
+    this.mirrors[i].active = false;
+    this.mirrors[i].meshes.root.visible = false;
+  }
+
+  /** the copies' keys and positions, for the caller to drop the ones it stopped hearing about */
+  eachMirror(fn: (key: number, b: Bear, age: number) => void): void {
+    for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) fn(this.aims[i].key, this.mirrors[i], this.aims[i].age);
+  }
+
+  /** a copy moves toward its last pose (extrapolated along its heading) and takes the state's posture */
+  private stepMirror(b: Bear, a: MirrorAim, dt: number): void {
+    a.age += dt;
+    const lead = Math.min(a.age, 0.5) * b.v;
+    const gx = a.x - Math.sin(a.yaw) * lead,
+      gz = a.z - Math.cos(a.yaw) * lead;
+    const k = Math.min(1, dt * 6);
+    if (Math.hypot(gx - b.x, gz - b.z) > 12) {
+      b.x = gx;
+      b.z = gz;
+    } else {
+      b.x += (gx - b.x) * k;
+      b.z += (gz - b.z) * k;
+    }
+    b.y = this.world.heightAt(b.x, b.z);
+    b.yaw += angDiff(a.yaw, b.yaw) * k;
+    const s = b.state;
+    const j = Math.min(1, dt * 3);
+    b.rear += ((s === "swipe" ? 0.55 : s === "alert" ? 1 : 0) - b.rear) * j;
+    b.sit += ((s === "sit" ? 1 : 0) - b.sit) * j;
+    b.roll += ((s === "down" || s === "killed" ? 1 : 0) - b.roll) * Math.min(1, dt * 5);
+    b.headPitch += ((s === "sniff" ? 0.75 : 0) - b.headPitch) * j;
+    b.swipeT = s === "swipe" ? (Math.max(0, b.swipeT) + dt / 0.95) % 1 : -1;
+    b.st += dt;
+    b.phase = (b.phase + (b.v * dt * Math.PI * 2) / (b.v > 2.5 ? 3.2 : 2)) % (Math.PI * 200);
   }
 
   get activeCount(): number {
@@ -526,6 +633,7 @@ export class Bears {
 
   update(c: Ctx): void {
     const dt = c.dt;
+    for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) this.stepMirror(this.mirrors[i], this.aims[i], dt);
     this.px = c.px;
     this.pz = c.pz;
     const sense: BearSense = this.sense?.() ?? { vx: 0, vz: 0, vehicle: null, playingDead: false, down: false };
@@ -838,7 +946,7 @@ export class Bears {
 
   render(c: Ctx): void {
     BEAR_BLIPS.length = 0;
-    for (const b of this.list) {
+    for (const b of (this.drawn ??= [...this.list, ...this.mirrors])) {
       const m = b.meshes;
       if (!b.active || lodFor(c, b.x, b.y, b.z, 420) < 0) {
         m.root.visible = false;

@@ -1,8 +1,8 @@
 /**
  * The fallen tree (events/schedule.ts: kind "tree"). After a storm a tree lies across the village main road and the
  * cars queue behind it. Pressing E next to it saws; everybody's sawing adds up in the room (shared over the quest
- * relay with questId "treefall", op "prog", [happening start, units so far]; only ever raised, see job.ts), so friends
- * clear it faster. When it is down, each player who really helped is paid once, on their own client.
+ * relay with questId "treefall", op "prog", [happening start, my own presses so far]; everybody adds the others' latest
+ * numbers to their own, see job.ts), so friends clear it faster. When it is down, each player who really helped is paid once, on their own client.
  * The schedule is a pure function of the day, so every client agrees on when and where without network traffic.
  * Debug: window.__levi.fallentree (force() drops one at the player now).
  */
@@ -33,6 +33,8 @@ interface Spot {
   /** road direction */
   tx: number;
   tz: number;
+  /** the trunk's two ends across the road */
+  ends: [number, number, number, number];
 }
 
 export class FallenTree {
@@ -62,7 +64,7 @@ export class FallenTree {
       height: (x: number, z: number) => number;
       tangent: (x: number, z: number) => [number, number];
       fixed: number[];
-      send: (work: number, start: number) => void;
+      send: (mine: number, start: number) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       pay: (eur: number, text: string) => void;
     },
@@ -85,6 +87,11 @@ export class FallenTree {
     this.dispose = () => {
       off();
       o.scene.remove(this.group);
+      this.group.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      });
     };
   }
 
@@ -126,7 +133,7 @@ export class FallenTree {
     const j = this.job,
       sp = this.spot;
     if (!j || !sp || j.cleared || s.interior || s.player.mode !== "walk") return null;
-    const [ax, az, bx, bz] = trunkEnds(sp.x, sp.z, sp.tx, sp.tz);
+    const [ax, az, bx, bz] = sp.ends;
     return trunkDistance(s.player.x, s.player.z, ax, az, bx, bz) <= REACH ? j : null;
   }
 
@@ -138,14 +145,14 @@ export class FallenTree {
   }
 
   /** A progress message from the room. */
-  receive(op: string, data: unknown[]): void {
+  receive(from: number, op: string, data: unknown[]): void {
     if (op !== "prog" || !this.job || data.length < 2) return;
-    if (this.job.receive(Number(data[0]), Number(data[1]))) this.refresh();
+    if (this.job.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
   }
 
   private place(h: Happening): void {
     const [tx, tz] = this.o.tangent(h.x, h.z);
-    this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz };
+    this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
     this.job = new TreeJob(this.spot.start);
     this.group.position.set(h.x, this.o.height(h.x, h.z), h.z);
     this.group.rotation.y = Math.atan2(-tx, -tz);
@@ -179,7 +186,7 @@ export class FallenTree {
   /** Debug and tests: the tree lies at (x, z) now, ignoring the schedule. */
   force(x: number, z: number, now: number): Happening {
     this.forced = {
-      id: "debug:tree",
+      id: `debug:tree:${Math.round(now)}`,
       kind: "tree",
       icon: "🌲",
       title: "",
@@ -207,7 +214,7 @@ export class FallenTree {
     const j = this.job;
     if (!j) return;
     const w = j.outgoing(dt);
-    if (w >= 0) this.o.send(w, j.id);
+    if (w >= 0 && !this.o.send(w, j.id)) j.unsent();
     if (j.due() && this.claimed !== h.id) {
       this.claimed = h.id;
       j.paid = true;
@@ -225,11 +232,11 @@ export class FallenTree {
   }
 
   /** The happening to use this game minute: looked up about once a minute, it builds the day's list. */
-  lookup(now: number, find: () => Happening | null): Happening | null {
+  lookup(now: number, find: (now: number) => Happening | null): Happening | null {
     const minute = Math.floor(now);
     if (minute !== this.lastMinute) {
       this.lastMinute = minute;
-      this.current = find();
+      this.current = find(now);
     }
     return this.current;
   }
@@ -261,23 +268,20 @@ export default defineFeature("fallenTree", {
         return [out[2], out[3]];
       },
       fixed: ctx.npcs.traffic.fixed,
-      send: (work, start) => void net.sendQuest("prog", TREE_QID, [start, work]),
+      send: (mine, start) => net.sendQuest("prog", TREE_QID, [start, mine]),
       say: (text, at) => ctx.npcs.bubbles.say(text, at, { who: "Driver" }),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
     });
+    const findTree = (now: number): Happening | null => events.rules.active(now, "tree");
     const prevQ = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
-      if (id !== net.selfId) tree.receive(op, data);
+      if (id !== net.selfId) tree.receive(id, op, data);
     };
     ctx.onFrame("afterNpcs", (f) => {
       if (f.paused || !f.playing) return;
       const now = f.state.time;
-      tree.update(
-        f.dt,
-        tree.lookup(now, () => events.rules.active(now, "tree")),
-        now,
-      );
+      tree.update(f.dt, tree.lookup(now, findTree), now);
     });
     ctx.debug("fallentree", {
       get job() {

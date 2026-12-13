@@ -14,11 +14,8 @@ export const PRESS_GAP = 0.3;
 export const HELPED = 3;
 /** seconds between two progress messages to the room (the relay allows about three a second for everything) */
 export const SEND_GAP = 0.6;
-/** seconds between reminders that the road is clear, for players who arrive after it was cleared */
+/** seconds between repeats of one's own count, for players who arrive late */
 export const CLEAR_REPEAT = 20;
-
-/** Both sides' counts are lower bounds of the real total, so the larger one is the better guess. */
-export const merge = (mine: number, theirs: number): number => Math.min(WORK, Math.max(mine, Math.round(theirs)));
 
 /** Distance from (px, pz) to the trunk lying from (ax, az) to (bx, bz). */
 export function trunkDistance(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {

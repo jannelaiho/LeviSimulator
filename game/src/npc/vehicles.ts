@@ -364,7 +364,7 @@ export class Vehicles {
   gameAt: ((t0: number) => number) | null = null;
   /** x, z pairs of other players on or near the road: traffic brakes for them as for the local player */
   readonly others: number[] = [];
-  /** x, z pairs of things lying on the road (a fallen tree): traffic stops short of them like any obstacle */
+  /** x, z pairs of things lying on the road (the fallen tree, owned by that one feature): traffic and the tour coach stop short of them */
   readonly fixed: number[] = [];
   private fleet: Fleet | null = null;
   private fleetT = 0;

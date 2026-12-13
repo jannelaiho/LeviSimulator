@@ -396,6 +396,8 @@ const where = (l) =>
     cutBad = 0,
     wallets = 0,
     walletBad = 0,
+    trees = 0,
+    treeBad = 0,
     secret = 0;
   for (let day = 1; day <= 60; day++)
     for (const h of M.dayPlan(day, places)) {
@@ -413,10 +415,17 @@ const where = (l) =>
         if (!h.surprise || h.announce >= 0) secret++;
         if (walls.blocked(h.x, h.z, 0.3) >= 0) walletBad++;
       }
+      if (h.kind === "tree") {
+        trees++;
+        if (!h.surprise || h.announce >= 0) secret++;
+        const storm = M.dayPlan(day, places).find((e) => e.kind === "storm");
+        if (day < 2 || walls.blocked(h.x, h.z, 0.3) >= 0 || (storm && h.start < storm.end) || h.end - h.start < 120) treeBad++;
+      }
     }
   ok(cuts > 0 && cutBad === 0, `power cuts turn up in the evening, flicker on and off and are fully dark between (${cuts} in two months, ${cutBad} bad)`);
   ok(wallets > 0 && walletBad === 0, `lost wallets turn up on open street, not inside a building (${wallets} in two months, ${walletBad} bad)`);
-  ok(secret === 0, "power cuts and lost wallets stay unannounced");
+  ok(trees > 0 && treeBad === 0, `a fallen tree lies on open road after a storm has passed (${trees} in two months, ${treeBad} bad)`);
+  ok(secret === 0, "power cuts, lost wallets and fallen trees stay unannounced");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

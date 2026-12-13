@@ -46,6 +46,7 @@ export class HuskyRunGlue {
   ) {}
 
   update(time: number, camX: number, camZ: number): void {
+    if (this.forced && time >= this.forced.end) this.forced = null;
     const h = this.forced ?? this.o.active();
     if (!h || h.id === this.claimed) {
       this.live = null;
@@ -79,6 +80,7 @@ export class HuskyRunGlue {
     if (!h || this.calmedAt >= 0) return 0;
     this.calmTime = this.o.time();
     this.calmedAt = this.calmTime - h.start;
+    this.remember(h.id);
     return REWARD;
   }
 
@@ -88,8 +90,12 @@ export class HuskyRunGlue {
     this.forced = null;
     this.calmedAt = -1;
     this.view.hide();
+  }
+
+  /** Written at once, so a reload while the dogs sit cannot pay the fee again. */
+  private remember(id: string): void {
     try {
-      localStorage.setItem(CLAIMED_KEY, h.id);
+      localStorage.setItem(CLAIMED_KEY, id);
     } catch {}
   }
 

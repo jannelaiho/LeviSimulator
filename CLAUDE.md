@@ -145,8 +145,3 @@ Use these where they fit; the repo's own tools stay the way to do the work, the 
 - **Launching the game and screenshots:** the `run` skill, backed by the `look` skill (`look.mjs`).
 - **Editing this file or `AGENTS.md`:** use `claude-md-management` (`revise-claude-md`, `claude-md-improver`).
 - **Worker, Durable Object and wrangler work:** the `cloudflare` skills (`durable-objects`, `workers-best-practices`, `wrangler`).
-
-## Skills
-
-Long procedures live in `.claude/skills/` and load when needed: `e2e`, `review`, `release`, `integrate`, `switch-on`,
-`look`, `spec`.

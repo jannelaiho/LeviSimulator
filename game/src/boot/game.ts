@@ -29,7 +29,6 @@ import type { installSocialExtras } from "../social/extras";
 import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
 import type { TouchControls } from "../ui/touch";
-import type { mountJoin } from "../events/join";
 import type { FeatureHost } from "../features/host";
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
@@ -98,7 +97,6 @@ export interface Game {
   social: SocialSystem;
   socialX: ReturnType<typeof installSocialExtras>;
   touch: TouchControls | null;
-  join: ReturnType<typeof mountJoin>;
 }
 
 export const DEBUG = import.meta.env.DEV || location.search.includes("debug");

@@ -31,7 +31,7 @@ export default defineFeature("meetup", {
       busy: () =>
         minigames.current || ctx.state().shotski?.run || conga.active || snowball.fight.joined
           ? "finish the game first"
-          : ride.riding || tours.riding || sledHill.riding || join?.bus.riding
+          : ride.riding || tours.riding || sledHill.riding || join.bus.riding
             ? "hop off first"
             : null,
     });

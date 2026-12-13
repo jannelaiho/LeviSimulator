@@ -40,7 +40,6 @@ import { TOUCH } from "../ui/device";
 import { Profiles } from "../profiles";
 import { initPwa } from "../ui/pwa";
 import { watchContextLoss } from "../render/contextLoss";
-import { mountJoin } from "../events/join";
 import { FeatureHost } from "../features/host";
 import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
@@ -357,7 +356,6 @@ export function bootUi(g: Game): void {
   bootPhoneAndSocial(g);
   g.touch = mountTouch(g);
   g.phone.extraApp = g.profiles.phoneApp(() => g.run.state);
-  bootJoin(g);
   g.run.guideFirst = () => host.get("guide").firstHint(TOUCH);
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
@@ -434,30 +432,4 @@ function bootPhoneAndSocial(g: Game): void {
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     choice,
   });
-}
-
-function bootJoin(g: Game): void {
-  const { scene, world, npcs, net, avatar, camera, hud, events, host, map } = g;
-  g.join = mountJoin({
-    scene,
-    world,
-    npcs,
-    net,
-    avatar,
-    getState: () => g.run.state,
-    camera,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    rules: events.rules,
-    tour: events.tour,
-    lastShot: () => g.phone.lastShot,
-    seasonStars: () => host.get("season").stats.stars,
-  });
-  const join = g.join;
-  host.provide("join", join);
-  map.hopBusy = () =>
-    host.get("minigames").current || host.get("conga").active || host.get("snowball").fight.joined
-      ? "finish the game first"
-      : host.get("ride").riding || host.get("tours").riding || host.get("sledHill").riding || join.bus.riding
-        ? "hop off first"
-        : null;
 }

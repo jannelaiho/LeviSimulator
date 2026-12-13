@@ -31,7 +31,6 @@ import type { Wheels } from "../player/wheels";
 import type { SocialSystem } from "../social";
 import type { Phone } from "../player/phone";
 import type { FootKnock } from "../props/footKnock";
-import type { mountJoin } from "../events/join";
 import type { TitleScreen } from "../ui/screens";
 import type { Guide } from "../guide";
 import type { Daily } from "../daily";
@@ -54,7 +53,6 @@ export interface Handles {
   social: SocialSystem;
   phone: Phone;
   footKnock: FootKnock;
-  join: ReturnType<typeof mountJoin> | null;
   guide: Guide;
   /** published once the daily module has loaded */
   daily: Daily;

@@ -241,6 +241,8 @@ export class Phone {
   /** photo-goal moments in the shot (weather, a friend); see src/photogoals */
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
+  /** open() is dropping a photo's sheet: do not give the mouse back to the game just before the phone takes it */
+  private opening = false;
   lastFeedShot: string | null = null;
 
   constructor(private o: PhoneOptions) {
@@ -296,7 +298,7 @@ export class Phone {
         this.sf.classList.remove("sheetonly");
         if (this.app !== "selfie") {
           this.sf.classList.remove("show");
-          this.o.controls.lock();
+          if (!this.opening) this.o.controls.lock();
         }
       },
     });
@@ -367,7 +369,11 @@ export class Phone {
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside")
       return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad");
     // a photo's sheet over the game is dropped when the phone opens, so it never turns up inside the camera
-    if (this.sf.classList.contains("sheetonly")) this.feed.closeSheet(true);
+    if (this.sf.classList.contains("sheetonly")) {
+      this.opening = true;
+      this.feed.closeSheet(true);
+      this.opening = false;
+    }
     this.o.controls.enabled = false;
     this.o.controls.unlock();
     this.show(app);
@@ -425,8 +431,7 @@ export class Phone {
 
   /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
-    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && (code === "Enter" || code === "Escape"))
-      return (this.feed.sheetKey(code), true);
+    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
     if (!this.app) {
       // P opens the phone; O is the old key, kept as an alias for a release
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
@@ -1025,6 +1030,7 @@ export class Phone {
           null,
           [],
           cap,
+          this.app === "selfie",
         );
         if (shown && this.app !== "selfie") {
           // the sheet lives in the camera overlay: show only the sheet over the game, and free the mouse so Post can be clicked

@@ -300,7 +300,7 @@ export class FrostaFeed {
   }
 
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
-  offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = [], suggestion = ""): boolean {
+  offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = [], suggestion = "", focus = true): boolean {
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
     this.pending = { jpeg, meta, subject, moments };
     this.sheetImg.src = jpeg;
@@ -313,7 +313,7 @@ export class FrostaFeed {
     this.sheetGo.textContent = "Post";
     this.tagging?.offer(this.sheetTags);
     this.sheet.classList.add("show");
-    if (!TOUCH) setTimeout(() => this.sheetIn.focus(), 0);
+    if (!TOUCH && focus) setTimeout(() => this.sheetIn.focus(), 0);
     return true;
   }
 
@@ -689,7 +689,7 @@ export class FrostaFeed {
       btn.classList.toggle("on", open);
       if (!open) return input.blur();
       void this.loadComments(el, p.id);
-      if (!TOUCH) setTimeout(() => input.focus(), 0);
+      if (!TOUCH && focus) setTimeout(() => input.focus(), 0);
     };
     const submit = async () => {
       const text = input.value.trim();

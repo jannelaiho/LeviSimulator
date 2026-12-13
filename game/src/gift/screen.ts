@@ -19,7 +19,7 @@ export function showGiftScreen(host: HTMLElement, o: GiftScreen, controls?: Gift
   root.className = "gift-screen";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "A gift for you");
-  root.innerHTML = `<div class="gift-card"><div class="gift-flames" aria-hidden="true">🔥🔥🔥</div><h2>A gift for you</h2><p class="gift-body">Founding Tester fire gear: beanie, overalls and skis, and a title over your name.</p><div class="gift-row"><button class="gift-main" data-act="claim">CLAIM</button></div></div>`;
+  root.innerHTML = `<div class="gift-card"><div class="gift-flames" aria-hidden="true">🔥🔥🔥</div><h2>A gift for you</h2><p class="gift-body">Founding Tester fire gear: beanie, overalls and skis.</p><div class="gift-row"><button class="gift-main" data-act="claim">CLAIM</button></div></div>`;
   host.appendChild(root);
   // the Play click locks the pointer just after this card opens: give the mouse back, and keep the game still
   const free = () => {

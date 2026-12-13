@@ -35,7 +35,6 @@ import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type Wir
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
-import { FOUNDER_TITLE, isFounderGear } from "../gift/gift";
 import { titleOfLook } from "../titles/ladder";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -337,10 +336,10 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   return { sprite, redraw };
 }
 
-/** Up to two small lines above a nameplate: the holiday title, with the Founding Tester line above it. A child of the tag, so the tag itself keeps its shape. */
+/** A small line above a nameplate: the holiday title. A child of the tag, so the tag itself keeps its shape. */
 function makeTitle(parent: THREE.Sprite): {
   sprite: THREE.Sprite;
-  set: (founder: string, ladder: string) => void;
+  set: (ladder: string) => void;
 } {
   const cv = document.createElement("canvas");
   cv.width = 256;
@@ -361,8 +360,8 @@ function makeTitle(parent: THREE.Sprite): {
   sprite.visible = false;
   parent.add(sprite);
   sprite.scale.set(1, 0.625, 1);
-  const set = (founder: string, ladder: string) => {
-    sprite.visible = !!founder || !!ladder;
+  const set = (ladder: string) => {
+    sprite.visible = !!ladder;
     if (!sprite.visible) return;
     const g = cv.getContext("2d")!;
     g.clearRect(0, 0, 256, 40);
@@ -371,14 +370,9 @@ function makeTitle(parent: THREE.Sprite): {
     g.textBaseline = "middle";
     g.lineWidth = 3;
     g.strokeStyle = "rgba(10,14,24,0.8)";
-    // the bottom row sits next to the tag; the Founding Tester line takes the row above only when both show
-    const draw = (t: string, y: number, fill: string) => {
-      g.strokeText(t, 128, y, 250);
-      g.fillStyle = fill;
-      g.fillText(t, 128, y, 250);
-    };
-    if (ladder) draw(ladder, 31, "#f4f1e8");
-    if (founder) draw(founder, ladder ? 11 : 31, "#ffb43a");
+    g.strokeText(ladder, 128, 31, 250);
+    g.fillStyle = "#f4f1e8";
+    g.fillText(ladder, 128, 31, 250);
     tex.needsUpdate = true;
   };
   return { sprite, set };
@@ -424,7 +418,7 @@ export class RemotePlayer {
   private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
   private title: {
     sprite: THREE.Sprite;
-    set: (founder: string, ladder: string) => void;
+    set: (ladder: string) => void;
   };
   private target: Pose = newPose();
   private pose: Pose = newPose();
@@ -509,9 +503,9 @@ export class RemotePlayer {
     this.group.name = `remote-${id}`;
   }
 
-  /** a new look arrived: the nameplate titles follow the skis and the hair-carried rung */
+  /** a new look arrived: the nameplate title follows the hair-carried rung */
   retitle(look: WireLook): void {
-    this.title.set(isFounderGear(look[4]) ? FOUNDER_TITLE : "", titleOfLook(look) ?? "");
+    this.title.set(titleOfLook(look) ?? "");
   }
 
   rename(n: string): void {

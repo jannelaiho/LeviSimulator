@@ -10,6 +10,7 @@ cat >"$tmp/bin/gh" <<'EOF'
 printf '%s\n' "$*" >>"$GH_CALLS"
 case "$*" in
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo abc ;;
+  'api repos/upstream/project/pulls/42 --jq .head.ref') echo some-branch ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abc"}}' ;;

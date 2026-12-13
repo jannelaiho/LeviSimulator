@@ -13,6 +13,8 @@ import { slideBody } from "./fall";
 import { onStairs } from "./climbShape";
 import { confiscateStolenSkis } from "./stolenSkis";
 import { WEAPONS } from "../combat/weapons";
+import { isHotTubSeat } from "../world/seats";
+import { standUp } from "./sit";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import { adoptArrests, markPolice, policeMarks, strikeVenue } from "./rep";
 import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
@@ -210,6 +212,8 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       const wpn = kind !== "shove" && !isKick(move) ? s.crime?.weapon?.id : undefined;
       const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1) * sl.slow * (counter ? COUNTER_SPEED : 1);
       const step = Number.isFinite(c.step) ? clamp(c.step ?? 0, 0, 0.6) : 0;
+      // a seated swing would put the move code on the wire beside the seated bit, which others read as bathing
+      if (p.bench && !isHotTubSeat(p.bench.key)) standUp(s, w);
       b.swing = { kind, t: 0, dur: md.dur * slow, hitAt: md.hitAt * slow, miss, fell: move === "dropkick", move, slow, step, counter };
       if (counter) b.counters = (b.counters ?? 0) + 1;
       b.counter = 0;

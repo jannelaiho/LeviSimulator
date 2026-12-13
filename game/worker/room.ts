@@ -767,7 +767,6 @@ export class Room extends DurableObject<Env> {
 
   /** A watcher may only chat and say which camera it watches. */
   private onWatcher(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
-    // a watcher may only chat and say which camera it watches
     if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
     if (m[0] !== "v") return;
     const cam = validCamId(m[1]);

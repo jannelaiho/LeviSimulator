@@ -8,6 +8,7 @@ import {
   tuneOpus,
   shrinkVideoSdp,
   SCREEN_KBPS,
+  VOICE_TTL_S,
   SCREEN_MAX_MS,
   validSignal,
   cleanIceServers,
@@ -366,8 +367,9 @@ function callOthersCount(side) {
     "a full stand-up table: all 11 others connected in meetroom, the nearest 6 elsewhere",
   );
   ok(
-    voiceReserveBytes("meetroom") === (voiceReserveBytes("") * 12) / 7 && voiceReserveBytes("") === VOICE_RESERVE_BYTES,
-    "meetroom credentials reserve for 11 peers + a call (12/7 of the normal)",
+    voiceReserveBytes("") === VOICE_RESERVE_BYTES &&
+      voiceReserveBytes("meetroom") === Math.round((VOICE_RESERVE_BYTES * 12) / 7 + VOICE_TTL_S * 11 * SCREEN_KBPS * 125 * VOICE_DUTY),
+    "meetroom credentials reserve for 11 peers + a call (12/7 of the normal) plus 11 screen streams at the share rate",
   );
 }
 

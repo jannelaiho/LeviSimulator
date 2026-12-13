@@ -29,6 +29,8 @@ export interface ScreenHost {
   renegotiate(id: number): void;
   /** we stand in the meeting room */
   inMeet(): boolean;
+  /** that player's client can show a shared screen */
+  canView(id: number): boolean;
   /** that player stands in the meeting room */
   inRoomWith(id: number): boolean;
   nick(id: number): string;
@@ -155,6 +157,21 @@ export class ScreenShare {
     const dir = l.vtx?.currentDirection;
     if (this.from === SELF && l.vsent) {
       if (dir === "sendonly" || dir === "sendrecv") return (void (l.vfail = 0), this.capRate(l));
+      // a link that carried a share before gives no new track event, so a rival presenter shows up here: we
+      // answered their offer and are only receiving. The lower id keeps the wall, as in onTrack.
+      if (dir === "recvonly") {
+        if (this.h.selfId() > l.id) {
+          this.stop();
+          this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
+          return this.afterAnswer(l);
+        }
+        // we keep the wall: say so again, a couple of times, before treating it as a refusal
+        if (l.vfail + 1 < SHARE_TRIES && l.vtx) {
+          l.vfail++;
+          l.vtx.direction = "sendonly";
+          return this.h.renegotiate(l.id);
+        }
+      }
       // an earlier negotiation finishing before ours is not a refusal
       if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so
@@ -225,7 +242,7 @@ export class ScreenShare {
 
   private sync(): void {
     for (const l of this.h.links()) {
-      const want = l.connected && this.h.inRoomWith(l.id) && l.vfail < SHARE_TRIES;
+      const want = l.connected && this.h.canView(l.id) && this.h.inRoomWith(l.id) && l.vfail < SHARE_TRIES;
       if (want && !l.vsent) this.send(l);
       else if (!want && l.vsent) this.unsend(l);
     }

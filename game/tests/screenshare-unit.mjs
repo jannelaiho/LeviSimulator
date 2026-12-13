@@ -30,6 +30,7 @@ function make(over = {}) {
     links: () => st.links,
     renegotiate() {},
     inMeet: () => st.inMeet,
+    canView: () => true,
     inRoomWith: (id) => st.room.has(id),
     nick: (id) => `P${id}`,
     selfId: () => st.self,
@@ -92,6 +93,27 @@ function make(over = {}) {
   share.giveUp(link(2));
   share.reset();
   ok(share.from === 0, "reset ends a share");
+}
+
+{
+  // two start together on a link that already carries a video line: no track event, the answer shows the rival
+  const calls = [];
+  const { st, share } = make({ renegotiate: (id) => calls.push(id) });
+  const l = link(2, "recvonly");
+  st.links = [l];
+  share.from = -1;
+  l.vsent = true;
+  share.afterAnswer(l);
+  ok(share.sharing && l.vsent && l.vtx.direction === "sendonly" && calls.length === 1, "reused video line, rival presenting: the lower id (us) offers the picture again");
+  st.self = 9;
+  const l2 = link(2, "recvonly");
+  st.links = [l2];
+  share.from = -1;
+  l2.vsent = true;
+  const stopped = [];
+  share.stop = () => (stopped.push(1), (share.from = 0), (l2.vsent = false));
+  share.afterAnswer(l2);
+  ok(stopped.length === 1 && share.from === 2 && st.toasts.at(-1) === "P2 started presenting first.", "reused video line, rival presenting: the higher id steps down and shows their picture");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

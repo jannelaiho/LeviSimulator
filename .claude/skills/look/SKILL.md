@@ -33,7 +33,8 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 |---|---|
 | `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Default: `square` |
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
-| `--time HH:MM` | World time of day |
+| `--date YYYY-MM-DD` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`) |
+| `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
 | `--weather clear\|snow\|overcast` | Forces snow and cloud |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |

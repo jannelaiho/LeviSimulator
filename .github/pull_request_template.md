@@ -29,6 +29,10 @@
 
 <!-- One bullet per item a person should try by hand: devices not tried, inputs, multiplayer cases, paths checked by type-check only. They become the release playtest checklist (tools/playtest-list.sh). Write "Nothing" only if that is true. -->
 
+## Workflow notes
+
+<!-- Friction you hit in the repo's tools, docs or agent rules, each with a suggested fix. Write "Nothing" if there was none. A weekly sweep (tools/workflow-notes.sh) files an issue for each concrete note. -->
+
 ## Release notes
 
 <!-- One line per player-visible change under the heading it belongs to. Delete empty headings. Write "None" for internal changes. -->

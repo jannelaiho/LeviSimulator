@@ -50,13 +50,19 @@ const seats = [
 const ss = m.packSeats(seats);
 check(ss.length === 8, "four seats pack into eight characters");
 check(JSON.stringify(m.unpackSeats(ss)) === JSON.stringify(seats), "scores, misses and who is out come back");
-check(m.unpackSeats("00") === null && m.unpackSeats("zz0000") === null && m.unpackSeats("0".repeat(12)) === null, "too few, too many or impossible seats are refused");
+check(
+  m.unpackSeats("00") === null && m.unpackSeats("zz0000") === null && m.unpackSeats("0".repeat(12)) === null,
+  "too few, too many or impossible seats are refused",
+);
 for (const [next, winner] of [
   [0, -1],
   [4, -2],
   [2, 3],
 ])
-  check(JSON.stringify(m.readCode(m.resultCode(next, winner))) === JSON.stringify({ next, winner }), `next ${next} and winner ${winner} survive the result code`);
+  check(
+    JSON.stringify(m.readCode(m.resultCode(next, winner))) === JSON.stringify({ next, winner }),
+    `next ${next} and winner ${winner} survive the result code`,
+  );
 
 // ---- friends' seats ----
 check(m.seatFor([0, 0], 7, false) === 3 && m.seatFor([7, 0], 9, false) === 4, "friends take seats 3 then 4");
@@ -67,7 +73,15 @@ check(m.seatFor([0, 0], 7, true) === -1 && m.seatFor([0, 0], 0, false) === -1, "
 // ---- following a hosted game ----
 const me = 5;
 const f = new m.MolkkyFollow(() => me);
-const open = (host, run, extra = {}) => [host, run, extra.bet ?? 10, extra.turn ?? 0, extra.seats ?? m.packSeats(seats.slice(0, 3)), extra.f1 ?? 0, extra.f2 ?? 0];
+const open = (host, run, extra = {}) => [
+  host,
+  run,
+  extra.bet ?? 10,
+  extra.turn ?? 0,
+  extra.seats ?? m.packSeats(seats.slice(0, 3)),
+  extra.f1 ?? 0,
+  extra.f2 ?? 0,
+];
 let r = f.onMsg(2, "open", open(2, 77), 0);
 check(r?.op === "open" && f.game?.host === 2 && f.game.bet === 10, "the first game heard is followed");
 check(f.onMsg(3, "open", open(3, 5), 1) === null && f.game.host === 2, "a second host's game is ignored while the first is alive");
@@ -87,7 +101,10 @@ check(f.onMsg(me, "mark", [2, 77, 3, 0, 500, 0, 0], 3)?.seat === 3, "a friend th
 check(f.onMsg(me, "mark", [2, 77, 0, 0, 500, 0, 0], 3) === null, "but not from the host's");
 const done = [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(3, -1), 7];
 r = f.onMsg(2, "done", done, 4);
-check(r?.op === "done" && r.next === 3 && r.winner === -1 && r.pts === 7 && r.pins.length === 12, "the host's result carries the pins, the scores and the next turn");
+check(
+  r?.op === "done" && r.next === 3 && r.winner === -1 && r.pts === 7 && r.pins.length === 12,
+  "the host's result carries the pins, the scores and the next turn",
+);
 check(f.game.turn === 3 && f.game.heard === 4, "a result keeps the game alive and moves its turn");
 check(f.onMsg(me, "done", done, 4) === null, "only the host scores a throw");
 check(f.onMsg(2, "done", [2, 77, 1, a, "x", m.packSeats(seats), 0, 0], 4) === null, "a result with broken pins is dropped");
@@ -113,13 +130,32 @@ check(V("molkky", "mark", [4, 9, 3, 100, 500, 10_500, -5_000], 6, s), "a throw n
 check(!V("molkky", "mark", [4, 9, 3, 100, 500, 10_000 + m.MINIGAME_NEAR_CM + 1, -5_000], 6, s), "a throw from far away is refused");
 check(!V("molkky", "mark", [4, 9, 3, 100, 500, 10_000, -5_000], 6, at(10_000, -5_000, "bar")), "a throw from indoors is refused");
 check(!V("molkky", "mark", [4, 9, 3, 100, 1001, 10_000, -5_000], 6, s), "a power over 1000 is refused");
-check(V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 4, s) && !V("molkky", "done", done.map((v, i) => (i === 0 ? 4 : v)), 6, s), "only the host sends a result");
+check(
+  V(
+    "molkky",
+    "done",
+    done.map((v, i) => (i === 0 ? 4 : v)),
+    4,
+    s,
+  ) &&
+    !V(
+      "molkky",
+      "done",
+      done.map((v, i) => (i === 0 ? 4 : v)),
+      6,
+      s,
+    ),
+  "only the host sends a result",
+);
 check(V("molkky", "leave", [4, 9], 6, s) && !V("molkky", "leave", [4, 9, 1], 6, s), "leave is two numbers");
 check(V("molkky", "prog", [4, 9, a, b], 4, s) && !V("molkky", "prog", [4, 9, a, b], 6, s), "only the host sends a pin snapshot");
 check(!V("molkky", "roster", [4, 9], 4, s) && !V("molkky", "join", [0, 9], 6, s), "unknown ops and a missing host are refused");
 check(V("icefish", "mark", [10_200, -4_900], 6, s) && !V("icefish", "mark", [90_000, -4_900], 6, s), "a hole must be next to the fisher");
 check(V("icefish", "done", [10_200, -4_900, 6, 1250], 6, s), "a landed fish passes");
-check(!V("icefish", "done", [10_200, -4_900, 16, 1250], 6, s) && !V("icefish", "done", [10_200, -4_900, 1, 0], 6, s), "an unknown fish or one weighing nothing is refused");
+check(
+  !V("icefish", "done", [10_200, -4_900, 16, 1250], 6, s) && !V("icefish", "done", [10_200, -4_900, 1, 0], 6, s),
+  "an unknown fish or one weighing nothing is refused",
+);
 check(!V("icefish", "mark", [10_200, -4_900], 6, null), "nothing passes before the sender has a position");
 check(m.FISH_ORDER.length === 7 && new Set(m.FISH_ORDER).size === 7, "every fish species has one wire number");
 

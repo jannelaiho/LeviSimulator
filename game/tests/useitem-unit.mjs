@@ -50,6 +50,8 @@ const ports = {
   winding: () => winding,
   swing: (kind) => void log.push(kind),
   fire: () => void log.push("fire"),
+  holster: () => void log.push("holster"),
+  aimed: () => false,
   fightOk: () => fightOk,
 };
 
@@ -170,9 +172,11 @@ try {
   s.crime.weapon = { id: "pistol", dur: 1 };
   ok(top(s) === "use:gun", "a gun takes Q");
   reset();
-  keys.press("Q", s, clock);
-  ok(log.join() === "fire", "a gun fires on the press, with no hold");
-  keys.release("Q", s);
+  tap(s);
+  ok(log.join() === "fire", "a gun fires on a tap");
+  reset();
+  hold(s);
+  ok(log.join() === "holster", "holding Q puts the gun away");
   s.crime.weapon = null;
 
   s.carry = { hand: null, smoke: { drags: 5 } };

@@ -4,7 +4,7 @@
  * touch button keep agreeing; useItem.feature.ts registers them.
  *
  * How each item takes Q:
- *   gun        fires on the press, no hold
+ *   gun        fires on the press, hold puts it away
  *   snowball   the wind-up starts on the press: a tap lobs it, holding adds power
  *   drink      tap sips (or puts an empty glass down), hold throws it
  *   weapon     tap swings it, hold throws it
@@ -38,6 +38,10 @@ export interface UsePorts {
   winding(): boolean;
   swing(kind: "punch" | "haymaker"): void;
   fire(): void;
+  /** put the drawn gun away */
+  holster(): void;
+  /** the gun is raised to aim: Q is then held to steady the shot, never to put it away */
+  aimed(): boolean;
   /** fists are allowed here: outdoors, or a room where a fight is allowed */
   fightOk(s: SimState): boolean;
 }
@@ -151,6 +155,10 @@ export function useItemActions(p: UsePorts): UseItem {
     run: (s) => {
       if (hands(s)?.kind !== "gun") return false;
       p.fire();
+    },
+    holdLabel: (s) => (hands(s)?.kind === "gun" && !p.aimed() ? "put it away" : null),
+    hold: (s) => {
+      if (hands(s)?.kind === "gun" && !p.aimed()) p.holster();
     },
   };
 

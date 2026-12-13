@@ -1203,7 +1203,7 @@ function patchTexts(): void {
       ["Hands", "Tap: use what you hold · start dragging at once: items and emotes"],
       ["Labels in the world", "Tap one to use that thing"],
       ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
-      ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath"],
+      ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath · Holster puts it away"],
       ["Menu", "Map, chat, help, options · the phone has its own button"],
     ];
     tbl.innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");

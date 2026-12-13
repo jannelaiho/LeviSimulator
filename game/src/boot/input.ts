@@ -74,9 +74,11 @@ export const bindInput = (g: Game): void => {
     if (!onLadder && drive.onKey(code, state, commands)) return;
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
-      // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)
+      // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker), nothing with a gun drawn
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else if (shift || crime.guns.drawn()) brawl.swing("haymaker");
+      else if (crime.guns.drawn())
+        return; // Q fires, hold Q puts the gun away; F stays out of it
+      else if (shift) brawl.swing("haymaker");
       else fHold = 0;
     }
     if (code === "KeyG") brawl.press("guard");

@@ -48,6 +48,9 @@ export interface Happening {
   wofs?: number;
 }
 
+/** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or Today card entry. */
+export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet";
+
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
@@ -272,14 +275,16 @@ export function dayPlan(day: number, P: Places): Happening[] {
 
 /** The power is out for the whole village between a flicker at the start and one at the end. */
 export const BLACKOUT_FLICKER = 3;
+const FLICKER_ON = [0, 1, 0, 1, 1, 0, 1, 1];
+const FLICKER_OFF = [0, 1, 1, 0, 1, 0, 1, 0];
 /** 0 = lights on, 1 = all dark, for `now` (game minutes) during a power cut happening. */
 export function blackoutLevel(h: Happening, now: number): number {
   const t = now - h.start,
     left = h.end - now;
   if (t < 0 || left <= 0) return 0;
   const step = (u: number) => Math.floor((u / BLACKOUT_FLICKER) * 8);
-  if (t < BLACKOUT_FLICKER) return [0, 1, 0, 1, 1, 0, 1, 1][step(t)];
-  if (left < BLACKOUT_FLICKER) return [0, 1, 1, 0, 1, 0, 1, 0][step(left)];
+  if (t < BLACKOUT_FLICKER) return FLICKER_ON[step(t)];
+  if (left < BLACKOUT_FLICKER) return FLICKER_OFF[step(left)];
   return 1;
 }
 

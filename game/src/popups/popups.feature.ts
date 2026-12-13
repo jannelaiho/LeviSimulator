@@ -9,7 +9,7 @@ import { registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import { pocketModel, sparkle } from "../loot/models";
 import { power } from "../world/power";
-import { blackoutLevel, type Happening } from "../events/schedule";
+import { blackoutLevel, seedT, type Happening } from "../events/schedule";
 
 declare module "../features/context" {
   interface Handles {
@@ -21,7 +21,7 @@ const PICK_RANGE = 2.6;
 const SCALE = 3;
 const CLAIMED_KEY = "levi.wallet.claimed";
 
-export const walletReward = (h: Happening): number => 30 + Math.floor(hash01(h.start, 91, 0x77a) * 7) * 10;
+export const walletReward = (h: Happening): number => 30 + Math.floor(hash01(seedT(h), 91, 0x77a) * 7) * 10;
 export const WALLET_LINE = (eur: number) => `👛 A wallet on the street. You hand in the ID and keep the finder's fee: €${eur}.`;
 
 export class PopupsGlue {

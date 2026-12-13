@@ -59,6 +59,7 @@ import {
 } from "./rules";
 import {
   auroraForecast,
+  isDestination,
   bigairField,
   celebOf,
   karaokeField,
@@ -514,7 +515,7 @@ export class EventSystem {
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      if ((live || soon) && h.kind !== "storm" && h.kind !== "aurora" && star !== STAR_AWAY) {
+      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);

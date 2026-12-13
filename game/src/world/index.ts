@@ -305,7 +305,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     xcTracks.setNight(night);
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
-    pool.strength = 0.5 + 0.5 * night;
+    pool.strength = 0.5 + 0.5 * lit;
   };
   setTimeOfDay(20);
 

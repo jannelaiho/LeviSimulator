@@ -109,6 +109,25 @@ export default defineFeature("today", {
       };
     }
 
+    // today's goals also sit in the phone's Quests app, so every task is in one list
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const goalsHtml = (): string => {
+      const m = model();
+      if (!m.haveGoals) return "";
+      const rows = m.goals
+        .map(
+          (g) =>
+            `<div class="rw${g.done ? " locked" : ""}"><span class="n">${g.done ? "✓ " : ""}${esc(g.name)}<br><small>${esc(g.desc)}${g.done ? "" : ` · ${g.v}/${g.n}`}</small></span></div>`,
+        )
+        .join("");
+      return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak} day streak` : ""}</div>${rows}`;
+    };
+    quests.sections.push(goalsHtml);
+    ctx.onDispose(() => {
+      const i = quests.sections.indexOf(goalsHtml);
+      if (i >= 0) quests.sections.splice(i, 1);
+    });
+
     function show(auto: boolean): void {
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();

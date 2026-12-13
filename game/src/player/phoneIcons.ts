@@ -110,6 +110,12 @@ export const ICONS: Record<string, PhoneIcon> = {
       `<path d="M12 2.8 1.8 11.6h2.6V20.8h15.2V11.6h2.6z"/><rect class="c" x="9.6" y="13.2" width="4.8" height="7.6" rx=".4"/>` +
       `<path class="k" stroke-width=".9" fill="none" d="M4.4 14.6h3.4M16.2 14.6h3.4M4.4 17.6h3.4M16.2 17.6h3.4"/>`,
   },
+  quests: {
+    bg: "#a07a1c",
+    svg:
+      `<rect x="4.4" y="2.6" width="15.2" height="18.8" rx="1.8"/><rect class="c" x="6.4" y="5.4" width="11.2" height="13.4" rx=".6"/>` +
+      `<path class="s" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 9.4 9.4 10.8 11.8 8M8 15 9.4 16.4 11.8 13.6M13.6 9.6h2.6M13.6 15.2h2.6"/>`,
+  },
   today: {
     bg: "#232a33",
     svg:

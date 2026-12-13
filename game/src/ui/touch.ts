@@ -153,7 +153,7 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-emo .ic{width:26px;height:26px}
 .tc .b.tc-ph{right:72px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: follows the money plate (placePhone) */
 .tc-ph .ic{width:24px;height:24px}
-.tc .b.tc-items{right:184px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
+.tc .b.tc-items{right:160px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
 .tc-items .ic{width:24px;height:24px}
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
 /* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
@@ -738,9 +738,9 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
-    const iv = `${right + 112}px`;
+    const iv = `${right + 88}px`; // 44 px touch targets side by side (touchArc.ts)
     if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
-    const mv = `${right + 56}px`;
+    const mv = `${right + 44}px`;
     if (this.top.style.right !== mv) this.top.style.right = mv;
   }
 

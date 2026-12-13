@@ -132,7 +132,7 @@ export function airportLayout(): InteriorLayout {
     hemi: { sky: "#f2f6ff", ground: "#8a8480", i: 1.25 },
     background: "#04070d",
     // just out of the gate doors, looking past belt 1 towards the doors out
-    spawn: { x: -9, z: -6.2, yaw: -1.95 },
+    spawn: { x: -8.6, z: -5.4, yaw: -1.85 },
     music: "",
   });
 }

@@ -165,9 +165,7 @@ export class ScreenShare {
       }
       if (l.vtx && l.vfail + 1 < SHARE_TRIES) {
         l.vfail++;
-        l.vtx.direction = "sendonly";
-        l.vsent = true;
-        return this.h.renegotiate(l.id);
+        return this.send(l);
       }
     }
     if (this.from === SELF && l.vsent) {
@@ -176,6 +174,8 @@ export class ScreenShare {
       if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so
       l.vsent = false;
+      // recvonly, so a later presenter on this line is not read as a rival
+      if (l.vtx) l.vtx.direction = "recvonly";
       if (++l.vfail === SHARE_TRIES) this.h.toast(`${this.h.nick(l.id)} could not receive your screen.`);
       return;
     }

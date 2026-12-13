@@ -29,7 +29,13 @@ const link = (id, dir) => ({
   connected: true,
   vsent: false,
   vfail: 0,
-  vtx: dir ? { currentDirection: dir, receiver: { track: {} }, sender: { replaceTrack: () => Promise.resolve() } } : null,
+  vtx: dir
+    ? {
+        currentDirection: dir,
+        receiver: { track: {} },
+        sender: { replaceTrack: () => Promise.resolve(), getParameters: () => ({ encodings: [{}] }), setParameters: () => Promise.resolve() },
+      }
+    : null,
 });
 function make(over = {}) {
   const st = { links: [], inMeet: true, room: new Set([2, 3]), toasts: [], changed: 0, self: 1 };
@@ -106,6 +112,7 @@ function make(over = {}) {
   // two start together on a link that already carries a video line: no track event, and both answers read "inactive"
   const calls = [];
   const { st, share } = make({ renegotiate: (id) => calls.push(id) });
+  share.stream = { getVideoTracks: () => [{}], getTracks: () => [] };
   const l = link(2, "inactive");
   st.links = [l];
   share.from = -1;
@@ -122,13 +129,13 @@ function make(over = {}) {
   l2.vsent = true;
   share.afterAnswer(l2, true);
   ok(!share.sharing && st.toasts.at(-1) === "P2 started presenting first.", "rival offer on a reused video line: the higher id steps down and says why");
-  const l3 = link(2, "recvonly");
+  const l3 = link(2, "sendonly");
   const x = make();
   x.st.links = [l3];
   x.share.from = -1;
   l3.vsent = true;
   x.share.afterAnswer(l3, false);
-  ok(x.share.sharing && x.st.toasts.length === 0, "no rival offer: a quiet answer does not end our share");
+  ok(x.share.sharing && x.st.toasts.length === 0 && l3.vfail === 0, "no rival offer: an answer that takes our picture does not end our share");
 }
 {
   // a room-mate whose client cannot show a screen is never sent video

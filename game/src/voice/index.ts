@@ -29,6 +29,7 @@ import {
   filterSdp,
   pickPeers,
   tuneOpus,
+  shrinkVideoSdp,
   voiceGain,
   VOICE_DROP_M,
   VOICE_MEET_ROOM,
@@ -42,6 +43,8 @@ import {
 } from "./proto";
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
+import { SCREEN_SHARE_ENABLED } from "../flags";
+import { ScreenShare, type ShareLink } from "./screen";
 import { CallManager, type PhoneLike } from "./calls";
 import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
@@ -94,9 +97,14 @@ function loadSettings(): Settings {
   }
 }
 
-class Peer {
+class Peer implements ShareLink {
   pc: RTCPeerConnection;
   tx: RTCRtpTransceiver | null = null;
+  vtx: RTCRtpTransceiver | null = null;
+  vsent = false;
+  vfail = 0;
+  /** a screen-share offer waits for the link to settle */
+  redo = false;
   el: HTMLAudioElement | null = null;
   src: MediaStreamAudioSourceNode | null = null;
   lp: BiquadFilterNode | null = null;
@@ -167,6 +175,17 @@ export class VoiceSystem {
   private callOpen = false;
   private backoff = new Map<number, number>();
   private announcedFor = "";
+  readonly share = new ScreenShare({
+    links: () => this.peers.values(),
+    renegotiate: (id) => void this.offer(id, false, true),
+    inMeet: () => this.inMeet,
+    inRoomWith: (id) => this.o.net.remotes.map.get(id)?.cur?.interior === VOICE_MEET_ROOM,
+    selfId: () => this.o.net.selfId,
+    ready: () => this.available(),
+    nick: (id) => this.o.net.remotes.map.get(id)?.nick ?? `Player ${id}`,
+    toast: (t) => this.ui.hint(t, true),
+    changed: () => this.ui.refresh(),
+  });
   private ui: VoiceUi;
   readonly icons: TalkIcons;
   private fakeLevels = new Map<number, number>();
@@ -349,6 +368,7 @@ export class VoiceSystem {
 
   disable(keepSetting = false): void {
     this.calls.hangup();
+    this.share.reset();
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.closeMic();
@@ -375,6 +395,7 @@ export class VoiceSystem {
     if (!this.settings.on) return;
     if (mode === "listen") this.closeMic();
     else if (mode === "open") (this.micDenied = false), this.tryTalk();
+    this.share.reset();
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.ui.refresh();
@@ -521,15 +542,17 @@ export class VoiceSystem {
     const now = performance.now();
     this.icons.update(now);
     const on = this.settings.on && this.status !== "off";
-    if (!on) return;
+    if (!on) return this.share.reset();
     // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
     if (this.touchTalk && (!this.o.active() || this.covered)) this.touchTalk = false;
     if (!this.o.active()) {
+      this.share.reset();
       if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.talkingNow = false;
       this.ui.live(false, false);
       return;
     }
+    this.share.tick(now);
     const inMeet = this.meetOpenHere;
     if (inMeet !== this.wasInMeet) {
       this.wasInMeet = inMeet;
@@ -593,6 +616,7 @@ export class VoiceSystem {
     if (this.announcedFor !== sess) {
       this.announcedFor = sess;
       this.voiceOn.clear();
+      this.share.reset();
       for (const p of this.peers.values()) p.close();
       this.peers.clear();
       this.ice = null;
@@ -707,13 +731,17 @@ export class VoiceSystem {
     // sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
     // before setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere
     if (!answerer) this.useTransceiver(p, p.pc.addTransceiver("audio", { direction: this.settings.mode !== "listen" ? "sendrecv" : "recvonly" }));
-    p.pc.ontrack = (e) => this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
+    p.pc.ontrack = (e) => {
+      if (e.track.kind === "video") return this.share.onTrack(p, e.transceiver);
+      this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
+    };
     p.pc.onconnectionstatechange = () => {
       const s = p.pc.connectionState;
       if (s === "connected") {
         p.connected = true;
         this.capBitrate(p);
         this.ui.refresh();
+        this.share.syncNow();
       } else if (s === "failed" || s === "closed") this.drop(id, s === "failed", 10_000);
     };
     return p;
@@ -795,6 +823,7 @@ export class VoiceSystem {
     const p = this.peers.get(id);
     if (!p) return;
     this.peers.delete(id);
+    this.share.linkGone(id);
     p.close();
     if (bye) this.o.net.client.send(["d", id, "b"]);
     if (backoffMs && this.calls.livePeers.has(id)) backoffMs = Math.min(backoffMs, 3000);
@@ -815,13 +844,15 @@ export class VoiceSystem {
   /** filtered local SDP, or null when there is no relay candidate (then nothing is sent: never a direct path) */
   private localSdp(p: Peer): string | null {
     const raw = p.pc.localDescription?.sdp;
-    const f = raw ? filterSdp(tuneOpus(raw)) : null;
+    const f = raw ? filterSdp(shrinkVideoSdp(tuneOpus(raw))) : null;
     return f && f.relay > 0 ? f.sdp : null;
   }
 
-  private async offer(id: number, restart = false): Promise<void> {
+  private async offer(id: number, restart = false, again = false): Promise<void> {
     let p = this.peers.get(id);
-    if (p && !restart) return;
+    if (p && !restart && !again) return;
+    if (again && !p) return;
+    if (p && again && p.pc.signalingState !== "stable") return void (p.redo = true);
     if (!p) p = this.newPeer(id) ?? undefined;
     if (!p) return;
     p.sentAt = performance.now();
@@ -830,6 +861,11 @@ export class VoiceSystem {
       await this.gathered(p.pc);
       if (p.closed) return;
       const sdp = this.localSdp(p);
+      if (!sdp && again && p.vsent) {
+        // a video offer too big for the signalling cap: leave the voice link alone and give up on the picture
+        if (p.pc.signalingState === "have-local-offer") await p.pc.setLocalDescription({ type: "rollback" });
+        return this.share.giveUp(p);
+      }
       if (!sdp) return this.drop(id, false, 30_000);
       this.sendSignal(id, "o", sdp);
     } catch {
@@ -929,6 +965,8 @@ export class VoiceSystem {
       if (!p || p.pc.signalingState !== "have-local-offer") return;
       try {
         await p.pc.setRemoteDescription({ type: "answer", sdp: f.sdp });
+        this.share.afterAnswer(p);
+        if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
       } catch {
         this.drop(from, true, 15_000);
       }
@@ -962,6 +1000,8 @@ export class VoiceSystem {
       const sdp = this.localSdp(p);
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);
+      this.share.afterAnswer(p);
+      if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
     } catch {
       this.drop(from, true, 15_000);
     }
@@ -971,6 +1011,7 @@ export class VoiceSystem {
     if (!this.settings.on) return;
     if (document.hidden) {
       this.hadMic = !!this.mic;
+      this.share.reset();
       this.calls.hangup();
       for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.closeMic();
@@ -1031,6 +1072,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();
+  if (SCREEN_SHARE_ENABLED) voiceApi.screen = v.share;
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviVoice: v });
   return v;
 }

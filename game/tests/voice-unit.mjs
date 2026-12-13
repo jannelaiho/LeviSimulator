@@ -6,6 +6,9 @@ import {
   needsLink,
   sdpLeaks,
   tuneOpus,
+  shrinkVideoSdp,
+  SCREEN_KBPS,
+  SCREEN_MAX_MS,
   validSignal,
   cleanIceServers,
   pickPeers,
@@ -462,6 +465,34 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
     !callHearsMic(true, "listen", false, false, false, false) && !callHearsMic(false, "open", false, false, false, false),
     "listen only or no microphone: nothing",
   );
+}
+
+{
+  const full = [
+    "v=0",
+    "m=audio 9 UDP/TLS/RTP/SAVPF 111",
+    "a=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level",
+    "a=rtcp-fb:111 transport-cc",
+    "m=video 9 UDP/TLS/RTP/SAVPF 96",
+    "a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+    "a=rtpmap:96 VP8/90000",
+    "a=rtcp-fb:96 goog-remb",
+    "a=rtcp-fb:96 transport-cc",
+    "a=rtcp-fb:96 ccm fir",
+    "a=rtcp-fb:96 nack",
+    "a=rtcp-fb:96 nack pli",
+  ].join("\r\n");
+  const out = shrinkVideoSdp(full).split("\r\n");
+  ok(
+    out.includes("a=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level") && out.includes("a=rtcp-fb:111 transport-cc"),
+    "screen share: audio section is left untouched",
+  );
+  ok(!out.some((l) => l.startsWith("a=extmap:2")), "screen share: video header extensions are dropped");
+  ok(
+    out.includes("a=rtcp-fb:96 nack") && out.includes("a=rtcp-fb:96 nack pli") && !out.some((l) => /goog-remb|ccm fir|96 transport-cc/.test(l)),
+    "screen share: only nack and pli feedback stay on video",
+  );
+  ok(SCREEN_KBPS <= 150 && SCREEN_MAX_MS <= 15 * 60_000, "screen share: low rate and a time limit");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

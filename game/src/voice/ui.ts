@@ -6,13 +6,14 @@
  * first time the player tries to speak.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
+import { SCREEN_SHARE_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
 export interface VoiceUi {
   refresh(): void;
   live(show: boolean, on: boolean): void;
-  hint(text: string): void;
+  hint(text: string, again?: boolean): void;
 }
 
 const CSS = `
@@ -27,6 +28,10 @@ const CSS = `
 .vc-hint{position:fixed;left:54px;bottom:204px;z-index:60;max-width:300px;padding:7px 10px;background:var(--plate);color:var(--paper);
   font:400 13px/1.3 var(--f-body);opacity:0;transition:opacity .25s;pointer-events:none}
 .vc-hint.show{opacity:1}
+.vc-share{position:fixed;left:54px;bottom:124px;z-index:60;height:34px;padding:0 10px;display:none;align-items:center;gap:6px;background:var(--sign);
+  color:var(--ink);font:600 13px/1 var(--f-display);cursor:pointer}
+.vc-share.show{display:flex}
+html.tc-cov .vc-share,html.tc-menu-open .vc-share{display:none}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
 .vc-chip.tog{pointer-events:auto;cursor:pointer;opacity:.75}
 .vc-chip.live{opacity:1}
@@ -68,6 +73,13 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   });
   const chipText = chip.querySelector("span")!;
 
+  // the sharer's standing indicator: shown the whole time their screen goes out; a click stops it
+  const badge = document.createElement("div");
+  badge.className = "vc-share";
+  badge.textContent = "Sharing your screen · stop";
+  badge.addEventListener("click", () => v.share.stop());
+  document.body.append(badge);
+
   const box = document.createElement("div");
   box.className = "vc-set";
   const mount = () => {
@@ -96,6 +108,14 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
           .join("")}</select></label>`;
       if (v.inMeet && s.mode !== "listen")
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
+      if (SCREEN_SHARE_ENABLED && v.inMeet && v.share.supported) {
+        const sh = v.share;
+        if (sh.sharing)
+          html += `<div class="vc-row"><span>You are sharing your screen with this room</span><button data-vc-share="stop">Stop sharing</button></div>`;
+        else if (sh.viewing) html += `<div class="vc-st">${esc(sh.who())} is presenting on the wall screen.</div>`;
+        else
+          html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;
+      }
       const list = v.roster();
       if (list.length)
         html += `<div class="vc-list">${list
@@ -113,6 +133,18 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       });
   };
 
+  box.addEventListener("click", (e) => {
+    const k = (e.target as HTMLElement).dataset?.vcShare;
+    if (!k) return;
+    (e.target as HTMLElement).blur();
+    if (k === "start")
+      void v.share.start().then(
+        () => render(),
+        () => render(),
+      );
+    else v.share.stop();
+    render();
+  });
   box.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     const k = el.dataset.vc;
@@ -130,19 +162,22 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   hintEl.className = "vc-hint";
   document.body.append(hintEl);
   let hinted = false;
+  let hintT = 0;
   let shown = false,
     liveNow = false,
     covNow = false,
     kindNow: MicChip | "" = "";
   return {
-    hint(text) {
-      if (hinted) return;
+    hint(text, again = false) {
+      if (hinted && !again) return;
       hinted = true;
+      clearTimeout(hintT);
       hintEl.textContent = text;
       hintEl.classList.add("show");
-      setTimeout(() => hintEl.classList.remove("show"), 6000);
+      hintT = window.setTimeout(() => hintEl.classList.remove("show"), 6000);
     },
     refresh: () => {
+      badge.classList.toggle("show", v.share.sharing);
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
     },

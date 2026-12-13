@@ -22,6 +22,7 @@ import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./index";
 import { voiceApi } from "../voice/flag";
+import type { ChoiceWheel } from "../ui/choiceWheel";
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -496,7 +497,7 @@ export class Standup {
   private names = new Map<number, string>();
   private r = Math.random;
 
-  constructor(private o: { net: StandupNet; getState: () => SimState; toast: (text: string, kind?: ToastKind) => void }) {
+  constructor(private o: { net: StandupNet; getState: () => SimState; toast: (text: string, kind?: ToastKind) => void; choice: ChoiceWheel }) {
     const net = o.net;
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
@@ -535,9 +536,34 @@ export class Standup {
     if (now - this.pressT < 1500) return true;
     this.pressT = now;
     const c = this.cur;
-    if (!c || c.done) this.send("open", [this.self(), 1 + Math.floor(this.r() * 9_000_000), 0]);
-    else this.send("done", [c.host, c.run, Math.round(now - c.t0)]);
+    if (c && !c.done) {
+      this.send("done", [c.host, c.run, Math.round(now - c.t0)]);
+      return true;
+    }
+    const sh = voiceApi.screen;
+    if (!sh?.canStart || sh.from !== 0) {
+      this.open();
+      return true;
+    }
+    // screen sharing is an option when starting the meeting
+    this.o.choice.open({
+      title: "Start the meeting",
+      line: "Show a screen on the wall? Only people in this room see it; nothing is recorded.",
+      choices: [
+        { id: "mt:plain", label: "Start the meeting" },
+        { id: "mt:share", label: "Start and share my screen" },
+      ],
+      onPick: (e) => {
+        this.o.choice.close();
+        if (!this.cur || this.cur.done) this.open();
+        if (e.id === "mt:share") void sh.start();
+      },
+    });
     return true;
+  }
+
+  private open(): void {
+    this.send("open", [this.self(), 1 + Math.floor(this.r() * 9_000_000), 0]);
   }
 
   private send(op: string, data: (number | string)[]): void {
@@ -627,6 +653,25 @@ export class Standup {
     const g = cv.getContext("2d")!;
     const Wd = cv.width,
       Hd = cv.height;
+    const shared = voiceApi.screen?.frame();
+    if (shared) {
+      // someone is presenting: their picture takes the wall, fitted, with a thin caption (voice/screen.ts)
+      g.fillStyle = "#05080d";
+      g.fillRect(0, 0, Wd, Hd);
+      const k = Math.min(Wd / (shared.videoWidth || Wd), (Hd - 28) / (shared.videoHeight || Hd));
+      const w = (shared.videoWidth || Wd) * k,
+        h = (shared.videoHeight || Hd) * k;
+      g.drawImage(shared, (Wd - w) / 2, 28 + (Hd - 28 - h) / 2, w, h);
+      g.fillStyle = "#16304f";
+      g.fillRect(0, 0, Wd, 28);
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+      g.fillStyle = "#ffe7a8";
+      g.font = "bold 18px 'Trebuchet MS', sans-serif";
+      g.fillText(`${voiceApi.screen!.who()} is presenting`, 12, 15);
+      screenDirty = true;
+      return;
+    }
     const c = this.cur;
     const running = !!c && !c.done;
     const el = c ? c.done || now - c.t0 : 0;

@@ -19,7 +19,6 @@ import type { HelpScreen, TitleScreen } from "../ui/screens";
 import type { Net } from "../net";
 import type { WorldClock } from "../net/worldClock";
 import type { InteriorSystem } from "../interiors";
-import type { CrimeGlue } from "../player/crime";
 import type { ActionKeys } from "../player/actions";
 import type { PromptFade } from "../player/promptFade";
 import type { Wheels } from "../player/wheels";
@@ -87,7 +86,6 @@ export interface Game {
   worldClock: WorldClock;
   profiles: Profiles;
   interiors: InteriorSystem;
-  crime: CrimeGlue;
   events: EventSystem;
   quests: QuestSystem;
   keys: ActionKeys;

@@ -14,7 +14,7 @@ export const menuOpen = (g: Game): boolean => g.choice.isOpen || g.map.isOpen ||
 
 const pickEntry = (g: Game, e: MenuEntry): void => {
   if (pickCounterExtra(e)) return;
-  if (g.crime.onPick(e)) return;
+  if (g.host.get("crime").onPick(e)) return;
   if (e.kind === "item") g.commands.push({ type: "buy", item: e.id as ItemId });
   else g.commands.push({ type: "act", action: e.id as ActionId });
   g.interiors.onPick(e);
@@ -46,7 +46,7 @@ export const openCounter = (
   });
 };
 
-export const counterRows = (g: Game, sub: string, rows: MenuEntry[]): MenuEntry[] => withCounterExtras(sub, g.crime.extendMenu(sub, rows));
+export const counterRows = (g: Game, sub: string, rows: MenuEntry[]): MenuEntry[] => withCounterExtras(sub, g.host.get("crime").extendMenu(sub, rows));
 
 export const openBooth = (g: Game, liftName: string): void => {
   const at = { x: g.run.state.player.x, z: g.run.state.player.z };

@@ -193,6 +193,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 
   ok(huts.length >= 4, `rental huts placed (${huts.length})`);
+  ok(huts.some((h) => h.name.endsWith("Summit")), "a rental hut stands at the summit where the helicopter lands");
   const own = new KeepClear();
   own.doors(town.doors, f.venues);
   for (const h of huts) own.counter(h.x, h.z, h.yaw, 1.5, 2.2);

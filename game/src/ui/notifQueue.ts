@@ -4,6 +4,13 @@
  * cooldown. No DOM and no clock of its own, so a unit test can drive it.
  */
 
+/** An encounter: shown as a headline alert instead of a plain line. x/z (metres) give the direction and distance. */
+export interface NotifAlert {
+  title: string;
+  x?: number;
+  z?: number;
+}
+
 export interface NotifItem {
   id: number;
   app: string;
@@ -15,6 +22,7 @@ export interface NotifItem {
   icon?: string;
   prio: number;
   drops?: string;
+  alert?: NotifAlert;
   /** first / last arrival (ms) */
   t0: number;
   t: number;
@@ -29,6 +37,7 @@ export interface NotifArrival {
   icon?: string;
   prio?: number;
   drops?: string;
+  alert?: NotifAlert;
 }
 
 export function enqueue(queue: Map<string, NotifItem>, n: NotifArrival, now: number, id: number): NotifItem {
@@ -39,6 +48,7 @@ export function enqueue(queue: Map<string, NotifItem>, n: NotifArrival, now: num
     q.item = n.item ?? q.item;
     q.text = q.many ? q.many(q.n) : n.text;
     q.prio = Math.max(q.prio, n.prio ?? 0);
+    q.alert = n.alert ?? q.alert;
     return q;
   }
   const it: NotifItem = {
@@ -52,6 +62,7 @@ export function enqueue(queue: Map<string, NotifItem>, n: NotifArrival, now: num
     icon: n.icon,
     prio: n.prio ?? 0,
     drops: n.drops,
+    alert: n.alert,
     t0: now,
     t: now,
   };

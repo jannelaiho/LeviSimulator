@@ -83,7 +83,12 @@ export class UfoGlue {
     }
     if (!this.forced && playing && this.notified !== s.start) {
       this.notified = s.start;
-      notify({ app: "maps", key: "ufo.sighting", text: "Strange lights over the fell tonight. Check the map." });
+      notify({
+        app: "maps",
+        key: "ufo.sighting",
+        text: "Strange lights over the fell tonight. Check the map.",
+        alert: { title: "Strange lights in the sky", x: VILLAGE_SQUARE[0] + s.dx, z: VILLAGE_SQUARE[1] + s.dz },
+      });
     }
     const hx = this.forced ? this.forced.x : VILLAGE_SQUARE[0] + s.dx;
     const hz = this.forced ? this.forced.z : VILLAGE_SQUARE[1] + s.dz;

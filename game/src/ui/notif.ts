@@ -23,7 +23,8 @@ import type { SimState } from "../sim/types";
 import { audio } from "../audio";
 import { addSettingSelect } from "./audioSettings";
 import { iconHtml } from "../player/phoneIcons";
-import { enqueue, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
+import { enqueue, type NotifAlert, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
+import { compassWord } from "./alertDirection";
 
 export type NotifApp = "feed" | "scores" | "calls" | (string & {});
 export interface NotifIn {
@@ -35,6 +36,8 @@ export interface NotifIn {
   icon?: string;
   prio?: number;
   drops?: string;
+  /** an encounter: shown as a headline alert (what, where, which way), longer and with its own chime */
+  alert?: NotifAlert;
 }
 type Item = NotifItem;
 export type NotifMode = "on" | "badges" | "off";
@@ -42,6 +45,7 @@ export type NotifMode = "on" | "badges" | "off";
 export const BATCH_MS = 20_000;
 export const BANNER_GAP_MS = 15_000;
 export const BANNER_MS = 4_000;
+export const ALERT_MS = 7_000;
 export const MAX_WAIT_MS = 120_000;
 export const GATHER_MS = 1_500;
 export const LIST_MAX = 10;
@@ -75,6 +79,13 @@ const CSS = `
 .nt-ban kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
 html.touch .nt-ban{position:fixed;top:8px;left:50%;margin:0;transform:translate(-50%,-12px);z-index:71}
 html.touch .nt-ban.show{transform:translate(-50%,0)}
+.nt-ban.nt-alert{position:fixed;top:14px;left:50%;margin:0;width:min(420px,calc(100vw - 24px));max-width:none;min-height:0;padding:10px 14px 10px 12px;gap:12px;border-left-width:5px;
+  transform:translate(-50%,-14px);z-index:71}
+.nt-ban.nt-alert.show{transform:translate(-50%,0)}
+.nt-alert .ic{width:34px;height:34px}
+.nt-alert .tx b{font:700 17px/1.15 var(--f-display);white-space:normal}
+.nt-alert .tx span.ln{font:500 13.5px/1.3 var(--f-body);margin-top:3px;opacity:.92}
+.nt-alert .tx small{margin-top:5px}
 .nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:600 12px/1 var(--f-display);align-items:center;gap:5px;pointer-events:none}
 .nt-chip b{display:inline-block;min-width:14px;padding:2px 3px 1px;background:#e8452c;color:#fff;text-align:center}
 .nt-chip kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
@@ -165,7 +176,20 @@ export class Notifier {
       last.item = n.item ?? last.item;
       last.text = n.many!(last.n);
     } else {
-      this.items.push({ id: ++this.seq, app: n.app, key: n.key, text: n.text, many: n.many, n: 1, item: n.item, icon: n.icon, prio: 0, t0: now, t: now });
+      this.items.push({
+        id: ++this.seq,
+        app: n.app,
+        key: n.key,
+        text: n.text,
+        many: n.many,
+        n: 1,
+        item: n.item,
+        icon: n.icon,
+        prio: 0,
+        alert: n.alert,
+        t0: now,
+        t: now,
+      });
       if (this.items.length > LIST_MAX) this.items.splice(0, this.items.length - LIST_MAX);
     }
     if (this.mode === "on") enqueue(this.queue, n, now, ++this.seq);
@@ -246,21 +270,40 @@ export class Notifier {
     takeBanner(this.queue, pick);
     this.lastBanner = now;
     this.lastKey.set(pick.key, now);
-    this.show(pick, now);
+    this.show(pick, now, s);
   }
 
-  private show(it: Item, now: number): void {
+  private show(it: Item, now: number, s?: SimState): void {
     const touch = document.documentElement.classList.contains("touch");
-    this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? (it.app === "maps" ? "Tap to see the search area on the map" : "Tap to open") : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "see the search area on the map" : "see it"}`}</small></span>`;
-    this.ban.querySelector("b")!.textContent = it.text;
+    const alert = it.alert;
+    this.ban.classList.toggle("nt-alert", !!alert);
+    const hint = touch
+      ? it.app === "maps"
+        ? "Tap to see the search area on the map"
+        : "Tap to open"
+      : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? "see the search area on the map" : "see it"}`;
+    const icon = iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic");
+    if (alert) {
+      this.ban.innerHTML = `${icon}<span class="tx"><b></b><span class="ln"></span><small>${hint}</small></span>`;
+      this.ban.querySelector("b")!.textContent = alert.title;
+      const way = s && alert.x !== undefined && alert.z !== undefined ? compassWord(alert.x - s.player.x, alert.z - s.player.z) : "";
+      this.ban.querySelector(".ln")!.textContent = way ? `${it.text} · ${way}` : it.text;
+    } else {
+      this.ban.innerHTML = `${icon}<span class="tx"><b></b><small>${hint}</small></span>`;
+      this.ban.querySelector("b")!.textContent = it.text;
+    }
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
-    (touch ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
+    (touch || alert ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
     requestAnimationFrame(() => this.ban.classList.add("show"));
-    this.shown = { it, until: now + BANNER_MS };
-    this.log.push(it.text);
-    audio.play("beep", null, { bus: "ui", gain: 0.22, pitch: 0.55 });
-    audio.play("beep", null, { bus: "ui", gain: 0.18, pitch: 0.55, delay: 0.16 });
+    this.shown = { it, until: now + (alert ? ALERT_MS : BANNER_MS) };
+    this.log.push(alert ? `${alert.title}: ${it.text}` : it.text);
+    if (alert) {
+      for (const [i, pitch] of [0.55, 0.69, 0.92].entries()) audio.play("beep", null, { bus: "ui", gain: 0.26, pitch, delay: i * 0.13 });
+    } else {
+      audio.play("beep", null, { bus: "ui", gain: 0.22, pitch: 0.55 });
+      audio.play("beep", null, { bus: "ui", gain: 0.18, pitch: 0.55, delay: 0.16 });
+    }
   }
 
   private calm(s: SimState): boolean {

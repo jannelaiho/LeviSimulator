@@ -22,6 +22,7 @@ import type { Command, SimState } from "../sim";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import { audio } from "../audio";
+import { notify } from "../ui/notif";
 import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
@@ -178,6 +179,7 @@ export class EventSystem {
   private lastClock = 0;
   private together = new Set<string>();
   private hooted = new Set<string>();
+  private alerted = new Set<string>();
   private night = 1;
   private slalomLine: Path;
   private lastState: SimState | null = null;
@@ -509,6 +511,16 @@ export class EventSystem {
     const p = s.player;
     for (const h of list) {
       const live = now >= h.start && now < h.end;
+      // only when it starts in front of us, not when the clock is jumped into the middle of one
+      if (live && now - h.start < 120 && (h.kind === "blackout" || h.kind === "wallet") && !this.alerted.has(h.id)) {
+        this.alerted.add(h.id);
+        notify({
+          app: "maps",
+          key: `pop.${h.kind}`,
+          text: h.kind === "wallet" ? "Somebody dropped it on the village main road" : "Street lamps and windows are going dark",
+          alert: { title: h.kind === "wallet" ? "Lost wallet on the street" : "Power cut in Sirkka", ...(h.kind === "wallet" ? { x: h.x, z: h.z } : {}) },
+        });
+      }
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;

@@ -553,6 +553,7 @@ export default defineFeature("yeti", {
           app: "maps",
           key: "yeti.rumour",
           text: at ? `Something mystical is going on near ${at}` : "Something mystical is going on up on the fell",
+          alert: { title: "Something is moving on the fell", x, z },
         });
       },
     });

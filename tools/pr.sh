@@ -202,15 +202,28 @@ e2e_rc=$(mktemp)
 unit_log=$(mktemp)
 unit_rc=$(mktemp)
 trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
-# The unit tests run beside the browser tests: one browser leaves about 40% of the CPU idle, so this saves most of
-# the unit tests' 40 s. Their output is printed after the browser run.
+# On a roomy machine (8+ cores) the unit tests run beside the browser tests: one browser leaves about 40% of the CPU
+# idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
+# CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.
 unit_pid=
 if [ "$game_changed" = true ]; then
-  # two unit workers on a 4-core box: the browser tests beside them time out when they are starved of CPU
   cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
-  unit_jobs=$((cores > 4 ? cores - 2 : 2))
-  { rc=0; UNIT_JOBS=$unit_jobs sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
-  unit_pid=$!
+  if [ "$cores" -ge 8 ]; then
+    { rc=0; UNIT_JOBS=$((cores - 2)) sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &
+    unit_pid=$!
+  else
+    say 'test:pr: unit tests first, alone (fewer than 8 cores)'
+    rc=0
+    sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?
+    if [ "$rc" != 0 ]; then
+      unit_state='FAILED (see the unit test output above)'
+      cat "$unit_log"
+      summary 'test:pr: unit tests FAILED'
+      exit 1
+    fi
+    unit_state=passed
+    grep -E '^(unit:|tools tests)' "$unit_log" || tail -n 3 "$unit_log"
+  fi
 fi
 say "test:pr: E2E ($recorded_selection)$([ -z "$unit_pid" ] || echo ', with the unit tests beside it')"
 {

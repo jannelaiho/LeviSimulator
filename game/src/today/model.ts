@@ -52,7 +52,16 @@ const clock = (m: number): string => {
 export function nextHappening(plan: readonly Happening[], now: number): TodayHappening | null {
   let best: Happening | null = null;
   for (const h of plan) {
-    if (h.end <= now || h.kind === "storm" || h.kind === "aurora" || h.kind === "wallet" || h.kind === "injured" || h.kind === "moose" || h.kind === "tree")
+    if (
+      h.end <= now ||
+      h.kind === "storm" ||
+      h.kind === "aurora" ||
+      h.kind === "wallet" ||
+      h.kind === "injured" ||
+      h.kind === "moose" ||
+      h.kind === "tree" ||
+      h.kind === "impostor"
+    )
       continue;
     const live = h.start <= now;
     if (!live && (h.surprise || h.announce < 0 || h.announce > now)) continue;

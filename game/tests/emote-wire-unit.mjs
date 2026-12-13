@@ -1,4 +1,5 @@
 // Node unit checks for the emote wire: the four-bit field plus the second-page bit (flags bit 30) that carries Six Seven.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -14,7 +15,7 @@ const out = await build({
   logLevel: "silent",
 });
 // emotes.ts pulls in modules that read localStorage / navigator when loaded
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let bad = 0;

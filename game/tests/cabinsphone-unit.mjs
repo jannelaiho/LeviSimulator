@@ -1,6 +1,7 @@
 // Node unit checks for the cabin shop on the phone (src/cabins/phoneModel.ts): one card per cabin with its state,
 // a cabin the world lacks is left out, a held cabin offers no rent, an owned one no buy, a short wallet is flagged,
 // and the arrow points the right way with north up.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,7 +29,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

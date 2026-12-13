@@ -1,6 +1,7 @@
 // Node unit checks for Local Legend (src/legend): the title ladder, steps counting only in order, finales gated
 // behind Regular, credit for quests finished before the arcs existed, bad saves repaired, staff prices, and the arc
 // data pointing at real quests.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const L = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

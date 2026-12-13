@@ -1,45 +1,10 @@
 // Node unit checks for shoving a seated player (src/npc/index.ts NpcSystem.pushPlayer, used by main.ts): a
+import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
-const ctx2d = () =>
-  new Proxy(
-    {},
-    {
-      get(t, k) {
-        if (k in t) return t[k];
-        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
-        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
-        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
-        return () => {};
-      },
-      set(t, k, v) {
-        t[k] = v;
-        return true;
-      },
-    },
-  );
-const noop = () => {};
-globalThis.document = {
-  createElement: (n) =>
-    n === "canvas"
-      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
-      : { style: {}, appendChild: noop, addEventListener: noop },
-  querySelector: () => null,
-  body: { appendChild: noop },
-  addEventListener: noop,
-};
-globalThis.window = globalThis;
-globalThis.addEventListener = noop;
-globalThis.removeEventListener = noop;
-globalThis.requestAnimationFrame = () => 0;
-Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.screen = { width: 1920, height: 1080 };
-globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.matchMedia = () => ({ matches: false });
-globalThis.Image = class {};
+installBrowserStubs();
 
 const out = await build({
   stdin: {

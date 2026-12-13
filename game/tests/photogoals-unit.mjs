@@ -1,5 +1,6 @@
 // Node unit checks for photo goals: which moments a snap caught (momentsOf) and how a counted post feeds the
 // Frostagram achievements (aurora, blizzard, bluebird, a friend in frame, the distinct-moments album).
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -14,7 +15,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { momentsOf, MATE_RANGE, BEAR_RANGE, ACHIEVEMENTS } = M;
 

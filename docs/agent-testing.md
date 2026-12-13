@@ -21,7 +21,9 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 
 - **A new feature adds no E2E test** unless it adds or changes one of these flows, or the owner names a new flow as
   critical. Test its logic with a unit test (`game/tests/*-unit.mjs`), and extend an existing E2E test rather than
-  adding a script when a critical flow changes.
+  adding a script when a critical flow changes. A unit test that imports feature files takes its browser stand-ins
+  from `game/tests/helpers/browser.mjs` and, to place the real world, `game/tests/helpers/world.mjs`; do not paste
+  them into the test.
 - **A test that covers no critical flow is deleted**, not fixed, when it fails or flakes. Do not add it back.
 - Unit tests stay unless they are slow or flaky.
 

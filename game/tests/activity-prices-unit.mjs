@@ -1,5 +1,6 @@
 // Node unit checks for what it costs a new player to take part: a day on the slopes (rental + lift pass), one tour
 // and a cabin rent each stay within what a first hour of play earns, and the long-term money sinks stay well above them.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +27,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

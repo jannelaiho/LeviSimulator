@@ -33,7 +33,7 @@ for (const x of ["date=2027-02-20T12:00", "&date=2027-02-20T12:00", "?date=2027-
 console.log("Q", debugQuery(""), "|", neutralQuery(""));`,
 );
 ok(
-  has(q, /^Q &date=2027-02-20T12:00 \| &wx=calm$/) && !has(q, /date.*season=off/) && has(q, /^Q  \| &season=off&wx=calm$/),
+  has(q, /^Q &date=2027-02-20T12:00 \| &wx=calm$/) && !has(q, /date.*season=off/) && has(q, /^Q {2}\| &season=off&wx=calm$/),
   "a date= in a boot query, with or without its leading & or ?, keeps the season on",
 );
 

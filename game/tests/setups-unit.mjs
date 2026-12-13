@@ -1,4 +1,5 @@
 // The __levi.setup debug handles (src/debug/setups.feature.ts) with a stub context: what they push and refuse.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -10,7 +11,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 globalThis.document ??= {
   createElement: () => ({
     getContext: () => ({ createLinearGradient: () => ({ addColorStop() {} }), fillRect() {} }),

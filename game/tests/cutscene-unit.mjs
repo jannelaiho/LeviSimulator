@@ -1,6 +1,7 @@
 // Node unit checks for the cutscene player's data and maths (src/cutscene): every scene passes the script checks,
 // ids are unique and belong to a giver with an arc, the timeline picks the right shot, the scene frame puts "right"
 // and "front" where a script expects, and the Locals list offers a replay only for scenes the character has seen.
+import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +32,7 @@ await build({
   write: true,
   logLevel: "silent",
 });
-globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+installStorageStub();
 const C = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 

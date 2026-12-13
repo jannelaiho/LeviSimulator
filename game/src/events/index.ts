@@ -615,7 +615,16 @@ export class EventSystem {
       this.targets.push({ key: `hot:${Math.round(hs.x)}:${Math.round(hs.z)}`, x: hs.x, y: gy, z: hs.z, label: `👥 ${hs.n} players here`, kind: "hotspot" });
     }
 
-    this.fireworks.update(paused ? 0 : dt, fireworksOn, this.P.square[0], w.heightAt(this.P.square[0], this.P.square[1]), this.P.square[1], cam, vh);
+    this.fireworks.update(
+      paused ? 0 : dt,
+      fireworksOn,
+      this.P.square[0],
+      w.heightAt(this.P.square[0], this.P.square[1]),
+      this.P.square[1],
+      cam,
+      vh,
+      ((s.time % 1440) + 1440) % 1440,
+    );
     this.aurora.update(dt, indoors ? 0 : auroraOn * (0.4 + 0.6 * this.night), cam);
     this.storm.update(dt, indoors ? 0 : stormOn, cam, this.night);
 

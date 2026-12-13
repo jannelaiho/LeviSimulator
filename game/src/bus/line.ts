@@ -663,7 +663,7 @@ export class BusLine {
       if (!q) continue;
       const jw = joinFromWire(q.vcol);
       if (!jw || (jw.kind !== JK.bus && jw.kind !== JK.coach) || Math.hypot(q.x - x, q.z - z) > 9) continue;
-      out.add(Math.floor(Math.random() * SEATS)); // close enough: we just avoid sitting in a lap
+      out.add(r.id % SEATS); // the seat their id picks, which is the one they sat in on their own screen
     }
     return out;
   }
@@ -679,7 +679,7 @@ export class BusLine {
       seat = this.seatOf(this.o.net?.selfId ?? 0, this.coaches[ci]);
     } else {
       const taken = this.takenSeats(c.x, c.z);
-      seat = Math.floor(Math.random() * SEATS);
+      seat = (this.o.net?.selfId ?? 0) % SEATS;
       for (let k = 0; k < SEATS && taken.has(seat); k++) seat = (seat + 1) % SEATS;
     }
     this.ride = { ci, seat, want: false, slept: false, lastDoor: ci >= 0 ? this.coaches[ci].door : -1, bx: c.x, bz: c.z, t: 0 };

@@ -1,11 +1,15 @@
 // Node unit checks for the avanto dare (src/avanto): the rivals' limits are fixed per RNG state and in range, the
 // last rival is the one to beat, the prompt counts who is still in, breathing on the cue keeps the cold back, and the "avantoWin" act pays out once inside.
+// Taking the dare together (src/avanto/together.ts): joining a friend's dare, who counts as in, who wins, and the room's
+// check of the messages (validAvanto in src/net/protocol.ts).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
     contents: [
       `export * from "./src/avanto/dare.ts";`,
+      `export * from "./src/avanto/together.ts";`,
+      `export { AVANTO_DONE_MAX, validAvanto, validQuest } from "./src/net/protocol.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
     ].join("\n"),
@@ -91,6 +95,55 @@ ok(st.stats.money === 10, "the win pays nothing outside the sauna");
 st.player.mode = "inside";
 M.applyCommand(st, { type: "act", action: "avantoWin" }, null);
 ok(st.stats.money === 30, "the win pays €20");
+
+// taking the dare together
+ok(M.stillIn(2, 0) === "2 Finns still in" && M.stillIn(1, 0) === "One Finn still in", "the prompt counts the Finns");
+ok(M.stillIn(0, 1) === "One friend still in" && M.stillIn(2, 3) === "2 Finns and 3 friends still in", "the prompt counts friends with the Finns");
+ok(M.stillIn(0, 0) === "You are the last one in", "nobody else in: you are the last one");
+ok(/1 friend|one friend/i.test(M.darePrompt(M.startDare(3, 0, 0), 0, false, 1)), "the dare's prompt line carries the friends");
+const seed = M.wireSeed(4294967295);
+ok(seed >= 0 && seed < M.SEED_MOD && Number.isInteger(seed) && M.validQuest("open", "avanto", [1, 2, seed]).data[2] === seed, "a seed travels exactly");
+const host = M.startDare(seed, 0, 0);
+const late = M.startDare(seed, 0, 0, 6);
+ok(JSON.stringify(host.limits) === JSON.stringify(late.limits), "joining a friend's dare meets the same sauna-goers");
+ok(late.t === 6 && late.cold > 0 && late.beat > 6, "a late joiner runs on the friend's clock, already a little cold");
+for (let i = 0; i < 6 / DT; i++) M.stepDare(host, DT);
+ok(Math.abs(late.cold - host.cold) < 0.03, `going in late is no head start (${late.cold.toFixed(3)} vs ${host.cold.toFixed(3)})`);
+
+const P = M.newParty(7, 3, seed, "v44", 100);
+ok(
+  M.joinable(P, "v44", 105) && !M.joinable(P, "v44", 100 + M.JOIN_S + 0.1) && !M.joinable(P, "v12", 105) && !M.joinable(P, undefined, 105),
+  "a friend's dare is joinable only in the same room, for a few seconds",
+);
+ok(M.matches(P, [7, 3, 0]) && !M.matches(P, [7, 4]) && !M.matches(P, [8, 3]) && !M.matches(null, [7, 3]), "messages match their dare by host and run");
+P.friends.set(7, -1);
+M.hear(P, 1, 9, "join", [7, 3]);
+M.hear(P, 1, 1, "join", [7, 3]);
+ok(M.friendsIn(P) === 2 && !P.friends.has(1), "the host and a joiner count as in, never yourself");
+ok(M.outlasted(P, 40) === null, "out with friends still in: the result waits");
+M.hear(P, 1, 9, "done", [7, 3, 255]);
+ok(M.friendsIn(P) === 1 && P.friends.get(9) === 25.5, "a climb-out takes the friend out at their time");
+M.hear(P, 1, 9, "join", [7, 3]);
+ok(P.friends.get(9) === 25.5, "a repeated join does not put an out friend back in");
+M.gone(P, 7, 50);
+ok(M.friendsIn(P) === 0 && M.outlasted(P, 40) === false && M.outlasted(P, 50.1) === true, "a friend who left counts as out then; the last one in wins");
+ok(M.outlasted(P, 25.5) === false, "a tie is no win");
+ok(M.outlasted(null, 1) === true && M.outlasted(M.newParty(1, 1, 1, "v44", 0), 1) === true, "alone, only the sauna-goers count");
+ok(M.tenths(25.54) === 255 && M.tenths(-1) === 0 && M.tenths(1e6) === M.AVANTO_DONE_MAX, "a stay travels in whole tenths, held in range");
+
+const V = M.validAvanto;
+const at = (interior) => [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, interior];
+const sauna = at("v44");
+ok(V("open", [5, 1, seed], 5, sauna) && !V("open", [5, 1, seed], 6, sauna), "only the host opens a dare");
+ok(V("join", [5, 1], 6, sauna) && !V("join", [5, 1], 5, sauna) && !V("join", [5, 1, 0], 6, sauna), "others join, with no extra values");
+ok(V("done", [5, 1, 600], 5, sauna) && V("done", [5, 1, 0], 6, sauna), "anyone in the dare climbs out");
+ok(
+  !V("done", [5, 1, M.AVANTO_DONE_MAX + 1], 6, sauna) && !V("done", [5, 1, 1.5], 6, sauna) && !V("done", [5, 1], 6, sauna),
+  "a stay out of range, not whole or missing is refused",
+);
+ok(!V("open", [5, 1, seed], 5, at("")) && !V("join", [5, 1], 6, null), "outdoors or no known state is refused");
+ok(!V("open", [0, 1, seed], 0, sauna) && !V("join", [5, -1], 6, sauna) && !V("open", [5, 1, -1], 5, sauna), "a bad host, run or seed is refused");
+ok(!V("mark", [5, 1, 0], 5, sauna) && !V("leave", [5, 1], 5, sauna) && !V("prog", [5, 1], 5, sauna), "ops the dare does not use are refused");
 
 console.log(bad ? `${bad} avanto checks failed` : "avanto checks passed");
 process.exit(bad ? 1 : 0);

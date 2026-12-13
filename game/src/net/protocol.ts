@@ -790,6 +790,30 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
 }
 
 /**
+ * Players in the same sauna taking the avanto dare together (src/avanto/together.ts has the messages): questId
+ * "avanto". The room checks the shape, that only the host opens, and that the sender is indoors (the receivers
+ * compare interiors).
+ */
+export const AVANTO_QID = "avanto";
+/** a climb-out reports at most this many tenths of a second (the cold forces everyone out well before) */
+export const AVANTO_DONE_MAX = 1500;
+export function validAvanto(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!s || !s[11] || !n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
+  const host = data[0] === sender;
+  switch (op) {
+    case "open":
+      return host && data.length === 3 && n(2, 0, 1e7);
+    case "join":
+      return !host && data.length === 2;
+    case "done":
+      return data.length === 3 && n(2, 0, AVANTO_DONE_MAX);
+  }
+  return false;
+}
+
+/**
  * Village NPCs shared between players (src/npcshare). Each client runs its own crowd; the player an NPC is
  * involved with (a fight, an arrest, a moose near them) owns it and sends its pose, and other players draw a copy.
  * Client -> server ["l", entry, …], at most NPC_ENTRIES entries (NPC_ENTRIES_MAX with FX_CROWD), NPC_RATE messages a second; with no entries it

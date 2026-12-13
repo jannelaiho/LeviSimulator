@@ -52,14 +52,18 @@ export interface Dare {
   z: number;
 }
 
-/** Rival limits: 10 to 60 s, so a calm breather (about 70 s) can beat them all and a panicking one (20 s) cannot. */
-export function startDare(seed: number, x: number, z: number): Dare {
+/**
+ * Rival limits: 10 to 60 s, so a calm breather (about 70 s) can beat them all and a panicking one (20 s) cannot.
+ * A player joining a friend's dare `t0` seconds late runs on the friend's clock, already as cold as if they had sat
+ * calmly in the water since the start, so going in late is no head start.
+ */
+export function startDare(seed: number, x: number, z: number, t0 = 0): Dare {
   return {
-    t: 0,
-    cold: 0,
+    t: t0,
+    cold: clamp01(t0 * coldRate(CALM_START)),
     calm: CALM_START,
-    beat: FIRST_BEAT,
-    prev: 0,
+    beat: t0 + FIRST_BEAT,
+    prev: t0,
     tapped: false,
     misses: 0,
     limits: RIVALS.map((_, i) => RIVAL_MIN + hash01(seed, i + 1, 77) * RIVAL_SPAN),
@@ -149,12 +153,20 @@ export const CUE_STEPS = 6;
  * The prompt line while the dare runs; `step` is the cue (0..CUE_STEPS, CUE_STEPS = breathe out now). On touch the
  * pad's own Breathe and Climb out buttons carry the keys, so the line leaves them out.
  */
-export function darePrompt(d: Dare, step: number, touch = false): string {
-  const n = rivalsIn(d);
-  const who = n === 0 ? "You are the last one in" : n === 1 ? "One Finn still in" : `${n} Finns still in`;
+export function darePrompt(d: Dare, step: number, touch = false, friends = 0): string {
+  const who = stillIn(rivalsIn(d), friends);
   const dots = `<span style="font-family:monospace">${"●".repeat(step)}${"○".repeat(CUE_STEPS - step)}</span>`;
   const cue = step >= CUE_STEPS ? (touch ? "<strong>Breathe out!</strong>" : "<b>Space</b> Breathe out") : `Breathe in ${dots}`;
   return `🧊 ${Math.floor(d.t)} s · ${who} · ${cue}${touch ? "" : " · <b>E</b>: Climb out"}`;
+}
+
+/** Who is still in the water besides the player: the sauna-goers and the friends who took the dare with them. */
+export function stillIn(rivals: number, friends: number): string {
+  if (rivals + friends === 0) return "You are the last one in";
+  const finns = rivals === 1 ? "one Finn" : `${rivals} Finns`;
+  const pals = friends === 1 ? "one friend" : `${friends} friends`;
+  const who = friends === 0 ? finns : rivals === 0 ? pals : `${finns} and ${pals}`;
+  return `${who[0].toUpperCase()}${who.slice(1)} still in`;
 }
 
 /** The prompt's cue step right now. */

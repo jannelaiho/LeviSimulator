@@ -22,7 +22,7 @@ const MOVED_M = 8;
 /** seconds without the pilot's helicopter on the wire before the passenger is put down */
 const LOST_S = 0.8;
 /** ms since the pilot's last state after which they are taken to be gone: a flown helicopter sends every second */
-const STALE_MS = 2500;
+const STALE_MS = 4000;
 /** seconds between checks that no one with a lower id sits in this passenger's seat */
 const SEAT_CHECK_S = 0.5;
 /** metres: the chase camera's distance while aboard, as the pilot's */

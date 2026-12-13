@@ -220,8 +220,6 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(Math.abs(o.x - 100.9) < 1e-9 && Math.abs(o.z - 50) < 1e-9, "a quarter turn swings the back seat round with the cabin");
   m.seatAt(0, 0, Math.PI / 2, 0, o);
   check(Math.abs(o.x - 0.55) < 1e-9 && Math.abs(o.z - 0.42) < 1e-9, "a side seat turns the way three.js turns the model");
-  m.seatAt(0, 0, Math.PI / 2, 0, o);
-  check(Math.abs(o.x - 0.55) < 1e-9 && Math.abs(o.z - 0.42) < 1e-9, "a side seat turns the way three.js turns the model");
   const seen = new Set();
   for (let i = 0; i < m.PAX_SEATS; i++) {
     m.seatAt(0, 0, 1.1, i, o);

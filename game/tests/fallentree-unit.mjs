@@ -156,7 +156,7 @@ ok(
   c.tree.job.press(1);
   c.tree.update(1, h, 611);
   c.rec.ok = true;
-  c.tree.update(0.1, h, 611.1);
+  c.tree.update(1.1, h, 612.1);
   ok(c.rec.sent.length === 2 && c.rec.sent[1][1] === 1, "a count the relay refused is sent again");
 }
 

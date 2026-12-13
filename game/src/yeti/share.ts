@@ -114,8 +114,8 @@ export interface ShareHost {
   /** draw the room's event; `fresh` the first time this event is heard of */
   adopt(l: Lair, fresh: boolean): void;
   show(p: Pose): void;
-  /** the room's event is over, or lost to another one */
-  drop(): void;
+  /** the room's event is over (`over`), or lost to another one that replaces it */
+  drop(over: boolean): void;
   /** true: draw a copy of someone else's creature; false: run it here */
   setMirror(on: boolean): void;
   mirroring(): boolean;
@@ -274,7 +274,7 @@ export class YetiShare {
           this.beatAt = 0;
           return;
         }
-        this.host.drop();
+        this.host.drop(false);
       } else if (this.role === "mirror" && from > this.owner) return;
       // its pose cannot be drawn before we know the event; the owner's next "open" comes within seconds
       if (!open) return;
@@ -337,7 +337,7 @@ export class YetiShare {
     this.role = "idle";
     this.ev = 0;
     this.owner = 0;
-    this.host.drop();
+    this.host.drop(true);
   }
 
   private resend(): void {

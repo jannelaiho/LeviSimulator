@@ -462,8 +462,8 @@ export class YetiGlue implements ShareHost {
     return this.mirror;
   }
 
-  drop(): void {
-    this.slipped();
+  drop(over: boolean): void {
+    if (over) this.slipped();
     if (this.active) this.remove();
   }
 

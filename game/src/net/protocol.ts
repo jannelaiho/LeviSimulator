@@ -507,6 +507,7 @@ export const rideSeat = (vcol: number): number => vcol & 3;
 export const MOUNT_TAG = 0x500000;
 export const MOUNT_TAG_MASK = 0xf00000;
 // vcol tag 0x200000 (bits 20..23 = 0010) is taken by src/heli/wire.ts HELI_TAG: a player flying the helicopter (mode "walk").
+// vcol tag 0x300000 (bits 20..23 = 0011) is taken by src/heli/wire.ts PAX_TAG: a passenger in someone's helicopter (mode "walk").
 // vcol tag 0x400000 (bits 20..23 = 0100) is taken by src/tow/wire.ts TOW_TAG: a skier holding a snowmobile's tow rope.
 // vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
 // a lit torch, a sparkler, lying in the snow (mode "walk" / "ski", only when no other code is set). Never bit 23: no

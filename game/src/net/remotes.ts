@@ -136,6 +136,14 @@ export const remoteMount: {
       ) => number | null)
     | null;
 } = { pose: null };
+/**
+ * A remote who sits in another player's craft (src/heli/ride.feature.ts): `rides` says a state is one, so it is posed
+ * after everyone else, and `at` then moves it onto its seat (in mode "walk", veh 0, outdoors).
+ */
+export const remoteAboard: {
+  rides: ((vcol: number) => boolean) | null;
+  at: ((s: { x: number; y: number; z: number; yaw: number; vcol: number }) => void) | null;
+} = { rides: null, at: null };
 
 export const INTERP_MS = 120;
 const MAX_EXTRAP_MS = 250;
@@ -1147,7 +1155,10 @@ export class RemotePlayer {
     const s = this.sampleAt(t);
     this.car = null;
     const rideKind = this.seatInHost(s, carOf);
-    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
+    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) {
+      remoteSeat.at?.(this.id, s);
+      remoteAboard.at?.(s);
+    }
     this.cur = s;
     const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
     const outsideScene = !hidden;
@@ -1267,7 +1278,8 @@ export class RemotePlayers {
     this.batch.begin();
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
-      if (r.samples[r.samples.length - 1]?.mode === "ride") riders.push(r);
+      const last = r.samples[r.samples.length - 1];
+      if (last?.mode === "ride" || (last && remoteAboard.rides?.(last.vcol))) riders.push(r);
       else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll);
     }
     for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);

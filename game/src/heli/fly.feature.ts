@@ -18,6 +18,7 @@ import { TOUCH } from "../ui/device";
 import { touchPad } from "../ui/touch";
 import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
+import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
@@ -28,6 +29,10 @@ export interface HeliFly {
   readonly flight: Flight | null;
   /** rents it at the pad (charges); false when refused */
   start(s: SimState): boolean;
+  /** other players' helicopters */
+  readonly remotes: RemoteHelis;
+  /** stands the player on open ground near x, z */
+  putDown(s: SimState, x: number, z: number): void;
 }
 
 declare module "../features/context" {
@@ -42,8 +47,6 @@ export const FLY_FARE = 260;
 export const REPAIR_BILL = 400;
 /** the most intoxication the pilot will rent to */
 const SOBER_MAX = 20;
-/** metres: the pilot's seat above the skids (the avatar stands hidden inside the cabin there) */
-export const SEAT_LIFT = 0.6;
 /** metres: the body's radius against buildings and trees */
 const BODY_R = 2.4;
 /** metres the player may be from the pinned seat before something else is taken to have moved them */
@@ -73,7 +76,7 @@ const PAD = [
 type Marked = SimState & { heliFlight?: 1 };
 
 const _probe = new THREE.Vector3();
-const _wire: HeliWire = { pitch: 0, roll: 0, rpm: 0 };
+const _wire: HeliWire = { pitch: 0, roll: 0, rpm: 0, landed: false };
 
 export default defineFeature("heliFly", {
   after: ["heli", "net", "ride"],
@@ -143,7 +146,7 @@ export default defineFeature("heliFly", {
 
     net.mountBits = (
       (prev) => () =>
-        flight && bound?.player.mode === "walk" ? heliToWire(flight.pitch, flight.roll, flight.rpm) : (prev?.() ?? 0)
+        flight && bound?.player.mode === "walk" ? heliToWire(flight.pitch, flight.roll, flight.rpm, flight.landed) : (prev?.() ?? 0)
     )(net.mountBits);
 
     const usePad = (want: boolean): void => {
@@ -367,6 +370,8 @@ export default defineFeature("heliFly", {
         return flight;
       },
       start,
+      remotes: remote,
+      putDown,
     };
     ctx.debug("heliFly", {
       start: () => start(ctx.state()),

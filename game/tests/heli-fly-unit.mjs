@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -110,7 +110,7 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 
 // the wire code: tagged, round-trips, never an XC code, so today's server passes it through unchanged
 {
-  const w = { pitch: 0, roll: 0, rpm: 0 };
+  const w = { pitch: 0, roll: 0, rpm: 0, landed: false };
   const v = m.heliToWire(-0.2, 0.15, 1);
   check((v & m.HELI_TAG_MASK) === m.HELI_TAG && v <= 0xffffff && !(v & (1 << 23)), "the code is a 24-bit HELI_TAG without the XC bit");
   check(m.heliFromWire(v, w) && Math.abs(w.pitch + 0.2) < 0.03 && Math.abs(w.roll - 0.15) < 0.03 && w.rpm === 1, "pitch, roll and rotor speed round-trip");
@@ -152,6 +152,59 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(climbing.whineHz > hover.whineHz && climbing.thump > hover.thump, "climbing strains the turbine up");
   const wild = m.rotorLevels(9, -50, 99, L());
   check(Object.values(wild).every((v) => Number.isFinite(v)) && wild.thump <= 1.5, "out-of-range input stays finite and bounded");
+}
+
+// passengers: the landed bit, the passenger code and the seats
+{
+  const w = { pitch: 0, roll: 0, rpm: 0, landed: true };
+  check(m.heliFromWire(m.heliToWire(0, 0, 1), w) && !w.landed, "a code without the landed bit (any older pilot) is not landed");
+  check(
+    m.heliFromWire(m.heliToWire(-0.35, 0.35, 1, true), w) && w.landed && w.rpm === 1 && w.pitch < 0,
+    "the landed bit rides beside pitch, roll and rotor speed",
+  );
+  const p = { pilot: -1, seat: -1 };
+  const v = m.paxToWire(4095, 2);
+  check((v & m.HELI_TAG_MASK) === m.PAX_TAG && v <= 0xffffff && !(v & (1 << 23)), "the passenger code is a 24-bit PAX_TAG without the XC bit");
+  check(m.paxFromWire(v, p) && p.pilot === 4095 && p.seat === 2, "pilot id and seat round-trip");
+  check(m.paxFromWire(m.paxToWire(7, 0), p) && p.pilot === 7 && p.seat === 0, "seat 0 of a low id round-trips");
+  check(!m.paxFromWire(m.PAX_TAG | 3 | (7 << 8), p), "a seat past the last is refused");
+  const others = [0, m.heliToWire(0.1, 0.1, 1, true), 0x100000, 0x400000, 0x500000, 0x600000, 0x700000, m.joinToWire(3, 40), m.TOW_TAG | (12 << 8), 1 << 23];
+  check(
+    others.every((o) => !m.paxFromWire(o, p)),
+    "other features' codes, the pilot's included, are not a passenger",
+  );
+  check(!m.heliFromWire(v, w), "a passenger is not a pilot");
+  check(
+    !m.mountFromWire(v) &&
+      !m.sledFromWire(v) &&
+      m.towFromWire(v) === -1 &&
+      m.towerOf(v) === -1 &&
+      !m.joinFromWire(v) &&
+      !m.climbFromWire(v) &&
+      !m.xcFromWire(v),
+    "the existing decoders all ignore the passenger code (older clients draw a player)",
+  );
+  const st = m.validState([10, 1200, -30, 0, m.MODES.indexOf("walk"), 0, 0, 0, 0, 0, v, ""]);
+  check(st && st[10] === v, "the server's state check passes the passenger code through unchanged");
+  check(m.freeSeat(0) === 0 && m.freeSeat(0b001) === 1 && m.freeSeat(0b011) === 2 && m.freeSeat(0b101) === 1, "the lowest free seat is taken");
+  check(m.freeSeat(0b111) === -1 && m.SEATS.length === m.PAX_SEATS, "three seats, and none when all are held");
+  // a standing avatar (1.8 m) in each seat stays inside the cabin, an ellipsoid at (0, 1.55, -0.2) of radii 1.15, 1.05, 2.1
+  const inCabin = (x, y, z) => (x / 1.15) ** 2 + ((y - 1.55) / 1.05) ** 2 + ((z + 0.2) / 2.1) ** 2 < 1;
+  check(
+    m.SEATS.every(([x, z]) => inCabin(x, m.SEAT_LIFT + 0.1, z) && inCabin(x, m.SEAT_LIFT + 1.8, z)),
+    "every seat hides a standing passenger inside the cabin",
+  );
+  const o = { x: 0, z: 0 };
+  m.seatAt(100, 50, 0, 2, o);
+  check(Math.abs(o.x - 100) < 1e-9 && Math.abs(o.z - 50.9) < 1e-9, "with no turn a seat sits at its own offset");
+  m.seatAt(100, 50, Math.PI / 2, 2, o);
+  check(Math.abs(o.x - 100.9) < 1e-9 && Math.abs(o.z - 50) < 1e-9, "a quarter turn swings the back seat round with the cabin");
+  const seen = new Set();
+  for (let i = 0; i < m.PAX_SEATS; i++) {
+    m.seatAt(0, 0, 1.1, i, o);
+    seen.add(`${o.x.toFixed(2)},${o.z.toFixed(2)}`);
+  }
+  check(seen.size === m.PAX_SEATS, "no two seats coincide");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

@@ -404,58 +404,38 @@ const HAND_GATE: RemoteHandGate = {
   cup: false,
 };
 
-/** What one remote player's update works out once and the pose steps share; reused so a frame allocates nothing. */
-interface UpdFrame {
-  s: Sample;
-  time: number;
-  dt: number;
-  world: World;
-  mode: Sample["mode"];
-  flags: number;
-  grounded: boolean;
-  y: number;
-  dist: number;
-  far: boolean;
-  drunk: number;
-  butt: boolean;
-  hasSkis: boolean;
-  snap: boolean;
-  seated: boolean;
-  gondola: boolean;
-  rideKind: VehicleKind | null;
-  rate: number;
-  armed: boolean;
-  mounted: number | null;
-  fallen: boolean;
-  fightOn: boolean;
-  equipmentActive: boolean;
+/**
+ * What one remote player's update works out once and the pose steps share. One instance is reused for every player
+ * so a frame allocates nothing; that is safe because `update` runs to the end for one player before the next, and
+ * every field is written before a later step reads it.
+ */
+class UpdFrame {
+  s!: Sample;
+  time = 0;
+  dt = 0;
+  world!: World;
+  mode: Sample["mode"] = "walk";
+  flags = 0;
+  grounded = false;
+  y = 0;
+  dist = 0;
+  far = false;
+  drunk = 0;
+  butt = false;
+  hasSkis = false;
+  snap = false;
+  seated = false;
+  gondola = false;
+  rideKind: VehicleKind | null = null;
+  rate = 14;
+  armed = false;
+  mounted: number | null = null;
+  fallen = false;
+  fightOn = false;
+  equipmentActive = false;
 }
 
-const FRAME: UpdFrame = {
-  s: null as unknown as Sample,
-  time: 0,
-  dt: 0,
-  world: null as unknown as World,
-  mode: "walk",
-  flags: 0,
-  grounded: false,
-  y: 0,
-  dist: 0,
-  far: false,
-  drunk: 0,
-  butt: false,
-  hasSkis: false,
-  snap: false,
-  seated: false,
-  gondola: false,
-  rideKind: null,
-  rate: 14,
-  armed: false,
-  mounted: null,
-  fallen: false,
-  fightOn: false,
-  equipmentActive: false,
-};
+const FRAME = new UpdFrame();
 
 const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === "crashed";
 

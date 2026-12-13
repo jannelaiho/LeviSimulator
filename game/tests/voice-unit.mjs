@@ -7,7 +7,9 @@ import {
   sdpLeaks,
   tuneOpus,
   shrinkVideoSdp,
+  videoSendonly,
   SCREEN_KBPS,
+  VOICE_TTL_S,
   SCREEN_MAX_MS,
   validSignal,
   cleanIceServers,
@@ -491,6 +493,15 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   ok(
     out.includes("a=rtcp-fb:96 nack") && out.includes("a=rtcp-fb:96 nack pli") && !out.some((l) => /goog-remb|ccm fir|96 transport-cc/.test(l)),
     "screen share: only nack and pli feedback stay on video",
+  );
+  ok(
+    voiceReserveBytes("meetroom", true) - voiceReserveBytes("meetroom") === 99_000_000 && voiceReserveBytes("", true) === voiceReserveBytes(""),
+    "screen share: a share-capable meetroom credential reserves 11 streams of 15 kB/s for 10 of its 20 minutes (99 MB more)",
+  );
+  ok(
+    videoSendonly("v=0\r\nm=audio 9 X 111\r\na=sendrecv\r\nm=video 9 X 96\r\na=sendonly\r\n") &&
+      !videoSendonly("v=0\r\nm=audio 9 X 111\r\na=sendonly\r\nm=video 9 X 96\r\na=recvonly\r\n"),
+    "screen share: a remote offer is a rival only when its video section is sendonly",
   );
   ok(SCREEN_KBPS <= 150 && SCREEN_MAX_MS <= 15 * 60_000, "screen share: low rate and a time limit");
 }

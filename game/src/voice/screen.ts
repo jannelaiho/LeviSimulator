@@ -29,6 +29,8 @@ export interface ScreenHost {
   renegotiate(id: number): void;
   /** we stand in the meeting room */
   inMeet(): boolean;
+  /** that player's client can show a shared screen */
+  canView(id: number): boolean;
   /** that player stands in the meeting room */
   inRoomWith(id: number): boolean;
   nick(id: number): string;
@@ -151,14 +153,29 @@ export class ScreenShare {
    * clear it when the share ended (the video went inactive). A restarted share reuses the transceiver, so no new
    * track event comes.
    */
-  afterAnswer(l: ShareLink): void {
+  afterAnswer(l: ShareLink, rival = false): void {
     const dir = l.vtx?.currentDirection;
+    if (this.from === SELF && (rival || (l.vsent && dir === "recvonly"))) {
+      // the other side is presenting too (its offer sent video; on a line that carried a share before, no track
+      // event says so). The lower id keeps the wall, as in onTrack.
+      if (this.h.selfId() > l.id) {
+        this.stop();
+        this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
+        return this.afterAnswer(l);
+      }
+      if (l.vtx && l.vfail + 1 < SHARE_TRIES) {
+        l.vfail++;
+        return this.send(l);
+      }
+    }
     if (this.from === SELF && l.vsent) {
       if (dir === "sendonly" || dir === "sendrecv") return (void (l.vfail = 0), this.capRate(l));
       // an earlier negotiation finishing before ours is not a refusal
       if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so
       l.vsent = false;
+      // recvonly, so a later presenter on this line is not read as a rival
+      if (l.vtx) l.vtx.direction = "recvonly";
       if (++l.vfail === SHARE_TRIES) this.h.toast(`${this.h.nick(l.id)} could not receive your screen.`);
       return;
     }
@@ -225,7 +242,7 @@ export class ScreenShare {
 
   private sync(): void {
     for (const l of this.h.links()) {
-      const want = l.connected && this.h.inRoomWith(l.id) && l.vfail < SHARE_TRIES;
+      const want = l.connected && this.h.canView(l.id) && this.h.inRoomWith(l.id) && l.vfail < SHARE_TRIES;
       if (want && !l.vsent) this.send(l);
       else if (!want && l.vsent) this.unsend(l);
     }

@@ -30,7 +30,9 @@ import {
   pickPeers,
   tuneOpus,
   shrinkVideoSdp,
+  videoSendonly,
   voiceGain,
+  VOICE_CAP_SCREEN,
   VOICE_DROP_M,
   VOICE_MEET_ROOM,
   meetMicLive,
@@ -146,6 +148,8 @@ export class VoiceSystem {
   readonly settings: Settings = loadSettings();
   status: VoiceStatus = "off";
   readonly voiceOn = new Set<number>();
+  /** voice-on players whose client can show a shared screen (older clients are never sent video) */
+  private screenCap = new Set<number>();
   readonly peers = new Map<number, Peer>();
   private mutes = new Set<string>();
   private mutesFor = "";
@@ -179,6 +183,7 @@ export class VoiceSystem {
     links: () => this.peers.values(),
     renegotiate: (id) => void this.offer(id, false, true),
     inMeet: () => this.inMeet,
+    canView: (id) => this.screenCap.has(id),
     inRoomWith: (id) => this.o.net.remotes.map.get(id)?.cur?.interior === VOICE_MEET_ROOM,
     selfId: () => this.o.net.selfId,
     ready: () => this.available(),
@@ -230,6 +235,10 @@ export class VoiceSystem {
       this.frame();
     };
     requestAnimationFrame(loop);
+  }
+
+  private caps(): number {
+    return SCREEN_SHARE_ENABLED ? VOICE_CAP_SCREEN : 0;
   }
 
   available(): boolean {
@@ -616,6 +625,7 @@ export class VoiceSystem {
     if (this.announcedFor !== sess) {
       this.announcedFor = sess;
       this.voiceOn.clear();
+      this.screenCap.clear();
       this.share.reset();
       for (const p of this.peers.values()) p.close();
       this.peers.clear();
@@ -623,16 +633,16 @@ export class VoiceSystem {
       this.talkers.clear();
       this.sentTalker = -1;
       this.sentTalkerT = now;
-      net.client.send(["a", 1, this.isTalker ? 1 : 0]);
+      net.client.send(["a", 1, this.isTalker ? 1 : 0, this.caps()]);
       this.iceAsked = 0;
       if (this.status === "starting" || this.status === "offline") (this.status = "on"), this.ui.refresh();
     }
     const talker = this.isTalker ? 1 : 0;
     if (talker !== this.sentTalker && now - this.sentTalkerT > 2000) {
       this.sentTalkerT = now;
-      net.client.send(["a", 1, talker]);
+      net.client.send(["a", 1, talker, this.caps()]);
     }
-    for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.talkers.delete(id);
+    for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.screenCap.delete(id), this.talkers.delete(id);
     // who to be connected to: voice-on players in range, only where one of us is a talker. Two listeners
     // never connect, so a room where nobody speaks uses no relay at all (and mints no credentials).
     const st = this.o.getState();
@@ -897,10 +907,13 @@ export class VoiceSystem {
         }
         if (m[2] === 1) {
           this.voiceOn.add(id);
+          if (typeof m[4] === "number" && m[4] & VOICE_CAP_SCREEN) this.screenCap.add(id);
+          else this.screenCap.delete(id);
           if (m[3] === 1) this.talkers.add(id);
           else this.talkers.delete(id);
         } else {
           this.voiceOn.delete(id);
+          this.screenCap.delete(id);
           this.talkers.delete(id);
           this.drop(id, false);
         }
@@ -1000,7 +1013,7 @@ export class VoiceSystem {
       const sdp = this.localSdp(p);
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);
-      this.share.afterAnswer(p);
+      this.share.afterAnswer(p, videoSendonly(f.sdp));
       if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
     } catch {
       this.drop(from, true, 15_000);

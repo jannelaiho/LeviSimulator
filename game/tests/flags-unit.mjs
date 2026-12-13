@@ -12,7 +12,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { parseFlagList, readFlags, transformFlags } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { parseFlagList, readFlags, transformFlags, PREVIEW_FLAGS } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
 const source =
   fs.readFileSync(root + "src/flags.ts", "utf8") +
   "\n/** test */\nexport const SPARE_ENABLED: boolean = false;\n/** test */\nexport const LATER_ENABLED: boolean = false;\n/** test */\nexport const KEPT_ENABLED: boolean = true;\n/** test */\nexport const STAYS_ENABLED: boolean = true;\n";
@@ -125,5 +127,13 @@ ok(
 );
 ok([...real.matchAll(/^export const [A-Z][A-Z0-9_]*_ENABLED.*\n(?!$|\n)/gm)].length === 0, "src/flags.ts has a blank line after every flag");
 
+{
+  const names = [...readFlags(fs.readFileSync(root + "src/flags.ts", "utf8")).keys()];
+  const bad2 = PREVIEW_FLAGS.filter((n) => !names.includes(n));
+  if (bad2.length) {
+    console.log(`FAIL PREVIEW_FLAGS names no flag in src/flags.ts: ${bad2.join(", ")}`);
+    process.exitCode = 1;
+  } else console.log("PASS every PREVIEW_FLAGS entry is a real flag");
+}
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

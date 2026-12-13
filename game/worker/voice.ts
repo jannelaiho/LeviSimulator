@@ -33,6 +33,7 @@ import {
   VOICE_MONTH_GB,
   VOICE_PAIR_KEEP_MS,
   voiceReserveBytes,
+  VOICE_CAP_SCREEN,
   VOICE_SERVER_RANGE_CM,
   VOICE_TTL_S,
   type BudgetState,
@@ -61,7 +62,7 @@ export interface VoiceConn extends CallSlot {
 
 export interface VConn {
   /** cl: the phone call, kept in the attachment so a room waking from hibernation still knows it (keepCall) */
-  a: { id: number; s: WireState | null; v?: 1; vt?: 1; nick?: string; cl?: WireCall; fx?: number };
+  a: { id: number; s: WireState | null; v?: 1; vt?: 1; vk?: number; nick?: string; cl?: WireCall; fx?: number };
   voice?: VoiceConn;
 }
 
@@ -171,6 +172,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const on = m[1] === 1;
       if (m[1] !== 0 && m[1] !== 1) return (R.strike(ws, c, 1), true);
       const talk = on && m[2] === 1 ? 1 : 0;
+      const caps = on && typeof m[3] === "number" ? m[3] & VOICE_CAP_SCREEN : 0;
       const was = !!c.a.v,
         wasT = c.a.vt ? 1 : 0;
       if (on && was && wasT !== talk) {
@@ -179,7 +181,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         if (talk) c.a.vt = 1;
         else delete c.a.vt;
         R.save(ws, c);
-        for (const [w2, o] of R.conns) if (o.a.id) R.send(w2, ["A", c.a.id, 1, talk]);
+        for (const [w2, o] of R.conns) if (o.a.id) R.send(w2, ["A", c.a.id, 1, talk, c.a.vk ?? 0]);
         return true;
       }
       if (on && now - v.onT < ON_MIN_MS) return true;
@@ -188,16 +190,17 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         if (!was) {
           c.a.v = 1;
           if (talk) c.a.vt = 1;
+          if (caps) c.a.vk = caps;
           R.save(ws, c);
         }
         for (const [w2, o] of R.conns) {
           if (!o.a.id) continue;
           if (o === c) {
-            R.send(ws, ["A", c.a.id, 1, c.a.vt ? 1 : 0]);
+            R.send(ws, ["A", c.a.id, 1, c.a.vt ? 1 : 0, c.a.vk ?? 0]);
             continue;
           }
-          if (o.a.v) R.send(ws, ["A", o.a.id, 1, o.a.vt ? 1 : 0]);
-          if (!was) R.send(w2, ["A", c.a.id, 1, talk]);
+          if (o.a.v) R.send(ws, ["A", o.a.id, 1, o.a.vt ? 1 : 0, o.a.vk ?? 0]);
+          if (!was) R.send(w2, ["A", c.a.id, 1, talk, c.a.vk ?? 0]);
         }
       } else if (c.a.v) {
         delete c.a.vt;
@@ -216,7 +219,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       if (rb.tok < 1) return (R.send(ws, ["I", 0, "rate"]), true);
       rb.tok -= 1;
       v.credT = now;
-      void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => {
+      void mint(R.env, String(c.a.s?.[11] ?? ""), !!c.a.vk).then((r) => {
         if (!c.a.v) return;
         if (r.ok) {
           v.turnUser = r.user;
@@ -279,6 +282,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
   const was = !!c.a.v;
   if (was) {
     delete c.a.v;
+    delete c.a.vk;
     if (ws) R.save(ws, c);
   }
   if (v) {
@@ -302,7 +306,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
 
 type Mint = { ok: true; ice: unknown[]; user: string } | { ok: false; why: "unavailable" | "resting" };
 
-async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
+async function mint(env: VoiceEnv, interior = "", screen = false): Promise<Mint> {
   if (env.VOICE_DEV_TURN) {
     const [url, username, credential] = env.VOICE_DEV_TURN.split("|");
     const ice = cleanIceServers([{ urls: [url], username, credential }]);
@@ -313,7 +317,7 @@ async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
     const r = await stub.fetch("https://voice/voice-budget", {
       method: "POST",
-      body: JSON.stringify({ bytes: voiceReserveBytes(interior) }),
+      body: JSON.stringify({ bytes: voiceReserveBytes(interior, screen) }),
     });
     const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
     if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };

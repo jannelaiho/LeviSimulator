@@ -23,13 +23,27 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const link = (id, dir) => ({ id, pc: {}, connected: true, vsent: false, vfail: 0, vtx: dir ? { currentDirection: dir, receiver: { track: {} } } : null });
+const link = (id, dir) => ({
+  id,
+  pc: {},
+  connected: true,
+  vsent: false,
+  vfail: 0,
+  vtx: dir
+    ? {
+        currentDirection: dir,
+        receiver: { track: {} },
+        sender: { replaceTrack: () => Promise.resolve(), getParameters: () => ({ encodings: [{}] }), setParameters: () => Promise.resolve() },
+      }
+    : null,
+});
 function make(over = {}) {
   const st = { links: [], inMeet: true, room: new Set([2, 3]), toasts: [], changed: 0, self: 1 };
   const share = new ScreenShare({
     links: () => st.links,
     renegotiate() {},
     inMeet: () => st.inMeet,
+    canView: () => true,
     inRoomWith: (id) => st.room.has(id),
     nick: (id) => `P${id}`,
     selfId: () => st.self,
@@ -92,6 +106,50 @@ function make(over = {}) {
   share.giveUp(link(2));
   share.reset();
   ok(share.from === 0, "reset ends a share");
+}
+
+{
+  // two start together on a link that already carries a video line: no track event, and both answers read "inactive"
+  const calls = [];
+  const { st, share } = make({ renegotiate: (id) => calls.push(id) });
+  share.stream = { getVideoTracks: () => [{}], getTracks: () => [] };
+  const l = link(2, "inactive");
+  st.links = [l];
+  share.from = -1;
+  l.vsent = true;
+  share.afterAnswer(l, true);
+  ok(
+    share.sharing && l.vsent && l.vtx.direction === "sendonly" && calls.length === 1,
+    "rival offer on a reused video line: the lower id (us) offers the picture again",
+  );
+  st.self = 9;
+  const l2 = link(2, "inactive");
+  st.links = [l2];
+  share.from = -1;
+  l2.vsent = true;
+  share.afterAnswer(l2, true);
+  ok(!share.sharing && st.toasts.at(-1) === "P2 started presenting first.", "rival offer on a reused video line: the higher id steps down and says why");
+  const l3 = link(2, "sendonly");
+  const x = make();
+  x.st.links = [l3];
+  x.share.from = -1;
+  l3.vsent = true;
+  x.share.afterAnswer(l3, false);
+  ok(x.share.sharing && x.st.toasts.length === 0 && l3.vfail === 0, "no rival offer: an answer that takes our picture does not end our share");
+}
+{
+  // a room-mate whose client cannot show a screen is never sent video
+  const { st, share } = make({ canView: () => false });
+  const l = link(2);
+  l.pc = {
+    addTransceiver() {
+      throw new Error("must not send");
+    },
+  };
+  st.links = [l];
+  share.from = -1;
+  share.tick(5000);
+  ok(!l.vsent && l.vfail === 0, "a link whose player did not announce screen support is skipped");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

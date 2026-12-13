@@ -11,12 +11,15 @@ import type { QuestSystem } from "../quests";
 import { GIVERS } from "../quests/defs";
 import type { World } from "../types";
 import { subtitles, type Sub } from "../ui/subtitles";
+import { HoldSkip, RELEASE } from "./holdSkip";
 import { type Anchor, type CamKey, duration, ease, type Frame, type Off, place, type Scene, shotAt } from "./script";
 
 /** seconds at the start in which input is swallowed but does not skip, so the E that started it cannot end it */
 const GRACE = 0.4;
 /** ms after the end in which the rest of a skipping click or tap is still swallowed */
 const SWALLOW_MS = 450;
+/** ms a held skip swallows clicks at most while waiting for the key or finger to come up */
+const HELD_SWALLOW_MS = 4000;
 /** seconds the skip hint shows before it fades */
 const HINT_S = 3;
 /** the shot used when a scripted one and its mirror image both look through a wall: over the player's shoulder */
@@ -81,9 +84,20 @@ export class CutscenePlayer {
   /** cast left standing after a scene, taken away once out of sight */
   private lingering = false;
   private readonly swallow = (e: Event): void => this.input(e);
+  private readonly release = (): void => {
+    this.hold.up();
+    if (!this.scene && this.swallowUntil > performance.now() + SWALLOW_MS) this.swallowUntil = performance.now() + SWALLOW_MS;
+  };
+  private readonly hold: HoldSkip;
 
   constructor(private d: PlayerDeps) {
+    // the skip was held to its end: the click or tap that comes when the finger lifts is still swallowed
+    this.hold = new HoldSkip(d.app, () => {
+      this.stop("skip");
+      this.swallowUntil = performance.now() + HELD_SWALLOW_MS;
+    });
     for (const type of TAKEN) window.addEventListener(type, this.swallow, { capture: true, passive: false });
+    for (const type of RELEASE) window.addEventListener(type, this.release, true);
   }
 
   get playing(): Scene | null {
@@ -117,7 +131,7 @@ export class CutscenePlayer {
       this.d.quests.cast.push({ key: c.key, x: _a.x, z: _a.z, outfit: c.outfit, role: c.role, act: "idle", yaw: Math.atan2(_a.x - fx, _a.z - fz) });
     }
     const el = this.letterbox();
-    el.querySelector("small")!.textContent = document.documentElement.classList.contains("touch") ? "Tap to skip" : "Any key to skip";
+    el.querySelector("small")!.textContent = document.documentElement.classList.contains("touch") ? "Hold to skip" : "Hold any key to skip";
     el.classList.add("on", "hint");
     document.documentElement.classList.add("cutscene");
   }
@@ -127,6 +141,7 @@ export class CutscenePlayer {
     const sc = this.scene;
     if (!sc) return;
     this.scene = null;
+    this.hold.up();
     // only a skip has the rest of its click or tap still to come; after an end or an abort the next tap is the player's
     if (how === "skip") this.swallowUntil = performance.now() + SWALLOW_MS;
     if (this.sub) subtitles.drop(this.sub);
@@ -158,6 +173,8 @@ export class CutscenePlayer {
       return;
     }
     this.t += dt;
+    this.hold.frame(dt);
+    if (!this.scene) return;
     if (this.t >= this.len) return this.stop("end");
     if (this.t > HINT_S) this.el?.classList.remove("hint");
     shotAt(sc, this.t, _at);
@@ -239,8 +256,8 @@ export class CutscenePlayer {
     e.preventDefault();
     e.stopPropagation();
     if (!this.scene || this.t < GRACE || (e.type === "keydown" && (e as KeyboardEvent).repeat)) return;
-    // one gesture fires several of these; the first one skips and the rest are swallowed
-    this.stop("skip");
+    // one gesture fires several of these; the first starts the hold and the rest are swallowed
+    this.hold.down();
   }
 
   private letterbox(): HTMLDivElement {
@@ -264,5 +281,7 @@ export class CutscenePlayer {
     this.clearCast();
     this.el?.remove();
     for (const type of TAKEN) window.removeEventListener(type, this.swallow, true);
+    for (const type of RELEASE) window.removeEventListener(type, this.release, true);
+    this.hold.dispose();
   }
 }

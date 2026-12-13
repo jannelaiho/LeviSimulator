@@ -35,12 +35,26 @@ const _a = [0, 0, 0],
   _d = [0, 0, 0];
 
 export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], col: THREE.Color, n: number[]): void {
+  quadCols(B, a, b, c, d, col, col, col, col, n);
+}
+
+/** A quad with a colour per corner (a, b, c, d), wound so its front faces along `n`. */
+export function quadCols(
+  B: MeshBuilder,
+  a: number[],
+  b: number[],
+  c: number[],
+  d: number[],
+  ca: THREE.Color,
+  cb: THREE.Color,
+  cc: THREE.Color,
+  cd: THREE.Color,
+  n: number[],
+): void {
   const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
-  for (let i = 0; i < 4; i++) {
-    B.nor.push(n[0], n[1], n[2]);
-    B.col.push(col.r, col.g, col.b);
-  }
+  B.nor.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+  B.col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b, cd.r, cd.g, cd.b);
   if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0, 0, 0);
   if (B.withExtra) for (let i = 0; i < 16; i++) B.extra.push(0);
   const ux = b[0] - a[0],

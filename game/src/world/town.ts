@@ -6,7 +6,7 @@ import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
-import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
+import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
@@ -33,26 +33,9 @@ const _lo = new THREE.Color(),
 /** (sloped ground) ground floor above the uphill terrain, metres (plinth + floor structure). */
 const FLOOR_RAISE = 0.45;
 
+/** a quad shaded from `lo` along its a-b edge to `hi` along its c-d edge */
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
-  const base = B.count;
-  B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
-  for (const col of [lo, lo, hi, hi]) {
-    B.nor.push(n[0], n[1], n[2]);
-    B.col.push(col.r, col.g, col.b);
-  }
-  if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0, 0, 0);
-  if (B.withExtra) for (let i = 0; i < 16; i++) B.extra.push(0);
-  const ux = b[0] - a[0],
-    uy = b[1] - a[1],
-    uz = b[2] - a[2];
-  const vx = c[0] - a[0],
-    vy = c[1] - a[1],
-    vz = c[2] - a[2];
-  const fx = uy * vz - uz * vy,
-    fy = uz * vx - ux * vz,
-    fz = ux * vy - uy * vx;
-  if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  else B.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  quadCols(B, a, b, c, d, lo, lo, hi, hi, n);
 }
 const GLASS_DARK = new THREE.Color("#2b3c4d");
 

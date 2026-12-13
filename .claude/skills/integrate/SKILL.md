@@ -19,7 +19,9 @@ All commands run in a worktree of the branch, from `game/` where they name `npm`
 
 Merge only when all of these hold:
 
-1. **An independent review is posted** for the head commit, with the verdict **no blocking findings** (the
+1. **An independent review is posted** on the pull request for the head commit with `tools/review-pr.sh post`
+   (the `review` skill; `ship-pr.sh` refuses until a review with the lines `Verdict:` and `Independent agent review:` is
+   there, and a reviewer subagent only writes the file, so you post it), with the verdict **no blocking findings** (the
    `review` skill). A new head caused only by commit metadata or ancestry changing, including a base-only
    rebase with the same patch, keeps the existing review; verify that the patch is unchanged and do not launch
    another reviewer. Any actual patch change needs a delta review. A pull request made only of documents and
@@ -65,7 +67,9 @@ is unchanged, keep its review and local test evidence. A semantic conflict resol
 
 ## 4. Push the rebased branch
 
-Only after a rebase by hand:
+Only after a rebase by hand. Prefer `tools/open-pr.sh --confirm --repo <owner>/<repo>` (no other options), which
+pushes with the lease check and keeps the description; a plain `git push` to a pull request's branch has been seen
+to do nothing in cloud sessions.
 
 ```sh
 git push --force-with-lease origin <branch>

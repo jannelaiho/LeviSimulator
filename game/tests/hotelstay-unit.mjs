@@ -16,9 +16,10 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-check(m.startsFor("helicopter", undefined), "a helicopter arrival starts the errand");
-check(!m.startsFor("bus", undefined) && !m.startsFor("taxi", undefined), "bus and taxi arrivals do not");
-check(!m.startsFor("helicopter", { v: 1, step: "done" }), "it never starts twice");
+check(m.startsFor("helicopter", undefined, true), "a helicopter arrival starts the errand");
+check(!m.startsFor("helicopter", undefined, false), "a veteran save flying in does not get it");
+check(!m.startsFor("bus", undefined, true) && !m.startsFor("taxi", undefined, true), "bus and taxi arrivals do not");
+check(!m.startsFor("helicopter", { v: 1, step: "done" }, true), "it never starts twice");
 const st = m.begin();
 check(st.step === "ski" && m.active(st), "it begins on the walk down");
 check(m.next(st, { inHotel: false, distToHotel: 900, inRoom: false }) === null, "far from the hotel nothing moves");

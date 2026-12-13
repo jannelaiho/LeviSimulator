@@ -29,6 +29,8 @@ export const LINES = {
   ski: (hasSkis: boolean) =>
     hasSkis ? "Ski down to the village: your hotel is at the bottom." : "Get skis, then head down to the village: your hotel is at the bottom.",
   desk: "Reception is straight ahead: check in.",
+  deskOutside: "Check in at your hotel.",
+  roomOutside: "Your room is waiting at your hotel.",
   room: "Take the lift up to your room.",
   checkedIn: "Room 214. The key is a plastic card and the lift is behind you.",
   basket: (eur: number) => `A welcome basket on the bed: wool socks, a candle that smells of pine and an envelope with €${eur}. “For your first night.”`,
@@ -53,5 +55,5 @@ export const canOpenBasket = (st: StayState | undefined, inRoom: boolean): boole
 /** the room is one box beside the lobby: its centre x comes from the lobby lift's destination */
 export const inRoomBox = (x: number, z: number, roomX: number): boolean => Math.abs(x - roomX) < 2.8 && Math.abs(z) < 2.5;
 
-/** whether a helicopter arrival should start the errand: a first visit, no earlier errand and nothing paid yet */
-export const startsFor = (rideId: string, st: StayState | undefined): boolean => rideId === "helicopter" && !st;
+/** whether a helicopter arrival should start the errand: a character with nothing yet (not a veteran save flying in) and no earlier errand */
+export const startsFor = (rideId: string, st: StayState | undefined, isNew: boolean): boolean => rideId === "helicopter" && !st && isNew;

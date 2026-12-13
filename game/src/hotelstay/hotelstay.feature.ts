@@ -7,6 +7,7 @@
  */
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
+import { isNewCharacter } from "../arrival/model";
 import { addCounterExtra } from "../ui/counterExtras";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
@@ -61,6 +62,8 @@ export default defineFeature("hotelstay", {
     };
 
     let announced = false;
+    /** the line for the current step was said since the player came into the hotel */
+    let inSaid = false;
     let promptText = "";
     let promptUntil = 0;
     const say = (text: string) => {
@@ -76,13 +79,13 @@ export default defineFeature("hotelstay", {
       st.step = step;
       announced = true;
       if (step !== "ski") unmark();
-      if (step === "desk") say(LINES.desk);
-      else if (step === "room") say(LINES.room);
+      inSaid = step === "room";
       profiles.save(s);
     }
 
     ctx.maybe("airport")?.onLeave((s, ride) => {
-      if (!startsFor(ride.id, stayOf(s))) return;
+      const probe = { hasSkis: s.stats.hasSkis, hasPass: s.stats.hasLiftPass, mode: s.player.mode, distance: s.record.distanceSkied, drinks: s.record.drinks };
+      if (!startsFor(ride.id, stayOf(s), isNewCharacter(probe))) return;
       (s as SimState & WithStay).stay = begin();
       profiles.save(s);
     });
@@ -97,8 +100,8 @@ export default defineFeature("hotelstay", {
           if (e.id !== CHECKIN_ROW) return false;
           const s = ctx.state();
           if (canCheckIn(stayOf(s))) {
-            ctx.toast(LINES.checkedIn, "info");
             setStep(s, "room");
+            say(LINES.checkedIn);
           }
           return true;
         },
@@ -113,9 +116,10 @@ export default defineFeature("hotelstay", {
         label: (s) => {
           const g = geometry();
           if (!g || !canOpenBasket(stayOf(s), inRoom(s)) || !s.interior) return null;
-          return Math.hypot(s.interior.x - g.bed.x, s.interior.z - g.bed.z) < 2.2 ? "Open the welcome basket" : null;
+          return Math.hypot(s.interior.x - g.bed.x, s.interior.z - g.bed.z) < 1.3 ? "Open the welcome basket" : null;
         },
         run: (s) => {
+          if (!canOpenBasket(stayOf(s), inRoom(s))) return false;
           setStep(s, "done");
           ctx.push({ type: "crime", cmd: { a: "gain", amount: BASKET_EUR, text: LINES.basket(BASKET_EUR), kind: "good" } });
           return true;
@@ -140,16 +144,21 @@ export default defineFeature("hotelstay", {
       since += f.dt;
       if (since < CHECK_S) return;
       since = 0;
+      const here = inHotel(s);
+      if (!here) inSaid = false;
       if (st.step === "ski" && !announced) {
         announced = true;
         mark();
         say(LINES.ski(s.stats.hasSkis));
-      } else if (st.step === "desk" && !announced) {
+      } else if (!announced && !here && st.step !== "ski") {
+        // a save resumed mid-errand, away from the hotel
         announced = true;
-        say(LINES.desk);
-      } else if (st.step === "room" && !announced) {
-        announced = true;
-        say(LINES.room);
+        mark();
+        say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);
+      } else if (here && !inSaid && (st.step === "desk" || st.step === "room")) {
+        // said when the player walks in, so it never covers the door's own prompt
+        inSaid = true;
+        say(st.step === "desk" ? LINES.desk : LINES.room);
       }
       const to = next(st, {
         inHotel: inHotel(s),

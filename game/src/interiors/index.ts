@@ -567,7 +567,8 @@ export class InteriorSystem {
     this.fadeEl.style.opacity = "1";
     audio.play("door", null, { gain: 0.8 });
     const fade = new Promise<void>((r) => window.setTimeout(r, 180));
-    void Promise.all([fade, this.loadBuilder()]).then(
+    const slow = new Promise<never>((_, no) => window.setTimeout(() => no(new Error("timed out")), 4000));
+    void Promise.all([fade, Promise.race([this.loadBuilder(), slow])]).then(
       () => {
         const t0 = performance.now();
         this.ensureBuilt(id);
@@ -1261,7 +1262,7 @@ export class InteriorSystem {
     if (it && this.cur !== it.id && !this.pending && this.entry(it.id)) {
       // Resumed inside a room (a save, a teleport): wait for the builder chunk, the room appears when it is here.
       if (this.buildFn) this.activate(it.id, s, rig);
-      else this.loadBuilder().catch(() => {});
+      else if (!this.buildLoad) this.loadBuilder().catch(() => {});
     }
     if (!it && this.cur) this.deactivate(rig, s);
     if (!it || !this.cur) return false;

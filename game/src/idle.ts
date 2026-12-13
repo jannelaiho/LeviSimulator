@@ -4,7 +4,7 @@
 /** Milliseconds of one slice: well under a frame, so a slice that lands before a draw rarely costs a frame. */
 const SLICE_MS = 3;
 
-/** Returns true when the job is done; a job that returns false is called again in a later slice. */
+/** Returns false when it has more to do: it is called again at once, until the slice is spent, so it must do real work each call. */
 type Job = () => boolean | void;
 
 const jobs: Job[] = [];
@@ -13,15 +13,30 @@ let timer = 0;
 function slice(): void {
   timer = 0;
   const end = performance.now() + SLICE_MS;
+  try {
+    run(end);
+  } finally {
+    // a job that throws is dropped by run(), so the ones behind it still get their slices
+    if (jobs.length) timer = window.setTimeout(slice, 0);
+  }
+}
+
+function run(end: number): void {
   while (jobs.length) {
-    if (jobs[0]() === false) {
+    let again: boolean;
+    try {
+      again = jobs[0]() === false;
+    } catch (e) {
+      jobs.shift();
+      throw e;
+    }
+    if (again) {
       if (performance.now() >= end) break;
       continue;
     }
     jobs.shift();
     if (performance.now() >= end) break;
   }
-  if (jobs.length) timer = window.setTimeout(slice, 0);
 }
 
 export function runIdle(job: Job): void {

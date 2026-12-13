@@ -331,6 +331,16 @@ function overRate(ip: string, now: number): boolean {
   return ++r.n > EV_PER_MIN;
 }
 
+let hmacKey: { k: string; key: CryptoKey } | null = null;
+
+async function uidDigest(uid: string, secret: string): Promise<Uint8Array> {
+  if (hmacKey?.k !== secret) {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    hmacKey = { k: secret, key };
+  }
+  return new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey.key, new TextEncoder().encode(`levi-uid:${uid}`)));
+}
+
 async function flushEv(env: StatsEnv): Promise<void> {
   const f = evPend;
   const errs = [...evErr.values()];
@@ -345,9 +355,12 @@ async function flushEv(env: StatsEnv): Promise<void> {
     void res.body?.cancel().catch(() => {});
   };
   try {
-    if (Object.keys(f).length) await post("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f } } satisfies Report);
-    if (errs.length) await post("/stats-err", { errs });
-    if (uniq.length) await post("/stats-uniq", { u: uniq });
+    const send = (path: string, body: unknown): Promise<void> => post(path, body).catch(() => {});
+    await Promise.all([
+      Object.keys(f).length ? send("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f } } satisfies Report) : null,
+      errs.length ? send("/stats-err", { errs }) : null,
+      uniq.length ? send("/stats-uniq", { u: uniq }) : null,
+    ]);
   } catch {
     /* counters never matter to play */
   }
@@ -370,9 +383,8 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
     }
     const uid = parseUid(body);
     if (uid && evUniq.length < HLL_PEND_MAX) {
-      // hashed here and dropped: only the register slot travels on, never the id or its digest
-      const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`levi-uid:${uid}`)));
-      evUniq.push(hllSlot(d));
+      // keyed with the owner secret so nobody can grind ids offline to fill high registers; the id and digest are dropped here
+      evUniq.push(hllSlot(await uidDigest(uid, env.STATS_KEY)));
     }
     if (!evTimer && (Object.keys(evPend).length || evErr.size || evUniq.length)) {
       evTimer = true;
@@ -398,11 +410,12 @@ export async function statsUniqAdd(storage: DurableObjectStorage, req: Request):
   const now = Date.now();
   const key = U + dayKey(now);
   const day = (await storage.get<number[]>(key)) ?? hllEmpty();
-  const all = (await storage.get<{ r: number[]; since: string }>(U_ALL)) ?? { r: hllEmpty(), since: dayKey(now) };
+  const stored = await storage.get<{ r: number[]; since: string }>(U_ALL);
+  const all = stored ?? { r: hllEmpty(), since: dayKey(now) };
   const g1 = hllAdd(day, slots);
   const g2 = hllAdd(all.r, slots);
   if (g1) await storage.put(key, day);
-  if (g2 || !(await storage.get(U_ALL))) await storage.put(U_ALL, all);
+  if (g2 || !stored) await storage.put(U_ALL, all);
   const old = [...(await storage.list({ prefix: U, end: U + dayKey(now - DAYS_KEEP * 86_400_000), limit: 64 })).keys()];
   if (old.length) await storage.delete(old);
   return new Response(null, { status: 204 });

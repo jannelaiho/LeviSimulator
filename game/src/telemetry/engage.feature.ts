@@ -33,7 +33,13 @@ export default defineFeature("engage", {
       /* private mode: every load counts as a new browser and re-sends its steps, which only over-counts */
     }
     const data: EngageData = cleanData(raw, today);
-    if (!data.uid) data.uid = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    if (!data.uid) {
+      try {
+        data.uid = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      } catch {
+        /* no id: the visit is still counted, just not as a unique player */
+      }
+    }
     const save = (): void => {
       try {
         localStorage.setItem(KEY, JSON.stringify(data));

@@ -91,7 +91,7 @@ secret: a classic token with the `project` scope, and while the repository is pr
    for the new head; otherwise run the full `npm run test:pr`. A rebase-only change keeps the existing result.
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use (`REPO` is the upstream `OWNER/REPO`, from
-   `gh repo view --json nameWithOwner --jq .nameWithOwner`)
+   `tools/role.sh --print-repo`)
    `tools/open-pr.sh --confirm --repo "$REPO" --issue NUMBER --title TITLE --body-file PATH`
    to push the clean branch and open it; add `--draft` while the work is in progress. The helper adds `Closes #NUMBER` below
    the attribution lines to link the issue (repeat `--issue` for more than one). Use

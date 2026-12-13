@@ -17,9 +17,10 @@ fail() {
   exit 2
 }
 
-# The id of the issue-level Priority field. There is no repository endpoint that lists issue fields, so it was read
-# from GET repos/OWNER/REPO/issues/N/issue-field-values on an issue that had a priority.
-field_id=${PRIORITY_FIELD_ID:-50993446}
+# The id of the issue-level Priority field belongs to the repository's owner, and no endpoint lists issue fields, so
+# it is read from the field values of an issue that has a priority (the target issue, else the latest ones).
+# PRIORITY_FIELD_ID skips the lookup.
+field_id=${PRIORITY_FIELD_ID:-}
 confirm=false
 args=()
 while (($#)); do
@@ -40,6 +41,15 @@ case "$priority" in
 esac
 [[ "$confirm" == true ]] || fail "setting a priority requires --confirm"
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required"
+
+if [[ -z "$field_id" ]]; then
+  for candidate in "$issue" $(gh api "repos/{owner}/{repo}/issues?state=all&per_page=30" --jq '.[].number'); do
+    field_id=$(gh api "repos/{owner}/{repo}/issues/$candidate/issue-field-values" \
+      --jq '[.[] | select(.issue_field_name == "Priority") | .issue_field_id][0] // empty' 2>/dev/null || true)
+    [[ -z "$field_id" ]] || break
+  done
+  [[ -n "$field_id" ]] || fail "no issue in this repository has a Priority yet; set PRIORITY_FIELD_ID"
+fi
 
 value="$(printf '%s' "${priority:0:1}" | tr '[:lower:]' '[:upper:]')${priority:1}"
 set_to=$(printf '{"issue_field_values":[{"field_id":%s,"value":"%s"}]}' "$field_id" "$value" |

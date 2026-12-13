@@ -43,7 +43,7 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
    since the last published release:
 
    ```sh
-   last_tag=$(gh api 'repos/jannelaiho/LeviSimulator/releases?per_page=100' \
+   last_tag=$(gh api 'repos/{owner}/{repo}/releases?per_page=100' \
      --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name')
    git log --oneline "$last_tag"..origin/main
    ```

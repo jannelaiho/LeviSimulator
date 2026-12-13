@@ -10,10 +10,12 @@
 # In Progress; otherwise Todo. The board follows the issue both ways (a closed unmerged pull request sends it back).
 set -euo pipefail
 
-owner=${PROJECT_OWNER:-jannelaiho}
-number=${PROJECT_NUMBER:-1}
-repo=${REPO:-jannelaiho/LeviSimulator}
+# The repository comes from the workflow (REPO), else the checkout's remote; the board belongs to the repository's
+# owner unless PROJECT_OWNER says otherwise, and is project number 1 unless PROJECT_NUMBER says otherwise.
+repo=${REPO:-${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}}
 repo_owner=${repo%%/*}
+owner=${PROJECT_OWNER:-$repo_owner}
+number=${PROJECT_NUMBER:-1}
 repo_name=${repo##*/}
 mode=${1:-}
 [ -n "${GH_TOKEN:-}" ] || { echo "::error::The PROJECT_TOKEN secret is not set, so the board was not updated."; exit 1; }

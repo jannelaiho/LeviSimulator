@@ -38,6 +38,7 @@ chmod +x "$tmp/gh"
 export GH_CALLS="$tmp/calls"
 export PATH="$tmp:$PATH"
 export GH_SET_TO=Low
+export PRIORITY_FIELD_ID=1 # skips set_priority.sh's field lookup, which the mock does not serve
 
 output=$(cd "$repo_root" && tools/create_issue.sh --confirm --type Task --priority low --title "Test task" --body "Test body")
 [[ "$output" == *"Created Task issue with low priority: https://github.com/jannelaiho/LeviSimulator/issues/999"* ]]

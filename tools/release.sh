@@ -67,7 +67,7 @@ npm run build
 npm run test:unit
 
 cd "$wt"
-release_data=$(gh api "repos/jannelaiho/LeviSimulator/releases?per_page=100")
+release_data=$(gh api "repos/{owner}/{repo}/releases?per_page=100")
 last_tag=$(printf '%s\n' "$release_data" |
   jq -r '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name // empty')
 if [ -n "$last_tag" ]; then

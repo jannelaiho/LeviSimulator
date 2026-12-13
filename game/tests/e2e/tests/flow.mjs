@@ -1,5 +1,6 @@
 // e2e: flow low
 // covers: game/src/intro/
+// covers: game/src/airport/
 // covers: game/src/profiles/
 // covers: game/src/npc/pedestrians.ts
 // covers: game/src/npc/index.ts
@@ -12,7 +13,7 @@
 // shared: game/src/ui/screens.ts
 // New-player flow: title → character → the intro cinematic plays (watched for
 import { chromium } from "playwright";
-import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors, leaveAirport } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await page.goto(`${BASE}/?debug&season=off&wx=calm`);
@@ -40,6 +41,11 @@ const live = await until(
   20000,
 );
 check(!!live, "Space skipped the intro: HUD up");
+await page.waitForTimeout(1000);
+check(await until(page, () => window.__levi.state.interior?.id === "airport", null, 15000), "a new trip starts in the Kittilä airport hall");
+await shot(page, "4_airport");
+check(await leaveAirport(page), "the doors and the airport bus take the player to Levi");
+check(await page.evaluate(() => window.__levi.state.stats.money === 2491 && window.__levi.state.airport?.ride === "bus"), "the bus fare is paid");
 await page.waitForTimeout(1000);
 await shot(page, "4_game");
 const stats = await page.evaluate(() => window.__levi.npcs?.stats?.());

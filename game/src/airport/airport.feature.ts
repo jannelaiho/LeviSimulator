@@ -54,6 +54,8 @@ declare module "../features/context" {
 const RIDE_MS = 2600;
 const FADE_MS = 450;
 const ROW = "airport:";
+/** seconds after a trip start without getting into the hall before the trip simply starts in Levi */
+const ARRIVE_GIVE_UP_S = 8;
 
 export default defineFeature(
   "airport",
@@ -82,6 +84,17 @@ export default defineFeature(
       ctx.onDispose(() => veil.remove());
       let riding = false;
 
+      function welcome(): void {
+        ctx.toast("Welcome to Levi. −22 °C, no sun until January. Your hotel is right here.", "info");
+        ctx.toast("Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.", "good");
+        const gh = guide.firstHint(TOUCH);
+        if (gh) ctx.toast(gh, "info");
+      }
+
+      /** the trip that was sent to the airport and how long it has waited to get in */
+      let arriving: SimState | null = null;
+      let arriveT = 0;
+
       function go(r: Ride): void {
         const s = ctx.state();
         if (riding || !inAirport(s)) return;
@@ -93,6 +106,10 @@ export default defineFeature(
         window.setTimeout(() => ctx.push({ type: "leave" }), FADE_MS + 50);
         window.setTimeout(() => {
           const now = ctx.state();
+          veil.style.opacity = "0";
+          riding = false;
+          // quit to the title or switched character on the way: the ride belonged to the trip that has gone
+          if (now !== s) return;
           const a = stateOf(now);
           const lost = a.bag === "waiting";
           leave(a, r.id);
@@ -114,6 +131,15 @@ export default defineFeature(
       let midSaid = false;
       ctx.onFrame("late", (fr) => {
         const s = fr.state as WithAirport;
+        if (arriving) {
+          // the hall never opened (its builder failed or was slow, or the player walked off): start in Levi instead
+          if (arriving !== s || inAirport(s)) arriving = null;
+          else if ((arriveT += fr.dt) > ARRIVE_GIVE_UP_S) {
+            arriving = null;
+            delete s.airport;
+            welcome();
+          }
+        }
         if (!inAirport(s)) {
           waitT = -1;
           return;
@@ -210,6 +236,8 @@ export default defineFeature(
         arrive(s) {
           if (prefs.spawnNear) return false;
           (s as WithAirport).airport = newAirport(Date.now());
+          arriving = s;
+          arriveT = 0;
           interiors.requestEnter(AIRPORT_ID);
           return true;
         },
@@ -234,6 +262,7 @@ export default defineFeature(
           }, 300);
         },
         rows,
+        doors: DOORS_AT,
       });
       return api;
     },

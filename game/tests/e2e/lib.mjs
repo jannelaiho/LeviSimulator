@@ -358,7 +358,26 @@ let said = false;
 export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query) ? "" : "&season=off") + (/(^|[?&])wx=/.test(query) ? "" : "&wx=calm");
 /** A query fragment to append after `?debug`: "date=…", "&date=…" and "?date=…" all become "&date=…". */
 export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
-export async function boot(page, { query = "", online = false, seed = false } = {}) {
+/** True while a new trip is still in the Kittilä airport hall (src/airport), where every fresh trip starts. */
+export const inAirport = (page) => page.evaluate(() => window.__levi?.state?.interior?.id === "airport");
+/**
+ * Leaves the airport hall the way a player does: stand at the doors, E, then 1 for the airport bus. Resolves true once
+ * the player is on foot in Levi, false when they were not in the hall.
+ */
+export async function leaveAirport(page) {
+  if (!(await inAirport(page))) return false;
+  await page.evaluate(() => {
+    const d = window.__levi.airport.doors;
+    window.__levi.commands.push({ type: "interiorWarp", x: d.x, z: d.z, yaw: Math.PI });
+  });
+  await until(page, () => window.__levi.state.interior?.z > 6, null, 5000 * SLACK);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("e");
+  await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK });
+  await page.keyboard.press("1");
+  return until(page, () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk", null, 15000 * SLACK);
+}
+export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
   if (seed) await seedCharacter(page);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
@@ -369,6 +388,8 @@ export async function boot(page, { query = "", online = false, seed = false } = 
     console.log("webgl:", await webglRenderer(page));
   }
   await enterGame(page);
+  // a fresh trip starts in the airport hall; most tests begin in Levi, so they leave it by bus first
+  if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("boot: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
 }

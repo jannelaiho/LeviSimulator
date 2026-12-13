@@ -67,7 +67,7 @@ check(m.beltDistance(lay.spawn.x, lay.spawn.z) > m.BELT_REACH, "the belt is not 
 const fwd = { x: -Math.sin(lay.spawn.yaw), z: -Math.cos(lay.spawn.yaw) };
 const toBelt = { x: m.BELT.x - lay.spawn.x, z: m.BELT.z - lay.spawn.z };
 check((fwd.x * toBelt.x + fwd.z * toBelt.z) / Math.hypot(toBelt.x, toBelt.z) > 0.9, "the spawn faces belt 1");
-check(lay.points.every((p) => p.kind !== "exit"), "no plain exit: the doors offer the rides instead");
+check(lay.points.every((p) => p.kind !== "exit") && col.exitZones.length === 0, "no plain exit, by prompt or by walking: the doors offer the rides instead");
 check(lay.lights.length <= 4, "at most four lights");
 
 if (failures) {

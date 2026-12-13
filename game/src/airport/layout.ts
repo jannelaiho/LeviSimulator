@@ -36,8 +36,8 @@ export function airportLayout(): InteriorLayout {
   const PI = Math.PI;
   l.room("Kittilä Airport · Arrivals", -W / 2, -D / 2, W / 2, D / 2, H, "#aeb3b8", "#ecebe6", "#d6b48a");
 
-  // the doors out: glass, with the buses' and taxis' sign above them
-  l.door(DOORS_AT.x, D / 2, "x", 2.6, "#9fb4c4", true);
+  // the doors out: glass, with the buses' and taxis' sign above them. Drawn on the wall, not cut into it, so
+  // walking at them never leaves the room: only the rides at the doors do (the fare, the bag, the welcome)
   l.prop("slidingDoor", DOORS_AT.x, D / 2 - WALL, { yaw: 0, w: 2.6 });
   l.prop("doormat", DOORS_AT.x, D / 2 - 0.8, { w: 2.8, d: 1.0 });
   l.prop("sign", DOORS_AT.x, D / 2 - WALL, { yaw: 0, y: 3.2, w: 3.6, h: 0.5, s: "BUSSIT · TAKSIT · LEVI  →", c: "#ffffff", c2: "#1d4f8a" });

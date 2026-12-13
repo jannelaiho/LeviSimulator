@@ -131,6 +131,8 @@ export class KaraokeGame {
   private judgeAt = -9;
   private nodes: AudioScheduledSourceNode[] = [];
   private onDone: ((r: KaraokeResult) => void) | null = null;
+  /** told the result of every song that was sung to the end, for the other players in the room */
+  onSung: ((r: KaraokeResult) => void) | null = null;
   private crowdIdx = -1;
   private missRow = 0;
   private closeAt = 0;
@@ -384,7 +386,9 @@ export class KaraokeGame {
     if (!quit) this.scoreEl.innerHTML = `Final score <b>${score}</b> / 1000 · ${Math.round(acc * 100)} % on beat · best combo <b>${this.maxCombo}</b>`;
     if (quit) this.closeAt = performance.now() / 1000 + 2;
     if (!quit) audio.play(acc > 0.5 ? "cheer" : "groan", null, { bus: "ui", gain: 0.7 });
-    this.onDone?.({ score, acc, combo: this.maxCombo, song: song.title, quit });
+    const res = { score, acc, combo: this.maxCombo, song: song.title, quit };
+    if (!quit) this.onSung?.(res);
+    this.onDone?.(res);
     this.onDone = null;
   }
 

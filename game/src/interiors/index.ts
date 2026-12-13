@@ -342,7 +342,13 @@ export class InteriorSystem {
       parent: o.parent,
     });
     this.bar = new BarGames(
-      { push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) },
+      {
+        push: (c) => this.o.hooks.push(c),
+        life: this.life,
+        scene: this.scene,
+        layout: (s) => (s.interior ? this.layout(s.interior.id) : null),
+        share: () => this.bar.share,
+      },
       o.parent,
     );
   }

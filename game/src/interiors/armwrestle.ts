@@ -16,6 +16,7 @@ import type { Look, Pose } from "../npc/rig";
 import type { Prop } from "./layout";
 import { h01 } from "./barmath";
 import type { BarCtx, BarGame, BarUi } from "./bargames";
+import { GAME_ARM } from "./barWire";
 
 const NAMES = ["Iso-Antti", "Raimo", "Teuvo", "Seppo", "Vesa", "Kalevi", "Jouko", "Arska"];
 /** seconds between pulses */
@@ -197,6 +198,7 @@ export class ArmWrestle implements BarGame {
     this.wait = 2.2;
     const badly = !win && this.maxPos < 0.15;
     this.ctx.push({ type: "bargame", game: "arm", outcome: win ? "win" : "lose", bet: this.bet, n: this.t, badly, vs: this.npc });
+    this.ctx.share?.()?.result(GAME_ARM, win ? 1 : 0, Math.round(this.t));
     audio.play(win ? "cheer" : "thump", null, { bus: "ui", gain: 0.45 });
   }
 

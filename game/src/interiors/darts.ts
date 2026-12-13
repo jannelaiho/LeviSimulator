@@ -14,10 +14,11 @@ import { aimPoint, scoreAt, type Hit } from "./dartboard";
 import { gauss, h01 } from "./barmath";
 import type { BarCtx, BarGame, BarUi } from "./bargames";
 import { aimMul } from "../sim/progress";
+import { GAME_DARTS } from "./barWire";
 
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];
 const START = 301;
-const FLIGHT = 0.2;
+export const FLIGHT = 0.2;
 const EYE = 1.62;
 
 interface Dart {
@@ -35,7 +36,7 @@ function mat(c: string): THREE.Material {
   if (!m) mats.set(c, (m = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })));
   return m;
 }
-function makeDart(color: string): THREE.Group {
+export function makeDart(color: string): THREE.Group {
   if (!dartGeo) {
     const along = (g: THREE.BufferGeometry, z: number) => g.rotateX(Math.PI / 2).translate(0, 0, z);
     dartGeo = {
@@ -52,6 +53,16 @@ function makeDart(color: string): THREE.Group {
   f2.rotation.z = Math.PI / 2;
   g.add(f1, f2);
   return g;
+}
+
+/** Where the board's face is and which way it looks, from its prop: the thrower's view and a watcher's darts agree. */
+export function boardFrame(b: Prop, C: THREE.Vector3, right: THREE.Vector3, n: THREE.Vector3): number {
+  const yaw = b.yaw ?? Math.PI;
+  const vyaw = Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI));
+  right.set(Math.cos(vyaw), 0, -Math.sin(vyaw));
+  n.set(Math.sin(vyaw), 0, Math.cos(vyaw));
+  C.set(b.x, b.y ?? 1.73, b.z).addScaledVector(n, 0.072);
+  return vyaw;
 }
 
 type Phase = "off" | "aim" | "pause" | "npc" | "end";
@@ -142,11 +153,7 @@ export class DartsGame implements BarGame {
     if (!this.find(s)) return;
     const b = this.board!,
       o = this.oche!;
-    const yaw = b.yaw ?? Math.PI;
-    this.vyaw = Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI));
-    this.right.set(Math.cos(this.vyaw), 0, -Math.sin(this.vyaw));
-    this.n.set(Math.sin(this.vyaw), 0, Math.cos(this.vyaw));
-    this.C.set(b.x, b.y ?? 1.73, b.z).addScaledVector(this.n, 0.072);
+    this.vyaw = boardFrame(b, this.C, this.right, this.n);
     this.ctx.push({ type: "interiorWarp", x: o.x + this.n.x * 0.12, z: o.z + this.n.z * 0.12, yaw: this.vyaw });
     this.vs = vs;
     this.bet = bet;
@@ -186,7 +193,10 @@ export class DartsGame implements BarGame {
     const played = this.vs ? this.turns > 0 || this.thrown > 0 : this.total > 0 || this.turns > 0;
     if (this.phase !== "end" && played) {
       if (this.vs) this.ctx.push({ type: "bargame", game: "darts", outcome: "quit", bet: this.bet, vs: this.npc });
-      else this.ctx.push({ type: "bargame", game: "darts", outcome: "practice", bet: 0, n: this.total, vs: this.npc });
+      else {
+        this.ctx.push({ type: "bargame", game: "darts", outcome: "practice", bet: 0, n: this.total, vs: this.npc });
+        this.ctx.share?.()?.result(GAME_DARTS, 2, this.total);
+      }
     }
     void s;
     this.close();
@@ -195,8 +205,7 @@ export class DartsGame implements BarGame {
 
   private close(): void {
     this.phase = "off";
-    for (const d of this.darts) d.g.removeFromParent();
-    this.darts = [];
+    this.clearBoard();
     this.ctx.life.playerBatch.group.visible = true;
     this.restoreFov = true;
   }
@@ -237,6 +246,7 @@ export class DartsGame implements BarGame {
       .addScaledVector(this.right, 0.16)
       .add(this.tmp.set(0, -0.12, 0));
     const hit = this.addDart(u, v, "#e8412c", from);
+    this.ctx.share?.()?.dart(u, v);
     this.thrown++;
     audio.play("click", null, { bus: "ui", gain: 0.25, pitch: 0.7 });
     window.setTimeout(() => audio.play("knock", null, { bus: "ui", gain: 0.35, pitch: 1.8 }), FLIGHT * 1000);
@@ -276,6 +286,7 @@ export class DartsGame implements BarGame {
     this.wait = 2.2;
     this.msg = win ? `GAME SHOT! You check out ${this.turnPts.join(" · ")}.` : `${this.npc} checks out. Game ${this.npc}.`;
     this.ctx.push({ type: "bargame", game: "darts", outcome: win ? "win" : "lose", bet: this.bet, n: this.turns, vs: this.npc });
+    this.ctx.share?.()?.result(GAME_DARTS, win ? 1 : 0, this.turns);
     audio.play(win ? "cheer" : "knock", null, { bus: "ui", gain: 0.4 });
   }
 
@@ -330,6 +341,7 @@ export class DartsGame implements BarGame {
   private clearBoard(): void {
     for (const d of this.darts) d.g.removeFromParent();
     this.darts = [];
+    this.ctx.share?.()?.clear();
   }
 
   private lastS: SimState | null = null;

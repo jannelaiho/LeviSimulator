@@ -23,6 +23,18 @@ export interface BarCtx {
   life: InteriorLife;
   scene: THREE.Scene;
   layout(s: SimState): InteriorLayout | null;
+  /** tells other players in the room what happens here; null while nobody is listening */
+  share?(): BarShare | null;
+}
+
+/** What the games report for the other players in the room (the net side is in barShare.feature.ts). */
+export interface BarShare {
+  /** a dart landed at (u, v) metres from the bull */
+  dart(u: number, v: number): void;
+  /** the darts came off the board */
+  clear(): void;
+  /** a game ended: see barWire.ts for a and b */
+  result(game: number, a: number, b: number): void;
 }
 
 export interface BarGame {
@@ -142,6 +154,8 @@ export class BarGames {
   readonly ui: BarUi;
   readonly darts: DartsGame;
   readonly arm: ArmWrestle;
+  /** set by the sharing feature */
+  share: BarShare | null = null;
   private last: SimState | null = null;
 
   constructor(ctx: BarCtx, parent: HTMLElement) {

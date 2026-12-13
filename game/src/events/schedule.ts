@@ -31,7 +31,8 @@ export type HappeningKind =
   | "herd"
   | "blackout"
   | "wallet"
-  | "injured";
+  | "injured"
+  | "moose";
 
 export interface Happening {
   id: string;
@@ -50,7 +51,7 @@ export interface Happening {
 }
 
 /** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or arrow target (the Today card still shows them once live). */
-export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet";
+export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet" && k !== "moose";
 
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
@@ -79,6 +80,7 @@ const KINDS: HappeningKind[] = [
   "blackout",
   "wallet",
   "injured",
+  "moose",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -278,6 +280,21 @@ export function dayPlan(day: number, P: Places): Happening[] {
       [at[0], at[1]],
       i0,
       i0 + 4,
+      0,
+      true,
+    );
+  }
+  if (r(day, "moose") < 0.3) {
+    const m0 = 8 + Math.floor(r(day, "moose", 1) * 24) * 0.5;
+    add(
+      "moose",
+      "🫎",
+      "Moose on the road",
+      "on the village main road",
+      "traffic is stuck behind it. Walk up slowly and let it lose interest",
+      P.bus.path.at(P.bus.stop + (r(day, "moose", 3) - 0.5) * 2 * HERD_REACH) as Pt,
+      m0,
+      m0 + 3,
       0,
       true,
     );

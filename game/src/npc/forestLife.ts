@@ -1735,7 +1735,6 @@ export class ForestLife {
   }
 
   private stepArriving(c: Ctx, a: Animal, mv: Intent): void {
-    const dt = c.dt;
     const k = a.kind;
     const tdx = a.tx - a.x,
       tdz = a.tz - a.z,

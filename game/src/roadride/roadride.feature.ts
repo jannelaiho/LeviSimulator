@@ -12,10 +12,14 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
 import { buildRoadCar } from "./model";
-import { along, approach, FILM, type Kind, type Spot, Track, watch } from "./route";
+import { along, approach, FILM, type Kind, rounded, type Spot, Track, watch } from "./route";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
 const GRACE_S = 0.6;
+/** metres over which the road's corners are rounded for the film */
+const ROUND_M = 6;
+/** how quickly (per second) the chase camera swings round to the vehicle's heading: it lags through a bend */
+const SWING = 3;
 /** seconds the film's closing lines wait before the first hint is replaced */
 const HINT_S = 3;
 
@@ -31,6 +35,8 @@ interface Run {
   car: THREE.Group;
   t: number;
   dur: number;
+  /** the heading the chase camera looks along */
+  yaw: number;
   cut: { x: number; z: number };
   done: () => void;
 }
@@ -44,8 +50,8 @@ export default defineFeature("roadride", {
     if (!airport || !spawn) return {};
     const drive = busDrive(ctx.world.features.roads, spawn);
     const tracks: Record<Kind, Track> = {
-      bus: new Track(approach(drive.pts, drive.stop, FILM.bus.meters)),
-      taxi: new Track(approach(drive.pts, drive.stop, FILM.taxi.meters)),
+      bus: new Track(rounded(approach(drive.pts, drive.stop, FILM.bus.meters), ROUND_M)),
+      taxi: new Track(rounded(approach(drive.pts, drive.stop, FILM.taxi.meters), ROUND_M)),
     };
     const cars = new Map<Kind, THREE.Group>();
     const root = new THREE.Group();
@@ -57,6 +63,7 @@ export default defineFeature("roadride", {
     });
 
     const at = { x: 0, z: 0, yaw: 0 };
+    const view = { x: 0, z: 0, yaw: 0 };
     const eye: Spot = { x: 0, y: 0, z: 0 };
     const look: Spot = { x: 0, y: 0, z: 0 };
     const look3 = new THREE.Vector3();
@@ -85,8 +92,10 @@ export default defineFeature("roadride", {
       track.at(along(0.55, track.total * 0.97), at);
       cut.x = at.x + Math.cos(at.yaw) * 9;
       cut.z = at.z - Math.sin(at.yaw) * 9;
+      track.at(0, at);
+      const yaw = at.yaw;
       return new Promise<void>((resolve) => {
-        run = { kind, s, track, car: car!, t: 0, dur: FILM[kind].seconds, cut, done: resolve };
+        run = { kind, s, track, car: car!, t: 0, dur: FILM[kind].seconds, yaw, cut, done: resolve };
       });
     }
 
@@ -125,7 +134,12 @@ export default defineFeature("roadride", {
       const y = world.heightAt(at.x, at.z);
       r.car.position.set(at.x, y, at.z);
       r.car.rotation.y = at.yaw;
-      watch(r.kind, u, at, r.cut, eye, look);
+      const turn = at.yaw - r.yaw;
+      r.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-SWING * dt));
+      view.x = at.x;
+      view.z = at.z;
+      view.yaw = r.yaw;
+      watch(r.kind, u, view, r.cut, eye, look);
       // the camera's heights are above the ground under it, the look-at's above the vehicle's
       eye.y += world.heightAt(eye.x, eye.z);
       look.y += y;

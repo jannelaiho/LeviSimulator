@@ -22,14 +22,26 @@ export class Track {
 
   /** x, z and the yaw of travel (forward is (-sin yaw, -cos yaw)) at `s` metres from the start, clamped to the ends */
   at(s: number, out: { x: number; z: number; yaw: number }): void {
+    const d = Math.min(this.total, Math.max(0, s));
+    // the yaw follows a chord across `d`, not the piece under it: a road drawn as short straight pieces would
+    // otherwise turn the vehicle, and the camera that chases it, in a jolt at every corner
+    this.point(Math.max(0, d - HEAD_CHORD_M), out);
+    const ax = out.x;
+    const az = out.z;
+    this.point(Math.min(this.total, d + HEAD_CHORD_M), out);
+    const bx = out.x;
+    const bz = out.z;
+    this.point(d, out);
+    out.yaw = ax === bx && az === bz ? 0 : Math.atan2(ax - bx, az - bz);
+  }
+
+  private point(d: number, out: { x: number; z: number }): void {
     const n = this.pts.length;
     if (n < 2) {
       out.x = this.pts[0]?.[0] ?? 0;
       out.z = this.pts[0]?.[1] ?? 0;
-      out.yaw = 0;
       return;
     }
-    const d = Math.min(this.total, Math.max(0, s));
     let i = 1;
     while (i < n - 1 && this.cum[i] < d) i++;
     const [ax, az] = this.pts[i - 1];
@@ -38,8 +50,43 @@ export class Track {
     const k = (d - this.cum[i - 1]) / len;
     out.x = ax + (bx - ax) * k;
     out.z = az + (bz - az) * k;
-    out.yaw = Math.atan2(ax - bx, az - bz);
   }
+}
+
+/** metres either side of a point whose chord gives a track's heading there */
+const HEAD_CHORD_M = 2;
+
+/**
+ * `pts` resampled every metre and averaged over `radius` metres either way, so its corners become curves; the two
+ * ends stay where they are. Map roads join at sharp corners that a car on film cannot turn on the spot.
+ */
+export function rounded(pts: readonly Pt[], radius: number): Pt[] {
+  if (pts.length < 3) return pts.slice();
+  const even = new Track(pts);
+  const n = Math.max(2, Math.round(even.total) + 1);
+  const at = { x: 0, z: 0, yaw: 0 };
+  const xs: number[] = [];
+  const zs: number[] = [];
+  for (let i = 0; i < n; i++) {
+    even.at((even.total * i) / (n - 1), at);
+    xs.push(at.x);
+    zs.push(at.z);
+  }
+  const step = even.total / (n - 1);
+  const w = Math.max(0, Math.round(radius / (step || 1)));
+  const out: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    // the window shrinks towards the ends so that they do not move
+    const k = Math.min(w, i, n - 1 - i);
+    let x = 0;
+    let z = 0;
+    for (let j = i - k; j <= i + k; j++) {
+      x += xs[j];
+      z += zs[j];
+    }
+    out.push([x / (2 * k + 1), z / (2 * k + 1)]);
+  }
+  return out;
 }
 
 /** The `meters` of `pts` that lead up to the point of it nearest `stop`; ends exactly there. */

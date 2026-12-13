@@ -219,7 +219,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       if (rb.tok < 1) return (R.send(ws, ["I", 0, "rate"]), true);
       rb.tok -= 1;
       v.credT = now;
-      void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => {
+      void mint(R.env, String(c.a.s?.[11] ?? ""), !!c.a.vk).then((r) => {
         if (!c.a.v) return;
         if (r.ok) {
           v.turnUser = r.user;
@@ -306,7 +306,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
 
 type Mint = { ok: true; ice: unknown[]; user: string } | { ok: false; why: "unavailable" | "resting" };
 
-async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
+async function mint(env: VoiceEnv, interior = "", screen = false): Promise<Mint> {
   if (env.VOICE_DEV_TURN) {
     const [url, username, credential] = env.VOICE_DEV_TURN.split("|");
     const ice = cleanIceServers([{ urls: [url], username, credential }]);
@@ -317,7 +317,7 @@ async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
     const r = await stub.fetch("https://voice/voice-budget", {
       method: "POST",
-      body: JSON.stringify({ bytes: voiceReserveBytes(interior) }),
+      body: JSON.stringify({ bytes: voiceReserveBytes(interior, screen) }),
     });
     const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
     if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };

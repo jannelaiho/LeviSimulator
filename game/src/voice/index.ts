@@ -30,6 +30,7 @@ import {
   pickPeers,
   tuneOpus,
   shrinkVideoSdp,
+  videoSendonly,
   voiceGain,
   VOICE_CAP_SCREEN,
   VOICE_DROP_M,
@@ -1012,7 +1013,7 @@ export class VoiceSystem {
       const sdp = this.localSdp(p);
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);
-      this.share.afterAnswer(p);
+      this.share.afterAnswer(p, videoSendonly(f.sdp));
       if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
     } catch {
       this.drop(from, true, 15_000);

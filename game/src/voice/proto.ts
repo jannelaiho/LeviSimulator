@@ -45,6 +45,18 @@ export const SCREEN_MAX_MS = 10 * 60_000;
 export const VOICE_CAP_SCREEN = 1;
 /** relay bytes a screen stream costs per second on one link */
 export const SCREEN_BYTES_PER_S = SCREEN_KBPS * 125;
+/** share of a credential's life a share may run: one full-length share per credential */
+export const SCREEN_DUTY = SCREEN_MAX_MS / 1000 / VOICE_TTL_S;
+
+/** does this SDP offer a video line the sender sends on (a=sendonly in its m=video section)? */
+export function videoSendonly(sdp: string): boolean {
+  let video = false;
+  for (const line of sdp.split(/\r?\n/)) {
+    if (line.startsWith("m=")) video = line.startsWith("m=video");
+    else if (video && line.trim() === "a=sendonly") return true;
+  }
+  return false;
+}
 
 /**
  * Trim an SDP with a video section so it fits the signalling cap: header extensions and every feedback type but
@@ -124,11 +136,11 @@ export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMu
 export function voicePeerLimit(interior?: string | null): number {
   return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
 }
-export function voiceReserveBytes(interior?: string | null): number {
+export function voiceReserveBytes(interior?: string | null, screen = false): number {
   const voice = VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY;
-  // the sharer's relay sends one stream to every other player in the room, the worst credential in a share
-  const screen = interior === VOICE_MEET_ROOM ? VOICE_TTL_S * VOICE_MEET_PEERS * SCREEN_BYTES_PER_S * VOICE_DUTY : 0;
-  return Math.round(voice + screen);
+  // only for a player whose client can share: their relay may carry one stream to every other player in the room
+  const video = screen && interior === VOICE_MEET_ROOM ? VOICE_TTL_S * VOICE_MEET_PEERS * SCREEN_BYTES_PER_S * SCREEN_DUTY : 0;
+  return Math.round(voice + video);
 }
 export const VOICE_MONTH_GB = 700;
 export const VOICE_DAY_GB = 25;

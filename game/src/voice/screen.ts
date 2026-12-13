@@ -153,25 +153,25 @@ export class ScreenShare {
    * clear it when the share ended (the video went inactive). A restarted share reuses the transceiver, so no new
    * track event comes.
    */
-  afterAnswer(l: ShareLink): void {
+  afterAnswer(l: ShareLink, rival = false): void {
     const dir = l.vtx?.currentDirection;
+    if (this.from === SELF && (rival || (l.vsent && dir === "recvonly"))) {
+      // the other side is presenting too (its offer sent video; on a line that carried a share before, no track
+      // event says so). The lower id keeps the wall, as in onTrack.
+      if (this.h.selfId() > l.id) {
+        this.stop();
+        this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
+        return this.afterAnswer(l);
+      }
+      if (l.vtx && l.vfail + 1 < SHARE_TRIES) {
+        l.vfail++;
+        l.vtx.direction = "sendonly";
+        l.vsent = true;
+        return this.h.renegotiate(l.id);
+      }
+    }
     if (this.from === SELF && l.vsent) {
       if (dir === "sendonly" || dir === "sendrecv") return (void (l.vfail = 0), this.capRate(l));
-      // a link that carried a share before gives no new track event, so a rival presenter shows up here: we
-      // answered their offer and are only receiving. The lower id keeps the wall, as in onTrack.
-      if (dir === "recvonly") {
-        if (this.h.selfId() > l.id) {
-          this.stop();
-          this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
-          return this.afterAnswer(l);
-        }
-        // we keep the wall: say so again, a couple of times, before treating it as a refusal
-        if (l.vfail + 1 < SHARE_TRIES && l.vtx) {
-          l.vfail++;
-          l.vtx.direction = "sendonly";
-          return this.h.renegotiate(l.id);
-        }
-      }
       // an earlier negotiation finishing before ours is not a refusal
       if (!dir) return;
       // the other side did not take the picture: try again a couple of times, then say so

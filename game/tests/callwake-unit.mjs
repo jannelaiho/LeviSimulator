@@ -128,5 +128,30 @@ ok(
   );
 }
 
+{
+  // screen-share capability bit: announced on "a", handed to everyone on "A", dropped with voice
+  sent.length = 0;
+  const wx = { name: "x" },
+    wy = { name: "y" };
+  const cs = new Map([
+    [wx, { a: { id: 11, s: null, nick: "X" } }],
+    [wy, { a: { id: 12, s: null, nick: "Y" } }],
+  ]);
+  const Rc = room(cs);
+  let Tc = Date.now() + 1e7;
+  voiceMessage(Rc, wx, cs.get(wx), ["a", 1, 1, 1], (Tc += 5000));
+  ok(
+    cs.get(wx).a.vk === 1 && sent.some(([w, m]) => w === "y" && m.join() === "A,11,1,1,1"),
+    "a player announcing the screen bit is stored and told to the others",
+  );
+  voiceMessage(Rc, wy, cs.get(wy), ["a", 1, 0], (Tc += 5000));
+  ok(
+    !cs.get(wy).a.vk && sent.some(([w, m]) => w === "x" && m.join() === "A,12,1,0,0") && sent.some(([w, m]) => w === "y" && m.join() === "A,11,1,1,1"),
+    "an old client sends no bit: it counts as 0 and still hears who can share",
+  );
+  voiceOff(Rc, wx, cs.get(wx), true);
+  ok(cs.get(wx).a.vk === undefined, "voice off clears the bit");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

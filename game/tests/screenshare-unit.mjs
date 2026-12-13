@@ -23,7 +23,14 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const link = (id, dir) => ({ id, pc: {}, connected: true, vsent: false, vfail: 0, vtx: dir ? { currentDirection: dir, receiver: { track: {} } } : null });
+const link = (id, dir) => ({
+  id,
+  pc: {},
+  connected: true,
+  vsent: false,
+  vfail: 0,
+  vtx: dir ? { currentDirection: dir, receiver: { track: {} }, sender: { replaceTrack: () => Promise.resolve() } } : null,
+});
 function make(over = {}) {
   const st = { links: [], inMeet: true, room: new Set([2, 3]), toasts: [], changed: 0, self: 1 };
   const share = new ScreenShare({
@@ -96,24 +103,46 @@ function make(over = {}) {
 }
 
 {
-  // two start together on a link that already carries a video line: no track event, the answer shows the rival
+  // two start together on a link that already carries a video line: no track event, and both answers read "inactive"
   const calls = [];
   const { st, share } = make({ renegotiate: (id) => calls.push(id) });
-  const l = link(2, "recvonly");
+  const l = link(2, "inactive");
   st.links = [l];
   share.from = -1;
   l.vsent = true;
-  share.afterAnswer(l);
-  ok(share.sharing && l.vsent && l.vtx.direction === "sendonly" && calls.length === 1, "reused video line, rival presenting: the lower id (us) offers the picture again");
+  share.afterAnswer(l, true);
+  ok(
+    share.sharing && l.vsent && l.vtx.direction === "sendonly" && calls.length === 1,
+    "rival offer on a reused video line: the lower id (us) offers the picture again",
+  );
   st.self = 9;
-  const l2 = link(2, "recvonly");
+  const l2 = link(2, "inactive");
   st.links = [l2];
   share.from = -1;
   l2.vsent = true;
-  const stopped = [];
-  share.stop = () => (stopped.push(1), (share.from = 0), (l2.vsent = false));
-  share.afterAnswer(l2);
-  ok(stopped.length === 1 && share.from === 2 && st.toasts.at(-1) === "P2 started presenting first.", "reused video line, rival presenting: the higher id steps down and shows their picture");
+  share.afterAnswer(l2, true);
+  ok(!share.sharing && st.toasts.at(-1) === "P2 started presenting first.", "rival offer on a reused video line: the higher id steps down and says why");
+  const l3 = link(2, "recvonly");
+  const x = make();
+  x.st.links = [l3];
+  x.share.from = -1;
+  l3.vsent = true;
+  x.share.afterAnswer(l3, false);
+  ok(x.share.sharing && x.st.toasts.length === 0, "no rival offer: a quiet answer does not end our share");
+}
+{
+  // a room-mate whose client cannot show a screen is never sent video
+  const { st, share } = make({ canView: () => false });
+  const l = link(2);
+  l.pc = {
+    addTransceiver() {
+      throw new Error("must not send");
+    },
+  };
+  st.links = [l];
+  share.from = -1;
+  share.tick(5000);
+  ok(!l.vsent && l.vfail === 0, "a link whose player did not announce screen support is skipped");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

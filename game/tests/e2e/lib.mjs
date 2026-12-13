@@ -397,6 +397,12 @@ export async function leaveAirport(page) {
 }
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
+  // a saved trip's title offers the airport arrival in a card that covers Play: tests have already "flown in"
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("levi.airport.played", "1");
+    } catch {}
+  });
   if (seed) await seedCharacter(page);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);

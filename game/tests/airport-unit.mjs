@@ -3,9 +3,15 @@ import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 installStorageStub();
+// a stub that remembers, for the invite's flags
+const kept = new Map();
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) },
+});
 const out = await build({
   stdin: {
-    contents: `export * from "./src/airport/model.ts"; export * from "./src/airport/layout.ts"; export { makeCollider } from "./src/interiors/layout.ts";`,
+    contents: `export * from "./src/airport/model.ts"; export * from "./src/airport/layout.ts"; export * from "./src/airport/invite.ts"; export { makeCollider } from "./src/interiors/layout.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -21,6 +27,12 @@ const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
   if (!c) failures++;
 };
+
+check(!m.playedArrival() && !m.invited(), "an existing player has neither flown in nor been invited yet");
+m.markInvited();
+check(m.invited() && !m.playedArrival(), "being invited is remembered without counting as having flown in");
+m.markPlayed();
+check(m.playedArrival(), "flying in once is remembered");
 
 const a = m.newAirport(12345);
 check(a.bag === "waiting" && /^KTTAY\d{5}$/.test(a.ref), "a new trip's bag is waiting, with a reference");

@@ -26,7 +26,7 @@ export interface Shape {
   width: number;
 }
 
-export type PlaceKind = "home" | "bar" | "food" | "shop" | "rental" | "hotel" | "sauna" | "bus" | "taxi" | "atm" | "activity" | "hop" | "cabin";
+export type PlaceKind = "home" | "bar" | "food" | "shop" | "rental" | "hotel" | "sauna" | "bus" | "taxi" | "atm" | "activity" | "hop" | "cabin" | "heli";
 
 export interface Place {
   kind: PlaceKind;

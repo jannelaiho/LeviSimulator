@@ -66,6 +66,8 @@ export interface Ride {
   caption: string;
   /** after the fade: where the player ends up (null = the usual Levi spawn by the hotel door) */
   land?(s: SimState): void;
+  /** the ride lands somewhere other than the hotel, so the hotel welcome is left out */
+  silent?: boolean;
 }
 
 export const RIDES: readonly Ride[] = [

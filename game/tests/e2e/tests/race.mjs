@@ -90,7 +90,6 @@ try {
     );
 
   const plate = (page) => page.evaluate(() => (document.querySelector(".race-plate.on")?.innerText ?? "").replace(/\s+/g, " "));
-  const phase = (page) => page.evaluate(() => window.__levi.race.book.race?.phase ?? null);
 
   await pin(A, 0);
   await pin(B, 4);

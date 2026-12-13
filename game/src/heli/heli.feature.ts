@@ -19,6 +19,7 @@ import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
 import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type Spot } from "./flight";
 import { buildHelicopter, SKID_Y } from "./model";
+import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
 
 export interface Heli {
@@ -83,6 +84,14 @@ function padTexture(): THREE.CanvasTexture {
   return t;
 }
 
+function segDist(x: number, z: number, a: readonly number[], b: readonly number[]): number {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0;
+  return Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
+}
+
 export default defineFeature("heli", {
   after: ["airport", "profiles", "interiors"],
   mount(ctx) {
@@ -96,6 +105,25 @@ export default defineFeature("heli", {
     const top = top0;
 
     const ground = (x: number, z: number): number => world.heightAt(x, z);
+    const xc = xcNet(f);
+    const xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
+    const deck = (x: number, z: number): boolean => (ctx.world.roadDeckAt?.(x, z) ?? 0) > 0.01;
+    /** a piste, ski track, path or road or parking deck within r metres: the rim and the middle are probed */
+    const onTrack = (x: number, z: number, r: number): boolean => {
+      if (world.pisteAt(x, z) || world.isOnRoad(x, z) || world.isOnPath?.(x, z) || deck(x, z)) return true;
+      if (xc.at(x, z, xcHit, r)) return true;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        if (world.pisteAt(px, pz) || world.isOnPath?.(px, pz) || deck(px, pz)) return true;
+      }
+      for (const pi of f.pistes) {
+        if (pi.area) continue;
+        for (let i = 1; i < pi.points.length; i++) if (segDist(x, z, pi.points[i - 1], pi.points[i]) < r) return true;
+      }
+      return false;
+    };
     const site: Site | null = findSite(VILLAGE_SQUARE, {
       heightAt: ground,
       clear: (x, z, r) =>
@@ -103,7 +131,7 @@ export default defineFeature("heli", {
         !place.obstacleNear(x, z, r) &&
         !place.nearBuilding(x, z, r) &&
         place.roadEdge(x, z) > r &&
-        !world.pisteAt(x, z) &&
+        !onTrack(x, z, r) &&
         !world.collide({ x, y: ground(x, z), z }, r),
     });
     if (!site) return handle;

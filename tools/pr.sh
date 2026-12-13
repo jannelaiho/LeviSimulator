@@ -204,7 +204,7 @@ unit_rc=$(mktemp)
 trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
 # On a roomy machine (8+ cores) the unit tests run beside the browser tests: one browser leaves about 40% of the CPU
 # idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
-# CPU and memory and a page died with "Target crashed". Their output is printed after the browser run either way.
+# CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.
 unit_pid=
 if [ "$game_changed" = true ]; then
   cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
@@ -216,6 +216,7 @@ if [ "$game_changed" = true ]; then
     rc=0
     sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?
     if [ "$rc" != 0 ]; then
+      unit_state='FAILED (see the unit test output above)'
       cat "$unit_log"
       summary 'test:pr: unit tests FAILED'
       exit 1

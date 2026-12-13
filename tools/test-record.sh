@@ -40,9 +40,10 @@ patch_of() {
 }
 
 # Sets repo and pr to the open pull request of the current branch, from a clone of the repository or of a fork.
+# GH_REPO is cleared: a session in a fork points it at the upstream, but the head owner is the checkout's own.
 find_pr() {
   branch=$(git -C "$root" symbolic-ref --short -q HEAD) || fail "HEAD is detached; check out the pull request's branch"
-  repo_json=$(gh api 'repos/{owner}/{repo}') || fail "cannot reach GitHub with gh"
+  repo_json=$(GH_REPO= gh api 'repos/{owner}/{repo}') || fail "cannot reach GitHub with gh"
   repo=$(printf '%s\n' "$repo_json" | jq -r '.parent.full_name // .full_name')
   head_owner=$(printf '%s\n' "$repo_json" | jq -r .owner.login)
   pr=$(gh api "repos/$repo/pulls?head=$head_owner:$branch&state=open" --jq '.[0].number // empty') ||

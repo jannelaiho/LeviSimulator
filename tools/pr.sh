@@ -186,8 +186,21 @@ summary() {
   say "$1"
 }
 
+# The "T0" check of .github/workflows/t0.yml runs the same tools/check.sh on GitHub's free runners. When it passed on
+# this exact commit (so it is pushed and the tree is clean), run neither T0 nor the unit tests again; --force reruns.
+ci_t0=false
+if [ "$force" = false ] && [ -z "$(git -C "$root" status --porcelain)" ] &&
+  [ "$(gh api "repos/{owner}/{repo}/commits/$(git -C "$root" rev-parse HEAD)/check-runs?check_name=T0" \
+    --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length' 2>/dev/null)" -ge 1 ] 2>/dev/null; then
+  ci_t0=true
+  t0_kind='T0 (CI)'
+  say "test:pr: T0 skipped: the T0 check on GitHub already passed for $(git -C "$root" rev-parse --short HEAD), the commit under test. --force runs it here too."
+fi
+
 say "test:pr: $t0_kind (format, lint, type-checks, build)"
-if [ "$game_changed" = true ]; then
+if [ "$ci_t0" = true ]; then
+  :
+elif [ "$game_changed" = true ]; then
   sh "$root/tools/check.sh" --build-only || t0_state=FAILED
   export LEVI_CHECKED_BUILD=1
 else
@@ -210,7 +223,9 @@ trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
 # idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
 # CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.
 unit_pid=
-if [ "$game_changed" = true ]; then
+if [ "$ci_t0" = true ]; then
+  unit_state='passed (T0 check on GitHub)'
+elif [ "$game_changed" = true ]; then
   cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
   if [ "$cores" -ge 8 ]; then
     { rc=0; UNIT_JOBS=$((cores - 2)) sh "$root/tools/check.sh" --tests-only >"$unit_log" 2>&1 || rc=$?; echo "$rc" >"$unit_rc"; } &

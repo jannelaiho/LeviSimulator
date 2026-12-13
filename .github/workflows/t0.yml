@@ -1,0 +1,39 @@
+name: T0 checks
+
+# The server-side gate for format, lint, type-checks, unit tests and the build, so a broken head turns red without any
+# agent running them, and the review step can wait for a green check. The browser tests (T1) never run here: the free
+# 2-core runner needs 45+ minutes for them. tools/check.sh is the one list of checks, shared with `npm run test:pr`.
+# The repository is public, so these minutes are free; if it ever goes private they count against the 2,000 min/month
+# Free quota (about 6 min a run).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t0-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # The check run is named "T0"; tools/pr.sh and the review skill read it by that name for the head commit.
+  T0:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install the game's dependencies
+        working-directory: game
+        run: npm ci
+      # A pull request that changes nothing under game/ and no tool a unit test names still passes quickly:
+      # biome and the tools tests are cheap. Skipping the job instead would leave no check to read.
+      - name: Format, lint, type-checks, build and unit tests
+        run: sh tools/check.sh

@@ -25,10 +25,10 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
 The installed `pr-review-toolkit` plugin supplies the specialist reviewers. Run them as the review, in
 one parallel batch on the exact head, all on Opus, and do not add a second review pass on top:
 
-- `pr-review-toolkit:code-reviewer`: always.
-- `pr-review-toolkit:silent-failure-hunter`: when the diff adds try/catch, fallbacks, or network or worker code.
-- `pr-review-toolkit:pr-test-analyzer`: when the diff adds or changes tests or behaviour that needs them.
-- `pr-review-toolkit:type-design-analyzer`: when the diff adds or reshapes types (protocol, save data, `sim/types.ts`).
+- `pr-review-toolkit:code-reviewer`: always; it replaces any other single independent review.
+- `pr-review-toolkit:silent-failure-hunter` and `pr-review-toolkit:pr-test-analyzer`: only for risky PRs
+  (multiplayer or server, save data, workflows, merge or release tooling). Do not run them on every PR, and
+  do not run the other specialists, to keep token cost flat.
 
 Give each the PR number, head SHA and the checklist below (the CLAUDE.md rules are the review criteria). Then merge
 their findings into the single review described under "The verdict": dedupe, drop anything that is style or

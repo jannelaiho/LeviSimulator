@@ -306,8 +306,12 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
       const working = x.sinceKick < 1.0;
       const deepW = tech === XT.deep;
-      const base = tech === XT.herring ? 2.0 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
-      const vt = working ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1) : 0;
+      const base = tech === XT.herring ? 2.9 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
+      const vtRaw = working
+        ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1)
+        : 0;
+      // a well-timed tap beats held W, but a climb on skis stays under walking pace (2.4 m/s)
+      const vt = tech === XT.herring ? Math.min(vtRaw, 2.35) : vtRaw;
       const al = p.vx * dx + p.vy * dy + p.vz * dz;
       const na = al + (vt - al) * (1 - Math.exp(-(vt > al ? 4 : 2.5) * dt));
       p.vx = dx * na;

@@ -366,6 +366,8 @@ export class Phone {
     if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside")
       return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad");
+    // a photo's sheet over the game is dropped when the phone opens, so it never turns up inside the camera
+    if (this.sf.classList.contains("sheetonly")) this.feed.closeSheet(true);
     this.o.controls.enabled = false;
     this.o.controls.unlock();
     this.show(app);
@@ -423,6 +425,8 @@ export class Phone {
 
   /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
+    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && (code === "Enter" || code === "Escape"))
+      return (this.feed.sheetKey(code), true);
     if (!this.app) {
       // P opens the phone; O is the old key, kept as an alias for a release
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;

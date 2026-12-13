@@ -19,7 +19,7 @@ export const tickPunchHold = (g: Game, dt: number): void => {
 
 /** Wires the keyboard and mouse to the game: presses, releases and the hold-to-haymaker punch. */
 export const bindInput = (g: Game): void => {
-  const { run, controls, phone, choice, map, help, host, net, quests, keys, promptFade, brawl, drive, commands } = g;
+  const { run, controls, phone, choice, map, help, host, net, keys, promptFade, brawl, drive, commands } = g;
   const wheels = host.get("wheels");
   const social = host.get("social");
   controls.onPress = (code, e) => {
@@ -44,7 +44,7 @@ export const bindInput = (g: Game): void => {
       return;
     }
     if (wheels.onPress(code, e)) return;
-    if (code === "Backspace") return quests.quitFocused();
+    if (code === "Backspace") return host.get("quests").quitFocused();
     if (code === "KeyM") return toggleMap(g, true);
     if (!ladderClimbing(state) && host.get("events").onKey(code, e, state, commands)) return;
     if (code === "Escape" && host.maybe("gameMenu")?.open()) return;

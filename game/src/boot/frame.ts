@@ -131,7 +131,7 @@ export class FrameLoop {
 
   /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, brawl, keys, npcs, world, hud, choice, simWorld } = this.g;
     const { state } = run;
     const { prev } = this;
     run.acc += dt;
@@ -162,7 +162,6 @@ export class FrameLoop {
     keys.tick(state, performance.now() / 1000, this.frameStart);
     if (n > 0) brawl.afterStep();
     if (n > 0) host.get("events").tick(state, n * TICK, commands);
-    if (n > 0) quests.tick(state, n * TICK);
     // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
     if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
       const shoved = npcs.pushPlayer(
@@ -315,7 +314,7 @@ export class FrameLoop {
 
   /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
-    const { run, net, interiors, quests, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
+    const { run, net, interiors, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
     const { state } = run;
     const { pos } = this;
     const idle = paused || !run.playing;
@@ -335,7 +334,6 @@ export class FrameLoop {
       dreaming(state);
     host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
     host.get("events").update(paused ? 0 : dt, state, camera, idle, pos);
-    quests.update(paused ? 0 : dt, state, camera, idle);
     npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     const fi = this.frameInfo;
     host.frame("afterNpcs", fi);

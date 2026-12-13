@@ -15,7 +15,6 @@ import { ScreenEffects } from "../player/effects";
 import { Hud } from "../ui/hud";
 import { ChoiceWheel } from "../ui/choiceWheel";
 import { BigMap } from "../maps/bigMap";
-import { QuestSystem } from "../quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
@@ -251,23 +250,11 @@ export function bootSystems(g: Game): void {
   };
 }
 
-/** Settings, quests, the map and phone, touch controls and the way back to the title. */
+/** Settings, the map and phone, touch controls and the way back to the title. */
 export function bootUi(g: Game): void {
-  const { scene, world, npcs, hud, net, commands, choice, map, help, controls, renderer, interiors, host, drive, rig, avatar, brawl, police } = g;
+  const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, interiors, host, drive, rig, avatar, brawl, police } = g;
   mountPlaySettings(g);
   const events = host.get("events");
-  g.quests = new QuestSystem({
-    scene,
-    world,
-    npcs,
-    events,
-    net,
-    hudRoot: hud.root,
-    mokkiDoor: () => interiors.interiorWorld("mokki")?.door ?? null,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    choice,
-  });
-  host.provide("quests", g.quests);
 
   renderer.domElement.addEventListener("click", () => {
     if (g.run.playing && !choice.isOpen && !map.isOpen && !g.phone.feed.sheetOpen && (!g.phone.isOpen || g.phone.selfie)) controls.lock();

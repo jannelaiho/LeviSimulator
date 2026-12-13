@@ -18,7 +18,11 @@ const check = (c, name) => {
 
 check(m.startsFor("helicopter", undefined, true), "a helicopter arrival starts the errand");
 check(!m.startsFor("helicopter", undefined, false), "a veteran save flying in does not get it");
-check(!m.startsFor("bus", undefined, true) && !m.startsFor("taxi", undefined, true), "bus and taxi arrivals do not");
+check(m.startsFor("bus", undefined, true) && m.startsFor("taxi", undefined, true), "bus and taxi arrivals start it too");
+check(
+  m.begin("bus").step === "desk" && m.begin("helicopter").step === "ski" && m.begin().step === "ski",
+  "bus and taxi start at the desk, a helicopter on the fell",
+);
 check(!m.startsFor("helicopter", { v: 1, step: "done" }, true), "it never starts twice");
 const st = m.begin();
 check(st.step === "ski" && m.active(st), "it begins on the walk down");

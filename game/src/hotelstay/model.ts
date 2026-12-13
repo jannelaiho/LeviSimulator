@@ -10,6 +10,8 @@ export type StayStep = "ski" | "desk" | "room" | "done";
 export interface StayState {
   v: 1;
   step: StayStep;
+  /** the ride id the player arrived by; absent on saves made before bus and taxi arrivals got the errand */
+  by?: string;
 }
 
 export type WithStay = { stay?: StayState };
@@ -36,7 +38,8 @@ export const LINES = {
   basket: (eur: number) => `A welcome basket on the bed: wool socks, a candle that smells of pine and an envelope with €${eur}. “For your first night.”`,
 } as const;
 
-export const begin = (): StayState => ({ v: 1, step: "ski" });
+/** a helicopter drops them on the fell top, so they ski down first; bus and taxi leave them at the hotel door */
+export const begin = (by = "helicopter"): StayState => ({ v: 1, step: by === "helicopter" ? "ski" : "desk", by });
 
 export const active = (st: StayState | undefined): st is StayState => !!st && st.step !== "done";
 
@@ -45,6 +48,9 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
   if (st.step === "ski" && (at.inHotel || at.distToHotel <= HOTEL_NEAR_M)) return "desk";
   return null;
 }
+
+/** check-in is still ahead (walking down or at the desk) */
+export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
 
 /** the check-in row is on offer only at the desk step */
 export const canCheckIn = (st: StayState | undefined): boolean => st?.step === "desk";
@@ -55,5 +61,5 @@ export const canOpenBasket = (st: StayState | undefined, inRoom: boolean): boole
 /** the room is one box beside the lobby: its centre x comes from the lobby lift's destination */
 export const inRoomBox = (x: number, z: number, roomX: number): boolean => Math.abs(x - roomX) < 2.8 && Math.abs(z) < 2.5;
 
-/** whether a helicopter arrival should start the errand: a character with nothing yet (not a veteran save flying in) and no earlier errand */
-export const startsFor = (rideId: string, st: StayState | undefined, isNew: boolean): boolean => rideId === "helicopter" && !st && isNew;
+/** whether an airport arrival should start the errand: a character with nothing yet (not a veteran save flying in) and no earlier errand */
+export const startsFor = (_rideId: string, st: StayState | undefined, isNew: boolean): boolean => !st && isNew;

@@ -42,4 +42,14 @@ check(m.current(a) === null, "no step is left at the end");
 check(m.renderPanel(m.begin(P()), { just: null, finished: false, marked: false }).includes("Skis and a lift pass"), "the panel names the step");
 check(m.renderPanel(a, { just: null, finished: true, marked: false }).includes("+€40"), "the finish line shows the bonus");
 check(!/<script/.test(m.renderPanel(m.begin(P()), { just: null, finished: false, marked: false })), "no markup injection");
+const h = m.begin(P());
+m.complete(h, "gear");
+m.complete(h, "lift");
+const hp = m.renderPanel(h, { just: null, finished: false, marked: false, checkin: true });
+check(hp.includes("Check in") && !hp.includes("First run") && hp.includes("2 / 5"), "a heli arrival with gear sees check-in next");
+check(
+  m.renderPanel(m.begin(P()), { just: null, finished: false, marked: false, checkin: true }).includes("Skis and a lift pass"),
+  "gear still comes before check-in",
+);
+check(m.renderPanel(h, { just: null, finished: false, marked: false }).includes("First run"), "after check-in the run step returns");
 process.exit(failures ? 1 : 0);

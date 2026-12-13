@@ -7,6 +7,7 @@ import { defineFeature } from "../features/context";
 import { ENTRIES } from "../guide/catalogue";
 import { onFeedStat } from "../player/frostafeed";
 import type { SimState } from "../sim";
+import { checkInPending, type WithStay } from "../hotelstay/model";
 import { inAirport } from "../airport/model";
 import { begin, complete, FINISH_PAY, isOn, reached, renderPanel, STEP_PAY, STEPS, type ArrivalState, type Probe, type Step, type StepId } from "./model";
 
@@ -67,7 +68,13 @@ export default defineFeature("arrival", {
       let next = "";
       if (a && (isOn(a) || finishedT > 0)) {
         const c = stepNow(a);
-        next = renderPanel(a, { just, finished: finishedT > 0, marked: !!c && guide.isMarked(markId(c)) });
+        next = renderPanel(a, {
+          just,
+          finished: finishedT > 0,
+          marked: !!c && guide.isMarked(markId(c)),
+          checkin: checkInPending((ctx.state() as WithStay).stay),
+          checkinFirst: (ctx.state() as WithStay).stay?.step === "desk",
+        });
       }
       if (next === html) return;
       html = next;
@@ -139,6 +146,8 @@ export default defineFeature("arrival", {
       const a = s.arrival;
       if (isOn(a)) {
         const p = read(s);
+        // a helicopter drops them on the hill: the lift is behind them, and the check-in guide takes over
+        if (((s as WithStay).stay?.by ?? "helicopter") === "helicopter" && checkInPending((s as WithStay).stay)) complete(a, "lift");
         for (const id of reached(a, p)) finishStep(s, id);
       }
       // the first steps are all in Levi: the panel waits until the player has left the airport

@@ -86,7 +86,17 @@ export interface PanelView {
   just: Step | null;
   finished: boolean;
   marked: boolean;
+  /** a helicopter arrival's hotel check-in is still ahead: it is the next task once the gear is sorted */
+  checkin?: boolean;
+  /** the player is at the hotel already (bus or taxi), so check-in comes before the gear */
+  checkinFirst?: boolean;
 }
+
+export const CHECKIN = {
+  name: "Check in",
+  text: "Ski down to your hotel in the village and check in at reception.",
+  atDoor: "Check in at reception in your hotel.",
+} as const;
 
 /** Markup for the panel; `data-a` marks the clickable bits. */
 export function renderPanel(a: ArrivalState, v: PanelView): string {
@@ -96,6 +106,8 @@ export function renderPanel(a: ArrivalState, v: PanelView): string {
   if (v.just) return `${head}<div class="qt-t">${esc(v.just.name)}</div><div class="qt-p">Done · +€${STEP_PAY}</div>`;
   const c = current(a);
   if (!c) return "";
+  if (v.checkin && (c.id !== "gear" || v.checkinFirst))
+    return `${head}<div class="qt-t">${CHECKIN.name}</div><div class="qt-s">${v.checkinFirst ? CHECKIN.atDoor : CHECKIN.text}</div>`;
   const where = c.spot ? `<div class="qt-w" data-a="mark">${v.marked ? "Clear marker" : "Show on map"}</div>` : "";
   return `${head}<div class="qt-t">${esc(c.name)}</div><div class="qt-s">${esc(c.text)}</div>${where}`;
 }

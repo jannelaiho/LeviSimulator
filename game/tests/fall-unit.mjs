@@ -4,7 +4,7 @@ const out = await build({
   stdin: {
     contents: [
       `export { newState } from "./src/sim/state.ts";`,
-      `export { fallRecovery, stepFall } from "./src/sim/fall.ts";`,
+      `export { fallRecovery, stepFall, wearingSkis } from "./src/sim/fall.ts";`,
       `export { knockdownDuration } from "./src/sim/brawl.ts";`,
       `export { walkCollisionDownTime } from "./src/sim/impacts.ts";`,
       `export { seriousCollision, selfFalls, skiCrash, staggerFromBump } from "./src/sim/impacts.ts";`,
@@ -25,6 +25,7 @@ const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
 const {
   newState,
   stepFall,
+  wearingSkis,
   crash,
   applySkiStashCommand,
   fallRecovery,
@@ -95,7 +96,20 @@ check(recover(true, true, "ski") === "ski", "skier with stored-skis preference r
 check(recover(true, true, "ski", true) === "ski", "another impact preserves the skis worn at the start of the fall");
 check(recover(true, true, "lift") === "ski", "lift fall preserves worn skis despite the stored-skis preference");
 check(getUpTime("ski") === getUpTime("walk") + 0.15, "skiers take longer to get up even with the stored-skis preference");
-check(recover(true) === "ski", "worn skis are restored after a fall");
+check(recover(true, false, "ski") === "ski", "worn skis are restored after a fall");
+check(recover(true) === "walk", "skis carried on the shoulder stay off the feet after an on-foot fall");
+{
+  const s = newState(0, 0, 1);
+  s.stats.hasSkis = true;
+  s.player.mode = "walk";
+  crash(s);
+  check(!wearingSkis(s), "an on-foot fall with carried skis throws nothing (no yard sale)");
+  const w = newState(0, 0, 1);
+  w.stats.hasSkis = true;
+  w.player.mode = "ski";
+  crash(w);
+  check(wearingSkis(w), "a crash on skis scatters them");
+}
 check(recover(false) === "walk", "a player without skis recovers on foot");
 
 const minor = fallRecovery(0, 0, false);

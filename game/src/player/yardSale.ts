@@ -10,6 +10,7 @@ import type { SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import { audio } from "../audio";
 import { onBoard } from "../sim/board";
+import { wearingSkis } from "../sim/fall";
 
 interface Piece {
   mesh: THREE.Mesh;
@@ -179,7 +180,7 @@ export class YardSale {
     audio.play("clatter", p, { gain: 0.7, delay: 0.12 });
     if (sp > 6) audio.play("groan", p, { gain: 0.7, delay: 0.7 });
     if (this.mute <= 0 && sp > 3) this.pow?.("", p.x, p.y, p.z, true);
-    if (!s.stats.hasSkis) return;
+    if (!wearingSkis(s)) return;
     this.avatar.gearOff = true;
     const dir = sp > 0.5 ? Math.atan2(this.prevVx, this.prevVz) : p.yaw;
     const fx = sp > 0.5 ? this.prevVx / sp : -Math.sin(p.yaw),

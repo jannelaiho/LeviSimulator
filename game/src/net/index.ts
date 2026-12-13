@@ -759,7 +759,7 @@ export class Net {
     if (p.grounded) flags |= F.grounded;
     if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
-    if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) {
+    if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s)) && !(p.mode === "crashed" && !p.fallWearingSkis)) {
       flags |= F.hasSkis;
       if (onBoard(s)) flags |= F.board;
     }

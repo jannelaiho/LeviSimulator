@@ -17,8 +17,20 @@ const AIR_GONE_M = 2;
 /** how quickly the drawn tilt follows the wire, per second */
 const TILT_K = 6;
 
+/** a remote helicopter where it was last drawn: the model's origin (skids), heading and whether it stands on them */
+export interface HeliPose {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly landed: boolean;
+}
+
 interface Shown {
+  id: number;
   heli: Helicopter;
+  yaw: number;
+  landed: boolean;
   frame: number;
   rpm: number;
   pitch: number;
@@ -50,13 +62,39 @@ export class RemoteHelis {
     return this.shown.size;
   }
 
+  /** the helicopter `id` flies or left parked, as last drawn; null when none is shown */
+  pose(id: number): HeliPose | null {
+    return this.shown.get(id) ?? null;
+  }
+
+  /** true while the pilot of `id`'s helicopter is still at the controls (posed this frame or the one before) */
+  flown(id: number): boolean {
+    const s = this.shown.get(id);
+    return !!s && s.frame >= this.frameNo - 1;
+  }
+
+  /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */
+  nearestLanded(x: number, z: number, r: number): number {
+    let best = -1;
+    let bd = r;
+    for (const s of this.shown.values()) {
+      if (!s.landed || s.frame < this.frameNo - 1) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) {
+        bd = d;
+        best = s.id;
+      }
+    }
+    return best;
+  }
+
   /** a pilot's pose this frame: x / z / yaw as remotes.ts interpolated them, `y` the skids' height */
   see(id: number, x: number, y: number, z: number, yaw: number, w: HeliWire, dt: number): void {
     let s = this.shown.get(id);
     if (!s) {
       const heli = this.spare.pop() ?? buildHelicopter();
       this.root.add(heli.group);
-      s = { heli, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
+      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
       this.shown.set(id, s);
     }
     s.frame = this.frameNo;
@@ -64,6 +102,8 @@ export class RemoteHelis {
     s.pitch += (w.pitch - s.pitch) * k;
     s.roll += (w.roll - s.roll) * k;
     s.rpm = w.rpm;
+    s.yaw = yaw;
+    s.landed = w.landed;
     s.air = y - this.heightAt(x, z);
     if (dt > 0) {
       const kv = 1 - Math.exp(-4 * dt);
@@ -93,9 +133,11 @@ export class RemoteHelis {
         const g = s.heli.group;
         if (s.air > 0.3) {
           g.position.y -= s.air;
+          s.y -= s.air;
           g.rotation.set(0, g.rotation.y, 0, "YXZ");
           s.air = 0;
         }
+        s.landed = true;
       }
       s.heli.spin(dt, s.rpm);
       this.sound(s, dt);

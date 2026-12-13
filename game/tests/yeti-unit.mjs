@@ -1,5 +1,9 @@
 // Node unit checks for the Yeti's behaviour (src/yeti/rules.ts): it is curious, waves at a calm player, leaves, and
 // bolts when walked at or when the player runs.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 const out = await build({ entryPoints: ["src/yeti/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });
@@ -76,6 +80,42 @@ b.tx = 5;
 b.tz = -30;
 run(b, 0, -29, 1, 5);
 ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
+
+// loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
+const L = R.YETI_LOOT.map((l) => l.id);
+ok(R.yetiDrop([], 0.99)?.id === L[0], "first photo always drops the parka");
+ok(R.yetiDrop([L[0]], 0.99) === null, "later photo drops nothing on a bad roll");
+ok(R.yetiDrop([L[0]], 0.01)?.id === L[1], "later photo drops the hat on a good roll");
+ok(R.yetiDrop([L[0], L[1]], 0.01)?.id === L[2], "then the scarf");
+ok(R.yetiDrop(L, 0) === null, "a full set drops nothing");
+ok(R.yetiDrop([L[1]], 0.5)?.id === L[0], "a missing parka is dropped first");
+
+// every drop is a wardrobe piece the profile can list and wear, under the same name
+const dir = mkdtempSync(join(tmpdir(), "levi-yeti-"));
+const outfile = join(dir, "bundle.mjs");
+await build({
+  stdin: {
+    contents: [
+      'import "./src/render/flagSim.ts";',
+      'export { REWARDS } from "./src/sim/progress.ts";',
+      'export { REWARD_LOOKS } from "./src/profiles/look.ts";',
+    ].join("\n"),
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile,
+  logLevel: "silent",
+});
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+const W = await import(pathToFileURL(outfile).href);
+rmSync(dir, { recursive: true, force: true });
+for (const l of R.YETI_LOOT) {
+  ok(W.REWARDS.find((r) => r.id === l.id)?.name === l.name, `${l.id} is in REWARDS under the same name`);
+  ok(!!W.REWARD_LOOKS[l.id], `${l.id} has a wardrobe look`);
+}
 
 if (fail) process.exit(1);
 console.log("yeti-unit: ok");

@@ -113,3 +113,18 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
   }
   return null;
 }
+
+/** Wardrobe pieces the Yeti can leave behind, in the order they drop. The first photo always gives the first. */
+export const YETI_LOOT = [
+  { id: "yeti_parka", name: "Yeti-fur parka" },
+  { id: "yeti_hat", name: "Yeti-fur hat" },
+  { id: "yeti_scarf", name: "Yeti-fur scarf" },
+] as const;
+export const YETI_DROP_CHANCE = 0.12;
+
+/** The piece a photo yields, or null: the first piece is certain, later ones are rare and never repeat. `roll` is 0..1. */
+export function yetiDrop(have: readonly string[], roll: number): (typeof YETI_LOOT)[number] | null {
+  const next = YETI_LOOT.find((l) => !have.includes(l.id));
+  if (!next) return null;
+  return next === YETI_LOOT[0] || roll < YETI_DROP_CHANCE ? next : null;
+}

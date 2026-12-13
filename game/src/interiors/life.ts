@@ -12,6 +12,7 @@ import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } 
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
+import { lateHour } from "./arrival";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
@@ -468,9 +469,7 @@ const ROLE_LINES: Record<string, string[]> = {
 const CHURN_STEP = 0.35,
   CHURN_STEP_SEEN = 0.9,
   CHURN_FORCE = 40;
-const MAX_WALK = 3,
-  WALK_GAP = 1.1,
-  WALK_V = 1.3,
+const WALK_V = 1.3,
   WAVE_T = 0.9;
 
 const ROOM_TOUCH = 0.5;
@@ -567,9 +566,14 @@ export class InteriorLife {
   setHour(hour: number): void {
     if (!this.lay) return;
     const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk";
-    let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20;
-    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o);
-    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20);
+    const lay = this.lay;
+    const occAt = (hr: number): number => {
+      let q = lay.music === "arena" && gigOn(hr) ? 1 : Math.round((lateFood ? lateNight(hr) : occupancy(lay.kind, hr)) * 20) / 20;
+      if (lay.concept) q = clubOccupancy(lay.concept, hr, q);
+      if (q > 0 && wx.barFill !== 1) q = Math.min(1, Math.round(q * wx.barFill * 20) / 20);
+      return q;
+    };
+    const o = occAt(hour);
     const first = this.occ < 0;
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
@@ -580,7 +584,7 @@ export class InteriorLife {
         if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
         if (BAND_ROLES.has(n.spot.role)) return gigOn(h);
         if (n.spot.lowOff && n.spot.seat === undefined && quality.tier === "low") return false;
-        return n.spot.p <= 0 || o >= n.spot.p;
+        return n.spot.p <= 0 || this.occAtLate(occAt, hour, n) >= n.spot.p;
       })
       .filter((n) => !this.evicted.has(n));
     this.reserveSeats(want);
@@ -596,6 +600,15 @@ export class InteriorLife {
       if (!this.want) this.churnWait = 0;
       this.want = new Set(want);
     }
+  }
+
+  /**
+   * Occupancy as this patron sees it: the venue's curve a little later, by a delay fixed by the patron's place in the
+   * layout. People arrive and leave one by one, and every client with the same world hour picks the same ones at
+   * the same moment (no camera or local timer in it).
+   */
+  private occAtLate(occAt: (hour: number) => number, hour: number, n: Npc): number {
+    return occAt(lateHour(this.lay!.seed, this.npcs.indexOf(n), hour));
   }
 
   see(cam: THREE.Camera, col?: Collider): void {
@@ -680,8 +693,8 @@ export class InteriorLife {
   }
 
   /**
-   * One person in or out of the room per step. Preferred: walk through the entrance door (up to MAX_WALK
-   * at once, any time, in view or not). Fallback (no clear straight line to the door, a stage spot, or the walk slots
+   * People in or out of the room. Preferred: walk through the entrance door (every one whose turn has come, any
+   * time, in view or not: setHour spreads the turns out, so the crowd is the same on every client). Fallback (no clear straight line to the door, a stage spot, or the walk slots
    * are full): pop in / out while the camera isn't looking (after CHURN_FORCE s even when it is, only if no walk).
    */
   private churn(t: number): void {
@@ -699,7 +712,8 @@ export class InteriorLife {
     for (const n of this.active) if (n.walk) walking++;
     let pick: Npc | null = null,
       best = -Infinity,
-      left = 0;
+      left = 0,
+      started = false;
     for (const n of this.npcs) {
       const isOn = on.has(n);
       if (n.walk) {
@@ -725,19 +739,16 @@ export class InteriorLife {
       if (isOn && Math.hypot(x - (s.x + n.ox), z - (s.z + n.oz)) > 1.2) continue;
       const door = this.doorFor(x, y, z);
       if (door) {
-        // walks: start one when a slot is free; otherwise wait for one (cheap) unless out of view (below)
-        if (walking < MAX_WALK) {
-          if (isOn) n.walk = { x0: x, z0: z, x1: door.x, z1: door.z, len: Math.hypot(door.x - x, door.z - z), t0: t, out: true };
-          else {
-            n.walk = { x0: door.x, z0: door.z, x1: s.x, z1: s.z, len: Math.hypot(s.x - door.x, s.z - door.z), t0: t, out: false };
-            n.dx = n.dy = n.dz = undefined;
-            on.add(n);
-            this.active = this.npcs.filter((q) => on.has(q));
-            this.takeSeats();
-          }
-          this.churnT = WALK_GAP;
-          return;
+        if (isOn) n.walk = { x0: x, z0: z, x1: door.x, z1: door.z, len: Math.hypot(door.x - x, door.z - z), t0: t, out: true };
+        else {
+          n.walk = { x0: door.x, z0: door.z, x1: s.x, z1: s.z, len: Math.hypot(s.x - door.x, s.z - door.z), t0: t, out: false };
+          n.dx = n.dy = n.dz = undefined;
+          on.add(n);
+          this.active = this.npcs.filter((q) => on.has(q));
+          this.takeSeats();
         }
+        started = true;
+        continue;
       }
       let seen = false,
         d = 0;
@@ -755,6 +766,7 @@ export class InteriorLife {
       this.want = null;
       return;
     }
+    if (started) this.churnT = CHURN_STEP;
     if (!pick) return;
     if (on.has(pick)) on.delete(pick);
     else {

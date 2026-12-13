@@ -53,11 +53,11 @@ function fill(every = 0) {
 {
   const s = newState(0, 0, 1);
   const at = (b) => ((s.stats.bladder = b), JSON.stringify([peeOfferLabel(s, true), peeOfferLabel(s, false), peeUrgentLabel(s)]));
-  ok(at(64.9) === "[null,null,null]", `just under half full: no "Pee" at all (${at(64.9)})`);
-  ok(at(65) === '["Pee",null,null]', `half full: the early "Pee" while offered, not on E at all while it rests (${at(65)})`);
-  ok(at(75) === '["Pee",null,null]', `75: the same (${at(60)})`);
-  ok(at(84.9) === '["Pee",null,null]', `just under 85: still the early one (${at(84.9)})`);
-  ok(at(85) === '[null,null,"Pee"]' && at(95) === '[null,null,"Pee"]', `85 and up: only the urgent one, always labelled (${at(85)})`);
+  ok(at(64.9) === "[null,null,null]", `just under 65: no "Pee" at all (${at(64.9)})`);
+  ok(at(65) === '["Pee",null,null]', `65 full: the early "Pee" while offered, not on E at all while it rests (${at(65)})`);
+  ok(at(75) === '["Pee",null,null]', `75: the same (${at(75)})`);
+  ok(at(79.9) === '["Pee",null,null]', `just under 80: still the early one (${at(79.9)})`);
+  ok(at(80) === '[null,null,"Pee"]' && at(95) === '[null,null,"Pee"]', `80 and up: only the urgent one, always labelled (${at(80)})`);
   s.stats.bladder = 75;
   s.interior = { id: "test" };
   ok(peeOfferLabel(s, true) === null && peeUrgentLabel(s) === null, "indoors neither (the WC is the room's own action)");
@@ -65,12 +65,12 @@ function fill(every = 0) {
 
 const sober = fill();
 ok(Math.abs(sober.show - 812) < 2, `sober: "Pee" first offered after ~812 s (${sober.show.toFixed(0)} s; was ~438 s at 35)`);
-ok(Math.abs(sober.hint - 1063) < 2 && sober.hint === sober.urgent, `sober: the hint comes once the urgent prompt does, ~1063 s (${sober.hint.toFixed(0)} s)`);
+ok(Math.abs(sober.hint - 1000) < 2 && sober.hint === sober.urgent, `sober: the hint comes once the urgent prompt does, ~1000 s (${sober.hint.toFixed(0)} s)`);
 ok(sober.hints === 1, `sober: one hint per fill, not repeated while you hold it (${sober.hints})`);
 ok(Math.abs(sober.accident - 1250) < 2, `sober: the accident at 100 is still ~1250 s (${sober.accident.toFixed(0)} s)`);
 
 const night = fill(60);
-ok(Math.abs(night.show - 240) < 2 && Math.abs(night.hint - 300) < 2, `a drink a minute: "Pee" at ~240 s, the hint at ~300 s (${night.show}, ${night.hint})`);
+ok(Math.abs(night.show - 240) < 2 && Math.abs(night.hint - 250) < 2, `a drink a minute: "Pee" at ~240 s, the hint at ~250 s (${night.show}, ${night.hint})`);
 ok(night.hints === 1 && night.accident > 0 && night.accident < 380, `a drink a minute: one hint, then the accident by ~380 s (${night.accident.toFixed(0)} s)`);
 
 {

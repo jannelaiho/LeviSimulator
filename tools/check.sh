@@ -22,7 +22,12 @@ sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"
 
 if [ "$only" != tests ]; then
-  npm run format
+  # Formatting is checked, never fixed here: a fix made during the run leaves a dirty tree after the passing run, and
+  # test:pr then posts no record.
+  npx biome format . >/dev/null 2>&1 || {
+    printf 'check.sh: some files are not formatted. Run `npm run format` from game/, commit the result, then run this again.\n' >&2
+    exit 1
+  }
   if [ "$game" = true ]; then
     # The checks only read the files, so they run side by side. The build is `vite build` alone: the client type-check
     # is its own job here, and `npm run build` would run it a second time.

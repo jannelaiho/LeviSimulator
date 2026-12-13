@@ -109,11 +109,12 @@ export class WorldQueries {
   private obstacleFine: Grid;
   private nearRoadGrid: Grid;
   private roads: RoadData[];
-  private xc: XcNet;
+  private xc: XcNet | null = null;
+  private f: WorldFeatures;
   private xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 
   constructor(f: WorldFeatures, half: number) {
-    this.xc = xcNet(f);
+    this.f = f;
     this.obstacleGrid = new Grid(half);
     this.obstacleFine = new Grid(half, FINE);
     this.nearRoadGrid = new Grid(half);
@@ -166,9 +167,9 @@ export class WorldQueries {
   }
 
   /** Whether (x, z) is on a cross-country track or within `margin` metres of its edge. Tracks are not pistes, so
-   * pisteAt never sees them: placement that must leave them free asks this too. */
+   * pisteAt never sees them (built on first use; the track grid reaches about 3 m past an edge): placement that must leave them free asks this too. */
   onXc(x: number, z: number, margin = 0): boolean {
-    return this.xc.at(x, z, this.xcHit, margin) !== null;
+    return (this.xc ??= xcNet(this.f)).at(x, z, this.xcHit, margin) !== null;
   }
 
   pisteAt(x: number, z: number): PisteData | null {

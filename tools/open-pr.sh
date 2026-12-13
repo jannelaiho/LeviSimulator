@@ -157,8 +157,10 @@ if [ -n "$body_file" ]; then
   for n in $(printf '%s\n' "$refs" | grep -Eo '[0-9]+$'); do
     gh api "repos/$repo/issues/$n" --jq .number >/dev/null || fail "issue #$n does not exist in $repo"
   done
-  # Leading attribution lines (and blanks between them) stay first; the issue lines follow them, once.
-  grep -Eiv "$REF" "$body_file" | awk -v refs="$refs" '
+  # Leading attribution lines (and blanks between them) stay first; the issue lines follow them, once. The lines
+  # reach awk through the environment: BSD awk (macOS) refuses a newline in a -v value.
+  grep -Eiv "$REF" "$body_file" | OPEN_PR_REFS=$refs awk '
+    BEGIN { refs = ENVIRON["OPEN_PR_REFS"] }
     !done && ($0 ~ /^<!--.*attribution/ || $0 ~ /^_Requested by/ || $0 ~ /^[[:space:]]*$/) { head = head $0 "\n"; next }
     function lead() { sub(/\n+$/, "", head); return head == "" ? "" : head "\n\n" }
     !done { done = 1; printf "%s%s\n\n", lead(), refs }

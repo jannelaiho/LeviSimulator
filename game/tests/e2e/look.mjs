@@ -18,12 +18,13 @@ const opt = {
   perf: 0,
   settle: 30,
   low: false,
+  date: null,
   phone: false,
   roots: false,
   front: false,
   do: [],
 };
-const WITH_VALUE = new Set(["at", "flags", "weather", "time", "yaw", "dist", "pitch", "shot", "perf", "settle", "do"]);
+const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -40,7 +41,7 @@ const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
-    "       [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
+    "       [--date YYYY-MM-DD] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -112,7 +113,7 @@ try {
         },
       });
     });
-  const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}`;
+  const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   await startNew(page);
@@ -120,7 +121,12 @@ try {
 
   if (opt.time) {
     const [h, m = 0] = opt.time.split(":").map(Number);
-    if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${opt.time}`);
+    // the shared world clock (and so worldTo) only runs online: a frozen build served without the Worker plays on the
+    // local clock, which the picture can be set on directly
+    const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
+    if (shared) {
+      if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${opt.time}`);
+    } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
   }
   if (opt.weather) {
     if (!WEATHER[opt.weather]) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);

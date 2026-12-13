@@ -83,7 +83,17 @@ export class UfoGlue {
     }
     if (!this.forced && playing && this.notified !== s.start) {
       this.notified = s.start;
-      notify({ app: "maps", key: "ufo.sighting", text: "Strange lights over the fell tonight. Check the map." });
+      notify({
+        app: "maps",
+        key: "ufo.sighting",
+        text: "Strange lights over the fell tonight. Check the map.",
+        // the offset circle centre, as the map shows it, so the alert does not give the spot away
+        alert: {
+          title: "Strange lights in the sky",
+          x: VILLAGE_SQUARE[0] + s.dx + Math.cos(s.day * 2.4) * ZONE_OFFSET,
+          z: VILLAGE_SQUARE[1] + s.dz + Math.sin(s.day * 2.4) * ZONE_OFFSET,
+        },
+      });
     }
     const hx = this.forced ? this.forced.x : VILLAGE_SQUARE[0] + s.dx;
     const hz = this.forced ? this.forced.z : VILLAGE_SQUARE[1] + s.dz;

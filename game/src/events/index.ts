@@ -434,7 +434,7 @@ export class EventSystem {
   private togetherBonus(s: SimState): void {
     const net = this.o.net;
     if (!net?.client.isOnline || s.interior) return;
-    const h = this.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && isDestination(q.kind) && q.kind !== "bus");
+    const h = this.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && (isDestination(q.kind) || q.kind === "aurora") && q.kind !== "bus");
     if (!h || this.together.has(h.id)) return;
     const pos = livePos(this.P, h, s.time, o4);
     if (h.kind !== "aurora" && Math.hypot(s.player.x - pos[0], s.player.z - pos[1]) > 150) return;

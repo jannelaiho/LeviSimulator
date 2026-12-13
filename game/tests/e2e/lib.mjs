@@ -337,7 +337,7 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
     // the intro skips on a press and hold: keep the key down until the HUD is up (or the hold has surely run out)
     if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
     else await page.keyboard.down("Space");
-    await page.waitForFunction(hudLive, null, { timeout: 2500, polling: 50 }).catch(() => {});
+    await page.waitForFunction(hudLive, null, { timeout: 2500 * SLACK, polling: 50 }).catch(() => {});
     if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" })));
     else await page.keyboard.up("Space");
   }
@@ -379,6 +379,15 @@ export async function inAirport(page) {
   );
   return page.evaluate(() => window.__levi?.state?.interior?.id === "airport");
 }
+/** Gets through the bus or taxi film the way a player does: after its grace second, holds a key until it ends. */
+export async function skipRideFilm(page) {
+  if (!(await page.evaluate(() => !!window.__levi.roadride?.active))) return;
+  await page.waitForTimeout(800);
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => !window.__levi.roadride?.active, null, { timeout: 20000 * SLACK, polling: 50 }).catch(() => {});
+  await page.keyboard.up("Space");
+  await page.waitForTimeout(500);
+}
 /**
  * Leaves the airport hall the way a player does: stand at the doors, E, then 1 for the airport bus. Resolves true once
  * the player is on foot in Levi, false when they were not in the hall.
@@ -395,12 +404,14 @@ export async function leaveAirport(page) {
   await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK });
   await page.keyboard.press("1");
   // done once the ride's black screen has lifted and the trip remembers the ride
-  return until(
+  const out = await until(
     page,
     () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk" && !!window.__levi.state.airport?.ride,
     null,
     15000 * SLACK,
   );
+  await skipRideFilm(page);
+  return out;
 }
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);

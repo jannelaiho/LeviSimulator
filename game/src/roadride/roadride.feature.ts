@@ -141,7 +141,13 @@ export default defineFeature("roadride", {
       if (ride.id === "bus" || ride.id === "taxi") ride.land = (s) => play(ride.id as Kind, s);
     }
 
-    ctx.debug("roadride", { play: (kind: Kind = "bus") => play(kind, ctx.state()), tracks });
+    ctx.debug("roadride", {
+      get active() {
+        return !!run;
+      },
+      play: (kind: Kind = "bus") => play(kind, ctx.state()),
+      tracks,
+    });
     return {};
   },
 });

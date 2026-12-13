@@ -23,6 +23,7 @@ import {
   sleep,
   simWait,
   inAirport,
+  skipRideFilm,
   SLACK,
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -82,6 +83,7 @@ if (await inAirport(page)) {
     ),
     "USE at the airport doors and the bus on the wheel reach Levi by touch",
   );
+  await skipRideFilm(page);
 }
 const layoutOk = async (name) => {
   const r = await page.evaluate(() => {

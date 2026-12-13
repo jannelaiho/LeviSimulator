@@ -152,5 +152,14 @@ function make(over = {}) {
   ok(!l.vsent && l.vfail === 0, "a link whose player did not announce screen support is skipped");
 }
 
+{
+  const { st, share } = make();
+  const l = link(2, "sendonly");
+  l.vsent = true;
+  st.links = [l, link(3, "inactive")];
+  share.from = -1;
+  ok(share.viewers === 1, "the sharer counts only the links that take the picture");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

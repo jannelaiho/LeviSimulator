@@ -21,7 +21,7 @@ import type { Plugin } from "vite";
  * live site. Their code stays in the bundle, so list a flag here only while it is being tried, and remove it again
  * once the flag ships on. Every other flag stays a literal, so its code is still dropped when it is off.
  */
-export const PREVIEW_FLAGS: readonly string[] = ["screen_share"];
+export const PREVIEW_FLAGS: readonly string[] = [];
 
 const FLAG_LINE = /^export const ([A-Z][A-Z0-9_]*)_ENABLED: boolean = (true|false);/gm;
 

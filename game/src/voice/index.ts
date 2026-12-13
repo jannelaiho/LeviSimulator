@@ -33,6 +33,7 @@ import {
   videoSendonly,
   voiceGain,
   VOICE_CAP_SCREEN,
+  VOICE_CAP_SHARE,
   VOICE_DROP_M,
   VOICE_MEET_ROOM,
   meetMicLive,
@@ -238,7 +239,8 @@ export class VoiceSystem {
   }
 
   private caps(): number {
-    return SCREEN_SHARE_ENABLED ? VOICE_CAP_SCREEN : 0;
+    // every client can watch a share; only one with the flag on can start one
+    return VOICE_CAP_SCREEN | (SCREEN_SHARE_ENABLED ? VOICE_CAP_SHARE : 0);
   }
 
   available(): boolean {
@@ -275,6 +277,10 @@ export class VoiceSystem {
   }
   get isTalker(): boolean {
     return !!this.mic && this.settings.mode !== "listen";
+  }
+  /** links to nearby listeners are wanted: we speak, or we share a screen (a share needs links even without a mic) */
+  private get wantsLinks(): boolean {
+    return this.isTalker || this.share.sharing;
   }
   private tryTalk(): void {
     if (!this.settings.on || this.settings.mode === "listen" || this.mic || this.micAsking || this.micDenied) return;
@@ -633,11 +639,11 @@ export class VoiceSystem {
       this.talkers.clear();
       this.sentTalker = -1;
       this.sentTalkerT = now;
-      net.client.send(["a", 1, this.isTalker ? 1 : 0, this.caps()]);
+      net.client.send(["a", 1, this.wantsLinks ? 1 : 0, this.caps()]);
       this.iceAsked = 0;
       if (this.status === "starting" || this.status === "offline") (this.status = "on"), this.ui.refresh();
     }
-    const talker = this.isTalker ? 1 : 0;
+    const talker = this.wantsLinks ? 1 : 0;
     if (talker !== this.sentTalker && now - this.sentTalkerT > 2000) {
       this.sentTalkerT = now;
       net.client.send(["a", 1, talker, this.caps()]);
@@ -991,7 +997,7 @@ export class VoiceSystem {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from]))
-        if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
+        if (!this.isMuted(id) && (this.wantsLinks || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
       const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id));
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
     }
@@ -1085,7 +1091,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();
-  if (SCREEN_SHARE_ENABLED) voiceApi.screen = v.share;
+  voiceApi.screen = v.share;
   if (import.meta.env.DEV || location.search.includes("debug")) Object.assign(window, { __leviVoice: v });
   return v;
 }

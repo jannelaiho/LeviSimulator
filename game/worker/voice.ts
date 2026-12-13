@@ -34,6 +34,7 @@ import {
   VOICE_PAIR_KEEP_MS,
   voiceReserveBytes,
   VOICE_CAP_SCREEN,
+  VOICE_CAP_SHARE,
   VOICE_SERVER_RANGE_CM,
   VOICE_TTL_S,
   type BudgetState,
@@ -172,9 +173,15 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const on = m[1] === 1;
       if (m[1] !== 0 && m[1] !== 1) return (R.strike(ws, c, 1), true);
       const talk = on && m[2] === 1 ? 1 : 0;
-      const caps = on && typeof m[3] === "number" ? m[3] & VOICE_CAP_SCREEN : 0;
+      const caps = on && typeof m[3] === "number" ? m[3] & (VOICE_CAP_SCREEN | VOICE_CAP_SHARE) : 0;
       const was = !!c.a.v,
         wasT = c.a.vt ? 1 : 0;
+      // a client already on may announce other caps (a reload keeps the attachment): keep the latest
+      if (on && was && (c.a.vk ?? 0) !== caps) {
+        if (caps) c.a.vk = caps;
+        else delete c.a.vk;
+        R.save(ws, c);
+      }
       if (on && was && wasT !== talk) {
         if (now - v.onT < TALK_MIN_MS) return true;
         v.onT = now;
@@ -219,7 +226,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       if (rb.tok < 1) return (R.send(ws, ["I", 0, "rate"]), true);
       rb.tok -= 1;
       v.credT = now;
-      void mint(R.env, String(c.a.s?.[11] ?? ""), !!c.a.vk).then((r) => {
+      void mint(R.env, String(c.a.s?.[11] ?? ""), !!((c.a.vk ?? 0) & VOICE_CAP_SHARE)).then((r) => {
         if (!c.a.v) return;
         if (r.ok) {
           v.turnUser = r.user;

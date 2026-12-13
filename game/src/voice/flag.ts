@@ -14,7 +14,7 @@ export const voiceApi: {
   /** is this player (remote id, or the local player's own net id) talking right now (~300 ms)? */
   talking?: (id: number) => boolean;
   speaking?: () => ReadonlySet<number>;
-  /** screen sharing in the meeting room (only set while SCREEN_SHARE_ENABLED) */
+  /** screen sharing in the meeting room: always set, so any client can watch; starting one needs SCREEN_SHARE_ENABLED */
   screen?: ScreenShare;
 } = {};
 

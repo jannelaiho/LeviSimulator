@@ -151,6 +151,11 @@ ok(
   );
   voiceOff(Rc, wx, cs.get(wx), true);
   ok(cs.get(wx).a.vk === undefined, "voice off clears the bit");
+  voiceMessage(Rc, wx, cs.get(wx), ["a", 1, 1, 7], (Tc += 5000));
+  ok(
+    cs.get(wx).a.vk === 3 && sent.some(([w, m]) => w === "y" && m.join() === "A,11,1,1,3"),
+    "a sharer announces view and share bits; unknown bits are dropped",
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

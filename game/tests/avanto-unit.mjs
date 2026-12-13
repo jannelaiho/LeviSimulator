@@ -9,6 +9,9 @@ const out = await build({
     contents: [
       `export * from "./src/avanto/dare.ts";`,
       `export * from "./src/avanto/together.ts";`,
+      `export * from "./src/avanto/record.ts";`,
+      `export { boardOf, BOARDS } from "./src/scores/boards.ts";`,
+      `export { validScore } from "./src/scores/proto.ts";`,
       `export { AVANTO_DONE_MAX, validAvanto, validQuest } from "./src/net/protocol.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
@@ -156,6 +159,33 @@ ok(
 ok(!V("open", [5, 1, seed], 5, at("")) && !V("join", [5, 1], 6, null), "outdoors or no known state is refused");
 ok(!V("open", [0, 1, seed], 0, sauna) && !V("join", [5, -1], 6, sauna) && !V("open", [5, 1, -1], 5, sauna), "a bad host, run or seed is refused");
 ok(!V("mark", [5, 1, 0], 5, sauna) && !V("leave", [5, 1], 5, sauna) && !V("prog", [5, 1], 5, sauna), "ops the dare does not use are refused");
+
+// The record board and the climb-out (src/avanto/record.ts): the board accepts a real stay, the ice hole's label and the
+// climb-out line say how it stands, and the steam-cloud snap only counts soon after climbing out.
+ok(M.boardOf(M.AVANTO_BOARD)?.best === "max", "the avanto stay is a board where longer is better");
+ok(
+  M.validScore(M.AVANTO_BOARD, 47.34)?.value === 47.3 && !M.validScore(M.AVANTO_BOARD, 2) && !M.validScore(M.AVANTO_BOARD, 500),
+  "stays of 8 to 180 s are accepted, rounded to a tenth",
+);
+ok(M.stay(47.3) === "47.3 s" && M.stay(72.46) === "1:12.5" && M.stay(61) === "1:01.0", "a stay is shown in seconds, then as m:ss");
+ok(
+  M.leader([[1, "Aino", 51.2, "", 0, 0]])?.nick === "Aino" && M.leader([]) === null && M.leader([[1, 5, "x"]]) === null,
+  "the leader is the first row, bad rows are none",
+);
+ok(M.holeLabel(null) === "Take the dare: stay in the ice hole" && M.holeLabel({ today: null, all: null }) === M.holeLabel(null), "no record, the plain label");
+const rec = { today: { nick: "Aino", value: 51.2 }, all: { nick: "Pekka", value: 72.4 } };
+ok(/today Aino 51\.2 s, record Pekka 1:12\.4/.test(M.holeLabel(rec)), "today's and the all-time record show");
+ok(/record today Aino 51\.2 s/.test(M.holeLabel({ today: rec.today, all: rec.today })), "one holder shows once");
+ok(/A new record/.test(M.climbLine(80, rec, 0)) && /Best today, beating Aino/.test(M.climbLine(60, rec, 0)), "beating the record is said");
+ok(/^Out after 20\.0 s\. \S/.test(M.climbLine(20, rec, 1)) && !/record/i.test(M.climbLine(20, null, 2)), "otherwise a joke about the legs");
+ok(
+  M.steamy(100, 101) && M.steamy(100, 100 + M.PHOTO_S) && !M.steamy(100, 100 + M.PHOTO_S + 1) && !M.steamy(0, 5) && !M.steamy(100, 99),
+  "a snap counts as steamy only soon after the climb-out",
+);
+ok(
+  M.wobbleRoll(0, 1) === 0 && Math.abs(M.wobbleRoll(M.WOBBLE_S, 0.3)) > 0 && Math.abs(M.wobbleRoll(0.1, 0.3)) < Math.abs(M.wobbleRoll(M.WOBBLE_S, 0.3)),
+  "the wobble fades out",
+);
 
 console.log(bad ? `${bad} avanto checks failed` : "avanto checks passed");
 process.exit(bad ? 1 : 0);

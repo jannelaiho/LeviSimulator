@@ -811,7 +811,7 @@ const DEFS: AchDef[] = [
     id: "fg_moments",
     group: "Frostagram",
     name: "Photo Album",
-    desc: "Post snaps of {n}: the northern lights, a blizzard, a bluebird day, a friend in frame, a bear.",
+    desc: "Post snaps of {n}: the northern lights, a blizzard, a bluebird day, a friend in frame, a bear, a steaming climb out of the ice hole.",
     m: "fg_moments",
     n: [2, 4],
     unit: "different moments",

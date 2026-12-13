@@ -57,6 +57,48 @@ for (let u = 0; u <= 1; u += 0.02) {
 }
 check(mono && m.along(0.9, 300) < m.along(1, 300), "it never rolls backwards and brakes towards the stop");
 
+// a road drawn as 3.8 m straight pieces round a bend and into a sharp junction, like the real one into the village
+const bend = [[0, 0]];
+for (let i = 1; i <= 9; i++) {
+  const a = (i * 18 * Math.PI) / 180;
+  bend.push([Math.sin(a) * 12, -Math.cos(a) * 12 + 12]);
+}
+// then a junction turning 83 degrees the other way
+const out9 = (9 * 18 - 83) * (Math.PI / 180);
+const last9 = bend[bend.length - 1];
+bend.push([last9[0] + Math.cos(out9) * 60, last9[1] + Math.sin(out9) * 60]);
+const maxTurn = (track) => {
+  const p = { x: 0, z: 0, yaw: 0 };
+  let prev = null;
+  let worst = 0;
+  for (let s = 0; s <= track.total; s += 0.25) {
+    track.at(s, p);
+    if (prev !== null) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(p.yaw - prev), Math.cos(p.yaw - prev))));
+    prev = p.yaw;
+  }
+  return (worst * 180) / Math.PI;
+};
+const sharp = new m.Track(bend);
+check(maxTurn(sharp) < 8, "the heading turns across a corner, not in one jolt at it");
+const round = m.rounded(bend, 6);
+const rt = new m.Track(round);
+check(maxTurn(rt) < 3, "a rounded road turns gently everywhere");
+check(
+  round[0][0] === bend[0][0] && round[0][1] === bend[0][1] && round[round.length - 1][0] === bend[10][0] && round[round.length - 1][1] === bend[10][1],
+  "rounding keeps both ends of the road",
+);
+check(rt.total < sharp.total && rt.total > sharp.total * 0.9, "rounding only cuts the corners");
+check(
+  m.rounded(
+    [
+      [0, 0],
+      [5, 5],
+    ],
+    6,
+  ).length === 2,
+  "a single straight piece is left alone",
+);
+
 const eye = { x: 0, y: 0, z: 0 };
 const look = { x: 0, y: 0, z: 0 };
 m.watch("bus", 0.2, { x: 0, z: 0, yaw: 0 }, { x: 9, z: 0 }, eye, look);

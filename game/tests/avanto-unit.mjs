@@ -186,6 +186,7 @@ ok(
   M.wobbleRoll(0, 1) === 0 && Math.abs(M.wobbleRoll(M.WOBBLE_S, 0.3)) > 0 && Math.abs(M.wobbleRoll(0.1, 0.3)) < Math.abs(M.wobbleRoll(M.WOBBLE_S, 0.3)),
   "the wobble fades out",
 );
+ok(M.ownStay(14.04, 0) === 14 && M.ownStay(14.04, 9) === 5 && M.ownStay(3, 9) === 0, "a joiner's board stay leaves out the host's head start");
 
 console.log(bad ? `${bad} avanto checks failed` : "avanto checks passed");
 process.exit(bad ? 1 : 0);

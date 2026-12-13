@@ -70,3 +70,8 @@ export function steamy(outAt: number, now: number): boolean {
 export function wobbleRoll(left: number, clock: number): number {
   return left <= 0 ? 0 : Math.sin(clock * 5.3) * 0.035 * Math.min(1, left / 2);
 }
+
+/** the player's own stay in tenths: a joiner's clock is the host's, which ran `lateBy` s before they went in */
+export function ownStay(t: number, lateBy: number): number {
+  return Math.round(Math.max(0, t - lateBy) * 10) / 10;
+}

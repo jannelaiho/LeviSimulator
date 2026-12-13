@@ -19,7 +19,21 @@ import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
 import { prefs } from "../ui/prefs";
 import { typesIntoField } from "../ui/typing";
-import { AVANTO_BOARD, climbLine, FRESH_S, holeLabel, leader, LINE_S, STEAM_S, steamy, WOBBLE_PACE, WOBBLE_S, wobbleRoll, type Records } from "./record";
+import {
+  AVANTO_BOARD,
+  climbLine,
+  FRESH_S,
+  holeLabel,
+  leader,
+  LINE_S,
+  ownStay,
+  STEAM_S,
+  steamy,
+  WOBBLE_PACE,
+  WOBBLE_S,
+  wobbleRoll,
+  type Records,
+} from "./record";
 import type { BoardReply } from "../scores/proto";
 import { breathe, cueStep, darePrompt, rivalsIn, shiver, STRAY, startDare, stepDare, wins, type Dare } from "./dare";
 import {
@@ -85,6 +99,8 @@ export default defineFeature("avanto", {
     /** after a climb-out: the legs wobble for `wobble` seconds, and `outAt` is when, for the steam-cloud snap */
     let wobble = 0;
     let outAt = 0;
+    /** seconds of the host's clock that passed before this player went in (a joiner), which are not their stay */
+    let lateBy = 0;
     let afterLine: { text: string; until: number } | null = null;
 
     const fetchRecords = (): void => {
@@ -137,10 +153,11 @@ export default defineFeature("avanto", {
 
     // out of the ice hole: the stay goes on the board, the sauna steams, the legs wobble, the prompt line says how it went
     const climbOut = (d: Dare): void => {
-      const t = Math.round(d.t * 10) / 10;
+      const t = ownStay(d.t, lateBy);
       reportScore(AVANTO_BOARD, t, wins(d, d.t) ? "beat all three" : "");
       afterLine = { text: climbLine(t, records, Math.floor(Math.random() * 4)), until: now() + LINE_S };
-      recordsAt = -1e9;
+      // the score is uploaded a moment later, so the refetch waits for it
+      recordsAt = now() - FRESH_S + 5;
       wobble = WOBBLE_S;
       outAt = now();
       interiors.puffSteam(STEAM_S);
@@ -196,9 +213,11 @@ export default defineFeature("avanto", {
         if (joinable(heard, room, now())) {
           party = heard;
           heard = null;
-          dare = startDare(party.seed, x, z, now() - party.at);
+          lateBy = now() - party.at;
+          dare = startDare(party.seed, x, z, lateBy);
           sendSure("join", [party.host, party.run]);
         } else {
+          lateBy = 0;
           const seed = wireSeed(s.rng);
           dare = startDare(seed, x, z);
           if (room && shared()) {

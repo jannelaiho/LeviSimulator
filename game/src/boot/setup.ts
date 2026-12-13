@@ -303,7 +303,7 @@ export function bootUi(g: Game): void {
   host.provide("quests", g.quests);
 
   renderer.domElement.addEventListener("click", () => {
-    if (g.run.playing && !choice.isOpen && !map.isOpen && !g.phone.isOpen) controls.lock();
+    if (g.run.playing && !choice.isOpen && !map.isOpen && (!g.phone.isOpen || g.phone.selfie)) controls.lock();
   });
 
   g.keys = new ActionKeys(commands);

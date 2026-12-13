@@ -139,11 +139,12 @@ export class FrameLoop {
       prev.x = p.x;
       prev.y = p.y;
       prev.z = p.z;
-      controls.sample(rig.yaw, input);
+      controls.sample(this.g.phone.moveYaw ?? rig.yaw, input);
       host.tick("steer", this.tickInfo);
       crime.guns.steer(input);
       host.get("tours").steer(state, input);
       host.get("ride").steer(state, input);
+      this.g.phone.steer(input);
       if (this.brushHeld()) input.brush = true;
       host.tick("beforeStep", this.tickInfo);
       step(state, input, commands.splice(0), simWorld, TICK);

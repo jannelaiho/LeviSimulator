@@ -4,7 +4,8 @@
  *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi"); cancel while it comes / waits (taxiphone: the only way to call one, C is gone)
  *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
  *   3 Frostagram   (frosta) opens on the shared feed when online (Camera tab / C = selfie), straight into the camera offline;
- *                  selfie mode: the camera swings round in front of you, emotes 1–8, Space = snap a PNG postcard
+ *                  camera: front lens (swings round in front of you) or back lens (first person), V flips; you walk (WASD / stick)
+ *                  and turn (mouse, drag, ←/→) while it is up; emotes 1–8, Space = snap a PNG postcard
  *   4 Moogle Maps  the trail map (M)
  *
  * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
@@ -17,7 +18,7 @@ import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 import { stripEmojiLive } from "../ui/theme";
-import type { Command, SimState } from "../sim";
+import type { Command, SimInput, SimState } from "../sim";
 import { clockString, day } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { towFee, towTarget } from "../sim/carCrash";
@@ -111,7 +112,20 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-log div.sys{background:none;opacity:.65;font-style:italic;padding:1px 4px}
 .ph-sf{position:absolute;inset:0;display:none;pointer-events:none;z-index:29}
 .ph-sf.show{display:block}
-.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 9999px #0005}
+.ph-sf .vf{position:absolute;inset:18px 18px 92px;pointer-events:none;
+  --c:rgba(255,255,255,.92);
+  background:
+    linear-gradient(var(--c),var(--c)) 0 0/28px 2px,linear-gradient(var(--c),var(--c)) 0 0/2px 28px,
+    linear-gradient(var(--c),var(--c)) 100% 0/28px 2px,linear-gradient(var(--c),var(--c)) 100% 0/2px 28px,
+    linear-gradient(var(--c),var(--c)) 0 100%/28px 2px,linear-gradient(var(--c),var(--c)) 0 100%/2px 28px,
+    linear-gradient(var(--c),var(--c)) 100% 100%/28px 2px,linear-gradient(var(--c),var(--c)) 100% 100%/2px 28px;
+  background-repeat:no-repeat}
+.ph-sf .vf::after{content:"";position:absolute;inset:0;opacity:.28;
+  background:linear-gradient(#fff,#fff) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 66.6%/100% 1px no-repeat}
+.ph-sf[data-lens=front] .vf::before{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+html.touch .ph-sf .bar .emo,html.touch .ph-sf .hint{display:none}
+html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* a clear frame to walk and shoot in */
+.ph-sf .bar button.lens{padding:0 10px}
 .ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:600 15px/1 var(--f-display);color:#fff}
 .ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
 .ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(255,255,255,.08);font:600 12px var(--f-body)}
@@ -158,6 +172,7 @@ export class Phone {
   private sf: HTMLDivElement;
   private sfShot: HTMLImageElement;
   private sfFilter: HTMLSpanElement;
+  private sfLens!: HTMLSpanElement;
   private flash: HTMLDivElement;
   private app: App | null = null;
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
@@ -189,8 +204,15 @@ export class Phone {
   private refreshT = 0;
   private taxiFilter = "";
   private chatLog: { sys: boolean; text: string }[] = [];
-  private saved: { pitch: number; dist: number } | null = null;
-  private angle = 0;
+  private saved: { pitch: number; dist: number; follow: boolean } | null = null;
+  /** the way you face while the camera is up; the rig's yaw is this plus lensOff */
+  private look = 0;
+  private lens: "front" | "back" = "front";
+  private lensOff = Math.PI;
+  /** back lens zoom (1 = the game's own field of view) */
+  private zoomK = 1;
+  /** while the camera is up, the yaw that W walks along (the way you face); null otherwise */
+  moveYaw: number | null = null;
   private filter = 0;
   private wantShot = false;
   private sceneCap: string | null = null;
@@ -229,17 +251,18 @@ export class Phone {
 
     this.sf = document.createElement("div");
     this.sf.className = "ph-sf";
-    const emo = EMOTES.map((d) => `<button data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
+    const emo = EMOTES.map((d) => `<button class="emo" data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
     this.sf.innerHTML =
-      `<div class="vf"></div><div class="rec">● FROSTAGRAM · selfie</div>` +
-      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · G feed · Esc back</div>` +
+      `<div class="vf"></div><div class="rec">● FROSTAGRAM · <span class="ln"></span></div>` +
+      `<div class="hint">WASD walk · mouse or ←/→ turn · ↑/↓ tilt · V flip lens · 1–8 emote · F filter · Space snap · Esc back</div>` +
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
-      `<button data-a="left" title="Swing left (←)">◀</button><button data-a="right" title="Swing right (→)">▶</button>` +
+      `<button data-a="lens" class="lens" title="Flip the camera (V)">⟲ Flip</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
       `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` +
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
     this.sfFilter = this.sf.querySelector(".fl")!;
+    this.sfLens = this.sf.querySelector(".ln")!;
     this.flash = this.sf.querySelector(".flash")!;
     this.sfFilter.textContent = FILTERS[0].name;
     this.sf.addEventListener("mousedown", (e) => e.stopPropagation());
@@ -448,9 +471,7 @@ export class Phone {
         this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
         return this.show("home");
       }
-      const face = s.interior ? s.interior.yaw : s.player.yaw;
-      this.o.rig.yaw = face + Math.PI + this.angle;
-      if (!this.o.wheels().isOpen) this.o.controls.enabled = false;
+      this.driveCamera(dt);
     }
     this.refreshT -= dt;
     if (this.refreshT <= 0) {
@@ -827,10 +848,11 @@ export class Phone {
       this.o.toast("Not now. Selfies at the wheel are how you end up on the news.", "bad");
       return false;
     }
-    if (!this.saved) this.saved = { pitch: this.o.rig.pitch, dist: this.o.rig.dist };
-    this.angle = 0;
-    this.o.rig.pitch = 0.08;
-    this.o.rig.dist = 2.6;
+    const r = this.o.rig;
+    if (!this.saved) this.saved = { pitch: r.pitch, dist: r.dist, follow: r.autoFollow };
+    this.look = s.interior ? s.interior.yaw : s.player.yaw;
+    r.autoFollow = false;
+    this.setLens(this.lens);
     this.lastShot = null;
     this.sfShot.style.display = "none";
     return true;
@@ -840,12 +862,79 @@ export class Phone {
     const s = this.o.getState();
     const r = this.o.rig;
     r.yaw = s.interior ? s.interior.yaw : s.player.yaw;
+    this.leaveBack();
     if (this.saved) {
       r.pitch = this.saved.pitch;
       r.dist = this.saved.dist;
+      r.autoFollow = this.saved.follow;
     }
     this.saved = null;
+    this.moveYaw = null;
+    const c = this.o.controls;
+    c.arrowLook = false;
+    c.enabled = false;
+    c.unlock();
     this.wantShot = false;
+  }
+
+  /** Puts the rig where this lens wants it, keeping the way you face. */
+  private setLens(lens: "front" | "back"): void {
+    const r = this.o.rig;
+    if (lens === "front") this.leaveBack();
+    this.lens = lens;
+    this.lensOff = lens === "front" ? Math.PI : 0;
+    r.yaw = this.look + this.lensOff;
+    if (lens === "front") {
+      r.pitch = 0.08;
+      r.dist = 2.6;
+    } else r.pitch = 0;
+    this.sfLens.textContent = lens === "front" ? "front camera" : "back camera";
+    this.sf.dataset.lens = lens;
+  }
+
+  /** The back lens is first person through the rig's scope; hand the rig back to the normal follow view. */
+  private leaveBack(): void {
+    if (this.lens !== "back") return;
+    const r = this.o.rig;
+    r.aim = r.scope = 0;
+    r.side = 1;
+  }
+
+  /** Every frame the camera is up: turn with the keys, keep the rig on this lens, walk the way you face. */
+  private driveCamera(dt: number): void {
+    const s = this.o.getState();
+    const r = this.o.rig;
+    const c = this.o.controls;
+    // the mouse or a touch drag turned the rig since last frame: that is you turning
+    this.look = r.yaw - this.lensOff;
+    c.arrowLook = true;
+    if (!this.o.wheels().isOpen) c.enabled = true;
+    if (c.enabled) {
+      this.look += ((c.held("ArrowLeft") ? 1 : 0) - (c.held("ArrowRight") ? 1 : 0)) * 1.9 * dt;
+      const tilt = ((c.held("ArrowUp") ? 1 : 0) - (c.held("ArrowDown") ? 1 : 0)) * 0.9 * dt;
+      // the back lens looks where the arrow points, the front one lifts the camera
+      r.pitch += this.lens === "back" ? -tilt : tilt;
+    }
+    r.pitch = Math.max(this.lens === "back" ? -0.7 : -0.2, Math.min(this.lens === "back" ? 1.2 : 0.9, r.pitch));
+    r.yaw = this.look + this.lensOff;
+    if (this.lens === "back") {
+      r.aim = 1;
+      r.scope = 1;
+      r.scopeMag = this.zoomK;
+      r.aimFov = 1;
+      r.side = 0;
+    }
+    this.moveYaw = this.look;
+    // face the way you look, as one does with a phone held out
+    if (!s.interior && s.player.mode === "walk") {
+      const p = s.player;
+      p.yaw += Math.atan2(Math.sin(this.look - p.yaw), Math.cos(this.look - p.yaw)) * (1 - Math.exp(-dt / 0.1));
+    }
+  }
+
+  /** Called with the sim input each tick: filming is a slow walk that keeps you facing the lens direction. */
+  steer(inp: SimInput): void {
+    if (this.app === "selfie" && this.moveYaw !== null && !this.o.getState().interior) inp.aim = true;
   }
 
   private selfieKey(code: string): boolean {
@@ -855,10 +944,7 @@ export class Phone {
       return true;
     }
     if (code === "KeyY" || code === "Tab") return false;
-    if (code === "ArrowLeft" || code === "KeyA") this.selfieAct("left");
-    else if (code === "ArrowRight" || code === "KeyD") this.selfieAct("right");
-    else if (code === "ArrowUp" || code === "KeyW") this.o.rig.pitch = Math.min(0.9, this.o.rig.pitch + 0.08);
-    else if (code === "ArrowDown" || code === "KeyS") this.o.rig.pitch = Math.max(-0.2, this.o.rig.pitch - 0.08);
+    if (code === "KeyV") this.selfieAct("lens");
     else if (code === "KeyF") this.selfieAct("filter");
     else if (code === "KeyG") this.selfieAct("feed");
     else if (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyP") this.selfieAct("snap");
@@ -867,18 +953,20 @@ export class Phone {
 
   private selfieAct(a: string): void {
     if (a === "back") this.show(this.o.net.client.isOnline ? "feed" : "home");
-    else if (a === "left") this.angle = Math.max(-1.3, this.angle - 0.2);
-    else if (a === "right") this.angle = Math.min(1.3, this.angle + 0.2);
+    else if (a === "lens") this.setLens(this.lens === "front" ? "back" : "front");
     else if (a === "filter") {
       this.filter = (this.filter + 1) % FILTERS.length;
       this.sfFilter.textContent = FILTERS[this.filter].name;
-    } else if (a === "snap") this.wantShot = !this.feed.sheetOpen;
-    else if (a === "feed") this.show("feed");
+    } else if (a === "snap") {
+      this.wantShot = !this.feed.sheetOpen;
+      this.o.controls.cancelJump();
+    } else if (a === "feed") this.show("feed");
   }
 
   private zoom(dir: number): void {
     if (this.app !== "selfie") return;
-    this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
+    if (this.lens === "back") this.zoomK = Math.max(1, Math.min(4, this.zoomK * (1 - dir * 0.12)));
+    else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
   /** Post what the game camera shows right now to Frostagram with this caption (taken after the next render). */

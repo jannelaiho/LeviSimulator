@@ -117,7 +117,7 @@ blocking command, not repeated checks ("Fewer tool calls" in `docs/agent-workflo
      change intentionally altered what it asserts. Fix the code, or update the test in the same pull request and
      say why. Only now may you run it three times, to tell a steady failure from an intermittent one.
    - Passed alone (`flaky: <name>`): report it as flaky with its first run's output from `<test>.try1.log`; the test (or only the flaky
-     check) is deleted in its own pull request, see `docs/agent-testing.md`. Do not run it again to prove it, and do not
+     check) is deleted in its own pull request, see `docs/agent-testing-pr.md`. Do not run it again to prove it, and do not
      add sleeps, retries or wider timeouts to make it pass.
 5. Only when a failure that is not on the list cannot be caused by your change (it is in a test and code your
    change does not touch), run that one test against a build of `main` in a worktree. If `main` fails the same way,

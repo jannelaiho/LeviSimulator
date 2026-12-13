@@ -1,5 +1,5 @@
 # E2E checks known to fail on main (a deterministic failure only: a flaky test or check is deleted, not listed; see
-# docs/agent-testing.md). run.sh counts a test whose every FAIL line matches an entry for that test as a
+# docs/agent-testing-pr.md). run.sh counts a test whose every FAIL line matches an entry for that test as a
 # "known failure": it is not run again alone and does not fail the run. Any other FAIL line is still a failure, and
 # so is a test killed or crashed after a listed check. An entry for the watchdog or a crash hides any hang or crash
 # in that test until its issue is fixed: fix those first.

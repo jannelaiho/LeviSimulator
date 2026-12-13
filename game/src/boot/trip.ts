@@ -3,26 +3,12 @@ import { hotelStartBlock } from "../sim/hotelStart";
 import { MEET_ID } from "../interiors/meetroom";
 import { TOUCH } from "../ui/device";
 import type { Game } from "./game";
+import { spawnYaw as facingDoor } from "./spawnFacing";
 
 export const MEET_START = new URLSearchParams(location.search).has("meet");
 
 /** Facing the nearest door within 15 m of the spawn, so a new trip starts looking at a building. */
-export const spawnYaw = (g: Game): number => {
-  const { f, spawn } = g;
-  let best = null as (typeof f.venues)[number] | null;
-  let bd = 15;
-  for (const v of f.venues) {
-    const d = Math.hypot(v.door[0] - spawn.x, v.door[1] - spawn.z);
-    if (d < bd) {
-      bd = d;
-      best = v;
-    }
-  }
-  if (!best) return 0;
-  const dx = best.door[0] - best.x;
-  const dz = best.door[1] - best.z;
-  return Math.atan2(-dx, -dz);
-};
+export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
 type IntroModule = Promise<typeof import("../intro") | null>;
 

@@ -33,7 +33,6 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
     drive: g.drive,
     interiors: g.interiors,
     phone: g.phone,
-    social: g.social,
     choice: g.choice,
     timeScale(k: number) {
       g.run.timeScale = Math.max(1, Math.min(16, Math.round(k) || 1));

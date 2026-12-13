@@ -200,6 +200,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad("Placing village details…", onProgress);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
+  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
+  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);

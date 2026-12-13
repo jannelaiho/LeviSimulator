@@ -11,6 +11,7 @@ export interface FindQueries {
   nearBuilding(x: number, z: number, margin: number): boolean;
   isOnRoad(x: number, z: number): boolean;
   pisteAt(x: number, z: number): unknown;
+  onXc(x: number, z: number, margin?: number): boolean;
   obstacleNear(x: number, z: number, r: number): boolean;
   nearestRoad(x: number, z: number): { edge: number; owner: number } | null;
 }
@@ -223,7 +224,7 @@ export function buildGrids(inp: FindInput): Grid[] {
           g.road[k] = rd.owner;
         }
         if (rd && rd.edge < 0.8) continue;
-        if (inp.q.pisteAt(x, z)) continue;
+        if (inp.q.pisteAt(x, z) || inp.q.onXc(x, z, 1.5)) continue;
         if (inp.forest && inp.forest(x, z) > 0.45) continue;
         const h = inp.heightAt(x, z);
         const sl = Math.max(Math.abs(inp.heightAt(x + 1.5, z) - inp.heightAt(x - 1.5, z)), Math.abs(inp.heightAt(x, z + 1.5) - inp.heightAt(x, z - 1.5))) / 3;

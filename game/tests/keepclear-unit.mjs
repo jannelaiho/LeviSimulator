@@ -87,20 +87,20 @@ export { TuikkuSite } from "./src/world/tuikku.ts";
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { KeepClear } = M;
 
-const TAKEABLES = 1984;
-const TAKEABLE_FP = "bfd8c4e3";
-const KNOCKABLES = 3766;
-const KNOCKABLE_FP = "f00a450e";
+const TAKEABLES = 2001;
+const TAKEABLE_FP = "ceb2782b";
+const KNOCKABLES = 3767;
+const KNOCKABLE_FP = "bf4177c3";
 /** The open-area dressing's own, after those: count and the same hash of its ids. Saves and the room's parked-car
  * memory name them too, so a change to the dressing that renumbers them must update these and say so. */
-const YARD_TAKEABLES = 2639;
-const YARD_TAKEABLE_FP = "1cc92e2e";
-const YARD_KNOCKABLES = 1091;
-const YARD_KNOCKABLE_FP = "ab8a938f";
+const YARD_TAKEABLES = 2589;
+const YARD_TAKEABLE_FP = "d9393646";
+const YARD_KNOCKABLES = 1113;
+const YARD_KNOCKABLE_FP = "f4ddf97e";
 const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "9f3140ba";
+const FELL_TAKEABLE_FP = "7b2c9316";
 const FELL_KNOCKABLES = 30;
-const FELL_KNOCKABLE_FP = "614dcc25";
+const FELL_KNOCKABLE_FP = "cf3a5dce";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -202,7 +202,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   const info = console.info;
   console.info = noop;
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
+  const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
     l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
@@ -210,6 +210,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   keepClear.doors(town.doors, f.venues);
   const doorZones = keepClear.count;
   const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
   new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
   const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
@@ -254,6 +255,8 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   const atDoor = cars.filter((t) => doors.hitBox(t.x, t.z, t.yaw, 1.0, 2.45));
   ok(cars.length > 500, `parked cars are placed (${cars.length})`);
   ok(atDoor.length === 0, `no parked car in front of a door${atDoor.length ? `: ids ${atDoor.map((t) => t.id).join(", ")}` : ""}`);
+  const onTrack = props.takeables().filter((t) => t.kind !== "skis" && t.kind !== "board" && t.kind !== "snowmobile" && q.onXc(t.x, t.z, 0));
+  ok(onTrack.length === 0, `no car, sled or other takeable on a cross-country track${onTrack.length ? `: ids ${onTrack.map((t) => t.id).join(", ")}` : ""}`);
   // placement on main before cars were moved off doors; moving a car must leave every id, kind and colour as it was.
   const tk = props.takeables();
   const kn = props.knockables();

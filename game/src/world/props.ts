@@ -1168,7 +1168,7 @@ export class Props {
     if (this.q.nearBuilding(x, z, wallR + 0.3)) return false;
     const rd = this.q.nearestRoad(x, z);
     if (rd && rd.edge < r + roadMargin) return false;
-    if (!allowPiste && this.q.pisteAt(x, z)) return false;
+    if (!allowPiste && (this.q.pisteAt(x, z) || this.q.onXc(x, z, r + 1))) return false;
     return true;
   }
   private put(
@@ -2120,7 +2120,7 @@ export class Props {
           const cx = x + nx * off,
             cz = z + nz * off;
           // the whole car footprint must be clear
-          let ok = !this.occ.hit(cx, cz, 1.4) && !this.q.pisteAt(cx, cz);
+          let ok = !this.occ.hit(cx, cz, 1.4) && !this.q.pisteAt(cx, cz) && !this.q.onXc(cx, cz, 3);
           for (const [a, b] of [
             [-1.05, -2.3],
             [1.05, -2.3],
@@ -2303,6 +2303,7 @@ export class Props {
             this.q.nearBuilding(px, pz, 1.2) ||
             this.occ.hit(px, pz, 0.9) ||
             this.q.pisteAt(px, pz) !== null ||
+            this.q.onXc(px, pz, 1) ||
             this.q.obstacleNear(px, pz, 0.8);
           if (blocked) {
             flush();

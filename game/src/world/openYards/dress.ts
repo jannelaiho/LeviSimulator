@@ -488,7 +488,7 @@ class Dresser {
         if (r2 && r2.edge < r + (k.f.roads[r2.owner].kind === "path" ? Math.min(roadGap, PATH_GAP) : roadGap)) return false;
       }
     }
-    if (k.q.pisteAt(x, z)) return false;
+    if (k.q.pisteAt(x, z) || k.q.onXc(x, z, r + 1)) return false;
     if (r >= 1) for (let a = 0; a < 4; a++) if (k.q.pisteAt(x + Math.sin(a * 1.571) * r, z + Math.cos(a * 1.571) * r)) return false;
     if (this.onDoorLine(x, z, r)) return false;
     if (this.ko.hit(x, z, r) || k.keep.hit(x, z, r) || this.onPad(x, z, r)) return false;
@@ -1372,7 +1372,7 @@ class Dresser {
   private wallOk(x: number, z: number, r: number): boolean {
     const k = this.k;
     if (k.occ.hit(x, z, r) || k.q.obstacleNear(x, z, r) || k.q.nearBuilding(x, z, 0.15) || k.q.isOnRoad(x, z)) return false;
-    if (this.onDoorLine(x, z, r) || this.ko.hit(x, z, r) || k.q.pisteAt(x, z)) return false;
+    if (this.onDoorLine(x, z, r) || this.ko.hit(x, z, r) || k.q.pisteAt(x, z) || k.q.onXc(x, z, r + 1)) return false;
     if (k.keep.hit(x, z, r) || this.onPad(x, z, r)) return false;
     let skip = -1;
     for (let i = 0; i < 2; i++) {
@@ -1737,6 +1737,7 @@ class Dresser {
         !k.occ.hit(c.x, c.z, 1.4) &&
         !k.q.obstacleNear(c.x, c.z, 1.3) &&
         !k.q.pisteAt(c.x, c.z) &&
+        !k.q.onXc(c.x, c.z, 3) &&
         !this.onDoorLine(c.x, c.z, 1.2, 1.5) &&
         !this.ko.hit(c.x, c.z, 1.4);
       for (const [lx, lz] of [

@@ -2,6 +2,7 @@
 import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
+import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
 import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
@@ -108,8 +109,12 @@ export class WorldQueries {
   private obstacleFine: Grid;
   private nearRoadGrid: Grid;
   private roads: RoadData[];
+  private xc: XcNet | null = null;
+  private f: WorldFeatures;
+  private xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 
   constructor(f: WorldFeatures, half: number) {
+    this.f = f;
     this.obstacleGrid = new Grid(half);
     this.obstacleFine = new Grid(half, FINE);
     this.nearRoadGrid = new Grid(half);
@@ -159,6 +164,12 @@ export class WorldQueries {
         segmentsOf(p.points, i, 25, this.pisteSegs, this.pisteGrid);
       }
     });
+  }
+
+  /** Whether (x, z) is on a cross-country track or within `margin` metres of its edge. Tracks are not pistes, so
+   * pisteAt never sees them (built on first use; the track grid reaches about 3 m past an edge): placement that must leave them free asks this too. */
+  onXc(x: number, z: number, margin = 0): boolean {
+    return (this.xc ??= xcNet(this.f)).at(x, z, this.xcHit, margin) !== null;
   }
 
   pisteAt(x: number, z: number): PisteData | null {

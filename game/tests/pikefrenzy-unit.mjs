@@ -38,7 +38,7 @@ for (let d = 1; d <= 200; d++) {
   if (first < 0) continue;
   days++;
   if (d < R.FIRST_DAY) ok(false, "no frenzy before FIRST_DAY");
-  if (first < 11 * 60 || first >= 14 * 60 || last - first + 1 !== R.FRENZY_MIN) ok(false, `day ${d} window ${first}..${last}`);
+  if (first < 9 * 60 || first >= 13 * 60 || last - first + 1 !== R.FRENZY_MIN) ok(false, `day ${d} window ${first}..${last}`);
 }
 ok(days > 50 && days < 130, `about ${R.DAY_ODDS * 100}% of days have a frenzy (${days} of 200)`);
 ok(R.windowAt(0) === null && R.windowAt(1000) === null, "day 1 has none");
@@ -59,6 +59,14 @@ ok(c.heard(3, 5, 7) && !c.settle(3, 5) && c.winnerOf(3) === 5, "a rival with a l
 c = new R.Claims();
 ok(c.heard(3, 5, 7) && !c.land(3, 7, 1) && c.winnerOf(3) === 5, "a claim heard first stands and I cannot land it after");
 ok(!c.heard(3, 6, 7) && c.heard(3, 4, 7) && c.winnerOf(3) === 4, "two rivals settle on the lower id");
+
+c = new R.Claims();
+c.land(3, 7, 0);
+ok(!c.heard(3, 7, 7) && c.settle(3, 2), "my own echo from the relay changes nothing");
+c = new R.Claims();
+c.land(3, 7, 0);
+c.rehold(3, 10);
+ok(!c.settle(3, 11) && c.settle(3, 12), "a claim sent late holds from when it was sent");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

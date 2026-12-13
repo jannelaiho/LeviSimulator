@@ -36,54 +36,76 @@ class PikeFrenzy {
 export default defineFeature(
   "pikefrenzy",
   PIKE_FRENZY_ENABLED && {
-    after: ["events", "minigames", "net", "phone", "quests"],
+    after: ["events", "minigames", "net", "phone", "quests", "worldClock"],
     mount(ctx) {
       const net = ctx.get("net");
       const events = ctx.get("events");
       const phone = ctx.get("phone");
+      const worldClock = ctx.get("worldClock");
       const pf = new PikeFrenzy();
       const target = { x: 0, z: 0, label: "Giant pike frenzy", icon: "🐟" };
       let ice: import("../minigames/iceFishing").IceFishing | null = null;
       let alerted = 0;
+      let gone = false;
       let nowT = 0;
+      /** the day whose claim I have made but not yet been paid for, and its weight */
       let landed = 0;
+      let landedKg = 0;
+      /** the claim is not yet on the relay (the shared send budget was spent): retried each frame */
+      let unsent = false;
       const self = (): number => (net.client.isOnline ? net.selfId : 0);
       const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
       ctx.get("minigames").whenLoaded((_m, i) => {
+        if (gone) return;
         ice = i;
         i.giantKg = () => giantKg(Math.random());
-        i.onGiant = () => {
+        i.onGiant = (kg) => {
           const w = pf.win;
-          // a pike landed after the frenzy is over is just a very big fish
-          if (!w || !pf.claims.land(w.day, self(), nowSec())) {
-            ctx.toast("The giant pike! Somebody beat you to it. It is still a very big fish.", "info");
+          // reeled in after the frenzy ended: nobody can win it now, it is just a very big fish
+          if (!w) return;
+          if (!pf.claims.land(w.day, self(), nowSec())) {
+            ctx.toast("Somebody beat you to the giant pike. It is still a very big fish.", "info");
             return;
           }
           landed = w.day;
-          net.sendQuest("done", PIKE_QID, [w.day]);
+          landedKg = kg;
+          unsent = true;
         };
       });
 
       const prevQ = net.onQuest;
       net.onQuest = (id, nick, op, qid, data) => {
         if (qid !== PIKE_QID) return prevQ?.(id, nick, op, qid, data);
-        if (op !== "done" || typeof data[0] !== "number") return;
-        const day = data[0];
+        const day = Number(data[0]);
+        // only the day running now can be won: a made-up day from another client must not switch off later frenzies
+        if (op !== "done" || !Number.isInteger(day) || day !== pf.win?.day) return;
         const had = landed === day;
-        if (pf.claims.heard(day, id, self()) && pf.win?.day === day) {
+        if (pf.claims.heard(day, id, self())) {
+          if (had) {
+            landed = 0;
+            unsent = false;
+          }
           ctx.toast(`${nick || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
         }
       };
 
       ctx.onFrame("player", (f) => {
         if (!f.playing) return;
-        const t = f.state.time;
+        // the room's day, not the trip's: two players on different trip days still see the same frenzy
+        const t = f.state.time + (net.client.isOnline ? worldClock.dayShift * 1440 : 0);
         nowT = t;
-        pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
+        const cur = pf.win;
+        if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
         const w = pf.win;
-        if (w && pf.claims.settle(w.day, nowSec())) {
-          ctx.push({ type: "pike", kg: 0 });
+        if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
+          unsent = false;
+          pf.claims.rehold(landed, nowSec());
+        }
+        // settled against the day it was landed on: the window may have closed during the hold
+        if (landed && !unsent && pf.claims.settle(landed, nowSec())) {
+          landed = 0;
+          ctx.push({ type: "pike", kg: landedKg });
           ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         }
@@ -111,11 +133,13 @@ export default defineFeature(
       const nowSec = (): number => performance.now() / 1000;
       ctx.debug("pikefrenzy", { pf, camp: () => ice?.camp ?? null, force: () => pf.force(nowT) });
       ctx.onDispose(() => {
+        gone = true;
         events.pikeTarget = null;
         net.onQuest = prevQ;
         if (ice) {
           ice.giantOdds = 0;
           ice.onGiant = null;
+          ice.giantKg = () => 15;
           ice.setCrowd(false);
         }
       });

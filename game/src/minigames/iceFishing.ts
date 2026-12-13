@@ -167,9 +167,11 @@ export class IceFishing implements Minigame {
   }
   /** more NPC fishers on the ice, for the frenzy */
   setCrowd(on: boolean): void {
+    if (this.crowdGroup.visible === on) return;
     this.crowdGroup.visible = on;
-    this.fishers = on ? this.base.concat(this.crowd) : this.base;
+    this.fishers = on ? this.everyone : this.base;
   }
+  private everyone: Fisher[] = [];
   private base: Fisher[] = [];
   private crowd: Fisher[] = [];
   private crowdGroup = new THREE.Group();
@@ -345,6 +347,7 @@ export class IceFishing implements Minigame {
       (extra ? this.crowd : this.base).push({ x, z, y, yaw, look: makeLook(new Rng(500 + k), r.chance(0.5) ? "local" : "street"), seed: r.next() * 9, rod });
     }
     this.fishers = this.base;
+    this.everyone = this.base.concat(this.crowd);
     return hut;
   }
 

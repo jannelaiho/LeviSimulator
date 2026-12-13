@@ -130,7 +130,7 @@ export class FrameLoop {
 
   /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, crime, join, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, crime, events, brawl, quests, keys, npcs, world, hud, choice, simWorld } = this.g;
     const { state } = run;
     const { prev } = this;
     run.acc += dt;
@@ -144,14 +144,12 @@ export class FrameLoop {
       crime.guns.steer(input);
       host.get("tours").steer(state, input);
       host.get("ride").steer(state, input);
-      join.steer(input);
       if (this.brushHeld()) input.brush = true;
       host.tick("beforeStep", this.tickInfo);
       step(state, input, commands.splice(0), simWorld, TICK);
       host.get("tours").tick(state, TICK);
       events.step(state, TICK);
       host.get("ride").tick(state, TICK);
-      join.tick(state, TICK);
       host.tick("afterStep", this.tickInfo);
       run.acc -= TICK;
       if (++n > 8) {
@@ -165,7 +163,7 @@ export class FrameLoop {
     if (n > 0) events.tick(state, n * TICK, commands);
     if (n > 0) quests.tick(state, n * TICK);
     // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
-    if (n > 0 && !host.get("ride").riding && !join.busy && !climbBusy(state)) {
+    if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
       const shoved = npcs.pushPlayer(
         p,
         n * TICK,
@@ -228,7 +226,7 @@ export class FrameLoop {
 
   /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, crime, drive, controls, wheels, phone, social, socialX, choice, rig, join } = this.g;
+    const { run, avatar, world, host, crime, drive, controls, wheels, phone, social, socialX, choice, rig } = this.g;
     const { state } = run;
     const { pos } = this;
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
@@ -257,7 +255,7 @@ export class FrameLoop {
     if (!drive.camera(state, pos, mouse, dt, this.clock, this.camBlocked))
       rig.update(
         pos.x,
-        pos.y + (host.get("ride").camLift() ?? 0) + (join.camLift() ?? 0),
+        pos.y + (host.get("ride").camLift() ?? 0) + host.get("join").camLift(),
         pos.z,
         p,
         mouse,
@@ -312,7 +310,7 @@ export class FrameLoop {
 
   /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
-    const { run, net, interiors, events, quests, join, npcs, host, brawl, avatar, camera, world, rig, choice, phone } = this.g;
+    const { run, net, interiors, events, quests, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
     const { state } = run;
     const { pos } = this;
     const idle = paused || !run.playing;
@@ -326,14 +324,12 @@ export class FrameLoop {
       markerCtx.tv || choice.isOpen || phone.isOpen || !!host.get("minigames").current || interiors.bar.busy || events.karaoke.active || dreaming(state);
     host.get("tours").update(idle ? 0 : dt, state, pos, camera, idle);
     events.update(paused ? 0 : dt, state, camera, idle, pos);
-    join.update(idle ? 0 : dt, state);
     quests.update(paused ? 0 : dt, state, camera, idle);
     npcs.update(paused && !live ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     const fi = this.frameInfo;
     host.frame("afterNpcs", fi);
     host.frame("beforeNet", fi);
     if (!scaled) net.update(dt, state, camera, this.clock);
-    join.frame(paused ? 0 : dt, pos, p.yaw, avatar);
     host.frame("afterRemotes", fi);
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     this.indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, this.clock, camera);

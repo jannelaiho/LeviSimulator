@@ -17,6 +17,11 @@ const BIG_AIR_BACK = 0.35;
 
 const _eye = new THREE.Vector3();
 
+/** Below this free distance (m) a wall behind the player tips the camera up over the shoulder. */
+const TIGHT_FREE = 1.8;
+/** How far (rad) the camera tips up when jammed fully against a wall. */
+const TIGHT_PITCH = 1.0;
+
 export class CameraRig {
   yaw = 0;
   pitch = 0.3;
@@ -27,6 +32,8 @@ export class CameraRig {
   private pos = new THREE.Vector3();
   private initialised = false;
   private freeDist = NaN;
+  private tightK = 0;
+  private hitWall = false;
 
   /** (guns, src/player/guns.ts) 0..1 aiming down the sights: over-the-shoulder, closer, narrower FOV */
   aim = 0;
@@ -85,6 +92,42 @@ export class CameraRig {
     this.yaw += d * Math.min(1, dt * rate);
   }
 
+  /** How far the camera can sit along the orbit before a wall or hill; sets `hitWall` when a wall ended it. */
+  private march(
+    ox: number,
+    oz: number,
+    px: number,
+    pz: number,
+    oy: number,
+    pitch: number,
+    dist: number,
+    y0: number,
+    heightAt: (x: number, z: number) => number,
+    blocked?: (x: number, z: number, y?: number) => boolean,
+  ): number {
+    const cp0 = Math.cos(pitch);
+    const sx = Math.sin(oy) * cp0;
+    const sz = Math.cos(oy) * cp0;
+    const sy = Math.sin(pitch);
+    const steps = Math.min(48, Math.max(6, Math.ceil(dist / 0.35)));
+    const camY = Math.max(y0 + sy * dist, heightAt(px + sx * dist, pz + sz * dist) + 0.8);
+    const slope = (camY - y0) / dist;
+    this.hitWall = false;
+    for (let i = 1; i <= steps; i++) {
+      const d = (dist * i) / steps;
+      const x = ox + sx * d;
+      const z = oz + sz * d;
+      const wall = blocked ? blocked(x, z, y0 + slope * d) : false;
+      // terrain: only beyond the first couple of metres (the slope under your own feet doesn't count)
+      const hill = d > 2 && d < dist - 0.5 && y0 + slope * d < heightAt(x, z) + 0.25;
+      if (wall || hill) {
+        this.hitWall = wall;
+        return Math.max(wall ? 0.45 : 1.8, (dist * (i - 1)) / steps - 0.15);
+      }
+    }
+    return dist;
+  }
+
   update(
     px: number,
     py: number,
@@ -140,7 +183,7 @@ export class CameraRig {
       this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
     }
     const sk = this.spdK;
-    const pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
+    let pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
     dist *= 1 - SPEED_CLOSE * sk;
     if (aim > 0) dist += (2.1 - dist) * aim;
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
@@ -153,26 +196,16 @@ export class CameraRig {
     // the orbit direction, swung out on a big air; the wall and hill march below must look the same way
     const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     {
-      const cp0 = Math.cos(pitch);
-      const sx = Math.sin(oy) * cp0;
-      const sz = Math.cos(oy) * cp0;
-      const sy = Math.sin(pitch);
       const y0 = py + this.lookH;
-      const steps = Math.min(48, Math.max(6, Math.ceil(dist / 0.35)));
-      const camY = Math.max(y0 + sy * dist, heightAt(px + sx * dist, pz + sz * dist) + 0.8);
-      const slope = (camY - y0) / dist;
-      let free = dist;
-      for (let i = 1; i <= steps; i++) {
-        const d = (dist * i) / steps;
-        const x = ox + sx * d;
-        const z = oz + sz * d;
-        const wall = blocked ? blocked(x, z, y0 + slope * d) : false;
-        // terrain: only beyond the first couple of metres (the slope under your own feet doesn't count)
-        const hill = d > 2 && d < dist - 0.5 && y0 + slope * d < heightAt(x, z) + 0.25;
-        if (wall || hill) {
-          free = Math.max(wall ? 0.45 : 1.8, (dist * (i - 1)) / steps - 0.15);
-          break;
-        }
+      let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
+      // Backed against a wall the camera would sit a hand's width from it and the wall fills the screen. Instead tip
+      // it up over the player's shoulder: a steeper orbit needs less room behind, so it stays further from the wall.
+      const want = this.hitWall ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
+      this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
+      if (this.tightK < 1e-3) this.tightK = 0;
+      if (this.tightK > 0) {
+        pitch = Math.min(1.3, Math.max(pitch, pitch + TIGHT_PITCH * this.tightK));
+        free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
       }
       if (!Number.isFinite(this.freeDist)) this.freeDist = free;
       this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));

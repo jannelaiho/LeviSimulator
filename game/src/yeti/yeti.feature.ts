@@ -13,7 +13,7 @@ import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
 import { makeYeti, poseYeti } from "./model";
-import { NOTICE_M, stepYeti, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
+import { foundIt, NOTICE_M, stepYeti, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
 import { progOf } from "../sim/progress";
 import { toast as simToast } from "../sim/state";
@@ -54,6 +54,7 @@ const LINES: Partial<Record<YetiEvent, (named: boolean) => string>> = {
 const SEEN_KEY = "levi.yeti.seen";
 const SEEN_EDGE = 0.9;
 const SEEN_DIST = 70;
+export const SLIPPED_LINE = "The Yeti slipped away. Maybe next time.";
 export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
 
 /** Frostagram captions for the photo; the phone posts the frame the player just saw. */
@@ -256,12 +257,18 @@ export class YetiGlue implements ShareHost {
     zn.z = this.lairZ + Math.sin(this.offDir) * RUMOUR_OFFSET_M;
   }
 
+  /** The event ended with this player's circle still up: say so, unless the creature is out in front of them right now. */
+  private slipped(): void {
+    if (this.active && this.zones.length && !this.circleDone && (this.lurking || !this.rig.root.visible)) this.o.toast(SLIPPED_LINE, "info");
+  }
+
   private tickRumour(dt: number): void {
     if (!this.zones.length) return;
     if (this.active && this.lurking) this.fitZone(this.lastPx, this.lastPz);
     this.rumourLeft -= dt;
     this.zones[0].a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
     if (this.rumourLeft <= 0) {
+      this.slipped();
       // nobody came: the owner ends it for the room; a copy waits for the owner to say so
       if (this.active && this.lurking && !this.mirror) this.remove();
       else this.endRumour();
@@ -346,9 +353,10 @@ export class YetiGlue implements ShareHost {
   private draw(px: number, pz: number, dt: number, clock: number): number {
     const b = this.brain;
     const y = this.o.world.heightAt(this.rx, this.rz);
-    if (Math.hypot(px - this.rx, pz - this.rz) < SEEN_DIST && this.onScreen(this.rx, y + 1.2, this.rz)) {
+    const near = Math.hypot(px - this.rx, pz - this.rz);
+    if (near < SEEN_DIST && this.onScreen(this.rx, y + 1.2, this.rz)) {
       if (!this.seen) this.markSeen();
-      this.endRumour();
+      if (foundIt(near, true)) this.endRumour();
     }
     this.phase += b.v * dt * 3.2;
     const wantWave = b.state === "wave" ? 1 : 0;
@@ -454,7 +462,8 @@ export class YetiGlue implements ShareHost {
     return this.mirror;
   }
 
-  drop(): void {
+  drop(over: boolean): void {
+    if (over) this.slipped();
     if (this.active) this.remove();
   }
 

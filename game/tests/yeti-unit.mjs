@@ -117,5 +117,9 @@ for (const l of R.YETI_LOOT) {
   ok(!!W.REWARD_LOOKS[l.id], `${l.id} has a wardrobe look`);
 }
 
+ok(!R.foundIt(50, true), "the circle stays while the Yeti is 50 m off, even on screen");
+ok(!R.foundIt(10, false), "the circle stays while the Yeti is close but out of the picture");
+ok(R.foundIt(20, true), "the circle goes once the Yeti is close and in the picture");
+
 if (fail) process.exit(1);
 console.log("yeti-unit: ok");

@@ -128,3 +128,7 @@ export function yetiDrop(have: readonly string[], roll: number): (typeof YETI_LO
   if (!next) return null;
   return next === YETI_LOOT[0] || roll < YETI_DROP_CHANCE ? next : null;
 }
+
+/** The map circle only goes once the creature is this close and in the picture; farther off it is a speck behind trees. */
+export const FOUND_DIST = 30;
+export const foundIt = (dist: number, onScreen: boolean): boolean => onScreen && dist < FOUND_DIST;

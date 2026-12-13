@@ -257,13 +257,18 @@ export class YetiGlue implements ShareHost {
     zn.z = this.lairZ + Math.sin(this.offDir) * RUMOUR_OFFSET_M;
   }
 
+  /** The event ended with this player's circle still up: say so, unless the creature is out in front of them right now. */
+  private slipped(): void {
+    if (this.active && this.zones.length && !this.circleDone && (this.lurking || !this.rig.root.visible)) this.o.toast(SLIPPED_LINE, "info");
+  }
+
   private tickRumour(dt: number): void {
     if (!this.zones.length) return;
     if (this.active && this.lurking) this.fitZone(this.lastPx, this.lastPz);
     this.rumourLeft -= dt;
     this.zones[0].a = Math.max(0, Math.min(1, this.rumourLeft / RUMOUR_FADE_S));
     if (this.rumourLeft <= 0) {
-      if (this.active && !this.circleDone) this.o.toast(SLIPPED_LINE, "info");
+      this.slipped();
       // nobody came: the owner ends it for the room; a copy waits for the owner to say so
       if (this.active && this.lurking && !this.mirror) this.remove();
       else this.endRumour();
@@ -458,6 +463,7 @@ export class YetiGlue implements ShareHost {
   }
 
   drop(): void {
+    this.slipped();
     if (this.active) this.remove();
   }
 

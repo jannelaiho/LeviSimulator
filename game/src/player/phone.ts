@@ -85,11 +85,13 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 /* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
-.ph .ph-home .ph-app{position:relative}
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
 .ph-app b{font:600 16px/1 var(--f-display)}
+/* beside the icon, clear of the unread and count badges that sit on its top corners */
+.ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
+.ph .ph-home .ph-app{position:relative}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
 .ph-card{padding:8px 10px;border-radius:8px;background:#fff;border:1px solid rgba(35,42,51,.1);line-height:1.35}
 .ph-card.hi{background:#232a33;color:#f2f4f6;border-color:#232a33}
@@ -643,7 +645,7 @@ export class Phone {
       "OPEWSAD",
     ));
     this.scr.innerHTML =
-      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]} · </span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / P close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);

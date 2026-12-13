@@ -216,6 +216,10 @@ export class Hud {
     let left = "",
       right = "",
       pleft = "";
+    // off touch the handset can reach up over the wallet on short windows: the wallet steps left of it
+    const wal = this.money.parentElement!;
+    const wr = !touch && pr && pr.width && pr.top < wal.offsetTop + wal.offsetHeight ? `${Math.round(innerWidth - pr.left + 12)}px` : "";
+    if (wal.style.right !== wr) wal.style.right = wr;
     if (pr && pr.width) {
       if (touch) right = `${Math.round(innerWidth - pr.left + 10)}px`;
       else {

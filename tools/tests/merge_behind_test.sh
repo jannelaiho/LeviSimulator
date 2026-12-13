@@ -24,7 +24,7 @@ setup() {
   as_person -C "$tmp/seed" checkout -q -b feature
   "$@"
   as_person -C "$tmp/seed" checkout -q main
-  if [[ -n ${MAIN_EDIT:-} ]]; then sed -i "$MAIN_EDIT" "$tmp/seed/shared.ts"; else echo main >>"$tmp/seed/shared.ts"; fi
+  if [[ -n ${MAIN_EDIT:-} ]]; then sed -i.bak "$MAIN_EDIT" "$tmp/seed/shared.ts" && rm "$tmp/seed/shared.ts.bak"; else echo main >>"$tmp/seed/shared.ts"; fi
   as_person -C "$tmp/seed" commit -q -am main
   git -C "$tmp/seed" push -q "$tmp/origin.git" main feature
   git clone -q "$tmp/origin.git" "$tmp/repo"

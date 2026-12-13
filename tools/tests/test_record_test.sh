@@ -27,8 +27,8 @@ case "$*" in
   'api --paginate --slurp repos/up/project/issues/5/comments?per_page=100')
     jq -n --rawfile body "$POSTED" --arg who "${WHO:-OWNER}" '[[{body:$body,author_association:$who,html_url:"https://example.invalid/c/1"}]]' ;;
   'api repos/up/project/issues/5/comments -f body='*' --jq .html_url')
-    body=${*#api repos/up/project/issues/5/comments -f body=}
-    printf '%s' "${body% --jq .html_url}" >"$POSTED"
+    while [ "$1" != -f ]; do shift; done
+    printf '%s' "${2#body=}" >"$POSTED"
     echo https://example.invalid/c/1 ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac

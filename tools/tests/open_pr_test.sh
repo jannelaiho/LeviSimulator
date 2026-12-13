@@ -87,8 +87,8 @@ grep -Fq 'commits that are not in HEAD' "$tmp/out"
 g fetch -q origin feature && g rebase -q FETCH_HEAD
 run 0 --no-rebase
 printf 'l1\nl2\nl3\nl4\nl5\n' >ctx.txt && g add ctx.txt && g commit -qm 'feat: ctx' && run 0 --no-rebase
-sed -i 's/l4/branch/' ctx.txt && g commit -qam 'feat: change l4' && run 0 --no-rebase
-(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B m FETCH_HEAD~1 && sed -i 's/l2/main/' ctx.txt && g commit -qam 'fix: l2' && g push -q -f origin m:main)
+sed -i.bak 's/l4/branch/' ctx.txt && rm ctx.txt.bak && g commit -qam 'feat: change l4' && run 0 --no-rebase
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B m FETCH_HEAD~1 && sed -i.bak 's/l2/main/' ctx.txt && rm ctx.txt.bak && g commit -qam 'fix: l2' && g push -q -f origin m:main)
 run 0
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && $(sed -n 2p ctx.txt) = main ]] ||
   { cat "$tmp/out" >&2; echo 'FAIL a clean rebase with new context was not pushed' >&2; exit 1; }

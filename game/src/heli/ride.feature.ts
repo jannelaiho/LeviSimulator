@@ -21,6 +21,10 @@ const BOARD_M = 5;
 const MOVED_M = 8;
 /** seconds without the pilot's helicopter on the wire before the passenger is put down */
 const LOST_S = 0.8;
+/** ms since the pilot's last state after which they are taken to be gone: a flown helicopter sends every second */
+const STALE_MS = 2500;
+/** seconds between checks that no one with a lower id sits in this passenger's seat */
+const SEAT_CHECK_S = 0.5;
 /** metres: the chase camera's distance while aboard, as the pilot's */
 const CAM_DIST = 16;
 /** metres beside the cabin a passenger steps out to (the pilot gets out on the other side) */
@@ -35,6 +39,7 @@ const _pax: PaxWire = { pilot: 0, seat: 0 };
 const _seat = { x: 0, z: 0 };
 /** the pilot's own helicopter as a pose, for seating others in it */
 const _own = { x: 0, y: 0, z: 0, yaw: 0, landed: true };
+const _at = { x: 0, y: 0, z: 0, r: 3 };
 
 export default defineFeature("heliRide", {
   after: ["heliFly", "heli", "net"],
@@ -48,6 +53,7 @@ export default defineFeature("heliRide", {
     let seat = 0;
     let bound: SimState | null = null;
     let lostT = 0;
+    let seatCheckT = 0;
     let camDist = 0;
     const pin = { x: 0, y: 0, z: 0 };
     let note = "";
@@ -79,6 +85,19 @@ export default defineFeature("heliRide", {
       let m = 0;
       for (const r of net.remotes.map.values()) if (r.cur && paxFromWire(r.cur.vcol, _pax) && _pax.pilot === id) m |= 1 << _pax.seat;
       return m;
+    };
+
+    /** true while `id`'s newest state is recent: a dropped player's last state is redrawn for half a minute */
+    const sending = (id: number): boolean => {
+      const S = net.remotes.map.get(id)?.samples;
+      return !!S && S.length > 0 && net.remotes.serverNow() - S[S.length - 1].t < STALE_MS;
+    };
+
+    /** true when a player with a lower id than ours sits in seat `at` of `id`'s helicopter */
+    const clash = (id: number, at: number): boolean => {
+      for (const [rid, r] of net.remotes.map)
+        if (rid < net.selfId && r.cur && paxFromWire(r.cur.vcol, _pax) && _pax.pilot === id && _pax.seat === at) return true;
+      return false;
     };
 
     // others in someone's helicopter (ours too) are drawn in their seat, after the pilots were posed
@@ -127,6 +146,7 @@ export default defineFeature("heliRide", {
       seat = at;
       bound = s;
       lostT = 0;
+      seatCheckT = 0;
       camDist = ctx.rig.dist;
       ctx.rig.dist = Math.max(camDist, CAM_DIST);
       (s as Marked).heliRide = 1;
@@ -196,18 +216,29 @@ export default defineFeature("heliRide", {
         return;
       }
       const h = helis.pose(pilot);
-      if (h && helis.flown(pilot)) {
+      const nick = nickOf(pilot);
+      if (h && helis.flown(pilot) && sending(pilot) && net.client.isOnline) {
         lostT = 0;
         pinPlayer(s, h);
+        // two who pressed E at once may hold one seat: the lower id keeps it, the other moves along
+        seatCheckT += t.dt;
+        if (seatCheckT >= SEAT_CHECK_S) {
+          seatCheckT = 0;
+          if (clash(pilot, seat)) {
+            const at = freeSeat(taken(pilot));
+            if (at >= 0) seat = at;
+          }
+        }
         return;
       }
+      // the helicopter vanished in the air: straight down to the snow, not a fall from the sky
+      if (!h) return leave(s, `${nick} vanished, and so did the helicopter. You land in the snow.`);
       lostT += t.dt;
-      if (h) pinPlayer(s, h);
+      pinPlayer(s, h);
       if (lostT < LOST_S) return;
-      const nick = nickOf(pilot);
       if (!net.client.isOnline) leave(s, "The connection dropped. You climb down out of the helicopter.");
-      else if (!net.remotes.map.has(pilot)) leave(s, `${nick} vanished, and so did the helicopter. You land in the snow.`);
-      else leave(s, `${nick} switched off and climbed out, so you get out too.`);
+      else if (sending(pilot) && h.landed) leave(s, `${nick} is out of the helicopter, so you get out too.`);
+      else leave(s, `${nick} stopped answering. You climb down and land in the snow.`);
     });
 
     const near = (s: SimState): number => {
@@ -226,7 +257,11 @@ export default defineFeature("heliRide", {
         at: (s) => {
           const id = near(s);
           const h = id < 0 ? null : helis.pose(id);
-          return h ? { x: h.x, y: h.y + 1.5, z: h.z, r: 3 } : null;
+          if (!h) return null;
+          _at.x = h.x;
+          _at.y = h.y + 1.5;
+          _at.z = h.z;
+          return _at;
         },
         run: (s) => {
           const id = near(s);

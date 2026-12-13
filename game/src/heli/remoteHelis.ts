@@ -27,6 +27,7 @@ export interface HeliPose {
 }
 
 interface Shown {
+  id: number;
   heli: Helicopter;
   yaw: number;
   landed: boolean;
@@ -76,12 +77,12 @@ export class RemoteHelis {
   nearestLanded(x: number, z: number, r: number): number {
     let best = -1;
     let bd = r;
-    for (const [id, s] of this.shown) {
+    for (const s of this.shown.values()) {
       if (!s.landed || s.frame < this.frameNo - 1) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) {
         bd = d;
-        best = id;
+        best = s.id;
       }
     }
     return best;
@@ -93,7 +94,7 @@ export class RemoteHelis {
     if (!s) {
       const heli = this.spare.pop() ?? buildHelicopter();
       this.root.add(heli.group);
-      s = { heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
+      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
       this.shown.set(id, s);
     }
     s.frame = this.frameNo;

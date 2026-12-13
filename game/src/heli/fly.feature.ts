@@ -146,7 +146,9 @@ export default defineFeature("heliFly", {
 
     net.mountBits = (
       (prev) => () =>
-        flight && bound?.player.mode === "walk" ? heliToWire(flight.pitch, flight.roll, flight.rpm, flight.landed) : (prev?.() ?? 0)
+        flight && bound?.player.mode === "walk"
+          ? heliToWire(flight.pitch, flight.roll, flight.rpm, flight.landed, (performance.now() / 1000) % 2 >= 1)
+          : (prev?.() ?? 0)
     )(net.mountBits);
 
     const usePad = (want: boolean): void => {

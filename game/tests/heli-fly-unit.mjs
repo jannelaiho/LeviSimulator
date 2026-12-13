@@ -162,6 +162,25 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
     m.heliFromWire(m.heliToWire(-0.35, 0.35, 1, true), w) && w.landed && w.rpm === 1 && w.pitch < 0,
     "the landed bit rides beside pitch, roll and rotor speed",
   );
+  check(
+    m.heliFromWire(m.heliToWire(0.2, -0.2, 0, true), w) && w.landed && w.rpm === 0 && Math.abs(w.pitch - 0.2) < 1e-9 && Math.abs(w.roll + 0.2) < 1e-9,
+    "the landed bit leaves a stopped rotor and the tilt exact",
+  );
+  const g = m.heliToWire(0.1, -0.1, 0.5, true, true);
+  check((g & m.HELI_BEAT) !== 0 && (m.heliToWire(0.1, -0.1, 0.5, true, false) & m.HELI_BEAT) === 0, "the heartbeat bit flips the code");
+  check(m.heliFromWire(g, w) && w.landed && Math.abs(w.rpm - 4 / 7) < 1e-9 && Math.abs(w.pitch - 0.1) < 1e-9, "the heartbeat disturbs nothing else");
+  const gs = m.validState([10, 1200, -30, 0, m.MODES.indexOf("walk"), 0, 0, 0, 0, 0, g, ""]);
+  check(gs && gs[10] === g && g <= 0xffffff && !(g & (1 << 23)), "the server passes a landed, beating pilot code through unchanged");
+  check(
+    !m.mountFromWire(g) &&
+      !m.sledFromWire(g) &&
+      m.towFromWire(g) === -1 &&
+      m.towerOf(g) === -1 &&
+      !m.joinFromWire(g) &&
+      !m.climbFromWire(g) &&
+      !m.xcFromWire(g),
+    "the existing decoders ignore the landed, beating pilot code",
+  );
   const p = { pilot: -1, seat: -1 };
   const v = m.paxToWire(4095, 2);
   check((v & m.HELI_TAG_MASK) === m.PAX_TAG && v <= 0xffffff && !(v & (1 << 23)), "the passenger code is a 24-bit PAX_TAG without the XC bit");
@@ -199,6 +218,10 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(Math.abs(o.x - 100) < 1e-9 && Math.abs(o.z - 50.9) < 1e-9, "with no turn a seat sits at its own offset");
   m.seatAt(100, 50, Math.PI / 2, 2, o);
   check(Math.abs(o.x - 100.9) < 1e-9 && Math.abs(o.z - 50) < 1e-9, "a quarter turn swings the back seat round with the cabin");
+  m.seatAt(0, 0, Math.PI / 2, 0, o);
+  check(Math.abs(o.x - 0.55) < 1e-9 && Math.abs(o.z - 0.42) < 1e-9, "a side seat turns the way three.js turns the model");
+  m.seatAt(0, 0, Math.PI / 2, 0, o);
+  check(Math.abs(o.x - 0.55) < 1e-9 && Math.abs(o.z - 0.42) < 1e-9, "a side seat turns the way three.js turns the model");
   const seen = new Set();
   for (let i = 0; i < m.PAX_SEATS; i++) {
     m.seatAt(0, 0, 1.1, i, o);

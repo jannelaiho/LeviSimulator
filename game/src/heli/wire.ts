@@ -7,6 +7,9 @@
  *   bits 4..7   roll, the same (right side down positive)
  *   bits 8..10  rotor speed 0..7 (/ 7 of full)
  *   bit  11     standing on its skids (passengers may get in and out); clients before it never set it
+ *   bit  12     flips every second while flown: states are only sent when they change, and the server holds a dropped
+ *               player's slot for 30 s without telling anyone, so this keeps a hovering pilot sending and lets a
+ *               passenger tell a lost pilot from a still one
  *
  * A passenger (ride.feature.ts) is in mode "walk" too and sends PAX_TAG = 0x300000 (bits 20..23 = 0011, never bit 23):
  *
@@ -20,6 +23,7 @@ export const HELI_TAG_MASK = 0xf00000;
 /** radians per step of pitch and roll on the wire (seven steps cover the model's MAX_TILT) */
 export const TILT_STEP = 0.05;
 export const HELI_LANDED = 1 << 11;
+export const HELI_BEAT = 1 << 12;
 export const PAX_TAG = 0x300000;
 /** seats behind the pilot */
 export const PAX_SEATS = 3;
@@ -39,8 +43,8 @@ export interface PaxWire {
 const s4 = (v: number): number => (v & 8 ? v - 16 : v);
 const q4 = (rad: number): number => Math.max(-7, Math.min(7, Math.round(rad / TILT_STEP))) & 15;
 
-export const heliToWire = (pitch: number, roll: number, rpm: number, landed = false): number =>
-  HELI_TAG | q4(pitch) | (q4(roll) << 4) | (Math.max(0, Math.min(7, Math.round(rpm * 7))) << 8) | (landed ? HELI_LANDED : 0);
+export const heliToWire = (pitch: number, roll: number, rpm: number, landed = false, beat = false): number =>
+  HELI_TAG | q4(pitch) | (q4(roll) << 4) | (Math.max(0, Math.min(7, Math.round(rpm * 7))) << 8) | (landed ? HELI_LANDED : 0) | (beat ? HELI_BEAT : 0);
 
 /** the decoded code, written into `out`; false when `v` is not a helicopter code. Allocates nothing. */
 export function heliFromWire(v: number, out: HeliWire): boolean {

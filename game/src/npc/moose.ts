@@ -41,6 +41,10 @@ const MAX_MIRRORS = 4;
 export const MOOSE_THREAT = 15;
 const CALF_THREAT = 22;
 const NOTICE = 40;
+/** a held road moose is won over by someone within CALM_R metres moving slower than CALM_SPEED m/s for CALM_WAIT s */
+const CALM_R = 9;
+const CALM_SPEED = 2.2;
+const CALM_WAIT = 3;
 const CHARGE_SPEED = 10.5;
 const BLUFF_SPEED = 8;
 export const MOOSE_BLIPS: { x: number; z: number }[] = [];
@@ -108,6 +112,8 @@ export interface Moose extends Body, NavMem {
   life: number;
   sighted: boolean;
   roadSaid: boolean;
+  /** a road-moose encounter keeps it standing where it is until something other than a calm approach moves it */
+  held: boolean;
   kicks: number;
   bluffs: number;
   meshes: MooseMeshes;
@@ -477,6 +483,7 @@ export class MooseHerd {
         life: 0,
         sighted: false,
         roadSaid: false,
+        held: false,
         kicks: 0,
         bluffs: 0,
         meshes,
@@ -691,7 +698,7 @@ export class MooseHerd {
     m.t = r.range(2, 6);
     m.pauseOnRoad = false;
     m.life = 0;
-    m.sighted = m.roadSaid = false;
+    m.sighted = m.roadSaid = m.held = false;
     m.kicks = 0;
     m.bluffs = 0;
     const mm = m.meshes;
@@ -903,6 +910,10 @@ export class MooseHerd {
   }
 
   private setState(m: Moose, s: State): void {
+    if (m.held) {
+      if (s === "browse" || s === "walk") s = "stand";
+      else if (s !== "stand" && s !== "alert") m.held = false;
+    }
     if (m.state === s) return;
     m.state = s;
     m.st = 0;
@@ -1107,7 +1118,8 @@ export class MooseHerd {
           face = m.yaw;
           hy = clamp(angDiff(m.yaw, toYaw), -0.9, 0.9) * (d < 80 ? 1 : 0.3);
           hp = -0.15;
-          if (m.t <= 0) this.setState(m, "walk");
+          if (m.held) m.t = Math.max(m.t, 1);
+          else if (m.t <= 0) this.setState(m, "walk");
           if (onFoot && dThreat < thr) this.setState(m, "alert");
           break;
         }
@@ -1125,6 +1137,15 @@ export class MooseHerd {
             const close = (thr - dThreat) / thr;
             m.agit += dt * (0.25 + close * 0.9 + Math.max(0, -vr) * 0.25 + (pspeed > 4 && vr < 0 ? 0.4 : 0));
           } else m.agit = Math.max(0, m.agit - dt * 0.35);
+          if (m.held && pspeed < CALM_SPEED) {
+            // a road-moose encounter: someone strolling up slowly is no threat, and a few seconds of that wins it over
+            m.agit = Math.min(m.agit, 0.5);
+            if (dThreat < CALM_R && m.st > CALM_WAIT) {
+              this.setState(m, "leave");
+              this.onEvent?.("calmLeave", m);
+              break;
+            }
+          }
           hack = clamp(m.agit - 0.4, 0, 1) * 0.6;
           ear = -0.3 + clamp(m.agit - 0.3, 0, 1) * 1.1;
           if (m.agit >= 1) {
@@ -1322,6 +1343,12 @@ export class MooseHerd {
     this.move(c, m, -Math.sin(m.yaw) * m.v * dt, -Math.cos(m.yaw) * m.v * dt);
     const stride = m.v > 2.6 ? 3.6 : 2.2;
     m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (stride * m.scale)) % (Math.PI * 200);
+  }
+
+  /** Ends a road-moose encounter: the moose stops waiting and ambles off the road. */
+  release(m: Moose): void {
+    m.held = false;
+    if (m.state === "stand" || m.state === "alert" || m.state === "browse") this.setState(m, "leave");
   }
 
   private retire(m: Moose): void {

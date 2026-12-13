@@ -514,7 +514,12 @@ export class EventSystem {
     for (const h of list) {
       const live = now >= h.start && now < h.end;
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
-      if (live && now - h.start < 5 && (h.kind === "blackout" || h.kind === "wallet" || h.kind === "injured") && !this.alerted.has(h.id)) {
+      if (
+        live &&
+        now - h.start < 5 &&
+        (h.kind === "blackout" || h.kind === "wallet" || h.kind === "injured" || h.kind === "moose") &&
+        !this.alerted.has(h.id)
+      ) {
         this.alerted.add(h.id);
         const spot = h.kind !== "blackout";
         notify({
@@ -525,9 +530,18 @@ export class EventSystem {
               ? "Somebody dropped it on the village main road"
               : h.kind === "injured"
                 ? "Someone is down and can't get up. Call ski patrol or tow them down."
-                : "Street lamps and windows are going dark",
+                : h.kind === "moose"
+                  ? "A moose is standing on the main road and the cars are queuing"
+                  : "Street lamps and windows are going dark",
           alert: {
-            title: h.kind === "wallet" ? "Lost wallet on the street" : h.kind === "injured" ? "Injured skier on the slope" : "Power cut in Sirkka",
+            title:
+              h.kind === "wallet"
+                ? "Lost wallet on the street"
+                : h.kind === "injured"
+                  ? "Injured skier on the slope"
+                  : h.kind === "moose"
+                    ? "Moose on the road"
+                    : "Power cut in Sirkka",
             ...(spot ? { x: h.x, z: h.z } : {}),
           },
         });

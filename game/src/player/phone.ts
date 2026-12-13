@@ -477,7 +477,11 @@ export class Phone {
         this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
         return this.show("home");
       }
-      if (this.camBlocked?.()) return this.show("home");
+      const why = this.camBlocked?.();
+      if (why) {
+        this.o.toast(why, "bad");
+        return this.show("home");
+      }
       this.driveCamera(dt);
     }
     this.refreshT -= dt;

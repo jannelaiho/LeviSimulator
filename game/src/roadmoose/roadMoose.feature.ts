@@ -5,6 +5,7 @@
  * only the keeper of the area spawns it (npcshare), everyone else sees the keeper's copy, and it stands until a
  * calm approach makes it lose interest. Whoever is near when that happens is paid once per event, on their own client.
  */
+import { doneEncounters } from "../events/done";
 import { defineFeature } from "../features/context";
 import type { Moose } from "../npc/moose";
 import { hash01 } from "../npc/rng";
@@ -94,11 +95,15 @@ export class RoadMooseGlue {
       this.lastState = "";
       return 0;
     }
-    if (!WAITING.has(m.state)) this.ended = h.id;
+    if (!WAITING.has(m.state)) {
+      this.ended = h.id;
+      doneEncounters.add(h.id);
+    }
     if (m.state === "charge" || m.state === "kick") this.charged = true;
     let fee = 0;
     if (m.state === "leave" && WAITING.has(this.lastState) && !this.charged && near < PAY_R && this.claimed !== h.id) {
       this.claimed = h.id;
+      doneEncounters.add(h.id);
       try {
         localStorage.setItem(CLAIMED_KEY, h.id);
       } catch {}

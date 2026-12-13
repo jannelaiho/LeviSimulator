@@ -4,6 +4,7 @@
  * base) is local, like the lost wallet, and is remembered per skier so it is not paid twice.
  * Debug: window.__levi.rescue (force(x, z) lays a skier there, state, claimed).
  */
+import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -129,6 +130,7 @@ export class Rescue {
   private finish(c: Casualty): void {
     c.phase = "gone";
     this.claimed = this.id;
+    doneEncounters.add(this.id);
     this.cas = null;
     try {
       localStorage.setItem(CLAIMED_KEY, this.id);

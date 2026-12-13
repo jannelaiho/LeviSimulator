@@ -3,6 +3,7 @@
  * so every client agrees without network traffic. A power cut darkens the village's windows, signs and lamp glow
  * for a while; a lost wallet lies on a street and pays the first finder on each client. Local rendering only.
  */
+import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { registerAction } from "../player/actions";
@@ -95,6 +96,7 @@ export class PopupsGlue {
     const h = this.live;
     if (!h) return 0;
     this.claimed = h.id;
+    doneEncounters.add(h.id);
     this.forcedWallet = null;
     this.live = null;
     this.wallet.visible = false;

@@ -6,6 +6,7 @@
  * The schedule is a pure function of the day, so every client agrees on when and where without network traffic.
  * Debug: window.__levi.fallentree (force() drops one at the player now).
  */
+import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
@@ -213,10 +214,12 @@ export class FallenTree {
     if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h);
     const j = this.job;
     if (!j) return;
+    if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
     if (w >= 0 && !this.o.send(w, j.id)) j.unsent();
     if (j.due() && this.claimed !== h.id) {
       this.claimed = h.id;
+      doneEncounters.add(h.id);
       j.paid = true;
       try {
         localStorage.setItem(CLAIMED_KEY, h.id);
